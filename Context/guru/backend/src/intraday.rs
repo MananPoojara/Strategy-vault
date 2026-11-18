@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar1 { pub m: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64 }
 
-pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf }
+pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, range: std::collections::HashMap<String, (f64, f64)> }
 
 impl Minutes {
     /// None when the ticker has no minute files (every current result then stays exactly as before).
@@ -22,7 +22,16 @@ impl Minutes {
             let mut f = l.split(',');
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
-        (!idx.is_empty()).then(|| Minutes { idx, path: format!("{dir}/{t}.m1.csv").into() })
+        (!idx.is_empty()).then(|| Minutes { idx, path: format!("{dir}/{t}.m1.csv").into(), range: Default::default() })
+    }
+    /// Q18 (R4 #361 (2), 19 Nov 2026): read every day's minutes through the DAILY bar the engine trades on. A minute bar whose low/high lies outside the day's
+    /// daily low..high is dropped (missing, never altered); a day with more than a tenth of its bars outside is rejected (None = no minutes for that day).
+    pub fn with_daily(mut self, rows: &[crate::Row]) -> Minutes { self.range = rows.iter().map(|r| (r.date.clone(), (r.low, r.high))).collect(); self }
+    fn read_through_daily(&self, date: &str, m: Vec<Bar1>) -> Option<Vec<Bar1>> {
+        let Some(&(lo, hi)) = self.range.get(date) else { return Some(m) };
+        let eps = 1e-9 * hi.abs();
+        let keep: Vec<Bar1> = m.iter().filter(|b| b.l >= lo - eps && b.h <= hi + eps).cloned().collect();
+        if (m.len() - keep.len()) * 10 > m.len() { None } else { Some(keep) }
     }
     pub fn first(&self) -> &str { self.idx.keys().next().map_or("", |s| s.as_str()) }
     pub fn last(&self) -> &str { self.idx.keys().next_back().map_or("", |s| s.as_str()) }
@@ -39,7 +48,7 @@ impl Minutes {
             let (hh, mm) = v[1].split_once(':')?;
             let num = |s: &str| s.parse::<f64>().ok();
             Some(Bar1 { m: hh.parse::<u16>().ok()? * 60 + mm.parse::<u16>().ok()?, o: num(v[2])?, h: num(v[3])?, l: num(v[4])?, c: num(v[5])? })
-        }).collect()
+        }).collect::<Option<Vec<Bar1>>>().and_then(|m| self.read_through_daily(date, m))
     }
 }
 
@@ -71,7 +80,7 @@ impl Minutes {
             head = false;
             pos += n as u64;
         }
-        (!idx.is_empty()).then(|| Minutes { idx, path: path.into() })
+        (!idx.is_empty()).then(|| Minutes { idx, path: path.into(), range: Default::default() })
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {
@@ -428,5 +437,41 @@ mod in2_fut_volume_tests {
         assert_eq!(v.len(), 2);
         assert_eq!((v["2020-01-01"], v["2020-01-03"]), (15.0, 3.0)); // 15:30 minute counted; 2020-01-02 (one empty field) is a gap
         assert!(super::fut_daily_volume("/nonexistent/none.csv").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod q18_daily_range_tests {
+    use super::*;
+    fn load(name: &str, days: &[(&str, &[&str])]) -> Minutes {
+        let dir = std::env::temp_dir().join(format!("{name}{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        for (d, lines) in days {
+            let start = body.len();
+            for l in *lines { body.push_str(&format!("{d},{l}\n")); }
+            idx.push_str(&format!("{d},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
+        Minutes::load(dir.to_str().unwrap(), "T").unwrap()
+    }
+    fn row(d: &str, lo: f64, hi: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: lo, high: hi, low: lo, close: hi, volume: None } }
+    #[test]
+    fn minute_outside_the_daily_range_is_dropped_and_a_mismatched_day_rejected() {
+        let ten: Vec<String> = (0..10).map(|k| format!("09:{:02},100,101,99,100", 30 + k)).collect();
+        let mut d1: Vec<&str> = ten.iter().map(|s| s.as_str()).collect();
+        d1.push("09:40,100,150,99,100"); // one bar above the daily high of 101: 1 of 11 is not more than a tenth... 
+        let d2: Vec<&str> = ten.iter().map(|s| s.as_str()).chain(["09:40,100,150,99,100", "09:41,100,100,60,100"]).collect(); // 2 of 12 outside: rejected
+        let d3: Vec<&str> = ten.iter().map(|s| s.as_str()).collect();
+        let m = load("q18", &[("2026-01-02", &d1), ("2026-01-05", &d2), ("2026-01-06", &d3)]);
+        // without the daily rows nothing changes
+        assert_eq!(m.day("2026-01-02").unwrap().len(), 11);
+        let m = m.with_daily(&[row("2026-01-02", 99., 101.), row("2026-01-05", 99., 101.), row("2026-01-06", 99., 101.)]);
+        let a = m.day("2026-01-02").unwrap(); // 1 of 11 outside: 11 > 10 -> 1*10 <= 11, kept without the bad bar, never altered
+        assert_eq!((a.len(), a.iter().all(|b| b.h <= 101.)), (10, true));
+        assert!(m.day("2026-01-05").is_none()); // 2 of 12 outside: more than a tenth
+        assert_eq!(m.day("2026-01-06").unwrap().len(), 10);
+        assert!(m.day("2026-01-07").is_none());
     }
 }
