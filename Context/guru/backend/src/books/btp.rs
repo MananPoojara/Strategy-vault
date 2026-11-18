@@ -961,7 +961,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if !short_only && loc <= cp && o[j] < l[i] { (1.0, l[i], f64::NAN) }
                     else if !long_only && loc >= 1.0 - cp && o[j] > h[i] { (-1.0, h[i], f64::NAN) } else { continue }
                 };
-                let Some(b) = crate::intraday_w2b::day(x, j) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, j) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| sp.is_finite().then(|| Level { up: dir < 0.0, px: sp });
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
                 let loc = x.close_loc(j);

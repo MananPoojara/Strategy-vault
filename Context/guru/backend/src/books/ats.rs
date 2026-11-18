@@ -1091,7 +1091,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let cl = x.close_loc(k);
                 let (dir, lv) = if ok(1.0) && cl <= loc && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, l[k]) }
                     else if ok(-1.0) && cl >= 1.0 - loc && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, h[k]) } else { continue };
-                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| stop_on.then(|| Level { up: dir < 0.0, px: o[i] });
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
                 out.push(day_trade(dir, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "protective stop near the day-two open" } else { "MOC" }, "stop", false));
@@ -1109,7 +1109,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (sd, mv) = (c[k - 1] * hv[k - 1] / 100.0 / div, c[k] - c[k - 1]);
                 let (dir, lv, sp) = if ok(1.0) && mv <= -k_sd * sd && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, c[k], l[k]) }
                     else if ok(-1.0) && mv >= k_sd * sd && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, c[k], h[k]) } else { continue };
-                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &|_, _| Some(Level { up: dir < 0.0, px: sp })) else { continue };
                 let strong = if dir > 0.0 { x.close_loc(i) >= 1.0 - carry } else { x.close_loc(i) <= carry };
                 out.push(match xs {
