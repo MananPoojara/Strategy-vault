@@ -86,9 +86,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("jbcdt2_multigap", "Multiple-day gap (multigap)", "Ch.12 · Gap Methods for Day Trading", "Long/Short", NotTestable("only the windows are given (9 days buy, 2 days sell); the penetration ticks and stop loss are \"a few more parameters\" not printed (p.148)"),
             &["E|\"If a market opens below its lowest low of the last x days, then buy on a penetration back up through the low by x ticks\" (p.147)",
               "X|\"Exit on a predetermined risk management stop loss, on the close of the day, or on the nth profitable opening\" (p.148)"], "Book: 177 trades 60% $482 (day trade, Fig 12-15); 169 trades 85% $780 (FPO, Fig 12-18)."),
-        def!("jbcdt2_add", "Accumulation/distribution derivative (ADD) day trade", "Ch.13 · A/D Oscillator Derivative", "Long/Short", NeedsData("intraday bars (10-minute; all trades exit at the end of the day session)"),
-            &["E|\"A buy signal occurs when the A/D line crosses above its moving average after being below it\"; 28-period simple MA; \"the crossover must remain in effect for at least two postings\" (p.164)",
-              "X|\"All trades are exited at the end of the day session\" (p.164)"], "The daily ADD is jbsmsw_add."),
+        def!("jbcdt2_add", "Accumulation/distribution derivative (ADD) day trade", "Ch.13 · A/D Oscillator Derivative", "Long/Short", Live,
+            &["F|A/D = Williams' Accumulation/Distribution (cumulative X; TRH = max(H, prior C), TRL = min(L, prior C); X = C - TRL if C > prior C, C - TRH if C < prior C, else 0: MetaStock Pro 8.0 manual, 'Williams' Accumulation/Distribution'); the book names it (p.159, 'Williams and Waters', Kaufman) without printing it",
+              "E|\"A buy signal occurs when the A/D line crosses above its moving average after being below it\"; 28-period simple MA; \"the crossover must remain in effect for at least two postings\" (p.164)",
+              "X|\"All trades are exited at the end of the day session\" (p.164)"],
+            "Lane Q15 (19 Nov 2026, R4 #339/#340/#343), declared adaptation: the book's 10-minute Swiss franc / S&P futures bars are run as session-aligned 10-minute bars built from the held 1-minute files (SPY, SPX, NIFTY 50, NIFTYBANK). Labelled readings (4 unstated details): (1) the A/D line runs on across days, prior close = the previous session's last bar; (2) 'two postings' = the A/D is still on the new side of its MA on the next 10-minute bar; the trade is taken at that bar's close; (3) an opposite signal reverses the position (the sell signal closes a long and sells short; the book prints no separate exit); (4) no entry on a session's last bar, everything exits at the last bar's close. The daily ADD is jbsmsw_add."),
     ]
 }
 
@@ -120,7 +122,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "jbcdt2_dbo_mon" => dbo(0.15, 1.3, 6.8),
         "jbcdt2_dbo_thu" => dbo(0.3, 1.05, 7.0),
         "jbcdt2_preholiday_oc" => vec![p("set", "Holidays: 0 = Merrill's seven (Fig. 5-4, the book rule), 1 = [Not from the book] Christmas/New Year's/July 4 only (Fig. 5-5 shows S&P closes below the open 75% / 68% of the time before New Year's / July 4)", 0., 0., 1., 1.)],
-        "jbcdt2_dates_oc" | "jbcdt2_mon_cc" => vec![],
+        "jbcdt2_dates_oc" | "jbcdt2_mon_cc" | "jbcdt2_add" => vec![],
         "jbcdt2_or30" => vec![p("pen", "Closing penetration beyond the first 30-minute bar (S&P points; 12 ticks)", 0.6, 0.05, 5., 0.05), p("stop", "Initial stop (S&P points; $2,050)", 4.1, 0.5, 20., 0.1),
             p("floor", "Floor open profit before the trail (S&P points; $1,000)", 2.0, 0.1, 20., 0.1), p("trail", "Trail: percent of the open-profit peak kept", 50., 10., 90., 5.), p("maxn", "Trades a day", 5., 1., 10., 1.)], // intraday EP block (K42)
         "jbcdt2_cor" => vec![p("long_bars", "Long entry: consecutive bars closing above their open (Fig 11-10: 5)", 5., 1., 20., 1.), p("short_bars", "Short entry: consecutive bars closing below their open (Fig 11-10: 6)", 6., 1., 20., 1.),
@@ -263,6 +265,42 @@ fn hit_after(x: &Ctx, i: usize, d: f64, lvl: f64, stop: f64) -> bool {
 
 // ---------------------------------------------------------------- run
 
+/// Lane Q15: ADD on session-aligned 10-minute bars (intraday_ep::day_bars). Williams' A/D runs on across days; signal = A/D crosses its
+/// 28-bar simple MA (it was not on that side on the previous bar); confirmed when it is still on that side on the next bar of the same
+/// day; trade at that bar's close unless it is the session's last bar; opposite signal reverses; flat at the last bar's close.
+fn add(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    use std::collections::VecDeque;
+    let mut bk = crate::intraday_ep::Book::default();
+    let (mut ad, mut pc) = (0.0f64, f64::NAN);
+    let mut hist: VecDeque<f64> = VecDeque::new();
+    let mut prev: Option<(bool, bool)> = None; // (above, below) on the previous bar
+    for i in from..=to {
+        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 10) else { continue };
+        let mut pend = 0.0;
+        for (j, z) in b.iter().enumerate() {
+            if pc.is_finite() {
+                ad += if z.c > pc { z.c - z.l.min(pc) } else if z.c < pc { z.c - z.h.max(pc) } else { 0.0 };
+            }
+            pc = z.c;
+            hist.push_back(ad);
+            if hist.len() > 28 { hist.pop_front(); }
+            if hist.len() < 28 { continue; }
+            let ma = hist.iter().sum::<f64>() / 28.0;
+            let (above, below) = (ad > ma, ad < ma);
+            if pend != 0.0 {
+                if ((pend > 0.0 && above) || (pend < 0.0 && below)) && j + 1 < b.len() { bk.enter(pend, i, z.c, "close", "ADD crossover held two postings"); }
+                pend = 0.0;
+            }
+            if let Some((pa, pb)) = prev {
+                if above && !pa { pend = 1.0; } else if below && !pb { pend = -1.0; }
+            }
+            prev = Some((above, below));
+        }
+        if let Some(z) = b.last() { bk.exit(i, z.c, "day session end"); }
+    }
+    bk.finish(to, x.c[to])
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("jbcdt2_") || params(id).is_none() || to >= x.c.len() || from > to {
         return None;
@@ -270,6 +308,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| getp(id, p, k);
     let mut out = Vec::new();
     match id {
+        "jbcdt2_add" => return Some(add(x, from, to)), // lane Q15 (19 Nov 2026)
         "jbcdt2_cor" => return Some(cor(x, from, to, g("long_bars").round().max(1.0) as usize, g("short_bars").round().max(1.0) as usize, g("stop"), g("floor"), 1.0 - g("trail") / 100.0, g("nprof").round().max(1.0) as usize)), // lane K77
         "jbcdt2_or30" => return Some(or30(x, from, to, g("pen"), g("stop"), g("floor"), g("trail") / 100.0, g("maxn").round() as usize)), // intraday EP block (K42)
         "jbcdt2_dbo_mon" | "jbcdt2_dbo_thu" => {
