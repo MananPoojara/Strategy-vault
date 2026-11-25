@@ -162,6 +162,11 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
         if !r.is_finite() {return None;}
         out=Some(out.map_or((r,r),|(a,b)|(a.min(r),b.max(r))));
     }
+    // Q411 (K1, 25 Nov 2026): the realised gross return is a price the position actually lived at (a same-bar MOC / stop / scale-out blend is not always a point of the
+    // path above: a stop entry counts only its fill on its bar, an exit at the close counts the next bars), so MAE <= return <= MFE must hold; widen the range to it.
+    // Fills, trades, returns and equity do not change - only the observed MAE/MFE columns.
+    let rr=t.ret(0.);
+    if rr.is_finite() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
     let bars=pts.iter().map(|p|p.0).collect::<std::collections::BTreeSet<_>>().len();
     out.map(|(a,b)|(a,b,bars))
 }
