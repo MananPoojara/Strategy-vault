@@ -336,7 +336,10 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
         return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,unit_exposure_report:None,option_account:None});
     }
     let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
-    normalized_run(ctx,trades,from,to,cost)
+    let r=normalized_run(ctx,trades,from,to,cost);
+    // Q417 (lane K2): only where the single-position guard refused, the units account runs the id (results that existed stay as they were)
+    if let Err(e)=&r { if books::units::refused_by_guard(e) { if let Some(a)=books::units::run_refused(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});} } }
+    r
 }
 
 /// Shared ordinary percentage account finalization, also exercised with frozen
@@ -3037,6 +3040,14 @@ mod tests {
                     continue;
                 }
                 if let Err(reason) = trade_validation::check(&raw,0,rows.len()-1,cost) {
+                    if books::units::is_fallback(d.id) && books::units::refused_by_guard(&reason) {
+                        // Q417 (lane K2): the guard's refusal is answered by the multi-unit account, never by a repaired trade list
+                        let run=backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_or_else(|e|panic!("{}: {e}",d.id));
+                        let a=run.option_account.as_ref().unwrap();
+                        assert!(a.model==books::units::MODEL && run.trades.len()==a.alloc.len() && run.equity.iter().all(|v|v.is_finite()),"{}",d.id);
+                        other_path += 1;
+                        continue;
+                    }
                     assert!(backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_err().contains(&reason),"{}",d.id);
                     other_path += 1;
                     continue;
