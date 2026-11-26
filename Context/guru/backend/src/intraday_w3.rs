@@ -101,12 +101,13 @@ mod tests {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
         for &(id, t) in INDIA_HELD {
+            if crate::fut1::applies(id, t) { continue; } // R4 #416: the FUT1 re-opened pairs are no longer withdrawn
             let d = cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}"));
             assert!(ip::intraday_p1(d), "{id}");
             assert_eq!(ip::check(d, t, false).unwrap().note, INDIA_HELD_NOTE, "{id} {t}");
             assert!(!ip::intraday_tickers(id).contains(&t), "{id} {t}");
             assert!(ip::check(d, "SPY", false).is_none() && !crate::intraday_w3::spy_id(id), "{id}");
-            for o in ["NIFTY 50", "NIFTYBANK"] { assert_eq!(ip::check(d, o, false).is_none(), !india_held(id, o), "{id} {o}"); }
+            for o in ["NIFTY 50", "NIFTYBANK"] { assert_eq!(ip::check(d, o, false).is_none(), !india_held(id, o) || crate::fut1::applies(id, o), "{id} {o}"); }
             assert!(crate::gate::get(id).unwrap().reason.contains("#231"), "{id}");
         }
     }

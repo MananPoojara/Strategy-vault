@@ -16,9 +16,11 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // batch chunk 3 (Q416 batch, 26 Nov 2026): K72 DAILY as51 rules, roll-aware references at 0 mismatches
     "as51_donchian_pb", "as51_fractal_sma",
     // batch fut1c chunk A (Q416c, 26 Nov 2026): references written from the source text, 0 mismatches
-    "tcdt_idp2", "lwmdc_open_up_oc", "rgc_runaway_gap"];
-/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): none after the re-run of 25 Nov with the real definition (K1/fut1/india-better-real.json) .
-pub const FLAGGED: &[(&str, &str)] = &[];
+    "tcdt_idp2", "lwmdc_open_up_oc", "rgc_runaway_gap",
+    // fut1c chunk B (Q416c, 26 Nov 2026): same-day minute rule with day-reset state, registered K53 reference on the raw FUT1 minutes at 0 mismatches
+    "stad7_idbo"];
+/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
+pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
 /// The runtime refusal set by reopen_with (R4 #419): main.rs turns it into the run's error instead of publishing a result.
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
@@ -31,7 +33,7 @@ pub fn basis(id: &str, old: &'static str) -> &'static str {
     m.entry(id.to_string()).or_insert_with(|| Box::leak(format!("{old} {NOTE}").into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
-pub const SAME_DAY: &[&str] = &["as51_ema_scalp"];
+pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo"];
 /// date -> contract expiry from `<T>.FUT1.days.csv` (next to the minute file); empty when unreadable.
 fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".days.csv");
