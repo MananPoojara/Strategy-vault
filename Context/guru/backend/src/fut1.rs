@@ -18,7 +18,9 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // batch fut1c chunk A (Q416c, 26 Nov 2026): references written from the source text, 0 mismatches
     "tcdt_idp2", "lwmdc_open_up_oc", "rgc_runaway_gap",
     // fut1c chunk B (Q416c, 26 Nov 2026): same-day minute rule with day-reset state, registered K53 reference on the raw FUT1 minutes at 0 mismatches
-    "stad7_idbo"];
+    "stad7_idbo",
+    // fut1c chunk C (probe list: K3 Q416c-K3.tsv PUBLISH ids)
+    "lg3k_tr_day"];
 /// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
 pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
