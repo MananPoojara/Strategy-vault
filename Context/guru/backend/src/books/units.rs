@@ -61,9 +61,7 @@ const RULES: &[(&str, W, bool, bool)] = &[
     // lane K81: Cole, Graphs and Their Application to Speculation p.158, Plan No. 5: "every other day a unit is accumulated with
     // the trend", one unit (5,000 bushels) each, the whole line reversed at once
     ("gcgas_plan5", W::Qty, false, false),
-    // Q417 (lane K2, 25 Nov 2026): overlapping or pyramided positions the single-position engine refused. One contract per
-    // signal as the book prints it (Crabel 2/3 Bar NR rows: one contract per trade, held 2 or 5 days, no stops, p.123)
-    ("tcdt_2bnr_m160_h2", W::Qty, false, false), ("tcdt_2bnr_m160_h5", W::Qty, false, false), ("tcdt_2bnr_m80_h2", W::Qty, false, false), ("tcdt_2bnr_m80_h5", W::Qty, false, false), ("tcdt_2bnr_p180_h2", W::Qty, false, false), ("tcdt_2bnr_p180_h5", W::Qty, false, false), ("tcdt_2bnr_p80_h2", W::Qty, false, false), ("tcdt_2bnr_p80_h5", W::Qty, false, false), ("tcdt_3bnr_m160_h2", W::Qty, false, false), ("tcdt_3bnr_m160_h5", W::Qty, false, false), ("tcdt_3bnr_m80_h2", W::Qty, false, false), ("tcdt_3bnr_m80_h5", W::Qty, false, false), ("tcdt_3bnr_p160_h2", W::Qty, false, false), ("tcdt_3bnr_p160_h5", W::Qty, false, false), ("tcdt_3bnr_p80_h2", W::Qty, false, false), ("tcdt_3bnr_p80_h5", W::Qty, false, false),
+    // Q417 (lane K2, 25 Nov 2026): positions the single-position engine refused for exposure above 1 (R4 #419: the overlap guard stays)
     // STAD Vol 2 p.39 code: "AD Buy 100" / "AD Buy 200" shares (the same share-count reading as stad2_obv)
     ("stad2_addiv", W::Qty, false, false),
     // Active Trader Dec 2003 p.48: "Each trade was sized to equal 10 percent of the current account equity" - every scale-in is sized
@@ -80,10 +78,11 @@ const RULES: &[(&str, W, bool, bool)] = &[
 /// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
 /// account takes over only where its guard refused ("exposure exceeds the supported unit allocation" or "positions overlap"), so
 /// every result that existed before is byte-identical and only the refused pairs are new.
-pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_jusb", "kpss_lopl", "kpss_uecs", "kpss_uhts", "kpss_ujbs", "kpss_utcm", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "tcdt_2bnr_m160_h2", "tcdt_2bnr_m160_h5", "tcdt_2bnr_m80_h2", "tcdt_2bnr_m80_h5", "tcdt_2bnr_p180_h2", "tcdt_2bnr_p180_h5", "tcdt_2bnr_p80_h2", "tcdt_2bnr_p80_h5", "tcdt_3bnr_m160_h2", "tcdt_3bnr_m160_h5", "tcdt_3bnr_m80_h2", "tcdt_3bnr_m80_h5", "tcdt_3bnr_p160_h2", "tcdt_3bnr_p160_h5", "tcdt_3bnr_p80_h2", "tcdt_3bnr_p80_h5"];
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_jusb", "kpss_lopl", "kpss_uecs", "kpss_uhts", "kpss_ujbs", "kpss_utcm", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv"];
 pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
-/// The guard messages of `trade_validation::check` that the units account answers.
-pub fn refused_by_guard(e: &str) -> bool { e.contains("exposure exceeds the supported unit allocation") || e.contains("positions overlap or an earlier open position was not closed") }
+/// The guard message of `trade_validation::check` that the units account answers.
+/// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).
+pub fn refused_by_guard(e: &str) -> bool { e.contains("exposure exceeds the supported unit allocation") }
 pub fn is_units(id: &str) -> bool { !is_fallback(id) && RULES.iter().any(|r| r.0 == id) }
 
 /// One unit: the position (group) it belongs to, its money weight of the group's starting value, and its own trade
@@ -190,7 +189,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
 }
 /// The units run of a FALLBACK id (called only after the single-position engine refused it).
 pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
-    if !is_fallback(id) { return None; }
+    // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)
+    if !is_fallback(id) || crate::futures::ctx_market(x).is_some() { return None; }
+    // the independent kpss oracle and the module disagree on the 1896-1967 Norgate Dow bars for these three cycle/barometer-trend cards
+    // (trade lists differ from 1896-10), so no reference exists there: the pair stays refused (authors/conv-1123/Q417-UNITS.tsv)
+    if matches!(id, "kpss_jusb" | "kpss_lopl" | "kpss_utcm") && x.r.first().is_some_and(|r| r.ticker == crate::futures::DOW_TICKER) { return None; }
     run_any(id, x, from, to, cost, p)
 }
 fn run_any(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
@@ -344,9 +347,9 @@ mod tests {
         assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
-        assert!(is_fallback("tcdt_2bnr_p80_h5") && !is_units("tcdt_2bnr_p80_h5") && is_units("tcdt_ut1") && FALLBACK.len() == 28);
+        assert!(is_fallback("kpss_utcm") && !is_units("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 12 && !is_fallback("tcdt_2bnr_p80_h5"));
         assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
-        assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data"));
+        assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }
 
     #[test]
