@@ -22,7 +22,11 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // fut1c chunk C (probe list: K3 Q416c-K3.tsv PUBLISH ids)
     "lg3k_tr_day",
     // fut1c chunk D (probe list)
-    "djcs_pct_reversal"];
+    "djcs_pct_reversal",
+    // fut1c chunk F (Q416c, 26 Nov 2026): references written from the book code (Art Collins, TradeStationFormulas.doc Tables 18.4, 20.3, 42.3, 44.2, 44.3)
+    "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
+/// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
+pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
 /// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
 pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
@@ -64,6 +68,7 @@ pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 }
 /// The roll-aware wrapper; `run` is the card's own run on the prepared futures context (a closure so the wrapper can be tested on its own).
 pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx) -> Option<Vec<Trade>>) -> Option<Vec<Trade>> {
+    REFUSAL.with(|f| *f.borrow_mut() = None); // a refusal left by an earlier run on this thread must never reach this id (every caller: backtest, units, readiness, baskets)
     let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
     if rows.len() < 2 { return Some(vec![]); }
     let same_day = SAME_DAY.contains(&id);
@@ -79,6 +84,7 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     let r = run(&y);
     ACTIVE.with(|a| a.set(false));
     // same-day rules keep EMA state across days: no entry on a roll day (the first day of a new contract), where the state still holds the old contract's closes
+    let r = r.map(|t| if WARMUP.contains(&id) { t.into_iter().filter(|z| z.legs[0].i >= 51).collect() } else { t });
     let r = r.map(|t| if same_day { t.into_iter().filter(|z| !roll_day[z.legs[0].i]).collect() } else { t });
     // runtime guard (also in release builds, R4 #419): a multi-leg or scale-out trade would need its own entry-bar offset per leg; the cards in REOPEN open one
     // position per trade, so anything else is refused, never priced on one offset.
@@ -159,6 +165,10 @@ mod tests {
         let msg = take_refusal().expect("a refusal is set");
         assert!(msg.starts_with("calculation_unavailable:") && msg.contains("more than one leg"), "{msg}");
         assert!(take_refusal().is_none(), "taken once");
+        // regression (review F1): a refusal set by one id and never taken must not reach the next id's run, whichever caller runs it
+        reopen_with("sdtcp_donchian", &x, 0, 2, &|_| Some(vec![two.clone()])).unwrap();
+        let next = reopen_with("djcs_pct_reversal", &x, 0, 2, &|_| Some(vec![])).unwrap();
+        assert!(next.is_empty() && take_refusal().is_none(), "a stale refusal leaked into the next run");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
