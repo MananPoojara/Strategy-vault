@@ -4165,6 +4165,7 @@ mod decision_179_tests {
         // reason order (K26 live check): the ticker-policy refusal wins over any coverage message, here no minute bars at all
         let rows=|t:&str|->Vec<crate::Row>{(0..300).map(|i|crate::Row{ticker:t.into(),date:format!("{}-{:02}-{:02}",2000+i/250,i%12+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:Some(1.)}).collect()};
         for (id,t,want) in [("hfm_news","NIFTY 50","#177a"),("hfm_news","SPX","#177a"),("tcdt_ctl_m80","SPX","#177b"),(M3_SPX[0],"SPX","#179"),(M3_SPX[0],"NIFTY 50","#179")] {
+            if crate::fut1::applies(id,t) {continue;} // R4 #416: a FUT1 re-opened pair is no longer refused by #179
             let r=rows(t);let ctx=crate::connors::Ctx::new(&r,&r,&[]);
             assert!(crate::readiness::check(&ctx,find(id),10,299,&crate::connors::Params::new()).unwrap().note.contains(want),"{id} {t}");
         }
