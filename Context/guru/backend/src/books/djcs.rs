@@ -285,7 +285,7 @@ mod tests {
     #[test]
     fn percent_stop_is_a_percent_of_the_raw_entry_contract_price() {
         let r = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "NIFTY 50".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: Some(1.) };
-        let rows = [r("2020-01-01", 100., 110., 90., 100.), r("2020-01-02", 109.5, 110., 108., 109.), r("2020-01-03", 109., 111., 108.5, 110.)];
+        let rows = [r("2020-01-01", 100., 110., 109.5, 109.8), r("2020-01-02", 109.5, 110., 108., 109.), r("2020-01-03", 109., 111., 108.5, 110.)];
         let x = Ctx::new(&rows, &rows, &[]);
         crate::fut1::set_offsets_for_test(vec![10., 10., 10.]);
         let t = pct_reversal(&x, 0, 2, 2., 1.);
