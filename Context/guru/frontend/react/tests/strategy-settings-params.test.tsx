@@ -22,7 +22,7 @@ async function mount(settings: StrategySettingsModel, disabledReason?: string) {
   const onApply = vi.fn();
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root!.render(<StrategySettings onApply={onApply} settings={settings} disabledReason={disabledReason} />));
-  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   return onApply;
 }
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -72,7 +72,7 @@ it('unchanged settings apply only the display mode; Cancel discards edits', asyn
   await type('trend', '150');
   await act(async () => button('Cancel').click());
   expect(onApply).not.toHaveBeenCalled();
-  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   expect(input('trend').value).toBe('200');
   await act(async () => button('Apply').click());
   expect(onApply).toHaveBeenCalledExactlyOnceWith('fixed');
