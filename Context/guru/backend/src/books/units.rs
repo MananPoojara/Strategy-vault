@@ -72,13 +72,12 @@ const RULES: &[(&str, W, bool, bool)] = &[
     // Kestner Strategy 3 p.242: "each unit = one full position, returns add up per unit": every unit is 1x the position's starting value
     ("lkqts_cb_pyr", W::Money, false, false),
     // Kaeppel (Stock Market Seasonality) 2:1 leverage = a daily-reset leveraged fund (Table 1.1 p.11): one day per trade, 2x the account value
-    ("kpss_jusb", W::Money, false, false), ("kpss_lopl", W::Money, false, false), ("kpss_uecs", W::Money, false, false), ("kpss_uhts", W::Money, false, false),
-    ("kpss_ujbs", W::Money, false, false), ("kpss_utcm", W::Money, false, false), ("kpss_uumds", W::Money, false, false),
+    ("kpss_uhts", W::Money, false, false), ("kpss_uumds", W::Money, false, false),
 ];
 /// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
-/// account takes over only where its guard refused ("exposure exceeds the supported unit allocation" or "positions overlap"), so
+/// account takes over only where its guard refused ("exposure exceeds the supported unit allocation"), so
 /// every result that existed before is byte-identical and only the refused pairs are new.
-pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_jusb", "kpss_lopl", "kpss_uecs", "kpss_uhts", "kpss_ujbs", "kpss_utcm", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv"];
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv"];
 pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
 /// The guard message of `trade_validation::check` that the units account answers.
 /// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).
@@ -191,9 +190,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
 pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)
     if !is_fallback(id) || crate::futures::ctx_market(x).is_some() { return None; }
-    // the independent kpss oracle and the module disagree on the 1896-1967 Norgate Dow bars for these three cycle/barometer-trend cards
-    // (trade lists differ from 1896-10), so no reference exists there: the pair stays refused (authors/conv-1123/Q417-UNITS.tsv)
-    if matches!(id, "kpss_jusb" | "kpss_lopl" | "kpss_utcm") && x.r.first().is_some_and(|r| r.ticker == crate::futures::DOW_TICKER) { return None; }
     run_any(id, x, from, to, cost, p)
 }
 fn run_any(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
@@ -347,7 +343,7 @@ mod tests {
         assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
-        assert!(is_fallback("kpss_utcm") && !is_units("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 12 && !is_fallback("tcdt_2bnr_p80_h5"));
+        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && !is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 7 && !is_fallback("tcdt_2bnr_p80_h5"));
         assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
         assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }
