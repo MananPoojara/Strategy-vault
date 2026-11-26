@@ -31,6 +31,12 @@ pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff
 pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
 /// The runtime refusal set by reopen_with (R4 #419): main.rs turns it into the run's error instead of publishing a result.
+thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) }; }
+/// R4 #421: the back-adjustment offset of bar `i` of the context being run (0 outside a FUT1 run). A percent level of a PRICE must be taken on the entry
+/// contract's own price (adjusted price - the offset of the bar that fixed the reference), never on the back-adjusted price.
+pub fn offset(i: usize) -> f64 { OFFSETS.with(|o| o.borrow().get(i).copied().unwrap_or(0.0)) }
+#[cfg(test)]
+pub fn set_offsets_for_test(v: Vec<f64>) { OFFSETS.with(|o| *o.borrow_mut() = v); }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";
@@ -80,9 +86,11 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     let mut y = Ctx::new(&use_rows, &use_rows, &[]);
     if same_day { y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30)); }
     y.fut = x.fut;
+    OFFSETS.with(|o| *o.borrow_mut() = off.clone());
     ACTIVE.with(|a| a.set(true));
     let r = run(&y);
     ACTIVE.with(|a| a.set(false));
+    OFFSETS.with(|o| o.borrow_mut().clear());
     // same-day rules keep EMA state across days: no entry on a roll day (the first day of a new contract), where the state still holds the old contract's closes
     let r = r.map(|t| if WARMUP.contains(&id) { t.into_iter().filter(|z| z.legs[0].i >= 51).collect() } else { t });
     let r = r.map(|t| if same_day { t.into_iter().filter(|z| !roll_day[z.legs[0].i]).collect() } else { t });
