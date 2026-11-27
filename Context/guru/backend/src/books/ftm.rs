@@ -292,7 +292,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ftm_rg_dip" => dip(x, from, to, u("lb").max(1), g("ent"), g("ext"), u("rng").max(1)),
         "ftm_rg_cot" => rg_cot(x, from, to, u("lb").max(2), g("lev"), g("xit"), u("back").max(1)),
         "ftm_rg_intermarket" => rg_silver_note(x, from, to, u("a").max(1), u("b").max(1)),
-        "ftm_rg_feedback" => feedback(x, from, to, u("n").max(2), u("lb").max(1), g("tick"), g("vcost")),
+        "ftm_rg_feedback" => {
+            // R4 #428: MinMove = the instrument's own tick (the card text); on a Norgate futures context the market's tick replaces the NSE default 0.05 unless the user changed it
+            let tick = match crate::futures::ctx_market(x) { Some(m) if (g("tick") - 0.05).abs() < 1e-12 => m.tick, _ => g("tick") };
+            feedback(x, from, to, u("n").max(2), u("lb").max(1), tick, g("vcost"))
+        }
         "ftm_cvr9" => cvr9(x, from, to, u("n").max(2), u("rng").max(2), u("hold").max(1))?,
         "ftm_zg_weak2r" => zg(x, from, to, g("k"), u("n").max(1), u("hold").max(1)),
         "ftm_kf_sd" => fitschen(x, from, to, u("sdlen").max(2), u("n").max(1), false, 0., false),
