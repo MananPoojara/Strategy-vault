@@ -26,7 +26,7 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // fut1c chunk F (Q416c, 26 Nov 2026): references written from the book code (Art Collins, TradeStationFormulas.doc Tables 18.4, 20.3, 42.3, 44.2, 44.3)
     "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2",
     // Q427 (27 Nov 2026): references written from the source text
-    "bllstr_fma_1_50_1"];
+    "bllstr_fma_1_50_1", "kets_stoch_sig_stop"];
 /// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
 pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
 /// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
