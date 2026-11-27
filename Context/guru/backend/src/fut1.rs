@@ -54,6 +54,8 @@ pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
     ACTIVE.with(|a| a.set(true));
     Some(RunGuard)
 }
+#[cfg(test)]
+pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";

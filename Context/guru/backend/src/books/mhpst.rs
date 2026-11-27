@@ -351,6 +351,49 @@ mod tests {
     fn rows(bars: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         bars.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("{:04}-01-01", 2000 + i), open: o, high: h, low: l, close: c, volume: None }).collect()
     }
+    /// R4 #423 (Q433): percent target/stop on a Norgate futures context with NON-constant offsets [42, 42, 12, 12, 0, 0] (two rolls). Raw gaps equal the offset
+    /// changes (adjusted series continuous). Long entered at bar 2's open (raw 131, adjusted 143, offset 12): the 2% target is 2% of the RAW entry (133.62), which is
+    /// 145.62 on the adjusted scale at the ENTRY bar's offset; bar 4 (offset 0, after a second roll) reaches it (adjusted high 146). Without the offsets (inactive)
+    /// the same rule takes 2% of the adjusted entry (145.86), the wrong base this card flag removes. The level is not re-based at the exit bar's offset (0 -> 133.62).
+    #[test]
+    fn percent_target_uses_the_entry_contracts_raw_price_across_two_rolls() {
+        let mk = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").unwrap();
+        let t = crate::futures::ticker(mk);
+        let off = [42., 42., 12., 12., 0., 0.];
+        let raw = [(100., 101., 99., 100.), (100., 101.5, 100., 101.), (131., 132., 130., 131.), (131., 132., 130., 131.5), (143.5, 146., 143., 145.), (145., 145.5, 144., 145.)];
+        let r: Vec<Row> = raw.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: t.clone(), date: format!("2004-01-{:02}", 1 + i), open: o + off[i], high: h + off[i], low: l + off[i], close: c + off[i], volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), raw.iter().map(|b| b.3).collect());
+        // the adjusted series is continuous across both rolls
+        assert!((r[2].open - r[1].close).abs() < 1e-9 && (r[4].open - r[3].close).abs() < 1.0);
+        let run = |flagged: bool| {
+            let _g = if flagged { crate::fut1::norgate_scope_force(&x) } else { None };
+            simulate(&x, 0, 5, "C0>C1", 1.0, true, false, level_fn(1.0, 2.0, 4.0, true))
+        };
+        let on = run(true);
+        assert_eq!(on[0].legs[0].i, 2);
+        assert!((on[0].legs[0].px - 143.0).abs() < 1e-9 && (on[0].exit_px - 145.62).abs() < 1e-9 && on[0].exit_i == 4, "{:?}", (on[0].legs[0].px, on[0].exit_px, on[0].exit_i));
+        let off_run = run(false);
+        assert!((off_run[0].exit_px - 145.86).abs() < 1e-9, "inactive offsets: percent of the adjusted entry");
+        assert_eq!(crate::fut1::offset(2), 0.0, "offsets cleared when the scope ends");
+    }
+    /// R4 #423: the opt-in is real: a flagged FTSE card gets the offsets from fut1::norgate_scope, an unflagged id gets none, and a nested scope is refused.
+    #[test]
+    fn norgate_scope_is_opt_in_and_cleared() {
+        let mk = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").unwrap();
+        let t = crate::futures::ticker(mk);
+        let r: Vec<Row> = (0..3).map(|i| Row { ticker: t.clone(), date: format!("2004-01-{:02}", 1 + i), open: 110. + i as f64, high: 111. + i as f64, low: 109. + i as f64, close: 110. + i as f64, volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), vec![100., 101., 102.]);
+        assert!(crate::fut1::norgate_scope("mhp_qqqq_1_20050218", &x).is_none(), "an unflagged card gets no offsets");
+        assert_eq!(crate::fut1::offset(1), 0.0);
+        {
+            let g = crate::fut1::norgate_scope("mhp_ftse_3_20040712", &x);
+            assert!(g.is_some() && (crate::fut1::offset(1) - 10.0).abs() < 1e-12, "flagged: offset = adjusted close - raw close");
+            assert!(crate::fut1::norgate_scope("mhp_ftse_3_20040712", &x).is_none(), "no nested scope while one is active");
+        }
+        assert_eq!(crate::fut1::offset(1), 0.0, "cleared on drop");
+    }
     #[test]
     fn parser_and_signal_follow_bar_labels() {
         // bar 0 = today; "C0>C1" true when today's close is above yesterday's
