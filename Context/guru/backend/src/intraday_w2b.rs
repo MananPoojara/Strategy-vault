@@ -21,6 +21,9 @@ pub const IDS: &[&str] = &["hfm_news", "hfm_news_long", "hfm_news_short", "lgvp_
 pub const SPX: &[&str] = &["bab80_daytrade", "jbcdt_gap_go", "jkbwts_saidenberg30", "upg18_traders_dream"];
 /// Rules that exist only on the minute path (no daily-bar fallback), so they carry no `path` parameter.
 pub const MINUTE_ONLY: &[&str] = &["utz_zones", "jross40_bars", "outsider_ema9", "fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open"];
+/// Q424 cards whose constants are NSE-clock / NIFTY-scaled (session 09:15-15:30, percentages of the price): NIFTY 50 and NIFTYBANK only (REV-1127g M1).
+pub const INDIA_ONLY: &[&str] = &["ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open"];
+pub fn india_only(id: &str) -> bool { INDIA_ONLY.contains(&id) }
 pub fn id(id: &str) -> bool { IDS.contains(&id) || SPX.contains(&id) }
 pub fn spx_id(id: &str) -> bool { SPX.contains(&id) }
 pub fn book(b: &str) -> bool { matches!(b, "hfm" | "lgvp" | "mhpst" | "putg" | "bab80" | "jbcdt" | "jkbwts" | "upg18" | "utz" | "jross40" | "outsider" | "fcarrot" | "ifp" | "trong" | "stafn" | "sbank" | "ftrut") }
@@ -104,6 +107,17 @@ mod tests {
         assert!(day(&x, 0).is_none());
     }
     #[test]
+    fn q424_cards_are_india_index_only() {
+        use crate::instrument_policy as ip;
+        let cat = crate::connors::catalogue();
+        for id in INDIA_ONLY {
+            let d = cat.iter().find(|d| d.id == *id).unwrap();
+            assert_eq!(ip::intraday_tickers(id), &["NIFTY 50", "NIFTYBANK"], "{id}");
+            for t in ["SPY", "SPX", "QQQ", "AAPL"] { assert!(ip::check(d, t, t == "AAPL").is_some(), "{id} {t} must be refused"); }
+            for t in ["NIFTY 50", "NIFTYBANK"] { assert!(ip::check(d, t, false).is_none(), "{id} {t}"); }
+        }
+    }
+    #[test]
     fn wave_2b_admission_and_gate() {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
@@ -111,7 +125,7 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(ip::intraday_p1(d) && ip::reviewed_cash_rule(d) && ip::held_reason(id).is_none(), "{id}");
             assert_eq!(ip::policy(d).requirement, "declared_index_timing", "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t), "{id} {t}"); } // #177
+            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t), "{id} {t}"); } // #177 (INDIA_ONLY ids: intraday_tickers = NIFTY 50 / NIFTYBANK only)
             assert!(ip::check(d, "QQQ", false).is_some() && ip::check(d, "AAPL", true).is_some(), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, if crate::intraday_w3::spx_held(id) { "withheld" } else { "unverified" }, "{id}"); // #177b
             assert!(MINUTE_ONLY.contains(id) || crate::books::params(id).unwrap().iter().any(|p| p.key == "path" && p.def == 1.0), "{id}");
