@@ -35,7 +35,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("fast", "Fast average days (book 18)", 18., 2., 100., 1.), p("slow", "Slow average days (book 40)", 40., 3., 250., 1.),
         p("week", "Days after the entry day before the halfway stop (book 'about one week' = 5)", 5., 0., 30., 1.),
         p("dip", "Dip: 0 = a close through the 18-day (reading), 1 = a low (high for shorts) through it", 0., 0., 1., 1.),
-        p("tick", "Tick added beyond each average, price units (reading 0.01)", 0.01, 0., 10., 0.01)])
+        p("tick", "Tick added beyond each average, price units (reading 0.01; on a futures contract the contract tick unless changed from 0.01)", 0.01, 0., 10., 0.01)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
