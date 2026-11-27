@@ -22,7 +22,7 @@ pub const SPX: &[&str] = &["bab80_daytrade", "jbcdt_gap_go", "jkbwts_saidenberg3
 /// Rules that exist only on the minute path (no daily-bar fallback), so they carry no `path` parameter.
 pub const MINUTE_ONLY: &[&str] = &["utz_zones", "jross40_bars", "outsider_ema9", "fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open"];
 /// Q424 cards whose constants are NSE-clock / NIFTY-scaled (session 09:15-15:30, percentages of the price): NIFTY 50 and NIFTYBANK only (REV-1127g M1).
-pub const INDIA_ONLY: &[&str] = &["ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open"];
+pub const INDIA_ONLY: &[&str] = &["fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open"];
 pub fn india_only(id: &str) -> bool { INDIA_ONLY.contains(&id) }
 pub fn id(id: &str) -> bool { IDS.contains(&id) || SPX.contains(&id) }
 pub fn spx_id(id: &str) -> bool { SPX.contains(&id) }
@@ -114,7 +114,7 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap();
             assert_eq!(ip::intraday_tickers(id), &["NIFTY 50", "NIFTYBANK"], "{id}");
             for t in ["SPY", "SPX", "QQQ", "AAPL"] { assert!(ip::check(d, t, t == "AAPL").is_some(), "{id} {t} must be refused"); }
-            for t in ["NIFTY 50", "NIFTYBANK"] { assert!(ip::check(d, t, false).is_none(), "{id} {t}"); }
+            if *id != "fcarrot_scalper" { for t in ["NIFTY 50", "NIFTYBANK"] { assert!(ip::check(d, t, false).is_none(), "{id} {t}"); } } // fcarrot_scalper is NotTestable (R4 #403): refused everywhere
         }
     }
     #[test]
