@@ -54,7 +54,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for &(o, c) in cs.iter() {
             if let Some((en, ej, held)) = pos.as_mut() {
                 *held += 1;
-                if *held == hold { let (en, ej) = (*en, *ej); out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: j, exit_px: c, reason: "one hour".into(), entry_kind: "close", signal_i: j, open: false, exits: vec![] }); pos = None; }
+                if *held == hold { let (en, ej) = (*en, *ej); out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: j, exit_px: c, reason: "one hour".into(), entry_kind: "close", signal_i: ej, open: false, exits: vec![] }); pos = None; }
             }
             if (c - o).abs() < lim * o { run += 1; } else { run = 0; }
             if run == nrun { run = 0; if pos.is_none() { pos = Some((c, j, 0)); } }
@@ -62,7 +62,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         last = Some((j, cs.last().map(|v| v.1).unwrap_or(0.)));
     }
     if let (Some((en, ej, _)), Some((lj, lc))) = (pos, last) {
-        out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: lj, exit_px: lc, reason: "open".into(), entry_kind: "close", signal_i: lj, open: true, exits: vec![] });
+        out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: lj, exit_px: lc, reason: "open".into(), entry_kind: "close", signal_i: ej, open: true, exits: vec![] });
     }
     Some(out)
 }

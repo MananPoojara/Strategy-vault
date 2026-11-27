@@ -8,7 +8,7 @@ use crate::intraday::Bar1;
 pub const BOOK: &str = "stafn";
 const ID: &str = "stafn_orb6";
 
-const NOTE: &str = "[Declared readings] Stafford 6-point opening range breakout (read in full: the 50 percent of yesterday's range and price-trend variants of the same page are other systems and are not coded). Buy stop at the day's open + 6 points and sell-short stop at the open - 6 points, placed at the open; a 3-point stop loss from the fill; positions ride to the close (printed: 'You could have ridden this trade ALL day and come out on the close'). Three numbered unstated choices (R4 #400): (1) one entry per side per day: after a stop-out that side does not re-enter, the opposite side's entry stays live; (2) the 3-point stop is live from the minute after the fill minute; (3) when one minute reaches both entry levels without opening through one, the level nearer the minute's open fills first (the engine's minute convention). Declared adaptation (#340, not counted): 6 and 3 S&P points become 0.5477 and 0.2739 percent of the day's open (the page's example open 1,095.50) on NIFTY 50 and NIFTYBANK 1-minute bars; the session is the NSE session, the day's open the first minute's open, the close exit the last minute's close.";
+const NOTE: &str = "[Declared readings] Stafford 6-point opening range breakout (read in full: the 50 percent of yesterday's range and price-trend variants of the same page are other systems and are not coded). Buy stop at the day's open + 6 points and sell-short stop at the open - 6 points, placed at the open; a 3-point stop loss from the fill; positions ride to the close (printed: 'You could have ridden this trade ALL day and come out on the close'). Three numbered unstated choices (R4 #400): (1) one entry per side per day: after a stop-out that side does not re-enter, the opposite side's entry stays live; (2) the 3-point stop is live from the minute after the fill minute, and the opposite side's entry is looked at from the minute after a stop-out (never in the stop-out minute: the order of the two in one minute is unknown); (3) when one minute reaches both entry levels without opening through one, the level nearer the minute's open fills first (the engine's minute convention). Declared adaptation (#340, not counted): 6 and 3 S&P points become 0.5477 and 0.2739 percent of the day's open (the page's example open 1,095.50) on NIFTY 50 and NIFTYBANK 1-minute bars; the session is the NSE session, the day's open the first minute's open, the close exit the last minute's close.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Stafford 6-point opening range breakout with a 3-point stop", group: "Stafford · Opening Range Breakout System", session: 0,
@@ -57,13 +57,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut pos: Option<(f64, f64, f64, usize)> = None; // (dir, entry, stop, entry minute)
         let push = |out: &mut Vec<Trade>, dir: f64, en: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] });
         for (ix, z) in b.iter().enumerate() {
+            let mut stopped = false;
             if let Some((d, en, sp, ei)) = pos {
                 if ix > ei {
                     let hit = if d > 0. { z.l <= sp } else { z.h >= sp };
-                    if hit { let fill = if d > 0. { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, d, en, fill, "3-point stop"); pos = None; }
+                    if hit { let fill = if d > 0. { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, d, en, fill, "3-point stop"); pos = None; stopped = true; }
                 }
             }
-            if pos.is_none() {
+            if pos.is_none() && !stopped {
                 if let Some((d, fill)) = entry(z, up_live.then_some(lu), dn_live.then_some(ld)) {
                     if d > 0. { up_live = false; } else { dn_live = false; }
                     pos = Some((d, fill, if d > 0. { fill - stp * o } else { fill + stp * o }, ix));
