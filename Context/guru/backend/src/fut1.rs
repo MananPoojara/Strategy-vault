@@ -14,11 +14,34 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // batch chunk 2 (Q416 batch, 26 Nov 2026): daily-bar rules, roll-aware references at 0 mismatches
     "rpdt_range_bo", "tscom_imaster", "upg18_safer2005", "vrsdd_double_doji", "wwnc_dmi",
     // batch chunk 3 (Q416 batch, 26 Nov 2026): K72 DAILY as51 rules, roll-aware references at 0 mismatches
-    "as51_donchian_pb", "as51_fractal_sma"];
-/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): none after the re-run of 25 Nov with the real definition (K1/fut1/india-better-real.json) .
-pub const FLAGGED: &[(&str, &str)] = &[];
+    "as51_donchian_pb", "as51_fractal_sma",
+    // batch fut1c chunk A (Q416c, 26 Nov 2026): references written from the source text, 0 mismatches
+    "tcdt_idp2", "lwmdc_open_up_oc", "rgc_runaway_gap",
+    // fut1c chunk B (Q416c, 26 Nov 2026): same-day minute rule with day-reset state, registered K53 reference on the raw FUT1 minutes at 0 mismatches
+    "stad7_idbo",
+    // fut1c chunk C (probe list: K3 Q416c-K3.tsv PUBLISH ids)
+    "lg3k_tr_day",
+    // fut1c chunk D (probe list)
+    "djcs_pct_reversal",
+    // fut1c chunk F (Q416c, 26 Nov 2026): references written from the book code (Art Collins, TradeStationFormulas.doc Tables 18.4, 20.3, 42.3, 44.2, 44.3)
+    "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2",
+    // Q427 (27 Nov 2026): references written from the source text
+    "bllstr_fma_1_50_1", "kets_stoch_sig_stop"];
+/// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
+pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
+/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
+pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
 /// The runtime refusal set by reopen_with (R4 #419): main.rs turns it into the run's error instead of publishing a result.
+thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) }; }
+/// R4 #421: the back-adjustment offset of bar `i` of the context being run (0 outside a FUT1 run). A percent level of a PRICE must be taken on the entry
+/// contract's own price (adjusted price - the offset of the bar that fixed the reference), never on the back-adjusted price.
+pub fn offset(i: usize) -> f64 { if !ACTIVE.with(|a| a.get()) { return 0.0; } OFFSETS.with(|o| o.borrow().get(i).copied().unwrap_or(0.0)) } // review L1: 0 unless a FUT1 run is active
+/// Clears the per-run thread state when the run ends, also on a panic/unwind (review L1).
+struct RunGuard;
+impl Drop for RunGuard { fn drop(&mut self) { ACTIVE.with(|a| a.set(false)); OFFSETS.with(|o| o.borrow_mut().clear()); } }
+#[cfg(test)]
+pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty())); OFFSETS.with(|o| *o.borrow_mut() = v); }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";
@@ -29,7 +52,7 @@ pub fn basis(id: &str, old: &'static str) -> &'static str {
     m.entry(id.to_string()).or_insert_with(|| Box::leak(format!("{old} {NOTE}").into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
-pub const SAME_DAY: &[&str] = &["as51_ema_scalp"];
+pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo"];
 /// date -> contract expiry from `<T>.FUT1.days.csv` (next to the minute file); empty when unreadable.
 fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".days.csv");
@@ -56,6 +79,7 @@ pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 }
 /// The roll-aware wrapper; `run` is the card's own run on the prepared futures context (a closure so the wrapper can be tested on its own).
 pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx) -> Option<Vec<Trade>>) -> Option<Vec<Trade>> {
+    REFUSAL.with(|f| *f.borrow_mut() = None); // a refusal left by an earlier run on this thread must never reach this id (every caller: backtest, units, readiness, baskets)
     let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
     if rows.len() < 2 { return Some(vec![]); }
     let same_day = SAME_DAY.contains(&id);
@@ -67,10 +91,13 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     let mut y = Ctx::new(&use_rows, &use_rows, &[]);
     if same_day { y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30)); }
     y.fut = x.fut;
+    OFFSETS.with(|o| *o.borrow_mut() = off.clone());
     ACTIVE.with(|a| a.set(true));
+    let guard = RunGuard;
     let r = run(&y);
-    ACTIVE.with(|a| a.set(false));
+    drop(guard);
     // same-day rules keep EMA state across days: no entry on a roll day (the first day of a new contract), where the state still holds the old contract's closes
+    let r = r.map(|t| if WARMUP.contains(&id) { t.into_iter().filter(|z| z.legs[0].i >= 51).collect() } else { t });
     let r = r.map(|t| if same_day { t.into_iter().filter(|z| !roll_day[z.legs[0].i]).collect() } else { t });
     // runtime guard (also in release builds, R4 #419): a multi-leg or scale-out trade would need its own entry-bar offset per leg; the cards in REOPEN open one
     // position per trade, so anything else is refused, never priced on one offset.
@@ -151,6 +178,59 @@ mod tests {
         let msg = take_refusal().expect("a refusal is set");
         assert!(msg.starts_with("calculation_unavailable:") && msg.contains("more than one leg"), "{msg}");
         assert!(take_refusal().is_none(), "taken once");
+        // regression (review F1): a refusal set by one id and never taken must not reach the next id's run, whichever caller runs it
+        reopen_with("sdtcp_donchian", &x, 0, 2, &|_| Some(vec![two.clone()])).unwrap();
+        let next = reopen_with("djcs_pct_reversal", &x, 0, 2, &|_| Some(vec![])).unwrap();
+        assert!(next.is_empty() && take_refusal().is_none(), "a stale refusal leaked into the next run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Review M1 (R4 #421): a percent stop through reopen_with with a NON-constant offset vector [42, 42, 12, 12, 0, 0] (two rolls). The short is opened on bar 2
+    /// (reset bar, offset 12) and the buy stop is hit on bar 4 (offset 0), after a roll: raw lowest low on the entry contract 127 -> level 127 x 1.02 = 129.54 on that
+    /// contract = 141.54 on the adjusted series. Taking the percent at the hit bar's offset (140.76) or at bar 0's offset (139.94) gives different prices.
+    #[test]
+    fn percent_levels_use_the_reset_bars_offset_across_two_rolls() {
+        let dir = std::env::temp_dir().join(format!("fut1-pct-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (date, contract, raw open, high, low, close)
+        let days = [("2020-01-01", "A", 100., 100., 100., 100.), ("2020-01-02", "A", 100., 100., 100., 100.), ("2020-01-03", "B", 130., 130., 128., 129.),
+                    ("2020-01-06", "B", 129., 129., 127., 128.), ("2020-01-07", "C", 140., 142., 139.5, 141.), ("2020-01-08", "C", 141., 142., 141., 141.5)];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (date, c, o, h, l, cl) in days { m += &format!("{date},09:15,{o},{h},{l},{cl},10,1\n"); d += &format!("{date},{c},store,1,09:15,09:15,1,75.0,\n"); }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        let cash: Vec<crate::Row> = days.iter().map(|(date, _, o, h, l, c)| row(date, *o, *h, *l, *c)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let t = reopen_with("djcs_pct_reversal", &x, 0, 5, &|y| Some(crate::books::djcs::pct_reversal(y, 0, y.r.len() - 1, 2., 1.))).unwrap();
+        assert_eq!(t.len(), 2, "{:?}", t.iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>());
+        // short: entry on bar 2 (contract B, shown 129), exit 141.54 adjusted = 129.54 on contract B
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (-1., 2, 4));
+        assert!((t[0].legs[0].px - 129.0).abs() < 1e-9 && (t[0].exit_px - 129.54).abs() < 1e-9, "{} {}", t[0].legs[0].px, t[0].exit_px);
+        // long: entry on bar 4 (contract C, offset 0) at 141.54, marked open at the last close 141.5
+        assert!((t[1].legs[0].px - 141.54).abs() < 1e-9 && (t[1].exit_px - 141.5).abs() < 1e-9, "{} {}", t[1].legs[0].px, t[1].exit_px);
+        assert_eq!(offset(2), 0.0, "no offsets outside a run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// Review L1: a panic inside the card's run must not leave offsets or the ACTIVE flag behind.
+    #[test]
+    fn a_panicking_run_leaves_no_offsets_behind() {
+        let dir = std::env::temp_dir().join(format!("fut1-pan-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let days = [("2020-01-01", 100.), ("2020-01-02", 100.), ("2020-01-03", 130.)];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (i, (date, p)) in days.iter().enumerate() { m += &format!("{date},09:15,{p},{p},{p},{p},10,1\n"); d += &format!("{date},{},store,1,09:15,09:15,1,75.0,\n", if i < 2 { "A" } else { "B" }); }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        let cash: Vec<crate::Row> = days.iter().map(|(date, p)| row(date, *p, *p, *p, *p)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reopen_with("djcs_pct_reversal", &x, 0, 2, &|_| { assert!(offset(0) == 30.0, "offsets visible inside the run"); panic!("card failed") })));
+        assert!(r.is_err());
+        assert_eq!(offset(0), 0.0, "offsets cleared after the unwind");
+        assert!(!ACTIVE.with(|a| a.get()), "ACTIVE cleared after the unwind");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
