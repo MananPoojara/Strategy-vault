@@ -1178,6 +1178,8 @@ mod tests {
         for id in ["apta_roc15", "apta_triple_mom"] { assert!(crate::instrument_policy::check(get(id), COMP_TICKER, false).is_none(), "{id}"); assert!(crate::instrument_policy::check(get(id), NYA_TICKER, false).is_some(), "{id}"); }
         assert!(crate::instrument_policy::check(get("apta_ma200_dji"), COMP_TICKER, false).is_some_and(|i| i.note.contains("Nasdaq Composite")));
         assert!(crate::instrument_policy::check(get("kpss_santa"), DOW_TICKER, false).is_none() && crate::instrument_policy::check(get("apta_roc15"), DOW_TICKER, false).is_some() && crate::instrument_policy::check(get("kpss_ndx_nov_jun"), DOW_TICKER, false).is_some()); // lane K2 (R4 #394)
+        assert!(crate::instrument_policy::check(get("bllstr_vma_1_200_1"), DOW_TICKER, false).is_none() && crate::instrument_policy::check(get("bllstr_fma_1_50_1"), DOW_TICKER, false).is_none(), "Q426d: the bllstr cards are reviewed on $DJI");
+        assert!(crate::instrument_policy::check(get("apta_roc15"), DOW_TICKER, false).is_some_and(|i| i.note.contains("kpss") && i.note.contains("bllstr")), "the refusal names the reviewed card families");
         assert!(crate::instrument_policy::check(get("apta_roc15"), "SPY", false).is_none()); // existing route unchanged
     }
     #[test]
