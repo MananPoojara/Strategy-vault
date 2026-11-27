@@ -98,7 +98,7 @@ fn mk(d: f64, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, kind: &'static 
     Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: si, open, exits: vec![] }
 }
 
-fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) -> Vec<Trade> {
+pub(crate) fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) -> Vec<Trade> {
     let (o, h, l) = (&x.o, &x.h, &x.l);
     let (mut out, mut pos) = (vec![], None::<(f64, usize, f64)>);
     let (mut hh, mut ll) = (h[from], l[from]);
