@@ -63,6 +63,8 @@ fn ymd(date: &str) -> (u32, u32) {
     (date[5..7].parse().unwrap_or(0), date[8..10].parse().unwrap_or(0))
 }
 
+/// The stop set at bar i's close: stop_f of the CLOSE (R4 #423: of the entry contract's raw close on a flagged Norgate futures run, then put on the adjusted scale with bar i's offset; offset 0 elsewhere, so the plain value is unchanged).
+fn stop_level(x: &Ctx, i: usize, dir: f64, stop_f: f64) -> f64 { let off = crate::fut1::offset(i); (x.c[i] - off) * (1.0 - dir * stop_f) + off }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
@@ -88,7 +90,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 t.exit_i = i; t.signal_i = i - 1; t.reason = "0.5% stop".into();
                 out.push(t);
             } else if i < to && in_window(i + 1) {
-                cur = Some((t, x.c[i] * (1.0 - dir * stop_f)));
+                cur = Some((t, stop_level(x, i, dir, stop_f)));
                 continue;
             } else if i < to {
                 t.exit_px = x.c[i]; t.exit_i = i; t.signal_i = i; t.reason = "Close of the last window day".into();
@@ -101,7 +103,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if i < to && in_window(i + 1) {
             let t = Trade { dir, legs: vec![Leg { i, px: x.c[i], w: 1.0 }], exit_i: i, exit_px: x.c[i], reason: String::new(),
                 entry_kind: "close", signal_i: i, open: false, exits: vec![] };
-            cur = Some((t, x.c[i] * (1.0 - dir * stop_f)));
+            cur = Some((t, stop_level(x, i, dir, stop_f)));
         }
     }
     if let Some((mut t, _)) = cur {
