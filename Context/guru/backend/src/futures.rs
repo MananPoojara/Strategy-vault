@@ -945,6 +945,9 @@ const CARDS_Q430: &[(&str, &str, &str)] = &[
     ("btp_triple_day_pullback_adx30", "&SP", "Connors, Best Trading Patterns I & II (PTJ 1998/1999): the triple-day pullback with the ADX 30 filter, one row per market; the S&P row (32 trades, 56%) is the market run here on the Norgate S&P 500 continuous contract (&SP); close entries and a 2-day exit, so no pit-open limit; the window is not printed exactly."),
 ];
 const WINDOW_Q430: &[(&str, &str, &str, &str, &str)] = &[("lwcmc_turtle_20_10", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_channel_2period_sar", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
+/// R4 #423 (Q433): cards whose percent-of-price levels are taken on the entry contract's raw price on a Norgate futures context (fut1::norgate_scope sets the offsets for them only).
+pub const PERCENT_RAW: &[&str] = &[];
+pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) }
 pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) }
 pub const DUAL_Q430: &[&str] = &["lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.

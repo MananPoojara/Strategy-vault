@@ -1105,6 +1105,7 @@ pub fn params(id: &str) -> Vec<ParamDef> {
 
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if let Some(r) = crate::fut1::reopen(id, ctx, from, to, p) { return Some(r); } // R4 #416: India FUT1 re-opening
+    let _norgate_offsets = crate::fut1::norgate_scope(id, ctx); // R4 #423: opt-in raw-price offsets for percent-rule cards on a Norgate futures context (cleared when this run ends)
     let x = ctx;
     let c = &x.c;
     let schema = params(id);

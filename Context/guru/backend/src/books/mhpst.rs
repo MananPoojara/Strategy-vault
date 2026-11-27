@@ -327,7 +327,8 @@ fn simulate_path(x: &Ctx, from: usize, to: usize, logic: &str, dir: f64, at_open
         if cur.is_some() || !signal(x, &dnf, i) { continue; }
         let (k, fill) = if at_open { if i >= to { continue; } (i + 1, x.o[i + 1]) } else { (i, x.c[i]) };
         if !fill.is_finite() { continue; }
-        let (tp, sp) = levels(fill);
+        let off = crate::fut1::offset(k); // R4 #423: 0 unless a flagged Norgate futures run (or FUT1) is active; the level is taken on the entry contract's raw price
+        let (tp, sp) = { let (a, b) = levels(fill - off); (a + off, b + off) };
         let active = if at_open && entry_bar_exits { k } else { k + 1 };
         let t = Trade { dir, legs: vec![Leg { i: k, px: fill, w: 1. }], exit_i: k, exit_px: fill, reason: String::new(),
             entry_kind: if at_open { "open" } else { "close" }, signal_i: i, open: false, exits: vec![] };
