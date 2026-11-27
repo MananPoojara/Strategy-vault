@@ -641,11 +641,11 @@ const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 
 /// The published run period of a card on ticker `t`, if it is limited to the book's window (BOOK_WINDOW) or to a known multiplier (USD_WINDOW).
 pub fn window(id: &str, t: &str) -> Option<(&'static str, &'static str)> {
     let s = of_ticker(t)?.sym;
-    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
+    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q430.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
 }
 /// Why `window` limits the run (for readiness::auto_end's label and the refusal).
 pub fn window_why(id: &str, t: &str) -> &'static str {
-    of_ticker(t).and_then(|m| USD_WINDOW.iter().find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
+    of_ticker(t).and_then(|m| USD_WINDOW.iter().chain(WINDOW_Q430.iter()).find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
 }
 /// readiness::check: the run must lie inside `window` (auto_start / auto_end move it there).
 pub fn window_issue(id: &str, x: &Ctx, from: usize, to: usize) -> Option<String> {
@@ -673,7 +673,7 @@ const WTC: &str = "Market Analytics, William Tell Coffee Trading System (WT Coff
 const SARF: &str = "Alex Saitta, 'Reversal Formations: Predictive Power?', Technical Analysis of Stocks & Commodities V.16:11 (1998) p.513-517 (Figures 4 and 7: continuous T-bond contract 1977-1998, one contract, no costs): run on the Norgate T-bond continuous contract only (R4 #293 (1))";
 /// Every lane's card list (R4 #329): card(), card_markets() and home() read only this, and the refresh builds its futures contexts
 /// from these tuples, so a new lane list is added here once.
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q431).chain(CARDS_Q431B) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -936,6 +936,17 @@ const V5_RAVI: &str = "Tushar Chande, Beyond Technical Analysis (1997) Table 4.4
 const V5_FPS: &str = "Omega Research, STAD Vol 6 (1998) ch.4 p.70-79, First Pullback (after Linda Raschke): the printed TradeStation code (MACD 4/10, signal 16, ATR 10, 1.25 ATR entry stop, 2.0 ATR stop, CTrendLow - 1 point stop) on the book's own British pound test 6/93-11/98; run on the Norgate British pound continuous contract (&6B, US$62,500 per 1.00, '1 point' = one tick 0.0002). The Format-dialog stops the book enabled are not printed and not modelled. DECLARED ADAPTATION (R4 #340, #367 (2)), UNVERIFIED unless the whole printed result passes.";
 const V5_SPI: &str = "Michael Johnson, Sign Post Trading, in Stephen Pierce (ed.), Amazing Trading Plans (2004) PDF p.60-69: the 3-day moving-average changeover on SPI 200 futures, 30 Mar-28 Apr 2004; run on the Norgate ASX SPI 200 continuous contract (&YAP, SPI points, no USD value). The printed +25 / -20 SPI-point target and stop are in the market's own points but the card does not model them (held), so the printed T1..T6 points (+25, +25, -20, +1, -4, +25) cannot be reproduced by the stop-and-reverse reading. DECLARED ADAPTATION (R4 #340, #367 (2)), UNVERIFIED.";
 const V5_PIT_WHY: &str = "from August 1995 Norgate's &SP open is not the pit open (R4 #330) and this card enters at the next open, so only the 1982-04-21..1995-07-31 part of the book's 4/82-7/95 test is published";
+/// Q430 (K3, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) that were not admitted to the futures tickers (stale 'futures not held' blockers; list authors/verify-1127/Q428-extra.tsv). Same method as CARDS_Q428: they keep every admission they already had and ALSO run on their one futures contract; entries and stops that read the open are limited to the pit-open window (WINDOW_Q430).
+const CARDS_Q430: &[(&str, &str, &str)] = &[
+    ("lwcmc_turtle_20_10", "&SP", "Larry Williams, Long-Term Secrets / Commodity Cycles Workshop p.7.4-7.5: the 20-day breakout / 10-day exit (all signals, no stop, no filter) on S&P 500 futures 'since the inception of trading in 1982' (226 trades, 33% winners, net -$142,670; end of window not printed); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); stop fills read the open, so only the pit-open part to 1995-07-31 is published."),
+    ("ss_study_channel_2period_sar", "&SP", "Street Smarts Appendix A.20 (Moore Research Center): the two-bar channel stop-and-reverse study on S&P futures 86H-95U (705 trades, 39%, $79 a contract); run on the Norgate S&P 500 continuous contract (&SP); stop fills read the open, so only the pit-open part to 1995-07-31 is published."),
+    ("stwds_obv30_75", "&SP", "Sullivan, Timmermann and White, Data-Snooping, Technical Trading Rule Performance, and the Bootstrap (1997/1999) Table VI p.13: the on-balance-volume moving-average rule on S&P 500 futures 1984-1996 (43 trades, 22 long / 21 short, 22 of 43 winners, 3.00% per trade, 9.4% a year); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21; its own volume), close-only, so no pit-open limit."),
+    ("btp_triple_day_pullback_adx25", "&SP", "Connors, Best Trading Patterns I & II (PTJ 1998/1999), Test 1: the triple-day pullback with the ADX 25 filter, one row per market of 15 futures 'this decade' (~1990-98); the S&P row (42 trades, 57%) is the market run here on the Norgate S&P 500 continuous contract (&SP); close entries and a 2-day exit, so no pit-open limit; the window is not printed exactly."),
+    ("btp_triple_day_pullback_adx30", "&SP", "Connors, Best Trading Patterns I & II (PTJ 1998/1999): the triple-day pullback with the ADX 30 filter, one row per market; the S&P row (32 trades, 56%) is the market run here on the Norgate S&P 500 continuous contract (&SP); close entries and a 2-day exit, so no pit-open limit; the window is not printed exactly."),
+];
+const WINDOW_Q430: &[(&str, &str, &str, &str, &str)] = &[("lwcmc_turtle_20_10", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_channel_2period_sar", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) }
+pub const DUAL_Q430: &[&str] = &["lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.
 const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("radge_ma220", "&CL", "Radge (Example 50): the 2/20 breakout with the 220-day average run on crude oil futures, Oct 1998-Mar 2000 (51 trades, 49.02%, $6,000); run on the Norgate crude oil continuous contract (&CL), the market the example trades."),
@@ -1072,7 +1083,7 @@ pub fn card_basis(def: &crate::connors::StrategyDef) -> Option<&'static str> { c
 /// Readiness: a futures card runs only on the continuous contract its source names (None = this is that contract, or not a futures card).
 pub fn home(id: &str, t: &str) -> Option<String> {
     card(id)?;
-    if DUAL.contains(&id) && of_ticker(t).is_none() { return None; } // R4 #367 (2): existing non-futures admissions are unchanged
+    if is_dual(id) && of_ticker(t).is_none() { return None; } // R4 #367 (2): existing non-futures admissions are unchanged
     if id == "scsaitta_volma" && matches!(t, "NIFTY 50" | "NIFTYBANK") { return None; } // lane IN2 (R4 #340): the declared India index adaptation (futures volume as the volume proxy)
     let ms: Vec<&Market> = card_markets(id).into_iter().filter_map(|s| MARKETS.iter().find(|m| m.sym == s)).collect();
     let on = of_ticker(t).is_some_and(|m| ms.iter().any(|h| h.sym == m.sym));
