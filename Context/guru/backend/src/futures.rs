@@ -255,6 +255,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("jcurt_jk20_usb", 18, " Its time exits fill at the next open and its stop entries at the open when gapped; 18 of its fills are at the open's price in those months."), // lane PH
     ("ltwr_waverider", 6, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH
     ("lebfut_phoenix", 2, ""), ("lebfut_serendipity", 12, " Its entry stops are set from the day's open (open + 22/32, open - 16/32) and its profit exits fill at the next open."), ("lebfut_sidewinder", 6, ""), // lane I2 (R4 #392); counts = trades with an entry or exit in those months
+    ("lebfut_bigdipper", 5, " Its entry stop is set from the next open (reads the open); 5 of its trades are entered or held in those months (R4 #331, K3 Q439)."), // REV-1128a
     ("lwicw_bond_month_day1", 11, ""), ("lwicw_bond_month_day1_gold", 7, ""), // lane F1D m6 (R4 #331), added at integration int-1114i2
 ];
 /// Lane PF (F1C item 4): the same 1999-12..2000-10 open episode on Norgate &ZN (10-year T-note), measured the ZB-OPEN.md way
