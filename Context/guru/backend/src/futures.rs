@@ -935,6 +935,7 @@ const CARDS_Q430: &[(&str, &str, &str)] = &[
     ("ss_study_channel_2period_sar", "&SP", "Street Smarts Appendix A.20 (Moore Research Center): the two-bar channel stop-and-reverse study on S&P futures 86H-95U (705 trades, 39%, $79 a contract); run on the Norgate S&P 500 continuous contract (&SP); stop fills read the open, so only the pit-open part to 1995-07-31 is published."),
 ];
 const WINDOW_Q430: &[(&str, &str, &str, &str, &str)] = &[("lwcmc_turtle_20_10", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_channel_2period_sar", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) }
 pub const DUAL_Q430: &[&str] = &["lwcmc_turtle_20_10", "ss_study_channel_2period_sar"];
 /// R4 #367 (2): these cards keep every admission they already had (indices, ETFs, stocks, US and India) and ALSO run on their one futures contract; no existing run is refused.
 pub const DUAL: &[&str] = &["fot08_tnote", "ch_bta2_65sma_ravi", "stad6_fps", "mjspt_3dma", "hcta_gold_jan_short", "hcta_gold_aug_long", "hcta_gold_oct_short", "hcta_gold_nov_long", "scblack_gold"];
@@ -1012,7 +1013,7 @@ pub fn card_basis(def: &crate::connors::StrategyDef) -> Option<&'static str> { c
 /// Readiness: a futures card runs only on the continuous contract its source names (None = this is that contract, or not a futures card).
 pub fn home(id: &str, t: &str) -> Option<String> {
     card(id)?;
-    if (DUAL.contains(&id) || DUAL_Q430.contains(&id)) && of_ticker(t).is_none() { return None; } // R4 #367 (2): existing non-futures admissions are unchanged
+    if is_dual(id) && of_ticker(t).is_none() { return None; } // R4 #367 (2): existing non-futures admissions are unchanged
     if id == "scsaitta_volma" && matches!(t, "NIFTY 50" | "NIFTYBANK") { return None; } // lane IN2 (R4 #340): the declared India index adaptation (futures volume as the volume proxy)
     let ms: Vec<&Market> = card_markets(id).into_iter().filter_map(|s| MARKETS.iter().find(|m| m.sym == s)).collect();
     let on = of_ticker(t).is_some_and(|m| ms.iter().any(|h| h.sym == m.sym));
