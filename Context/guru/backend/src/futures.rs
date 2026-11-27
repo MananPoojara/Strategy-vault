@@ -272,6 +272,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("slmma_delphic", 5, " 29 of its &ZC trades are held through 1999-12..2006-12; 5 fills (gapped stop orders) are at an open there."),
     ("jhbct_weekly_close", 0, " 70 of its trades are held through 1999-12..2006-12; none fills at an open there."), ("jhbct_weekly_close4", 1, " 136 of its trades are held through 1999-12..2006-12; 1 fills at an open there."),
     ("andro_andromeda", 30, " Its orders all fill at the next open; 7 of them fall inside The Trading Plan's 1980-2001 window and #168 passes without them."),
     ("scabeldiv_sma", 26, " They are held through those years; 2 of their exits fill at an open there."),
@@ -315,7 +316,8 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("scabeldiv_sma", 73, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
     ("andro_andromeda", 89, " Its orders all fill at the next open; 178 of its fills fall in those years."),
     ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years.")];
-pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there.")];
+pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("jscgf_runday_cc", 0, " 29 of its trades are held through 1999-11..2007-12; none fills at an open there."), ("slmma_delphic", 8, " 43 of its &ZS trades are held through those years; 8 fills (gapped stop orders) are at an open there."),("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there.")];
 /// The card notes with every matching open-episode label appended (&ZB, &ZN, &ZC; unchanged for other cards).
 pub fn zb_open_notes(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
@@ -431,7 +433,7 @@ pub fn invalid_bar(x: &Ctx, i: usize) -> bool {
 /// stays whole for every other card (raw_basis refuses a trade whose unadjusted entry price is not positive).
 /// Lane F1C (R4 #326): six Chande ch.5 systems on crude enter at the 2020-04-20 close (unadjusted -37.63), so on &CL their run
 /// ends 2020-04-17 (ch_bta2_adx30 does not trade there and keeps the whole series).
-const POSITIVE_RAW_ONLY: &[&str] = &["radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
+const POSITIVE_RAW_ONLY: &[&str] = &["jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
     "ch_bta2_adx_rising", "ch_bta2_pullback",
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
@@ -671,7 +673,7 @@ const WTC: &str = "Market Analytics, William Tell Coffee Trading System (WT Coff
 const SARF: &str = "Alex Saitta, 'Reversal Formations: Predictive Power?', Technical Analysis of Stocks & Commodities V.16:11 (1998) p.513-517 (Figures 4 and 7: continuous T-bond contract 1977-1998, one contract, no costs): run on the Norgate T-bond continuous contract only (R4 #293 (1))";
 /// Every lane's card list (R4 #329): card(), card_markets() and home() read only this, and the refresh builds its futures contexts
 /// from these tuples, so a new lane list is added here once.
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q430) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -974,8 +976,17 @@ const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("scpanag_2close", "&ZB", "Panagiotis weekly two-close rule, Figure 10: T-bonds and yen 1980-1994, one contract each, $20,000 account (48% average yearly return; yen fiscal 1982 +777 points); run on the Norgate US T-Bond (&ZB) and Yen (&6J) continuous contracts."),
     ("scpanag_2close", "&6J", "Panagiotis weekly two-close rule, Figure 10: T-bonds and yen 1980-1994, one contract each, $20,000 account (48% average yearly return; yen fiscal 1982 +777 points); run on the Norgate US T-Bond (&ZB) and Yen (&6J) continuous contracts."),
     ("sczon_hotzone", "&FDAX", "Scorpio sample system pp.30-31: DAX futures 8/16/91-9/20/02 (115 trades, +28,045 EUR, profit factor 2.20); run on the Norgate DAX continuous contract (&FDAX, from 1999-01-04 only, so the 1991-98 part of the printed window is not covered).")];
+/// Q429 (K1, 27 Nov 2026, resolving Q428 HELD): same DUAL mechanism as CARDS_Q428.
+const CARDS_Q429: &[(&str, &str, &str)] = &[
+    ("jscgf_runday_bo", "&CL", "Schwager, A Complete Guide to the Futures Market (2nd ed.) Ch.17 pp.270-271, Figures 17.6-17.9: the run-day breakout (N1 5, N2 4) illustrated on WTI crude oil continuous futures 2013-2015; run on the Norgate crude oil continuous contract (&CL); the book prints charts only, no statistics."),
+    ("jscgf_runday_cc", "&ZS", "Schwager, A Complete Guide to the Futures Market (2nd ed.) Ch.17 pp.275-277, Figures 17.10-17.14: the run-day consecutive-count system (N1 5, N2 3) illustrated on soybean continuous futures; run on the Norgate soybean continuous contract (&ZS); the book prints charts only, no statistics."),
+    ("slmma_delphic", "&ZS", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate soybean continuous contract (&ZS); charts only, no statistics."),
+    ("slmma_delphic", "&LE", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate live cattle continuous contract (&LE); charts only, no statistics."),
+    ("slmma_delphic", "&ZC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate corn continuous contract (&ZC); charts only, no statistics."),
+    ("slmma_delphic", "&CC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate cocoa continuous contract (&CC); charts only, no statistics."),
+    ("slmma_delphic", "&KC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate coffee continuous contract (&KC); charts only, no statistics.")];
 /// R4 #367 (2): these cards keep every admission they already had (indices, ETFs, stocks, US and India) and ALSO run on their one futures contract; no existing run is refused.
-pub const DUAL: &[&str] = &["adbld_es_daily", "atm00_bear_claw", "ftm_rg_feedback", "hwdti_ma_sar", "jfeot_stoch", "jhbct_weekly_close", "jhbct_weekly_close4", "jscgf_wrd", "jt_bb_forex", "krftj_pro", "mkits_dax_ma", "mkits_euro_ma", "mrina_xstoch14", "radge_ma220", "scgusper_4_5_8", "sckzlun_delay", "scpanag_2close", "sczon_hotzone", "fot08_tnote", "ch_bta2_65sma_ravi", "stad6_fps", "mjspt_3dma", "hcta_gold_jan_short", "hcta_gold_aug_long", "hcta_gold_oct_short", "hcta_gold_nov_long", "scblack_gold"];
+pub const DUAL: &[&str] = &["jscgf_runday_bo", "jscgf_runday_cc", "slmma_delphic", "adbld_es_daily", "atm00_bear_claw", "ftm_rg_feedback", "hwdti_ma_sar", "jfeot_stoch", "jhbct_weekly_close", "jhbct_weekly_close4", "jscgf_wrd", "jt_bb_forex", "krftj_pro", "mkits_dax_ma", "mkits_euro_ma", "mrina_xstoch14", "radge_ma220", "scgusper_4_5_8", "sckzlun_delay", "scpanag_2close", "sczon_hotzone", "fot08_tnote", "ch_bta2_65sma_ravi", "stad6_fps", "mjspt_3dma", "hcta_gold_jan_short", "hcta_gold_aug_long", "hcta_gold_oct_short", "hcta_gold_nov_long", "scblack_gold"];
 /// The policy source_basis of a DUAL card with the futures-contract adaptation label appended (cached: policy() returns &'static str).
 pub fn dual_basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
