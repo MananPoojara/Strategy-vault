@@ -252,7 +252,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ftm_rg_cot" => vec![p("lb", "LookBack: weekly COT values", 50., 10., 104., 1.), p("lev", "Lev: buy when COTVal is above", 0.80, 0.5, 0.95, 0.05), p("xit", "Exit when COTVal is below", 0.40, 0.1, 0.7, 0.05), p("back", "Close compared with N weekly bars back", 3., 1., 8., 1.)],
         "ftm_rg_intermarket" => vec![p("a", "10-year note average (days)", 4., 2., 20., 1.), p("b", "Silver average (days)", 28., 5., 60., 1.)],
         "ftm_rg_feedback" => vec![p("n", "Channel length (bars)", 20., 5., 60., 1.), p("lb", "Feedback look-back LB (bars)", 20., 10., 100., 5.),
-                                  p("tick", "MinMove added beyond the channel", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5)],
+                                  p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5)],
         "ftm_cvr9" => vec![p("n", "VIX high/low look-back", 10., 5., 20., 1.), p("rng", "Range largest of last N days", 3., 2., 5., 1.), p("hold", "Exit on the close after N days", 3., 1., 10., 1.)],
         "ftm_zg_weak2r" => vec![p("k", "Multiple of the 5-day average range below the open (1.5 = main study)", 2., 0.5, 3., 0.25), p("n", "Range average days", 5., 2., 20., 1.),
                                 p("hold", "Exit at the Nth open after entry", 5., 1., 20., 1.)],

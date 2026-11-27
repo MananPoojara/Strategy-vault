@@ -245,6 +245,8 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, trades affected in 1999-12..2000-10 = open fills, or trades held through a stop/target check or pattern that reads
 /// the open, per ZB-OPEN.md; extra sentence when the card's SIGNAL reads the open).
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
+    ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 4, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
     ("mhs_ua830125_1", 0, ""),
     ("mhs_us800310_1", 3, " This pattern itself reads the open (O(0)-O(2)): 3 of its signals in those months are read from these opens."),
@@ -262,6 +264,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// (median |open - previous close| 0.5-1.5 ticks of 1/32 and 10-48% zero gaps in those months, vs 3-4.5 ticks and 0-10% in 1995-99).
 pub const ZN_OPEN_NOTE: &str = "On Norgate &ZN, from 1999-12 to 2000-10 the open sits at or near the previous close (median gap 0.5-1.5 ticks, 10-48% of days exactly equal), as on &ZB (R4 #331), so open fills in those 11 months are not true opening prices (the whole history is kept).";
 pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ftm_rg_feedback", 0, " 3 of its trades are held through those months; none of its stop fills is at an open there."),
     ("ftm_rg_intermarket", 23, " All 23 lie inside the article's test period (1988-2002); the signals read closes only."),
     // review PF2 b9ca8ce8 M16: Abel's hard stop fills at the open when gapped; 4 of its 99 &ZN trades are held through those months
     ("scabeldiv_sma", 4, " They are held through those months; none of their exits fills at an open there."),
@@ -272,6 +275,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("jhbct_weekly_close", 0, " 70 of its trades are held through 1999-12..2006-12; none fills at an open there."), ("jhbct_weekly_close4", 1, " 136 of its trades are held through 1999-12..2006-12; 1 fills at an open there."),
     ("andro_andromeda", 30, " Its orders all fill at the next open; 7 of them fall inside The Trading Plan's 1980-2001 window and #168 passes without them."),
     ("scabeldiv_sma", 26, " They are held through those years; 2 of their exits fill at an open there."),
     ("ltwr_waverider", 24, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at an open there."), // lane PH
@@ -284,6 +288,7 @@ pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 th
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
     // price = back-adjusted open + the trade's entry roll offset (review 4d49d05d B1; authors/ph/w/open_cards2.out)
     ("wdgig_pct3", 118, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
@@ -631,7 +636,7 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// (MARKETS NaN = unknown): only that period is published on that contract.
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
 const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
-    ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
+    ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 const SCCHVID_WHY: &str = "the article's reference deviations (6 and 4 S&P points, 'a 10-year average' of 1980s weekly data) are used literally on the S&P contract (R4 #293 (4)); they belong to the article's period (to July 1991), and later the smoothing constant 0.15 x s10 / 4 exceeds 1 on more and more weeks, so only that period is published";
 const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 (R4 #323/#324: US$500 per index point 1985-11..1996-07; the start of the later US$1,000 contract is not established), and this card's $4,000 risk limit and $10,000 profit exit need it (R4 #334)";
 /// The published run period of a card on ticker `t`, if it is limited to the book's window (BOOK_WINDOW) or to a known multiplier (USD_WINDOW).
@@ -956,7 +961,7 @@ const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("jfeot_stoch", "&6B", "Table 8.8 p.219: the stochastic system on daily GBP/USD Jan 2002-May 2004 (84 trades, 44%, +0.2672 points); GBP/USD spot is not held, so the card runs on the Norgate British pound futures contract (&6B) as a declared #340 adaptation."),
     ("adbld_es_daily", "&ES", "Builder-BonusStrategies.pdf p.6: the daily system on E-mini S&P futures 3/17/2000-3/15/2010 ($146,763; one contract, $25 a trade); run on the Norgate E-mini S&P 500 continuous contract (&ES), the market the source trades."),
     ("krftj_pro", "&ZB", "FTJ03 p.5: the journal plan on daily T-bond futures 1 Jan-7 Oct 1998 (three contracts, 30 trades, 19 winners, +$26,437.50); run on the Norgate US T-Bond continuous contract (&ZB)."),
-    ("scgusper_4_5_8", "&SP", "V.20:1 PDF p.4: the 4-5-8 system on S&P 500 futures 4/1982-6/2001 (102 trades, 76.5% profitable, profit factor 3.49); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21)."),
+    ("scgusper_4_5_8", "&SP", "V.20:1 PDF p.4: the 4-5-8 system on S&P 500 futures 4/1982-6/2001 (102 trades, 76.5% profitable, profit factor 3.49); run on the Norgate S&P 500 continuous contract (&SP, 1982-04-21..1995-07-31: the card enters at the next open and the &SP open is not the pit open from August 1995, R4 #330)."),
     ("sckzlun_delay", "&ZW", "V.15:6 Figure 1: the delayed lunar rule on wheat futures 1/1990-2/1997 (delay 1: 170 trades, 56%, +$20,600); run on the Norgate wheat continuous contract (&ZW); the NYFE test is not held."),
     ("scpanag_2close", "&ZB", "Panagiotis weekly two-close rule, Figure 10: T-bonds and yen 1980-1994, one contract each, $20,000 account (48% average yearly return; yen fiscal 1982 +777 points); run on the Norgate US T-Bond (&ZB) and Yen (&6J) continuous contracts."),
     ("scpanag_2close", "&6J", "Panagiotis weekly two-close rule, Figure 10: T-bonds and yen 1980-1994, one contract each, $20,000 account (48% average yearly return; yen fiscal 1982 +777 points); run on the Norgate US T-Bond (&ZB) and Yen (&6J) continuous contracts."),
