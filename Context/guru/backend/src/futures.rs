@@ -58,9 +58,6 @@ pub const MARKETS: &[Market] = &[
     Market { sym: "&ZS", name: "Soybeans", tick: 0.25, usd: &[("1977-11-21", 50.)],
         source: "CBOT soybean futures: 5,000 bushels per contract, quoted in US cents per bushel (1.00 cent = US$50; tick 1/4 cent = US$12.50)" },
     // lane P1 (vvbats_spread, Van Vliet BATS ch.46): the E-mini legs of the ES/NQ ratio spread
-    // Q429 (K1, 27 Nov 2026): E-mini Russell 2000 (Norgate &RTY, 2001-10-23..2020-09-11) for the Russell test of Scorpio / Cast; no US$ multiplier is claimed (usd empty: US$ rules fail closed)
-    Market { sym: "&RTY", name: "E-mini Russell 2000", tick: 0.1, usd: &[],
-        source: "CME E-mini Russell 2000 index futures; read in index points, percent returns only (no contract multiplier is stated: the E-mini multiplier changed over the years)" },
     Market { sym: "&ES", name: "E-mini S&P 500", tick: 0.25, usd: &[("1997-09-09", 50.)],
         source: "CME E-mini S&P 500 futures: US$50 x the S&P 500 index since launch (9 Sep 1997); tick 0.25 index point = US$12.50" },
     Market { sym: "&NQ", name: "E-mini Nasdaq-100", tick: 0.25, usd: &[("1999-06-21", 20.)],
@@ -275,6 +272,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("slmma_delphic", 5, " 29 of its &ZC trades are held through 1999-12..2006-12; 5 fills (gapped stop orders) are at an open there."),
     ("jhbct_weekly_close", 0, " 70 of its trades are held through 1999-12..2006-12; none fills at an open there."), ("jhbct_weekly_close4", 1, " 136 of its trades are held through 1999-12..2006-12; 1 fills at an open there."),
     ("andro_andromeda", 30, " Its orders all fill at the next open; 7 of them fall inside The Trading Plan's 1980-2001 window and #168 passes without them."),
     ("scabeldiv_sma", 26, " They are held through those years; 2 of their exits fill at an open there."),
@@ -318,7 +316,8 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("scabeldiv_sma", 73, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
     ("andro_andromeda", 89, " Its orders all fill at the next open; 178 of its fills fall in those years."),
     ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years.")];
-pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there.")];
+pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("jscgf_runday_cc", 0, " 29 of its trades are held through 1999-11..2007-12; none fills at an open there."), ("slmma_delphic", 8, " 43 of its &ZS trades are held through those years; 8 fills (gapped stop orders) are at an open there."),("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there.")];
 /// The card notes with every matching open-episode label appended (&ZB, &ZN, &ZC; unchanged for other cards).
 pub fn zb_open_notes(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
@@ -974,10 +973,9 @@ const CARDS_Q429: &[(&str, &str, &str)] = &[
     ("slmma_delphic", "&LE", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate live cattle continuous contract (&LE); charts only, no statistics."),
     ("slmma_delphic", "&ZC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate corn continuous contract (&ZC); charts only, no statistics."),
     ("slmma_delphic", "&CC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate cocoa continuous contract (&CC); charts only, no statistics."),
-    ("slmma_delphic", "&KC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate coffee continuous contract (&KC); charts only, no statistics."),
-    ("sccast_ivvol", "&RTY", "Cast, Russell 2000 futures test (Figure 4; p.36): implied-volatility and volume-length breakout on Russell 2000 futures 1/10/1996-12/31/2002 (64 trades, 46.88%, +$199,750, profit factor 1.98); run on the Norgate E-mini Russell 2000 continuous contract (&RTY), which starts 2001-10-23, so only the last 14 months of the printed window are covered; VIX as Data2.")];
+    ("slmma_delphic", "&KC", "Scot Lowry, The Magic of Moving Averages (c.1998) Ch.3 (PDF 14-17): the Delphic Phenomenon on US commodity futures (the book's 1997 charts: soybeans, live cattle, corn, cocoa, coffee); run on the Norgate coffee continuous contract (&KC); charts only, no statistics.")];
 /// R4 #367 (2): these cards keep every admission they already had (indices, ETFs, stocks, US and India) and ALSO run on their one futures contract; no existing run is refused.
-pub const DUAL: &[&str] = &["jscgf_runday_bo", "jscgf_runday_cc", "slmma_delphic", "sccast_ivvol", "adbld_es_daily", "atm00_bear_claw", "ftm_rg_feedback", "hwdti_ma_sar", "jfeot_stoch", "jhbct_weekly_close", "jhbct_weekly_close4", "jscgf_wrd", "jt_bb_forex", "krftj_pro", "mkits_dax_ma", "mkits_euro_ma", "mrina_xstoch14", "radge_ma220", "scgusper_4_5_8", "sckzlun_delay", "scpanag_2close", "sczon_hotzone", "fot08_tnote", "ch_bta2_65sma_ravi", "stad6_fps", "mjspt_3dma", "hcta_gold_jan_short", "hcta_gold_aug_long", "hcta_gold_oct_short", "hcta_gold_nov_long", "scblack_gold"];
+pub const DUAL: &[&str] = &["jscgf_runday_bo", "jscgf_runday_cc", "slmma_delphic", "adbld_es_daily", "atm00_bear_claw", "ftm_rg_feedback", "hwdti_ma_sar", "jfeot_stoch", "jhbct_weekly_close", "jhbct_weekly_close4", "jscgf_wrd", "jt_bb_forex", "krftj_pro", "mkits_dax_ma", "mkits_euro_ma", "mrina_xstoch14", "radge_ma220", "scgusper_4_5_8", "sckzlun_delay", "scpanag_2close", "sczon_hotzone", "fot08_tnote", "ch_bta2_65sma_ravi", "stad6_fps", "mjspt_3dma", "hcta_gold_jan_short", "hcta_gold_aug_long", "hcta_gold_oct_short", "hcta_gold_nov_long", "scblack_gold"];
 /// The policy source_basis of a DUAL card with the futures-contract adaptation label appended (cached: policy() returns &'static str).
 pub fn dual_basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
