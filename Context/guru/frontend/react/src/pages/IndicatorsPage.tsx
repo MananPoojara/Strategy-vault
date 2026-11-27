@@ -31,7 +31,7 @@ import { DateFilterPanel } from "../features/lab/DateFilterPanel";
 import { withBlackouts, withCurrentDateSet } from "../features/lab/date-sets";
 import { loadRegimeSets, regimeSets, type RegimeSet } from "../features/lab/master5dp";
 import { ShortWindowsPanel } from "../features/lab/ShortWindowsPanel";
-import { RunResults, RunTables, tradeTable } from "../features/lab/RunResults";
+import { RunResults, RunTables, tradeTable, YoyMonthly } from "../features/lab/RunResults";
 import { NoTradesHelp } from "../features/lab/NoTrades";
 import { DEFAULT_FROM, firstRule } from "../features/lab/defaults";
 import { ChartMatch, pickName, ruleIndicators, type ChartPick } from "../features/lab/PlainRules";
@@ -442,7 +442,10 @@ function IndicatorsLab() {
               <h2 className="box-h">Results{result.kind === "lab_simulation" && result.tf ? <span className="cap" data-lab-run-tf> · {TF_BARS[result.tf] ?? `${result.tf}`} bars</span> : null}</h2>
               {(() => {
                 const tabs: [string, ReactNode][] = result.kind === "lab_portfolio_simulation"
-                  ? [["Portfolio results", <PortfolioResults result={result} />]]
+                  ? [["1 · Tradesheet", <PortfolioResults result={result} part="trades" explain={ranSpec && ranOwn && cat ? { spec: ranSpec, own: ranOwn, catalogue: cat, tf: state.tf, fees: settings.fees, slippage: settings.slippage } : undefined} />],
+                    ["2 · Stats & equity", <PortfolioResults result={result} part="stats" />],
+                    ["3 · YOY-Monthly", <section className="box lab-result-tables"><YoyMonthly dates={result.dates} equity={result.equity} name="Portfolio" empty /></section>],
+                    ...(result.log?.length ? [["4 · Detailed log", <PortfolioResults result={result} part="log" />] as [string, ReactNode]] : [])]
                   : [
                     // trades first (the default tab), then tiles, equity and underwater, and the AmiBroker statistics
                     ["1 · Tradesheet", <RunTables result={result} part="trades" explain={ranSpec && ranOwn && cat ? { spec: ranSpec, own: ranOwn, catalogue: cat, tf: state.tf, fees: settings.fees, slippage: settings.slippage } : undefined} />],

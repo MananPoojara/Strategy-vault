@@ -263,35 +263,22 @@ export function monthPivot(years: string[], months: Record<string, number | null
     cols: MONTHS.map((_, i) => add(years.map((y) => cell(y, i)))), all: add(years.flatMap((y) => MONTHS.map((_, i) => cell(y, i)))) };
 }
 
-/** AmiBroker Profit Table and the tradesheet (result list): a full-width row under the rules/backtest pair. */
-/** `part` shows only the Profit Table ("monthly") or only the Tradesheet and ledger ("trades"); both when absent. */
-export function RunTables({ result, part, explain }: { result: RunResult; part?: "monthly" | "trades";
-  /** The test behind the result: exit reasons name the rule that closed each trade; the Excel download adds a Rules sheet. */
-  explain?: RunContext }) {
-  const { instrument, trades } = result;
-  const [order, setOrder] = useState<"oldest" | "newest">("oldest");
-  const [page, setPage] = useState(0);
-  const [tsSlot, setTsSlot] = useState<HTMLSpanElement | null>(null); // Download TS renders here, beside the order toggle
-  useEffect(() => setPage(0), [result]); // a new backtest starts on its first page
+/** The YOY-Monthly Profit Table and its charts from an equity curve (single-instrument and portfolio results). `empty` says so when there is none. */
+export function YoyMonthly({ dates, equity, name, empty }: { dates: string[]; equity: number[]; name: string; empty?: boolean }) {
   const report = window.VaultReport;
-  const monthly = report && result.equity.length ? report.monthly({ dates: result.dates, equity: result.equity.map((v) => v / result.equity[0]) }) : null;
+  const monthly = report && equity.length ? report.monthly({ dates: dates, equity: equity.map((v) => v / equity[0]) }) : null;
   const pivot = monthly ? monthPivot(monthly.years, monthly.months) : { rows: {}, cols: [], all: undefined };
   // the Avg row's Total: the average of the yearly Totals (sums, like the column above it)
   const totals = monthly ? monthly.years.map((y) => pivot.rows[y]).filter((v): v is number => typeof v === "number") : [];
   const avgTotal = totals.length ? totals.reduce((a, b) => a + b, 0) / totals.length : null;
   const monthCap = monthly ? capOf(Object.values(monthly.months)) : 1, totalCap = capOf(totals);
-  const table = tradeTable(result, explain ? reasonLabeler(explain) : undefined), pages = Math.max(1, Math.ceil(table.rows.length / PAGE)), at = Math.min(page, pages - 1);
-  const shown = (order === "oldest" ? table.rows.map((_, k) => k) : table.rows.map((_, k) => table.rows.length - 1 - k)).slice(at * PAGE, (at + 1) * PAGE);
-
-
+  if (!monthly) return empty ? <p className="empty">No monthly returns for this run.</p> : null;
   return (
-    <section className="box lab-result-tables" data-lab-result-tables>
-      {part !== "trades" && monthly && (
         <div className="lab-yoy-wrap" data-lab-yoy-wrap>
         <div className="tblwrap lab-monthly" data-lab-yoy>
           <table className="tbl">
             <caption>YOY-Monthly <button type="button" className="dbtn sm" data-lab-yoy-download onClick={() => saveBytes(xlsx([{ name: "YOY-Monthly", rows: yoyRows(monthly, pivot) }]),
-              `${instrument?.ticker ?? "backtest"} YOY-Monthly.xlsx`, XLSX_TYPE)}>Download Excel</button></caption>
+              `${name} YOY-Monthly.xlsx`, XLSX_TYPE)}>Download Excel</button></caption>
             <thead><tr><th>Year</th>{MONTHS.map((m) => <th className="n" key={m}>{m}</th>)}<th className="n" title="Sum of the year's monthly returns">Total</th></tr></thead>
             <tbody>
               {monthly.years.map((y) => (
@@ -319,8 +306,26 @@ export function RunTables({ result, part, explain }: { result: RunResult; part?:
           {!!monthly.averages?.length && <ReturnBars title="Average by month" items={MONTHS.map((m, i) => ({ label: m, tick: m.slice(0, 1), v: monthly.averages[i] }))} />}
         </div>
         </div>
-      )}
+        );
+}
 
+/** AmiBroker Profit Table and the tradesheet (result list): a full-width row under the rules/backtest pair. */
+/** `part` shows only the Profit Table ("monthly") or only the Tradesheet and ledger ("trades"); both when absent. */
+export function RunTables({ result, part, explain }: { result: RunResult; part?: "monthly" | "trades";
+  /** The test behind the result: exit reasons name the rule that closed each trade; the Excel download adds a Rules sheet. */
+  explain?: RunContext }) {
+  const { instrument, trades } = result;
+  const [order, setOrder] = useState<"oldest" | "newest">("oldest");
+  const [page, setPage] = useState(0);
+  const [tsSlot, setTsSlot] = useState<HTMLSpanElement | null>(null); // Download TS renders here, beside the order toggle
+  useEffect(() => setPage(0), [result]); // a new backtest starts on its first page
+  const table = tradeTable(result, explain ? reasonLabeler(explain) : undefined), pages = Math.max(1, Math.ceil(table.rows.length / PAGE)), at = Math.min(page, pages - 1);
+  const shown = (order === "oldest" ? table.rows.map((_, k) => k) : table.rows.map((_, k) => table.rows.length - 1 - k)).slice(at * PAGE, (at + 1) * PAGE);
+
+
+  return (
+    <section className="box lab-result-tables" data-lab-result-tables>
+      {part !== "trades" && <YoyMonthly dates={result.dates} equity={result.equity} name={instrument?.ticker ?? "backtest"} empty={part === "monthly"} />}
       {part !== "monthly" && <>
       <section className="lab-trades">
         <div className="lab-row">
@@ -353,7 +358,6 @@ export function RunTables({ result, part, explain }: { result: RunResult; part?:
         <tbody>{result.ledger.map((r, i) => <tr key={i}><td>{r.entry}</td><td className="n">{int(r.qty)}</td><td className="n">{num(r.notional)}</td><td className="n">{num(r.costs)}</td><td className={sign(r.pnl)}>{num(r.pnl)}</td></tr>)}</tbody>
       </table></div>}
       </>}
-      {part === "monthly" && !monthly && <p className="empty">No monthly returns for this run.</p>}
     </section>
   );
 }
