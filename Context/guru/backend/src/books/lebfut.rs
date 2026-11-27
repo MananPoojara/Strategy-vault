@@ -336,8 +336,11 @@ fn sim(x: &Ctx, from: usize, to: usize, mm: Option<f64>, tick: f64, mut code: im
             let mut px = if od.ty == Ty::StopOpen { oo + od.px } else { od.px };
             let rising = matches!(od.k, K::Buy | K::Xs);
             if tick > 0. {
-                px = if rising { (px / tick - 1e-6).ceil() * tick } else { (px / tick + 1e-6).floor() * tick };
-                px = (px * 1e6).round() / 1e6;
+                // Q439 (R4 #423): the tick grid belongs to the contract's own (raw) price, so a flagged Norgate run rounds the order price on the raw scale and puts it back with the bar's offset (offset 0 elsewhere: unchanged)
+                let off = crate::fut1::offset(i);
+                let q = px - off;
+                let q = if rising { (q / tick - 1e-6).ceil() * tick } else { (q / tick + 1e-6).floor() * tick };
+                px = (q * 1e6).round() / 1e6 + off;
             }
             if let Some((t, f)) = touch(oo, hh, ll, cc, px, rising, 0.) { ev.push((t, s, f, od.k, od.name, 0)); }
         }
@@ -413,7 +416,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.r.len() {
         return None;
     }
-    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
+    // Q439: Big Dipper on the Norgate T-bond contract (&ZB): the manual's own units. The $2,000 money stop = 2.0 bond points ($1,000 per point, CBOT 30-year T-bond since 1977, Norgate &ZB usd table) and the 8/10/30/5 ticks are 1/32 (the contract tick); on every other context the defaults are unchanged.
+    let bond = id == "lebfut_bigdipper" && crate::futures::ctx_market(x).map(|m| m.sym) == Some("&ZB");
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| if bond && k == "mm" { 2. } else if bond && k == "tick" { 0.03125 } else { schema.iter().find(|d| d.key == k).unwrap().def });
     let u = |k: &str| g(k).round().max(1.) as usize;
     // Strategic's (franc) / First Sword's (yen) money stop and tick are in the manual's points (1 point = 0.01 of the book's price = $1,250; Norgate's quote is 100x smaller, scaling rests on the manual's $1,250 per point and 0.01 tick, not on the vendor file's prices); the Norgate &6S quote is 100x smaller (I2, R4 #392)
     let qs = if matches!((id, crate::futures::ctx_market(x).map(|m| m.sym)), ("lebfut_strategic", Some("&6S")) | ("lebfut_firstsword", Some("&6J"))) { 0.01 } else { 1. };
