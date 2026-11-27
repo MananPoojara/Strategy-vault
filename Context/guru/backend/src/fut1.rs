@@ -38,10 +38,29 @@ thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell
 /// contract's own price (adjusted price - the offset of the bar that fixed the reference), never on the back-adjusted price.
 pub fn offset(i: usize) -> f64 { if !ACTIVE.with(|a| a.get()) { return 0.0; } OFFSETS.with(|o| o.borrow().get(i).copied().unwrap_or(0.0)) } // review L1: 0 unless a FUT1 run is active
 /// Clears the per-run thread state when the run ends, also on a panic/unwind (review L1).
-struct RunGuard;
+pub struct RunGuard;
 impl Drop for RunGuard { fn drop(&mut self) { ACTIVE.with(|a| a.set(false)); OFFSETS.with(|o| o.borrow_mut().clear()); } }
 #[cfg(test)]
 pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty())); OFFSETS.with(|o| *o.borrow_mut() = v); }
+/// R4 #423 (Q433, K3): opt-in per-bar raw-price offsets for a NORGATE futures context. For a card in futures::PERCENT_RAW run on a Norgate continuous contract,
+/// offset(i) = back-adjusted close - unadjusted close of bar i (adjusted = raw + offset, the same convention and the same ACTIVE / drop-clear guards as the FUT1
+/// run above), so a card's percent level can be taken on the entry contract's raw price. None (nothing set, offset() stays 0) for every other card, context
+/// or nested run, which keeps every existing futures result bit-identical.
+pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
+    if ACTIVE.with(|a| a.get()) || !crate::futures::percent_raw(id) { return None; }
+    let raw = crate::futures::raw_close(x)?;
+    // LOW (REV-1127i): a bar without a finite unadjusted close is an explicit refusal for a flagged card, never a silent zero offset
+    if let Some(i) = (0..x.c.len()).find(|&i| !raw.get(i).is_some_and(|v| v.is_finite())) {
+        REFUSAL.with(|f| *f.borrow_mut() = Some(format!("needs_data: no unadjusted futures close on {} (a percent level of {id} needs the entry contract's raw price)", x.r.get(i).map_or("?", |r| r.date.as_str()))));
+        return None;
+    }
+    let off: Vec<f64> = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect();
+    OFFSETS.with(|o| *o.borrow_mut() = off);
+    ACTIVE.with(|a| a.set(true));
+    Some(RunGuard)
+}
+#[cfg(test)]
+pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";
@@ -185,6 +204,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn norgate_scope_refuses_a_missing_raw_price() {
+        let mk = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").unwrap();
+        let t = crate::futures::ticker(mk);
+        let r: Vec<crate::Row> = (0..3).map(|i| crate::Row { ticker: t.clone(), date: format!("2004-01-{:02}", 1 + i), open: 110., high: 111., low: 109., close: 110., volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), vec![100., f64::NAN, 102.]);
+        let _ = take_refusal();
+        assert!(norgate_scope("mhp_ftse_3_20040712", &x).is_none(), "no scope");
+        let why = take_refusal().expect("explicit refusal");
+        assert!(why.contains("2004-01-02") && why.starts_with("needs_data"), "{why}");
+        assert_eq!(offset(1), 0.0);
+    }
     /// Review M1 (R4 #421): a percent stop through reopen_with with a NON-constant offset vector [42, 42, 12, 12, 0, 0] (two rolls). The short is opened on bar 2
     /// (reset bar, offset 12) and the buy stop is hit on bar 4 (offset 0), after a roll: raw lowest low on the entry contract 127 -> level 127 x 1.02 = 129.54 on that
     /// contract = 141.54 on the adjusted series. Taking the percent at the hit bar's offset (140.76) or at bar 0's offset (139.94) gives different prices.

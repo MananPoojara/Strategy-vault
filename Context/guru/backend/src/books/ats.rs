@@ -661,7 +661,7 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
         }
         match ord.kind {
             Kind::Close => {
-                let stop = if r.stop_pct > 0.0 { c[i] * (1.0 - ord.dir * r.stop_pct / 100.0) } else { ord.stop };
+                let stop = if r.stop_pct > 0.0 { let off = crate::fut1::offset(i); (c[i] - off) * (1.0 - ord.dir * r.stop_pct / 100.0) + off } else { ord.stop }; // R4 #423: percent of the entry contract's raw close on a flagged Norgate futures run (offset 0 elsewhere)
                 pos = Some(Pos::new(ord.dir, i, c[i], stop, true, "close"));
                 pend = None;
             }
