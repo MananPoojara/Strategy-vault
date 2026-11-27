@@ -49,7 +49,12 @@ pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty()))
 pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
     if ACTIVE.with(|a| a.get()) || !crate::futures::percent_raw(id) { return None; }
     let raw = crate::futures::raw_close(x)?;
-    let off: Vec<f64> = (0..x.c.len().min(raw.len())).map(|i| if raw[i].is_finite() { x.c[i] - raw[i] } else { 0.0 }).collect();
+    // LOW (REV-1127i): a bar without a finite unadjusted close is an explicit refusal for a flagged card, never a silent zero offset
+    if let Some(i) = (0..x.c.len()).find(|&i| !raw.get(i).is_some_and(|v| v.is_finite())) {
+        REFUSAL.with(|f| *f.borrow_mut() = Some(format!("needs_data: no unadjusted futures close on {} (a percent level of {id} needs the entry contract's raw price)", x.r.get(i).map_or("?", |r| r.date.as_str()))));
+        return None;
+    }
+    let off: Vec<f64> = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect();
     OFFSETS.with(|o| *o.borrow_mut() = off);
     ACTIVE.with(|a| a.set(true));
     Some(RunGuard)
@@ -199,6 +204,19 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn norgate_scope_refuses_a_missing_raw_price() {
+        let mk = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").unwrap();
+        let t = crate::futures::ticker(mk);
+        let r: Vec<crate::Row> = (0..3).map(|i| crate::Row { ticker: t.clone(), date: format!("2004-01-{:02}", 1 + i), open: 110., high: 111., low: 109., close: 110., volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), vec![100., f64::NAN, 102.]);
+        let _ = take_refusal();
+        assert!(norgate_scope("mhp_ftse_3_20040712", &x).is_none(), "no scope");
+        let why = take_refusal().expect("explicit refusal");
+        assert!(why.contains("2004-01-02") && why.starts_with("needs_data"), "{why}");
+        assert_eq!(offset(1), 0.0);
+    }
     /// Review M1 (R4 #421): a percent stop through reopen_with with a NON-constant offset vector [42, 42, 12, 12, 0, 0] (two rolls). The short is opened on bar 2
     /// (reset bar, offset 12) and the buy stop is hit on bar 4 (offset 0), after a roll: raw lowest low on the entry contract 127 -> level 127 x 1.02 = 129.54 on that
     /// contract = 141.54 on the adjusted series. Taking the percent at the hit bar's offset (140.76) or at bar 0's offset (139.94) gives different prices.
