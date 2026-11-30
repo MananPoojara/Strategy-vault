@@ -301,6 +301,10 @@ pub struct Ctx<'a> {
     pub bench_down: Vec<f64>,
     /// The benchmark's own 100-day historical volatility (same `hv` formula as `hv100`), aligned by date; NaN where it has no bar (lane K1, TMCAP rule B).
     pub bench_hv100: Vec<f64>,
+    /// The benchmark's close aligned by date (NaN where it has no bar) and its own 63-day simple moving average aligned the same way
+    /// (computed on the benchmark's own bars, so gaps in this ticker do not change it); used by the beta-trend card (atm01_beta, Q479).
+    pub bench_c: Vec<f64>,
+    pub bench_ma63: Vec<f64>,
     /// Trusted market of a server-qualified native stock (set only by the server from catalogue evidence; None for
     /// index/ETF series). Used for the instrument's real tick in stock runs: NSE 0.05 INR, US 0.01 USD.
     pub native_market: Option<crate::baskets::Market>,
@@ -406,6 +410,15 @@ impl<'a> Ctx<'a> {
             bench_hv100: {
                 let bc: Vec<f64> = bench.iter().map(|b| b.close).collect();
                 let at: std::collections::HashMap<&str, f64> = bench.iter().zip(hv(&bc, 100)).map(|(b, d)| (b.date.as_str(), d)).collect();
+                r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
+            },
+            bench_c: {
+                let at: std::collections::HashMap<&str, f64> = bench.iter().map(|b| (b.date.as_str(), b.close)).collect();
+                r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
+            },
+            bench_ma63: {
+                let bc: Vec<f64> = bench.iter().map(|b| b.close).collect();
+                let at: std::collections::HashMap<&str, f64> = bench.iter().zip(sma(&bc, 63)).map(|(b, d)| (b.date.as_str(), d)).collect();
                 r.iter().map(|x| at.get(x.date.as_str()).copied().unwrap_or(f64::NAN)).collect()
             },
             has_volume: r.iter().any(|x| x.volume.map_or(false, |v| v > 0.0)),
