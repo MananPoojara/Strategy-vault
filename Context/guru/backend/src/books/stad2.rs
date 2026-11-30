@@ -1843,7 +1843,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "stad8_ryanshope" => {
             let (l1, l2) = (u("len1"), u("len2")); let av = sma(c, l1);
-            run_ts(x, from, to, l1 + l2 + 1, cfg(), |i, st, _now, nx| {
+            run_ts(x, from, to, l1 + l2 + 1, Cfg { ep6, ..cfg() }, |i, st, _now, nx| {
                 if av[i] > av[i - l2] && c[i] < c[i - l2] && c[i] > c[i - l1 - l2] { nx.push(o(A::Buy, P::Mkt, "Ryan's Hope Buy")); }
                 if av[i] < av[i - l2] && c[i] > c[i - l2] && c[i] < c[i - l1 - l2] { nx.push(o(A::Sell, P::Mkt, "Ryan's Hope Sell")); }
                 atr_exits(x, i, st, &ax, atrv[i], &mut ast, nx);
@@ -1851,7 +1851,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "stad8_stampede" => {
             let (ch, me) = (u("chan"), g("maxent"));
-            let mut cf = cfg(); cf.max_ent = usize::MAX;
+            let mut cf = Cfg { ep6, ..cfg() }; cf.max_ent = usize::MAX;
             let (mut counter, mut ccp, mut mpp) = (1.0, 0.0, 0i8);
             run_ts(x, from, to, ch.max(u("atrlen")), cf, |i, st, _now, nx| {
                 let (cc, mp) = (st.units, st.pos);
@@ -1868,7 +1868,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let dma = shift(&sma(c, al), dp);
             let xa = bv(n, |k| xover(c, &dma, k)); let xb = bv(n, |k| xunder(c, &dma, k));
             let (mut bs, mut ss, mut bp, mut sp, mut bc, mut sc) = (false, false, 0.0, 0.0, 0.0, 0.0);
-            run_ts(x, from, to, 50 + al + dp, cfg(), |i, st, _now, nx| {
+            run_ts(x, from, to, 50 + al + dp, Cfg { ep6, ..cfg() }, |i, st, _now, nx| {
                 if xa[i] && mro(&xb, i, q2, 1) != -1 && mro(&xa, i, 50, 2) - mro(&xb, i, q2, 1) <= q1 { bs = true; bp = h[i]; bc = 0.0; }
                 if xb[i] && mro(&xa, i, q2, 1) != -1 && mro(&xb, i, 50, 2) - mro(&xa, i, q2, 1) <= q1 { ss = true; sp = l[i]; sc = 0.0; }
                 if bs && bc <= es { if st.pos == 1 { bs = false; } else { bc += 1.0; nx.push(o(A::Buy, P::Stop(bp + pt), "DYF Buy")); } } else { bs = false; }
@@ -1907,7 +1907,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let v = vol(x); let al = u("avglen");
             let (mut wobv, mut wh, mut smh) = (0.0, vec![0.0; n], vec![0.0; n]);
             let (mut bs, mut ss, mut lep, mut sep) = (false, false, 0.0, 0.0);
-            run_ts(x, from, to, al.max(u("atrlen")), cfg(), |i, st, now, nx| {
+            run_ts(x, from, to, al.max(u("atrlen")), Cfg { ep6, ..cfg() }, |i, st, now, nx| {
                 if rg[i] != 0.0 { wobv += (c[i] - o_[i]) / rg[i] * v[i]; }
                 wh[i] = wobv; smh[i] = avg_at(&wh, al, i);
                 if wh[i] > smh[i] && wh[i - 1] <= smh[i - 1] { bs = true; lep = h[i]; ss = false; now.push(o(A::Xs, P::Mkt, "WOBV cross")); }
