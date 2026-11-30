@@ -643,11 +643,11 @@ const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 
 /// The published run period of a card on ticker `t`, if it is limited to the book's window (BOOK_WINDOW) or to a known multiplier (USD_WINDOW).
 pub fn window(id: &str, t: &str) -> Option<(&'static str, &'static str)> {
     let s = of_ticker(t)?.sym;
-    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q430.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
+    BOOK_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3)).chain(USD_WINDOW.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q430.iter().map(|w| (w.0, w.1, w.2, w.3))).chain(WINDOW_Q455.iter().map(|w| (w.0, w.1, w.2, w.3))).find(|w| w.0 == id && w.1 == s).map(|w| (w.2, w.3))
 }
 /// Why `window` limits the run (for readiness::auto_end's label and the refusal).
 pub fn window_why(id: &str, t: &str) -> &'static str {
-    of_ticker(t).and_then(|m| USD_WINDOW.iter().chain(WINDOW_Q430.iter()).find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
+    of_ticker(t).and_then(|m| USD_WINDOW.iter().chain(WINDOW_Q430.iter()).chain(WINDOW_Q455.iter()).find(|w| w.0 == id && w.1 == m.sym)).map_or("the book's test window on this contract, R4 #314 (3)", |w| w.4)
 }
 /// readiness::check: the run must lie inside `window` (auto_start / auto_end move it there).
 pub fn window_issue(id: &str, x: &Ctx, from: usize, to: usize) -> Option<String> {
@@ -675,7 +675,7 @@ const WTC: &str = "Market Analytics, William Tell Coffee Trading System (WT Coff
 const SARF: &str = "Alex Saitta, 'Reversal Formations: Predictive Power?', Technical Analysis of Stocks & Commodities V.16:11 (1998) p.513-517 (Figures 4 and 7: continuous T-bond contract 1977-1998, one contract, no costs): run on the Norgate T-bond continuous contract only (R4 #293 (1))";
 /// Every lane's card list (R4 #329): card(), card_markets() and home() read only this, and the refresh builds its futures contexts
 /// from these tuples, so a new lane list is added here once.
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -950,8 +950,14 @@ const WINDOW_Q430: &[(&str, &str, &str, &str, &str)] = &[("hfm_chadtp", "&SP", "
 /// R4 #423 (Q433): cards whose percent-of-price levels are taken on the entry contract's raw price on a Norgate futures context (fut1::norgate_scope sets the offsets for them only).
 pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "ats_trin_thrust", "ats_padi", "ts247_long", "ts247_short", "ts247_oct_apr", "mhp_ftse_3_20040712", "mhp_ftse_10_20040730", "mhp_ftse_5_20040922", "mhp_ftse_5_20041019", "mhp_ftse_12_20040917", "mhp_ftse_3_20041007", "mhp_ftse_12_20040930", "mhp_ftse_12_20040728"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) }
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
+/// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
+/// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
+const CARDS_Q455: &[(&str, &str, &str)] = &[
+    ("agtsic_expiry", "&SP", "Ruggiero Ch.4 p.41: the options-expiry disturbance trade on S&P 500 futures 4/1982-4/1997 (66 trades, net $122,530); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21), closes only, so no pit-open limit; the existing index/ETF/stock admissions are unchanged (R4 #430).")];
+pub const DUAL_Q455: &[&str] = &["agtsic_expiry"];
+const WINDOW_Q455: &[(&str, &str, &str, &str, &str)] = &[];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.
 const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("radge_ma220", "&CL", "Radge (Example 50): the 2/20 breakout with the 220-day average run on crude oil futures, Oct 1998-Mar 2000 (51 trades, 49.02%, $6,000); run on the Norgate crude oil continuous contract (&CL), the market the example trades."),
