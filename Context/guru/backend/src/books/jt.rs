@@ -242,7 +242,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "jt_luxor_daily" => {
             let (fast, slow) = (sma(&x.c, u("fast")), sma(&x.c, u("slow")));
-            let pt = g("point");
+            // Q461 (K3): on a Norgate futures context one point = the contract's minimum move (the book's 1/PriceScale); other contexts keep the 0.01 input
+            let pt = crate::futures::ctx_market(x).map_or(g("point"), |m| m.tick);
             let (sp, lp) = (g("stop_pts") * pt, g("limit_pts") * pt);
             // TradeStation variables keep their value bar to bar: levels set on the crossover bar
             let mut lv = vec![(0f64, 0f64, 0f64, 0f64); n]; // (BuyStop, BuyLimit, SellStop, SellLimit)
