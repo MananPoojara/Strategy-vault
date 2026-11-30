@@ -53,3 +53,14 @@ it("reads exit reasons in words and gives Excel rows oldest first with numbers a
  expect(rows[0].at(-1)).toBe("Exit reason");expect(rows[1][0]).toBe(t.ticker);expect(rows[2][0]).toBe("LATER");
  expect(rows[1][4]).toBe(101.5);expect(rows[1][10]).toBe(1.23);expect(rows[1].at(-1)).toBe("Data ended (closed at the last close)");
 });
+it("shows the single run's AmiBroker report on Stats & equity when the engine sends one, with the portfolio's capital and reference",async()=>{
+ window.VaultRuntime={renderAreaChart:vi.fn()} as never;
+ const g={count:1,pct:.5,total:.1,avg:.1,avg_bars:11,largest:.1,bars_in_largest:11,max_consecutive:1};
+ const side={trades:2,avg:.02,avg_bars:11,profit_factor:2,payoff:1.5,winners:g,losers:{...g,total:-.05,avg:-.05,largest:-.05}};
+ const report={all:side,long:side,short:{...side,trades:0},system:{net_profit:-.01,max_sys_dd:-.2},buy_hold:{net_profit:.3},notes:["portfolio note"]};
+ const host=await mount(<PortfolioResults result={{...result,report} as PortfolioRunResult} part="stats"/>);
+ const rep=host.querySelector("[data-lab-report]")!;expect(rep).not.toBeNull();
+ expect(rep.textContent).toContain("Initial capital");expect(rep.textContent).toContain("1,000.00");expect(rep.textContent).toContain("990.00");
+ expect(rep.textContent).toContain("Buy&Hold (NIFTY 50)");
+ await unmount();const none=await mount(<PortfolioResults result={result} part="stats"/>);expect(none.querySelector("[data-lab-report]")).toBeNull();
+});

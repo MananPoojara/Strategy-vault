@@ -6,6 +6,7 @@ import {drawdown,kpiItems} from "./RunResults";
 import {num,pct,int} from "./format";
 import {MetricTiles,Segmented,ServerLabel} from "./ui";
 import {PortfolioLog} from "./PortfolioLog";
+import {ReportPanel} from "./Report";
 import type {PortfolioRunResult} from "./types";
 import {friendlyReason} from "./spec-model";
 import {reasonLabeler,type RunContext} from "./trade-explain";
@@ -47,6 +48,8 @@ export function PortfolioResults({result:r,part,explain}:{result:PortfolioRunRes
   <MetricTiles items={[{label:`Final equity · ${r.money.currency}`,value:int(Math.round(r.money.final_equity))},...kpiItems(r.stats).filter(m=>KPI.includes(m.label))]}/>
   <div className="lab-result-charts"><figure className="lab-result-chart"><figcaption className="lab-chart-h"><h3>Portfolio equity growth</h3></figcaption><p className="cap">Strategy and {r.reference.ticker} buy &amp; hold · logarithmic scale · capital baseline 1×</p><div className="lwc" ref={eq} aria-label="Portfolio equity chart"/></figure><figure className="lab-result-chart"><figcaption className="lab-chart-h"><h3>Drawdown from peak</h3></figcaption><p className="cap">0% is the previous peak · initial costs included</p><div className="lwc bkc" ref={dd} aria-label="Portfolio drawdown chart"/></figure></div>
   <p className="cap">Skipped: {Object.entries(r.skipped).map(([k,v])=>`${k.replaceAll("_"," ")}: ${v}`).join(" · ")}</p>
+  {/* the single run's AmiBroker report; its % profit is each trade's own return, not the contribution in the tradesheet */}
+  {r.report&&<ReportPanel report={r.report} trades={r.trades.map(t=>({...t,ret:(t.qty*((t.exit_px??NaN)-(t.entry_px??NaN))-t.costs)/t.notional}))} run={{from:r.from,to:r.to,dates:r.dates,instrument:{ticker:r.reference.ticker},money:r.money}} tradeRows={table}/>}
   {!!r.portfolio.universe.refused.length&&<details><summary>Unavailable members · {r.portfolio.universe.refused.length}</summary><ul>{r.portfolio.universe.refused.map(m=><li key={m.ticker}>{m.ticker}: {m.reason}</li>)}</ul></details>}
   <details><summary>Cash, invested exposure and position count by session</summary><p className="cap">Equity is normalized to initial capital; cash and invested exposure below are raw {r.money.currency}, not percentages. These counts are not a holdings snapshot.</p><div className="tblwrap"><table className="tbl"><thead><tr>{["Date","Equity ×","Cash","Exposure","Positions"].map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{r.dates.slice(-200).map((date,i)=>{const k=r.dates.length-Math.min(200,r.dates.length)+i;return <tr key={date}><td>{date}</td><td>{num(r.equity[k])}</td><td>{num(r.cash[k])}</td><td>{num(r.exposure[k])}</td><td>{int(r.positions[k])}</td></tr>;})}</tbody></table></div></details>
   </>}

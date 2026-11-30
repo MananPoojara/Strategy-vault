@@ -58,7 +58,8 @@ pub enum Mode { Signals, Rotation }
 pub enum Universe { Basket(String), Tickers(Vec<String>) }
 pub type Rebalance = Option<usize>;
 #[derive(Clone, Debug, PartialEq)]
-pub struct Portfolio { pub universe: Universe, pub mode: Mode, pub score: Option<Operand>, pub lowest: bool, pub max_open: usize, pub worst_rank_held: Option<usize>, pub rebalance: Rebalance }
+/// `regular`: portfolio.backtest_mode "regular" (AmiBroker backtestRegular, portfolio.rs Book.regular); absent or "regular_raw" keeps it off.
+pub struct Portfolio { pub universe: Universe, pub mode: Mode, pub score: Option<Operand>, pub lowest: bool, pub max_open: usize, pub worst_rank_held: Option<usize>, pub rebalance: Rebalance, pub regular: bool }
 impl Portfolio { pub fn worst_rank_held(&self) -> usize { self.worst_rank_held.unwrap_or(self.max_open) } }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Operand { Series(SeriesRef), Value(f64), BarsHeld, Expr(Box<Expr>), SinceEntry(Box<SinceEntry>) }
@@ -851,7 +852,7 @@ pub fn foreign_ref(at: &str, symbol: Option<&str>, vs: Option<&str>, fixup: Opti
     Ok(Foreign{symbol,vs,fixup:previous})
 }
 fn portfolio(v:&Json,budget:&mut Budget)->Result<Portfolio,LabError> {
-    fields(v,"portfolio",&["universe","mode","score","rank","max_open","worst_rank_held","rebalance"],&[])?;
+    fields(v,"portfolio",&["universe","mode","score","rank","max_open","worst_rank_held","rebalance","backtest_mode"],&[])?;
     let u=v.get("universe").ok_or_else(||inv("portfolio.universe is required"))?;
     fields(u,"portfolio.universe",&["basket","tickers"],&[])?;
     let universe=match (u.get("basket"),u.get("tickers")) {
@@ -875,6 +876,8 @@ fn portfolio(v:&Json,budget:&mut Budget)->Result<Portfolio,LabError> {
     if worst_rank_held.is_some()&&mode!=Mode::Rotation {return Err(inv("portfolio.worst_rank_held applies to rotation mode"));}
     let rebalance=match v.get("rebalance").map(Json::as_str){None|Some(Some("bar"))=>None,Some(Some("W"))=>Some(1),Some(Some("M"))=>Some(2),Some(Some("Q"))=>Some(3),Some(Some("Y"))=>Some(4),_=>return Err(inv("portfolio.rebalance must be bar, W, M, Q or Y"))};
     if rebalance.is_some()&&mode!=Mode::Rotation{return Err(inv("portfolio.rebalance applies to rotation mode"));}
+    let regular=match v.get("backtest_mode").map(Json::as_str){None|Some(Some("regular_raw"))=>false,Some(Some("regular"))=>true,_=>return Err(inv("portfolio.backtest_mode must be regular or regular_raw"))};
+    if regular&&mode!=Mode::Signals{return Err(inv("portfolio.backtest_mode regular applies to signals mode"));}
     let score=match v.get("score"){
         None=>None,
         Some(v)=>{
@@ -889,7 +892,7 @@ fn portfolio(v:&Json,budget:&mut Budget)->Result<Portfolio,LabError> {
         }
     };
     if mode==Mode::Rotation&&score.is_none(){return Err(inv("rotation needs portfolio.score"));}
-    Ok(Portfolio{universe,mode,score,lowest,max_open,worst_rank_held,rebalance})
+    Ok(Portfolio{universe,mode,score,lowest,max_open,worst_rank_held,rebalance,regular})
 }
 fn portfolio_rules(s:&Spec)->Result<(),LabError>{
     let Some(p)=&s.portfolio else{return Ok(())};
@@ -2507,6 +2510,13 @@ mod phase8_grammar_tests {
         for leaf in [r#"{"s":"close","symbol":7}"#,r#"{"s":"close","symbol":"SPX","fixup":true}"#,r#"{"s":"sma","vs":"SPX"}"#,r#"{"s":"close","vs":"SPX"}"#] {
             let t=PORT.replace(r#"{"s":"rsi","p":{"length":2}}"#,leaf);assert_eq!(error(&t).status(),"invalid");
         }
+    }
+    #[test] fn portfolio_backtest_mode_is_regular_or_regular_raw_and_signals_only() {
+        let with=|m:&str|parse_spec(&PORT.replace(r#""max_open":5"#,&format!(r#""max_open":5,"backtest_mode":{m}"#)));
+        assert!(!parse_spec(PORT).unwrap().portfolio.unwrap().regular);
+        assert!(with(r#""regular""#).unwrap().portfolio.unwrap().regular);assert!(!with(r#""regular_raw""#).unwrap().portfolio.unwrap().regular);
+        assert!(with(r#""raw""#).is_err());assert!(with("true").is_err());
+        let rot=PORT.replace(r#""max_open":5"#,r#""max_open":5,"mode":"rotation","backtest_mode":"regular""#);assert!(parse_spec(&rot).unwrap_err().message().contains("signals mode"));
     }
     #[test] fn portfolio_rotation_defaults_and_expression_score_preserve_context() {
         let s=parse_spec(PORT).unwrap();let p=s.portfolio.as_ref().unwrap();assert_eq!((&p.universe,p.mode,p.lowest,p.max_open,p.worst_rank_held()),(&Universe::Basket("nifty50".into()),Mode::Signals,true,5,5));

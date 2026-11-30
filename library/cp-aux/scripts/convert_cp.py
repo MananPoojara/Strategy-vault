@@ -87,6 +87,27 @@ def periods(dates, flags):
     return ';'.join(out)
 
 
+# the start of each database folder's name in any dated drop (DATABASE/Updated Data Base For Optim/Updated Till dd-mm-yyyy)
+PREFIXES = {'nifty50_cp': 'NIFTY 50 C&P', 'nse500_cp': 'C&P DATABASE', 'fo_cp': 'C&P DATABASE', 'midcap100_cp': 'MIDCAP100 C&P',
+            'midcapselect_cp': 'MIDCAP SELECT C&P'}
+
+
+def use_share(share):
+    """Convert another dated drop: each database is found by the start of its folder name; a drop missing one (a partial
+    update) stops here, so a half-updated share never replaces a complete conversion."""
+    global SHARE, BROAD, UNIVERSES
+    share = Path(share)
+    names = sorted(p.name for p in share.iterdir() if p.is_dir())
+
+    def find(prefix):
+        hits = [n for n in names if n.upper().startswith(prefix.upper())]
+        if len(hits) != 1:
+            raise SystemExit(f'{share}: expected one database folder starting "{prefix}", found {hits or "none"}')
+        return hits[0]
+    SHARE, BROAD = share, find(PREFIXES['nse500_cp'])
+    UNIVERSES = [(uid, find(PREFIXES[uid]), aux, label) for uid, _, aux, label in UNIVERSES]
+
+
 def num(x):
     return repr(float(x)) if x != int(x) else f'{float(x):.1f}'
 
@@ -175,5 +196,8 @@ if __name__ == '__main__':
     a = argparse.ArgumentParser(description=__doc__)
     a.add_argument('out', help='output directory (outside Git), e.g. ~/.cache/strategy-vault-dharmil/cp-data-20261016')
     a.add_argument('--only', nargs='*', help='universe ids to convert (default: all)')
+    a.add_argument('--share', help='a dated drop to convert instead of the default (…/Updated Till dd-mm-yyyy)')
     args = a.parse_args()
+    if args.share:
+        use_share(args.share)
     convert(args.out, set(args.only or []))

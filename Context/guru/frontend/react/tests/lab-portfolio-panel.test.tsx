@@ -56,3 +56,22 @@ it("hides the team's scratch watchlists but keeps the research lists and one alr
  expect(await at("ami-n50-currentnifty")).toEqual(["ami-n50-currentnifty"]);
  expect(await at("ami-n50-check")).toEqual(["ami-n50-check","ami-n50-currentnifty"]); // a saved strategy keeps its list
 });
+it("ticks AmiBroker's backtestRegular: a missed buy blocks the stock until its sell (signals mode only)",async()=>{
+ const cap={modes:["signals","rotation"],max_universe:120,max_universe_list:50,max_open:50,max_combos:200,max_work:12000,rebalance:["bar"],baskets:[{id:"nse500_cp",label:"NSE 500 (members by date)",members:1494,membership_kind:"dated_aux",supported:true}]};
+ const onChange=vi.fn();const spec={...defaultSpec(),portfolio:{mode:"signals",universe:{basket:"nse500_cp"},max_open:5}} as never;
+ const host=await mount(<PortfolioPanel spec={spec} catalogue={{...catalogue7Fixture,portfolio:cap}} market="in" options={[]} onChange={onChange}/>);
+ const tab=[...host.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent==="Ranking");if(tab)await act(async()=>tab.click());
+ const box=host.querySelector<HTMLInputElement>('input[aria-label="Missed buy blocks the stock"]')!;expect(box.checked).toBe(false);
+ await act(async()=>box.click());expect(onChange.mock.calls[0][0].portfolio.backtest_mode).toBe("regular");
+ await unmount();onChange.mockClear();
+ const on={...defaultSpec(),portfolio:{mode:"signals",universe:{basket:"nse500_cp"},max_open:5,backtest_mode:"regular"}} as never;
+ const h2=await mount(<PortfolioPanel spec={on} catalogue={{...catalogue7Fixture,portfolio:cap}} market="in" options={[]} onChange={onChange}/>);
+ const t2=[...h2.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent==="Ranking");if(t2)await act(async()=>t2.click());
+ const b2=h2.querySelector<HTMLInputElement>('input[aria-label="Missed buy blocks the stock"]')!;expect(b2.checked).toBe(true);
+ await act(async()=>b2.click());expect(onChange.mock.calls[0][0].portfolio.backtest_mode).toBeUndefined();
+ await unmount();
+ const rot={...defaultSpec(),portfolio:{mode:"rotation",universe:{basket:"nse500_cp"},max_open:5,score:{s:"close"}}} as never;
+ const h3=await mount(<PortfolioPanel spec={rot} catalogue={{...catalogue7Fixture,portfolio:cap}} market="in" options={[]} onChange={vi.fn()}/>);
+ const t3=[...h3.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent==="Ranking");if(t3)await act(async()=>t3.click());
+ expect(h3.querySelector('input[aria-label="Missed buy blocks the stock"]')).toBeNull();
+});

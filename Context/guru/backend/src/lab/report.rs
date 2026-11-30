@@ -192,6 +192,20 @@ pub fn system(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f64, e
 /// statistics column: one long trade from the first to the last bar of the run on the same instrument, marked at the last close.
 /// `report.rates` = {"sharpe": %, "upi": %}, the risk-free rates the Sharpe ratio of trades and the UPI used.
 pub fn report_json(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f64, exposure: f64, bars_per_year: f64, bh: &[f64], bh_cagr: f64, rates: (f64, f64)) -> String {
+    report_json_notes(rows, equity, trades, cagr, exposure, bars_per_year, bh, bh_cagr, rates, NOTES)
+}
+/// The conventions a portfolio run's report states instead of NOTES (api.rs portfolio_run_json).
+pub const PORTFOLIO_NOTES: &[&str] = &[
+    "Portfolio statistics on the cash equity of the whole portfolio (1.0 = initial capital); a trade's money profit is its ledger P&L after declared costs.",
+    "Trade % returns are each trade's own: P&L after costs / entry value. Bars held count the stock's own bars from the entry to the exit bar, both included (AmiBroker # bars).",
+    "MAE and MFE use the highs and lows of the stock's bars from the entry bar to the exit bar, as fractions of the entry price.",
+    NOTES[2], NOTES[3],
+    "Exposure as AmiBroker's portfolio Exposure %: the value of the open positions / portfolio equity, averaged over the run's bars. Net RAR, RAR and RAR/MaxDD follow it.",
+    NOTES[5], NOTES[6], NOTES[7], NOTES[8],
+    "Buy&Hold: the same system metrics on the reference index's close from the first bar, always invested; its statistics column is one trade over the run.",
+];
+/// `report_json` stating `notes` (NOTES or PORTFOLIO_NOTES; {sharpe} / {upi} become the rates used).
+pub fn report_json_notes(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f64, exposure: f64, bars_per_year: f64, bh: &[f64], bh_cagr: f64, rates: (f64, f64), notes: &[&str]) -> String {
     let all: Vec<&ReportTrade> = trades.iter().collect();
     let long: Vec<&ReportTrade> = trades.iter().filter(|t| t.dir > 0.).collect();
     let short: Vec<&ReportTrade> = trades.iter().filter(|t| t.dir < 0.).collect();
@@ -202,7 +216,7 @@ pub fn report_json(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f
     format!("{{\"all\":{},\"long\":{},\"short\":{},\"buyhold\":{},\"system\":{},\"buy_hold\":{},\"rates\":{{\"sharpe\":{},\"upi\":{}}},\"notes\":[{}]}}",
         side_json(&all), side_json(&long), side_json(&short), side_json(&held), obj(&system(rows, equity, trades, cagr, exposure, bars_per_year, rates)),
         obj(&system(rows, bh, &[], bh_cagr, 1., bars_per_year, rates)), crate::num(rates.0), crate::num(rates.1),
-        NOTES.iter().map(|n| format!("\"{}\"", n.replace("{sharpe}", &crate::num(rates.0)).replace("{upi}", &crate::num(rates.1)))).collect::<Vec<_>>().join(","))
+        notes.iter().map(|n| format!("\"{}\"", n.replace("{sharpe}", &crate::num(rates.0)).replace("{upi}", &crate::num(rates.1)))).collect::<Vec<_>>().join(","))
 }
 
 #[cfg(test)]
