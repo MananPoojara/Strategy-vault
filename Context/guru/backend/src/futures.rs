@@ -244,6 +244,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     ("pbwts_dow_oc", 43, " It trades the open every Monday-Friday it is set for; 43 of its &ZB trades fall in those months and enter at the open."), // Q455
+    ("rgc_ga1723", 8, " It buys at the open: 8 of its &ZB entries fall in those months (9 trades are held through them)."), // Q455
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
     ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 4, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
@@ -962,8 +963,9 @@ const CARDS_Q455: &[(&str, &str, &str)] = &[
     ("cwin_window_two_rule_exit_test", "&ZB", "Connors window two-rule exit test p.32: US T-Bond futures 01/05/1990-09/09/2002 (47 trades, 81%); run on the Norgate US T-Bond continuous contract (&ZB, from 1978-03-10); the existing index/ETF/stock admissions are unchanged (R4 #430)."),
     ("fot08_3bar", "&ES", "Futures & Options Trader Aug 2008 p.11: the improved three-bar pullback on E-mini S&P futures (55 trades, 60%); run on the Norgate E-mini S&P 500 continuous contract (&ES, from 1997-09-09); the existing index/ETF/stock admissions are unchanged (R4 #430)."),
     ("fot08_nerves", "&ES", "Futures & Options Trader Oct 2008 p.27: Nerves of Steel on E-mini S&P futures Sep 1997-Sep 2003; run on the Norgate E-mini S&P 500 continuous contract (&ES, from 1997-09-09); the existing index/ETF/stock admissions are unchanged (R4 #430)."),
-    ("pbwts_dow_oc", "&ZB", "Pardo/Brown Tables 8.4/8.5 p.178-179: open-to-close day-of-week trades on US bond futures 1982-3/2000 and 4/2000-4/2002; run on the Norgate US T-Bond continuous contract (&ZB); the existing index/ETF/stock admissions are unchanged (R4 #430).")];
-pub const DUAL_Q455: &[&str] = &["agtsic_expiry", "ch_65sma3cc", "cwin_window_two_rule_exit_test", "fot08_3bar", "fot08_nerves", "pbwts_dow_oc"];
+    ("pbwts_dow_oc", "&ZB", "Pardo/Brown Tables 8.4/8.5 p.178-179: open-to-close day-of-week trades on US bond futures 1982-3/2000 and 4/2000-4/2002; run on the Norgate US T-Bond continuous contract (&ZB); the existing index/ETF/stock admissions are unchanged (R4 #430)."),
+    ("rgc_ga1723", "&ZB", "Ruggiero Table 20.5 p.304: genetic rule 1723 on T-bond futures 1986-94 (74 trades, 66%); run on the Norgate US T-Bond continuous contract (&ZB); the existing index/ETF/stock admissions are unchanged (R4 #430).")];
+pub const DUAL_Q455: &[&str] = &["agtsic_expiry", "ch_65sma3cc", "cwin_window_two_rule_exit_test", "fot08_3bar", "fot08_nerves", "pbwts_dow_oc", "rgc_ga1723"];
 const WINDOW_Q455: &[(&str, &str, &str, &str, &str)] = &[("ch_65sma3cc", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.
 const CARDS_Q428: &[(&str, &str, &str)] = &[
