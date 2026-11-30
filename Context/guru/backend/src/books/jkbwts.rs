@@ -488,7 +488,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 v
             })
         }
-        "jkbwts_buymon1400" => buy_monday(x, from, to, stop),
+        "jkbwts_buymon1400" => buy_monday(x, from, to, if crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { crate::futures::usd_points(x, from, g("stop_usd"))? } else { stop }), // Q458c (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
         "jkbwts_saidenberg30" => {
             let (k, mt) = (g("k"), u("max_trades"));
             sim_path(x, from, to, stop, true, g("path") >= 0.5, |i, _, today| { // intraday wave 2b: path 1 = 1-minute bars
