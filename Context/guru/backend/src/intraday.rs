@@ -65,7 +65,7 @@ impl Minutes {
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
         let (mut line, mut pos) = (String::new(), 0u64);
-        let (mut cur, mut start, mut ok): (String, u64, bool) = (String::new(), 0, true);
+        let (mut cur, mut start, mut ok, mut pos_vol): (String, u64, bool, bool) = (String::new(), 0, true, false); // Q462 scratch: pos_vol = some minute has volume > 0
         let mut head = true;
         loop {
             line.clear();
@@ -74,11 +74,11 @@ impl Minutes {
             let f: Vec<&str> = line.trim_end().split(',').collect();
             let date = if end || head { "" } else { f[0] };
             if date != cur {
-                if !cur.is_empty() && ok { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
-                cur = date.to_string(); start = pos; ok = true;
+                if !cur.is_empty() && ok && pos_vol { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
+                cur = date.to_string(); start = pos; ok = true; pos_vol = false;
             }
             if end { break; }
-            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); }
+            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v >= 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); if ok && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) { pos_vol = true; } }
             head = false;
             pos += n as u64;
         }
