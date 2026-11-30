@@ -1311,7 +1311,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let usd = |k: &str| match fut_pv { Some(v) => g(k) / v, None => g(k) / (g("bpv") * g("qty")) };
     let (o_, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
-    let pt = if fut_pv.is_some() { x.market_tick() } else { g("point") };
+    // Q474 (K3): on a Norgate futures context the four Vol 8-9 cards below use one point = the contract's minimum move (the engine's own rule for the dollar-stop STAD cards above); other contexts keep the 0.01 input
+    let pt = if fut_pv.is_some() || (matches!(id, "stad8_ryanshope" | "stad8_stampede" | "stad9_dyf" | "stad9_obvrev") && crate::futures::ctx_market(x).is_some()) { x.market_tick() } else { g("point") };
     let tr = true_range(x);
     let rg = rng(x);
     let nxo = |i: usize| if i + 1 < n { o_[i + 1] } else { c[i] };
