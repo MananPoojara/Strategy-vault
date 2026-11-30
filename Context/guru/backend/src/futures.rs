@@ -242,6 +242,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, trades affected in 1999-12..2000-10 = open fills, or trades held through a stop/target check or pattern that reads
 /// the open, per ZB-OPEN.md; extra sentence when the card's SIGNAL reads the open).
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
     ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 4, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
@@ -956,8 +957,9 @@ pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
 const CARDS_Q455: &[(&str, &str, &str)] = &[
     ("agtsic_expiry", "&SP", "Ruggiero Ch.4 p.41: the options-expiry disturbance trade on S&P 500 futures 4/1982-4/1997 (66 trades, net $122,530); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21), closes only, so no pit-open limit; the existing index/ETF/stock admissions are unchanged (R4 #430)."),
-    ("ch_65sma3cc", "&SP", "Chande, Beyond Technical Analysis Table 4.2 p.81: 65sma-3cc on S&P 500 futures 9/82-7/95 (101 trades, 24%); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); next-open fills, so only 1982-04-21..1995-07-31 is published (R4 #330); the existing index/ETF/stock admissions are unchanged (R4 #430).")];
-pub const DUAL_Q455: &[&str] = &["agtsic_expiry", "ch_65sma3cc"];
+    ("ch_65sma3cc", "&SP", "Chande, Beyond Technical Analysis Table 4.2 p.81: 65sma-3cc on S&P 500 futures 9/82-7/95 (101 trades, 24%); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); next-open fills, so only 1982-04-21..1995-07-31 is published (R4 #330); the existing index/ETF/stock admissions are unchanged (R4 #430)."),
+    ("cwin_window_two_rule_exit_test", "&ZB", "Connors window two-rule exit test p.32: US T-Bond futures 01/05/1990-09/09/2002 (47 trades, 81%); run on the Norgate US T-Bond continuous contract (&ZB, from 1978-03-10); the existing index/ETF/stock admissions are unchanged (R4 #430).")];
+pub const DUAL_Q455: &[&str] = &["agtsic_expiry", "ch_65sma3cc", "cwin_window_two_rule_exit_test"];
 const WINDOW_Q455: &[(&str, &str, &str, &str, &str)] = &[("ch_65sma3cc", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.
 const CARDS_Q428: &[(&str, &str, &str)] = &[
