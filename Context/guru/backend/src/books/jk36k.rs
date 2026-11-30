@@ -51,6 +51,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.c.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
-    let stop = if g("stop_usd") > 0.0 { g("stop_usd") / g("pt_usd") } else { 0.0 };
+    let stop = if g("stop_usd") > 0.0 { if crate::futures::ctx_market(x).is_some() { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") } } else { 0.0 }; // Q458c (K3): futures contract = multiplier in force; other contexts unchanged
     Some(buy_monday(x, from, to, stop))
 }

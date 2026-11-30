@@ -135,7 +135,7 @@ mod tests {
             assert!(ip::reviewed_cash_rule(d) && !ip::intraday_p1(d), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, "unverified", "{id}");
         }
-        assert_eq!(crate::gate::get("jkbwts_buymon1400").unwrap().allowed, Some(&["SPX"][..]));
+        assert_eq!(crate::gate::get("jkbwts_buymon1400").unwrap().allowed, Some(&["SPX", "S&P 500 (Norgate &SP)"][..]));
         for id in ["radge_oc_long_stop" /* tdperl_tdline_short: intraday wave 3; jchr1_lizard_short: lane K53 */] { assert_eq!(crate::gate::get(id).unwrap().verdict, "withheld", "{id}"); }
         assert_eq!(crate::gate::get("atm04_qqq_crash").unwrap().verdict, "unverified"); // R4 #260 (1) passed it; R4 #368 (19 Nov): 58 vs 48 trades and win 100% vs 91.7% are outside max(4,10%) / max(8,100/n)
     }
