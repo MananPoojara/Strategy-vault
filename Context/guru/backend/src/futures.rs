@@ -955,9 +955,10 @@ pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
 const CARDS_Q455: &[(&str, &str, &str)] = &[
-    ("agtsic_expiry", "&SP", "Ruggiero Ch.4 p.41: the options-expiry disturbance trade on S&P 500 futures 4/1982-4/1997 (66 trades, net $122,530); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21), closes only, so no pit-open limit; the existing index/ETF/stock admissions are unchanged (R4 #430).")];
-pub const DUAL_Q455: &[&str] = &["agtsic_expiry"];
-const WINDOW_Q455: &[(&str, &str, &str, &str, &str)] = &[];
+    ("agtsic_expiry", "&SP", "Ruggiero Ch.4 p.41: the options-expiry disturbance trade on S&P 500 futures 4/1982-4/1997 (66 trades, net $122,530); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21), closes only, so no pit-open limit; the existing index/ETF/stock admissions are unchanged (R4 #430)."),
+    ("ch_65sma3cc", "&SP", "Chande, Beyond Technical Analysis Table 4.2 p.81: 65sma-3cc on S&P 500 futures 9/82-7/95 (101 trades, 24%); run on the Norgate S&P 500 continuous contract (&SP, from 1982-04-21); next-open fills, so only 1982-04-21..1995-07-31 is published (R4 #330); the existing index/ETF/stock admissions are unchanged (R4 #430).")];
+pub const DUAL_Q455: &[&str] = &["agtsic_expiry", "ch_65sma3cc"];
+const WINDOW_Q455: &[(&str, &str, &str, &str, &str)] = &[("ch_65sma3cc", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 /// Q428 (K1, R4 #340/#367 (2)/#368, 27 Nov 2026): cards whose source trades a futures market the vault holds (Norgate continuous contracts) but that were not admitted to the futures tickers (stale 'futures not held' blockers). They keep every admission they had (DUAL) and ALSO run on the source's contract(s); a labelled adaptation where the source's instrument is spot.
 const CARDS_Q428: &[(&str, &str, &str)] = &[
     ("radge_ma220", "&CL", "Radge (Example 50): the 2/20 breakout with the 220-day average run on crude oil futures, Oct 1998-Mar 2000 (51 trades, 49.02%, $6,000); run on the Norgate crude oil continuous contract (&CL), the market the example trades."),
