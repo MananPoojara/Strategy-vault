@@ -493,7 +493,11 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             vec![p("hold", "Exit on the close N days after entry", 3.0, 1.0, 10.0, 1.0), stop(2000.0), day0(0.0), pt()],
         "lwlts_study_all" | "lwlts_study_down1" | "lwlts_study_down3" | "lwlts_study_trend" | "lwlts_study_trend_mon" =>
             vec![p("hold", "Exit on the close N days after entry", 1.0, 0.0, 10.0, 1.0), stop(3250.0), day0(1.0), pt()],
-        "lwlts_outside_down" | "lwlts_outside_down_xthu" | "lwlts_3up_tue_sell" | "lwlts_oops_buy" | "lwlts_oops_sell_thu" | "lwlts_oops_buy_ma9" | "lwlts_oops_sell_ma9" =>
+        "lwlts_outside_down" | "lwlts_outside_down_xthu" => vec![stop(2000.0), day0(1.0), pt(),
+            p("dc_prev_close", "Q481 option: a 'down close' = close below the previous CLOSE (p.98 wording 'a down close lower than the previous day') instead of below the previous LOW (p.95 definition, default)", 0.0, 0.0, 1.0, 1.0)],
+        "lwlts_3up_tue_sell" => vec![stop(2000.0), day0(1.0), pt(),
+            p("strict_up", "Q481 option: each of the two preceding 'up closes' must also close above ITS previous day's high (p.98 'closes above the previous day's high ... preceded by two consecutive up closes'), instead of just above the previous close (default)", 0.0, 0.0, 1.0, 1.0)],
+        "lwlts_oops_buy" | "lwlts_oops_sell_thu" | "lwlts_oops_buy_ma9" | "lwlts_oops_sell_ma9" =>
             vec![stop(2000.0), day0(1.0), pt()],
         "lwlts_month_day1" => vec![stop(1500.0), day0(0.0), p("skip_jfo", "Skip January, February, October (non-default)", 0.0, 0.0, 1.0, 1.0), pt()],
         "lwlts_close_65pct" => vec![p("hold", "Exit on the close N days after entry (printed: 5, 10, 15, 20, 25; default 10)", 10.0, 1.0, 60.0, 1.0)],
@@ -948,10 +952,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "lwlts_outside_down" | "lwlts_outside_down_xthu" => {
             cfg.bailout = true; cfg.hold = None;
             let xthu = id.ends_with("xthu");
+            let dc_prev = g("dc_prev_close") != 0.0; // Q481 option, default 0 = the p.95 definition (close below the previous low)
             simulate(x, from, to, &cfg, |i| {
                 if i < 2 { return none; }
                 let s = i - 1;
-                let pat = h[s] > h[s - 1] && l[s] < l[s - 1] && c[s] < l[s - 1] && o[i] < c[s];
+                let pat = h[s] > h[s - 1] && l[s] < l[s - 1] && (if dc_prev { c[s] < c[s - 1] } else { c[s] < l[s - 1] }) && o[i] < c[s];
                 if pat && !(xthu && wd(i) == 4) { (Some(Ent::Open), None) } else { none }
             })
         }
@@ -960,7 +965,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             simulate(x, from, to, &cfg, |i| {
                 if i < 4 { return none; }
                 let s = i - 1;
-                let pat = wd(s) == 2 && wd(i) == 3 && c[s] > h[s - 1] && c[s - 1] > c[s - 2] && c[s - 2] > c[s - 3];
+                let strict = g("strict_up") != 0.0; // Q481 option, default 0
+                let pat = wd(s) == 2 && wd(i) == 3 && c[s] > h[s - 1] && if strict { c[s - 1] > h[s - 2] && c[s - 2] > h[s - 3] } else { c[s - 1] > c[s - 2] && c[s - 2] > c[s - 3] };
                 if pat { (None, Some(Ent::Open)) } else { none }
             })
         }
