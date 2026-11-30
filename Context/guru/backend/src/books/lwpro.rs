@@ -81,7 +81,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = getter(&schema, p);
-    let mut cfg = Cfg::new(g("stop_usd") / g("pt_usd"));
+    let mut cfg = Cfg::new(if crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") }); // Q458d (K3): futures = multiplier in force; other contexts unchanged
     cfg.day0 = g("stop_day0") == 1.0;
     cfg.bail = Some(0);
     let (o, c) = (&x.o, &x.c);
