@@ -65,7 +65,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"If it does not trigger on the entry date, or on the close of trading the next business day, then allow the trade 15 percent more time\" (p.33)",
               "X|\"Once a seasonal trade has achieved its average profit per trade ... the stop is moved to a break-even stop\" (p.43); 75% trailing stop after the exit date (p.44)"],
             "Example (p.44-45): 2004 long on the close 10/27/04 at 1128.80, exit 11/1/04 at 1130.80, +6.00 points."),
-        def!("jb30d_seasonal_futures", "Commodity key-date seasonals (hogs, heating oil, soybeans, Canadian dollar)", "Lessons 3-5 · Seasonality", "Long/Short", NeedsData("individual futures contract histories (July lean hogs, September heating oil, September soybeans, September Canadian dollar)"),
+        def!("jb30d_seasonal_futures", "Commodity key-date seasonals (hogs, heating oil, soybeans, Canadian dollar)", "Lessons 3-5 · Seasonality", "Long/Short", NotTestable("duplicate of the 6-2-4 report's four setups: the setup records run as jb624_kd_*, and the stochastic-triggered version leaves the trigger's validity undefined (jb624_seasonal)"),
             &["E|Same four setups and stochastic trigger as the 6-2-4 report (Tables 3.1-3.4, 4.1-4.2, p.24-36)"], "Duplicate of jb624_seasonal."),
         def!("jb30d_gap_tick", "Gap trade · futures rule (2-tick gap and penetration)", "Lesson 12 · Gap Trade", "Long/Short", Live,
             &["F|\"Use day-session daily-price data only\"; \"If a market opens below the low of the previous day, the market has set up a gap buy trade\" (p.100)",
