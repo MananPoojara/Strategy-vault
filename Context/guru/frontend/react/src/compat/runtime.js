@@ -1878,13 +1878,28 @@ function withheldStrategy(v,tk,crumbs,switches,issue) {
 }
 
 const BASKET_RUNS=new Map();
+// Q511 (A)(2): a basket run is a background job on the engine: start it, then poll its progress (shown in the page loader) until the result,
+// which is exactly what a synchronous request returns. The engine answers a stored default run (or a finished identical job) at once (HTTP 200).
+async function basketJob(base,signal){
+  const call=async job=>{const response=await fetch(base+'&job='+encodeURIComponent(job)+'&_t='+Date.now(),{signal});if(!response.ok&&response.status!==404)throw Error(await response.text());return response;};
+  let response=await call('start');
+  for(let polls=0;response.status===202||response.status===404;polls++){
+    if(response.status===404){if(polls>3)throw Error('The basket job was lost; run it again.');response=await call('start');continue;}
+    const state=await response.json();
+    const note=document.querySelector('.bload p');
+    if(note)note.textContent=`Basket run: ${state.phase}${state.total?` ${state.done} of ${state.total}`:''} · ${state.elapsed_s} s elapsed. A large basket can take a few minutes; nothing is cut short.`;
+    await new Promise((resolve,reject)=>{const t=setTimeout(resolve,1500);signal.addEventListener('abort',()=>{clearTimeout(t);reject(signal.reason);},{once:true});});
+    response=await call(state.job);
+  }
+  return response.json();
+}
 async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
   if(R.optim)return withheldStrategy(v,tk,crumbs,switches,{status:'not_testable',note:'Basket parameter optimization is not yet admitted. Open the basket backtest page or choose an individual Stock for existing parameter research.'});
   if(!instrumentControls(v.instrument_policy,v.id,v.book).basket)return withheldStrategy(v,tk,crumbs,switches,{status:'needs_data',note:instrumentControls(v.instrument_policy,v.id,v.book).note||'Basket execution is unavailable for this source method.'});
   const query=new URLSearchParams({id:v.id,basket:selection.basket,from:selection.from,to:selection.to,cost:'0',...VaultUI.costState(selection),max_positions:selection.max_positions,membership:selection.membership,...Object.fromEntries(Object.entries(decodeP(selection.p)).map(([k,value])=>['p.'+k,value]))});
   const key=api+'|'+query.toString();let d=BASKET_RUNS.get(key);
   try{
-    if(!d){d=await ENGINE.run('basket:'+key,async signal=>{const response=await fetch(enginePath(v.id,'basket-run',api)+'?'+query,{signal:AbortSignal.any([signal,AbortSignal.timeout(95000)])});if(!response.ok)throw Error(await response.text());return response.json();});if(d.status==='ready'){BASKET_RUNS.set(key,d);while(BASKET_RUNS.size>4)BASKET_RUNS.delete(BASKET_RUNS.keys().next().value);}}
+    if(!d){d=await ENGINE.run('basket:'+key,signal=>basketJob(enginePath(v.id,'basket-run',api)+'?'+query,AbortSignal.any([signal,AbortSignal.timeout(960000)])));if(d.status==='ready'){BASKET_RUNS.set(key,d);while(BASKET_RUNS.size>4)BASKET_RUNS.delete(BASKET_RUNS.keys().next().value);}}
   }catch(error){if(generation!==busy)return '';return withheldStrategy(v,tk,crumbs,switches,{status:'unavailable',note:error.name==='TimeoutError'?'Basket request reached its time limit. No partial result is displayed; retry with a shorter covered period.':error.message});}
   if(generation!==busy)return '';
   if(d?.status!=='ready'||!d.stats||!d.dates?.length)return withheldStrategy(v,tk,crumbs,switches,{status:d?.status||'unavailable',note:d?.blocked||d?.note||'No complete admitted basket result is available.'});

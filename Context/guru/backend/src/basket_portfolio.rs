@@ -12,7 +12,7 @@ use crate::{
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     time::{Duration, Instant},
 };
 
@@ -21,10 +21,63 @@ const MAX_SYMBOLS: usize = 2500;
 // Keep explicit request bounds without truncating their member/trade lists.
 const MAX_CANDIDATES: usize = 2_000_000;
 const MAX_MARKS: usize = 16_000_000;
-const TIME_LIMIT: Duration = Duration::from_secs(90);
+/// Checked resource budget of one basket request. `VAULT_BASKET_TIME_LIMIT_S` (whole seconds, 1..=7200) lets the nightly capture engines
+/// compute default basket runs that need longer than a user may wait; a result that completes is the same bytes whatever the budget was.
+/// Unset (production) = 90 s. The hold text names the budget actually in force.
+fn time_limit() -> Duration {
+    static LIMIT: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("VAULT_BASKET_TIME_LIMIT_S").ok().and_then(|v| v.parse::<u64>().ok()).filter(|s| (1..=7200).contains(s)).map_or(Duration::from_secs(90), Duration::from_secs)
+    })
+}
+/// Budget of a background basket job (Q511 (A)(2)): the user waits on a progress display instead of a 90 s hard failure. `VAULT_BASKET_JOB_LIMIT_S`
+/// overrides it (1..=7200). A job that finishes returns the bytes the synchronous request would have returned with enough time.
+fn job_limit() -> Duration {
+    static LIMIT: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("VAULT_BASKET_JOB_LIMIT_S").ok().and_then(|v| v.parse::<u64>().ok()).filter(|s| (1..=7200).contains(s)).map_or(Duration::from_secs(900), Duration::from_secs)
+    })
+}
+/// What a background job is doing, read by the job's status poll. phase: 0 queued, 1 checking members, 2 calculating rules, 3 building the portfolio.
+#[derive(Default)]
+pub struct Progress {
+    pub phase: AtomicUsize,
+    pub done: AtomicUsize,
+    pub total: AtomicUsize,
+}
+impl Progress {
+    fn set(&self, phase: usize, total: usize) {
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(total, Ordering::Relaxed);
+        self.phase.store(phase, Ordering::Relaxed);
+    }
+}
+thread_local! {
+    /// Set by the job thread before it calls run_until; a synchronous request has none.
+    pub static PROGRESS: std::cell::RefCell<Option<std::sync::Arc<Progress>>> = const { std::cell::RefCell::new(None) };
+}
 static RUNNING: AtomicBool = AtomicBool::new(false);
 struct Permit;
 impl Permit {
+    /// A background job waits for its turn (one basket run at a time) instead of failing fast.
+    fn wait(stop: &AtomicBool, progress: Option<&Progress>) -> Result<Self, String> {
+        let waited = Instant::now();
+        loop {
+            if let Ok(permit) = Self::take() {
+                return Ok(permit);
+            }
+            if stop.load(Ordering::Relaxed) {
+                return Err("cancelled".into());
+            }
+            if waited.elapsed() > Duration::from_secs(3600) {
+                return Err("busy: Other basket backtests kept the research queue occupied for an hour; retry later.".into());
+            }
+            if let Some(progress) = progress {
+                progress.phase.store(0, Ordering::Relaxed);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
     fn take() -> Result<Self, String> {
         RUNNING
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -781,6 +834,142 @@ fn member_trades(
     Ok(trades)
 }
 
+enum MemberOutcome {
+    Skipped,
+    Cancelled,
+    Timeout,
+    Failed(String),
+    Held(String),
+    Done(Vec<Candidate>),
+}
+
+/// One admitted member: its source trades as portfolio candidates (the former body of the sequential member loop).
+fn member_outcome(
+    st: &State,
+    req: &Request<'_>,
+    admitted: &(String, BTreeMap<String, String>, String, String),
+    contract: ExecutionContract,
+    params: &crate::connors::Params,
+    calendar_last: &str,
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+) -> MemberOutcome {
+    if stop.load(Ordering::Relaxed) {
+        return MemberOutcome::Cancelled;
+    }
+    if started.elapsed() > limit {
+        return MemberOutcome::Timeout;
+    }
+    let (key, single, used_from, used_to) = admitted;
+    let mut single = single.clone();
+    single.insert("from".into(), used_from.clone());
+    single.insert("to".into(), used_to.clone());
+    let rows = match st.baskets.basket_rows(key) {
+        Ok(rows) => rows,
+        Err(note) => return MemberOutcome::Failed(note.to_string()),
+    };
+    let selected = crate::SelectedContext::Native {
+        rows,
+        evidence: st.baskets.native_evidence(key).unwrap(),
+    };
+    let held = selected.context(st);
+    let (ctx, start, end, cost) = match crate::resolve_context(&held, &single) {
+        Ok(value) => value,
+        Err(note) => return MemberOutcome::Failed(note.to_string()),
+    };
+    let trades = match member_trades(ctx, req.id, start, end, cost, params) {
+        Ok(trades) => trades,
+        Err(note) => {
+            return MemberOutcome::Held(format!("Full basket withheld by rule calculation for {key}: {note}"))
+        }
+    };
+    let mut found = Vec::with_capacity(trades.len());
+    for trade in &trades {
+        let mut candidate = match Candidate::from_source(key, ctx, trade, contract) {
+            Ok(candidate) => candidate,
+            Err(note) => {
+                return MemberOutcome::Held(format!("Full basket withheld by rule accounting: {note}"))
+            }
+        };
+        if candidate.open && candidate.exit.as_str() < calendar_last {
+            candidate.open = false;
+            candidate.exit_px = ctx.c[trade.exit_i];
+            candidate.exit_phase = Phase::Close;
+            candidate.reason = format!(
+                "closed at the last available price (data ends {})",
+                candidate.exit
+            );
+        }
+        found.push(candidate);
+    }
+    MemberOutcome::Done(found)
+}
+
+fn member_outcomes(
+    st: &State,
+    req: &Request<'_>,
+    admitted: &[(String, BTreeMap<String, String>, String, String)],
+    contract: ExecutionContract,
+    params: &crate::connors::Params,
+    calendar_last: &str,
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+    progress: Option<&Progress>,
+) -> Vec<MemberOutcome> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(4)
+        .min(admitted.len())
+        .max(1);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let first_problem = std::sync::atomic::AtomicUsize::new(usize::MAX);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= admitted.len() {
+                return mine;
+            }
+            if i > first_problem.load(Ordering::Relaxed) {
+                mine.push((i, MemberOutcome::Skipped));
+                continue;
+            }
+            let outcome = member_outcome(st, req, &admitted[i], contract, params, calendar_last, started, limit, stop);
+            if let Some(p) = progress {
+                p.done.fetch_add(1, Ordering::Relaxed);
+            }
+            if !matches!(outcome, MemberOutcome::Done(_)) {
+                first_problem.fetch_min(i, Ordering::Relaxed);
+            }
+            mine.push((i, outcome));
+        }
+    };
+    let mut panicked = false;
+    let mut all: Vec<(usize, MemberOutcome)> = if workers == 1 {
+        work()
+    } else {
+        std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..workers).map(|_| sc.spawn(&work)).collect();
+            let mut all = Vec::new();
+            for handle in handles {
+                match handle.join() {
+                    Ok(part) => all.extend(part),
+                    // a panicking worker is reported as a failed member, never as a partial result
+                    Err(_) => panicked = true,
+                }
+            }
+            all
+        })
+    };
+    if panicked {
+        return vec![MemberOutcome::Failed("Basket worker failed safely; no partial result is published".into())];
+    }
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, o)| o).collect()
+}
+
 #[cfg(test)]
 pub fn run(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     run_until(st, q, &AtomicBool::new(false))
@@ -837,8 +1026,15 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         return Ok(hold(&req,"needs_data","Past basket backtests require a reviewed, per-date membership contract and covered former/delisted stock prices. Current & Past watchlist unions and arbitrary Aux1/Aux2 columns do not establish historical eligibility. No survivorship-free result is claimed.",&members.iter().map(|m|coverage(m,"needs_data","Dated historical membership is unverified".into())).collect::<Vec<_>>()));
     }
     let contract = execution_contract(def.id, def.book);
-    let _permit = Permit::take()?;
+    let job = q.contains_key("_job");
+    let progress = PROGRESS.with(|p| p.borrow().clone());
+    let _permit = if job { Permit::wait(stop, progress.as_deref())? } else { Permit::take()? };
     let started = Instant::now();
+    let limit = if job { job_limit() } else { time_limit() };
+    let budget_note = |what: &str| format!("Basket {what} reached its checked {}-second resource budget; no partial result is published.", limit.as_secs());
+    if let Some(p) = &progress {
+        p.set(1, members.len());
+    }
     let params = crate::params_of(q);
     let market = members[0].market;
     if members.iter().any(|m| m.market != market) {
@@ -914,9 +1110,12 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         if stop.load(Ordering::Relaxed) {
             return Err("cancelled".into());
         }
-        if started.elapsed() > TIME_LIMIT {
+        if started.elapsed() > limit {
             complete_held_report(&members, &mut report);
-            return Ok(hold(&req,"unavailable","Basket admission reached its checked 90-second resource budget; no partial result is published.",&report));
+            return Ok(hold(&req,"unavailable",&budget_note("admission"),&report));
+        }
+        if let Some(p) = &progress {
+            p.done.fetch_add(1, Ordering::Relaxed);
         }
         if let Some(evidence) = st.baskets.native_evidence(&member.key) {
             if let Some(issue) =
@@ -1056,64 +1255,42 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
             &report,
         ));
     }
-    for (key, mut single, used_from, used_to) in admitted {
-        if stop.load(Ordering::Relaxed) {
-            return Err("cancelled".into());
-        }
-        if started.elapsed() > TIME_LIMIT {
-            return Ok(hold(&req,"unavailable","Basket request reached its checked 90-second resource budget; no partial result is published.",&report));
-        }
-        single.insert("from".into(), used_from);
-        single.insert("to".into(), used_to);
-        let rows = st.baskets.basket_rows(&key)?;
-        let selected = crate::SelectedContext::Native {
-            rows,
-            evidence: st.baskets.native_evidence(&key).unwrap(),
-        };
-        let held = selected.context(st);
-        let (ctx, start, end, cost) = crate::resolve_context(&held, &single)?;
-        let trades = match member_trades(ctx, req.id, start, end, cost, &params) {
-            Ok(trades) => trades,
-            Err(note) => {
-                return Ok(hold(
-                    &req,
-                    "calculation_unavailable",
-                    &format!("Full basket withheld by rule calculation for {key}: {note}"),
-                    &report,
-                ))
+    // Member rule runs are independent of each other; run them on worker threads (PERF item 3 pattern) and reassemble the
+    // outcomes in admitted order, so the first problem, the candidate order and the memory-budget decision are exactly those
+    // of the sequential loop. A problem at member i makes workers skip members after i (their outcomes are never read).
+    if let Some(p) = &progress {
+        p.set(2, admitted.len());
+    }
+    let outcomes = member_outcomes(
+        st, &req, &admitted, contract, &params, calendar.last().unwrap(), started, limit, stop, progress.as_deref(),
+    );
+    for outcome in outcomes {
+        match outcome {
+            MemberOutcome::Skipped | MemberOutcome::Cancelled => return Err("cancelled".into()),
+            MemberOutcome::Timeout => {
+                return Ok(hold(&req,"unavailable",&budget_note("request"),&report));
             }
-        };
-        for trade in &trades {
-            let mut candidate = match Candidate::from_source(&key, ctx, trade, contract) {
-                Ok(candidate) => candidate,
-                Err(note) => {
-                    return Ok(hold(
-                        &req,
-                        "calculation_unavailable",
-                        &format!("Full basket withheld by rule accounting: {note}"),
-                        &report,
-                    ))
+            MemberOutcome::Failed(note) => return Err(note),
+            MemberOutcome::Held(note) => {
+                return Ok(hold(&req, "calculation_unavailable", &note, &report));
+            }
+            MemberOutcome::Done(found) => {
+                for candidate in found {
+                    total_marks += candidate.marks.len();
+                    if total_marks > MAX_MARKS || candidates.len() >= MAX_CANDIDATES {
+                        return Ok(hold(&req,"unavailable","Basket exceeds its bounded candidate/quote memory budget; no truncated stock or trade list is published.",&report));
+                    }
+                    candidates.push(candidate);
                 }
-            };
-            if candidate.open && candidate.exit < *calendar.last().unwrap() {
-                candidate.open = false;
-                candidate.exit_px = ctx.c[trade.exit_i];
-                candidate.exit_phase = Phase::Close;
-                candidate.reason = format!(
-                    "closed at the last available price (data ends {})",
-                    candidate.exit
-                );
             }
-            total_marks += candidate.marks.len();
-            if total_marks > MAX_MARKS || candidates.len() >= MAX_CANDIDATES {
-                return Ok(hold(&req,"unavailable","Basket exceeds its bounded candidate/quote memory budget; no truncated stock or trade list is published.",&report));
-            }
-            candidates.push(candidate);
         }
     }
     let adjusted = report.iter().filter(|c| c.status == "adjusted").count();
     let excluded = expected - used;
     let member_report=format!("{{\"expected_members\":{expected},\"used_members\":{used},\"adjusted_members\":{adjusted},\"excluded_members\":{excluded},\"summary\":{},\"basis\":\"Member windows and exclusions are decided from actual data and rule readiness before any trade results. No prices, bars or signals are filled.\"}}",quote(&format!("{used} of {expected} members used; {adjusted} adjusted; {excluded} excluded.")));
+    if let Some(p) = &progress {
+        p.set(3, 0);
+    }
     let replay = match replay(&candidates, &calendar, req.max_positions, costs.side_rate()) {
         Ok(run) => run,
         Err(note) => {
@@ -1129,8 +1306,8 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
             ))
         }
     };
-    if started.elapsed() > TIME_LIMIT {
-        return Ok(hold(&req,"unavailable","Basket request reached its checked 90-second resource budget; no partial result is published.",&report));
+    if started.elapsed() > limit {
+        return Ok(hold(&req,"unavailable",&budget_note("request"),&report));
     }
     let stats = portfolio_stats(&candidates, &replay, &calendar, costs.side_rate(), false);
     let gross_stats = portfolio_stats(&candidates, &replay, &calendar, 0., true);
