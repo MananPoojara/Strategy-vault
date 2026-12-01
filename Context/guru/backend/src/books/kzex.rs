@@ -8,7 +8,7 @@ use super::rrsim::{g, o, pd, run_ts, sdef, A, P};
 pub const REVIEWED: &[&str] = &["kzex_countertrend"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 3 unstated choices] The printed C++ (V16:3 sidebar EXITS.CPP): Signal = +1 when more than five bars have passed since the previous signal and the close is below each of the three previous closes in a row (C[t] < C[t-1] < C[t-2] < C[t-3]); -1 for three rising closes; a signal buys (sells) one contract at the next bar's open; any position held 'bse > 3' bars is closed. The study then adds fixed dollar stops, profit targets and trailing stops on a grid; the printed untouched system ('with all stops turned off') is the card. (1) The exit: the code calls exitlongclose / exitshortclose when bars since the entry bar exceed three, the text says 'exit at the next open'; the code is the rule: exit at the close of the fourth bar after the entry bar. (2) 'Bars since the previous signal' is counted from the previous signal bar whether or not it was traded, as in the code, and trading starts at bar 50 (the code's loop start). (3) One contract, no slippage or commission (as printed). Printed: S&P 500 continuous contract 3 Jan 1983 - 30 Jul 1997: net $159,050, drawdown $62,425 with stops off; compared in the gate row. Futures: Norgate &SP (S&P 500, $500 per point to 1997-11-02). Other instruments: instrument swap.";
+const NOTE: &str = "[Declared readings; 3 unstated choices] The printed C++ (V16:3 sidebar EXITS.CPP): Signal = +1 when more than five bars have passed since the previous signal and the close is below each of the three previous closes in a row (C[t] < C[t-1] < C[t-2] < C[t-3]); -1 for three rising closes; a signal buys (sells) one contract at the next bar's open; any position held 'bse > 3' bars is closed. The study then adds fixed dollar stops, profit targets and trailing stops on a grid; the printed untouched system ('with all stops turned off') is the card. (1) The exit: the code calls exitlongclose / exitshortclose when bars since the entry bar exceed three, the text says 'exit at the next open'; the code is the rule: exit at the close of the fourth bar after the entry bar. (2) 'Bars since the previous signal' is counted from the previous signal bar whether or not it was traded, as in the code; the code's bar 1 is the first bar of the chosen window and its trading loop starts at bar 50 (49 bars after the window start). (3) One contract, no slippage or commission (as printed). Printed: S&P 500 continuous contract 3 Jan 1983 - 30 Jul 1997: net $159,050, drawdown $62,425 with stops off; compared in the gate row. Futures: Norgate &SP (S&P 500, $500 per point to 1997-11-02). Other instruments: instrument swap.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![sdef("kzex", "kzex_countertrend", "Katz study countertrend system: buy after three lower closes (sell after three higher), at most one signal in six bars, out after four days, no stops", "Katz & McCormick · Exit strategies", "Long/Short", Status::Live, &[
@@ -28,16 +28,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let hold = g(p, "hold", 3.) as usize;
     let c = &x.c;
-    let mut eb = 0usize; // bar of the previous signal (the code starts at bar 1: 0 here)
+    let mut eb = from; // bar of the previous signal; bar 1 of the code = the first bar of the chosen window (the code starts at its data start)
     Some(run_ts(x, from, to, |i, st, now, next| {
         let mut sig = 0i8;
-        if i >= 3 && i - eb > 5 {
+        if i >= from + 3 && i - eb > 5 {
             if c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] { sig = 1; }
             else if c[i] > c[i - 1] && c[i - 1] > c[i - 2] && c[i - 2] > c[i - 3] { sig = -1; }
         }
         if sig != 0 { eb = i; }
-        if i >= 49 && sig == 1 { next.push(o(A::Buy, P::Mkt, "LE")); }
-        if i >= 49 && sig == -1 { next.push(o(A::Sell, P::Mkt, "SE")); }
+        if i >= from + 49 && sig == 1 { next.push(o(A::Buy, P::Mkt, "LE")); }
+        if i >= from + 49 && sig == -1 { next.push(o(A::Sell, P::Mkt, "SE")); }
         if st.pos > 0 && i > st.entry_i && i - st.entry_i > hold { now.push(o(A::Xl, P::Mkt, "LX")); }
         if st.pos < 0 && i > st.entry_i && i - st.entry_i > hold { now.push(o(A::Xs, P::Mkt, "SX")); }
     }))
