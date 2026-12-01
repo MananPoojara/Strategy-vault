@@ -79,6 +79,18 @@ const SPLIT: &[(&str, Mode)] = &[
     ("lkcpt_chande", Mode::Each), ("lkcpt_demark", Mode::Each), ("acbff_patterns", Mode::Each), ("fejmma_mma", Mode::Each),
     ("sbma_single", Mode::Each), ("mapsl", Mode::Each), ("msws_gm1", Mode::Each), ("jcurt_other", Mode::Each),
     ("strmm_rs", Mode::Each), ("lebtc_exits", Mode::Each),
+    // Q526 batch 1 (R4 #375/#387, lane K4; authors/code-1123/Q526-batch-1.tsv)
+    ("rgc_calendar", Mode::Each), ("gadm", Mode::Each), ("kpss_month", Mode::Each), ("rgc_breakout", Mode::Each),
+    ("lkqts_cb", Mode::Each), ("masmt_pres", Mode::Each), ("lwlts_month", Mode::Each), ("kpss_elec", Mode::Each),
+    ("tdperl_short_term", Mode::Each), ("ptjmt_cvr", Mode::Each), ("ats_cvr", Mode::Each), ("mpmm_cm", Mode::Each),
+    ("kpss_may", Mode::Each), ("kpss_hol", Mode::Each), ("kpss_cycles", Mode::Each), ("kpss_decade", Mode::Each),
+    ("hbiab_ma", Mode::Each), ("prap3", Mode::Each), ("pfpd", Mode::Each), ("lwicw_tdom", Mode::Each),
+    ("acbff_six", Mode::Each), ("rwmts_dmi", Mode::Each), ("masmt_pct", Mode::Each), ("kpss_jan", Mode::Each),
+    ("ccl08_crdt", Mode::Each), ("atm03_outside", Mode::Each), ("svtvc_dti", Mode::Each), ("nf_results", Mode::Each),
+    ("rf_nt", Mode::Each), ("jcarter_nt", Mode::Each), ("kmoneil_nt", Mode::Each), ("snison_nt", Mode::Each),
+    ("rmerriman_nt", Mode::Each), ("jtduffy_nt", Mode::Each), ("jp_nt", Mode::Each), ("gangell_nt", Mode::Each),
+    ("fg_nt", Mode::Each), ("swirrick_nt", Mode::Each), ("swb_nt", Mode::Each), ("mda_nt", Mode::Each),
+    ("lp_nt", Mode::Each), ("jlb_nt", Mode::Each), ("jlangham_nt", Mode::Each), ("gby_nt", Mode::Each),
 ];
 
 /// R4 #387 variant check on the 'Each' families: ids that differ only by a number, parameter or version suffix are ONE method.
@@ -243,6 +255,47 @@ const MERGE: &[(&[&str], &str)] = &[
     (&["strmm_rsbands", "strmm_rsbands_orig"], "Relative Strength Bands"),
     (&["strmm_rotation", "strmm_rotation_orig"], "Rotation"),
     (&["lebtc_chandelier", "lebtc_random_chandelier"], "Chandelier Exit"),
+    // Q526 batch 1
+    (&["rgc_dowm_thu_jul_long", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short"], "Day of week in month: S&P long Thursdays in July"),
+    (&["rgc_cdow_mon_long", "rgc_cdow_fri_short"], "Conditional day of week: Monday after two down days"),
+    (&["rgc_tdom17_long", "rgc_tdom2_short"], "Trading day of month 17, long 5 days"),
+    (&["gadm_abs_sp500", "gadm_abs_acwi", "gadm_abs_r1000", "gadm_appb_abs"], "S&P 500 absolute momentum"),
+    (&["kpss_td2", "kpss_td1_5", "kpss_tdays", "kpss_mid4"], "Second trading day of the month"),
+    (&["kpss_worst14", "kpss_nonworst"], "The 14 worst days of the month"),
+    (&["rgc_cbo20", "rgc_dmark_stops", "rgc_equity_feedback"], "Channel breakout 20 days"),
+    (&["rgc_cbo17_10", "rgc_cbo17_10_adx", "rgc_cbo17_10_bomode"], "Modified channel breakout 17/10"),
+    (&["lkqts_cb4020", "lkqts_cb_atrstop", "lkqts_cb_ptake", "lkqts_cb_pyr", "lkqts_cb_trendstat", "lkqts_trend_filters", "lkqts_cb_afterloss", "lkqts_cb_afterwin", "lkqts_adx_bins"], "40-day entry / 20-day exit channel breakout"),
+    (&["masmt_pres_best2", "masmt_pres_worst2"], "Pre-election and election years only"),
+    (&["lwlts_month_day1", "lwlts_month_day1_sp_bonds", "lwicw_sp_month_day1_bonds", "lwicw_sp_first_of_month"], "S&P buy the first trading day of the month"),
+    (&["lwlts_month_day1_bonds", "lwicw_bond_month_day1", "lwicw_bond_month_day1_gold", "lwlts_month_bonds"], "Bonds buy the first trading day of the month"),
+    (&["kpss_yr_post", "kpss_yr_mid", "kpss_yr_pre", "kpss_yr_elec", "kpss_yr_post_mid", "kpss_yr_pre_elec"], "Postelection years only"),
+    (&["kpss_stoken15", "kpss_fav14", "kpss_fav21"], "Stoken's 15 most bullish months"),
+    (&["tdperl_diff_up", "tdperl_diff_down"], "TD Differential up arrow"),
+    (&["tdperl_clop_long", "tdperl_clop_short"], "TD Clop buy"),
+    (&["tdperl_clopwin_long", "tdperl_clopwin_short"], "TD Clopwin buy"),
+    (&["ptjmt_cvr4", "ptjmt_cvr4_friday"], "CVR IV"),
+    (&["ats_cvr1", "ats_cvr_equities", "ats_cvr_options", "ats_after_losses"], "Connors VIX Reversal I"),
+    (&["mpmm_cm_wma69w", "mpmm_cm_ema42w", "mpmm_cm_sma45w"], "Weekly close vs 69-week weighted MA"),
+    (&["kpss_nov_may", "kpss_ndx_nov_jun"], "November to the third trading day of May"),
+    (&["kpss_sept", "kpss_ex_sept"], "September only"),
+    (&["kpss_hol_d1", "kpss_hol_d2", "kpss_hol_3x3"], "Trading day before each major holiday"),
+    (&["kpss_ctcm1", "kpss_ctcm2"], "Comprehensive time cycles model > 0"),
+    (&["kpss_dec_b", "kpss_dec_c"], "Decennial strategy B"),
+    (&["hbiab_ma5_20", "hbiab_ma7_4", "hbiab_walk_forward", "hbiab_sector_portfolio", "hbiab_trend_following"], "Example 6A/6B: 5/20 moving average crossover"),
+    (&["lwicw_sp_tdom", "lwicw_sp_tdom_bonds", "lwicw_sp_bond_filter"], "S&P buy the open of trade day of month N, bailout"),
+    (&["lwicw_bond_tdom", "lwicw_bond_tdom_gold"], "T-Bond buy the open of trade day of month N"),
+    (&["acbff_six", "acbff_six_stop66", "acbff_six_q", "acbff_six_q66", "acbff_six_q66_v2"], "Six indicator"),
+    (&["rwmts_dmi_adx_fig", "rwmts_dmi_adx"], "DMI crossover with ADX filter"),
+    (&["masmt_six_pct_weekly", "masmt_six_pct_daily"], "Nasdaq 6% weekly strategy"),
+    (&["masmt_vl4_20dma", "masmt_vl4"], "VL4% daily combined with the 20-dma"),
+    (&["kpss_first5", "kpss_last5"], "First five days of January -> long Feb-Dec"),
+    (&["kpss_janbar", "kpss_jbs"], "January Barometer -> long Feb-Dec"),
+    (&["ccl08_crdt1_long", "ccl08_crdt1_short"], "CR Equity Day Trader"),
+    (&["ccl08_crdt2_long", "ccl08_crdt2_short"], "CR Equity Day Trading II"),
+    (&["ccl08_crdt4_long", "ccl08_crdt4_short"], "CRDT IV"),
+    (&["ccl08_crdt5_long", "ccl08_crdt5_short"], "CRDT V"),
+    (&["atm03_or_rev", "atm03_fut_or_rev"], "Outside reversal days"),
+    (&["atm03_ob_cont", "atm03_ob_cont_stops"], "Outside bar continuation"),
 ];
 fn merged(id: &str) -> Option<(&'static str, &'static str)> {
     MERGE.iter().find(|(ids, _)| ids.contains(&id)).map(|(ids, name)| (ids[0], *name))
@@ -299,7 +352,7 @@ pub fn apply(id: &str, f: (&'static str, &'static str, &'static str)) -> (&'stat
 mod tests {
     use super::*;
     /// (family, ids in the family, methods after the split) at 24 Nov 2026: update when ids are added to these families.
-    const PINS: &[(&str, usize, usize)] = &[("mssta_systems", 38, 34), ("jchr2", 15, 15), ("msws_gm8", 15, 15), ("mstt_equis", 17, 16), ("khtwg", 18, 18), ("apwms_other", 24, 24), ("mbhfe_macro", 20, 20), ("kdta_other", 18, 18), ("capttm_other", 17, 17), ("cktwo", 13, 13), ("tdperl_other", 12, 10), ("apsmts_other", 11, 11), ("apoi_other", 12, 12), ("lbi12_twelve", 12, 12), ("lebcafm_daytrading", 11, 11), ("mbsot_macro", 11, 11), ("tkttl_setups", 11, 11), ("jchr1_other", 10, 10), ("hbqts_filters", 10, 10), ("lebfut_futures", 10, 10), ("jhbct_charting", 9, 9), ("tdwb_other", 9, 9), ("vsbrw_other", 9, 9), ("mslib_misc", 9, 9), ("mslib_hr", 9, 9), ("cov_tfm", 8, 8), ("lwdg2_daytrade", 8, 8), ("putg_studies", 8, 8), ("jbcdt_intraday", 8, 8), ("hsta_stats", 8, 8), ("tdnmtt_other", 8, 8), ("maetf_alloc", 8, 8), ("cbpst_acme", 8, 8), ("ramtm_models", 8, 8), ("acbff_other", 7, 7), ("mzwws_models", 7, 7), ("mpmm_interp", 7, 7), ("cgift_nt", 7, 7), ("dgnl_spi", 7, 7), ("atm01_tsl", 7, 7), ("kllien_nt", 12, 12), ("pbwts_examples", 6, 6), ("ehmd_indicators", 6, 6), ("tdnsta_other", 6, 6), ("mzwws_seasonal", 6, 6), ("wbmdd_other", 6, 6), ("jbcaf_nt", 6, 6), ("dgnl_methods", 6, 6), ("atm00_tsl", 6, 6), ("gg_nt", 9, 9), ("bstacm_nt", 6, 6), ("mmft_boucher", 5, 5), ("lwdg2_tools", 5, 5), ("mstt_wow", 147, 107), ("kets_ma", 52, 20), ("kdta_breadth", 16, 8), ("mbsot_appel", 8, 4), ("atm04_counter", 6, 5), ("atm10", 6, 5), ("fotol", 6, 6), ("jb30d_rev", 5, 2), ("hsta_holiday", 5, 5), ("lwrsr_other", 5, 5), ("kfst_other", 5, 5), ("mkits_fx", 5, 3), ("mkits_other", 5, 5), ("rwmts_bands", 5, 3), ("dmst2_breakout", 5, 4), ("lwppt", 5, 5), ("lwmil", 5, 5), ("lwcot_cot", 5, 5), ("rwtlc_disc", 5, 5), ("mahrs_income", 5, 4), ("lkcpt_barnes", 5, 3), ("ndbrm_tape", 5, 3), ("lwad", 5, 5), ("dvetf_style", 5, 2), ("jbeft_intraday", 5, 4), ("jbeft_other", 5, 5), ("kfgei_weekly", 5, 3), ("prpr", 5, 5), ("hkcgdt_nt", 5, 4), ("atm03_counter", 5, 4), ("atm04_trend", 5, 3), ("ftm_km", 5, 2), ("atmrc", 5, 4), ("lwnl_patterns", 5, 5), ("lwnl_od", 5, 2), ("wmny_timing", 5, 5), ("ftm2_nd", 5, 5), ("ftm2_nt", 5, 5), ("mbbb2_bigblue2", 5, 5), ("mslib_carayo", 5, 4), ("csmlt_nt", 7, 7), ("djhta_nt", 5, 5), ("pvelez_nt", 5, 5), ("epfpp_nt", 5, 5), ("jfeot_tests", 5, 5), ("otvt_hv", 4, 2), ("cov_turtle", 4, 3), ("hpetf_mdd", 4, 2), ("tharp_common", 5, 5), ("lwlts_tdw", 4, 2), ("tcdt_other", 4, 3), ("jt_bollinger", 4, 2), ("lebcafm_adx", 4, 4), ("ehrs_indicators", 4, 4), ("ehmtc", 4, 4), ("hsta_forecast", 4, 4), ("rgs_toolbox", 4, 4), ("kfbpm_2sys", 4, 3), ("dlost_pullbacks", 4, 4), ("mbhfe_breadth", 4, 2), ("mbhfe_stocks", 4, 4), ("mbsot_timing_nt", 4, 4), ("mkits_dax", 4, 2), ("rwmts_ma", 4, 2), ("hbqts_osc", 4, 4), ("hbiab_misc", 4, 4), ("dmast_poly", 4, 3), ("eltfl_tools", 4, 4), ("lwsss", 4, 4), ("gb10_or", 4, 4), ("rwtlc_rsix", 4, 2), ("lkcpt_bernstein", 4, 3), ("lkcpt_jensen", 4, 3), ("jsdow_composite", 4, 4), ("mzwws_thrust", 4, 2), ("rjmil_systems", 4, 4), ("dvetf_sector", 4, 2), ("dl10b_resumption", 4, 4), ("kfgei_alloc", 4, 4), ("dgdwb_darvas", 4, 2), ("sglr_cal", 4, 4), ("cgtdd_judgement", 4, 4), ("palets_dv", 4, 2), ("zsms", 4, 3), ("sbcft_filters", 4, 3), ("ckbtm_lists", 4, 4), ("phbt_surveys", 4, 2), ("mpasi_nt", 4, 3), ("mjzz", 4, 4), ("mlhpt_bo", 4, 4), ("cpgap_gap_fill", 4, 3), ("atm03_trend", 4, 4), ("atmmisc", 4, 4), ("lwicw_holidays", 7, 7), ("ltsfut", 4, 4), ("ccl08_options", 4, 4), ("bfmm_mm1", 4, 3), ("rinadz_osc", 4, 4), ("mslib_ma", 4, 4), ("rrlft", 4, 4), ("mptae_ma", 4, 4), ("fzhci_nt", 4, 4), ("mm_nt", 6, 6), ("onc_nt", 4, 4), ("jjm_nt", 6, 6), ("rwarms_nt", 7, 7), ("jkennedy_nt", 6, 6), ("gmaclean_nt", 4, 4), ("dmpub", 4, 3), ("scevkc", 4, 2), ("mscvl_systems", 29, 21), ("msadd_candle", 20, 10), ("acbff_eitheror", 18, 7), ("mkits_gold", 15, 10), ("acbff_calendar", 14, 3), ("msadd_misc", 13, 6), ("atm02_tsl", 12, 9), ("msadd_stoch", 12, 4), ("acbff_extremes", 12, 6), ("masmt_cal", 11, 5), ("jscgf", 11, 7), ("atmcsa", 11, 9), ("lwlts_oops", 10, 2), ("msadd_trix", 10, 4), ("mbsot_patterns_nt", 9, 9), ("cwin_windows", 9, 4), ("wdgig_other", 9, 4), ("rwmts_intraday", 9, 5), ("hbqts_entries", 9, 8), ("acbff_potpourri", 8, 6), ("svtv2_rules", 8, 8), ("jswct_campaign", 8, 8), ("mslib_combined", 8, 7), ("msadd_rsi", 8, 3), ("ws5_momentum_windows", 7, 6), ("jsgsta", 7, 7), ("ch_ntt_ideas", 7, 7), ("wdnbp_other", 7, 5), ("ecqt", 7, 6), ("lkcpt_krut", 7, 6), ("lebws", 7, 5), ("masmt_ma", 7, 2), ("wmny_breadth", 7, 4), ("cov_wott", 6, 5), ("lwlts_vb", 6, 2), ("mhp_other", 6, 3), ("lkcpt_chande", 6, 4), ("lkcpt_demark", 6, 5), ("acbff_patterns", 6, 3), ("fejmma_mma", 6, 2), ("sbma_single", 6, 5), ("mapsl", 6, 6), ("msws_gm1", 6, 5), ("jcurt_other", 6, 6), ("strmm_rs", 5, 3), ("lebtc_exits", 5, 4)];
+    const PINS: &[(&str, usize, usize)] = &[("mssta_systems", 38, 34), ("jchr2", 15, 15), ("msws_gm8", 15, 15), ("mstt_equis", 17, 16), ("khtwg", 18, 18), ("apwms_other", 24, 24), ("mbhfe_macro", 20, 20), ("kdta_other", 18, 18), ("capttm_other", 17, 17), ("cktwo", 13, 13), ("tdperl_other", 12, 10), ("apsmts_other", 11, 11), ("apoi_other", 12, 12), ("lbi12_twelve", 12, 12), ("lebcafm_daytrading", 11, 11), ("mbsot_macro", 11, 11), ("tkttl_setups", 11, 11), ("jchr1_other", 10, 10), ("hbqts_filters", 10, 10), ("lebfut_futures", 10, 10), ("jhbct_charting", 9, 9), ("tdwb_other", 9, 9), ("vsbrw_other", 9, 9), ("mslib_misc", 9, 9), ("mslib_hr", 9, 9), ("cov_tfm", 8, 8), ("lwdg2_daytrade", 8, 8), ("putg_studies", 8, 8), ("jbcdt_intraday", 8, 8), ("hsta_stats", 8, 8), ("tdnmtt_other", 8, 8), ("maetf_alloc", 8, 8), ("cbpst_acme", 8, 8), ("ramtm_models", 8, 8), ("acbff_other", 7, 7), ("mzwws_models", 7, 7), ("mpmm_interp", 7, 7), ("cgift_nt", 7, 7), ("dgnl_spi", 7, 7), ("atm01_tsl", 7, 7), ("kllien_nt", 12, 12), ("pbwts_examples", 6, 6), ("ehmd_indicators", 6, 6), ("tdnsta_other", 6, 6), ("mzwws_seasonal", 6, 6), ("wbmdd_other", 6, 6), ("jbcaf_nt", 6, 6), ("dgnl_methods", 6, 6), ("atm00_tsl", 6, 6), ("gg_nt", 9, 9), ("bstacm_nt", 6, 6), ("mmft_boucher", 5, 5), ("lwdg2_tools", 5, 5), ("mstt_wow", 147, 107), ("kets_ma", 52, 20), ("kdta_breadth", 16, 8), ("mbsot_appel", 8, 4), ("atm04_counter", 6, 5), ("atm10", 6, 5), ("fotol", 6, 6), ("jb30d_rev", 5, 2), ("hsta_holiday", 5, 5), ("lwrsr_other", 5, 5), ("kfst_other", 5, 5), ("mkits_fx", 5, 3), ("mkits_other", 5, 5), ("rwmts_bands", 5, 3), ("dmst2_breakout", 5, 4), ("lwppt", 5, 5), ("lwmil", 5, 5), ("lwcot_cot", 5, 5), ("rwtlc_disc", 5, 5), ("mahrs_income", 5, 4), ("lkcpt_barnes", 5, 3), ("ndbrm_tape", 5, 3), ("lwad", 5, 5), ("dvetf_style", 5, 2), ("jbeft_intraday", 5, 4), ("jbeft_other", 5, 5), ("kfgei_weekly", 5, 3), ("prpr", 5, 5), ("hkcgdt_nt", 5, 4), ("atm03_counter", 5, 4), ("atm04_trend", 5, 3), ("ftm_km", 5, 2), ("atmrc", 5, 4), ("lwnl_patterns", 5, 5), ("lwnl_od", 5, 2), ("wmny_timing", 5, 5), ("ftm2_nd", 5, 5), ("ftm2_nt", 5, 5), ("mbbb2_bigblue2", 5, 5), ("mslib_carayo", 5, 4), ("csmlt_nt", 7, 7), ("djhta_nt", 5, 5), ("pvelez_nt", 5, 5), ("epfpp_nt", 5, 5), ("jfeot_tests", 5, 5), ("otvt_hv", 4, 2), ("cov_turtle", 4, 3), ("hpetf_mdd", 4, 2), ("tharp_common", 5, 5), ("lwlts_tdw", 4, 2), ("tcdt_other", 4, 3), ("jt_bollinger", 4, 2), ("lebcafm_adx", 4, 4), ("ehrs_indicators", 4, 4), ("ehmtc", 4, 4), ("hsta_forecast", 4, 4), ("rgs_toolbox", 4, 4), ("kfbpm_2sys", 4, 3), ("dlost_pullbacks", 4, 4), ("mbhfe_breadth", 4, 2), ("mbhfe_stocks", 4, 4), ("mbsot_timing_nt", 4, 4), ("mkits_dax", 4, 2), ("rwmts_ma", 4, 2), ("hbqts_osc", 4, 4), ("hbiab_misc", 4, 4), ("dmast_poly", 4, 3), ("eltfl_tools", 4, 4), ("lwsss", 4, 4), ("gb10_or", 4, 4), ("rwtlc_rsix", 4, 2), ("lkcpt_bernstein", 4, 3), ("lkcpt_jensen", 4, 3), ("jsdow_composite", 4, 4), ("mzwws_thrust", 4, 2), ("rjmil_systems", 4, 4), ("dvetf_sector", 4, 2), ("dl10b_resumption", 4, 4), ("kfgei_alloc", 4, 4), ("dgdwb_darvas", 4, 2), ("sglr_cal", 4, 4), ("cgtdd_judgement", 4, 4), ("palets_dv", 4, 2), ("zsms", 4, 3), ("sbcft_filters", 4, 3), ("ckbtm_lists", 4, 4), ("phbt_surveys", 4, 2), ("mpasi_nt", 4, 3), ("mjzz", 4, 4), ("mlhpt_bo", 4, 4), ("cpgap_gap_fill", 4, 3), ("atm03_trend", 4, 4), ("atmmisc", 4, 4), ("lwicw_holidays", 7, 7), ("ltsfut", 4, 4), ("ccl08_options", 4, 4), ("bfmm_mm1", 4, 3), ("rinadz_osc", 4, 4), ("mslib_ma", 4, 4), ("rrlft", 4, 4), ("mptae_ma", 4, 4), ("fzhci_nt", 4, 4), ("mm_nt", 6, 6), ("onc_nt", 4, 4), ("jjm_nt", 6, 6), ("rwarms_nt", 7, 7), ("jkennedy_nt", 6, 6), ("gmaclean_nt", 4, 4), ("dmpub", 4, 3), ("scevkc", 4, 2), ("mscvl_systems", 29, 21), ("msadd_candle", 20, 10), ("acbff_eitheror", 18, 7), ("mkits_gold", 15, 10), ("acbff_calendar", 14, 3), ("msadd_misc", 13, 6), ("atm02_tsl", 12, 9), ("msadd_stoch", 12, 4), ("acbff_extremes", 12, 6), ("masmt_cal", 11, 5), ("jscgf", 11, 7), ("atmcsa", 11, 9), ("lwlts_oops", 10, 2), ("msadd_trix", 10, 4), ("mbsot_patterns_nt", 9, 9), ("cwin_windows", 9, 4), ("wdgig_other", 9, 4), ("rwmts_intraday", 9, 5), ("hbqts_entries", 9, 8), ("acbff_potpourri", 8, 6), ("svtv2_rules", 8, 8), ("jswct_campaign", 8, 8), ("mslib_combined", 8, 7), ("msadd_rsi", 8, 3), ("ws5_momentum_windows", 7, 6), ("jsgsta", 7, 7), ("ch_ntt_ideas", 7, 7), ("wdnbp_other", 7, 5), ("ecqt", 7, 6), ("lkcpt_krut", 7, 6), ("lebws", 7, 5), ("masmt_ma", 7, 2), ("wmny_breadth", 7, 4), ("cov_wott", 6, 5), ("lwlts_vb", 6, 2), ("mhp_other", 6, 3), ("lkcpt_chande", 6, 4), ("lkcpt_demark", 6, 5), ("acbff_patterns", 6, 3), ("fejmma_mma", 6, 2), ("sbma_single", 6, 5), ("mapsl", 6, 6), ("msws_gm1", 6, 5), ("jcurt_other", 6, 6), ("strmm_rs", 5, 3), ("lebtc_exits", 5, 4), ("rgc_calendar", 11, 7), ("gadm", 10, 7), ("kpss_month", 12, 8), ("rgc_breakout", 8, 4), ("lkqts_cb", 10, 2), ("masmt_pres", 7, 6), ("lwlts_month", 9, 3), ("kpss_elec", 12, 5), ("tdperl_short_term", 6, 3), ("ptjmt_cvr", 6, 5), ("ats_cvr", 6, 3), ("mpmm_cm", 6, 4), ("kpss_may", 6, 4), ("kpss_hol", 6, 4), ("kpss_cycles", 6, 5), ("kpss_decade", 7, 6), ("hbiab_ma", 6, 2), ("prap3", 5, 5), ("pfpd", 5, 5), ("lwicw_tdom", 5, 2), ("acbff_six", 7, 3), ("rwmts_dmi", 4, 3), ("masmt_pct", 4, 2), ("kpss_jan", 6, 4), ("ccl08_crdt", 10, 6), ("atm03_outside", 4, 2), ("svtvc_dti", 4, 4), ("nf_results", 4, 4), ("rf_nt", 7, 7), ("jcarter_nt", 7, 7), ("kmoneil_nt", 6, 6), ("snison_nt", 5, 5), ("rmerriman_nt", 5, 5), ("jtduffy_nt", 5, 5), ("jp_nt", 5, 5), ("gangell_nt", 5, 5), ("fg_nt", 5, 5), ("swirrick_nt", 4, 4), ("swb_nt", 4, 4), ("mda_nt", 4, 4), ("lp_nt", 4, 4), ("jlb_nt", 4, 4), ("jlangham_nt", 4, 4), ("gby_nt", 4, 4)];
     #[test]
     fn stems_group_variants() {
         assert_eq!(stem("200 dma violated by 100%"), stem("200 dma violated by 50%"));
@@ -371,5 +424,20 @@ mod tests {
             let keys: std::collections::HashSet<&str> = cat.iter().filter(|d| crate::books::family_of(d.id).map_or(false, |f| f.0 == fam)).map(|d| crate::connors::family_of(d.id).0).collect();
             assert!(keys.len() <= 1, "family {fam} must stay one method, found {}", keys.len());
         }
+    }
+    /// Q526 audit helper (not run by default): VAULT_FAMILY_DUMP=<file> cargo test dump_families -- --ignored
+    /// writes one TSV row per catalogue id: id, book, orig family key, current method key, family name, name, rules, notes.
+    #[test]
+    #[ignore]
+    fn dump_families() {
+        let Ok(path) = std::env::var("VAULT_FAMILY_DUMP") else { return };
+        let clean = |s: &str| s.replace(['\t', '\n', '\r'], " ");
+        let mut out = String::from("id\tbook\torig_family\tmethod_key\tfamily_name\tname\trules\tnotes\n");
+        for d in crate::connors::catalogue() {
+            let orig = crate::books::family_of(d.id).map(|f| f.0).unwrap_or("-");
+            let now = crate::connors::family_of(d.id);
+            out.push_str(&format!("{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\n", d.id, d.book, orig, now.0, clean(now.1), clean(d.name), clean(&d.rules.join(" | ")), clean(d.notes)));
+        }
+        std::fs::write(path, out).unwrap();
     }
 }
