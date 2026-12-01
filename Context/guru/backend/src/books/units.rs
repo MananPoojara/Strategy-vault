@@ -87,7 +87,7 @@ pub fn is_units(id: &str) -> bool { !is_fallback(id) && RULES.iter().any(|r| r.0
 /// One unit: the position (group) it belongs to, its money weight of the group's starting value, and its own trade
 /// (one leg, its own exit).
 #[derive(Clone, Debug)]
-pub struct Unit { pub g: usize, pub w: f64, pub t: Trade, pub te: u8, pub tx: u8, pub now: bool }
+pub struct Unit { pub g: usize, pub w: f64, pub t: Trade, pub te: u8, pub tx: u8, pub now: bool, pub off: f64 }
 
 /// The moment of a fill in its bar: 0 at the open, 1 at an intraday level, 2 at the close (`close_first`: open = close).
 fn when(px: f64, o: f64, c: f64, close_first: bool) -> u8 {
@@ -118,7 +118,7 @@ pub fn units(trades: &[Trade], w: W, per_leg: bool, one: bool, open: &[f64], clo
             let te = if k > 0 && l.i == t.legs[0].i { te.max(when(t.legs[0].px, at(open, l.i), at(close, l.i), t.entry_kind == "close")) } else { te };
             let tx = when(exit_px, at(open, exit_i), at(close, exit_i), false);
             let tx = if exit_i == l.i { tx.max(te) } else { tx }; // a unit cannot leave before it fills
-            out.push(Unit { g, w: mw, te, tx, now: w == W::Now, t: Trade { dir: t.dir, legs: vec![Leg { i: l.i, px: l.px, w: 1.0 }], exit_i, exit_px, reason,
+            out.push(Unit { g, w: mw, te, tx, now: w == W::Now, off: 0.0, t: Trade { dir: t.dir, legs: vec![Leg { i: l.i, px: l.px, w: 1.0 }], exit_i, exit_px, reason,
                 entry_kind: t.entry_kind, signal_i: if last { t.signal_i } else { exit_i }, open: t.open && last, exits: vec![] } });
         }
     }
@@ -132,7 +132,8 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
     let run = |cost: f64| {
         let n = to - from + 1;
         let (mut eq, mut alloc, mut e0) = (vec![0.0; n], vec![0.0; u.len()], std::collections::HashMap::new());
-        let pnl = |j: usize, a: f64, px: f64| a * u[j].t.dir * (px / u[j].t.legs[0].px - 1.0);
+        // P21 (futures upthrust units): `px` is on the context's back-adjusted scale; the unit's own prices are those of the contract held at its entry (adjusted + its offset; 0 for every other card, so those sums are unchanged)
+        let pnl = |j: usize, a: f64, px: f64| a * u[j].t.dir * ((px + u[j].off) / u[j].t.legs[0].px - 1.0);
         let mut cash = 1.0;
         let mut ruin = None;
         let mut live = vec![false; u.len()];
@@ -145,9 +146,9 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
             ins.sort_by_key(|&j| key(j, false));
             for (n, &j) in ins.iter().enumerate() {
                 let kj = key(j, false);
-                wait.retain(|&q| if key(q, true) < kj { cash += pnl(q, alloc[q], u[q].t.exit_px) - alloc[q] * cost; live[q] = false; false } else { true });
+                wait.retain(|&q| if key(q, true) < kj { cash += pnl(q, alloc[q], u[q].t.exit_px - u[q].off) - alloc[q] * cost; live[q] = false; false } else { true });
                 // a new position is sized at the value at its first fill: cash plus every unit still open, marked at this price
-                let px = u[j].t.legs[0].px;
+                let px = u[j].t.legs[0].px - u[j].off;
                 let v0 = *e0.entry(if u[j].now { usize::MAX - j } else { u[j].g }).or_insert_with(|| cash + (0..u.len())
                     .filter(|&q| live[q] && u[q].t.legs[0].i < k).map(|q| pnl(q, alloc[q], px)).sum::<f64>()
                     + (0..u.len()).filter(|&q| live[q] && u[q].t.legs[0].i == k).map(|q| pnl(q, alloc[q], px)).sum::<f64>());
@@ -158,10 +159,10 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
                 if u[j].t.exit_i == k {
                     // out on its entry bar: now, unless a later entry of this bar comes before its exit
                     if ins.get(n + 1).is_some_and(|&q| key(q, false) < key(j, true)) { wait.push(j); }
-                    else { cash += pnl(j, alloc[j], u[j].t.exit_px) - alloc[j] * cost; live[j] = false; }
+                    else { cash += pnl(j, alloc[j], u[j].t.exit_px - u[j].off) - alloc[j] * cost; live[j] = false; }
                 }
             }
-            for q in wait { cash += pnl(q, alloc[q], u[q].t.exit_px) - alloc[q] * cost; live[q] = false; }
+            for q in wait { cash += pnl(q, alloc[q], u[q].t.exit_px - u[q].off) - alloc[q] * cost; live[q] = false; }
             let e = cash + (0..u.len()).filter(|&j| live[j]).map(|j| pnl(j, alloc[j], close[k])).sum::<f64>();
             eq[k - from] = e;
             if e <= 0.0 { ruin = Some(k); eq[k - from..].fill(0.0); break; }
@@ -174,7 +175,7 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
     for (j, x) in u.iter().enumerate() {
         if alloc[j] <= 0.0 { continue; }
         let mut t = x.t.clone();
-        if let Some(k) = ruin { if t.exit_i > k { t.exit_i = k; t.exit_px = close[k]; t.signal_i = k; t.open = false; t.reason = format!("{} · account wiped out", t.reason); } }
+        if let Some(k) = ruin { if t.exit_i > k { t.exit_i = k; t.exit_px = close[k] + x.off; t.signal_i = k; t.open = false; t.reason = format!("{} · account wiped out", t.reason); } }
         trades.push(t);
         allocs.push(alloc[j]);
     }
@@ -186,6 +187,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
     if is_fallback(id) { return None; }
     run_any(id, x, from, to, cost, p)
 }
+/// P21: the units cards that run on Norgate futures with per-unit entry-contract pricing (Crabel upthrusts, T-bond 1978-87).
+pub const FUTURES_UNITS: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"];
 /// The units run of a FALLBACK id (called only after the single-position engine refused it).
 pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)
@@ -196,7 +199,12 @@ fn run_any(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
     let &(_, w, per_leg, one) = RULES.iter().find(|r| r.0 == id)?;
     Some((|| {
         let trades = crate::connors::run(id, x, from, to, p).ok_or("Strategy implementation unavailable")?;
-        let u = units(&trades, w, per_leg, one, &x.o, &x.c)?;
+        // P21 (user decision 1 Dec 2026): the five Crabel upthrust cards on Norgate futures price each unit on the contract held at its entry (futures::raw_basis, R4 #301):
+        // legs and exit shifted by the entry-bar offset, the unit marked at back-adjusted close + that offset; every other id and context is untouched
+        let on_futures = FUTURES_UNITS.contains(&id) && crate::futures::ctx_market(x).is_some();
+        let trades = if on_futures { crate::futures::raw_basis(x, trades)?.0 } else { trades };
+        let mut u = units(&trades, w, per_leg, one, &x.o, &x.c)?;
+        if on_futures { for x1 in u.iter_mut() { x1.off = crate::futures::trade_offset(x, &x1.t); } }
         if let Some(j) = u.iter().position(|u| { let (l, t) = (&u.t.legs[0], &u.t);
             l.i < from || t.exit_i > to || t.exit_i < l.i || ![-1.0, 1.0].contains(&t.dir) || !(l.px.is_finite() && l.px > 0.0 && t.exit_px.is_finite() && t.exit_px > 0.0 && u.w.is_finite() && u.w > 0.0) }) {
             return Err(format!("calculation_unavailable: Unit{}: invalid prices, weight, direction or dates. No performance is published.", j + 1));
