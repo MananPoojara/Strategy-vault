@@ -4,7 +4,7 @@
 //! volatility-contraction pivot read by eye; fundamentals and the IBD relative-strength rank need data we do not hold.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
-const VCP_NOTE: &str = "LABELLED ADAPTATION (R4 #340, loop.md 0j; user priority 1 Dec 2026): Minervini reads the Volatility Contraction Pattern by eye (Wizard Ch.10 p.189-258; Champion); here every printed number is used and every unstated choice is listed. Printed: Trend Template criteria 1-7 (p.79); 2 to 6 contractions, the first about 25%, then 15%, then 8%, each 'about half (plus or minus a reasonable amount) of the previous' (p.199); 'most constructive set-ups correct between 10 percent and 35 percent' (p.206); the pivot is the high of the last contraction and the buy is as the price trades above it, 'without chasing the stock up more than a few percentage points' (p.223-224); 'volume on the final contraction ... below the 50-day average' (p.226); initial stop 'absolute maximum ... no more than 10 percent' (p.276); stop to breakeven once the gain is a multiple of the stop (p.296: 7% stop, 20% gain). Unstated choices, all labelled and all parameters (honest count 12, over the R4 #400 cap by user decision 1 Dec): (1) criterion 8 (IBD relative-strength rank 70+) is not held: substitute = the stock's 12-month price change beats its market benchmark's (SPX / NIFTY 50); the universe percentile >= 70 cannot be computed for one symbol, so it is the weaker test; (2) swing detection = zigzag on daily highs and lows with a 3% reversal threshold (a swing low needs a later bar 3% above it, a swing high a later bar 3% below it); (3) the contractions counted = the final run of confirmed contractions (at most 6) in which each is at most 0.75 of the previous one ('about half plus or minus'), looked for from the highest high of the last 120 bars; (4) the run's first contraction is 10-35% deep (p.206) and at least 3 weeks (15 bars) before today; (5) the last contraction is at most 10% deep ('tight', the book's examples are 2-8%); (6) volume dry-up = the mean volume from the last contraction's high to today is below the 50-day average (p.226; the 'one or two extremely low days' are not required); (7) the entry is a buy stop at the pivot on the next bar (gap above the pivot fills at the open, skipped when the open is more than 5% above it); the 'rising volume' on the breakout day is not required because it is not known when the order fills (no look-ahead); (8) the initial stop is the last contraction's low (no buffer), never more than 10% below the entry, tested from the entry bar (stop or gap -> open); (9) breakeven once the bar's high reaches entry + 3 x the risk (the book's example is about 3x), effective from the next bar; (10) exit at the next open after a close below the 50-day average (the book's sell rules are discretionary: this is the one mechanical exit coded; selling into strength, violations, 20-day warnings and market-timing exits are not coded); (11) the 200-day average must be higher than 21 bars ago ('at least 1 month'); (12) 52-week high/low from daily highs and lows, criteria 1-7 on the close. VERIFIER-REQUESTED EXIT VARIANT (not a book rule; a verifier asked on the site for a '1-month hold'): parameter exit = 1 sells at the close 21 trading days after the entry bar (21 = one month, parameter hold_days) and keeps the initial stop (last contraction low, at most 10% below the entry); breakeven and the 50-day exit are off. The default (exit = 0) is the book's exits. Long only, one position per stock, daily bars, actual stocks only (US S&P 500 and NSE Nifty 50 baskets, no index substitution). The book prints no result for the rules as a whole (only chart examples: FSI +130%, WR Grace +147%, New Oriental +105%), so there is nothing to compare; the figures are simulated, UNVERIFIED.";
+const VCP_NOTE: &str = "LABELLED ADAPTATION (R4 #340, loop.md 0j; user priority 1 Dec 2026): Minervini reads the Volatility Contraction Pattern by eye (Wizard Ch.10 p.189-258; Champion); here every printed number is used and every unstated choice is listed. Printed: Trend Template criteria 1-7 (p.79); 2 to 6 contractions, the first about 25%, then 15%, then 8%, each 'about half (plus or minus a reasonable amount) of the previous' (p.199); 'most constructive set-ups correct between 10 percent and 35 percent' (p.206); the pivot is the high of the last contraction and the buy is as the price trades above it, 'without chasing the stock up more than a few percentage points' (p.223-224); 'volume on the final contraction ... below the 50-day average' (p.226); initial stop 'absolute maximum ... no more than 10 percent' (p.276); stop to breakeven once the gain is a multiple of the stop (p.296: 7% stop, 20% gain). Unstated choices, all labelled and all parameters (honest count 12, over the R4 #400 cap by user decision 1 Dec): (1) criterion 8 (IBD relative-strength rank 70+) is not held: substitute = the stock's 12-month price change beats its market benchmark's (SPX / NIFTY 50); the universe percentile >= 70 cannot be computed for one symbol, so it is the weaker test; (2) swing detection = zigzag on daily highs and lows with a 3% reversal threshold (a swing low needs a later bar 3% above it, a swing high a later bar 3% below it); (3) the contractions counted = the final run of confirmed contractions (at most 6) in which each is at most 0.75 of the previous one ('about half plus or minus'), looked for from the highest high of the last 120 bars; (4) the run's first contraction is 10-35% deep (p.206) and at least 3 weeks (15 bars) before today; (5) the last contraction is at most 10% deep ('tight', the book's examples are 2-8%); (6) volume dry-up = the mean volume from the last contraction's high to today is below the 50-day average (p.226; the 'one or two extremely low days' are not required); (7) the entry is a buy stop at the pivot on the next bar (gap above the pivot fills at the open, skipped when the open is more than 5% above it); the 'rising volume' on the breakout day is not required because it is not known when the order fills (no look-ahead); (8) the initial stop is the last contraction's low (no buffer), never more than 10% below the entry, tested from the entry bar (stop or gap -> open); (9) breakeven once the bar's high reaches entry + 3 x the risk (the book's example is about 3x), effective from the next bar; (10) exit at the next open after a close below the 50-day average (the book's sell rules are discretionary: this is the one mechanical exit coded; selling into strength, violations, 20-day warnings and market-timing exits are not coded); (11) the 200-day average must be higher than 21 bars ago ('at least 1 month'); (12) 52-week high/low from daily highs and lows, criteria 1-7 on the close. VERIFIER-REQUESTED EXIT VARIANT (not a book rule; a verifier asked on the site for a '1-month hold'): parameter exit = 1 sells at the close 21 trading days after the entry bar (21 = one month, parameter hold_days) and keeps the initial stop (last contraction low, at most 10% below the entry); breakeven and the 50-day exit are off. The default (exit = 0) is the book's exits. Long only, one position per stock, daily bars, actual stocks only (US S&P 500 and NSE Nifty 50 baskets, no index substitution). The book prints no result for the rules as a whole (only chart examples: FSI +130%, WR Grace +147%, New Oriental +105%), so there is nothing to compare; the figures are simulated, UNVERIFIED. INDEX VARIANT (user request 1 Dec 2026, R4 #445; not in the book: Minervini trades individual stocks): on an index or ETF context the same card also runs, as a labelled variant and nothing else changes for stocks. Differences on an index or ETF: (a) Trend Template criterion 8 is switched OFF (the stock-vs-benchmark substitute is meaningless for an index, which is its own benchmark; the rs_on parameter is ignored there); (b) the volume dry-up condition (6) uses the instrument's own volume where it holds positive volume for the whole window, and is SKIPPED where it holds none (stated per index on the gate row); (c) criteria 1-7, the contraction chain, the buy stop, the stop, breakeven, the 50-day exit and the exit = 1 variant are exactly as on stocks. The index runs are simulated and UNVERIFIED; they are not the author's test.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -17,7 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_volume: true, notes: VCP_NOTE, ..d("mmw_vcp", "Volatility Contraction Pattern pivot breakout (labelled adaptation)", "Ch.10 (p.189-258)", "wizard",
           Live,
           &["F|Trend Template 1-7 as printed (p.79): price above the 150- and 200-day averages; 150 above 200; 200-day rising at least 1 month; 50 above 150 and 200; price above the 50-day; 30%+ above the 52-week low; within 25% of the 52-week high",
-            "F|Criterion 8 (IBD RS rank 70+) [labelled substitute, the rank is not held]: the stock's 12-month price change beats its market benchmark's (SPX / NIFTY 50) 12-month change",
+            "F|Criterion 8 (IBD RS rank 70+) [labelled substitute, the rank is not held]: the stock's 12-month price change beats its market benchmark's (SPX / NIFTY 50) 12-month change; OFF on an index or ETF (index variant, user request 1 Dec 2026)",
             "F|\"a succession of anywhere from two to six contractions ... say 25 percent ... 15 percent ... 8 percent\"; \"each successive contraction contained to about half (plus or minus a reasonable amount) of the previous\" (p.199); \"most constructive set-ups correct between 10 percent and 35 percent\" (p.206)",
             "F|\"volume on the final contraction ... below the 50-day average\" (p.226)",
             "E|\"As the stock's price trades above the high of the pivot\" (p.223): buy stop at the pivot = the high of the last contraction; \"without chasing the stock up more than a few percentage points\" (p.224)",
@@ -51,12 +51,16 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("stop_cap", "Maximum initial stop (p.276)", 0.10, 0.03, 0.20, 0.01),
         p("be_mult", "Breakeven once the high reaches entry + this multiple of the risk [labelled: p.296 'a multiple']", 3.0, 1.0, 6.0, 0.5),
         p("ma_exit", "Sell on a close below this moving average (days) [labelled]", 50., 20., 100., 1.),
-        p("rs_on", "Criterion 8 substitute on (1) / off (0)", 1., 0., 1., 1.),
+        p("rs_on", "Criterion 8 substitute on (1) / off (0); always off on an index or ETF (index variant)", 1., 0., 1., 1.),
         p("exit", "Exit: 0 = the book's exits (stop, breakeven, 50-day close); 1 = 1-month hold, VERIFIER-REQUESTED variant, not a book rule", 0., 0., 1., 1.),
         p("hold_days", "1-month hold (exit = 1): close this many trading days after the entry bar [labelled: 21 = one month]", 21., 5., 63., 1.),
         p("rise_days", "200-day average rising over this many bars (p.79: at least 1 month)", 21., 10., 120., 1.),
     ])
 }
+
+/// Q506 (R4 #445): the readiness volume gate (needs_volume) applies to stock contexts as before; the index variant of mmw_vcp (a context without a native market) is exempt
+/// and the card itself skips the volume condition where the index holds no volume.
+pub fn volume_gate_exempt(id: &str, native_stock: bool) -> bool { id == "mmw_vcp" && !native_stock }
 
 fn sma_v(v: &[f64], n: usize) -> Vec<f64> {
     let mut out = vec![f64::NAN; v.len()];
@@ -107,16 +111,18 @@ pub fn vcp(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let (nmin, nmax) = (g("n_min").round() as usize, g("n_max").round() as usize);
     let (d1min, d1max, ratio, dlast) = (g("d1_min"), g("d1_max"), g("ratio"), g("d_last"));
     let (chase, scap, bem) = (g("chase"), g("stop_cap"), g("be_mult"));
-    let (mxn, rs_on, rise) = (g("ma_exit").round() as usize, g("rs_on") > 0.5, g("rise_days").round() as usize);
+    // Q506 (R4 #445): a stock basket context has native_market; an index or ETF context does not. Index variant: criterion 8 off, volume test only where the index holds volume.
+    let stock = x.native_market.is_some();
+    let (mxn, rs_on, rise) = (g("ma_exit").round() as usize, g("rs_on") > 0.5 && stock, g("rise_days").round() as usize);
     let (hold_mode, hold) = (g("exit") > 0.5, g("hold_days").round() as usize);
     let n = x.r.len();
-    if !x.has_volume || to >= n || from >= to { return vec![]; }
+    if (stock && !x.has_volume) || to >= n || from >= to { return vec![]; }
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let (s50, s150, s200, sx, v50) = (sma_v(c, 50), sma_v(c, 150), sma_v(c, 200), sma_v(c, mxn), sma_v(&vol, 50));
     let bc = &x.bench_c;
     let setup = |t: usize| -> Option<(f64, f64)> { // (pivot, last contraction low) from the data up to the close of bar t
-        if t < 260 || !(s200[t].is_finite() && s200[t - rise].is_finite() && v50[t].is_finite()) { return None; }
+        if t < 260 || !(s200[t].is_finite() && s200[t - rise].is_finite() && (!stock || v50[t].is_finite())) { return None; }
         // Trend Template 1-7 (p.79), on the close
         let lo52 = l[t - 251..=t].iter().cloned().fold(f64::INFINITY, f64::min);
         let hi52 = h[t - 251..=t].iter().cloned().fold(f64::NEG_INFINITY, f64::max);
@@ -141,7 +147,12 @@ pub fn vcp(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
         if cand > last.hp { return None; } // already above the pivot
         // volume dry-up: the mean volume from the last contraction's high to today is below the 50-day average (p.226)
         let vs = &vol[last.hi..=t];
-        if vs.iter().any(|v| !v.is_finite()) || vs.iter().sum::<f64>() / (vs.len() as f64) >= v50[t] { return None; }
+        if stock {
+            if vs.iter().any(|v| !v.is_finite()) || vs.iter().sum::<f64>() / (vs.len() as f64) >= v50[t] { return None; }
+        } else if vs.iter().all(|v| v.is_finite() && *v > 0.0) && v50[t].is_finite() && v50[t] > 0.0 {
+            // index variant: the volume condition is applied only where the index holds volume for the whole window; otherwise it is skipped (stated on the card)
+            if vs.iter().sum::<f64>() / (vs.len() as f64) >= v50[t] { return None; }
+        }
         Some((last.hp, last.lp))
     };
     let mut out: Vec<Trade> = Vec::new();
@@ -203,9 +214,17 @@ mod tests {
         assert!((d[0] - 0.20).abs() < 1e-12 && (d[1] - 8.4 / 92.0).abs() < 1e-12 && d[1] <= 0.75 * d[0]);
     }
     #[test]
-    fn the_card_is_live_stock_only_and_needs_volume() {
+    fn the_card_is_live_needs_volume_on_stocks_and_exempts_the_index_variant() { // Q506: volume stays required for stocks (readiness gate unchanged); an index or ETF context is exempt
         let d = catalogue().into_iter().find(|d| d.id == "mmw_vcp").unwrap();
         assert!(matches!(d.status, Status::Live) && d.needs_volume);
+        assert!(volume_gate_exempt("mmw_vcp", false) && !volume_gate_exempt("mmw_vcp", true) && !volume_gate_exempt("mmw_trend_template", false));
         assert_eq!(params("mmw_vcp").unwrap().len(), 17);
     }
 }
+
+// Instrument admission (user request 1 Dec 2026, R4 #445, loop.md 0j): the VCP also runs on an actual index or ETF, as a labelled variant.
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book=="wizard" && def.id=="mmw_vcp",
+    label: "Minervini applies the Volatility Contraction Pattern to individual stocks; the run on an index or ETF (US and India) is a labelled variant requested by the user (1 Dec 2026), not the author's test: criterion 8 is off, the volume condition is skipped where the index holds no volume.",
+    basis: "Minervini, Trade Like a Stock Market Wizard, Ch.10 (p.189-258), Ch.5 Trend Template (p.79), Ch.12-13 stops (p.269-316): the rule runs on actual stocks (US S&P 500 and NSE Nifty 50 baskets; benchmark SPX or NIFTY 50) and, as a labelled variant by user request (R4 #445), on an actual index or ETF with criterion 8 off and the volume condition used only where the instrument holds volume; long only, daily bars; a LABELLED ADAPTATION of an eye-read pattern (R4 #340, loop.md 0j); UNVERIFIED",
+};
