@@ -22,6 +22,8 @@ export interface OwnerRowsResult {
   aborted?: boolean;
   /** Do not ask the engine for this result again before this much time has passed. */
   retryAfterMs?: number;
+  /** The engine answered from the previous night's captured set (header X-Vault-Stale = the date it describes): the page must label it. */
+  staleAsOf?: string;
 }
 interface ResponseLike {
   ok: boolean;
@@ -43,7 +45,7 @@ export interface OwnerRowsOptions {
   signal?: AbortSignal;
 }
 /** The gateway gives up after 120 s and answers 504. A shorter browser limit abandons work the engine keeps doing. */
-const ANSWER_BUDGET_MS = 125_000;
+const ANSWER_BUDGET_MS = 900_000; // Q519 item 2: summaries poll a background job (each request is short), so the 125 s guard that matched the gateway wall is no longer the limit
 /** After a timeout the engine may still be calculating: leave it alone this long before asking again. */
 const COOL_DOWN_MS = 30_000;
 const DEFAULT_BUSY_WAIT_MS = 5_000, LONGEST_BUSY_WAIT_MS = 60_000;
@@ -209,7 +211,8 @@ export async function loadOwnerRows(options: OwnerRowsOptions): Promise<OwnerRow
     try {
       const rows = rowsFrom(await response.json(), kind, owned);
       if (!rows) return blocked(requestIssue(owner, context, 'The response did not contain valid owned strategy records.'));
-      return {rows, retryableFailure: false};
+      const stale = response.headers?.get?.('X-Vault-Stale');
+      return {rows, retryableFailure: false, ...(stale ? {staleAsOf: stale} : {})};
     } catch (error) {
       if (signal?.aborted) return aborted;
       const transient = error instanceof TypeError || error instanceof Error && /AbortError|TimeoutError/.test(error.name);

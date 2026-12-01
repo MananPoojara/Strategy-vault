@@ -184,7 +184,7 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
     while j <= to {
         let d = j - 1;
         let dir = if lo_ok && lb[d] < bl { 1.0 } else if sh_ok && lb[d] > sl { -1.0 } else { 0.0 };
-        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { j += 1; continue }; // K25: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { j += 1; continue }; // K25: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
         let open = session_open(&x.r[j].ticker, &x.r[j].date);
         let k0 = b.iter().position(|z| z.m >= open + 60).unwrap_or(b.len());
         if k0 == 0 || k0 == b.len() { j += 1; continue; }
@@ -236,7 +236,7 @@ fn e8020_minutes(x: &Ctx, from: usize, to: usize, op: f64, cp: f64, pen: f64, lo
         if r <= 0.0 { continue; }
         let (ol, cl) = ((o[d] - l[d]) / r, (c[d] - l[d]) / r);
         let dir = if lo_ok && ol >= 1.0 - op && cl <= cp { 1.0 } else if sh_ok && ol <= op && cl >= 1.0 - cp { -1.0 } else { 0.0 };
-        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+        let Some(b) = (dir != 0.0).then(|| crate::intraday_w2b::day(x, j)).flatten() else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
         let lv = if dir > 0.0 { l[d] } else { h[d] };
         let brk = Level { up: dir < 0.0, px: lv - dir * pen * tick(d) };
         let Touch::Hit { bar: kb, .. } = first_touch(&b, 0, &[brk]) else { continue };

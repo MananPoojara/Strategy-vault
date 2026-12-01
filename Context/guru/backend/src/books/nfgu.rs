@@ -64,6 +64,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|[Declared adaptation, R4 #340 (data substitution), and declared reading 1, lane U2 19 Nov 2026, R4 #343/#346] 'T-Bond yield' is not defined in the workbook; read as the 10-year constant-maturity Treasury yield (FRED DGS10, 1962-): the 30-year series (DGS30) has no print from 2002-02-19 to 2006-02-08, and a gap would have to be filled or skipped",
             "A|[Declared reading 2] weekly bars: a week ends on its last trading day; the S&P close is that day's close, a yield is the last published daily value of that week (FRED DTB3 3-month bill, discount basis; DGS10), nothing carried from another week and no interpolation; 'weekly bar + last print of the week' is one definition (lead ruling). Timing: Treasury.gov publishes a day's rate the same evening (matched to FRED by lane DA), the H.15 copy (FRED) the next business day, so a Friday print is public before Monday's open on the Treasury.gov source but not on the H.15 one; the engine uses the Friday value for the Monday open; this card has no same-close fill option (a fill at the signal close would use the week's last yield print, which FRED/H.15 publishes the next business day, i.e. look one day ahead)",
             "A|[Declared reading 3] 'MA' = simple average of the weekly values, including the current week; a week without every input (including the 42-week warm-up) gives no signal and keeps the previous state",
+            "A|[Publication lag, R4 #372] the H.15 / FRED print of day t is published on the afternoon of the next business day, so the week-end state is used only from the close of the first trading day after the week's last print and the order fills at the open after that (parameter lag = 1, default). lag = 0 is the earlier reading (state used at the week's last close, fill at the next open) and looks ahead on the rates [labelled option, not the default].",
             "A|[Declared reading 4] the model is long or flat only (no short side is printed for the timing model); the price tested is the traded index's own close (the book tests the S&P 500 and also trades the NASDAQ Composite on the same model)"],
           "Book (Figs 60-63, pp.37-38; S&P 500 total return, 'Max Peak-to-Valley Equity Dip', no costs stated): S&P 1/8/54-10/4/96 CAR 15.6% vs 12.2% buy-and-hold, DD 18.2% vs 44.7%, exposure 75.4%, Sharpe 0.22; NASDAQ Composite 1/3/64-10/4/96 15.8% vs 11.4%, DD 24.3%, exposure 78.0%. Runs on the held index price series (price only, no dividends; the vault's SPX starts in 1983 and DGS10 in 1962, so the book window is not covered). adapted: 4 labelled readings plus one declared data substitution (10-year yield for the 30-year bond, R4 #340), UNVERIFIED.") },
         d("nfgu_heine", "Heine bond model (cash & futures)", "Heine Bond Model", "Long", NeedsData(HEINE),
@@ -106,19 +107,22 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("rr", "Real T-bill rate threshold (%)", 1.0, -2., 5., 0.25), stop, p("trl_usd", "Trailing stop $ per contract", 2500., 250., 10000., 250.)],
         "nfgu_pathfinder" => vec![p("fast", "Currency short MA", 9., 2., 30., 1.), p("slow", "Currency long MA", 18., 5., 60., 1.), p("bfast", "T-bond short MA", 3., 1., 20., 1.),
             p("bslow", "T-bond long MA", 25., 5., 60., 1.), p("trig", "Entry MA (rising / falling)", 6., 2., 30., 1.), stop],
-        "nfgu_pal_model" => vec![p("spma", "S&P simple average (weeks)", 42., 5., 104., 1.), p("tbma", "T-bill yield simple average (weeks)", 42., 5., 104., 1.), p("bdma", "T-bond yield simple average (weeks)", 10., 2., 52., 1.)],
+        "nfgu_pal_model" => vec![p("spma", "S&P simple average (weeks)", 42., 5., 104., 1.), p("tbma", "T-bill yield simple average (weeks)", 42., 5., 104., 1.), p("bdma", "T-bond yield simple average (weeks)", 10., 2., 52., 1.),
+            p("lag", "1 = the H.15 print of day t is used only from the close of day t+1 (published the next business day; fill at the t+2 open; R4 #372, default); 0 = [labelled option, looks ahead] the week's last print is used at that same close (fill at the next open)", 1., 0., 1., 1.)],
         _ => return None,
     })
 }
 
 /// Lane U2 (Q26, R4 #343/#346): the PAL timing state per bar (1 = bullish/long, 0 = bearish or not yet known), set on each week's last
 /// trading day and carried until the next week's; the weekly yield is the last print of its week.
-fn pal_targets(x: &Ctx, spma: usize, tbma: usize, bdma: usize) -> Option<Vec<i8>> {
-    weekly_rate_targets(x, spma, tbma, bdma, |sp, sa, t, ta, b, ba| !(sp < sa && (t > ta || b > ba)))
+fn pal_targets(x: &Ctx, spma: usize, tbma: usize, bdma: usize, lag: bool) -> Option<Vec<i8>> {
+    weekly_rate_targets(x, spma, tbma, bdma, lag, |sp, sa, t, ta, b, ba| !(sp < sa && (t > ta || b > ba)))
 }
 
 /// The weekly S&P / T-bill / T-bond state shared by PAL and Boucher's Spreadsheet 2.25 (lane U3): `long(sp, sp_avg, tbill, tbill_avg, bond, bond_avg)`.
-pub(crate) fn weekly_rate_targets(x: &Ctx, spma: usize, tbma: usize, bdma: usize, long: fn(f64, f64, f64, f64, f64, f64) -> bool) -> Option<Vec<i8>> {
+/// `lag` (R4 #372, default): the H.15 print of day t is published on the afternoon of the next business day, so the week's state is usable only from the CLOSE of the
+/// first trading day after the week's last print (earliest fill: the next open after that). `lag` = false is the earlier same-close use, which looks ahead on the rates.
+pub(crate) fn weekly_rate_targets(x: &Ctx, spma: usize, tbma: usize, bdma: usize, lag: bool, long: fn(f64, f64, f64, f64, f64, f64) -> bool) -> Option<Vec<i8>> {
     let (tb, bd) = (x.extra.get("DTB3")?, x.extra.get("DGS10")?);
     let n = x.c.len();
     let wk = |i: usize| (crate::books::ftm::days(&x.r[i].date) + 3).div_euclid(7);
@@ -141,6 +145,7 @@ pub(crate) fn weekly_rate_targets(x: &Ctx, spma: usize, tbma: usize, bdma: usize
         }
         tgt[i] = state;
     }
+    if lag { tgt.rotate_right(1); tgt[0] = 0; } // the week-end state takes effect one bar later
     Some(tgt)
 }
 
@@ -154,7 +159,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (h, l, c) = (&x.h, &x.l, &x.c);
     if id == "nfgu_pal_model" {
         let u = |k: &str| g(k).round().max(1.) as usize;
-        let Some(tgt) = pal_targets(x, u("spma"), u("tbma"), u("bdma")) else { return Some(vec![]) };
+        let Some(tgt) = pal_targets(x, u("spma"), u("tbma"), u("bdma"), g("lag") >= 0.5) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "PAL bearish"));
     }
     // off the Norgate contracts the card does not run (readiness refuses those tickers with futures::home)

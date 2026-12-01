@@ -12,7 +12,7 @@ use crate::{
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     time::{Duration, Instant},
 };
 
@@ -21,10 +21,69 @@ const MAX_SYMBOLS: usize = 2500;
 // Keep explicit request bounds without truncating their member/trade lists.
 const MAX_CANDIDATES: usize = 2_000_000;
 const MAX_MARKS: usize = 16_000_000;
-const TIME_LIMIT: Duration = Duration::from_secs(90);
+/// Checked resource budget of one basket request. `VAULT_BASKET_TIME_LIMIT_S` (whole seconds, 1..=7200) lets the nightly capture engines
+/// compute default basket runs that need longer than a user may wait; a result that completes is the same bytes whatever the budget was.
+/// Unset (production) = 90 s. The hold text names the budget actually in force.
+fn time_limit() -> Duration {
+    static LIMIT: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("VAULT_BASKET_TIME_LIMIT_S").ok().and_then(|v| v.parse::<u64>().ok()).filter(|s| (1..=7200).contains(s)).map_or(Duration::from_secs(90), Duration::from_secs)
+    })
+}
+/// Budget of a background basket job (Q511 (A)(2)): the user waits on a progress display instead of a 90 s hard failure. `VAULT_BASKET_JOB_LIMIT_S`
+/// overrides it (1..=7200). A job that finishes returns the bytes the synchronous request would have returned with enough time.
+fn job_limit() -> Duration {
+    static LIMIT: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("VAULT_BASKET_JOB_LIMIT_S").ok().and_then(|v| v.parse::<u64>().ok()).filter(|s| (1..=7200).contains(s)).map_or(Duration::from_secs(900), Duration::from_secs)
+    })
+}
+/// What a background job is doing, read by the job's status poll. phase: 0 queued, 1 checking members, 2 calculating rules, 3 building the portfolio.
+#[derive(Default)]
+pub struct Progress {
+    pub phase: AtomicUsize,
+    pub done: AtomicUsize,
+    pub total: AtomicUsize,
+}
+impl Progress {
+    fn set(&self, phase: usize, total: usize) {
+        self.done.store(0, Ordering::Relaxed);
+        self.total.store(total, Ordering::Relaxed);
+        self.phase.store(phase, Ordering::Relaxed);
+    }
+}
+thread_local! {
+    /// Set by the job thread before it calls run_until; a synchronous request has none.
+    pub static PROGRESS: std::cell::RefCell<Option<std::sync::Arc<Progress>>> = const { std::cell::RefCell::new(None) };
+}
+/// VAULT_BASKET_TRACE=1: one stderr line per phase (seconds since the run started). Diagnostics only.
+fn trace(what: &str, started: Instant) {
+    if std::env::var_os("VAULT_BASKET_TRACE").is_some() {
+        eprintln!("basket trace: {what} at {:.2}s", started.elapsed().as_secs_f64());
+    }
+}
 static RUNNING: AtomicBool = AtomicBool::new(false);
 struct Permit;
 impl Permit {
+    /// A background job waits for its turn (one basket run at a time) instead of failing fast.
+    fn wait(stop: &AtomicBool, progress: Option<&Progress>) -> Result<Self, String> {
+        let waited = Instant::now();
+        loop {
+            if let Ok(permit) = Self::take() {
+                return Ok(permit);
+            }
+            if stop.load(Ordering::Relaxed) {
+                return Err("cancelled".into());
+            }
+            if waited.elapsed() > Duration::from_secs(3600) {
+                return Err("busy: Other basket backtests kept the research queue occupied for an hour; retry later.".into());
+            }
+            if let Some(progress) = progress {
+                progress.phase.store(0, Ordering::Relaxed);
+            }
+            std::thread::sleep(Duration::from_millis(250));
+        }
+    }
     fn take() -> Result<Self, String> {
         RUNNING
             .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
@@ -781,6 +840,368 @@ fn member_trades(
     Ok(trades)
 }
 
+enum MemberOutcome {
+    Skipped,
+    Cancelled,
+    Timeout,
+    Failed(String),
+    Held(String),
+    Done(Vec<Candidate>),
+}
+
+/// One admitted member: its source trades as portfolio candidates (the former body of the sequential member loop).
+fn member_outcome(
+    st: &State,
+    req: &Request<'_>,
+    admitted: &(String, BTreeMap<String, String>, String, String),
+    contract: ExecutionContract,
+    params: &crate::connors::Params,
+    calendar_last: &str,
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+) -> MemberOutcome {
+    if stop.load(Ordering::Relaxed) {
+        return MemberOutcome::Cancelled;
+    }
+    if started.elapsed() > limit {
+        return MemberOutcome::Timeout;
+    }
+    let (key, single, used_from, used_to) = admitted;
+    let mut single = single.clone();
+    single.insert("from".into(), used_from.clone());
+    single.insert("to".into(), used_to.clone());
+    let rows = match st.baskets.basket_rows(key) {
+        Ok(rows) => rows,
+        Err(note) => return MemberOutcome::Failed(note.to_string()),
+    };
+    let selected = crate::SelectedContext::Native {
+        rows,
+        evidence: st.baskets.native_evidence(key).unwrap(),
+    };
+    let held = selected.context(st);
+    let (ctx, start, end, cost) = match crate::resolve_context(&held, &single) {
+        Ok(value) => value,
+        Err(note) => return MemberOutcome::Failed(note.to_string()),
+    };
+    let trades = match member_trades(ctx, req.id, start, end, cost, params) {
+        Ok(trades) => trades,
+        Err(note) => {
+            return MemberOutcome::Held(format!("Full basket withheld by rule calculation for {key}: {note}"))
+        }
+    };
+    let mut found = Vec::with_capacity(trades.len());
+    for trade in &trades {
+        let mut candidate = match Candidate::from_source(key, ctx, trade, contract) {
+            Ok(candidate) => candidate,
+            Err(note) => {
+                return MemberOutcome::Held(format!("Full basket withheld by rule accounting: {note}"))
+            }
+        };
+        if candidate.open && candidate.exit.as_str() < calendar_last {
+            candidate.open = false;
+            candidate.exit_px = ctx.c[trade.exit_i];
+            candidate.exit_phase = Phase::Close;
+            candidate.reason = format!(
+                "closed at the last available price (data ends {})",
+                candidate.exit
+            );
+        }
+        found.push(candidate);
+    }
+    MemberOutcome::Done(found)
+}
+
+fn member_outcomes(
+    st: &State,
+    req: &Request<'_>,
+    admitted: &[(String, BTreeMap<String, String>, String, String)],
+    contract: ExecutionContract,
+    params: &crate::connors::Params,
+    calendar_last: &str,
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+    progress: Option<&Progress>,
+) -> Vec<MemberOutcome> {
+    let workers = std::thread::available_parallelism()
+        .map_or(1, |n| n.get())
+        .min(4)
+        .min(admitted.len())
+        .max(1);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let first_problem = std::sync::atomic::AtomicUsize::new(usize::MAX);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= admitted.len() {
+                return mine;
+            }
+            if i > first_problem.load(Ordering::Relaxed) {
+                mine.push((i, MemberOutcome::Skipped));
+                continue;
+            }
+            let outcome = member_outcome(st, req, &admitted[i], contract, params, calendar_last, started, limit, stop);
+            if let Some(p) = progress {
+                p.done.fetch_add(1, Ordering::Relaxed);
+            }
+            if !matches!(outcome, MemberOutcome::Done(_)) {
+                first_problem.fetch_min(i, Ordering::Relaxed);
+            }
+            mine.push((i, outcome));
+        }
+    };
+    let mut panicked = false;
+    let mut all: Vec<(usize, MemberOutcome)> = if workers == 1 {
+        work()
+    } else {
+        std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..workers).map(|_| sc.spawn(&work)).collect();
+            let mut all = Vec::new();
+            for handle in handles {
+                match handle.join() {
+                    Ok(part) => all.extend(part),
+                    // a panicking worker is reported as a failed member, never as a partial result
+                    Err(_) => panicked = true,
+                }
+            }
+            all
+        })
+    };
+    if panicked {
+        return vec![MemberOutcome::Failed("Basket worker failed safely; no partial result is published".into())];
+    }
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, o)| o).collect()
+}
+
+/// `f` over every item on up to 4 workers; results in item order.
+fn parallel_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4).min(items.len()).max(1);
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= items.len() {
+                return mine;
+            }
+            mine.push((i, f(&items[i])));
+        }
+    };
+    let mut all: Vec<(usize, R)> = if workers == 1 {
+        work()
+    } else {
+        std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..workers).map(|_| sc.spawn(&work)).collect();
+            handles.into_iter().flat_map(|h| h.join().expect("basket worker failed")).collect()
+        })
+    };
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, r)| r).collect()
+}
+
+type AdmittedMember = (String, BTreeMap<String, String>, String, String);
+enum AdmitOutcome {
+    Skipped,
+    Cancelled,
+    Timeout,
+    Excluded(Coverage),
+    Admitted(Coverage, AdmittedMember),
+    Held { item: Option<Coverage>, complete: bool, status: &'static str, note: String },
+}
+
+/// One member's data admission (the former body of the sequential admission loop; same decisions, same notes).
+#[allow(clippy::too_many_arguments)]
+fn admit_member(
+    st: &State,
+    def: &crate::connors::StrategyDef,
+    req: &Request<'_>,
+    params: &crate::connors::Params,
+    calendar: &[String],
+    from: &str,
+    to: &str,
+    q: &BTreeMap<String, String>,
+    member: &BasketMember,
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+) -> AdmitOutcome {
+    if stop.load(Ordering::Relaxed) {
+        return AdmitOutcome::Cancelled;
+    }
+    if started.elapsed() > limit {
+        return AdmitOutcome::Timeout;
+    }
+        if let Some(evidence) = st.baskets.native_evidence(&member.key) {
+            if let Some(issue) =
+                crate::instrument_policy::check_native(def, &member.symbol, evidence)
+            {
+                return AdmitOutcome::Held {
+                    item: None,
+                    complete: false,
+                    status: issue.status,
+                    note: format!("Full basket withheld by rule instrument admission: {}", issue.note),
+                };
+            }
+        }
+        let mut item = coverage(member, "excluded", String::new());
+        let rows = match st.baskets.basket_rows(&member.key) {
+            Ok(rows) => rows,
+            Err(note) => {
+                item.first.clear();
+                item.last.clear();
+                item.note = format!("Excluded: {note}. No price, bar or signal is filled.");
+                return AdmitOutcome::Excluded(item);
+            }
+        };
+        item.first = rows[0].date.clone();
+        item.last = rows.last().unwrap().date.clone();
+        let Some((start, end, gap)) = covered_window(&rows, &calendar) else {
+            item.note = "Excluded: actual prices do not overlap the requested period.".into();
+            return AdmitOutcome::Excluded(item);
+        };
+        let mut notes = Vec::new();
+        if item.first.as_str() > from || item.last.as_str() < to {
+            notes.push(format!(
+                "Actual source coverage is {} to {} within the requested period.",
+                item.first, item.last
+            ));
+        }
+        if item.first != member.first || item.last != member.last {
+            notes.push("The file's actual first/last bars differ from catalogue dates; actual bars determine this window.".into());
+        }
+        if let Some(date) = &gap {
+            notes.push(format!("Starts after the last missing market date or stock/calendar date mismatch, {date}; earlier signals are not replayed."));
+        }
+        if rows[end].date < *calendar.last().unwrap() {
+            notes.push(format!("Portfolio convention: any position still open is closed at the last available price (data ends {}), using that actual close and normal exit costs. The source strategy is unchanged.",rows[end].date));
+        }
+        let warmup = member_warmup(req.id, &params);
+        // Keep the full real prefix for unchanged indicator calculations. A gap
+        // does not create a new seeded series; the suffix must itself be long enough.
+        if (gap.is_some() || start == 0) && end - start + 1 < warmup + 2 {
+            item.note=format!("Excluded: continuous window {} to {} has {} actual bars; this rule requires {warmup} warm-up bars plus 2 bars. {}",rows[start].date,rows[end].date,end-start+1,notes.join(" "));
+            return AdmitOutcome::Excluded(item);
+        }
+        let Some(evidence) = st.baskets.native_evidence(&member.key) else {
+            unreachable!()
+        };
+        let selected = crate::SelectedContext::Native { rows, evidence };
+        let held = selected.context(st);
+        let ctx: &Ctx = &held;
+        let mut single = q.clone();
+        single.insert("ticker".into(), member.key.clone());
+        single.insert("from".into(), ctx.r[start].date.clone());
+        single.insert("to".into(), ctx.r[end].date.clone());
+        let admission = crate::readiness::auto_start(ctx, start, end, &single["from"], |f| {
+            crate::readiness::check(ctx, def, f, end, &params)
+                .or_else(|| crate::native_admission(ctx, def, f, end, &selected, st, &single))
+        });
+        let (start, auto) = match admission {
+            Ok(value) => value,
+            Err(issue) if issue.status == "needs_data" => {
+                item.note = format!("Excluded: {} {}", issue.note, notes.join(" "));
+                return AdmitOutcome::Excluded(item);
+            }
+            Err(issue) => {
+                item.status = issue.status;
+                item.note = issue.note.clone();
+                let note = format!("Full basket withheld by rule admission: {}", issue.note);
+                return AdmitOutcome::Held { item: Some(item), complete: true, status: issue.status, note };
+            }
+        };
+        if let Some(note) = auto {
+            notes.push(note);
+        }
+        let Some(start) = crate::window_start(ctx, def, start).filter(|&i| i < end) else {
+            item.note =
+                "Excluded: source warm-up or volatility does not cover two trading bars.".into();
+            return AdmitOutcome::Excluded(item);
+        };
+        item.used_from = Some(ctx.r[start].date.clone());
+        item.used_to = Some(ctx.r[end].date.clone());
+        item.status = if notes.is_empty() {
+            "ready"
+        } else {
+            "adjusted"
+        };
+        item.note = if notes.is_empty() {
+            "Actual source bars and unchanged strategy guards passed.".into()
+        } else {
+            notes.join(" ")
+        };
+        // Record dates, not indicators or results; bounded per-member arrays drop here.
+        AdmitOutcome::Admitted(
+            item,
+            (member.key.clone(), single, ctx.r[start].date.clone(), ctx.r[end].date.clone()),
+        )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn admission_outcomes(
+    st: &State,
+    def: &crate::connors::StrategyDef,
+    req: &Request<'_>,
+    params: &crate::connors::Params,
+    calendar: &[String],
+    from: &str,
+    to: &str,
+    q: &BTreeMap<String, String>,
+    members: &[BasketMember],
+    started: Instant,
+    limit: Duration,
+    stop: &AtomicBool,
+    progress: Option<&Progress>,
+) -> Vec<AdmitOutcome> {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4).min(members.len()).max(1);
+    let next = AtomicUsize::new(0);
+    let first_problem = AtomicUsize::new(usize::MAX);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= members.len() {
+                return mine;
+            }
+            if i > first_problem.load(Ordering::Relaxed) {
+                mine.push((i, AdmitOutcome::Skipped));
+                continue;
+            }
+            let outcome = admit_member(st, def, req, params, calendar, from, to, q, &members[i], started, limit, stop);
+            if let Some(p) = progress {
+                p.done.fetch_add(1, Ordering::Relaxed);
+            }
+            if matches!(outcome, AdmitOutcome::Skipped | AdmitOutcome::Cancelled | AdmitOutcome::Timeout | AdmitOutcome::Held { .. }) {
+                first_problem.fetch_min(i, Ordering::Relaxed);
+            }
+            mine.push((i, outcome));
+        }
+    };
+    let mut panicked = false;
+    let mut all: Vec<(usize, AdmitOutcome)> = if workers == 1 {
+        work()
+    } else {
+        std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..workers).map(|_| sc.spawn(&work)).collect();
+            let mut all = Vec::new();
+            for handle in handles {
+                match handle.join() {
+                    Ok(part) => all.extend(part),
+                    Err(_) => panicked = true,
+                }
+            }
+            all
+        })
+    };
+    if panicked {
+        return vec![AdmitOutcome::Held { item: None, complete: false, status: "calculation_unavailable", note: "Basket worker failed safely; no partial result is published".into() }];
+    }
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, o)| o).collect()
+}
+
 #[cfg(test)]
 pub fn run(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     run_until(st, q, &AtomicBool::new(false))
@@ -837,8 +1258,15 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         return Ok(hold(&req,"needs_data","Past basket backtests require a reviewed, per-date membership contract and covered former/delisted stock prices. Current & Past watchlist unions and arbitrary Aux1/Aux2 columns do not establish historical eligibility. No survivorship-free result is claimed.",&members.iter().map(|m|coverage(m,"needs_data","Dated historical membership is unverified".into())).collect::<Vec<_>>()));
     }
     let contract = execution_contract(def.id, def.book);
-    let _permit = Permit::take()?;
+    let job = q.contains_key("_job");
+    let progress = PROGRESS.with(|p| p.borrow().clone());
+    let _permit = if job { Permit::wait(stop, progress.as_deref())? } else { Permit::take()? };
     let started = Instant::now();
+    let limit = if job { job_limit() } else { time_limit() };
+    let budget_note = |what: &str| format!("Basket {what} reached its checked {}-second resource budget; no partial result is published.", limit.as_secs());
+    if let Some(p) = &progress {
+        p.set(1, members.len());
+    }
     let params = crate::params_of(q);
     let market = members[0].market;
     if members.iter().any(|m| m.market != market) {
@@ -860,16 +1288,16 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let mut actual_first: Option<String> = None;
     let mut actual_last: Option<String> = None;
     if req.from.is_none() || req.to.is_none() {
-        for member in &members {
-            if let Ok(rows) = st.baskets.basket_rows(&member.key) {
-                let first = &rows[0].date;
-                let last = &rows.last().unwrap().date;
-                if actual_first.as_ref().is_none_or(|f| first < f) {
-                    actual_first = Some(first.clone());
-                }
-                if actual_last.as_ref().is_none_or(|l| last > l) {
-                    actual_last = Some(last.clone());
-                }
+        // Each member's file is read (and hash-checked) for its first/last bar; min/max do not depend on order, so read them on workers.
+        let ends: Vec<Option<(String, String)>> = parallel_map(&members, |member| {
+            st.baskets.basket_rows(&member.key).ok().map(|rows| (rows[0].date.clone(), rows.last().unwrap().date.clone()))
+        });
+        for (first, last) in ends.into_iter().flatten() {
+            if actual_first.as_ref().is_none_or(|f| &first < f) {
+                actual_first = Some(first);
+            }
+            if actual_last.as_ref().is_none_or(|l| &last > l) {
+                actual_last = Some(last);
             }
         }
     }
@@ -909,135 +1337,34 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let mut report = Vec::new();
     let mut total_marks = 0usize;
     // Complete every data decision before generating any member's candidates.
+    trace("start", started);
     let mut admitted = Vec::new();
-    for member in &members {
-        if stop.load(Ordering::Relaxed) {
-            return Err("cancelled".into());
-        }
-        if started.elapsed() > TIME_LIMIT {
-            complete_held_report(&members, &mut report);
-            return Ok(hold(&req,"unavailable","Basket admission reached its checked 90-second resource budget; no partial result is published.",&report));
-        }
-        if let Some(evidence) = st.baskets.native_evidence(&member.key) {
-            if let Some(issue) =
-                crate::instrument_policy::check_native(def, &member.symbol, evidence)
-            {
-                return Ok(hold(
-                    &req,
-                    issue.status,
-                    &format!(
-                        "Full basket withheld by rule instrument admission: {}",
-                        issue.note
-                    ),
-                    &report,
-                ));
-            }
-        }
-        let mut item = coverage(member, "excluded", String::new());
-        let rows = match st.baskets.basket_rows(&member.key) {
-            Ok(rows) => rows,
-            Err(note) => {
-                item.first.clear();
-                item.last.clear();
-                item.note = format!("Excluded: {note}. No price, bar or signal is filled.");
-                report.push(item);
-                continue;
-            }
-        };
-        item.first = rows[0].date.clone();
-        item.last = rows.last().unwrap().date.clone();
-        let Some((start, end, gap)) = covered_window(&rows, &calendar) else {
-            item.note = "Excluded: actual prices do not overlap the requested period.".into();
-            report.push(item);
-            continue;
-        };
-        let mut notes = Vec::new();
-        if item.first.as_str() > from || item.last.as_str() < to {
-            notes.push(format!(
-                "Actual source coverage is {} to {} within the requested period.",
-                item.first, item.last
-            ));
-        }
-        if item.first != member.first || item.last != member.last {
-            notes.push("The file's actual first/last bars differ from catalogue dates; actual bars determine this window.".into());
-        }
-        if let Some(date) = &gap {
-            notes.push(format!("Starts after the last missing market date or stock/calendar date mismatch, {date}; earlier signals are not replayed."));
-        }
-        if rows[end].date < *calendar.last().unwrap() {
-            notes.push(format!("Portfolio convention: any position still open is closed at the last available price (data ends {}), using that actual close and normal exit costs. The source strategy is unchanged.",rows[end].date));
-        }
-        let warmup = member_warmup(req.id, &params);
-        // Keep the full real prefix for unchanged indicator calculations. A gap
-        // does not create a new seeded series; the suffix must itself be long enough.
-        if (gap.is_some() || start == 0) && end - start + 1 < warmup + 2 {
-            item.note=format!("Excluded: continuous window {} to {} has {} actual bars; this rule requires {warmup} warm-up bars plus 2 bars. {}",rows[start].date,rows[end].date,end-start+1,notes.join(" "));
-            report.push(item);
-            continue;
-        }
-        let Some(evidence) = st.baskets.native_evidence(&member.key) else {
-            unreachable!()
-        };
-        let selected = crate::SelectedContext::Native { rows, evidence };
-        let held = selected.context(st);
-        let ctx: &Ctx = &held;
-        let mut single = q.clone();
-        single.insert("ticker".into(), member.key.clone());
-        single.insert("from".into(), ctx.r[start].date.clone());
-        single.insert("to".into(), ctx.r[end].date.clone());
-        let admission = crate::readiness::auto_start(ctx, start, end, &single["from"], |f| {
-            crate::readiness::check(ctx, def, f, end, &params)
-                .or_else(|| crate::native_admission(ctx, def, f, end, &selected, st, &single))
-        });
-        let (start, auto) = match admission {
-            Ok(value) => value,
-            Err(issue) if issue.status == "needs_data" => {
-                item.note = format!("Excluded: {} {}", issue.note, notes.join(" "));
-                report.push(item);
-                continue;
-            }
-            Err(issue) => {
-                item.status = issue.status;
-                item.note = issue.note.clone();
-                report.push(item);
+    // Per-member data admission is independent too: run it on workers and reassemble in member order (first problem and report order unchanged).
+    let outcomes = admission_outcomes(
+        st, def, &req, &params, &calendar, from, to, q, &members, started, limit, stop, progress.as_deref(),
+    );
+    for outcome in outcomes {
+        match outcome {
+            AdmitOutcome::Skipped | AdmitOutcome::Cancelled => return Err("cancelled".into()),
+            AdmitOutcome::Timeout => {
                 complete_held_report(&members, &mut report);
-                return Ok(hold(
-                    &req,
-                    issue.status,
-                    &format!("Full basket withheld by rule admission: {}", issue.note),
-                    &report,
-                ));
+                return Ok(hold(&req, "unavailable", &budget_note("admission"), &report));
             }
-        };
-        if let Some(note) = auto {
-            notes.push(note);
+            AdmitOutcome::Excluded(item) => report.push(item),
+            AdmitOutcome::Admitted(item, entry) => {
+                admitted.push(entry);
+                report.push(item);
+            }
+            AdmitOutcome::Held { item, complete, status, note } => {
+                if let Some(item) = item {
+                    report.push(item);
+                }
+                if complete {
+                    complete_held_report(&members, &mut report);
+                }
+                return Ok(hold(&req, status, &note, &report));
+            }
         }
-        let Some(start) = crate::window_start(ctx, def, start).filter(|&i| i < end) else {
-            item.note =
-                "Excluded: source warm-up or volatility does not cover two trading bars.".into();
-            report.push(item);
-            continue;
-        };
-        item.used_from = Some(ctx.r[start].date.clone());
-        item.used_to = Some(ctx.r[end].date.clone());
-        item.status = if notes.is_empty() {
-            "ready"
-        } else {
-            "adjusted"
-        };
-        item.note = if notes.is_empty() {
-            "Actual source bars and unchanged strategy guards passed.".into()
-        } else {
-            notes.join(" ")
-        };
-        // Record dates, not indicators or results; bounded per-member arrays drop here.
-        admitted.push((
-            member.key.clone(),
-            single,
-            ctx.r[start].date.clone(),
-            ctx.r[end].date.clone(),
-        ));
-        report.push(item);
     }
     let expected = st
         .baskets
@@ -1056,64 +1383,44 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
             &report,
         ));
     }
-    for (key, mut single, used_from, used_to) in admitted {
-        if stop.load(Ordering::Relaxed) {
-            return Err("cancelled".into());
-        }
-        if started.elapsed() > TIME_LIMIT {
-            return Ok(hold(&req,"unavailable","Basket request reached its checked 90-second resource budget; no partial result is published.",&report));
-        }
-        single.insert("from".into(), used_from);
-        single.insert("to".into(), used_to);
-        let rows = st.baskets.basket_rows(&key)?;
-        let selected = crate::SelectedContext::Native {
-            rows,
-            evidence: st.baskets.native_evidence(&key).unwrap(),
-        };
-        let held = selected.context(st);
-        let (ctx, start, end, cost) = crate::resolve_context(&held, &single)?;
-        let trades = match member_trades(ctx, req.id, start, end, cost, &params) {
-            Ok(trades) => trades,
-            Err(note) => {
-                return Ok(hold(
-                    &req,
-                    "calculation_unavailable",
-                    &format!("Full basket withheld by rule calculation for {key}: {note}"),
-                    &report,
-                ))
+    // Member rule runs are independent of each other; run them on worker threads (PERF item 3 pattern) and reassemble the
+    // outcomes in admitted order, so the first problem, the candidate order and the memory-budget decision are exactly those
+    // of the sequential loop. A problem at member i makes workers skip members after i (their outcomes are never read).
+    trace("admission done", started);
+    if let Some(p) = &progress {
+        p.set(2, admitted.len());
+    }
+    let outcomes = member_outcomes(
+        st, &req, &admitted, contract, &params, calendar.last().unwrap(), started, limit, stop, progress.as_deref(),
+    );
+    for outcome in outcomes {
+        match outcome {
+            MemberOutcome::Skipped | MemberOutcome::Cancelled => return Err("cancelled".into()),
+            MemberOutcome::Timeout => {
+                return Ok(hold(&req,"unavailable",&budget_note("request"),&report));
             }
-        };
-        for trade in &trades {
-            let mut candidate = match Candidate::from_source(&key, ctx, trade, contract) {
-                Ok(candidate) => candidate,
-                Err(note) => {
-                    return Ok(hold(
-                        &req,
-                        "calculation_unavailable",
-                        &format!("Full basket withheld by rule accounting: {note}"),
-                        &report,
-                    ))
+            MemberOutcome::Failed(note) => return Err(note),
+            MemberOutcome::Held(note) => {
+                return Ok(hold(&req, "calculation_unavailable", &note, &report));
+            }
+            MemberOutcome::Done(found) => {
+                for candidate in found {
+                    total_marks += candidate.marks.len();
+                    if total_marks > MAX_MARKS || candidates.len() >= MAX_CANDIDATES {
+                        return Ok(hold(&req,"unavailable","Basket exceeds its bounded candidate/quote memory budget; no truncated stock or trade list is published.",&report));
+                    }
+                    candidates.push(candidate);
                 }
-            };
-            if candidate.open && candidate.exit < *calendar.last().unwrap() {
-                candidate.open = false;
-                candidate.exit_px = ctx.c[trade.exit_i];
-                candidate.exit_phase = Phase::Close;
-                candidate.reason = format!(
-                    "closed at the last available price (data ends {})",
-                    candidate.exit
-                );
             }
-            total_marks += candidate.marks.len();
-            if total_marks > MAX_MARKS || candidates.len() >= MAX_CANDIDATES {
-                return Ok(hold(&req,"unavailable","Basket exceeds its bounded candidate/quote memory budget; no truncated stock or trade list is published.",&report));
-            }
-            candidates.push(candidate);
         }
     }
     let adjusted = report.iter().filter(|c| c.status == "adjusted").count();
     let excluded = expected - used;
     let member_report=format!("{{\"expected_members\":{expected},\"used_members\":{used},\"adjusted_members\":{adjusted},\"excluded_members\":{excluded},\"summary\":{},\"basis\":\"Member windows and exclusions are decided from actual data and rule readiness before any trade results. No prices, bars or signals are filled.\"}}",quote(&format!("{used} of {expected} members used; {adjusted} adjusted; {excluded} excluded.")));
+    trace("member rules done", started);
+    if let Some(p) = &progress {
+        p.set(3, 0);
+    }
     let replay = match replay(&candidates, &calendar, req.max_positions, costs.side_rate()) {
         Ok(run) => run,
         Err(note) => {
@@ -1129,9 +1436,10 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
             ))
         }
     };
-    if started.elapsed() > TIME_LIMIT {
-        return Ok(hold(&req,"unavailable","Basket request reached its checked 90-second resource budget; no partial result is published.",&report));
+    if started.elapsed() > limit {
+        return Ok(hold(&req,"unavailable",&budget_note("request"),&report));
     }
+    trace("replay done", started);
     let stats = portfolio_stats(&candidates, &replay, &calendar, costs.side_rate(), false);
     let gross_stats = portfolio_stats(&candidates, &replay, &calendar, 0., true);
     let bh: Vec<_> = benchmark
@@ -1166,6 +1474,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         let gross=t.gross_return();let net=t.net_return(costs.side_rate());
         format!("{{\"symbol\":{},\"ticker\":{},\"dir\":{},\"legs\":[[{},{},{}]],\"entry\":{},\"exit\":{},\"exit_i\":{},\"exit_px\":{},\"avg_px\":{},\"ret\":{},\"bars\":{},\"open\":{},\"reason\":{},\"entry_kind\":{},\"entry_phase\":{},\"exit_phase\":{},\"allocation\":{},\"portfolio_contribution\":{},\"exits\":[],\"accounting\":{{\"symbol\":{},\"signal_side\":{},\"pts\":{},\"days_held\":{},\"gross_ret\":{},\"net_ret\":{},\"slippage_ret\":{},\"fee_ret\":{},\"gross_pnl\":null,\"net_pnl\":null,\"taxes\":null,\"slippage\":null,\"fees\":null,\"mae\":null,\"mfe\":null,\"mae_ret_observed\":{},\"mfe_ret_observed\":{},\"excursion_bars\":{},\"excursion_status\":{},\"excursion_basis\":{},\"cost_status\":{},\"return_basis\":\"Unchanged source-unit return; portfolio contribution is fixed initial-equity slot times this return. Fractional normalized units, no monetary capital.\"}}}}",quote(&t.symbol),quote(&t.key),t.dir,entry_i,exact(t.entry_px),exact(t.weight),quote(&t.entry),quote(&t.exit),exit_i,exact(t.exit_px),exact(t.entry_px),exact(net),t.bars,t.open,quote(&t.reason),quote(t.entry_kind),quote(t.entry_phase.name()),quote(t.exit_phase.name()),exact(accepted.allocation),exact(accepted.allocation*net),quote(&t.symbol),quote(if t.dir>0.{"Long"}else{"Short"}),exact(t.dir*(t.exit_px-t.entry_px)),crate::day_number(&t.exit)-crate::day_number(&t.entry),exact(gross),exact(net),exact(t.weight*costs.slippage_bps/10000.*if t.open{1.}else{2.}),exact(t.weight*costs.fees_bps/10000.*if t.open{1.}else{2.}),t.excursion.map_or("null".into(),|e|exact(e.0)),t.excursion.map_or("null".into(),|e|exact(e.1)),t.excursion.map_or(0,|e|e.2),quote(if t.excursion.is_some(){crate::accounting::EXCURSION_STATUS}else{"unavailable"}),quote(crate::accounting::EXCURSION_BASIS),quote(if t.open{"entry_cost_only_actual_open_mark"}else{"modeled_round_trip_cost"}))
     });
+    trace("serialising", started);
     Ok(format!("{{\"kind\":\"basket\",\"status\":\"ready\",\"basket\":{},\"membership\":\"current\",\"model_initial_equity\":1,\"dates\":{},\"equity\":{},\"gross_equity\":{},\"bh\":{},\"close\":[],\"ohlc\":null,\"trades\":{},\"stats\":{},\"gross_stats\":{},\"benchmark_symbol\":{},\"benchmark_stats\":{},\"costs\":{},\"coverage\":{},\"member_report\":{},\"portfolio\":{{\"effective_from\":{},\"effective_to\":{},\"window_basis\":\"Explicit dates are never silently shortened. Default dates intersect admitted member history with the actual benchmark calendar; full earlier stock history is not implied.\",\"max_positions\":{},\"slot_allocation\":{},\"closed_contribution\":{},\"accepted_positions\":{},\"rejected_capacity\":{},\"rejected_cash\":{},\"slot_loss_settlements\":{},\"funding_disclosure\":{},\"source_members\":{},\"cash\":{},\"positions\":{},\"historical_membership_verified\":false,\"compounding_supported\":false,\"ranking\":\"Alphabetical symbol order within each observed open/close phase\",\"signal_mode\":\"Regular-mode replay of unchanged independent-symbol candidate ledgers; rejected entries are not deferred or retried\",\"allocation_basis\":\"Each full position reserves 1/N of initial normalized equity; partially deployed source legs use their observed weight. Unused slots remain cash. Fractional research units; no share lot rounding, leverage, margin financing or interest. Short principal is reserved and short proceeds cannot fund entries.\",\"timing_contract_reviewed\":{},\"timing_disclosure\":{},\"timing_basis\":{},\"gross_basis\":\"Zero-cost accounting on the identical accepted fills; gross does not independently select a different candidate list\"}},\"notices\":[\"Source-listed current membership is a static snapshot. A current snapshot alone does not establish historical membership; retrospective selection has survivorship bias and this is not a historical membership reproduction.\",\"This is a declared portfolio application of an admitted stock rule, not the author's published portfolio, rankings or performance.\",\"Net Profit is closed allocated contribution relative to initial unit equity. Avg net pnl is the actual source-unit net return per closed trade; multiplying it by trade count gives the unallocated trade-return sum, not basket Net Profit.\",\"Equity and risk statistics use cash plus simultaneously held actual daily marks. Positions still open at the basket end deduct entry costs only. If a member's data ends sooner, its remaining position closes at its last actual close with normal exit costs, as disclosed in its member report and trade list.\"],\"accounting_basis\":\"Fixed initial-equity slots, chronological cash and actual held-position marks. Basket Net Profit excludes open positions. Overlapping stock returns are never compounded in exit order. No capital-related statistics are supplied.\"}}",quote(req.basket),array(calendar.iter().map(|s|quote(s))),array(replay.equity.iter().map(|v|exact(*v))),array(replay.gross_equity.iter().map(|v|exact(*v))),array(bh.iter().map(|v|exact(*v))),array(trade_json),crate::stats_json(&stats),crate::stats_json(&gross_stats),quote(benchmark_symbol),crate::stats_json(&benchmark_stats),portfolio_costs,array(report.iter().map(Coverage::json)),member_report,quote(calendar.first().unwrap()),quote(calendar.last().unwrap()),req.max_positions,exact(1./req.max_positions as f64),exact(stats["net_profit"]),replay.accepted.len(),replay.rejected_capacity,replay.rejected_cash,replay.slot_loss_settlements.len(),quote(FUNDING_DISCLOSURE),expected,array(replay.cash.iter().map(|v|exact(*v))),array(replay.positions.iter().map(|v|v.to_string())), !contract.conservative,
         if contract.conservative { quote(CONSERVATIVE_TIMING) } else { "null".into() },
         quote(if contract.conservative { "Cash and slots are reserved from entry-day open through exit-day close. Source fill prices are unchanged; multi-leg positions are withheld." } else { "Observed prior-signal next-open exits before open entries; observed close exits before close entries. Intraday stop/limit ordering and multi-leg positions are withheld." })))

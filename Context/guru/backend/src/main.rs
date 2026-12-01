@@ -10,6 +10,7 @@ mod release; // lane M3 (R4 #346): extra_data series keyed by their ReleaseDate
 mod futures; // lane F1 (R4 #293): Norgate continuous futures
 mod spread; // lane P1: two-leg spread positions
 mod jobs;
+mod summary_store; // PERF item 1 (1 Dec 2026): precomputed default summaries served from the release's capture files
 mod connors;
 mod family_split; // R4 #386 / Q390: family grouping split for families of distinct printed systems
 mod readiness;
@@ -17,6 +18,7 @@ mod gate;
 mod accounting;
 mod baskets;
 mod basket_portfolio;
+mod basket_jobs; // Q511 (A)(2): background basket runs with progress
 mod instrument_policy;
 mod trade_validation;
 mod unit_exposure_report;
@@ -1289,8 +1291,11 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let single_session_catalogue=!q.contains_key("id") && definitions.iter().any(|d|reviewed_single_session(d.id));
     let (ctx, from, to, _cost) = resolve_context_window(&held, q, single_session_catalogue)?;
     let costs=accounting::Costs::parse(q)?;costs.ensure_rollover()?;
+    // PERF item 3 (R4, 1 Dec 2026): the per-definition work is independent (read-only context), so it runs on up to 4 scoped workers; rows are
+    // reassembled in catalogue order, so the body is byte-identical to the sequential loop. `stop` is checked before every definition as before.
+    let one = |k: usize| -> Result<Vec<String>, String> {
     let mut rows = Vec::new();
-    for d in definitions.iter() {
+    for d in definitions[k..k + 1].iter() {
         if stop.load(Ordering::Relaxed) {return Err("cancelled".into());}
         let (from,to,auto)=match admit(ctx,d,from,to,&Params::new(),&selected,st,q) {Ok(a)=>a,Err(issue)=>{
             rows.push(format!("{{\"id\":\"{}\",\"blocked\":\"{}\",\"readiness\":\"{}\"}}", d.id, esc(&issue.note), issue.status));
@@ -1312,6 +1317,41 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
+    }
+    Ok(rows)
+    };
+    let n = definitions.len();
+    // Q519 item 2: a background summary job exposes done/total (thread-local set by the job thread; None for a synchronous request)
+    let prog = basket_portfolio::PROGRESS.with(|p| p.borrow().clone());
+    if let Some(p) = &prog { p.total.store(n, Ordering::Relaxed); p.done.store(0, Ordering::Relaxed); p.phase.store(4, Ordering::Relaxed); }
+    let workers = std::thread::available_parallelism().map_or(1, |v| v.get()).min(4).min(n.max(1));
+    let mut slots: Vec<Option<Result<Vec<String>, String>>> = (0..n).map(|_| None).collect();
+    if workers <= 1 {
+        for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); } let bad = r.is_err(); *slot = Some(r); if bad { break; } }
+    } else {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let failed = AtomicBool::new(false);
+        let parts: Vec<Vec<(usize, Result<Vec<String>, String>)>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..workers).map(|_| sc.spawn(|| {
+                let mut got = Vec::new();
+                loop {
+                    if failed.load(Ordering::Relaxed) { break; }
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= n { break; }
+                    let r = one(k);
+                    if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); }
+                    if r.is_err() { failed.store(true, Ordering::Relaxed); }
+                    got.push((k, r));
+                }
+                got
+            })).collect();
+            hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        });
+        for part in parts { for (k, r) in part { slots[k] = Some(r); } }
+    }
+    let mut rows: Vec<String> = Vec::with_capacity(n);
+    for slot in slots {
+        match slot { Some(Ok(mut r)) => rows.append(&mut r), Some(Err(e)) => return Err(e), None => return Err("cancelled".into()) }
     }
     Ok(format!("[{}]", rows.join(",")))
 }
@@ -1712,7 +1752,7 @@ fn compute_endpoint(st:&State,endpoint:&str,q:&BTreeMap<String,String>,stop:&Ato
     match result {
         Ok(body)=>{
             // The basket time budget depends on the moment and on host load, not on the request.
-            let cacheable=!(endpoint=="basket-run"&&body.contains("checked 90-second resource budget"));
+            let cacheable=!(endpoint=="basket-run"&&body.contains("-second resource budget; no partial result"));
             jobs::Outcome{status:"200 OK",ctype:JSON_TYPE,body:body.into_bytes(),cacheable}
         }
         Err(note)=>jobs::Outcome{status:if note.starts_with("busy:")&&endpoint=="basket-run"{"429 Too Many Requests"}else{"400 Bad Request"},ctype:TEXT_TYPE,body:note.into_bytes(),cacheable:false},
@@ -1745,10 +1785,75 @@ fn data_fingerprint(st:&State,q:&BTreeMap<String,String>)->u64{
 /// Two workers for whole-catalogue work on the engine's two cores, two more so a 16 ms single backtest never waits behind a 13 s summary.
 fn job_table()->&'static jobs::Table{
     static TABLE:OnceLock<Arc<jobs::Table>>=OnceLock::new();
-    TABLE.get_or_init(||jobs::Table::start(2,2))
+    TABLE.get_or_init(||{
+        // PERF 4: optional SSD copy of the expensive bodies. VAULT_DISK_CACHE_DIR unset = off. The salt ties a file to THIS binary (FNV over its bytes)
+        // and THIS data (size + mtime of every path argument, the basket dir and the gap file), so a deploy or the nightly data job makes old files unreachable.
+        if let Ok(dir)=std::env::var("VAULT_DISK_CACHE_DIR") {
+            let mut h=jobs::disk::fnv(&std::fs::read(std::env::current_exe().unwrap_or_default()).unwrap_or_default(),0xcbf29ce484222325);
+            let mut ids: Vec<String>=std::env::args().skip(1).filter(|a|a.starts_with('/')||a.starts_with('.')).collect();
+            if let Ok(b)=std::env::var("VAULT_BASKET_DATA_DIR") { ids.push(b); }
+            for a in ids {
+                let m=std::fs::metadata(&a).ok();
+                let t=m.as_ref().and_then(|m|m.modified().ok()).and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0,|d|d.as_nanos());
+                h=jobs::disk::fnv(format!("{a}|{}|{t}",m.as_ref().map_or(0,|m|m.len())).as_bytes(),h);
+                // one level down: a data directory's own mtime does not change when a file inside is rewritten
+                if m.as_ref().is_some_and(|m|m.is_dir()) { if let Ok(rd)=std::fs::read_dir(&a) { let mut v: Vec<(String,u64,u128)>=rd.filter_map(|e|e.ok()).filter_map(|e|{let m=e.metadata().ok()?;Some((e.file_name().to_string_lossy().into_owned(),m.len(),m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos()))}).collect(); v.sort(); for (n,l,t) in v { h=jobs::disk::fnv(format!("{n}|{l}|{t}").as_bytes(),h); } } }
+            }
+            jobs::disk::configure(&dir,format!("{h:016x}"));
+        }
+        jobs::Table::start(2,2)
+    })
 }
-fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
+fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,mut q:BTreeMap<String,String>){
+    // PERF follow-up 6: `stale_ok=1` is a transport flag (the page accepts a labelled previous-night answer while the data is being recomputed); it never reaches the calculation or the keys
+    let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
+    // `job` (basket-run only) selects the background mode; `_job` is internal and a caller cannot set it
+    let job_mode=if matches!(endpoint,"basket-run"|"summary"){q.remove("job")}else{None};
+    q.remove("_job");
+    if matches!(endpoint,"summary"|"readiness"|"basket-run") { // a captured default run (summary, readiness, basket run) is stored with the same key scheme and stamps (PERF 1/5, Q511)
+        if let Some(body)=summary_store::lookup(path,&q) {
+            let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+            let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+            return;
+        }
+        if stale_ok {
+            if let Some((body,as_of))=summary_store::lookup_stale(path,&q) {
+                let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed-stale\r\nX-Vault-Stale: {as_of}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+                return;
+            }
+        }
+    }
     let key=format!("{path}\0{q:?}\0{:x}",data_fingerprint(&st,&q));
+    if let Some(mode)=job_mode {
+        let reply=if mode=="start" {
+            let (st2,guru2,q2)=(st.clone(),guru.to_string(),q.clone());
+            if endpoint=="summary" {
+                let ep=endpoint.to_string();
+                basket_jobs::start(key,move|stop|{let _slot=basket_jobs::summary_slot();let owned=owned_query(&q2,&guru2);compute_endpoint(&st2,&ep,&owned,stop)})
+            } else {
+                basket_jobs::start(key,move|stop|{let mut owned=owned_query(&q2,&guru2);owned.insert("_job".into(),"1".into());compute_endpoint(&st2,"basket-run",&owned,stop)})
+            }
+        } else {basket_jobs::poll(&mode)};
+        let no_store="Cache-Control: no-store\r\n";
+        match reply {
+            basket_jobs::Reply::Running(json)=>{
+                let head=format!("HTTP/1.1 202 Accepted\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",json.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(json.as_bytes());
+            }
+            basket_jobs::Reply::Finished(out)=>{
+                let head=format!("HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",out.status,out.ctype,out.body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&out.body);
+            }
+            basket_jobs::Reply::Unknown=>respond(&mut stream,"404 Not Found",TEXT_TYPE,b"unknown or expired basket job; start the run again"),
+            basket_jobs::Reply::Busy=>{
+                let note=b"busy: The basket queue is full; retry shortly.";
+                let head=format!("HTTP/1.1 429 Too Many Requests\r\nContent-Type: {TEXT_TYPE}\r\nContent-Length: {}\r\nRetry-After: 5\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",note.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(note);
+            }
+        }
+        return;
+    }
     let lane=if matches!(endpoint,"run"|"readiness"){jobs::Lane::Light}else{jobs::Lane::Heavy};
     let (guru,endpoint)=(guru.to_string(),endpoint.to_string());
     let compute:jobs::Compute=Box::new(move|stop|compute_endpoint(&st,&endpoint,&owned_query(&q,&guru),stop));
@@ -2242,6 +2347,7 @@ fn main() {
     let csv = args.get(1).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../idx_data.csv").into());
     let port = args.get(2).cloned().unwrap_or_else(|| "8090".into());
     let vix_dir = args.get(3).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../india_vix").into());
+    let startup_stamp = summary_store::data_stamp(&csv, &vix_dir); // PERF item 1: identity of the data about to be loaded (taken before it is read)
     let t0 = std::time::Instant::now();
     let vix = load_vix_dir(&vix_dir);
     match (vix.first(), vix.last()) {
@@ -2303,7 +2409,7 @@ fn main() {
             let (source_vix,volatility_source)=market_vix(&vix,market);
             let mut c = Ctx::new(rows, bench, source_vix);
             // intraday phase 1: index only; days are read on demand
-            c.minutes = intraday_dir.as_deref().and_then(|d| intraday::Minutes::load(d, t)).map(|m| &*Box::leak(Box::new(m)));
+            c.minutes = intraday_dir.as_deref().and_then(|d| intraday::Minutes::load(d, t)).map(|m| &*Box::leak(Box::new(m.with_daily(rows)))); // Q18 (R4 #361 (2))
             if t.starts_with("NIFTY") { c.fut = intraday_dir.as_deref().and_then(|d| intraday::Minutes::scan_fut(&format!("{d}/{}.FUT1.m1.csv", t.replace(' ', "_")))).map(|m| &*Box::leak(Box::new(m))); } // lane M1
             c.options = options_dir.as_deref().and_then(|d| options::Chain::load(d, t)).map(|m| &*Box::leak(Box::new(m)));
             // the VIX's own daily OHLC as built-in series (VIX.Open/High/Low/Close), aligned by date
@@ -2338,6 +2444,9 @@ fn main() {
         })
         .collect();
     let st = Arc::new(State { ctxs,baskets,vix,market_extra:extra });
+    if let Ok(root)=std::env::var("VAULT_CAPTURE_DIR") {
+        println!("{}",summary_store::init(&root,if data.contains_key("SPX"){"us"}else{"in"},startup_stamp.clone()));
+    }
     let _=DATA_FILES.set(collect_data_files(Some(&csv),&[Some(&vix_dir),Some(&extra_dir),intraday_dir.as_deref(),options_dir.as_deref()],std::env::var("VAULT_BASKET_DATA_DIR").ok().map(|d|std::path::Path::new(&d).join("index.csv"))));
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).expect("bind");
     println!("Guru API on http://localhost:{port}/api/gurus  ({} tickers from {csv})", data.len());
