@@ -13,7 +13,8 @@ window.VAULT_ACCOUNT_PROMISE=(async()=>{
   button.onclick=async()=>{button.disabled=true;try{const r=await fetch('/api/auth/sign-out',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw new Error();location.replace('/login.html');}catch{button.disabled=false;notify('Could not sign out. Please try again.');}};
   window.VAULT_SETTINGS=data.settings;
   if(!location.hash && data.settings.lastView) history.replaceState(null,'',location.pathname+location.search+data.settings.lastView);
-  let viewTimer;addEventListener('hashchange',()=>{clearTimeout(viewTimer);viewTimer=setTimeout(async()=>{try{const r=await fetch('/api/app/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({lastView:location.hash||'#/'})});if(!r.ok)throw new Error();}catch{notify('Could not save your current view.');}},500);});
-  document.addEventListener('click',async event=>{const theme=event.target.closest('#themes button[data-theme]')?.dataset.theme;if(!theme)return;try{const r=await fetch('/api/app/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({theme})});if(!r.ok)throw new Error();}catch{notify('Theme changed on this device; saving to your account failed.');}});
+  const putSettings=async body=>{for(let i=0;;i++){try{const r=await fetch('/api/app/settings',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(r.ok)return;if(r.status<500)throw new Error();}catch(e){if(i>=2)throw e;}await new Promise(x=>setTimeout(x,800*(i+1)));}};
+  let viewTimer;addEventListener('hashchange',()=>{clearTimeout(viewTimer);viewTimer=setTimeout(async()=>{try{await putSettings({lastView:location.hash||'#/'});}catch{notify('Could not save your current view.');}},500);});
+  document.addEventListener('click',async event=>{const theme=event.target.closest('#themes button[data-theme]')?.dataset.theme;if(!theme)return;try{await putSettings({theme});}catch{notify('Theme changed on this device; saving to your account failed.');}});
   return data;
 })();

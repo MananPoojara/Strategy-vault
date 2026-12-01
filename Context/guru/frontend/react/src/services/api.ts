@@ -41,12 +41,25 @@ export interface Account {
   settings: { theme: string; lastView?: string };
 }
 export const getAccount = () => apiJson<Account>("/api/app/me");
-export const saveSettings = (settings: Partial<Account["settings"]>) =>
-  apiJson("/api/app/settings", {
-    method: "PUT",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(settings),
-  });
+/** Q520: a settings save is retried on a network failure or a 5xx (the server also retries its database); a 4xx is final. */
+export async function saveSettings(
+  settings: Partial<Account["settings"]>,
+  delays: readonly number[] = [800, 2500],
+) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await apiJson("/api/app/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+    } catch (error) {
+      const transient = !(error instanceof ApiError) || error.status >= 500;
+      if (!transient || attempt >= delays.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+    }
+  }
+}
 export const signOut = () =>
   apiJson("/api/auth/sign-out", {
     method: "POST",

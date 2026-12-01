@@ -91,9 +91,19 @@ export function AppHeader({
                 try {
                   await saveSettings({ theme: key });
                 } catch {
+                  // Q520: the choice stays applied here; say so, and try once more later instead of dropping it.
                   setMessage(
-                    "Theme changed on this device; saving to your account failed.",
+                    "Theme changed on this device; saving to your account failed. Retrying in 30 seconds.",
                   );
+                  setTimeout(() => {
+                    saveSettings({ theme: key })
+                      .then(() => setMessage("Theme saved to your account."))
+                      .catch(() =>
+                        setMessage(
+                          "Theme changed on this device; it is not saved to your account. Choose it again to retry.",
+                        ),
+                      );
+                  }, 30000);
                 }
               }}
             />
