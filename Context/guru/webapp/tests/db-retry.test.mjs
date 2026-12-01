@@ -17,3 +17,18 @@ test('Q520: SQL and validation errors are not retried', async () => {
   await assert.rejects(retryDb(async () => { calls++; throw Object.assign(new Error('duplicate key'), { code: '23505' }); }, [1, 1, 1]));
   assert.equal(calls, 1); assert.equal(isTransientDbError(new Error('Unsupported theme')), false);
 });
+
+test('Q520 (K3 review a): app-session putSettings does not retry a 4xx and drops a stale retry', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/app-session.js', import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('const saveSeq='), src.indexOf('let viewTimer'));
+  const run = async (statuses) => {
+    let n = 0; const calls = [];
+    const fetch = async (u, o) => { calls.push(JSON.parse(o.body)); const s = statuses[Math.min(n++, statuses.length - 1)]; return { ok: s < 400, status: s }; };
+    const setTimeout = (f) => f();
+    const putSettings = new Function('fetch', 'setTimeout', fn + ';return putSettings;')(fetch, setTimeout);
+    return { putSettings, calls };
+  };
+  let t = await run([401]); await assert.rejects(t.putSettings({ theme: 'x' })); assert.equal(t.calls.length, 1, '4xx is final');
+  t = await run([503, 200]); await t.putSettings({ theme: 'x' }); assert.equal(t.calls.length, 2, '5xx retried');
+});

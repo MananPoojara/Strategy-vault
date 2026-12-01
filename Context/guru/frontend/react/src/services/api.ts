@@ -41,11 +41,17 @@ export interface Account {
   settings: { theme: string; lastView?: string };
 }
 export const getAccount = () => apiJson<Account>("/api/app/me");
-/** Q520: a settings save is retried on a network failure or a 5xx (the server also retries its database); a 4xx is final. */
+const latestSave: Record<string, number> = {};
+let saveCounter = 0;
+/** Q520: a settings save is retried on a network failure or a 5xx (the server also retries its database); a 4xx is final.
+ *  A retry is dropped when a newer save of any of the same keys was issued meanwhile (it would overwrite the newer choice with the stale body). */
 export async function saveSettings(
   settings: Partial<Account["settings"]>,
   delays: readonly number[] = [800, 2500],
 ) {
+  const mine = ++saveCounter;
+  const keys = Object.keys(settings);
+  for (const k of keys) latestSave[k] = mine;
   for (let attempt = 0; ; attempt++) {
     try {
       return await apiJson("/api/app/settings", {
@@ -57,6 +63,7 @@ export async function saveSettings(
       const transient = !(error instanceof ApiError) || error.status >= 500;
       if (!transient || attempt >= delays.length) throw error;
       await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+      if (keys.some((k) => latestSave[k] !== mine)) return { superseded: true };
     }
   }
 }
