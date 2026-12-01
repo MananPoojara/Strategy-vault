@@ -1746,7 +1746,24 @@ fn data_fingerprint(st:&State,q:&BTreeMap<String,String>)->u64{
 /// Two workers for whole-catalogue work on the engine's two cores, two more so a 16 ms single backtest never waits behind a 13 s summary.
 fn job_table()->&'static jobs::Table{
     static TABLE:OnceLock<Arc<jobs::Table>>=OnceLock::new();
-    TABLE.get_or_init(||jobs::Table::start(2,2))
+    TABLE.get_or_init(||{
+        // PERF 4: optional SSD copy of the expensive bodies. VAULT_DISK_CACHE_DIR unset = off. The salt ties a file to THIS binary (FNV over its bytes)
+        // and THIS data (size + mtime of every path argument, the basket dir and the gap file), so a deploy or the nightly data job makes old files unreachable.
+        if let Ok(dir)=std::env::var("VAULT_DISK_CACHE_DIR") {
+            let mut h=jobs::disk::fnv(&std::fs::read(std::env::current_exe().unwrap_or_default()).unwrap_or_default(),0xcbf29ce484222325);
+            let mut ids: Vec<String>=std::env::args().skip(1).filter(|a|a.starts_with('/')||a.starts_with('.')).collect();
+            if let Ok(b)=std::env::var("VAULT_BASKET_DATA_DIR") { ids.push(b); }
+            for a in ids {
+                let m=std::fs::metadata(&a).ok();
+                let t=m.as_ref().and_then(|m|m.modified().ok()).and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0,|d|d.as_nanos());
+                h=jobs::disk::fnv(format!("{a}|{}|{t}",m.as_ref().map_or(0,|m|m.len())).as_bytes(),h);
+                // one level down: a data directory's own mtime does not change when a file inside is rewritten
+                if m.as_ref().is_some_and(|m|m.is_dir()) { if let Ok(rd)=std::fs::read_dir(&a) { let mut v: Vec<(String,u64,u128)>=rd.filter_map(|e|e.ok()).filter_map(|e|{let m=e.metadata().ok()?;Some((e.file_name().to_string_lossy().into_owned(),m.len(),m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos()))}).collect(); v.sort(); for (n,l,t) in v { h=jobs::disk::fnv(format!("{n}|{l}|{t}").as_bytes(),h); } } }
+            }
+            jobs::disk::configure(&dir,format!("{h:016x}"));
+        }
+        jobs::Table::start(2,2)
+    })
 }
 fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
     if endpoint=="summary" {
