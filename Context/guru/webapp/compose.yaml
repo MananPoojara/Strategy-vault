@@ -77,8 +77,8 @@ services:
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/market-data}:/basket-data:ro'
-    cpus: 2
-    cpuset: '${VAULT_CPUSET:-0,1}'
+    cpus: 4  # PERF item 2 (1 Dec 2026): own cores, a summary no longer shares them with lane builds
+    cpuset: '${VAULT_CPUSET_IN:-4,5,6,7}'
     mem_limit: 3g
     restart: unless-stopped
   engine-us:
@@ -89,8 +89,8 @@ services:
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_US_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/us-market-data}:/us-basket-data:ro'
-    cpus: 2
-    cpuset: '${VAULT_CPUSET:-0,1}'
+    cpus: 4
+    cpuset: '${VAULT_CPUSET_US:-8,9,10,11}'
     mem_limit: 3g
     restart: unless-stopped
   gateway:
