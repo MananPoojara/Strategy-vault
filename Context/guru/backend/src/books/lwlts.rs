@@ -75,6 +75,7 @@ const B8_N: &str = "Adapted: 2 unstated details (labelled on the rules; R4 #297)
 /// Lane F1D (R4 #293, #297): the book's T-bond rules on the Norgate T-bond contract ($1,000 per point; the printed reports read
 /// "DAY T-BONDS", $31.25 per 1/32).
 const ZB_N: &str = "Runs on the Norgate T-bond continuous contract only (lane F1D, R4 #293): signals and points on the back-adjusted series, % per trade on the unadjusted entry fill price, book dollars at $1,000 per point. Daily bars follow the TradeStation bar path (open, the nearer extreme, the other extreme, close); an opposite signal exits and reverses (Ch. 11 rule 3). On Norgate &ZB, from 1999-12 to 2000-10 the open sits at the previous close (median gap at most 1 tick, a third of days exactly equal), so open fills and open-based levels in those 11 months are not true opening prices (R4 #331; the whole history is kept, as for the NIFTY opens).";
+const ZB_N_TDM12S: &str = "Runs on the Norgate T-bond continuous contract only (lane F1D, R4 #293): signals and points on the back-adjusted series, % per trade on the unadjusted entry fill price, book dollars at $1,000 per point. Daily bars follow the TradeStation bar path (open, the nearer extreme, the other extreme, close); an opposite signal exits and reverses (Ch. 11 rule 3). On Norgate &ZB, from 1999-12 to 2000-10 the open sits at the previous close (median gap at most 1 tick, a third of days exactly equal), so open fills and open-based levels in those 11 months are not true opening prices (R4 #331; the whole history is kept, as for the NIFTY opens). [Unstated choices, honest count 4 (R4 #400/#408)] (1) the 3-day exit is the close of the third day after the entry day; (2) the printed $1,400 stop is read as 1.4 points measured from the entry price on the entry day; (3) the order of the stop and the other exits within a bar follows the TradeStation bar path (no intrabar data); (4) signals are taken on the back-adjusted series while the percentage result uses the unadjusted entry price.";
 const VBB_R: &[&str] = &["E|\"buying and selling bonds on the open every day at a distance of 100 percent of the previous day's range above the open for a buy and 100 percent below the open for a sell\" (p.61)",
     "X|\"A protective stop of $1,500 or 50 percent of the previous day's range subtracted from our entry\" (p.61). Unstated in the book: which of the two; vault reading: the nearer one (the smaller distance), armed on the entry day",
     "X|\"our exit is the Bail Out or the first profitable opening after entry technique\" (p.61)",
@@ -314,7 +315,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             ZB_N, claim("149", "69%", "$218.75", "1 day", "01/01/86-08/28/98")),
         live!("lwlts_tdm18_gold_bonds", "T-Bond buy TDM 18 · gold downtrend (Fig. 10.6)", "Ch 10 · Month-end", "Long", TDMG_R, ZB_N, claim("90 (derived: $32,062.50 / $356.25; count not legible)", "75%", "$356.25", "3 days", "01/01/86-08/28/98")),
         live!("lwlts_tdm22_gold_bonds", "T-Bond buy TDM 22 · gold downtrend (Fig. 10.8)", "Ch 10 · Month-end", "Long", TDMG_R, ZB_N, claim("28", "89%", "$719.87", "3 days", "01/01/86-08/28/98")),
-        live!("lwlts_tdm12_sell_bonds", "T-Bond sell TDM 12 (Fig. 10.9)", "Ch 10 · Month-end", "Short", TDM12_R, ZB_N, claim("152", "76%", "$133.43", "3 days", "01/01/86-08/28/98")),
+        live!("lwlts_tdm12_sell_bonds", "T-Bond sell TDM 12 (Fig. 10.9)", "Ch 10 · Month-end", "Short", TDM12_R, ZB_N_TDM12S, claim("152", "76%", "$133.43", "3 days", "01/01/86-08/28/98")),
         live!("lwlts_tdm12_sell_gold_bonds", "T-Bond sell TDM 12 · gold uptrend (Fig. 10.10)", "Ch 10 · Month-end", "Short", TDM12G_R, ZB_N, claim("73", "78%", "$359.59", "3 days", "01/01/86-08/28/98")),
         off!("lwlts_month_bonds", "Month-end bond trades and S&P first day with bond trend (Ch. 10)", "Ch 10 · Month-end", "Long/Short", NotTestable("Split into its printed rules (lane F1D, R4 #293): lwlts_month_day1_bonds, lwlts_tdm18_gold_bonds, lwlts_tdm22_gold_bonds, lwlts_tdm12_sell_bonds, lwlts_tdm12_sell_gold_bonds on the Norgate T-bond contract; the S&P first-day rule with the bond trend is lwlts_month_day1_sp_bonds. TDM 18 and TDM 22 without gold (Fig. 10.5, 10.7) are lwlts_tdm18_bonds / lwlts_tdm22_bonds."),
             &["F|S&P first trading day only if Bonds closed higher than 30 days ago (p.149)", "E|Bonds: first TDM ($1,100 stop, bailout); TDM 18 and 22 ($1,500 stop, close 3 days after entry, Gold < 24 days ago); sell TDM 12 ($1,400, Gold > 10 days ago) (p.149-156)"], "Bond and gold futures."),
@@ -492,7 +493,11 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             vec![p("hold", "Exit on the close N days after entry", 3.0, 1.0, 10.0, 1.0), stop(2000.0), day0(0.0), pt()],
         "lwlts_study_all" | "lwlts_study_down1" | "lwlts_study_down3" | "lwlts_study_trend" | "lwlts_study_trend_mon" =>
             vec![p("hold", "Exit on the close N days after entry", 1.0, 0.0, 10.0, 1.0), stop(3250.0), day0(1.0), pt()],
-        "lwlts_outside_down" | "lwlts_outside_down_xthu" | "lwlts_3up_tue_sell" | "lwlts_oops_buy" | "lwlts_oops_sell_thu" | "lwlts_oops_buy_ma9" | "lwlts_oops_sell_ma9" =>
+        "lwlts_outside_down" | "lwlts_outside_down_xthu" => vec![stop(2000.0), day0(1.0), pt(),
+            p("dc_prev_close", "Q481 option: a 'down close' = close below the previous CLOSE (p.98 wording 'a down close lower than the previous day') instead of below the previous LOW (p.95 definition, default)", 0.0, 0.0, 1.0, 1.0)],
+        "lwlts_3up_tue_sell" => vec![stop(2000.0), day0(1.0), pt(),
+            p("strict_up", "Q481 option: each of the two preceding 'up closes' must also close above ITS previous day's high (p.98 'closes above the previous day's high ... preceded by two consecutive up closes'), instead of just above the previous close (default)", 0.0, 0.0, 1.0, 1.0)],
+        "lwlts_oops_buy" | "lwlts_oops_sell_thu" | "lwlts_oops_buy_ma9" | "lwlts_oops_sell_ma9" =>
             vec![stop(2000.0), day0(1.0), pt()],
         "lwlts_month_day1" => vec![stop(1500.0), day0(0.0), p("skip_jfo", "Skip January, February, October (non-default)", 0.0, 0.0, 1.0, 1.0), pt()],
         "lwlts_close_65pct" => vec![p("hold", "Exit on the close N days after entry (printed: 5, 10, 15, 20, 25; default 10)", 10.0, 1.0, 60.0, 1.0)],
@@ -947,10 +952,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "lwlts_outside_down" | "lwlts_outside_down_xthu" => {
             cfg.bailout = true; cfg.hold = None;
             let xthu = id.ends_with("xthu");
+            let dc_prev = g("dc_prev_close") != 0.0; // Q481 option, default 0 = the p.95 definition (close below the previous low)
             simulate(x, from, to, &cfg, |i| {
                 if i < 2 { return none; }
                 let s = i - 1;
-                let pat = h[s] > h[s - 1] && l[s] < l[s - 1] && c[s] < l[s - 1] && o[i] < c[s];
+                let pat = h[s] > h[s - 1] && l[s] < l[s - 1] && (if dc_prev { c[s] < c[s - 1] } else { c[s] < l[s - 1] }) && o[i] < c[s];
                 if pat && !(xthu && wd(i) == 4) { (Some(Ent::Open), None) } else { none }
             })
         }
@@ -959,7 +965,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             simulate(x, from, to, &cfg, |i| {
                 if i < 4 { return none; }
                 let s = i - 1;
-                let pat = wd(s) == 2 && wd(i) == 3 && c[s] > h[s - 1] && c[s - 1] > c[s - 2] && c[s - 2] > c[s - 3];
+                let strict = g("strict_up") != 0.0; // Q481 option, default 0
+                let pat = wd(s) == 2 && wd(i) == 3 && c[s] > h[s - 1] && if strict { c[s - 1] > h[s - 2] && c[s - 2] > h[s - 3] } else { c[s - 1] > c[s - 2] && c[s - 2] > c[s - 3] };
                 if pat { (None, Some(Ent::Open)) } else { none }
             })
         }

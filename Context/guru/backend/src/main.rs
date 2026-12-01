@@ -2,6 +2,7 @@
 // std only, same style as Context/main.rs.
 //   cargo run --release -- [idx_data.csv] [port=8090] [india_vix dir]
 mod books;
+mod fut1; // R4 #416: India day-trade cards on the NIFTY / NIFTYBANK FUT1 minutes
 mod nse_firing; // R4 #347 / Q20: NSE vs NYSE firing-rate line on every NSE twin card
 mod nse_holidays; // R4 #364: NSE closures derived from the NIFTY 50 bars
 mod nse_expiry; // lane CV6 (R4 #340): NSE monthly option expiry derived from the held NIFTY chain
@@ -335,12 +336,45 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
         trade_validation::check(&account.trades,from,to,cost)?;
         return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,unit_exposure_report:None,option_account:None});
     }
+    fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
     let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
-    normalized_run(ctx,trades,from,to,cost)
+    if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
+    let r=normalized_run(ctx,trades,from,to,cost);
+    // Q417 (lane K2): only where the single-position guard refused, the units account runs the id (results that existed stay as they were)
+    if let Err(e)=&r { if books::units::refused_by_guard(e) { if let Some(a)=books::units::run_refused(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});} } }
+    r
 }
 
 /// Shared ordinary percentage account finalization, also exercised with frozen
 /// event fixtures. Source-account and fixed-unit report models remain separate.
+/// Strategy-settings trade filters (user request 25 Nov 2026), off by default (no key = the run unchanged).
+/// `penny` > 0: a trade whose signal-bar close (the entry bar for a close fill, else the bar before) is at or below it is
+/// dropped from the rule's own trade list; the rule is not re-run, so no later entry replaces it. `dead_stock=1`: no entry on
+/// the last bar, and a position still open there is sold at that bar's close (its existing mark, both sides' costs).
+fn trade_filters(q:&BTreeMap<String,String>)->Result<(f64,bool),String>{
+    let penny=match q.get("penny").map(|s|s.trim()).filter(|s|!s.is_empty()) {
+        None=>0.,
+        Some(s)=>s.parse::<f64>().ok().filter(|n|n.is_finite()&&*n>=0.&&*n<=1e6).ok_or("penny must be a price from 0 to 1000000")?,
+    };
+    let dead=match q.get("dead_stock").map(|s|s.trim()) {None|Some("")|Some("0")=>false,Some("1")=>true,_=>return Err("dead_stock must be 0 or 1".into())};
+    Ok((penny,dead))
+}
+fn apply_trade_filters(ctx:&Ctx,run:Run,(penny,dead):(f64,bool),cost:f64)->Result<Run,String>{
+    if penny<=0.&&!dead {return Ok(run);}
+    // option_account is set by every multi-position account backtest() returns: option chains, spreads (spread::run),
+    // ETF rotation and basket ranking (books::rotation::account / basket_account) and pyramids or overlapping units
+    // (books::units::run). Their equity is their own account's, so they are refused here and never rebuilt below.
+    if run.source_account.is_some()||run.bandy_account.is_some()||run.unit_exposure_report.is_some()||run.option_account.is_some()||futures::ctx_market(ctx).is_some() {
+        return Err("calculation_unavailable: Dead stock and penny stock settings apply to single-instrument stock, ETF and index runs; this strategy's reviewed account model does not take them.".into());
+    }
+    let (from,to)=(run.from,run.to);
+    let trades=run.trades.into_iter().filter(|t|{
+        let e=t.legs[0].i;
+        !(dead&&e>=to) && !(penny>0.&&ctx.c[if t.entry_kind=="close"{e}else{e.saturating_sub(1)}]<=penny)
+    }).map(|mut t|{if dead&&t.open {t.open=false;t.reason="dead stock: sold at the last close".into();}t}).collect();
+    normalized_run(ctx,trades,from,to,cost)
+}
+
 fn normalized_run(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, cost: f64) -> Result<Run,String> {
     // lane F1 (R4 #293 (2)): on a futures context each trade is priced in the contract held at entry (unadjusted)
     let (trades,futures_close)=if futures::ctx_market(ctx).is_some() {let (t,c)=futures::raw_basis(ctx,trades)?;(t,Some(c))} else {(trades,None)};
@@ -1226,6 +1260,9 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usiz
     if !d.needs_vix {
         return Some(from);
     }
+    if d.id == "ats_cvr1" && futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the volatility source is VXO_OHLC, not the served CBOE VIX
+        return ctx.series("VXO_OHLC.Close").and_then(|v| v.iter().position(|x| x.is_finite())).map(|f| from.max(f));
+    }
     ctx.vix.first.map(|f| from.max(f))
 }
 
@@ -1518,6 +1555,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     costs.ensure_rollover()?;
     let from = window_start(ctx, def, from).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to))?;
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
+    let run = apply_trade_filters(ctx,run,trade_filters(q)?,costs.side_rate())?;
     let to=run.to; // earlier than requested only when the account was wiped out (ruin_json)
     if run.unit_exposure_report.is_some() {
         let mut output=unit_exposure_detail::render(ctx,&run,costs)?;output.pop();let _=write!(output,",\"provenance\":{}{}}}",source_provenance(st,q),auto.json());return Ok(output);
@@ -2844,6 +2882,27 @@ mod tests {
         assert_eq!(safe.to,29);assert!(ruin_json(&ctx,&safe).is_empty());
     }
     #[test]
+    fn dead_stock_and_penny_settings() {
+        // closes 5 on bars 0-9, then 20: a trade signalled at 5 is a penny trade at a 10 limit
+        let rows:Vec<Row>=(0..30).map(|i|{let c=if i<10{5.+i as f64*0.01}else{20.+i as f64*0.1};Row{ticker:"X".into(),date:format!("2020-01-{:02}",i+1),open:c,high:c,low:c,close:c,volume:None}}).collect();
+        let ctx=Ctx::new(&rows,&rows,&[]);
+        let t=|a:usize,b:usize,open:bool|Trade{dir:1.,legs:vec![connors::Leg{i:a,px:ctx.c[a],w:1.}],exit_i:b,exit_px:ctx.c[b],reason:if open{"open".into()}else{"close".into()},entry_kind:"close",signal_i:b,open,exits:vec![]};
+        let raw=vec![t(2,6,false),t(12,20,false),t(25,29,true)];
+        let base=normalized_run(&ctx,raw.clone(),0,29,0.001).unwrap();
+        let q=|k:&str,v:&str|BTreeMap::from([(k.to_string(),v.to_string())]);
+        assert_eq!(trade_filters(&BTreeMap::new()).unwrap(),(0.,false));
+        assert!(trade_filters(&q("dead_stock","2")).is_err() && trade_filters(&q("penny","-1")).is_err());
+        let off=apply_trade_filters(&ctx,normalized_run(&ctx,raw.clone(),0,29,0.001).unwrap(),(0.,false),0.001).unwrap();
+        assert_eq!((off.trades,off.equity),(base.trades.clone(),base.equity.clone()),"off = the run unchanged");
+        let penny=apply_trade_filters(&ctx,normalized_run(&ctx,raw.clone(),0,29,0.001).unwrap(),trade_filters(&q("penny","10")).unwrap(),0.001).unwrap();
+        assert_eq!(penny.trades,raw[1..].to_vec(),"the trade signalled at a close of 5 is dropped");
+        let dead=apply_trade_filters(&ctx,normalized_run(&ctx,raw.clone(),0,29,0.001).unwrap(),(0.,true),0.001).unwrap();
+        assert!(!dead.trades[2].open && dead.trades[2].reason=="dead stock: sold at the last close" && dead.trades[2].exit_i==29);
+        assert_eq!(dead.equity,base.equity,"selling at the last close is the open mark");
+        let last=apply_trade_filters(&ctx,normalized_run(&ctx,vec![raw[0].clone(),t(29,29,true)],0,29,0.001).unwrap(),(0.,true),0.001).unwrap();
+        assert_eq!(last.trades.len(),1,"no entry on the last bar");
+    }
+    #[test]
     fn equity_equals_compounded_trade_returns() {
         // Every live strategy on real data: the final equity must
         // equal the product of (1 + trade return). Catches any drift between trade P&L and the curve.
@@ -2867,6 +2926,14 @@ mod tests {
                 assert!(instrument_policy::check(d,"NIFTY 50",false).is_none());
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none());
                 assert_eq!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"needs_data");
+                other_path += 1;
+                continue;
+            }
+            if matches!(d.id, "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717") {
+                // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
+                // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                assert_eq!(readiness::check(&ctx,d,20,rows.len()-1,&Params::new()).unwrap().status,"not_testable","{}",d.id);
                 other_path += 1;
                 continue;
             }
@@ -2987,6 +3054,14 @@ mod tests {
                     continue;
                 }
                 if let Err(reason) = trade_validation::check(&raw,0,rows.len()-1,cost) {
+                    if books::units::is_fallback(d.id) && books::units::refused_by_guard(&reason) {
+                        // Q417 (lane K2): the guard's refusal is answered by the multi-unit account, never by a repaired trade list
+                        let run=backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_or_else(|e|panic!("{}: {e}",d.id));
+                        let a=run.option_account.as_ref().unwrap();
+                        assert!(a.model==books::units::MODEL && run.trades.len()==a.alloc.len() && run.equity.iter().all(|v|v.is_finite()),"{}",d.id);
+                        other_path += 1;
+                        continue;
+                    }
                     assert!(backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_err().contains(&reason),"{}",d.id);
                     other_path += 1;
                     continue;
