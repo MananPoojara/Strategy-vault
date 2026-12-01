@@ -147,7 +147,7 @@ pub const IDS: &[&str] = &[
     "bfmmx_esl4", "bfmmx_nql4", "bfmmx_s4", "mtenl_dx2", "tsvega_stoch", "jkppnt_code",
     "axsym_gap_breakout", "ltcoat_coat_tails", "scluisi_nr",
     // the STAD engines (books::stad, books::stad2: the 10% bounce stays the daily convention)
-    "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi",
+    "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad8_ryanshope", "stad8_stampede", "stad9_dyf", "stad9_obvrev", // Q474 (K3)
     // the Active Trader TSL simulator (books::atm00 levels_ep6: stop and target on one bar)
     "atm01_five_for_five", "atm01_deep_pockets",
     // Dave Landry's swing patterns (books::dlost manage_ep6: entry, stop and the 2-for-1 half-off target)
