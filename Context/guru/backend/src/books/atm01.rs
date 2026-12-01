@@ -110,11 +110,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Rule c uses the plain high/low four days ago (rule text); p.open_true=1 uses the true high/low (logic paragraph wording)"],
             "Book: 30 Nasdaq-100 stocks, Nov 1991-Jun 2001, 2% risk, $10 costs: 3,529 trades, 39.4% winners, avg $158, 3.0 days (TSL p.101). TD Carrie itself is listed (not testable, no exits) under tdnmtt_systems; these exits are the column's own.",
             cl("3,529", "39.4%", "$158", "3.0 days", "30 Nasdaq-100 stocks 11/1991-6/2001")),
-        def!("atm01_beta", "Beta value trend system (Oct 2001 TSL)", "Trading System Lab · Oct 2001", "Long/Short",
-            NotTestable("the beta calculation (lookback, return interval, which index) is not given - only \"the beta calculations are totally unoptimized\" (TSL Oct 2001 p.82); the stock's beta also needs the index series beside each stock"), false,
-            &["E|\"1. Prepare to go long today if the broader market is in an uptrend, as indicated by the appropriate index trading above its 63-day (three-month) moving average, and the stock has a beta greater than 1. 2. [short] ... below its 63-day moving average, and the stock has a beta below 1. 3. Go long today with a limit order at the lowest low of the previous five days. 4. Go short today with a limit order at the highest high of the previous five days.\" (TSL Oct 2001 p.82)",
-              "X|\"5. Exit all trades with a loss if the market moves against the position four percent or more. 6. Exit all trades with a profit if the market moves in favor of the position 12 percent or more.\" (TSL Oct 2001 p.82)"],
-            "Book: 30 Nasdaq-100 stocks, Dec 1991-Jul 2001: 2,716 trades, 39.4% winners, avg $3.", None),
+        def!("atm01_beta", "Beta value trend system (Oct 2001 TSL)", "Trading System Lab · Oct 2001", "Long/Short", Live, false,
+            &["F|\"1. Prepare to go long today if the broader market is in an uptrend, as indicated by the appropriate index trading above its 63-day (three-month) moving average, and the stock has a beta greater than 1. 2. Prepare to go short today if the overall market is in a downtrend, as indicated by the appropriate index trading below its 63-day (three-month) moving average, and the stock has a beta below 1.\" (TSL Oct 2001 p.82)",
+              "E|\"3. Go long today with a limit order at the lowest low of the previous five days. 4. Go short today with a limit order at the highest high of the previous five days.\" (TSL Oct 2001 p.82)",
+              "X|\"5. Exit all trades with a loss if the market moves against the position four percent or more. 6. Exit all trades with a profit if the market moves in favor of the position 12 percent or more.\" (TSL Oct 2001 p.82)",
+              "F|Unstated in the article (it says only 'the beta calculations are totally unoptimized', p.83), read here as labelled choices [Q479, R4 #339/#343]: (1) beta = covariance of the stock's daily simple returns with the benchmark's daily returns over the last 63 daily returns divided by the benchmark's variance (p.beta_n = 63, the same three-month span as the article's average); (2) 'the appropriate index' = the engine's market benchmark for the stock (SPX for US stocks, NIFTY 50 for NSE stocks); (3) the beta and the index state are those of the previous close; (4) an order filled on the entry day is first checked for the 4% / 12% exits on the next day (the same convention as the TSL sibling cards)"],
+            "Book: 30 Nasdaq-100 stocks, Dec 1991-Jul 2001: 2,716 trades, 39.4% winners, avg $3.. The Nasdaq-100 constituents of 1991-2001 and the benchmark are not held, so there is no like-for-like comparison.", None),
         def!("atm01_deep_pockets", "Deep pockets: average-price reversal (Dec 2001 TSL)", "Trading System Lab · Dec 2001", "Long/Short", Live, false,
             &["F|\"Typical price is defined as (Open+High+Low+Close)/4\" (TSL Dec 2001 p.58)",
               "E|\"1. Go long tomorrow if the market opens below today's average price and then trades above it, provided that today's average price is lower than the average price five days ago and lower than today's close (reverse the rules for short trades).\" (TSL Dec 2001 p.58)",
@@ -151,6 +152,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "atm01_td_carrie" => vec![p("pct", "Breakout beyond true high/low %", 0.1, 0., 1., 0.05), p("stop_pct", "Stop loss %", 4., 1., 10., 0.5),
             p("tgt_pct", "Profit target %", 12., 2., 30., 1.), p("hold", "Exit on close of day (entry day = 1)", 5., 1., 20., 1.),
             p("open_true", "Rule c reference: 0 high/low 4 days ago, 1 true high/low", 0., 0., 1., 1.)],
+        "atm01_beta" => vec![p("beta_n", "Beta look-back (daily returns)", 63., 20., 252., 1.), p("stop_pct", "Stop loss %", 4., 1., 10., 0.5),
+            p("tgt_pct", "Profit target %", 12., 2., 30., 1.), p("ma", "Benchmark moving average days", 63., 20., 200., 1.), p("n", "Entry limit: lowest low / highest high of days", 5., 2., 20., 1.)],
         "atm01_deep_pockets" => vec![p("lag", "Average price compared with days ago", 5., 1., 20., 1.), p("hh", "Profit exit: highest high of days", 5., 1., 20., 1.),
             p("hold", "Exit on close of day (entry day = 1)", 5., 1., 20., 1.)],
         _ => return None,
@@ -253,6 +256,37 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (t + 1 - q.ei >= hold).then(|| (c[t], "time exit on close (day 5)"))
             })
         }
+        "atm01_beta" => {
+            let (bn, sp, tp, n) = (u("beta_n"), g("stop_pct") / 100., g("tgt_pct") / 100., u("n"));
+            let ma_n = u("ma");
+            let bma = if ma_n == 63 { x.bench_ma63.clone() } else { sma(&x.bench_c, ma_n) };
+            let bc = &x.bench_c;
+            // beta[t]: covariance / variance of the last bn simple daily returns of the stock and of the benchmark (population moments)
+            let beta = |t: usize| -> f64 {
+                if t < bn { return f64::NAN; }
+                let (mut sx, mut sy, mut sxy, mut sxx) = (0.0, 0.0, 0.0, 0.0);
+                for k in (t + 1 - bn)..=t {
+                    let (rs, rb) = (c[k] / c[k - 1] - 1.0, bc[k] / bc[k - 1] - 1.0);
+                    if !(rs.is_finite() && rb.is_finite()) { return f64::NAN; }
+                    sx += rb; sy += rs; sxy += rb * rs; sxx += rb * rb;
+                }
+                let m = bn as f64;
+                let var = sxx / m - (sx / m) * (sx / m);
+                if var <= 0.0 { return f64::NAN; }
+                (sxy / m - (sx / m) * (sy / m)) / var
+            };
+            sim(x, from, to, &|t| {
+                let s = t - 1;
+                if s < bn.max(n) || !(bma[s].is_finite() && bc[s].is_finite()) { return vec![]; }
+                let b = beta(s);
+                if !b.is_finite() { return vec![]; }
+                if bc[s] > bma[s] && b > 1.0 { vec![(1.0, Ord::Limit(lo_n(x, s, n)))] }
+                else if bc[s] < bma[s] && b < 1.0 { vec![(-1.0, Ord::Limit(hi_n(x, s, n)))] } else { vec![] }
+            }, &|t, q| {
+                if t > q.ei { if let Some(e) = levels(x, t, q.dir, Some(q.epx * (1.0 - q.dir * sp)), Some(q.epx * (1.0 + q.dir * tp))) { return Some(e); } }
+                None
+            })
+        }
         "atm01_deep_pockets" => {
             let ap = avg_price(x);
             let (lag, hn, hold) = (u("lag"), u("hh"), u("hold"));
@@ -291,5 +325,43 @@ mod tests {
         let (lo2, _) = meander(&x2, 1, 1.0);
         let sd = ((0.005f64.powi(2) + 0.025f64.powi(2) + 0.025f64.powi(2) + 0.005f64.powi(2)) / 4.0).sqrt();
         assert!((lo2[2] - 102.0 * (1.0 + 0.015 - sd)).abs() < 1e-9);
+    }
+
+    /// Q479: the beta-trend card on a deterministic synthetic stock/benchmark pair. With K2_Q479_OUT set the data and the trades are written
+    /// there (data.csv, trades.tsv) so the independent pandas reference (authors/conv-1123/q479/ref_beta.py) can be diffed against them.
+    #[test]
+    fn beta_card_synthetic_pair_runs_and_writes_for_the_reference() {
+        let mut seed: u64 = 12345;
+        let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); ((seed >> 33) as f64) / ((1u64 << 31) as f64) - 0.5 };
+        let n = 900usize;
+        let date = |i: usize| format!("{:04}-{:02}-{:02}", 2000 + i / 360, 1 + (i % 360) / 30, 1 + i % 30);
+        let (mut bpx, mut spx) = (100.0f64, 50.0f64);
+        let (mut br, mut sr): (Vec<Row>, Vec<Row>) = (vec![], vec![]);
+        let mut prev_b = bpx; let mut prev_s = spx;
+        for i in 0..n {
+            let rb = 0.0006 + 0.012 * rnd() * 2.0;
+            let beta_i = if (i / 150) % 2 == 0 { 1.6 } else { 0.5 };
+            let rs = beta_i * rb + 0.012 * rnd() * 2.0;
+            bpx *= 1.0 + rb; spx *= 1.0 + rs;
+            let (bo, so) = (prev_b * (1.0 + 0.004 * rnd()), prev_s * (1.0 + 0.008 * rnd()));
+            let (bh, bl) = (bo.max(bpx) * (1.0 + 0.003 * (rnd() + 0.5)), bo.min(bpx) * (1.0 - 0.003 * (rnd() + 0.5)));
+            let (sh, sl) = (so.max(spx) * (1.0 + 0.006 * (rnd() + 0.5)), so.min(spx) * (1.0 - 0.006 * (rnd() + 0.5)));
+            br.push(Row { ticker: "B".into(), date: date(i), open: bo, high: bh, low: bl, close: bpx, volume: None });
+            sr.push(Row { ticker: "S".into(), date: date(i), open: so, high: sh, low: sl, close: spx, volume: None });
+            prev_b = bpx; prev_s = spx;
+        }
+        let x = Ctx::new(&sr, &br, &[]);
+        let p = Params::new();
+        let tr = run("atm01_beta", &x, 0, n - 1, &p).expect("card runs");
+        assert!(tr.len() > 5, "synthetic pair should trade: {}", tr.len());
+        for t in &tr { assert!(t.legs[0].px > 0.0 && t.exit_px > 0.0 && t.exit_i >= t.legs[0].i); }
+        if let Ok(dir) = std::env::var("K2_Q479_OUT") {
+            let mut d = String::from("date,bo,bh,bl,bc,so,sh,sl,sc\n");
+            for i in 0..n { d += &format!("{},{:.12},{:.12},{:.12},{:.12},{:.12},{:.12},{:.12},{:.12}\n", br[i].date, br[i].open, br[i].high, br[i].low, br[i].close, sr[i].open, sr[i].high, sr[i].low, sr[i].close); }
+            std::fs::write(format!("{dir}/data.csv"), d).unwrap();
+            let mut o = String::from("dir\tentry_i\tentry_px\texit_i\texit_px\treason\n");
+            for t in &tr { o += &format!("{}\t{}\t{:.9}\t{}\t{:.9}\t{}\n", t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px, t.reason); }
+            std::fs::write(format!("{dir}/trades.tsv"), o).unwrap();
+        }
     }
 }
