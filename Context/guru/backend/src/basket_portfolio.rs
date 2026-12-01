@@ -56,6 +56,12 @@ thread_local! {
     /// Set by the job thread before it calls run_until; a synchronous request has none.
     pub static PROGRESS: std::cell::RefCell<Option<std::sync::Arc<Progress>>> = const { std::cell::RefCell::new(None) };
 }
+/// VAULT_BASKET_TRACE=1: one stderr line per phase (seconds since the run started). Diagnostics only.
+fn trace(what: &str, started: Instant) {
+    if std::env::var_os("VAULT_BASKET_TRACE").is_some() {
+        eprintln!("basket trace: {what} at {:.2}s", started.elapsed().as_secs_f64());
+    }
+}
 static RUNNING: AtomicBool = AtomicBool::new(false);
 struct Permit;
 impl Permit {
@@ -970,6 +976,32 @@ fn member_outcomes(
     all.into_iter().map(|(_, o)| o).collect()
 }
 
+/// `f` over every item on up to 4 workers; results in item order.
+fn parallel_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let workers = std::thread::available_parallelism().map_or(1, |n| n.get()).min(4).min(items.len()).max(1);
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let mut mine = Vec::new();
+        loop {
+            let i = next.fetch_add(1, Ordering::Relaxed);
+            if i >= items.len() {
+                return mine;
+            }
+            mine.push((i, f(&items[i])));
+        }
+    };
+    let mut all: Vec<(usize, R)> = if workers == 1 {
+        work()
+    } else {
+        std::thread::scope(|sc| {
+            let handles: Vec<_> = (0..workers).map(|_| sc.spawn(&work)).collect();
+            handles.into_iter().flat_map(|h| h.join().expect("basket worker failed")).collect()
+        })
+    };
+    all.sort_by_key(|(i, _)| *i);
+    all.into_iter().map(|(_, r)| r).collect()
+}
+
 type AdmittedMember = (String, BTreeMap<String, String>, String, String);
 enum AdmitOutcome {
     Skipped,
@@ -1256,16 +1288,16 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let mut actual_first: Option<String> = None;
     let mut actual_last: Option<String> = None;
     if req.from.is_none() || req.to.is_none() {
-        for member in &members {
-            if let Ok(rows) = st.baskets.basket_rows(&member.key) {
-                let first = &rows[0].date;
-                let last = &rows.last().unwrap().date;
-                if actual_first.as_ref().is_none_or(|f| first < f) {
-                    actual_first = Some(first.clone());
-                }
-                if actual_last.as_ref().is_none_or(|l| last > l) {
-                    actual_last = Some(last.clone());
-                }
+        // Each member's file is read (and hash-checked) for its first/last bar; min/max do not depend on order, so read them on workers.
+        let ends: Vec<Option<(String, String)>> = parallel_map(&members, |member| {
+            st.baskets.basket_rows(&member.key).ok().map(|rows| (rows[0].date.clone(), rows.last().unwrap().date.clone()))
+        });
+        for (first, last) in ends.into_iter().flatten() {
+            if actual_first.as_ref().is_none_or(|f| &first < f) {
+                actual_first = Some(first);
+            }
+            if actual_last.as_ref().is_none_or(|l| &last > l) {
+                actual_last = Some(last);
             }
         }
     }
@@ -1305,6 +1337,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let mut report = Vec::new();
     let mut total_marks = 0usize;
     // Complete every data decision before generating any member's candidates.
+    trace("start", started);
     let mut admitted = Vec::new();
     // Per-member data admission is independent too: run it on workers and reassemble in member order (first problem and report order unchanged).
     let outcomes = admission_outcomes(
@@ -1353,6 +1386,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     // Member rule runs are independent of each other; run them on worker threads (PERF item 3 pattern) and reassemble the
     // outcomes in admitted order, so the first problem, the candidate order and the memory-budget decision are exactly those
     // of the sequential loop. A problem at member i makes workers skip members after i (their outcomes are never read).
+    trace("admission done", started);
     if let Some(p) = &progress {
         p.set(2, admitted.len());
     }
@@ -1383,6 +1417,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let adjusted = report.iter().filter(|c| c.status == "adjusted").count();
     let excluded = expected - used;
     let member_report=format!("{{\"expected_members\":{expected},\"used_members\":{used},\"adjusted_members\":{adjusted},\"excluded_members\":{excluded},\"summary\":{},\"basis\":\"Member windows and exclusions are decided from actual data and rule readiness before any trade results. No prices, bars or signals are filled.\"}}",quote(&format!("{used} of {expected} members used; {adjusted} adjusted; {excluded} excluded.")));
+    trace("member rules done", started);
     if let Some(p) = &progress {
         p.set(3, 0);
     }
@@ -1404,6 +1439,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     if started.elapsed() > limit {
         return Ok(hold(&req,"unavailable",&budget_note("request"),&report));
     }
+    trace("replay done", started);
     let stats = portfolio_stats(&candidates, &replay, &calendar, costs.side_rate(), false);
     let gross_stats = portfolio_stats(&candidates, &replay, &calendar, 0., true);
     let bh: Vec<_> = benchmark
@@ -1438,6 +1474,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         let gross=t.gross_return();let net=t.net_return(costs.side_rate());
         format!("{{\"symbol\":{},\"ticker\":{},\"dir\":{},\"legs\":[[{},{},{}]],\"entry\":{},\"exit\":{},\"exit_i\":{},\"exit_px\":{},\"avg_px\":{},\"ret\":{},\"bars\":{},\"open\":{},\"reason\":{},\"entry_kind\":{},\"entry_phase\":{},\"exit_phase\":{},\"allocation\":{},\"portfolio_contribution\":{},\"exits\":[],\"accounting\":{{\"symbol\":{},\"signal_side\":{},\"pts\":{},\"days_held\":{},\"gross_ret\":{},\"net_ret\":{},\"slippage_ret\":{},\"fee_ret\":{},\"gross_pnl\":null,\"net_pnl\":null,\"taxes\":null,\"slippage\":null,\"fees\":null,\"mae\":null,\"mfe\":null,\"mae_ret_observed\":{},\"mfe_ret_observed\":{},\"excursion_bars\":{},\"excursion_status\":{},\"excursion_basis\":{},\"cost_status\":{},\"return_basis\":\"Unchanged source-unit return; portfolio contribution is fixed initial-equity slot times this return. Fractional normalized units, no monetary capital.\"}}}}",quote(&t.symbol),quote(&t.key),t.dir,entry_i,exact(t.entry_px),exact(t.weight),quote(&t.entry),quote(&t.exit),exit_i,exact(t.exit_px),exact(t.entry_px),exact(net),t.bars,t.open,quote(&t.reason),quote(t.entry_kind),quote(t.entry_phase.name()),quote(t.exit_phase.name()),exact(accepted.allocation),exact(accepted.allocation*net),quote(&t.symbol),quote(if t.dir>0.{"Long"}else{"Short"}),exact(t.dir*(t.exit_px-t.entry_px)),crate::day_number(&t.exit)-crate::day_number(&t.entry),exact(gross),exact(net),exact(t.weight*costs.slippage_bps/10000.*if t.open{1.}else{2.}),exact(t.weight*costs.fees_bps/10000.*if t.open{1.}else{2.}),t.excursion.map_or("null".into(),|e|exact(e.0)),t.excursion.map_or("null".into(),|e|exact(e.1)),t.excursion.map_or(0,|e|e.2),quote(if t.excursion.is_some(){crate::accounting::EXCURSION_STATUS}else{"unavailable"}),quote(crate::accounting::EXCURSION_BASIS),quote(if t.open{"entry_cost_only_actual_open_mark"}else{"modeled_round_trip_cost"}))
     });
+    trace("serialising", started);
     Ok(format!("{{\"kind\":\"basket\",\"status\":\"ready\",\"basket\":{},\"membership\":\"current\",\"model_initial_equity\":1,\"dates\":{},\"equity\":{},\"gross_equity\":{},\"bh\":{},\"close\":[],\"ohlc\":null,\"trades\":{},\"stats\":{},\"gross_stats\":{},\"benchmark_symbol\":{},\"benchmark_stats\":{},\"costs\":{},\"coverage\":{},\"member_report\":{},\"portfolio\":{{\"effective_from\":{},\"effective_to\":{},\"window_basis\":\"Explicit dates are never silently shortened. Default dates intersect admitted member history with the actual benchmark calendar; full earlier stock history is not implied.\",\"max_positions\":{},\"slot_allocation\":{},\"closed_contribution\":{},\"accepted_positions\":{},\"rejected_capacity\":{},\"rejected_cash\":{},\"slot_loss_settlements\":{},\"funding_disclosure\":{},\"source_members\":{},\"cash\":{},\"positions\":{},\"historical_membership_verified\":false,\"compounding_supported\":false,\"ranking\":\"Alphabetical symbol order within each observed open/close phase\",\"signal_mode\":\"Regular-mode replay of unchanged independent-symbol candidate ledgers; rejected entries are not deferred or retried\",\"allocation_basis\":\"Each full position reserves 1/N of initial normalized equity; partially deployed source legs use their observed weight. Unused slots remain cash. Fractional research units; no share lot rounding, leverage, margin financing or interest. Short principal is reserved and short proceeds cannot fund entries.\",\"timing_contract_reviewed\":{},\"timing_disclosure\":{},\"timing_basis\":{},\"gross_basis\":\"Zero-cost accounting on the identical accepted fills; gross does not independently select a different candidate list\"}},\"notices\":[\"Source-listed current membership is a static snapshot. A current snapshot alone does not establish historical membership; retrospective selection has survivorship bias and this is not a historical membership reproduction.\",\"This is a declared portfolio application of an admitted stock rule, not the author's published portfolio, rankings or performance.\",\"Net Profit is closed allocated contribution relative to initial unit equity. Avg net pnl is the actual source-unit net return per closed trade; multiplying it by trade count gives the unallocated trade-return sum, not basket Net Profit.\",\"Equity and risk statistics use cash plus simultaneously held actual daily marks. Positions still open at the basket end deduct entry costs only. If a member's data ends sooner, its remaining position closes at its last actual close with normal exit costs, as disclosed in its member report and trade list.\"],\"accounting_basis\":\"Fixed initial-equity slots, chronological cash and actual held-position marks. Basket Net Profit excludes open positions. Overlapping stock returns are never compounded in exit order. No capital-related statistics are supplied.\"}}",quote(req.basket),array(calendar.iter().map(|s|quote(s))),array(replay.equity.iter().map(|v|exact(*v))),array(replay.gross_equity.iter().map(|v|exact(*v))),array(bh.iter().map(|v|exact(*v))),array(trade_json),crate::stats_json(&stats),crate::stats_json(&gross_stats),quote(benchmark_symbol),crate::stats_json(&benchmark_stats),portfolio_costs,array(report.iter().map(Coverage::json)),member_report,quote(calendar.first().unwrap()),quote(calendar.last().unwrap()),req.max_positions,exact(1./req.max_positions as f64),exact(stats["net_profit"]),replay.accepted.len(),replay.rejected_capacity,replay.rejected_cash,replay.slot_loss_settlements.len(),quote(FUNDING_DISCLOSURE),expected,array(replay.cash.iter().map(|v|exact(*v))),array(replay.positions.iter().map(|v|v.to_string())), !contract.conservative,
         if contract.conservative { quote(CONSERVATIVE_TIMING) } else { "null".into() },
         quote(if contract.conservative { "Cash and slots are reserved from entry-day open through exit-day close. Source fill prices are unchanged; multi-leg positions are withheld." } else { "Observed prior-signal next-open exits before open entries; observed close exits before close entries. Intraday stop/limit ordering and multi-leg positions are withheld." })))
