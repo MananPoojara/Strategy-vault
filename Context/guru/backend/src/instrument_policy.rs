@@ -1128,6 +1128,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::invcr::BOOK {return index(crate::books::invcr::index_only());} // lane K1 Q381
     if def.book==crate::books::kpdr::BOOK {return index("Kaeppel discount-rate timing: an index rule (the S&P 500 in the article), run on the NSE indices NIFTY 50 and NIFTY BANK only, with the RBI repo-rate change list in place of the US discount rate (declared adaptation, R4 #340); UNVERIFIED");} // lane K1
     if def.book==crate::books::thvl::BOOK {return index("Hayes 30-week momentum of the Value Line Composite: an index rule, run on actual indices only (US and NSE); the Value Line itself is not held, so any index is a declared adaptation (R4 #340); UNVERIFIED");} // lane K1
+    if def.book=="atm01" && def.id=="atm01_beta" {return stock("Trading System Lab Oct 2001 beta system: a stock method (the rule needs the stock's beta against its market index, above or below 1), run on actual stocks only (US and NSE baskets; benchmark SPX or NIFTY 50); an index or ETF is its own benchmark or has no beta of its own (R4 #442); UNVERIFIED");} // lane K2
     if def.book==crate::books::tmcap::BOOK {return stock("TradingMarkets Capital Appreciation Program (TMCAP): a stock method (volatility twice the market's), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; benchmark SPX or NIFTY 50); India is a declared adaptation (R4 #340); UNVERIFIED");} // lane K1
     if let Some(a)=admission(def) {let mut p=requirement("index_etf_or_stock",&["index","etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // per-book ADMISSION table
     if let Some(p)=schaap_policy(def) {return p;} // Schaap block
@@ -1835,6 +1836,12 @@ mod tests {
                     assert_eq!(g.allowed,Some(&["NIFTY 50","SPY"][..]));
                     continue; // the separately scoped readiness tests check each symbol and its history
                 }
+                if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
+                    assert_eq!(policy(d).requirement,"individual_stock");
+                    for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                    assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
+                    continue;
+                }
                 let p=policy(d);assert_eq!(p.requirement,"index_etf_or_stock","{}",d.id);assert!(p.market_adaptation,"{}",d.id);
                 assert!(metadata_json(d).contains(&format!("\"declared_application\":\"{}\"",a.label)),"{}",d.id);
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
@@ -1994,6 +2001,12 @@ mod tests {
         let mut admitted:Vec<&str>=all.iter().filter(|d|reviewed_cash_rule(d) && !crate::intraday_ep::m1(d.id)).map(|d|d.id).collect(); // lane I2: M1 futures cards are admitted by the M1 route, not this table
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
+            if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
+                assert_eq!(policy(d).requirement,"individual_stock");
+                for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
+                continue;
+            }
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
