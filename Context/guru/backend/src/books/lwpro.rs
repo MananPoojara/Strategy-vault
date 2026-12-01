@@ -72,7 +72,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lwpro_after_up" | "lwpro_after_down" | "lwpro_open_up" | "lwpro_open_down" => Some(vec![
             p("stop_usd", "Dollar stop (book $)", 4500.0, 0.0, 9000.0, 250.0),
             p("stop_day0", "Stop armed on the entry day (1) or from the next day (0, the book's code)", 0.0, 0.0, 1.0, 1.0),
-            p("pt_usd", "Dollars per index point (book: S&P $250)", 250.0, 50.0, 2500.0, 50.0)]),
+            p("pt_usd", "Dollars per index point (book: S&P $250)", 250.0, 50.0, 2500.0, 50.0),
+            p("fut_pt_usd", "Q481 option, futures context only: dollars per point used to convert the dollar stop (0 = the contract's own value, default; 250 = the workbook-borrowed $250 of the index cards, i.e. an 18-point stop)", 0.0, 0.0, 2500.0, 50.0)]),
         _ => None,
     }
 }
@@ -81,7 +82,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = getter(&schema, p);
-    let mut cfg = Cfg::new(if crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") }); // Q458d (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
+    let mut cfg = Cfg::new(if crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { if g("fut_pt_usd") > 0.0 { g("stop_usd") / g("fut_pt_usd") } else { crate::futures::usd_points(x, from, g("stop_usd"))? } } else { g("stop_usd") / g("pt_usd") }); // Q458d (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
     cfg.day0 = g("stop_day0") == 1.0;
     cfg.bail = Some(0);
     let (o, c) = (&x.o, &x.c);
