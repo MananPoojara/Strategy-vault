@@ -243,7 +243,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let nd = |id, name, group, dir, why: &'static str, rules| d(id, name, group, dir, Status::NeedsData(why), rules, why, &[], false, None);
     let mut v = vec![
         d("mkits_dax_ma", "DAX MA Crossover System", "Ch.13 DAX futures", "Long/Short", Status::Live, DAX_MA_RULES,
-          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade is ignored (p.203: 'positions wouldn't have been realized because of an active position in the opposite direction'); if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
+          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade REVERSES the position at the next open (user decision 1 Dec 2026 on the p.203 sentence 'positions wouldn't have been realized because of an active position in the opposite direction'; the previous reading ignored it and is p.reverse=0); an exit signal closes at the next open and a new entry on the same bar may follow at that open; if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
           &[], false, Some(Claim { trades: "51", win: "51.0%", avg: "EUR 1156 / trade (1 FDAX contract)", hold: "16 bars", period: "1/19/04-11/2/07, DAX futures" })),
         d("mkits_euro_ma", "Euro classic MA system (MA + CI + Parabolic)", "Ch.17 Forex", "Long/Short", Status::Live, EURO_MA_RULES,
           "Book: EUR/USD 22-Jan-2003..21-Jan-2008 (Table 17.6 p.284, column 'MA'). The book prints code only for the intermarket-enhanced version (p.355); the classic system is that code without eq. 17.3 (CRB>MA(CRB,35) and TNX<MA(TNX,5)), which the book states is the only intermarket addition (pp.280-281). Code wins over prose: prose eq. 17.2 prints 'ABS(CI) < 40' but the code (both sides) uses ABS(CI)>40 (a trend filter, as the prose explains). FILT is a log-return std-dev compared with price units (literal code; on EUR/USD ~1.3 it is a small threshold, on an index it is negligible). Single-market -> run on the vault's indices. [B] SAR: Wilder parabolic, start long on the first bar, AF 0.04 step/0.10 max; [B] exit then opposite entry may happen on the same close; an entry is not exited on its own bar.",
@@ -347,6 +347,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("st_sell", "Slow stochastic fall-back level (long exit)", 75., 65., 85., 5.),
             p("st_short", "Slow stochastic overbought (short entry)", 70., 60., 80., 5.),
             p("time_exit", "Time exit bars (0 = off)", 60., 0., 120., 10.),
+            p("reverse", "Opposite entry signal while in a trade: 1 = reverses the position at the next open (default, user decision 1 Dec 2026, p.203); 0 = ignored (old reading)", 1., 0., 1., 1.),
         ]),
         "mkits_euro_ma" => Some(vec![
             p("ma", "MA bars", 10., 5., 20., 1.),
@@ -442,6 +443,34 @@ fn next_open(x: &Ctx, from: usize, to: usize, hold: usize,
     out
 }
 
+/// P11a (user decision 1 Dec 2026, R4 #443): next-open engine where an opposite ENTRY signal on a bar with no exit signal REVERSES the position at the next open
+/// (close and open the other way); an exit signal closes it and a fresh entry on the same bar may follow at the same open; the time exit closes without re-entry that bar.
+/// Used only by mkits_dax_ma; `next_open` (shared by other cards) is unchanged.
+fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
+                     entry: impl Fn(usize) -> f64, exit: impl Fn(usize, f64) -> Option<&'static str>) -> Vec<Trade> {
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+    for t in from..to {
+        if let Some(tr) = cur.as_ref() {
+            let (e, dir) = (tr.legs[0].i, tr.dir);
+            if hold > 0 && t + 1 >= e + hold { out.push(close_out(cur.take().unwrap(), t + 1, x.o[t + 1], t, "time exit")); continue; }
+            let why = exit(t, dir);
+            let d = entry(t);
+            if why.is_none() && d != 0.0 && d != dir {
+                out.push(close_out(cur.take().unwrap(), t + 1, x.o[t + 1], t, "opposite signal (reversal)"));
+                cur = Some(new_trade(d, t + 1, x.o[t + 1], t, "open"));
+            } else if let Some(w) = why {
+                out.push(close_out(cur.take().unwrap(), t + 1, x.o[t + 1], t, w));
+                if d != 0.0 { cur = Some(new_trade(d, t + 1, x.o[t + 1], t, "open")); }
+            }
+        } else {
+            let d = entry(t);
+            if d != 0.0 { cur = Some(new_trade(d, t + 1, x.o[t + 1], t, "open")); }
+        }
+    }
+    finish(cur, x, to, &mut out);
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.c.len() { return None; }
@@ -480,7 +509,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 None
             };
-            Some(next_open(x, from, to, u("time_exit"), entry, exit))
+            Some(if g("reverse") > 0.5 { next_open_reverse(x, from, to, u("time_exit"), entry, exit) } else { next_open(x, from, to, u("time_exit"), entry, exit) })
         }
         "mkits_euro_ma" => {
             let mn = u("ma").max(1);
@@ -742,6 +771,22 @@ mod tests {
         assert_eq!(ts.len(), 1);
         assert_eq!((ts[0].legs[0].i, ts[0].legs[0].px), (3, 103.0));
         assert_eq!((ts[0].exit_i, ts[0].exit_px, ts[0].reason.as_str()), (8, 108.0, "time exit"));
+    }
+    #[test]
+    fn next_open_reverse_flips_on_the_opposite_signal_and_reenters_after_an_exit() {
+        let c: Vec<f64> = (0..20).map(|i| 100.0 + i as f64).collect();
+        let r = rows(&c);
+        let x = Ctx::new(&r, &r, &[]);
+        // long signal at t=2, short signal at t=5 (no exit signal): reverse at the open of bar 6; exit signal at t=9 with a long entry on the same bar: close and re-enter at the open of bar 10
+        let entry = |t: usize| match t { 2 => 1.0, 5 => -1.0, 9 => 1.0, _ => 0.0 };
+        let exit = |t: usize, _d: f64| if t == 9 { Some("exit") } else { None };
+        let ts = next_open_reverse(&x, 0, 19, 0, entry, exit);
+        let k: Vec<(f64, usize, usize)> = ts.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect();
+        assert_eq!(k, vec![(1.0, 3, 6), (-1.0, 6, 10), (1.0, 10, 19)]);
+        assert_eq!(ts[0].reason, "opposite signal (reversal)");
+        // the old engine ignores the opposite signal while in a trade
+        let old = next_open(&x, 0, 19, 0, entry, exit);
+        assert_eq!(old.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(1.0, 3, 10)]); // and it does not re-enter on the exit bar
     }
     #[test]
     fn gold_dxy_helpers_and_home() {
