@@ -1766,7 +1766,7 @@ fn job_table()->&'static jobs::Table{
     })
 }
 fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
-    if endpoint=="summary" {
+    if endpoint=="summary" || endpoint=="readiness" { // PERF follow-up 5 (user 1 Dec 2026): readiness bodies are 2-3 MB and take 0.4-25 s cold; the capture set holds them too
         if let Some(body)=summary_store::lookup(path,&q) {
             let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
             let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
