@@ -149,8 +149,19 @@ pub fn parse_json(text: &[u8]) -> Option<J> { let mut p = P { s: text, i: 0 }; l
 
 // ---------------------------------------------------------------- the store
 /// The normalized request key: path, '?', then the decoded parameters sorted by name, `name=value` joined by '&'.
+/// A parameter that does not change the calculation: an empty value (the page sends `from=&to=` for "the whole history") or a zero cost / slippage /
+/// rollover (the defaults). Dropped from BOTH the request key and the stored keys, so the page's default request equals the captured default one
+/// (K4 REV-1201-K1-perf1 s.2 and K1 perf7 replay: same bytes with and without these parameters).
+fn is_default(k: &str, v: &str) -> bool { v.is_empty() || (matches!(k, "cost" | "slippage" | "rollover") && v == "0") }
 pub fn key(path: &str, q: &BTreeMap<String, String>) -> String {
-    format!("{path}?{}", q.iter().map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"))
+    format!("{path}?{}", q.iter().filter(|(k, v)| !is_default(k, v)).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"))
+}
+/// The same canonical form for a stored key string ("path?a=b&c=d", already decoded and sorted by name).
+fn canon_key(raw: &str) -> String {
+    match raw.split_once('?') {
+        Some((path, rest)) => format!("{path}?{}", rest.split('&').filter(|kv| kv.split_once('=').is_none_or(|(k, v)| !is_default(k, v))).collect::<Vec<_>>().join("&")),
+        None => raw.to_string(),
+    }
 }
 struct Set { dir: PathBuf, entries: HashMap<String, (String, u64)>, fresh: bool, as_of: String }
 struct State { region: &'static str, link: PathBuf, binary: String, stamp: String, resolved: Option<(String, Option<Arc<Set>>)> }
@@ -182,7 +193,7 @@ fn load(st: &State, target: &std::path::Path) -> Option<Arc<Set>> {
         if e.get("region")?.str()? != st.region { continue; }
         let file = e.get("file")?.str()?;
         if file.contains("..") || file.starts_with('/') { return None; }
-        entries.insert(e.get("key")?.str()?.to_string(), (file.to_string(), e.get("bytes")?.num()? as u64));
+        entries.insert(canon_key(e.get("key")?.str()?), (file.to_string(), e.get("bytes")?.num()? as u64));
     }
     if fresh { log(&format!("serving {} precomputed {} summaries from set {name}", entries.len(), st.region)); }
     Some(Arc::new(Set { dir, entries, fresh, as_of }))
@@ -224,9 +235,21 @@ mod tests {
         assert!(parse_json(b"[1,").is_none() && parse_json(b"{} x").is_none());
     }
     #[test]
+    fn default_parameters_do_not_change_the_key() {
+        let q = |v: &[(&str, &str)]| -> BTreeMap<String, String> { v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect() };
+        let stored = canon_key("/api/guru/connors/summary?cost=0&rollover=0&slippage=0&ticker=NIFTY 50");
+        assert_eq!(stored, "/api/guru/connors/summary?ticker=NIFTY 50");
+        assert_eq!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("from", ""), ("to", "")])), stored, "the page's default request");
+        assert_eq!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("cost", "0"), ("slippage", "0"), ("rollover", "0")])), stored);
+        assert_ne!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("cost", "0.1")])), stored, "a real cost is a different query");
+        assert_ne!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("from", "2010-01-01")])), stored);
+        let dated = canon_key("/api/guru/connors/summary?cost=0&from=2010-01-01&rollover=0&slippage=0&ticker=NIFTY 50&to=2020-09-11");
+        assert_eq!(dated, "/api/guru/connors/summary?from=2010-01-01&ticker=NIFTY 50&to=2020-09-11");
+    }
+    #[test]
     fn key_is_sorted_decoded_parameters() {
         let q: BTreeMap<String, String> = [("ticker", "NIFTY 50"), ("cost", "0")].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-        assert_eq!(key("/api/guru/connors/summary", &q), "/api/guru/connors/summary?cost=0&ticker=NIFTY 50");
+        assert_eq!(key("/api/guru/connors/summary", &q), "/api/guru/connors/summary?ticker=NIFTY 50"); // cost=0 is a default and is dropped
     }
     #[test]
     fn data_stamp_matches_the_reference_definition() {
@@ -251,7 +274,7 @@ mod tests {
         let s = load(&mk("B", "D2"), std::path::Path::new("sets/s1")).unwrap();
         assert!(s.fresh);
         assert_eq!(s.entries.len(), 1, "only this engine's region");
-        assert!(s.entries.contains_key("/api/guru/connors/summary?cost=0&ticker=SPY"));
+        assert!(s.entries.contains_key("/api/guru/connors/summary?ticker=SPY"));
         let stale = load(&mk("B", "D3"), std::path::Path::new("sets/s1")).expect("same binary, other data: kept as a stale set");
         assert!(!stale.fresh, "data changed (the nightly): not served as fresh");
         assert!(load(&mk("C", "D2"), std::path::Path::new("sets/s1")).is_none(), "other binary -> off");
