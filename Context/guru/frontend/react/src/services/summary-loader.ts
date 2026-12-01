@@ -22,6 +22,8 @@ export interface OwnerRowsResult {
   aborted?: boolean;
   /** Do not ask the engine for this result again before this much time has passed. */
   retryAfterMs?: number;
+  /** The engine answered from the previous night's captured set (header X-Vault-Stale = the date it describes): the page must label it. */
+  staleAsOf?: string;
 }
 interface ResponseLike {
   ok: boolean;
@@ -209,7 +211,8 @@ export async function loadOwnerRows(options: OwnerRowsOptions): Promise<OwnerRow
     try {
       const rows = rowsFrom(await response.json(), kind, owned);
       if (!rows) return blocked(requestIssue(owner, context, 'The response did not contain valid owned strategy records.'));
-      return {rows, retryableFailure: false};
+      const stale = response.headers?.get?.('X-Vault-Stale');
+      return {rows, retryableFailure: false, ...(stale ? {staleAsOf: stale} : {})};
     } catch (error) {
       if (signal?.aborted) return aborted;
       const transient = error instanceof TypeError || error instanceof Error && /AbortError|TimeoutError/.test(error.name);
