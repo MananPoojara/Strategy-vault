@@ -724,7 +724,7 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
     let (vo, vh, vl, vc) = (col(|r| r.open), col(|r| r.high), col(|r| r.low), col(|r| r.close));
     // Q484/Q481 option p.src = 1 (ats_cvr1 only; default 0 = the server's CBOE VIX, unchanged): the book's own index, the CBOE OEX
     // volatility index (VXO_OHLC); its bars are the days with a full OHLC row, the N-day high/low run over those bars.
-    let (vo, vh, vl, vc, at) = if g("src") == 1.0 {
+    let (vo, vh, vl, vc, at) = if g("src") == 1.0 || (k == 1 && crate::futures::ctx_market(x).is_some()) { // R4 #441: VXO is the source on futures contexts (&SP)
         let n = x.c.len();
         let colx = |k: &str| x.series(&format!("VXO_OHLC.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
         let (xo, xh, xl, xc) = (colx("Open"), colx("High"), colx("Low"), colx("Close"));

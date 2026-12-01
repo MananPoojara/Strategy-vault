@@ -541,7 +541,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     }
     if def.book==books::ats::BOOK && books::ats::reviewed_daily(def.id) {
         if let Some(r)=ctx.r.get(from) {
-            if matches!(def.id,"ats_cvr1"|"ats_cvr3"|"ats_cvr_equities") && r.date.as_str()<books::ats::REAL_VIX_OHLC_FROM {
+            if matches!(def.id,"ats_cvr1"|"ats_cvr3"|"ats_cvr_equities") && r.date.as_str()<books::ats::REAL_VIX_OHLC_FROM && !(def.id=="ats_cvr1" && crate::futures::ctx_market(ctx).is_some()) { // R4 #441: on &SP the source is VXO (full OHLC from 1986)
                 return issue("needs_data",format!("CVR I and III read the VIX open, high and low; the served CBOE VIX history has close-only bars before {}. Choose a later start.",books::ats::REAL_VIX_OHLC_FROM));
             }
             if books::ats::reads_open(def.id,p) && !crate::gate::get(def.id).is_some_and(|g|g.clamp_open) {
@@ -705,7 +705,11 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if let Some(i)=crate::second::carried_issue(ctx,&required,from,to) {return Some(i);} // EP4 (#223): >5% carried bars
     // VIX India block: say why a rule is held on Indian instruments before any VIX-coverage message
     if let Some(i)=ctx.r.first().and_then(|r|crate::instrument_policy::vix_india_held(def,&r.ticker,india(ctx))) {return Some(i);}
-    if def.needs_vix {
+    if def.id=="ats_cvr1" && crate::futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the source is VXO (the book's OEX volatility index), not the served CBOE VIX
+        let Some(v)=ctx.series("VXO_OHLC.Close") else { return issue("needs_data","VXO data required: this context reads the CBOE OEX volatility index (VXO_OHLC), and it is not loaded.") };
+        let first=v.iter().position(|x|x.is_finite());
+        if first.map_or(true,|k|from<k) { return issue("needs_data",format!("Required volatility-index data (VXO) begins on {}. The selected period includes earlier days with no data; choose a fully covered period.",first.map_or("(none)".to_string(),|k|ctx.r[k].date.clone()))); }
+    } else if def.needs_vix {
         let Some(start)=ctx.vix.first else { return issue("needs_data","VIX data required: this strategy needs the daily volatility index (VIX) for this market, and that history is not loaded yet, so no backtest is shown. US markets: CBOE VIX data is pending and will be added. India: India VIX is used with NIFTY 50.") };
         if from < start { return issue("needs_data",format!("Required volatility-index data begins on {}. The selected period includes earlier days with no data; choose a fully covered period.",ctx.r[start].date)); }
         if start > to { return issue("needs_data","The selected period ends before the required volatility-index data begins. Choose another period."); }

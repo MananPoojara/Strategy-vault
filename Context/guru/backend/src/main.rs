@@ -1260,6 +1260,9 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usiz
     if !d.needs_vix {
         return Some(from);
     }
+    if d.id == "ats_cvr1" && futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the volatility source is VXO_OHLC, not the served CBOE VIX
+        return ctx.series("VXO_OHLC.Close").and_then(|v| v.iter().position(|x| x.is_finite())).map(|f| from.max(f));
+    }
     ctx.vix.first.map(|f| from.max(f))
 }
 
