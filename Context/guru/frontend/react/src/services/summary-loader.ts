@@ -45,7 +45,7 @@ export interface OwnerRowsOptions {
   signal?: AbortSignal;
 }
 /** The gateway gives up after 120 s and answers 504. A shorter browser limit abandons work the engine keeps doing. */
-const ANSWER_BUDGET_MS = 125_000;
+const ANSWER_BUDGET_MS = 900_000; // Q519 item 2: summaries poll a background job (each request is short), so the 125 s guard that matched the gateway wall is no longer the limit
 /** After a timeout the engine may still be calculating: leave it alone this long before asking again. */
 const COOL_DOWN_MS = 30_000;
 const DEFAULT_BUSY_WAIT_MS = 5_000, LONGEST_BUSY_WAIT_MS = 60_000;

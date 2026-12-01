@@ -1321,10 +1321,13 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     Ok(rows)
     };
     let n = definitions.len();
+    // Q519 item 2: a background summary job exposes done/total (thread-local set by the job thread; None for a synchronous request)
+    let prog = basket_portfolio::PROGRESS.with(|p| p.borrow().clone());
+    if let Some(p) = &prog { p.total.store(n, Ordering::Relaxed); p.done.store(0, Ordering::Relaxed); p.phase.store(4, Ordering::Relaxed); }
     let workers = std::thread::available_parallelism().map_or(1, |v| v.get()).min(4).min(n.max(1));
     let mut slots: Vec<Option<Result<Vec<String>, String>>> = (0..n).map(|_| None).collect();
     if workers <= 1 {
-        for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); let bad = r.is_err(); *slot = Some(r); if bad { break; } }
+        for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); } let bad = r.is_err(); *slot = Some(r); if bad { break; } }
     } else {
         let next = std::sync::atomic::AtomicUsize::new(0);
         let failed = AtomicBool::new(false);
@@ -1336,6 +1339,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
                     let k = next.fetch_add(1, Ordering::Relaxed);
                     if k >= n { break; }
                     let r = one(k);
+                    if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); }
                     if r.is_err() { failed.store(true, Ordering::Relaxed); }
                     got.push((k, r));
                 }
@@ -1804,7 +1808,7 @@ fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&st
     // PERF follow-up 6: `stale_ok=1` is a transport flag (the page accepts a labelled previous-night answer while the data is being recomputed); it never reaches the calculation or the keys
     let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
     // `job` (basket-run only) selects the background mode; `_job` is internal and a caller cannot set it
-    let job_mode=if endpoint=="basket-run"{q.remove("job")}else{None};
+    let job_mode=if matches!(endpoint,"basket-run"|"summary"){q.remove("job")}else{None};
     q.remove("_job");
     if matches!(endpoint,"summary"|"readiness"|"basket-run") { // a captured default run (summary, readiness, basket run) is stored with the same key scheme and stamps (PERF 1/5, Q511)
         if let Some(body)=summary_store::lookup(path,&q) {
@@ -1824,7 +1828,12 @@ fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&st
     if let Some(mode)=job_mode {
         let reply=if mode=="start" {
             let (st2,guru2,q2)=(st.clone(),guru.to_string(),q.clone());
-            basket_jobs::start(key,move|stop|{let mut owned=owned_query(&q2,&guru2);owned.insert("_job".into(),"1".into());compute_endpoint(&st2,"basket-run",&owned,stop)})
+            if endpoint=="summary" {
+                let ep=endpoint.to_string();
+                basket_jobs::start(key,move|stop|{let _slot=basket_jobs::summary_slot();let owned=owned_query(&q2,&guru2);compute_endpoint(&st2,&ep,&owned,stop)})
+            } else {
+                basket_jobs::start(key,move|stop|{let mut owned=owned_query(&q2,&guru2);owned.insert("_job".into(),"1".into());compute_endpoint(&st2,"basket-run",&owned,stop)})
+            }
         } else {basket_jobs::poll(&mode)};
         let no_store="Cache-Control: no-store\r\n";
         match reply {
