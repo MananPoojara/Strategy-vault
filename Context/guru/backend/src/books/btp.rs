@@ -184,6 +184,11 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     orders.sort_by_key(|o| (o.from, o.setup));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = Vec::new();
+    // Q440 (R4 #427): a fill AT THE OPEN whose open is already beyond (or at) the order's initial protective stop. The book's stop sits below (above) the market, so this stop
+    // is hit at once: the trade is stopped at that open (zero length). Before, risk = |entry - stop| put the +1R half target on the stop level and booked a gain there.
+    let entry_open_beyond_stop = |od: &Ord, px: f64| -> bool {
+        matches!(od.fill, Fill::Open) && od.stop.is_finite() && if od.dir > 0.0 { px <= od.stop } else { px >= od.stop }
+    };
     let done = |p: Pos, j: usize, sig: usize, px: f64, why: String, out: &mut Vec<Trade>, open: bool| {
         let exit_px = p.half.map_or(px, |(_, hp)| 0.5 * hp + 0.5 * px);
         let exits = p.half.map_or(Vec::new(), |(hi, hp)| vec![(hi, hp, 0.5), (j, px, 0.5)]);
@@ -316,6 +321,9 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             let mut p = Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain };
             if matches!(od.fill, Fill::Close) {
                 st.pos = Some(p);
+            } else if entry_open_beyond_stop(od, px) {
+                // Q440 (R4 #427): an entry at the open that is already beyond its initial stop is stopped at that open (zero length, no half or trail credit)
+                done(p, j, j, px, "stop".into(), &mut st.today, false);
             } else if let Some((xp, w)) = manage(j, &mut p, true, j == od.setup, &mut st.exit_open) {
                 done(p, j, j, xp, w, &mut st.today, false);
             } else {
@@ -368,7 +376,14 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             Fill::Stop(lv) => j != od.setup && if od.dir > 0.0 { o[j] >= lv } else { o[j] <= lv },
             Fill::Close => false,
         });
-        if let Some(od) = pick { enter(st, od, j, o[j]); ev.push(crate::intraday_ep6::Ev { k: 0, px: o[j], up: false }); }
+        if let Some(od) = pick {
+            enter(st, od, j, o[j]);
+            ev.push(crate::intraday_ep6::Ev { k: 0, px: o[j], up: false });
+            if entry_open_beyond_stop(od, o[j]) {
+                // Q440 (R4 #427): the entry open is already beyond the initial stop: stopped at that open (zero length, no half or trail credit)
+                if let Some(p) = st.pos.take() { done(p, j, j, o[j], "stop".into(), &mut st.today, false); st.done_bar = true; ev.push(crate::intraday_ep6::Ev { k: 2, px: o[j], up: false }); }
+            }
+        }
     };
     let daily_path = std::cell::Cell::new(false);
     let walk = |j: usize, st: &mut Bst, segs: &[crate::intraday_ep6::Seg]| -> Vec<crate::intraday_ep6::Ev> {
@@ -1197,6 +1212,24 @@ mod v10_eq_path_tests {
         let t = super::run("btp2_momentum_ma_long", &x, 0, rows.len() - 1, &Params::new()).unwrap();
         let z = t.iter().find(|z| rows[z.legs[0].i].date == "2016-05-18").expect("the trade");
         assert_eq!(rows[z.exit_i].date, "2016-05-18", "{} {}", z.exit_px, z.reason);
-        assert!((z.exit_px - 7879.7).abs() < 0.06, "{}", z.exit_px);
+        // Q440 (R4 #427): the entry open 7846.75 is already below the initial stop (prior low 7879.7): stopped at that open, zero length. (V10 pinned the stop LEVEL 7879.7 here: the exit DAY stays, the price changes.)
+        assert!((z.exit_px - 7846.75).abs() < 0.06, "{}", z.exit_px);
+        assert_eq!(z.reason, "stop");
+        assert!(z.exits.is_empty(), "no half credit: {:?}", z.exits);
+    }
+
+    /// Q440 (R4 #427), short mirror: NIFTY 50 2023-03-03 sells at the open 17451.25, above the initial stop (prior high 17445.8): stopped at that open.
+    #[test]
+    fn btp2_momentum_ma_short_open_beyond_the_stop_is_stopped_at_the_open() {
+        use crate::connors::{Ctx, Params};
+        let path = std::env::var("VAULT_IDX").unwrap_or_else(|_| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../idx_data.csv").into());
+        let data = crate::load_csv(&path).unwrap_or_else(|e| panic!("this test needs real data: set VAULT_IDX to idx_data.csv ({e})"));
+        let rows = &data["NIFTY 50"];
+        let x = Ctx::new(rows, rows, &[]);
+        let t = super::run("btp2_momentum_ma_short", &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        let z = t.iter().find(|z| rows[z.legs[0].i].date == "2023-03-03").expect("the trade");
+        assert_eq!(rows[z.exit_i].date, "2023-03-03");
+        assert!((z.exit_px - 17451.25).abs() < 0.06, "{}", z.exit_px);
+        assert!(z.exits.is_empty());
     }
 }
