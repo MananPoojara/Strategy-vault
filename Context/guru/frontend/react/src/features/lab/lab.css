@@ -124,3 +124,18 @@ main.page:has(> .lab-page[data-lab-page]) { padding-bottom: 8px; }
 :root .lab-page[data-lab-page] .lab-rule-nav button:nth-child(1)::before { background: var(--green, #2E9B57); }
 :root .lab-page[data-lab-page] .lab-rule-nav button:nth-child(2)::before { background: var(--red, #C0392B); }
 :root .lab-page[data-lab-page] .lab-rule-nav b { background: color-mix(in srgb, var(--blue) 12%, var(--card)); color: var(--blue); }
+/* Left indicator rail (Barchart-style site nav): a library column beside the tabs' content, shown by default; the sidebar icon
+   at the start of every toolbar shows and hides it */
+.lab-grid-rail { grid-template-columns: 264px minmax(0, 1fr); gap: 12px; }
+.lab-side-rail { display: grid; gap: 6px; align-content: start; }
+.lab-side-rail .lab-library { position: static; max-height: calc(100vh - 150px); margin: 0; padding: 12px 12px 10px; border: 1px solid var(--rule); border-radius: var(--r-box); background: var(--card); }
+/* typography.css sizes every panel title with !important; the rail's title sits one step under the page row */
+.lab-page[data-lab-page] .lab-side-rail .lab-library > .box-h { margin: 0 0 10px; font-size: 15px !important; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.lab-page[data-lab-page] .lab-side-rail .lab-library > .box-h small { font-size: 12px; font-weight: 500; color: var(--ink3); }
+.lab-side-added { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--ink2); }
+.lab-rail-toggle { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; margin-right: 6px; padding: 0; border: 1px solid transparent; border-radius: var(--r-field); background: none; color: var(--ink2); cursor: pointer; }
+.lab-rail-toggle:hover { background: var(--panel); color: var(--ink); }
+.lab-rail-toggle[aria-pressed=true] { color: var(--blue); background: color-mix(in srgb, var(--blue) 9%, transparent); }
+.lab-stepbar > .lab-rail-toggle { align-self: center; margin: 0 2px; }
+.lab-rail-toggle:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+@media (max-width: 900px) { .lab-grid-rail { grid-template-columns: minmax(0, 1fr); } }

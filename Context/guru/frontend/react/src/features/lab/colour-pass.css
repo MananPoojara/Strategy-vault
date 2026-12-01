@@ -3,8 +3,8 @@
    2. Steps (Build strategy · Strategy settings · Results): a light tint of the same colour, one size smaller; frozen under the tabs.
    3. Entry / Exit fields: a grid of cells, name left of its box, lines between.  4. Strategy settings: one card per group, a row per field. */
 :root .lab-page[data-lab-page] {
-  --cp-title-h: 66px;
-  --cp-step-h: 54px; /* the frozen step bar's height */
+  --cp-title-h: 50px; /* the title + tabs row (one quiet nav row, 01-12-2026) */
+  --cp-step-h: 48px; /* the frozen step bar's height */
   --cp-line: color-mix(in srgb, var(--blue) 16%, var(--rule));
   --cp-tint: color-mix(in srgb, var(--blue) 12%, var(--card));
   --cp-bar: var(--blue);
@@ -19,32 +19,41 @@
 }
 :root .lab-page[data-lab-page] > header { margin-left: -32px; padding-left: 32px; margin-right: -16px; padding-right: 16px; }
 :root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) { flex-direction: row; justify-content: stretch; margin-right: -32px; padding-right: 32px; }
-:root .lab-page[data-lab-page] > header h1 { font-weight: 700; }
-:root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) > .lab-tabs { flex: 1 1 auto; }
-:root .lab-page[data-lab-page] .lab-tabs { gap: 4px; padding: 4px; border-radius: 12px; background: var(--cp-bar); box-shadow: 0 2px 10px -4px color-mix(in srgb, var(--blue) 60%, transparent); }
-:root .lab-page[data-lab-page] .lab-tabs [role=tab] { flex: 1 0 auto; min-height: 42px; padding: 6px 22px; border-radius: 9px; font: 600 20px var(--font); letter-spacing: -.01em; color: rgb(255 255 255 / .85); }
-:root .lab-page[data-lab-page] .lab-tabs [role=tab]:hover { color: #fff; background: rgb(255 255 255 / .14); }
-:root .lab-page[data-lab-page] .lab-tabs [role=tab][aria-selected=true] { color: var(--blue); font-weight: 700; background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / .18); }
+/* Title + workspace tabs as one quiet nav row (01-12-2026, user: the solid blue slab with 20px tabs read heavier than the work
+   under it). Text tabs on the page background; the open one is ink with a 2px theme-colour underline on the row's rule. */
+:root .lab-page[data-lab-page] > header,
+:root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) { min-height: 50px; padding-block: 0; border-bottom: 1px solid var(--rule); }
+:root .lab-page[data-lab-page] > header h1 { font-weight: 700; letter-spacing: -.02em; line-height: 24px; padding-right: 18px; border-right: 1px solid var(--rule); }
+:root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) { justify-content: flex-start; align-items: stretch; }
+:root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) > .lab-tabs { flex: 0 1 auto; }
+:root .lab-page[data-lab-page] .lab-tabs { align-self: stretch; gap: 2px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+:root .lab-page[data-lab-page] .lab-tabs [role=tab] { flex: none; display: inline-flex; align-items: center; min-height: 50px; margin-bottom: -1px; padding: 0 14px;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; font: 600 15px var(--font); letter-spacing: -.005em; color: var(--ink2);
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
+:root .lab-page[data-lab-page] .lab-tabs [role=tab]:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 4%, transparent); }
+:root .lab-page[data-lab-page] .lab-tabs [role=tab][aria-selected=true] { color: var(--ink); font-weight: 700; background: none; border-bottom-color: var(--blue); box-shadow: none; }
 :root[data-theme="midnight"] .lab-page[data-lab-page] .lab-tabs [role=tab][aria-selected=true] { color: var(--ink); }
-:root .lab-page[data-lab-page] .lab-tabs [role=tab]:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+:root .lab-page[data-lab-page] .lab-tabs [role=tab]:focus-visible { outline: none; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--blue) 45%, transparent); }
 
 /* typography.css sets every button's size with !important (tabs 17px, steps 14px); the agreed hierarchy needs it here too */
-:root .lab-page[data-lab-page] .lab-tabs [role=tab] { font-size: 20px !important; }
-:root .lab-page[data-lab-page] > header h1 { font-size: 20px !important; } /* the title matches the tab bar beside it; nothing reads larger */
-:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { font-size: 17px !important; }
+:root .lab-page[data-lab-page] .lab-tabs [role=tab] { font-size: 15px !important; }
+:root .lab-page[data-lab-page] > header h1 { font-size: 18px !important; } /* the page's name leads the row; the tabs follow one step smaller */
+:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { font-size: 14px !important; } /* local steps sit below the workspace tabs */
 @media (max-width: 760px) {
-  :root .lab-page[data-lab-page] .lab-tabs [role=tab] { font-size: 17px !important; }
-  :root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { font-size: 15px !important; }
+  :root .lab-page[data-lab-page] .lab-tabs [role=tab] { font-size: 14px !important; }
+  :root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { font-size: 13.5px !important; }
 }
 
 /* ---- 2. step bar: frozen right under the title row */
 :root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar {
   top: calc(58px + var(--cp-title-h)); z-index: 21; gap: 4px; padding: 4px; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--cp-tint);
 }
-:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { min-height: 44px; padding: 6px 16px; border-radius: 9px; font: 600 17px var(--font); color: var(--ink2); }
+/* the steps are a segmented control under the quiet tab row: the current step is a raised white segment, not a solid colour block
+   that would outweigh the workspace tabs above it (01-12-2026) */
+:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { min-height: 38px; padding: 4px 14px; border-radius: 9px; font: 600 14px var(--font); color: var(--ink2); }
 :root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn:hover { color: var(--ink); background: color-mix(in srgb, var(--card) 65%, transparent); }
-:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn[aria-current=step] { color: #fff; background: var(--cp-bar); box-shadow: 0 1px 3px rgb(0 0 0 / .16); }
-:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn[aria-current=step] .lab-step-n { color: var(--blue); background: #fff; border-color: #fff; }
+:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn[aria-current=step] { color: var(--ink); background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 2px 6px -2px rgb(0 0 0 / .08); }
+:root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn[aria-current=step] .lab-step-n { color: #fff; background: var(--blue); border-color: var(--blue); }
 
 /* the rest of the page stays below the two bars in size */
 :root .lab-page[data-lab-page] .lab-tab-panel :is(h2, h3, .lab-rule-section-head b) { font-size: 16px; }
@@ -221,6 +230,8 @@
 @media (max-width: 760px) {
   :root .lab-page[data-lab-page] > header { position: static; margin: 0; padding: 0; background: none; backdrop-filter: none; min-height: 0; }
   :root .lab-page[data-lab-page] > .lab-tabs-row:not([data-lab-market-row]) { margin-right: -16px; padding-right: 16px; margin-left: -16px; padding-left: 16px; }
-  :root .lab-page[data-lab-page] .lab-tabs [role=tab] { font-size: 17px; padding-inline: 12px; }
+  :root .lab-page[data-lab-page] .lab-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  :root .lab-page[data-lab-page] .lab-tabs [role=tab] { min-height: 44px; padding-inline: 10px; }
+  :root .lab-page[data-lab-page] > header h1 { border-right: 0; padding-right: 0; }
   :root .lab-page[data-lab-page] .lab-tab-panel > .lab-stepbar .lab-step-btn { font-size: 15px; padding-inline: 6px; }
 }

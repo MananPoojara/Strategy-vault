@@ -77,9 +77,9 @@ it("renders the library and default instrument without a header label; saved-str
   const { host } = await go("#/indicators");
   expect(host.querySelector('[data-lab-page="indicators"]')).not.toBeNull();
   expect(host.querySelector("header [data-server-label]")).toBeNull(); // no "simulated · not a book method" line beside the title (user, 23-11-2026); results keep it
-  expect(host.querySelectorAll("[data-lab-item]")).toHaveLength(0);
+  expect(host.querySelector("[data-lab-side-rail] [data-lab-item]")).not.toBeNull(); // the indicator rail shows by default (user, 01-12-2026)
   await act(async () => [...host.querySelectorAll(".lab-chart-actions button")].find((b) => b.textContent === "Indicators")!.dispatchEvent(new MouseEvent("click", { bubbles:true })));
-  expect(host.querySelectorAll("[data-lab-item]")).toHaveLength(catalogueFixture.indicators.length);
+  expect(host.querySelectorAll(".lab-indicator-picker [data-lab-item]")).toHaveLength(catalogueFixture.indicators.length);
   expect(host.querySelector('[aria-label="Symbol search"]')?.textContent).toBe("NIFTY 50");
   expect(host.querySelector("[data-lab-saved] [data-lab-error]")?.textContent).toContain("auth service");
   expect(host.querySelector("[data-lab-saved] [data-lab-error]")?.textContent).toContain("Could not load");
@@ -98,10 +98,10 @@ it("the chart is its own tab; Strategy & backtest opens on Your idea, with Your 
     ["Chart", "true"], ["Strategy & backtest", "false"], ["Explore", "false"], ["Screener", "false"], ["Customize", "false"], ["Saved strategies", "false"]]); // Explore is its own workspace; Optimize is on every step
   expect(host.querySelector<HTMLElement>("#lab-panel-chart")!.hidden).toBe(false);
   expect(host.querySelector<HTMLElement>("#lab-panel-strategy")!.hidden).toBe(true);
-  expect(host.querySelector(".lab-library-slot")).toBeNull(); // library opens on demand without taking chart space
+  expect(host.querySelector("[data-lab-side-rail]")).not.toBeNull(); // the indicator rail shows beside the chart by default; the toolbar icon hides it (user, 01-12-2026)
   await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-build]")!.click()); // Build a strategy ›
   expect(host.querySelector<HTMLElement>("#lab-panel-strategy")!.hidden).toBe(false);
-  const steps = [...host.querySelectorAll<HTMLButtonElement>("[data-lab-steps] button")];
+  const steps = [...host.querySelectorAll<HTMLButtonElement>("[data-lab-steps] [data-lab-step]")];
   expect(steps.map((b) => b.textContent)).toEqual(["1Build strategy", "2Strategy settings", "3Results"]);
   expect(steps[0].getAttribute("aria-current")).toBe("step");
   const panel = (i: number) => host.querySelectorAll<HTMLElement>("#lab-panel-strategy .lab-step")[i];
@@ -152,7 +152,7 @@ it("a failed run clears the previous result", async () => {
 
 it("gl shows the provisional strip and hides Customize", async () => {
   const { host } = await go("#/indicators?region=gl");
-  expect(host.querySelector("[data-lab-provisional]")?.textContent).toContain("Provisional · TradingView export CRYPTO:BTCUSD, daily");
+  expect(host.querySelector(".lab-main [data-lab-provisional]")?.textContent).toContain("Provisional · TradingView export CRYPTO:BTCUSD, daily");
   expect(host.textContent).toContain("Customize runs on India and US book methods only.");
 });
 
@@ -342,7 +342,7 @@ it("workspace tabs separate optimization and customize while keeping edits and r
   await act(async () => checked.click());
   await choose("customize");
   expect(panel("customize").hidden).toBe(false);
-  expect(host.querySelector(".lab-library-slot")).toBeNull();
+  expect(host.querySelector("[data-lab-side-rail]")).toBeNull(); // the indicator rail is the chart's: other tabs do not show it (user, 01-12-2026)
   await choose("strategy");
   expect(host.querySelector("[data-lab-result]")).toBe(result);
   await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-open-optimize]")!.click());
@@ -427,4 +427,23 @@ it("an old portfolio run cannot land after its universe changes",async()=>{
  await choose("Strategy mode","signals");await choose("Portfolio universe","nifty50");await atrOff(host);await exitRow(host);await flush();await run(host);
  await choose("Portfolio universe","list");await act(async()=>release(jsonResponse(portfolioResultFixture)));await flush();
  expect(host.querySelector('[data-lab-portfolio-result]')).toBeNull();expect(host.querySelector('[data-lab-no-result]')).not.toBeNull();
+});
+
+it("the indicator rail is the Chart tab's: shown there by default, hidden and shown from the chart toolbar, absent on other tabs", async () => {
+  const { host } = await go("#/indicators");
+  const rail = () => host.querySelector("[data-lab-side-rail]");
+  const toggle = () => host.querySelector<HTMLButtonElement>("#lab-panel-chart [data-lab-rail-toggle]")!;
+  expect(rail()).not.toBeNull();
+  expect(toggle().getAttribute("aria-pressed")).toBe("true");
+  await act(async () => toggle().click());
+  expect(rail()).toBeNull();
+  await act(async () => toggle().click());
+  expect(rail()).not.toBeNull();
+  for (const id of ["strategy", "explore", "screener", "customize", "saved"]) {
+    await act(async () => host.querySelector<HTMLButtonElement>(`#lab-tab-${id}`)!.click());
+    expect(rail()).toBeNull();
+    expect(host.querySelector(`#lab-panel-${id} [data-lab-rail-toggle], [data-lab-market-row] [data-lab-rail-toggle]`)).toBeNull();
+  }
+  await act(async () => host.querySelector<HTMLButtonElement>("#lab-tab-chart")!.click());
+  expect(rail()).not.toBeNull();
 });

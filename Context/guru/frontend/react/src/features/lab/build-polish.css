@@ -1,0 +1,87 @@
+/* Build strategy polish (01-12-2026, user: "chaotic, nothing aligned, small words have too much spacing"). Loaded after
+   colour-pass.css. One spacing scale (4 / 8 / 12 / 16), one control height (32 px), labels in sentence case without tracking,
+   and the condition grid's label strips one width so every value box starts at the same x down a column. */
+
+/* ---- market · instrument · bars · range · dates: one tight card row */
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar { padding: 8px 12px; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar > .lab-row { gap: 8px 20px; align-items: center; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar .dfield { display: inline-flex; align-items: center; gap: 6px;
+  font: 600 12px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink3); white-space: nowrap; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar :is(select, input:not([type=checkbox], [type=radio])) { height: 32px; min-height: 32px; box-sizing: border-box; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar .join { height: 32px; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar .join > .join-item { min-height: 0; height: 100%; padding: 0 10px; font-size: 12.5px; }
+:root .lab-page[data-lab-page] .lab-tabs-row > .box.lab-toolbar label.dfield select { width: 180px; }
+
+/* ---- Strategy rules title row: the card's own header band at its top edge (no 24 px void above it), 8 px under the market card */
+:root .lab-page[data-lab-page] .lab-rules.lab-idea { margin-top: 8px; padding-top: 0; }
+:root .lab-page[data-lab-page] .lab-idea > .lab-rules-head { padding-block: 8px; gap: 8px 12px; }
+:root .lab-page[data-lab-page] .lab-idea > .lab-rules-head > h2 { font-size: 16px !important; }
+:root .lab-page[data-lab-page] .lab-idea .lab-run-row :is([data-lab-action="run"], [data-lab-open-optimize]) { min-height: 36px; border-radius: 8px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-run-row [data-lab-action="run"] { padding: 0 18px; }
+
+/* ---- "in plain words" summary: flat tint, sentence-case title, tighter */
+:root .lab-page[data-lab-page] .lab-idea .lab-summary { gap: 4px 16px; padding: 10px 14px; border-radius: 10px; background: var(--cp-tint); }
+:root .lab-page[data-lab-page] .lab-idea .lab-summary > .lab-words > h3 { margin: 0 0 4px; color: var(--ink2); font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; }
+:root .lab-page[data-lab-page] .lab-idea .lab-summary-meta { padding: 2px 10px; font-size: 12.5px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-chart-match { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; }
+
+/* ---- recipe cards: a plain card; the numbered badge carries the colour (no 5 px side stripe) */
+:root .lab-page[data-lab-page] .lab-idea .lab-rule-card { gap: 10px; padding: 14px; border: 1px solid var(--rule); border-left-width: 1px; border-radius: 10px; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+:root .lab-page[data-lab-page] .lab-idea .lab-card-n { width: 24px; height: 24px; font-size: 13px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-positions { gap: 10px; padding-bottom: 10px; }
+
+/* ---- condition grid: every name strip the same width, so value boxes line up down each column; 32 px controls */
+:root .lab-page[data-lab-page] .lab-idea :is(.lab-param, .lab-param-comparisons, .lab-param-line, .lab-exit-part, .lab-datefilter) > .lab-param-row {
+  grid-template-columns: 112px minmax(0, 1fr); min-height: 42px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-k { padding: 4px 10px; font-size: 12.5px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v { padding: 4px 6px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v :is(select, input:not([type=checkbox], [type=radio], [type=range]), .lab-ind-btn) { min-height: 32px; font-size: 14px; }
+/* the indicator picker is one cell like its neighbours: "RSI · Relative Strength Index" does not need two columns of box */
+:root .lab-page[data-lab-page] .lab-idea :is(.lab-param, .lab-param-comparisons) > .lab-param-row:has(.lab-ind-search) { grid-column: auto; }
+
+/* ---- Results and Optimization cards: the same light card as the market bar (no 2 px ink rule across the top) */
+:root .lab-page[data-lab-page] :is(.lab-results-tabs, [data-lab-optimize]).box { margin: 0; padding: 12px 16px 16px; border: 1px solid var(--rule); border-radius: 12px;
+  background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+:root .lab-page[data-lab-page] :is(.lab-results-tabs, [data-lab-optimize]).box > .box-h { margin: 0 0 10px; font-size: 16px !important; }
+/* Results' own tabs: a segmented control like the steps, the open one a raised white segment (no solid colour block) */
+:root .lab-page[data-lab-page] .lab-results-tabs > .lab-settings-tabs > .lab-stabs [role=tab] { min-height: 34px; padding: 4px 14px; border-radius: 8px; font-size: 14px !important; }
+:root .lab-page[data-lab-page] .lab-results-tabs > .lab-settings-tabs > .lab-stabs [role=tab][aria-selected=true] { color: var(--ink); background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 2px 6px -2px rgb(0 0 0 / .08); }
+/* Tradesheet options: one 32 px row, quiet labels */
+:root .lab-page[data-lab-page] .lab-ts { gap: 8px 16px; padding: 8px 12px; }
+:root .lab-page[data-lab-page] .lab-ts :is(.lab-ts-k, .dfield) { display: inline-flex; align-items: center; gap: 6px; font: 600 12px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink3); }
+:root .lab-page[data-lab-page] .lab-ts :is(input:not([type=checkbox], [type=radio]), select) { height: 32px; min-height: 32px; box-sizing: border-box; }
+:root .lab-page[data-lab-page] .lab-ts .join { height: 32px; }
+:root .lab-page[data-lab-page] .lab-ts .join > .join-item { min-height: 0; height: 100%; }
+
+/* ---- Optimization: back link close to its card, quiet group rows, 32 px inputs, Run beside its note */
+:root .lab-page[data-lab-page] .lab-opt-back { margin: 0 0 8px; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims tr.lab-dim-group th { padding: 8px 10px 4px; font: 700 12.5px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink2); }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims :is(th, td) { padding-block: 4px; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims input:not([type=checkbox]) { height: 32px; min-height: 32px; box-sizing: border-box; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-optimize-run { gap: 8px 12px; margin-top: 10px; }
+/* the picker reads on one line; a long name ends in an ellipsis instead of pushing its ▾ to a second line */
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v .lab-ind-btn { min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* every lab card: the site's 2 px ink top rule is too loud beside the quiet nav row; one light edge all round */
+:root .lab-page[data-lab-page] .box { border-top-width: 1px; border-top-color: var(--rule); }
+/* Optimization: the table spans its card; the number columns keep a fixed width so From / To / Step line up */
+:root .lab-page[data-lab-page] [data-lab-optimize] .tblwrap { width: 100%; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims { width: 100%; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims :is(th, td):nth-child(n+3):nth-child(-n+5) { width: 132px; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims :is(th, td):nth-child(6) { width: 110px; text-align: right; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims input:not([type=checkbox]) { width: 100%; }
+:root .lab-page[data-lab-page] [data-lab-optimize] .lab-dims :is(th, td):first-child:not([colspan]) { width: 36px; }
+
+/* ---- condition cells sized to what they hold (user, 01-12-2026: "why so much space for Period"): the cells flow left to right
+   and wrap; a number box is short, a select is as wide as its chosen value, the indicator picker shows its whole name */
+:root .lab-page[data-lab-page] .lab-idea :is(.lab-param, .lab-param:has(.lab-param-comparisons), .lab-param-comparisons, .lab-param-line, .lab-exit-part, .lab-datefilter) {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 1px; }
+:root .lab-page[data-lab-page] .lab-idea :is(.lab-param, .lab-param-comparisons, .lab-param-line, .lab-exit-part, .lab-datefilter) > :not(.lab-param-row) { flex: 1 0 100%; }
+:root .lab-page[data-lab-page] .lab-idea :is(.lab-param, .lab-param-comparisons, .lab-param-line, .lab-exit-part, .lab-datefilter) > .lab-param-row {
+  flex: 0 1 auto; grid-template-columns: auto auto; max-width: 100%; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-k { white-space: nowrap; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v { min-width: 0; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v input[type=number] { width: 80px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v input[type=text] { width: 140px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v select { width: auto; field-sizing: content; min-width: 80px; max-width: 280px; }
+:root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v .lab-ind-btn { width: auto; max-width: 320px; }

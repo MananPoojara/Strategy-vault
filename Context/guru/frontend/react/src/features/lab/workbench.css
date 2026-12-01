@@ -120,7 +120,7 @@
 .lab-draw-layer.on .lab-draw-hit, .lab-draw-layer.on .lab-draw-end { pointer-events: none; }
 .lab-workbench .lab-fullscreen { display:grid; place-items:center; width:32px; height:32px; padding:5px; }
 .lab-workbench .lab-fullscreen svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.6; }
-.lab-chart-actions:has(.lab-fullscreen) { flex:1; }
+.lab-chart-actions:has(.lab-fullscreen) { flex:0 1 auto; }
 .lab-maximized { position:fixed; inset:0; z-index:1000; overflow:auto; padding:6px; background:var(--bg, #fff); }
 .lab-maximized .lab-chart-next { display:none; }
 /* Renko, Kagi and the other timeless types have no drawing rail: the chart takes the whole row */
@@ -140,14 +140,18 @@
 .lab-page .lab-maximized .lab-workbench > .lab-chart-topbar { border-radius: 0; }
 /* top-bar actions in two groups: what is drawn (Chart type · type settings · Indicators) and the view (full screen, at the right end);
    borderless until hovered, tinted while open or on */
-.lab-page[data-lab-page] .lab-chart-topbar .lab-chart-actions { flex: 1 1 auto; gap: 4px 8px; min-width: 0; }
+.lab-page[data-lab-page] .lab-chart-topbar .lab-chart-actions { flex: 0 1 auto; gap: 4px 8px; min-width: 0; }
 .lab-tool-group { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 2px; min-width: 0; max-width: 100%; }
-.lab-tool-group-view { margin-left: auto; }
+/* full screen and Build a strategy follow the other tools: no empty stretch across the toolbar (user, 01-12-2026) */
+.lab-tool-group-view { margin-left: 0; }
 /* phones: the drawn-chart controls wrap item by item, so full screen can share their last row */
 @media (max-width: 600px) { .lab-tool-group:not(.lab-tool-group-view) { display: contents; } }
 .lab-page[data-lab-page] .lab-chart-type-control { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; }
 .lab-page[data-lab-page] .lab-chart-type-control select { max-width: 100%; border: 0; border-radius: var(--r-field); padding: 0 6px 0 9px; font: 600 12.5px var(--font); color: var(--ink); cursor: pointer; transition: background-color 120ms ease; }
 .lab-page[data-lab-page] .lab-chart-type-control select:hover { background: var(--hover); }
+/* toolbar selects take their chosen value's width, not their longest option's; Profile names itself (a bare "Off" said nothing) */
+.lab-page[data-lab-page] .lab-chart-topbar .lab-chart-type-control select { field-sizing: content; min-width: 64px; }
+.lab-page[data-lab-page] .lab-chart-topbar [data-lab-profile] .lab-control-name { position: static; width: auto; height: auto; overflow: visible; clip-path: none; padding: 0 2px 0 8px; font: 600 12px var(--font); color: var(--ink3); }
 .lab-page[data-lab-page] .lab-chart-type-control select:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent), inset 0 0 0 1px var(--blue); }
 .lab-page[data-lab-page] .lab-chart-topbar .lab-chart-actions .dbtn { border: 0; border-radius: var(--r-field); background: transparent; box-shadow: none; padding: 7px 11px; font: 600 13px var(--font); color: var(--ink); transition: background-color 120ms ease, color 120ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 .lab-page[data-lab-page] .lab-chart-topbar .lab-chart-actions .dbtn svg { color: var(--ink2); }

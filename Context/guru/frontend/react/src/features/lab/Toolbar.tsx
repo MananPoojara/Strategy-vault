@@ -14,11 +14,13 @@ const TF_SHORT: Record<string, string> = { D: "1D", W: "1W", M: "1M", Q: "3M", Y
 const QUICK_TF = ["D", "W", "M"];
 const RANGES: ChartRange[] = RANGE_BUTTONS;
 
-export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timeframes, onTf, range, onRange, provisionalNote, chartWorkspace = false, children, tfLabel }: {
+export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timeframes, onTf, range, onRange, provisionalNote, chartWorkspace = false, children, tfLabel, lead }: {
   market: Market; onMarket(m: Market): void; options: InstrumentOption[]; ticker: string; onTicker(t: string): void;
   tf: Timeframe; timeframes: Timeframe[]; onTf(tf: Timeframe): void; range: ChartRange; onRange(r: ChartRange): void; provisionalNote?: string; chartWorkspace?: boolean; children?: ReactNode;
   /** The timeframe control's name: "Backtest bars" on Build strategy (the bars the test runs on), Timeframe on the chart. */
   tfLabel?: string;
+  /** First control of the bar (the indicator rail's show/hide toggle). */
+  lead?: ReactNode;
 }) {
   const [symbolsOpen, setSymbolsOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -27,6 +29,7 @@ export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timef
   const more = timeframes.filter((t) => !QUICK_TF.includes(t));
   if (chartWorkspace) return <div className="lab-toolbar lab-toolbar-chart">
     <div className="lab-chart-topbar" role="toolbar" aria-label="Chart controls">
+      {lead}
       <button type="button" className="lab-symbol-button" aria-label="Symbol search" title="Search symbols" aria-haspopup="dialog" aria-expanded={symbolsOpen}
         onClick={() => { setSearch(""); setSymbolsOpen(true); }}>
         <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg>
@@ -71,6 +74,7 @@ export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timef
   return (
     <div className="box lab-toolbar">
       <div className="lab-row">
+        {lead}
         <div className="dfield" title="Which exchange's instruments to list">Market
           <Segmented label="Market" value={market} options={MARKETS} onChange={onMarket} />
         </div>

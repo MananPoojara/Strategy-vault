@@ -50,6 +50,7 @@ import type {
 } from "../features/lab/types";
 import "../features/lab/typography.css";
 import "../features/lab/colour-pass.css";
+import "../features/lab/build-polish.css";
 
 const TF_BARS: Record<string, string> = { W: "Weekly", M: "Monthly", Q: "Quarterly", Y: "Yearly" };
 export function IndicatorsPage() {
@@ -104,6 +105,21 @@ function IndicatorsLab() {
   const [settings, setSettings] = useState<RunSettings>({ from: DEFAULT_FROM, to: "", fees: "", slippage: "" }); // tests start in 2000 unless cleared
   // the exit a test uses when no sell rule is on (defaults.ts): the user's two numbers, kept per browser
   const [reading, setReading] = useState<Indicator | null>(null);
+  // the Chart tab's indicator rail is shown by default (user, 01-12-2026), except on a phone, where it would push the chart down;
+  // the chart toolbar's sidebar icon hides and shows it. The width is followed live (a tab reloaded in the background can report
+  // a narrow window for a moment); railChoice null = the user has not chosen yet
+  const [narrow, setNarrow] = useState(() => !!window.matchMedia?.("(max-width: 900px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.("(max-width: 900px)");
+    if (!mq) return;
+    const on = () => setNarrow(mq.matches);
+    on(); mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+  const [railChoice, setRailChoice] = useState<boolean | null>(null);
+  const railOpen = railChoice ?? !narrow;
+  const [added, setAdded] = useState("");
+  useEffect(() => setAdded(""), [tab]);
   const [templates, setTemplates] = useState<TemplatesResponse | null>(null);
   const [templatesError, setTemplatesError] = useState<unknown>(null);
   const [customize, setCustomize] = useState(query.customize);
@@ -343,11 +359,21 @@ function IndicatorsLab() {
     sets={{ list: dateSetList, error: dateSetError, reload: reloadDateSets, canSave: canEditMine, canShare: role === "admin" }} />;
   const shortWindows = <ShortWindowsPanel spec={state.spec} onChange={(spec) => dispatch({ type: "spec", spec })} sets={market === "in" ? generatedSets : []} />;
   const portfolioPanel = cat && <PortfolioPanel spec={state.spec} catalogue={cat} market={market} options={signalOptions} onChange={(spec)=>{clearRun();dispatch({type:"spec",spec});}}/>;
-  const indicatorLibrary = cat && <div className="lab-library-slot"><Part><LibraryRail docked catalogue={cat} market={market} hasVolume={hasVolume} tf={state.tf}
-          onAdd={(ind) => { if (availability(ind, { market, hasVolume, tf: state.tf, maxForeign: cat.max_foreign }).ok) dispatch({ type: "chip-add", indicator: ind }); }}
-          onRead={(ind) => setReading((cur) => (cur?.id === ind.id ? null : ind))}
-          mine={{ list: mine, error: mineError ?? undefined, canEdit: canEditMine, onAdd: (row) => void addMine(row), onEdit: (row) => setEditing(row ?? "new") }} /></Part></div>;
-  const chartToolbar = (controls: ReactNode, tfLabel?: string) => (<Toolbar chartWorkspace={tab === "chart"} tfLabel={tfLabel} market={market} onMarket={changeMarket} options={options ?? []} ticker={ticker}
+  const libraryProps = cat && { catalogue: cat, market, hasVolume, tf: state.tf,
+    onAdd: (ind: Indicator) => { if (availability(ind, { market, hasVolume, tf: state.tf, maxForeign: cat.max_foreign }).ok) { dispatch({ type: "chip-add", indicator: ind }); setAdded(ind.name); } },
+    onRead: (ind: Indicator) => setReading((cur) => (cur?.id === ind.id ? null : ind)),
+    mine: { list: mine, error: mineError ?? undefined, canEdit: canEditMine, onAdd: (row: SavedIndicator) => void addMine(row), onEdit: (row: SavedIndicator | null) => setEditing(row ?? "new") } };
+  const indicatorLibrary = libraryProps && <div className="lab-library-slot"><Part><LibraryRail docked {...libraryProps} /></Part></div>;
+  // the left rail (the October layout's library column, Barchart-style site nav) on the Chart tab only: the library adds to the
+  // chart, so other tabs do not show it (user, 01-12-2026); the sidebar icon that starts the chart toolbar shows and hides it
+  const sideRail = libraryProps && tab === "chart" && railOpen && <div className="lab-library-slot lab-side-rail" data-lab-side-rail>
+    {added && <p className="cap lab-side-added" role="status">{added} added to the chart</p>}
+    <Part><LibraryRail {...libraryProps} /></Part>
+  </div>;
+  const railToggle = libraryProps && <button type="button" className="lab-rail-toggle" data-lab-rail-toggle aria-pressed={railOpen}
+    aria-label={railOpen ? "Hide indicator library" : "Show indicator library"} title={railOpen ? "Hide indicator library" : "Show indicator library"} onClick={() => setRailChoice(!railOpen)}>
+    <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7.5 3.5v13" /></svg></button>;
+  const chartToolbar = (controls: ReactNode, tfLabel?: string) => (<Toolbar lead={tab === "chart" ? railToggle : undefined} chartWorkspace={tab === "chart"} tfLabel={tfLabel} market={market} onMarket={changeMarket} options={options ?? []} ticker={ticker}
         onTicker={(t) => { opened.current = null; setSwapNote(""); dispatch({ type: "ticker", ticker: t }); }} tf={state.tf} timeframes={cat?.timeframes ?? ["D", "W", "M", "Q", "Y"]}
         onTf={(tf) => dispatch({ type: "tf", tf })} range={state.range} onRange={(range) => dispatch({ type: "range", range })}
         provisionalNote={glNote}>{controls}</Toolbar>);
@@ -372,7 +398,8 @@ function IndicatorsLab() {
   else if (!cat || !options) work = <Loading text="Loading the Indicators lab…" />;
   else work = (
     <LabModeContext.Provider value={mode}><CompactContext.Provider value={true}><ForeignProvider value={foreignScope!}><FormulaContext.Provider value={formulaScope}>
-    <div className="lab-grid lab-grid-focused">
+    <div className={sideRail ? "lab-grid lab-grid-rail" : "lab-grid lab-grid-focused"} data-lab-rail={libraryProps && tab === "chart" ? (railOpen ? "open" : "hidden") : undefined}>
+      {sideRail}
       <div className="lab-main">
         <LabModeContext.Provider value="advanced">
         <div role="tabpanel" id="lab-panel-chart" aria-labelledby="lab-tab-chart" hidden={tab !== "chart"} className="lab-tab-panel">
