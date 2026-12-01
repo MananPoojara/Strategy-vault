@@ -57,7 +57,8 @@ impl Minutes {
 
 /// Lane M1 (17 Nov 2026, R4 #346 (4)): NIFTY / BANKNIFTY futures 1-minute with volume, staged by lane DI
 /// (`<dir>/<TICKER>.FUT1.m1.csv`: Date,Time,Open,High,Low,Close,Volume,OI). One pass builds the day index in memory; a day
-/// with any empty or unreadable Volume (DI blanked flagged days) or a malformed row is left OUT, never filled. The minute
+/// with any empty or unreadable (or negative) Volume (DI blanked flagged days) or a malformed row is left OUT, never filled; a minute with Volume 0 is
+/// a quiet minute and is kept (P19, R4 #443; a day with no volume at all is left out). The minute
 /// stamped 15:30 (auction-time bar, after the 15:30 session close the engine uses) is dropped by `fut_day`.
 impl Minutes {
     pub fn scan_fut(path: &str) -> Option<Minutes> {
@@ -402,6 +403,17 @@ mod tests {
         assert_eq!((b.len(), v), (1, vec![10.0])); // the 15:30 minute is dropped
         assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
         assert_eq!((m.first(), m.last()), ("2024-01-02", "2024-01-04"));
+    }
+    #[test]
+    fn m1_fut_minutes_scan_zero_volume_minute_kept_all_zero_day_absent() {
+        let dir = std::env::temp_dir().join(format!("m1futz{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("T.FUT1.m1.csv");
+        std::fs::write(&f, "Date,Time,Open,High,Low,Close,Volume,OI\n2024-01-02,09:15,100,101,99,100.5,10,5\n2024-01-02,09:16,100,101,99,100.5,0,5\n2024-01-03,09:15,100,101,99,100,0,5\n2024-01-03,09:16,100,101,99,100,0,5\n2024-01-04,09:15,1,2,0.5,1.5,4,5\n").unwrap();
+        let m = Minutes::scan_fut(f.to_str().unwrap()).unwrap();
+        assert_eq!(m.fut_day("2024-01-02").unwrap().1, vec![10.0, 0.0], "P19: a zero-volume minute does not void the day");
+        assert!(m.fut_day("2024-01-03").is_none(), "P19: a day with no volume at all stays absent");
+        assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
     }
     /// Lane M1: hand-run dump of the two futures-volume cards on the real files for the pandas reference
     /// (M1_CSV=<idx_data.csv> M1_FUT_DIR=<staged/india> M1_OUT=<dir> cargo test --release m1_dump -- --ignored).
