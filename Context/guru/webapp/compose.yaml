@@ -72,13 +72,13 @@ services:
     command: [/data/idx_data.csv, '8090', /data/india_vix, /data/extra_data/india, /data/intraday, /data/options/india]
     environment:
       VAULT_BASKET_DATA_DIR: /basket-data
-      VAULT_CAPTURE_DIR: /summary-store  # PERF item 1 (1 Dec 2026): precomputed default summaries (<root>/in), installed by deploy-int.sh / auto-baseline
+      VAULT_CAPTURE_DIR: /captures/current  # PERF item 1 (1 Dec 2026): the 'current' symlink of the live precomputed-summary set (install-captures.sh / auto-baseline)
       # Q39 (W2, private India engine replay): RSS ratchets with every strategy run; glibc multi-arena fragmentation is part of it. One arena cut the growth of 1,200 repeated runs 55 -> 16 MB; see authors/lanes-1120/W2-Q39.md. Env only, no calculation touched.
       MALLOC_ARENA_MAX: '1'
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/market-data}:/basket-data:ro'
-      - '${VAULT_RUNTIME_ROOT}/summary-store:/summary-store:ro'
+      - '${VAULT_RUNTIME_ROOT}/live-captures:/captures:ro'
     cpus: 4  # PERF item 2 (1 Dec 2026): own cores, a summary no longer shares them with lane builds
     cpuset: '${VAULT_CPUSET_IN:-4,5,6,7}'
     mem_limit: 3g
@@ -88,11 +88,11 @@ services:
     command: [/data/us_data.csv, '8090', /data/us_vix, /data/extra_data/us, /data/intraday, /data/options/us]
     environment:
       VAULT_BASKET_DATA_DIR: /us-basket-data
-      VAULT_CAPTURE_DIR: /summary-store  # PERF item 1: precomputed default summaries (<root>/us)
+      VAULT_CAPTURE_DIR: /captures/current  # PERF item 1: same set, the engine takes its own region's entries
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_US_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/us-market-data}:/us-basket-data:ro'
-      - '${VAULT_RUNTIME_ROOT}/summary-store:/summary-store:ro'
+      - '${VAULT_RUNTIME_ROOT}/live-captures:/captures:ro'
     cpus: 4
     cpuset: '${VAULT_CPUSET_US:-8,9,10,11}'
     mem_limit: 3g
