@@ -95,7 +95,7 @@ it("the chart is its own tab; Strategy & backtest opens on Your idea, with Your 
   catalogueAnswer = catalogue7Fixture;
   const { host } = await go("#/indicators?tk=NIFTY%2050");
   expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([
-    ["Chart", "true"], ["Strategy & backtest", "false"], ["Explore", "false"], ["Customize", "false"], ["Saved strategies", "false"]]); // Explore is its own workspace; Optimize is on every step
+    ["Chart", "true"], ["Strategy & backtest", "false"], ["Explore", "false"], ["Screener", "false"], ["Customize", "false"], ["Saved strategies", "false"]]); // Explore is its own workspace; Optimize is on every step
   expect(host.querySelector<HTMLElement>("#lab-panel-chart")!.hidden).toBe(false);
   expect(host.querySelector<HTMLElement>("#lab-panel-strategy")!.hidden).toBe(true);
   expect(host.querySelector(".lab-library-slot")).toBeNull(); // library opens on demand without taking chart space

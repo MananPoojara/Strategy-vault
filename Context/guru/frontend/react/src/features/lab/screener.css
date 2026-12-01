@@ -1,0 +1,30 @@
+/* Screener: presets, filter and column chips in compact rows above the Explore result table. */
+.lab-screener .lab-screen-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.lab-screen-preset { height: 28px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 999px; background: var(--card); color: var(--ink2); font: 500 12.5px var(--font); cursor: pointer; }
+.lab-screen-preset:hover { border-color: var(--ink3); color: var(--ink); }
+.lab-screen-preset.on { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, var(--card)); color: var(--ink); font-weight: 600; }
+.lab-screen-preset:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 18%, transparent); }
+.lab-screener .lab-chips { align-items: center; margin: 0; }
+.lab-screen-h { font: 700 11.5px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); min-width: 64px; }
+.lab-screener .lab-chips .chip { border-radius: 5px; background: var(--panel); border: 1px solid var(--rule); padding: 3px 4px 3px 9px; font-size: 12.5px; }
+.lab-screener .lab-chips .chip.on { border-color: var(--blue); }
+.lab-screener .lab-chips .chip .lab-chip-open { text-align: left; }
+/* the global .chip button is white (dark chips elsewhere); these chips are light */
+.lab-screener .lab-chips .chip > button { color: var(--ink); background: none; }
+.lab-screener .lab-chips .chip > button[aria-label^="Remove"] { color: var(--ink3); }
+.lab-screener .lab-chips .chip > button[aria-label^="Remove"]:hover { color: var(--red); }
+.lab-screen-edit { display: grid; gap: 8px; justify-items: start; padding: 10px 12px; border: 1px solid var(--rule); border-radius: var(--r-field); background: color-mix(in srgb, var(--blue) 4%, var(--card)); min-width: 0; overflow-x: auto; }
+.lab-screen-sym { all: unset; cursor: pointer; color: var(--blue); font-weight: 600; }
+.lab-screen-sym:hover { text-decoration: underline; }
+.lab-screen-sym:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 2px; }
+/* polish (01-12-2026): one meta line, quiet labels, a watchlist box sized to its names, direction in colour */
+.lab-screener .lab-explore-body > .lab-row label.dfield select[aria-label="Watchlist"] { width: 380px; max-width: 100%; }
+.lab-screener .lab-screen-h { min-width: 56px; font: 600 12px var(--font); letter-spacing: 0; text-transform: none; color: var(--ink3); }
+.lab-screener .lab-screen-summary { margin: 2px 0 0; font-weight: 500; color: var(--ink2); }
+.lab-screener .lab-screen-summary b { color: var(--ink); font-weight: 700; }
+.lab-screener .lab-screen-summary .lab-screen-match { color: var(--blue); }
+.lab-screener .lab-screen-note { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--ink3); }
+.lab-screener [data-lab-analysis="screen"] td.up { color: var(--green); }
+.lab-screener [data-lab-analysis="screen"] td.down { color: var(--red); }
+.lab-screener [data-lab-analysis="screen"] :is(th, td) { padding-block: 7px; }
+.lab-screener .lab-explore-body > .lab-row > label.dfield { flex: none; }

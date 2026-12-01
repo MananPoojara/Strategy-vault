@@ -1693,6 +1693,17 @@ fn consistent(n: &Node) -> Result<(), String> {
         Node::Trend { x, .. } => consistent_operand(x),
     }
 }
+/// A JSON array of operands on their own (the screener's columns), with the rule parser's checks and limits.
+pub fn parse_operands(text: &str, at: &str) -> Result<Vec<Operand>, LabError> {
+    if text.len() > MAX_SPEC_BYTES { return Err(inv(format!("{at} is {} bytes; the limit is {MAX_SPEC_BYTES}", text.len()))); }
+    let Json::Arr(items) = json::parse(text).map_err(|e| inv(format!("{at} is not valid JSON: {e}")))? else { return Err(inv(format!("{at} must be a JSON array"))) };
+    let mut b = Budget { leaves: 0, nodes: 0 };
+    items.iter().enumerate().map(|(k, v)| {
+        let o = operand(Some(v), &format!("{at}[{k}]"), false, &mut b)?;
+        consistent_operand(&o).map_err(inv)?;
+        Ok(o)
+    }).collect()
+}
 /// Nodes inside state operands obey the same rules; value_when's nth stays within MAX_NTH.
 fn consistent_operand(o: &Operand) -> Result<(), String> {
     if let Operand::SinceEntry(s) = o {

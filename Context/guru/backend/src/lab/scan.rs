@@ -69,9 +69,10 @@ fn push_rows(out: &mut Vec<String>, symbol: &str, b: &Bars, sig: &[Vec<bool>; 4]
 fn notes() -> String { format!("[{}]", NOTES.iter().map(|n| format!("\"{}\"", esc(n))).collect::<Vec<_>>().join(",")) }
 
 pub fn scan_json(st: &State, q: &Query) -> Result<String, LabError> {
+    if q.get("mode").is_some_and(|m| m == "screen") { return screen_json(st, q); }
     let spec = rules::parse_spec(q.get("spec").ok_or_else(|| inv("spec is required"))?)?;
     if spec.exec.futures.is_some() { return Err(LabError::NeedsData("futures contract data is not admitted; a cash index or ETF is never used as a stand-in".into())); }
-    let explore = match q.get("mode").map_or("scan", String::as_str) { "scan" | "" => false, "explore" => true, _ => return Err(inv("mode must be scan or explore")) };
+    let explore = match q.get("mode").map_or("scan", String::as_str) { "scan" | "" => false, "explore" => true, _ => return Err(inv("mode must be scan, explore or screen")) };
     match q.get("apply").map_or("current", String::as_str) {
         "current" | "" => current(st, q, &spec, explore),
         "all" if explore => Err(inv("explore runs on the current symbol; use apply=current")),
@@ -161,6 +162,87 @@ fn all(st: &State, q: &Query, spec: &Spec) -> Result<String, LabError> {
     Ok(format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_scan\",\"apply\":\"all\",\"reference\":{{\"ticker\":\"{}\"}}{foreign_json},\"from\":{},\"to\":{},\"membership\":{{\"kind\":\"{}\",\"note\":\"{}\"}},\"notes\":{},\"symbols\":{scanned},\"rows\":[{}],\"refused\":[{refused}]}}",
         esc(&loaded.reference), q.get("from").filter(|v| !v.is_empty()).map_or("null".into(), |v| format!("\"{v}\"")), q.get("to").filter(|v| !v.is_empty()).map_or("null".into(), |v| format!("\"{v}\"")),
         loaded.membership.0, esc(loaded.membership.1), notes(), rows.join(",")))
+}
+
+/// Columns one screen evaluates (the table's width).
+pub const MAX_COLUMNS: usize = 40;
+/// Reference sessions before the screen date whose quotes put a list's stock in the screen (about six months).
+const LOOKBACK: usize = 126;
+pub const SCREEN_NOTES: [&str; 2] = [
+    "Each stock's values on its bar of the screen date, computed over its whole history as the chart and the backtest compute them.",
+    "Filters are rule conditions evaluated on that bar as a backtest evaluates an entry rule; a crossing compares it with the bar before.",
+];
+
+/// /api/lab/scan?mode=screen: a stock screener on a watchlist (TradingView's Screener, AmiBroker's Exploration on the last
+/// bar). Each member's bar on the screen date — the latest quote on or before `to`, blank for the latest — with its `columns`
+/// values, listed when every entry rule of `spec` (the filters; its exit is not read) holds on that bar. A dated list screens
+/// the stocks in it on that date. On the scan route, the gateway bounds the spec as it bounds a run's.
+pub fn screen_json(st: &State, q: &Query) -> Result<String, LabError> {
+    let id = q.get("universe").filter(|v| !v.is_empty()).ok_or_else(|| inv("universe (a watchlist id) is required"))?;
+    let columns = match q.get("columns").filter(|v| !v.is_empty()) { Some(t) => rules::parse_operands(t, "columns")?, None => Vec::new() };
+    if columns.len() > MAX_COLUMNS { return Err(inv(format!("{} columns; a screen shows at most {MAX_COLUMNS}", columns.len()))); }
+    // the filters are the spec's entry rules; none (or no spec) screens every stock in the list
+    let spec = match q.get("spec").filter(|t| !t.is_empty()) {
+        None => None,
+        Some(t) => {
+            let root = super::json::parse(t).map_err(|e| inv(format!("spec is not valid JSON: {e}")))?;
+            match root.get("entry").and_then(|e| e.get("all")) {
+                Some(super::json::Json::Arr(a)) if a.is_empty() => None,
+                _ => Some(rules::parse_spec(t).map_err(|e| match e { LabError::Invalid(m) => inv(m.replace("entry.all", "filters")), e => e })?),
+            }
+        }
+    };
+    let to = match q.get("to").filter(|v| !v.is_empty()) {
+        Some(t) if !crate::baskets::valid_date(t) => return Err(inv("to must be a valid YYYY-MM-DD date")),
+        t => t.cloned(),
+    };
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(SECONDS);
+    let late = || if std::time::Instant::now() >= deadline { Err(inv(format!("the screen stopped after {SECONDS} s; choose a smaller watchlist. No partial list is published."))) } else { Ok(()) };
+    // read only the list's stocks quoted in the half-year before the screen date (long-gone names are skipped)
+    let lo = st.ctxs.get(crate::native_benchmark(crate::baskets::Market::India)).map_or(String::new(), |c| {
+        let end = to.as_deref().map_or(c.r.len(), |t| c.r.partition_point(|r| r.date.as_str() <= t));
+        c.r.get(end.saturating_sub(LOOKBACK)).map_or(String::new(), |r| r.date.clone())
+    });
+    let loaded = super::universe::load_with_deadline(st, &rules::Universe::Basket(id.clone()), deadline, (&lo, to.as_deref().unwrap_or("")))?;
+    let end = to.as_deref().map_or(loaded.dates.len(), |t| loaded.dates.partition_point(|d| d.as_str() <= t));
+    // the screen date: the latest session up to `to` on which a member has a quote (a database ending before the reference
+    // calendar screens on its own last day)
+    let r = loaded.members.iter().filter_map(|m| m.at[..end].iter().rposition(Option::is_some)).max()
+        .ok_or_else(|| LabError::NeedsData(format!("{id}: no member has a quote on or before {}", to.as_deref().unwrap_or("the latest date"))))?;
+    let (others, foreign_json) = match &spec { Some(s) => api::others_for(st, &loaded.reference, &s.foreign_locations(), api::close_fills(s), true)?, None => Default::default() };
+    let (mut rows, mut missing, mut refused, mut screened) = (Vec::new(), Vec::new(), loaded.refused.clone(), 0usize);
+    for m in &loaded.members {
+        late()?;
+        let Some(k) = m.at[r] else {
+            // no session that day: reported only when the stock was in the list at its last quote before it
+            if m.at[..r].iter().rev().find_map(|x| *x).is_some_and(|last| m.can_enter(last)) { missing.push(format!("\"{}\"", esc(&m.ticker))); }
+            continue;
+        };
+        if !m.can_enter(k) { continue; } // a dated list: not in it on the screen date
+        let (o, mut cache) = (others.with_run(&m.ticker), Cache::new());
+        if let Some(s) = &spec {
+            match series::compile_with(s, &m.frames, &o, &mut cache) {
+                Ok(c) => { screened += 1; if !signals(&c, m.frames.d.len())[0][k] { continue; } }
+                Err(LabError::NeedsData(why)) => { refused.push((m.ticker.clone(), why)); continue; }
+                Err(e) => return Err(e),
+            }
+        } else { screened += 1; }
+        let mut cells = vec![format!("\"{}\"", esc(&m.ticker))];
+        for c in &columns {
+            cells.push(match series::operand_values(&m.frames, &o, &mut cache, c) {
+                Ok(v) => crate::num(v.get(k).copied().unwrap_or(f64::NAN)),
+                Err(LabError::NeedsData(_)) => "null".into(),
+                Err(e) => return Err(e),
+            });
+        }
+        rows.push(format!("[{}]", cells.join(",")));
+    }
+    late()?;
+    let list = |v: Vec<String>| v.iter().map(|n| format!("\"{}\"", esc(n))).collect::<Vec<_>>().join(",");
+    let refused = refused.iter().map(|(t, why)| format!("{{\"ticker\":\"{}\",\"reason\":\"{}\"}}", esc(t), esc(why))).collect::<Vec<_>>().join(",");
+    Ok(format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_screen\",\"universe\":\"{}\",\"reference\":{{\"ticker\":\"{}\"}}{foreign_json},\"date\":\"{}\",\"membership\":{{\"kind\":\"{}\",\"note\":\"{}\"}},\"notes\":[{}],\"columns\":[{}],\"symbols\":{screened},\"rows\":[{}],\"missing\":[{}],\"refused\":[{refused}]}}",
+        esc(id), esc(&loaded.reference), loaded.dates[r], loaded.membership.0, esc(loaded.membership.1), list(SCREEN_NOTES.map(String::from).to_vec()),
+        list(columns.iter().map(series::operand_text).collect()), rows.join(","), missing.join(",")))
 }
 
 #[cfg(test)]
@@ -309,5 +391,41 @@ mod tests {
         assert!(v.get("membership").is_some());
         let ranged = json::parse(&scan_json(&st, &[("spec".to_string(), spec.to_string()), ("apply".into(), "all".into()), ("from".into(), "2024-02-01".into()), ("to".into(), "2024-02-05".into())].into()).unwrap()).unwrap();
         assert!(arr(&ranged, "rows").iter().all(|r| matches!(r, Json::Arr(x) if x[1].as_str().is_some_and(|d| ("2024-02-01"..="2024-02-05").contains(&d)))));
+    }
+
+    #[test] fn screen_lists_each_member_on_the_screen_date_with_its_columns_and_filters() {
+        let (_d, st) = super::super::universe::tests::india("screen");
+        let go = |extra: &[(&str, &str)]| { let mut q: Query = [("mode", "screen"), ("universe", "nifty50")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(); for (k, v) in extra { q.insert(k.to_string(), v.to_string()); } scan_json(&st, &q) };
+        let filters = |f: &str| format!(r#"{{"v":1,"entry":{{"all":{f}}},"exit":{{"any":[{{"lhs":{{"s":"bars_held"}},"op":">=","rhs":{{"value":1}}}}]}}}}"#);
+        let cols = r#"[{"s":"close"},{"s":"sma","p":{"length":5}}]"#;
+        let v = json::parse(&go(&[("columns", cols)]).unwrap()).unwrap();
+        // closes rise by 1 a bar from 100: the last bar (2024-03-04) closes 159, its SMA(5) is 157
+        assert_eq!((v.get("date").and_then(Json::as_str), v.get("symbols").and_then(Json::as_f64)), (Some("2024-03-04"), Some(2.)));
+        let rows = arr(&v, "rows");
+        assert_eq!(rows.len(), 2);
+        assert!(rows.iter().all(|r| matches!(r, Json::Arr(x) if x[1].as_f64() == Some(159.) && x[2].as_f64() == Some(157.))), "{rows:?}");
+        assert_eq!(arr(&v, "columns").len(), 2);
+        // a filter keeps only the members whose rule holds on that bar
+        let none = json::parse(&go(&[("columns", cols), ("spec", &filters(r#"[{"lhs":{"s":"close"},"op":">","rhs":{"value":1000}}]"#))]).unwrap()).unwrap();
+        assert_eq!((arr(&none, "rows").len(), none.get("symbols").and_then(Json::as_f64)), (0, Some(2.)));
+        let all = json::parse(&go(&[("spec", &filters(r#"[{"lhs":{"s":"close"},"op":">","rhs":{"s":"sma","p":{"length":5}}}]"#))]).unwrap()).unwrap();
+        assert_eq!(arr(&all, "rows").len(), 2);
+        // a spec with no entry rule screens the whole list
+        assert_eq!(arr(&json::parse(&go(&[("spec", &filters("[]"))]).unwrap()).unwrap(), "rows").len(), 2);
+        // an earlier date: B has no quote on 2024-01-11 (its skipped bar) and is reported, not screened
+        let early = json::parse(&go(&[("columns", cols), ("to", "2024-01-11")]).unwrap()).unwrap();
+        assert_eq!((early.get("date").and_then(Json::as_str), arr(&early, "rows").len(), arr(&early, "missing").len()), (Some("2024-01-11"), 1, 1));
+        assert!(matches!(&arr(&early, "rows")[0], Json::Arr(x) if x[1].as_f64() == Some(110.)));
+    }
+    #[test] fn screen_refusals_are_typed() {
+        let (_d, st) = super::super::universe::tests::india("screen-bad");
+        let go = |q: &[(&str, &str)]| { let mut m: Query = q.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect(); m.insert("mode".into(), "screen".into()); scan_json(&st, &m).unwrap_err() };
+        assert!(go(&[]).message().contains("universe"));
+        assert!(go(&[("universe", "nifty50"), ("columns", "{")]).message().contains("columns is not valid JSON"));
+        assert!(go(&[("universe", "nifty50"), ("columns", r#"[{"s":"nope"}]"#)]).message().contains("columns[0]"));
+        assert!(go(&[("universe", "nifty50"), ("spec", "{")]).message().contains("spec is not valid JSON"));
+        assert!(go(&[("universe", "nifty50"), ("spec", r#"{"v":1,"entry":{"all":[{"lhs":{"s":"close"},"op":"?","rhs":{"value":1}}]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":1}}]}}"#)]).message().contains("filters[0]"));
+        assert!(go(&[("universe", "nifty50"), ("to", "2024-13-01")]).message().contains("YYYY-MM-DD"));
+        assert_eq!(go(&[("universe", "nifty50"), ("to", "2023-01-01")]).status(), "needs_data");
     }
 }

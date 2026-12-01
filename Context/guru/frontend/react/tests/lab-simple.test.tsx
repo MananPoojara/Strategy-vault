@@ -50,7 +50,7 @@ it("opens in the Simple view: Simple / Advanced only trims Settings (no AmiBroke
   expect(host.querySelector<HTMLElement>("[data-lab-settings-body]")!.hidden).toBe(false);
   expect(host.querySelector('.lab-settings-aside [data-lab-mode="simple"]')).not.toBeNull(); // the switch is in the Settings heading
   expect(host.querySelector('.lab-tabs-row [data-lab-mode]')).toBeNull(); // not beside the workspace tabs
-  expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => t.textContent)).toEqual(["Chart", "Strategy & backtest", "Explore", "Customize", "Saved strategies"]);
+  expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => t.textContent)).toEqual(["Chart", "Strategy & backtest", "Explore", "Screener", "Customize", "Saved strategies"]);
   const rules = host.querySelector(".lab-rules")!;
   expect(rules.querySelector(".box-h")!.firstChild!.textContent).toBe("Strategy rules"); // no "values from completed bars only" note
   expect([...rules.querySelectorAll("[data-lab-card] .lab-rule-section-h h3")].slice(0, 3).map((h) => h.textContent)).toEqual(["Entry rules", "Exit rules", "Filters · optional"]); // each rule section has a descriptive semantic heading

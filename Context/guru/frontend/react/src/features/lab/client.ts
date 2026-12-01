@@ -3,7 +3,7 @@ import { parseFormulaInfo } from "./formula";
 import type {
   Catalogue, DateSet, DateWindow, EngineStatus, FormulaInfo, IndicatorDraft, SavedIndicator, ForeignDisclosure, IndividualOptimizeResult, Provisional, FidelityResult, InstrumentsResponse, LabErrorFields, LabStrategy, OptimizeResult,
   PublishedStrategy, PortfolioSpec, PortfolioRunResult, PortfolioOptimizeResult, LabRunResult, LabOptimizeResult, RunResult, SavedMarket, SeriesResponse, Spec, StrategyDraft, StrategyStatus, TemplateResponse,
-  TemplatesResponse, TickerRow, WalkforwardOptions, WalkforwardResult,
+  TemplatesResponse, TickerRow, WalkforwardOptions, WalkforwardResult, Operand, RuleNode,
 } from "./types";
 
 export class LabError extends ApiError implements LabErrorFields {
@@ -109,6 +109,14 @@ export const scan = (m: SavedMarket, spec: Spec, q: ScanQuery) =>
 /** `tf`: AmiBroker Periodicity — W/M/… explore one row per period (dated its last session); D or none is daily. */
 export const explore = (m: SavedMarket, spec: Spec, q: Omit<ScanQuery, "apply"> & { tf?: string }) =>
   engine<ExploreResult>(m, "lab/scan", { spec: JSON.stringify(spec), mode: "explore", ticker: q.ticker, from: q.from, to: q.to, tf: q.tf && q.tf !== "D" ? q.tf : undefined });
+/** Screener (/lab/scan, mode=screen): each watchlist stock's bar on the screen date (`to`, blank = latest quote), its column
+ *  values, kept when every filter holds there. Rows are [symbol, ...one value per column]. The filters travel as a spec's entry
+ *  rules (its exit is not read), so the gateway bounds them as it bounds a run's rules. */
+export interface ScreenResult extends Provisional { label: string; kind: "lab_screen"; universe: string; date: string; membership: { kind: string; note: string }; notes: string[];
+  columns: string[]; symbols: number; rows: [string, ...(number | null)[]][]; missing: string[]; refused: { ticker: string; reason: string }[]; foreign?: ForeignDisclosure[] }
+export const screen = (m: SavedMarket, q: { universe: string; columns: Operand[]; filters: RuleNode[]; to?: string }) =>
+  engine<ScreenResult>(m, "lab/scan", { mode: "screen", universe: q.universe, columns: JSON.stringify(q.columns), to: q.to,
+    spec: JSON.stringify({ v: 1, entry: { all: q.filters }, exit: { any: [{ lhs: { s: "bars_held" }, op: ">=", rhs: { value: 1 } }] } }) });
 export const tickers = (m: "in" | "us") => cached(`tickers:${m}`, () => engine<TickerRow[]>(m, "tickers"));
 export const labInstruments = () => cached("gl:instruments", () => engine<InstrumentsResponse>("gl", "lab/instruments"));
 export const templates = (m: SavedMarket) => cached(`templates:${engineBase(m)}`, () => engine<TemplatesResponse>(m, "lab/templates"));

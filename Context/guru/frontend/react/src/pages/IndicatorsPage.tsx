@@ -38,6 +38,7 @@ import { ChartMatch, pickName, ruleIndicators, type ChartPick } from "../feature
 import { BacktestBarsContext } from "../features/lab/OperandEditor";
 import { ReportPanel } from "../features/lab/Report";
 import { ExplorePanel } from "../features/lab/Explore";
+import { ScreenerPanel, chartTickerOf } from "../features/lab/Screener";
 import { OptimizePanel } from "../features/lab/OptimizePanel";
 import { CustomizePanel } from "../features/lab/CustomizePanel";
 import { SavedStrategies } from "../features/lab/SavedStrategies";
@@ -58,7 +59,7 @@ export function IndicatorsPage() {
 /** Everything loaded for one market, tagged so a late answer for another market is never used. */
 type MarketData = { market: Market; cat: Catalogue; rows?: TickerRow[]; gl?: InstrumentsResponse } | { market: Market; error: unknown };
 
-const LAB_TABS = [{ id: "chart", label: "Chart" }, { id: "strategy", label: "Strategy & backtest" }, { id: "explore", label: "Explore" }, { id: "optimization", label: "Optimization" }, { id: "customize", label: "Customize" }, { id: "saved", label: "Saved strategies" }] as const;
+const LAB_TABS = [{ id: "chart", label: "Chart" }, { id: "strategy", label: "Strategy & backtest" }, { id: "explore", label: "Explore" }, { id: "screener", label: "Screener" }, { id: "optimization", label: "Optimization" }, { id: "customize", label: "Customize" }, { id: "saved", label: "Saved strategies" }] as const;
 type LabTab = typeof LAB_TABS[number]["id"];
 
 /** The Strategy & backtest tab as three plain-language steps, each a tab (the chart has its own tab). */
@@ -476,6 +477,12 @@ function IndicatorsLab() {
           onScan={(apply) => { assertRunnable(runSpec); return lab.scan(market, runSpec, { ticker, apply, from: settings.from || undefined, to: settings.to || undefined }); }}
           onExplore={() => { assertRunnable(runSpec); return lab.explore(market, runSpec, { ticker, tf: state.tf, from: settings.from || undefined, to: settings.to || undefined }); }} /></Part>
           : <p className="box empty">Pick one instrument above to explore its indicator values date by date.</p>)}
+        </div>
+        <div role="tabpanel" id="lab-panel-screener" aria-labelledby="lab-tab-screener" hidden={tab !== "screener"} className="lab-tab-panel">
+        {/* Screener: every stock of a watchlist on one date, filtered by rule conditions (a symbol opens on the chart) */}
+        {tab === "screener" && (cat ? <Part key={`screener|${market}`}><ScreenerPanel catalogue={chartCat ?? cat} market={savedMarketValue} chartTicker={(sym) => chartTickerOf(options ?? [], sym)}
+          onOpen={(t) => { opened.current = null; setSwapNote(""); dispatch({ type: "ticker", ticker: t }); setTab("chart"); }} /></Part>
+          : <p className="box empty">Loading the market…</p>)}
         </div>
         <div role="tabpanel" id="lab-panel-optimization" aria-labelledby="lab-tab-optimization" hidden={tab !== "optimization"} className="lab-tab-panel">
         <div className="lab-step-nav lab-opt-back"><button type="button" className="dbtn" data-lab-back-strategy onClick={() => { setTab("strategy"); setStep("idea"); }}>‹ Back to your strategy</button></div>

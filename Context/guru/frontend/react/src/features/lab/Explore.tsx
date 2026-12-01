@@ -18,8 +18,8 @@ import "./explore.css";
 /** AmiBroker Analysis window: Scan (signal list) and Explore (per-bar columns) over the strategy's rules. */
 export const ANALYSIS_NOTE = "Raw rule signals on the selected timeframe's bars (one row per day, week or month), not filled trades: no position state, edge-only entry, delay, order or stop applies, and a bars-held exit never fires. Range is the Strategy From–To dates (blank = all quotes).";
 const PAGE = 100;
-type Cell = string | number | null;
-type Fmt = (v: Cell) => string;
+export type Cell = string | number | null;
+export type Fmt = (v: Cell) => string;
 /** Entry / Exit: a long strategy's buy and sell, a short one's short and cover (one side per bar, so they never clash). */
 const SIGNALS = [["entry", "Entry", ["buy", "short"]], ["exit", "Exit", ["sell", "cover"]]] as const;
 const TRADE_WORDS: Record<string, string> = { Buy: "Entry", Sell: "Exit", Short: "Entry (short)", Cover: "Exit (short)" };
@@ -32,18 +32,22 @@ export const csvOf = (header: string[], rows: Cell[][]) =>
 
 /** The Analysis result list: click a header to sort (again to reverse), 100 rows a page, Copy CSV takes every row in the shown order. */
 /** `file`: the Download Excel name. Numbers stay numbers in the workbook; dates are DD-MM-YYYY as on screen. */
-function ResultTable({ name, header, rows, fmt, file, sheets = [] }: { name: string; header: string[]; rows: Cell[][]; fmt: Fmt[]; file: string; sheets?: { name: string; rows: Cell[][] }[] }) {
+/** `sheet`: the workbook's first sheet name. `symbolLink`: what clicking a first-column symbol does (the Screener opens it on
+ *  the chart), undefined for a symbol that stays plain text. */
+/** `tone`: a cell's direction (up / down) for colour, e.g. a change or a rating; `count`: false drops the "N rows" caption when the
+ *  caller already states it. */
+export function ResultTable({ name, header, rows, fmt, file, sheets = [], sheet = "Explore", symbolLink, tone, count = true }: { name: string; header: string[]; rows: Cell[][]; fmt: Fmt[]; file: string; sheets?: { name: string; rows: Cell[][] }[]; sheet?: string; symbolLink?(symbol: string): (() => void) | undefined; tone?(v: Cell, col: number): "up" | "down" | undefined; count?: boolean }) {
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
   useEffect(() => { setPage(0); setSort(null); }, [rows]);
   const order = useMemo(() => { const k = rows.map((_, i) => i); return sort ? k.sort((a, b) => cmp(rows[a][sort.col], rows[b][sort.col]) * sort.dir) : k; }, [rows, sort]);
   const pages = Math.max(1, Math.ceil(order.length / PAGE)), at = Math.min(page, pages - 1);
   // every row in the shown order, as the table sorts it
-  const download = () => saveBytes(xlsx([{ name: "Explore", rows: [header, ...order.map((i) => rows[i].map((v, c) => (fmt[c] === date && typeof v === "string" ? dayFirst(v) : v)))] }, ...sheets]), file, XLSX_TYPE);
+  const download = () => saveBytes(xlsx([{ name: sheet, rows: [header, ...order.map((i) => rows[i].map((v, c) => (fmt[c] === date && typeof v === "string" ? dayFirst(v) : v)))] }, ...sheets]), file, XLSX_TYPE);
   if (!rows.length) return <p className="empty">No rows.</p>;
   return <>
     <div className="lab-row">
-      <span className="cap">{int(rows.length)} rows</span>
+      {count && <span className="cap">{int(rows.length)} rows</span>}
       <button type="button" className="dbtn sm" data-lab-explore-download onClick={download}>Download Excel</button>
     </div>
     <div className="tlog lab-explore-table">
@@ -51,7 +55,9 @@ function ResultTable({ name, header, rows, fmt, file, sheets = [] }: { name: str
         <thead><tr>{header.map((h, c) => <th key={c} className={fmt[c] === text || fmt[c] === date ? undefined : "n"} aria-sort={sort?.col === c ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
           <button type="button" onClick={() => { setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 })); setPage(0); }}>{h}{sort?.col === c ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</button>
         </th>)}</tr></thead>
-        <tbody>{order.slice(at * PAGE, (at + 1) * PAGE).map((i) => <tr key={i}>{rows[i].map((v, c) => <td key={c} className={fmt[c] === text || fmt[c] === date ? undefined : "n"}>{fmt[c](v)}</td>)}</tr>)}</tbody>
+        <tbody>{order.slice(at * PAGE, (at + 1) * PAGE).map((i) => <tr key={i}>{rows[i].map((v, c) => <td key={c} className={[fmt[c] === text || fmt[c] === date ? "" : "n", tone?.(v, c) ?? ""].join(" ").trim() || undefined}>
+          {(() => { const go = c === 0 && typeof v === "string" ? symbolLink?.(v) : undefined;
+            return go ? <button type="button" className="lab-screen-sym" title={`Open ${v} on the chart`} onClick={go}>{v}</button> : fmt[c](v); })()}</td>)}</tr>)}</tbody>
       </table>
     </div>
     {pages > 1 && <div className="lab-row lab-pager" data-lab-pager>
@@ -61,7 +67,7 @@ function ResultTable({ name, header, rows, fmt, file, sheets = [] }: { name: str
     </div>}
   </>;
 }
-const text: Fmt = (v) => v === null ? DASH : String(v);
+export const text: Fmt = (v) => v === null ? DASH : String(v);
 const price: Fmt = (v) => num(v, 2);
 const value: Fmt = (v) => num(v, 2);
 /** Dates show DD-MM-YYYY; the cell keeps the ISO date, so sorting stays in time order. */
