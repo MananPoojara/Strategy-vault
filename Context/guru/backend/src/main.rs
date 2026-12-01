@@ -18,6 +18,7 @@ mod gate;
 mod accounting;
 mod baskets;
 mod basket_portfolio;
+mod basket_jobs; // Q511 (A)(2): background basket runs with progress
 mod instrument_policy;
 mod trade_validation;
 mod unit_exposure_report;
@@ -1747,7 +1748,7 @@ fn compute_endpoint(st:&State,endpoint:&str,q:&BTreeMap<String,String>,stop:&Ato
     match result {
         Ok(body)=>{
             // The basket time budget depends on the moment and on host load, not on the request.
-            let cacheable=!(endpoint=="basket-run"&&body.contains("checked 90-second resource budget"));
+            let cacheable=!(endpoint=="basket-run"&&body.contains("-second resource budget; no partial result"));
             jobs::Outcome{status:"200 OK",ctype:JSON_TYPE,body:body.into_bytes(),cacheable}
         }
         Err(note)=>jobs::Outcome{status:if note.starts_with("busy:")&&endpoint=="basket-run"{"429 Too Many Requests"}else{"400 Bad Request"},ctype:TEXT_TYPE,body:note.into_bytes(),cacheable:false},
@@ -1799,10 +1800,13 @@ fn job_table()->&'static jobs::Table{
         jobs::Table::start(2,2)
     })
 }
-fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
+fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,mut q:BTreeMap<String,String>){
     // PERF follow-up 6: `stale_ok=1` is a transport flag (the page accepts a labelled previous-night answer while the data is being recomputed); it never reaches the calculation or the keys
-    let mut q=q;let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
-    if endpoint=="summary" || endpoint=="readiness" { // PERF follow-up 5 (user 1 Dec 2026): readiness bodies are 2-3 MB and take 0.4-25 s cold; the capture set holds them too
+    let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
+    // `job` (basket-run only) selects the background mode; `_job` is internal and a caller cannot set it
+    let job_mode=if endpoint=="basket-run"{q.remove("job")}else{None};
+    q.remove("_job");
+    if matches!(endpoint,"summary"|"readiness"|"basket-run") { // a captured default run (summary, readiness, basket run) is stored with the same key scheme and stamps (PERF 1/5, Q511)
         if let Some(body)=summary_store::lookup(path,&q) {
             let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
             let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
@@ -1817,6 +1821,30 @@ fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&st
         }
     }
     let key=format!("{path}\0{q:?}\0{:x}",data_fingerprint(&st,&q));
+    if let Some(mode)=job_mode {
+        let reply=if mode=="start" {
+            let (st2,guru2,q2)=(st.clone(),guru.to_string(),q.clone());
+            basket_jobs::start(key,move|stop|{let mut owned=owned_query(&q2,&guru2);owned.insert("_job".into(),"1".into());compute_endpoint(&st2,"basket-run",&owned,stop)})
+        } else {basket_jobs::poll(&mode)};
+        let no_store="Cache-Control: no-store\r\n";
+        match reply {
+            basket_jobs::Reply::Running(json)=>{
+                let head=format!("HTTP/1.1 202 Accepted\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",json.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(json.as_bytes());
+            }
+            basket_jobs::Reply::Finished(out)=>{
+                let head=format!("HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",out.status,out.ctype,out.body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&out.body);
+            }
+            basket_jobs::Reply::Unknown=>respond(&mut stream,"404 Not Found",TEXT_TYPE,b"unknown or expired basket job; start the run again"),
+            basket_jobs::Reply::Busy=>{
+                let note=b"busy: The basket queue is full; retry shortly.";
+                let head=format!("HTTP/1.1 429 Too Many Requests\r\nContent-Type: {TEXT_TYPE}\r\nContent-Length: {}\r\nRetry-After: 5\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",note.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(note);
+            }
+        }
+        return;
+    }
     let lane=if matches!(endpoint,"run"|"readiness"){jobs::Lane::Light}else{jobs::Lane::Heavy};
     let (guru,endpoint)=(guru.to_string(),endpoint.to_string());
     let compute:jobs::Compute=Box::new(move|stop|compute_endpoint(&st,&endpoint,&owned_query(&q,&guru),stop));

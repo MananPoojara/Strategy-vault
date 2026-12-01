@@ -152,7 +152,8 @@ pub fn parse_json(text: &[u8]) -> Option<J> { let mut p = P { s: text, i: 0 }; l
 /// A parameter that does not change the calculation: an empty value (the page sends `from=&to=` for "the whole history") or a zero cost / slippage /
 /// rollover (the defaults). Dropped from BOTH the request key and the stored keys, so the page's default request equals the captured default one
 /// (K4 REV-1201-K1-perf1 s.2 and K1 perf7 replay: same bytes with and without these parameters).
-fn is_default(k: &str, v: &str) -> bool { v.is_empty() || (matches!(k, "cost" | "slippage" | "rollover") && v == "0") }
+// only the empty from/to the page sends count as "not given"; an empty cost/slippage/rollover or p.* value is a malformed request and stays a different (live) query (K2 REV-1201-K1-perf7 finding 7)
+fn is_default(k: &str, v: &str) -> bool { (v.is_empty() && matches!(k, "from" | "to")) || (matches!(k, "cost" | "slippage" | "rollover") && v == "0") }
 pub fn key(path: &str, q: &BTreeMap<String, String>) -> String {
     format!("{path}?{}", q.iter().filter(|(k, v)| !is_default(k, v)).map(|(k, v)| format!("{k}={v}")).collect::<Vec<_>>().join("&"))
 }
@@ -243,6 +244,7 @@ mod tests {
         assert_eq!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("cost", "0"), ("slippage", "0"), ("rollover", "0")])), stored);
         assert_ne!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("cost", "0.1")])), stored, "a real cost is a different query");
         assert_ne!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("from", "2010-01-01")])), stored);
+        assert_ne!(key("/api/guru/connors/summary", &q(&[("ticker", "NIFTY 50"), ("cost", "")])), stored, "an empty cost is malformed, not the default");
         let dated = canon_key("/api/guru/connors/summary?cost=0&from=2010-01-01&rollover=0&slippage=0&ticker=NIFTY 50&to=2020-09-11");
         assert_eq!(dated, "/api/guru/connors/summary?from=2010-01-01&ticker=NIFTY 50&to=2020-09-11");
     }
