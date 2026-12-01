@@ -38,8 +38,8 @@ pub enum Reply {
 }
 
 fn status_json(id: &str, job: &Job) -> String {
-    let phase = ["queued behind another basket run", "checking basket members", "calculating each member's rules", "building the portfolio"]
-        [job.progress.phase.load(Ordering::Relaxed).min(3)];
+    let phase = ["queued behind another basket run", "checking basket members", "calculating each member's rules", "building the portfolio", "calculating every strategy", "queued behind another summary"]
+        [job.progress.phase.load(Ordering::Relaxed).min(5)];
     format!(
         "{{\"state\":\"running\",\"job\":\"{id}\",\"phase\":\"{phase}\",\"done\":{},\"total\":{},\"elapsed_s\":{}}}",
         job.progress.done.load(Ordering::Relaxed),
@@ -102,6 +102,27 @@ pub fn start(key: String, run: impl FnOnce(&AtomicBool) -> Outcome + Send + 'sta
         return Reply::Busy;
     }
     Reply::Running(status_json(&id, &reg.jobs[&id]))
+}
+
+/// Q519 item 2: at most two summary jobs compute at once (the engine's two heavy workers); the others wait here and report phase 5 (queued).
+/// The guard releases the slot when the job ends or panics.
+pub struct SummarySlot;
+static SLOTS: (Mutex<usize>, std::sync::Condvar) = (Mutex::new(0), std::sync::Condvar::new());
+const MAX_SUMMARY_JOBS: usize = 2;
+pub fn summary_slot() -> SummarySlot {
+    let progress = PROGRESS.with(|p| p.borrow().clone());
+    if let Some(p) = &progress { p.phase.store(5, Ordering::Relaxed); }
+    let mut n = SLOTS.0.lock().unwrap_or_else(|e| e.into_inner());
+    while *n >= MAX_SUMMARY_JOBS { n = SLOTS.1.wait(n).unwrap_or_else(|e| e.into_inner()); }
+    *n += 1;
+    SummarySlot
+}
+impl Drop for SummarySlot {
+    fn drop(&mut self) {
+        let mut n = SLOTS.0.lock().unwrap_or_else(|e| e.into_inner());
+        *n = n.saturating_sub(1);
+        SLOTS.1.notify_one();
+    }
 }
 
 pub fn poll(id: &str) -> Reply {

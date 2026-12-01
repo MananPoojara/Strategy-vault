@@ -1179,7 +1179,23 @@ async function pristineOwnerRows(group,url,definitions,kind){
 }
 
 const ENGINE=engineCalls(2),PAINT=createPaint();
-const engineOwnerRows=(group,options)=>ENGINE.run(group,signal=>loadOwnerRows({...options,fetcher:fetch,signal})).catch(error=>{if(error.name==='AbortError')return {rows:[],retryableFailure:true,aborted:true};throw error;});
+// Q519 item 2: a summary is a background job on the engine (start, then poll progress), so no request is held open past the gateway's 120 s; a stored default or a
+// finished identical job answers the start call at once (HTTP 200), everything else returns 202 with done/total and elapsed seconds. The final body is exactly the synchronous body.
+async function summaryJobFetch(url,init){
+  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}&_t=${Date.now()}`,init);
+  let response=await call('start');
+  for(let polls=0;response.status===202||response.status===404;polls++){
+    if(response.status===404){if(polls>3)return response;response=await call('start');continue;}
+    const state=await response.json();
+    const note=document.querySelector('.bload p');
+    if(note)note.textContent=`Calculating: ${state.phase}${state.total?` ${state.done} of ${state.total}`:''} · ${state.elapsed_s} s elapsed. A custom calculation can take a few minutes; nothing is cut short.`;
+    await new Promise(resolve=>{const t=setTimeout(resolve,2000);signal&&signal.addEventListener('abort',()=>{clearTimeout(t);resolve(undefined);},{once:true});});
+    if(signal&&signal.aborted)return response;
+    response=await call(state.job);
+  }
+  return response;
+}
+const engineOwnerRows=(group,options)=>ENGINE.run(group,signal=>loadOwnerRows({...options,fetcher:options.kind==='summary'?summaryJobFetch:fetch,signal})).catch(error=>{if(error.name==='AbortError')return {rows:[],retryableFailure:true,aborted:true};throw error;});
 async function getReadiness(tk, from = '', to = '', id = '', parameters = {}, api = API) {
  const owners=id?[ownerOf(id)]:guruIds(),variants=[...ALLCAT],generation=busy;
  if(!owners.length)return {};
