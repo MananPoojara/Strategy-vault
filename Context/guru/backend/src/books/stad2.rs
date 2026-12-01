@@ -1312,7 +1312,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (o_, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
     // Q474 (K3): on a Norgate futures context the four Vol 8-9 cards below use one point = the contract's minimum move (the engine's own rule for the dollar-stop STAD cards above); other contexts keep the 0.01 input
-    let pt = if fut_pv.is_some() || (matches!(id, "stad8_ryanshope" | "stad8_stampede" | "stad9_dyf" | "stad9_obvrev") && crate::futures::ctx_market(x).is_some()) { x.market_tick() } else { g("point") };
+    let pt = if fut_pv.is_some() || (matches!(id, "stad8_ryanshope" | "stad8_stampede" | "stad9_dyf" | "stad9_obvrev" | "stad9_redrover") && crate::futures::ctx_market(x).is_some()) { x.market_tick() } else { g("point") };
     let tr = true_range(x);
     let rg = rng(x);
     let nxo = |i: usize| if i + 1 < n { o_[i + 1] } else { c[i] };
@@ -1922,7 +1922,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "stad9_redrover" => {
             let long_only = g("side") >= 0.5;
-            run_ts(x, from, to, u("atrlen"), cfg(), |i, st, _now, nx| {
+            run_ts(x, from, to, u("atrlen"), Cfg { ep6: ep6 && crate::futures::ctx_market(x).is_some(), ..cfg() }, |i, st, _now, nx| { // Q474 (K3): the resolver only on a futures context, so the existing SPY/SPX/NIFTY results of this card stay as they were
                 let wap = (h[i] + l[i] + 2.0 * c[i]) / 4.0;
                 if st.pos != 1 { nx.push(o(A::Buy, P::Stop(2.0 * wap - l[i] + pt), "Red Rover Buy")); }
                 // long only (TradeStation "long entries only"): the Sell order still closes the long
