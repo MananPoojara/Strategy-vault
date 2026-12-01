@@ -222,7 +222,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Day 2: if the market gaps lower (open below the day-one low), buy stop near the previous day's close (not its low)",
               "X|Initial protective stop at the day-one low (sells: day-one high)",
               "X|If the position closes in the top 10 to 15 percent of its daily range carry it into the next morning (exit next open), otherwise lock in profits near the close"],
-            "2-SD box (Ch 27) prints sqrt(265) but its arithmetic uses 256; sd_days param. HV100 = book Appendix HV of the day before the move. Entry-bar stop: the gap-down low came before the fill, so the stop only counts if the bar closes beyond it. No statistics in the book. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. A minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it [convention]. Carried positions (close in the top/bottom of the range) exit at the next day's open. Minute-path publication (R4 #175, lane I1, 23 Nov 2026): published on NIFTYBANK only, where 1 trade in 47 (2.13%, one deciding minute) turns on which of the entry stop and the protective stop came first; that is a THIN SAMPLE, so the 2.13% is weakly measured. SPY (6 of 80, 7.50%), SPX (3 of 34, 8.82%) and NIFTY 50 (6 of 50, 12.00%) stay withheld above the 5% limit.", None),
+            "2-SD box (Ch 27) prints sqrt(265) but its arithmetic uses 256; sd_days param. HV100 = book Appendix HV of the day before the move. Entry-bar stop: the gap-down low came before the fill, so the stop only counts if the bar closes beyond it. No statistics in the book. Intraday wave 1: run on real 1-minute bars by default (p.path=1): the entry fills on the first minute that reaches it, at the level or at that minute's open when it opened through it; out on the official daily close. Instruments: SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK, the only ones with cleaned minute data (declared application); days without minute data make no trade. p.path=0 = the old daily-bar reading [Not from the book]. A minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop: then only if it closed beyond it [convention]. Carried positions (close in the top/bottom of the range) exit at the next day's open. Card-specific unstated choices (R4 #408): (1) 1 SD uses sqrt(256) although the box prints 265; (2) the carry threshold top 10 to 15 percent of the daily range is not specified; (3) near the previous close (the entry level) is not specified; (4) a minute that fills and also reaches the protective stop counts as filled then stopped, unless it opened beyond the stop (then only if it closed beyond it); (5) days without minute data make no trade; Honest total: 5 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): minute-path fills at the level or the minute open, the data window, no costs. Minute-path publication (R4 #175, lane I1, 23 Nov 2026): published on NIFTYBANK only, where 1 trade in 47 (2.13%, one deciding minute) turns on which of the entry stop and the protective stop came first; that is a THIN SAMPLE, so the 2.13% is weakly measured. SPY (6 of 80, 7.50%), SPX (3 of 34, 8.82%) and NIFTY 50 (6 of 50, 12.00%) stay withheld above the 5% limit.", None),
         d("ats_flag_within_a_flag", "Trading Runaway Moves: flag within a flag", "Ch 24 · Trading Runaway Moves", "Long",
             NotTestable("discretionary: run-up, large-range day and half-hour upthrust are not quantified; needs half-hour bars and an RS/new-high universe"),
             &["F|New 52-week high after breaking out of a 17+ day flag that did not retrace 38 percent of the run-up",
@@ -303,7 +303,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let t41 = |d| p("two_for_one", "Ch 28 Two-for-One: half off at +1x initial risk (1 = on)", d, 0.0, 1.0, 1.0);
     let exitp = || p("exit", "[Not from the book] exit: 0 = close after hold bars, 1 = 2 x ATR(5) trailing stop, 2 = first up close (shorts: first down close)", 0.0, 0.0, 2.0, 1.0);
     Some(match id {
-        "ats_cvr1" | "ats_cvr_equities" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0)],
+        "ats_cvr1" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0),
+            p("src", "Volatility index: 0 = the server's CBOE VIX (default), 1 = VXO_OHLC, the CBOE OEX volatility index the book used (Q484)", 0.0, 0.0, 1.0, 1.0)],
+        "ats_cvr_equities" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0)],
         "ats_cvr2" => vec![p("rsi_n", "VIX RSI period", 5.0, 2.0, 14.0, 1.0), p("ob", "VIX RSI overbought (buy) at or above", 70.0, 55.0, 90.0, 5.0),
             p("os", "VIX RSI oversold (sell) at or below", 30.0, 10.0, 45.0, 5.0), hold(8.0), side(), rev(), ext(1.0)],
         "ats_cvr3" => vec![p("ma", "VIX SMA length", 10.0, 5.0, 20.0, 1.0), p("pct", "VIX close % beyond its SMA", 10.0, 3.0, 20.0, 1.0),
@@ -661,7 +663,7 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
         }
         match ord.kind {
             Kind::Close => {
-                let stop = if r.stop_pct > 0.0 { c[i] * (1.0 - ord.dir * r.stop_pct / 100.0) } else { ord.stop };
+                let stop = if r.stop_pct > 0.0 { let off = crate::fut1::offset(i); (c[i] - off) * (1.0 - ord.dir * r.stop_pct / 100.0) + off } else { ord.stop }; // R4 #423: percent of the entry contract's raw close on a flagged Norgate futures run (offset 0 elsewhere)
                 pos = Some(Pos::new(ord.dir, i, c[i], stop, true, "close"));
                 pend = None;
             }
@@ -720,6 +722,18 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
     let col = |f: fn(&Row) -> f64| -> Vec<f64> { keep.iter().map(|&k| f(&rows[k])).collect() };
     let prev = |v: &[f64]| -> Vec<f64> { (0..v.len()).map(|k| if k > 0 { v[k - 1] } else { f64::NAN }).collect() };
     let (vo, vh, vl, vc) = (col(|r| r.open), col(|r| r.high), col(|r| r.low), col(|r| r.close));
+    // Q484/Q481 option p.src = 1 (ats_cvr1 only; default 0 = the server's CBOE VIX, unchanged): the book's own index, the CBOE OEX
+    // volatility index (VXO_OHLC); its bars are the days with a full OHLC row, the N-day high/low run over those bars.
+    let (vo, vh, vl, vc, at) = if g("src") == 1.0 || (k == 1 && crate::futures::ctx_market(x).is_some()) { // R4 #441: VXO is the source on futures contexts (&SP)
+        let n = x.c.len();
+        let colx = |k: &str| x.series(&format!("VXO_OHLC.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
+        let (xo, xh, xl, xc) = (colx("Open"), colx("High"), colx("Low"), colx("Close"));
+        let days: Vec<usize> = (0..n).filter(|&i| [xo[i], xh[i], xl[i], xc[i]].iter().all(|v| v.is_finite())).collect();
+        let mut a2: Vec<Option<usize>> = vec![None; n];
+        for (k, &i) in days.iter().enumerate() { a2[i] = Some(k); }
+        let pick = |v: &[f64]| -> Vec<f64> { days.iter().map(|&i| v[i]).collect() };
+        (pick(&xo), pick(&xh), pick(&xl), pick(&xc), a2)
+    } else { (vo, vh, vl, vc, at) };
     let (o, h, l, c) = (align(&at, &vo), align(&at, &vh), align(&at, &vl), align(&at, &vc));
     let side = g("side");
     let ok = move |d: f64| side == 0.0 || side == d;
@@ -800,7 +814,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let ep6 = crate::intraday_ep6::on(id, p); // EP6 (#243, lane K63)
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
-    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def);
+    let g = |k: &str| { if k == "src" && !schema.iter().any(|d| d.key == "src") { return 0.0; } // Q484: only ats_cvr1 carries the VXO option
+        p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def) };
     let u = |k: &str| g(k).round().max(1.0) as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
