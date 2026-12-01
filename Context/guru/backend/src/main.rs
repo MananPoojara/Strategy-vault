@@ -10,6 +10,7 @@ mod release; // lane M3 (R4 #346): extra_data series keyed by their ReleaseDate
 mod futures; // lane F1 (R4 #293): Norgate continuous futures
 mod spread; // lane P1: two-leg spread positions
 mod jobs;
+mod summary_store; // PERF item 1 (1 Dec 2026): precomputed default summaries served from the release's capture files
 mod connors;
 mod family_split; // R4 #386 / Q390: family grouping split for families of distinct printed systems
 mod readiness;
@@ -1765,6 +1766,13 @@ fn job_table()->&'static jobs::Table{
     })
 }
 fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
+    if endpoint=="summary" {
+        if let Some(body)=summary_store::lookup(path,&q) {
+            let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+            let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+            return;
+        }
+    }
     let key=format!("{path}\0{q:?}\0{:x}",data_fingerprint(&st,&q));
     let lane=if matches!(endpoint,"run"|"readiness"){jobs::Lane::Light}else{jobs::Lane::Heavy};
     let (guru,endpoint)=(guru.to_string(),endpoint.to_string());
@@ -2259,6 +2267,7 @@ fn main() {
     let csv = args.get(1).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../idx_data.csv").into());
     let port = args.get(2).cloned().unwrap_or_else(|| "8090".into());
     let vix_dir = args.get(3).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../india_vix").into());
+    let startup_stamp = summary_store::data_stamp(&csv, &vix_dir); // PERF item 1: identity of the data about to be loaded (taken before it is read)
     let t0 = std::time::Instant::now();
     let vix = load_vix_dir(&vix_dir);
     match (vix.first(), vix.last()) {
@@ -2355,6 +2364,9 @@ fn main() {
         })
         .collect();
     let st = Arc::new(State { ctxs,baskets,vix,market_extra:extra });
+    if let Ok(root)=std::env::var("VAULT_CAPTURE_DIR") {
+        println!("{}",summary_store::init(&root,if data.contains_key("SPX"){"us"}else{"in"},startup_stamp.clone()));
+    }
     let _=DATA_FILES.set(collect_data_files(Some(&csv),&[Some(&vix_dir),Some(&extra_dir),intraday_dir.as_deref(),options_dir.as_deref()],std::env::var("VAULT_BASKET_DATA_DIR").ok().map(|d|std::path::Path::new(&d).join("index.csv"))));
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).expect("bind");
     println!("Guru API on http://localhost:{port}/api/gurus  ({} tickers from {csv})", data.len());
