@@ -45,3 +45,22 @@ it('publishes incomplete source inventory with a compact escaped member report a
  expect(details.textContent).toContain('2009-05-19');
 });
 
+
+it('runs a basket as a background job: shows engine progress in the loader, then returns the finished result unchanged',async()=>{
+ vi.useFakeTimers();
+ const loader=document.createElement('div');loader.className='bload';loader.innerHTML='<p>Loading…</p>';document.body.appendChild(loader);
+ const result={status:'ready',stats:{trades:1},dates:['2020-01-01','2020-01-02'],equity:[1,1.1],portfolio:{},notices:[],coverage:[]};
+ const calls:string[]=[];
+ const fetchMock=vi.fn(async(url:string)=>{calls.push(url);
+  if(url.includes('job=start'))return {ok:true,status:202,json:async()=>({state:'running',job:'abc',phase:'calculating each member\'s rules',done:120,total:450,elapsed_s:37})};
+  if(url.includes('job=abc')&&calls.length<4)return {ok:true,status:202,json:async()=>({state:'running',job:'abc',phase:'building the portfolio',done:0,total:0,elapsed_s:41})};
+  return {ok:true,status:200,json:async()=>result};});
+ const make=new Function('deps',`const {fetch,document,Date,esc,ENGINE}=deps;${source.slice(source.indexOf('async function basketJob'),source.indexOf('async function viewBasket'))};return basketJob;`);
+ const job=make({fetch:fetchMock,document,Date,esc,ENGINE:{}})('/basket-run?id=x',new AbortController().signal);
+ await vi.advanceTimersByTimeAsync(10);
+ expect(loader.textContent).toContain('120 of 450');expect(loader.textContent).toContain('37 s elapsed');
+ await vi.advanceTimersByTimeAsync(10000);
+ expect(await job).toEqual(result);
+ expect(calls[0]).toContain('job=start');expect(calls.some(c=>c.includes('job=abc'))).toBe(true);
+ vi.useRealTimers();loader.remove();
+});
