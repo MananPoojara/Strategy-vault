@@ -16,7 +16,7 @@ pub const BOOK: &str = "jb624";
 /// Rules admitted after the 2026-10-22 full reading (authors/bernstein/g1-admission/SOURCE-CONTRACT.md) and an
 /// independent chronological Python ledger check. Futures methods (and stocks for the MAC / 3HL / POP charts):
 /// actual stocks, indices and ETFs are a declared application. The Friday-Monday system uses S&P-futures points
-/// and runs on SPX only. Held: FlatBase, 30-minute breakout, seasonal key dates, stochastic 50/45/55, PMF, COT, MOM/MA.
+/// and runs on SPX only. Held: FlatBase, 30-minute breakout, triggered seasonal key dates (the setup records are in jb624kd), stochastic 50/45/55, PMF, COT, MOM/MA.
 pub const REVIEWED: &[&str] = &[
     "jb624_mac2_sar", "jb624_mac2_stop", "jb624_mac5", "jb624_mac_adma", "jb624_mac_sr", "jb624_3hl", "jb624_pop", "jb624_gap2", "jb624_fri_mon",
 ];
@@ -108,7 +108,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"The stop loss is the opposite signal ... the trade must be reversed\"; \"The initial profit target is the range of the first half-hour bar\"; break-even and trailing stops; \"Exit all positions by the end of the day\" (p.52)",
               "F|\"If a buy or sell trade is not triggered by the last hour of trading then there will be no trade for the rest of the day\" (p.55)"],
             "Duplicate of jb30d_or30 (lane K53, decision 229 (12)): the same 30-Minute Breakout method, printed again in 30 Days to Market Mastery Lesson 18 pp.151-154; it runs there on the real 1-minute bars. Not run twice."),
-        def!("jb624_seasonal", "Seasonal Key Date trades with stochastic trigger", "Method #5 · Seasonal Key Dates", "Long/Short", NeedsData("individual futures contract histories (e.g. July lean hogs, September heating oil, September soybeans, September Canadian dollar) and the HOST key-date database"),
+        def!("jb624_seasonal", "Seasonal Key Date trades with stochastic trigger", "Method #5 · Seasonal Key Dates", "Long/Short", NotTestable("how long a stochastic \"has been below 25%\" and \"gone back above it\" stays valid at the entry-date check is not defined (pdf p.66-68); the four printed setup records without the trigger run as jb624_kd_*"),
             &["F|Key Date Seasonals give \"The commodity and contract month to trade ... The stop loss in % of enter price (close only stop)\" (p.58)",
               "F|Filters: accuracy >= 75%, P/L ratio >= 4, <= 2 consecutive losses, average profit >= $400, positive growth; keep setups passing 4 of 5 (p.64-65)",
               "E|\"Use a 14 period slow stochastic %K with 5 bar smoothing ... A BUY TRIGGER occurs when SI %K has been below 25% and has gone back above it. A SELL Trigger occurs when SI %K has been above 75% and has gone back below it\" (p.66-67)",
@@ -150,7 +150,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jb624_fri_mon" => ("jb624_fri_mon", "Friday-Monday S&P system", "Genesis inputs (p.130)"),
         "jb624_flatbase" => ("jb624_flatbase", "FlatBase Breakout", "Not testable"),
         "jb624_or30" => ("jb624_or30", "30-Minute Breakout", "Duplicate of jb30d_or30"),
-        "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Needs futures contracts"),
+        "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Stochastic trigger · not testable"),
         "jb624_pmf" => ("jb624_pmf", "Power Momentum Formula", "Not testable"),
         "jb624_cot" => ("jb624_cot", "COT Commercials triggers", "Needs COT data"),
         "jb624_mom_ma" => ("jb624_mom_ma", "MOM/MA system", "Needs A$ futures"),
