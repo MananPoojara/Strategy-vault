@@ -835,8 +835,8 @@ h1, h2, h3, h4, .section-h, .box-h, .ghero h1, .ahero h1, .lhero h1, .brand, .ls
 .c3-title, .bk-made-title { font-family: "Newsreader", Georgia, serif; } /* stylized book covers keep their serif title */
 
 /* ---- Strategy report in the desk's Signals layout (user 20 Nov 2026) ---- */
-/* Normal mode = backtest only; Deep research shows the book-period presets, optimisation, parameters, export and conclusions. */
-html[data-mode="normal"] .ptog, html[data-mode="normal"] #open-optimization, html[data-mode="normal"] .control-settings,
+/* Normal mode = backtest only, with Backtest settings (costs, sizing, parameters: user 26 Nov 2026); Deep research also shows the book-period presets, optimisation, parameters, export and conclusions. */
+html[data-mode="normal"] .ptog, html[data-mode="normal"] #open-optimization,
 html[data-mode="normal"] [data-export-all-box],
 html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:none !important;}
 .st-tools {display:flex;align-items:flex-start;justify-content:flex-end;gap:12px;flex-wrap:wrap;}
@@ -886,3 +886,7 @@ html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:non
 .mode-toggle .join-item.active {background:var(--blue);border-color:var(--blue);color:var(--panel);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 18%,transparent);}
 .rules-box .box-h {justify-content:flex-start;gap:10px;cursor:default;}
 .mode-toggle .join-item.active:hover, .mode-toggle .join-item.active:focus {background:var(--blue);border-color:var(--blue);color:var(--panel);}
+
+.method-notes{margin-top:12px;font-size:12px}
+.method-notes>summary{cursor:pointer;color:var(--ink2);padding:6px 0}
+.method-notes[open]>summary{margin-bottom:6px}
