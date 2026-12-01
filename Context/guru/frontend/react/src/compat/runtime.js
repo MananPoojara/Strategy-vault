@@ -1156,6 +1156,11 @@ function summaryContext(tk,from='',to='') {
 }
 const summaryKey=(api,tk,from='',to='')=>`${api}|${tk}|${from}|${to}`+(guruIds().includes('pristine')?`|pristine:${S.research_mode||''}:${S.cost??'0'}:${S.slippage??'0'}:${S.rollover??'0'}:${S.p||''}`:'');
 const SUMMARY_ISSUES={},READINESS={},SUM={},SUM_FAILURE_GENERATION={},READINESS_FAILURE_GENERATION={};
+// PERF follow-up 6 (user 1 Dec 2026): during the nightly data update (about 21:00-22:10 IST) the engine answers from the previous night's captured set, labelled with its date; the page says so and asks again every minute until the fresh numbers are there
+const staleBanner=(asOf,key)=>{const id='stale-banner';let el=document.getElementById(id);if(!asOf){el?.remove();return;}
+ if(!el){el=document.createElement('div');el.id=id;el.setAttribute('role','status');el.style.cssText='position:sticky;top:0;z-index:50;padding:8px 16px;background:#fff4d6;color:#5b4300;border-bottom:1px solid #e0c36b;font-size:14px;text-align:center';document.body.prepend(el);}
+ el.textContent=`Showing results as of ${asOf} close \u2013 today\u2019s data is being updated; this page refreshes by itself.`;
+ setTimeout(()=>{if(document.getElementById(id)){delete SUM[key];void render();}},60000);};
 const ownedDefinitions=(variants,owner,id='')=>variants.filter(v=>(v.api||ownerOf(v.id))===owner&&(!id||v.id===id));
 const summaryIssues=(tk,from='',to='')=>SUMMARY_ISSUES[summaryKey(API,tk,from,to)]||[];
 function ownerQuery(owner,query){
@@ -1179,7 +1184,23 @@ async function pristineOwnerRows(group,url,definitions,kind){
 }
 
 const ENGINE=engineCalls(2),PAINT=createPaint();
-const engineOwnerRows=(group,options)=>ENGINE.run(group,signal=>loadOwnerRows({...options,fetcher:fetch,signal})).catch(error=>{if(error.name==='AbortError')return {rows:[],retryableFailure:true,aborted:true};throw error;});
+// Q519 item 2: a summary is a background job on the engine (start, then poll progress), so no request is held open past the gateway's 120 s; a stored default or a
+// finished identical job answers the start call at once (HTTP 200), everything else returns 202 with done/total and elapsed seconds. The final body is exactly the synchronous body.
+async function summaryJobFetch(url,init){
+  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}&_t=${Date.now()}`,init);
+  let response=await call('start');
+  for(let polls=0;response.status===202||response.status===404;polls++){
+    if(response.status===404){if(polls>3)return response;response=await call('start');continue;}
+    const state=await response.json();
+    const note=document.querySelector('.bload p');
+    if(note)note.textContent=`Calculating: ${state.phase}${state.total?` ${state.done} of ${state.total}`:''} · ${state.elapsed_s} s elapsed. A custom calculation can take a few minutes; nothing is cut short.`;
+    await new Promise(resolve=>{const t=setTimeout(resolve,2000);signal&&signal.addEventListener('abort',()=>{clearTimeout(t);resolve(undefined);},{once:true});});
+    if(signal&&signal.aborted)return response;
+    response=await call(state.job);
+  }
+  return response;
+}
+const engineOwnerRows=(group,options)=>ENGINE.run(group,signal=>loadOwnerRows({...options,fetcher:options.kind==='summary'?summaryJobFetch:fetch,signal})).catch(error=>{if(error.name==='AbortError')return {rows:[],retryableFailure:true,aborted:true};throw error;});
 async function getReadiness(tk, from = '', to = '', id = '', parameters = {}, api = API) {
  const owners=id?[ownerOf(id)]:guruIds(),variants=[...ALLCAT],generation=busy;
  if(!owners.length)return {};
@@ -1204,9 +1225,10 @@ async function getSum(tk, from = '', to = '', api = API) {
  const group='sum:'+key;
  if(retryDue(SUM_FAILURE_GENERATION[key],generation))delete SUM[key];
  return PAINT.ask(SUM,key,group,async()=>{
-  const outcomes=await Promise.all(owners.map(owner=>owner==='pristine'?pristineOwnerRows(group,api+'/guru/pristine/summary?'+ownerQuery(owner,query),ownedDefinitions(variants,owner),'summary'):engineOwnerRows(group,{owner,definitions:ownedDefinitions(variants,owner),context,url:api+'/guru/'+owner+'/summary?'+query,kind:'summary'})));
+  const outcomes=await Promise.all(owners.map(owner=>owner==='pristine'?pristineOwnerRows(group,api+'/guru/pristine/summary?'+ownerQuery(owner,query),ownedDefinitions(variants,owner),'summary'):engineOwnerRows(group,{owner,definitions:ownedDefinitions(variants,owner),context,url:api+'/guru/'+owner+'/summary?'+query+'&stale_ok=1',kind:'summary'})));
   if(outcomes.some(outcome=>outcome.aborted)){delete SUM[key];return {};}
   SUMMARY_ISSUES[key]=outcomes.flatMap(outcome=>outcome.issue?[outcome.issue]:[]);
+  staleBanner(outcomes.find(outcome=>outcome.staleAsOf)?.staleAsOf,key);
   SUM_FAILURE_GENERATION[key]=failureRecord(outcomes,generation);
   return Object.fromEntries(outcomes.flatMap(outcome=>outcome.rows).map(row=>[row.id,row]));
  });

@@ -83,8 +83,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let thres = g("thres");
             let mut s = 0.0;
             let mut f = vec![f64::NAN; bars.len()];
+            let lnc: Vec<f64> = bars.iter().map(|z| z.c.ln()).collect(); // Q519: ln of each close once (the same values the window recomputed 512 times)
             for k in 511..bars.len() {
-                let (y, y1) = epfft(&bars[k - 511..=k], thres);
+                let (y, y1) = epfft(&lnc[k - 511..=k], thres);
                 s += y - y1;
                 f[k] = s; // sumEP starts at 0 on the first full window
             }
@@ -169,29 +170,46 @@ fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Vec<f64> {
     s
 }
 
+// Q519 (PERF, byte-identical): the twiddle factors were recomputed (cos + sin) inside the innermost butterfly loop, 2 x 2,304 times per 512-point window and
+// two windows per 1-minute bar; they are the same pure function of (len, k), so they are computed once per (n, direction) and read from a table: the same values,
+// the same arithmetic, the same results (NIFTY 50 dmpub_epfft1 took 82 s of a 140 s summary).
+thread_local! { static TW: std::cell::RefCell<std::collections::HashMap<(usize, bool), std::rc::Rc<Vec<(f64, f64)>>>> = Default::default(); }
+fn twiddles(n: usize, inv: bool) -> std::rc::Rc<Vec<(f64, f64)>> {
+    TW.with(|m| m.borrow_mut().entry((n, inv)).or_insert_with(|| {
+        let mut v = Vec::with_capacity(n);
+        let mut len = 2;
+        while len <= n {
+            let ang = 2.0 * std::f64::consts::PI / len as f64 * if inv { 1.0 } else { -1.0 };
+            for k in 0..len / 2 { v.push(((ang * k as f64).cos(), (ang * k as f64).sin())); }
+            len <<= 1;
+        }
+        std::rc::Rc::new(v)
+    }).clone())
+}
 fn fft(re: &mut [f64], im: &mut [f64], inv: bool) {
     let n = re.len();
+    let tw = twiddles(n, inv);
+    let mut off = 0;
     let mut j = 0;
     for i in 1..n { let mut bit = n >> 1; while j & bit != 0 { j ^= bit; bit >>= 1; } j ^= bit; if i < j { re.swap(i, j); im.swap(i, j); } }
     let mut len = 2;
     while len <= n {
-        let ang = 2.0 * std::f64::consts::PI / len as f64 * if inv { 1.0 } else { -1.0 };
         for s in (0..n).step_by(len) {
             for k in 0..len / 2 {
-                let (wr, wi) = ((ang * k as f64).cos(), (ang * k as f64).sin());
+                let (wr, wi) = tw[off + k];
                 let (a, b) = (s + k, s + k + len / 2);
                 let (tr, ti) = (re[b] * wr - im[b] * wi, re[b] * wi + im[b] * wr);
                 re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
             }
         }
+        off += len / 2;
         len <<= 1;
     }
     if inv { for v in re.iter_mut() { *v /= n as f64; } for v in im.iter_mut() { *v /= n as f64; } }
 }
 /// End-point filtered value of the last bar and of the bar before it (512 closes).
-fn epfft(w: &[B], thres: f64) -> (f64, f64) {
-    let n = w.len();
-    let lx: Vec<f64> = w.iter().map(|z| z.c.ln()).collect();
+fn epfft(lx: &[f64], thres: f64) -> (f64, f64) {
+    let n = lx.len();
     let (a, bb) = (lx[0], (lx[n - 1] - lx[0]) / (n as f64 - 1.0));
     let mut re: Vec<f64> = (0..n).map(|i| lx[i] - (a + bb * i as f64)).collect();
     let mut im = vec![0.0; n];

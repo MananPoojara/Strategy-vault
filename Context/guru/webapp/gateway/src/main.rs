@@ -175,6 +175,8 @@ async fn proxy(app: &App, url: String, request: Request<Body>, timeout: Duration
             result.headers_mut().append(name.clone(), value.clone());
         }
     }
+    // PERF follow-up 6: a previous-night answer served while the data is recomputed carries its date; the page must be able to label it
+    if let Some(value) = headers.get("x-vault-stale") { result.headers_mut().insert(header::HeaderName::from_static("x-vault-stale"), value.clone()); }
     result.headers_mut().insert(
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),

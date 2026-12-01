@@ -38,11 +38,10 @@ India: instrument swap; index shorts hypothetical."),
         ],
         "The code has two branches; DATACOMPRESSION=2 is TradeStation's daily compression, so this daily strategy is complete as written. Fills on the signal bar's close. \
 No manual in the folder (ONIX.ELA, ONIX_ts2000i.ELA, Open_Code.rar). India: instrument swap; index shorts hypothetical."),
-        def(ONXI, "Onyx, intraday mode (ORDTIME 1600 signals, exit at the open if losing)",
-            Status::NeedsData("intraday bars: the DATACOMPRESSION=1 branch needs the day's running high/low and the bar at ORDTIME 16:00 (IDHIGH/IDLOW) and exits on the next day's first bar"), &[
+        def(ONXI, "Onyx, intraday mode (ORDTIME 1600 signals, exit at the open if losing)", Status::Live, &[
             "E|\"IF T>=ORDTIME AND T[1]<ORDTIME: MIDP=(IDHIGH+IDLOW)/2; IF OPENDAY<PREVLO AND C>OPENDAY AND C>MIDP THEN Buy(\"Buy2\") This Bar\" (mirror for Sell Short)",
             "X|\"IF D>D[1]: IF MP=1 AND OPEN<ENTRYPRICE THEN Sell(\"LX\") This Bar\" (mirror for shorts)",
-        ], "Same signal as the daily mode, taken at 16:00 on intraday bars plus a next-session losing-open exit."),
+        ], "Lane Q15 (19 Nov 2026, R4 #340/#343), declared adaptation: the DATACOMPRESSION=1 branch is printed in full (Open_Code.rar); the held 1-minute files are run as session-aligned 30-minute bars. Labelled readings (2 unstated details): (1) the bar interval is not stated: 30 minutes (it fixes the LX fill, the close of the next session's first bar); (2) ORDTIME 1600 = the first bar stamped at or after 16:00 = the US session's last bar; on the NSE minutes the same rule is read at the session's last bar (15:30). IDHIGH/IDLOW include the signal bar; PREVHI/PREVLO are the previous session's range from the same minutes; positions are held overnight; an opposite entry reverses."),
     ]
 }
 
@@ -56,6 +55,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == ONXI { return Some(vec![]); }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     (id == MAG).then(|| vec![p("xbot", "xbot (opposite side must stay below)", 0.9, 0.3, 2., 0.05),
         p("slen6", "slen (set 6, after 1997)", 8., 2., 20., 1.), p("llen6", "llen (set 6)", 21., 5., 50., 1.),
@@ -104,9 +104,33 @@ fn run_onyx(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     sim.finish(x, to)
 }
 
+/// Lane Q15: the Onyx intraday branch on 30-minute bars from the held 1-minute files. First bar of a session: a long whose entry price is
+/// above the session's open (a short below it) is closed at that bar's close ("LX"/"SX", This Bar). Last bar of the session: buy at its
+/// close when the open is under the previous session's low and the close is above the open and above (day high + day low) / 2; mirror short.
+fn run_onyx_intraday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut bk = crate::intraday_ep::Book::default();
+    let (mut ph, mut pl) = (f64::NAN, f64::NAN);
+    for i in from..=to {
+        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
+        let (first, last) = (b[0], b[b.len() - 1]);
+        if let Some((d, _, ep, _)) = bk.pos {
+            if (d > 0.0 && first.o < ep) || (d < 0.0 && first.o > ep) { bk.exit(i, first.c, "LX/SX: open beyond the entry price"); }
+        }
+        let hi = b.iter().fold(f64::MIN, |m, z| m.max(z.h));
+        let lo = b.iter().fold(f64::MAX, |m, z| m.min(z.l));
+        let mid = (hi + lo) / 2.0;
+        if ph.is_finite() {
+            if first.o < pl && last.c > first.o && last.c > mid { bk.enter(1.0, i, last.c, "close", "Buy2"); }
+            if first.o > ph && last.c < first.o && last.c < mid { bk.enter(-1.0, i, last.c, "close", "Sell2"); }
+        }
+        (ph, pl) = (hi, lo);
+    }
+    bk.finish(to, x.c[to])
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
-    match id { MAG => Some(run_mag(x, from, to, p)), ONX => Some(run_onyx(x, from, to)), _ => None }
+    match id { MAG => Some(run_mag(x, from, to, p)), ONX => Some(run_onyx(x, from, to)), ONXI => Some(run_onyx_intraday(x, from, to)), _ => None }
 }
 
 // Instrument admission: Alfaranda Magnet and Onyx 2026-10-26 (lane B) block, moved from instrument_policy.rs on 31 Oct 2026 (lane ST).
