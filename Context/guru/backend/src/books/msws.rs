@@ -202,7 +202,7 @@ fn konst(v: f64, n: usize) -> Vec<f64> { vec![v; n] }
 fn window<F: Fn(&[f64]) -> f64>(v: &[f64], n: usize, f: F) -> Vec<f64> {
     (0..v.len()).map(|i| if n == 0 || i + 1 < n { NAN } else { let w = &v[i + 1 - n..=i]; if w.iter().all(|x| fin(*x)) { f(w) } else { NAN } }).collect()
 }
-pub fn sma(v: &[f64], n: usize) -> Vec<f64> { window(v, n, |w| w.iter().sum::<f64>() / n as f64) }
+pub fn sma(v: &[f64], n: usize) -> Vec<f64> { crate::connors::sma(v, n) }
 pub fn wma(v: &[f64], n: usize) -> Vec<f64> {
     let den = (n * (n + 1) / 2) as f64;
     window(v, n, |w| w.iter().enumerate().map(|(k, x)| (k + 1) as f64 * x).sum::<f64>() / den)
