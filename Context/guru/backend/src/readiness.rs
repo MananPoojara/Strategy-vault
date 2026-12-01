@@ -99,7 +99,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     if let Some(v)=fut_vol_of(ctx,def) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("futures volume figures for {ticker}")));}
-    else if def.needs_volume {ends.push(((0..=to).rev().find(|&i|ctx.r[i].volume.is_some_and(|v|v.is_finite()&&v>0.)),format!("daily volume figures for {ticker}")));}
+    else if def.needs_volume && !crate::books::minervini::volume_gate_exempt(def.id,ctx.native_market.is_some()) {ends.push(((0..=to).rev().find(|&i|ctx.r[i].volume.is_some_and(|v|v.is_finite()&&v>0.)),format!("daily volume figures for {ticker}")));}
     // same condition as the ccl08 Liquidity Filter check in `check` (instrument and benchmark close x volume)
     if def.book==books::ccl08::BOOK && books::ccl08::reviewed_daily(def.id) && books::ccl08::params(def.id).is_some_and(|ps|ps.iter().any(|d|d.key=="lf")) && to<ctx.lf.len() {
         ends.push(((0..=to).rev().find(|&i|ctx.lf[i].is_finite()),format!("the Liquidity Filter inputs (close x volume of {ticker} and its benchmark)")));
@@ -662,7 +662,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if let Some(v)=fut_vol_of(ctx,def) { // lane IN2 (R4 #340): futures volume as the volume proxy; a day without a verified figure stays a gap (the rule then makes no entry on it)
         let first=v.iter().position(|x|x.is_finite());
         if first.map_or(true,|f|from<f) {return issue("needs_data",format!("Required futures volume begins on {}. The selected period includes earlier days with no volume figure; choose a fully covered period.",first.map_or("(none)",|f|ctx.r[f].date.as_str())));}
-    } else if def.needs_volume && ctx.r[from..=to].iter().any(|r| !r.volume.is_some_and(|v| v.is_finite() && v > 0.0)) {
+    } else if def.needs_volume && !crate::books::minervini::volume_gate_exempt(def.id,ctx.native_market.is_some()) && ctx.r[from..=to].iter().any(|r| !r.volume.is_some_and(|v| v.is_finite() && v > 0.0)) {
         return issue("needs_data", "Required volume data is missing on one or more trading days in this period. A price-only index cannot substitute for this rule's volume or stock-universe filter.");
     }
     // ---- intraday phase 1: minute-path rules need this ticker's 1-minute bars over the whole window
