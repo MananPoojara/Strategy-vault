@@ -7,7 +7,7 @@ import { ForeignFields } from "./ForeignFields";
 import { infoOf, useFormulaScope, wholeParam } from "./formula";
 import { DetailContext, POPULAR, SHORT, useSimple } from "./simple";
 import { AB_DEFAULTS } from "./catalogue";
-import { isChoice, variantChoices } from "./ParamsDialog";
+import { amibrokerChoices, isChoice, variantChoices } from "./ParamsDialog";
 import "./rules.css";
 import "./operand.css";
 
@@ -303,7 +303,7 @@ function IndicatorFields({ operand, ind, computed, groups, set, replace, brief }
   return (
     <>
       <IndicatorSearch ind={ind} computed={computed} groups={groups} onPick={replace} />
-      {ind.params.filter((p) => !isChoice(p) || !brief || (operand.p?.[p.key] ?? p.default) !== p.default).map((p) => isChoice(p) ? (
+      {ind.params.filter((p) => !isChoice(p) || !brief || (operand.p?.[p.key] ?? p.default) !== (amibrokerChoices(ind)[p.key] ?? p.default)).map((p) => isChoice(p) ? (
         <label key={p.key} className="dfield">{p.label.replace(/\s*\(.*\)\s*$/, "")}
           <select aria-label={p.label} title={p.label} value={operand.p?.[p.key] ?? p.default} onChange={(e) => set({ p: { ...operand.p, [p.key]: Number(e.target.value) } })}>
             {variantChoices(p, operand.p?.[p.key] ?? p.default).map(([v, text]) => <option key={v} value={v}>{text}</option>)}

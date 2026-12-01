@@ -51,7 +51,7 @@ it("submit readiness: unchanged row, same instrument, fresh successful run", () 
   expect(initialLabState(readLabQuery("#/indicators")).spec).toEqual(newStrategySpec());
   expect(newStrategySpec().entry.all).toEqual(starterSpec().entry.all); // no filter row
   expect(newStrategySpec().exit.dual_atr).toEqual({ initial: { period: 5, mult: 2, price: "hl2" }, favour: { period: 5, mult: 4, price: "hl2" } });
-  expect(starterSpec()).toEqual({ v: 1, entry: { all: [{ lhs: { s: "rsi", p: { length: 14 } }, op: "crosses_above", rhs: { value: 30 } }] }, exit: { any: [] }, execution: { fill: "close" } });
+  expect(starterSpec()).toEqual({ v: 1, entry: { all: [{ lhs: { s: "rsi", p: { length: 14, variant: 2 } }, op: "crosses_above", rhs: { value: 30 } }] }, exit: { any: [] }, execution: { fill: "close" } });
 });
 it("uses a portfolio save/run identity independently of the chart ticker",()=>{
  const spec={...defaultSpec(),portfolio:{universe:{basket:"nifty50"},mode:"signals" as const}};

@@ -1322,7 +1322,10 @@ fn operand(v: Option<&Json>, at: &str, held: bool, b: &mut Budget) -> Result<Ope
         if ["p", "tf", "out", "offset", "expand", "symbol", "vs", "fixup"].iter().any(|k| v.get(k).is_some()) { return Err(inv(format!("{at}: bars_held takes no p, tf, out, offset, expand, symbol, vs or fixup"))); }
         return Ok(Operand::BarsHeld);
     }
-    let (tf, offset, given, out) = timing(v, at)?;
+    let (tf, offset, mut given, out) = timing(v, at)?;
+    // a rule's RSI that names no calculation is AmiBroker's (from bar 1), the lab default since 30-11-2026; book templates
+    // name Wilder (variant 0). Indicators that use RSI inside (ratings, divergence, census) keep their own calculation.
+    if id == "rsi" { given.entry("variant".into()).or_insert(2.); }
     let expand = expand_of(v, at, tf, offset, id == "open")?;
     let text=|key:&str|v.get(key).map(|v|v.as_str().ok_or_else(||inv(format!("{at}.{key} must be a string")))).transpose();
     let foreign=foreign_ref(at,text("symbol")?,text("vs")?,text("fixup")?)?;
@@ -2175,7 +2178,7 @@ mod tests {
         let s = parse_spec(&text).unwrap();
         assert_eq!(s.optimize.iter().map(|d| current(&s, &d.target)).collect::<Vec<_>>(), vec![3., 2., 5.]);
         let t = apply(&s, &s.optimize, &[4., 3., 9.]);
-        assert_eq!(crate::lab::series::describe(t.entry[0].cmp().unwrap()), "sum(rsi(length=3), 4) < add(close, 9)");
+        assert_eq!(crate::lab::series::describe(t.entry[0].cmp().unwrap()), "sum(rsi(length=3,variant=2), 4) < add(close, 9)"); // no calculation named: AmiBroker's
     }
 
     #[test] fn state_operands_parse_and_reach_optimize() {

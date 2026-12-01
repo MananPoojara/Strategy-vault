@@ -40,6 +40,17 @@ const PLATFORMS = ["TradingView", "TradeStation", "MetaTrader", "NinjaTrader", "
 const NAMED: Record<string, string> = { "Wilder/TradingView/AmiBroker after warm-up": "Wilder (TradingView)", "AmiBroker from bar 1": "AmiBroker (from bar 1)" };
 /** The Calculation list in plain names: a choice AmiBroker uses is "AmiBroker", another is its platform ("TradeStation"); two
  *  choices that would share a name, and choices with no platform, keep the catalogue's words. */
+/** The calculation a new rule starts on: AmiBroker's for every choice setting (AB_DEFAULTS, else the option named AmiBroker
+ *  when the default isn't). RSI's default names AmiBroker too ("after warm-up"), so its AB_DEFAULTS entry decides: from bar 1. */
+export function amibrokerChoices(ind: Pick<Indicator, "id" | "params">): Record<string, number> {
+  return Object.fromEntries(ind.params.filter(isChoice).flatMap((q) => {
+    const set = AB_DEFAULTS[ind.id]?.[q.key];
+    if (set !== undefined) return [[q.key, set]];
+    const opts = variantChoices(q, q.default), own = opts.find(([v]) => v === q.default);
+    const ab = own && /AmiBroker/.test(own[1]) ? undefined : opts.find(([, text]) => /AmiBroker/.test(text));
+    return ab ? [[q.key, ab[0]]] : [];
+  }));
+}
 export function variantChoices(p: IndicatorParam, current: number): [number, string][] {
   const all = variantOptions(p);
   if (p.key !== "variant") return all;

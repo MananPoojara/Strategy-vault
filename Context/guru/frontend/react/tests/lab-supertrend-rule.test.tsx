@@ -37,9 +37,13 @@ it("a Supertrend picked in a rule starts at the AFL's 5 × 1 AmiBroker (H+L)/2, 
   await act(async () => indRow.querySelector("button")!.click());
   await act(async () => { card().querySelector('li[data-id="supertrend"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
   expect((last().entry.all[0] as { rhs: { p: unknown } }).rhs.p).toEqual({ atr_length: 5, factor: 1, mode: 1, price: 0 });
-  const labels = [...card().querySelectorAll(".lab-param-k")].map((k) => k.textContent);
-  expect(labels).toEqual(expect.arrayContaining(["Period", "Multiplier", "Calculation", "Avg Val"]));
-  expect(labels).not.toContain("ATR length");
+  const labels = () => [...card().querySelectorAll(".lab-param-k")].map((k) => k.textContent);
+  // AmiBroker's calculation is the default, so Calculation and Avg Val wait behind More
+  expect(labels()).toEqual(expect.arrayContaining(["Period", "Multiplier"]));
+  expect(labels()).not.toContain("Calculation");
+  await act(async () => card().querySelector<HTMLButtonElement>("[data-lab-param-more]")!.click());
+  expect(labels()).toEqual(expect.arrayContaining(["Period", "Multiplier", "Calculation", "Avg Val"]));
+  expect(labels()).not.toContain("ATR length");
 });
 
 it("a non-price line (direction) is read against a Threshold: picking it sets 0 and Price is not offered", async () => {

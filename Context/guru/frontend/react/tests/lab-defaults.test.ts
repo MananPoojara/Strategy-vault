@@ -74,6 +74,10 @@ it("each default exit part can be switched on or off: candle counts, days in the
 it("a first rule per indicator comes from the TradingView-style table, with the user's parameters; its own exit too", () => {
   const find = (id: string) => cat.indicators.find((i) => i.id === id)!;
   expect(firstRule(find("rsi"), { length: 14 })).toEqual({ lhs: { s: "rsi", p: { length: 14 } }, op: "crosses_above", rhs: { value: 30 } });
+  // with the engine's Calculation setting a first rule starts on AmiBroker's RSI (from bar 1); one chosen on the chart stays
+  const rsi = { ...find("rsi"), params: [...find("rsi").params, { key: "variant", label: "Variant (0 Wilder/TradingView/AmiBroker after warm-up, 1 Cutler/TradeStation RSI JP, 2 AmiBroker from bar 1)", default: 0, min: 0, max: 2, step: 1, integer: true }] };
+  expect(firstRule(rsi, { length: 14 }).lhs).toEqual({ s: "rsi", p: { variant: 2, length: 14 } });
+  expect(firstRule(rsi, { length: 14, variant: 0 }).lhs).toEqual({ s: "rsi", p: { variant: 0, length: 14 } });
   expect(ownExit(find("rsi"), { length: 14 })).toEqual({ lhs: { s: "rsi", p: { length: 14 } }, op: "crosses_below", rhs: { value: 70 } });
   expect(firstRule(find("macd"), {})).toEqual({ lhs: { s: "macd" }, op: "crosses_above", rhs: { s: "macd", out: "signal" } });
   expect(firstRule(find("ema"), { length: 50 })).toEqual({ lhs: { s: "close" }, op: "crosses_above", rhs: { s: "ema", p: { length: 50 } } });

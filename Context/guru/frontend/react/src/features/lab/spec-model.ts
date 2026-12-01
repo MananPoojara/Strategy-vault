@@ -27,7 +27,7 @@ export const defaultSpec = (): Spec => ({
   exit: { any: [{ lhs: { s: "bars_held" }, op: ">=", rhs: { value: 5 } }] },
 });
 /** The blank base: one indicator buy rule (RSI 14 crosses above 30), no sell rule, trades at the signal bar's close. */
-export const starterSpec = (): Spec => ({ v: 1, entry: { all: [{ lhs: { s: "rsi", p: { length: 14 } }, op: "crosses_above", rhs: { value: 30 } }] }, exit: { any: [] }, execution: { fill: "close" } });
+export const starterSpec = (): Spec => ({ v: 1, entry: { all: [{ lhs: { s: "rsi", p: { length: 14, variant: 2 } }, op: "crosses_above", rhs: { value: 30 } }] }, exit: { any: [] }, execution: { fill: "close" } });
 
 export const isValue = (o: unknown): o is ValueOperand =>
   typeof o === "object" && o !== null && Object.keys(o).length === 1 && typeof (o as ValueOperand).value === "number";

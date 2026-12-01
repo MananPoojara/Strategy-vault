@@ -273,5 +273,5 @@ it("review fixes: since-entry factors are not formulas; position values convert 
   const stop = t.EXIT_PRESETS.find((p) => p.id === "close_stop")!;
   expect(stop.node(true)).toEqual({ lhs: { s: "close" }, op: ">", rhs: { since_entry: "entry_price", mul: 1.05 } });
   expect(stop.label(true)).toContain("above the entry price");
-  expect(t.EXIT_PRESETS.find((p) => p.id === "rsi_trail")!.node(true)).toEqual({ lhs: { s: "rsi", p: { length: 14 } }, op: ">", rhs: { since_entry: "lowest", of: { s: "rsi", p: { length: 14 } }, add: 10 } });
+  expect(t.EXIT_PRESETS.find((p) => p.id === "rsi_trail")!.node(true)).toEqual({ lhs: { s: "rsi", p: { length: 14, variant: 2 } }, op: ">", rhs: { since_entry: "lowest", of: { s: "rsi", p: { length: 14, variant: 2 } }, add: 10 } });
 });

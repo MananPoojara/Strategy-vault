@@ -3,6 +3,7 @@ import { MAX_PANES, MAX_PRICE_OVERLAYS } from "./catalogue";
 import { canonicalJson, newStrategySpec } from "./spec-model";
 import { withSideExits } from "./execution-model";
 import { autoPivotPeriod, PERIOD_LEVELS } from "./bars";
+import { amibrokerChoices } from "./ParamsDialog";
 import type { EditorState } from "./SavedStrategies";
 import type { LabQuery } from "./url-state";
 import type { Chip } from "./Workbench";
@@ -43,7 +44,8 @@ export function labReducer(state: LabState, action: LabAction): LabState {
     case "chip-add": {
       const { indicator } = action;
       const key = `c${state.nextChip}`;
-      const params = Object.fromEntries(indicator.params.map((p) => [p.key, p.default]));
+      // a chart indicator starts on AmiBroker's calculation too (the user can change it), so it matches a new rule's
+      const params = { ...Object.fromEntries(indicator.params.map((p) => [p.key, p.default])), ...amibrokerChoices(indicator) };
       if (PERIOD_LEVELS[indicator.id] && "period" in params) params.period = autoPivotPeriod(state.tf); // TradingView: Pivots Timeframe Auto
       let chips = [...state.chips, { key, id: indicator.id, params }];
       const placements = { ...state.placements, [key]: indicator.placement };

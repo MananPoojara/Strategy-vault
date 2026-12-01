@@ -6,6 +6,7 @@ import { candleCountNode, ordinal, setExecution } from "./spec-model";
 import { entryOrderType } from "./execution-model";
 import { INDICATOR_RULES } from "./indicator-rules";
 import { BUILT_IN } from "./builtin-periods";
+import { amibrokerChoices } from "./ParamsDialog";
 import { chosenPhase } from "./date-sets";
 import type { Indicator, RuleNode, SeriesOperand, Spec } from "./types";
 
@@ -86,7 +87,8 @@ export const ownExit = (ind: Pick<Indicator, "id">, p: Record<string, number>, s
  *  usually read it: a line crossing its signal line,
  *  an oscillator past its low (high) level, the close crossing a price line (a channel's previous top or bottom), else
  *  the indicator rising (falling) for 3 bars. */
-export function firstRule(ind: Indicator, p: Record<string, number>, short = false): RuleNode {
+export function firstRule(ind: Indicator, chosen: Record<string, number>, short = false): RuleNode {
+  const p = { ...amibrokerChoices(ind), ...chosen };
   const own = short ? undefined : INDICATOR_RULES[ind.id];
   if (own) return withParams(own.entry, ind.id, p);
   const o: SeriesOperand = { s: ind.id, ...(Object.keys(p).length ? { p } : {}) };

@@ -60,7 +60,7 @@ export function operandKind(o: Operand, cat: Catalogue): OperandKind {
 }
 
 /** + Add condition: an indicator against a threshold, the usual first rule (every part can be changed in the card). */
-export const DEFAULT_COND: Cond = { lhs: { s: "rsi", p: { length: 14 } }, op: "crosses_above", rhs: { value: 30 } };
+export const DEFAULT_COND: Cond = { lhs: { s: "rsi", p: { length: 14, variant: 2 } }, op: "crosses_above", rhs: { value: 30 } };
 export const DEFAULT_STATE_COND: Cond = { lhs: { s: "close" }, op: "crosses_above", rhs: { s: "ema", p: { length: 50 } } };
 /** A new Indicator filter row: a trend state that holds over days (a crossing lasts one candle), close above its 200-day EMA. */
 export const newFilter = (): RuleNode => ({ lhs: { s: "close" }, op: ">", rhs: { s: "ema", p: { length: 200 } }, filter: true } as RuleNode);
@@ -407,7 +407,7 @@ export function describeNode(n: RuleNode, cat: Catalogue): string {
 }
 
 /** Ready-made since-entry exits (the AmiBroker AFL exits users ask for by name), added to an exit list as normal conditions. */
-const RSI14 = { s: "rsi", p: { length: 14 } };
+const RSI14 = { s: "rsi", p: { length: 14, variant: 2 } }; // AmiBroker's RSI (from bar 1), as every new rule
 /** Each preset for a long position and its mirror for a short one (trails run from the lowest value, stops sit above). */
 export const EXIT_PRESETS: { id: string; label(short: boolean): string; node(short: boolean): RuleNode }[] = [
   { id: "green", label: () => "Nth green candle since entry", node: () => candleCountNode("green", 3) },

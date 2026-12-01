@@ -37,8 +37,11 @@ pub const PLAIN: [&str; 4] = [
     let templates: Vec<_> = TEMPLATES.iter().map(parsed).collect();
     let plain: Vec<_> = PLAIN.iter().map(|t| parse_spec(t).unwrap()).collect();
     // re-pinned 23-11-2026 (user-approved): PLAIN[0]'s close beside the weekly SMA 40 now follows its timeframe (rules.rs
-    // follow_timeframe, AmiBroker TimeFrameSet): 1366 → 1380 trades; every template is unchanged
-    assert_eq!((digest(&templates), digest(&plain)), ((8551371247103554118, 4422), (14539433181657456715, 1380)), "pinned at Phase 6 HEAD 53d7308, re-pinned 23-11-2026; a change here means an existing spec changed meaning");
+    // follow_timeframe, AmiBroker TimeFrameSet): 1366 → 1380 trades; every template is unchanged.
+    // re-pinned 01-12-2026 (user-approved AmiBroker default): an RSI naming no calculation is AmiBroker's from bar 1 (rules.rs
+    // operand); PLAIN's RSIs differ only in warm-up on this short fixture (same 1380 trades; on NIFTY 50 since 2000 all four
+    // PLAIN specs trade identically, deploy-20261130/rsi-default2); templates name Wilder and are unchanged
+    assert_eq!((digest(&templates), digest(&plain)), ((8551371247103554118, 4422), (5265857855789094416, 1380)), "pinned at Phase 6 HEAD 53d7308, re-pinned 01-12-2026; a change here means an existing spec changed meaning");
 }
 
 /// AmiBroker trade prices and delays at today's settings give today's trades: each PLAIN spec in the legacy form and

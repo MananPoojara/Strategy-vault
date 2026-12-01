@@ -3,7 +3,7 @@ import { IndicatorSearch, NumField, TimeframeField } from "./OperandEditor";
 import { OPERAND_KIND_LABELS, paramLabel } from "./labels";
 import { OPERATOR_LABELS, isSeries, isValue, followTf } from "./spec-model";
 import { CALENDAR_IDS, convertOperand, nodeKind, operandKind, withOp } from "./rule-tree";
-import { isChoice, variantChoices } from "./ParamsDialog";
+import { amibrokerChoices, isChoice, variantChoices } from "./ParamsDialog";
 import { Segmented } from "./ui";
 import { useForeignScope } from "./ForeignFields";
 import { PARAM_NAMES, PICK_DEFAULTS } from "./catalogue";
@@ -84,7 +84,9 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
   // variant (AmiBroker, Avg Val) stays on screen once chosen: picking Supertrend sets AmiBroker, which must not open More.
   const series = [lhs, ...rhss].flatMap((o) => (isSeries(o as Operand) ? [o as SeriesOperand] : []));
   const used = !!many || series.some((s) => !!s.offset);
-  const choiceUsed = series.some((s) => (cat.indicators.find((i) => i.id === s.s)?.params ?? []).some((p) => isChoice(p) && (s.p?.[p.key] ?? p.default) !== p.default));
+  // AmiBroker's calculation is what a new rule starts on, so it waits under More; any other (Wilder, TradeStation…) is shown
+  const choiceUsed = series.some((s) => { const ind = cat.indicators.find((i) => i.id === s.s), ab = ind ? amibrokerChoices(ind) : {};
+    return (ind?.params ?? []).some((p) => isChoice(p) && (s.p?.[p.key] ?? p.default) !== (ab[p.key] ?? p.default)); });
   const [more, setMore] = useState(used);
   const extra = more || used;
   // a portfolio reads another symbol on every member's own dates (engine series.rs Others), so the field is offered there too
@@ -112,12 +114,7 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
           const { p: _p, out: _out, ...rest } = s;
           // a new indicator starts on AmiBroker's calculation (its choice settings from AB_DEFAULTS) and the team's AFL numbers where set
           const picked = computed.find((i) => i.id === id);
-          const ab = Object.fromEntries((picked?.params ?? []).filter(isChoice).flatMap((q) => {
-            const opts = variantChoices(q, q.default), own = opts.find(([v]) => v === q.default);
-            const amibroker = own && /AmiBroker/.test(own[1]) ? undefined : opts.find(([, text]) => /AmiBroker/.test(text));
-            return amibroker ? [[q.key, amibroker[0]]] : [];
-          }));
-          const p = { ...ab, ...PICK_DEFAULTS[id] };
+          const p = { ...(picked ? amibrokerChoices(picked) : {}), ...PICK_DEFAULTS[id] };
           put({ ...rest, s: id, ...(Object.keys(p).length ? { p } : {}) });
         }} />, `${who}-ind`),
         ...ind.params.filter((p) => !isChoice(p) || extra || choiceUsed).map((p) => isChoice(p) ? row(PARAM_NAMES[ind.id]?.[p.key] ?? "Calculation",
