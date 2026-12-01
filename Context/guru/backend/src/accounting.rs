@@ -162,6 +162,12 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
         if !r.is_finite() {return None;}
         out=Some(out.map_or((r,r),|(a,b)|(a.min(r),b.max(r))));
     }
+    // Q411 (K1, 25 Nov 2026): the realised gross return is a price the position actually lived at (a same-bar MOC / stop / scale-out blend is not always a point of the
+    // path above: a stop entry counts only its fill on its bar, an exit at the close counts the next bars), so MAE <= return <= MFE must hold; widen the range to it.
+    // Fills, trades, returns and equity do not change - only the observed MAE/MFE columns.
+    let rr=t.ret(0.);
+    // scale-out trades are excluded: R4 #361 (T1 18 Nov) deliberately keeps a final-bar blend that no single price of the path equals out of MAE/MFE
+    if rr.is_finite()&&t.exits.is_empty() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
     let bars=pts.iter().map(|p|p.0).collect::<std::collections::BTreeSet<_>>().len();
     out.map(|(a,b)|(a,b,bars))
 }
@@ -391,7 +397,7 @@ mod tests {
         std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
         let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
-        pair(ex(&x,&one(1.,1,105.5,"stop",1,100.,1)),(0.,108./105.5-1.)); // the daily fallback would give (100/105.5-1, 0)
+        pair(ex(&x,&one(1.,1,105.5,"stop",1,100.,1)),(100./105.5-1.,108./105.5-1.)); // Q411: the fixture's own exit mark (100) is now a point of the path; the minute path itself still gives MFE 108 (the daily fallback gives MFE 0)
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
@@ -430,7 +436,7 @@ mod tests {
         std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
         let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
-        pair(ex(&x,&one(1.,1,105.5,"limit",1,100.,1)),(104./105.5-1.,108.2/105.5-1.));
+        pair(ex(&x,&one(1.,1,105.5,"limit",1,100.,1)),(100./105.5-1.,108.2/105.5-1.)); // Q411: the fixture's exit mark 100 widens MAE (the jump minute's low 104 is still counted)
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
@@ -455,7 +461,7 @@ mod tests {
         std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
         let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
-        pair(ex(&x,&one(1.,1,105.5,"stop",1,100.,1)),(0.,110./105.5-1.));
+        pair(ex(&x,&one(1.,1,105.5,"stop",1,100.,1)),(100./105.5-1.,110./105.5-1.)); // Q411: MAE is the fixture's exit mark
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
