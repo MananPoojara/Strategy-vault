@@ -73,11 +73,13 @@ const RULES: &[(&str, W, bool, bool)] = &[
     ("lkqts_cb_pyr", W::Money, false, false),
     // Kaeppel (Stock Market Seasonality) 2:1 leverage = a daily-reset leveraged fund (Table 1.1 p.11): one day per trade, 2x the account value
     ("kpss_uhts", W::Money, false, false), ("kpss_uumds", W::Money, false, false),
+    // Q417 (K4, 2 Dec 2026): the other Kaeppel systems of the same family that hold the Dow at 2:1 on some days (the same daily-reset leveraged-fund reading, kpss.rs trades())
+    ("kpss_ujbs", W::Money, false, false), ("kpss_utcm", W::Money, false, false), ("kpss_uecs", W::Money, false, false), ("kpss_lopl", W::Money, false, false), ("kpss_jusb", W::Money, false, false),
 ];
 /// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
 /// account takes over only where its guard refused ("exposure exceeds the supported unit allocation"), so
 /// every result that existed before is byte-identical and only the refused pairs are new.
-pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv"];
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv", "kpss_ujbs", "kpss_utcm", "kpss_uecs", "kpss_lopl", "kpss_jusb"];
 pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
 /// The guard message of `trade_validation::check` that the units account answers.
 /// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).
@@ -351,7 +353,7 @@ mod tests {
         assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
-        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && !is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 7 && !is_fallback("tcdt_2bnr_p80_h5"));
+        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 12 && !is_fallback("tcdt_2bnr_p80_h5"));
         assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
         assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }
