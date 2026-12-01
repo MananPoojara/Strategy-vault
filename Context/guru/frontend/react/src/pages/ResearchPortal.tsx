@@ -614,16 +614,17 @@ function ShareBody({ d }: { d: ShareInventory }) {
 /* Backtest possibility of every unique share resource (user 23 Nov 2026): books, papers, articles, magazines, courses and code,
    no videos and no duplicate copies. Data: data/research-backtest-pie.json, generated from lane C1's ledger by
    authors/cover-1123/pie_data.py. Inner ring = possible / not possible / still to decide; outer ring = the reason (hover for why). */
-interface BtSlice { group: "possible" | "not" | "pending"; key: string; label: string; why: string; count: number; kinds: Record<string, number>; examples: string[]; items_file?: string }
-interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string }
+interface BtSlice { group: "possible" | "not" | "pending"; key: string; label: string; why: string; count: number; kinds: Record<string, number>; examples: string[]; items_file?: string; title_only?: number }
+interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string; ledger_entries?: number; distinct_share_files?: number; opened_and_decided?: number; decided_from_title_or_author?: number }
 const BT_GROUPS = { possible: "Rules and backtest possible", not: "Backtest not possible", pending: "Still to decide" } as const;
 /* Done-so-far view (user 24 Nov 2026: "show what we have done till now, no projections, good layout"). Four factual stages, each a
    group of the ledger's reason slices; nothing here is an estimate. Data and slice lists are unchanged (pie_data.py). */
 const BT_STAGES = [
-  { id: "conv", label: "Converted and backtested", note: "Rules coded in the vault and run; open the strategy pages for results.", keys: ["converted"], tone: "ok" },
-  { id: "norule", label: "Read: no testable rule", note: "Read and decided: no complete entry + exit that can be coded.", keys: ["education", "not_trading", "vendor", "column", "idea", "discretionary", "research", "incomplete"], tone: "bad" },
-  { id: "nodata", label: "Read: needs data we do not hold", note: "Rules exist, but the market data they need is not in the Indian or US data sets.", keys: ["fx", "commodity", "fundamental", "cot", "tick", "other"], tone: "held" },
-  { id: "open", label: "In progress", note: "Being coded, queued to run on Indian data, or still being read. These move into the stages above as lanes finish them.", keys: ["to_code", "india", "shallow", "unread"], tone: "todo" },
+  { id: "conv", label: "Converted, with a live backtest", note: "Ledger entries whose decision names a live strategy that has at least one simulated result (one entry per share file). Open the strategy pages for results.", keys: ["converted"], tone: "ok" },
+  { id: "coded", label: "Coded, held or not found", note: "Coded but held (no backtest result), or marked converted with no live strategy named. Not counted as converted.", keys: ["conv_held", "conv_unmapped"], tone: "held" },
+  { id: "norule", label: "Decided: no testable rule", note: "Decided: no complete entry + exit that can be coded. Some of these were classified from the title, path or author without opening the file (see the line above).", keys: ["unclassified", "education", "not_trading", "vendor", "column", "idea", "discretionary", "research", "incomplete"], tone: "bad" },
+  { id: "nodata", label: "Decided: needs data we do not hold", note: "Rules exist, but the market data they need is not in the Indian or US data sets.", keys: ["fx", "commodity", "fundamental", "cot", "tick", "other"], tone: "held" },
+  { id: "open", label: "In progress", note: "Being coded, queued to run on Indian data, or still being read, per the latest lane decisions. These move into the stages above as lanes finish them.", keys: ["to_code", "india", "shallow", "unread"], tone: "todo" },
 ] as const;
 const BT_RELABEL: Record<string, string> = { to_code: "Rules found, being coded", india: "Rules read, queued to run on Indian data", shallow: "Partly read, full read queued", unread: "Not read yet" };
 type Stage = { id: string; label: string; note: string; tone: string; count: number; slices: BtSlice[] };
@@ -641,11 +642,12 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
   });
   const rest = d.slices.filter(s => !placed.has(s.key));  // a new reason key from the generator lands in "In progress" until it is mapped
   if (rest.length) { const o = stages[stages.length - 1]; o.slices.push(...rest); o.count += rest.reduce((a, s) => a + s.count, 0); }
-  const done = total - stages[stages.length - 1].count;
+  const done = total - stages[stages.length - 1].count - (stages.find(s => s.id === "coded")?.slices.find(x => x.key === "conv_unmapped")?.count ?? 0);
+  const titleOnly = d.decided_from_title_or_author, opened = d.opened_and_decided;
   const skipped = Object.entries(d.skipped).map(([k, n]) => `${num(n)} ${k}`).join(", ");
   return (
     <div className="rp-panel rp-st">
-      <p className="rp-st-lead"><b>{num(done)}</b> of <b>{num(total)}</b> share resources are read and decided ({pct(done, total)}); <b>{num(total - done)}</b> are still in progress.</p>
+      <p className="rp-st-lead"><b>{num(done)}</b> of <b>{num(total)}</b> ledger entries are decided ({pct(done, total)}){opened != null && titleOnly != null ? <>: <b>{num(opened)}</b> after opening the file, at least <b>{num(titleOnly)}</b> classified from the title, path or author without opening it</> : null}; <b>{num(total - done)}</b> are still in progress or unresolved.{d.distinct_share_files != null && <> The entries cover <b>{num(d.distinct_share_files)}</b> distinct share files; the rest are catalogue entries and records that are not a single file.</>}</p>
       <div className="rp-st-bar" role="img" aria-label={stages.map(s => `${s.label} ${s.count}`).join(", ")}>
         {stages.filter(s => s.count > 0).map(s => <span key={s.id} className={`t-${s.tone}`} style={{ flexGrow: s.count }} title={`${s.label}: ${num(s.count)} (${pct(s.count, total)})`} />)}
       </div>
@@ -654,7 +656,7 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
           <div key={s.id} className={`rp-st-tile t-${s.tone}`}>
             <p className="rp-st-k"><i />{s.label}</p>
             <p className="rp-st-n">{num(s.count)} <span>{pct(s.count, total)}</span></p>
-            {s.id === "conv" && strategies != null && <p className="rp-small">{num(strategies)} strategies found in them, {num(backtested ?? 0)} backtested.</p>}
+            {s.id === "conv" && strategies != null && <p className="rp-small">Whole site catalogue (not only these entries): {num(strategies)} methods found, {num(backtested ?? 0)} with at least one simulated result on some instrument.</p>}
             <p className="rp-small rp-muted">{s.note}</p>
           </div>))}
       </div>
@@ -673,7 +675,7 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
             </tbody></table>
           </div>))}
       </div>
-      <p className="rp-small rp-muted">Click a row to list every resource in it. Counts are unique resources (books, papers, articles, magazine issues, courses, code; no videos), not strategies: one book can hold many strategies. From the {num(d.ledger_rows)}-row share ledger; left out: {skipped}. Generated {fmtStamp(d.generated_at)}.</p>
+      <p className="rp-small rp-muted">Click a row to list every resource in it. Counts are ledger entries (books, papers, articles, magazine issues, courses, code, catalogue books; no videos), not strategies and not exactly files: one book can hold many strategies. Sub-reasons come from each entry's own note; where the note gives none the entry is "unclassified". From the {num(d.ledger_rows)}-row share ledger; left out: {skipped}. Generated {fmtStamp(d.generated_at)}.</p>
       {open && (() => { const sl = d.slices.find(x => x.key === open); return sl ? <BtItems key={sl.key} slice={{ ...sl, label: BT_RELABEL[sl.key] ?? sl.label }} close={() => setOpen(null)} /> : null; })()}
     </div>
   );
