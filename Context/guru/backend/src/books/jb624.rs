@@ -16,7 +16,7 @@ pub const BOOK: &str = "jb624";
 /// Rules admitted after the 2026-10-22 full reading (authors/bernstein/g1-admission/SOURCE-CONTRACT.md) and an
 /// independent chronological Python ledger check. Futures methods (and stocks for the MAC / 3HL / POP charts):
 /// actual stocks, indices and ETFs are a declared application. The Friday-Monday system uses S&P-futures points
-/// and runs on SPX only. Held: FlatBase, 30-minute breakout, seasonal key dates, stochastic 50/45/55, PMF, COT, MOM/MA.
+/// and runs on SPX only. Held: FlatBase, 30-minute breakout, triggered seasonal key dates (the setup records are in jb624kd), stochastic 50/45/55, PMF, COT, MOM/MA.
 pub const REVIEWED: &[&str] = &[
     "jb624_mac2_sar", "jb624_mac2_stop", "jb624_mac5", "jb624_mac_adma", "jb624_mac_sr", "jb624_3hl", "jb624_pop", "jb624_gap2", "jb624_fri_mon",
 ];
@@ -54,7 +54,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"When a new MAC buy signal occurs with 5 consecutive bars above the MAH then buy on the open of trading the 6th bar\" (p.40); sell mirror (p.40)",
               "X|\"The profit target is the range of the 5 bars. Take profit at the profit target\" (p.40): target = entry +/- (highest high - lowest low of the 5 bars), a resting limit",
               "X|\"Initial stop loss is in the range of the 5 bars or a reversing signal\" (p.41): default = the reversing MAC signal (exit on its close); p.stop_range=1 adds a stop at entry -/+ the 5-bar range [reading of \"in the range\", non-default]"],
-            "\"new MAC buy signal\": the 5-bar run must contain the 2-bar trigger that changed the MAC trend (p.new_only=1); p.new_only=0 accepts any fresh 5-bar run. Partial-profit/trailing alternatives (p.40) are not coded."),
+            "\"new MAC buy signal\": the 5-bar run must contain the 2-bar trigger that changed the MAC trend (p.new_only=1); p.new_only=0 accepts any fresh 5-bar run. Partial-profit/trailing alternatives (p.40) are not coded. [Unstated choices, honest count 4 (R4 #400/#408)] (1) 'new' signal = the 5-bar run must contain the 2-bar trigger that changed the MAC trend (new_only=1 default); (2) default stop = the reversing MAC signal exited on its close, the range stop is only optional; (3) the profit target is a resting limit order; (4) a stop and the target on the same bar: stop-versus-target tie rule."),
         def!("jb624_mac_adma", "MAC confirmed by Williams A/D and its 28-period MA", "Method #1 · MAC with AD/MA", "Long/Short", Live,
             &[MAC_DEF, MAC_BAR, "E|\"Use the basic 2 bar MAC buy and sell signals with the AD/MA\" (p.43)",
               "F|\"Use the Williams Accumulation-Distribution Indicator (note that you will NOT be using the volume based Accumulation-Distribution indicator) and a 28 period moving average of the AD\" (p.43)",
@@ -90,14 +90,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"The profit target is the RANGE of the 2 days that constitute the gap at which point you take profit on part of your position. Then you trail a stop at 75% on the balance of your position (i.e. locking in 75% of the profit)\" (p.81)",
               "X|\"The initial stop loss is a CLOSE ABOVE the highest high of the two days of a sell gap or a CLOSE BELOW the lowest low of the two days of the buy gap\" (p.81)",
               "X|\"Do not add to your position in the event of another signal in the same direction\" (p.81)"],
-            "Book silent: the size of the \"part\" taken at the target (p.part, default 1/2) and how the 75% is measured (here 75% of the best open profit, highest high/lowest low since entry, a resting stop from the bar after the target fill). Target = entry +/- (highest high - lowest low of days 2-3)."),
+            "Book silent: the size of the \"part\" taken at the target (p.part, default 1/2) and how the 75% is measured (here 75% of the best open profit, highest high/lowest low since entry, a resting stop from the bar after the target fill). Target = entry +/- (highest high - lowest low of days 2-3). [Unstated choices, honest count 5 (R4 #400/#408)] (1) the size of the part taken at the target (1/2); (2) the 75% is measured on the best open profit; (3) the trailing stop rests from the bar after the target fill; (4) the target is the range of days 2-3; (5) target and stop fills on gap-through opens."),
         StrategyDef { claim: crate::connors::claim("198", "77.8%", "$716 (1 S&P contract)", "1.51 bars", "S&P futures 1999-2006, PF 1.66"),
           ..def!("jb624_fri_mon", "Friday-Monday S&P system", "Trading System I · Friday-Monday", "Long/Short", Live,
             &["F|\"If on Friday or the last trading day of the week the closing price is higher than the opening price then there is a bullish setup ... lower than the opening price, then there is a bearish setup\" (p.126)",
               "E|\"the high exceeds the Friday high by X number of points then a buy is triggered ... drops below the low of Friday X number of points then a sell is triggered\" (p.126); inputs (p.130): DOW Buy HowManyTicksAbove 54, DOW Sell HowManyTicksBelow 1 = 5.40 and 0.10 S&P points (0.10-point tick)",
               "X|\"Follow-through is either a specific dollar stop loss or an exit on the first profitable opening\" (p.127); inputs (p.130): Stop Loss Amount long $5,000, short $2,550 = 20.0 and 10.2 points at $250 per point",
               "X|\"The first profitable opening is defined as any opening price after a trigger that is profitable relative to the price at which the trade triggered\" (p.127)"],
-            "Book: full S&P 500 futures day session, Genesis (p.125-131). Points are kept as printed on every index (instrument swap only). Week boundary: the next bar falls in a later calendar week. Entry bar: the stop counts only if the bar path (open, nearer extreme, other extreme, close: TradeStation's default assumption) reaches it after the entry; p.entry_day=1 counts any touch. One position at a time.") },
+            "Book: full S&P 500 futures day session, Genesis (p.125-131). Points are kept as printed on every index (instrument swap only). Week boundary: the next bar falls in a later calendar week. Entry bar: the stop counts only if the bar path (open, nearer extreme, other extreme, close: TradeStation's default assumption) reaches it after the entry; p.entry_day=1 counts any touch. One position at a time. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the week boundary by calendar week; (2) the entry-bar stop counts only if the bar path reaches it; (3) one position at a time; (4) both triggers on one day are resolved by the bar path.") },
         def!("jb624_flatbase", "FlatBase Breakout (Granville)", "Market structure", "Long", NotTestable("discretionary: the \"sideways pattern\" (at least 40 days) is not defined"),
             &["F|\"The FBO is characterized by a lengthy period of sideways movement ... On a daily price chart I like to see at least 40 days in the sideways pattern\" (p.26-27)",
               "E|\"The breakout or buy signal would occur if there were two consecutive closing prices above the highest high or the lowest low during the FlatBase development period\" (p.27)"],
@@ -108,7 +108,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"The stop loss is the opposite signal ... the trade must be reversed\"; \"The initial profit target is the range of the first half-hour bar\"; break-even and trailing stops; \"Exit all positions by the end of the day\" (p.52)",
               "F|\"If a buy or sell trade is not triggered by the last hour of trading then there will be no trade for the rest of the day\" (p.55)"],
             "Duplicate of jb30d_or30 (lane K53, decision 229 (12)): the same 30-Minute Breakout method, printed again in 30 Days to Market Mastery Lesson 18 pp.151-154; it runs there on the real 1-minute bars. Not run twice."),
-        def!("jb624_seasonal", "Seasonal Key Date trades with stochastic trigger", "Method #5 · Seasonal Key Dates", "Long/Short", NeedsData("individual futures contract histories (e.g. July lean hogs, September heating oil, September soybeans, September Canadian dollar) and the HOST key-date database"),
+        def!("jb624_seasonal", "Seasonal Key Date trades with stochastic trigger", "Method #5 · Seasonal Key Dates", "Long/Short", NotTestable("how long a stochastic \"has been below 25%\" and \"gone back above it\" stays valid at the entry-date check is not defined (pdf p.66-68); the four printed setup records without the trigger run as jb624_kd_*"),
             &["F|Key Date Seasonals give \"The commodity and contract month to trade ... The stop loss in % of enter price (close only stop)\" (p.58)",
               "F|Filters: accuracy >= 75%, P/L ratio >= 4, <= 2 consecutive losses, average profit >= $400, positive growth; keep setups passing 4 of 5 (p.64-65)",
               "E|\"Use a 14 period slow stochastic %K with 5 bar smoothing ... A BUY TRIGGER occurs when SI %K has been below 25% and has gone back above it. A SELL Trigger occurs when SI %K has been above 75% and has gone back below it\" (p.66-67)",
@@ -150,7 +150,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jb624_fri_mon" => ("jb624_fri_mon", "Friday-Monday S&P system", "Genesis inputs (p.130)"),
         "jb624_flatbase" => ("jb624_flatbase", "FlatBase Breakout", "Not testable"),
         "jb624_or30" => ("jb624_or30", "30-Minute Breakout", "Duplicate of jb30d_or30"),
-        "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Needs futures contracts"),
+        "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Stochastic trigger · not testable"),
         "jb624_pmf" => ("jb624_pmf", "Power Momentum Formula", "Not testable"),
         "jb624_cot" => ("jb624_cot", "COT Commercials triggers", "Needs COT data"),
         "jb624_mom_ma" => ("jb624_mom_ma", "MOM/MA system", "Needs A$ futures"),

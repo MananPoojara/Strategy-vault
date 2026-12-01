@@ -269,7 +269,8 @@ fn sar(x: &Ctx, from: usize, to: usize, sig: &[i8], hold: usize, xf: Option<(&dy
         let s = sig[i];
         if let Some((t, ci)) = cur.take() {
             if stop > 0.0 && i > t.legs[0].i {
-                let sp = t.legs[0].px * (1.0 - t.dir * stop);
+                let off = crate::fut1::offset(t.legs[0].i); // R4 #423: the % stop is taken on the entry contract's raw price on a flagged Norgate futures run (offset 0 elsewhere)
+                let sp = (t.legs[0].px - off) * (1.0 - t.dir * stop) + off;
                 let fill = if t.dir > 0.0 { (l[i] <= sp).then(|| o[i].min(sp)) } else { (h[i] >= sp).then(|| o[i].max(sp)) };
                 if let Some(px) = fill {
                     done(t, i, px, format!("{}% stop", stop * 100.0), &mut out);

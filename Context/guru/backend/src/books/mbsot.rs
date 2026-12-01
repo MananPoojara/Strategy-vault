@@ -109,7 +109,22 @@ const IN_DN: &[&str] = &[
     "E|\"Sell short two units on a stop one tick below the outside day low with an ops one point above the outside day's high.\" (p.3-62)",
     "X|\"Take 1/2 profits when SD:5 falls below 30 on the close. Use GTI trailing ops technique to exit other 1/2 of position\" (p.3-62)",
 ];
-const GTI_NOTE: &str = "GTI (revised two-day Gann Trend Indicator, p.4-1..4-18), as coded: two closes in a row against the trend start a counter-move; in an up trend the counter-move's lowest low is registered as a GTI bottom once the price makes a new high above the leg's high by \"one point (2%)\" (p.4-18; p.gti_pct), and the trend turns down when the last GTI bottom is penetrated by the same amount (mirror for down trends; a trend change registers the old leg's extreme). The first two-day move starts the GTI. Stops: \"one point\" = 1 price unit (p.pt), one tick = 0.01 (0.05 for NSE indices). Same-bar entry and stop: stop assumed hit. The book's statistics count patterns reaching an objective / 3x risk, not this exact exit, so there is no trade list to reproduce. Book: stocks and futures; run on the indices (vault convention).";
+const CGC_BASIC: &[&str] = &[
+    "F|Close Gap CPR up (CGCUP, p.3-11, 3-13): LOW[-1] < LOW[-2]; LOW > CLOSE[-1]; CLOSE[-1] < CLOSE[-2]; CLOSE > HIGH[-1]. Down (p.3-12): HIGH[-1] > HIGH[-2]; HIGH < CLOSE[-1]; CLOSE < LOW[-1]; CLOSE[-1] > CLOSE[-2]. No SD:5 and no GTI filter (the \"basic\" pattern).",
+    "E|\"The basic strategy is to buy the next day's open and use an ops below the low of day 2.\" (p.3-11); \"sell short the next day's open and use an ops above the high of day 2\" (p.3-12). Stop one tick beyond day 2's extreme [Book silent on the offset; as the SD:5 / GTI cards].",
+    "X|[Declared adaptation, #339] The basic page prints no exit. Coded: the book's general GTI trailing ops on the whole position from entry (\"as soon as a GTI bottom is registered that is higher than our ops we move our stop to one point below the GTI bottom\", p.4-18), as the printed exits of the same patterns end in it. No profit target is invented.",
+];
+const RGP_BASIC: &[&str] = &[
+    "F|Reversal gap up (REVGAPUP, p.3-29, 3-30): CLOSE[-1] < CLOSE[-2]; LOW > HIGH[-1]; CLOSE > (HIGH+LOW)/2; CLOSE > CLOSE[-2]; CLOSE > CLOSE[-3]; mirror for the reversal gap down. \"This pattern does not have to occur off of a swing low to be valid.\" No SD:5 and no GTI filter.",
+    "E|\"BASIC STRATEGY: Normally we buy on the next day's open and use an ops below the last swing low.\" (p.3-29) Stop one tick below the last confirmed pivot low (mirror: above the last pivot high).",
+    "X|[Declared adaptation, #339] No exit printed on the basic page. Coded: the GTI trailing ops from entry on the whole position (p.4-18), as the printed RGP exit of p.3-39 (\"Exit on trailing stop technique\").",
+];
+const OUT_BASIC: &[&str] = &[
+    "F|Outside day up (p.3-42): HIGH > HIGH[-1]; LOW < LOW[-1]; CLOSE > CLOSE[-1]. Down (p.3-43): the same range test with CLOSE < CLOSE[-1]. No stochastic divergence and no GTI filter (the \"basic\" pattern).",
+    "E|\"Buy on a stop one tick above the high of the outside day, with an ops one point below the low of the outside day.\" (p.3-42); \"Sell short on a stop one tick below the low of the outside day, and use an ops one point above the high of the outside day\" (p.3-43). \"One point\" = 2% of the level (\"one point (2%)\", p.4-18; R4 #380), rounded to the tick.",
+    "X|[Declared adaptation, #339] No exit printed on the basic pages. Coded: the GTI trailing ops from entry on the whole position (p.4-18), as the printed exits of the outside-day cards end in it (p.3-50, 3-51); no SD half exit (that is the divergence card).",
+];
+const GTI_NOTE: &str = "GTI (revised two-day Gann Trend Indicator, p.4-1..4-18), as coded: two closes in a row against the trend start a counter-move; in an up trend the counter-move's lowest low is registered as a GTI bottom once the price makes a new high above the leg's high by \"one point (2%)\" (p.4-18; p.gti_pct), and the trend turns down when the last GTI bottom is penetrated by the same amount (mirror for down trends; a trend change registers the old leg's extreme). The first two-day move starts the GTI. Stops: \"one point\" = pt_pct = 2% of the level it is applied to (\"one point (2%)\", p.4-18; R4 #380, unscaled: 1 price unit at a price of 50), rounded to the tick, one tick = 0.01 (0.05 for NSE indices). Same-bar entry and stop: stop assumed hit. The book's statistics count patterns reaching an objective / 3x risk, not this exact exit, so there is no trade list to reproduce. Book: stocks and futures; run on the indices (vault convention).";
 
 // ------------------------------------------------------------------ catalogue
 
@@ -172,17 +187,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
            &["F|\"Day 2's high is < day 1's low and day 3's low. Pattern is completed on day 3.\" (p.3-4)",
              "E|\"Buy on open of day 4 with a stop loss one point below day 2's low.\" (p.3-4); mirror \"Sell on the open of day 4 with a stop-loss 1 point above day 2's high\" (p.3-6)"],
            "", claim("126 patterns", "82% profitable", "71% returned 3x risk", "", "Statistical results p.3-10")),
-        nt("mbsot_cgc_basic", "Close Gap CPR up / down (basic, with or without SD:5 on the swing day)", "Pattern recognition · Close Gap CPR", "Long/Short",
-           "no exit rule (\"buy the next day's open and use an ops below the low of day 2\" only); the statistics count patterns reaching an unstated objective",
-           &["E|\"The basic strategy is to buy the next day's open and use an ops below the low of day 2.\" (p.3-11); short mirror (p.3-12)"],
-           "", claim("4208 patterns", "", "63% reached objective", "", "CGC with SD overbought/oversold, p.3-19")),
-        nt("mbsot_rgp_basic", "Reversal gap up / down (basic)", "Pattern recognition · Reversal gaps", "Long/Short",
-           "no exit rule (\"buy on the next day's open and use an ops below the last swing low\" only)",
-           &["E|\"Normally we buy on the next day's open and use an ops below the last swing low.\" (p.3-29)"], "", None),
-        nt("mbsot_outside_basic", "Outside day up / down (basic and with stochastic divergence)", "Pattern recognition · Outside days", "Long/Short",
-           "no exit rule: only the stop entry one tick beyond the outside day and the ops are given (p.3-42, 3-43, 3-46, 3-47)",
-           &["E|\"Buy on a stop one tick above the high of the outside day, with an ops one point below the low of the outside day.\" (p.3-42)"],
-           "", claim("2705 patterns", "60% profitable", "", "", "Stochastic divergence outside days, p.3-49")),
+        d("mbsot_cgc_basic", "Close Gap CPR up / down (basic)", "Pattern recognition · Close Gap CPR", "Long/Short", Live, &[], CGC_BASIC, GTI_NOTE,
+          None),
+        d("mbsot_rgp_basic", "Reversal gap up / down (basic)", "Pattern recognition · Reversal gaps", "Long/Short", Live, &[], RGP_BASIC, GTI_NOTE,
+          None),
+        d("mbsot_outside_basic", "Outside day up / down (basic)", "Pattern recognition · Outside days", "Long/Short", Live, &[], OUT_BASIC, GTI_NOTE,
+          None),
         nt("mbsot_outside_sd_gti52", "Outside day + stochastic divergence + GTI trend + < 52% retracement of the previous stochastic rally", "Pattern recognition · Outside days", "Long/Short",
            "the 52% retracement is measured from the previous stochastic rally's A-B points chosen on the chart; the stochastic-cycle highs/lows depend on the previous cycle (p.1-5, 1-6) and no code is given",
            &["F|\"The reaction leading to the outside day up potential low must correct less than 52% of the previous up move.\" (p.3-53)", "E|\"Same as previous outside day strategy\" (p.3-54)"],
@@ -312,8 +322,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mbsot_rgp_sd_up" | "mbsot_rgp_sd_dn" => ("mbsot_rgp", "Reversal gaps + SD:5", if id.ends_with("up") { "up" } else { "down" }),
         "mbsot_rgp_sd_gti_up" | "mbsot_rgp_sd_gti_dn" => ("mbsot_rgp", "Reversal gaps + SD:5", if id.ends_with("up") { "up + GTI trend" } else { "down + GTI trend" }),
         "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" => ("mbsot_outside", "Outside day + SD divergence + GTI", if id.ends_with("up") { "up" } else { "down" }),
+        "mbsot_cgc_basic" => ("mbsot_cgc", "Close Gap CPR + SD:5 + GTI", "basic, both directions"),
+        "mbsot_rgp_basic" => ("mbsot_rgp", "Reversal gaps + SD:5", "basic, both directions"),
+        "mbsot_outside_basic" => ("mbsot_outside", "Outside day + SD divergence + GTI", "basic, both directions"),
         "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => ("mbsot_inside", "Inside day + SD divergence", if id.ends_with("up") { "upward breakout" } else { "downward breakout" }),
-        "mbsot_key_island" | "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic" | "mbsot_outside_sd_gti52" | "mbsot_inside_basic" | "mbsot_tbblbg_defs"
+        "mbsot_key_island" | "mbsot_outside_sd_gti52" | "mbsot_inside_basic" | "mbsot_tbblbg_defs"
         | "mbsot_tr_breakout_accum" | "mbsot_major_swing_db" | "mbsot_swing_breakout" | "mbsot_sharp_reaction_tr" | "mbsot_remaining_patterns" =>
             ("mbsot_patterns_nt", "Science of Trading patterns without a complete exit", "not testable"),
         "mbsot_zweig_91" | "mbsot_ten_day_ad" | "mbsot_tdom_seasonal" | "mbsot_killer_sp" => ("mbsot_timing_nt", "Science of Trading timing notes", "not testable"),
@@ -323,13 +336,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 const PATTERNS: &[&str] = &["mbsot_cgc_sd_gti_up", "mbsot_cgc_sd_gti_dn", "mbsot_rgp_sd_up", "mbsot_rgp_sd_dn", "mbsot_rgp_sd_gti_up", "mbsot_rgp_sd_gti_dn",
-    "mbsot_outside_sd_gti_up", "mbsot_outside_sd_gti_dn", "mbsot_inside_sd_up", "mbsot_inside_sd_dn"];
+    "mbsot_outside_sd_gti_up", "mbsot_outside_sd_gti_dn", "mbsot_inside_sd_up", "mbsot_inside_sd_dn",
+    "mbsot_cgc_basic", "mbsot_rgp_basic", "mbsot_outside_basic"];
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let pat = |hi: f64, lo: f64| vec![
         p("gti_pct", "GTI: new high / low needed to register a swing or turn the trend, % (\"one point (2%)\")", 2.0, 0.5, 5.0, 0.25),
-        p("pt", "\"One point\" for stop offsets, price units", 1.0, 0.0, 50.0, 0.5),
+        p("pt_pct", "\"One point\" for stop offsets, % of the level it is applied to (\"one point (2%)\", p.4-18, R4 #380; unscaled: 1 price unit at a price of 50), rounded to the tick", 2.0, 0.0, 10.0, 0.25),
         p("sd_hi", "SD:5 overbought level", hi, 60.0, 90.0, 1.0),
         p("sd_lo", "SD:5 oversold level", lo, 10.0, 40.0, 1.0),
     ];
@@ -352,6 +366,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("drop", "Exit: close down from the highest close since entry, %", 1.5, 0.5, 5.0, 0.25)],
         "mbsot_cgc_sd_gti_up" | "mbsot_cgc_sd_gti_dn" | "mbsot_rgp_sd_up" | "mbsot_rgp_sd_dn" | "mbsot_rgp_sd_gti_up" | "mbsot_rgp_sd_gti_dn"
         | "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" | "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => pat(70.0, 30.0),
+        "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic" => vec![
+            p("gti_pct", "GTI: new high / low needed to register a swing or turn the trend, % (\"one point (2%)\")", 2.0, 0.5, 5.0, 0.25),
+            p("pt_pct", "\"One point\" for stop offsets, % of the level it is applied to (\"one point (2%)\", p.4-18, R4 #380), rounded to the tick", 2.0, 0.0, 10.0, 0.25),
+            p("sd_hi", "unused by the basic cards (kept for the shared simulator)", 70.0, 60.0, 90.0, 1.0),
+            p("sd_lo", "unused by the basic cards (kept for the shared simulator)", 30.0, 10.0, 40.0, 1.0)],
         _ => return None,
     })
 }
@@ -482,7 +501,7 @@ struct Plan {
 
 /// One position: entry on bar sig+1, initial ops, optional half exit on an SD:5 reading, break-even, GTI trailing ops
 /// (\"as soon as a GTI bottom is registered that is higher than our ops we move our stop to one point below\", p.4-18).
-fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, to: usize) -> Option<Trade> {
+fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, tick: f64, to: usize) -> Option<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let e = pl.sig + 1;
     if e > to { return None }
@@ -500,7 +519,7 @@ fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, to: u
     let hit = |v: f64, lvl: f64| if d > 0.0 { v <= lvl } else { v >= lvl };
     let tighter = |cand: f64, cur: f64| if d > 0.0 { cand > cur } else { cand < cur };
     let reg = |k: usize| if d > 0.0 { g.bot[k] } else { g.top[k] };
-    let off = |v: f64| if d > 0.0 { v - pt } else { v + pt };
+    let off = |v: f64| if d > 0.0 { v - pto(v, pt, tick) } else { v + pto(v, pt, tick) };
     for j in e..=to {
         let first = j == e;
         // a gap through the ops at the open fills at the open (the entry bar's open is the entry itself)
@@ -569,6 +588,9 @@ fn lowest(v: &[f64]) -> f64 { v.iter().cloned().fold(f64::INFINITY, f64::min) }
 fn highest(v: &[f64]) -> f64 { v.iter().cloned().fold(f64::NEG_INFINITY, f64::max) }
 
 /// Pattern on bar i (the completion bar) -> trade plan, or None.
+/// "One point" = pt_pct % of the level it is applied to (the book's "one point (2%)"), rounded to the tick.
+fn pto(level: f64, pt_pct: f64, tick: f64) -> f64 { (level * pt_pct / 100.0 / tick).round() * tick }
+
 fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &[f64], tick: f64, pt: f64, hi: f64, lo: f64) -> Option<Plan> {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     if i < 12 { return None }
@@ -604,6 +626,33 @@ fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &
                 Some(plan(-1.0, Ent::Open, phi[i] + tick, Half::None, false, false, true))
             }
         }
+        // basic cards (no SD:5, no GTI filter): entry as the SD / GTI cards, GTI trailing from entry on the whole position (declared adaptation)
+        "mbsot_cgc_basic_up" => {
+            f(l[i - 1] < l[i - 2] && l[i] > c[i - 1] && c[i - 1] < c[i - 2] && c[i] > h[i - 1])?;
+            Some(plan(1.0, Ent::Open, l[i - 1] - tick, Half::None, false, false, true))
+        }
+        "mbsot_cgc_basic_dn" => {
+            f(h[i - 1] > h[i - 2] && h[i] < c[i - 1] && c[i] < l[i - 1] && c[i - 1] > c[i - 2])?;
+            Some(plan(-1.0, Ent::Open, h[i - 1] + tick, Half::None, false, false, true))
+        }
+        "mbsot_rgp_basic_up" => {
+            let mid = (h[i] - l[i]) / 2.0 + l[i];
+            f(c[i - 1] < c[i - 2] && l[i] > h[i - 1] && c[i] > c[i - 2] && c[i] > c[i - 3] && c[i] > mid && plo[i].is_finite())?;
+            Some(plan(1.0, Ent::Open, plo[i] - tick, Half::None, false, false, true))
+        }
+        "mbsot_rgp_basic_dn" => {
+            let mid = (h[i] - l[i]) / 2.0 + l[i];
+            f(c[i - 1] > c[i - 2] && h[i] < l[i - 1] && c[i] < c[i - 2] && c[i] < c[i - 3] && c[i] < mid && phi[i].is_finite())?;
+            Some(plan(-1.0, Ent::Open, phi[i] + tick, Half::None, false, false, true))
+        }
+        "mbsot_outside_basic_up" => {
+            f(h[i] > h[i - 1] && l[i] < l[i - 1] && c[i] > c[i - 1])?;
+            Some(plan(1.0, Ent::Stop(h[i] + tick), l[i] - pto(l[i], pt, tick), Half::None, false, false, true))
+        }
+        "mbsot_outside_basic_dn" => {
+            f(h[i] > h[i - 1] && l[i] < l[i - 1] && c[i] < c[i - 1])?;
+            Some(plan(-1.0, Ent::Stop(l[i] - tick), h[i] + pto(h[i], pt, tick), Half::None, false, false, true))
+        }
         "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" | "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => {
             // SD divergence evaluated one day back (Y1) against the 10 days before it (N10)
             let y = i - 1;
@@ -615,19 +664,19 @@ fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &
                 let od = h[i] > h[i - 1] && l[i] < l[i - 1];
                 if up {
                     f(od && c[i] > c[i - 1] && div_lo && g.trend[i] == 1)?;
-                    Some(plan(1.0, Ent::Stop(h[i] + tick), l[i] - pt, Half::Close, false, false, true))
+                    Some(plan(1.0, Ent::Stop(h[i] + tick), l[i] - pto(l[i], pt, tick), Half::Close, false, false, true))
                 } else {
                     f(od && c[i] < c[i - 1] && div_hi && g.trend[i] == -1)?;
-                    Some(plan(-1.0, Ent::Stop(l[i] - tick), h[i] + pt, Half::Close, false, false, true))
+                    Some(plan(-1.0, Ent::Stop(l[i] - tick), h[i] + pto(h[i], pt, tick), Half::Close, false, false, true))
                 }
             } else {
                 let id_ = h[i] < h[i - 1] && l[i] > l[i - 1];
                 if up {
                     f(id_ && div_lo)?;
-                    Some(plan(1.0, Ent::Stop(h[i - 1] + tick), l[i - 1] - pt, Half::Close, false, false, true))
+                    Some(plan(1.0, Ent::Stop(h[i - 1] + tick), l[i - 1] - pto(l[i - 1], pt, tick), Half::Close, false, false, true))
                 } else {
                     f(id_ && div_hi)?;
-                    Some(plan(-1.0, Ent::Stop(l[i - 1] - tick), h[i - 1] + pt, Half::Close, false, false, true))
+                    Some(plan(-1.0, Ent::Stop(l[i - 1] - tick), h[i - 1] + pto(h[i - 1], pt, tick), Half::Close, false, false, true))
                 }
             }
         }
@@ -635,18 +684,26 @@ fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &
     }
 }
 
+/// First date from which the series' opens are real (before it the file's open is about the previous close); measured on the vault index files, see kzsea.rs.
+fn real_open_from(ticker: &str) -> Option<&'static str> { match ticker { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None } }
+
 fn run_patterns(id: &str, x: &Ctx, from: usize, to: usize, g_: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let sd = sd5(h, l, c);
     let g = gti(h, l, c, g_("gti_pct"));
     let (plo, phi) = pivots(h, l);
     let tick = if x.r.first().map_or(false, |r| r.ticker.starts_with("NIFTY")) { 0.05 } else { 0.01 };
-    let (pt, hi, lo) = (g_("pt"), g_("sd_hi"), g_("sd_lo"));
+    let (pt, hi, lo) = (g_("pt_pct"), g_("sd_hi"), g_("sd_lo"));
+    let cut = x.r.first().and_then(|r| real_open_from(&r.ticker)); // R4 #380: entries are next opens or stops read against the open; none before the series' real-open start
     let mut out = vec![];
     let mut i = from.max(12);
     while i < to {
-        if let Some(pl) = pattern(id, x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo) {
-            if let Some(t) = sim(x, &sd, &g, &pl, hi, lo, pt, to) {
+        if cut.is_some_and(|c| x.r[i + 1].date.as_str() < c) { i += 1; continue; }
+        let plan = if id.ends_with("_basic") {
+            pattern(&format!("{id}_up"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo).or_else(|| pattern(&format!("{id}_dn"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo))
+        } else { pattern(id, x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo) };
+        if let Some(pl) = plan {
+            if let Some(t) = sim(x, &sd, &g, &pl, hi, lo, pt, tick, to) {
                 i = t.exit_i + 1;
                 out.push(t);
                 continue;
@@ -934,9 +991,52 @@ mod tests {
         let sd = vec![50.0, 75.0, 60.0, 50.0];
         let g = Gti { trend: vec![1; 4], bot: vec![f64::NAN; 4], top: vec![f64::NAN; 4] };
         let pl = Plan { dir: 1.0, sig: 0, ent: Ent::Open, stop: 95.0, half: Half::NextOpen, half_ge: true, be: true, trail_now: false };
-        let t = sim(&x, &sd, &g, &pl, 70.0, 30.0, 1.0, 3).unwrap();
+        let t = sim(&x, &sd, &g, &pl, 70.0, 30.0, 1.0, 0.01, 3).unwrap(); // pt = 1 % of the level (R4 #380); this case has no GTI trailing, so the offset is unused
         assert_eq!(t.legs[0].px, 100.0);
         assert_eq!(t.exits, vec![(2, 104.0, 0.5), (3, 100.0, 0.5)]);
         assert!((t.exit_px - 102.0).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod nse_dump {
+    use super::*;
+    /// hand-run dump for the pandas reference: MBSOT_CSV=<idx_data.csv> MBSOT_OUT=<file> cargo test --release mbsot_nse_dump -- --ignored
+    #[test]
+    #[ignore]
+    fn mbsot_nse_dump() {
+        use std::io::Write;
+        let data = crate::load_csv(&std::env::var("MBSOT_CSV").unwrap()).unwrap();
+        let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("MBSOT_OUT").unwrap()).unwrap());
+        writeln!(f, "id,ticker,dir,entry_date,entry_px,exit_date,exit_px,open").unwrap();
+        for (t, rows) in data.iter() {
+            let x = Ctx::new(rows, &[], &[]);
+            for id in ["mbsot_cgc_basic", "mbsot_rgp_basic", "mbsot_outside_basic", "mbsot_cgc_sd_gti_up", "mbsot_cgc_sd_gti_dn", "mbsot_rgp_sd_up", "mbsot_rgp_sd_dn", "mbsot_rgp_sd_gti_up", "mbsot_rgp_sd_gti_dn", "mbsot_outside_sd_gti_up", "mbsot_outside_sd_gti_dn", "mbsot_inside_sd_up", "mbsot_inside_sd_dn"] {
+                for z in run(id, &x, 0, rows.len() - 1, &Params::new()).unwrap() {
+                    writeln!(f, "{id},{t},{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.open).unwrap();
+                }
+            }
+        }
+    }
+}
+
+/// The ten SD:5 / GTI pattern ids re-opened on the NSE indices (lane K2, R4 #383 / #380): the stop offset "one point" is the printed "(2%)".
+pub fn nse_pattern(id: &str) -> bool { matches!(id, "mbsot_cgc_sd_gti_up" | "mbsot_cgc_sd_gti_dn" | "mbsot_rgp_sd_up" | "mbsot_rgp_sd_dn" | "mbsot_rgp_sd_gti_up" | "mbsot_rgp_sd_gti_dn" | "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" | "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" | "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic") }
+pub const ADMISSION_NSE: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && nse_pattern(def.id),
+    label: "The SD:5 / GTI pattern trades are written for futures and stocks with stop offsets of 'one point', which the book itself prints as 2 percent ('one point (2%)', p. 4-18). Run on the NSE index series only, one point = 2 percent of the level it is applied to rounded to the 0.05 tick, a declared adaptation (R4 #340 / #380); entries before the series' real-open start are not traded. UNVERIFIED.",
+    basis: "Mastering the Trade-style system book coded in books/mbsot.rs, patterns pp. 3-20, 3-39 to 3-62, GTI pp. 4-1 to 4-18, SD:5 pp. 1-22; independent check authors/conv-1123/k2w/mbsot_ref.py",
+};
+
+#[cfg(test)]
+mod nse_admission {
+    /// R4 #380 / lead review: ADMISSION_NSE admits exactly the ten SD:5 / GTI pattern ids and the three basic ids and no other mbsot id.
+    #[test]
+    fn nse_entry_admits_exactly_the_ten_pattern_ids() {
+        let all = super::catalogue();
+        let n: Vec<&str> = all.iter().filter(|d| (super::ADMISSION_NSE.reviewed)(d)).map(|d| d.id).collect();
+        assert_eq!(n.len(), 13, "{n:?}");
+        assert!(n.iter().all(|i| super::nse_pattern(i)));
+        assert!(all.iter().filter(|d| !super::nse_pattern(d.id)).all(|d| !(super::ADMISSION_NSE.reviewed)(d)));
     }
 }

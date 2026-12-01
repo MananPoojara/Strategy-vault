@@ -26,8 +26,8 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FILL: &str = "Fill at the close of the signal bar [Not from the book: the book never states fills; it used the MetaStock System Tester, whose default is the signal close, and its tables read 'Close MONTHLY' / weekly closes]. A close equal to the average gives no signal [declared]. No commission or cash interest in the vault default (book: none, except where a table says 1% / 4%).";
 const CP: &str = "3-month commercial paper yield (monthly) is not in the vault; the S&P side is available (SPX from 1983). The 12/12 rule (p.164: the inverted yield above its 12-month average and the S&P above its 12-month average) is the same two-leg rule as the live card mpasi_cp_sp_ma12 (Pring, All-Season Investor p.101), run on the Norgate S&P 500 and Eurodollar (100 minus the forward 3-month rate) contracts as a declared adaptation (R4 #340), so it is not coded twice; the 2/33 variant (p.168: buy when both series cross above their 2-month averages, sell when either crosses below its 33-month average; the book itself notes that a sell cannot be generated while both are already below their 33-month averages) leaves the signal-state handling open and stays held.";
-const CRB: &str = "CRB Composite and spot gold (monthly / weekly) are not in the vault";
-const BONDS: &str = "long-term US government bond prices and the CRB Spot Raw Industrials index are not in the vault";
+const CRB: &str = "the CRB Composite is not in the vault (spot gold is only held as Norgate &GC futures / GLD)";
+const BONDS: &str = "the CRB Spot Raw Industrials index is not in the vault (the bond leg could use Norgate &ZB from 1977)";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -235,15 +235,18 @@ fn close_trade(mut t: Trade, i: usize, px: f64, why: &str) -> Trade {
 /// A signal is a CHANGE of the desired side versus the last known one (history before `from` counts,
 /// trading starts at `from`). Long-only: -1 means flat. `osc` = optional profit-taking oscillator
 /// (value, overbought, oversold): a long is closed when osc >= ob, a short when osc <= os.
-fn run_states(x: &Ctx, from: usize, to: usize, state: &[Option<i8>], long_only: bool, osc: Option<(&[f64], f64, f64)>, why: [&str; 2]) -> Vec<Trade> {
+fn run_states(x: &Ctx, from: usize, to: usize, state: &[Option<i8>], long_only: bool, osc: Option<(&[f64], f64, f64)>, why: [&str; 2]) -> Vec<Trade> { run_states_ex(x, from, to, state, long_only, osc, why, false) }
+/// `take_state`: Pring's Triple Indicator is a state rule (p.145: buy WHEN the price is above the 10-week MA and both ROCs are above zero): while flat, a bar on which all three agree opens the position even if no earlier bar of the run changed state (R4 #405).
+fn run_states_ex(x: &Ctx, from: usize, to: usize, state: &[Option<i8>], long_only: bool, osc: Option<(&[f64], f64, f64)>, why: [&str; 2], take_state: bool) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
     let mut last: Option<i8> = None;
     for i in 0..=to {
         let s = state[i];
-        let signal = match (s, last) { (Some(a), Some(b)) if a != b => Some(a), _ => None };
+        let mut signal = match (s, last) { (Some(a), Some(b)) if a != b => Some(a), _ => None };
         if s.is_some() { last = s; }
         if i < from { continue; }
+        if take_state && signal.is_none() && cur.is_none() && out.is_empty() { signal = s; }
         let c = x.c[i];
         if let Some(sd) = signal {
             if let Some(t) = cur.take() { out.push(close_trade(t, i, c, why[1])); }
@@ -300,7 +303,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (a, b, c) = (sign(x.c[i], ma[i]), sign(rs[i], 0.), sign(rl[i], 0.));
                 match (a, b, c) { (Some(a), Some(b), Some(c)) if a == b && b == c => Some(a), _ => None }
             }).collect();
-            run_states(x, from, to, &st, false, None, ["", "all three indicators reversed"])
+            run_states_ex(x, from, to, &st, false, None, ["", "all three indicators reversed"], true)
         }
         "mpts_rs_10_26" | "mpts_rs_3_10" => {
             let Some(b) = x.series("STR_DATA2") else { return Some(vec![]) };
@@ -371,5 +374,28 @@ mod tests {
         assert_eq!(sign(2., 1.), Some(1));
         assert_eq!(sign(1., 1.), None);
         assert_eq!(sign(f64::NAN, 1.), None);
+    }
+}
+
+#[cfg(test)]
+mod triple_dump {
+    use super::*;
+    /// by hand: VAULT_IDX=<idx_data.csv> MPTS_OUT=<tsv> cargo test --release mpts_triple_dump -- --ignored   (trades of mpts_triple on the three India indices, full history and from 2010)
+    #[test]
+    #[ignore]
+    fn mpts_triple_dump() {
+        use std::io::Write;
+        let (Ok(idx), Ok(out)) = (std::env::var("VAULT_IDX"), std::env::var("MPTS_OUT")) else { return };
+        let data = crate::load_csv(&idx).unwrap();
+        let mut f = std::io::BufWriter::new(std::fs::File::create(out).unwrap());
+        for t in ["NIFTY 50", "NIFTYBANK", "NIFTYMIDCAP100"] {
+            let rows = &data[t];
+            let x = Ctx::new(rows, rows, &[]);
+            for (label, from) in [("full", 0usize), ("2010", rows.partition_point(|r| r.date.as_str() < "2010-01-01"))] {
+                for z in run("mpts_triple", &x, from, rows.len() - 1, &Params::new()).unwrap() {
+                    writeln!(f, "{t}\t{label}\t{}\t{}\t{}\t{}\t{}\t{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.open).unwrap();
+                }
+            }
+        }
     }
 }

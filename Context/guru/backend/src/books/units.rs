@@ -33,7 +33,7 @@ pub const MODEL: &str = "multi_unit_position_v1";
 pub const BASIS: &str = "Multi-unit position account (lane K43, decision 211). Each unit of a position is listed as its own trade. A position is sized when its first unit fills, at the account value at that moment (cash plus every open unit marked at the fill price); each unit's allocation is its printed size relative to the position's first unit (contracts or shares, or the book's own risk-based unit) times that value, so a pyramided or doubled position is leveraged exactly as printed. Units are marked at every close; overlapping positions are carried together. Costs: the vault's fee and slippage settings per side on each unit's allocation (0 by default); no margin, financing or borrowing cost is modelled. If equity reaches 0 the account is wiped out and the run ends that day.";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum W { Qty, Money }
+pub enum W { Qty, Money, Now }
 
 /// The rules this account runs: (id, weight reading, the module lists one exit piece per leg in leg order, every unit of
 /// the run is one position: a fixed quantity per signal, never resized).
@@ -57,17 +57,37 @@ const RULES: &[(&str, W, bool, bool)] = &[
     ("atm03_gap_closer", W::Money, false, false),
     // lane K74 (R4 #277): Original Turtle Rules p.14-15, "Unit = 1% of Account / (N x Dollars per Point)" (books::covel weight
     // = 1% x fill / N), up to 4 units (p.17); a gapped unit can leave alone (one exit piece per leg)
-    ("cov_turtle_s1", W::Money, true, false), ("cov_turtle_s2", W::Money, true, false),
+    ("cov_turtle_s1", W::Money, true, false), ("cov_turtle_s2", W::Money, true, false), ("cov_turtle_whipsaw", W::Money, true, false),
     // lane K81: Cole, Graphs and Their Application to Speculation p.158, Plan No. 5: "every other day a unit is accumulated with
     // the trend", one unit (5,000 bushels) each, the whole line reversed at once
     ("gcgas_plan5", W::Qty, false, false),
+    // Q417 (lane K2, 25 Nov 2026): positions the single-position engine refused for exposure above 1 (R4 #419: the overlap guard stays)
+    // STAD Vol 2 p.39 code: "AD Buy 100" / "AD Buy 200" shares (the same share-count reading as stad2_obv)
+    ("stad2_addiv", W::Qty, false, false),
+    // Active Trader Dec 2003 p.48: "Each trade was sized to equal 10 percent of the current account equity" - every scale-in is sized
+    // at the account value at its own fill (W::Now), not at the first unit's
+    ("atm03_cmo_srsi", W::Now, false, false),
+    // Trading Recipes (TF p.387) and Way of the Turtle p.139: size = risk% x fill / N of the account, one position at a time (as cov_turtle_*)
+    ("cov_tf_mechanica_89_13", W::Money, false, false), ("cov_wott_donchian_trend", W::Money, false, false),
+    // Kestner Strategy 3 p.242: "each unit = one full position, returns add up per unit": every unit is 1x the position's starting value
+    ("lkqts_cb_pyr", W::Money, false, false),
+    // Kaeppel (Stock Market Seasonality) 2:1 leverage = a daily-reset leveraged fund (Table 1.1 p.11): one day per trade, 2x the account value
+    ("kpss_uhts", W::Money, false, false), ("kpss_uumds", W::Money, false, false),
 ];
-pub fn is_units(id: &str) -> bool { RULES.iter().any(|r| r.0 == id) }
+/// Q417 (lane K2): ids that ran on the single-position engine before and still do wherever that engine accepts them; the units
+/// account takes over only where its guard refused ("exposure exceeds the supported unit allocation"), so
+/// every result that existed before is byte-identical and only the refused pairs are new.
+pub const FALLBACK: &[&str] = &["atm03_cmo_srsi", "cov_tf_mechanica_89_13", "cov_wott_donchian_trend", "kpss_uhts", "kpss_uumds", "lkqts_cb_pyr", "stad2_addiv"];
+pub fn is_fallback(id: &str) -> bool { FALLBACK.contains(&id) }
+/// The guard message of `trade_validation::check` that the units account answers.
+/// R4 #419: only the EXPOSURE guard; "positions overlap" stays refused (the tcdt rows' cumulative unstated count is 6 > the #400 cap).
+pub fn refused_by_guard(e: &str) -> bool { e.contains("exposure exceeds the supported unit allocation") }
+pub fn is_units(id: &str) -> bool { !is_fallback(id) && RULES.iter().any(|r| r.0 == id) }
 
 /// One unit: the position (group) it belongs to, its money weight of the group's starting value, and its own trade
 /// (one leg, its own exit).
 #[derive(Clone, Debug)]
-pub struct Unit { pub g: usize, pub w: f64, pub t: Trade, pub te: u8, pub tx: u8 }
+pub struct Unit { pub g: usize, pub w: f64, pub t: Trade, pub te: u8, pub tx: u8, pub now: bool }
 
 /// The moment of a fill in its bar: 0 at the open, 1 at an intraday level, 2 at the close (`close_first`: open = close).
 fn when(px: f64, o: f64, c: f64, close_first: bool) -> u8 {
@@ -88,7 +108,7 @@ pub fn units(trades: &[Trade], w: W, per_leg: bool, one: bool, open: &[f64], clo
             return Err("calculation_unavailable: partial exits of a multi-unit position are not mapped to its units. No performance is published.".into());
         }
         for (k, l) in t.legs.iter().enumerate() {
-            let mw = match w { W::Qty => l.w * l.px / p0, W::Money => l.w };
+            let mw = match w { W::Qty => l.w * l.px / p0, W::Money | W::Now => l.w };
             let (exit_i, exit_px) = if t.exits.is_empty() { (t.exit_i, t.exit_px) } else { (t.exits[k].0, t.exits[k].1) };
             let last = exit_i == t.exit_i && (t.exits.is_empty() || close.get(exit_i) == Some(&exit_px));
             let reason = if n > 1 { format!("unit {} of {} · {}", k + 1, n, t.reason) } else { t.reason.clone() };
@@ -98,7 +118,7 @@ pub fn units(trades: &[Trade], w: W, per_leg: bool, one: bool, open: &[f64], clo
             let te = if k > 0 && l.i == t.legs[0].i { te.max(when(t.legs[0].px, at(open, l.i), at(close, l.i), t.entry_kind == "close")) } else { te };
             let tx = when(exit_px, at(open, exit_i), at(close, exit_i), false);
             let tx = if exit_i == l.i { tx.max(te) } else { tx }; // a unit cannot leave before it fills
-            out.push(Unit { g, w: mw, te, tx, t: Trade { dir: t.dir, legs: vec![Leg { i: l.i, px: l.px, w: 1.0 }], exit_i, exit_px, reason,
+            out.push(Unit { g, w: mw, te, tx, now: w == W::Now, t: Trade { dir: t.dir, legs: vec![Leg { i: l.i, px: l.px, w: 1.0 }], exit_i, exit_px, reason,
                 entry_kind: t.entry_kind, signal_i: if last { t.signal_i } else { exit_i }, open: t.open && last, exits: vec![] } });
         }
     }
@@ -128,7 +148,7 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
                 wait.retain(|&q| if key(q, true) < kj { cash += pnl(q, alloc[q], u[q].t.exit_px) - alloc[q] * cost; live[q] = false; false } else { true });
                 // a new position is sized at the value at its first fill: cash plus every unit still open, marked at this price
                 let px = u[j].t.legs[0].px;
-                let v0 = *e0.entry(u[j].g).or_insert_with(|| cash + (0..u.len())
+                let v0 = *e0.entry(if u[j].now { usize::MAX - j } else { u[j].g }).or_insert_with(|| cash + (0..u.len())
                     .filter(|&q| live[q] && u[q].t.legs[0].i < k).map(|q| pnl(q, alloc[q], px)).sum::<f64>()
                     + (0..u.len()).filter(|&q| live[q] && u[q].t.legs[0].i == k).map(|q| pnl(q, alloc[q], px)).sum::<f64>());
                 if v0 <= 0.0 { continue; }
@@ -163,6 +183,16 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
 
 /// The run of a multi-unit rule (None = not one of them).
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
+    if is_fallback(id) { return None; }
+    run_any(id, x, from, to, cost, p)
+}
+/// The units run of a FALLBACK id (called only after the single-position engine refused it).
+pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
+    // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)
+    if !is_fallback(id) || crate::futures::ctx_market(x).is_some() { return None; }
+    run_any(id, x, from, to, cost, p)
+}
+fn run_any(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     let &(_, w, per_leg, one) = RULES.iter().find(|r| r.0 == id)?;
     Some((|| {
         let trades = crate::connors::run(id, x, from, to, p).ok_or("Strategy implementation unavailable")?;
@@ -301,6 +331,21 @@ mod tests {
         // an add listed on the bar its position opens on the close fills after that first unit, not at its own level
         let mut p = tr(-1., &[(2, 110., 1.), (2, 109., 1.)], 3, 105.); p.entry_kind = "close";
         assert_eq!(units(&[p], W::Qty, false, false, &o, &c).unwrap().iter().map(|u| u.te).collect::<Vec<_>>(), vec![2, 2]);
+    }
+
+    /// Q417: W::Now sizes every scale-in at the account value at its own fill (atm03_cmo_srsi: "10 percent of the current
+    /// account equity"), W::Money at the position's first fill; the fallback list is the 28 ids and nothing else is affected.
+    #[test]
+    fn now_weights_use_the_value_at_each_units_own_fill() {
+        let c = close(&[100., 100., 110., 120., 120.]);
+        let t = vec![tr(1., &[(1, 100., 0.1), (2, 110., 0.1)], 4, 120.)];
+        let a = account(&c, &units(&t, W::Now, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
+        assert!((a.alloc[0] - 0.1).abs() < 1e-12 && (a.alloc[1] - 0.101).abs() < 1e-12, "{:?}", a.alloc); // 1.01 = 1 + 0.1 x 10%
+        let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
+        assert!((m.alloc[1] - 0.1).abs() < 1e-12, "{:?}", m.alloc);
+        assert!(is_fallback("kpss_uhts") && !is_units("kpss_uhts") && !is_fallback("kpss_utcm") && is_units("tcdt_ut1") && FALLBACK.len() == 7 && !is_fallback("tcdt_2bnr_p80_h5"));
+        assert!(FALLBACK.iter().all(|id| RULES.iter().any(|r| r.0 == *id)));
+        assert!(refused_by_guard("calculation_unavailable: Trade3: exposure exceeds the supported unit allocation; x") && !refused_by_guard("needs_data") && !refused_by_guard("calculation_unavailable: Trade9: positions overlap or an earlier open position was not closed"));
     }
 
     #[test]

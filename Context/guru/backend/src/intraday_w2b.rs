@@ -16,12 +16,17 @@ pub fn day(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
 
 /// Rules converted to the minute path in this wave that run on all four minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK).
 pub const IDS: &[&str] = &["hfm_news", "hfm_news_long", "hfm_news_short", "lgvp_volpat", "mhp_ftse_12_20041015",
-    "mhp_ftse_3_20040804", "putg_inside_day"];
+    "mhp_ftse_3_20040804", "putg_inside_day", "utz_zones", "jross40_bars", "outsider_ema9", "fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open", "mcsem_pdr"];
 /// Rules whose levels are the book's fixed S&P points: SPX only (the same SPX-literal reading as wave 1).
 pub const SPX: &[&str] = &["bab80_daytrade", "jbcdt_gap_go", "jkbwts_saidenberg30", "upg18_traders_dream"];
+/// Rules that exist only on the minute path (no daily-bar fallback), so they carry no `path` parameter.
+pub const MINUTE_ONLY: &[&str] = &["utz_zones", "jross40_bars", "outsider_ema9", "fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open", "mcsem_pdr"];
+/// Q424 cards whose constants are NSE-clock / NIFTY-scaled (session 09:15-15:30, percentages of the price): NIFTY 50 and NIFTYBANK only (REV-1127g M1).
+pub const INDIA_ONLY: &[&str] = &["fcarrot_scalper", "ifp_es30", "trong_120_60", "stafn_orb6", "sbank_hl", "ftrut_atr_open", "mcsem_pdr"];
+pub fn india_only(id: &str) -> bool { INDIA_ONLY.contains(&id) }
 pub fn id(id: &str) -> bool { IDS.contains(&id) || SPX.contains(&id) }
 pub fn spx_id(id: &str) -> bool { SPX.contains(&id) }
-pub fn book(b: &str) -> bool { matches!(b, "hfm" | "lgvp" | "mhpst" | "putg" | "bab80" | "jbcdt" | "jkbwts" | "upg18") }
+pub fn book(b: &str) -> bool { matches!(b, "hfm" | "lgvp" | "mhpst" | "putg" | "bab80" | "jbcdt" | "jkbwts" | "upg18" | "utz" | "jross40" | "outsider" | "fcarrot" | "ifp" | "trong" | "stafn" | "sbank" | "ftrut" | "mcsem") }
 
 /// Position exits on the minutes from `from`: the first of `levels` touched (stop or limit), at the level or the minute's
 /// open when it opened through it. Two levels in one minute without opening through exactly one [convention]: the level
@@ -102,6 +107,17 @@ mod tests {
         assert!(day(&x, 0).is_none());
     }
     #[test]
+    fn q424_cards_are_india_index_only() {
+        use crate::instrument_policy as ip;
+        let cat = crate::connors::catalogue();
+        for id in INDIA_ONLY {
+            let d = cat.iter().find(|d| d.id == *id).unwrap();
+            assert_eq!(ip::intraday_tickers(id), &["NIFTY 50", "NIFTYBANK"], "{id}");
+            for t in ["SPY", "SPX", "QQQ", "AAPL"] { assert!(ip::check(d, t, t == "AAPL").is_some(), "{id} {t} must be refused"); }
+            if *id != "fcarrot_scalper" { for t in ["NIFTY 50", "NIFTYBANK"] { assert!(ip::check(d, t, false).is_none(), "{id} {t}"); } } // fcarrot_scalper is NotTestable (R4 #403): refused everywhere
+        }
+    }
+    #[test]
     fn wave_2b_admission_and_gate() {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
@@ -109,17 +125,17 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(ip::intraday_p1(d) && ip::reviewed_cash_rule(d) && ip::held_reason(id).is_none(), "{id}");
             assert_eq!(ip::policy(d).requirement, "declared_index_timing", "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t), "{id} {t}"); } // #177
+            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t), "{id} {t}"); } // #177 (INDIA_ONLY ids: intraday_tickers = NIFTY 50 / NIFTYBANK only)
             assert!(ip::check(d, "QQQ", false).is_some() && ip::check(d, "AAPL", true).is_some(), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, if crate::intraday_w3::spx_held(id) { "withheld" } else { "unverified" }, "{id}"); // #177b
-            assert!(crate::books::params(id).unwrap().iter().any(|p| p.key == "path" && p.def == 1.0), "{id}");
+            assert!(MINUTE_ONLY.contains(id) || crate::books::params(id).unwrap().iter().any(|p| p.key == "path" && p.def == 1.0), "{id}");
         }
         for id in ["acbff_c40", "acbff_six_q66_v2", "rgc_dow_oc", "ftm2_dm_skew", "tdperl_clop_short", "dgmf_vbo_taylor", "jk36k_jk1_buy_monday"] {
             let d = cat.iter().find(|d| d.id == id).unwrap();
             assert!(ip::reviewed_cash_rule(d) && !ip::intraday_p1(d), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, "unverified", "{id}");
         }
-        assert_eq!(crate::gate::get("jkbwts_buymon1400").unwrap().allowed, Some(&["SPX"][..]));
+        assert_eq!(crate::gate::get("jkbwts_buymon1400").unwrap().allowed, Some(&["SPX", "S&P 500 (Norgate &SP)"][..]));
         for id in ["radge_oc_long_stop" /* tdperl_tdline_short: intraday wave 3; jchr1_lizard_short: lane K53 */] { assert_eq!(crate::gate::get(id).unwrap().verdict, "withheld", "{id}"); }
         assert_eq!(crate::gate::get("atm04_qqq_crash").unwrap().verdict, "unverified"); // R4 #260 (1) passed it; R4 #368 (19 Nov): 58 vs 48 trades and win 100% vs 91.7% are outside max(4,10%) / max(8,100/n)
     }

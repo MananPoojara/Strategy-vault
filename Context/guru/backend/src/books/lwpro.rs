@@ -40,7 +40,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"If we buy only on days that opened higher than the prior day\" (p.57); Read: open above the prior close", "E|Buy that open", X], N,
             claim("1,016", "77%", "-$9.43 (-$9,585)", "", "1982-2002")),
         sd!("lwpro_open_down", "Buy the open when it is below the prior close", "S&P short-term set-ups", "Long", Live,
-            &["F|\"If we limit our buying to just days the SP opens lower\" (p.57)", "E|Buy that open", X], N,
+            &["F|\"If we limit our buying to just days the SP opens lower\" (p.57) [Unstated choices, honest count 3 (R4 #400/#408)] (1) 'opens lower' is read as an open below the prior close (not flagged as a reading); (2) the first profitable opening is measured against the entry price; (3) the stop is armed from the day after entry.", "E|Buy that open", X], N,
             claim("1,073", "77%", "$104.53 ($112,165)", "", "1982-2002")),
         sd!("lwpro_bond_opens", "S&P buys by S&P and bond opening direction; Protege S&P patterns; Protege program", "S&P · Bond relationships", "Long/Short",
             NeedsData("Needs daily T-Bond futures opens and closes (and CRB for one rule); the vault has neither."),
@@ -72,7 +72,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lwpro_after_up" | "lwpro_after_down" | "lwpro_open_up" | "lwpro_open_down" => Some(vec![
             p("stop_usd", "Dollar stop (book $)", 4500.0, 0.0, 9000.0, 250.0),
             p("stop_day0", "Stop armed on the entry day (1) or from the next day (0, the book's code)", 0.0, 0.0, 1.0, 1.0),
-            p("pt_usd", "Dollars per index point (book: S&P $250)", 250.0, 50.0, 2500.0, 50.0)]),
+            p("pt_usd", "Dollars per index point (book: S&P $250)", 250.0, 50.0, 2500.0, 50.0),
+            p("fut_pt_usd", "Q481 option, futures context only: dollars per point used to convert the dollar stop (0 = the contract's own value, default; 250 = the workbook-borrowed $250 of the index cards, i.e. an 18-point stop)", 0.0, 0.0, 2500.0, 50.0)]),
         _ => None,
     }
 }
@@ -81,7 +82,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = getter(&schema, p);
-    let mut cfg = Cfg::new(g("stop_usd") / g("pt_usd"));
+    let mut cfg = Cfg::new(if crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { if g("fut_pt_usd") > 0.0 { g("stop_usd") / g("fut_pt_usd") } else { crate::futures::usd_points(x, from, g("stop_usd"))? } } else { g("stop_usd") / g("pt_usd") }); // Q458d (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
     cfg.day0 = g("stop_day0") == 1.0;
     cfg.bail = Some(0);
     let (o, c) = (&x.o, &x.c);

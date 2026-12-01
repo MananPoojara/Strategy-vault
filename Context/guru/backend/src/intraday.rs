@@ -11,9 +11,11 @@ use std::io::{Read, Seek, SeekFrom};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar1 { pub m: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64 }
 
-pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf }
+pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16 } // cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
 
 impl Minutes {
+    /// The minute file this series was read from (R4 #416: the FUT1.days.csv expiry table sits next to it).
+    pub fn file(&self) -> &std::path::Path { &self.path }
     /// None when the ticker has no minute files (every current result then stays exactly as before).
     pub fn load(dir: &str, ticker: &str) -> Option<Minutes> {
         let t = ticker.replace(' ', "_");
@@ -22,31 +24,41 @@ impl Minutes {
             let mut f = l.split(',');
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
-        (!idx.is_empty()).then(|| Minutes { idx, path: format!("{dir}/{t}.m1.csv").into() })
+        (!idx.is_empty()).then(|| Minutes { idx, path: format!("{dir}/{t}.m1.csv").into(), cut: 0 })
     }
     pub fn first(&self) -> &str { self.idx.keys().next().map_or("", |s| s.as_str()) }
     pub fn last(&self) -> &str { self.idx.keys().next_back().map_or("", |s| s.as_str()) }
     /// The day's minutes in time order, or None (no file, day excluded, or a malformed row).
+    /// The same file with `day()` stopping before minute-of-day `m` (e.g. 15:30 = 930: the futures daily bar excludes those
+    /// minutes, so a walk over them would leave the bar). One shared copy per (file, cut).
+    pub fn cut_at(&self, m: u16) -> &'static Minutes {
+        use std::sync::{Mutex, OnceLock};
+        static C: OnceLock<Mutex<std::collections::HashMap<(std::path::PathBuf, u16), &'static Minutes>>> = OnceLock::new();
+        let mut g = C.get_or_init(Default::default).lock().unwrap();
+        g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m })))
+    }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> {
         let &(off, n) = self.idx.get(date)?;
         let mut f = std::fs::File::open(&self.path).ok()?;
         f.seek(SeekFrom::Start(off)).ok()?;
         let mut buf = vec![0u8; n];
         f.read_exact(&mut buf).ok()?;
-        std::str::from_utf8(&buf).ok()?.lines().map(|l| {
+        let all: Option<Vec<Bar1>> = std::str::from_utf8(&buf).ok()?.lines().map(|l| {
             let v: Vec<&str> = l.split(',').collect();
             if v.len() < 6 || v[0] != date { return None; }
             let (hh, mm) = v[1].split_once(':')?;
             let num = |s: &str| s.parse::<f64>().ok();
             Some(Bar1 { m: hh.parse::<u16>().ok()? * 60 + mm.parse::<u16>().ok()?, o: num(v[2])?, h: num(v[3])?, l: num(v[4])?, c: num(v[5])? })
-        }).collect()
+        }).collect();
+        all.map(|v| if self.cut == 0 { v } else { v.into_iter().filter(|z| z.m < self.cut).collect() })
     }
 }
 
 
 /// Lane M1 (17 Nov 2026, R4 #346 (4)): NIFTY / BANKNIFTY futures 1-minute with volume, staged by lane DI
 /// (`<dir>/<TICKER>.FUT1.m1.csv`: Date,Time,Open,High,Low,Close,Volume,OI). One pass builds the day index in memory; a day
-/// with any empty or unreadable Volume (DI blanked flagged days) or a malformed row is left OUT, never filled. The minute
+/// with any empty or unreadable (or negative) Volume (DI blanked flagged days) or a malformed row is left OUT, never filled; a minute with Volume 0 is
+/// a quiet minute and is kept (P19, R4 #443; a day with no volume at all is left out). The minute
 /// stamped 15:30 (auction-time bar, after the 15:30 session close the engine uses) is dropped by `fut_day`.
 impl Minutes {
     pub fn scan_fut(path: &str) -> Option<Minutes> {
@@ -54,7 +66,7 @@ impl Minutes {
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
         let (mut line, mut pos) = (String::new(), 0u64);
-        let (mut cur, mut start, mut ok): (String, u64, bool) = (String::new(), 0, true);
+        let (mut cur, mut start, mut ok, mut pos_vol): (String, u64, bool, bool) = (String::new(), 0, true, false); // Q462 scratch: pos_vol = some minute has volume > 0
         let mut head = true;
         loop {
             line.clear();
@@ -63,15 +75,15 @@ impl Minutes {
             let f: Vec<&str> = line.trim_end().split(',').collect();
             let date = if end || head { "" } else { f[0] };
             if date != cur {
-                if !cur.is_empty() && ok { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
-                cur = date.to_string(); start = pos; ok = true;
+                if !cur.is_empty() && ok && pos_vol { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
+                cur = date.to_string(); start = pos; ok = true; pos_vol = false;
             }
             if end { break; }
-            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); }
+            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v >= 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); if ok && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) { pos_vol = true; } }
             head = false;
             pos += n as u64;
         }
-        (!idx.is_empty()).then(|| Minutes { idx, path: path.into() })
+        (!idx.is_empty()).then(|| Minutes { idx, path: path.into(), cut: 0 })
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {
@@ -392,6 +404,17 @@ mod tests {
         assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
         assert_eq!((m.first(), m.last()), ("2024-01-02", "2024-01-04"));
     }
+    #[test]
+    fn m1_fut_minutes_scan_zero_volume_minute_kept_all_zero_day_absent() {
+        let dir = std::env::temp_dir().join(format!("m1futz{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("T.FUT1.m1.csv");
+        std::fs::write(&f, "Date,Time,Open,High,Low,Close,Volume,OI\n2024-01-02,09:15,100,101,99,100.5,10,5\n2024-01-02,09:16,100,101,99,100.5,0,5\n2024-01-03,09:15,100,101,99,100,0,5\n2024-01-03,09:16,100,101,99,100,0,5\n2024-01-04,09:15,1,2,0.5,1.5,4,5\n").unwrap();
+        let m = Minutes::scan_fut(f.to_str().unwrap()).unwrap();
+        assert_eq!(m.fut_day("2024-01-02").unwrap().1, vec![10.0, 0.0], "P19: a zero-volume minute does not void the day");
+        assert!(m.fut_day("2024-01-03").is_none(), "P19: a day with no volume at all stays absent");
+        assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
+    }
     /// Lane M1: hand-run dump of the two futures-volume cards on the real files for the pandas reference
     /// (M1_CSV=<idx_data.csv> M1_FUT_DIR=<staged/india> M1_OUT=<dir> cargo test --release m1_dump -- --ignored).
     #[test]
@@ -406,9 +429,9 @@ mod tests {
             let rows = &data[t];
             let mut x = crate::connors::Ctx::new(rows, &[], &[]);
             x.fut = Minutes::scan_fut(&format!("{dir}/{}.FUT1.m1.csv", t.replace(' ', "_"))).map(|m| &*Box::leak(Box::new(m)));
-            for (id, var, p) in [("as51_vwap_sd", "tgt1", vec![("tgt", 1.0)]), ("as51_vwap_sd", "tgt2", vec![("tgt", 2.0)]), ("jbudt_volspike", "bar10", vec![]), ("jbudt_volspike", "bar5", vec![("bar", 5.0)])] {
+            for (id, var, p) in [("as51_vwap_sd", "tgt1", vec![("tgt", 1.0)]), ("as51_vwap_sd", "tgt2", vec![("tgt", 2.0)]), ("jbudt_volspike", "bar10", vec![]), ("jbudt_volspike", "bar5", vec![("bar", 5.0)]), ("aanto_trend_one", "bar15", vec![]), ("dmpub_poly4", "d", vec![]), ("dmpub_fm4", "d", vec![]), ("tmem_bounce", "d", vec![]), ("tmem_escalator", "d", vec![]), ("tmem_opening", "d", vec![]), ("tmem_wider", "d", vec![]), ("tmem_modesc", "d", vec![]), ("pvbs_cam_h4", "d", vec![]), ("tdscal_scalper", "bar5", vec![])] {
                 let p: crate::connors::Params = p.into_iter().map(|(k, v): (&str, f64)| (k.to_string(), v)).collect();
-                let tr = if id.starts_with("as51") { Some(crate::books::as51ts::vwap_sd(&x, 0, rows.len() - 1, 2.0, p.get("tgt") == Some(&2.0))) } else { crate::books::jbudt::run(id, &x, 0, rows.len() - 1, &p) }.unwrap();
+                let tr = if id.starts_with("as51") { Some(crate::books::as51ts::vwap_sd(&x, 0, rows.len() - 1, 2.0, p.get("tgt") == Some(&2.0))) } else if id.starts_with("aanto") { crate::books::aanto::run(id, &x, 0, rows.len() - 1, &p) } else if id.starts_with("tdscal") { crate::books::tdscal::run(id, &x, 0, rows.len() - 1, &p) } else if id.starts_with("dmpub") { crate::books::dmpub::run(id, &x, 0, rows.len() - 1, &p) } else if id.starts_with("pvbs") { crate::books::pvbs::run(id, &x, 0, rows.len() - 1, &p) } else if id.starts_with("tmem") { crate::books::tmem::run(id, &x, 0, rows.len() - 1, &p) } else { crate::books::jbudt::run(id, &x, 0, rows.len() - 1, &p) }.unwrap();
                 for z in tr {
                     writeln!(f, "{id},{t},{var},{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.reason).unwrap();
                 }
