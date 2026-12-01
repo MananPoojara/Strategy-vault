@@ -1766,11 +1766,20 @@ fn job_table()->&'static jobs::Table{
     })
 }
 fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
+    // PERF follow-up 6: `stale_ok=1` is a transport flag (the page accepts a labelled previous-night answer while the data is being recomputed); it never reaches the calculation or the keys
+    let mut q=q;let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
     if endpoint=="summary" || endpoint=="readiness" { // PERF follow-up 5 (user 1 Dec 2026): readiness bodies are 2-3 MB and take 0.4-25 s cold; the capture set holds them too
         if let Some(body)=summary_store::lookup(path,&q) {
             let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
             let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
             return;
+        }
+        if stale_ok {
+            if let Some((body,as_of))=summary_store::lookup_stale(path,&q) {
+                let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed-stale\r\nX-Vault-Stale: {as_of}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+                return;
+            }
         }
     }
     let key=format!("{path}\0{q:?}\0{:x}",data_fingerprint(&st,&q));
