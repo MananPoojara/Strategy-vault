@@ -13,7 +13,7 @@ use crate::connors::{sma, Claim, Ctx, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "atm01";
 /// Admitted ids (authors/activetrader2/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm01_five_for_five", "atm01_old_faithful", "atm01_vwa", "atm01_bad_compromise", "atm01_td_carrie", "atm01_deep_pockets"];
+pub const REVIEWED: &[&str] = &["atm01_five_for_five", "atm01_old_faithful", "atm01_vwa", "atm01_bad_compromise", "atm01_td_carrie", "atm01_deep_pockets", "atm01_beta"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! def {

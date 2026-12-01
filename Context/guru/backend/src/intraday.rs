@@ -57,7 +57,8 @@ impl Minutes {
 
 /// Lane M1 (17 Nov 2026, R4 #346 (4)): NIFTY / BANKNIFTY futures 1-minute with volume, staged by lane DI
 /// (`<dir>/<TICKER>.FUT1.m1.csv`: Date,Time,Open,High,Low,Close,Volume,OI). One pass builds the day index in memory; a day
-/// with any empty or unreadable Volume (DI blanked flagged days) or a malformed row is left OUT, never filled. The minute
+/// with any empty or unreadable (or negative) Volume (DI blanked flagged days) or a malformed row is left OUT, never filled; a minute with Volume 0 is
+/// a quiet minute and is kept (P19, R4 #443; a day with no volume at all is left out). The minute
 /// stamped 15:30 (auction-time bar, after the 15:30 session close the engine uses) is dropped by `fut_day`.
 impl Minutes {
     pub fn scan_fut(path: &str) -> Option<Minutes> {
@@ -65,7 +66,7 @@ impl Minutes {
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
         let (mut line, mut pos) = (String::new(), 0u64);
-        let (mut cur, mut start, mut ok): (String, u64, bool) = (String::new(), 0, true);
+        let (mut cur, mut start, mut ok, mut pos_vol): (String, u64, bool, bool) = (String::new(), 0, true, false); // Q462 scratch: pos_vol = some minute has volume > 0
         let mut head = true;
         loop {
             line.clear();
@@ -74,11 +75,11 @@ impl Minutes {
             let f: Vec<&str> = line.trim_end().split(',').collect();
             let date = if end || head { "" } else { f[0] };
             if date != cur {
-                if !cur.is_empty() && ok { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
-                cur = date.to_string(); start = pos; ok = true;
+                if !cur.is_empty() && ok && pos_vol { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
+                cur = date.to_string(); start = pos; ok = true; pos_vol = false;
             }
             if end { break; }
-            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); }
+            if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v >= 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); if ok && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) { pos_vol = true; } }
             head = false;
             pos += n as u64;
         }
@@ -402,6 +403,17 @@ mod tests {
         assert_eq!((b.len(), v), (1, vec![10.0])); // the 15:30 minute is dropped
         assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
         assert_eq!((m.first(), m.last()), ("2024-01-02", "2024-01-04"));
+    }
+    #[test]
+    fn m1_fut_minutes_scan_zero_volume_minute_kept_all_zero_day_absent() {
+        let dir = std::env::temp_dir().join(format!("m1futz{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("T.FUT1.m1.csv");
+        std::fs::write(&f, "Date,Time,Open,High,Low,Close,Volume,OI\n2024-01-02,09:15,100,101,99,100.5,10,5\n2024-01-02,09:16,100,101,99,100.5,0,5\n2024-01-03,09:15,100,101,99,100,0,5\n2024-01-03,09:16,100,101,99,100,0,5\n2024-01-04,09:15,1,2,0.5,1.5,4,5\n").unwrap();
+        let m = Minutes::scan_fut(f.to_str().unwrap()).unwrap();
+        assert_eq!(m.fut_day("2024-01-02").unwrap().1, vec![10.0, 0.0], "P19: a zero-volume minute does not void the day");
+        assert!(m.fut_day("2024-01-03").is_none(), "P19: a day with no volume at all stays absent");
+        assert_eq!(m.fut_day("2024-01-04").unwrap().1, vec![4.0]);
     }
     /// Lane M1: hand-run dump of the two futures-volume cards on the real files for the pandas reference
     /// (M1_CSV=<idx_data.csv> M1_FUT_DIR=<staged/india> M1_OUT=<dir> cargo test --release m1_dump -- --ignored).
