@@ -260,7 +260,7 @@ pub const INTRADAY_W1:&[&str]=&["ats_10pct_oops","ats_wide_range_gap","btp2_10pc
 pub const INTRADAY_W1_SPX:&[&str]=&["hfm_vix","baboops_oops","lwlts_mon_vb","jb30d_gap_tick"];
 pub fn intraday_w1_id(id:&str)->bool {INTRADAY_W1.contains(&id) || intraday_w1_spx_id(id)}
 pub fn intraday_w1_spx_id(id:&str)->bool {INTRADAY_W1_SPX.contains(&id) || crate::books::tcdt::same_day_orb(id) || crate::intraday_w2b::spx_id(id) || crate::intraday_w3::k38_spx(id) || crate::intraday_ep::spx_id(id)} // + intraday wave 2b, lane K38, lane K42
-pub fn intraday_tickers(id:&str)->&'static [&'static str] {if crate::intraday_w3::p175_only(id) {&["NIFTYBANK"]} else if crate::intraday_ep::m1(id) {&["NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTYBANK") && !crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX","NIFTY 50"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") && !crate::intraday_w3::india_held(id,"NIFTYBANK") {&["SPY","SPX","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX"]} else if crate::intraday_w3::spx_held(id) {&[]} else if crate::intraday_w3::spy_id(id) || crate::intraday_ep::spy_only(id) {&["SPY"]} else if intraday_w1_spx_id(id) {&["SPX"]} else if crate::intraday_ep::us_id(id) || crate::intraday_w3::k38_us(id) {&["SPY","SPX"]} else {INTRADAY_P1_TICKERS}} // #177: SPY-only / SPX withheld; EP US-clock rules; lane K38: US minute series only
+pub fn intraday_tickers(id:&str)->&'static [&'static str] {if crate::intraday_w3::p175_only(id) {&["NIFTYBANK"]} else if crate::intraday_ep::m1(id) || crate::intraday_w2b::india_only(id) {&["NIFTY 50","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTYBANK") && !crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX","NIFTY 50"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") && !crate::intraday_w3::india_held(id,"NIFTYBANK") {&["SPY","SPX","NIFTYBANK"]} else if crate::intraday_w3::india_held(id,"NIFTY 50") {&["SPY","SPX"]} else if crate::intraday_w3::spx_held(id) {&[]} else if crate::intraday_w3::spy_id(id) || crate::intraday_ep::spy_only(id) {&["SPY"]} else if intraday_w1_spx_id(id) {&["SPX"]} else if crate::intraday_ep::us_id(id) || crate::intraday_w3::k38_us(id) {&["SPY","SPX"]} else {INTRADAY_P1_TICKERS}} // #177: SPY-only / SPX withheld; EP US-clock rules; lane K38: US minute series only
 const INTRADAY_W1_SPX_BASIS:&str="Intraday wave 1 (2026-10-24): the book's same-day rule is run on real SPX 1-minute bars (cash index, 2008-01..2026-08; rules that read the open start 2014-01, where the daily SPX open is real), cleaned by library/intraday/m1_normalise.py: padded, no-open and stale-open minutes are removed and never fill; excluded days make no trade. The book's levels are fixed S&P 500 points, so the rule runs only on SPX, at those printed points; on today's index levels they are much smaller relative to price than in the book's years. The book traded S&P 500 futures, so SPX runs are a declared application; cash-index shorts are hypothetical exposure. Stops and entries fill at the level, or at the minute's open when the minute opens through it; conventions for a minute that reaches two levels are stated in the notes. Independent Python ledgers matched the engine with zero mismatches. No book performance is reproduced.";
 // ---- end intraday wave 1
 const INTRADAY_P1_BASIS:&str="Intraday phase 1 (2026-10-24): the book's same-day rule is run on real 1-minute bars (SPY 2000-01..2025-10, SPX cash index 2008-01..2026-08, NIFTY 50 2008-01..2026-10, NIFTYBANK 2010-03..2026-04), cleaned by library/intraday/m1_normalise.py: padded, no-open and stale-open minutes are removed and never fill; outage, late-start and truncated days are excluded and make no trade. Stops fill at the level, or at the minute's open when the minute opens through it. The book traded S&P and other futures (and stocks for some setups), so SPY, SPX, NIFTY 50 and NIFTYBANK runs are a declared application, not the author's test; cash-index shorts are hypothetical exposure. Conventions for a minute that reaches two levels are stated in the notes. Licence: the SPY 1-minute and NIFTY 2008-2014 sources state no licence (internal research). Independent Python ledgers matched the engine with zero mismatches. No book performance is reproduced.";
@@ -300,6 +300,7 @@ pub const M3_DJI:&[&str]=&["acbff_rx15", "agtsic_p10", "atm01_bad_compromise", "
 /// The tradable-vs-cash refusals (#177 minutes, #179 daily). check() and readiness::check() decide this first, before any
 /// data-coverage check, so a withdrawn (rule, ticker) pair always shows this reason. Ticker routing only; no calculation.
 pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if crate::fut1::applies(def.id,ticker) {return None;} // R4 #416: the India minute withdrawal is lifted for these pairs; they run on the FUT1 minutes (fut1::reopen)
     if let Some(note)=crate::intraday_ep6::held_note(def.id,ticker) {return Some(Issue{status:"not_testable",note:note.into()});} // EP6 (K59, #243)
     if let Some(n)=crate::intraday_w3::p175_withheld(def.id,ticker) {return Some(Issue{status:"not_testable",note:n.into()});} // lane I1: R4 #175 per ticker
     if native_stock {return None;}
@@ -318,7 +319,7 @@ pub fn tradable_check_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
         }
     }
     let etf=match ticker {"SPX"=>"SPY","NDX"=>"QQQ","DJI"=>"DIA",_=>""};
-    if !m3_withdrawn(def.id,ticker) {return None;}
+    if !m3_withdrawn(def.id,ticker) || m3_released(def.id,ticker) {return None;} // Q420: released on the clean window
     if !etf.is_empty() {
         return Some(Issue{status:"not_testable",note:format!("The {ticker} daily result is withdrawn (decision #179, 3 Nov 2026): {}; on the tradable {etf} over the same dates this rule fails the check (M3). The daily result is published on {etf}.",m3_reason(def.id,ticker))});
     }
@@ -332,12 +333,30 @@ pub fn m3_reason(id:&str,ticker:&str)->String {
         _=>format!("{ticker} daily open/high/low come from stale component prints"),
     }
 }
+/// Q420 (R4 #420, 26 Nov 2026, lane K3; authors/conv-1123/k3w/q420_results3.tsv, reviews REV-1126-K3-179 / -179b): the #179 two-window check re-run on each index's CLEAN
+/// window up to the end of the data (2026-11-24), the window split at its midpoint, against the tradable ETF (SPX 2014-01-02..2020-06-30 / 2020-07-01..2026-11-24 vs SPY;
+/// NDX 2001-01-02..2013-12-31 / 2014-01-02..2026-11-24 vs QQQ; DJI 2016-01-04..2021-06-30 / 2021-07-01..2026-11-24 vs DIA). 'Index better' is symmetric: a positive
+/// index against a negative ETF, 3x / 10x better, OR both averages negative with the index LESS negative (a losing rule the index flatters, e.g. rinadz_rsi9). A pair is
+/// released only if both windows have >= 30 trades on both sides (#179 thin-sample rule) and the index is not better in BOTH windows; it is published from the clean date
+/// only (m3_clean_from, 'index data clean from YYYY'). Not released although the numbers pass: scuhnn_nnp (its #179 reason, weekly closes amplified by the nearest-neighbour
+/// search, is not cured by a clean-open window) and lkqts_tiar DJI (refused for another reason: it needs the server-qualified stock identity). The released set is sensitive to
+/// the window cut (DJI went 1 -> 16 pairs when the 2016-2020 windows were extended to 2026; with the symmetric test 11). India (NIFTY 50 / NIFTYBANK) stays withdrawn: no tradable India series is served (#231).
+pub const M3_REL_SPX:&[&str]=&["acbff_eight_stop33", "acbff_eight_stop66", "acbff_rx4day", "acbff_six_q66", "acbff_six_q66_v2", "acbff_six_stop66", "atm03_twobar", "bfmm_esl", "bfmm_mm2_es", "bfmm_mm2_nq", "bfmm_nql", "bllstr_fma_1_50_1", "dbnotp_abc_index", "fgosc_crossover", "hbqts_cgo", "hbqts_parabolic_stop", "jbssf_mom_ma", "jkbk_safe", "jkbk_starting_point", "jr_zulu", "kets_stoch_sig_stop", "kftsm_parabolic", "lg3k_tr_day", "lkcpt_rsimild", "lwdtfo_vb_open", "lwmdc_open_up_oc", "sdtcp_donchian", "sdtcp_nr7id", "slct_ct_formula", "sprfs_nr4ib", "stad3_bdsr", "stad7_masr", "stkch_k39", "tdperl_clop_long", "tdperl_clop_short", "tscom_imaster", "upg18_safer2005", "wwnc_dmi"];
+pub const M3_REL_NDX:&[&str]=&["adrsi5_rsi5", "ftm_rg_oops", "jt_example_20d_breakout", "kets_stoch_div_stop", "lwnl_engulf_bull_1", "nkms_3_day_range_switch"];
+pub const M3_REL_DJI:&[&str]=&["bfmm_mm2_es", "elcim_ts_fi", "epfpp_fxed_trend", "ftm_kf_sd", "jcurt_jk31_pattern", "lebtcb_adavol", "mqma_moving_average", "nkms_bull_power_bear_power_2", "stad9_redrover", "strtw_gd_bj", "wtdtt_moc_contraction"];
+pub fn m3_released(id:&str,ticker:&str)->bool {
+    match ticker {"SPX"=>M3_REL_SPX,"NDX"=>M3_REL_NDX,"DJI"=>M3_REL_DJI,_=>&[]}.contains(&id) // India: no tradable India series in the served contexts, so a US pass does not release it (#231, REV-1126-K3-179)
+}
+/// First date of the clean window of a released pair (None: not released).
+pub fn m3_clean_from(id:&str,ticker:&str)->Option<&'static str> {
+    m3_released(id,ticker).then(||match ticker {"SPX"=>"2014-01-01","NDX"=>"2001-01-01",_=>"2016-01-01"})
+}
 /// Decision #179: is this (rule, ticker) daily result withdrawn? Cash index flagged by M3, or NIFTY 50/NIFTYBANK for an SPX flag.
 pub fn m3_withdrawn(id:&str,ticker:&str)->bool {
     match ticker {"SPX"=>M3_SPX,"NDX"=>M3_NDX,"DJI"=>M3_DJI,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"=>M3_SPX,_=>&[]}.contains(&id)
 }
 fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
-    if !intraday_p1(def) || (!native_stock && intraday_tickers(def.id).contains(&ticker)) {return None;}
+    if !intraday_p1(def) || (!native_stock && (intraday_tickers(def.id).contains(&ticker) || crate::fut1::applies(def.id,ticker))) {return None;} // R4 #416: FUT1 re-opening
     if crate::intraday_ep::m1(def.id) { // lane M1
         if def.book=="dmpub" || def.book=="tmem" || def.book=="pvbs" {return Some(Issue{status:"needs_data",note:format!("This rule runs on the NIFTY 50 and NIFTYBANK futures 1-minute series (lane DI; bars or daily bars built from it) as a declared adaptation of a US e-mini S&P rule (lane K2); {ticker} has no futures minute series, so no result is published.")});}
         if (matches!(def.id,"aanto_trend_one"|"tdscal_scalper"|"sprfs_fut_nr4ib"|"sprfs_fut_hvr_nr4ib"|"sprfs_fut_hvr_nr4"|"atm04_fut_vomund"|"atm03_fut_or_rev"|"acbff_fut_5c_perp"|"acbff_fut_5c1_perp"|"acbff_fut_2hl_3"|"atm10_fut_one_pct"|"acbff_fut_2hl_2"|"acbff_fut_rx_filter") || crate::books::k4x::k4(def.id)) {return Some(Issue{status:"needs_data",note:format!("This intraday-bar rule runs on the NIFTY 50 and NIFTYBANK futures 1-minute series (lane DI) as a declared adaptation of a US e-mini S&P rule (lane I2); {ticker} has no futures minute series, so no result is published.")});}
@@ -635,7 +654,8 @@ mod short_course_policy_tests {
 /// method to a familiar book cannot inherit admission without a source review.
 pub fn policy(def:&StrategyDef)->Policy {
     let mut p=base_policy(def);
-    if crate::futures::DUAL.contains(&def.id) {p.source_basis=crate::futures::dual_basis(def.id,p.source_basis);} // R4 #367 (2): the futures-contract adaptation label shows on the card
+    if crate::futures::is_dual(def.id) {p.source_basis=crate::futures::dual_basis(def.id,p.source_basis);} // R4 #367 (2): the futures-contract adaptation label shows on the card
+    if crate::fut1::REOPEN.contains(&def.id) {p.source_basis=crate::fut1::basis(def.id,p.source_basis);} // R4 #416: the FUT1 adaptation label (roll, window, reference) shows on the card
     // Never reopens a rule that base_policy holds for source review.
     if open_instrument_label(def).is_some() && p.requirement!="source_review_required" {
         p.requirement="index_etf_or_stock";p.allowed_types=&["index","etf","individual_stock"];
@@ -1082,7 +1102,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         p.market_adaptation=true; return p;
     }
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
-    if !crate::futures::DUAL.contains(&def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
+    if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
     if intraday_p1(def) && intraday_w1_spx_id(def.id) {let mut p=requirement("declared_index_timing", &["index"], INTRADAY_W1_SPX_BASIS);p.market_adaptation=true;return p;} // intraday wave 1
     if intraday_p1(def) {let mut p=requirement("declared_index_timing", &["index","etf"], INTRADAY_P1_BASIS);p.market_adaptation=true;return p;} // intraday phase 1
     if options_p2(def) && def.book=="as51ts" {return requirement("options_underlying", &["index"], AS51_OPT_BASIS);} // lane F2: the book's own market (NIFTY weekly options)
@@ -1389,12 +1409,12 @@ pub fn selected_type(ticker:&str,native_stock:bool)->&'static str {
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
-    if crate::futures::DUAL.contains(&def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
+    if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
     let p=policy(def);let selected=selected_type(ticker,native_stock);
     if let Some(issue)=tradable_check_issue(def,ticker,native_stock){return Some(issue);} // decisions #177/#179
     if ticker==crate::futures::COMP_TICKER {return (!crate::futures::COMP_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Appel's close-only Nasdaq Composite systems only (Technical Analysis p.59-61, lane U4): Norgate's $COMP open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane U4 (Q30)
     if ticker==crate::futures::SPX_TICKER {return (!crate::futures::SPX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Masonson's close-fill S&P 500 1950-1995 seasonal and presidential-cycle systems only (All About Market Timing, R4 #394): Norgate's $SPX is the price index and its open/high/low equal the close in the early years, and no other card is reviewed on it. No results are published.")});} // lane I2
-    if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close Kirkpatrick seasonal cards only (kpss, lane K2, R4 #394): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
+    if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close cards reviewed on it only (the Kirkpatrick seasonal kpss cards, lane K2, R4 #394, and the Brock-Lakonishok-LeBaron bllstr cards, Q426d): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
     if ticker==crate::futures::NYA_TICKER {return (!crate::futures::NYA_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-only NYSE Composite systems only (Holt, R4 #319; Appel & Hitschler, lane PF): Norgate's $NYA has real closes and volume, but its open/high/low equal the close before 1988-12-07, and no other card is reviewed on it. No results are published.")});} // lane PE
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,native_stock){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,native_stock){return Some(issue);} // options phase 2
@@ -2162,8 +2182,8 @@ mod tests {
     // ---- Dennis Meyers held (2026-10-26, lane B) ----
     #[test]
     fn meyers_held_rules_have_plain_card_reasons() {
-        use crate::books::{dmadr, dmtad, dmtbb, dmtfly, dmvrs, thnhl}; // lane PB: dmtad_turbo admitted with the NYSE new highs/lows; the NYSE-breadth cards stay US-only (+ lane PF)
-        for d in dmtad::catalogue().into_iter().chain(dmtfly::catalogue()).chain(thnhl::catalogue()).chain(dmadr::catalogue()).chain(dmvrs::catalogue()).chain(dmtbb::catalogue()) {
+        use crate::books::{dmadr, dmadw, dmtad, dmtbb, dmtfly, dmvrs, thnhl}; // lane PB: dmtad_turbo admitted with the NYSE new highs/lows; the NYSE-breadth cards stay US-only (+ lane PF)
+        for d in dmtad::catalogue().into_iter().chain(dmtfly::catalogue()).chain(thnhl::catalogue()).chain(dmadr::catalogue()).chain(dmadw::catalogue()).chain(dmvrs::catalogue()).chain(dmtbb::catalogue()) {
             assert!(d.status==crate::connors::Status::Live && reviewed_cash_rule(&d) && held_reason(d.id).is_none(),"{}",d.id);
             if d.id.ends_with("_nse") {assert!(crate::gate::get(d.id).is_some_and(|g|g.allowed.is_none()),"{}",d.id);continue;} // lane CV6 Q9: the NSE twin runs on Indian indices and stocks (NSE_NHNL), US instruments are refused by the missing series
             assert!(crate::gate::get(d.id).is_some_and(|g|g.allowed==Some(&["SPX","SPY","DJI","DIA","NDX","QQQ"][..])),"{}",d.id);
@@ -3259,7 +3279,7 @@ mod tests {
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
         for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027","jbhsms_stk_sunw",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
-            "jbtywr_wheat_0901","jbtywr_tbond_0418","jbtywr_hogs_1030","jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_gold_kd","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
+            "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_gold_kd","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");
         }
@@ -4127,17 +4147,25 @@ mod decision_179_tests {
             for id in list {
                 let d=find(id);
                 if d.status!=crate::connors::Status::Live {continue;} // held since (K37: rarsys_trend_weaver, lead decision 199)
+                if m3_released(id,x) {continue;} // Q420: re-tested on the clean window, published from m3_clean_from
                 assert!(check(d,x,false).unwrap().note.contains(&format!("{}; on the tradable {y} over the same dates this rule fails the check (M3)",m3_reason(id,x))),"{id} {x}");
                 assert!(tradable_check_issue(d,y,false).is_none(),"{id} {y}");
                 assert!(tradable_check_issue(d,"AAPL",true).is_none() || crate::intraday_ep6::WINDOW_ONLY.contains(id),"{id}"); // K62 #243 (c)
                 if let Some(g)=crate::gate::get(id) {assert!(g.ours.contains("M3 tradable-vs-cash daily check (#179, flagged)")&&g.reason.contains("Decision #179"),"{id}");}
             }
         }
-        for id in M3_SPX {for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(find(id),t,false).unwrap().note.contains("the US tradable check failed; the vault has no tradable India series"),"{id} {t}");}}
+        // Q420: the released pairs are subsets of the flagged lists, published only from their clean dates
+        assert_eq!((M3_REL_SPX.len(),M3_REL_NDX.len(),M3_REL_DJI.len()),(38,6,11));
+        assert!(M3_REL_SPX.iter().all(|i|M3_SPX.contains(i)) && M3_REL_NDX.iter().all(|i|M3_NDX.contains(i)) && M3_REL_DJI.iter().all(|i|M3_DJI.contains(i)));
+        assert_eq!((m3_clean_from(M3_REL_SPX[0],"SPX"),m3_clean_from(M3_REL_SPX[0],"NIFTY 50"),m3_clean_from(M3_REL_SPX[0],"NIFTYBANK"),m3_clean_from(M3_REL_NDX[0],"NDX"),m3_clean_from(M3_REL_DJI[0],"DJI")),
+            (Some("2014-01-01"),None,None,Some("2001-01-01"),Some("2016-01-01")));
+        assert!(m3_clean_from(M3_REL_SPX[0],"NDX").is_none() && m3_clean_from("rarsys_trend_weaver","SPX").is_none());
+        for id in M3_SPX {for t in ["NIFTY 50","NIFTYBANK"] {if crate::fut1::applies(id,t) {continue;} /* R4 #416 */ assert!(check(find(id),t,false).unwrap().note.contains("the US tradable check failed; the vault has no tradable India series"),"{id} {t}");}}
         for id in M3_NDX.iter().chain(M3_DJI).filter(|id|!M3_SPX.contains(id)) {assert!(tradable_check_issue(find(id),"NIFTY 50",false).is_none(),"{id}");}
         // reason order (K26 live check): the ticker-policy refusal wins over any coverage message, here no minute bars at all
         let rows=|t:&str|->Vec<crate::Row>{(0..300).map(|i|crate::Row{ticker:t.into(),date:format!("{}-{:02}-{:02}",2000+i/250,i%12+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:Some(1.)}).collect()};
         for (id,t,want) in [("hfm_news","NIFTY 50","#177a"),("hfm_news","SPX","#177a"),("tcdt_ctl_m80","SPX","#177b"),(M3_SPX[0],"SPX","#179"),(M3_SPX[0],"NIFTY 50","#179")] {
+            if crate::fut1::applies(id,t) {continue;} // R4 #416: a FUT1 re-opened pair is no longer refused by #179
             let r=rows(t);let ctx=crate::connors::Ctx::new(&r,&r,&[]);
             assert!(crate::readiness::check(&ctx,find(id),10,299,&crate::connors::Params::new()).unwrap().note.contains(want),"{id} {t}");
         }

@@ -504,7 +504,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (Some(adv), Some(dec)) = (x.series(a), x.series(dc)) else { return Some(out) };
             let (thr, n, off, hold) = (g("thr"), u("n"), pct("off"), u("hold"));
             // [labelled option] pts > 0 on SPX: the book's literal point offset instead of the % (decision #186)
-            let pts = if id == "hfm_chadtp" && x.r.first().map_or(false, |r| r.ticker == "SPX") { g("pts") } else { 0.0 };
+            // Q433: on a Norgate S&P futures context the book's literal .10 S&P points is the default (the contract trades in points; nothing is a % of price)
+            let on_fut = id == "hfm_chadtp" && crate::futures::ctx_market(x).is_some();
+            let pts = if on_fut { if g("pts") > 0.0 { g("pts") } else { 0.10 } } else if id == "hfm_chadtp" && x.r.first().map_or(false, |r| r.ticker == "SPX") { g("pts") } else { 0.0 };
             // (sum of n days' advances - sum of n days' declines) / n; NaN if any day in the window is missing
             let ch: Vec<f64> = (0..c.len()).map(|i| if i + 1 < n { f64::NAN } else { (i + 1 - n..=i).map(|k| adv[k] - dec[k]).sum::<f64>() / n as f64 }).collect();
             // [Not from the book] scale = 1: threshold as a share of issues traded, thr/base × mean(adv + dec) of the window

@@ -35,7 +35,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("fast", "Fast average days (book 18)", 18., 2., 100., 1.), p("slow", "Slow average days (book 40)", 40., 3., 250., 1.),
         p("week", "Days after the entry day before the halfway stop (book 'about one week' = 5)", 5., 0., 30., 1.),
         p("dip", "Dip: 0 = a close through the 18-day (reading), 1 = a low (high for shorts) through it", 0., 0., 1., 1.),
-        p("tick", "Tick added beyond each average, price units (reading 0.01)", 0.01, 0., 10., 0.01)])
+        p("tick", "Tick added beyond each average, price units (reading 0.01; on a futures contract the contract tick unless changed from 0.01)", 0.01, 0., 10., 0.01)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -43,7 +43,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let (fast, slow) = (sma(&x.c, g("fast").round().max(1.) as usize), sma(&x.c, g("slow").round().max(1.) as usize));
-    let (week, low_dip, tick) = (g("week").round().max(0.) as usize, g("dip").round() >= 1., g("tick"));
+    // R4 #429: "just above / below the average" = one tick of the instrument: on a Norgate futures context the contract tick replaces the 0.01 default unless the user changed it
+    let tick = match crate::futures::ctx_market(x) { Some(m) if (g("tick") - 0.01).abs() < 1e-12 => m.tick, _ => g("tick") };
+    let (week, low_dip) = (g("week").round().max(0.) as usize, g("dip").round() >= 1.);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     // setup: (side, seen beyond the 18-day, dipped); position: (side, entry bar, entry px, stop)
     let (mut setup, mut pos, mut out) = (None::<(f64, bool, bool)>, None::<(f64, usize, f64, f64)>, vec![]);

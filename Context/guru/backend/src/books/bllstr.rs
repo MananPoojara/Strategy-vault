@@ -206,7 +206,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let sig = if r.2 == Fam::Fma {
                     if i < l.max(s) { continue; }
                     let (s0, l0, s1, l1) = (ma(c, s, i), ma(c, l, i), ma(c, s, i - 1), ma(c, l, i - 1));
-                    if gt(s0, l0 * (1. + b)) && gt(l1 * (1. + b), s1) { 1. } else if gt(l0 * (1. - b), s0) && gt(s1, l1 * (1. - b)) { -1. } else { 0. }
+                    // R4 #427 review (REV-1127b): the band is a percent of the contract's own price: on a FUT1 run the level is taken on the raw contract of the bar
+                    // (off + (MA - off) x (1 +/- band), off = that bar's back-adjustment offset, 0 outside a FUT1 run: bit-identical to MA x (1 +/- band) there), as #421
+                    let (o0, o1) = (crate::fut1::offset(i), crate::fut1::offset(i - 1));
+                    let lv = |m: f64, o: f64, k: f64| o + (m - o) * (1. + k * b);
+                    if gt(s0, lv(l0, o0, 1.)) && gt(lv(l1, o1, 1.), s1) { 1. } else if gt(lv(l0, o0, -1.), s0) && gt(s1, lv(l1, o1, -1.)) { -1. } else { 0. }
                 } else {
                     if i < l { continue; }
                     let w = &c[i - l..i];
@@ -240,6 +244,21 @@ mod tests {
         assert_eq!(ts[0].legs[0].i, 50); assert_eq!(ts[0].exit_i, 60); assert_eq!(ts[0].dir, 1.);
         assert_eq!(ts[1].legs[0].i, 61); // day 60 signal is inside the blocked ten days
         assert_eq!(ts[2].legs[0].i, 72); assert!(ts[2].open);
+    }
+    #[test]
+    fn fma_band_is_a_percent_of_the_raw_contract_on_a_futures_run() {
+        // 50 closes at 100 then 101.2: on the plain series that is a buy (band level 101.02). With a back-adjustment offset of -100 on the last two bars the raw
+        // contract's level is -100 + 200.024 x 1.01 = 102.02, so the same close is not beyond the band.
+        let mut cl = vec![100.; 50]; cl.push(101.2); cl.push(101.2);
+        let rows = ctx_rows(&cl); let x = Ctx::new(&rows, &rows, &[]);
+        let p = Params::new();
+        let plain = run("bllstr_fma_1_50_1", &x, 0, 51, &p).unwrap();
+        assert_eq!(plain.len(), 1, "a buy on the plain series");
+        let mut off = vec![0.; 52]; off[49] = -100.; off[50] = -100.; off[51] = -100.;
+        crate::fut1::set_offsets_for_test(off);
+        let raw = run("bllstr_fma_1_50_1", &x, 0, 51, &p).unwrap();
+        crate::fut1::set_offsets_for_test(vec![]);
+        assert!(raw.is_empty(), "no buy on the raw-contract band");
     }
     #[test]
     fn vma_band_is_flat_and_sell_reverses() {
