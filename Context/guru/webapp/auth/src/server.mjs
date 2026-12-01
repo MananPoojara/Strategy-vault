@@ -6,6 +6,7 @@ import { auth, pool, allowedOrigins } from './config.mjs';
 import { bootstrap } from './bootstrap.mjs';
 import { validateNoteKey, validateTheme, roleAllows, ROLES, validateSavedView, validateAnnotation } from './contracts.mjs';
 import { createBookLibrary, registerBookLibrary } from './book-library.mjs';
+import { retryDb, isTransientDbError } from './db-retry.mjs';
 import { createResearchStore, registerResearch } from './research.mjs';
 
 await bootstrap();
@@ -51,7 +52,7 @@ app.put('/api/app/settings', async c => {
   if (theme === undefined && lastView === undefined) return c.json({ error: 'Provide a theme or saved view.' },400);
   if (theme !== undefined) validateTheme(theme);
   if (lastView !== undefined) validateSavedView(lastView);
-  await pool.query("INSERT INTO vault_settings (user_id,theme,last_view) VALUES ($1,COALESCE($2,'aqua'),COALESCE($3,'#/')) ON CONFLICT (user_id) DO UPDATE SET theme=COALESCE($2,vault_settings.theme), last_view=COALESCE($3,vault_settings.last_view), updated_at=now()", [c.get('user').id, theme ?? null, lastView ?? null]);
+  try { await retryDb(() => pool.query("INSERT INTO vault_settings (user_id,theme,last_view) VALUES ($1,COALESCE($2,'aqua'),COALESCE($3,'#/')) ON CONFLICT (user_id) DO UPDATE SET theme=COALESCE($2,vault_settings.theme), last_view=COALESCE($3,vault_settings.last_view), updated_at=now()", [c.get('user').id, theme ?? null, lastView ?? null])); } catch (error) { if (!isTransientDbError(error)) throw error; console.error('settings save failed after retries:', error.message); return c.json({ error: 'Your settings could not be saved right now. Please try again in a moment.', retryable: true }, 503); }
   return c.json({ ...(theme !== undefined ? {theme} : {}), ...(lastView !== undefined ? {lastView} : {}) });
 });
 app.get('/api/app/notes', async c => {
