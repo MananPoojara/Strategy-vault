@@ -24,7 +24,7 @@ async function mount(state: Record<string, string>, source: boolean | SourceAcco
   window.VaultRuntime = {patch} as unknown as Window["VaultRuntime"];
   host = document.createElement("div"); document.body.append(host); root = createRoot(host);
   await act(async () => root!.render(<StrategyPage snapshot={{...snapshot(state), strategyAccount:typeof source === "object" ? source : source?sourceAccountView(sourceAccount(accountFixture(),"elcim_impulse","elcim")!):null}} />));
-  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   return patch;
 }
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
@@ -52,7 +52,7 @@ it("keeps the basket's portfolio accounting and never offers closing-order trade
   expect(radio("compound").matches(":disabled")).toBe(true);
   expect(radio("fixed").matches(":disabled")).toBe(true);
   expect(button("Apply").disabled).toBe(true);
-  expect(document.activeElement).toBe(dialog().querySelector('[aria-label="Close strategy settings"]'));
+  expect(document.activeElement).toBe(dialog().querySelector('[aria-label="Close backtest settings"]'));
   await act(async () => button("Apply").click());
   expect(patch).not.toHaveBeenCalled();
 });
