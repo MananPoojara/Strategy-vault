@@ -1291,8 +1291,11 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let single_session_catalogue=!q.contains_key("id") && definitions.iter().any(|d|reviewed_single_session(d.id));
     let (ctx, from, to, _cost) = resolve_context_window(&held, q, single_session_catalogue)?;
     let costs=accounting::Costs::parse(q)?;costs.ensure_rollover()?;
+    // PERF item 3 (R4, 1 Dec 2026): the per-definition work is independent (read-only context), so it runs on up to 4 scoped workers; rows are
+    // reassembled in catalogue order, so the body is byte-identical to the sequential loop. `stop` is checked before every definition as before.
+    let one = |k: usize| -> Result<Vec<String>, String> {
     let mut rows = Vec::new();
-    for d in definitions.iter() {
+    for d in definitions[k..k + 1].iter() {
         if stop.load(Ordering::Relaxed) {return Err("cancelled".into());}
         let (from,to,auto)=match admit(ctx,d,from,to,&Params::new(),&selected,st,q) {Ok(a)=>a,Err(issue)=>{
             rows.push(format!("{{\"id\":\"{}\",\"blocked\":\"{}\",\"readiness\":\"{}\"}}", d.id, esc(&issue.note), issue.status));
@@ -1314,6 +1317,37 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
+    }
+    Ok(rows)
+    };
+    let n = definitions.len();
+    let workers = std::thread::available_parallelism().map_or(1, |v| v.get()).min(4).min(n.max(1));
+    let mut slots: Vec<Option<Result<Vec<String>, String>>> = (0..n).map(|_| None).collect();
+    if workers <= 1 {
+        for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); let bad = r.is_err(); *slot = Some(r); if bad { break; } }
+    } else {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let failed = AtomicBool::new(false);
+        let parts: Vec<Vec<(usize, Result<Vec<String>, String>)>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..workers).map(|_| sc.spawn(|| {
+                let mut got = Vec::new();
+                loop {
+                    if failed.load(Ordering::Relaxed) { break; }
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= n { break; }
+                    let r = one(k);
+                    if r.is_err() { failed.store(true, Ordering::Relaxed); }
+                    got.push((k, r));
+                }
+                got
+            })).collect();
+            hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        });
+        for part in parts { for (k, r) in part { slots[k] = Some(r); } }
+    }
+    let mut rows: Vec<String> = Vec::with_capacity(n);
+    for slot in slots {
+        match slot { Some(Ok(mut r)) => rows.append(&mut r), Some(Err(e)) => return Err(e), None => return Err("cancelled".into()) }
     }
     Ok(format!("[{}]", rows.join(",")))
 }

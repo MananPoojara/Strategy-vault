@@ -23,6 +23,10 @@ it('shows the supplied conservative timing disclosure beside basket run notes an
  expect(host.querySelector('[data-basket-timing-disclosure]')?.textContent).toBe(text);
  expect(host.querySelector('[data-basket-timing-disclosure] img')).toBeNull();
  expect(host.querySelector('[data-basket-result] [data-basket-timing-disclosure]')).not.toBeNull();
+ // user 1 Dec 2026: method notes sit in a closed section below the results, not as sub-headings above them
+ expect(host.querySelector<HTMLDetailsElement>('[data-basket-method-notes]')?.open).toBe(false);
+ expect(host.querySelector('[data-basket-method-notes] [data-basket-timing-disclosure]')).not.toBeNull();
+ expect(host.querySelector('[data-results-provenance]')?.textContent).not.toContain('Portfolio timing');
 });
 it('does not attach a conservative disclosure to reviewed timing',async()=>{
  expect((await render(null)).querySelector('[data-basket-timing-disclosure]')).toBeNull();
