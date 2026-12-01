@@ -322,7 +322,7 @@ async fn health(State(app): State<App>) -> Response {
     for engine in [&app.india, &app.us] {
         ready &= app
             .client
-            .get(format!("{engine}/api/tickers"))
+            .get(format!("{engine}/api/gurus"))
             .timeout(Duration::from_secs(3))
             .send()
             .await
