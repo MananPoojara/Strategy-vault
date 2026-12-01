@@ -48,11 +48,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (na, off, stp, obj) = (g("atr", 10.) as usize, g("off", 0.2), g("stp", 1.25) / 100., g("obj", 0.625) / 100.);
     let mut out = Vec::new();
+    // Q519 (PERF, byte-identical): each session's (high, low, close) was rebuilt from its minute bars for every one of the next ~11 days; computed once per session now
+    let mut dcache: Vec<Option<Option<(f64, f64, f64)>>> = vec![None; x.r.len()];
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         // previous na + 1 sessions that have minute data, most recent first
         let mut prev: Vec<(f64, f64, f64)> = vec![];
         let mut k = j;
-        while prev.len() < na + 1 && k > 0 && j - k < 60 { k -= 1; if let Some(d) = daily(x, k) { prev.push(d); } }
+        while prev.len() < na + 1 && k > 0 && j - k < 60 { k -= 1; if let Some(d) = *dcache[k].get_or_insert_with(|| daily(x, k)) { prev.push(d); } }
         if prev.len() < na + 1 { continue; }
         let tr = |i: usize| prev[i].0.max(prev[i + 1].2) - prev[i].1.min(prev[i + 1].2);
         let atr = (0..na).map(|i| tr(i)).sum::<f64>() / na as f64;
