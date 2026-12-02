@@ -12,7 +12,6 @@ export const sourceReview: Record<string, SourceReviewRow> = Object.fromEntries(
 // re-list of the share (313,477 files) found no other change.
 // 2026-11-16: re-checked against the 16 Nov full listing of the share (313,477 files after leaving out folders and Thumbs.db/desktop.ini): the only
 // path not in the 29 Oct file inventory is a PDF in the 51 Trading Strategies folder, already inside the 11 Nov count of 313,477; no work, author or book was added or removed, counts unchanged.
-export const shareReview = {"asOf": "2026-11-16", "works": 10325, "authors": 2686, "books": 1780, "articles": 5850, "courseManuals": 715, "codePackages": 1393, "magazinesAndNewsletters": 200, "videoCourses": 278, "otherSources": 109};
 
 /** File-level count of the research share (\\192.168.4.50\research), duplicates removed (same name and size kept once). Source: Research-Share-Resource-Count-2026-11-16.xlsx (same rules as the 29 Oct workbook, reproduced exactly on the 29 Oct inventory before use).
  * 16 Nov: +1 file (51 Trading Strategies PDF, counted as a book); authors and companies keep the 29 Oct census (the new file has no author in its name). sizeTB is decimal (2,166.57 GB). */
