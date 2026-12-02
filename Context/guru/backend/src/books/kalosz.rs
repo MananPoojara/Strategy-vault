@@ -6,11 +6,14 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use std::sync::OnceLock;
 
 pub const BOOK: &str = "kalosz";
-pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross", "kalosz_coppock_candle", "kalosz_dynamic_breakout", "kalosz_experimental_williams", "kalosz_historical_volatility", "kalosz_base_channel", "kalosz_tema_pv_binary_wave", "kalosz_macd_histogram"];
+pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross", "kalosz_coppock_candle", "kalosz_dynamic_breakout", "kalosz_experimental_williams", "kalosz_historical_volatility", "kalosz_base_channel", "kalosz_tema_pv_binary_wave", "kalosz_macd_histogram", "kalosz_bb_histogram", "kalosz_threshold_rsi", "kalosz_threshold_stoch", "kalosz_wilder_volatility"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "K.A.L.O.S.Z. MetaStock formula archive";
 const FAM: (&str, &str) = ("kalosz", "K.A.L.O.S.Z. archive systems");
+
+const SG: &str = "setup:= Mov(Stoch(5,3),3,S) < 20 AND Cross(Stoch(5,3),Mov(Stoch(5,3),3,S)); Ref(setup,-1) AND H >= Ref(H,-1)+1";
+const SS: &str = "setup:= Mov(Stoch(5,3),3,S) > 80 AND Cross(Mov(Stoch(5,3),3,S),Stoch(5,3)); Ref(setup,-1) AND L <= Ref(L,-1)-1";
 
 static SYS: &[Sys] = &[
     Sys { id: "kalosz_tether_line", name: "Tether Line Trading System (Bryan Strain, TASC 6/2000): long above the 50-day mid-range with positive volume and trend filters", group: GROUP, family: FAM, page: "e-st-Tether_Line.html",
@@ -83,6 +86,19 @@ const FML: &[(&str, &str)] = &[
     ("PVBW07", r#"If(C>=Ref(C,-13),1,-1) + If(C>=Ref(C,-15),1,-1) + If(C>=Ref(C,-17),1,-1) + If(C>=Ref(C,-19),1,-1) + If(C>=Ref(C,-21),1,-1)"#),
     ("PVBW Add", r#"Fml("PVBW01") + Fml("PVBW02") + Fml("PVBW03") + Fml("PVBW04") + Fml("PVBW05") + Fml("PVBW06") + Fml("PVBW07")"#),
     ("Tema PV Binary Wave", r#"Tema(Fml("PVBW Add"),34)"#),
+    Sys { id: "kalosz_bb_histogram", name: "Bollinger Band Histogram system (Steve Karnish): buy when the %b histogram falls through 0, sell when it rises through 100", group: GROUP, family: FAM, page: "e-st-Bollinger_Band_Histogram.html", status: Status::Live,
+        f: [Some("BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(0,BBHistogram)"), Some("BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(BBHistogram,100)"),
+            Some("BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(BBHistogram,100)"), Some("BBHistogram:= (CLOSE + 2*Std(CLOSE,20) - Mov(CLOSE,20,SIMPLE)) / (4*(Std(CLOSE,20))) * 100; Cross(0,BBHistogram)")], exec: EXEC_DEFAULT,
+        notes: "Printed as 'EnterLong = Close Short' and 'Enter Short = Close Long': the four blocks are the two crossings. Std = population standard deviation over 20 bars (msws). The page's remark about adding to positions is not a rule." },
+    Sys { id: "kalosz_threshold_rsi", name: "Threshold Trading Revisited, RSI (Rudy Teseo, S&C 12/2001): RSI(14) crossing 30 / 70 confirmed next day by a one-point higher high / lower low", group: GROUP, family: FAM, page: "e-st-Threshold_Trading_Revisited-RSI.html", status: Status::Live,
+        f: [Some("Ref( Cross( RSI(14), 30),-1) and H >= Ref( H, -1 )+1"), None, Some("Ref( Cross( 70, RSI(14)),-1) AND L <= Ref( L, -1 )-1"), None], exec: EXEC_DEFAULT,
+        notes: "Only the two entry formulas are printed (Equis, Cheryl C. Abram); a position is held until the opposite entry reverses it. The '+1' / '-1' are one price unit as printed." },
+    Sys { id: "kalosz_threshold_stoch", name: "Threshold Trading Revisited, stochastic (Rudy Teseo, S&C 12/2001): 3-day average of Stoch(5,3) below 20 / above 80 with a cross, confirmed next day", group: GROUP, family: FAM, page: "e-st-Threshold_Trading_Revisited-Stochastic.html", status: Status::Live,
+        f: [Some(SG), None, Some(SS), None], exec: EXEC_DEFAULT,
+        notes: "Only the two entry formulas are printed; a position is held until the opposite entry reverses it. The '+1' / '-1' are one price unit as printed." },
+    Sys { id: "kalosz_wilder_volatility", name: "Wilder's Volatility Index trading system: close crossing the 7-day closing low plus 3 ATR (short: closing high minus 3 ATR)", group: GROUP, family: FAM, page: "e-st-Wilders_Volatility.html", status: Status::Live,
+        f: [Some("Cross(C,Ref(LLV(C,7),-1)+(Ref(ATR(7),-1)*3))"), None, Some("Cross(Ref(HHV(C,7),-1)-(Ref(ATR(7),-1)*3),C)"), None], exec: EXEC_DEFAULT,
+        notes: "Only the two entries are printed (the custom 'Volatility Index' formula on the page is not used by them); an opposite entry reverses. ATR = Wilder average of the true range, seeded with the simple mean (msws)." },
 ];
 
 const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStock 7.2 manual); fills at the signal bar's close (MetaStock default, delay 0). Indicators: MetaStock definitions as in module msws. India: indices and stocks on NSE daily data are a declared application.";

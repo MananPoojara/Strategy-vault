@@ -14,6 +14,9 @@ interface Snapshot {
   schema_version: number; as_of: string; catalogue_variant_ids: string[];
   measured_backtests: Measured[];
   catalogue_rule_signatures: Record<string, string>;
+  authors?: {id: string; books?: {id: string; strategies_found?: number; backtested_strategies?: number}[]}[];
+  strategy_methods?: {method_id: string; book_id: string; author_id: string}[];
+  release?: {head?: string; engines?: Record<string, {argv?: string[]}>} & Record<string, unknown>;
   source_reviews?: {source_id: string; author_id: string; progress_status: string; reason?: string}[];
 }
 export const methodKey = (v: Definition) => `${v.book}:${v.family || v.id}`;
@@ -44,6 +47,15 @@ export function definitionSignature(def: Definition) {
   return JSON.stringify(canonical(Object.fromEntries(signatureFields.filter(k => input[k] !== undefined).map(k => [k,input[k]]))));
 }
 /** Availability is an audited measured snapshot, never inferred from registration. */
+/** 'Counts as of' label from the release metadata in the snapshot (never typed by hand): release id (the engine build name guru-int-XXXX, else the short head) and the capture time in IST. */
+export function countsAsOf(snapshot: Partial<Snapshot> | null | undefined) {
+  const rel = snapshot?.release;
+  const argv = Object.values(rel?.engines || {}).map(e => e?.argv?.[0] || '').find(a => /guru-int-[\w-]+/.test(a));
+  const id = argv?.match(/guru-int-([\w-]+)/)?.[1] ? `int-${argv.match(/guru-int-([\w-]+)/)![1]}` : typeof rel?.head === 'string' ? rel.head.slice(0, 8) : 'unknown release';
+  const t = snapshot?.as_of ? new Date(snapshot.as_of) : null;
+  const when = t && !isNaN(+t) ? new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Kolkata'}).format(t) + ' IST' : 'time not recorded';
+  return {id, when, text: `${id} ${when}`};
+}
 export function libraryProgress(definitions: Definition[], input: unknown) {
   const defs = new Map(definitions.map(v => [v.id, v]));
   const snapshot = input as Partial<Snapshot> | null;
@@ -118,6 +130,22 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
     return book('', review?.progress_status === 'NOT BACKTESTED'
       ? {status:'not_backtested',reason:review.reason} : undefined);
   }
-  return {current, asOf: current ? snapshot?.as_of : undefined, strategiesFound: found.size,
+  // Q534 (2 Dec 2026): two separate totals. Strategies = distinct trading methods from the books (the current method grouping);
+  // Variants = every registered strategy id (every coded setting/version); 'with a result' = at least one measured context with an available result.
+  // 'backtested' / 'with a result' (loop.md 0l-b) = at least one simulated result for the item in the release's own measured results (not 'live' status, not registration).
+  const resultIds = new Set(current && Array.isArray(snapshot?.measured_backtests)
+    ? snapshot.measured_backtests.filter(row => defs.has(row.variant_id) && row.result_status === 'available' && !!row.evidence).map(row => row.variant_id) : []);
+  const variantsWithResult = resultIds.size;
+  const strategiesWithResult = new Set(definitions.filter(d => resultIds.has(d.id)).map(methodKey)).size;
+  const bookAuthor = new Map((current ? snapshot?.strategy_methods || [] : []).map(m => [m.book_id, m.author_id]));
+  const booksWithVariants = new Set(definitions.map(d => d.book));
+  const authorsOfBooks = new Set([...booksWithVariants].map(b => bookAuthor.get(b)).filter(Boolean));
+  const profiles = current ? snapshot?.authors || [] : [];
+  const bookRows = profiles.flatMap(a => (a.books || []).map(b => ({...b, a: a.id})));
+  const catalogue = {bookEntries: bookRows.length, booksCoded: bookRows.filter(b => (b.strategies_found || 0) > 0).length, booksBacktested: bookRows.filter(b => (b.backtested_strategies || 0) > 0).length,
+    profiles: profiles.length, profilesBacktested: new Set(bookRows.filter(b => (b.backtested_strategies || 0) > 0).map(b => b.a)).size};
+  const totals = {strategies: found.size, strategiesBacktested: strategiesWithResult, grouping: 'method key book:(family or id)', variants: defs.size, variantsWithResult,
+    books: booksWithVariants.size, authors: authorsOfBooks.size, catalogue, asOf: countsAsOf(snapshot)};
+  return {current, totals, asOf: current ? snapshot?.as_of : undefined, strategiesFound: found.size,
     backtestedStrategies: available.size, measured, counts, book, source};
 }
