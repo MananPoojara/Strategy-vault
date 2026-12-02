@@ -173,10 +173,10 @@ it("admin sees the research share with reconciled counts and downloads the sourc
   expect(calls.some(c => c.url.endsWith("/share"))).toBe(true);
   expect([...el.querySelectorAll(".rp-bar nav a")].map(a => a.textContent)).toContain("Research share");
   expect(el.querySelector(".rp-stats")!.textContent).toContain("Files");
-  expect(el.querySelectorAll(".rp-check.ok").length).toBe(5);
+  expect(el.querySelectorAll(".rp-check.ok").length).toBe(4);
   expect(el.querySelector(".rp-check.bad")).toBeNull();
   expect(el.querySelector(".rp-sources tbody tr")!.textContent).toContain("A. W. Cohen");
-  expect(el.textContent).toContain("2 of 5 files opened");
+  expect(el.textContent).not.toContain("files opened"); // Q534: the files-opened headline was removed (it contradicted the resource count)
   const search = el.querySelector<HTMLInputElement>('input[type="search"]')!;
   await act(async () => type(search, "cohen"));
   expect(el.querySelectorAll(".rp-sources tbody tr").length).toBe(1);
