@@ -131,7 +131,8 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
   }
   // Q534 (2 Dec 2026): two separate totals. Strategies = distinct trading methods from the books (the current method grouping);
   // Variants = every registered strategy id (every coded setting/version); 'with a result' = at least one measured context with an available result.
-  const variantsWithResult = new Set(measured.map(row => row.variant_id)).size;
+  const variantsWithResult = new Set(current && Array.isArray(snapshot?.measured_backtests)
+    ? snapshot.measured_backtests.filter(row => defs.has(row.variant_id) && row.result_status === 'available' && !!row.evidence).map(row => row.variant_id) : []).size;
   const bookAuthor = new Map((current ? snapshot?.strategy_methods || [] : []).map(m => [m.book_id, m.author_id]));
   const booksWithVariants = new Set(definitions.map(d => d.book));
   const authorsOfBooks = new Set([...booksWithVariants].map(b => bookAuthor.get(b)).filter(Boolean));

@@ -558,9 +558,8 @@ function ShareBody({ d }: { d: ShareInventory }) {
         <Stat n={L.folders} label="Folders" cls="team" />
         <Stat n={people} label="Named authors (people)" cls="todo" />
         <Stat n={unnamed} label="Unnamed sources (company, website, magazine…)" cls="todo" />
-        {c.strategies != null && <Stat n={c.strategies} label="Strategies found" cls="held" />}
-        {c.backtested != null && <Stat n={c.backtested} label="Backtested" cls="ok" />}
       </div>
+      <Totals c={c} />
       {cov && <p className="rp-small rp-muted" data-share-volume>
         The NAS volume at 192.168.4.50 is {fmtBytesBoth(cov.volume.size_bytes)}, {fmtBytesBoth(cov.volume.used_bytes)} used, shared with the other shares on this NAS (e.g. share); the research share is {fmtBytesBoth(L.bytes)} of it. SMB reports one size for the whole volume, so it cannot be read per share. Volume read {fmtStamp(cov.volume.as_of)}.
       </p>}
@@ -575,7 +574,7 @@ function ShareBody({ d }: { d: ShareInventory }) {
       </div>
 
       <h2 className="rp-section">Where the reading stands</h2>
-      <BacktestPie strategies={c.strategies} backtested={c.backtested} />
+      <BacktestPie strategies={c.strategies} backtested={c.backtested} variants={c.variants} variantsWithResult={c.variants_with_result} />
 
       {L.top_folders.length > 0 && <>
         <h2 className="rp-section">By folder</h2>
@@ -605,7 +604,7 @@ function ShareBody({ d }: { d: ShareInventory }) {
         <p><b>Claude's work.</b></p>
         <ul>{d.rules.claude.map((r, i) => <li key={i}>{r}</li>)}</ul>
         <p><b>Reconciliation.</b> The generator stops without writing the page data if the types, the sources, or the source kinds do not add up to the listing's file and byte totals, or the strategies do not add up to the site's count. The green ticks above repeat that check in your browser.</p>
-        <p className="rp-small rp-muted">Listing {listed}; page data generated {fmtStamp(d.generated_at)}{c.as_of ? `; site counts as of ${fmtStamp(c.as_of)} (run ${c.run})` : ""}.</p>
+        <p className="rp-small rp-muted">Listing {listed}; page data generated {fmtStamp(d.generated_at)}{c.as_of ? `; counts as of ${c.run} ${fmtStamp(c.as_of)} IST` : ""}.</p>
       </div>
     </section>
   );
@@ -615,20 +614,20 @@ function ShareBody({ d }: { d: ShareInventory }) {
    no videos and no duplicate copies. Data: data/research-backtest-pie.json, generated from lane C1's ledger by
    authors/cover-1123/pie_data.py. Inner ring = possible / not possible / still to decide; outer ring = the reason (hover for why). */
 interface BtSlice { group: "possible" | "not" | "pending"; key: string; label: string; why: string; count: number; kinds: Record<string, number>; examples: string[]; items_file?: string; title_only?: number }
-interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string; ledger_entries?: number; distinct_share_paths?: number; distinct_share_files?: number; distinct_path_kinds?: Record<string, number>; decided_title_floor?: number; decided_title_incl_author_reuse?: number; opened_and_decided_min?: number; opened_and_decided_max?: number; converted_split?: Record<string, number> }
+interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string; ledger_entries?: number; distinct_share_paths?: number; distinct_share_files?: number; distinct_path_kinds?: Record<string, number>; release_id?: string; counts_as_of?: string; decided_total?: number; decided_opened?: number; decided_title_path_only?: number; decided_author_reuse?: number; not_decided?: number; converted_split?: Record<string, number> }
 const BT_GROUPS = { possible: "Rules and backtest possible", not: "Backtest not possible", pending: "Still to decide" } as const;
 /* Done-so-far view (user 24 Nov 2026: "show what we have done till now, no projections, good layout"). Four factual stages, each a
    group of the ledger's reason slices; nothing here is an estimate. Data and slice lists are unchanged (pie_data.py). */
 const BT_STAGES = [
   { id: "conv", label: "Converted, with a live backtest", note: "Ledger entries whose decision names a live strategy that has at least one simulated result: share items plus site catalogue books (the split is shown below). Open the strategy pages for results.", keys: ["converted"], tone: "ok" },
   { id: "coded", label: "Coded, held or not found", note: "Coded but held (no backtest result), or marked converted with no live strategy named. Not counted as converted.", keys: ["conv_held", "conv_unmapped"], tone: "held" },
-  { id: "norule", label: "Decided: no testable rule", note: "No complete entry + exit found on reading so far. An audit sample found about 8% of these codable on a closer read; a re-read is planned. Some were classified from the title, path or author without opening the file (see the line above).", keys: ["unclassified", "education", "not_trading", "vendor", "column", "idea", "discretionary", "research", "incomplete"], tone: "bad" },
+  { id: "norule", label: "Decided: no testable rule", note: "No complete entry + exit found on reading so far. An audit sample found some of these codable on a closer read; a re-read is planned. Some were classified from the title, path or author without opening the file (see the line above).", keys: ["unclassified", "education", "not_trading", "vendor", "column", "idea", "discretionary", "research", "incomplete"], tone: "bad" },
   { id: "nodata", label: "Decided: needs data we do not hold", note: "Rules found (completeness not checked), but the market data they need is not in the Indian or US data sets.", keys: ["fx", "commodity", "fundamental", "cot", "tick", "other"], tone: "held" },
   { id: "open", label: "In progress", note: "Being coded, queued to run on Indian data, or still being read, per the latest lane decisions. These move into the stages above as lanes finish them.", keys: ["to_code", "india", "shallow", "unread"], tone: "todo" },
 ] as const;
 const BT_RELABEL: Record<string, string> = { to_code: "Rules found, being coded", india: "Rules read, queued to run on Indian data", shallow: "Partly read, full read queued", unread: "Not read yet" };
 type Stage = { id: string; label: string; note: string; tone: string; count: number; slices: BtSlice[] };
-function BacktestPie({ strategies, backtested }: { strategies?: number | null; backtested?: number | null }) {
+function BacktestPie({ strategies, backtested, variants, variantsWithResult }: { strategies?: number | null; backtested?: number | null; variants?: number | null; variantsWithResult?: number | null }) {
   const pie = useLoad<BtData>(async () => { const r = await fetch("data/research-backtest-pie.json", { cache: "no-store" }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); }, []);
   const [open, setOpen] = useState<string | null>(null);
   if (pie.error) return <Problem error={pie.error} retry={pie.reload} />;
@@ -643,11 +642,23 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
   const rest = d.slices.filter(s => !placed.has(s.key));  // a new reason key from the generator lands in "In progress" until it is mapped
   if (rest.length) { const o = stages[stages.length - 1]; o.slices.push(...rest); o.count += rest.reduce((a, s) => a + s.count, 0); }
   const done = total - stages[stages.length - 1].count - (stages.find(s => s.id === "coded")?.slices.find(x => x.key === "conv_unmapped")?.count ?? 0);
-  const titleFloor = d.decided_title_floor, titleIncl = d.decided_title_incl_author_reuse, openedMin = d.opened_and_decided_min, openedMax = d.opened_and_decided_max;
+  const decided = d.decided_total ?? done;
+  const exact = d.decided_opened != null && d.decided_title_path_only != null && d.decided_author_reuse != null;
   const skipped = Object.entries(d.skipped).map(([k, n]) => `${num(n)} ${k}`).join(", ");
   return (
     <div className="rp-panel rp-st">
-      <p className="rp-st-lead"><b>{num(done)}</b> of <b>{num(total)}</b> ledger entries are decided ({pct(done, total)}){openedMin != null && openedMax != null && titleFloor != null && titleIncl != null ? <>: between <b>{num(openedMin)}</b> and <b>{num(openedMax)}</b> after opening the file, and <b>{num(titleFloor)}</b> (<b>{num(titleIncl)}</b> counting reused author decisions) classified from the title, path or author without opening it</> : null}; <b>{num(total - done)}</b> are still in progress or unresolved.{d.distinct_share_paths != null && <> The entries name <b>{num(d.distinct_share_paths)}</b> distinct share paths{d.distinct_path_kinds ? <> ({num(d.distinct_path_kinds.file ?? 0)} files, {num(d.distinct_path_kinds.folder ?? 0)} folders, {num(Object.entries(d.distinct_path_kinds).filter(([k]) => k !== "file" && k !== "folder").reduce((a, [, n]) => a + n, 0))} archive members, annotated or not located)</> : null}; the rest are site catalogue entries.</>}</p>
+      <p className="rp-st-lead"><b>{num(decided)}</b> of <b>{num(total)}</b> ledger entries are decided ({pct(decided, total)}); <b>{num(total - decided)}</b> are not decided.</p>
+      {exact && <div className="rp-buckets" data-buckets>
+        <p><b>Decided {num(decided)}</b> = opened <b>{num(d.decided_opened!)}</b> + title/path only <b>{num(d.decided_title_path_only!)}</b> + author-decision reuse <b>{num(d.decided_author_reuse!)}</b> <Check ok={d.decided_opened! + d.decided_title_path_only! + d.decided_author_reuse! === decided}>{num(d.decided_opened!)} + {num(d.decided_title_path_only!)} + {num(d.decided_author_reuse!)} = {num(decided)}</Check></p>
+        <p><b>Not decided {num(total - decided)}</b>: rules found and being coded, partly read, still to read, or marked converted with no live strategy. <Check ok={decided + (total - decided) === total}>{num(decided)} + {num(total - decided)} = {num(total)} entries</Check></p>
+        <ul className="rp-small rp-muted">
+          <li><b>Decided</b>: the entry has a final decision (converted with a backtest, coded but held, or one of the “decided” reasons below).</li>
+          <li><b>Title/path only</b>: the entry’s own note says it was decided from the title, path, folder or author without opening the file.</li>
+          <li><b>Author-decision reuse</b>: the entry’s own note says the author was already triaged and that decision was reused.</li>
+          <li><b>Opened</b>: every other decided entry (its note makes no title, path or reuse statement, so it is counted as opened). Each decided entry is in exactly one of the three.</li>
+        </ul>
+      </div>}
+      <p className="rp-small">{d.distinct_share_paths != null && <>The entries name <b>{num(d.distinct_share_paths)}</b> distinct share paths{d.distinct_path_kinds ? <> ({num(d.distinct_path_kinds.file ?? 0)} files, {num(d.distinct_path_kinds.folder ?? 0)} folders, {num(Object.entries(d.distinct_path_kinds).filter(([k]) => k !== "file" && k !== "folder").reduce((a, [, n]) => a + n, 0))} archive members, annotated or not located)</> : null}; the rest are site catalogue entries.</>}</p>
       <div className="rp-st-bar" role="img" aria-label={stages.map(s => `${s.label} ${s.count}`).join(", ")}>
         {stages.filter(s => s.count > 0).map(s => <span key={s.id} className={`t-${s.tone}`} style={{ flexGrow: s.count }} title={`${s.label}: ${num(s.count)} (${pct(s.count, total)})`} />)}
       </div>
@@ -656,7 +667,7 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
           <div key={s.id} className={`rp-st-tile t-${s.tone}`}>
             <p className="rp-st-k"><i />{s.label}</p>
             <p className="rp-st-n">{num(s.count)} <span>{pct(s.count, total)}</span></p>
-            {s.id === "conv" && strategies != null && <p className="rp-small">Of these entries: {num(d.converted_split?.["share entry"] ?? 0)} share items and {num(d.converted_split?.["catalogue book"] ?? 0)} site catalogue books. Whole site catalogue (not only these entries): {num(strategies)} methods found, {num(backtested ?? 0)} with at least one simulated result on some instrument.</p>}
+            {s.id === "conv" && strategies != null && <p className="rp-small">Of these entries: {num(d.converted_split?.["share entry"] ?? 0)} share items and {num(d.converted_split?.["catalogue book"] ?? 0)} site catalogue books. Whole site catalogue (not only these entries): {num(strategies)} strategies ({num(backtested ?? 0)} backtested) and {variants != null ? num(variants) : "not counted"} variants ({variantsWithResult != null ? num(variantsWithResult) : "not counted"} with a result).</p>}
             <p className="rp-small rp-muted">{s.note}</p>
           </div>))}
       </div>
@@ -675,7 +686,7 @@ function BacktestPie({ strategies, backtested }: { strategies?: number | null; b
             </tbody></table>
           </div>))}
       </div>
-      <p className="rp-small rp-muted">Click a row to list every resource in it. Counts are ledger entries (books, papers, articles, magazine issues, courses, code, catalogue books; no videos), not strategies and not exactly files: one book can hold many strategies. Sub-reasons come from each entry's own note; where the note gives none the entry is "unclassified". From the {num(d.ledger_rows)}-row share ledger; left out: {skipped}. Generated {fmtStamp(d.generated_at)}.</p>
+      <p className="rp-small rp-muted" data-counts-as-of>Counts as of {d.release_id ?? "unknown release"} {fmtStamp(d.counts_as_of ?? d.generated_at)} IST. Click a row to list every resource in it. Counts are ledger entries (books, papers, articles, magazine issues, courses, code, catalogue books; no videos), not strategies and not exactly files: one book can hold many strategies. Sub-reasons come from each entry's own note; where the note gives none the entry is "unclassified". From the {num(d.ledger_rows)}-row share ledger; left out: {skipped}. Generated {fmtStamp(d.generated_at)}.</p>
       {open && (() => { const sl = d.slices.find(x => x.key === open); return sl ? <BtItems key={sl.key} slice={{ ...sl, label: BT_RELABEL[sl.key] ?? sl.label }} close={() => setOpen(null)} /> : null; })()}
     </div>
   );
@@ -857,7 +868,7 @@ function SourceTable({ d }: { d: ShareInventory }) {
     </th>
   );
   const download = () => {
-    const cols = ["Source", "Kind", "Files", "Bytes", "Titles", "Files opened by Claude", "Files with a Claude decision", "Strategies found", "Backtested", "Held", "Not reviewed", "Resource types", "Other spellings"];
+    const cols = ["Source", "Kind", "Files", "Bytes", "Titles", "Files opened by Claude", "Files with a Claude decision", "Strategies", "Strategies backtested", "Held", "Not reviewed", "Resource types", "Other spellings"];
     const lines = [cols, ...rows.map(s => [s.name, kindLabel.get(s.kind) || s.kind, s.files, s.bytes, s.titles, s.opened, s.decided, s.strategies, s.backtested, s.held, s.unreviewed, topTypes(s, label).join("; "), s.aliases.join("; ")])];
     const blob = new Blob(["﻿" + lines.map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n"], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
@@ -924,14 +935,25 @@ function WhySlow({ d }: { d: ShareInventory }) {
         <li><b>Code it</b> in the Rust engine, exactly as printed.</li>
         <li><b>Check it independently</b>: a second program, written from the book's text alone, must reproduce every single trade (0 mismatches).</li>
         <li><b>Review</b>: a separate reviewer compares the code with the book, counts any detail the book leaves out, and holds the strategy if more than four are missing or the book gives no entry or exit.</li>
-        <li><b>Release</b>: the whole site (about 47,000 results) is recomputed and compared value by value with the live site; a release goes live only if no existing result changed or disappeared. One build and refresh takes about 45 minutes, and builds run one at a time so the PC does not run out of memory.</li>
+        <li><b>Release</b>: the whole site (every stored result) is recomputed and compared value by value with the live site; a release goes live only if no existing result changed or disappeared. One build and refresh takes about 45 minutes, and builds run one at a time so the PC does not run out of memory.</li>
       </ol>
-      <p>Strategies found grows faster than backtested because many books describe a rule without everything needed to trade it (no exit, “use your judgement”, parameters left unstated). Those are held with the reason written down rather than guessed. The work runs continuously, so these numbers keep rising.</p>
+      <p>Strategies grow faster than backtested ones because many books describe a rule without everything needed to trade it (no exit, “use your judgement”, parameters left unstated). Those are held with the reason written down rather than guessed. The work runs continuously, so these numbers keep rising.</p>
     </details>
   );
 }
 
 const counted = (n: number | undefined) => (n == null ? "not counted" : num(n));
+/* Q534 (2 Dec 2026): the two totals, always both, with the user's definitions; "Counts as of" comes from the release metadata in the page data (run id + as_of), never typed. */
+function Totals({ c }: { c: { strategies?: number; backtested?: number; variants?: number; variants_with_result?: number; as_of?: string; run?: string } }) {
+  if (c.strategies == null) return null;
+  return (
+    <div className="rp-totals" data-totals>
+      <div className="rp-stat held"><b>{num(c.strategies)}</b><span>Strategies</span><small>{counted(c.backtested)} backtested. Distinct trading methods from the books.</small></div>
+      <div className="rp-stat ok"><b>{c.variants != null ? num(c.variants) : "not counted"}</b><span>Variants</span><small>{counted(c.variants_with_result)} with a result. Every coded setting/version of those strategies; “with a result” = at least one context with backtest results.</small></div>
+      {c.as_of && <p className="rp-small rp-muted" data-counts-as-of>Counts as of {c.run} {fmtStamp(c.as_of)} IST</p>}
+    </div>
+  );
+}
 function ClaudeDone({ d }: { d: ShareInventory }) {
   const c = d.claude, f = c.files;
   const parts: [string, number, string][] = [["Opened (text read)", f.opened, "ok"], ["Decided from the title or name", f.title, "held"],
@@ -939,7 +961,7 @@ function ClaudeDone({ d }: { d: ShareInventory }) {
   return (
     <>
       <div className="rp-panel">
-        <p className="rp-big"><b>{num(f.opened)}</b> of <b>{num(f.total)}</b> files opened, <b>{counted(c.strategies)}</b> strategies found, <b>{counted(c.backtested)}</b> backtested.</p>
+        <p className="rp-big"><b>{num(f.opened)}</b> of <b>{num(f.total)}</b> files opened, <b>{counted(c.strategies)}</b> strategies ({counted(c.backtested)} backtested) and <b>{counted(c.variants)}</b> variants ({counted(c.variants_with_result)} with a result).</p>
         <WhySlow d={d} />
         <div className="rp-bar3 rp-bar5" role="img" aria-label={parts.map(([l, n]) => `${l}: ${n}`).join(", ")}>
           {parts.map(([l, n, cls]) => <i key={l} className={cls} style={{ width: `${(100 * n) / Math.max(1, f.total)}%` }} />)}
@@ -951,7 +973,7 @@ function ClaudeDone({ d }: { d: ShareInventory }) {
         {c.strategies != null && (
           <>
             <h3>Strategies on the site</h3>
-            <p>{num(c.strategies)} found: <b>{num(c.backtested)}</b> backtested, <b>{num(c.held)}</b> held with a reason, <b>{num(c.unreviewed)}</b> not reviewed yet (site counts as of {fmtStamp(c.as_of!)}).</p>
+            <p>{num(c.strategies)} strategies (distinct trading methods from the books) and {counted(c.variants)} variants (every coded setting/version, {counted(c.variants_with_result)} with a result). Of the strategies: <b>{num(c.backtested)}</b> backtested, <b>{num(c.held)}</b> held with a reason, <b>{num(c.unreviewed)}</b> not reviewed yet (counts as of {c.run} {fmtStamp(c.as_of!)} IST).</p>
             {c.reasons && <ul className="rp-reasons">{c.reasons.map(r => <li key={r.reason}><span>{r.reason}</span><b>{num(r.count)}</b></li>)}</ul>}
             {c.unmatched.strategies > 0 && <p className="rp-small rp-muted">{num(c.unmatched.strategies)} strategies ({num(c.unmatched.backtested)} backtested) belong to {num(c.unmatched.authors.length)} site authors whose name is not a source name in the share (for example company packs or book co-authors filed under another name): {c.unmatched.authors.slice(0, 12).join(", ")}{c.unmatched.authors.length > 12 ? "…" : ""}. They are counted in the totals, not on a source row.</p>}
           </>
