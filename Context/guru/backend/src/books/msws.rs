@@ -1271,7 +1271,7 @@ mod tests {
         let v = [10.0, 11.0, 12.0, 11.5, 10.5, 10.0, 12.0];
         let (pk, tg) = pivots(&v, 10.0);
         assert_eq!(pk, vec![(4, 12.0)]);
-        assert_eq!(tg, vec![(2, 10.0), (6, 10.0)]); // the opening 10 -> 12 rise confirms the first trough on bar 2
+        assert_eq!(tg, vec![(1, 10.0), (6, 10.0)]); // the opening 10 -> 11 rise (+10%) confirms the first trough on bar 1
         let p1 = nth_pivot(&pk, 1, v.len());
         assert!(p1[..4].iter().all(|x| x.is_nan()) && p1[4] == 12.0 && p1[6] == 12.0);
     }
