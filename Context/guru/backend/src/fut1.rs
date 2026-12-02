@@ -28,7 +28,9 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q427 (27 Nov 2026): references written from the source text
     "bllstr_fma_1_50_1", "kets_stoch_sig_stop",
     // Q536 (K2, 2 Dec 2026): the 9 INDIA231 minute-resolved pairs, on the futures minutes (pairs: Q536_PAIRS only; the other NIFTY pairs of these ids keep their cash-minute result)
-    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
+    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1",
+    // Q536 sweep batch C1 (K2, 2 Dec 2026): M3_SPX daily rules, registered references on the back-adjusted FUT1 bars at 0 mismatches (K2q536/ref_C.out)
+    "msws_hanging_man_hammer_mfi", "qsfund_trendline", "scjleq_vol", "sdtcp_nr7id", "slct_ct_formula", "tbabc_powertool", "tdperl_clop_short", "tttt1_tradetimer"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
