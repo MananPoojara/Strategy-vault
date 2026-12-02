@@ -1,5 +1,5 @@
 {
- "ontology_version": "kg-ontology-1 (2 Dec 2026, Phase 1 draft; alias and style patterns are a SEED to be tuned on the Connors pilot)",
+ "ontology_version": "kg-ontology-2 (2 Dec 2026, Phase 2: stop_loss on X| lines only, path-finder hub rule, rollup run set; alias and style patterns are a seed tuned on the Connors pilot)",
  "closed_world": true,
  "id_pattern": "^<kind>:<key> ; see docs/kg/KG_SCHEMA.md 'ID formats'",
  "node_kinds": {
@@ -410,227 +410,272 @@
   "rsi": {
    "label": "RSI",
    "aliases_regex": "\\b(?:RSI|relative strength index)\\b(?!\\s*rank)",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "connors_rsi": {
    "label": "ConnorsRSI",
    "aliases_regex": "\\bConnors\\s*RSI\\b|\\bCRSI\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "cum_rsi": {
    "label": "Cumulative RSI",
    "aliases_regex": "\\bcumulative RSI\\b|\\bcum\\.?\\s*RSI\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "sma": {
    "label": "Simple moving average",
    "aliases_regex": "\\bSMA\\b|\\bsimple moving average\\b|\\b\\d+-(?:day|bar|week|period) (?:simple )?(?:moving )?average\\b|\\bmoving average\\b|\\bMA\\(\\d+",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "ema": {
    "label": "Exponential moving average",
    "aliases_regex": "\\bEMA\\b|\\bexponential (?:moving )?average\\b|\\bXAvg\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "wma": {
    "label": "Weighted moving average",
    "aliases_regex": "\\bWMA\\b|\\bweighted moving average\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "dema_tema": {
    "label": "DEMA / TEMA",
    "aliases_regex": "\\bD?TEMA\\b|\\bDEMA\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "kama": {
    "label": "Adaptive moving average (KAMA/AMA)",
    "aliases_regex": "\\bKAMA\\b|\\badaptive moving average\\b|\\bAMA\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "atr": {
    "label": "ATR",
    "aliases_regex": "\\bATR\\b|\\baverage true range\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "true_range": {
    "label": "True range",
    "aliases_regex": "\\btrue range\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "adx": {
    "label": "ADX / ADXR",
    "aliases_regex": "\\bADX\\b|\\bADXR\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "dmi": {
    "label": "DMI (+DI / -DI)",
    "aliases_regex": "[+\\-]DI\\b|\\bDMI\\b|\\bdirectional (?:movement|indicator)\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "macd": {
    "label": "MACD",
    "aliases_regex": "\\bMACD\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "stochastic": {
    "label": "Stochastic",
    "aliases_regex": "\\bstoch(?:astic)?\\b|%K\\b|%D\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "williams_r": {
    "label": "Williams %R",
    "aliases_regex": "\\bWilliams'? ?%R\\b|\\b%R\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "bollinger": {
    "label": "Bollinger Bands",
    "aliases_regex": "\\bBollinger\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "pct_b": {
    "label": "%b",
    "aliases_regex": "%b\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "keltner": {
    "label": "Keltner Channel",
    "aliases_regex": "\\bKeltner\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "donchian": {
    "label": "Donchian / N-bar high-low channel",
    "aliases_regex": "\\bDonchian\\b|\\b\\d+-(?:day|bar|week) (?:high|low)(?:est)?\\b|\\bhighest high\\b|\\blowest low\\b|\\bchannel breakout\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "cci": {
    "label": "CCI",
    "aliases_regex": "\\bCCI\\b|\\bcommodity channel\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "roc_momentum": {
    "label": "Rate of change / momentum",
    "aliases_regex": "\\bROC\\b|\\brate of change\\b|\\bmomentum\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "hist_vol": {
    "label": "Historical volatility",
    "aliases_regex": "\\bHV\\(|\\bhistorical volatility\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "std_dev": {
    "label": "Standard deviation",
    "aliases_regex": "\\bstandard deviation\\b|\\bStdDev\\b|\\bstdev\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "vix": {
    "label": "VIX (volatility index)",
    "aliases_regex": "\\bVIX\\b|\\bVXO\\b|\\bVXN\\b|volatility index",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "parabolic_sar": {
    "label": "Parabolic SAR",
    "aliases_regex": "\\bparabolic\\b|\\bSAR\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "obv": {
    "label": "On-balance volume",
    "aliases_regex": "\\bOBV\\b|\\bon[- ]balance volume\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "volume": {
    "label": "Volume",
    "aliases_regex": "\\bvolume\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "trin": {
    "label": "TRIN (Arms index)",
    "aliases_regex": "\\bTRIN\\b|\\bArms index\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "breadth": {
    "label": "Market breadth (A/D, NH-NL)",
    "aliases_regex": "\\badvance[- /]decline\\b|\\bbreadth\\b|\\bA/D\\b|\\bnew highs?[- ]new lows?\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "put_call": {
    "label": "Put/call ratio",
    "aliases_regex": "\\bput[/ -]call\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "linreg": {
    "label": "Linear regression",
    "aliases_regex": "\\blinear regression\\b|\\bLinReg\\b|\\bregression slope\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "mfi": {
    "label": "Money flow index",
    "aliases_regex": "\\bMFI\\b|\\bmoney flow\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "aroon": {
    "label": "Aroon",
    "aliases_regex": "\\bAroon\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "trix": {
    "label": "TRIX",
    "aliases_regex": "\\bTRIX\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "ichimoku": {
    "label": "Ichimoku",
    "aliases_regex": "\\bIchimoku\\b|\\bKijun\\b|\\bTenkan\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "pivot": {
    "label": "Pivot points",
    "aliases_regex": "\\bpivot\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "envelope": {
    "label": "MA envelope",
    "aliases_regex": "\\benvelope\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "gap": {
    "label": "Gap",
    "aliases_regex": "\\bgaps? (?:up|down|open)\\b|\\bgap\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "opening_range": {
    "label": "Opening range",
    "aliases_regex": "\\bopening range\\b|\\bORB\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "narrow_range": {
    "label": "Narrow range (NR4/NR7)",
    "aliases_regex": "\\bNR\\d\\b|\\bnarrow(?:est)? range\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "inside_bar": {
    "label": "Inside bar",
    "aliases_regex": "\\binside (?:day|bar)\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "outside_bar": {
    "label": "Outside bar / engulfing",
    "aliases_regex": "\\boutside (?:day|bar)\\b|\\bengulf",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "candlestick": {
    "label": "Candlestick pattern",
    "aliases_regex": "\\bdoji\\b|\\bhammer\\b|\\bharami\\b|\\bcandlestick\\b|\\bmorning star\\b|\\bshooting star\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "day_of_week": {
    "label": "Day of week",
    "aliases_regex": "\\b(?:Monday|Tuesday|Wednesday|Thursday|Friday)s?\\b|\\bday of (?:the )?week\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   },
   "calendar": {
    "label": "Calendar / seasonal date",
    "aliases_regex": "\\b(?:end|turn|first|last) (?:trading day )?of (?:the )?month\\b|\\bholiday\\b|\\bseasonal\\b|\\bJanuary|February|March|April|June|July|August|September|October|November|December\\b|\\bTDM\\b|\\bTDW\\b|\\blunar\\b|\\bfull moon\\b|\\bnew moon\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "every rule line"
   }
  },
  "concepts": {
@@ -642,7 +687,8 @@
   "stop_loss": {
    "label": "Stop loss",
    "aliases_regex": "\\bstop(?:-loss| loss)?\\b",
-   "flags": "i"
+   "flags": "i",
+   "applies_to": "X| (exit) rule lines only (user decision 2, 2 Dec 2026); other concepts apply to every rule line"
   },
   "trailing_stop": {
    "label": "Trailing stop",
@@ -789,5 +835,22 @@
    ],
    "avg_bars": ">= 0"
   }
- }
+ },
+ "span_resolution": "Within one family (primitives, concepts or styles) matches are resolved leftmost-longest per text unit: a shorter match inside a longer one is dropped (e.g. 'exponential moving average' -> ema, not sma). Two canonicals with the same span = alias collision (G5 fails).",
+ "path_finder": {
+  "excluded_kinds": [
+   "market",
+   "verdict"
+  ],
+  "hub_kinds": [
+   "primitive",
+   "concept",
+   "style",
+   "holding_bucket",
+   "direction"
+  ],
+  "edge_cost": "1 + ln(1 + degree(v)) for every hub node v the path passes through; 1 otherwise",
+  "note": "user decision 3 (2 Dec 2026): Market and Verdict hubs are never part of a path"
+ },
+ "rollup_run_set": "zero-cost runs only: execution cost, slippage and rollover all numerically 0; other runs stay run nodes with their own verdict but are counted in excluded_nonzero_cost (KG_SCHEMA.md 'Metric rollups')"
 }

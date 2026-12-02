@@ -228,3 +228,54 @@ Notes:
 ```
 
 `inputs` for `author-files` is a sha256 over the sorted `(path, sha256)` list of `catalogue/authors/*.ts` at the builder commit. `captures-summary` is the same construction over the `captures/<id>/summary.json` files actually read.
+
+## Phase 2 additions (2 Dec 2026)
+
+**Machine copies of the schemas.** `Context/guru/tools/graph_pipeline/schemas/{node,edge,quarantine,manifest}.schema.json` are the files G0 validates with. They match the blocks above, with three Phase 2 refinements:
+- `manifest.builder.code_sha256` is required. It is the sha256 over the pipeline's `*.py` and `schemas/*.json`; G8 refuses to compare a pack built by different code.
+- `manifest.scope` is required (`{}` = full corpus).
+- `capture_run.stamp_sha256` may be null when the run is not the live capture set.
+
+**Layer A receipts.** USES_PRIMITIVE, HAS_CONCEPT and HAS_STYLE edges carry one `vault_text` receipt per matching text unit:
+- `source_ref_id` is `strategy:<id>`;
+- `field_path` is `/rules/<n>` or `/name`;
+- `verbatim_quote` is the whole rule line, or a 600-character window around the match when the line is longer;
+- `attrs.surfaces` lists the matched spans that G5 re-resolves.
+
+Text shorter than 8 characters cannot carry a receipt (schema `minLength`). It is logged in quarantine as `G0_schema` (record_kind `receipt`), and the edge keeps its other receipts. A text-backed edge left with no receipt is quarantined (`G4_locator_missing`). A strategy with no style match gets one `HAS_STYLE → style:unclassified` edge with no receipt (the Layer B candidate list).
+
+**Span resolution (G5).** Matching is leftmost-longest within one family per text unit (`ONTOLOGY.span_resolution`), so "exponential moving average" is `ema`, not `sma`. G5 re-runs the resolver on each stored surface alone and requires exactly the edge's canonical. Two canonicals on the identical span are an alias collision, which is quarantined and fails G5.
+
+`stop_loss` is matched on `X|` lines only (decision 2). `scale_in` is any `A|` line, with stored surface `A|`.
+
+## Metric rollups
+
+Rollups appear in `ui/graph.json → nodes[].rollups` for kinds `guru`, `collection`, `book` and `strategy`, and in `edges.jsonl → TESTED_IN.attrs` (verdict and holding counts only). They are computed by `market_rollups()` / `metric_rollup()` in `common.py` and `build_layer_a.py`, and G6 recomputes every one.
+
+| Item | Definition |
+|---|---|
+| Run set of a node | Strategy: its runs (`HAS_RUN`). Book: the runs of its strategies (`PUBLISHED_IN`). Guru/collection: the runs of all its books. |
+| Which runs count | **Zero-cost runs only**: `measured_backtests[].execution` `cost`, `slippage` and `rollover` all numerically 0. Other runs remain run nodes with their own verdict; the count appears as `excluded_nonzero_cost`. |
+| Markets | `india`, `us` (`run.attrs.market`) and `all` (both). Each has the same fields. |
+| `total_runs` | Number of counted runs, including runs whose metric is null. |
+| `significant_runs`, `significant_label` | Counted runs whose verdict is SIGNIFICANT; the label is the string `"<significant_runs>/<total_runs> significant"` (decision 4: always shown with any rollup verdict). |
+| Nulls / NaN | The engine writes non-finite values as `null` (`main.rs:648-650`). A null or missing metric is excluded from that metric's median and best, and counted in `null_counts.<metric>`. |
+| `median_cagr`, `median_sharpe`, `median_max_dd`, `median_win_rate` | Median of the non-null values. For an even count it is the arithmetic mean of the two middle values, computed exactly in `Decimal` from each float's `repr`, then rounded. With no values it is `null`. |
+| `best_cagr`, `best_sharpe` | **The single best run** (highest value): an optimistic, cherry-picked number and not a property of the strategy. Ties go to the lexicographically smallest run id. `best_cagr_run` / `best_sharpe_run` store that run's id so the UI can link it. With no values both are `null`. |
+| `max_dd` sign | The engine convention is kept: a negative fraction of peak equity (−0.58 = a 58% drawdown; 0 = none). The median is taken on these negative numbers, so closer to 0 is better. There is no "best max_dd". |
+| `win_rate`, `cagr` | Fractions (0.55 = 55%, 0.08 = 8% a year), as the engine writes them. |
+| Rounding and formatting | Every rollup number is rounded half-to-even to 6 decimals (`Decimal(repr(x)).quantize(1e-6)`), `-0.0` is written as `0.0`, and JSON is written canonically (sorted keys, compact separators). Medians and bests are recomputed from the stored run stats, which the engine already rounds to 1e-6, so G8 rebuilds byte-identically. |
+| TESTED_IN | Same zero-cost run set, per market: `runs`, `excluded_nonzero_cost`, `instruments`, `verdict_counts`, `rollup_verdict` (SIGNIFICANT if any counted run is significant, else NO EDGE if any is no-edge, else THIN DATA; `null` with no counted run), `significant_label`, `holding_counts`, `post_pub_decay: {"status":"not_computed"}`. |
+
+## ui/graph.json
+
+`{"format":1, "release", "edge_types":[…], "edge_tuple":["type_index","from_index","to_index","solid"], "nodes":[…], "edges":[[…]], "rollup_definition"}`.
+
+Nodes:
+- kinds guru, collection, book, method, strategy and the hub vocabularies (rule and run nodes are left out);
+- `p3` (x, y, z) and `p2` (x, y): a deterministic layout rounded to 2 decimals. Cards sit on a Fibonacci sphere by global catalogue rank, so a card keeps its place between the pilot and the full pack; books, methods and strategies sit on rings around their card;
+- `galaxy`, `profile_kind`, `pub_year`, `book`, `styles`, `direction` and `rollups` where relevant.
+
+Edges are integer tuples, sorted. `solid = 1` for verified explicit/derived edges, else 0.
+
+`ui/detail/<xx>.json` (xx = first two hex digits of sha256(strategy id)) holds each strategy's rules, runs (stats, verdict, holding, zero_cost) and receipts, keyed by strategy id, for the drawer.
