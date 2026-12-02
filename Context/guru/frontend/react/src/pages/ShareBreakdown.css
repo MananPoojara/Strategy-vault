@@ -128,3 +128,9 @@
   .sb-kpis b { font-size: 22px; }
   .sb-res .sb-path { min-width: 180px; }
 }
+
+/* catalogue-book matches (share-count match.py, 2 Dec): lower-confidence identifications are flagged for checking */
+.sb-catline { font-size: 14px; margin: 10px 0 0 !important; }
+.sb-low { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; color: var(--ink);
+  background: color-mix(in srgb, var(--rp-held) 22%, var(--rp-surface)); border: 1px solid color-mix(in srgb, var(--rp-held) 55%, transparent); }
+.sb-cat { overflow-wrap: anywhere; }
