@@ -1,5 +1,5 @@
 """Independent pure-Python reference for the msws functions added by lane K1 (Dec 2026): PREV, LastValue, Alert, Black, White, MP, Wilders, Tema,
-Month, ValueWhen, Peak, Trough, Zig and the variable-period HHV/LLV. Writes msws_fn_ref.csv (bars + one reference column per formula, formulas in the
+Month, ValueWhen, Peak, Trough, Zig and the variable-period HHV/LLV. Writes msws_fn_ref.txt (bars + one reference column per formula, formulas in the
 header row of msws_fn_formulas.txt); the Rust unit test msws::tests::functions_match_the_python_reference evaluates the same formulas and compares.
 Readings (labelled): PREV reads 0 until the formula has a defined value; If() takes the chosen branch only; LastValue is the value on the bar itself (as-of);
 Alert(x,n) = x true on any of the last n bars including the current one; Black = C<O, White = C>O; a peak/trough is confirmed on the first bar that
@@ -126,7 +126,7 @@ for i in range(N):
 add('s1', 'IF(Ref(LOW,-4)=LLV(LOW,9),Ref(LOW,-4),PREVIOUS)', out)
 here = os.path.dirname(os.path.abspath(__file__))
 names = list(cols)
-with open(os.path.join(here, 'msws_fn_ref.csv'), 'w') as f:
+with open(os.path.join(here, 'msws_fn_ref.txt'), 'w') as f:
     f.write('date,o,h,l,c,v,' + ','.join(names) + '\n')
     for i in range(N):
         f.write(','.join([D[i]] + [repr(x) for x in bars[i][1:]] + ['' if cols[n][i] != cols[n][i] else repr(cols[n][i]) for n in names]) + '\n')

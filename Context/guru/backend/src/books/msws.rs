@@ -1244,7 +1244,7 @@ mod tests {
     /// against the independent pure-Python reference testdata/msws_fn_ref.py (readings stated in its header).
     #[test]
     fn functions_match_the_python_reference() {
-        let csv = include_str!("../../testdata/msws_fn_ref.csv");
+        let csv = include_str!("../../testdata/msws_fn_ref.txt");
         let formulas: Vec<(&str, &str)> = include_str!("../../testdata/msws_fn_formulas.txt").lines().filter_map(|l| l.split_once('\t')).collect();
         let mut lines = csv.lines();
         let head: Vec<&str> = lines.next().unwrap().split(',').collect();
