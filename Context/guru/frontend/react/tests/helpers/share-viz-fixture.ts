@@ -31,6 +31,7 @@ export const vizIndex: VizIndex = {
     { name: ROOT_FILES, chunk: "tree-1.json", files: 1, direct: 1, x: xRoot, k: kRoot, n: 1, h: 0, folders: 0 },
   ],
   total: { x: xBooks.map((v, i) => v + xRoot[i]), k: kBooks.map((v, i) => v + kRoot[i]), n: 3 }, hidden_system_files: 0,
+  catalogue_matched: { resources: 1, by_name: 1, lower: 1, lower_books: ["abc"] },
 };
 const xc = z(11); xc[0] = 2; const xp = z(11); xp[0] = 1;
 export const vizBooks: VizChunk = {
@@ -49,9 +50,10 @@ export const vizRoot: VizChunk = {
   files: { c: [5], e: [10], r: [2], o: [-1], n: [""] }, origs: [],
 };
 export const vizResources: VizResources = {
-  cols: ["id", "type", "status", "sub", "authors", "path", "files", "unnamed_group"],
-  rows: [["T1", 0, 0, -1, "A. W. Cohen", "Books/Cohen - PF", 2, -1], ["A1", 1, 4, 0, "", "Books/a.pdf", 1, 0], ["O:x.zip", 4, -1, -1, "", "x.zip", 1, 1]],
+  cols: ["id", "type", "status", "sub", "authors", "path", "files", "unnamed_group", "catalogue"],
+  rows: [["T1", 0, 0, -1, "A. W. Cohen", "Books/Cohen - PF", 2, -1, 0], ["A1", 1, 4, 0, "", "Books/a.pdf", 1, 0, -1], ["O:x.zip", 4, -1, -1, "", "x.zip", 1, 1, -1]],
   subs: ["title/path only (file not opened)"], groups: ["Books :: (no vendor or site in the path)", "x.zip :: (no vendor or site in the path)"],
+  catalogue: ["catalogue book abc · found by name search (FOUND-MANUAL) · LOWER CONFIDENCE: year folder of issues"],
 };
 export const vizRoutes = {
   "GET data/research-share-viz/index.json": vizIndex, "GET data/research-share-viz/resources.json": vizResources,

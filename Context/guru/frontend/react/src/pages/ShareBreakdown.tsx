@@ -2,7 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "
 import "./ShareBreakdown.css";
 import { fmtStamp, hashWith, readHashParams } from "../services/research";
 import {
-  CLS, ROOT_FILES, childrenOf, findFolder, folderDetail, folderPath, loadChunk, loadIndex, loadResources, parsePath, sum,
+  CLS, LOWER_CONFIDENCE, ROOT_FILES, catalogueNote, childrenOf, findFolder, folderDetail, folderPath, loadChunk, loadIndex, loadResources, parsePath, sum,
   type FolderDetail, type VizChunk, type VizIndex, type VizRes, type VizResources,
 } from "../services/share-breakdown";
 
@@ -80,7 +80,8 @@ function ResourceList({ d, spec, close }: { d: VizIndex; spec: ListSpec; close: 
               <td>{r[4] || <span className="rp-muted">–</span>}</td>
               <td>{TYPE_SHORT[d.types[r[1]]] ?? d.types[r[1]]}</td>
               <td>{r[2] >= 0 ? <><i className={`sb-dot ${STATUS_TONE[r[2]]}`} />{STATUS_SHORT[r[2]]}</> : <span className="rp-muted">{NOSTATUS}</span>}
-                {r[3] >= 0 && <div className="rp-small rp-muted">{res.subs[r[3]]}</div>}</td>
+                {r[3] >= 0 && <div className="rp-small rp-muted">{res.subs[r[3]]}</div>}
+                {catalogueNote(r, res) && <CatNote text={catalogueNote(r, res)} />}</td>
               <td className="n">{num(r[6])}</td>
             </tr>))}</tbody>
         </table></div>
@@ -90,6 +91,12 @@ function ResourceList({ d, spec, close }: { d: VizIndex; spec: ListSpec; close: 
       </>}
     </div>
   );
+}
+
+/** "catalogue book x · found by name search (…) · LOWER CONFIDENCE: …": the lower-confidence part is flagged so it can be checked. */
+function CatNote({ text }: { text: string }) {
+  const [main, low] = text.split(` · ${LOWER_CONFIDENCE}: `);
+  return <div className="rp-small rp-muted sb-cat">{main}{low != null && <> <span className="sb-low" title={low}>lower-confidence match</span> <span>{low}</span></>}</div>;
 }
 
 /* ---------------------------------------------------------------- 1. files -> resources -> type -> status */
@@ -464,6 +471,10 @@ function Matrix({ d, list, setList }: { d: VizIndex; list: ListSpec | null; setL
         <tfoot><tr><th scope="row">Total</th>{conv.map((t, ti) => <Fragment key={t}>{cell(colTot[ti], t, r => r[1] === ti, true)}</Fragment>)}
           {cell(d.by_type[4][1], T[4], r => r[1] === 4, true)}{cell(d.resources_total, "All resources", () => true, true)}</tr></tfoot>
       </table></div>
+      {d.catalogue_matched && <p className="sb-catline">Site catalogue books on the share: <button type="button" className="sb-linkish" onClick={() => res("Resources holding a site catalogue book's source", d.catalogue_matched!.resources, (r, _, x) => !!catalogueNote(r, x))}><b>{num(d.catalogue_matched.resources)}</b> resources hold one</button>
+        {" · "}<button type="button" className="sb-linkish" onClick={() => res("Catalogue book found by the name search", d.catalogue_matched!.by_name, (r, _, x) => catalogueNote(r, x).includes("found by name search"))}><b>{num(d.catalogue_matched.by_name)}</b> found by the name search</button>
+        {" · "}<button type="button" className="sb-linkish" onClick={() => res("Lower-confidence catalogue matches", d.catalogue_matched!.lower, (r, _, x) => catalogueNote(r, x).includes(LOWER_CONFIDENCE))}><span className="sb-low">{num(d.catalogue_matched.lower)} lower confidence</span></button>
+        <span className="rp-small rp-muted"> ({num(d.catalogue_matched.lower_books.length)} books, counted as found; listed to be checked)</span></p>}
       <p className={`rp-check ${colTot.every((n, i) => n === d.by_type[i][1]) && sum(colTot) === d.convertible_total ? "ok" : "bad"}`}><b aria-hidden="true">✓</b> Columns equal the type totals; {num(d.convertible_total)} + {num(d.by_type[4][1])} = {num(d.resources_total)}. Click any number for its list.</p>
       {list?.from === "matrix" && <ResourceList key={list.title} d={d} spec={list} close={() => setList(null)} />}
     </div>

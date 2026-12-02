@@ -240,6 +240,14 @@ it("research share matrix and authors: every number opens its list", async () =>
   await click(byText(m, "button", "how decided"));
   await click(byText(m, ".sb-subrow", "title/path")!.querySelector("td:nth-child(3) button"));
   expect(m.querySelector("[data-sb-list] tbody")!.textContent).toContain("Books/a.pdf");
+  // catalogue-book matches: the lower-confidence ones open as a list and carry the flag
+  expect(m.querySelector(".sb-catline")!.textContent).toContain("1 resources hold one");
+  await click(byText(m, ".sb-catline button", "lower confidence"));
+  const low = m.querySelector("[data-sb-list]")!;
+  expect(low.querySelectorAll("tbody tr").length).toBe(1);
+  expect(low.querySelector(".sb-cat")!.textContent).toContain("catalogue book abc · found by name search");
+  expect(low.querySelector(".sb-low")!.textContent).toBe("lower-confidence match");
+  expect(low.querySelector(".rp-check.bad")).toBeNull();
   const au = el.querySelector("[data-sb-authors]")!;
   expect(au.querySelector(".rp-check.ok")).toBeTruthy();
   await click(byText(au, ".sb-src button", "x.zip"));
