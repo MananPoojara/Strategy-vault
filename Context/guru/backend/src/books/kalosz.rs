@@ -1,12 +1,12 @@
 //! K.A.L.O.S.Z. Research archive of MetaStock formulas (research drive USB HDD 1/MetaStock/@Systems & Indicators/K.A.L.O.S.Z Archive of Metastock Formulas/750+/e-st-*.html),
 //! system tests printed with every parameter fixed. Q515 (lane K3, 2 Dec 2026), ledger J2:1486, queue row 9005. Rule extracts: authors/conv-1123/q515-kalosz/J2_1486_RULE-NOTES.md.
 //! Systems whose formulas only give optimiser OPT ranges are not here. Runs on the shared MetaStock formula engine `msws`.
-use crate::books::msws::{Book, Sys, EXEC_DEFAULT};
+use crate::books::msws::{Book, Sys, EXEC_DEFAULT, EXEC_NEXT_OPEN};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use std::sync::OnceLock;
 
 pub const BOOK: &str = "kalosz";
-pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross", "kalosz_coppock_candle", "kalosz_dynamic_breakout", "kalosz_experimental_williams", "kalosz_historical_volatility", "kalosz_base_channel", "kalosz_tema_pv_binary_wave"];
+pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross", "kalosz_coppock_candle", "kalosz_dynamic_breakout", "kalosz_experimental_williams", "kalosz_historical_volatility", "kalosz_base_channel", "kalosz_tema_pv_binary_wave", "kalosz_macd_histogram"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "K.A.L.O.S.Z. MetaStock formula archive";
@@ -57,6 +57,10 @@ static SYS: &[Sys] = &[
         status: Status::Live,
         f: [Some(r#"Fml("Tema PV Binary Wave") > 0"#), None, Some(r#"Fml("Tema PV Binary Wave") < 0"#), None], exec: EXEC_DEFAULT,
         notes: "[Labelled reading] The thread prints the wave in two stages; the later post (24 Aug 1998, adding PVBW07 and ending 'Tema PV Binary Wave = Tema(Fml(\"PVBW Add\"),34)') is coded, with PVBW01 in its weighted form ('ended up with') and PVBW03 / PVBW04 exactly as printed (3-day and 2-day volume averages). Zero-crossing test stop and reverse. Tema(x,n) = 3 EMA - 3 EMA(EMA) + EMA(EMA(EMA)) with the module's EMA convention. Needs volume: stocks only." },
+    Sys { id: "kalosz_macd_histogram", name: "MACD histogram with a fast stochastic filter (Marek Lewandowski, Polish article): MACD histogram above / below zero, bought below 80 / sold above 20", group: GROUP, family: FAM, page: "e-st-MACDhistogram_Trading_System.html",
+        status: Status::Live,
+        f: [Some("MACD()-Mov(MACD(),9,E) > 0 AND Stoch(5,3) < 80"), None, Some("MACD()-Mov(MACD(),9,E) < 0 AND Stoch(5,3) > 20"), None], exec: EXEC_NEXT_OPEN,
+        notes: "[Labelled reading] The printed formulas are Ref(MACDhistogram,-1)>0 AND Ref(Stoch(5,3),-1)<80 (long) and the mirror with <0 and >20 (short), tested with trade price Open and trade delay 0: the signal is yesterday's, the fill is today's open. Coded as the same conditions on the signal bar with the fill at the next bar's open (identical fills, no look-ahead). Stop and reverse (the article: 'the system is always in the market'; no Close formulas). MACD() = MetaStock 12/26 (module msws); Stoch(5,3) = MetaStock slow %K (sum-ratio form). The article's later 'KAMELEON' variant (switching to a stochastic counter-trend rule when the equity curve is below its average) needs an equity-curve filter and is not coded; the 4-point exit commission of the printed options is not applied (cost-free like the other cards)." },
 ];
 
 const FML: &[(&str, &str)] = &[
