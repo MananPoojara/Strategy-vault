@@ -895,3 +895,4 @@ html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:non
 .lstrip dd.count-def { font-size: 12px; font-weight: 400; font-stretch: normal; line-height: 1.4; color: var(--ink3); margin-top: 4px; }
 p.count-asof { font-size: 12px; color: var(--ink3); margin: 6px 0 14px; }
 .lstrip.library-summary.library-summary-catalogue { grid-template-columns:repeat(5,minmax(0,1fr)); } @media(max-width:900px){.lstrip.library-summary.library-summary-catalogue{grid-template-columns:repeat(2,minmax(0,1fr));}}
+.crumbs .crumb-graph { color: var(--ink3); font-weight: 600; font-size: 12px; } .crumbs .crumb-graph:hover { color: var(--blue); }
