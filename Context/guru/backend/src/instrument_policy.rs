@@ -1118,7 +1118,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if crate::books::rbhetf::is_spread(def.id) {let mut p=requirement("index",&["index"],RBHETF_BASIS);p.market_adaptation=true;return p;} // lane K3: Hanna ETF Money Flow on the five NSE indices (declared India adaptation)
     if def.id=="vvqmm_pairs" {let mut p=requirement("index_or_etf",&["index","etf"],PAIRS_BASIS);p.market_adaptation=true;return p;} // lane P1 pairs block
-    if def.book==crate::books::mmpoulos::BOOK {return stock("Poulos Market Mastery Methods 3 and 4 (Profits Run): stock methods, run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets); India is a declared adaptation (R4 #340); UNVERIFIED");} // lane CV5
+    if def.book==crate::books::mmpoulos::BOOK {return stock("Poulos Market Mastery Methods 1 to 4 (Profits Run): stock methods, run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets); India is a declared adaptation (R4 #340); UNVERIFIED");} // lane CV5
     if def.book==crate::books::gmsi::BOOK {return index(crate::books::gmsi::index_only());} // lane K1
     if def.book==crate::books::ewtrin::BOOK {return index(crate::books::ewtrin::index_only());} // lane K1
     if def.book==crate::books::mwpm::BOOK {return index(crate::books::mwpm::index_only());} // lane K1 Q381
