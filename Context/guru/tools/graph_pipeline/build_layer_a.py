@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from common import (load_json, read_text, HERE, Tokenizer, canon, edge_id, enc, expected_id, holding_of, json_bytes, jsonl_bytes,  # noqa: E402
+from common import (load_json, read_text, shard_of, HERE, Tokenizer, canon, edge_id, enc, expected_id, holding_of, json_bytes, jsonl_bytes,  # noqa: E402
                     metric_rollup, node_id, norm_text, round6, rollup_verdict, run_id, sha256_bytes, sha256_file,
                     significant_label, verdict_of)
 
@@ -32,6 +32,7 @@ HUB_LABELS = {"le5": "≤ 5 bars", "6to20": "6–20 bars", "gt20": "> 20 bars", 
 KIND_HINT = re.compile(r"\b(software|magazine|pack|systems?|research|inc\.?|authors|trading|group|publishing|club|letter|newsletter|team|code)\b", re.I)
 QUOTE_MAX, QUOTE_MIN = 600, 8
 SHARDS = 256
+UI_TESTED_KEYS = ("rollup_verdict", "verdict_counts", "holding_counts", "significant_label")
 
 
 # ---------------------------------------------------------------- inputs
@@ -414,6 +415,11 @@ def ui_projection(nodes, edges, runs_by_strategy, release, total_cards):
             style_of[e["from"]].append(nodes[e["to"]]["key"])
         if e["type"] == "TRADES_DIRECTION":
             hold_dir[e["from"]] = nodes[e["to"]]["key"]
+    tested_of = collections.defaultdict(dict)
+    for e in edges.values():
+        if e["type"] == "TESTED_IN":
+            t = e["attrs"]
+            tested_of[e["from"]][nodes[e["to"]]["key"]] = {k: t[k] for k in UI_TESTED_KEYS}
     out_nodes = []
     for n in ids:
         nd = nodes[n]
@@ -434,6 +440,8 @@ def ui_projection(nodes, edges, runs_by_strategy, release, total_cards):
                 rec["styles"] = sorted(style_of[n])
                 rec["direction"] = hold_dir.get(n)
                 rec["rollups"] = market_rollups(nodes, runs_of.get(n, []))
+                if tested_of.get(n):
+                    rec["tested"] = tested_of[n]
         out_nodes.append(rec)
     ui_types = ("AUTHORED", "PUBLISHED_IN", "MEMBER_OF", "USES_PRIMITIVE", "HAS_CONCEPT", "HAS_STYLE", "TRADES_DIRECTION", "TESTED_IN")
     index = {r["id"]: i for i, r in enumerate(out_nodes)}
@@ -456,7 +464,7 @@ def ui_projection(nodes, edges, runs_by_strategy, release, total_cards):
                "runs": [{"id": r, "instrument": nodes[r]["attrs"]["instrument"], "market": nodes[r]["attrs"]["market"], "verdict": nodes[r]["attrs"]["verdict"],
                          "holding": nodes[r]["attrs"]["holding_bucket"], "zero_cost": nodes[r]["attrs"]["zero_cost"], **nodes[r]["attrs"]["stats"]} for r in sorted(runs_of.get(n, []))],
                "receipts": receipts_of.get(n, {})}
-        shards[sha256_bytes(n.encode())[:2]][n] = det
+        shards[shard_of(n)][n] = det
     for sh, body in sorted(shards.items()):
         files[f"ui/detail/{sh}.json"] = json_bytes(body)
     return files

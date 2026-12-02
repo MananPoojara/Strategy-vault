@@ -125,6 +125,12 @@ class Rules(unittest.TestCase):
         self.assertEqual((r["significant_runs"], r["total_runs"], r["significant_label"]), (1, 3, "1/3 significant"))
         self.assertIsNone(metric_rollup([])["median_cagr"])
 
+    def test_shard_matches_browser_fnv1a(self):
+        from common import shard_of
+        self.assertEqual(shard_of(""), "c5")          # FNV-1a offset basis 0x811c9dc5
+        self.assertEqual(shard_of("strategy:f1a"), shard_of("strategy:f1a"))
+        self.assertEqual(len({shard_of(f"strategy:s{i}") for i in range(2000)}), 256)
+
     def test_ids(self):
         self.assertEqual(node_id("method", "kdta_breadth", "zweig breadth thrust"), "method:kdta_breadth:zweig%20breadth%20thrust")
         self.assertEqual(expected_id("method", "b2:f~b c"), "method:b2:f~b%20c")
@@ -238,6 +244,8 @@ class Pack(unittest.TestCase):
         self.assertEqual(b1["all"]["null_counts"]["cagr"], 1)
         self.assertEqual(b1["all"]["median_cagr"], 0.05)
         self.assertEqual(b1["india"]["significant_label"], "1/1 significant")
+        self.assertEqual(nodes["strategy:v1"]["tested"]["us"]["significant_label"], "0/1 significant")
+        self.assertEqual(nodes["strategy:v1"]["tested"]["india"]["verdict_counts"]["significant"], 1)
         t = self.edges()["TESTED_IN|strategy:v1|market:us"]["attrs"]
         self.assertEqual((t["rollup_verdict"], t["significant_label"]), ("thin_data", "0/1 significant"))
         self.assertEqual(t["post_pub_decay"], {"status": "not_computed"})

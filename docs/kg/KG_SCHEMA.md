@@ -274,8 +274,8 @@ Rollups appear in `ui/graph.json → nodes[].rollups` for kinds `guru`, `collect
 Nodes:
 - kinds guru, collection, book, method, strategy and the hub vocabularies (rule and run nodes are left out);
 - `p3` (x, y, z) and `p2` (x, y): a deterministic layout rounded to 2 decimals. Cards sit on a Fibonacci sphere by global catalogue rank, so a card keeps its place between the pilot and the full pack; books, methods and strategies sit on rings around their card;
-- `galaxy`, `profile_kind`, `pub_year`, `book`, `styles`, `direction` and `rollups` where relevant.
+- `galaxy`, `profile_kind`, `pub_year`, `book`, `styles`, `direction` and `rollups` where relevant. Strategy nodes also carry `tested.{india,us}` = `{rollup_verdict, verdict_counts, holding_counts, significant_label}` copied from their TESTED_IN edges (used by the verdict and holding filters; G6 checks equality).
 
 Edges are integer tuples, sorted. `solid = 1` for verified explicit/derived edges, else 0.
 
-`ui/detail/<xx>.json` (xx = first two hex digits of sha256(strategy id)) holds each strategy's rules, runs (stats, verdict, holding, zero_cost) and receipts, keyed by strategy id, for the drawer.
+`ui/detail/<xx>.json` (xx = the low byte of FNV-1a-32 over the UTF-8 strategy id, as 2 hex digits; `shard_of()` in `common.py`, `shardOf()` in the frontend. Not sha256, because `crypto.subtle` is unavailable on the plain-HTTP LAN origin) holds each strategy's rules, runs (stats, verdict, holding, zero_cost) and receipts, keyed by strategy id, for the drawer.

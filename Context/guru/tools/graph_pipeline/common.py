@@ -30,6 +30,15 @@ def read_text(path):
         return f.read()
 
 
+def shard_of(text):
+    """FNV-1a 32-bit over UTF-8, low byte as 2 hex digits (ui/detail shard; same function in the browser, which has no
+    crypto.subtle on a plain-HTTP LAN origin)."""
+    h = 0x811C9DC5
+    for b in text.encode("utf-8"):
+        h = ((h ^ b) * 0x01000193) & 0xFFFFFFFF
+    return f"{h & 0xFF:02x}"
+
+
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
 

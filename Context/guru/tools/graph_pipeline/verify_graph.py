@@ -388,6 +388,10 @@ def g6(p, ont):
             rids = [r for s in strat_of_book[un["id"]] for r in runs_of[s]]
         else:
             rids = [r for b in books_of[un["id"]] for s in strat_of_book[b] for r in runs_of[s]]
+        if k == "strategy":
+            want = {nodes[e["to"]]["key"]: {x: e["attrs"][x] for x in B.UI_TESTED_KEYS} for e in out[un["id"]] if e["type"] == "TESTED_IN"}
+            if canon(want) != canon(un.get("tested", {})):
+                g.fail(f"ui tested block differs from TESTED_IN: {un['id']}")
         if canon(B.market_rollups(nodes, rids)) != canon(un["rollups"]):
             g.fail(f"ui rollup differs from recomputation: {un['id']}")
         g.counts["ui_rollups"] += 1
