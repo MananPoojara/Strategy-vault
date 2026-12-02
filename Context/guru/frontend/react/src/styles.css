@@ -890,6 +890,9 @@ html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:non
 .method-notes{margin-top:12px;font-size:12px}
 .method-notes>summary{cursor:pointer;color:var(--ink2);padding:6px 0}
 .method-notes[open]>summary{margin-bottom:6px}
+
+.ruinmk { display: block; font-style: normal; font-size: .72em; font-weight: 400; color: var(--red, #8a3a2e); line-height: 1.2; margin-top: 2px; }
+.metric i.wrap { white-space: normal; overflow: visible; text-overflow: clip; color: var(--red, #8a3a2e); }
 /* Q534: strategies / variants tiles with a one-line definition each, and the counts-as-of line */
 .lstrip dd.count-sub { font-size: 14px; font-weight: 600; font-stretch: normal; line-height: 1.3; color: var(--ink2, var(--ink3)); margin-top: 2px; }
 .lstrip dd.count-def { font-size: 12px; font-weight: 400; font-stretch: normal; line-height: 1.4; color: var(--ink3); margin-top: 4px; }

@@ -125,7 +125,7 @@ mod tests {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(ip::intraday_p1(d) && ip::reviewed_cash_rule(d) && ip::held_reason(id).is_none(), "{id}");
             assert_eq!(ip::policy(d).requirement, "declared_index_timing", "{id}");
-            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t), "{id} {t}"); } // #177 (INDIA_ONLY ids: intraday_tickers = NIFTY 50 / NIFTYBANK only)
+            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), ((!spx_id(id) || *t == "SPX") && ip::intraday_tickers(id).contains(t)) || crate::fut1::applies(id, t), "{id} {t}"); } // #177 (INDIA_ONLY ids: intraday_tickers = NIFTY 50 / NIFTYBANK only)
             assert!(ip::check(d, "QQQ", false).is_some() && ip::check(d, "AAPL", true).is_some(), "{id}");
             assert_eq!(crate::gate::get(id).unwrap().verdict, if crate::intraday_w3::spx_held(id) { "withheld" } else { "unverified" }, "{id}"); // #177b
             assert!(MINUTE_ONLY.contains(id) || crate::books::params(id).unwrap().iter().any(|p| p.key == "path" && p.def == 1.0), "{id}");
