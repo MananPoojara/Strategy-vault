@@ -155,6 +155,21 @@ impl P {
 #[derive(Clone, Debug)]
 pub struct Prog { pub defs: Vec<(String, E)>, pub value: E }
 
+fn is_prev(e: &E) -> bool { matches!(e, E::Id(k) if k == "prev" || k == "previous") }
+fn has_prev(e: &E) -> bool {
+    match e { E::Id(_) => is_prev(e), E::Call(_, a) => a.iter().any(has_prev), E::B(_, a, b) => has_prev(a) || has_prev(b), E::Neg(a) => has_prev(a), _ => false }
+}
+/// X + PREV - PREV is the MetaStock typing idiom that turns a constant into an array (printed in the DBS formulas): it is X.
+fn strip_prev_hack(e: E) -> E {
+    match e {
+        E::B(9, a, b) if is_prev(&b) => match *a { E::B(8, x, y) if is_prev(&y) => strip_prev_hack(*x), a2 => E::B(9, Box::new(strip_prev_hack(a2)), b) },
+        E::B(o, a, b) => E::B(o, Box::new(strip_prev_hack(*a)), Box::new(strip_prev_hack(*b))),
+        E::Call(n, a) => E::Call(n, a.into_iter().map(strip_prev_hack).collect()),
+        E::Neg(a) => E::Neg(Box::new(strip_prev_hack(*a))),
+        o => o,
+    }
+}
+
 pub fn parse(src: &str) -> Result<Prog, String> {
     let t = lex(src)?;
     let mut p = P { t, i: 0 };
@@ -170,7 +185,7 @@ pub fn parse(src: &str) -> Result<Prog, String> {
         let e = p.expr()?;
         while p.peek() == Some(&T::Semi) { p.i += 1; }
         if p.i < p.t.len() { return Err(format!("unexpected text after formula at token {:?}", p.t[p.i])); }
-        return Ok(Prog { defs, value: e });
+        return Ok(Prog { defs, value: strip_prev_hack(e) });
     }
 }
 
@@ -280,12 +295,48 @@ impl<'a> Eng<'a> {
         self.vars.push(HashMap::new());
         let r = (|| {
             for (k, e) in &p.defs { let v = self.ev(e)?; self.vars.last_mut().unwrap().insert(k.clone(), v); }
+            if has_prev(&p.value) { return self.recursive(&p.value); }
             self.ev(&p.value)
         })();
         self.vars.pop();
         r
     }
     pub fn eval_src(&mut self, src: &str) -> Result<V, String> { let p = parse(src)?; self.run(&p) }
+    /// A formula that uses PREV (its own value on the previous bar), evaluated bar by bar: every PREV-free sub-expression is the ordinary
+    /// vector evaluation read at the bar; PREV reads 0 until the formula has a defined value (the printed BaseC seeds `If(Cum(1)<=31,1,...*PREV)` for that reason);
+    /// If() takes only the chosen branch and is undefined for an undefined condition. PREV is supported inside + - * / comparisons, If, Min, Max, Abs, Int.
+    fn recursive(&mut self, e: &E) -> Result<V, String> {
+        let mut out = vec![NAN; self.n];
+        let mut memo: HashMap<usize, V> = HashMap::new();
+        for t in 0..self.n { let v = self.pt(e, t, &out, &mut memo)?; out[t] = v; }
+        Ok(Rc::new(out))
+    }
+    fn pt(&mut self, e: &E, t: usize, out: &[f64], memo: &mut HashMap<usize, V>) -> Result<f64, String> {
+        if is_prev(e) { return Ok(if t > 0 && fin(out[t - 1]) { out[t - 1] } else { 0.0 }); }
+        if !has_prev(e) {
+            let key = e as *const E as usize;
+            if !memo.contains_key(&key) { let v = self.ev(e)?; memo.insert(key, v); }
+            return Ok(memo[&key][t]);
+        }
+        match e {
+            E::Neg(a) => Ok(-self.pt(a, t, out, memo)?),
+            E::B(op, a, b) => {
+                let (x, y) = (self.pt(a, t, out, memo)?, self.pt(b, t, out, memo)?);
+                if !fin(x) || !fin(y) { return Ok(NAN); }
+                Ok(match op { 0 => ((x != 0.0) || (y != 0.0)) as u8 as f64, 1 => ((x != 0.0) && (y != 0.0)) as u8 as f64,
+                    2 => (x < y && !near(x, y)) as u8 as f64, 3 => (x > y && !near(x, y)) as u8 as f64, 4 => (x <= y || near(x, y)) as u8 as f64, 5 => (x >= y || near(x, y)) as u8 as f64,
+                    6 => near(x, y) as u8 as f64, 7 => (!near(x, y)) as u8 as f64, 8 => x + y, 9 => x - y, 10 => x * y, _ => x / y })
+            }
+            E::Call(name, a) => match (name.as_str(), a.len()) {
+                ("if", 3) => { let c = self.pt(&a[0], t, out, memo)?; if !fin(c) { Ok(NAN) } else if c != 0.0 { self.pt(&a[1], t, out, memo) } else { self.pt(&a[2], t, out, memo) } }
+                ("min", 2) | ("max", 2) => { let (x, y) = (self.pt(&a[0], t, out, memo)?, self.pt(&a[1], t, out, memo)?); Ok(if !fin(x) || !fin(y) { NAN } else if name == "min" { x.min(y) } else { x.max(y) }) }
+                ("abs", 1) => Ok(self.pt(&a[0], t, out, memo)?.abs()),
+                ("int", 1) => Ok(self.pt(&a[0], t, out, memo)?.trunc()),
+                _ => Err(format!("PREV inside {name}() is not supported")),
+            },
+            _ => Err("PREV in an unsupported position".into()),
+        }
+    }
     fn var(&self, k: &str) -> Option<V> { self.vars.last().and_then(|m| m.get(k).cloned()) }
     fn uses_var(&self, e: &E) -> bool {
         match e {
@@ -393,6 +444,28 @@ impl<'a> Eng<'a> {
                 }
             }
             "sum" => { argc(2)?; let p = self.per(&a[1])?; let s = self.ev(&a[0])?; window(&s, p, |w| w.iter().sum()) }
+            "hhv" | "llv" if a.len() == 2 && self.k(&a[1]).is_err() => {
+                // variable look-back (Pruitt's Dynamic Break-out): the window length is read at each bar, truncated to whole bars
+                argc(2)?; let (s, pv) = (self.ev(&a[0])?, self.ev(&a[1])?);
+                if name == "hhv" { window_var(&s, &pv, |w| w.iter().copied().fold(f64::MIN, f64::max)) } else { window_var(&s, &pv, |w| w.iter().copied().fold(f64::MAX, f64::min)) }
+            }
+            // as-of reading: the printed LastValue() takes the final bar of the data, which would use the future; here it is the value on the bar being evaluated
+            "lastvalue" => { argc(1)?; return self.ev(&a[0]); }
+            "alert" => { argc(2)?; let (c, p) = (self.ev(&a[0])?, self.per(&a[1])?);
+                (0..n).map(|i| { if i + 1 < p { return NAN; } let w = &c[i + 1 - p..=i]; if w.iter().any(|x| truth(*x)) { 1.0 } else if w.iter().all(|x| fin(*x)) { 0.0 } else { NAN } }).collect() }
+            "black" | "white" => { if !a.is_empty() { return Err(format!("{name}() takes no arguments")); } (0..n).map(|i| if name == "black" { (x.c[i] < x.o[i]) as u8 as f64 } else { (x.c[i] > x.o[i]) as u8 as f64 }).collect() }
+            "mp" => { if !a.is_empty() { return Err("mp() takes no arguments".into()); } (0..n).map(|i| (x.h[i] + x.l[i]) / 2.0).collect() }
+            "wilders" => { argc(2)?; let (s, p) = (self.ev(&a[0])?, self.per(&a[1])?); wild(&s, p) }
+            "tema" => { argc(2)?; let (s, p) = (self.ev(&a[0])?, self.per(&a[1])?); let (e1, e2) = (ema(&s, p), ema(&ema(&s, p), p)); let e3 = ema(&e2, p); (0..n).map(|i| 3.0 * e1[i] - 3.0 * e2[i] + e3[i]).collect() }
+            "month" => { if !a.is_empty() { return Err("month() takes no arguments".into()); } x.r.iter().map(|r| month_of(&r.date)).collect() }
+            "valuewhen" => { argc(3)?; let (k, trig, d) = (self.per(&a[0])?, self.ev(&a[1])?, self.ev(&a[2])?);
+                let mut hits: Vec<f64> = vec![];
+                (0..n).map(|i| { if truth(trig[i]) { hits.push(d[i]); } if hits.len() >= k { hits[hits.len() - k] } else { NAN } }).collect() }
+            "peak" | "trough" => { argc(3)?; let (k, d, pc) = (self.per(&a[0])?, self.ev(&a[1])?, self.k(&a[2])?);
+                let (pk, tg) = pivots(&d, pc); nth_pivot(if name == "peak" { &pk } else { &tg }, k, n) }
+            // the zig-zag line ends on the bar being evaluated: with only the pivots confirmed so far its value on that bar is the series itself;
+            // the confirmed pivots are read with Peak() and Trough()
+            "zig" => { argc(3)?; if !matches!(&a[2], E::Sym(o) if o == "%") { return Err("zig() is only supported with the % change".into()); } let _ = self.k(&a[1])?; return self.ev(&a[0]); }
             "hhv" => { argc(2)?; let p = self.per(&a[1])?; let s = self.ev(&a[0])?; window(&s, p, |w| w.iter().copied().fold(f64::MIN, f64::max)) }
             "llv" => { argc(2)?; let p = self.per(&a[1])?; let s = self.ev(&a[0])?; window(&s, p, |w| w.iter().copied().fold(f64::MAX, f64::min)) }
             "std" | "stdev" => {
@@ -507,6 +580,37 @@ impl<'a> Eng<'a> {
         Ok(Rc::new(v))
     }
 }
+
+/// Confirmed pivots of a series (lane K1, Dec 2026; no look-ahead): a peak is confirmed on the first bar whose value is at least `pct` percent
+/// BELOW the running high of the leg, a trough on the first bar at least `pct` percent ABOVE the running low (the first leg is started by whichever
+/// reversal comes first). Returns (confirmation bar, pivot value) lists for peaks and troughs.
+pub fn pivots(v: &[f64], pct: f64) -> (Vec<(usize, f64)>, Vec<(usize, f64)>) {
+    let q = pct / 100.0;
+    let (mut peaks, mut troughs) = (vec![], vec![]);
+    let (mut dir, mut hi, mut lo) = (0i8, NAN, NAN);
+    for t in 0..v.len() {
+        let x = v[t];
+        if !fin(x) { continue; }
+        if !fin(hi) { hi = x; lo = x; continue; }
+        match dir {
+            0 => { hi = hi.max(x); lo = lo.min(x);
+                   if x <= hi * (1.0 - q) { peaks.push((t, hi)); dir = -1; lo = x; } else if x >= lo * (1.0 + q) { troughs.push((t, lo)); dir = 1; hi = x; } }
+            1 => { if x > hi { hi = x; } else if x <= hi * (1.0 - q) { peaks.push((t, hi)); dir = -1; lo = x; } }
+            _ => { if x < lo { lo = x; } else if x >= lo * (1.0 + q) { troughs.push((t, lo)); dir = 1; hi = x; } }
+        }
+    }
+    (peaks, troughs)
+}
+/// The n-th most recent confirmed pivot as of each bar.
+fn nth_pivot(ev: &[(usize, f64)], n: usize, len: usize) -> Vec<f64> {
+    let mut out = vec![NAN; len]; let mut k = 0;
+    for t in 0..len { while k < ev.len() && ev[k].0 <= t { k += 1; } if n >= 1 && k >= n { out[t] = ev[k - n].1; } }
+    out
+}
+fn window_var<F: Fn(&[f64]) -> f64>(v: &[f64], pv: &[f64], f: F) -> Vec<f64> {
+    (0..v.len()).map(|i| { if !fin(pv[i]) { return NAN; } let p = pv[i].trunc() as usize; if p == 0 || i + 1 < p { return NAN; } let w = &v[i + 1 - p..=i]; if w.iter().all(|x| fin(*x)) { f(w) } else { NAN } }).collect()
+}
+fn month_of(date: &str) -> f64 { date.get(5..7).and_then(|m| m.parse::<f64>().ok()).unwrap_or(NAN) }
 
 fn tr(x: &Ctx) -> Vec<f64> {
     (0..x.c.len()).map(|i| if i == 0 { NAN } else { let pc = x.c[i - 1]; (x.h[i] - x.l[i]).max((x.h[i] - pc).abs()).max((x.l[i] - pc).abs()) }).collect()
@@ -1135,6 +1239,41 @@ mod tests {
         assert!(ev("Ref(C,+1)").is_err());
         assert!(ev("Ref(Ref(C,+2),-1)").is_err()); // net +1: reads the future
         assert!(ev("Ref(L,+1)").is_err()); // the mslib_fractal formula stays refused
+    }
+    /// Lane K1 (Dec 2026): PREV, LastValue, Alert, Black, White, MP, Wilders, Tema, Month, ValueWhen, Peak, Trough, Zig and the variable-period HHV/LLV
+    /// against the independent pure-Python reference testdata/msws_fn_ref.py (readings stated in its header).
+    #[test]
+    fn functions_match_the_python_reference() {
+        let csv = include_str!("../../testdata/msws_fn_ref.txt");
+        let formulas: Vec<(&str, &str)> = include_str!("../../testdata/msws_fn_formulas.txt").lines().filter_map(|l| l.split_once('\t')).collect();
+        let mut lines = csv.lines();
+        let head: Vec<&str> = lines.next().unwrap().split(',').collect();
+        let recs: Vec<Vec<&str>> = lines.map(|l| l.split(',').collect()).collect();
+        let r: Vec<crate::Row> = recs.iter().map(|f| crate::Row { ticker: "T".into(), date: f[0].into(), open: f[1].parse().unwrap(), high: f[2].parse().unwrap(), low: f[3].parse().unwrap(), close: f[4].parse().unwrap(), volume: Some(f[5].parse().unwrap()) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let fl = |_: &str| None;
+        assert_eq!(formulas.len(), head.len() - 6);
+        for (k, (name, src)) in formulas.iter().enumerate() {
+            assert_eq!(head[6 + k], *name);
+            let got = Eng::new(&x, &fl).eval_src(src).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let mut defined = 0;
+            for (i, f) in recs.iter().enumerate() {
+                let want: f64 = if f[6 + k].is_empty() { NAN } else { f[6 + k].parse().unwrap() };
+                if want.is_nan() { assert!(got[i].is_nan(), "{name} bar {i}: expected undefined, got {}", got[i]); }
+                else { defined += 1; assert!((got[i] - want).abs() <= 1e-9 * want.abs().max(1.0), "{name} bar {i}: {} vs reference {want}", got[i]); }
+            }
+            assert!(defined > 50, "{name}: only {defined} defined bars");
+        }
+    }
+    #[test]
+    fn peak_is_causal() {
+        // a peak is reported only from its confirmation bar, never from the bar it happened on
+        let v = [10.0, 11.0, 12.0, 11.5, 10.5, 10.0, 12.0];
+        let (pk, tg) = pivots(&v, 10.0);
+        assert_eq!(pk, vec![(4, 12.0)]);
+        assert_eq!(tg, vec![(1, 10.0), (6, 10.0)]); // the opening 10 -> 11 rise (+10%) confirms the first trough on bar 1
+        let p1 = nth_pivot(&pk, 1, v.len());
+        assert!(p1[..4].iter().all(|x| x.is_nan()) && p1[4] == 12.0 && p1[6] == 12.0);
     }
     #[test]
     fn rsi_crossover_trades_on_closes() {
