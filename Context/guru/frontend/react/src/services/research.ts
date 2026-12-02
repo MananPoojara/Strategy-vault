@@ -135,10 +135,10 @@ export interface ShareInventory {
   kinds: { kind: string; label: string; sources: number; files: number; bytes: number; titles: number }[];
   sources: ShareSource[];
   claude: {
-    files: { total: number; opened: number; title: number; stated: number; folder: number; none: number };
+    files: { total: number };
     batches: ShareBatch[]; ocr: { file: string; methods: number; date: string }[];
     unmatched: { authors: string[]; strategies: number; backtested: number; held: number; unreviewed: number };
-    as_of?: string; generated_at?: string; run?: string; strategies?: number; backtested?: number; held?: number; unreviewed?: number;
+    as_of?: string; generated_at?: string; run?: string; strategies?: number; backtested?: number; held?: number; unreviewed?: number; variants?: number; variants_with_result?: number;
     reasons?: { reason: string; count: number }[];
   };
   rules: { types: string; sources: string[]; claude: string[] };
