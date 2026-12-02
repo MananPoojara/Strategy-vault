@@ -1,0 +1,856 @@
+{
+ "ontology_version": "kg-ontology-3 (2 Dec 2026: thresholds \\d+(?:\\.\\d+)? and grouped month names incl. May, matched case-sensitively so the verb 'may' is not a month; Phase 2 rules kept)",
+ "closed_world": true,
+ "id_pattern": "^<kind>:<key> ; see docs/kg/KG_SCHEMA.md 'ID formats'",
+ "node_kinds": {
+  "guru": "Author card (catalogue/authors/<id>.ts) whose normalised profile_kind is person or unprofiled",
+  "collection": "Author card whose normalised profile_kind is collection or organization (magazines, firms, code packs)",
+  "book": "Catalogue book/course/article entry (authors[].books[])",
+  "strategy": "Registered variant = StrategyDef.id (user decision 1)",
+  "method": "Release-scoped grouping <book>:<family> following the live grouping; never a receipt or result key",
+  "rule": "One line of StrategyDef.rules (F/E/A/X prefixed)",
+  "run": "One measured backtest: (variant_id, capture_id); simulated, not book reproduction",
+  "instrument": "Measured instrument context (market + instrument string)",
+  "market": "india | us",
+  "primitive": "Closed indicator/price-primitive vocabulary below",
+  "concept": "Closed concept vocabulary below",
+  "style": "Closed strategy-style vocabulary below",
+  "holding_bucket": "le5 | 6to20 | gt20 (| unknown)",
+  "direction": "long | short | both | unknown",
+  "verdict": "significant | thin_data | no_edge"
+ },
+ "edge_types": {
+  "AUTHORED": {
+   "layer": "A",
+   "from": [
+    "guru",
+    "collection"
+   ],
+   "to": [
+    "book"
+   ],
+   "source": "author file books[]",
+   "receipt": "none"
+  },
+  "PUBLISHED_IN": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "book"
+   ],
+   "attrs": [
+    "pub_year",
+    "year_status"
+   ],
+   "source": "StrategyDef.book"
+  },
+  "MEMBER_OF": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "method"
+   ],
+   "attrs": [
+    "grouping_release"
+   ],
+   "source": "library-progress strategy_methods[].variant_ids"
+  },
+  "HAS_RULE": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "rule"
+   ],
+   "attrs": [
+    "index",
+    "rule_kind"
+   ],
+   "source": "StrategyDef.rules"
+  },
+  "USES_PRIMITIVE": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "primitive"
+   ],
+   "attrs": [
+    "rule_kinds",
+    "rule_indexes"
+   ],
+   "source": "alias match on rule lines",
+   "receipt": "vault_text: each matching rule line (field_path /rules/<n>)"
+  },
+  "HAS_CONCEPT": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "concept"
+   ],
+   "attrs": [
+    "rule_indexes"
+   ],
+   "source": "concept patterns on rule lines; scale_in = any A| line",
+   "receipt": "vault_text rule line"
+  },
+  "HAS_STYLE": {
+   "layer": "A|B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "style"
+   ],
+   "attrs": [
+    "pattern_id"
+   ],
+   "source": "Layer A: style patterns on E| lines + name (multi-label); Layer B only for strategies Layer A leaves unclassified",
+   "receipt": "vault_text rule line or name"
+  },
+  "TRADES_DIRECTION": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "direction"
+   ],
+   "attrs": [
+    "dir_raw"
+   ],
+   "source": "StrategyDef.dir via direction_map"
+  },
+  "HAS_RUN": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "run"
+   ],
+   "source": "measured_backtests[]"
+  },
+  "RUN_ON": {
+   "layer": "A",
+   "from": [
+    "run"
+   ],
+   "to": [
+    "instrument"
+   ]
+  },
+  "INSTRUMENT_IN": {
+   "layer": "A",
+   "from": [
+    "instrument"
+   ],
+   "to": [
+    "market"
+   ]
+  },
+  "HAS_VERDICT": {
+   "layer": "A",
+   "from": [
+    "run"
+   ],
+   "to": [
+    "verdict"
+   ],
+   "source": "verdict rule on run stats"
+  },
+  "HOLDS_FOR": {
+   "layer": "A",
+   "from": [
+    "run"
+   ],
+   "to": [
+    "holding_bucket"
+   ],
+   "source": "holding_bucket rule on run stats.avg_bars"
+  },
+  "TESTED_IN": {
+   "layer": "A",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "market"
+   ],
+   "attrs": [
+    "runs",
+    "instruments",
+    "verdict_counts",
+    "rollup_verdict",
+    "holding_counts",
+    "post_pub_decay"
+   ],
+   "source": "rollup of the strategy's runs in that market (market_rollup below)"
+  },
+  "VARIANT_OF": {
+   "layer": "B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "strategy"
+   ],
+   "constraint": "different method_id (same-method siblings are already MEMBER_OF the same method); target pub_year <= source pub_year when both dated"
+  },
+  "REFINES": {
+   "layer": "B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "strategy"
+   ],
+   "constraint": "source pub_year > target pub_year (strict; both dated, G6)"
+  },
+  "CONTRADICTS": {
+   "layer": "B",
+   "from": [
+    "strategy",
+    "book"
+   ],
+   "to": [
+    "strategy",
+    "book",
+    "concept"
+   ],
+   "constraint": "explicit receipt required on at least one side"
+  },
+  "SHARES_MECHANISM": {
+   "layer": "B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "strategy"
+   ],
+   "constraint": "symmetric; stored once with from < to"
+  },
+  "FAILS_UNDER": {
+   "layer": "B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "concept"
+   ],
+   "constraint": "only when explicitly stated in the receipt text; drawdown-period proof is deferred"
+  },
+  "REGIME_DEPENDENT": {
+   "layer": "B",
+   "from": [
+    "strategy"
+   ],
+   "to": [
+    "concept"
+   ],
+   "constraint": "as FAILS_UNDER"
+  }
+ },
+ "receipt": {
+  "required": [
+   "source_kind",
+   "source_ref_id",
+   "locator",
+   "verbatim_quote",
+   "evidence_type",
+   "status"
+  ],
+  "source_kind": {
+   "vault_text": {
+    "source_ref_id": "node id owning the text (strategy:<id> or rule:<id>:<n>)",
+    "locator": {
+     "required": [
+      "field_path",
+      "source_sha256"
+     ],
+     "field_path": "JSON pointer into the catalogue-definitions.json record",
+     "allowed_field_paths": [
+      "/rules/<n>",
+      "/notes",
+      "/name",
+      "/variant",
+      "/group",
+      "/gate/note",
+      "/gate/book",
+      "/gate/ours",
+      "/claim/trades",
+      "/claim/win",
+      "/claim/avg",
+      "/claim/hold",
+      "/claim/period"
+     ]
+    }
+   },
+   "book_pdf": {
+    "source_ref_id": "sha256:<file sha256 from book-index.json>",
+    "locator": {
+     "required": [
+      "file_sha256",
+      "page"
+     ],
+     "optional": [
+      "printed_page",
+      "char_start",
+      "char_end",
+      "extraction"
+     ]
+    },
+    "status_now": "schema-supported, not produced until the Connors PDF pilot (decision 2)"
+   }
+  },
+  "evidence_type": [
+   "explicit",
+   "inferred"
+  ],
+  "status": [
+   "verified",
+   "review_flagged",
+   "rejected"
+  ],
+  "quote_limits": {
+   "min_chars": 8,
+   "max_chars": 600
+  },
+  "normalisation_for_G4": "NFKC; collapse every run of Unicode whitespace to one space; strip; case-sensitive; also map curly quotes/dashes to ASCII (’‘→', “”→\", –—→-) on both sides"
+ },
+ "verdict": {
+  "source": "Context/guru/frontend/react/src/compat/runtime.js:1287 verdictOf",
+  "js": "s => s.trades < 30 ? THIN DATA : s.t_stat >= 2 ? SIGNIFICANT : NO EDGE",
+  "order": [
+   "1. if trades < 30 -> thin_data",
+   "2. else if t_stat >= 2 -> significant",
+   "3. else -> no_edge"
+  ],
+  "edge_cases_matching_js": {
+   "trades null": "JS null < 30 is true -> thin_data",
+   "trades key missing": "JS undefined < 30 is false -> falls through to the t_stat test",
+   "t_stat null": "JS null >= 2 is false -> no_edge (when trades >= 30)",
+   "t_stat key missing": "undefined >= 2 is false -> no_edge",
+   "stats absent (blocked/readiness row)": "no run node and no verdict (the UI shows no result)"
+  },
+  "unit": "per run = (variant, capture_id/instrument context); never flattened to market",
+  "labels": {
+   "significant": "SIGNIFICANT",
+   "thin_data": "THIN DATA",
+   "no_edge": "NO EDGE"
+  }
+ },
+ "holding_bucket": {
+  "source": "runtime.js:1288-1289 holdOf / HOLD",
+  "js": "s => s.avg_bars <= 5 ? 'short' : s.avg_bars <= 20 ? 'swing' : 'long'",
+  "buckets": {
+   "le5": "<= 5 bars (UI 'short')",
+   "6to20": "6-20 bars (UI 'swing')",
+   "gt20": "> 20 bars (UI 'long')"
+  },
+  "edge_cases": {
+   "avg_bars null": "JS null <= 5 is true -> the UI says le5; the pack records holding:unknown instead and counts the case (G6 flag), see KG_ARCHITECTURE open question",
+   "avg_bars missing": "UI falls to gt20; pack records holding:unknown"
+  },
+  "unit": "per run; TESTED_IN carries per-market holding_counts"
+ },
+ "market_rollup": {
+  "unit": "(strategy, market) over that market's runs (all instruments, all capture contexts)",
+  "rollup_verdict": "significant if >= 1 run is significant; else no_edge if >= 1 run is no_edge; else thin_data",
+  "carries": [
+   "runs",
+   "instruments",
+   "verdict_counts {significant, no_edge, thin_data}",
+   "holding_counts"
+  ],
+  "meaning": "a UI filter aid ('has at least one significant run in India'), not a claim that the strategy is significant in that market; the run-level verdicts stay the evidence"
+ },
+ "post_pub_decay": {
+  "status": "not_computed",
+  "reserved_in": "TESTED_IN.attrs.post_pub_decay = {\"status\":\"not_computed\"}",
+  "reason": "user decision 4; captures are full-history, see docs/KG_AUDIT.md section 3"
+ },
+ "direction_map": {
+  "Long": "long",
+  "Short": "short",
+  "Long/Short": "both",
+  "Short/Long": "both",
+  "Long or Short": "both",
+  "Both": "both",
+  "Long (short mirror)": "both",
+  "Short vol": "unknown",
+  "<other>": "unknown"
+ },
+ "guru_kind_rule": {
+  "profile.kind -> profile_kind": {
+   "person": "person",
+   "collection": "collection",
+   "organization": "organization",
+   "organisation": "organization",
+   "<no profile>": "unprofiled"
+  },
+  "profile_kind -> node kind": {
+   "person": "guru",
+   "unprofiled": "guru",
+   "collection": "collection",
+   "organization": "collection"
+  },
+  "galaxy": "every one of the 253 cards is its own galaxy; collections and organizations are styled as collections",
+  "unprofiled": "79 cards: kept as guru nodes with profile_kind 'unprofiled'; a name-keyword hint (Software, Magazine, pack, Systems, Research, Inc, authors) is written to attrs.kind_hint for human review only, never used to reclassify"
+ },
+ "primitives": {
+  "rsi": {
+   "label": "RSI",
+   "aliases_regex": "\\b(?:RSI|relative strength index)\\b(?!\\s*rank)",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "connors_rsi": {
+   "label": "ConnorsRSI",
+   "aliases_regex": "\\bConnors\\s*RSI\\b|\\bCRSI\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "cum_rsi": {
+   "label": "Cumulative RSI",
+   "aliases_regex": "\\bcumulative RSI\\b|\\bcum\\.?\\s*RSI\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "sma": {
+   "label": "Simple moving average",
+   "aliases_regex": "\\bSMA\\b|\\bsimple moving average\\b|\\b\\d+-(?:day|bar|week|period) (?:simple )?(?:moving )?average\\b|\\bmoving average\\b|\\bMA\\(\\d+",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "ema": {
+   "label": "Exponential moving average",
+   "aliases_regex": "\\bEMA\\b|\\bexponential (?:moving )?average\\b|\\bXAvg\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "wma": {
+   "label": "Weighted moving average",
+   "aliases_regex": "\\bWMA\\b|\\bweighted moving average\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "dema_tema": {
+   "label": "DEMA / TEMA",
+   "aliases_regex": "\\bD?TEMA\\b|\\bDEMA\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "kama": {
+   "label": "Adaptive moving average (KAMA/AMA)",
+   "aliases_regex": "\\bKAMA\\b|\\badaptive moving average\\b|\\bAMA\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "atr": {
+   "label": "ATR",
+   "aliases_regex": "\\bATR\\b|\\baverage true range\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "true_range": {
+   "label": "True range",
+   "aliases_regex": "\\btrue range\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "adx": {
+   "label": "ADX / ADXR",
+   "aliases_regex": "\\bADX\\b|\\bADXR\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "dmi": {
+   "label": "DMI (+DI / -DI)",
+   "aliases_regex": "[+\\-]DI\\b|\\bDMI\\b|\\bdirectional (?:movement|indicator)\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "macd": {
+   "label": "MACD",
+   "aliases_regex": "\\bMACD\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "stochastic": {
+   "label": "Stochastic",
+   "aliases_regex": "\\bstoch(?:astic)?\\b|%K\\b|%D\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "williams_r": {
+   "label": "Williams %R",
+   "aliases_regex": "\\bWilliams'? ?%R\\b|\\b%R\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "bollinger": {
+   "label": "Bollinger Bands",
+   "aliases_regex": "\\bBollinger\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "pct_b": {
+   "label": "%b",
+   "aliases_regex": "%b\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "keltner": {
+   "label": "Keltner Channel",
+   "aliases_regex": "\\bKeltner\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "donchian": {
+   "label": "Donchian / N-bar high-low channel",
+   "aliases_regex": "\\bDonchian\\b|\\b\\d+-(?:day|bar|week) (?:high|low)(?:est)?\\b|\\bhighest high\\b|\\blowest low\\b|\\bchannel breakout\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "cci": {
+   "label": "CCI",
+   "aliases_regex": "\\bCCI\\b|\\bcommodity channel\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "roc_momentum": {
+   "label": "Rate of change / momentum",
+   "aliases_regex": "\\bROC\\b|\\brate of change\\b|\\bmomentum\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "hist_vol": {
+   "label": "Historical volatility",
+   "aliases_regex": "\\bHV\\(|\\bhistorical volatility\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "std_dev": {
+   "label": "Standard deviation",
+   "aliases_regex": "\\bstandard deviation\\b|\\bStdDev\\b|\\bstdev\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "vix": {
+   "label": "VIX (volatility index)",
+   "aliases_regex": "\\bVIX\\b|\\bVXO\\b|\\bVXN\\b|volatility index",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "parabolic_sar": {
+   "label": "Parabolic SAR",
+   "aliases_regex": "\\bparabolic\\b|\\bSAR\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "obv": {
+   "label": "On-balance volume",
+   "aliases_regex": "\\bOBV\\b|\\bon[- ]balance volume\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "volume": {
+   "label": "Volume",
+   "aliases_regex": "\\bvolume\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "trin": {
+   "label": "TRIN (Arms index)",
+   "aliases_regex": "\\bTRIN\\b|\\bArms index\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "breadth": {
+   "label": "Market breadth (A/D, NH-NL)",
+   "aliases_regex": "\\badvance[- /]decline\\b|\\bbreadth\\b|\\bA/D\\b|\\bnew highs?[- ]new lows?\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "put_call": {
+   "label": "Put/call ratio",
+   "aliases_regex": "\\bput[/ -]call\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "linreg": {
+   "label": "Linear regression",
+   "aliases_regex": "\\blinear regression\\b|\\bLinReg\\b|\\bregression slope\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "mfi": {
+   "label": "Money flow index",
+   "aliases_regex": "\\bMFI\\b|\\bmoney flow\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "aroon": {
+   "label": "Aroon",
+   "aliases_regex": "\\bAroon\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "trix": {
+   "label": "TRIX",
+   "aliases_regex": "\\bTRIX\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "ichimoku": {
+   "label": "Ichimoku",
+   "aliases_regex": "\\bIchimoku\\b|\\bKijun\\b|\\bTenkan\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "pivot": {
+   "label": "Pivot points",
+   "aliases_regex": "\\bpivot\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "envelope": {
+   "label": "MA envelope",
+   "aliases_regex": "\\benvelope\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "gap": {
+   "label": "Gap",
+   "aliases_regex": "\\bgaps? (?:up|down|open)\\b|\\bgap\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "opening_range": {
+   "label": "Opening range",
+   "aliases_regex": "\\bopening range\\b|\\bORB\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "narrow_range": {
+   "label": "Narrow range (NR4/NR7)",
+   "aliases_regex": "\\bNR\\d\\b|\\bnarrow(?:est)? range\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "inside_bar": {
+   "label": "Inside bar",
+   "aliases_regex": "\\binside (?:day|bar)\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "outside_bar": {
+   "label": "Outside bar / engulfing",
+   "aliases_regex": "\\boutside (?:day|bar)\\b|\\bengulf",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "candlestick": {
+   "label": "Candlestick pattern",
+   "aliases_regex": "\\bdoji\\b|\\bhammer\\b|\\bharami\\b|\\bcandlestick\\b|\\bmorning star\\b|\\bshooting star\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "day_of_week": {
+   "label": "Day of week",
+   "aliases_regex": "\\b(?:Monday|Tuesday|Wednesday|Thursday|Friday)s?\\b|\\bday of (?:the )?week\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  },
+  "calendar": {
+   "label": "Calendar / seasonal date",
+   "aliases_regex": "\\b(?:end|turn|first|last) (?:trading day )?of (?:the )?month\\b|\\bholiday\\b|\\bseasonal\\b|(?-i:\\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\\b)|\\bTDM\\b|\\bTDW\\b|\\blunar\\b|\\bfull moon\\b|\\bnew moon\\b",
+   "flags": "i",
+   "applies_to": "every rule line"
+  }
+ },
+ "concepts": {
+  "time_exit": {
+   "label": "Time exit",
+   "aliases_regex": "\\b(?:after|in|within) \\d+ (?:trading )?(?:days?|bars?|sessions?)\\b|\\b\\d+(?:th|st|nd|rd)? (?:trading )?(?:day|bar)s? after entry\\b|\\btime (?:stop|exit)\\b",
+   "flags": "i"
+  },
+  "stop_loss": {
+   "label": "Stop loss",
+   "aliases_regex": "\\bstop(?:-loss| loss)?\\b",
+   "flags": "i",
+   "applies_to": "X| (exit) rule lines only (user decision 2, 2 Dec 2026); other concepts apply to every rule line"
+  },
+  "trailing_stop": {
+   "label": "Trailing stop",
+   "aliases_regex": "\\btrailing\\b|\\btrail\\b|\\bchandelier\\b",
+   "flags": "i"
+  },
+  "profit_target": {
+   "label": "Profit target",
+   "aliases_regex": "\\bprofit target\\b|\\btarget\\b|\\btake profit\\b",
+   "flags": "i"
+  },
+  "volatility_compression": {
+   "label": "Volatility compression",
+   "aliases_regex": "\\bNR\\d\\b|\\bnarrow(?:est)? range\\b|\\binside (?:day|bar)\\b|\\bsqueeze\\b|\\bcontraction\\b|\\bvolatility (?:compression|contraction)\\b",
+   "flags": "i"
+  },
+  "limit_entry": {
+   "label": "Limit-order entry",
+   "aliases_regex": "\\blimit\\b",
+   "flags": "i"
+  },
+  "scale_in": {
+   "label": "Scale-in",
+   "rule": "any rule line with prefix A| (runtime.js:1372 RTAG A = ADD)"
+  },
+  "post_pub_decay": {
+   "label": "Post-publication decay",
+   "rule": "reserved; not computed (decision 4)"
+  }
+ },
+ "styles": {
+  "seasonality": {
+   "label": "Seasonality",
+   "aliases_regex": "\\b(?:Monday|Tuesday|Wednesday|Thursday|Friday)s?\\b|\\b(?:end|turn|last \\w+ days?|first \\w+ days?) of (?:the )?month\\b|\\bholiday\\b|\\bseasonal\\b|\\bTDM\\b|\\bTDW\\b|\\blunar\\b|\\bmoon\\b|\\bEOM\\b|\\bcalendar\\b|\\bday of (?:the )?(?:week|month|year)\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "mean_reversion": {
+   "label": "Mean reversion",
+   "aliases_regex": "\\boversold\\b|\\boverbought\\b|\\bRSI\\b[^|]{0,40}?(?:<=?|below|under|less than(?: or equal to)?)\\s*\\d+(?:\\.\\d+)?|\\bRSI\\b[^|]{0,40}?(?:>=?|above|greater than)\\s*(?:[6-9]\\d(?:\\.\\d+)?)|\\b(?:upticks?|downticks?) from\\b|\\bpullback\\b|\\b(?:closes?|closed) (?:down|lower|up|higher) \\d+ (?:days|bars)|\\b\\d+ (?:lower|higher) (?:closes|lows|highs)\\b|\\b(?:below|under) the lower (?:Bollinger )?band\\b|%b\\s*[<>]|\\bfades?\\b|\\b(?:down|up) \\d+ days? in a row\\b|\\b(?:in a row|consecutive)\\b|\\bstretch|\\bclose at a \\d+-day low\\b|\\b\\d+-day low\\b|\\bbelow (?:its|the) \\d+-day (?:moving average|SMA|MA)\\b|\\bdouble 7|\\bwithin .*% of the low\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "breakout": {
+   "label": "Breakout",
+   "aliases_regex": "\\bbreak(?:s|out)\\b|\\babove the (?:highest|\\d+-(?:day|bar) high)\\b|\\bnew \\d+-(?:day|bar|week) high\\b|\\bDonchian\\b|\\bchannel breakout\\b|\\bopening range\\b|\\bORB\\b|\\bvolatility breakout\\b|\\bhigh of the last \\d+\\b|\\bbuy stop\\b.*\\bhigh\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "trend_following": {
+   "label": "Trend following",
+   "aliases_regex": "\\bcross(?:es|ed)? (?:above|over|below|under)\\b|\\bcrossover\\b|\\btrend(?:ing)?\\b|\\bparabolic\\b|\\bSAR\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "momentum": {
+   "label": "Momentum",
+   "aliases_regex": "\\bmomentum\\b|\\bROC\\b|\\brate of change\\b|\\brelative strength\\b(?! index)|\\brank(?:ed|ing)?\\b|\\btop \\d+\\b|\\bstrongest\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "pattern": {
+   "label": "Price pattern",
+   "aliases_regex": "\\bdoji\\b|\\bhammer\\b|\\bharami\\b|\\bengulf|\\binside (?:day|bar)\\b|\\boutside (?:day|bar)\\b|\\bNR\\d\\b|\\bgaps? (?:up|down)\\b|\\bpattern\\b|\\bcandlestick\\b|\\bOops\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "volatility": {
+   "label": "Volatility",
+   "aliases_regex": "\\bVIX\\b|\\bVXO\\b|\\bhistorical volatility\\b|\\bHV\\(|\\bvolatility\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "breadth_intermarket": {
+   "label": "Breadth / intermarket",
+   "aliases_regex": "\\bTRIN\\b|\\bbreadth\\b|\\badvance[- /]decline\\b|\\bput[/ -]call\\b|\\bbond\\b|\\byield\\b|\\bdollar\\b",
+   "flags": "i",
+   "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
+  },
+  "unclassified": {
+   "label": "Unclassified",
+   "rule": "no Layer A style matched; eligible for Layer B HAS_STYLE with receipt"
+  }
+ },
+ "note_on_existing_ui_style": "runtime.js:2404 sets v.style = group.split(' · ')[0] (chapter prefix). That is a display field, not this taxonomy; the pack keeps it as strategy.attrs.group only",
+ "rule_kind_map": {
+  "F|": "filter",
+  "E|": "entry",
+  "A|": "add",
+  "X|": "exit",
+  "<none>": "unprefixed"
+ },
+ "quarantine_reasons": {
+  "G0_schema": "record fails its JSON Schema",
+  "G1_duplicate_id": "duplicate id",
+  "G1_noncanonical_id": "id not built from the existing key",
+  "G2_dangling": "edge endpoint not a node",
+  "G2_orphan_key": "node key not found in its source file",
+  "G3_unknown_kind": "node kind not in ontology",
+  "G3_unknown_edge": "edge type not in ontology",
+  "G3_bad_endpoint": "edge endpoints not of the allowed kinds",
+  "G3_unknown_term": "primitive/concept/style not in ontology",
+  "G4_quote_not_found": "normalised quote not a substring of the located text",
+  "G4_locator_missing": "field path / page not resolvable",
+  "G4_hash_mismatch": "source sha256 differs from the pack input",
+  "G5_unmapped_alias": "surface form not in the alias dictionary",
+  "G5_alias_collision": "one surface form maps to two canonicals",
+  "G6_metric_range": "metric outside its sane range",
+  "G6_verdict_mismatch": "stored verdict differs from the rule",
+  "G6_chronology": "REFINES/VARIANT_OF violates pub_year order",
+  "G6_undated": "chronology edge touching an undated book (excluded, queued)",
+  "G7_ratio": "batch exceeded inferred or quarantine ratio"
+ },
+ "gate_params": {
+  "G7": {
+   "max_inferred_share": 0.3,
+   "max_quarantine_share": 0.2,
+   "min_batch_for_ratio": 20,
+   "scope": "per Layer B batch and per pack",
+   "max_layer_a_drift_without_input_change": 0.0,
+   "layer_a_drift_flag_share": 0.1
+  },
+  "G6": {
+   "sharpe": [
+    -10,
+    10
+   ],
+   "cagr": [
+    -1,
+    10
+   ],
+   "max_dd": [
+    -1,
+    0
+   ],
+   "win_rate": [
+    0,
+    1
+   ],
+   "trades": "integer >= 0",
+   "t_stat": [
+    -50,
+    50
+   ],
+   "avg_bars": ">= 0"
+  }
+ },
+ "span_resolution": "Within one family (primitives, concepts or styles) matches are resolved leftmost-longest per text unit: a shorter match inside a longer one is dropped (e.g. 'exponential moving average' -> ema, not sma). Two canonicals with the same span = alias collision (G5 fails).",
+ "path_finder": {
+  "excluded_kinds": [
+   "market",
+   "verdict"
+  ],
+  "hub_kinds": [
+   "primitive",
+   "concept",
+   "style",
+   "holding_bucket",
+   "direction"
+  ],
+  "edge_cost": "1 + ln(1 + degree(v)) for every hub node v the path passes through; 1 otherwise",
+  "note": "user decision 3 (2 Dec 2026): Market and Verdict hubs are never part of a path"
+ },
+ "rollup_run_set": "zero-cost runs only: execution cost, slippage and rollover all numerically 0; other runs stay run nodes with their own verdict but are counted in excluded_nonzero_cost (KG_SCHEMA.md 'Metric rollups')"
+}
