@@ -77,6 +77,8 @@ export interface HomeModel {
   identifiedAuthors?: number;
   listedPeople?: number;
   libraryTotals?: {books: number; otherSources: number; authors: number};
+  /** Q534: both totals, always shown together (see library-progress.ts). */
+  counts?: {strategies: number; strategiesBacktested: number; variants: number; variantsWithResult: number; books: number; authors: number; asOf: {id: string; when: string; text: string}};
   strategiesFound?: number;
   backtestedStrategies?: number;
   progressCurrent?: boolean;
