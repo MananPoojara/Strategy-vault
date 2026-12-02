@@ -48,7 +48,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    reviewed(id).then(|| if id == "mmp3_flag" || id == "mmp1_pullback" || id == "mmp2_bounce" { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.)] } else { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.), p("days", "Days to the stop tightening (10)", 10., 2., 30., 1.)] })
+    reviewed(id).then(|| if id == "mmp3_flag" || id == "mmp1_pullback" || id == "mmp2_bounce" {
+        let mut v = vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.)];
+        if id == "mmp3_flag" { v.push(p("dincl", "Condition D (four lower highs / higher lows) counted over the four days before the setup day (0, default: reproduces the printed WYNN March 2006 setups) or the four days ending on it (1, the earlier reading)", 0., 0., 1., 1.)); }
+        if id == "mmp1_pullback" { v.push(p("m1win", "Method 1 stand-aside after a divergence setup: only on the setup day (0, default: reproduces the printed IBM 28 Nov 2006 limit) or through the Method 4 window (1, the earlier reading)", 0., 0., 1., 1.)); }
+        v } else { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.), p("days", "Days to the stop tightening (10)", 10., 2., 30., 1.)] })
 }
 
 fn hi(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().cloned().fold(f64::NEG_INFINITY, f64::max) }
@@ -158,7 +162,7 @@ fn m4_walk(x: &Ctx, n: &Ind, from: usize, to: usize, days: usize) -> (Vec<Trade>
 
 
 /// Method 3 setup on day t (direction): Part 1 slides 6-7 (long) and Part 2 slides 3-4 (short).
-fn m3_setup(x: &Ctx, n: &Ind, t: usize) -> Option<f64> {
+fn m3_setup(x: &Ctx, n: &Ind, t: usize, dincl: bool) -> Option<f64> {
     let (h, l) = (&x.h, &x.l);
     if t < 66 || !n.adx[t].is_finite() || !n.s50[t].is_finite() || !n.s50[t - 1].is_finite() || !n.s20[t].is_finite() || !n.s20[t - 1].is_finite() { return None; }
     if !screens(x, n, t) || n.adx[t] <= 20.0 { return None; }
@@ -166,24 +170,24 @@ fn m3_setup(x: &Ctx, n: &Ind, t: usize) -> Option<f64> {
         let (mut ll, mut at) = (f64::INFINITY, t);
         for d in t - 4..=t { if l[d] < ll { ll = l[d]; at = d; } }
         ll > n.s20[at]
-    } && (t - 4..t).all(|d| h[d] < hi(h, d - 1, 4)) && (t - 5..=t).any(|d| l[d] < lo(l, d - 1, 4)) && hi(h, t, 11) == hi(h, t, 30);
+    } && (if dincl { t - 3..=t } else { t - 4..t }).all(|d| h[d] < hi(h, d - 1, 4)) && (t - 5..=t).any(|d| l[d] < lo(l, d - 1, 4)) && hi(h, t, 11) == hi(h, t, 30);
     if up { return Some(1.0); }
     let dn = n.s50[t] < n.s50[t - 1] && n.s20[t] < n.s20[t - 1] && {
         let (mut hh, mut at) = (f64::NEG_INFINITY, t);
         for d in t - 4..=t { if h[d] > hh { hh = h[d]; at = d; } }
         hh < n.s20[at]
-    } && (t - 4..t).all(|d| l[d] > lo(l, d - 1, 4)) && (t - 5..=t).any(|d| h[d] > hi(h, d - 1, 4)) && lo(l, t, 22) == lo(l, t, 30);
+    } && (if dincl { t - 3..=t } else { t - 4..t }).all(|d| l[d] > lo(l, d - 1, 4)) && (t - 5..=t).any(|d| h[d] > hi(h, d - 1, 4)) && lo(l, t, 22) == lo(l, t, 30);
     if dn { Some(-1.0) } else { None }
 }
 
 /// Method 3 walk. `blocks` = the Method 4 stand-asides (direction of the divergence, setup day, last day).
-fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)]) -> Vec<Trade> {
+fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)], dincl: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out: Vec<Trade> = Vec::new();
     let mut chain: Option<(f64, f64)> = None; // (direction, most favourable stop level)
     let mut t = from.max(66);
     while t < to {
-        let Some(d) = m3_setup(x, n, t) else { chain = None; t += 1; continue };
+        let Some(d) = m3_setup(x, n, t, dincl) else { chain = None; t += 1; continue };
         // a bearish divergence (d = -1 block) stands a long aside, a bullish one a short
         if blocks.iter().any(|&(bd, s, e)| bd == -d && s <= t && t <= e) { chain = None; t += 1; continue; }
         let lvl = if d > 0.0 { hi(h, t, 4) + buf(hi(h, t, 4)) } else { lo(l, t, 4) - buf(lo(l, t, 4)) };
@@ -262,7 +266,7 @@ fn m12_setup(x: &Ctx, n: &Ind, t: usize, method: u8) -> f64 {
 }
 
 /// Methods 1 and 2 walk: limit entry on the day after the setup day, the course's stops and the two-step exit.
-fn m12_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)], method: u8) -> Vec<Trade> {
+fn m12_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)], method: u8, m1win: bool) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let (s20, s50) = (&n.s20, &n.s50);
     let mut out: Vec<Trade> = Vec::new();
@@ -270,7 +274,7 @@ fn m12_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usi
     while t < to {
         let d = m12_setup(x, n, t, method);
         // Method 2 stands aside 'until the divergence target is hit or stopped out ten days after entry' (the Method 4 window); Method 1's text names no end and the printed IBM example (setup 28 Nov 2006, limit 91.15) is taken although a divergence setup stood on 20 Nov, so Method 1 stands aside only on the divergence setup day itself
-        if d == 0.0 || blocks.iter().any(|&(bd, s, e)| bd == -d && s <= t && (if method == 1 { t == s } else { t <= e })) { t += 1; continue; }
+        if d == 0.0 || blocks.iter().any(|&(bd, s, e)| bd == -d && s <= t && (if method == 1 && !m1win { t == s } else { t <= e })) { t += 1; continue; }
         let j = t + 1;
         let lim = if method == 2 { c[t] } else if d > 0.0 { s20[t] - (s20[t] - s50[t]) / 3.0 } else { s20[t] + (s50[t] - s20[t]) / 3.0 };
         let fill = if d > 0.0 { (l[j] <= lim).then(|| o[j].min(lim)) } else { (h[j] >= lim).then(|| o[j].max(lim)) };
@@ -349,8 +353,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (screen, days) = (g("screen", 1.) > 0.5, g("days", 10.).round() as usize);
     let n = ind(x, screen);
-    if id == "mmp1_pullback" || id == "mmp2_bounce" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m12_walk(x, &n, from, to, &blocks, if id == "mmp1_pullback" { 1 } else { 2 }).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
-    if id == "mmp3_flag" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m3_walk(x, &n, from, to, &blocks).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
+    if id == "mmp1_pullback" || id == "mmp2_bounce" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m12_walk(x, &n, from, to, &blocks, if id == "mmp1_pullback" { 1 } else { 2 }, g("m1win", 0.) > 0.5).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
+    if id == "mmp3_flag" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m3_walk(x, &n, from, to, &blocks, g("dincl", 0.) > 0.5).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
     Some(m4_walk(x, &n, from, to, days).0)
 }
 
