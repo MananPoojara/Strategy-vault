@@ -1,4 +1,4 @@
-//! K.A.L.O.S.Z. Research archive of MetaStock formulas (research drive USB HDD 1/MetaStock/@Systems & Indicators/K.A.L.O.S.Z Archive of Metastock Formulas/e-st-*.html),
+//! K.A.L.O.S.Z. Research archive of MetaStock formulas (research drive USB HDD 1/MetaStock/@Systems & Indicators/K.A.L.O.S.Z Archive of Metastock Formulas/750+/e-st-*.html),
 //! system tests printed with every parameter fixed. Q515 (lane K3, 2 Dec 2026), ledger J2:1486, queue row 9005. Rule extracts: authors/conv-1123/q515-kalosz/J2_1486_RULE-NOTES.md.
 //! Systems whose formulas only give optimiser OPT ranges are not here. Runs on the shared MetaStock formula engine `msws`.
 use crate::books::msws::{Book, Sys, EXEC_DEFAULT};
@@ -20,19 +20,19 @@ static SYS: &[Sys] = &[
     Sys { id: "kalosz_stochastic_cross", name: "Stochastic Cross Trading System: Stoch(12,3) below 36 crossing its 6-day WMA", group: GROUP, family: FAM, page: "e-st-Stochastic_Cross_Trading_System.html",
         status: Status::Live,
         f: [Some("Stoch(12,3) < 36 AND Cross(Stoch(12,3), Mov(Stoch(12,3),6,W))"), Some("Stoch(12,3) > 52 AND Cross(Mov(Stoch(12,3),3,W), Stoch(12,3)) OR Mov(Stoch(12,3),3,W) > 55"), None, None], exec: EXEC_DEFAULT,
-        notes: "Long only, formulas as printed (Enter Long: stoch(12,3)<36 and cross above its 6-day WMA; Close Long: stoch>52 and its 3-day WMA crosses above it, or the 3-day WMA above 55). Stoch(12,3) = MetaStock %K 12 smoothed 3 (labelled)." },
+        notes: "Long only, formulas as printed (Enter Long: stoch(12,3)<36 and cross above its 6-day WMA; Close Long: stoch>52 and its 3-day WMA crosses above it, or the 3-day WMA above 55). Stoch(12,3) = MetaStock slow %K = 100 * sum(C - LLV(L,12), 3) / sum(HHV(H,12) - LLV(L,12), 3) (sum-ratio form, labelled)." },
     Sys { id: "kalosz_roc_ma", name: "ROC of 12- and 60-day exponential averages (Onno Goedknegt): both rising long, both falling short", group: GROUP, family: FAM, page: "e-st-ROC_Moving_Average.html",
         status: Status::Live,
         f: [Some("ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)>0"), Some("(ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)>0) OR (ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)<0)"), Some("ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)<0"), Some("(ROC(Mov(C,12,E),1,%)<0 AND ROC(Mov(C,60,E),1,%)>0) OR (ROC(Mov(C,12,E),1,%)>0 AND ROC(Mov(C,60,E),1,%)<0)")], exec: EXEC_DEFAULT,
         notes: "Four formulas exactly as printed." },
-    Sys { id: "kalosz_onno_binary_wave", name: "Onno's Binary Wave: long when RSI(14)<30 or Momentum(12)<90, short when RSI(14)>70 or Momentum(12)>110", group: GROUP, family: FAM, page: "e-st-Onnos_Binary_Wave_System.html",
+    Sys { id: "kalosz_onno_binary_wave", name: "Onno's proposed binary wave signal (mailing-list thread): long when RSI(14)<30 or Momentum(12)<90, short when RSI(14)>70 or Momentum(12)>110", group: GROUP, family: FAM, page: "e-st-Onnos_Binary_Wave_System.html",
         status: Status::Live,
         f: [Some("RSI(14)<30 OR Mo(12)<90"), None, Some("RSI(14)>70 OR Mo(12)>110"), None], exec: EXEC_DEFAULT,
-        notes: "Enter Long / Enter Short as printed (a mailing-list question; the binary wave state is the position). Always in the market after the first signal; Mo(12) is the MetaStock momentum (100 * C / C[-12]). Both conditions can be true on a bar: the long condition is tested first (labelled)." },
-    Sys { id: "kalosz_rsi_ema_cross", name: "Moving Average of Relative Strength (Frans): EMA(RSI14,10) crossing EMA(RSI14,30)", group: GROUP, family: FAM, page: "e-st-Moving_Average_of_Relative_Strength.html",
+        notes: "[Labelled reading] Codes Onno's own proposal as printed in the thread (Enter Long / Enter Short, the binary wave state is the position). It is NOT the one printed \"Onno's Binary Wave System Test\" on the page: that test (Martin's reply) goes long after the overbought state and short after the oversold state, the inverse of this card, and is reported there as not encouraging on the Australian SPI over 15 years; that inverse test is not coded. Always in the market after the first signal; Mo(12) is the MetaStock momentum (100 * C / C[-12]). Both conditions can be true on a bar: the long condition is tested first (labelled)." },
+    Sys { id: "kalosz_rsi_ema_cross", name: "EMA(RSI14,10) x EMA(RSI14,30) cross (Frans's reply in the thread on a moving average of relative strength)", group: GROUP, family: FAM, page: "e-st-Moving_Average_of_Relative_Strength.html",
         status: Status::Live,
         f: [Some("Cross( Mov(RSI(14),10,E), Mov(RSI(14),30,E) )"), None, Some("Cross( Mov(RSI(14),30,E), Mov(RSI(14),10,E) )"), None], exec: EXEC_DEFAULT,
-        notes: "Enter Long / Enter Short as printed, stop and reverse." },
+        notes: "[Labelled reading] The thread's own subject is a 10/30 moving average of price relative strength against an index (TC2000); the poster found no way to program it. Frans's reply substitutes RSI(14), and only that one-line formula (Enter Long / Enter Short as printed, stop and reverse) is coded; the relative-strength idea is not coded. First signal after the EMA(30) warm-up." },
 ];
 
 const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStock 7.2 manual); fills at the signal bar's close (MetaStock default, delay 0). Indicators: MetaStock definitions as in module msws. India: indices and stocks on NSE daily data are a declared application.";
