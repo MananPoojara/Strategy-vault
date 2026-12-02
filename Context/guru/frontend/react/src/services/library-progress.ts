@@ -136,8 +136,11 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
   }
   // Q534 (2 Dec 2026): two separate totals. Strategies = distinct trading methods from the books (the current method grouping);
   // Variants = every registered strategy id (every coded setting/version); 'with a result' = at least one measured context with an available result.
-  const variantsWithResult = new Set(current && Array.isArray(snapshot?.measured_backtests)
-    ? snapshot.measured_backtests.filter(row => defs.has(row.variant_id) && row.result_status === 'available' && !!row.evidence).map(row => row.variant_id) : []).size;
+  // 'backtested' / 'with a result' (loop.md 0l-b) = at least one simulated result for the item in the release's own measured results (not 'live' status, not registration).
+  const resultIds = new Set(current && Array.isArray(snapshot?.measured_backtests)
+    ? snapshot.measured_backtests.filter(row => defs.has(row.variant_id) && row.result_status === 'available' && !!row.evidence).map(row => row.variant_id) : []);
+  const variantsWithResult = resultIds.size;
+  const strategiesWithResult = new Set(definitions.filter(d => resultIds.has(d.id)).map(methodKey)).size;
   const bookAuthor = new Map((current ? snapshot?.strategy_methods || [] : []).map(m => [m.book_id, m.author_id]));
   const booksWithVariants = new Set(definitions.map(d => d.book));
   const authorsOfBooks = new Set([...booksWithVariants].map(b => bookAuthor.get(b)).filter(Boolean));
@@ -146,7 +149,7 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
   const bookRows = profiles.flatMap(a => (a.books || []).map(b => ({...b, a: a.id})));
   const catalogue = {bookEntries: bookRows.length, booksCoded: bookRows.filter(b => (b.strategies_found || 0) > 0).length, booksBacktested: bookRows.filter(b => (b.backtested_strategies || 0) > 0).length,
     profiles: profiles.length, profilesBacktested: new Set(bookRows.filter(b => (b.backtested_strategies || 0) > 0).map(b => b.a)).size};
-  const totals = {strategies: alt?.strategies ?? found.size, strategiesBacktested: alt?.backtested ?? available.size, grouping: alt ? STRATEGY_GROUPING : 'current', variants: defs.size, variantsWithResult,
+  const totals = {strategies: alt?.strategies ?? found.size, strategiesBacktested: alt?.backtested ?? strategiesWithResult, grouping: alt ? STRATEGY_GROUPING : 'current', variants: defs.size, variantsWithResult,
     books: booksWithVariants.size, authors: authorsOfBooks.size, catalogue, asOf: countsAsOf(snapshot)};
   return {current, totals, asOf: current ? snapshot?.as_of : undefined, strategiesFound: found.size,
     backtestedStrategies: available.size, measured, counts, book, source};

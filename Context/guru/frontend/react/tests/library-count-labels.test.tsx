@@ -9,7 +9,7 @@ it("uses plain counter labels without changing supplied counts; no share-file no
  expect(html).not.toContain("still calculating");
  expect(renderToStaticMarkup(<HomePage snapshot={{...snapshot,home:{...home,symbol:"NIFTY 50",resultsPending:true}}}/>)).toContain("Backtest details for NIFTY 50 are still calculating");
  expect(html).not.toContain("estimate");expect(html).not.toContain("Total Strategies");expect(html).toContain("<dt>Strategies</dt>");expect(html).toContain("<dt>Variants</dt>");
- expect(html).toContain("Distinct trading methods from the books.");expect(html).toContain("Every coded setting/version of those strategies.");expect(html).toContain("58 backtested");expect(html).toContain("90 with a result");expect(html).toContain("Counts as of int-1202f 2 Dec 2026, 10:26 IST");
+ expect(html).toContain("Distinct trading methods from the books.");expect(html).toContain("Every coded setting/version of those strategies.");expect(html).toContain("at least one simulated result on the site");expect(html).toContain("58 backtested");expect(html).toContain("90 with a result");expect(html).toContain("Counts as of int-1202f 2 Dec 2026, 10:26 IST");
  expect(html).not.toContain('data-count="77"');expect(html).toContain('data-count="109"');expect(html).toContain('data-count="150"');expect(html).toContain('data-count="929"');expect(html).toContain('data-count="925"');expect(html).toContain('data-count="734"');expect(html).toContain('data-count="253"');expect(html).toContain('data-count="221"');
  expect(html).not.toContain("Download book inventory");expect(html).not.toContain(">Larry Connors</a>");expect(html).toContain("Browse all strategies");
  expect(html).not.toContain("Implemented methods");expect(html).not.toContain("Backtest families on");
