@@ -200,18 +200,24 @@ pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Par
 fn run_any(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     let &(_, w, per_leg, one) = RULES.iter().find(|r| r.0 == id)?;
     Some((|| {
+        let _fut1 = x.r.first().is_some_and(|r| crate::fut1::applies(id, &r.ticker)).then(crate::fut1::units_scope);
         let trades = crate::connors::run(id, x, from, to, p).ok_or("Strategy implementation unavailable")?;
+        if let Some(e) = crate::fut1::take_refusal() { return Err(e); }
+        // Q536 (FUT1 units): the unit moments and the account run on the back-adjusted futures open / close; each unit's own prices are those of the contract held at its entry bar (adjusted - that bar's offset), the unit marked at adjusted close + its offset (the P21 pattern)
+        let scale = if _fut1.is_some() { crate::fut1::take_scale() } else { None };
         // P21 (user decision 1 Dec 2026): the five Crabel upthrust cards on Norgate futures price each unit on the contract held at its entry (futures::raw_basis, R4 #301):
         // legs and exit shifted by the entry-bar offset, the unit marked at back-adjusted close + that offset; every other id and context is untouched
         let on_futures = FUTURES_UNITS.contains(&id) && crate::futures::ctx_market(x).is_some();
         let trades = if on_futures { crate::futures::raw_basis(x, trades)?.0 } else { trades };
-        let mut u = units(&trades, w, per_leg, one, &x.o, &x.c)?;
+        let (uo, uc) = scale.as_ref().map_or((&x.o, &x.c), |s| (&s.o, &s.c));
+        let mut u = units(&trades, w, per_leg, one, uo, uc)?;
+        if let Some(s) = &scale { for z in u.iter_mut() { let e = s.off[z.t.legs[0].i]; z.t.legs[0].px -= e; z.t.exit_px -= e; z.off = -e; } }
         if on_futures { for x1 in u.iter_mut() { x1.off = crate::futures::trade_offset(x, &x1.t); } }
         if let Some(j) = u.iter().position(|u| { let (l, t) = (&u.t.legs[0], &u.t);
             l.i < from || t.exit_i > to || t.exit_i < l.i || ![-1.0, 1.0].contains(&t.dir) || !(l.px.is_finite() && l.px > 0.0 && t.exit_px.is_finite() && t.exit_px > 0.0 && u.w.is_finite() && u.w > 0.0) }) {
             return Err(format!("calculation_unavailable: Unit{}: invalid prices, weight, direction or dates. No performance is published.", j + 1));
         }
-        Ok(account(&x.c, &u, from, to, cost))
+        Ok(account(uc, &u, from, to, cost))
     })())
 }
 

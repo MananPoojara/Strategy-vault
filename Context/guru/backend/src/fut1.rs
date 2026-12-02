@@ -28,9 +28,18 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q427 (27 Nov 2026): references written from the source text
     "bllstr_fma_1_50_1", "kets_stoch_sig_stop",
     // Q536 (K2, 2 Dec 2026): the 9 INDIA231 minute-resolved pairs, on the futures minutes (pairs: Q536_PAIRS only; the other NIFTY pairs of these ids keep their cash-minute result)
-    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel"];
+    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
-pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel"]; // cov_turtle_s1 (multi-leg units account) is a later stage
+pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
+/// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
+pub const MULTI: &[&str] = &["cov_turtle_s1"];
+/// The futures-scale series of the last MULTI run, indexed like the India context: back-adjusted open / close (carried over days without futures minutes) and each bar's back-adjustment offset.
+pub struct UnitsScale { pub o: Vec<f64>, pub c: Vec<f64>, pub off: Vec<f64> }
+thread_local! { static UNITS_OK: Cell<bool> = const { Cell::new(false) }; static SCALE: std::cell::RefCell<Option<UnitsScale>> = const { std::cell::RefCell::new(None) }; }
+pub struct UnitsGuard;
+impl Drop for UnitsGuard { fn drop(&mut self) { UNITS_OK.with(|a| a.set(false)); } }
+pub fn units_scope() -> UnitsGuard { UNITS_OK.with(|a| a.set(true)); SCALE.with(|c| *c.borrow_mut() = None); UnitsGuard }
+pub fn take_scale() -> Option<UnitsScale> { SCALE.with(|c| c.borrow_mut().take()) }
 /// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
 pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
 /// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
@@ -134,6 +143,19 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     // same-day rules keep EMA state across days: no entry on a roll day (the first day of a new contract), where the state still holds the old contract's closes
     let r = r.map(|t| if WARMUP.contains(&id) { t.into_iter().filter(|z| z.legs[0].i >= 51).collect() } else { t });
     let r = r.map(|t| if same_day { t.into_iter().filter(|z| !roll_day[z.legs[0].i]).collect() } else { t });
+    if MULTI.contains(&id) {
+        // Q536: a multi-leg trade is returned on the back-adjusted scale and only inside the units account, which prices each unit on its own entry contract from the scale below
+        if !UNITS_OK.with(|a| a.get()) {
+            REFUSAL.with(|f| *f.borrow_mut() = Some(format!("calculation_unavailable: FUT1 re-opening of {id}: its multi-unit trades are priced only inside the units account. No performance is published.")));
+            return Some(vec![]);
+        }
+        let n = x.r.len();
+        let (mut o, mut c, mut of) = (vec![f64::NAN; n], vec![f64::NAN; n], vec![0.0; n]);
+        for (k, r) in use_rows.iter().enumerate() { o[map[k]] = r.open; c[map[k]] = r.close; of[map[k]] = off[k]; }
+        for i in 1..n { if c[i].is_nan() { c[i] = c[i - 1]; } }
+        SCALE.with(|s| *s.borrow_mut() = Some(UnitsScale { o, c, off: of }));
+        return r.map(|t| crate::books::sprfs::remap(t, &map));
+    }
     // runtime guard (also in release builds, R4 #419): a multi-leg or scale-out trade would need its own entry-bar offset per leg; the cards in REOPEN open one
     // position per trade, so anything else is refused, never priced on one offset.
     if r.as_ref().is_some_and(|t| t.iter().any(|z| z.legs.len() != 1 || !z.exits.is_empty())) {
