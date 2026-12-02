@@ -71,5 +71,12 @@ describe.skipIf(!have)("generated research-share page data reproduces counts.jso
     expect(ix.authors.distinct_author_names).toBe(c.authors.distinct_author_names);
     expect(ix.total.n).toBe(c.resources_total);
     expect(checked).toBe(sum(ix.tops.map(t => t.folders + 1)));
+    if (ix.catalogue_matched) {   // catalogue-book matches (share-count match.py): the index counts equal the flagged resource rows
+      const note = (r: (typeof res.rows)[number]) => (r[8] != null && r[8] >= 0 ? res.catalogue![r[8]] : "");
+      expect(res.rows.filter(r => note(r)).length).toBe(ix.catalogue_matched.resources);
+      expect(res.rows.filter(r => note(r).includes("found by name search")).length).toBe(ix.catalogue_matched.by_name);
+      expect(res.rows.filter(r => note(r).includes("LOWER CONFIDENCE")).length).toBe(ix.catalogue_matched.lower);
+      expect(ix.catalogue_matched.lower_books.length).toBeGreaterThan(0);
+    }
   });
 });

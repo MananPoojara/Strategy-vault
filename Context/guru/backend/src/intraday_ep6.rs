@@ -253,7 +253,7 @@ pub const INDIA231: &[(&str, &str)] = &[("ltcoat_coat_tails", "NIFTY 50"), ("ltc
     ("lgtt30_tt30", "NIFTY 50"), ("lgtt30_tt30", "NIFTYBANK"), ("ss_hist_vol_crabel", "NIFTY 50"),
     // lane K74 (K74w/t179.tsv): Turtle System 1 on NSE minutes vs SPY over the same dates (+0.75% vs -0.23% a unit, +1,786% vs -77%)
     ("cov_turtle_s1", "NIFTY 50"), ("cov_turtle_s1", "NIFTYBANK")];
-const INDIA231_NOTE: &str = "The India minute-window result is withdrawn (decisions #231, #234, #255, lane K63): NSE cash-index minutes are dominated by stale component prices; there is no tradable India minute series and this result is more than 10x the tradable SPY result over the same dates.";
+const INDIA231_NOTE: &str = "The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255, lane K63): NSE cash-index minutes are dominated by stale component prices and this result is more than 10x the tradable SPY result over the same dates. Run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08): it is shown on a pair only when the futures run is published (Q536).";
 
 /// #243: ids HELD. The five thin ids (M6: over 5% order-dependent, fewer than 10 trades inside the minute window), and EP6 ids
 /// whose resolved path has more than 5% ambiguous-minute trades (#175).
@@ -322,7 +322,7 @@ pub fn window(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, p: &Par
     if !(WINDOW_ONLY.contains(&id) && on(id, p)) { return Some((from, to)); }
     // no minutes loaded (a unit-test context, or a ticker without minute files, which held_note already refuses): unchanged
     let Some(m) = x.minutes else { return Some((from, to)) };
-    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM; // rejected minutes
+    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM && !crate::fut1::active(); // rejected minutes
     let (a, b) = (x.r.partition_point(|r| r.date.as_str() < m.first()), x.r.partition_point(|r| r.date.as_str() <= m.last() && !bad(r)));
     let (f, t) = (from.max(a), to.min(b.checked_sub(1)?));
     (f <= t).then_some((f, t))

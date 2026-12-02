@@ -14,6 +14,8 @@ export interface VizIndex {
   authors: { resources_with_named_author: number; resources_without: number; distinct_author_names: number; distinct_surname_plus_first_initial: number };
   unnamed_by_source: Pair[]; bridge: Pair[]; bridge_result: number;
   tops: VizTop[]; total: { x: number[]; k: number[]; n: number }; hidden_system_files: number;
+  /** resources holding a site-catalogue book's research-share source (share-count match.py, 2 Dec); absent in older page data */
+  catalogue_matched?: { resources: number; by_name: number; lower: number; lower_books: string[] };
 }
 /** One folder: name, parent (-1 = the chunk's top), first file, end of its own files, end of its subtree's files, end of its subtree's
  *  folders, then the precomputed subtree totals: files, own files, files by type, files by class, resources, hidden system files. */
@@ -22,9 +24,12 @@ export interface VizChunk {
   top: string; folders: VizFolder[]; nofile: [number, number[]][];
   files: { c: number[]; e: number[]; r: number[]; o: number[]; n: string[] }; origs: string[];
 }
-/** id, type, status (-1 = non-convertible, no status), sub-status (-1 = none), authors, path, files, unnamed-source group (-1 = named) */
-export type VizRes = [string, number, number, number, string, string, number, number];
-export interface VizResources { cols: string[]; rows: VizRes[]; subs: string[]; groups: string[] }
+/** id, type, status (-1 = non-convertible, no status), sub-status (-1 = none), authors, path, files, unnamed-source group (-1 = named),
+ *  catalogue note (-1 = holds no catalogue book; else an index into `catalogue`; missing in older page data) */
+export type VizRes = [string, number, number, number, string, string, number, number, number?];
+export interface VizResources { cols: string[]; rows: VizRes[]; subs: string[]; groups: string[]; catalogue?: string[] }
+export const LOWER_CONFIDENCE = "LOWER CONFIDENCE";
+export const catalogueNote = (r: VizRes, res: VizResources) => (r[8] != null && r[8] >= 0 ? res.catalogue?.[r[8]] ?? "" : "");
 
 /* File classes, in the order of the count's file table: A video, A2 video-course menu pages, C copy (same name and size),
    D copy recorded by the ledger, B part of a resource (own / is the resource / archive member / ledger twin row), E outside-ledger item. */

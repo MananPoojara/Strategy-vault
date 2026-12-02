@@ -6,8 +6,19 @@ import { Pagination } from "../components/Pagination";
 import { DataCoverageNotice } from "../components/DataCoverageNotice";
 import { LivingBook } from "../components/LivingBook";
 import { CLEAR_ALL } from "../services/author-filters";
+import { useEffect, useState } from "react";
+
+type ShareCount = { resources_total: number; by_type: [string, number][]; authors: { distinct_author_names: number } };
+// User 2 Dec 2026: the Guru page shows four numbers, starting from the research share (data/research-share-count.json,
+// the independently verified share-only count). The full breakdown lives in the Research share tab.
+function useShareCount() {
+  const [d, setD] = useState<ShareCount | null>(null);
+  useEffect(() => { let live = true; fetch("data/research-share-count.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (live) setD(j); }).catch(() => {}); return () => { live = false; }; }, []);
+  return d;
+}
 export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
   const model = snapshot.home;
+  const share = useShareCount();
   if (!model) return null;
   return (
     <>
@@ -28,13 +39,17 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           </a>
         </div>
       </section>
-      <dl className="lstrip library-summary library-summary-strategies">
+      <dl className="lstrip library-summary library-summary-four" data-guru-four>
         {(() => {
           const t = model.counts, ok = !!(t && model.progressCurrent);
-          const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const f = (v: number | undefined) => v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const n = (v: number | undefined) => ok ? f(v) : "Checking";
+          const type = (k: string) => share?.by_type.find(([x]) => x === k)?.[1];
           const tiles: [string, string, string, string, string][] = [
-            ["Strategies", n(t?.strategies), `${n(t?.strategiesBacktested)} backtested`, "Distinct trading methods from the books. Backtested = at least one simulated result on the live site (published result).", "strategies"],
-            ["Variants", n(t?.variants), `${n(t?.variantsWithResult)} with a result`, "Every coded setting/version of those strategies. With a result = at least one simulated result on the live site (published result).", "variants"],
+            ["Resources on the research share", f(share?.resources_total), share ? `${f(type("Book"))} books · ${f(type("Article"))} articles · ${f(type("Code file"))} code files · ${f(type("Other convertible document"))} other` : "", "Every book, article, code file and document on the research share, each counted once (videos and duplicate copies excluded). Breakdown in the Research share tab.", "shareResources"],
+            ["Authors on the research share", f(share?.authors.distinct_author_names), "distinct author names", "Distinct author names on the research share. Some names are firms or collections; unnamed items are grouped by source in the Research share tab.", "shareAuthors"],
+            ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "Distinct trading methods coded from the material so far. Variants = every coded setting of those strategies.", "strategies"],
+            ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "Strategies with at least one simulated result on the live site.", "backtested"],
           ];
           return tiles.map(([label, value, sub, def, key]) => (
             <div key={key} data-tile={key}>
@@ -43,22 +58,6 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
               {sub ? <dd className="count-sub">{sub}</dd> : null}
               <dd className="count-def">{def}</dd>
             </div>
-          ));
-        })()}
-      </dl>
-      <dl className="lstrip library-summary library-summary-catalogue" data-catalogue>
-        {(() => {
-          const c = model.counts?.catalogue, ok = !!(c && model.progressCurrent);
-          const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
-          const tiles: [string, string, string, string][] = [
-            ["Book entries", n(c?.bookEntries), "Every book entry on the site catalogue.", "bookEntries"],
-            ["Books with coded strategies", n(c?.booksCoded), "Book entries with at least one registered variant.", "booksCoded"],
-            ["Books with a backtested strategy", n(c?.booksBacktested), "Book entries with at least one backtested strategy.", "booksBacktested"],
-            ["Author profiles", n(c?.profiles), "Profiles on the site: people plus firms and collections, not a count of people.", "profiles"],
-            ["Profiles with a backtested book", n(c?.profilesBacktested), "Author profiles with at least one book counted in the tile “Books with a backtested strategy”.", "profilesBacktested"],
-          ];
-          return tiles.map(([label, value, def, key]) => (
-            <div key={key} data-tile={key}><dt>{label}</dt><dd data-count={value}>{value}</dd><dd className="count-def">{def}</dd></div>
           ));
         })()}
       </dl>
