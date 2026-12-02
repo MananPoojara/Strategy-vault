@@ -890,3 +890,4 @@ html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:non
 .method-notes{margin-top:12px;font-size:12px}
 .method-notes>summary{cursor:pointer;color:var(--ink2);padding:6px 0}
 .method-notes[open]>summary{margin-bottom:6px}
+.crumbs .crumb-graph { color: var(--ink3); font-weight: 600; font-size: 12px; } .crumbs .crumb-graph:hover { color: var(--blue); }

@@ -347,3 +347,118 @@ Full-corpus extrapolation (**estimate**, scaled by runs and by UI node count): a
 **Seed-tuning notes for the full run** (no gate impact):
 - Style surfaces stop at the first digit of a threshold ("RSI … below 2" from "below 20"). The receipt quote is the whole line, so this is cosmetic.
 - The `calendar` primitive's month alternation lacks grouping and May.
+
+## 10. Full-corpus Layer A pack and Phase 3 UI (2 Dec 2026)
+
+### Full pack
+
+- Built with ontology v3. Thresholds now match `\d+(?:\.\d+)?`; month names are a grouped alternation including May, matched case-sensitively so the verb "may" is not taken as a month.
+- Command: `check.sh <out>` (full scope), about 100 s per build, peak about 1.9 GB RSS, run memory-capped.
+- Pack: `authors/kg-1202/packs/full/a/int-1202f-75c7c4d1`, outside git, not deployed.
+- **G8:** two builds are byte-identical (261 files, outputs digest `7aa3583b28e4f5d9`).
+
+**Gates.** All pass:
+
+| Gate | Result |
+|---|---|
+| G0 | PASS (77,883 nodes, 249,307 edges) |
+| G1 | PASS |
+| G2 | PASS (253 cards, 929 books, 4,332 methods, 5,900 strategies, 19,141 rules, 47,197 runs: all equal to the sources) |
+| G3 | PASS |
+| G4 | PASS (19,639 of 19,639 receipts) |
+| G5 | PASS (17,310 surfaces, 0 collisions) |
+| G6 | PASS with 32 range warnings (30 t_stat beyond ±50, kept as warnings per decision; 2 Sharpe beyond ±10, e.g. `acbff_mega_1min` on US index captures); 6,291 TESTED_IN and 7,082 UI roll-ups recomputed equal; 284 undated books queued |
+| G7 | PASS (0 drift against the previous full build with the same inputs) |
+| G8 | PASS |
+
+**Quarantine.** One record (`G0_schema`: the 6-character name "ID/NR4" cannot carry a receipt).
+
+**Nodes:**
+
+| Kind | Count |
+|---|---|
+| guru | 226 |
+| collection | 27 |
+| book | 929 |
+| method | 4,332 |
+| strategy | 5,900 |
+| rule | 19,141 |
+| run | 47,197 |
+| instrument | 56 |
+| market | 2 |
+| primitive | 45 |
+| concept | 8 |
+| style | 9 |
+| holding_bucket | 4 |
+| direction | 4 |
+| verdict | 3 |
+
+**Edges:**
+
+| Type | Count |
+|---|---|
+| AUTHORED | 929 |
+| PUBLISHED_IN | 5,900 |
+| MEMBER_OF | 5,900 |
+| HAS_RULE | 19,141 |
+| USES_PRIMITIVE | 5,782 |
+| HAS_CONCEPT | 3,866 |
+| HAS_STYLE | 6,754 |
+| TRADES_DIRECTION | 5,900 |
+| HAS_RUN, RUN_ON, HAS_VERDICT, HOLDS_FOR | 47,197 each |
+| INSTRUMENT_IN | 56 |
+| TESTED_IN | 6,291 |
+
+**Hand-checks.** Recomputed from the raw run files with independent code; all 10 fields match on each:
+- India guru: `guru:connors`, India, 209/1,671 significant.
+- US book: `book:msws`, US, 28/1,255.
+- Collection: `collection:t2wgrp`, all markets, 835/5,308.
+
+**Size.**
+- Pack: 169 MB.
+- `ui/graph.json`: 12.4 MB raw, **1.32 MB gzip** (limit 3 MB). The gateway compresses `/data/`.
+
+### Phase 3 UI
+
+The Graph tab is registered in `src/app/custom-pages.ts`. The main bundle holds only `GraphRoute.tsx`, a stub with `React.lazy`.
+
+| File | Contents |
+|---|---|
+| `src/pages/graph/GraphPage.tsx` | Page shell (chunk): tabs, market, lens and lens legend, search, filters, drawer, "How this is calculated" (closed) |
+| `src/pages/graph/parts.tsx` | Shared parts |
+| `src/pages/graph/Cosmos.tsx` | Its own chunk; injects `/vendor/three-0.149.min.js` on first open |
+| `src/pages/graph/Explorer.tsx` | 2D Explorer |
+| `src/pages/graph/PathFinder.tsx` | Path Finder |
+| `src/pages/graph/ConceptDiff.tsx` | Concept Diff |
+| `src/pages/graph/Graph.css` | Inlined into the chunk |
+| `src/services/graph/{model,visual,data}.ts` | Pure logic, tested in `tests/graph-model.test.ts` |
+| `compat/runtime.js` | "View in Graph" crumb links on author/book pages (`head`, ≈1782) and strategy pages (`crumbs`, ≈2000; the withheld page at ≈1902 reuses these crumbs) |
+| `src/styles.css` | One rule for the crumb link |
+
+**Data.** `/data/kg/CURRENT` then `/data/kg/<pack_id>/ui/graph.json`, plus per-strategy `ui/detail/<fnv1a>.json` shards.
+
+**Bundle sizes** (`vite build`; baseline = `Manan` frontend, identical to the deployed `index-BnWz0AWS.js`):
+
+| File | Before | After |
+|---|---|---|
+| entry `index-*.js` | 1,594,214 B (489,107 gzip) | 1,596,231 B (489,871 gzip): **+2,017 B raw, +764 B gzip** |
+| `GraphPage-*.js` (lazy) | – | 52.8 kB (17.3 kB gzip) |
+| `Cosmos-*.js` (lazy) | – | 9.3 kB (4.1 kB gzip) |
+| `/vendor/three-0.149.min.js` | 608 kB, already shipped | unchanged, loaded only by Cosmos |
+
+The entry contains no three.js and no graph page code (checked by grep). About 1.3 kB of the growth is Vite's standard dynamic-import helper, because this is the app's first lazy import. The page CSS is inlined in the chunk so the helper does not also need a CSS preload.
+
+**Real-browser check.** `ui-check/preview-server.mjs` serves the built `dist/` and the pack locally with a stub account (127.0.0.1 only). `ui-check/browser-check.mjs` drives Chromium with SwiftShader software GL.
+- **Network:** nothing graph-related before `#/graph`. Opening `#/graph?tab=explorer` loads the GraphPage chunk, `CURRENT` and `ui/graph.json`, but no three.js. Opening 3D Cosmos then loads the Cosmos chunk and three.js.
+- **Console:** 0 errors.
+- **Phones (390 px):** no horizontal page scroll on any sub-tab. The existing top nav already overflowed at this width; the Graph tab adds one item and the header was not changed.
+- **Frame rate** (software rendering, so a lower bound):
+  - 3D Cosmos with all 11.5k nodes: 31–42 fps, also during lens morphs. No level-of-detail was needed.
+  - 2D Explorer: the JS draw takes 6.9 ms median per frame (p90 18 ms). Measured panning in headless software raster: 12–20 fps. It redraws only on change.
+
+**Screenshots** (light = aqua, dark = midnight) are in `claude-continuation-20261020/deliverables-staging/kg/`: every sub-tab, a focused drawer, lenses, dark space, the path fly-through and four phone views; plus `browser-report.json`.
+
+**Not done / deviations.**
+- The "View in Graph" crumbs were not exercised in the browser: those pages need the engine API, which the local preview does not run. The links are template-string edits only.
+- Nothing is deployed. Release needs `frontend-data/kg/<pack_id>/` and `frontend-data/kg/CURRENT` installed by the lead.
+- Concept Diff's Sharpe column is a median of strategy medians and is labelled as such. Exact pooled run medians per concept would need run-level data in the UI pack.
