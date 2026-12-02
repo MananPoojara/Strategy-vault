@@ -32,7 +32,9 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q536 sweep batch C1 (K2, 2 Dec 2026): M3_SPX daily rules, registered references on the back-adjusted FUT1 bars at 0 mismatches (K2q536/ref_C.out)
     "msws_hanging_man_hammer_mfi", "qsfund_trendline", "scjleq_vol", "sdtcp_nr7id", "slct_ct_formula", "tbabc_powertool", "tdperl_clop_short", "tttt1_tradetimer",
     // Q536 sweep batch B (minute-resolved SPX179 cards): futures minutes shifted by the roll offset, see Q536_MIN
-    "bfmmx_nql4"];
+    "bfmmx_nql4",
+    // Q536 sweep batch C2 (K2): STAD daily/EP6 rules, K43 stad_ref.py (written from the Omega Research STAD text) on the same back-adjusted bars at 0 mismatches (K2q536/ref_stad.out)
+    "stad1_maco", "stad2_ccibb", "stad3_bdsr", "stad5_dsdb", "stad7_masr", "stad9_dyf", "stad9_nohurry", "stad9_redrover"];
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
 pub const Q536_MIN: &[&str] = &["bfmmx_nql4"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
