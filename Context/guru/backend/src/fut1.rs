@@ -40,7 +40,9 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q536 sweep batch E (K2): lgsc_sstda_fpo, minute-resolved (EP6), R2D reference lgsc_ref.py on the adjusted bars
     "lgsc_sstda_fpo",
     // Q536 sweep batch F (K2): same-day minute rule of the K70 family, raw futures minutes like as51_ema_scalp, K72 reference
-    "as51_st_pivot"];
+    "as51_st_pivot",
+    // Q536 sweep batch G (K2): same-day minute cards of the laneb references (VOLPAT, Collins open-relative), raw futures minutes
+    "lgvp_volpat", "acbff_open_rel"];
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
 pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
@@ -105,7 +107,7 @@ pub fn basis(id: &str, old: &'static str) -> &'static str {
     m.entry(id.to_string()).or_insert_with(|| Box::leak(if Q536_IDS.contains(&id) || Q536_MIN.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
-pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo", "as51_st_pivot"];
+pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo", "as51_st_pivot", "lgvp_volpat", "acbff_open_rel"];
 /// date -> contract expiry from `<T>.FUT1.days.csv` (next to the minute file); empty when unreadable.
 fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".days.csv");
