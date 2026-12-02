@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use std::sync::OnceLock;
 
 pub const BOOK: &str = "kalosz";
-pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross"];
+pub const REVIEWED: &[&str] = &["kalosz_tether_line", "kalosz_stochastic_cross", "kalosz_roc_ma", "kalosz_onno_binary_wave", "kalosz_rsi_ema_cross", "kalosz_coppock_candle", "kalosz_dynamic_breakout", "kalosz_experimental_williams", "kalosz_historical_volatility", "kalosz_base_channel", "kalosz_tema_pv_binary_wave"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "K.A.L.O.S.Z. MetaStock formula archive";
@@ -33,10 +33,56 @@ static SYS: &[Sys] = &[
         status: Status::Live,
         f: [Some("Cross( Mov(RSI(14),10,E), Mov(RSI(14),30,E) )"), None, Some("Cross( Mov(RSI(14),30,E), Mov(RSI(14),10,E) )"), None], exec: EXEC_DEFAULT,
         notes: "[Labelled reading] The thread's own subject is a 10/30 moving average of price relative strength against an index (TC2000); the poster found no way to program it. Frans's reply substitutes RSI(14), and only that one-line formula (Enter Long / Enter Short as printed, stop and reverse) is coded; the relative-strength idea is not coded. First signal after the EMA(30) warm-up." },
+    Sys { id: "kalosz_coppock_candle", name: "Coppock Curve - Signal Formulas (SectorBets, MetaStock list 1998): Coppock curve turning with a candle-colour confirmation", group: GROUP, family: FAM, page: "e-st-Coppock_Curve-Signal_Formulas.html",
+        status: Status::Live,
+        f: [Some(r#"Fml("Coppock Curve - CCT") > Ref(Fml("Coppock Curve - CCT"), -1) AND ((Close > Ref(Open,-1) AND Ref(Black(),-1)) OR (Close > Ref(Close,-1) AND Ref(White(),-1)))"#), Some(r#"Fml("Coppock Curve - CCT") < Ref(Fml("Coppock Curve - CCT"),-1) AND ((Close < Ref(Open,-1) AND Ref(White(),-1)) OR (Close < Ref(Close,-1) AND Ref(Black(),-1)))"#), Some(r#"Fml("Coppock Curve - CCT") < Ref(Fml("Coppock Curve - CCT"), -1) AND ((Close < Ref(Close,-1) AND Ref(Black(),-1)) OR (Close < Ref(Open,-1) AND Ref(White(),-1)))"#), Some(r#"Fml("Coppock Curve - CCT") > Ref(Fml("Coppock Curve - CCT"), -1) AND ((Close > Ref(Close,-1) AND Ref(White(),-1)) OR (Close > Ref(Open,-1) AND Ref(Black(),-1)))"#)], exec: EXEC_DEFAULT,
+        notes: "Four formulas and the ten-term weighted Coppock curve exactly as printed (Black() = close below open, White() = close above open: the MetaStock candlestick functions, labelled)." },
+    Sys { id: "kalosz_dynamic_breakout", name: "Dynamic Break-out System (George Pruitt, Futures Jan 1998): channel length moves with the change in 30-day volatility", group: GROUP, family: FAM, page: "e-st-Dynamic_Break-out_System.html",
+        status: Status::Live,
+        f: [Some(r#"H>Ref( Fml( "DBS-BuyBreak" ),-1)"#), Some(r#"L<Ref( Fml( "DBS-BuyExit" ),-1)"#), Some(r#"L<Ref( Fml( "DBS-SellBreak" ),-1)"#), Some(r#"H>Ref( Fml( "DBS-SellExit" ),-1)"#)], exec: EXEC_DEFAULT,
+        notes: "[Labelled readings] The formulas are as printed. (1) LastValue(Fml(\"DBS-LookBack\") + PREV - PREV) takes the final bar of the data in MetaStock, which would use the future; here it is the look-back as of the bar being tested, so the channel length changes bar by bar as in Pruitt's own TradeStation code (Base_Channel_System page). (2) The look-back is truncated to whole bars. (3) PREV is 0 on a bar where the formula has no value yet (the Stdev needs 30 bars), so the look-back restarts from the 20-bar floor. Breakout and exit levels are the previous bar's channel; fills at the signal bar close (MetaStock default), not at the stop price the TradeStation original uses." },
+    Sys { id: "kalosz_experimental_williams", name: "Experimental Williams Trading System (Bill Williams alligator lines, MetaStock list): close crossing the green balance line", group: GROUP, family: FAM, page: "e-st-Experimental_Williams_Trading_System.html",
+        status: Status::Live,
+        f: [Some(r#"Cross(C,Fml("Chaos Green BL")) AND Fml("Chaos Green BL") > Fml("Chaos Blue BL")"#), Some(r#"Cross(Fml("Chaos Green BL"),C) AND Fml("Chaos Blue BL") > Fml("Chaos Green BL")"#), None, None], exec: EXEC_DEFAULT,
+        notes: "Long only, exactly as printed: Chaos Blue BL = Ref(Wilders(MP(),13),-8) (jaw), Chaos Green BL = Ref(Wilders(MP(),5),-3) (lip), MP() = (H+L)/2. Wilders() is the smoothing seeded with the simple mean of the first n values (labelled). The poster gives no results." },
+    Sys { id: "kalosz_historical_volatility", name: "Historical Volatility Trading System (Equis example): 20-day EMA cross with a recent low 10/100-day volatility ratio", group: GROUP, family: FAM, page: "e-st-Historical_Volatility_Daily.html",
+        status: Status::Live,
+        f: [Some(r#"Cross(CLOSE,Mov(C,20,E)) AND Alert(Fml("Historical Volatility Indicator")<=5,10)"#), None, Some(r#"Cross(Mov(C,20,E),CLOSE) AND Alert(Fml("Historical Volatility Indicator")<=5,10)"#), None], exec: EXEC_DEFAULT,
+        notes: "[Labelled reading] Formulas as printed (stop and reverse, no Close formulas). The printed threshold is `<=5`, while the page's text speaks of the indicator being .5 or lower; the printed code is used (the ratio of two volatilities is almost always below 5, so the filter is nearly always on). Alert(x,10) = x true on at least one of the last 10 bars including the current one. Std() is the population standard deviation." },
+    Sys { id: "kalosz_base_channel", name: "Base Channel System (Walter Lake, MetaStock list 1998): break of the 20-day high plus a volatility-scaled base", group: GROUP, family: FAM, page: "e-st-Base_Channel_System.html",
+        status: Status::Live,
+        f: [Some(r#"Cross(H,Ref(HHV(H,20)+Fml("BaseC"),-1))"#), None, Some(r#"Cross(Ref(LLV(L,20)-Fml("BaseC"),-1),L)"#), None], exec: EXEC_DEFAULT,
+        notes: "[Labelled reading] MetaStock's attempt at the Dynamic Break-out channel, as printed: BaseC starts at 1 for the first 31 bars and is then multiplied each bar by 1 + the one-day change in Stdev(C,30) / Stdev(C,30), a running product (PREV). Stop and reverse (no Close formulas printed). The poster says it needs the name BaseC and asks for help; no results are given." },
+    Sys { id: "kalosz_tema_pv_binary_wave", name: "Tema PV Binary Wave System (Jim Greening, MetaStock list Aug 1998): long above zero, short below zero", group: GROUP, family: FAM, page: "e-st-Tema_PV_Binary_Wave.html",
+        status: Status::Live,
+        f: [Some(r#"Fml("Tema PV Binary Wave") > 0"#), None, Some(r#"Fml("Tema PV Binary Wave") < 0"#), None], exec: EXEC_DEFAULT,
+        notes: "[Labelled reading] The thread prints the wave in two stages; the later post (24 Aug 1998, adding PVBW07 and ending 'Tema PV Binary Wave = Tema(Fml(\"PVBW Add\"),34)') is coded, with PVBW01 in its weighted form ('ended up with') and PVBW03 / PVBW04 exactly as printed (3-day and 2-day volume averages). Zero-crossing test stop and reverse. Tema(x,n) = 3 EMA - 3 EMA(EMA) + EMA(EMA(EMA)) with the module's EMA convention. Needs volume: stocks only." },
+];
+
+const FML: &[(&str, &str)] = &[
+    ("Coppock Curve - CCT", r#"(ROC(CLOSE,14,%)*10 + ROC(CLOSE,11,%)*10 + ROC(Ref(CLOSE,-1),14,%)*9 + ROC(Ref(CLOSE,-1),11,%)*9 + ROC(Ref(CLOSE,-2),14,%)*8 + ROC(Ref(CLOSE,-2),11,%)*8 + ROC(Ref(CLOSE,-3),14,%)*7 + ROC(Ref(CLOSE,-3),11,%)*7 + ROC(Ref(CLOSE,-4),14,%)*6 + ROC(Ref(CLOSE,-4),11,%)*6 + ROC(Ref(CLOSE,-5),14,%)*5 + ROC(Ref(CLOSE,-5),11,%)*5 + ROC(Ref(CLOSE,-6),14,%)*4 + ROC(Ref(CLOSE,-6),11,%)*4 + ROC(Ref(CLOSE,-7),14,%)*3 + ROC(Ref(CLOSE,-7),11,%)*3 + ROC(Ref(CLOSE,-8),14,%)*2 + ROC(Ref(CLOSE,-8),11,%)*2 + ROC(Ref(CLOSE,-9),14,%) + ROC(Ref(CLOSE,-9),11,%))/2"#),
+    ("DBS-LookBack", r#"X:=Stdev(C,30); Y:=Ref(X,-1); Z:=1+((X-Y)/X); If(Cum(1)=1,20,Min(Max(PREV*Z,20),60))"#),
+    ("DBS-BuyBreak", r#"HHV(H,LastValue( Fml( "DBS-LookBack" ) + PREV - PREV))"#),
+    ("DBS-BuyExit", r#"LLV(L,LastValue( Fml( "DBS-LookBack" ) / 2 + PREV - PREV))"#),
+    ("DBS-SellBreak", r#"LLV(L,LastValue( Fml( "DBS-LookBack" ) + PREV - PREV))"#),
+    ("DBS-SellExit", r#"HHV(H,LastValue( Fml( "DBS-LookBack" ) / 2 + PREV - PREV))"#),
+    ("Chaos Blue BL", r#"Ref(Wilders(MP(),13),-8)"#),
+    ("Chaos Green BL", r#"Ref(Wilders(MP(),5),-3)"#),
+    ("Historical Volatility Indicator", r#"Std(Log(C/Ref(C,-1)),10)/Std(Log(C/Ref(C,-1)),100)"#),
+    ("BaseC", r#"If(Cum(1)<=31,1,(((Stdev(C,30)-Ref(Stdev(C,30),-1))/Stdev(C,30))+1)*PREV)"#),
+    ("PVBW01", r#"If(HHV(L,8) = HHV(L,21),1,0) + If(HHV(L,21) = HHV(L,55),2,0) + If(HHV(L,55) = HHV(L,233),3,0) + If(HHV(H,8) = HHV(H,21),1,0) + If(HHV(H,21) = HHV(H,55),2,0) + If(HHV(H,55) = HHV(H,233),3,0)"#),
+    ("PVBW02", r#"If(LLV(H,8) = LLV(H,21),-1,0) + If(LLV(H,21) = LLV(H,55),-2,0) + If(LLV(H,55) = LLV(H,233),-3,0) + If(LLV(L,8) = LLV(L,21),-1,0) + If(LLV(L,21) = LLV(L,55),-2,0) + If(LLV(L,55) = LLV(L,233),-3,0)"#),
+    ("PVBW03", r#"If(Mov(V,3,S) > 1.13*Mov(V,21,S),1,0) * If(C > Ref(H,-1),3,0)"#),
+    ("PVBW04", r#"If(Mov(V,2,S) > 1.13*Mov(V,21,S),1,0) * If(C < Ref(L,-1),-3,0)"#),
+    ("PVBW05", r#"((If(Mov(V,2,S) > 1.13*Mov(V,21,S),1,0)) * If((H = HHV(H,233)),7,0))"#),
+    ("PVBW06", r#"((If(Mov(V,2,S) > 1.13*Mov(V,21,S),1,0)) * If((L = LLV(L,233)),-7,0))"#),
+    ("PVBW07", r#"If(C>=Ref(C,-13),1,-1) + If(C>=Ref(C,-15),1,-1) + If(C>=Ref(C,-17),1,-1) + If(C>=Ref(C,-19),1,-1) + If(C>=Ref(C,-21),1,-1)"#),
+    ("PVBW Add", r#"Fml("PVBW01") + Fml("PVBW02") + Fml("PVBW03") + Fml("PVBW04") + Fml("PVBW05") + Fml("PVBW06") + Fml("PVBW07")"#),
+    ("Tema PV Binary Wave", r#"Tema(Fml("PVBW Add"),34)"#),
 ];
 
 const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStock 7.2 manual); fills at the signal bar's close (MetaStock default, delay 0). Indicators: MetaStock definitions as in module msws. India: indices and stocks on NSE daily data are a declared application.";
-pub static KALOSZ: Book = Book { id: BOOK, sys: SYS, fml: &[], conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
+pub static KALOSZ: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 
 pub fn catalogue() -> Vec<StrategyDef> { KALOSZ.catalogue() }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> { KALOSZ.params(id) }
