@@ -1,5 +1,5 @@
 {
- "ontology_version": "kg-ontology-2 (2 Dec 2026, Phase 2: stop_loss on X| lines only, path-finder hub rule, rollup run set; alias and style patterns are a seed tuned on the Connors pilot)",
+ "ontology_version": "kg-ontology-3 (2 Dec 2026: thresholds \\d+(?:\\.\\d+)? and grouped month names incl. May, matched case-sensitively so the verb 'may' is not a month; Phase 2 rules kept)",
  "closed_world": true,
  "id_pattern": "^<kind>:<key> ; see docs/kg/KG_SCHEMA.md 'ID formats'",
  "node_kinds": {
@@ -673,7 +673,7 @@
   },
   "calendar": {
    "label": "Calendar / seasonal date",
-   "aliases_regex": "\\b(?:end|turn|first|last) (?:trading day )?of (?:the )?month\\b|\\bholiday\\b|\\bseasonal\\b|\\bJanuary|February|March|April|June|July|August|September|October|November|December\\b|\\bTDM\\b|\\bTDW\\b|\\blunar\\b|\\bfull moon\\b|\\bnew moon\\b",
+   "aliases_regex": "\\b(?:end|turn|first|last) (?:trading day )?of (?:the )?month\\b|\\bholiday\\b|\\bseasonal\\b|(?-i:\\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\\b)|\\bTDM\\b|\\bTDW\\b|\\blunar\\b|\\bfull moon\\b|\\bnew moon\\b",
    "flags": "i",
    "applies_to": "every rule line"
   }
@@ -728,7 +728,7 @@
   },
   "mean_reversion": {
    "label": "Mean reversion",
-   "aliases_regex": "\\boversold\\b|\\boverbought\\b|\\bRSI\\b[^|]{0,40}?(?:<=?|below|under|less than(?: or equal to)?)\\s*\\d|\\bRSI\\b[^|]{0,40}?(?:>=?|above|greater than)\\s*(?:[6-9]\\d)|\\b(?:upticks?|downticks?) from\\b|\\bpullback\\b|\\b(?:closes?|closed) (?:down|lower|up|higher) \\d+ (?:days|bars)|\\b\\d+ (?:lower|higher) (?:closes|lows|highs)\\b|\\b(?:below|under) the lower (?:Bollinger )?band\\b|%b\\s*[<>]|\\bfades?\\b|\\b(?:down|up) \\d+ days? in a row\\b|\\b(?:in a row|consecutive)\\b|\\bstretch|\\bclose at a \\d+-day low\\b|\\b\\d+-day low\\b|\\bbelow (?:its|the) \\d+-day (?:moving average|SMA|MA)\\b|\\bdouble 7|\\bwithin .*% of the low\\b",
+   "aliases_regex": "\\boversold\\b|\\boverbought\\b|\\bRSI\\b[^|]{0,40}?(?:<=?|below|under|less than(?: or equal to)?)\\s*\\d+(?:\\.\\d+)?|\\bRSI\\b[^|]{0,40}?(?:>=?|above|greater than)\\s*(?:[6-9]\\d(?:\\.\\d+)?)|\\b(?:upticks?|downticks?) from\\b|\\bpullback\\b|\\b(?:closes?|closed) (?:down|lower|up|higher) \\d+ (?:days|bars)|\\b\\d+ (?:lower|higher) (?:closes|lows|highs)\\b|\\b(?:below|under) the lower (?:Bollinger )?band\\b|%b\\s*[<>]|\\bfades?\\b|\\b(?:down|up) \\d+ days? in a row\\b|\\b(?:in a row|consecutive)\\b|\\bstretch|\\bclose at a \\d+-day low\\b|\\b\\d+-day low\\b|\\bbelow (?:its|the) \\d+-day (?:moving average|SMA|MA)\\b|\\bdouble 7|\\bwithin .*% of the low\\b",
    "flags": "i",
    "applies_to": "E| rule lines plus strategy name (F| filters excluded so a volatility or trend filter does not set the style)"
   },

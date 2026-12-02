@@ -143,6 +143,31 @@ class Rules(unittest.TestCase):
         self.assertEqual(coll, [("foo", ["a", "b"])])
 
 
+class Patterns(unittest.TestCase):
+    """Ontology v3 pattern fixes (user decision, 2 Dec 2026)."""
+    @classmethod
+    def setUpClass(cls):
+        ont = load(ONTOLOGY)
+        cls.styles = Tokenizer({k: s["aliases_regex"] for k, s in ont["styles"].items() if s.get("aliases_regex")})
+        cls.prims = Tokenizer({k: s["aliases_regex"] for k, s in ont["primitives"].items()})
+
+    def surface(self, tok, text, canon):
+        return [s for k, _, _, s in tok.matches(text)[0] if k == canon]
+
+    def test_threshold_whole_number(self):
+        self.assertEqual(self.surface(self.styles, "E|The Weekly 2-period RSI of the stock is below 20.", "mean_reversion"),
+                         ["RSI of the stock is below 20"])
+
+    def test_threshold_decimal(self):
+        self.assertEqual(self.surface(self.styles, "E|RSI(2) below 2.5; buy on the close", "mean_reversion"), ["RSI(2) below 2.5"])
+        self.assertEqual(self.surface(self.styles, "E|RSI(4) above 75.5", "mean_reversion"), ["RSI(4) above 75.5"])
+
+    def test_may_is_a_month(self):
+        self.assertEqual(self.surface(self.prims, "E|Buy on the first trading day of May", "calendar"), ["May"])
+        self.assertEqual(self.surface(self.prims, "X|You may exit early", "calendar"), [])
+        self.assertEqual(self.surface(self.prims, "E|Hold from November to April", "calendar"), ["November", "April"])
+
+
 class Pack(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
