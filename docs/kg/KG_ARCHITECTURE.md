@@ -245,3 +245,105 @@ Run verdicts in the pilot: NO EDGE 2,228, SIGNIFICANT 965, THIN DATA 751.
 3. **Hub penalty.** Is `log(1 + degree)` acceptable for Path Finder, or should a fixed list of "hub" kinds be excluded from paths entirely?
 4. **Rollup wording in the UI.** "≥1 significant run" is optimistic under multiple testing. Should the filter always show the count ("3/11 significant") next to the label?
 5. **Collections.** Should the 79 unprofiled cards get profiles (a catalogue task for the lead), or stay `unprofiled` in the graph?
+
+## 9. Phase 2 pilot result (Larry Connors, 2 Dec 2026)
+
+**Run.**
+- Command: `Context/guru/tools/graph_pipeline/check.sh <out> --author connors --previous <dev pack>`, at commit 41a11688.
+- Inputs: `runs/int-1202f` (the live capture set per `STAMP.json`) and `library-progress.candidate.json` (byte-identical to the deployed `frontend-data/library-progress.json`).
+- Output: `authors/kg-1202/packs/pilot/{a,b}/int-1202f-71141e94` (outside git; nothing deployed or written to `frontend-data`).
+- Each build takes about 9 s, run memory-capped (3 GB), at nice 19 on 4 cores.
+- 0 LLM calls.
+
+**G8 proof.** Two independent builds are byte-identical: 205 files, outputs digest `0e162d9bf22fc66d`. The in-gate rebuild also matches.
+
+**Gates.** All pass:
+
+| Gate | Result |
+|---|---|
+| G0 | PASS (6,719 nodes, 21,214 edges, 1 quarantine line valid and canonical) |
+| G1 | PASS |
+| G2 | PASS (coverage 1 card, 27 books, 219 methods, 394 strategies, 2,046 rules, 3,944 runs) |
+| G3 | PASS |
+| G4 | PASS (2,374 of 2,374 receipts grounded) |
+| G5 | PASS (1,879 surfaces, 0 collisions) |
+| G6 | PASS with 1 warning: `run:f4c@claude-us-dji-full-connors` t_stat 50.33 is outside the [-50, 50] sanity range (kept, not altered); 3,944 verdicts, 536 TESTED_IN and 422 UI rollups recomputed equal; 0 closed_trades mismatches |
+| G7 | PASS (no Layer B; 0 drift against the dev build with the same inputs) |
+| G8 | PASS |
+
+**Nodes:**
+
+| Kind | Count |
+|---|---|
+| guru | 1 |
+| book | 27 |
+| method | 219 |
+| strategy | 394 |
+| rule | 2,046 |
+| run | 3,944 |
+| instrument | 13 |
+| market | 2 |
+| primitive | 45 |
+| concept | 8 |
+| style | 9 |
+| holding_bucket | 4 |
+| direction | 4 |
+| verdict | 3 |
+| **total** | **6,719** |
+
+**Edges:**
+
+| Type | Count |
+|---|---|
+| AUTHORED | 27 |
+| PUBLISHED_IN | 394 |
+| MEMBER_OF | 394 |
+| HAS_RULE | 2,046 |
+| USES_PRIMITIVE | 810 |
+| HAS_CONCEPT | 315 |
+| HAS_STYLE | 509 |
+| TRADES_DIRECTION | 394 |
+| HAS_RUN, RUN_ON, HAS_VERDICT, HOLDS_FOR | 3,944 each |
+| INSTRUMENT_IN | 13 |
+| TESTED_IN | 536 |
+| **total** | **21,214** |
+
+**Quarantine.** One record: `G0_schema`. The name of `ss_id_nr4` ("ID/NR4") is shorter than 8 characters, so it cannot carry a receipt; the strategy keeps its other receipts.
+
+**Coverage (Connors, 394 strategies).**
+- **Indicators:** 336 strategies (85%), 810 edges. Top: sma 180, rsi 163, vix 75, adx 58, dmi 48, donchian 47.
+- **Styles:** 270 tagged (69%). mean_reversion 181, volatility 83, breadth_intermarket 31, breakout 27, momentum 25, pattern 18, seasonality 11, trend_following 9. 124 unclassified (Layer B candidates).
+- **Concepts:** scale_in 67, stop_loss 124 (X| only), trailing_stop 67, limit_entry 27, time_exit 21, volatility_compression 7, profit_target 2.
+- **Direction:** long 183, both 137, short 71, unknown 3.
+- **Runs:**
+  - verdicts: NO EDGE 2,228, SIGNIFICANT 965, THIN DATA 751;
+  - holding: le5 2,921, 6to20 964, gt20 59;
+  - all 3,944 runs are zero-cost.
+- **TESTED_IN rollups:** US SIGNIFICANT 156 / NO EDGE 88 / THIN 20; India SIGNIFICANT 81 / NO EDGE 149 / THIN 42.
+
+**Rollup spot-checks.** Recomputed from the raw run files (library-progress rows + `captures/*/summary.json`) with independent code:
+- `guru:connors` (all markets), `book:stc9` (India) and `strategy:rsi2_5d` (US) match on total and significant runs, best values and best-run ids.
+- Three medians differ in the last digit from a naive float recomputation. All three are exact half-way ties for even counts, e.g. 0.004073 and 0.004136 → 0.0041045. The pack rounds the exact mean half-to-even (0.004104) as specified; float arithmetic gives 0.0041045000000000005 → 0.004105. This is the intended byte-stable rule.
+
+**Size.**
+
+| Part | Size |
+|---|---|
+| Whole pack | 15 MB |
+| nodes.jsonl | 4.8 MB |
+| edges.jsonl | 6.5 MB |
+| ui/graph.json | 681 KB raw / 78 KB gzip |
+| ui/detail | 200 shards, 3.0 MB |
+
+Full-corpus extrapolation (**estimate**, scaled by runs and by UI node count): about 180 MB raw pack, `ui/graph.json` about 12 MB raw / 1.4 MB gzip. That is below the Phase 1 estimate of 3–5 MB gzip.
+
+**Against the Phase 1 estimates:**
+- Nodes: 6,719, exactly as estimated.
+- Edges: 21,214 against about 21,100.
+  - The estimate left out the 124 `HAS_STYLE → unclassified` edges.
+  - Leftmost-longest span resolution removed 3 primitive edges (e.g. "average true range" is now atr only, not atr and true_range) and 1 style label.
+  - Restricting stop_loss to X| lines removed 6 edges (130 → 124).
+
+**Seed-tuning notes for the full run** (no gate impact):
+- Style surfaces stop at the first digit of a threshold ("RSI … below 2" from "below 20"). The receipt quote is the whole line, so this is cosmetic.
+- The `calendar` primitive's month alternation lacks grouping and May.
