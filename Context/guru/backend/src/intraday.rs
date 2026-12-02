@@ -60,6 +60,9 @@ impl Minutes {
             Some(Bar1 { m: hh.parse::<u16>().ok()? * 60 + mm.parse::<u16>().ok()?, o: num(v[2])?, h: num(v[3])?, l: num(v[4])?, c: num(v[5])? })
         }).collect();
         let all = all.map(|v| if self.cut == 0 { v } else { v.into_iter().filter(|z| z.m < self.cut).collect() });
+        // Q536: minutes of a FUT1 run of a minute-resolved card are lifted by the day's back-adjustment offset (0 outside such a run)
+        let sh = crate::fut1::minute_shift(date);
+        let all = all.map(|v| if sh == 0.0 { v } else { v.into_iter().map(|z| Bar1 { o: z.o + sh, h: z.h + sh, l: z.l + sh, c: z.c + sh, ..z }).collect() });
         all.and_then(|m| self.read_through_daily(date, m))
     }
 }

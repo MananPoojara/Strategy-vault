@@ -26,11 +26,21 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // fut1c chunk F (Q416c, 26 Nov 2026): references written from the book code (Art Collins, TradeStationFormulas.doc Tables 18.4, 20.3, 42.3, 44.2, 44.3)
     "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2",
     // Q427 (27 Nov 2026): references written from the source text
-    "bllstr_fma_1_50_1", "kets_stoch_sig_stop"];
+    "bllstr_fma_1_50_1", "kets_stoch_sig_stop",
+    // Q536 (K2, 2 Dec 2026): the 9 INDIA231 minute-resolved pairs, on the futures minutes (pairs: Q536_PAIRS only; the other NIFTY pairs of these ids keep their cash-minute result)
+    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel"];
+/// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
+pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel"]; // cov_turtle_s1 (multi-leg units account) is a later stage
 /// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
 pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
 /// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
 pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
+thread_local! { static MSHIFT: std::cell::RefCell<std::collections::HashMap<String, f64>> = std::cell::RefCell::new(std::collections::HashMap::new()); }
+/// Q536 (K2): the back-adjustment offset of the futures MINUTES of `date` while a FUT1 run of a minute-resolved (EP6) card is active (0 otherwise): adjusted minute = raw minute + the day's offset,
+/// so the minute walk of a trade day sees the same price level as the back-adjusted daily bars the card trades on (a roll sits between days, never inside one).
+pub fn minute_shift(date: &str) -> f64 { MSHIFT.with(|m| m.borrow().get(date).copied().unwrap_or(0.0)) }
+/// A FUT1 re-opened run is active on this thread (the NIFTY 50 cash-minute rejection from intraday_w2b::NIFTY_BAD_FROM does not apply to futures minutes).
+pub fn active() -> bool { ACTIVE.with(|a| a.get()) }
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
 /// The runtime refusal set by reopen_with (R4 #419): main.rs turns it into the run's error instead of publishing a result.
 thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) }; }
@@ -39,7 +49,7 @@ thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell
 pub fn offset(i: usize) -> f64 { if !ACTIVE.with(|a| a.get()) { return 0.0; } OFFSETS.with(|o| o.borrow().get(i).copied().unwrap_or(0.0)) } // review L1: 0 unless a FUT1 run is active
 /// Clears the per-run thread state when the run ends, also on a panic/unwind (review L1).
 pub struct RunGuard;
-impl Drop for RunGuard { fn drop(&mut self) { ACTIVE.with(|a| a.set(false)); OFFSETS.with(|o| o.borrow_mut().clear()); } }
+impl Drop for RunGuard { fn drop(&mut self) { ACTIVE.with(|a| a.set(false)); OFFSETS.with(|o| o.borrow_mut().clear()); MSHIFT.with(|m| m.borrow_mut().clear()); } }
 #[cfg(test)]
 pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty())); OFFSETS.with(|o| *o.borrow_mut() = v); }
 /// R4 #423 (Q433, K3): opt-in per-bar raw-price offsets for a NORGATE futures context. For a card in futures::PERCENT_RAW run on a Norgate continuous contract,
@@ -62,13 +72,14 @@ pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
 #[cfg(test)]
 pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
-pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
+pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) && (!Q536_IDS.contains(&id) || crate::intraday_ep6::INDIA231.contains(&(id, ticker))) }
+pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each expiry switch, and prices are shown on the contract held at entry. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255).";
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";
 /// The policy source_basis with the FUT1 label appended (cached: policy() returns &'static str).
 pub fn basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<std::collections::BTreeMap<String, &'static str>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let mut m = C.lock().unwrap_or_else(|e| e.into_inner());
-    m.entry(id.to_string()).or_insert_with(|| Box::leak(format!("{old} {NOTE}").into_boxed_str()))
+    m.entry(id.to_string()).or_insert_with(|| Box::leak(if Q536_IDS.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
 pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo"];
@@ -109,6 +120,11 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     let (use_rows, off) = if same_day { (rows.clone(), vec![0.0; rows.len()]) } else { let (a, o, _) = back_adjust(&rows, &e); (a, o) };
     let mut y = Ctx::new(&use_rows, &use_rows, &[]);
     if same_day { y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30)); }
+    // Q536: a minute-resolved (EP6) multi-day card walks the futures minutes (before 15:30) shifted by each day's back-adjustment offset, the order of its same-day levels is decided there
+    if !same_day && crate::intraday_ep6::IDS.contains(&id) {
+        y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
+        MSHIFT.with(|m| *m.borrow_mut() = use_rows.iter().zip(&off).map(|(r, o)| (r.date.clone(), *o)).collect());
+    }
     y.fut = x.fut;
     OFFSETS.with(|o| *o.borrow_mut() = off.clone());
     ACTIVE.with(|a| a.set(true));
