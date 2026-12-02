@@ -235,6 +235,9 @@ def build(cfg, data=None):
     # runs
     summaries, cap_files = {}, {}
     runs_by_strategy = collections.defaultdict(list)
+    need_by_cap = collections.defaultdict(set)
+    for r in lp["measured_backtests"]:
+        need_by_cap[r["evidence"]["capture_id"]].add(r["variant_id"])
     for ri, r in enumerate(lp["measured_backtests"]):
         if not in_scope(r.get("author_id")) or r["variant_id"] not in defs_index or node_id("strategy", r["variant_id"]) not in nodes:
             continue
@@ -242,8 +245,9 @@ def build(cfg, data=None):
         if cap not in summaries:
             f = os.path.join(cfg["run_dir"], "captures", cap, "summary.json")
             cap_files[cap] = sha256_file(f)
-            rows = load_json(f)
-            summaries[cap] = {x["id"]: x.get("stats") for x in rows}
+            want = need_by_cap[cap]
+            summaries[cap] = {x["id"]: (None if x.get("stats") is None else {k: x["stats"][k] for k in STATS_SUBSET if k in x["stats"]})
+                              for x in load_json(f) if x["id"] in want}
         stats_full = summaries[cap].get(r["variant_id"])
         if stats_full is None:
             quarantine.append({"id": f"G2|{run_id(r['variant_id'], cap)}", "gate": "G2", "reason_code": "G2_orphan_key", "record_kind": "node",

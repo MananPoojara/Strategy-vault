@@ -170,6 +170,7 @@ def g2(p, data):
     books = {b["id"]: a["id"] for a in lp["authors"] for b in a["books"]}
     methods = {m["method_id"]: m for m in lp["strategy_methods"]}
     measured = {(r["variant_id"], r["evidence"]["capture_id"]): r for r in lp["measured_backtests"]}
+    cap_sha = {}
     for n in p["nodes"]:
         k, key = n["kind"], n["key"]
         ok = True
@@ -188,8 +189,9 @@ def g2(p, data):
             v, c = key.split("@", 1)
             ok = (v, c) in measured
             if ok:
-                f = os.path.join(data["run_dir"], "captures", c, "summary.json")
-                if sha256_file(f) != n["attrs"]["summary_sha256"]:
+                if c not in cap_sha:
+                    cap_sha[c] = sha256_file(os.path.join(data["run_dir"], "captures", c, "summary.json"))
+                if cap_sha[c] != n["attrs"]["summary_sha256"]:
                     g.fail(f"{n['id']}: capture summary hash changed")
         if not ok:
             g.fail(f"orphan key {n['id']}")
