@@ -883,10 +883,10 @@ function SourceTable({ d }: { d: ShareInventory }) {
     <>
       <div className="rp-panel">
         <table className="rp-table">
-          <thead><tr><th>Kind</th><th className="n">Sources</th><th className="n">Files</th><th className="n">Titles</th><th className="n">Size</th></tr></thead>
+          <thead><tr><th>Kind</th><th className="n">Files</th><th className="n">Titles</th><th className="n">Size</th></tr></thead>
           <tbody>
             {kinds.map(k => (
-              <tr key={k.kind}><td>{k.label}</td><td className="n">{num(k.sources)}</td><td className="n">{num(k.files)}</td><td className="n">{num(k.titles)}</td><td className="n" title={`${k.bytes.toLocaleString("en-IN")} bytes`}>{fmtBytes(k.bytes)}</td></tr>
+              <tr key={k.kind}><td>{k.label}</td><td className="n">{num(k.files)}</td><td className="n">{num(k.titles)}</td><td className="n" title={`${k.bytes.toLocaleString("en-IN")} bytes`}>{fmtBytes(k.bytes)}</td></tr>
             ))}
           </tbody>
           <tfoot><tr><td>Total</td><td className="n">{num(d.sources.length)}</td><td className="n">{num(kinds.reduce((a, k) => a + k.files, 0))}</td><td className="n">{num(kinds.reduce((a, k) => a + k.titles, 0))}</td><td className="n">{fmtBytes(kinds.reduce((a, k) => a + k.bytes, 0))}</td></tr></tfoot>
@@ -931,7 +931,7 @@ function WhySlow({ d }: { d: ShareInventory }) {
   return (
     <details className="rp-why">
       <summary>Why these numbers grow slowly, and what is happening</summary>
-      <p>The share holds <b>{num(f.total)}</b> files, but most of them are not strategy text: {num(g(["image"]))} images, {num(g(["web"]))} saved web pages, {num(g(["video", "audio"]))} video and audio files and {num(g(["data"]))} data files. Those are judged a folder at a time ({num(f.folder)} files so far) instead of being read one by one; {num(f.opened)} files with rule text have been opened and read.</p>
+      <p>The share holds <b>{num(f.total)}</b> files, but most of them are not strategy text: {num(g(["image"]))} images, {num(g(["web"]))} saved web pages, {num(g(["video", "audio"]))} video and audio files and {num(g(["data"]))} data files. Those are judged a folder at a time instead of being read one by one.</p>
       <p>Each strategy then goes through the same steps before it counts as backtested:</p>
       <ol>
         <li><b>Read the rule</b> in the book or article. Many are scanned pages that first need text recognition (OCR).</li>

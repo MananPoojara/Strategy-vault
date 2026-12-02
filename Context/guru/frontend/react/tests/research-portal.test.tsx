@@ -156,7 +156,7 @@ const inventory = {
     { id: "company:omegaresearch", kind: "company", name: "=Omega Research", aliases: [], files: 2, bytes: 500, titles: 1, types: { code_ts: 2 }, opened: 0, decided: 2, strategies: 0, backtested: 0, held: 0, unreviewed: 0 },
   ],
   claude: {
-    files: { total: 5, opened: 2, title: 1, stated: 0, folder: 1, none: 1 },
+    files: { total: 5 },
     batches: [{ id: "batch-h", label: "Batch H: S&C", date: "2026-11-02", records: 10, files: 3, opened: 2, title: 1, stated: 0, folder_files: 0, folder_rows: 0, paths_not_found: 0, record_files: ["authors/batch-h/H1.tsv"] }],
     ocr: [{ file: "authors/batch-h3/OCR.tsv", methods: 7, date: "2026-11-05" }],
     unmatched: { authors: ["Nobody"], strategies: 1, backtested: 1, held: 0, unreviewed: 0 },
@@ -219,4 +219,23 @@ it("an employee does not see the research share tab or its data", async () => {
   expect([...el.querySelectorAll(".rp-bar nav a")].map(a => a.textContent)).not.toContain("Research share");
   expect(calls.some(c => c.url.includes("/share"))).toBe(false);
   expect(el.querySelector(".rp-share")).toBeNull();
+});
+
+it("shows the share-only resource count with every bucket re-added and no contradicting figures (Q534 scope add)", async () => {
+  const sc = { release: "int-1202f", results_as_of: "2026-12-02T04:56:18+00:00", share_inventory_generated: "2026-12-02T10:31:30+05:30", resources_total: 10, files: 99,
+    by_type: [["Book", 4], ["Article", 3], ["Code file", 1], ["Other convertible document", 1], ["Non-convertible", 1]], convertible_total: 9,
+    by_status: [["Converted, with a live backtest", 2], ["Coded, held (no backtest result)", 1], ["Not convertible: no testable rule", 6]],
+    bridge: [["panel converted", 5], ["minus catalogue rows", -3]], bridge_result: 2,
+    authors: { resources_with_named_author: 7, resources_without: 3, distinct_author_names: 5 }, unnamed_by_source: [["Source A", 2], ["Source B", 1]] };
+  const calls = api({ "GET /api/app/research/me": { employee: null, admin: true, ready: true }, "GET /api/app/research/share": inventory, "GET data/research-share-count.json": sc });
+  const el = await mount("#/research?v=share");
+  const p = el.querySelector("[data-share-count]")!;
+  expect(calls.some(c => c.url.includes("research-share-count.json"))).toBe(true);
+  expect(p.textContent).toContain("10 resources");
+  expect(p.textContent).toContain("5 distinct author names");
+  expect(p.textContent).toContain("not a count of people");
+  expect(p.querySelectorAll(".rp-check.ok").length).toBe(4);
+  expect(p.querySelector(".rp-check.bad")).toBeNull();
+  expect(p.textContent).toContain("Counts as of int-1202f");
+  expect(el.textContent).not.toMatch(/Named authors|Unnamed sources|files opened|14,425|14,896|2,686|1,780/);
 });
