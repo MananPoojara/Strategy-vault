@@ -5,9 +5,10 @@
 use crate::connors::{dmi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "mmpoulos";
-pub const REVIEWED: &[&str] = &["mmp4_div", "mmp3_flag"];
+pub const REVIEWED: &[&str] = &["mmp4_div", "mmp3_flag", "mmp1_pullback", "mmp2_bounce"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
+const NOTE12: &str = "[Declared readings; 4 unstated choices (R4 #343)] Methods 1 and 2 (module 2 and 3 transcripts, read in full; slide numbers cited); the module-1 price / volume / wide-range screens as in mmp4_div (p.screen). (1) 'Going up' = today's average above yesterday's; slow %K(8,3,3) and the engine's 14-day ADX; Method 2's 'day before an inside run' = the first earlier bar that is not an inside bar; Method 1's 8% gap = a gap (low above the previous high) of more than 8% of the setup-day close in the 11 days up to the bar of the 11-day high. (2) The bearish / bullish divergence stand-aside = the Method 4 setup (card mmp4_div): a setup day is skipped from the divergence setup day to the last day of that Method 4 stand-aside (Method 1's text gives no end; the same window is used). (3) Method 1 has no stop and no trailing stop until its initial stop exists (a closing day, else the fourth day after the entry day, counted as the fourth bar after the entry bar); afterwards the stop is the higher (lower) of itself and the LL4 / HH4 or LL2 / HH2 trail and never loosens; Method 2 has its stop from the entry bar. (4) Limit orders fill at the open when it is through the limit, else at the limit; the stop is tested before the 10% target inside a bar; a fill at or beyond the Method 2 stop is no trade. Gap-up tightening, buffers (0.5% from 50, else 25 cents on local prices) and the half exit are as in mmp3_flag. Stocks only (US S&P 500 and NSE Nifty 50 baskets); index shorts hypothetical.";
 const NOTE3: &str = "[Declared readings; 4 unstated choices (R4 #343)] Method 3 (module 4 transcript, Part 1 slides 6-25 and Part 2, read in full; the course-wide price / volume / wide-range screens of module 1 slide 27 are those of Method 4: p.screen). (1) 'Going up' = today's average above yesterday's; 'the lowest low of the last five days greater than the 20-day average as of that lowest-low day' is read literally (the average on the day of the lowest low); the narrator says 'four days' for condition E once, the slide text and Part 2 say six: six is used. ADX is the engine's 14-day ADX. (2) The bearish / bullish divergence stand-aside is the Method 4 setup of the same module family (card mmp4_div): a Method 3 setup day is skipped from a divergence setup day to the last day of that Method 4 stand-aside (first half-target or exit; the next day when its order was not filled). (3) Gap = the low above the previous high by more than the buffer (0.5% of the gap-day high at 50 or more, else 25 cents) with a new 20-day high on that bar; once it occurs the trade trails the LL2 for the rest of the trade; the stop is tested before the target inside a bar and a stop only ever moves in the trade's favour. (4) The initial stop uses the LL4 of the four days ending on the setup day (the slides count back four days from the entry day); a fill at or beyond the stop is no trade. The 50 / 25-cent buffer rule is applied to local prices unchanged (as in mmp4_div). Index shorts are hypothetical; stocks only (US S&P 500 and NSE Nifty 50 baskets).";
 const NOTE: &str = "[Unstated details, 4 (R4 #343)] (1) The 8% gap stand-aside (slide 9: a gap that leaves a gap above 8% of the setup-day close; the downtrend mirror, slide 6) prints no window; read as any gap in the 40 bars that make the 40-day extreme. (2) Day-10 step (slide 19, 'not hit within ten days after entry'): applied at the close of the 10th day after the entry day, effective the next bar. (3) That step is a single change of the stop to the HH4 (LL4) plus (minus) the buffer; the slide does not say whether it is re-trailed daily afterwards, so it is not (a later half-target trail HH2 / LL2 still applies and only tightens: M1 slide 19, M2 slide 18, 'we never lower stops'). (4) Inside one daily bar the stop is tested before the profit target (stop first; a fill at or beyond the stop on the entry bar is no trade). Labelled, not counted: a gap is a low above the previous high (a high below the previous low); the search criteria of slides 31-36, which spell the Point 1/2/3 picture as N-days-ago tests and include the 50-day average above its value 5 days ago, are the rule. Book-literal: limit entry at the setup-day 20-day SMA for one day only; initial stop at the HH4 (LL4) of the setup day (Point 3) plus (minus) 0.5% of that level (price >= 50) or 25 cents; half covered at the 50-day SMA of the prior close (moves daily); the rest trails the HH2 / LL2 plus / minus the buffer. ADX(14,14) is Wilder's; slow stochastic 8-3-3 is the usual built-in (fast %K over 8 bars, slow %K = 3-bar SMA) (R4 #339). US stocks use the printed price 10-200 and 50-day volume >= 500,000 screens and the wide-range screen max high(65) - min low(65) > 10 dollars or that / close > .30 (M1 line 1570, M2 slides 26 and 34, M3 slide 29: printed .30). India (Nifty 50) is a declared adaptation (R4 #340): the course says to change the price range and the volume level for local markets and gives no values, so the dollar price band and the absolute 10 are dropped, the 500,000-share volume and the .30 ratio are kept as printed, and the 50-dollar buffer switch, the 25-cent buffer and the 10 / 200 band act on the basket's rupee prices; read India results as indicative only. UNVERIFIED: the course prints chart examples, not results.";
 
@@ -24,16 +25,30 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Downtrend setup day (Part 2, slides 3-4): the mirror: SMA50 and SMA20 falling; HH5 below the SMA20 of that day; all lows of the last 4 days above the LL4 before them; some high of the last 6 days above the HH4 before it; ADX > 20; lowest low of 22 days = lowest low of 30 days; stand aside while a bullish divergence is open",
             "E|Next day, buy on a stop at the HH4 of the setup day plus 0.5% (price >= 50) or 25 cents (under 50); on consecutive setup days with no fill the most favourable level is kept (slides 9-11); shorts sell on a stop at the LL4 minus the buffer",
             "X|Initial stop at the LL4 minus 0.5% / 25 cents (slides 12-15); sell half on a limit at the entry price x 1.10 (slide 16); the stop trails daily at the LL4 minus the buffer and is never lowered; after a gap up to a new 20-day high larger than the buffer it trails at the LL2 minus the buffer (slides 17-18); shorts mirrored (HH4 / HH2 plus the buffer, target x 0.90)"],
-        notes: NOTE3, claim: None }]
+        notes: NOTE3, claim: None },
+    StrategyDef { id: "mmp1_pullback", name: "Poulos Method 1: buy a pullback between the 20- and 50-day averages in an uptrend on a limit (short the mirror), stop after a closing day or four days, half at +10%, LL4 trail", group: "Market Mastery Protege Program (Poulos)", session: 0, dir: "Long/Short", status: Status::Live,
+        needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "F|Uptrend setup day (Method 1 Part 1, slides 6-7): SMA50 rising and SMA20 above SMA50; close above the SMA50 and below the SMA20; highest high of 11 days = highest high of 30 days; slow %K(8,3,3) <= 40; ADX > 20; stand aside on a bearish divergence or on a gap up of more than 8% of the close on the way to the 11-day high",
+            "F|Downtrend (Part 2 slides 3-4): SMA50 falling, SMA20 below SMA50, close below SMA50 and above SMA20, lowest low of 11 days = of 30 days, %K >= 60, ADX > 20; stand aside on a bullish divergence or an 8% gap down",
+            "E|Next day only: buy on a limit at the SMA20 minus (SMA20 minus SMA50) / 3 (short: SMA20 plus (SMA50 minus SMA20) / 3) (slide 9)",
+            "X|No stop until the first close beyond the 50-day average (a closing day): then sell on a stop at that day's low minus 0.5% (25 cents under $50); if none, after the fourth day after the entry day at the LL4 minus the buffer (slides 11-16); sell half on a limit at the entry price x 1.10; trail the LL4 minus the buffer, the LL2 after a gap up to a new 20-day high larger than the buffer (slides 20-22); shorts mirrored"],
+        notes: NOTE12, claim: None },
+    StrategyDef { id: "mmp2_bounce", name: "Poulos Method 2: buy the close-above-7-day-average bounce off support on a limit at the setup close (short the mirror), LL4 stop at once, half at +10%, LL4 trail", group: "Market Mastery Protege Program (Poulos)", session: 0, dir: "Long/Short", status: Status::Live,
+        needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "F|Uptrend setup day (Method 2 Part 1, slides 6-7): SMA50 rising; the lowest low of 5 days below the SMA20 of that day; yesterday's close below and today's close above the 7-day average; today's close above yesterday's high (above the high of the day before an inside run if yesterday was an inside day); slow %K(8,3,3) <= 40 or close < HH20 - 0.6 x (HH20 - LL10); ADX > 20; stand aside on a bearish divergence until its target is hit or the stop 10 days after entry",
+            "F|Downtrend (Part 2 slides 3-4): the mirror: SMA50 falling, the highest high of 5 days above the SMA20, close from above to below the 7-day average and below yesterday's low, %K >= 60 or close > LL20 + 0.6 x (HH10 - LL20)",
+            "E|Next day only: buy on a limit at the setup-day close (short: sell short on a limit at the setup-day close) (slide 9)",
+            "X|Initial stop at the LL4 minus 0.5% (25 cents under $50) from entry (slide 11); sell half on a limit at the entry price x 1.10; trail the LL4 minus the buffer, the LL2 after a gap up to a new 20-day high larger than the buffer (slides 15-17); shorts mirrored"],
+        notes: NOTE12, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    reviewed(id).then(|| if id == "mmp3_flag" { ("mmp3_flag", "Poulos Method 3 flag breakout", "HH4 stop entry, LL4 trail") } else { ("mmp4_div", "Poulos Method 4 divergence", "20-day limit, 50-day target") })
+    reviewed(id).then(|| if id == "mmp3_flag" { ("mmp3_flag", "Poulos Method 3 flag breakout", "HH4 stop entry, LL4 trail") } else if id == "mmp1_pullback" { ("mmp1_pullback", "Poulos Method 1 pullback", "limit between the 20- and 50-day averages") } else if id == "mmp2_bounce" { ("mmp2_bounce", "Poulos Method 2 bounce", "limit at the setup close, LL4 stop") } else { ("mmp4_div", "Poulos Method 4 divergence", "20-day limit, 50-day target") })
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    reviewed(id).then(|| if id == "mmp3_flag" { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.)] } else { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.), p("days", "Days to the stop tightening (10)", 10., 2., 30., 1.)] })
+    reviewed(id).then(|| if id == "mmp3_flag" || id == "mmp1_pullback" || id == "mmp2_bounce" { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.)] } else { vec![p("screen", "1 = price / volume / wide-range screens of the course (0 = off)", 1., 0., 1., 1.), p("days", "Days to the stop tightening (10)", 10., 2., 30., 1.)] })
 }
 
 fn hi(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().cloned().fold(f64::NEG_INFINITY, f64::max) }
@@ -215,6 +230,97 @@ fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usiz
     out
 }
 
+
+/// Method 1 (module 2) and Method 2 (module 3) setup on day t: direction (1 / -1) or 0.
+fn m12_setup(x: &Ctx, n: &Ind, t: usize, method: u8) -> f64 {
+    let (h, l, c, k) = (&x.h, &x.l, &x.c, &n.k);
+    if t < 66 || !k[t].is_finite() || !n.adx[t].is_finite() || !n.s50[t].is_finite() || !n.s50[t - 1].is_finite() || !n.s20[t].is_finite() || !n.s7[t].is_finite() || !n.s7[t - 1].is_finite() { return 0.0; }
+    if !screens(x, n, t) || n.adx[t] <= 20.0 { return 0.0; }
+    let (s20, s50) = (&n.s20, &n.s50);
+    if method == 1 {
+        // gap beyond 8% of the close in the run to the 11-day extreme (before or on the bar of that extreme)
+        let (mut ah, mut ai) = (f64::NEG_INFINITY, t);
+        let (mut bl, mut bi) = (f64::INFINITY, t);
+        for i in t - 10..=t { if h[i] > ah { ah = h[i]; ai = i; } if l[i] < bl { bl = l[i]; bi = i; } }
+        let gap_up = (t - 10..=ai).any(|i| l[i] > h[i - 1] && l[i] - h[i - 1] > 0.08 * c[t]);
+        let gap_dn = (t - 10..=bi).any(|i| h[i] < l[i - 1] && l[i - 1] - h[i] > 0.08 * c[t]);
+        if s50[t] > s50[t - 1] && s20[t] > s50[t] && c[t] > s50[t] && c[t] < s20[t] && hi(h, t, 11) == hi(h, t, 30) && k[t] <= 40.0 && !gap_up { return 1.0; }
+        if s50[t] < s50[t - 1] && s20[t] < s50[t] && c[t] < s50[t] && c[t] > s20[t] && lo(l, t, 11) == lo(l, t, 30) && k[t] >= 60.0 && !gap_dn { return -1.0; }
+        return 0.0;
+    }
+    // Method 2: the day before an inside run
+    let mut b = t - 1;
+    while b > 1 && h[b] < h[b - 1] && l[b] > l[b - 1] { b -= 1; }
+    let up_alt = c[t] < hi(h, t, 20) - 0.6 * (hi(h, t, 20) - lo(l, t, 10));
+    let dn_alt = c[t] > lo(l, t, 20) + 0.6 * (hi(h, t, 10) - lo(l, t, 20));
+    let (mut ll, mut la) = (f64::INFINITY, t);
+    let (mut hh, mut ha) = (f64::NEG_INFINITY, t);
+    for d in t - 4..=t { if l[d] < ll { ll = l[d]; la = d; } if h[d] > hh { hh = h[d]; ha = d; } }
+    if s50[t] > s50[t - 1] && ll < s20[la] && c[t - 1] < n.s7[t - 1] && c[t] > n.s7[t] && c[t] > h[b] && (k[t] <= 40.0 || up_alt) { return 1.0; }
+    if s50[t] < s50[t - 1] && hh > s20[ha] && c[t - 1] > n.s7[t - 1] && c[t] < n.s7[t] && c[t] < l[b] && (k[t] >= 60.0 || dn_alt) { return -1.0; }
+    0.0
+}
+
+/// Methods 1 and 2 walk: limit entry on the day after the setup day, the course's stops and the two-step exit.
+fn m12_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)], method: u8) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (s20, s50) = (&n.s20, &n.s50);
+    let mut out: Vec<Trade> = Vec::new();
+    let mut t = from.max(66);
+    while t < to {
+        let d = m12_setup(x, n, t, method);
+        if d == 0.0 || blocks.iter().any(|&(bd, s, e)| bd == -d && s <= t && t <= e) { t += 1; continue; }
+        let j = t + 1;
+        let lim = if method == 2 { c[t] } else if d > 0.0 { s20[t] - (s20[t] - s50[t]) / 3.0 } else { s20[t] + (s50[t] - s20[t]) / 3.0 };
+        let fill = if d > 0.0 { (l[j] <= lim).then(|| o[j].min(lim)) } else { (h[j] >= lim).then(|| o[j].max(lim)) };
+        let Some(e) = fill else { t += 1; continue };
+        // Method 2: the stop is known at entry (LL4 of the days ending on the setup day); Method 1: placed after a closing day / four days
+        let mut stop: Option<f64> = if method == 2 { Some(if d > 0.0 { lo(l, t, 4) - buf(lo(l, t, 4)) } else { hi(h, t, 4) + buf(hi(h, t, 4)) }) } else { None };
+        if let Some(sv) = stop { if d * (e - sv) <= 0.0 { t = j; continue; } }
+        let target = e * (1.0 + 0.10 * d);
+        let mut exits: Vec<(usize, f64, f64)> = Vec::new();
+        let (mut half, mut tight, mut last, mut closed, mut why) = (false, false, j, false, "open");
+        for b in j..=to {
+            last = b;
+            if let Some(sv) = stop {
+                if if d > 0.0 { l[b] <= sv } else { h[b] >= sv } {
+                    let px = if d > 0.0 { o[b].min(sv) } else { o[b].max(sv) };
+                    exits.push((b, px, if half { 0.5 } else { 1.0 }));
+                    why = if half { "Trailing stop (half left)" } else if tight { "LL2/HH2 trailing stop" } else { "Stop" };
+                    closed = true;
+                    break;
+                }
+            }
+            if !half {
+                let reach = if d > 0.0 { h[b] >= target } else { l[b] <= target };
+                if reach { let px = if d > 0.0 { o[b].max(target) } else { o[b].min(target) }; exits.push((b, px, 0.5)); half = true; }
+            }
+            if !tight && b > 20 {
+                let thr = |lv: f64| if lv >= 50.0 { lv * 0.005 } else { 0.25 };
+                tight = if d > 0.0 { l[b] - h[b - 1] > thr(h[b]) && h[b] > hi(h, b - 1, 20) } else { h[b] - l[b - 1] < -thr(l[b]) && l[b] < lo(l, b - 1, 20) };
+            }
+            let k4 = if tight { 2 } else { 4 };
+            let trail = if d > 0.0 { lo(l, b, k4) - buf(lo(l, b, k4)) } else { hi(h, b, k4) + buf(hi(h, b, k4)) };
+            if method == 2 {
+                stop = stop.map(|sv| if d > 0.0 { sv.max(trail) } else { sv.min(trail) });
+            } else {
+                // Method 1: no stop until a close beyond the 50-day average (the closing day's extreme) or the fourth day after the entry day (the LL4 / HH4)
+                let closing = if d > 0.0 { c[b] < s50[b] } else { c[b] > s50[b] };
+                let init = if closing { Some(if d > 0.0 { l[b] - buf(l[b]) } else { h[b] + buf(h[b]) }) } else if b == j + 4 { Some(trail) } else { None };
+                stop = match (stop, init) {
+                    (None, Some(i0)) => Some(i0),
+                    (Some(sv), _) => Some(if d > 0.0 { sv.max(trail) } else { sv.min(trail) }),
+                    (None, None) => None,
+                };
+            }
+        }
+        out.push(scale_trade(d, j, e, t, last, closed, why, exits, c[last], to, c[to], "limit"));
+        if !closed { break; }
+        t = last;
+    }
+    out
+}
+
 #[allow(clippy::too_many_arguments)]
 fn scale_trade(d: f64, j: usize, e: f64, sig: usize, last: usize, closed: bool, why: &str, exits: Vec<(usize, f64, f64)>, cl: f64, to: usize, cto: f64, kind: &'static str) -> Trade {
     let mut tr = Trade { dir: d, legs: vec![Leg { i: j, px: e, w: 1.0 }], exit_i: last, exit_px: cl, reason: why.into(), entry_kind: kind, signal_i: sig, open: !closed, exits: vec![] };
@@ -242,6 +348,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (screen, days) = (g("screen", 1.) > 0.5, g("days", 10.).round() as usize);
     let n = ind(x, screen);
+    if id == "mmp1_pullback" || id == "mmp2_bounce" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m12_walk(x, &n, from, to, &blocks, if id == "mmp1_pullback" { 1 } else { 2 }).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
     if id == "mmp3_flag" { let blocks = m4_walk(x, &n, 0, to, days).1; return Some(m3_walk(x, &n, from, to, &blocks).into_iter().filter(|t| t.legs[0].i >= from).collect()); }
     Some(m4_walk(x, &n, from, to, days).0)
 }
@@ -255,7 +362,7 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let k = slow_k(&x, 8);
         assert!(k[20..].iter().all(|v| (0.0..=100.0).contains(v)));
-        for id in ["mmp4_div", "mmp3_flag"] {
+        for id in ["mmp4_div", "mmp3_flag", "mmp1_pullback", "mmp2_bounce"] {
             let t = run(id, &x, 0, r.len() - 1, &[("screen".to_string(), 0.)].into_iter().collect()).unwrap();
             for z in &t { assert!(z.exit_i >= z.legs[0].i); }
             for w in t.windows(2) { assert!(w[1].legs[0].i > w[0].exit_i); }
