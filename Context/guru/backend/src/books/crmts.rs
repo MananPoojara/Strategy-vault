@@ -25,7 +25,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("stop", "Initial stop below the fill, % (printed 7)", 7., 3., 15., 1.), p("surge", "Volume surge multiple of the 6-month average (printed 2)", 2., 1., 5., 0.5)])
+    Some(vec![p("stop", "Initial stop below the fill, % (printed 7)", 7., 3., 15., 1.), p("surge", "Volume surge multiple of the 6-month average (printed 2)", 2., 1., 5., 0.5), p("volexit", "Volatility exit on (1) or off (0): the manual does not say how far below the volatile bar the stop goes (reading: 1% below its low)", 1., 0., 1., 1.)])
 }
 
 fn mean(v: &[f64], a: usize, b: usize) -> f64 { v[a..b].iter().sum::<f64>() / (b - a) as f64 }
@@ -33,7 +33,7 @@ fn mean(v: &[f64], a: usize, b: usize) -> f64 { v[a..b].iter().sum::<f64>() / (b
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-    let (stop_pct, surge) = (g("stop", 7.) / 100., g("surge", 2.));
+    let (stop_pct, surge, volexit) = (g("stop", 7.) / 100., g("surge", 2.), g("volexit", 1.) >= 0.5);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(f64::NAN)).collect();
     let rng: Vec<f64> = (0..c.len()).map(|i| h[i] - l[i]).collect();
@@ -71,7 +71,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if b >= to { break; }
                 // close of bar b: volatility and profit exits, then ceilings and floors
-                if b > j && rng[b] >= 3.0 * mean(&rng, b - 63, b) { stop = stop.max(l[b] * 0.99); }
+                if volexit && b > j && rng[b] >= 3.0 * mean(&rng, b - 63, b) { stop = stop.max(l[b] * 0.99); }
                 if maxh >= 1.25 * cost { stop = stop.max(cost + 0.5 * (maxh - cost)); }
                 if b >= j + 3 {
                     let cc = b - 3;
