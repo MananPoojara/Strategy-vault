@@ -8,9 +8,13 @@ it("uses plain counter labels without changing supplied counts; no share-file no
  const html=renderToStaticMarkup(<HomePage snapshot={snapshot}/>);
  expect(html).not.toContain("still calculating");
  expect(renderToStaticMarkup(<HomePage snapshot={{...snapshot,home:{...home,symbol:"NIFTY 50",resultsPending:true}}}/>)).toContain("Backtest details for NIFTY 50 are still calculating");
- expect(html).not.toContain("estimate");expect(html).not.toContain("Total Strategies");expect(html).toContain("<dt>Strategies</dt>");expect(html).toContain("<dt>Variants</dt>");
- expect(html).toContain("Distinct trading methods from the books.");expect(html).toContain("Every coded setting/version of those strategies.");expect(html).toContain("at least one simulated result on the live site (published result)");expect(html).toContain("58 backtested");expect(html).toContain("90 with a result");expect(html).toContain("Counts as of int-1202f 2 Dec 2026, 10:26 IST");
- expect(html).not.toContain('data-count="77"');expect(html).toContain('data-count="109"');expect(html).toContain('data-count="150"');expect(html).toContain('data-count="929"');expect(html).toContain('data-count="925"');expect(html).toContain('data-count="734"');expect(html).toContain('data-count="253"');expect(html).toContain('data-count="221"');
+ // User 2 Dec 2026: exactly four tiles, share first (share counts load from data/research-share-count.json after mount).
+ expect(html).not.toContain("estimate");expect(html).not.toContain("Total Strategies");
+ expect((html.match(/data-tile=/g)||[]).length).toBe(4);
+ expect(html).toContain("<dt>Resources on the research share</dt>");expect(html).toContain("<dt>Authors on the research share</dt>");expect(html).toContain("<dt>Strategies coded</dt>");expect(html).toContain("<dt>Strategies backtested</dt>");
+ expect(html).toContain("150 variants");expect(html).toContain("90 variants with a result");expect(html).toContain("Counts as of int-1202f 2 Dec 2026, 10:26 IST");
+ expect(html).not.toContain('data-count="77"');expect(html).toContain('data-count="109"');expect(html).toContain('data-count="58"');
+ expect(html).not.toContain("Book entries");expect(html).not.toContain("Author profiles");expect(html).not.toContain('data-count="929"');
  expect(html).not.toContain("Download book inventory");expect(html).not.toContain(">Larry Connors</a>");expect(html).toContain("Browse all strategies");
  expect(html).not.toContain("Implemented methods");expect(html).not.toContain("Backtest families on");
  // Q534: authors / books are exact catalogue counts (no estimate tiles).
