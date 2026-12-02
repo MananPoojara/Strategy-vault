@@ -10,7 +10,7 @@ pub const NIFTY_BAD_FROM: &str = "2026-08-11";
 /// The day's 1-minute bars for bar i, or None (no minutes loaded, day excluded by the cleaner, or a rejected NIFTY 50 day).
 pub fn day(x: &Ctx, i: usize) -> Option<Vec<Bar1>> {
     let r = x.r.get(i)?;
-    if r.ticker == "NIFTY 50" && r.date.as_str() >= NIFTY_BAD_FROM { return None; }
+    if r.ticker == "NIFTY 50" && r.date.as_str() >= NIFTY_BAD_FROM && !crate::fut1::active() { return None; } // Q536: the rejection is of the cash-index minutes, not of the futures
     x.minutes?.day(&r.date)
 }
 
