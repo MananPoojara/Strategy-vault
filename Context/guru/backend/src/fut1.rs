@@ -30,7 +30,11 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q536 (K2, 2 Dec 2026): the 9 INDIA231 minute-resolved pairs, on the futures minutes (pairs: Q536_PAIRS only; the other NIFTY pairs of these ids keep their cash-minute result)
     "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1",
     // Q536 sweep batch C1 (K2, 2 Dec 2026): M3_SPX daily rules, registered references on the back-adjusted FUT1 bars at 0 mismatches (K2q536/ref_C.out)
-    "msws_hanging_man_hammer_mfi", "qsfund_trendline", "scjleq_vol", "sdtcp_nr7id", "slct_ct_formula", "tbabc_powertool", "tdperl_clop_short", "tttt1_tradetimer"];
+    "msws_hanging_man_hammer_mfi", "qsfund_trendline", "scjleq_vol", "sdtcp_nr7id", "slct_ct_formula", "tbabc_powertool", "tdperl_clop_short", "tttt1_tradetimer",
+    // Q536 sweep batch B (minute-resolved SPX179 cards): futures minutes shifted by the roll offset, see Q536_MIN
+    "bfmmx_nql4"];
+/// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
+pub const Q536_MIN: &[&str] = &["bfmmx_nql4"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
@@ -90,7 +94,7 @@ pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50
 pub fn basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<std::collections::BTreeMap<String, &'static str>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let mut m = C.lock().unwrap_or_else(|e| e.into_inner());
-    m.entry(id.to_string()).or_insert_with(|| Box::leak(if Q536_IDS.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
+    m.entry(id.to_string()).or_insert_with(|| Box::leak(if Q536_IDS.contains(&id) || Q536_MIN.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
 pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo"];
