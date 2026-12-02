@@ -14,6 +14,9 @@ interface Snapshot {
   schema_version: number; as_of: string; catalogue_variant_ids: string[];
   measured_backtests: Measured[];
   catalogue_rule_signatures: Record<string, string>;
+  authors?: {id: string; books?: {id: string; strategies_found?: number; backtested_strategies?: number}[]}[];
+  /** Optional alternative groupings written by the generator, e.g. {previous: {strategies, backtested}}; never computed here. */
+  alt_groupings?: Record<string, {strategies: number; backtested: number}>;
   strategy_methods?: {method_id: string; book_id: string; author_id: string}[];
   release?: {head?: string; engines?: Record<string, {argv?: string[]}>} & Record<string, unknown>;
   source_reviews?: {source_id: string; author_id: string; progress_status: string; reason?: string}[];
@@ -47,6 +50,8 @@ export function definitionSignature(def: Definition) {
 }
 /** Availability is an audited measured snapshot, never inferred from registration. */
 /** 'Counts as of' label from the release metadata in the snapshot (never typed by hand): release id (the engine build name guru-int-XXXX, else the short head) and the capture time in IST. */
+/** Which grouping the Strategies total uses (user's headline choice pending, 2 Dec 2026): 'current' = the method grouping of the release; any other name is read from the snapshot's alt_groupings, falling back to 'current' with a note. */
+export const STRATEGY_GROUPING: string = 'current';
 export function countsAsOf(snapshot: Partial<Snapshot> | null | undefined) {
   const rel = snapshot?.release;
   const argv = Object.values(rel?.engines || {}).map(e => e?.argv?.[0] || '').find(a => /guru-int-[\w-]+/.test(a));
@@ -136,8 +141,13 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
   const bookAuthor = new Map((current ? snapshot?.strategy_methods || [] : []).map(m => [m.book_id, m.author_id]));
   const booksWithVariants = new Set(definitions.map(d => d.book));
   const authorsOfBooks = new Set([...booksWithVariants].map(b => bookAuthor.get(b)).filter(Boolean));
-  const totals = {strategies: found.size, strategiesBacktested: available.size, variants: defs.size, variantsWithResult,
-    books: booksWithVariants.size, authors: authorsOfBooks.size, asOf: countsAsOf(snapshot)};
+  const alt = STRATEGY_GROUPING !== 'current' && current ? snapshot?.alt_groupings?.[STRATEGY_GROUPING] : undefined;
+  const profiles = current ? snapshot?.authors || [] : [];
+  const bookRows = profiles.flatMap(a => (a.books || []).map(b => ({...b, a: a.id})));
+  const catalogue = {bookEntries: bookRows.length, booksCoded: bookRows.filter(b => (b.strategies_found || 0) > 0).length, booksBacktested: bookRows.filter(b => (b.backtested_strategies || 0) > 0).length,
+    profiles: profiles.length, profilesBacktested: new Set(bookRows.filter(b => (b.backtested_strategies || 0) > 0).map(b => b.a)).size};
+  const totals = {strategies: alt?.strategies ?? found.size, strategiesBacktested: alt?.backtested ?? available.size, grouping: alt ? STRATEGY_GROUPING : 'current', variants: defs.size, variantsWithResult,
+    books: booksWithVariants.size, authors: authorsOfBooks.size, catalogue, asOf: countsAsOf(snapshot)};
   return {current, totals, asOf: current ? snapshot?.as_of : undefined, strategiesFound: found.size,
     backtestedStrategies: available.size, measured, counts, book, source};
 }

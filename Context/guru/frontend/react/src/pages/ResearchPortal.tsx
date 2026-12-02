@@ -614,7 +614,7 @@ function ShareBody({ d }: { d: ShareInventory }) {
    no videos and no duplicate copies. Data: data/research-backtest-pie.json, generated from lane C1's ledger by
    authors/cover-1123/pie_data.py. Inner ring = possible / not possible / still to decide; outer ring = the reason (hover for why). */
 interface BtSlice { group: "possible" | "not" | "pending"; key: string; label: string; why: string; count: number; kinds: Record<string, number>; examples: string[]; items_file?: string; title_only?: number }
-interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string; ledger_entries?: number; distinct_share_paths?: number; distinct_share_files?: number; distinct_path_kinds?: Record<string, number>; release_id?: string; counts_as_of?: string; decided_total?: number; decided_opened?: number; decided_title_path_only?: number; decided_author_reuse?: number; not_decided?: number; converted_split?: Record<string, number> }
+interface BtData { generated_at: string; total: number; ledger_rows: number; skipped: Record<string, number>; slices: BtSlice[]; method: string; ledger_entries?: number; distinct_share_paths?: number; distinct_share_files?: number; distinct_path_kinds?: Record<string, number>; release_id?: string; counts_as_of?: string; decided_total?: number; decided_basis?: Record<'coded' | 'opened' | 'unreadable' | 'title' | 'author' | 'unstated', number>; not_decided?: number; converted_split?: Record<string, number> }
 const BT_GROUPS = { possible: "Rules and backtest possible", not: "Backtest not possible", pending: "Still to decide" } as const;
 /* Done-so-far view (user 24 Nov 2026: "show what we have done till now, no projections, good layout"). Four factual stages, each a
    group of the ledger's reason slices; nothing here is an estimate. Data and slice lists are unchanged (pie_data.py). */
@@ -643,19 +643,25 @@ function BacktestPie({ strategies, backtested, variants, variantsWithResult }: {
   if (rest.length) { const o = stages[stages.length - 1]; o.slices.push(...rest); o.count += rest.reduce((a, s) => a + s.count, 0); }
   const done = total - stages[stages.length - 1].count - (stages.find(s => s.id === "coded")?.slices.find(x => x.key === "conv_unmapped")?.count ?? 0);
   const decided = d.decided_total ?? done;
-  const exact = d.decided_opened != null && d.decided_title_path_only != null && d.decided_author_reuse != null;
+  const bb = d.decided_basis, exact = !!bb;
+  const BASIS: [keyof NonNullable<typeof bb>, string, string][] = [
+    ["coded", "coded in the vault", "converted to a strategy, or coded but held"],
+    ["opened", "opened", "the note records the file was opened, read or text-scanned"],
+    ["unreadable", "not readable as text", "compiled code, installer, image-only or media file"],
+    ["title", "title/path only", "decided from the title, path, folder or author without opening the file"],
+    ["author", "author-decision reuse", "the verdict on another title by the same author was reused"],
+    ["unstated", "basis not stated", "the entry's note does not say how it was decided"],
+  ];
   const skipped = Object.entries(d.skipped).map(([k, n]) => `${num(n)} ${k}`).join(", ");
   return (
     <div className="rp-panel rp-st">
       <p className="rp-st-lead"><b>{num(decided)}</b> of <b>{num(total)}</b> ledger entries are decided ({pct(decided, total)}); <b>{num(total - decided)}</b> are not decided.</p>
-      {exact && <div className="rp-buckets" data-buckets>
-        <p><b>Decided {num(decided)}</b> = opened <b>{num(d.decided_opened!)}</b> + title/path only <b>{num(d.decided_title_path_only!)}</b> + author-decision reuse <b>{num(d.decided_author_reuse!)}</b> <Check ok={d.decided_opened! + d.decided_title_path_only! + d.decided_author_reuse! === decided}>{num(d.decided_opened!)} + {num(d.decided_title_path_only!)} + {num(d.decided_author_reuse!)} = {num(decided)}</Check></p>
-        <p><b>Not decided {num(total - decided)}</b>: rules found and being coded, partly read, still to read, or marked converted with no live strategy. <Check ok={decided + (total - decided) === total}>{num(decided)} + {num(total - decided)} = {num(total)} entries</Check></p>
+      {bb && <div className="rp-buckets" data-buckets>
+        <p><b>Decided {num(decided)}</b> = {BASIS.map(([k, l], i) => <span key={k}>{i ? " + " : ""}{l} <b>{num(bb[k])}</b></span>)} <Check ok={BASIS.reduce((a, [k]) => a + bb[k], 0) === decided}>{BASIS.map(([k]) => num(bb[k])).join(" + ")} = {num(decided)}</Check></p>
+        <p><b>Not decided {num(total - decided)}</b>: rules found and being coded, partly read, still to read, unreadable, or marked converted with no live strategy named. <Check ok={decided + (total - decided) === total}>{num(decided)} + {num(total - decided)} = {num(total)} entries</Check></p>
         <ul className="rp-small rp-muted">
-          <li><b>Decided</b>: the entry has a final decision (converted with a backtest, coded but held, or one of the “decided” reasons below).</li>
-          <li><b>Title/path only</b>: the entry’s own note says it was decided from the title, path, folder or author without opening the file.</li>
-          <li><b>Author-decision reuse</b>: the entry’s own note says the author was already triaged and that decision was reused.</li>
-          <li><b>Opened</b>: every other decided entry (its note makes no title, path or reuse statement, so it is counted as opened). Each decided entry is in exactly one of the three.</li>
+          {BASIS.map(([k, l, def]) => <li key={k}><b>{l[0].toUpperCase() + l.slice(1)}</b>: {def}.</li>)}
+          <li>Each decided entry is in exactly one class, first match wins in the order listed, applied to the entry’s own reviewer note.</li>
         </ul>
       </div>}
       <p className="rp-small">{d.distinct_share_paths != null && <>The entries name <b>{num(d.distinct_share_paths)}</b> distinct share paths{d.distinct_path_kinds ? <> ({num(d.distinct_path_kinds.file ?? 0)} files, {num(d.distinct_path_kinds.folder ?? 0)} folders, {num(Object.entries(d.distinct_path_kinds).filter(([k]) => k !== "file" && k !== "folder").reduce((a, [, n]) => a + n, 0))} archive members, annotated or not located)</> : null}; the rest are site catalogue entries.</>}</p>

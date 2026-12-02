@@ -35,8 +35,6 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           const tiles: [string, string, string, string, string][] = [
             ["Strategies", n(t?.strategies), `${n(t?.strategiesBacktested)} backtested`, "Distinct trading methods from the books.", "strategies"],
             ["Variants", n(t?.variants), `${n(t?.variantsWithResult)} with a result`, "Every coded setting/version of those strategies. “With a result” = at least one context with backtest results.", "variants"],
-            ["Books with a registered variant", n(t?.books), "", "Books that have at least one registered variant (exact count from the catalogue).", "books"],
-            ["Authors of those books", n(t?.authors), "", "Distinct authors of the books counted in the tile to the left.", "authors"],
           ];
           return tiles.map(([label, value, sub, def, key]) => (
             <div key={key} data-tile={key}>
@@ -45,6 +43,22 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
               {sub ? <dd className="count-sub">{sub}</dd> : null}
               <dd className="count-def">{def}</dd>
             </div>
+          ));
+        })()}
+      </dl>
+      <dl className="lstrip library-summary library-summary-catalogue" data-catalogue>
+        {(() => {
+          const c = model.counts?.catalogue, ok = !!(c && model.progressCurrent);
+          const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const tiles: [string, string, string, string][] = [
+            ["Book entries", n(c?.bookEntries), "Every book entry on the site catalogue.", "bookEntries"],
+            ["Books with coded strategies", n(c?.booksCoded), "Book entries with at least one registered variant.", "booksCoded"],
+            ["Books with a backtested strategy", n(c?.booksBacktested), "Book entries with at least one backtested strategy.", "booksBacktested"],
+            ["Author profiles", n(c?.profiles), "Profiles on the site: people plus firms and collections, not a count of people.", "profiles"],
+            ["Profiles with a backtested book", n(c?.profilesBacktested), "Author profiles with at least one book counted in the tile “Books with a backtested strategy”.", "profilesBacktested"],
+          ];
+          return tiles.map(([label, value, def, key]) => (
+            <div key={key} data-tile={key}><dt>{label}</dt><dd data-count={value}>{value}</dd><dd className="count-def">{def}</dd></div>
           ));
         })()}
       </dl>
