@@ -5,9 +5,7 @@ import { BookCard } from "../components/BookCard";
 import { Pagination } from "../components/Pagination";
 import { DataCoverageNotice } from "../components/DataCoverageNotice";
 import { LivingBook } from "../components/LivingBook";
-import { shareReview as share } from "../services/source-review-data";
 import { CLEAR_ALL } from "../services/author-filters";
-const shareAsOf = new Date(share.asOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
   const model = snapshot.home;
   if (!model) return null;
@@ -31,19 +29,40 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
         </div>
       </section>
       <dl className="lstrip library-summary library-summary-strategies">
-        {[
-          ["Trading authors (estimate)", share.authors],
-          ["Trading books (estimate)", share.books],
-          ["Total Strategies", model.strategiesFound],
-          ["Backtested Strategies", model.progressCurrent ? model.backtestedStrategies : "Checking"],
-        ].filter(([, value]) => value !== undefined).map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd data-count={value}>{value}</dd>
-            {label === "Trading authors (estimate)" || label === "Trading books (estimate)" ? <dd className="count-asof">as of {shareAsOf}</dd> : null}
-          </div>
-        ))}
+        {(() => {
+          const t = model.counts, ok = !!(t && model.progressCurrent);
+          const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const tiles: [string, string, string, string, string][] = [
+            ["Strategies", n(t?.strategies), `${n(t?.strategiesBacktested)} backtested`, "Distinct trading methods from the books. Backtested = at least one simulated result on the live site (published result).", "strategies"],
+            ["Variants", n(t?.variants), `${n(t?.variantsWithResult)} with a result`, "Every coded setting/version of those strategies. With a result = at least one simulated result on the live site (published result).", "variants"],
+          ];
+          return tiles.map(([label, value, sub, def, key]) => (
+            <div key={key} data-tile={key}>
+              <dt>{label}</dt>
+              <dd data-count={value}>{value}</dd>
+              {sub ? <dd className="count-sub">{sub}</dd> : null}
+              <dd className="count-def">{def}</dd>
+            </div>
+          ));
+        })()}
       </dl>
+      <dl className="lstrip library-summary library-summary-catalogue" data-catalogue>
+        {(() => {
+          const c = model.counts?.catalogue, ok = !!(c && model.progressCurrent);
+          const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const tiles: [string, string, string, string][] = [
+            ["Book entries", n(c?.bookEntries), "Every book entry on the site catalogue.", "bookEntries"],
+            ["Books with coded strategies", n(c?.booksCoded), "Book entries with at least one registered variant.", "booksCoded"],
+            ["Books with a backtested strategy", n(c?.booksBacktested), "Book entries with at least one backtested strategy.", "booksBacktested"],
+            ["Author profiles", n(c?.profiles), "Profiles on the site: people plus firms and collections, not a count of people.", "profiles"],
+            ["Profiles with a backtested book", n(c?.profilesBacktested), "Author profiles with at least one book counted in the tile “Books with a backtested strategy”.", "profilesBacktested"],
+          ];
+          return tiles.map(([label, value, def, key]) => (
+            <div key={key} data-tile={key}><dt>{label}</dt><dd data-count={value}>{value}</dd><dd className="count-def">{def}</dd></div>
+          ));
+        })()}
+      </dl>
+      {model.counts && model.progressCurrent ? <p className="count-asof" data-counts-as-of>Counts as of {model.counts.asOf.text}</p> : null}
       {!model.progressCurrent ? <p className="rnote" role="status">Backtest progress is being checked against the current catalogue. No completion is inferred from enabled code.</p> : null}
       <LibraryControls model={model} state={snapshot.state} />
       <DataCoverageNotice issues={model.summaryIssues} />
