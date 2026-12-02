@@ -954,8 +954,8 @@ function Totals({ c }: { c: { strategies?: number; backtested?: number; variants
   if (c.strategies == null) return null;
   return (
     <div className="rp-totals" data-totals>
-      <div className="rp-stat held"><b>{num(c.strategies)}</b><span>Strategies</span><small>{counted(c.backtested)} backtested. Distinct trading methods from the books. Backtested = at least one simulated result on the site.</small></div>
-      <div className="rp-stat ok"><b>{c.variants != null ? num(c.variants) : "not counted"}</b><span>Variants</span><small>{counted(c.variants_with_result)} with a result. Every coded setting/version of those strategies. With a result = at least one simulated result on the site.</small></div>
+      <div className="rp-stat held"><b>{num(c.strategies)}</b><span>Strategies</span><small>{counted(c.backtested)} backtested. Distinct trading methods from the books. Backtested = at least one simulated result on the live site (published result).</small></div>
+      <div className="rp-stat ok"><b>{c.variants != null ? num(c.variants) : "not counted"}</b><span>Variants</span><small>{counted(c.variants_with_result)} with a result. Every coded setting/version of those strategies. With a result = at least one simulated result on the live site (published result).</small></div>
       {c.as_of && <p className="rp-small rp-muted" data-counts-as-of>Counts as of {c.run} {fmtStamp(c.as_of)} IST</p>}
     </div>
   );

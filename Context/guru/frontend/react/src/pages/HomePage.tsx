@@ -33,8 +33,8 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           const t = model.counts, ok = !!(t && model.progressCurrent);
           const n = (v: number | undefined) => ok && v !== undefined ? v.toLocaleString("en-US") : "Checking";
           const tiles: [string, string, string, string, string][] = [
-            ["Strategies", n(t?.strategies), `${n(t?.strategiesBacktested)} backtested`, "Distinct trading methods from the books. Backtested = at least one simulated result on the site.", "strategies"],
-            ["Variants", n(t?.variants), `${n(t?.variantsWithResult)} with a result`, "Every coded setting/version of those strategies. With a result = at least one simulated result on the site.", "variants"],
+            ["Strategies", n(t?.strategies), `${n(t?.strategiesBacktested)} backtested`, "Distinct trading methods from the books. Backtested = at least one simulated result on the live site (published result).", "strategies"],
+            ["Variants", n(t?.variants), `${n(t?.variantsWithResult)} with a result`, "Every coded setting/version of those strategies. With a result = at least one simulated result on the live site (published result).", "variants"],
           ];
           return tiles.map(([label, value, sub, def, key]) => (
             <div key={key} data-tile={key}>
