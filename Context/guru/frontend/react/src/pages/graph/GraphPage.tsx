@@ -6,7 +6,8 @@ import {
   type Detail, type Filters, type Indexed, type Kind, type Lens, type Market, type MarketRollup, type UiNode,
 } from "../../services/graph/model";
 import { readTokens, type Tokens } from "../../services/graph/visual";
-import { importances, keyLine, keyNumbers, modeCounts, modeVis, parseMode, UNIVERSE_MODES, VIS_HIDDEN, type UniverseMode } from "../../services/graph/universe";
+import { importances, keyLine, keyNumbers } from "../../services/graph/universe";
+import { buildCosmos, cosmosStats, GROUPINGS, parseCosmos, type Cosmos, type Grouping } from "../../services/graph/cosmos";
 import { Explorer } from "./Explorer";
 import { KIND_LABEL, MarketStats, NodeSearch, Segmented } from "./parts";
 import { PathPanel } from "./PathFinder";
@@ -24,20 +25,24 @@ const LENS_OPTIONS = LENSES.map(l => ({id: l.id, label: LENS_SHORT[l.id]}));
 
 // ---------------------------------------------------------------- hash state (#/graph?tab=…&focus=…)
 
-/** `u` is the universe mode (All | Books | Authors | Categories), shareable as #/graph?u=books. */
-export interface GraphState { tab: Tab; focus: string; lens: Lens; market: Market; from: string; to: string; u: UniverseMode }
+/** `g` groups the cosmos (by guru or by style), `ind=1` adds the indicator layer, `c` is the unfolded cluster's key.
+ *  Older links with ?u=authors|books|strategies|categories map onto these (cosmos.parseCosmos). */
+export interface GraphState { tab: Tab; focus: string; lens: Lens; market: Market; from: string; to: string; g: Grouping; ind: boolean; c: string }
 function readState(): GraphState {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   // older links: tab=path or ?fly=1 with from/to both open the universe with the path panel
   const tab = (q.get("fly") === "1" && q.get("from") && q.get("to") ? "path" : ["cosmos", "path", "explorer", "diff"].includes(q.get("tab") || "") ? q.get("tab") : "cosmos") as Tab;
   const lens = (LENSES.some(l => l.id === q.get("lens")) ? q.get("lens") : "kind") as Lens;
   const market = (["all", "india", "us"].includes(q.get("market") || "") ? q.get("market") : "all") as Market;
-  return {tab, focus: q.get("focus") || "", lens, market, from: q.get("from") || "", to: q.get("to") || "", u: parseMode(q.get("u"))};
+  const cz = parseCosmos(q);
+  return {tab, focus: q.get("focus") || "", lens, market, from: q.get("from") || "", to: q.get("to") || "", g: cz.grouping, ind: cz.indicators, c: q.get("c") || ""};
 }
 function writeState(s: GraphState, push: boolean) {
   const q = new URLSearchParams();
   if (s.tab !== "cosmos") q.set("tab", s.tab);
-  if (s.u !== "all") q.set("u", s.u);
+  if (s.g !== "guru") q.set("g", s.g);
+  if (s.ind) q.set("ind", "1");
+  if (s.c) q.set("c", s.c);
   if (s.focus) q.set("focus", s.focus);
   if (s.lens !== "kind") q.set("lens", s.lens);
   if (s.market !== "all") q.set("market", s.market);
@@ -103,19 +108,18 @@ export default function GraphPage() {
     const a = pack.ix.byId.get(s.from), b = pack.ix.byId.get(s.to);
     return a === undefined || b === undefined ? null : findPath(pack.ix, a, b);
   }, [pack, pathMode, s.from, s.to]);
-  // a node that the current universe mode does not show (e.g. a strategy in Categories) opens in the full universe
-  const select = useCallback((id: string) => {
-    const i = id ? pack?.ix.byId.get(id) : undefined, u = readState().u;
-    update(i !== undefined && modeVis(u, pack!.ix.g.nodes[i].kind) === VIS_HIDDEN ? {focus: id, u: "all"} : {focus: id}, true);
-  }, [update, pack]);
-  const counts2 = useMemo(() => (pack ? modeCounts(pack.ix) : null), [pack]);
+  const select = useCallback((id: string) => update({focus: id}, true), [update]);
+  const cosmos = useMemo(() => (pack ? buildCosmos(pack.ix, s.g, s.ind) : null), [pack, s.g, s.ind]);
+  const stats = useMemo(() => (pack ? cosmosStats(pack.ix) : []), [pack]);
+  const [rotate, setRotate] = useState(() => !(typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches));
+  const [resetKey, setResetKey] = useState(0);
   const search = useRef<HTMLDivElement>(null);
   /** After a floating panel closes, keep keyboard users on the universe instead of dropping focus to <body>. */
   const returnFocus = () => requestAnimationFrame(() => {
     const a = document.activeElement;
     if (!a || a === document.body || !a.isConnected) (document.querySelector(".kg-space") as HTMLElement | null)?.focus();
   });
-  // "/" jumps to search; Escape steps back (card first, then the path panel)
+  // "/" jumps to search; Escape steps back (card first, then the path panel, then out of a universe to the whole map)
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable);
@@ -126,6 +130,7 @@ export default function GraphPage() {
         // in path mode the card is not shown, so Escape closes the panel (and any focus) in one step
         if (st.tab === "path") update({tab: "cosmos", focus: ""}, true);
         else if (st.focus) update({focus: ""}, true);
+        else if (st.c) update({c: ""}, true);
         else setShowFilters(false);
         returnFocus();
       }
@@ -137,8 +142,7 @@ export default function GraphPage() {
   if (!pack) return <div className="kg"><div className="empty" role="status">Loading the graph…</div></div>;
   const {ix} = pack, counts = countKinds(ix);
   const universe = s.tab === "cosmos" || s.tab === "path";
-  // the path finder works on the full universe; so does a focus the chosen mode cannot show
-  const mode: UniverseMode = pathMode || (focusIndex >= 0 && modeVis(s.u, ix.g.nodes[focusIndex].kind) === VIS_HIDDEN) ? "all" : s.u;
+  const clusterIndex = cosmos && s.c ? cosmos.clusters.findIndex(c => c.key === s.c) : -1;
   const matched = ix.g.nodes.reduce((a, x, i) => a + (x.kind === "strategy" && mask[i] ? 1 : 0), 0);
   const filtersOn = JSON.stringify({...filters, market: "all"}) !== JSON.stringify(DEFAULT_FILTERS);
   const card = focusIndex >= 0 && (
@@ -151,41 +155,72 @@ export default function GraphPage() {
       <header className="kg-head">
         <div className="kg-title">
           <h1>Graph</h1>
-          <p className="kg-sub"><b>{counts.method.toLocaleString("en-IN")}</b> strategies · <b>{counts.strategy.toLocaleString("en-IN")}</b> variants · <b>{counts.book.toLocaleString("en-IN")}</b> books · <b>{(counts.guru + counts.collection).toLocaleString("en-IN")}</b> gurus &amp; collections · simulated results, not book figures</p>
+          <p className="kg-sub"><b>{counts.method.toLocaleString("en-IN")}</b> strategies (methods) · <b>{counts.strategy.toLocaleString("en-IN")}</b> variants · <b>{counts.book.toLocaleString("en-IN")}</b> books · <b>{(counts.guru + counts.collection).toLocaleString("en-IN")}</b> gurus &amp; collections · simulated results, not book figures</p>
         </div>
         <ViewTabs tab={universe ? "cosmos" : s.tab} onChange={tab => update({tab}, true)} />
       </header>
+      {universe && (
+        <div className="kg-cosmos-head">
+          <dl className="kg-statsline" aria-label="The vault in numbers">
+            {stats.map(x => <div key={x.label}><dt>{x.label}</dt><dd>{x.value.toLocaleString("en-IN")}</dd></div>)}
+          </dl>
+          <div className="kg-toggles" role="toolbar" aria-label="Cosmos">
+            <Segmented label="Group" value={s.g} options={GROUPINGS} onChange={g => update({g, c: ""}, true)} bare />
+            <button type="button" className={`dbtn sm ${s.ind ? "on" : ""}`} aria-pressed={s.ind} onClick={() => update({ind: !s.ind, c: ""}, true)}>Indicators</button>
+            <button type="button" className={`dbtn sm ${rotate ? "on" : ""}`} aria-pressed={rotate} onClick={() => setRotate(r => !r)}>Rotate</button>
+            <button type="button" className="dbtn sm" onClick={() => { update({c: "", focus: ""}, true); setResetKey(k => k + 1); }}>Reset view</button>
+          </div>
+        </div>
+      )}
       <p className="sr-only" aria-live="polite">{focusIndex >= 0 ? `${ix.g.nodes[focusIndex].label}, ${KIND_LABEL[ix.g.nodes[focusIndex].kind]}: ${keyLine(ix, focusIndex, s.market, imp)}.` : ""}</p>
       {s.focus && focusIndex < 0 && <p className="kg-hint" role="status">“{s.focus}” is not in the current graph pack.</p>}
 
-      {universe && (
-        <Suspense fallback={<div className="kg-stage kg-stage-wait"><div className="kg-loading" role="status">Loading the universe…</div></div>}>
-          <Universe ix={ix} lens={s.lens} market={s.market} mask={mask} tokens={tokens} focus={focusIndex} imp={imp} onSelect={select}
-            path={path && path.nodes.length > 1 ? path.nodes : null} mode={mode}>
-            <ModeSwitch value={mode} counts={counts2!} onChange={u => update({u, focus: "", tab: "cosmos"}, true)} />
-            <div className="kg-ov kg-find" ref={search}>
-              <NodeSearch ix={ix} label="Find in the graph" placeholder="Find a guru, book, strategy or indicator   /" onPick={select} />
+      {universe && cosmos && (
+        <div className="kg-cosmos">
+          <div className="kg-cosmos-main">
+            <MethodStrip ix={ix} cosmos={cosmos} focus={focusIndex} onPick={select} />
+            <Suspense fallback={<div className="kg-stage kg-stage-wait"><div className="kg-loading" role="status">Loading the cosmos…</div></div>}>
+              <Universe ix={ix} lens={s.lens} market={s.market} mask={mask} tokens={tokens} focus={focusIndex} imp={imp} onSelect={select}
+                path={path && path.nodes.length > 1 ? path.nodes : null} cosmos={cosmos} cluster={clusterIndex} hubSel={-1} rotate={rotate} resetKey={resetKey}
+                onCluster={k => update({c: k >= 0 ? cosmos.clusters[k].key : "", focus: ""}, true)}>
+                {showFilters && (
+                  <div className="kg-ov kg-filterpop">
+                    <FilterPanel ix={ix} filters={filters} onChange={setFilters} matched={matched} />
+                    <button type="button" className="kg-x" aria-label="Close filters" onClick={() => setShowFilters(false)}>×</button>
+                  </div>
+                )}
+                {pathMode ? (
+                  <PathPanel pack={pack} from={s.from} to={s.to} path={path} onChange={update} onSelect={select} onClose={() => { update({tab: "cosmos", focus: ""}, true); returnFocus(); }} />
+                ) : card}
+              </Universe>
+            </Suspense>
+          </div>
+          <aside className="kg-side" aria-label="Find and focus">
+            <div ref={search}><NodeSearch ix={ix} label="Find in the graph" placeholder="Find a guru, book, strategy   /" onPick={select} /></div>
+            <div className="kg-side-row">
+              <label className="kg-sel"><span className="sr-only">Market</span>
+                <select value={s.market} onChange={e => update({market: e.target.value as Market})}>{MARKETS.map(m => <option key={m.id} value={m.id}>{m.id === "all" ? "Any market" : m.label}</option>)}</select>
+              </label>
+              <label className="kg-sel"><span className="sr-only">Colour</span>
+                <select value={s.lens} onChange={e => update({lens: e.target.value as Lens})}>{LENS_OPTIONS.map(l => <option key={l.id} value={l.id}>{l.id === "kind" ? "Colour: cluster" : `Colour: ${l.label}`}</option>)}</select>
+              </label>
             </div>
-            <div className="kg-ov kg-dock" role="toolbar" aria-label="View">
-              <Segmented label="Lens" value={s.lens} options={LENS_OPTIONS} onChange={lens => update({lens})} bare />
-              <Segmented label="Market" value={s.market} options={MARKETS} onChange={market => update({market})} bare />
-              <button type="button" className={`kg-pill ${showFilters || filtersOn ? "on" : ""}`} aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>
-                Filters{filtersOn && <b> {matched.toLocaleString("en-IN")}</b>}
-              </button>
+            <div className="kg-side-row">
+              <button type="button" className={`kg-pill ${showFilters || filtersOn ? "on" : ""}`} aria-expanded={showFilters} onClick={() => setShowFilters(v => !v)}>Filters{filtersOn && <b> {matched.toLocaleString("en-IN")}</b>}</button>
               <button type="button" className={`kg-pill ${pathMode ? "on" : ""}`} aria-pressed={pathMode} onClick={() => update({tab: pathMode ? "cosmos" : "path"}, true)}>Find a path</button>
             </div>
-            {showFilters && (
-              <div className="kg-ov kg-filterpop">
-                <FilterPanel ix={ix} filters={filters} onChange={setFilters} matched={matched} />
-                <button type="button" className="kg-x" aria-label="Close filters" onClick={() => setShowFilters(false)}>×</button>
-              </div>
-            )}
-            <LensKey lens={s.lens} mode={mode} counts={counts2!} />
-            {pathMode ? (
-              <PathPanel pack={pack} from={s.from} to={s.to} path={path} onChange={update} onSelect={select} onClose={() => { update({tab: "cosmos", focus: ""}, true); returnFocus(); }} />
-            ) : card}
-          </Universe>
-        </Suspense>
+            {s.lens !== "kind" && <LensLegend lens={s.lens} />}
+            <details className="kg-howto">
+              <summary>How to read it</summary>
+              <ul>
+                <li>The bright <b>core</b> is the {counts.method.toLocaleString("en-IN")} strategies (methods); arcs carry each to the book it comes from.</li>
+                <li>Each <b>cluster</b> is a {s.g === "guru" ? "guru or collection" : "style"}; a star is one book, larger with more variants. Lines join books that use the same indicators.</li>
+                <li>Click a cluster name to <b>unfold</b> it, a star for its card. <b>Indicators</b> adds indicator clusters with arcs to the strategies that use them.</li>
+              </ul>
+            </details>
+            <ClusterList cosmos={cosmos} active={clusterIndex} onPick={k => update({c: k >= 0 ? cosmos.clusters[k].key : "", focus: ""}, true)} />
+          </aside>
+        </div>
       )}
 
       {!universe && (
@@ -213,7 +248,8 @@ export default function GraphPage() {
           <li>Indicators, concepts and styles are matched in each strategy&apos;s rule lines with a fixed dictionary; every match cites its rule line. Unmatched strategies are &quot;Unclassified&quot;.</li>
           <li>Verdict per run, exactly as on the strategy lists: fewer than 30 trades = THIN DATA; otherwise t-stat ≥ 2 = SIGNIFICANT; otherwise NO EDGE. Roll-ups always show &quot;X/Y significant&quot;.</li>
           <li>Medians use zero-cost runs only; a missing value is left out and counted. &quot;Best&quot; is one single run, which is optimistic. Max DD is negative; closer to 0 is better.</li>
-          <li>In the universe, a point&apos;s size is its weight: strategies for a guru, collection or book; linked strategies for an indicator, concept or style; zero-cost runs for a strategy. Only the links of the node you point at are drawn; the faint threads join each galaxy to the three hubs its strategies use most.</li>
+          <li>In the cosmos, the core holds every strategy (method); around it, each cluster is a guru or collection (or a style) and its stars are books. A strategy sits on the side of the core facing its book. Positions come only from the pack&apos;s own links; the layout carries no other meaning.</li>
+          <li>Arcs are pack links: strategy → book (PUBLISHED_IN via its variants), indicator → strategy (USES_PRIMITIVE / HAS_CONCEPT via its variants). At rest only a share of each cluster&apos;s strategy arcs is drawn. Lines inside a cluster join each book to the neighbour whose variants share the most indicators and concepts. A book&apos;s cluster by style is the style most of its variants carry first.</li>
           <li>Pre- vs post-publication performance is not computed yet.</li>
           <li>Find a path prefers specific links: passing through a busy hub (e.g. SMA) costs more, and Market and Verdict hubs are never used.</li>
         </ul>
@@ -231,55 +267,45 @@ function LensLegend({lens}: {lens: Exclude<Lens, "kind">}) {
   );
 }
 
-type ModeCounts = ReturnType<typeof modeCounts>;
-const n0 = (v: number) => v.toLocaleString("en-IN");
-/** What a mode shows, in the vault's own counts (straight from the pack). */
-const MODE_NOTE: Record<Exclude<UniverseMode, "all">, (c: ModeCounts) => [string, string]> = {
-  books: c => [`${n0(c.books)} books in ${n0(c.galaxiesWithBooks)} author galaxies`, "Size = strategies per book · click a book for its author and strategies"],
-  authors: c => [`${n0(c.guru)} gurus · ${n0(c.collection)} collections`, "Size = strategies per author · click for books and strategies"],
-  categories: c => [`${n0(c.primitive)} indicators · ${n0(c.concept)} concepts · ${n0(c.style)} styles`, "Size = strategies that use it"],
-};
-
-/** The universe switch: All | Books | Authors | Categories, each with its count from the pack. */
-function ModeSwitch({value, counts, onChange}: {value: UniverseMode; counts: ModeCounts; onChange: (u: UniverseMode) => void}) {
+/** The scrolling strip above the stage: strategies (methods), most variants first. Clicking one opens it and lights its arc. */
+function MethodStrip({ix, cosmos, focus, onPick}: {ix: Indexed; cosmos: Cosmos; focus: number; onPick: (id: string) => void}) {
+  const items = useMemo(() => cosmos.core.slice(0, 60).map(m => ({m, v: ix.adj[m].filter(j => ix.g.nodes[j].kind === "strategy").length})), [ix, cosmos]);
   return (
-    <div className="kg-ov kg-modes" role="group" aria-label="Universe">
-      {UNIVERSE_MODES.map(m => (
-        <button key={m.id} type="button" aria-pressed={value === m.id} className={value === m.id ? "on" : ""} onClick={() => onChange(m.id)}
-          title={m.id === "all" ? "The whole vault" : MODE_NOTE[m.id](counts)[0]}>
-          {m.label}{m.id !== "all" && <b>{n0(counts[m.id])}</b>}
+    <div className="kg-strip" role="list" aria-label="Strategies with the most variants">
+      {items.map(({m, v}) => (
+        <button key={m} type="button" role="listitem" className={focus === m ? "on" : ""} onClick={() => onPick(ix.g.nodes[m].id)}
+          title={`${ix.g.nodes[m].label}: ${v} variant${v === 1 ? "" : "s"}`}>
+          {ix.g.nodes[m].label.length > 26 ? ix.g.nodes[m].label.slice(0, 25) + "…" : ix.g.nodes[m].label} <b>{v}</b>
         </button>
       ))}
     </div>
   );
 }
 
-/** Bottom-left key on the universe: kinds for the galaxy lens, the colour scale for a metric lens; a mode says what it shows. */
-function LensKey({lens, mode, counts}: {lens: Lens; mode: UniverseMode; counts: ModeCounts}) {
-  if (lens === "kind" && mode !== "all") {
-    const [a, b] = MODE_NOTE[mode](counts);
-    return (
-      <div className="kg-ov kg-key2" aria-label="Key" data-mode={mode}>
-        <span><i className={mode === "categories" ? "c" : "g"} />{a}</span>
-        <span className="kg-key2-n">{b}</span>
-      </div>
-    );
-  }
-  if (lens === "kind") {
-    return (
-      <div className="kg-ov kg-key2" aria-label="Key">
-        <span><i className="g" />Galaxy: a guru or collection with its books and strategies</span>
-        <span><i className="c" />Core: indicators, concepts, styles</span>
-        <span className="kg-key2-n">Size = strategies or runs</span>
-      </div>
-    );
-  }
-  const [lo, hi] = LENS_DOMAIN[lens], f = (v: number) => (lens === "sharpe" ? num(v, 1) : pct(v, 0));
+/** Clusters with their counts as filled bars; "Whole map" first. Clicking a row unfolds that cluster. */
+function ClusterList({cosmos, active, onPick}: {cosmos: Cosmos; active: number; onPick: (k: number) => void}) {
+  const [all, setAll] = useState(false);
+  const rows = cosmos.clusters.map((c, k) => ({c, k})).filter(({c}) => !c.layer);
+  const layer = cosmos.clusters.map((c, k) => ({c, k})).filter(({c}) => c.layer);
+  const max = Math.max(1, ...rows.map(r => r.c.stars.length));
+  const shown = all ? rows : rows.slice(0, 14);
+  const row = ({c, k}: {c: Cosmos["clusters"][number]; k: number}, m = max) => (
+    <li key={c.key}>
+      <button type="button" aria-pressed={active === k} className={active === k ? "on" : ""} onClick={() => onPick(active === k ? -1 : k)} style={{"--w": `${(100 * c.stars.length) / m}%`} as React.CSSProperties}>
+        <span>{c.label}</span><b>{c.stars.length.toLocaleString("en-IN")}</b>
+      </button>
+    </li>
+  );
   return (
-    <div className="kg-ov kg-key2" aria-label={`${LENS_SHORT[lens]}: colour from ${f(lo)} to ${f(hi)}; grey means no zero-cost runs`} data-lens={lens}>
-      <span className="kg-scale"><b>{f(lo)}</b><i aria-hidden="true" /><b>{f(hi)}</b></span>
-      <span className="kg-key2-n">{lens === "sig" ? "significant runs / zero-cost runs" : `median ${LENS_SHORT[lens]}${lens === "max_dd" ? ", closer to 0 is better" : ""}`} · grey = no runs</span>
-    </div>
+    <section className="kg-clusters">
+      <h3>{rows.length.toLocaleString("en-IN")} {cosmos.grouping === "guru" ? "gurus & collections" : "styles"}<small> · books</small></h3>
+      <ul>
+        <li><button type="button" className={active < 0 ? "on whole" : "whole"} onClick={() => onPick(-1)}>Whole map</button></li>
+        {shown.map(r => row(r))}
+        {layer.map(r => row(r, Math.max(1, ...layer.map(x => x.c.stars.length))))}
+      </ul>
+      {rows.length > 14 && <button type="button" className="link" onClick={() => setAll(a => !a)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
+    </section>
   );
 }
 
@@ -398,7 +424,9 @@ function NodeCard({pack, index, market, lens, imp, onSelect, onClose, onDiff, on
     setDetail(null);
     if (x.kind === "strategy") loadDetail(pack.base, x.id).then(setDetail, () => setDetail(null));
   }, [pack.base, x.id, x.kind]);
-  const link = pageLink(ix, x);
+  // a strategy (method) has no page of its own: open its variant with the most runs
+  const topVariant = x.kind === "method" ? ix.adj[index].filter(j => ix.g.nodes[j].kind === "strategy").sort((a, b) => (ix.g.nodes[b].rollups?.all.total_runs ?? 0) - (ix.g.nodes[a].rollups?.all.total_runs ?? 0))[0] : undefined;
+  const link = topVariant !== undefined ? pageLink(ix, ix.g.nodes[topVariant]) : pageLink(ix, x);
   const nb = ix.adj[index].map(i => ix.g.nodes[i]);
   const hubs = nb.filter(n => ["primitive", "concept", "style", "direction"].includes(n.kind));
   const parents = nb.filter(n => ["guru", "collection", "book"].includes(n.kind));
@@ -408,7 +436,7 @@ function NodeCard({pack, index, market, lens, imp, onSelect, onClose, onDiff, on
   return (
     <aside className={`kg-drawer ${floating ? "kg-ov kg-card" : ""}`} aria-label={`${KIND_LABEL[x.kind]}: ${x.label}`}>
       <header>
-        <span className="kg-kind">{KIND_LABEL[x.kind]}{x.pub_year ? ` · ${x.pub_year}` : ""}</span>
+        <span className="kg-kind">{x.kind === "method" ? "Strategy (method)" : x.kind === "strategy" ? "Variant" : KIND_LABEL[x.kind]}{x.pub_year ? ` · ${x.pub_year}` : ""}</span>
         <h2>{x.label}</h2>
         <button type="button" className="kg-x" aria-label="Close details" onClick={onClose}>×</button>
       </header>
@@ -417,7 +445,7 @@ function NodeCard({pack, index, market, lens, imp, onSelect, onClose, onDiff, on
       </dl>
       {r && <Best r={r} market={market} />}
       <p className="kg-actions">
-        {link && <a className="dbtn sm primary" href={link}>Open {KIND_LABEL[x.kind].toLowerCase()} page</a>}
+        {link && <a className="dbtn sm primary" href={link}>{x.kind === "method" ? "Open strategy page" : `Open ${KIND_LABEL[x.kind].toLowerCase()} page`}</a>}
         {isHub && <button type="button" className="dbtn sm" onClick={onDiff}>Compare across gurus</button>}
         <button type="button" className="dbtn sm" onClick={onPathFrom}>Path from here</button>
       </p>

@@ -139,7 +139,85 @@
 .kg-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .kg-label { position: absolute; left: 0; top: 0; font: 600 11.5px var(--font); color: var(--sp-text); white-space: nowrap; letter-spacing: .01em;
   text-shadow: 0 0 8px rgb(0 0 0 / .95), 0 1px 2px rgb(0 0 0 / .9); transition: opacity .35s; will-change: transform; }
-.kg-label.on { font-size: 13.5px; color: #fff; }
+.kg-label.s { font-size: 11px; opacity: .9; }
+.kg-label.m { font-size: 12px; }
+.kg-label.l { font-size: 13px; font-weight: 650; }
+.kg-label.on { font-size: 13.5px; color: #fff; font-weight: 700; }
+/* a group's name (an author's books, a style's arm, a hub kind): small caps in its universe's tint, under the group */
+.kg-label.cl { font: 700 10.5px var(--font); letter-spacing: .12em; text-transform: uppercase; color: color-mix(in srgb, var(--tint, var(--sp-text)) 78%, #fff);
+  padding: 1px 6px; border-radius: 4px; background: color-mix(in srgb, var(--sp-deep) 45%, transparent); }
+.kg-label.cl em { font: 500 10px var(--font-num, var(--font)); letter-spacing: 0; font-style: normal; opacity: .7; }
+.kg-label.hub { color: #fff; font-weight: 700; font-size: 12.5px; }
+/* cluster tags: the main reading layer. Small caps, letter-spaced, a thin bar in the cluster's colour, the count; a button */
+.kg-labels .kg-tag { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: baseline; gap: 7px; padding: 2px 7px 2px 8px;
+  border: 0; border-left: 2px solid var(--tint, var(--sp-accent)); border-radius: 0 3px 3px 0; background: color-mix(in srgb, var(--sp-deep) 62%, transparent);
+  font: 700 11px var(--font); letter-spacing: .12em; color: var(--sp-text); white-space: nowrap; cursor: pointer; will-change: transform;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .8); transition: opacity .3s, background .2s; }
+.kg-labels .kg-tag em { font: 500 10.5px var(--font-num, var(--font)); font-style: normal; letter-spacing: .02em; opacity: .72; }
+.kg-labels .kg-tag:hover, .kg-labels .kg-tag:focus-visible { background: color-mix(in srgb, var(--tint) 30%, var(--sp-deep)); outline: none; }
+.kg-labels .kg-tag.on { background: color-mix(in srgb, var(--tint) 34%, var(--sp-deep)); color: #fff; }
+.kg-labels .kg-tag.away { filter: saturate(.6); }
+.kg-labels .kg-tag[hidden] { display: none; }
+.kg-hint-pill { top: 12px; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 12px; font-size: 12px; color: var(--sp-text); white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--sp-text) 28%, transparent); border-radius: 99px; background: color-mix(in srgb, var(--sp-deep) 70%, transparent); pointer-events: none; opacity: .88; }
+.kg-legend2 { left: 12px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 11.5px; color: var(--sp-text); opacity: .85; pointer-events: none; }
+.kg-legend2 span { display: inline-flex; align-items: center; gap: 6px; }
+.kg-legend2 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
+.kg-legend2 i.hb { background: #fff; box-shadow: 0 0 6px var(--sp-accent); }
+.kg-legend2 i.st { background: var(--sp-accent); }
+.kg-legend2 i.in { background: color-mix(in srgb, var(--bh) 60%, #fff); }
+.kg-legend2 i.arc { width: 16px; height: 8px; border-radius: 0; background: none; border-top: 1.5px solid var(--sp-accent); border-radius: 50% 50% 0 0; }
+.kg-legend2 i.rl { width: 16px; height: 0; border-radius: 0; border-top: 1px solid color-mix(in srgb, var(--sp-text) 60%, transparent); }
+
+/* cosmos page frame: stats strip and toggles, then the stage (with its strip) and the side panel */
+.kg-cosmos-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 2px 0 10px; }
+.kg-statsline { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 7px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--panel); font-size: 12px; flex: 1 1 520px; }
+.kg-statsline div { display: flex; gap: 6px; align-items: baseline; }
+.kg-statsline dt { color: var(--ink3); }
+.kg-statsline dd { margin: 0; font-weight: 700; font-family: var(--font-num, var(--font)); font-variant-numeric: tabular-nums; }
+.kg-toggles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.kg-toggles .dbtn.on { border-color: var(--blue); color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); }
+.kg-cosmos { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.kg-cosmos-main { min-width: 0; display: grid; gap: 0; }
+.kg-cosmos .kg-stage { border-top-left-radius: 0; border-top-right-radius: 0; height: calc(100vh - 250px); min-height: 520px; }
+.kg-strip { display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--sp-deep, #05070d); border: 1px solid var(--rule); border-bottom: 0;
+  border-radius: var(--r-box, 10px) var(--r-box, 10px) 0 0; background: color-mix(in srgb, var(--blue) 20%, rgb(7 11 19)); }
+.kg-strip button { flex: none; border: 0; border-right: 1px solid rgb(255 255 255 / .1); background: none; padding: 8px 13px; cursor: pointer;
+  font: 600 11px var(--font); letter-spacing: .06em; text-transform: uppercase; color: rgb(255 255 255 / .78); white-space: nowrap; }
+.kg-strip button b { font-weight: 500; margin-left: 5px; opacity: .7; font-family: var(--font-num, var(--font)); }
+.kg-strip button:hover, .kg-strip button.on { color: #fff; background: color-mix(in srgb, var(--blue) 45%, transparent); }
+.kg-strip button:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--blue); }
+.kg-side { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--rule); border-radius: var(--r-box, 10px); background: var(--panel); font-size: 13px;
+  max-height: calc(100vh - 215px); overflow: auto; overflow-x: hidden; position: sticky; top: 12px; box-sizing: border-box; }
+.kg-side > *, .kg-clusters li, .kg-clusters li button span { min-width: 0; }
+.kg-side .kg-search { max-width: none; }
+.kg-side .kg-search input { width: 100%; box-sizing: border-box; }
+.kg-cosmos > * { min-width: 0; }
+.kg-side-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.kg-sel { flex: 1 1 120px; }
+.kg-sel select { width: 100%; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--card); color: var(--ink); font: 500 12.5px var(--font); }
+.kg-side .kg-pill { border: 1px solid var(--rule); flex: 1 1 auto; }
+.kg-howto summary { cursor: pointer; font-weight: 700; font-size: 13px; }
+.kg-howto ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; color: var(--ink2); font-size: 12.5px; line-height: 1.45; }
+.kg-clusters h3 { margin: 4px 0 6px; font-size: 13.5px; }
+.kg-clusters h3 small { font-weight: 500; color: var(--ink3); }
+.kg-clusters ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.kg-clusters li button { position: relative; display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px; cursor: pointer;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 16%, transparent) var(--w, 0%), transparent var(--w, 0%)); color: var(--ink); font: 600 12.5px var(--font); text-align: left; }
+.kg-clusters li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-clusters li button b { font-family: var(--font-num, var(--font)); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink2); }
+.kg-clusters li button.whole { color: var(--blue); }
+.kg-clusters li button.on { box-shadow: inset 0 0 0 1.5px var(--blue); }
+.kg-clusters li button:hover { background-color: var(--hover); }
+.kg-clusters li button:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (max-width: 1100px) { .kg-cosmos { grid-template-columns: minmax(0, 1fr) 260px; } }
+@media (max-width: 860px) {
+  .kg-cosmos { grid-template-columns: minmax(0, 1fr); }
+  .kg-side { position: static; max-height: none; }
+  .kg-cosmos .kg-stage { height: 64vh; min-height: 420px; }
+  .kg-hint-pill { display: none; }
+  .kg-legend2 { font-size: 10.5px; gap: 3px 10px; }
+}
 .kg-label.path { color: var(--sp-path); }
 .kg-label.path.end { font-size: 13px; color: #fff; }
 .kg-label.near { font-weight: 500; }
@@ -170,22 +248,6 @@
 .kg-pill b { font-variant-numeric: tabular-nums; }
 .kg-dock .kg-pill:first-of-type { border-left: 1px solid var(--rule); border-radius: 0 99px 99px 0; }
 .kg-dock button:focus-visible, .kg-cam button:focus-visible { outline: none; box-shadow: var(--ring); }
-
-/* universe switch: All | Books | Authors | Categories (top centre; below the search on narrow screens) */
-.kg-modes { top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 4px;
-  background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--rule); border-radius: 99px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); }
-.kg-modes button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink2); font: 600 12.5px var(--font);
-  height: 30px; padding: 0 13px; border-radius: 99px; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
-.kg-modes button b { font: 500 11px var(--font-num, var(--font)); font-variant-numeric: tabular-nums; color: var(--ink3); transition: color .25s; }
-.kg-modes button:hover { color: var(--ink); background: var(--hover); }
-.kg-modes button.on { background: var(--blue); color: var(--bg); }
-.kg-modes button.on b { color: color-mix(in srgb, var(--bg) 78%, transparent); }
-.kg-modes button:focus-visible { outline: none; box-shadow: var(--ring); }
-@media (max-width: 1180px) { .kg-modes { left: 404px; transform: none; } }
-@media (max-width: 860px) {
-  .kg-modes { top: 60px; left: 8px; right: 8px; border-radius: 14px; }
-  .kg-modes button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
-}
 
 .kg-cam { right: 12px; bottom: 12px; display: flex; gap: 6px; }
 .kg-cam button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--card) 94%, transparent); color: var(--ink);
@@ -248,4 +310,4 @@
   .kg-filterpop { left: 8px; right: 8px; width: auto; transform: none; bottom: 60px; }
   .kg-tip { max-width: 200px; }
 }
-@media (prefers-reduced-motion: reduce) { .kg-card { animation: none; } .kg-label { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .kg-card { animation: none; } .kg-label, .kg-labels .kg-tag { transition: none; } }

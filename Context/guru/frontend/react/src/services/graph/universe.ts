@@ -1,7 +1,8 @@
 /** Universe view (#/graph default): pure presentation logic for the 3D universe — node importance, glow styles per lens,
- *  hover/focus neighbourhoods, galaxy-level aggregate links, path trails, labels and the canvas palette.
- *  No DOM and no three.js here, so every rule is unit-tested (tests/graph-universe.test.ts). Positions come from the pack (p3);
- *  the only change is presentational: the hub core is spread out so it is legible next to the galaxy shell. */
+ *  hover/focus neighbourhoods, label culling, bridges (curved links), camera framing and the canvas palette. The cosmos
+ *  layout itself is services/graph/cosmos.ts.
+ *  No DOM and no three.js here, so every rule is unit-tested (tests/graph-universe.test.ts). Every position is derived from
+ *  the pack's own relations and weights; nothing is invented. */
 import {conceptRows, lensScale, lensSize, lensValue, mix, num, pageLink, pct, type Indexed, type Kind, type Lens, type Market, type RGB, type UiNode} from "./model";
 import type {Styles, Tokens} from "./visual";
 import {galaxyIndex} from "./visual";
@@ -10,20 +11,6 @@ export const GALAXY_KINDS: readonly Kind[] = ["guru", "collection"];
 export const CORE_KINDS: readonly Kind[] = ["primitive", "concept", "style"];
 /** Structural hubs: drawn dim, never get aggregate links (Market/Verdict are also excluded from paths, model.PATH_EXCLUDED). */
 export const QUIET_KINDS: readonly Kind[] = ["direction", "holding_bucket", "market", "verdict"];
-/** The pack puts every hub within radius ~60 of the origin and galaxies on a ~600 shell; spreading the core keeps it legible. */
-export const CORE_SCALE = 2.6;
-const isHub = (k: Kind) => CORE_KINDS.includes(k) || QUIET_KINDS.includes(k);
-
-/** Display positions (x, y, z per node). */
-export function displayPositions(ix: Indexed): Float32Array {
-  const n = ix.g.nodes.length, pos = new Float32Array(n * 3);
-  ix.g.nodes.forEach((x, i) => {
-    const s = isHub(x.kind) ? CORE_SCALE : 1;
-    pos[i * 3] = x.p3[0] * s; pos[i * 3 + 1] = x.p3[1] * s; pos[i * 3 + 2] = x.p3[2] * s;
-  });
-  return pos;
-}
-
 const strategyNeighbours = (ix: Indexed, i: number) => {
   let c = 0;
   for (const j of ix.adj[i]) if (ix.g.nodes[j].kind === "strategy") c++;
@@ -46,15 +33,15 @@ export function glowSize(kind: Kind, imp: number): number {
   switch (kind) {
     case "guru": case "collection": return 18 + 14 * l;
     case "book": return 8 + 6 * l;
-    case "strategy": return 5 + 3 * l;
-    case "method": return 3.5;
+    case "method": return 4.5 + 4 * l;
+    case "strategy": return 3.2 + 2 * l;
     case "primitive": case "concept": case "style": return 14 + 12 * l;
     default: return 10;
   }
 }
 
-/** Base opacity by kind: methods are faint dust, structural hubs stay quiet. */
-const BASE_ALPHA: Partial<Record<Kind, number>> = {method: 0.32, direction: 0.45, holding_bucket: 0.3, market: 0.45, verdict: 0.3, strategy: 0.82};
+/** Base opacity by kind: variants are faint dust around their strategy, structural hubs stay quiet. */
+const BASE_ALPHA: Partial<Record<Kind, number>> = {method: 0.8, strategy: 0.32, book: 0.9, direction: 0.45, holding_bucket: 0.35, market: 0.45, verdict: 0.35};
 
 // ---------------------------------------------------------------- colours on the universe canvas
 
@@ -77,11 +64,11 @@ export function spaceColors(t: Tokens): SpaceColors {
 /** Galaxy palette from the theme tokens (no pure red, which the lenses reserve for "bad"). */
 export const galaxyPalette = (t: Tokens): RGB[] => [t.blue, t.chart, t.bh, t.green, mix(t.blue, t.red, 0.5), mix(t.chart, t.green, 0.5)].map(c => glowColor(c));
 
-/** Colour, size and opacity per node for the universe. Kind lens: galaxies in the theme palette, their books and strategies
- *  share the galaxy hue, hubs form a warm core. Metric lenses: red → steel → green on cards, books and strategies (fixed
+/** Colour, size and opacity per node for the universe. Kind lens: each cluster (`cluster`, from the cosmos model) in a
+ *  palette hue from the theme tokens; hubs keep their kind colours. Metric lenses: red → steel → green on cards, books and strategies (fixed
  *  domains, model.LENS_DOMAIN); nodes with no zero-cost runs go neutral and small; hubs and methods step back.
  *  Filtered-out nodes (mask false) dim in place. */
-export function universeStyles(ix: Indexed, lens: Lens, market: Market, mask: boolean[], t: Tokens, imp: number[]): Styles {
+export function universeStyles(ix: Indexed, lens: Lens, market: Market, mask: boolean[], t: Tokens, imp: number[], cluster?: Int32Array): Styles {
   const n = ix.g.nodes.length, color = new Float32Array(n * 3), size = new Float32Array(n), alpha = new Float32Array(n);
   const pal = galaxyPalette(t), sc = spaceColors(t);
   const hub: Partial<Record<Kind, RGB>> = {primitive: glowColor(t.chart, 0.62), concept: glowColor(t.bh, 0.5), style: glowColor(t.green, 0.45)};
@@ -101,9 +88,9 @@ export function universeStyles(ix: Indexed, lens: Lens, market: Market, mask: bo
     } else if (hub[k]) rgb = hub[k]!;
     else if (QUIET_KINDS.includes(k)) rgb = steel;
     else {
-      const gi = galaxyIndex(ix, i);
-      rgb = gi < 0 ? steel : pal[gi % pal.length];
-      if (k === "method") rgb = mix(rgb, steel, 0.5);
+      const c = cluster ? cluster[i] : galaxyIndex(ix, i);
+      rgb = c < 0 ? steel : mix(pal[c % pal.length], [255, 255, 255], 0.12 * ((c / pal.length) % 3));
+      if (k === "strategy") rgb = mix(rgb, steel, 0.25);
     }
     color[i * 3] = rgb[0] / 255; color[i * 3 + 1] = rgb[1] / 255; color[i * 3 + 2] = rgb[2] / 255;
     size[i] = s;
@@ -143,33 +130,6 @@ export function highlightAlpha(base: Float32Array, lit: Set<number> | null, dim 
   if (!lit) return base;
   const out = new Float32Array(base.length);
   for (let i = 0; i < base.length; i++) out[i] = lit.has(i) ? Math.max(base[i], Math.min(1, floor)) : base[i] * dim;
-  return out;
-}
-
-// ---------------------------------------------------------------- galaxy-level aggregate links
-
-export interface AggregateLink { galaxy: number; hub: number; weight: number }
-/** Faint threads between each galaxy and the core hubs its strategies use most (top `perGalaxy`, at least `min` strategies).
- *  Structural hubs (direction, holding, market, verdict) never get threads. */
-export function aggregateLinks(ix: Indexed, perGalaxy = 3, min = 2): AggregateLink[] {
-  const out: AggregateLink[] = [];
-  ix.g.nodes.forEach((x, gi) => {
-    if (!GALAXY_KINDS.includes(x.kind)) return;
-    const count = new Map<number, number>();
-    for (const s of ix.strategiesOf.get(gi) || []) for (const h of ix.adj[s]) if (CORE_KINDS.includes(ix.g.nodes[h].kind)) count.set(h, (count.get(h) || 0) + 1);
-    [...count].filter(([, c]) => c >= min).sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, perGalaxy)
-      .forEach(([hub, c]) => out.push({galaxy: gi, hub, weight: c}));
-  });
-  return out;
-}
-
-/** A gentle arc from a to b bowing toward the core, as `steps` + 1 points. */
-export function arc(a: ArrayLike<number>, b: ArrayLike<number>, steps = 12, bow = 0.35): number[] {
-  const m = [(a[0] + b[0]) / 2 * (1 - bow), (a[1] + b[1]) / 2 * (1 - bow), (a[2] + b[2]) / 2 * (1 - bow)], out: number[] = [];
-  for (let s = 0; s <= steps; s++) {
-    const t = s / steps, u = 1 - t;
-    for (let d = 0; d < 3; d++) out.push(u * u * a[d] + 2 * u * t * m[d] + t * t * b[d]);
-  }
   return out;
 }
 
@@ -228,13 +188,6 @@ export function keyLine(ix: Indexed, i: number, market: Market, imp: number[]): 
   }
 }
 
-/** Names shown with no interaction: the largest galaxies and the busiest core hubs. */
-export function topLabels(ix: Indexed, imp: number[], galaxies = 10, hubs = 5): number[] {
-  const pick = (kinds: readonly Kind[], n: number) => ix.g.nodes.map((x, i) => ({x, i})).filter(({x}) => kinds.includes(x.kind))
-    .sort((a, b) => imp[b.i] - imp[a.i] || a.i - b.i).slice(0, n).map(({i}) => i);
-  return [...pick(GALAXY_KINDS, galaxies), ...pick(CORE_KINDS, hubs)];
-}
-
 /** Search ranking: gurus and collections, then books, strategies, hubs; shorter labels first. Methods are not offered. */
 export function searchNodes(ix: Indexed, q: string, limit = 8): UiNode[] {
   const s = q.trim().toLowerCase();
@@ -276,38 +229,16 @@ export function keyNumbers(ix: Indexed, i: number, market: Market, lens: Lens, i
 }
 
 
-// ---------------------------------------------------------------- universe modes (All | Books | Authors | Categories)
 
-/** Which universe is on stage. "all" is the full vault (pack positions); the other modes lay one kind out as its own galaxy. */
-export type UniverseMode = "all" | "books" | "authors" | "categories";
-export const UNIVERSE_MODES: {id: UniverseMode; label: string}[] = [
-  {id: "all", label: "All"}, {id: "books", label: "Books"}, {id: "authors", label: "Authors"}, {id: "categories", label: "Categories"},
-];
-export const parseMode = (s: string | null | undefined): UniverseMode => (UNIVERSE_MODES.some(m => m.id === s) ? s as UniverseMode : "all");
+// ---------------------------------------------------------------- layout helpers
 
-/** Visibility of a node in a mode: a star of that universe, a satellite (drawn only while lit, e.g. a book's author and
- *  strategies in Books), or hidden. */
-export const VIS_HIDDEN = 0, VIS_STAR = 1, VIS_SATELLITE = 2;
-export const MODE_STARS: Record<Exclude<UniverseMode, "all">, readonly Kind[]> = {books: ["book"], authors: GALAXY_KINDS, categories: CORE_KINDS};
-const MODE_SATELLITES: Record<Exclude<UniverseMode, "all">, readonly Kind[]> = {books: ["guru", "collection", "strategy"], authors: ["book", "strategy"], categories: []};
-/** Glow multiplier for the stars of a mode (fewer points on stage, so they can be a little larger). */
-export const MODE_SIZE: Record<UniverseMode, number> = {all: 1, books: 1.35, authors: 1.1, categories: 1};
-
-/** Visibility of a kind in a mode (every kind is a star in "all"). */
-export function modeVis(mode: UniverseMode, kind: Kind): number {
-  if (mode === "all") return VIS_STAR;
-  return MODE_STARS[mode].includes(kind) ? VIS_STAR : MODE_SATELLITES[mode].includes(kind) ? VIS_SATELLITE : VIS_HIDDEN;
-}
-
-export interface ModeLayout { mode: UniverseMode; pos: Float32Array; vis: Uint8Array; radius: number }
-
-const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+export const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 /** Deterministic noise in [0, 1) for a node index (no Math.random: the same pack always gives the same picture). */
 export const hash01 = (i: number, salt = 0) => { const v = Math.sin(i * 12.9898 + salt * 78.233 + 1.618) * 43758.5453; return v - Math.floor(v); };
 
 /** Pack discs (largest first) on a golden-angle spiral. The k-th centre sits at the radius whose disc holds the area of the
  *  discs before it plus half its own, so big items gather in the middle and the spiral never piles up. `reserve` keeps a
- *  free centre (e.g. for the author of a book cluster). Returns x, z pairs and the outer radius of the packing. */
+ *  free centre. Returns x, z pairs and the outer radius of the packing. */
 export function spiralPack(radii: number[], gap = 0, reserve = 0, density = 1.2): {xz: Float64Array; outer: number} {
   const xz = new Float64Array(radii.length * 2);
   let area = reserve * reserve, outer = reserve;
@@ -321,126 +252,104 @@ export function spiralPack(radii: number[], gap = 0, reserve = 0, density = 1.2)
   return {xz, outer};
 }
 
-/** Points on a small sphere around a centre (Fibonacci lattice), used for satellites. */
+/** Points on a small sphere around a centre (Fibonacci lattice). */
 export function shellPoint(j: number, n: number, r: number): [number, number, number] {
   const y = 1 - (2 * (j + 0.5)) / Math.max(1, n), s = Math.sqrt(Math.max(0, 1 - y * y)), th = j * GOLDEN;
   return [s * Math.cos(th) * r, y * r, s * Math.sin(th) * r];
 }
 
-/** Positions and visibility for a mode. Weights (strategies per book, author or hub) come from the pack via importance()
- *  in the "all" market, so the layout does not reshuffle when the market changes.
- *  - books: one cluster per author (the author's books around a free centre), clusters packed biggest-first on a spiral;
- *    the author sits at its cluster centre and the strategies on a small shell around their book (both satellites).
- *  - authors: gurus and collections packed biggest-first; books on a shell around their author, strategies around their book.
- *  - categories: indicators, concepts and styles as three clusters, each packed biggest-first. */
-export function modeLayout(ix: Indexed, mode: UniverseMode): ModeLayout {
-  const nodes = ix.g.nodes, n = nodes.length, vis = new Uint8Array(n);
-  if (mode === "all") { vis.fill(VIS_STAR); const pos = displayPositions(ix); let radius = 0;
-    for (let i = 0; i < n; i++) radius = Math.max(radius, Math.hypot(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
-    return {mode, pos, vis, radius}; }
-  const pos = new Float32Array(n * 3), imp = importances(ix, "all"), mul = MODE_SIZE[mode];
-  nodes.forEach((x, i) => { vis[i] = modeVis(mode, x.kind); });
-  const put = (i: number, x: number, y: number, z: number) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; };
-  const byWeight = (a: number, b: number) => imp[b] - imp[a] || a - b;
-  const rad = (i: number) => 0.5 * glowSize(nodes[i].kind, imp[i]) * mul * 0.8;
-  const booksOf = new Map<number, number[]>();
-  const stratsOf = new Map<number, number[]>();
-  nodes.forEach((x, i) => {
-    if (x.kind === "book") { const g = x.galaxy ? ix.byId.get(x.galaxy) ?? i : i; const l = booksOf.get(g); if (l) l.push(i); else booksOf.set(g, [i]); }
-    if (x.kind === "strategy" && x.book) { const b = ix.byId.get(x.book); if (b !== undefined) { const l = stratsOf.get(b); if (l) l.push(i); else stratsOf.set(b, [i]); } }
-  });
-  const satellitesAround = (b: number, r: number) => {
-    const ss = stratsOf.get(b) || [];
-    ss.forEach((s, j) => { const o = shellPoint(j, ss.length, r + 1.2 * Math.sqrt(ss.length)); put(s, pos[b * 3] + o[0], pos[b * 3 + 1] + o[1], pos[b * 3 + 2] + o[2]); });
-  };
-  let radius = 0;
-  if (mode === "books") {
-    const clusters = [...booksOf.entries()].map(([g, bs]) => {
-      bs.sort(byWeight);
-      const inner = spiralPack(bs.map(rad), 2, 6);
-      return {g, bs, inner, w: bs.reduce((a, b) => a + imp[b], 0)};
-    }).sort((a, b) => b.w - a.w || a.g - b.g);
-    const outer = spiralPack(clusters.map(c => c.inner.outer), 10);
-    radius = outer.outer;
-    clusters.forEach((c, k) => {
-      const cx = outer.xz[k * 2], cz = outer.xz[k * 2 + 1], d = Math.hypot(cx, cz) / Math.max(1, radius);
-      const cy = (hash01(c.g, 1) - 0.5) * 70 * (1 - 0.6 * d); // a thicker bulge in the middle, a thin rim
-      if (nodes[c.g].kind !== "book") put(c.g, cx, cy, cz);
-      c.bs.forEach((b, j) => {
-        put(b, cx + c.inner.xz[j * 2], cy + (hash01(b, 2) - 0.5) * 10, cz + c.inner.xz[j * 2 + 1]);
-        satellitesAround(b, rad(b) + 4);
-      });
-    });
-  } else if (mode === "authors") {
-    const authors = nodes.map((x, i) => i).filter(i => GALAXY_KINDS.includes(nodes[i].kind)).sort(byWeight);
-    const sp = spiralPack(authors.map(rad), 8);
-    radius = sp.outer;
-    authors.forEach((a, k) => {
-      const x = sp.xz[k * 2], z = sp.xz[k * 2 + 1], d = Math.hypot(x, z) / Math.max(1, radius);
-      put(a, x, (hash01(a, 3) - 0.5) * 80 * (1 - 0.6 * d), z);
-      const bs = (booksOf.get(a) || []).slice().sort(byWeight);
-      bs.forEach((b, j) => {
-        const o = shellPoint(j, bs.length, rad(a) + 10 + 2 * Math.sqrt(bs.length));
-        put(b, pos[a * 3] + o[0], pos[a * 3 + 1] + o[1], pos[a * 3 + 2] + o[2]);
-        satellitesAround(b, 4);
-      });
-    });
-  } else {
-    const groups = CORE_KINDS.map(k => {
-      const hs = nodes.map((x, i) => i).filter(i => nodes[i].kind === k).sort(byWeight);
-      return {hs, sp: spiralPack(hs.map(rad), 6)};
-    }).filter(g => g.hs.length).sort((a, b) => b.hs.length - a.hs.length);
-    const outer = spiralPack(groups.map(g => g.sp.outer), 60, 0, 1.05);
-    radius = outer.outer;
-    groups.forEach((g, k) => g.hs.forEach((h, j) => {
-      const x = outer.xz[k * 2] + g.sp.xz[j * 2], z = outer.xz[k * 2 + 1] + g.sp.xz[j * 2 + 1];
-      put(h, x, (hash01(h, 4) - 0.5) * 40, z);
-    }));
+// ---------------------------------------------------------------- camera framing
+
+export interface View { theta: number; phi: number; r: number; tx: number; ty: number; tz: number }
+/** Distance at which a camera orbiting `target` at (theta, phi) sees every point inside `margin` of the screen. Closed form:
+ *  for a camera on the orbit, depth is r minus the point's offset along the view axis, the screen offsets do not depend on r. */
+export function fitDistance(pts: number[][], target: number[], theta: number, phi: number, aspect: number, fov = 55, margin = 0.88): number {
+  const d = [Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta)];
+  // right = forward × up (forward = −d), camera up = right × forward
+  const right = [d[2], 0, -d[0]], rl = Math.hypot(right[0], right[2]) || 1;
+  right[0] /= rl; right[2] /= rl;
+  const up = [right[1] * -d[2] - right[2] * -d[1], right[2] * -d[0] - right[0] * -d[2], right[0] * -d[1] - right[1] * -d[0]];
+  const T = Math.tan((fov * Math.PI) / 360);
+  let r = 0;
+  for (const p of pts) {
+    const q = [p[0] - target[0], p[1] - target[1], p[2] - target[2]], dot = (v: number[]) => q[0] * v[0] + q[1] * v[1] + q[2] * v[2];
+    r = Math.max(r, dot(d) + Math.max(Math.abs(dot(right)) / (T * aspect * margin), Math.abs(dot(up)) / (T * margin)));
   }
-  return {mode, pos, vis, radius};
+  return r;
+}
+/** A camera orbit (theta, phi) that frames the points centred on screen: the target is moved along the camera's right and
+ *  up axes until the points' screen extent is symmetric, then the distance is fitted again. */
+export function fitView(pts: number[][], theta: number, phi: number, aspect: number, fov = 55, margin = 0.9): View {
+  const d = [Math.sin(phi) * Math.cos(theta), Math.cos(phi), Math.sin(phi) * Math.sin(theta)];
+  const rl = Math.hypot(d[2], d[0]) || 1, right = [d[2] / rl, 0, -d[0] / rl];
+  const up = [right[1] * -d[2] - right[2] * -d[1], right[2] * -d[0] - right[0] * -d[2], right[0] * -d[1] - right[1] * -d[0]];
+  const T = Math.tan((fov * Math.PI) / 360);
+  const t = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / Math.max(1, pts.length));
+  let r = fitDistance(pts, t, theta, phi, aspect, fov, margin);
+  for (let it = 0; it < 4; it++) {
+    let lx = Infinity, hx = -Infinity, ly = Infinity, hy = -Infinity;
+    for (const p of pts) {
+      const q = [p[0] - t[0], p[1] - t[1], p[2] - t[2]], dot = (v: number[]) => q[0] * v[0] + q[1] * v[1] + q[2] * v[2], z = r - dot(d);
+      const x = dot(right) / (z * T * aspect), y = dot(up) / (z * T);
+      lx = Math.min(lx, x); hx = Math.max(hx, x); ly = Math.min(ly, y); hy = Math.max(hy, y);
+    }
+    const sx = ((lx + hx) / 2) * r * T * aspect, sy = ((ly + hy) / 2) * r * T;
+    for (let k = 0; k < 3; k++) t[k] += right[k] * sx + up[k] * sy;
+    r = fitDistance(pts, t, theta, phi, aspect, fov, margin);
+  }
+  return {theta, phi, r, tx: t[0], ty: t[1], tz: t[2]};
 }
 
-/** Size and opacity for a mode: stars keep their lens styles (a little larger), satellites wait at full size but invisible
- *  until lit, hidden nodes shrink and fade out. Colours are untouched. */
-export function modeStyles(base: Styles, vis: Uint8Array, mode: UniverseMode): Styles {
-  if (mode === "all") return base;
-  const n = base.size.length, size = new Float32Array(n), alpha = new Float32Array(n), m = MODE_SIZE[mode];
-  for (let i = 0; i < n; i++) {
-    size[i] = vis[i] === VIS_STAR ? base.size[i] * m : vis[i] === VIS_SATELLITE ? base.size[i] : base.size[i] * 0.3;
-    alpha[i] = vis[i] === VIS_STAR ? base.alpha[i] : 0;
+/** A glowing bridge from a to b: a quadratic Bézier that rises above the plane of the universes (higher for longer spans),
+ *  as `steps` + 1 points. */
+export function bridge(a: ArrayLike<number>, b: ArrayLike<number>, steps = 16, lift = 0.3): number[] {
+  const d = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + lift * d + 4, (a[2] + b[2]) / 2], out: number[] = [];
+  for (let s = 0; s <= steps; s++) {
+    const t = s / steps, u = 1 - t;
+    for (let k = 0; k < 3; k++) out.push(u * u * a[k] + 2 * u * t * m[k] + t * t * b[k]);
   }
-  return {color: base.color, size, alpha};
-}
-
-/** Highlighting inside a mode: lit stars and satellites glow (at least `floor`), other stars dim, hidden nodes stay dark.
- *  With every node a star (mode "all") this is exactly highlightAlpha. */
-export function litAlpha(base: Float32Array, vis: Uint8Array, lit: Set<number> | null, dim = 0.2, floor = 0.55): Float32Array {
-  if (!lit) return base;
-  const out = new Float32Array(base.length);
-  for (let i = 0; i < base.length; i++) out[i] = vis[i] === VIS_HIDDEN ? 0 : lit.has(i) ? Math.max(base[i], floor) : base[i] * dim;
   return out;
 }
 
-// ---------------------------------------------------------------- mode transitions
+// ---------------------------------------------------------------- labels
 
-export const MORPH_MS = 1100;
-/** Share of the transition used to stagger nodes by distance from the centre (inner nodes land first: a bloom). */
+/** Name priority by kind (multiplied by the point's size on screen): authors, books and hubs read before variants. */
+export const LABEL_WEIGHT: Record<Kind, number> = {guru: 1.7, collection: 1.6, book: 1.25, method: 1.05, strategy: 0.5, primitive: 1.6, concept: 1.6, style: 1.6,
+  direction: 0.8, holding_bucket: 0.8, market: 0.8, verdict: 0.7};
+export const labelText = (s: string, max = 30) => (s.length > max ? s.slice(0, max - 1).trimEnd() + "…" : s);
+/** Width of a label in px at a font size (a measured average for the site's sans; good enough for collision boxes). */
+export const labelWidth = (text: string, px: number) => text.length * px * 0.56 + 10;
+
+export interface LabelCand { key: number; x: number; y: number; w: number; h: number; pri: number; strong: boolean }
+/** Pick the labels to show: strong ones (focus, hover, its links, a path) always; then by priority, skipping any label whose
+ *  box (centred above its point) would overlap one already placed or leave the screen, until `max`. A grid keeps it linear. */
+export function cullLabels(cands: LabelCand[], max: number, vw: number, vh: number, pad = 3): LabelCand[] {
+  const order = cands.slice().sort((a, b) => Number(b.strong) - Number(a.strong) || b.pri - a.pri || a.key - b.key);
+  const CELL = 96, cols = Math.max(1, Math.ceil(vw / CELL)), grid = new Map<number, number[][]>(), out: LabelCand[] = [];
+  const cells = (b: number[], f: (k: number) => boolean | void) => {
+    for (let cy = Math.max(0, Math.floor(b[1] / CELL)); cy <= Math.floor(b[3] / CELL); cy++)
+      for (let cx = Math.max(0, Math.floor(b[0] / CELL)); cx <= Math.min(cols - 1, Math.floor(b[2] / CELL)); cx++) if (f(cy * cols + cx)) return true;
+    return false;
+  };
+  for (const c of order) {
+    if (out.length >= max && !c.strong) break;
+    const b = [c.x - c.w / 2 - pad, c.y - c.h - pad, c.x + c.w / 2 + pad, c.y + pad];
+    if (!c.strong && (b[0] < 0 || b[1] < 0 || b[2] > vw || b[3] > vh)) continue;
+    const hit = cells(b, k => (grid.get(k) || []).some(o => o[0] < b[2] && b[0] < o[2] && o[1] < b[3] && b[1] < o[3]));
+    if (hit && !c.strong) continue;
+    out.push(c);
+    cells(b, k => { const l = grid.get(k); if (l) l.push(b); else grid.set(k, [b]); });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- transitions
+
+export const MORPH_MS = 1100, ENTRANCE_MS = 2400;
+/** Share of a transition used to stagger nodes. */
 export const MORPH_STAGGER = 0.35;
 export interface Morph { from: Float32Array; to: Float32Array; delay: Float32Array; enter: Uint8Array }
-
-/** Begin a transition from the positions on screen now to a new layout. Nodes that were stars before fly from where they
- *  are; nodes that become stars bloom out of the centre; nodes that stay out of sight jump while invisible. Each node's
- *  start is delayed by its distance from the centre, so the new universe unfolds outward. */
-export function startMorph(live: Float32Array, prevVis: Uint8Array | null, next: ModeLayout): Morph {
-  const n = next.vis.length, from = live.slice(0, n * 3), delay = new Float32Array(n), enter = new Uint8Array(n), R = Math.max(1, next.radius);
-  for (let i = 0; i < n; i++) {
-    const was = prevVis ? prevVis[i] === VIS_STAR : false, is = next.vis[i] === VIS_STAR;
-    if (is && !was) { enter[i] = 1; from[i * 3] = from[i * 3 + 1] = from[i * 3 + 2] = 0; }
-    else if (!is && !was) for (let d = 0; d < 3; d++) from[i * 3 + d] = next.pos[i * 3 + d];
-    delay[i] = MORPH_STAGGER * Math.min(1, Math.hypot(next.pos[i * 3], next.pos[i * 3 + 1], next.pos[i * 3 + 2]) / R);
-  }
-  return {from, to: next.pos, delay, enter};
-}
 
 /** One frame of a transition at progress t (0 … 1): writes positions and a grow factor (0 … 1, entering nodes only).
  *  Returns true when every node has landed. */
@@ -449,45 +358,13 @@ export function morphFrame(m: Morph, t: number, out: Float32Array, grow: Float32
   const {from, to, delay, enter} = m;
   for (let i = 0; i < n; i++) {
     const k = Math.min(1, Math.max(0, (t - delay[i]) / span));
-    // entering stars ease out (a bloom), movers ease in and out (cubic, as visual.ease); inlined: this runs per node per frame
+    // entering stars ease out (they arrive and settle), movers ease in and out; inlined: this runs per node per frame
     let e: number;
     if (enter[i]) { const u = 1 - k; e = 1 - u * u * u; } else if (k < 0.5) e = 4 * k * k * k; else { const u = 2 - 2 * k; e = 1 - (u * u * u) / 2; }
     const j = i * 3;
     out[j] = from[j] + (to[j] - from[j]) * e; out[j + 1] = from[j + 1] + (to[j + 1] - from[j + 1]) * e; out[j + 2] = from[j + 2] + (to[j + 2] - from[j + 2]) * e;
-    grow[i] = enter[i] ? e : 1;
+    grow[i] = enter[i] ? Math.min(1, e * 1.15) : 1;
   }
   return t >= 1;
 }
 
-/** Camera distance and tilt that frame a mode: "all" keeps the overview; a galaxy disc is seen from above at an angle
- *  and fits the narrower screen side (phones are tall). */
-export function modeCamera(layout: ModeLayout, aspect: number, fov = 55): {phi: number; r: number} {
-  if (layout.mode === "all") return {phi: 1.2, r: OVERVIEW_DISTANCE};
-  const phi = 0.95, half = (fov * Math.PI) / 360, hHalf = Math.atan(Math.tan(half) * Math.max(0.3, aspect));
-  const R = Math.max(60, layout.radius) * 1.05;
-  // the disc's width must fit the horizontal field, its tilted depth the vertical one; the near rim is closer, hence the margin
-  // on a tall (phone) screen the rim may run off the sides a little rather than shrinking the galaxy to a smudge
-  const wide = (R * (aspect < 1 ? 0.72 : 1)) / Math.tan(hHalf);
-  return {phi, r: Math.max(260, Math.max(wide, (R * Math.cos(phi)) / Math.tan(half)) + R * Math.sin(phi) * 0.3)};
-}
-
-/** Names shown at rest in a mode. Books: the biggest books plus the biggest author galaxies (the author name marks its
- *  cluster). Authors: the biggest authors. Categories: the top names of each group. */
-export function modeTopLabels(ix: Indexed, mode: UniverseMode, imp: number[]): number[] {
-  if (mode === "all") return topLabels(ix, imp);
-  const pick = (kinds: readonly Kind[], k: number) => ix.g.nodes.map((x, i) => ({x, i})).filter(({x}) => kinds.includes(x.kind))
-    .sort((a, b) => imp[b.i] - imp[a.i] || a.i - b.i).slice(0, k).map(({i}) => i);
-  if (mode === "books") return [...pick(GALAXY_KINDS, 8), ...pick(["book"], 8)];
-  if (mode === "authors") return pick(GALAXY_KINDS, 16);
-  return [...pick(["primitive"], 8), ...pick(["concept"], 4), ...pick(["style"], 4)];
-}
-
-/** Counts for the mode switch and key, straight from the pack. */
-export function modeCounts(ix: Indexed): Record<UniverseMode, number> & {galaxiesWithBooks: number; primitive: number; concept: number; style: number; guru: number; collection: number} {
-  const c: Record<string, number> = {};
-  const gal = new Set<string>();
-  for (const x of ix.g.nodes) { c[x.kind] = (c[x.kind] || 0) + 1; if (x.kind === "book" && x.galaxy) gal.add(x.galaxy); }
-  const k = (s: string) => c[s] || 0;
-  return {all: ix.g.nodes.length, books: k("book"), authors: k("guru") + k("collection"), categories: k("primitive") + k("concept") + k("style"),
-    galaxiesWithBooks: gal.size, primitive: k("primitive"), concept: k("concept"), style: k("style"), guru: k("guru"), collection: k("collection")};
-}
