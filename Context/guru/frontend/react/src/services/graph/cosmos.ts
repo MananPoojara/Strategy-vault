@@ -225,3 +225,10 @@ export function cosmosStats(ix: Indexed) {
     {label: "Indicator links", value: e.USES_PRIMITIVE || 0}, {label: "Concept links", value: e.HAS_CONCEPT || 0},
   ];
 }
+
+/** What Escape closes on the cosmos page, one layer per press: the filter box, the path panel (with any focus), the
+ *  node card, the Groups drawer, then the unfolded cluster (back to the whole map). */
+export type EscapeStep = "filters" | "path" | "focus" | "drawer" | "cluster" | null;
+export function escapeTarget(s: {filters: boolean; path: boolean; focus: boolean; drawer: boolean; cluster: boolean}): EscapeStep {
+  return s.filters ? "filters" : s.path ? "path" : s.focus ? "focus" : s.drawer ? "drawer" : s.cluster ? "cluster" : null;
+}

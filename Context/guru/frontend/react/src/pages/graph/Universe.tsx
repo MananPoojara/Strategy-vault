@@ -9,11 +9,13 @@ import { cosmosDisplay, entranceFrom, FLOOR_Y, HUB_Y, turnPoint, UNFOLD, VIS_COR
 import { KIND_LABEL } from "./parts";
 import { loadThree, type Three } from "./three";
 
-/* The cosmos stage: constellations of books (one per guru or style) floating over a perspective floor, around a bright
-   core of strategies (methods). Points are additive glow sprites (one Points draw call); thin lines join each book to its
-   closest relative; arcs from the core to the books the strategies come from carry flowing light. The indicator layer
-   (off by default) adds indicator clusters with arcs to the strategies that use them. Cluster titles are always-on tags (the main reading layer) and
-   glide into their cluster on click, which unfolds it and lets the star names in. Edges are never all drawn.
+/* The cosmos stage: constellations of books (one per guru or style) floating over a perspective floor, around a dense
+   core of strategies (methods). The stage follows the site theme: on "paper" (light themes) points are solid soft dots
+   with a faint halo and everything blends normally; at "night" (dark themes) they are soft additive light. One Points draw
+   call; thin lines join each book to its closest relative; quiet arcs run from the core to the books the strategies come
+   from, with a few slow comets at rest and flowing light only on the hovered or chosen arcs. The indicator layer (off by
+   default) adds indicator clusters with arcs to the strategies that use them. Cluster titles are always-on tags (the main
+   reading layer) and glide into their cluster on click, which unfolds it and lets the book names in. Edges are never all drawn.
    `live` is the layout (with the entrance / regrouping morph); `disp` is what is drawn (unfolded cluster, turn). */
 
 const VERT = `attribute float asize; attribute vec3 acolor; attribute float aalpha; attribute float agrow;
@@ -25,33 +27,40 @@ void main(){
   vec3 p = position + drift * vec3(sin(time * 0.21 + r * 6.283), cos(time * 0.17 + r * 4.1), sin(time * 0.13 + r * 2.7));
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   float z = max(-mv.z, 1.0);
-  float fade = clamp(1.35 - (z - dist) / (dist * 1.2), 0.35, 1.0);
-  float tw = asize < 7.0 ? 0.82 + 0.18 * sin(time * 1.1 + r * 40.0) : 1.0;
-  vColor = acolor; vAlpha = aalpha * fade * tw * agrow;
-  gl_PointSize = clamp(asize * (0.25 + 0.75 * agrow) * scale / z, 1.5, 110.0);
+  float fade = clamp(1.35 - (z - dist) / (dist * 1.2), 0.45, 1.0);
+  vColor = acolor; vAlpha = aalpha * fade * agrow;
+  gl_PointSize = clamp(asize * (0.25 + 0.75 * agrow) * scale / z, 1.5, 64.0);
   gl_Position = projectionMatrix * mv;
 }`;
-const FRAG = `uniform float white; varying vec3 vColor; varying float vAlpha;
+/* paper: a solid dot over half the sprite with a soft edge and a faint halo; night: a small soft light, barely any bloom. */
+const FRAG = `uniform float white; uniform float paper; varying vec3 vColor; varying float vAlpha;
 void main(){
   float d = length(gl_PointCoord - 0.5) * 2.0;
   if (d > 1.0) discard;
-  float core = exp(-d * d * 18.0), halo = exp(-d * d * 4.0) * 0.4;
-  float a = (core + halo) * vAlpha * (1.0 - smoothstep(0.8, 1.0, d));
-  gl_FragColor = vec4(mix(vColor, vec3(1.0), core * white), a);
+  if (paper > 0.5) {
+    float dot = 1.0 - smoothstep(0.4, 0.5, d), halo = (1.0 - smoothstep(0.45, 1.0, d)) * 0.09;
+    gl_FragColor = vec4(vColor, (dot * 0.82 + halo) * vAlpha);
+  } else {
+    float core = exp(-d * d * 15.0), halo = exp(-d * d * 5.0) * 0.14;
+    float a = (core + halo) * vAlpha * (1.0 - smoothstep(0.8, 1.0, d));
+    gl_FragColor = vec4(mix(vColor, vec3(1.0), core * white), a);
+  }
 }`;
-/* Arcs: particles along each curve with a comet of light running from the hub to the star (per-curve offsets). */
-const FLOW_VERT = `attribute float at; attribute float asize; attribute vec3 acolor; attribute float aalpha;
-uniform float time; uniform float scale; uniform float speed; uniform float gain;
+/* Arcs: one slow comet per curve (per-curve offsets), drawn only on a share of the curves (aseed < share): all of them
+   for hovered or chosen arcs, a very few at rest. Points off the comet are skipped. */
+const FLOW_VERT = `attribute float at; attribute float asize; attribute vec3 acolor; attribute float aalpha; attribute float aseed;
+uniform float time; uniform float scale; uniform float speed; uniform float gain; uniform float share;
 varying vec3 vC; varying float vA;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position, 1.0); float z = max(-mv.z, 1.0);
-  float w = pow(fract(at - time * speed), 10.0);
-  vA = gain * aalpha * (0.16 + 0.84 * w); vC = acolor;
-  gl_PointSize = clamp(asize * scale / z * (0.7 + 1.1 * w), 1.0, 28.0);
+  float w = pow(fract(at - time * speed), 14.0) * step(aseed, share);
+  vA = gain * aalpha * w; vC = acolor;
+  gl_PointSize = vA < 0.004 ? 0.0 : clamp(asize * scale / z * (0.6 + 0.6 * w), 1.0, 9.0);
   gl_Position = projectionMatrix * mv;
 }`;
-const FLOW_FRAG = `varying vec3 vC; varying float vA;
-void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = exp(-d * d * 4.5) * vA; gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35 * a), a); }`;
+const FLOW_FRAG = `uniform float paper; varying vec3 vC; varying float vA;
+void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = exp(-d * d * 4.5) * vA;
+  gl_FragColor = vec4(paper > 0.5 ? vC : mix(vC, vec3(1.0), 0.25 * a), a); }`;
 
 interface Props {
   ix: Indexed; lens: Lens; market: Market; mask: boolean[]; tokens: Tokens; focus: number; path: number[] | null; cosmos: Cosmos;
@@ -60,9 +69,13 @@ interface Props {
 }
 type Cam = View;
 const rgb01 = (c: number[]) => c.map(v => v / 255);
-const SIZE_K = 1.5;
+const SIZE_K = 1.1;
 const SPIN = 0.035; // rad/s when Rotate is on: a turn in three minutes
-const HUB_CYCLE_MS = 4200;
+const HUB_CYCLE_MS = 6000;
+const FAN_MAX = 64; // arcs drawn for one strategy or indicator
+/** At most `max` items spread evenly through `xs` (all of them when there are fewer). */
+const sample = <T,>(xs: T[], max: number): T[] => (xs.length <= max ? xs : Array.from({length: max}, (_, k) => xs[Math.floor((k * xs.length) / max)]));
+const DRIFT = 0.7; // world units of slow drift per point (none with reduced motion)
 const aspectOf = (el: HTMLElement | null) => (el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.6);
 
 /** Camera that frames the whole cosmos from the front at a tilt, centred on screen. */
@@ -70,7 +83,10 @@ function overview(cm: Cosmos, aspect: number): Cam {
   const pts: number[][] = [];
   for (const c of cm.clusters) for (let a = 0; a < 6; a++) pts.push([c.c[0] + Math.cos(a) * c.r, c.c[1] + c.r * 0.5 + 18, c.c[2] + Math.sin(a) * c.r]);
   pts.push([0, HUB_Y + cm.hubR * 0.6, 0]);
-  return fitView(pts, Math.PI / 2, aspect < 0.9 ? 0.85 : 0.94, aspect, 55, aspect < 0.9 ? 0.96 : 0.9);
+  const v = fitView(pts, Math.PI / 2, aspect < 0.9 ? 0.85 : 0.94, aspect, 55, aspect < 0.9 ? 0.98 : 0.86);
+  // the search, bar and Groups button float along the top: drop the picture a little so they sit over open floor
+  v.ty += v.r * (aspect < 0.9 ? 0.035 : 0.04);
+  return v;
 }
 function clusterCam(cm: Cosmos, k: number, angle: number, aspect: number, theta: number): Cam {
   const c = cm.clusters[k], p = turnPoint(c.c, angle), pts: number[][] = [];
@@ -78,27 +94,33 @@ function clusterCam(cm: Cosmos, k: number, angle: number, aspect: number, theta:
   return {theta, phi: 1.0, r: Math.max(150, fitDistance(pts, p, theta, 1.0, aspect, 55, 0.66)), tx: p[0], ty: p[1], tz: p[2]};
 }
 
-interface FlowSpec { a: number; b: number; size: number; alpha: number; ca: number[]; cb: number[] }
+interface FlowSpec { a: number; b: number; size: number; alpha: number; ca: number[]; cb: number[]; line?: number }
 /** One set of arcs. Buffers are allocated once; `refill` recomputes the curves in place when the stars move. */
 function makeFlow(THREE: Three, specs: FlowSpec[], steps: number, lift: number) {
   const m = specs.length, per = steps + 1;
   const p = new Float32Array(m * per * 3), at = new Float32Array(m * per), sz = new Float32Array(m * per), col = new Float32Array(m * per * 3), al = new Float32Array(m * per);
-  const lp = new Float32Array(m * steps * 6), lc = new Float32Array(m * steps * 6);
+  const seed = new Float32Array(m * per);
+  const lp = new Float32Array(m * steps * 6), lc = new Float32Array(m * steps * 8);
   specs.forEach((s, k) => {
-    const off = hash01(k, 9);
+    const off = hash01(k, 9), sd = hash01(k, 3);
     for (let j = 0; j < per; j++) {
       const t = j / steps, q = k * per + j;
-      at[q] = t * 0.999 + off; sz[q] = s.size; al[q] = s.alpha;
+      at[q] = t * 0.999 + off; sz[q] = s.size; al[q] = s.alpha; seed[q] = sd;
       for (let d = 0; d < 3; d++) col[q * 3 + d] = s.ca[d] + (s.cb[d] - s.ca[d]) * t;
     }
-    for (let j = 0; j < steps; j++) for (const [e, t] of [[0, j / steps], [1, (j + 1) / steps]] as const)
-      for (let d = 0; d < 3; d++) lc[(k * steps + j) * 6 + e * 3 + d] = (s.ca[d] + (s.cb[d] - s.ca[d]) * t) * s.alpha * 0.55;
+    // the line: colour along the arc, alpha in the fourth channel (thin and quiet unless the spec says otherwise)
+    for (let j = 0; j < steps; j++) for (const [e, t] of [[0, j / steps], [1, (j + 1) / steps]] as const) {
+      const o = (k * steps + j) * 8 + e * 4;
+      for (let d = 0; d < 3; d++) lc[o + d] = s.ca[d] + (s.cb[d] - s.ca[d]) * t;
+      lc[o + 3] = s.line ?? s.alpha * 0.55;
+    }
   });
   const pg = new THREE.BufferGeometry();
   pg.setAttribute("position", new THREE.BufferAttribute(p, 3)); pg.setAttribute("at", new THREE.BufferAttribute(at, 1));
   pg.setAttribute("asize", new THREE.BufferAttribute(sz, 1)); pg.setAttribute("acolor", new THREE.BufferAttribute(col, 3)); pg.setAttribute("aalpha", new THREE.BufferAttribute(al, 1));
+  pg.setAttribute("aseed", new THREE.BufferAttribute(seed, 1));
   const lg = new THREE.BufferGeometry();
-  lg.setAttribute("position", new THREE.BufferAttribute(lp, 3)); lg.setAttribute("color", new THREE.BufferAttribute(lc, 3));
+  lg.setAttribute("position", new THREE.BufferAttribute(lp, 3)); lg.setAttribute("color", new THREE.BufferAttribute(lc, 4));
   return {
     pg, lg,
     refill(pos: Float32Array) {
@@ -127,10 +149,12 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       if (v === VIS_HIDDEN) s.alpha[i] = 0;
       else if (v === VIS_STAR) s.size[i] *= 1.25;
       else if (v === VIS_CORE && lens === "kind") {
-        // a strategy glows in its book's colour, lifted toward white: the core reads as one bright body
-        const b = cosmos.fan.get(i)?.[0] ?? -1;
-        for (let d = 0; d < 3; d++) s.color[i * 3 + d] = b >= 0 ? s.color[b * 3 + d] * 0.55 + 0.45 : 0.9;
-        s.alpha[i] = Math.max(s.alpha[i], 0.7) * (mask[i] ? 1 : 0.14);
+        // a strategy takes its book's colour: the core reads as one calm, dense body of every cluster's hues
+        // (night lifts it a little toward white; paper keeps the hue and lets the overlap build the density)
+        const b = cosmos.fan.get(i)?.[0] ?? -1, night = tokens.dark;
+        for (let d = 0; d < 3; d++) s.color[i * 3 + d] = b >= 0 ? (night ? s.color[b * 3 + d] * 0.72 + 0.28 : s.color[b * 3 + d]) : night ? 0.85 : tokens.ink3[d] / 255;
+        s.alpha[i] = (night ? 0.5 : 0.42) * (mask[i] ? 1 : 0.14);
+        s.size[i] *= night ? 0.9 : 0.85;
       }
     }
     return s;
@@ -166,7 +190,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       geo.setAttribute("aalpha", new THREE.BufferAttribute(cur.alpha, 1));
       const scaleOf = (hh: number) => hh * 0.96 * SIZE_K;
       const mat = new THREE.ShaderMaterial({vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest: false, ...add,
-        uniforms: {scale: {value: scaleOf(h)}, time: {value: 0}, drift: {value: 1.2}, dist: {value: 1500}, white: {value: 0.5}}});
+        uniforms: {scale: {value: scaleOf(h)}, time: {value: 0}, drift: {value: DRIFT}, dist: {value: 1500}, white: {value: 0.25}, paper: {value: 0}}});
       const points = new THREE.Points(geo, mat);
       points.frustumCulled = false; points.renderOrder = 5;
       const lineMat = (o: number) => new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: o, ...add, depthWrite: false, depthTest: false});
@@ -176,7 +200,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       const rel = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat(1));
       const layer = (speed: number, order: number) => {
         const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({vertexShader: FLOW_VERT, fragmentShader: FLOW_FRAG, transparent: true,
-          depthWrite: false, depthTest: false, ...add, uniforms: {time: {value: 0}, scale: {value: scaleOf(h)}, speed: {value: speed}, gain: {value: 1}}}));
+          depthWrite: false, depthTest: false, ...add, uniforms: {time: {value: 0}, scale: {value: scaleOf(h)}, speed: {value: speed}, gain: {value: 1}, share: {value: 1}, paper: {value: 0}}}));
         const line = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat(1));
         pts.frustumCulled = line.frustumCulled = false; pts.renderOrder = order + 1; line.renderOrder = order;
         scene.add(line, pts);
@@ -185,16 +209,25 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       for (const o of [floor, rel]) o.frustumCulled = false;
       floor.renderOrder = 0; rel.renderOrder = 2;
       scene.add(floor, rel, points);
-      const HUBL = layer(0.32, 3), NEAR = layer(0.45, 6), PATH = layer(0.3, 8);
+      // slow comets: about one pass along an arc every six to ten seconds
+      const HUBL = layer(0.1, 3), NEAR = layer(0.16, 6), PATH = layer(0.13, 8);
+      /** Paper (light themes) blends normally over the off-white canvas; night adds light over the dark one. */
+      const setMode = (paper: boolean) => {
+        for (const m of [mat, floor.material, rel.material, ...[HUBL, NEAR, PATH].flatMap(Lr => [Lr.pts.material, Lr.line.material])]) {
+          if (paper) m.blending = THREE.NormalBlending; else Object.assign(m, add);
+          if (m.uniforms?.paper) m.uniforms.paper.value = paper ? 1 : 0;
+          m.needsUpdate = true;
+        }
+      };
       const cam: Cam = {theta: Math.PI / 2, phi: 1.08, r: 1500, tx: 0, ty: 0, tz: 0};
       const W = world.current = {
         THREE, renderer, camera, scene, geo, mat, cur, tgt: null as Styles | null, animating: false, cam, floor, rel, HUBL, NEAR, PATH,
         live, disp, grow, cm: null as Cosmos | null, unfold: new Float32Array(0), angle: 0, morph: null as Morph | null, morphT0: 0, morphMs: MORPH_MS,
         fly: null as null | {t0: number; dur: number; a: Cam; b: Cam}, lastInput: -1e9, dirty: true, moved: true, time: 0,
         hover: -1, hoverN: null as Neighbourhood | null, focusN: null as Neighbourhood | null, pathSet: null as Set<number> | null,
-        hubShown: -1, hubT0: performance.now(), hubIdx: 0,
+        hubShown: -1, hubT0: performance.now(), hubIdx: 0, homeR: 0,
         frames: 0, fpsT: performance.now(), last: performance.now(), mvp: new THREE.Matrix4(), v: new THREE.Vector3(),
-        restyle: () => {}, buildFloor: () => {}, buildRel: () => {}, buildHub: (_h: number) => {}, buildNear: () => {}, buildPath: () => {}, refill: () => {},
+        setMode, restyle: () => {}, buildFloor: () => {}, buildRel: () => {}, buildHub: (_h: number) => {}, buildNear: () => {}, buildPath: () => {}, refill: () => {},
         clearLabels: () => {}, flyTo: (_b: Cam, _d?: number) => {}, dispose: () => {},
       };
       W.flyTo = (b: Cam, dur = 1300) => {
@@ -214,20 +247,22 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       };
       const colOf = (i: number) => { const c = ctx.current.base.color; return [c[i * 3], c[i * 3 + 1], c[i * 3 + 2]]; };
       W.buildFloor = () => {
-        const cm = W.cm as Cosmos, R = cm.radius * 1.25, steps = 16, acc = rgb01(ctx.current.space.accent), p: number[] = [], c: number[] = [];
+        // a faint grid (grey on paper, the accent at night), fading out toward its edges
+        const sp = ctx.current.space, cm = W.cm as Cosmos, R = cm.radius * 1.25, steps = 14, acc = rgb01(sp.grid), p: number[] = [], c: number[] = [];
+        const peak = sp.mode === "paper" ? 0.32 : 0.26;
         for (let k = 0; k <= steps; k++) {
           const u = -R + (2 * R * k) / steps;
           for (const [a, b] of [[[u, -R], [u, R]], [[-R, u], [R, u]]]) {
             const segs = 12;
             for (let s = 0; s < segs; s++) for (const t of [s / segs, (s + 1) / segs]) {
-              const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, f = Math.max(0, 1 - Math.hypot(x, z) / (R * 1.05)) ** 1.2 * 0.5;
-              p.push(x, FLOOR_Y, z); c.push(acc[0] * f, acc[1] * f, acc[2] * f);
+              const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t, f = Math.max(0, 1 - Math.hypot(x, z) / (R * 1.05)) ** 1.3 * peak;
+              p.push(x, FLOOR_Y, z); c.push(acc[0], acc[1], acc[2], f);
             }
           }
         }
         floor.geometry.dispose(); floor.geometry = new THREE.BufferGeometry();
         floor.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(p), 3));
-        floor.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(c), 3));
+        floor.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(c), 4));
       };
       const refillRel = () => {
         const cm = W.cm as Cosmos, p = rel.geometry.attributes.position?.array as Float32Array | undefined;
@@ -236,11 +271,11 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         rel.geometry.attributes.position.needsUpdate = true;
       };
       W.buildRel = () => {
-        const cm = W.cm as Cosmos, m = cm.relatives.length, c = new Float32Array(m * 6);
-        cm.relatives.forEach(([a, b], k) => { const ca = colOf(a), cb = colOf(b); for (let d = 0; d < 3; d++) { c[k * 6 + d] = ca[d] * 0.42; c[k * 6 + 3 + d] = cb[d] * 0.42; } });
+        const cm = W.cm as Cosmos, m = cm.relatives.length, c = new Float32Array(m * 8), la = ctx.current.space.mode === "paper" ? 0.34 : 0.3;
+        cm.relatives.forEach(([a, b], k) => { const ca = colOf(a), cb = colOf(b); for (let d = 0; d < 3; d++) { c[k * 8 + d] = ca[d]; c[k * 8 + 4 + d] = cb[d]; } c[k * 8 + 3] = c[k * 8 + 7] = la; });
         rel.geometry.dispose(); rel.geometry = new THREE.BufferGeometry();
         rel.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(m * 6), 3));
-        rel.geometry.setAttribute("color", new THREE.BufferAttribute(c, 3));
+        rel.geometry.setAttribute("color", new THREE.BufferAttribute(c, 4));
         refillRel();
       };
       // the arcs on show: at rest (-1) a share of every cluster's strategies fanning out of the core to their books; for one
@@ -248,24 +283,33 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       W.buildHub = (hIdx: number) => {
         W.hubShown = hIdx;
         const cm = W.cm as Cosmos;
-        const pairs: [number, number][] = hIdx === -1 ? cm.rest : hIdx >= 0 ? (cm.fan.get(hIdx) || []).slice(0, 700).map(j => [hIdx, j] as [number, number]) : [];
-        const one = hIdx >= 0;
-        setFlow(HUBL, pairs.length ? makeFlow(THREE, pairs.map(([a, b]) => ({a, b, size: one ? 4 : 3, alpha: one ? (pairs.length > 300 ? 0.4 : 0.6) : 0.3, ca: colOf(a), cb: colOf(b)})), 22, 0.3) : null);
+        // one item's fan: an even sample of at most FAN_MAX arcs (a busy indicator reaches over a thousand strategies; its
+        // label gives the count), so the arcs spread as a veil instead of merging into one solid ribbon
+        const pairs: [number, number][] = hIdx === -1 ? cm.rest : hIdx >= 0 ? sample(cm.fan.get(hIdx) || [], FAN_MAX).map(j => [hIdx, j] as [number, number]) : [];
+        const one = hIdx >= 0, paper = ctx.current.space.mode === "paper";
+        // at rest: hairlines at low opacity, comets on a very few of them; one item: its own arcs, clearer, all flowing
+        // a big fan stays a veil, not a ribbon: the line alpha falls with the number of arcs drawn
+        const rl = paper ? 0.1 : 0.065, ol = Math.min(0.34, (paper ? 1.0 : 1.3) / Math.sqrt(Math.max(1, pairs.length)));
+        setFlow(HUBL, pairs.length ? makeFlow(THREE, pairs.map(([a, b]) => ({a, b, size: one ? 3.4 : 2.6, alpha: one ? 0.7 : 0.6, line: one ? ol : rl, ca: colOf(a), cb: colOf(b)})), 22, 0.3) : null);
+        HUBL.pts.material.uniforms.share.value = one ? Math.min(1, 24 / pairs.length) : 0.05;
       };
       // a star's (or any node's) own links: its building blocks as arcs into it, or its pack links
       W.buildNear = () => {
         const cm = W.cm as Cosmos, specs: FlowSpec[] = [];
         for (const [i, N, k] of [[ctx.current.focus, W.focusN, 1], [W.hover, W.hoverN, 0.8]] as const) {
           if (i < 0) continue;
-          if (cm.vis[i] === VIS_STAR) for (const m of cm.fan.get(i) || []) specs.push({a: m, b: i, size: 4.5, alpha: 0.75 * k, ca: colOf(m), cb: colOf(i)});
-          else if (cm.vis[i] === VIS_CORE || cm.vis[i] === VIS_IND) for (const j of (cm.fan.get(i) || []).slice(0, 400)) specs.push({a: i, b: j, size: 4.5, alpha: 0.75 * k, ca: colOf(i), cb: colOf(j)});
-          else if (N) for (const [a, b] of N.edges.slice(0, 300)) specs.push({a, b, size: 4, alpha: 0.6 * k, ca: colOf(a), cb: colOf(b)});
+          // lines thin out as a fan grows, so a busy item shows a veil of arcs rather than a solid ribbon
+          const veil = (m: number) => Math.min(0.4, 1.3 / Math.sqrt(Math.max(1, m))) * k;
+          if (cm.vis[i] === VIS_STAR) { const f = cm.fan.get(i) || []; for (const m of f) specs.push({a: m, b: i, size: 3.6, alpha: 0.8 * k, line: veil(f.length), ca: colOf(m), cb: colOf(i)}); }
+          else if (cm.vis[i] === VIS_CORE || cm.vis[i] === VIS_IND) { const f = sample(cm.fan.get(i) || [], FAN_MAX); for (const j of f) specs.push({a: i, b: j, size: 3.6, alpha: 0.8 * k, line: veil(f.length), ca: colOf(i), cb: colOf(j)}); }
+          else if (N) for (const [a, b] of N.edges.slice(0, 300)) specs.push({a, b, size: 3.2, alpha: 0.65 * k, line: 0.32 * k, ca: colOf(a), cb: colOf(b)});
         }
         setFlow(NEAR, specs.length ? makeFlow(THREE, specs, 20, 0.3) : null);
+        NEAR.pts.material.uniforms.share.value = Math.min(1, 40 / Math.max(1, specs.length));
       };
       W.buildPath = () => {
         const p = ctx.current.path, pc = rgb01(ctx.current.space.path);
-        setFlow(PATH, p && p.length > 1 ? makeFlow(THREE, p.slice(1).map((b, k) => ({a: p[k], b, size: 9, alpha: 1, ca: pc, cb: pc})), 40, 0.25) : null);
+        setFlow(PATH, p && p.length > 1 ? makeFlow(THREE, p.slice(1).map((b, k) => ({a: p[k], b, size: 6, alpha: 1, line: 0.85, ca: pc, cb: pc})), 40, 0.25) : null);
       };
       W.refill = () => { for (const Lr of [HUBL, NEAR, PATH]) if (Lr.flow) Lr.flow.refill(disp); refillRel(); };
 
@@ -287,8 +331,8 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         if (!W.animating && !cur.size.some(v => v > 0)) { cur.color.set(b.color); cur.size.set(size); cur.alpha.set(alpha); geo.attributes.acolor.needsUpdate = geo.attributes.asize.needsUpdate = geo.attributes.aalpha.needsUpdate = true; }
         W.animating = true; W.dirty = true;
         const busy = !!(lit && !hubLit) || f >= 0;
-        HUBL.pts.material.uniforms.gain.value = busy ? 0.3 : 1; HUBL.line.material.opacity = busy ? 0.3 : 1;
-        rel.material.opacity = lit ? 0.45 : 1;
+        HUBL.pts.material.uniforms.gain.value = busy ? 0.3 : 1; HUBL.line.material.opacity = busy ? 0.35 : 1;
+        rel.material.opacity = lit ? 0.4 : 1;
       };
 
       const place = () => {
@@ -329,6 +373,8 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         for (const i of [f, W.hover]) if (i >= 0 && cm.vis[i] === VIS_STAR) for (const m of (cm.fan.get(i) || []).slice(0, 5)) strong(m, "near");
         if (W.focusN && f >= 0 && cm.vis[f] !== VIS_STAR) [...W.focusN.lit].filter(i => cm.vis[i] !== VIS_HIDDEN && i !== f).sort((a, b) => im[b] - im[a]).slice(0, 6).forEach(i => strong(i, "near"));
         const landed = !W.morph, lit = !!(W.focusN || W.hoverN || W.pathSet);
+        // book names wait until the camera comes in (or a cluster is unfolded): at the overview only the cluster tags read
+        const zoomed = W.homeR > 0 && cam.r < W.homeR * 0.72;
         const TAG = 1e5;
         // cluster tags: always on, biggest first, never on top of each other
         if (landed) cm.clusters.forEach((c, k) => {
@@ -345,7 +391,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           if (!st && (pp[0] < 0 || pp[0] > vw || pp[1] < 0 || pp[1] > vh)) continue;
           const rad = (cur.size[i] * scale) / pp[2] * 0.25;
           const inFocus = ck >= 0 && cm.clusterOf[i] === ck;
-          if (!st && !inFocus && rad < (phone ? 7 : 5.2)) continue;
+          if (!st && !inFocus && (!zoomed || rad < (phone ? 7 : 5.2))) continue;
           if (!st && cur.alpha[i] < 0.2) continue;
           let pri = rad * LABEL_WEIGHT[g.g.nodes[i].kind] * (1 + 0.1 * Math.log1p(im[i]));
           if (inFocus) pri *= 3;
@@ -355,7 +401,9 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           cands.push({key: i, x: pp[0], y: pp[1] - Math.min(14, rad * 0.7) - 2, w: labelWidth(text, px), h: px + 4, pri: st ? 2e6 : pri, strong: !!st});
           if (!cls.has(i)) cls.set(i, "s");
         }
-        const shown = cullLabels(cands, phone ? 40 : 130, vw, vh);
+        // keep the floating controls (top) and the legend (bottom) clear of passing names; chosen names always show
+        const top = vw < 980 ? 100 : 58, foot = 34;
+        const shown = cullLabels(cands.filter(c => c.strong && c.key < n || (c.y - c.h > top && c.y < vh - foot)), phone ? 40 : 130, vw, vh);
         const keep = new Set<number>();
         shown.forEach((c, rank) => {
           keep.add(c.key);
@@ -378,7 +426,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
             if (d.textContent !== t) d.textContent = t;
           }
           if (!since.has(c.key)) since.set(c.key, now + (c.strong ? 0 : Math.min(700, rank * 6)));
-          const cn = isTag ? `kg-tag${c.key - n === ck ? " on" : ck >= 0 ? " away" : ""}` : `kg-label ${cls.get(c.key) || "s"}${lit && !c.strong ? " dim" : ""}`;
+          const cn = isTag ? `kg-tag${c.key - n === ck ? " on" : ck >= 0 ? " away" : ""}${cm.clusters[c.key - n].stars.length < 3 ? " minor" : ""}` : `kg-label ${cls.get(c.key) || "s"}${lit && !c.strong ? " dim" : ""}`;
           const tf = isTag ? `translate(${Math.round(c.x - c.w / 2 + 18)}px, ${Math.round(c.y)}px) translate(0, -100%)` : `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px) translate(-50%, -100%)`;
           const fresh = Math.max(0, Math.min(1, (now - since.get(c.key)!) / 380));
           const ops = (Math.round(fresh * 20) / 20).toString();
@@ -463,7 +511,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           for (const Lr of [HUBL, NEAR, PATH]) Lr.pts.material.uniforms.time.value = W.time;
           dirty = true;
         }
-        mat.uniforms.drift.value = rm ? 0 : 1.2;
+        mat.uniforms.drift.value = rm ? 0 : DRIFT;
         if (!dirty) return;
         place();
         renderer.render(scene, camera);
@@ -592,7 +640,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
     return () => { alive = false; cancelAnimationFrame(raf); world.current?.dispose?.(); world.current = null; setReady(false); };
   }, [ix]);
 
-  const home = () => { const W = world.current; return W?.cm ? overview(W.cm, aspectOf(host.current)) : null; };
+  const home = () => { const W = world.current; if (!W?.cm) return null; const v = overview(W.cm, aspectOf(host.current)); W.homeR = v.r; return v; };
 
   // ---- cosmos (grouping / star kind): the first one flies out of the hub, later ones regroup in place
   useEffect(() => {
@@ -618,8 +666,10 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
     stage.current?.setAttribute("data-morph", "1");
     if (rm) { morphFrame(W.morph, 1, W.live, W.grow); W.morph = null; stage.current?.setAttribute("data-morph", "0"); }
     W.geo.attributes.agrow.needsUpdate = true; W.moved = true;
+    W.setMode(ctx.current.space.mode === "paper");
     W.buildFloor(); W.buildRel(); W.restyle(); W.buildNear(); W.buildPath();
     const v = overview(cosmos, aspectOf(host.current));
+    W.homeR = v.r;
     if (first && !rm) Object.assign(W.cam, {...v, r: v.r * 1.55, phi: v.phi - 0.3, theta: v.theta - 0.5});
     if (ctx.current.focus < 0 && ctx.current.cluster < 0) W.flyTo(v, first ? ENTRANCE_MS : 1300);
   }, [cosmos, ready]);
@@ -644,11 +694,11 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   // ---- lens / market / filter / theme
   useEffect(() => {
     const W = world.current;
-    if (W && ready && W.cm) { W.mat.uniforms.white.value = lens === "kind" ? 0.5 : 0.12; W.restyle(); W.buildRel(); W.buildNear(); W.buildHub(W.hubShown); }
+    if (W && ready && W.cm) { W.mat.uniforms.white.value = lens === "kind" ? 0.25 : 0.08; W.restyle(); W.buildRel(); W.buildNear(); W.buildHub(W.hubShown); }
   }, [base, ready, lens]);
   useEffect(() => {
     const W = world.current;
-    if (W && ready && W.cm) { W.buildFloor(); W.buildPath(); W.clearLabels(); W.dirty = true; }
+    if (W && ready && W.cm) { W.setMode(space.mode === "paper"); W.buildFloor(); W.buildPath(); W.clearLabels(); W.dirty = true; }
   }, [space, pal, ready]);
 
   // ---- focus: its links stay lit; the camera glides to it when the focus itself changes
@@ -688,9 +738,10 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   const turn = (dt: number, dp = 0) => { const W = world.current; if (W) { W.cam.theta += dt; W.cam.phi = Math.min(1.45, Math.max(0.25, W.cam.phi + dp)); W.lastInput = performance.now(); W.dirty = true; } };
   const stageStyle = {
     "--sp-deep": css(space.deep), "--sp-mid": css(space.mid), "--sp-text": css(space.text), "--sp-accent": css(space.accent), "--sp-path": css(space.path),
+    "--sp-grid": css(space.grid), "--sp-halo": css(space.halo),
   } as CSSProperties;
   return (
-    <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"} data-cluster={cluster}>
+    <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"} data-cluster={cluster} data-stage={space.mode}>
       <div className="kg-space" ref={host} tabIndex={0} role="application"
         aria-label="Graph cosmos: clusters of books around a core of strategies. Arrow keys turn, plus and minus zoom, slash searches; cluster names are buttons."
         onKeyDown={e => {
@@ -703,7 +754,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         {!ready && !error && <div className="kg-loading" role="status">Loading the cosmos…</div>}
         {error && <div className="kg-loading" role="alert"><b>3D unavailable.</b> {error} The 2D Explorer tab shows the same graph.</div>}
       </div>
-      <p className="kg-ov kg-hint-pill" aria-hidden="true">Drag to turn · scroll to zoom · click a star or a cluster name</p>
+      <p className="kg-ov kg-hint-pill" aria-hidden="true">Drag to turn · scroll to zoom · click a name to unfold</p>
       <div className="kg-ov kg-legend2" aria-label="Legend">
         <span><i className="hb" />Strategy (method)</span>
         <span><i className="st" />Book</span>

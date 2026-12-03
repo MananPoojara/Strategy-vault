@@ -48,21 +48,42 @@ const BASE_ALPHA: Partial<Record<Kind, number>> = {method: 0.8, strategy: 0.32, 
 /** Lift a theme colour so it glows on the dark canvas (keeps the hue, raises the light). */
 export const glowColor = (c: RGB, k = 0.38): RGB => mix(c, [255, 255, 255], k);
 const lum = (c: RGB) => (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000;
+/** WCAG relative luminance and contrast ratio (labels on the stage). */
+const relLum = (c: RGB) => { const f = (v: number) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+export const contrast = (a: RGB, b: RGB) => { const x = relLum(a), y = relLum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 
-export interface SpaceColors { deep: RGB; mid: RGB; text: RGB; accent: RGB; path: RGB; dim: RGB }
-/** The universe has its own night in every theme: a deep canvas tinted by the theme's ink (light themes) or background
- *  (dark themes), with the theme's own accent for paths and focus. */
+/** The stage follows the site theme: "paper" (a light, off-white canvas, solid dots, normal blending) in light themes,
+ *  "night" (a deep canvas, soft additive light) in dark themes. */
+export type StageMode = "paper" | "night";
+export const stageMode = (t: Tokens): StageMode => (t.dark ? "night" : "paper");
+
+export interface SpaceColors { mode: StageMode; deep: RGB; mid: RGB; text: RGB; accent: RGB; path: RGB; dim: RGB; grid: RGB; halo: RGB }
+/** Stage colours from the theme tokens. Paper: the theme background (edges) toward its panel (centre), ink text, the
+ *  theme accent for paths and focus, a faint grey grid. Night: a deep canvas tinted by the theme background, light text. */
 export function spaceColors(t: Tokens): SpaceColors {
-  const base = t.dark ? t.bg : t.ink, night: RGB = [3, 5, 10];
-  const deep = mix(base, night, t.dark ? 0.55 : 0.78), mid = mix(base, night, t.dark ? 0.25 : 0.55);
-  const text = t.dark ? t.ink : t.bg;
-  const accentBase = t.dark ? t.blue : t.chart;
-  return {deep, mid, text: lum(text) < 170 ? mix(text, [255, 255, 255], 0.7) : text, accent: glowColor(accentBase, 0.3),
-    path: glowColor(accentBase, 0.55), dim: mix(t.steel, night, 0.4)};
+  if (!t.dark) {
+    const deep = mix(t.bg, t.ink3, 0.06), mid = mix(t.panel, t.bg, 0.25);
+    // labels: the theme ink, darkened further if a pale theme leaves it under 7:1 on the paper
+    let text = t.ink;
+    for (let k = 0; k < 6 && contrast(text, deep) < 7; k++) text = mix(text, [0, 0, 0], 0.25);
+    return {mode: "paper", deep, mid, text, accent: t.blue, path: mix(t.blue, t.ink, 0.15), dim: mix(t.ink3, t.bg, 0.3),
+      grid: mix(t.ink3, t.bg, 0.2), halo: mid};
+  }
+  const base = t.bg, night: RGB = [3, 5, 10];
+  const deep = mix(base, night, 0.55), mid = mix(base, night, 0.25);
+  const text = lum(t.ink) < 170 ? mix(t.ink, [255, 255, 255], 0.7) : t.ink;
+  return {mode: "night", deep, mid, text, accent: glowColor(t.blue, 0.3), path: glowColor(t.blue, 0.55), dim: mix(t.steel, night, 0.4),
+    grid: glowColor(t.blue, 0.3), halo: deep};
 }
 
-/** Galaxy palette from the theme tokens (no pure red, which the lenses reserve for "bad"). */
-export const galaxyPalette = (t: Tokens): RGB[] => [t.blue, t.chart, t.bh, t.green, mix(t.blue, t.red, 0.5), mix(t.chart, t.green, 0.5)].map(c => glowColor(c));
+/** Galaxy palette from the theme tokens (no pure red, which the lenses reserve for "bad"). Night lifts each hue so it
+ *  reads on the dark canvas; paper keeps the theme hue and deepens the pale ones so every dot holds 3:1 on the canvas. */
+export function galaxyPalette(t: Tokens): RGB[] {
+  const base: RGB[] = [t.blue, t.chart, t.bh, t.green, mix(t.blue, t.red, 0.5), mix(t.chart, t.green, 0.5)];
+  if (t.dark) return base.map(c => glowColor(c, 0.3));
+  const paper = spaceColors(t).deep;
+  return base.map(c => { let x = c; for (let k = 0; k < 6 && contrast(x, paper) < 3; k++) x = mix(x, t.ink, 0.2); return x; });
+}
 
 /** Colour, size and opacity per node for the universe. Kind lens: each cluster (`cluster`, from the cosmos model) in a
  *  palette hue from the theme tokens; hubs keep their kind colours. Metric lenses: red → steel → green on cards, books and strategies (fixed
@@ -70,9 +91,11 @@ export const galaxyPalette = (t: Tokens): RGB[] => [t.blue, t.chart, t.bh, t.gre
  *  Filtered-out nodes (mask false) dim in place. */
 export function universeStyles(ix: Indexed, lens: Lens, market: Market, mask: boolean[], t: Tokens, imp: number[], cluster?: Int32Array): Styles {
   const n = ix.g.nodes.length, color = new Float32Array(n * 3), size = new Float32Array(n), alpha = new Float32Array(n);
-  const pal = galaxyPalette(t), sc = spaceColors(t);
-  const hub: Partial<Record<Kind, RGB>> = {primitive: glowColor(t.chart, 0.62), concept: glowColor(t.bh, 0.5), style: glowColor(t.green, 0.45)};
-  const red = glowColor(t.red, 0.12), green = glowColor(t.green, 0.18), steel = sc.dim, mid = mix(sc.dim, t.steel, 0.2);
+  const pal = galaxyPalette(t), sc = spaceColors(t), night = sc.mode === "night";
+  // night lifts colours toward white so they glow; paper keeps the theme colour (deepened toward the ink)
+  const tone = (c: RGB, k: number): RGB => (night ? glowColor(c, k) : mix(c, t.ink, k * 0.4));
+  const hub: Partial<Record<Kind, RGB>> = {primitive: tone(t.chart, 0.62), concept: tone(t.bh, 0.5), style: tone(t.green, 0.45)};
+  const red = tone(t.red, 0.12), green = tone(t.green, 0.18), steel = sc.dim, mid = night ? mix(sc.dim, t.steel, 0.2) : mix(sc.dim, t.bg, 0.2);
   const lensed = lens !== "kind";
   ix.g.nodes.forEach((x, i) => {
     let rgb: RGB, s = glowSize(x.kind, imp[i]), a = BASE_ALPHA[x.kind] ?? 1;
@@ -89,7 +112,8 @@ export function universeStyles(ix: Indexed, lens: Lens, market: Market, mask: bo
     else if (QUIET_KINDS.includes(k)) rgb = steel;
     else {
       const c = cluster ? cluster[i] : galaxyIndex(ix, i);
-      rgb = c < 0 ? steel : mix(pal[c % pal.length], [255, 255, 255], 0.12 * ((c / pal.length) % 3));
+      // neighbouring clusters that share a hue step a little lighter (night) or deeper (paper)
+      rgb = c < 0 ? steel : night ? mix(pal[c % pal.length], [255, 255, 255], 0.12 * ((c / pal.length) % 3)) : mix(pal[c % pal.length], t.ink, 0.1 * (Math.floor(c / pal.length) % 3));
       if (k === "strategy") rgb = mix(rgb, steel, 0.25);
     }
     color[i * 3] = rgb[0] / 255; color[i * 3 + 1] = rgb[1] / 255; color[i * 3 + 2] = rgb[2] / 255;

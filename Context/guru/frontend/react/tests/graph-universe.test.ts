@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_FILTERS, findPath, indexGraph, matchMask, type MarketRollup, type UiGraph, type UiNode } from "../src/services/graph/model";
 import {
   bridge, cullLabels, fitDistance, fitView, frameNodes, glowSize, highlightAlpha, importance, importances, keyLine, keyNumbers, labelWidth, morphFrame, MORPH_STAGGER,
-  neighbourhood, searchNodes, spaceColors, spiralPack, trailPoints, universeStyles, type LabelCand,
+  contrast, galaxyPalette, neighbourhood, searchNodes, spaceColors, spiralPack, stageMode, trailPoints, universeStyles, type LabelCand,
 } from "../src/services/graph/universe";
 import type { Tokens } from "../src/services/graph/visual";
 
@@ -149,12 +149,43 @@ describe("universe path and canvas", () => {
     expect(b.slice(12)).toEqual([100, 0, 0]);
     expect(b[7]).toBeGreaterThan(10); // the middle point is lifted
   });
-  it("the canvas has its own night in light and dark themes, with light text", () => {
-    for (const t of [light, dark]) {
-      const sc = spaceColors(t);
-      expect(lum(sc.deep)).toBeLessThan(40);
-      expect(lum(sc.text)).toBeGreaterThan(170);
-    }
+  it("the stage follows the theme: paper in a light theme, night in a dark one", () => {
+    expect(stageMode(light)).toBe("paper");
+    expect(stageMode(dark)).toBe("night");
+    const paper = spaceColors(light), night = spaceColors(dark);
+    expect(paper.mode).toBe("paper");
+    expect(night.mode).toBe("night");
+    // paper: an off-white canvas from the theme background and panel, ink labels at 7:1 or better, a faint grey grid
+    expect(lum(paper.deep)).toBeGreaterThan(220);
+    expect(lum(paper.mid)).toBeGreaterThanOrEqual(lum(paper.deep));
+    expect(contrast(paper.text, paper.deep)).toBeGreaterThanOrEqual(7);
+    expect(contrast(paper.text, paper.mid)).toBeGreaterThanOrEqual(7);
+    expect(lum(paper.grid)).toBeGreaterThan(lum(light.ink));
+    expect(lum(paper.grid)).toBeLessThan(lum(paper.deep));
+    expect(paper.accent).toEqual(light.blue);
+    // night: the deep canvas with light text, as before
+    expect(lum(night.deep)).toBeLessThan(40);
+    expect(lum(night.text)).toBeGreaterThan(170);
+    expect(contrast(night.text, night.deep)).toBeGreaterThanOrEqual(7);
+  });
+  it("a pale light theme still gets dark enough labels", () => {
+    const pale: Tokens = {...light, bg: [250, 250, 248], panel: [255, 255, 255], ink: [120, 120, 120]};
+    const sc = spaceColors(pale);
+    expect(contrast(sc.text, sc.deep)).toBeGreaterThanOrEqual(7);
+  });
+  it("the cluster palette: theme hues kept on paper (each dot 3:1 on the canvas), lifted toward white at night", () => {
+    const pp = galaxyPalette(light), np = galaxyPalette(dark), bg = spaceColors(light).deep;
+    expect(pp).toHaveLength(np.length);
+    for (const c of pp) expect(contrast(c, bg)).toBeGreaterThanOrEqual(3);
+    expect(pp[0]).toEqual(light.blue); // the accent already holds 3:1: unchanged
+    for (let k = 0; k < np.length; k++) expect(lum(np[k])).toBeGreaterThan(lum(pp[k]) - 1);
+  });
+  it("on paper a book keeps its cluster's theme colour; at night it is lifted toward white", () => {
+    const mask = ix.g.nodes.map(() => true), b = at("book:b1"), cl = new Int32Array(ix.g.nodes.length).fill(-1);
+    cl[b] = 0;
+    const p = universeStyles(ix, "kind", "all", mask, light, imp, cl), d = universeStyles(ix, "kind", "all", mask, dark, imp, cl);
+    expect([p.color[b * 3], p.color[b * 3 + 1], p.color[b * 3 + 2]].map(v => Math.round(v * 255))).toEqual(galaxyPalette(light)[0]);
+    expect(lum([d.color[b * 3], d.color[b * 3 + 1], d.color[b * 3 + 2]].map(v => v * 255))).toBeGreaterThan(lum(light.blue));
   });
 });
 
