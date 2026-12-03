@@ -103,7 +103,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some(t) = cur.as_mut() {
             if exit {
                 t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i;
-                t.reason = if dir > 0. { "10/30-week sell signal".into() } else { "10/30-week buy signal".into() };
+                t.reason = if dir > 0. { format!("{nf}/{ns}-week sell signal") } else { format!("{nf}/{ns}-week buy signal") };
                 out.push(cur.take().unwrap());
             }
         } else if enter {

@@ -318,7 +318,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (Some(-1), _) | (_, Some(-1)) => Some(-1),
                 _ => None,
             }).collect();
-            run_states(x, from, to, &st, true, None, ["", "a 10-week (fast) average recrossed its slow average"])
+            run_states(x, from, to, &st, true, None, ["", &format!("a {f}-week (fast) average recrossed its slow average")])
         }
         "mpts_ma_cmo" => ma_cmo(x, from, to, u("ma"), g("adv").round().max(0.) as usize, u("cmo"), g("ob"), g("part").clamp(0., 1.)),
         _ => return None,
