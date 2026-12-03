@@ -135,6 +135,42 @@ pub fn back_adjust(rows: &[crate::Row], exp: &[String]) -> (Vec<crate::Row>, Vec
     let adj = rows.iter().zip(&off).map(|(r, o)| crate::Row { open: r.open + o, high: r.high + o, low: r.low + o, close: r.close + o, ..r.clone() }).collect();
     (adj, off, rolls)
 }
+/// Q561 (R4 #460): extra series of a ledger view: the back-adjustment offset of every bar.
+pub const VIEW_OFF: &str = "FUT1.OFF";
+/// Cards that build their own futures daily bars (books::sprfs::fut_daily_rows, raw front contract) outside the re-open wrapper.
+fn futures_daily(id: &str) -> bool { id.starts_with("acbff_fut_") || id.starts_with("sprfs_fut_") || matches!(id, "atm03_fut_or_rev" | "atm04_fut_vomund" | "atm10_fut_one_pct") }
+/// Q561 (R4 #460, K4 FINDING-1203): the context the LEDGER (MAE / MFE path) and the daily equity marks of a futures-daily or FUT1 re-open run read. The
+/// trades are found on futures bars, so their excursions and open marks must come from futures bars too, not from the cash index rows: same bar
+/// indices and dates as `x`; open / high / low / close = the futures daily bars the card ran on (back-adjusted for a multi-day re-open, raw for a
+/// same-day re-open and for the futures-daily cards), a cash day without futures minutes carries the last futures close; `VIEW_OFF` lets
+/// futures::trade_offset shift them to the contract held at each trade's entry; minutes = the futures minutes before 15:30. None for every other run.
+/// Trades, fills, returns, buy and hold and the snapshots never read this view.
+pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<Ctx<'a>> {
+    let t = &x.r.first()?.ticker;
+    if !matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK") { return None; }
+    let reopened = applies(id, t);
+    if !reopened && !futures_daily(id) { return None; }
+    let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
+    if rows.len() < 2 { return None; }
+    let (use_rows, off) = if reopened && !SAME_DAY.contains(&id) {
+        let ex = x.fut.map(expiries).unwrap_or_default();
+        let e: Vec<String> = rows.iter().map(|r| ex.get(&r.date).cloned().unwrap_or_default()).collect();
+        if e.iter().any(|s| s.is_empty()) { return None; }
+        let (a, o, _) = back_adjust(&rows, &e); (a, o)
+    } else { let n = rows.len(); (rows, vec![0.0; n]) };
+    let mut v = Ctx::new(x.r, x.r, &[]);
+    let mut all = vec![0.0; x.r.len()];
+    for (k, r) in use_rows.iter().enumerate() {
+        let i = map[k];
+        (v.o[i], v.h[i], v.l[i], v.c[i], all[i]) = (r.open, r.high, r.low, r.close, off[k]);
+        for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) { (v.o[j], v.h[j], v.l[j], v.c[j], all[j]) = (r.close, r.close, r.close, r.close, off[k]); }
+    }
+    v.extra.insert(VIEW_OFF.into(), all);
+    v.fut = x.fut;
+    v.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
+    Some(v)
+}
+
 /// Runs the card on the futures daily bars (+ futures minutes for the same-day rules) of an India context; None when the pair is not re-opened.
 pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if ACTIVE.with(|a| a.get()) || !applies(id, &x.r.first()?.ticker) { return None; }
@@ -238,6 +274,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Q561 (R4 #460, K4 FINDING-1203): the ledger view of a re-opened pair reads the futures bars on the contract held at entry, never the cash rows.
+    #[test]
+    fn ledger_view_marks_a_reopened_trade_on_the_held_contract() {
+        let dir = std::env::temp_dir().join(format!("fut1-view-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // contract A on days 1-2 (around 100), contract B from day 3 opening 30 higher (the roll gap); the 4th cash day has no futures minutes
+        let days = [("2020-01-01", 100., Some("A")), ("2020-01-02", 100., Some("A")), ("2020-01-03", 130., Some("B")), ("2020-01-06", 130., None), ("2020-01-07", 130., Some("B"))];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (date, p, c) in days { if let Some(c) = c { m += &format!("{date},09:15,{p},{},{},{p},10,1\n", p + 1., p - 1.); d += &format!("{date},{c},store,1,09:15,09:15,1,75.0,\n"); } }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        // cash rows far below the futures: any cash price in the path or the marks shows
+        let cash: Vec<crate::Row> = days.iter().map(|(date, _, _)| row(date, 60., 65., 50., 60.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let stub = |y: &Ctx| Some(vec![Trade { dir: 1., legs: vec![Leg { i: 1, px: y.r[1].close, w: 1. }], exit_i: y.r.len() - 1, exit_px: y.r[y.r.len() - 1].close, reason: "stub".into(), entry_kind: "close", signal_i: y.r.len() - 1, open: false, exits: vec![] }]);
+        let t = reopen_with("sdtcp_donchian", &x, 0, 4, &stub).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].legs[0].px, t[0].exit_px), (1, 4, 100., 100.));
+        let v = ledger_view("sdtcp_donchian", &x, 0, 4).expect("a re-opened pair has a view");
+        let pts = crate::accounting::path_points(&v, &t[0]);
+        assert!(!pts.is_empty() && pts.iter().all(|p| p.1 >= 99. - 1e-9 && p.1 <= 101. + 1e-9), "every price on the entry contract: {pts:?}");
+        let (mae, mfe, _) = crate::accounting::excursion(&v, &t[0]).unwrap();
+        assert!((mae + 0.01).abs() < 1e-9 && (mfe - 0.01).abs() < 1e-9 && mae <= t[0].ret(0.) && t[0].ret(0.) <= mfe, "{mae} {mfe}");
+        let marks = crate::futures::marks(&v, &t).unwrap();
+        assert!((1..=4).all(|k| (marks[k] - 100.).abs() < 1e-9), "{marks:?}");
+        assert!(crate::accounting::excursion(&x, &t[0]).unwrap().0 < -0.4, "the cash context is what the finding saw");
+        // a futures-daily card reads the raw front contract: no adjustment, no shift
+        let r = ledger_view("acbff_fut_2hl_2", &x, 0, 4).unwrap();
+        assert_eq!((r.c[1], r.c[2], r.c[3], r.c[4]), (100., 130., 130., 130.));
+        assert!(ledger_view("conn_rsi2", &x, 0, 4).is_none(), "no view for a cash run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn a_multi_leg_trade_is_refused_at_runtime() {
         let dir = std::env::temp_dir().join(format!("fut1-leg-{}", std::process::id()));

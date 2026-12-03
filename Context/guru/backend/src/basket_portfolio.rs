@@ -1449,7 +1449,7 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         .map(|r| r.close)
         .collect();
     let bh: Vec<_> = bh.iter().map(|c| c / bh[0]).collect();
-    let benchmark_run = crate::Run {
+    let benchmark_run = crate::Run { fut_marks: None,
         source_account: None,
         bandy_account: None,
         unit_exposure_report: None,
