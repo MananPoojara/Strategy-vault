@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { indexGraph, type UiGraph, type UiNode } from "../src/services/graph/model";
 import {
-  blocksOf, buildCosmos, closeRelatives, cosmosDisplay, cosmosStats, entranceFrom, guruOf, HUB_Y, jaccard, parseCosmos, styleOf, turnPoint,
+  blocksOf, buildCosmos, closeRelatives, clusterCounts, clusterTotals, cosmosDisplay, cosmosStats, entranceFrom, guruOf, HUB_Y, jaccard, parseCosmos, styleOf, turnPoint,
   UNFOLD, VIS_CORE, VIS_HIDDEN, VIS_IND, VIS_STAR,
 } from "../src/services/graph/cosmos";
 
@@ -134,5 +134,18 @@ describe("cosmos motion, links and counts", () => {
   it("the stats strip counts straight from the pack, strategies meaning methods", () => {
     const s = Object.fromEntries(cosmosStats(ix).map(x => [x.label, x.value]));
     expect(s).toMatchObject({Gurus: 2, Books: 3, "Strategies (methods)": 4, Variants: 5, Indicators: 2, "Indicator links": 4, "Concept links": 1});
+  });
+  it("each group row counts its books and the strategies (methods) published in them, from the pack's links", () => {
+    const g = buildCosmos(ix, "guru");
+    expect(g.clusters.map((c, k) => [c.label, clusterCounts(g)[k]])).toEqual([["Larry Connors", {books: 2, strategies: 3}], ["Larry Williams", {books: 1, strategies: 1}]]);
+    expect(clusterTotals(g)).toEqual({groups: 2, books: 3, strategies: 4});
+    const st = buildCosmos(ix, "style");
+    expect(Object.fromEntries(st.clusters.map((c, k) => [c.key, clusterCounts(st)[k]]))).toEqual({
+      "style:breakout": {books: 2, strategies: 3}, "style:mean_reversion": {books: 1, strategies: 1}});
+    expect(clusterTotals(st)).toEqual({groups: 2, books: 3, strategies: 4});
+    // the indicator layer's clusters are counted apart and never added to the book totals
+    const li = buildCosmos(ix, "guru", true), lc = clusterCounts(li);
+    li.clusters.forEach((c, k) => { if (c.layer) expect(lc[k]).toEqual({books: c.stars.length, strategies: 0}); });
+    expect(clusterTotals(li)).toEqual({groups: 2, books: 3, strategies: 4});
   });
 });

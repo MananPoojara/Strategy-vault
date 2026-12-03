@@ -228,7 +228,19 @@ export function cosmosStats(ix: Indexed) {
 
 /** What Escape closes on the cosmos page, one layer per press: the filter box, the path panel (with any focus), the
  *  node card, the Groups drawer, then the unfolded cluster (back to the whole map). */
-export type EscapeStep = "filters" | "path" | "focus" | "drawer" | "cluster" | null;
-export function escapeTarget(s: {filters: boolean; path: boolean; focus: boolean; drawer: boolean; cluster: boolean}): EscapeStep {
-  return s.filters ? "filters" : s.path ? "path" : s.focus ? "focus" : s.drawer ? "drawer" : s.cluster ? "cluster" : null;
+export type EscapeStep = "full" | "filters" | "path" | "focus" | "drawer" | "cluster" | null;
+export function escapeTarget(s: {full?: boolean; filters: boolean; path: boolean; focus: boolean; drawer: boolean; cluster: boolean}): EscapeStep {
+  return s.full ? "full" : s.filters ? "filters" : s.path ? "path" : s.focus ? "focus" : s.drawer ? "drawer" : s.cluster ? "cluster" : null;
+}
+
+/** Per cluster: its books and the strategies (methods) published in them, straight from the pack's method → book links.
+ *  Indicator-layer clusters count their items as `books` and have no strategies of their own (0). */
+export interface ClusterCount { books: number; strategies: number }
+export function clusterCounts(cm: Cosmos): ClusterCount[] {
+  return cm.clusters.map(c => ({books: c.stars.length, strategies: c.layer ? 0 : c.stars.reduce((a, b) => a + (cm.fan.get(b)?.length ?? 0), 0)}));
+}
+/** The drawer header: groups, books and strategies over the book clusters. */
+export function clusterTotals(cm: Cosmos): {groups: number; books: number; strategies: number} {
+  const n = clusterCounts(cm);
+  return cm.clusters.reduce((a, c, k) => (c.layer ? a : {groups: a.groups + 1, books: a.books + n[k].books, strategies: a.strategies + n[k].strategies}), {groups: 0, books: 0, strategies: 0});
 }

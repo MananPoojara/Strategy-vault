@@ -131,7 +131,8 @@
    The stage follows the site theme (data-stage on .kg-stage and .kg-cosmos): "paper" in light themes (an off-white canvas,
    ink labels, solid dots), "night" in dark themes. --sp-* come from services/graph/universe.ts spaceColors. */
 .kg-stage { position: relative; height: calc(100vh - 168px); min-height: 520px; max-height: 980px; border-radius: var(--r-box, 10px); overflow: hidden;
-  background: var(--sp-deep, var(--bg)); border: 1px solid var(--rule); isolation: isolate; --ease: cubic-bezier(.22, .8, .24, 1); }
+  background: var(--sp-deep, var(--bg)); border: 1px solid var(--rule); isolation: isolate; --ease: cubic-bezier(.22, .8, .24, 1);
+  color: var(--ink); /* re-resolved here so a Light | Dark override (vars on the stage) reaches the floating surfaces */ }
 .kg-stage-wait { display: grid; place-items: center; background: var(--panel); }
 .kg-space { position: absolute; inset: 0; touch-action: none; outline: none; background: radial-gradient(ellipse 80% 75% at 50% 46%, var(--sp-mid), var(--sp-deep) 88%); }
 .kg-stage[data-stage="night"] .kg-space {
@@ -208,7 +209,8 @@
 .kg-find .kg-search { max-width: none; }
 .kg-find .kg-search input { padding: 8px 14px; border-radius: 99px; border: 1px solid var(--rule); background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
   box-shadow: 0 2px 12px rgb(0 0 0 / .05); font-size: 13px; }
-.kg-bar { top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; max-width: calc(100% - 660px);
+.kg-bar { top: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 3px; max-width: calc(100% - 640px);
+  overflow-x: auto; scrollbar-width: none;
   background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--rule); border-radius: 99px; box-shadow: 0 2px 12px rgb(0 0 0 / .05); }
 .kg-bar .kg-seg.bare { flex: none; }
 .kg-bar .join { box-shadow: none; background: transparent !important; border: 0; gap: 2px; }
@@ -222,6 +224,14 @@
 .kg-pill.on { color: var(--blue); background: color-mix(in srgb, var(--blue) 10%, transparent); }
 .kg-pill b { font-variant-numeric: tabular-nums; }
 .kg-bar button:focus-visible, .kg-groups-btn:focus-visible, .kg-groups button:focus-visible { outline: none; box-shadow: var(--ring); }
+
+/* full screen: the stage itself (Fullscreen API), or fixed over the whole page where the API is missing */
+.kg-stage:fullscreen { height: 100vh; max-height: none; min-height: 0; border: 0; border-radius: 0 !important; }
+.kg-stage:-webkit-full-screen { height: 100vh; max-height: none; min-height: 0; border: 0; border-radius: 0 !important; }
+.kg-cosmos.full-css .kg-stage { position: fixed; inset: 0; z-index: 1000; height: auto; max-height: none; min-height: 0; margin: 0; border: 0; border-radius: 0 !important; }
+html.kg-full-lock, html.kg-full-lock body { overflow: hidden; }
+.kg-fs { display: inline-flex; align-items: center; gap: 5px; font-size: 14px; }
+.kg-fs kbd { font: 600 9.5px var(--font-num, var(--font)); padding: 1px 4px; border: 1px solid var(--rule); border-radius: 4px; color: var(--ink3); line-height: 1.2; }
 
 .kg-groups-btn { top: 14px; right: 14px; display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px 0 16px; max-width: 280px;
   background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid var(--rule); border-radius: 99px; box-shadow: 0 2px 12px rgb(0 0 0 / .05);
@@ -252,9 +262,16 @@
 .kg-howto ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; color: var(--ink2); font-size: 12.5px; line-height: 1.45; }
 .kg-clusters ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
 .kg-clusters li, .kg-clusters li button span { min-width: 0; }
-.kg-clusters li button { position: relative; display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 5px 8px; border: 0; border-radius: 6px; cursor: pointer;
+.kg-clusters li button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 42px 62px; align-items: baseline; width: 100%; gap: 6px; padding: 5px 8px; border: 0; border-radius: 6px; cursor: pointer;
   background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 11%, transparent) var(--w, 0%), transparent var(--w, 0%)); color: var(--ink); font: 550 12.5px var(--font); text-align: left; }
 .kg-clusters li button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-clusters li button.whole { display: flex; }
+.kg-clusters-layer { margin-top: 10px !important; padding-top: 8px !important; border-top: 1px solid var(--rule) !important; }
+.kg-clusters-layer li button { grid-template-columns: minmax(0, 1fr) 62px; }
+.kg-clusters-cols { display: grid; grid-template-columns: minmax(0, 1fr) 42px 62px; gap: 6px; padding: 0 8px 3px; font-size: 10.5px; font-weight: 600;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--ink3); text-align: right; }
+.kg-clusters li button b { text-align: right; }
+.kg-clusters li button b + b { color: var(--ink); }
 .kg-clusters li button b { font-family: var(--font-num, var(--font)); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink2); }
 .kg-clusters li button.whole { color: var(--blue); }
 .kg-clusters li button.on { box-shadow: inset 0 0 0 1.5px var(--blue); }
@@ -273,7 +290,7 @@
 .kg-card { top: 60px; right: 14px; width: 330px; max-height: calc(100% - 110px); overflow: auto; position: absolute; box-shadow: 0 12px 36px rgb(0 0 0 / .12);
   animation: kg-in .32s var(--ease, ease-out); overscroll-behavior: contain; z-index: 7; transition: right .42s var(--ease, ease); }
 .kg-stage[data-stage="night"] .kg-card { box-shadow: 0 14px 44px rgb(0 0 0 / .4); }
-.kg-cosmos.drawer-open .kg-card { right: 334px; top: 14px; }
+.kg-cosmos.drawer-open .kg-card { right: 334px; }
 @keyframes kg-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 .kg-drawer.kg-card { border-radius: 14px; padding: 14px 16px; }
 .kg-card h2 { font-size: 16.5px; margin-bottom: 8px; }
@@ -298,20 +315,19 @@
 .kg-card .kg-hop-open { grid-column: 3; justify-self: end; }
 .kg-card .kg-edge { margin-left: 14px; padding: 5px 0 5px 12px; border-left-color: var(--blue); }
 
-@media (max-width: 1180px) {
-  .kg-find { width: 240px; }
-  .kg-bar { max-width: calc(100% - 520px); overflow-x: auto; scrollbar-width: none; }
-}
-@media (max-width: 980px) {
+@media (max-width: 1240px) {
+  .kg-find { width: 260px; }
   .kg-bar { top: 60px; left: 14px; transform: none; max-width: calc(100% - 28px); }
   .kg-card { top: 106px; }
-  .kg-hint-pill { display: none; }
 }
+@media (max-width: 980px) { .kg-hint-pill { display: none; } }
 @media (max-width: 720px) {
   .kg-stage { min-height: 460px; margin: 0 -4px; }
   .kg-cosmos .kg-stage { height: 72vh; min-height: 460px; }
   .kg-find { top: 8px; left: 8px; right: 8px; width: auto; }
-  .kg-bar { top: 52px; left: 8px; right: 8px; max-width: none; justify-content: flex-start; }
+  .kg-bar { top: 52px; left: 8px; right: 8px; max-width: none; justify-content: center; flex-wrap: wrap; row-gap: 2px; border-radius: 18px; overflow: visible; }
+  .kg-bar .join-item, .kg-bar .kg-pill { padding: 0 10px; }
+  .kg-fs kbd { display: none; }
   .kg-groups-btn { top: auto; bottom: 10px; right: 10px; height: 34px; }
   .kg-groups-btn em { display: none; }
   .kg-legend2 { font-size: 10.5px; gap: 3px 10px; max-width: calc(100% - 140px); bottom: 10px; left: 10px; }

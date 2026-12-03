@@ -65,6 +65,8 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; 
 interface Props {
   ix: Indexed; lens: Lens; market: Market; mask: boolean[]; tokens: Tokens; focus: number; path: number[] | null; cosmos: Cosmos;
   cluster: number; hubSel: number; rotate: boolean; resetKey: number; imp: number[];
+  /** site surface variables re-pointed at the stage tokens when the stage's Light | Dark differs from the site theme */
+  vars?: Record<string, string>;
   onSelect: (id: string) => void; onCluster: (k: number) => void; children?: ReactNode;
 }
 type Cam = View;
@@ -134,7 +136,7 @@ function makeFlow(THREE: Three, specs: FlowSpec[], steps: number, lift: number) 
   };
 }
 
-export default function Universe({ix, lens, market, mask, tokens, focus, path, cosmos, cluster, hubSel, rotate, resetKey, imp, onSelect, onCluster, children}: Props) {
+export default function Universe({ix, lens, market, mask, tokens, focus, path, cosmos, cluster, hubSel, rotate, resetKey, imp, onSelect, onCluster, vars, children}: Props) {
   const stage = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(""), [ready, setReady] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -402,7 +404,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           if (!cls.has(i)) cls.set(i, "s");
         }
         // keep the floating controls (top) and the legend (bottom) clear of passing names; chosen names always show
-        const top = vw < 980 ? 100 : 58, foot = 34;
+        const top = innerWidth <= 720 ? 130 : innerWidth <= 1240 ? 100 : 58, foot = 34;
         const shown = cullLabels(cands.filter(c => c.strong && c.key < n || (c.y - c.h > top && c.y < vh - foot)), phone ? 40 : 130, vw, vh);
         const keep = new Set<number>();
         shown.forEach((c, rank) => {
@@ -738,7 +740,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   const turn = (dt: number, dp = 0) => { const W = world.current; if (W) { W.cam.theta += dt; W.cam.phi = Math.min(1.45, Math.max(0.25, W.cam.phi + dp)); W.lastInput = performance.now(); W.dirty = true; } };
   const stageStyle = {
     "--sp-deep": css(space.deep), "--sp-mid": css(space.mid), "--sp-text": css(space.text), "--sp-accent": css(space.accent), "--sp-path": css(space.path),
-    "--sp-grid": css(space.grid), "--sp-halo": css(space.halo),
+    "--sp-grid": css(space.grid), "--sp-halo": css(space.halo), ...vars,
   } as CSSProperties;
   return (
     <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"} data-cluster={cluster} data-stage={space.mode}>
@@ -754,7 +756,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         {!ready && !error && <div className="kg-loading" role="status">Loading the cosmos…</div>}
         {error && <div className="kg-loading" role="alert"><b>3D unavailable.</b> {error} The 2D Explorer tab shows the same graph.</div>}
       </div>
-      <p className="kg-ov kg-hint-pill" aria-hidden="true">Drag to turn · scroll to zoom · click a name to unfold</p>
+      <p className="kg-ov kg-hint-pill" aria-hidden="true">Drag to turn · scroll to zoom · click a name to unfold · F full screen</p>
       <div className="kg-ov kg-legend2" aria-label="Legend">
         <span><i className="hb" />Strategy (method)</span>
         <span><i className="st" />Book</span>

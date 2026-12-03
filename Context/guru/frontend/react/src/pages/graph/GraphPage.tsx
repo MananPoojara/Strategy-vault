@@ -7,7 +7,8 @@ import {
 } from "../../services/graph/model";
 import { readTokens, type Tokens } from "../../services/graph/visual";
 import { importances, keyLine, keyNumbers, stageMode } from "../../services/graph/universe";
-import { buildCosmos, cosmosStats, escapeTarget, GROUPINGS, parseCosmos, type Cosmos, type Grouping } from "../../services/graph/cosmos";
+import { buildCosmos, clusterCounts, clusterTotals, cosmosStats, escapeTarget, GROUPINGS, parseCosmos, type Cosmos, type Grouping } from "../../services/graph/cosmos";
+import { enterFull, exitFull, fullscreenElement, prefFor, readStagePref, stageDark, stageTokens, stageVars, writeStagePref, type FullMode, type StagePref } from "../../services/graph/stage";
 import { Explorer } from "./Explorer";
 import { KIND_LABEL, MarketStats, NodeSearch, Segmented } from "./parts";
 import { PathPanel } from "./PathFinder";
@@ -22,6 +23,7 @@ export type Tab = "cosmos" | "path" | "explorer" | "diff";
 const VIEWS: {id: Tab; label: string}[] = [{id: "cosmos", label: "Universe"}, {id: "explorer", label: "2D Explorer"}, {id: "diff", label: "Concept Diff"}];
 const MARKETS: {id: Market; label: string}[] = [{id: "all", label: "All"}, {id: "india", label: "India"}, {id: "us", label: "US"}];
 const LENS_SHORT: Record<Lens, string> = {kind: "Galaxy", cagr: "CAGR", sharpe: "Sharpe", max_dd: "Max DD", win_rate: "Win rate", sig: "Significant %"};
+const STAGE_MODES: {id: "light" | "dark"; label: string}[] = [{id: "light", label: "Light"}, {id: "dark", label: "Dark"}];
 const LENS_OPTIONS = LENSES.map(l => ({id: l.id, label: LENS_SHORT[l.id]}));
 
 // ---------------------------------------------------------------- hash state (#/graph?tab=…&focus=…)
@@ -98,6 +100,32 @@ export default function GraphPage() {
   const filtersOpen = useRef(false), drawerOpen = useRef(false);
   filtersOpen.current = showFilters; drawerOpen.current = drawer;
   const tokens = useTokens();
+  // the stage's Light | Dark: follows the site theme unless the viewer chose otherwise (kept in localStorage)
+  const [stagePref, setStagePref] = useState<StagePref>(readStagePref);
+  const stTokens = useMemo(() => stageTokens(tokens, stagePref), [tokens, stagePref]);
+  const stVars = useMemo(() => stageVars(tokens, stTokens), [tokens, stTokens]);
+  const pickStage = (choice: "light" | "dark") => { const p = prefFor(tokens.dark, choice); setStagePref(p); writeStagePref(p); };
+  // full screen: the Fullscreen API on the stage ("api") or the fixed-position fallback ("css")
+  const [full, setFull] = useState<FullMode>("");
+  const fullRef = useRef<FullMode>("");
+  fullRef.current = full;
+  const toggleFull = useCallback(async () => {
+    if (fullRef.current) { const m = fullRef.current; setFull(""); await exitFull(m); return; }
+    const el = document.querySelector(".kg-stage") as HTMLElement | null;
+    if (el) setFull(await enterFull(el));
+  }, []);
+  useEffect(() => {
+    const sync = () => { if (fullRef.current === "api" && !fullscreenElement()) setFull(""); };
+    document.addEventListener("fullscreenchange", sync); document.addEventListener("webkitfullscreenchange", sync);
+    return () => { document.removeEventListener("fullscreenchange", sync); document.removeEventListener("webkitfullscreenchange", sync); };
+  }, []);
+  useEffect(() => {
+    // the fallback covers the page, which must not scroll underneath; the overview re-frames for the new size
+    const root = document.documentElement;
+    if (full === "css") root.classList.add("kg-full-lock"); else root.classList.remove("kg-full-lock");
+    const st = readState(), t = setTimeout(() => { if (!st.focus && !st.c) setResetKey(k => k + 1); }, 160);
+    return () => { clearTimeout(t); root.classList.remove("kg-full-lock"); };
+  }, [full]);
   useEffect(() => { document.title = "Graph · Strategy Vault"; }, []);
   useEffect(() => { loadPack().then(setPack, (e: Error) => setError(e.message)); }, []);
   const f = useMemo(() => ({...filters, market: s.market}), [filters, s.market]);
@@ -127,9 +155,11 @@ export default function GraphPage() {
     const key = (e: globalThis.KeyboardEvent) => {
       const typing = e.target instanceof HTMLElement && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable);
       if (e.key === "/" && !typing) { const el = search.current?.querySelector("input"); if (el) { e.preventDefault(); el.focus(); } }
+      else if ((e.key === "f" || e.key === "F") && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && ["cosmos", "path"].includes(readState().tab)) { e.preventDefault(); void toggleFull(); }
       else if (e.key === "Escape" && !typing) {
         const st = readState();
-        const step = escapeTarget({filters: filtersOpen.current, path: st.tab === "path", focus: !!st.focus, drawer: drawerOpen.current, cluster: !!st.c});
+        const step = escapeTarget({full: !!fullRef.current, filters: filtersOpen.current, path: st.tab === "path", focus: !!st.focus, drawer: drawerOpen.current, cluster: !!st.c});
+        if (step === "full") { void toggleFull(); return; }
         if (step === "filters") { setShowFilters(false); return; }
         // in path mode the card is not shown, so Escape closes the panel (and any focus) in one step
         if (step === "path") update({tab: "cosmos", focus: ""}, true);
@@ -141,7 +171,7 @@ export default function GraphPage() {
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
-  }, [update]);
+  }, [update, toggleFull]);
   if (error) return <div className="kg"><div className="empty" role="alert"><b>Graph unavailable</b>{error}</div></div>;
   if (!pack) return <div className="kg"><div className="empty" role="status">Loading the graph…</div></div>;
   const {ix} = pack, counts = countKinds(ix);
@@ -174,10 +204,10 @@ export default function GraphPage() {
       {s.focus && focusIndex < 0 && <p className="kg-hint" role="status">“{s.focus}” is not in the current graph pack.</p>}
 
       {universe && cosmos && (
-        <div className={`kg-cosmos ${drawer ? "drawer-open" : ""}`} data-stage={stageMode(tokens)}>
+        <div className={`kg-cosmos ${drawer ? "drawer-open" : ""} ${full ? `is-full full-${full}` : ""}`} data-stage={stageMode(stTokens)}>
           <MethodStrip ix={ix} cosmos={cosmos} focus={focusIndex} onPick={select} />
           <Suspense fallback={<div className="kg-stage kg-stage-wait"><div className="kg-loading" role="status">Loading the cosmos…</div></div>}>
-            <Universe ix={ix} lens={s.lens} market={s.market} mask={mask} tokens={tokens} focus={focusIndex} imp={imp} onSelect={select}
+            <Universe ix={ix} lens={s.lens} market={s.market} mask={mask} tokens={stTokens} vars={stVars} focus={focusIndex} imp={imp} onSelect={select}
               path={path && path.nodes.length > 1 ? path.nodes : null} cosmos={cosmos} cluster={clusterIndex} hubSel={-1} rotate={rotate} resetKey={resetKey}
               onCluster={k => update({c: k >= 0 ? cosmos.clusters[k].key : "", focus: ""}, true)}>
               <div className="kg-ov kg-find" ref={search}>
@@ -189,6 +219,12 @@ export default function GraphPage() {
                 <button type="button" className={`kg-pill ${s.ind ? "on" : ""}`} aria-pressed={s.ind} onClick={() => update({ind: !s.ind, c: ""}, true)}>Indicators</button>
                 <button type="button" className={`kg-pill ${rotate ? "on" : ""}`} aria-pressed={rotate} onClick={() => setRotate(r => !r)}>Rotate</button>
                 <button type="button" className="kg-pill" onClick={() => { update({c: "", focus: ""}, true); setResetKey(k => k + 1); }}>Reset</button>
+                <span className="kg-bar-sep" aria-hidden="true" />
+                <Segmented label="Stage" value={stageDark(tokens.dark, stagePref) ? "dark" : "light"} options={STAGE_MODES} onChange={pickStage} bare />
+                <button type="button" className={`kg-pill kg-fs ${full ? "on" : ""}`} aria-pressed={!!full} onClick={() => void toggleFull()}
+                  aria-label={full ? "Exit full screen (F or Esc)" : "Full screen (F)"} title={full ? "Exit full screen (F or Esc)" : "Full screen (F)"}>
+                  <span aria-hidden="true">⛶</span><kbd aria-hidden="true">F</kbd>
+                </button>
               </div>
               <GroupsDrawer open={drawer} onOpen={() => setDrawer(true)} onClose={() => { setDrawer(false); setShowFilters(false); returnFocus(); }}
                 toggle={<>{cosmos.grouping === "guru" ? "Groups" : "Styles"}{clusterIndex >= 0 ? <em>{cosmos.clusters[clusterIndex].label}</em> : null}</>}
@@ -288,35 +324,46 @@ function MethodStrip({ix, cosmos, focus, onPick}: {ix: Indexed; cosmos: Cosmos; 
   );
 }
 
-/** Clusters with their counts as filled bars; "Whole map" first. Clicking a row unfolds that cluster. */
+/** Clusters with both counts from the pack, books and strategies (methods), the bar following strategies; "Whole map"
+ *  first. Clicking a row unfolds that cluster. The indicator layer's clusters follow with their own count. */
 function ClusterList({cosmos, active, onPick}: {cosmos: Cosmos; active: number; onPick: (k: number) => void}) {
   const [all, setAll] = useState(false);
+  const counts = useMemo(() => clusterCounts(cosmos), [cosmos]);
   const rows = cosmos.clusters.map((c, k) => ({c, k})).filter(({c}) => !c.layer);
   const layer = cosmos.clusters.map((c, k) => ({c, k})).filter(({c}) => c.layer);
-  const max = Math.max(1, ...rows.map(r => r.c.stars.length));
+  const max = Math.max(1, ...rows.map(r => counts[r.k].strategies));
   const shown = all ? rows : rows.slice(0, 14);
-  const row = ({c, k}: {c: Cosmos["clusters"][number]; k: number}, m = max) => (
-    <li key={c.key}>
-      <button type="button" aria-pressed={active === k} className={active === k ? "on" : ""} onClick={() => onPick(active === k ? -1 : k)} style={{"--w": `${(100 * c.stars.length) / m}%`} as React.CSSProperties}>
-        <span>{c.label}</span><b>{c.stars.length.toLocaleString("en-IN")}</b>
-      </button>
-    </li>
-  );
+  const fmt = (v: number) => v.toLocaleString("en-IN");
+  const press = (k: number) => ({type: "button" as const, "aria-pressed": active === k, className: active === k ? "on" : "", onClick: () => onPick(active === k ? -1 : k)});
   return (
     <section className="kg-clusters" aria-label="Clusters">
+      <div className="kg-clusters-cols" aria-hidden="true"><span /><span>Books</span><span>Strategies</span></div>
       <ul>
         <li><button type="button" className={active < 0 ? "on whole" : "whole"} onClick={() => onPick(-1)}>Whole map</button></li>
-        {shown.map(r => row(r))}
-        {layer.map(r => row(r, Math.max(1, ...layer.map(x => x.c.stars.length))))}
+        {shown.map(({c, k}) => (
+          <li key={c.key}>
+            <button {...press(k)} style={{"--w": `${(100 * counts[k].strategies) / max}%`} as React.CSSProperties}
+              aria-label={`${c.label}: ${fmt(counts[k].books)} books, ${fmt(counts[k].strategies)} strategies`}>
+              <span>{c.label}</span><b>{fmt(counts[k].books)}</b><b>{fmt(counts[k].strategies)}</b>
+            </button>
+          </li>
+        ))}
       </ul>
       {rows.length > 14 && <button type="button" className="link" onClick={() => setAll(a => !a)}>{all ? "Show fewer" : `Show all ${rows.length}`}</button>}
+      {layer.length > 0 && (
+        <ul className="kg-clusters-layer" aria-label="Indicator layer">
+          {layer.map(({c, k}) => (
+            <li key={c.key}><button {...press(k)}><span>{c.label}</span><b>{fmt(c.stars.length)}</b></button></li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
 function ClusterTitle({cosmos}: {cosmos: Cosmos}) {
-  const n = cosmos.clusters.filter(c => !c.layer).length;
-  return <h2 className="kg-groups-title">{n.toLocaleString("en-IN")} {cosmos.grouping === "guru" ? "gurus & collections" : "styles"}<small>by books</small></h2>;
+  const t = clusterTotals(cosmos), f = (v: number) => v.toLocaleString("en-IN");
+  return <h2 className="kg-groups-title">{f(t.groups)} {cosmos.grouping === "guru" ? "gurus & collections" : "styles"}<small>{f(t.books)} books · {f(t.strategies)} strategies</small></h2>;
 }
 
 function countKinds(ix: Indexed) {
