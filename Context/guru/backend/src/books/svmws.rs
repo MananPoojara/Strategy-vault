@@ -128,7 +128,7 @@ fn run_gordon(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>>
         let sell = x.c[i] < m[i] && x.c[i - 1] >= m[i - 1] && m[i] <= m[i - k];
         let dir = if buy { 1. } else if sell { -1. } else { continue };
         if cur.as_ref().map_or(false, |t| t.dir == dir) { continue; }
-        if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "opposite 200-day signal".into(); out.push(t); }
+        if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = format!("opposite {n}-day signal"); out.push(t); }
         cur = Some(Trade { dir, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(),
             entry_kind: "close", signal_i: i, open: false, exits: vec![] });
     }
