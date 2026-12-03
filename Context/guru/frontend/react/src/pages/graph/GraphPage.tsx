@@ -6,7 +6,7 @@ import {
   type Detail, type Filters, type Indexed, type Kind, type Lens, type Market, type MarketRollup, type UiNode,
 } from "../../services/graph/model";
 import { readTokens, type Tokens } from "../../services/graph/visual";
-import { importances, keyLine, keyNumbers } from "../../services/graph/universe";
+import { importances, keyLine, keyNumbers, modeCounts, modeVis, parseMode, UNIVERSE_MODES, VIS_HIDDEN, type UniverseMode } from "../../services/graph/universe";
 import { Explorer } from "./Explorer";
 import { KIND_LABEL, MarketStats, NodeSearch, Segmented } from "./parts";
 import { PathPanel } from "./PathFinder";
@@ -24,18 +24,20 @@ const LENS_OPTIONS = LENSES.map(l => ({id: l.id, label: LENS_SHORT[l.id]}));
 
 // ---------------------------------------------------------------- hash state (#/graph?tab=…&focus=…)
 
-export interface GraphState { tab: Tab; focus: string; lens: Lens; market: Market; from: string; to: string }
+/** `u` is the universe mode (All | Books | Authors | Categories), shareable as #/graph?u=books. */
+export interface GraphState { tab: Tab; focus: string; lens: Lens; market: Market; from: string; to: string; u: UniverseMode }
 function readState(): GraphState {
   const q = new URLSearchParams(location.hash.split("?")[1] || "");
   // older links: tab=path or ?fly=1 with from/to both open the universe with the path panel
   const tab = (q.get("fly") === "1" && q.get("from") && q.get("to") ? "path" : ["cosmos", "path", "explorer", "diff"].includes(q.get("tab") || "") ? q.get("tab") : "cosmos") as Tab;
   const lens = (LENSES.some(l => l.id === q.get("lens")) ? q.get("lens") : "kind") as Lens;
   const market = (["all", "india", "us"].includes(q.get("market") || "") ? q.get("market") : "all") as Market;
-  return {tab, focus: q.get("focus") || "", lens, market, from: q.get("from") || "", to: q.get("to") || ""};
+  return {tab, focus: q.get("focus") || "", lens, market, from: q.get("from") || "", to: q.get("to") || "", u: parseMode(q.get("u"))};
 }
 function writeState(s: GraphState, push: boolean) {
   const q = new URLSearchParams();
   if (s.tab !== "cosmos") q.set("tab", s.tab);
+  if (s.u !== "all") q.set("u", s.u);
   if (s.focus) q.set("focus", s.focus);
   if (s.lens !== "kind") q.set("lens", s.lens);
   if (s.market !== "all") q.set("market", s.market);
@@ -101,7 +103,12 @@ export default function GraphPage() {
     const a = pack.ix.byId.get(s.from), b = pack.ix.byId.get(s.to);
     return a === undefined || b === undefined ? null : findPath(pack.ix, a, b);
   }, [pack, pathMode, s.from, s.to]);
-  const select = useCallback((id: string) => update({focus: id}, true), [update]);
+  // a node that the current universe mode does not show (e.g. a strategy in Categories) opens in the full universe
+  const select = useCallback((id: string) => {
+    const i = id ? pack?.ix.byId.get(id) : undefined, u = readState().u;
+    update(i !== undefined && modeVis(u, pack!.ix.g.nodes[i].kind) === VIS_HIDDEN ? {focus: id, u: "all"} : {focus: id}, true);
+  }, [update, pack]);
+  const counts2 = useMemo(() => (pack ? modeCounts(pack.ix) : null), [pack]);
   const search = useRef<HTMLDivElement>(null);
   /** After a floating panel closes, keep keyboard users on the universe instead of dropping focus to <body>. */
   const returnFocus = () => requestAnimationFrame(() => {
@@ -130,6 +137,8 @@ export default function GraphPage() {
   if (!pack) return <div className="kg"><div className="empty" role="status">Loading the graph…</div></div>;
   const {ix} = pack, counts = countKinds(ix);
   const universe = s.tab === "cosmos" || s.tab === "path";
+  // the path finder works on the full universe; so does a focus the chosen mode cannot show
+  const mode: UniverseMode = pathMode || (focusIndex >= 0 && modeVis(s.u, ix.g.nodes[focusIndex].kind) === VIS_HIDDEN) ? "all" : s.u;
   const matched = ix.g.nodes.reduce((a, x, i) => a + (x.kind === "strategy" && mask[i] ? 1 : 0), 0);
   const filtersOn = JSON.stringify({...filters, market: "all"}) !== JSON.stringify(DEFAULT_FILTERS);
   const card = focusIndex >= 0 && (
@@ -152,7 +161,8 @@ export default function GraphPage() {
       {universe && (
         <Suspense fallback={<div className="kg-stage kg-stage-wait"><div className="kg-loading" role="status">Loading the universe…</div></div>}>
           <Universe ix={ix} lens={s.lens} market={s.market} mask={mask} tokens={tokens} focus={focusIndex} imp={imp} onSelect={select}
-            path={path && path.nodes.length > 1 ? path.nodes : null}>
+            path={path && path.nodes.length > 1 ? path.nodes : null} mode={mode}>
+            <ModeSwitch value={mode} counts={counts2!} onChange={u => update({u, focus: "", tab: "cosmos"}, true)} />
             <div className="kg-ov kg-find" ref={search}>
               <NodeSearch ix={ix} label="Find in the graph" placeholder="Find a guru, book, strategy or indicator   /" onPick={select} />
             </div>
@@ -170,7 +180,7 @@ export default function GraphPage() {
                 <button type="button" className="kg-x" aria-label="Close filters" onClick={() => setShowFilters(false)}>×</button>
               </div>
             )}
-            <LensKey lens={s.lens} />
+            <LensKey lens={s.lens} mode={mode} counts={counts2!} />
             {pathMode ? (
               <PathPanel pack={pack} from={s.from} to={s.to} path={path} onChange={update} onSelect={select} onClose={() => { update({tab: "cosmos", focus: ""}, true); returnFocus(); }} />
             ) : card}
@@ -221,8 +231,40 @@ function LensLegend({lens}: {lens: Exclude<Lens, "kind">}) {
   );
 }
 
-/** Bottom-left key on the universe: kinds for the galaxy lens, the colour scale for a metric lens. */
-function LensKey({lens}: {lens: Lens}) {
+type ModeCounts = ReturnType<typeof modeCounts>;
+const n0 = (v: number) => v.toLocaleString("en-IN");
+/** What a mode shows, in the vault's own counts (straight from the pack). */
+const MODE_NOTE: Record<Exclude<UniverseMode, "all">, (c: ModeCounts) => [string, string]> = {
+  books: c => [`${n0(c.books)} books in ${n0(c.galaxiesWithBooks)} author galaxies`, "Size = strategies per book · click a book for its author and strategies"],
+  authors: c => [`${n0(c.guru)} gurus · ${n0(c.collection)} collections`, "Size = strategies per author · click for books and strategies"],
+  categories: c => [`${n0(c.primitive)} indicators · ${n0(c.concept)} concepts · ${n0(c.style)} styles`, "Size = strategies that use it"],
+};
+
+/** The universe switch: All | Books | Authors | Categories, each with its count from the pack. */
+function ModeSwitch({value, counts, onChange}: {value: UniverseMode; counts: ModeCounts; onChange: (u: UniverseMode) => void}) {
+  return (
+    <div className="kg-ov kg-modes" role="group" aria-label="Universe">
+      {UNIVERSE_MODES.map(m => (
+        <button key={m.id} type="button" aria-pressed={value === m.id} className={value === m.id ? "on" : ""} onClick={() => onChange(m.id)}
+          title={m.id === "all" ? "The whole vault" : MODE_NOTE[m.id](counts)[0]}>
+          {m.label}{m.id !== "all" && <b>{n0(counts[m.id])}</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Bottom-left key on the universe: kinds for the galaxy lens, the colour scale for a metric lens; a mode says what it shows. */
+function LensKey({lens, mode, counts}: {lens: Lens; mode: UniverseMode; counts: ModeCounts}) {
+  if (lens === "kind" && mode !== "all") {
+    const [a, b] = MODE_NOTE[mode](counts);
+    return (
+      <div className="kg-ov kg-key2" aria-label="Key" data-mode={mode}>
+        <span><i className={mode === "categories" ? "c" : "g"} />{a}</span>
+        <span className="kg-key2-n">{b}</span>
+      </div>
+    );
+  }
   if (lens === "kind") {
     return (
       <div className="kg-ov kg-key2" aria-label="Key">

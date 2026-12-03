@@ -275,3 +275,219 @@ export function keyNumbers(ix: Indexed, i: number, market: Market, lens: Lens, i
   return out;
 }
 
+
+// ---------------------------------------------------------------- universe modes (All | Books | Authors | Categories)
+
+/** Which universe is on stage. "all" is the full vault (pack positions); the other modes lay one kind out as its own galaxy. */
+export type UniverseMode = "all" | "books" | "authors" | "categories";
+export const UNIVERSE_MODES: {id: UniverseMode; label: string}[] = [
+  {id: "all", label: "All"}, {id: "books", label: "Books"}, {id: "authors", label: "Authors"}, {id: "categories", label: "Categories"},
+];
+export const parseMode = (s: string | null | undefined): UniverseMode => (UNIVERSE_MODES.some(m => m.id === s) ? s as UniverseMode : "all");
+
+/** Visibility of a node in a mode: a star of that universe, a satellite (drawn only while lit, e.g. a book's author and
+ *  strategies in Books), or hidden. */
+export const VIS_HIDDEN = 0, VIS_STAR = 1, VIS_SATELLITE = 2;
+export const MODE_STARS: Record<Exclude<UniverseMode, "all">, readonly Kind[]> = {books: ["book"], authors: GALAXY_KINDS, categories: CORE_KINDS};
+const MODE_SATELLITES: Record<Exclude<UniverseMode, "all">, readonly Kind[]> = {books: ["guru", "collection", "strategy"], authors: ["book", "strategy"], categories: []};
+/** Glow multiplier for the stars of a mode (fewer points on stage, so they can be a little larger). */
+export const MODE_SIZE: Record<UniverseMode, number> = {all: 1, books: 1.35, authors: 1.1, categories: 1};
+
+/** Visibility of a kind in a mode (every kind is a star in "all"). */
+export function modeVis(mode: UniverseMode, kind: Kind): number {
+  if (mode === "all") return VIS_STAR;
+  return MODE_STARS[mode].includes(kind) ? VIS_STAR : MODE_SATELLITES[mode].includes(kind) ? VIS_SATELLITE : VIS_HIDDEN;
+}
+
+export interface ModeLayout { mode: UniverseMode; pos: Float32Array; vis: Uint8Array; radius: number }
+
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+/** Deterministic noise in [0, 1) for a node index (no Math.random: the same pack always gives the same picture). */
+export const hash01 = (i: number, salt = 0) => { const v = Math.sin(i * 12.9898 + salt * 78.233 + 1.618) * 43758.5453; return v - Math.floor(v); };
+
+/** Pack discs (largest first) on a golden-angle spiral. The k-th centre sits at the radius whose disc holds the area of the
+ *  discs before it plus half its own, so big items gather in the middle and the spiral never piles up. `reserve` keeps a
+ *  free centre (e.g. for the author of a book cluster). Returns x, z pairs and the outer radius of the packing. */
+export function spiralPack(radii: number[], gap = 0, reserve = 0, density = 1.2): {xz: Float64Array; outer: number} {
+  const xz = new Float64Array(radii.length * 2);
+  let area = reserve * reserve, outer = reserve;
+  radii.forEach((r0, k) => {
+    const a = (r0 + gap) * (r0 + gap);
+    // the first ring also has to clear the centre item
+    const rr = k === 0 && reserve === 0 ? 0 : Math.max(density * Math.sqrt(area + a * 0.5), reserve === 0 ? radii[0] + r0 + 2 * gap : 0), th = k * GOLDEN;
+    xz[k * 2] = rr * Math.cos(th); xz[k * 2 + 1] = rr * Math.sin(th);
+    area += a; outer = Math.max(outer, rr + r0);
+  });
+  return {xz, outer};
+}
+
+/** Points on a small sphere around a centre (Fibonacci lattice), used for satellites. */
+export function shellPoint(j: number, n: number, r: number): [number, number, number] {
+  const y = 1 - (2 * (j + 0.5)) / Math.max(1, n), s = Math.sqrt(Math.max(0, 1 - y * y)), th = j * GOLDEN;
+  return [s * Math.cos(th) * r, y * r, s * Math.sin(th) * r];
+}
+
+/** Positions and visibility for a mode. Weights (strategies per book, author or hub) come from the pack via importance()
+ *  in the "all" market, so the layout does not reshuffle when the market changes.
+ *  - books: one cluster per author (the author's books around a free centre), clusters packed biggest-first on a spiral;
+ *    the author sits at its cluster centre and the strategies on a small shell around their book (both satellites).
+ *  - authors: gurus and collections packed biggest-first; books on a shell around their author, strategies around their book.
+ *  - categories: indicators, concepts and styles as three clusters, each packed biggest-first. */
+export function modeLayout(ix: Indexed, mode: UniverseMode): ModeLayout {
+  const nodes = ix.g.nodes, n = nodes.length, vis = new Uint8Array(n);
+  if (mode === "all") { vis.fill(VIS_STAR); const pos = displayPositions(ix); let radius = 0;
+    for (let i = 0; i < n; i++) radius = Math.max(radius, Math.hypot(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]));
+    return {mode, pos, vis, radius}; }
+  const pos = new Float32Array(n * 3), imp = importances(ix, "all"), mul = MODE_SIZE[mode];
+  nodes.forEach((x, i) => { vis[i] = modeVis(mode, x.kind); });
+  const put = (i: number, x: number, y: number, z: number) => { pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z; };
+  const byWeight = (a: number, b: number) => imp[b] - imp[a] || a - b;
+  const rad = (i: number) => 0.5 * glowSize(nodes[i].kind, imp[i]) * mul * 0.8;
+  const booksOf = new Map<number, number[]>();
+  const stratsOf = new Map<number, number[]>();
+  nodes.forEach((x, i) => {
+    if (x.kind === "book") { const g = x.galaxy ? ix.byId.get(x.galaxy) ?? i : i; const l = booksOf.get(g); if (l) l.push(i); else booksOf.set(g, [i]); }
+    if (x.kind === "strategy" && x.book) { const b = ix.byId.get(x.book); if (b !== undefined) { const l = stratsOf.get(b); if (l) l.push(i); else stratsOf.set(b, [i]); } }
+  });
+  const satellitesAround = (b: number, r: number) => {
+    const ss = stratsOf.get(b) || [];
+    ss.forEach((s, j) => { const o = shellPoint(j, ss.length, r + 1.2 * Math.sqrt(ss.length)); put(s, pos[b * 3] + o[0], pos[b * 3 + 1] + o[1], pos[b * 3 + 2] + o[2]); });
+  };
+  let radius = 0;
+  if (mode === "books") {
+    const clusters = [...booksOf.entries()].map(([g, bs]) => {
+      bs.sort(byWeight);
+      const inner = spiralPack(bs.map(rad), 2, 6);
+      return {g, bs, inner, w: bs.reduce((a, b) => a + imp[b], 0)};
+    }).sort((a, b) => b.w - a.w || a.g - b.g);
+    const outer = spiralPack(clusters.map(c => c.inner.outer), 10);
+    radius = outer.outer;
+    clusters.forEach((c, k) => {
+      const cx = outer.xz[k * 2], cz = outer.xz[k * 2 + 1], d = Math.hypot(cx, cz) / Math.max(1, radius);
+      const cy = (hash01(c.g, 1) - 0.5) * 70 * (1 - 0.6 * d); // a thicker bulge in the middle, a thin rim
+      if (nodes[c.g].kind !== "book") put(c.g, cx, cy, cz);
+      c.bs.forEach((b, j) => {
+        put(b, cx + c.inner.xz[j * 2], cy + (hash01(b, 2) - 0.5) * 10, cz + c.inner.xz[j * 2 + 1]);
+        satellitesAround(b, rad(b) + 4);
+      });
+    });
+  } else if (mode === "authors") {
+    const authors = nodes.map((x, i) => i).filter(i => GALAXY_KINDS.includes(nodes[i].kind)).sort(byWeight);
+    const sp = spiralPack(authors.map(rad), 8);
+    radius = sp.outer;
+    authors.forEach((a, k) => {
+      const x = sp.xz[k * 2], z = sp.xz[k * 2 + 1], d = Math.hypot(x, z) / Math.max(1, radius);
+      put(a, x, (hash01(a, 3) - 0.5) * 80 * (1 - 0.6 * d), z);
+      const bs = (booksOf.get(a) || []).slice().sort(byWeight);
+      bs.forEach((b, j) => {
+        const o = shellPoint(j, bs.length, rad(a) + 10 + 2 * Math.sqrt(bs.length));
+        put(b, pos[a * 3] + o[0], pos[a * 3 + 1] + o[1], pos[a * 3 + 2] + o[2]);
+        satellitesAround(b, 4);
+      });
+    });
+  } else {
+    const groups = CORE_KINDS.map(k => {
+      const hs = nodes.map((x, i) => i).filter(i => nodes[i].kind === k).sort(byWeight);
+      return {hs, sp: spiralPack(hs.map(rad), 6)};
+    }).filter(g => g.hs.length).sort((a, b) => b.hs.length - a.hs.length);
+    const outer = spiralPack(groups.map(g => g.sp.outer), 60, 0, 1.05);
+    radius = outer.outer;
+    groups.forEach((g, k) => g.hs.forEach((h, j) => {
+      const x = outer.xz[k * 2] + g.sp.xz[j * 2], z = outer.xz[k * 2 + 1] + g.sp.xz[j * 2 + 1];
+      put(h, x, (hash01(h, 4) - 0.5) * 40, z);
+    }));
+  }
+  return {mode, pos, vis, radius};
+}
+
+/** Size and opacity for a mode: stars keep their lens styles (a little larger), satellites wait at full size but invisible
+ *  until lit, hidden nodes shrink and fade out. Colours are untouched. */
+export function modeStyles(base: Styles, vis: Uint8Array, mode: UniverseMode): Styles {
+  if (mode === "all") return base;
+  const n = base.size.length, size = new Float32Array(n), alpha = new Float32Array(n), m = MODE_SIZE[mode];
+  for (let i = 0; i < n; i++) {
+    size[i] = vis[i] === VIS_STAR ? base.size[i] * m : vis[i] === VIS_SATELLITE ? base.size[i] : base.size[i] * 0.3;
+    alpha[i] = vis[i] === VIS_STAR ? base.alpha[i] : 0;
+  }
+  return {color: base.color, size, alpha};
+}
+
+/** Highlighting inside a mode: lit stars and satellites glow (at least `floor`), other stars dim, hidden nodes stay dark.
+ *  With every node a star (mode "all") this is exactly highlightAlpha. */
+export function litAlpha(base: Float32Array, vis: Uint8Array, lit: Set<number> | null, dim = 0.2, floor = 0.55): Float32Array {
+  if (!lit) return base;
+  const out = new Float32Array(base.length);
+  for (let i = 0; i < base.length; i++) out[i] = vis[i] === VIS_HIDDEN ? 0 : lit.has(i) ? Math.max(base[i], floor) : base[i] * dim;
+  return out;
+}
+
+// ---------------------------------------------------------------- mode transitions
+
+export const MORPH_MS = 1100;
+/** Share of the transition used to stagger nodes by distance from the centre (inner nodes land first: a bloom). */
+export const MORPH_STAGGER = 0.35;
+export interface Morph { from: Float32Array; to: Float32Array; delay: Float32Array; enter: Uint8Array }
+
+/** Begin a transition from the positions on screen now to a new layout. Nodes that were stars before fly from where they
+ *  are; nodes that become stars bloom out of the centre; nodes that stay out of sight jump while invisible. Each node's
+ *  start is delayed by its distance from the centre, so the new universe unfolds outward. */
+export function startMorph(live: Float32Array, prevVis: Uint8Array | null, next: ModeLayout): Morph {
+  const n = next.vis.length, from = live.slice(0, n * 3), delay = new Float32Array(n), enter = new Uint8Array(n), R = Math.max(1, next.radius);
+  for (let i = 0; i < n; i++) {
+    const was = prevVis ? prevVis[i] === VIS_STAR : false, is = next.vis[i] === VIS_STAR;
+    if (is && !was) { enter[i] = 1; from[i * 3] = from[i * 3 + 1] = from[i * 3 + 2] = 0; }
+    else if (!is && !was) for (let d = 0; d < 3; d++) from[i * 3 + d] = next.pos[i * 3 + d];
+    delay[i] = MORPH_STAGGER * Math.min(1, Math.hypot(next.pos[i * 3], next.pos[i * 3 + 1], next.pos[i * 3 + 2]) / R);
+  }
+  return {from, to: next.pos, delay, enter};
+}
+
+/** One frame of a transition at progress t (0 … 1): writes positions and a grow factor (0 … 1, entering nodes only).
+ *  Returns true when every node has landed. */
+export function morphFrame(m: Morph, t: number, out: Float32Array, grow: Float32Array): boolean {
+  const n = m.delay.length, span = 1 - MORPH_STAGGER;
+  const {from, to, delay, enter} = m;
+  for (let i = 0; i < n; i++) {
+    const k = Math.min(1, Math.max(0, (t - delay[i]) / span));
+    // entering stars ease out (a bloom), movers ease in and out (cubic, as visual.ease); inlined: this runs per node per frame
+    let e: number;
+    if (enter[i]) { const u = 1 - k; e = 1 - u * u * u; } else if (k < 0.5) e = 4 * k * k * k; else { const u = 2 - 2 * k; e = 1 - (u * u * u) / 2; }
+    const j = i * 3;
+    out[j] = from[j] + (to[j] - from[j]) * e; out[j + 1] = from[j + 1] + (to[j + 1] - from[j + 1]) * e; out[j + 2] = from[j + 2] + (to[j + 2] - from[j + 2]) * e;
+    grow[i] = enter[i] ? e : 1;
+  }
+  return t >= 1;
+}
+
+/** Camera distance and tilt that frame a mode: "all" keeps the overview; a galaxy disc is seen from above at an angle
+ *  and fits the narrower screen side (phones are tall). */
+export function modeCamera(layout: ModeLayout, aspect: number, fov = 55): {phi: number; r: number} {
+  if (layout.mode === "all") return {phi: 1.2, r: OVERVIEW_DISTANCE};
+  const phi = 0.95, half = (fov * Math.PI) / 360, hHalf = Math.atan(Math.tan(half) * Math.max(0.3, aspect));
+  const R = Math.max(60, layout.radius) * 1.05;
+  // the disc's width must fit the horizontal field, its tilted depth the vertical one; the near rim is closer, hence the margin
+  // on a tall (phone) screen the rim may run off the sides a little rather than shrinking the galaxy to a smudge
+  const wide = (R * (aspect < 1 ? 0.72 : 1)) / Math.tan(hHalf);
+  return {phi, r: Math.max(260, Math.max(wide, (R * Math.cos(phi)) / Math.tan(half)) + R * Math.sin(phi) * 0.3)};
+}
+
+/** Names shown at rest in a mode. Books: the biggest books plus the biggest author galaxies (the author name marks its
+ *  cluster). Authors: the biggest authors. Categories: the top names of each group. */
+export function modeTopLabels(ix: Indexed, mode: UniverseMode, imp: number[]): number[] {
+  if (mode === "all") return topLabels(ix, imp);
+  const pick = (kinds: readonly Kind[], k: number) => ix.g.nodes.map((x, i) => ({x, i})).filter(({x}) => kinds.includes(x.kind))
+    .sort((a, b) => imp[b.i] - imp[a.i] || a.i - b.i).slice(0, k).map(({i}) => i);
+  if (mode === "books") return [...pick(GALAXY_KINDS, 8), ...pick(["book"], 8)];
+  if (mode === "authors") return pick(GALAXY_KINDS, 16);
+  return [...pick(["primitive"], 8), ...pick(["concept"], 4), ...pick(["style"], 4)];
+}
+
+/** Counts for the mode switch and key, straight from the pack. */
+export function modeCounts(ix: Indexed): Record<UniverseMode, number> & {galaxiesWithBooks: number; primitive: number; concept: number; style: number; guru: number; collection: number} {
+  const c: Record<string, number> = {};
+  const gal = new Set<string>();
+  for (const x of ix.g.nodes) { c[x.kind] = (c[x.kind] || 0) + 1; if (x.kind === "book" && x.galaxy) gal.add(x.galaxy); }
+  const k = (s: string) => c[s] || 0;
+  return {all: ix.g.nodes.length, books: k("book"), authors: k("guru") + k("collection"), categories: k("primitive") + k("concept") + k("style"),
+    galaxiesWithBooks: gal.size, primitive: k("primitive"), concept: k("concept"), style: k("style"), guru: k("guru"), collection: k("collection")};
+}

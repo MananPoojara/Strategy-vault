@@ -171,6 +171,22 @@
 .kg-dock .kg-pill:first-of-type { border-left: 1px solid var(--rule); border-radius: 0 99px 99px 0; }
 .kg-dock button:focus-visible, .kg-cam button:focus-visible { outline: none; box-shadow: var(--ring); }
 
+/* universe switch: All | Books | Authors | Categories (top centre; below the search on narrow screens) */
+.kg-modes { top: 12px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 4px;
+  background: color-mix(in srgb, var(--card) 94%, transparent); border: 1px solid var(--rule); border-radius: 99px; box-shadow: 0 8px 28px rgb(0 0 0 / .3); }
+.kg-modes button { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; color: var(--ink2); font: 600 12.5px var(--font);
+  height: 30px; padding: 0 13px; border-radius: 99px; cursor: pointer; white-space: nowrap; transition: background .25s, color .25s; }
+.kg-modes button b { font: 500 11px var(--font-num, var(--font)); font-variant-numeric: tabular-nums; color: var(--ink3); transition: color .25s; }
+.kg-modes button:hover { color: var(--ink); background: var(--hover); }
+.kg-modes button.on { background: var(--blue); color: var(--bg); }
+.kg-modes button.on b { color: color-mix(in srgb, var(--bg) 78%, transparent); }
+.kg-modes button:focus-visible { outline: none; box-shadow: var(--ring); }
+@media (max-width: 1180px) { .kg-modes { left: 404px; transform: none; } }
+@media (max-width: 860px) {
+  .kg-modes { top: 60px; left: 8px; right: 8px; border-radius: 14px; }
+  .kg-modes button { flex: 1 1 auto; justify-content: center; padding: 0 8px; }
+}
+
 .kg-cam { right: 12px; bottom: 12px; display: flex; gap: 6px; }
 .kg-cam button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--rule); background: color-mix(in srgb, var(--card) 94%, transparent); color: var(--ink);
   font: 600 15px/1 var(--font); cursor: pointer; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
@@ -225,7 +241,7 @@
   .kg-key2:not([data-lens]) { display: none; }
   .kg-card { z-index: 7; }
   .kg-cam button { width: 32px; height: 32px; }
-  .kg-key2 { top: 58px; bottom: auto; left: 10px; font-size: 11px; }
+  .kg-key2 { top: 104px; bottom: auto; left: 10px; font-size: 11px; }
   .kg-card { top: auto; left: 0; right: 0; bottom: 0; width: auto; max-height: 58%; border-radius: 16px 16px 0 0 !important; animation-name: kg-up; padding-top: 18px !important; }
   .kg-card::before { content: ""; position: absolute; top: 7px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--steel); }
   @keyframes kg-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }

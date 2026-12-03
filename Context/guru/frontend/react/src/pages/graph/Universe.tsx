@@ -2,17 +2,21 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import type { Indexed, Lens, Market } from "../../services/graph/model";
 import { css, ease, reducedMotion, type Styles, type Tokens } from "../../services/graph/visual";
 import {
-  aggregateLinks, arc, displayPositions, focusDistance, frameNodes, highlightAlpha, keyLine, neighbourhood, OVERVIEW_DISTANCE,
-  spaceColors, topLabels, trailPoints, universeStyles, type Neighbourhood,
+  aggregateLinks, arc, displayPositions, focusDistance, frameNodes, keyLine, litAlpha, modeCamera, modeLayout, modeStyles, modeTopLabels,
+  morphFrame, MORPH_MS, neighbourhood, OVERVIEW_DISTANCE, spaceColors, startMorph, trailPoints, universeStyles, VIS_HIDDEN, VIS_SATELLITE,
+  type Morph, type Neighbourhood, type UniverseMode,
 } from "../../services/graph/universe";
 import { KIND_LABEL } from "./parts";
 import { loadThree, type Three } from "./three";
 
 /* The universe: guru and collection galaxies on an outer shell around a core of shared hubs. Nodes are additive glow sprites
    (one Points draw call). Edges are never all drawn: only the hovered/focused neighbourhood, the path trail and faint
-   galaxy → hub threads. Labels are a small pool of DOM elements, re-projected each frame. */
+   galaxy → hub threads. Labels are a small pool of DOM elements, re-projected each frame.
+   Modes (All | Books | Authors | Categories) re-lay one kind out as its own galaxy (services/graph/universe.ts modeLayout);
+   a mode switch morphs the positions on the CPU (one buffer upload per frame, only while morphing) and lets new stars
+   bloom out of the centre through the per-node grow attribute. */
 
-const VERT = `attribute float asize; attribute vec3 acolor; attribute float aalpha;
+const VERT = `attribute float asize; attribute vec3 acolor; attribute float aalpha; attribute float agrow;
 uniform float scale; uniform float time; uniform float drift; uniform float dist;
 varying vec3 vColor; varying float vAlpha;
 float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -23,8 +27,8 @@ void main(){
   float z = max(-mv.z, 1.0);
   float fade = clamp(1.3 - (z - dist) / (dist * 1.3), 0.28, 1.0);
   float tw = asize < 9.0 ? 0.8 + 0.2 * sin(time * 1.1 + r * 40.0) : 1.0;
-  vColor = acolor; vAlpha = aalpha * fade * tw;
-  gl_PointSize = clamp(asize * scale / z, 1.5, 120.0);
+  vColor = acolor; vAlpha = aalpha * fade * tw * agrow;
+  gl_PointSize = clamp(asize * (0.25 + 0.75 * agrow) * scale / z, 1.5, 120.0);
   gl_Position = projectionMatrix * mv;
 }`;
 const FRAG = `uniform float white; varying vec3 vColor; varying float vAlpha;
@@ -48,26 +52,29 @@ const TRAIL_FRAG = `uniform vec3 color; varying float vA;
 void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; float a = exp(-d * d * 5.0) * vA; gl_FragColor = vec4(mix(color, vec3(1.0), 0.35 * a), a); }`;
 
 interface Props {
-  ix: Indexed; lens: Lens; market: Market; mask: boolean[]; tokens: Tokens; focus: number; path: number[] | null;
+  ix: Indexed; lens: Lens; market: Market; mask: boolean[]; tokens: Tokens; focus: number; path: number[] | null; mode: UniverseMode;
   imp: number[]; onSelect: (id: string) => void; children?: ReactNode;
 }
 type Cam = {theta: number; phi: number; r: number; tx: number; ty: number; tz: number};
 const HOME: Cam = {theta: 0.6, phi: 1.2, r: OVERVIEW_DISTANCE, tx: 0, ty: 0, tz: 0};
 const rgb01 = (c: number[]) => c.map(v => v / 255);
 
-export default function Universe({ix, lens, market, mask, tokens, focus, path, imp, onSelect, children}: Props) {
+export default function Universe({ix, lens, market, mask, tokens, focus, path, mode, imp, onSelect, children}: Props) {
   const stage = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(""), [ready, setReady] = useState(false), [paused, setPaused] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const world = useRef<any>(null);
   const onSelectRef = useRef(onSelect);
   onSelectRef.current = onSelect;
-  const pos = useMemo(() => displayPositions(ix), [ix]);
-  const base = useMemo(() => universeStyles(ix, lens, market, mask, tokens, imp), [ix, lens, market, mask, tokens, imp]);
-  const tops = useMemo(() => topLabels(ix, imp), [ix, imp]);
+  const allPos = useMemo(() => displayPositions(ix), [ix]);
+  const layout = useMemo(() => modeLayout(ix, mode), [ix, mode]);
+  const lensed = useMemo(() => universeStyles(ix, lens, market, mask, tokens, imp), [ix, lens, market, mask, tokens, imp]);
+  const base = useMemo(() => modeStyles(lensed, layout.vis, layout.mode), [lensed, layout]);
+  const tops = useMemo(() => modeTopLabels(ix, mode, imp), [ix, mode, imp]);
   const space = useMemo(() => spaceColors(tokens), [tokens]);
-  const ctx = useRef({ix, imp, market, base, focus, path, tops});
-  ctx.current = {ix, imp, market, base, focus, path, tops};
+  const vis = layout.vis;
+  const ctx = useRef({ix, imp, market, base, focus, path, tops, vis, layout});
+  ctx.current = {ix, imp, market, base, focus, path, tops, vis, layout};
 
   // ---- scene setup (once per graph)
   useEffect(() => {
@@ -90,7 +97,10 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
         blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor};
       // nodes
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      // live positions start at the centre: the first mode effect blooms the universe out of it
+      const live = new Float32Array(n * 3), grow = new Float32Array(n);
+      geo.setAttribute("position", new THREE.BufferAttribute(live, 3));
+      geo.setAttribute("agrow", new THREE.BufferAttribute(grow, 1));
       const cur: Styles = {color: new Float32Array(n * 3), size: new Float32Array(n), alpha: new Float32Array(n)};
       geo.setAttribute("acolor", new THREE.BufferAttribute(cur.color, 3));
       geo.setAttribute("asize", new THREE.BufferAttribute(cur.size, 1));
@@ -123,6 +133,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
       const cam: Cam = {...HOME, r: reducedMotion() ? HOME.r : HOME.r * 1.6, theta: HOME.theta - (reducedMotion() ? 0 : 0.5)};
       const W = world.current = {
         THREE, renderer, camera, scene, geo, mat, cur, tgt: null as Styles | null, animating: false, cam, threads, near, pathLine, trail, trailMat, starField,
+        live, grow, vis: null as Uint8Array | null, morph: null as Morph | null, morphT0: 0, intro: true,
         fly: null as null | {t0: number; dur: number; a: Cam; b: Cam}, lastInput: -1e9, paused: false, dirty: true, time: 0,
         hover: -1, hoverN: null as Neighbourhood | null, focusN: null as Neighbourhood | null, pathSet: null as Set<number> | null,
         frames: 0, fpsT: performance.now(), last: performance.now(), mvp: new THREE.Matrix4(), v: new THREE.Vector3(),
@@ -136,10 +147,11 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
 
       // compose the target styles: lens/filter base, then highlight (focus ∪ hover ∪ path), then emphasis on focus and hover
       W.restyle = () => {
-        const {base: b, focus: f} = ctx.current;
+        const {base: b, focus: f, vis: v} = ctx.current;
         let lit: Set<number> | null = null;
         for (const s of [W.focusN?.lit, W.hoverN?.lit, W.pathSet]) if (s) { lit ??= new Set(); for (const i of s) lit.add(i); }
-        const alpha = highlightAlpha(b.alpha, lit, 0.2);
+        const alpha = litAlpha(b.alpha, v, lit, 0.2);
+        if (f >= 0 && alpha !== b.alpha) alpha[f] = Math.max(alpha[f], 0.9);
         const size = b.size.slice();
         if (f >= 0) size[f] = Math.max(size[f] * 1.7, 16);
         if (W.hover >= 0) size[W.hover] = Math.max(size[W.hover] * 1.35, 10);
@@ -147,11 +159,12 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
         if (!W.animating && !cur.size.some(v => v > 0)) { cur.color.set(b.color); cur.size.set(size); cur.alpha.set(alpha); geo.attributes.acolor.needsUpdate = geo.attributes.asize.needsUpdate = geo.attributes.aalpha.needsUpdate = true; }
         W.animating = true; W.dirty = true;
         threads.material.opacity = lit ? 0.3 : 1;
+        threads.visible = ctx.current.layout.mode === "all" && !W.morph;
       };
       // neighbourhood lines, brightest at the source end, in the source's colour
       W.rebuildEdges = () => {
-        const segs: [number, number, number][] = [];
-        for (const [N, k] of [[W.focusN, 0.95], [W.hoverN, 0.8]] as const) if (N) for (const [a, b] of N.edges) segs.push([a, b, k]);
+        const segs: [number, number, number][] = [], v = ctx.current.vis, pos = live;
+        for (const [N, k] of [[W.focusN, 0.95], [W.hoverN, 0.8]] as const) if (N) for (const [a, b] of N.edges) if (v[a] !== VIS_HIDDEN && v[b] !== VIS_HIDDEN) segs.push([a, b, k]);
         const p = new Float32Array(segs.length * 6), c = new Float32Array(segs.length * 6), col = ctx.current.base.color;
         segs.forEach(([a, b, k], s) => {
           for (let d = 0; d < 3; d++) { p[s * 6 + d] = pos[a * 3 + d]; p[s * 6 + 3 + d] = pos[b * 3 + d]; }
@@ -164,7 +177,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
       // galaxy → hub threads (aggregate, faint), coloured like their galaxy in the current theme
       const links = aggregateLinks(ix);
       W.buildThreads = () => {
-        const steps = 10, maxW = Math.max(1, ...links.map(l => l.weight));
+        const steps = 10, maxW = Math.max(1, ...links.map(l => l.weight)), pos = allPos;
         const p: number[] = [], c: number[] = [];
         const col = ctx.current.base.color;
         for (const l of links) {
@@ -193,16 +206,17 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
       const pool: HTMLDivElement[] = [];
       const labelLayer = labels.current!;
       const drawLabels = () => {
-        const {ix: g, focus: f, path: pth, tops: top, imp: im} = ctx.current, rect = {w: cv.clientWidth, h: cv.clientHeight};
+        const {ix: g, focus: f, path: pth, tops: top, imp: im, vis: v} = ctx.current, rect = {w: cv.clientWidth, h: cv.clientHeight}, pos = live;
         const want: [number, string][] = [];
         const seen = new Set<number>();
         const push = (i: number, cls: string) => { if (i >= 0 && !seen.has(i)) { seen.add(i); want.push([i, cls]); } };
         push(f, "on"); push(W.hover, "on");
         if (pth && pth.length) { push(pth[0], "path end"); push(pth[pth.length - 1], "path end"); pth.forEach(i => push(i, "path")); }
-        if (W.focusN) [...W.focusN.lit].filter(i => g.g.nodes[i].kind !== "strategy" && g.g.nodes[i].kind !== "method" && i !== f)
+        if (W.focusN) [...W.focusN.lit].filter(i => g.g.nodes[i].kind !== "strategy" && g.g.nodes[i].kind !== "method" && i !== f && v[i] !== VIS_HIDDEN)
           .sort((a, b) => im[b] - im[a]).slice(0, 6).forEach(i => push(i, "near"));
         const dimTops = !!(W.focusN || W.hoverN || W.pathSet);
-        top.forEach(i => push(i, dimTops ? "top dim" : "top"));
+        // resting names wait until a mode transition has landed (blooming stars would pile their names up in the centre)
+        if (!W.morph) top.forEach(i => push(i, dimTops ? "top dim" : "top"));
         const boxes: [number, number, number, number][] = [];
         let used = 0;
         for (const [i, cls] of want.slice(0, 26)) {
@@ -238,6 +252,15 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
         W.last = now;
         let dirty = W.dirty;
         W.dirty = false;
+        if (W.morph) {
+          const t = rm ? 1 : (now - W.morphT0) / MORPH_MS;
+          if (morphFrame(W.morph, Math.min(1, t), live, grow)) {
+            W.morph = null; stage.current?.setAttribute("data-morph", "0");
+            threads.visible = ctx.current.layout.mode === "all"; W.rebuildEdges();
+          }
+          geo.attributes.position.needsUpdate = geo.attributes.agrow.needsUpdate = true;
+          dirty = true;
+        }
         if (W.animating && W.tgt) {
           const k = rm ? 1 : 1 - Math.exp(-dt / 110), T = W.tgt;
           let md = 0;
@@ -269,8 +292,11 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
         W.mvp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
         const e = W.mvp.elements, scale = mat.uniforms.scale.value;
         let best = -1, bs = Infinity;
+        const v = ctx.current.vis, ba = ctx.current.base.alpha, pos = live;
         for (let i = 0; i < n; i++) {
-          if (ctx.current.base.alpha[i] < 0.2) continue; // filtered out (not merely dimmed by a highlight)
+          // hidden in this mode, a satellite outside the clicked node's neighbourhood (hover reveals satellites but does not
+          // hand the pointer over to them), or filtered out (not merely dimmed by a highlight)
+          if (v[i] === VIS_HIDDEN || (v[i] === VIS_SATELLITE ? !W.focusN?.lit.has(i) : ba[i] < 0.2)) continue;
           const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
           const cw = e[3] * x + e[7] * y + e[11] * z + e[15];
           if (cw < 2) continue;
@@ -348,7 +374,11 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
       const onWheel = (e: WheelEvent) => { e.preventDefault(); touch(); cam.r = Math.min(6000, Math.max(60, cam.r * Math.exp(e.deltaY * 0.0012))); W.dirty = true; };
       cv.addEventListener("pointerdown", onDown); cv.addEventListener("pointermove", onMove); cv.addEventListener("pointerup", onUp);
       cv.addEventListener("pointercancel", onUp); cv.addEventListener("pointerleave", onLeave); cv.addEventListener("wheel", onWheel, {passive: false});
-      const hoverTick = () => { if (hoverReq && !start) { const [x, y] = hoverReq; hoverReq = null; setHover(pick(x, y), x, y); } };
+      // pointing at a node holds the idle drift, so the node stays under the cursor (hover is a question; nothing else moves)
+      const hoverTick = () => {
+        if (hoverReq && !start) { const [x, y] = hoverReq; hoverReq = null; setHover(pick(x, y), x, y); }
+        if (W.hover >= 0) W.lastInput = performance.now();
+      };
       raf = requestAnimationFrame(loop);
 
       const resize = () => {
@@ -370,7 +400,27 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
       setReady(true);
     }, (e: Error) => setError(e.message));
     return () => { alive = false; cancelAnimationFrame(raf); world.current?.dispose?.(); world.current = null; setReady(false); };
-  }, [ix, pos]);
+  }, [ix, allPos]);
+
+  // ---- mode: morph to the new layout (stars fly from where they are, new stars bloom out of the centre), re-frame the camera
+  useEffect(() => {
+    const W = world.current;
+    if (!W || !ready) return;
+    const prev = W.vis as Uint8Array | null, rm = reducedMotion();
+    W.hover = -1; W.hoverN = null; if (tip.current) tip.current.hidden = true;
+    W.morph = startMorph(W.live, prev, layout); W.morphT0 = performance.now(); W.vis = layout.vis;
+    W.threads.visible = false;
+    stage.current?.setAttribute("data-morph", "1");
+    if (rm) { morphFrame(W.morph, 1, W.live, W.grow); W.morph = null; stage.current?.setAttribute("data-morph", "0"); W.threads.visible = layout.mode === "all";
+      W.geo.attributes.position.needsUpdate = W.geo.attributes.agrow.needsUpdate = true; }
+    const intro = W.intro; W.intro = false;
+    // the first frame of the "all" universe keeps the page's intro fly-in; every later switch glides to the mode's frame
+    if (!(intro && layout.mode === "all")) {
+      const el = host.current, c = modeCamera(layout, el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.6);
+      W.flyTo({theta: W.cam.theta + (intro ? 0 : 0.35), phi: c.phi, r: c.r, tx: 0, ty: 0, tz: 0}, intro ? 1800 : 1250);
+    }
+    W.restyle(); W.rebuildEdges(); W.dirty = true;
+  }, [layout, ready]);
 
   // ---- lens / market / filter / theme: morph to the new base styles
   useEffect(() => {
@@ -402,17 +452,17 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
     const moved = flownTo.current !== focus;
     flownTo.current = focus;
     if (focus >= 0 && moved) {
-      const k = ix.g.nodes[focus].kind, r = focusDistance(k);
+      const k = ix.g.nodes[focus].kind, r = focusDistance(k), pos = layout.pos;
       W.flyTo({...W.cam, tx: pos[focus * 3], ty: pos[focus * 3 + 1], tz: pos[focus * 3 + 2], r});
       W.lastInput = performance.now();
     }
-  }, [focus, ready, ix, imp, pos]);
+  }, [focus, ready, ix, imp, layout]);
 
   // ---- path: glowing trail and a camera frame that shows the whole route
   useEffect(() => {
     const W = world.current;
     if (!W || !ready) return;
-    const {THREE} = W, nodes = path && path.length > 1 ? path : [];
+    const {THREE} = W, nodes = path && path.length > 1 ? path : [], pos = layout.pos;
     W.pathSet = nodes.length ? new Set(nodes) : null;
     const line = new Float32Array(nodes.flatMap(i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]]));
     W.pathLine.geometry.dispose(); W.pathLine.geometry = new THREE.BufferGeometry();
@@ -422,18 +472,23 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, i
     W.trail.geometry.setAttribute("position", new THREE.BufferAttribute(tr.xyz, 3)); W.trail.geometry.setAttribute("at", new THREE.BufferAttribute(tr.t, 1));
     W.restyle();
     if (nodes.length) { const f = frameNodes(pos, nodes); W.flyTo({...W.cam, tx: f.c[0], ty: f.c[1], tz: f.c[2], r: f.r}, 1300); W.lastInput = performance.now(); }
-  }, [path, ready, pos]);
+  }, [path, ready, layout]);
 
   useEffect(() => { const W = world.current; if (W) { W.paused = paused; W.dirty = true; } }, [paused, ready]);
 
   const zoom = (f: number) => { const W = world.current; if (W) { W.cam.r = Math.min(6000, Math.max(60, W.cam.r * f)); W.fly = null; W.lastInput = performance.now(); W.dirty = true; } };
   const turn = (dt: number, dp = 0) => { const W = world.current; if (W) { W.cam.theta += dt; W.cam.phi = Math.min(2.9, Math.max(0.25, W.cam.phi + dp)); W.lastInput = performance.now(); W.dirty = true; } };
-  const reset = () => { const W = world.current; if (W) W.flyTo({...HOME, theta: W.cam.theta}, 1200); };
+  const reset = () => {
+    const W = world.current, el = host.current;
+    if (!W) return;
+    const c = modeCamera(layout, el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.6);
+    W.flyTo({...HOME, theta: W.cam.theta, phi: c.phi, r: c.r}, 1200);
+  };
   const stageStyle = {
     "--sp-deep": css(space.deep), "--sp-mid": css(space.mid), "--sp-text": css(space.text), "--sp-accent": css(space.accent), "--sp-path": css(space.path),
   } as CSSProperties;
   return (
-    <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"}>
+    <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"} data-mode={mode}>
       <div className="kg-space" ref={host} tabIndex={0} role="application"
         aria-label="Graph universe. Arrow keys orbit, plus and minus zoom, slash searches. Use the search box to open a node."
         onKeyDown={e => {

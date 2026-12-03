@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_FILTERS, findPath, indexGraph, matchMask, type MarketRollup, type UiGraph, type UiNode } from "../src/services/graph/model";
 import {
   aggregateLinks, arc, CORE_SCALE, displayPositions, frameNodes, glowSize, highlightAlpha, importance, importances, keyLine, keyNumbers,
-  neighbourhood, searchNodes, spaceColors, topLabels, trailPoints, universeStyles,
+  litAlpha, modeCamera, modeCounts, modeLayout, modeStyles, modeTopLabels, modeVis, morphFrame, MORPH_STAGGER, neighbourhood, parseMode,
+  searchNodes, shellPoint, spaceColors, spiralPack, startMorph, topLabels, trailPoints, universeStyles, VIS_HIDDEN, VIS_SATELLITE, VIS_STAR,
 } from "../src/services/graph/universe";
 import type { Tokens } from "../src/services/graph/visual";
 
@@ -172,5 +173,152 @@ describe("graph lazy loading", () => {
     const page = readFileSync("src/pages/graph/GraphPage.tsx", "utf8");
     expect(page).toMatch(/lazy\(\(\) => import\("\.\/Universe"\)\)/);
     expect(page).not.toMatch(/from "\.\/Universe"/);
+  });
+});
+
+describe("universe modes: layout", () => {
+  const dist = (p: Float32Array, a: number, b: number) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
+  const norm = (p: Float32Array, a: number) => Math.hypot(p[a * 3], p[a * 3 + 2]); // distance from the axis of the disc
+  it("parses the mode from the URL and falls back to all", () => {
+    expect(parseMode("books")).toBe("books");
+    expect(parseMode("categories")).toBe("categories");
+    expect(parseMode("planets")).toBe("all");
+    expect(parseMode(null)).toBe("all");
+  });
+  it("each mode shows one kind as stars; a book's author and strategies are satellites in Books", () => {
+    expect(modeVis("all", "method")).toBe(VIS_STAR);
+    expect(modeVis("books", "book")).toBe(VIS_STAR);
+    expect(modeVis("books", "guru")).toBe(VIS_SATELLITE);
+    expect(modeVis("books", "strategy")).toBe(VIS_SATELLITE);
+    expect(modeVis("books", "primitive")).toBe(VIS_HIDDEN);
+    expect(modeVis("authors", "collection")).toBe(VIS_STAR);
+    expect(modeVis("authors", "book")).toBe(VIS_SATELLITE);
+    expect(modeVis("categories", "style")).toBe(VIS_STAR);
+    expect(modeVis("categories", "concept")).toBe(VIS_STAR);
+    expect(modeVis("categories", "strategy")).toBe(VIS_HIDDEN);
+    expect(modeVis("categories", "market")).toBe(VIS_HIDDEN);
+  });
+  it("spiral packing puts the largest item in the centre and never overlaps equal discs", () => {
+    const r = Array.from({length: 120}, () => 10), {xz, outer} = spiralPack(r, 2);
+    expect(xz[0]).toBe(0); expect(xz[1]).toBe(0);
+    let min = Infinity;
+    for (let a = 0; a < r.length; a++) for (let b = a + 1; b < r.length; b++) min = Math.min(min, Math.hypot(xz[a * 2] - xz[b * 2], xz[a * 2 + 1] - xz[b * 2 + 1]));
+    expect(min).toBeGreaterThanOrEqual(20);
+    expect(outer).toBeLessThan(12 * Math.sqrt(120) * 1.6); // compact: about the area of the discs
+    const kept = spiralPack([5, 5], 0, 8);
+    expect(Math.hypot(kept.xz[0], kept.xz[1])).toBeGreaterThan(8); // a reserved centre stays free
+  });
+  it("satellite shells sit at the given radius", () => {
+    for (let j = 0; j < 7; j++) expect(Math.hypot(...shellPoint(j, 7, 12))).toBeCloseTo(12, 5);
+  });
+  it("all mode keeps the pack positions", () => {
+    const L = modeLayout(ix, "all");
+    expect([...L.pos]).toEqual([...displayPositions(ix)]);
+    expect(L.vis.every(v => v === VIS_STAR)).toBe(true);
+  });
+  it("books mode groups books into author galaxies with the author at the centre and strategies around their book", () => {
+    const L = modeLayout(ix, "books"), p = L.pos;
+    expect(L.vis[at("book:b1")]).toBe(VIS_STAR);
+    expect(L.vis[at("primitive:rsi")]).toBe(VIS_HIDDEN);
+    // the heavier galaxy (g1: 2 strategies) is packed in the middle
+    expect(norm(p, at("guru:g1"))).toBeLessThan(norm(p, at("collection:g2")));
+    expect(dist(p, at("book:b1"), at("guru:g1"))).toBeLessThan(dist(p, at("book:b1"), at("collection:g2")));
+    expect(dist(p, at("strategy:s1"), at("book:b1"))).toBeLessThan(25);
+    expect(dist(p, at("strategy:s1"), at("book:b1"))).toBeGreaterThan(1);
+    expect(dist(p, at("strategy:s1"), at("strategy:s2"))).toBeGreaterThan(1);
+    expect(L.radius).toBeGreaterThan(0);
+  });
+  it("authors mode packs the biggest author in the centre; books wait on a shell around their author", () => {
+    const L = modeLayout(ix, "authors"), p = L.pos;
+    expect(norm(p, at("guru:g1"))).toBeLessThan(norm(p, at("collection:g2")));
+    expect(L.vis[at("book:b2")]).toBe(VIS_SATELLITE);
+    expect(dist(p, at("book:b2"), at("collection:g2"))).toBeLessThan(dist(p, at("book:b2"), at("guru:g1")));
+  });
+  it("categories mode keeps only hubs, busiest first", () => {
+    const L = modeLayout(ix, "categories"), p = L.pos;
+    expect(L.vis[at("primitive:rsi")]).toBe(VIS_STAR);
+    expect(L.vis[at("strategy:s1")]).toBe(VIS_HIDDEN);
+    expect(norm(p, at("primitive:rsi"))).toBeLessThan(norm(p, at("primitive:trix")));
+  });
+  it("layouts are deterministic", () => {
+    expect([...modeLayout(ix, "books").pos]).toEqual([...modeLayout(ix, "books").pos]);
+  });
+  it("mode styles fade non-stars out and keep satellites ready; colours are untouched", () => {
+    const base = universeStyles(ix, "kind", "all", ix.g.nodes.map(() => true), light, imp);
+    const L = modeLayout(ix, "books"), st = modeStyles(base, L.vis, "books");
+    expect(st.color).toBe(base.color);
+    expect(st.alpha[at("book:b1")]).toBe(base.alpha[at("book:b1")]);
+    expect(st.size[at("book:b1")]).toBeGreaterThan(base.size[at("book:b1")]);
+    expect(st.alpha[at("guru:g1")]).toBe(0);
+    expect(st.size[at("guru:g1")]).toBe(base.size[at("guru:g1")]);
+    expect(st.alpha[at("primitive:rsi")]).toBe(0);
+    expect(st.size[at("primitive:rsi")]).toBeLessThan(base.size[at("primitive:rsi")]);
+    expect(modeStyles(base, modeLayout(ix, "all").vis, "all")).toBe(base);
+  });
+  it("lighting a book in Books shows its author and strategies, never hidden hubs", () => {
+    const L = modeLayout(ix, "books"), base = modeStyles(universeStyles(ix, "kind", "all", ix.g.nodes.map(() => true), light, imp), L.vis, "books");
+    const N = neighbourhood(ix, at("book:b1"), imp), a = litAlpha(base.alpha, L.vis, N.lit);
+    expect(a[at("guru:g1")]).toBeGreaterThanOrEqual(0.55);
+    expect(a[at("strategy:s1")]).toBeGreaterThanOrEqual(0.55);
+    expect(a[at("book:b2")]).toBeCloseTo(base.alpha[at("book:b2")] * 0.2);
+    const H = neighbourhood(ix, at("strategy:s1"), imp), b = litAlpha(base.alpha, L.vis, H.lit);
+    expect(b[at("primitive:rsi")]).toBe(0);
+    // with every node a star, mode lighting is plain highlighting
+    expect([...litAlpha(base.alpha, modeLayout(ix, "all").vis, N.lit)]).toEqual([...highlightAlpha(base.alpha, N.lit, 0.2)]);
+    expect(litAlpha(base.alpha, L.vis, null)).toBe(base.alpha);
+  });
+  it("names at rest follow the mode", () => {
+    expect(modeTopLabels(ix, "authors", imp)).toEqual([at("guru:g1"), at("collection:g2")]);
+    expect(modeTopLabels(ix, "categories", imp)).toEqual([at("primitive:rsi"), at("primitive:trix")]);
+    expect(modeTopLabels(ix, "books", imp)).toContain(at("book:b1"));
+  });
+  it("counts come from the pack", () => {
+    const c = modeCounts(ix);
+    expect(c.books).toBe(2); expect(c.authors).toBe(2); expect(c.categories).toBe(2); expect(c.galaxiesWithBooks).toBe(2);
+    expect(c.guru).toBe(1); expect(c.collection).toBe(1); expect(c.primitive).toBe(2);
+  });
+});
+
+describe("universe modes: transitions", () => {
+  const all = modeLayout(ix, "all"), books = modeLayout(ix, "books");
+  it("stars fly from where they are, new stars start in the centre, unseen nodes jump", () => {
+    const live = all.pos.slice(), m = startMorph(live, all.vis, books);
+    const b1 = at("book:b1"), g1 = at("guru:g1");
+    expect([...m.from.slice(b1 * 3, b1 * 3 + 3)]).toEqual([...live.slice(b1 * 3, b1 * 3 + 3)]);
+    expect(m.enter[b1]).toBe(0);
+    // books → authors: authors were satellites, so they bloom out of the centre
+    const m2 = startMorph(books.pos.slice(), books.vis, modeLayout(ix, "authors"));
+    expect(m2.enter[g1]).toBe(1);
+    expect([...m2.from.slice(g1 * 3, g1 * 3 + 3)]).toEqual([0, 0, 0]);
+    // the first frame of the page: everything blooms
+    const m3 = startMorph(new Float32Array(all.pos.length), null, all);
+    expect(m3.enter.every(e => e === 1)).toBe(true);
+    // a hub hidden in books and in authors never travels visibly
+    const m4 = startMorph(books.pos.slice(), books.vis, modeLayout(ix, "authors")), r = at("primitive:rsi");
+    expect([...m4.from.slice(r * 3, r * 3 + 3)]).toEqual([...m4.to.slice(r * 3, r * 3 + 3)]);
+  });
+  it("frames start at the old layout and land exactly on the new one", () => {
+    const m = startMorph(all.pos.slice(), all.vis, books), n = books.vis.length, out = new Float32Array(n * 3), grow = new Float32Array(n);
+    expect(morphFrame(m, 0, out, grow)).toBe(false);
+    expect([...out]).toEqual([...m.from]);
+    expect(morphFrame(m, 1, out, grow)).toBe(true);
+    expect([...out]).toEqual([...books.pos]);
+    expect(grow.every(g => g === 1)).toBe(true);
+  });
+  it("blooms outward: inner stars are further along than outer ones mid-way, and grow with progress", () => {
+    const L = modeLayout(ix, "categories"), m = startMorph(new Float32Array(L.pos.length), null, L), n = L.vis.length;
+    const out = new Float32Array(n * 3), grow = new Float32Array(n), inner = at("primitive:rsi"), outer = at("primitive:trix");
+    expect(m.delay[inner]).toBeLessThan(m.delay[outer]);
+    expect(Math.max(...m.delay)).toBeLessThanOrEqual(MORPH_STAGGER + 1e-6);
+    morphFrame(m, 0.45, out, grow);
+    expect(grow[inner]).toBeGreaterThan(grow[outer]);
+    let last = -1;
+    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9, 1]) { morphFrame(m, t, out, grow); expect(grow[outer]).toBeGreaterThanOrEqual(last); last = grow[outer]; }
+  });
+  it("the camera frames a mode from above and backs off on a tall phone screen", () => {
+    expect(modeCamera(all, 1.6)).toEqual({phi: 1.2, r: 1450});
+    const big = {...books, radius: 600}, wide = modeCamera(big, 1.6), tall = modeCamera(big, 0.46);
+    expect(wide.phi).toBeLessThan(1.2);
+    expect(tall.r).toBeGreaterThan(wide.r);
   });
 });
