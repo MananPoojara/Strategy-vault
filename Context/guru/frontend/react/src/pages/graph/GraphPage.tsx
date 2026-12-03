@@ -151,7 +151,7 @@ export default function GraphPage() {
       <header className="kg-head">
         <div className="kg-title">
           <h1>Graph</h1>
-          <p className="kg-sub"><b>{counts.strategy.toLocaleString("en-IN")}</b> strategies · <b>{counts.book.toLocaleString("en-IN")}</b> books · <b>{(counts.guru + counts.collection).toLocaleString("en-IN")}</b> gurus &amp; collections · simulated results, not book figures</p>
+          <p className="kg-sub"><b>{counts.method.toLocaleString("en-IN")}</b> strategies · <b>{counts.strategy.toLocaleString("en-IN")}</b> variants · <b>{counts.book.toLocaleString("en-IN")}</b> books · <b>{(counts.guru + counts.collection).toLocaleString("en-IN")}</b> gurus &amp; collections · simulated results, not book figures</p>
         </div>
         <ViewTabs tab={universe ? "cosmos" : s.tab} onChange={tab => update({tab}, true)} />
       </header>
