@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { loadDetail, type LoadedPack } from "../../services/graph/data";
-import { findPath, pageLink, type Receipt } from "../../services/graph/model";
+import { pageLink, type PathResult, type Receipt } from "../../services/graph/model";
 import { KIND_LABEL, NodeSearch } from "./parts";
 import type { GraphState } from "./GraphPage";
 
-/* Path Finder: hub-penalised shortest path (ONTOLOGY.path_finder). Market and Verdict hubs are never on a path. */
+/* Find a path: hub-penalised shortest path (ONTOLOGY.path_finder, model.findPath). Market and Verdict hubs are never on a path.
+   The panel floats over the universe, which draws the route as a glowing trail; the hop cards say why each step connects. */
 
 export const EDGE_LABEL: Record<string, string> = {
   AUTHORED: "wrote", PUBLISHED_IN: "published in", MEMBER_OF: "variant of method", USES_PRIMITIVE: "uses indicator",
@@ -18,12 +19,13 @@ export const ruleLabel = (path?: string) => {
 };
 const EXAMPLES: [string, string][] = [["guru:connors", "guru:lwilliams"], ["guru:connors", "primitive:bollinger"]];
 
-interface Props { pack: LoadedPack; from: string; to: string; onChange: (p: Partial<GraphState>, push?: boolean) => void; onSelect: (id: string) => void }
+interface Props {
+  pack: LoadedPack; from: string; to: string; path: PathResult | null;
+  onChange: (p: Partial<GraphState>, push?: boolean) => void; onSelect: (id: string) => void; onClose: () => void;
+}
 
-export function PathFinder({pack, from, to, onChange, onSelect}: Props) {
+export function PathPanel({pack, from, to, path, onChange, onSelect, onClose}: Props) {
   const {ix} = pack;
-  const a = ix.byId.get(from), b = ix.byId.get(to);
-  const path = useMemo(() => (a !== undefined && b !== undefined ? findPath(ix, a, b) : null), [ix, a, b]);
   const [receipts, setReceipts] = useState<Record<string, Receipt[]>>({});
   useEffect(() => {
     if (!path) return;
@@ -45,13 +47,16 @@ export function PathFinder({pack, from, to, onChange, onSelect}: Props) {
     ) : <NodeSearch ix={ix} label={which === "from" ? "From" : "To"} placeholder={which === "from" ? "From… (guru, book, strategy, indicator)" : "To…"} onPick={id2 => onChange({[which]: id2})} />;
   };
   return (
-    <section className="kg-path">
+    <section className="kg-ov kg-card kg-path" aria-label="Find a path">
+      <header>
+        <span className="kg-kind">Find a path</span>
+        <h2>From one node to another</h2>
+        <button type="button" className="kg-x" aria-label="Close path finder" onClick={onClose}>×</button>
+      </header>
       <div className="kg-path-ends">
         <div><span className="kg-seg-l">From</span>{end(from, "from")}</div>
         <div><span className="kg-seg-l">To</span>{end(to, "to")}</div>
-        {path && path.nodes.length > 1 && (
-          <button type="button" className="dbtn sm" onClick={() => onChange({tab: "cosmos", fly: true}, true)}>Fly through in 3D</button>
-        )}
+        {(from || to) && <button type="button" className="link" onClick={() => onChange({from: "", to: ""})}>Clear</button>}
       </div>
       {(!from || !to) && (
         <p className="kg-hint">Pick two nodes. Try{" "}
@@ -63,7 +68,7 @@ export function PathFinder({pack, from, to, onChange, onSelect}: Props) {
       {from && to && !path && <p className="kg-hint" role="status">No path without passing through a Market or Verdict hub.</p>}
       {path && path.nodes.length > 1 && (
         <>
-          <p className="kg-sub"><b>{path.nodes.length - 1}</b> hops · cost <b>{path.cost.toFixed(2)}</b> (busy hubs cost more)</p>
+          <p className="kg-sub" role="status"><b>{path.nodes.length - 1}</b> hops · cost <b>{path.cost.toFixed(2)}</b> (busy hubs cost more)</p>
           <ol className="kg-hops">
             {path.nodes.map((v, k) => {
               const x = ix.g.nodes[v], link = pageLink(ix, x), r = x.rollups?.all;
