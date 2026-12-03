@@ -25,7 +25,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("length", "Length of the RSI and of the standard deviation (printed 14)", 14., 5., 50., 1.), p("k", "K: multiplier of the RSI standard deviation (printed 2)", 2., 0.5, 4., 0.1)])
 }
 
-fn rsi(c: &[f64], n: usize) -> Vec<f64> {
+pub fn rsi(c: &[f64], n: usize) -> Vec<f64> {
     let mut o = vec![f64::NAN; c.len()];
     if c.len() <= n { return o; }
     let (mut au, mut ad) = (0.0, 0.0);
