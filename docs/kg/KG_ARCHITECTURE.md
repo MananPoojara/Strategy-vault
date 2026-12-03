@@ -462,3 +462,22 @@ The entry contains no three.js and no graph page code (checked by grep). About 1
 - The "View in Graph" crumbs were not exercised in the browser: those pages need the engine API, which the local preview does not run. The links are template-string edits only.
 - Nothing is deployed. Release needs `frontend-data/kg/<pack_id>/` and `frontend-data/kg/CURRENT` installed by the lead.
 - Concept Diff's Sharpe column is a median of strategy medians and is labelled as such. Exact pooled run medians per concept would need run-level data in the UI pack.
+
+### Universe redesign (2 Dec 2026, branch `claude/graph-style-1202`, not released)
+
+The user found the Phase 3 page too busy. The look and interaction were redesigned. The data, the pack, the roll-ups, the path rules and the verification are unchanged. The principles are in `docs/kg/STYLE-NOTES.md`.
+
+- **One primary view, the universe** (`pages/graph/Universe.tsx`, a lazy chunk; three.js r149 is still injected only when it opens). It has its own night canvas in every theme, with colours from the theme tokens (`services/graph/universe.ts` `spaceColors`). Nodes are additive glow sprites (one `Points` draw call): size encodes importance, there is gentle depth fade and a slow idle drift. The hub core is spread by `CORE_SCALE` for legibility; the pack positions are otherwise unchanged.
+- **Edges are never all drawn.** The view draws the hovered or focused neighbourhood (capped at 600 links, strongest first), the path trail, and faint galaxy → hub threads (each galaxy's top 3 core hubs).
+- **Hover:** dims the rest, lights the neighbourhood and shows a tooltip such as "34 strategies · 12/40 significant".
+- **Click or tap:** the camera flies to the node and a compact card opens with 3–4 key numbers, the single best run (labelled optimistic), "Open page", "Path from here" and an expandable "All figures and links" (the former drawer content).
+- **Search:** press `/` or use the box at the top left; the camera flies to the pick.
+- **Find a path:** a floating panel. `tab=path` now means the universe with this panel open. The route is drawn as a glowing trail with flowing light, beside hop cards with receipts. `findPath` is unchanged: hubs are penalised, and Market and Verdict are excluded.
+- **Lenses:** one segmented control in the bottom dock, plus Market. A lens morphs colour, size and glow over about 400 ms. Filters live behind one "Filters" button.
+- **2D Explorer and Concept Diff** are secondary tabs with the previous toolbar and filters. The 3D Cosmos tab, the separate Path Finder tab and the "Dark space" toggle were removed.
+- **Accessibility:**
+  - Keyboard: arrows orbit, `+`/`-` zoom, `0` resets, `/` searches and `Escape` steps back.
+  - Pause-motion button; reduced motion gives a still scene with instant transitions.
+  - An `aria-live` line names the focused node; the card is the text alternative.
+- **Touch:** one finger orbits, a pinch zooms and a tap acts as hover plus focus. On phones the card is a bottom sheet.
+- **Tests:** `tests/graph-universe.test.ts` covers importance and sizes, neighbourhood sets, dimming, the tooltip and card numbers, search ranking, lens colours and sizes, the path trail and framing, galaxy threads, canvas colours and the lazy-route guard.
