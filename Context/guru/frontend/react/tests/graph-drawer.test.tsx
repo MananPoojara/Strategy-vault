@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { escapeTarget } from "../src/services/graph/cosmos";
 import { GroupsDrawer } from "../src/pages/graph/GroupsDrawer";
 import { enterFull, exitFull, prefFor, readStagePref, STAGE_PREF_KEY, stageDark, stageTokens, stageVars, writeStagePref } from "../src/services/graph/stage";
-import { contrast, galaxyPalette, spaceColors, stageMode } from "../src/services/graph/universe";
+import { contrast, galaxyPalette, mapPalette, NIGHT_HUES, spaceColors, stageMode } from "../src/services/graph/universe";
 import type { Tokens } from "../src/services/graph/visual";
 
 let root: Root | undefined, host: HTMLDivElement | undefined;
@@ -57,6 +57,12 @@ describe("cosmos stage: full screen and Light | Dark", () => {
     blue: [101, 188, 233], chart: [82, 198, 220], green: [102, 211, 167], red: [244, 130, 146], bh: [223, 178, 118], dark: true};
   afterEach(() => { try { localStorage.clear(); } catch { /* none */ } vi.restoreAllMocks(); });
 
+  it("Escape closes the legend after the filters and before the path panel", () => {
+    const base = {filters: false, path: true, focus: true, drawer: true, cluster: true};
+    expect(escapeTarget({...base, legend: true})).toBe("legend");
+    expect(escapeTarget({...base, filters: true, legend: true})).toBe("filters");
+    expect(escapeTarget({...base, legend: false})).toBe("path");
+  });
   it("Escape leaves full screen before anything else", () => {
     expect(escapeTarget({full: true, filters: true, path: true, focus: true, drawer: true, cluster: true})).toBe("full");
     expect(escapeTarget({full: false, filters: false, path: false, focus: false, drawer: true, cluster: true})).toBe("drawer");
@@ -112,5 +118,16 @@ describe("cosmos stage: full screen and Light | Dark", () => {
     expect(stageMode(paper)).toBe("paper");
     expect(contrast(ps.text, ps.deep)).toBeGreaterThanOrEqual(7);
     for (const c of galaxyPalette(paper)) expect(contrast(c, ps.deep)).toBeGreaterThanOrEqual(3);
+  });
+  it("map colours: ten distinct hues at night on a near-black stage; on paper every hue holds 3:1", () => {
+    const night = mapPalette(dark);
+    expect(night.hues).toBe(NIGHT_HUES);
+    expect(new Set(night.hues.map(c => c.join())).size).toBe(10);
+    const ns = spaceColors(dark);
+    expect(Math.max(...ns.deep)).toBeLessThan(20);
+    for (const c of night.hues) expect(contrast(c, ns.deep)).toBeGreaterThanOrEqual(4.5);
+    const paper = mapPalette(light), ps = spaceColors(light);
+    expect(paper.hues).toHaveLength(10);
+    for (const c of paper.hues) expect(contrast(c, ps.deep)).toBeGreaterThanOrEqual(3);
   });
 });

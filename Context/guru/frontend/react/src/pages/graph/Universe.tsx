@@ -3,20 +3,24 @@ import type { Indexed, Lens, Market } from "../../services/graph/model";
 import { css, ease, reducedMotion, type Styles, type Tokens } from "../../services/graph/visual";
 import {
   bridge, cullLabels, ENTRANCE_MS, fitDistance, fitView, focusDistance, galaxyPalette, hash01, highlightAlpha, keyLine, LABEL_WEIGHT, labelText, labelWidth,
-  morphFrame, MORPH_MS, MORPH_STAGGER, neighbourhood, spaceColors, universeStyles, type LabelCand, type Morph, type Neighbourhood, type View,
+  mapPalette, morphFrame, MORPH_MS, MORPH_STAGGER, neighbourhood, spaceColors, universeStyles, type LabelCand, type Morph, type Neighbourhood, type View,
 } from "../../services/graph/universe";
-import { cosmosDisplay, entranceFrom, FLOOR_Y, HUB_Y, turnPoint, UNFOLD, VIS_CORE, VIS_HIDDEN, VIS_IND, VIS_STAR, type Cosmos } from "../../services/graph/cosmos";
+import { mix, type RGB } from "../../services/graph/model";
+import {
+  breath, cosmosDisplay, entranceFrom, FLOOR_Y, HUB_Y, linkLit, LINK_STRATEGY, turnPoint, UNFOLD,
+  VIS_CORE, VIS_HIDDEN, VIS_HUB, VIS_IND, VIS_INNER, VIS_LEAF, VIS_STAR, type Cosmos,
+} from "../../services/graph/cosmos";
 import { KIND_LABEL } from "./parts";
+import { Icon } from "./MapIcon";
 import { loadThree, type Three } from "./three";
 
-/* The cosmos stage: constellations of books (one per guru or style) floating over a perspective floor, around a dense
-   core of strategies (methods). The stage follows the site theme: on "paper" (light themes) points are solid soft dots
-   with a faint halo and everything blends normally; at "night" (dark themes) they are soft additive light. One Points draw
-   call; thin lines join each book to its closest relative; quiet arcs run from the core to the books the strategies come
-   from, with a few slow comets at rest and flowing light only on the hovered or chosen arcs. The indicator layer (off by
-   default) adds indicator clusters with arcs to the strategies that use them. Cluster titles are always-on tags (the main
-   reading layer) and glide into their cluster on click, which unfolds it and lets the book names in. Edges are never all drawn.
-   `live` is the layout (with the entrance / regrouping morph); `disp` is what is drawn (unfolded cluster, turn). */
+/* The map stage: a ring of strategies (methods) seen at a tilt, surrounded by radial bursts, one per guru or collection (or
+   style), each a hub with its books and their variants, in its own colour. Every drawn link is a pack edge (cosmos.mapLinks),
+   all of them in ONE LineSegments draw with per-vertex colour and alpha (additive at night, normal on paper); every dot is in
+   ONE Points draw. At night faint star specks sit far behind and a dotted orbit guide traces where the big clusters ride.
+   The map turns slowly and the clusters breathe; Pause stops both. Pointing at a dot dims the rest and lights its links
+   (a hub lights its whole cluster); clicking opens its card. Cluster names are buttons that unfold the cluster.
+   `live` is the layout (with the entrance / regrouping morph); `disp` is what is drawn (unfold, breathing, turn). */
 
 const VERT = `attribute float asize; attribute vec3 acolor; attribute float aalpha; attribute float agrow;
 uniform float scale; uniform float time; uniform float drift; uniform float dist;
@@ -65,6 +69,10 @@ void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0) discard; 
 interface Props {
   ix: Indexed; lens: Lens; market: Market; mask: boolean[]; tokens: Tokens; focus: number; path: number[] | null; cosmos: Cosmos;
   cluster: number; hubSel: number; rotate: boolean; resetKey: number; imp: number[];
+  /** true: the tilted 3D view; false: the flat map seen from above */
+  tilt3d?: boolean;
+  /** extra buttons for the right-hand control stack (full screen, reset, pause, Light | Dark) */
+  controls?: ReactNode;
   /** site surface variables re-pointed at the stage tokens when the stage's Light | Dark differs from the site theme */
   vars?: Record<string, string>;
   onSelect: (id: string) => void; onCluster: (k: number) => void; children?: ReactNode;
@@ -80,20 +88,29 @@ const sample = <T,>(xs: T[], max: number): T[] => (xs.length <= max ? xs : Array
 const DRIFT = 0.7; // world units of slow drift per point (none with reduced motion)
 const aspectOf = (el: HTMLElement | null) => (el && el.clientHeight ? el.clientWidth / el.clientHeight : 1.6);
 
-/** Camera that frames the whole cosmos from the front at a tilt, centred on screen. */
-function overview(cm: Cosmos, aspect: number): Cam {
+/** Camera that frames the ring and the big clusters: tilted (3D) so the ring reads as an ellipse, or flat from above. The
+ *  small pale bursts may run off the edges, as in a map. The picture sits a little right of centre, clear of the map card. */
+export const TILT_PHI = 1.12, FLAT_PHI = 0.16;
+function overview(cm: Cosmos, aspect: number, tilt = true): Cam {
   const pts: number[][] = [];
-  for (const c of cm.clusters) for (let a = 0; a < 6; a++) pts.push([c.c[0] + Math.cos(a) * c.r, c.c[1] + c.r * 0.5 + 18, c.c[2] + Math.sin(a) * c.r]);
-  pts.push([0, HUB_Y + cm.hubR * 0.6, 0]);
-  const v = fitView(pts, Math.PI / 2, aspect < 0.9 ? 0.85 : 0.94, aspect, 55, aspect < 0.9 ? 0.98 : 0.86);
-  // the search, bar and Groups button float along the top: drop the picture a little so they sit over open floor
-  v.ty += v.r * (aspect < 0.9 ? 0.035 : 0.04);
+  for (const c of cm.clusters) if (c.major) for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI * 2; pts.push([c.c[0] + Math.cos(q) * c.r * 0.8, c.c[1], c.c[2] + Math.sin(q) * c.r * 0.8]); }
+  for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI * 2; pts.push([Math.cos(q) * cm.hubR, HUB_Y, Math.sin(q) * cm.hubR]); }
+  // the ring stays at the centre of the picture; the distance fits the big clusters around it
+  const phone = aspect < 0.9, phi = tilt ? TILT_PHI : FLAT_PHI, t = [0, HUB_Y, 0];
+  const v: Cam = {theta: Math.PI / 2, phi, r: fitDistance(pts, t, Math.PI / 2, phi, aspect, 55, phone ? 1.05 : 0.98), tx: t[0], ty: t[1], tz: t[2]};
+  // a phone frames the ring and the nearer clusters a little closer; the outer bursts may run off the edges
+  if (phone) v.r *= 0.8;
+  else {
+    // nudge the target left along the camera's right axis, so the picture moves right of the card
+    const k = v.r * 0.04; v.tx -= Math.sin(v.theta) * k; v.tz += Math.cos(v.theta) * k;
+  }
   return v;
 }
-function clusterCam(cm: Cosmos, k: number, angle: number, aspect: number, theta: number): Cam {
+function clusterCam(cm: Cosmos, k: number, angle: number, aspect: number, theta: number, tilt = true): Cam {
   const c = cm.clusters[k], p = turnPoint(c.c, angle), pts: number[][] = [];
   for (let a = 0; a < 12; a++) { const q = (a / 12) * Math.PI * 2; pts.push([p[0] + Math.cos(q) * c.r * UNFOLD, p[1], p[2] + Math.sin(q) * c.r * UNFOLD]); }
-  return {theta, phi: 1.0, r: Math.max(150, fitDistance(pts, p, theta, 1.0, aspect, 55, 0.66)), tx: p[0], ty: p[1], tz: p[2]};
+  const phi = tilt ? 1.0 : FLAT_PHI;
+  return {theta, phi, r: Math.max(150, fitDistance(pts, p, theta, phi, aspect, 55, 0.66)), tx: p[0], ty: p[1], tz: p[2]};
 }
 
 interface FlowSpec { a: number; b: number; size: number; alpha: number; ca: number[]; cb: number[]; line?: number }
@@ -136,7 +153,20 @@ function makeFlow(THREE: Three, specs: FlowSpec[], steps: number, lift: number) 
   };
 }
 
-export default function Universe({ix, lens, market, mask, tokens, focus, path, cosmos, cluster, hubSel, rotate, resetKey, imp, onSelect, onCluster, vars, children}: Props) {
+const STAR_N = 1600;
+/** Size (world units) and opacity of a drawn dot by what it is; big clusters read first. */
+function dotLook(v: number, major: boolean): [number, number] {
+  switch (v) {
+    case VIS_HUB: return major ? [34, 1] : [10, 0.9];
+    case VIS_STAR: return major ? [7, 0.95] : [4.6, 0.8];
+    case VIS_LEAF: return major ? [3.9, 0.82] : [2.8, 0.6];
+    case VIS_CORE: return [2.6, 0.5];
+    case VIS_INNER: return [13, 1];
+    default: return [0, 0];
+  }
+}
+
+export default function Universe({ix, lens, market, mask, tokens, focus, path, cosmos, cluster, hubSel, rotate, resetKey, imp, onSelect, onCluster, vars, children, tilt3d = true, controls}: Props) {
   const stage = useRef<HTMLDivElement>(null), host = useRef<HTMLDivElement>(null), labels = useRef<HTMLDivElement>(null), tip = useRef<HTMLDivElement>(null);
   const [error, setError] = useState(""), [ready, setReady] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -144,26 +174,29 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   const onSelectRef = useRef(onSelect), onClusterRef = useRef(onCluster);
   onSelectRef.current = onSelect; onClusterRef.current = onCluster;
   const pal = useMemo(() => galaxyPalette(tokens), [tokens]);
+  const mp = useMemo(() => mapPalette(tokens), [tokens]);
+  /** A cluster's colour: its own hue for the big ones, a pale tint for the small ones. */
+  const hueOf = useMemo(() => (k: number): RGB => { const c = cosmos.clusters[k], h = mp.hues[k % mp.hues.length]; return !c || c.major ? h : mp.pale(h); }, [cosmos, mp]);
   const base = useMemo(() => {
-    const s = universeStyles(ix, lens, market, mask, tokens, imp, cosmos.clusterOf);
+    const s = universeStyles(ix, lens, market, mask, tokens, imp, cosmos.clusterOf), kindLens = lens === "kind", night = tokens.dark;
+    const set = (i: number, c: RGB) => { s.color[i * 3] = c[0] / 255; s.color[i * 3 + 1] = c[1] / 255; s.color[i * 3 + 2] = c[2] / 255; };
     for (let i = 0; i < cosmos.vis.length; i++) {
-      const v = cosmos.vis[i];
-      if (v === VIS_HIDDEN) s.alpha[i] = 0;
-      else if (v === VIS_STAR) s.size[i] *= 1.25;
-      else if (v === VIS_CORE && lens === "kind") {
-        // a strategy takes its book's colour: the core reads as one calm, dense body of every cluster's hues
-        // (night lifts it a little toward white; paper keeps the hue and lets the overlap build the density)
-        const b = cosmos.fan.get(i)?.[0] ?? -1, night = tokens.dark;
-        for (let d = 0; d < 3; d++) s.color[i * 3 + d] = b >= 0 ? (night ? s.color[b * 3 + d] * 0.72 + 0.28 : s.color[b * 3 + d]) : night ? 0.85 : tokens.ink3[d] / 255;
-        s.alpha[i] = (night ? 0.5 : 0.42) * (mask[i] ? 1 : 0.14);
-        s.size[i] *= night ? 0.9 : 0.85;
-      }
+      const v = cosmos.vis[i], k = cosmos.clusterOf[i], C = k >= 0 ? cosmos.clusters[k] : null;
+      if (v === VIS_HIDDEN) { s.alpha[i] = 0; continue; }
+      if (v === VIS_IND) { s.size[i] *= 0.8; continue; }
+      const [size, alpha] = dotLook(v, !C || C.major);
+      // a very dense burst would add up to a white blob at night: its dots and spokes thin out with its size
+      const thin = night && C && v !== VIS_HUB ? Math.min(1, Math.sqrt(320 / Math.max(1, C.stars.length + C.leaves.length))) : 1;
+      s.size[i] = size; s.alpha[i] = alpha * thin * (mask[i] ? 1 : 0.14);
+      if (v === VIS_CORE) set(i, mp.ring);
+      else if (v === VIS_INNER) set(i, mp.inner);
+      else if (kindLens && k >= 0) set(i, v === VIS_HUB && night ? mix(hueOf(k), [255, 255, 255], 0.3) : hueOf(k));
     }
     return s;
-  }, [ix, lens, market, mask, tokens, imp, cosmos]);
+  }, [ix, lens, market, mask, tokens, imp, cosmos, mp, hueOf]);
   const space = useMemo(() => spaceColors(tokens), [tokens]);
-  const ctx = useRef({ix, imp, market, base, focus, path, cosmos, cluster, hubSel, rotate, pal, space});
-  ctx.current = {ix, imp, market, base, focus, path, cosmos, cluster, hubSel, rotate, pal, space};
+  const ctx = useRef({ix, imp, market, base, focus, path, cosmos, cluster, hubSel, rotate, pal, space, tilt3d, hueOf, mp});
+  ctx.current = {ix, imp, market, base, focus, path, cosmos, cluster, hubSel, rotate, pal, space, tilt3d, hueOf, mp};
 
   // ---- scene setup (once per graph)
   useEffect(() => {
@@ -198,8 +231,18 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       const lineMat = (o: number) => new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: o, ...add, depthWrite: false, depthTest: false});
       // the floor: a perspective grid under the constellations, fading out toward its edges
       const floor = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat(1));
-      // close relatives (one line per pair), refilled when stars move
+      // every drawn link, one draw: positions follow the dots, colours carry the cluster hue and the highlight in alpha
       const rel = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat(1));
+      // night only: faint star specks far behind, and a dotted orbit guide where the big clusters ride (layout only, no data)
+      const spec = new Float32Array(STAR_N * 3);
+      for (let k = 0; k < STAR_N; k++) {
+        const y = 1 - 2 * hash01(k, 61), s2 = Math.sqrt(1 - y * y), th = 2 * Math.PI * hash01(k, 62), R = 5200 + 3800 * hash01(k, 63);
+        spec[k * 3] = Math.cos(th) * s2 * R; spec[k * 3 + 1] = y * R * 0.7; spec[k * 3 + 2] = Math.sin(th) * s2 * R;
+      }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute("position", new THREE.BufferAttribute(spec, 3));
+      const specks = new THREE.Points(sg, new THREE.PointsMaterial({color: 0xb8b8b0, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.5, depthWrite: false, depthTest: false}));
+      const orbitDots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({color: 0xffffff, size: 2.6, sizeAttenuation: false, transparent: true, opacity: 0.75, depthWrite: false, depthTest: false}));
+      specks.frustumCulled = orbitDots.frustumCulled = false; specks.renderOrder = -1; orbitDots.renderOrder = 1;
       const layer = (speed: number, order: number) => {
         const pts = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({vertexShader: FLOW_VERT, fragmentShader: FLOW_FRAG, transparent: true,
           depthWrite: false, depthTest: false, ...add, uniforms: {time: {value: 0}, scale: {value: scaleOf(h)}, speed: {value: speed}, gain: {value: 1}, share: {value: 1}, paper: {value: 0}}}));
@@ -210,11 +253,12 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       };
       for (const o of [floor, rel]) o.frustumCulled = false;
       floor.renderOrder = 0; rel.renderOrder = 2;
-      scene.add(floor, rel, points);
+      scene.add(specks, floor, rel, orbitDots, points);
       // slow comets: about one pass along an arc every six to ten seconds
       const HUBL = layer(0.1, 3), NEAR = layer(0.16, 6), PATH = layer(0.13, 8);
       /** Paper (light themes) blends normally over the off-white canvas; night adds light over the dark one. */
       const setMode = (paper: boolean) => {
+        specks.visible = orbitDots.visible = !paper; floor.visible = paper;
         for (const m of [mat, floor.material, rel.material, ...[HUBL, NEAR, PATH].flatMap(Lr => [Lr.pts.material, Lr.line.material])]) {
           if (paper) m.blending = THREE.NormalBlending; else Object.assign(m, add);
           if (m.uniforms?.paper) m.uniforms.paper.value = paper ? 1 : 0;
@@ -227,7 +271,8 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         live, disp, grow, cm: null as Cosmos | null, unfold: new Float32Array(0), angle: 0, morph: null as Morph | null, morphT0: 0, morphMs: MORPH_MS,
         fly: null as null | {t0: number; dur: number; a: Cam; b: Cam}, lastInput: -1e9, dirty: true, moved: true, time: 0,
         hover: -1, hoverN: null as Neighbourhood | null, focusN: null as Neighbourhood | null, pathSet: null as Set<number> | null,
-        hubShown: -1, hubT0: performance.now(), hubIdx: 0, homeR: 0,
+        hubShown: -1, hubT0: performance.now(), hubIdx: 0, homeR: 0, litLinks: null as Set<number> | null, scale: new Float32Array(0),
+        specks, orbitDots, buildOrbit: () => {}, paintLinks: () => {},
         frames: 0, fpsT: performance.now(), last: performance.now(), mvp: new THREE.Matrix4(), v: new THREE.Vector3(),
         setMode, restyle: () => {}, buildFloor: () => {}, buildRel: () => {}, buildHub: (_h: number) => {}, buildNear: () => {}, buildPath: () => {}, refill: () => {},
         clearLabels: () => {}, flyTo: (_b: Cam, _d?: number) => {}, dispose: () => {},
@@ -267,18 +312,55 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         floor.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(c), 4));
       };
       const refillRel = () => {
-        const cm = W.cm as Cosmos, p = rel.geometry.attributes.position?.array as Float32Array | undefined;
+        const cm = W.cm as Cosmos, p = rel.geometry.attributes.position?.array as Float32Array | undefined, L = cm.links;
         if (!p) return;
-        cm.relatives.forEach(([a, b], k) => { for (let d = 0; d < 3; d++) { p[k * 6 + d] = disp[a * 3 + d]; p[k * 6 + 3 + d] = disp[b * 3 + d]; } });
+        for (let l = 0; l < L.length; l++) { const j = L[l] * 3, o = l * 3; p[o] = disp[j]; p[o + 1] = disp[j + 1]; p[o + 2] = disp[j + 2]; }
         rel.geometry.attributes.position.needsUpdate = true;
       };
       W.buildRel = () => {
-        const cm = W.cm as Cosmos, m = cm.relatives.length, c = new Float32Array(m * 8), la = ctx.current.space.mode === "paper" ? 0.34 : 0.3;
-        cm.relatives.forEach(([a, b], k) => { const ca = colOf(a), cb = colOf(b); for (let d = 0; d < 3; d++) { c[k * 8 + d] = ca[d]; c[k * 8 + 4 + d] = cb[d]; } c[k * 8 + 3] = c[k * 8 + 7] = la; });
+        const cm = W.cm as Cosmos, m = cm.linkKind.length;
         rel.geometry.dispose(); rel.geometry = new THREE.BufferGeometry();
         rel.geometry.setAttribute("position", new THREE.BufferAttribute(new Float32Array(m * 6), 3));
-        rel.geometry.setAttribute("color", new THREE.BufferAttribute(c, 4));
-        refillRel();
+        rel.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(m * 8), 4));
+        W.paintLinks(); refillRel();
+      };
+      /** Link colours: each link in its cluster's hue (the book end), faint at rest; lit links (hover, focus) bright and the
+       *  rest pushed back; an unfolded cluster keeps its own links and lets the others recede. */
+      W.paintLinks = () => {
+        const cm = W.cm as Cosmos, col = rel.geometry.attributes.color?.array as Float32Array | undefined;
+        if (!col) return;
+        const {base: b, cluster: ck} = ctx.current, paper = ctx.current.space.mode === "paper", lit = W.litLinks, c = b.color, K = cm.linkKind, L = cm.links;
+        const A = paper ? [0.2, 0.11, 0.045, 0.1] : [0.26, 0.15, 0.04, 0.13];
+        // lit links stay legible without adding up to a white sheet when a whole cluster lights
+        const on = (paper ? 0.55 : 0.5) * (lit ? Math.max(0.35, Math.min(1, Math.sqrt(120 / Math.max(1, lit.size)))) : 1);
+        for (let l = 0; l < K.length; l++) {
+          const x = L[l * 2], y = L[l * 2 + 1], ky = cm.clusterOf[y], k = ky >= 0 ? ky : cm.clusterOf[x], src = ky >= 0 ? y : x;
+          const C = k >= 0 ? cm.clusters[k] : null;
+          let a = A[K[l]] * (C && !C.major ? 0.55 : 1) * (C && !paper ? Math.min(1, Math.sqrt(320 / Math.max(1, C.stars.length + C.leaves.length))) : 1);
+          if (lit) a = lit.has(l) ? on : a * 0.16;
+          else if (ck >= 0) a = cm.clusterOf[x] === ck || ky === ck ? Math.min(0.5, a * 2.2) : a * 0.22;
+          // a strategy's link fades in from the ring, so the centre stays a clean ellipse
+          const a0 = K[l] === LINK_STRATEGY ? a * 0.35 : a;
+          const o = l * 8;
+          col[o] = c[src * 3]; col[o + 1] = c[src * 3 + 1]; col[o + 2] = c[src * 3 + 2]; col[o + 3] = a0;
+          col[o + 4] = col[o]; col[o + 5] = col[o + 1]; col[o + 6] = col[o + 2]; col[o + 7] = a;
+        }
+        rel.geometry.attributes.color.needsUpdate = true;
+        W.dirty = true;
+      };
+      // the orbit guide: a dotted arc from the biggest cluster most of the way round the ring (layout only)
+      W.buildOrbit = () => {
+        const cm = W.cm as Cosmos, c0 = cm.clusters.find(c => !c.layer);
+        orbitDots.geometry.dispose(); orbitDots.geometry = new THREE.BufferGeometry();
+        if (!c0) return;
+        const a0 = Math.atan2(c0.c[2], c0.c[0]), r0 = Math.hypot(c0.c[0], c0.c[2]) - c0.r * 0.2, N = 110, p = new Float32Array(N * 3);
+        for (let k = 0; k < N; k++) {
+          const t = k / (N - 1), a = a0 + t * Math.PI * 0.8, rr = r0 + (cm.orbit * 1.08 - r0) * t;
+          p[k * 3] = Math.cos(a) * rr; p[k * 3 + 1] = c0.c[1] + (HUB_Y + cm.hubR * 0.25 - c0.c[1]) * t; p[k * 3 + 2] = Math.sin(a) * rr;
+        }
+        orbitDots.geometry.setAttribute("position", new THREE.BufferAttribute(p, 3));
+        const h = ctx.current.hueOf(0);
+        orbitDots.material.color.setRGB(h[0] / 255, h[1] / 255, h[2] / 255);
       };
       // the arcs on show: at rest (-1) a share of every cluster's strategies fanning out of the core to their books; for one
       // strategy, its arc to its book; for one indicator (layer on), its arcs to the strategies that use it
@@ -287,7 +369,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         const cm = W.cm as Cosmos;
         // one item's fan: an even sample of at most FAN_MAX arcs (a busy indicator reaches over a thousand strategies; its
         // label gives the count), so the arcs spread as a veil instead of merging into one solid ribbon
-        const pairs: [number, number][] = hIdx === -1 ? cm.rest : hIdx >= 0 ? sample(cm.fan.get(hIdx) || [], FAN_MAX).map(j => [hIdx, j] as [number, number]) : [];
+        const pairs: [number, number][] = hIdx === -1 ? [] : hIdx >= 0 ? sample(cm.fan.get(hIdx) || [], FAN_MAX).map(j => [hIdx, j] as [number, number]) : [];
         const one = hIdx >= 0, paper = ctx.current.space.mode === "paper";
         // at rest: hairlines at low opacity, comets on a very few of them; one item: its own arcs, clearer, all flowing
         // a big fan stays a veil, not a ribbon: the line alpha falls with the number of arcs drawn
@@ -302,8 +384,10 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           if (i < 0) continue;
           // lines thin out as a fan grows, so a busy item shows a veil of arcs rather than a solid ribbon
           const veil = (m: number) => Math.min(0.4, 1.3 / Math.sqrt(Math.max(1, m))) * k;
-          if (cm.vis[i] === VIS_STAR) { const f = cm.fan.get(i) || []; for (const m of f) specs.push({a: m, b: i, size: 3.6, alpha: 0.8 * k, line: veil(f.length), ca: colOf(m), cb: colOf(i)}); }
-          else if (cm.vis[i] === VIS_CORE || cm.vis[i] === VIS_IND) { const f = sample(cm.fan.get(i) || [], FAN_MAX); for (const j of f) specs.push({a: i, b: j, size: 3.6, alpha: 0.8 * k, line: veil(f.length), ca: colOf(i), cb: colOf(j)}); }
+          if (cm.vis[i] === VIS_STAR) { const f = cm.fan.get(i) || []; for (const m of f) specs.push({a: m, b: i, size: 3.2, alpha: 0.7 * k, line: 0, ca: colOf(i), cb: colOf(i)}); }
+          else if (cm.vis[i] === VIS_CORE) { const f = cm.fan.get(i) || []; for (const j of f) specs.push({a: i, b: j, size: 3.6, alpha: 0.8 * k, line: 0, ca: colOf(j), cb: colOf(j)}); }
+          else if (cm.vis[i] === VIS_HUB || cm.vis[i] === VIS_LEAF) continue;
+          else if (cm.vis[i] === VIS_IND) { const f = sample(cm.fan.get(i) || [], FAN_MAX); for (const j of f) specs.push({a: i, b: j, size: 3.6, alpha: 0.8 * k, line: veil(f.length), ca: colOf(i), cb: colOf(j)}); }
           else if (N) for (const [a, b] of N.edges.slice(0, 300)) specs.push({a, b, size: 3.2, alpha: 0.65 * k, line: 0.32 * k, ca: colOf(a), cb: colOf(b)});
         }
         setFlow(NEAR, specs.length ? makeFlow(THREE, specs, 20, 0.3) : null);
@@ -319,22 +403,29 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
       W.restyle = () => {
         const {base: b, focus: f, cluster: ck, cosmos: cm, hubSel: hs} = ctx.current;
         let a0 = b.alpha;
-        if (ck >= 0) { a0 = b.alpha.slice(); for (let i = 0; i < n; i++) if (cm.vis[i] === VIS_STAR && cm.clusterOf[i] !== ck) a0[i] *= 0.35; }
-        let lit: Set<number> | null = null;
-        const hubLit = hs >= 0 ? new Set([hs, ...(cm.fan.get(hs) || [])]) : null;
-        const nearLit = (i: number, N: Neighbourhood | null) => (i < 0 ? null : cm.vis[i] !== VIS_HIDDEN ? new Set([i, ...(cm.fan.get(i) || [])]) : N?.lit ?? null);
-        for (const s of [nearLit(f, W.focusN), nearLit(W.hover, W.hoverN), W.pathSet, hubLit]) if (s) { lit ??= new Set(); for (const i of s) lit.add(i); }
-        const alpha = highlightAlpha(a0, lit, 0.22, 0.6);
+        if (ck >= 0) { a0 = b.alpha.slice(); for (let i = 0; i < n; i++) if (cm.vis[i] !== VIS_HIDDEN && cm.vis[i] !== VIS_CORE && cm.clusterOf[i] !== ck) a0[i] *= 0.3; }
+        let lit: Set<number> | null = null, links: Set<number> | null = null;
+        const addAll = (s: Iterable<number>) => { lit ??= new Set(); for (const i of s) lit.add(i); };
+        for (const [i, N] of [[f, W.focusN], [W.hover, W.hoverN]] as const) {
+          if (i < 0) continue;
+          const v = cm.vis[i];
+          if (v === VIS_IND) addAll([i, ...(cm.fan.get(i) || [])]);
+          else if (v !== VIS_HIDDEN && v !== VIS_INNER) { const L = linkLit(cm, i); addAll(L.nodes); links ??= new Set(); for (const l of L.links) links.add(l); }
+          else if (N) addAll(N.lit);
+        }
+        if (W.pathSet) addAll(W.pathSet);
+        if (hs >= 0) addAll([hs, ...(cm.fan.get(hs) || [])]);
+        // anything lit dims the links that are not
+        W.litLinks = links ?? (lit ? new Set<number>() : null);
+        const alpha = highlightAlpha(a0, lit, 0.14, 0.7);
         if (f >= 0) alpha[f] = Math.max(alpha[f], 0.95);
         const size = b.size.slice();
-        if (f >= 0) size[f] = Math.max(size[f] * 1.6, 14);
-        if (W.hover >= 0) size[W.hover] = Math.max(size[W.hover] * 1.35, 9);
+        if (f >= 0) size[f] = Math.max(size[f] * 1.6, 12);
+        if (W.hover >= 0) size[W.hover] = Math.max(size[W.hover] * 1.4, 9);
         W.tgt = {color: b.color, size, alpha};
         if (!W.animating && !cur.size.some(v => v > 0)) { cur.color.set(b.color); cur.size.set(size); cur.alpha.set(alpha); geo.attributes.acolor.needsUpdate = geo.attributes.asize.needsUpdate = geo.attributes.aalpha.needsUpdate = true; }
         W.animating = true; W.dirty = true;
-        const busy = !!(lit && !hubLit) || f >= 0;
-        HUBL.pts.material.uniforms.gain.value = busy ? 0.3 : 1; HUBL.line.material.opacity = busy ? 0.35 : 1;
-        rel.material.opacity = lit ? 0.4 : 1;
+        W.paintLinks();
       };
 
       const place = () => {
@@ -362,6 +453,9 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         if (x.kind === "method") { const b = cm.fan.get(i)?.[0]; const nv = g.adj[i].filter(j => g.g.nodes[j].kind === "strategy").length;
           return `${nv.toLocaleString("en-IN")} variant${nv === 1 ? "" : "s"}${b !== undefined ? " · " + labelText(g.g.nodes[b].label, 34) : ""}`; }
         if (cm.vis[i] === VIS_IND) return `${(cm.fan.get(i)?.length ?? 0).toLocaleString("en-IN")} strategies built on it`;
+        const f = (v: number) => v.toLocaleString("en-IN");
+        if (cm.vis[i] === VIS_HUB) { const C = cm.clusters[cm.clusterOf[i]]; return `${f(C.stars.length)} book${C.stars.length === 1 ? "" : "s"} · ${f(C.leaves.length)} variants`; }
+        if (cm.vis[i] === VIS_STAR) { const ms = cm.fan.get(i)?.length ?? 0, vs = g.strategiesOf.get(i)?.length ?? 0; return `${f(ms)} strateg${ms === 1 ? "y" : "ies"} · ${f(vs)} variant${vs === 1 ? "" : "s"}`; }
         return "";
       };
       const drawLabels = (now: number) => {
@@ -372,23 +466,26 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         strong(f, "on"); strong(W.hover, "on");
         if (pth) pth.forEach((i, k) => strong(i, k === 0 || k === pth.length - 1 ? "on path" : "path"));
         if (W.hubShown >= 0 && !W.morph) { strong(W.hubShown, "hub"); extra.set(W.hubShown, describe(W.hubShown)); }
-        for (const i of [f, W.hover]) if (i >= 0 && cm.vis[i] === VIS_STAR) for (const m of (cm.fan.get(i) || []).slice(0, 5)) strong(m, "near");
+        if (!W.morph) for (const i of cm.inner) if (!cls.has(i)) cls.set(i, "inner");
+        for (const i of [f, W.hover]) if (i >= 0 && cm.vis[i] === VIS_STAR) for (const m of (cm.fan.get(i) || []).slice(0, 3)) strong(m, "near");
         if (W.focusN && f >= 0 && cm.vis[f] !== VIS_STAR) [...W.focusN.lit].filter(i => cm.vis[i] !== VIS_HIDDEN && i !== f).sort((a, b) => im[b] - im[a]).slice(0, 6).forEach(i => strong(i, "near"));
         const landed = !W.morph, lit = !!(W.focusN || W.hoverN || W.pathSet);
         // book names wait until the camera comes in (or a cluster is unfolded): at the overview only the cluster tags read
         const zoomed = W.homeR > 0 && cam.r < W.homeR * 0.72;
         const TAG = 1e5;
-        // cluster tags: always on, biggest first, never on top of each other
+        // cluster names: the big clusters (and the unfolded one), just under their hub, never on top of each other
         if (landed) cm.clusters.forEach((c, k) => {
           if (ck >= 0 && k !== ck) return; // inside a cluster, only its own name
-          const p = turnPoint([c.c[0], c.c[1] + c.r * (k === ck ? UNFOLD : 1) * 0.62 + 6, c.c[2]], W.angle);
+          if (!c.major && k !== ck) return;
+          const p = c.node >= 0 ? [disp[c.node * 3], disp[c.node * 3 + 1], disp[c.node * 3 + 2]] : turnPoint(c.c, W.angle);
           if (!proj(p[0], p[1], p[2])) return;
-          const text = labelText(c.label.toUpperCase(), phone ? 20 : 30), wdt = labelWidth(text, 11) + 34;
-          cands.push({key: n + k, x: pp[0] + wdt / 2 - 18, y: pp[1], w: wdt, h: 20, pri: TAG + c.stars.length + (k === ck ? 1e6 : 0), strong: k === ck || cm.clusters.length <= 30});
+          const text = labelText(c.label, phone ? 18 : 28), wdt = labelWidth(text, 11.5) + 8;
+          cands.push({key: n + k, x: pp[0], y: pp[1] + 24, w: wdt, h: 18, pri: TAG + c.stars.length + c.leaves.length + (k === ck ? 1e6 : 0), strong: !phone || k === ck});
         });
         for (let i = 0; i < n; i++) {
           const st = cls.get(i);
           if (!st && (!landed || (cm.vis[i] !== VIS_STAR && cm.vis[i] !== VIS_IND))) continue;
+          if (st && cm.vis[i] === VIS_HUB && cm.clusters[cm.clusterOf[i]]?.major && st !== "on") continue; // its name is the tag
           if (!proj(disp[i * 3], disp[i * 3 + 1], disp[i * 3 + 2])) continue;
           if (!st && (pp[0] < 0 || pp[0] > vw || pp[1] < 0 || pp[1] > vh)) continue;
           const rad = (cur.size[i] * scale) / pp[2] * 0.25;
@@ -398,13 +495,13 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           let pri = rad * LABEL_WEIGHT[g.g.nodes[i].kind] * (1 + 0.1 * Math.log1p(im[i]));
           if (inFocus) pri *= 3;
           if (since.has(i)) pri *= 1.3;
-          const px = st === "on" || st === "on path" || st === "hub" ? 13 : 11.5;
+          const px = st === "on" || st === "on path" || st === "hub" ? 13 : st === "inner" ? 10.5 : 11.5;
           const text = labelText(g.g.nodes[i].label, st ? 40 : 26) + (extra.has(i) ? ` · ${extra.get(i)}` : "");
-          cands.push({key: i, x: pp[0], y: pp[1] - Math.min(14, rad * 0.7) - 2, w: labelWidth(text, px), h: px + 4, pri: st ? 2e6 : pri, strong: !!st});
+          cands.push({key: i, x: pp[0], y: pp[1] - Math.min(14, rad * 0.7) - 2, w: labelWidth(text, px), h: px + 4, pri: st === "inner" ? 1.5e6 : st ? 2e6 : pri, strong: !!st && st !== "inner" && st !== "near"});
           if (!cls.has(i)) cls.set(i, "s");
         }
         // keep the floating controls (top) and the legend (bottom) clear of passing names; chosen names always show
-        const top = innerWidth <= 720 ? 130 : innerWidth <= 1240 ? 100 : 58, foot = 34;
+        const top = 6, foot = 6;
         const shown = cullLabels(cands.filter(c => c.strong && c.key < n || (c.y - c.h > top && c.y < vh - foot)), phone ? 40 : 130, vw, vh);
         const keep = new Set<number>();
         shown.forEach((c, rank) => {
@@ -415,10 +512,10 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
             if (isTag) {
               const k = c.key - n, C = cm.clusters[k], b = document.createElement("button");
               b.type = "button"; b.dataset.k = String(k);
-              b.textContent = labelText(C.label.toUpperCase(), phone ? 20 : 30);
-              const em = document.createElement("em"); em.textContent = C.stars.length.toLocaleString("en-IN"); b.appendChild(em);
-              b.style.setProperty("--tint", css(P[k % P.length]));
-              b.title = `${C.label}: ${C.stars.length.toLocaleString("en-IN")} ${C.layer ? C.label.toLowerCase() : "books"}. Click to unfold.`;
+              b.textContent = labelText(C.label, phone ? 18 : 28);
+              b.style.setProperty("--tint", css(C.layer ? P[k % P.length] : ctx.current.hueOf(k)));
+              b.title = C.layer ? `${C.label}: ${C.stars.length.toLocaleString("en-IN")}. Click to unfold.`
+                : `${C.label}: ${C.stars.length.toLocaleString("en-IN")} books, ${C.leaves.length.toLocaleString("en-IN")} variants. Click to unfold.`;
               d = b;
             } else d = document.createElement("div");
             labelLayer.appendChild(d); pool.set(c.key, d);
@@ -428,8 +525,8 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
             if (d.textContent !== t) d.textContent = t;
           }
           if (!since.has(c.key)) since.set(c.key, now + (c.strong ? 0 : Math.min(700, rank * 6)));
-          const cn = isTag ? `kg-tag${c.key - n === ck ? " on" : ck >= 0 ? " away" : ""}${cm.clusters[c.key - n].stars.length < 3 ? " minor" : ""}` : `kg-label ${cls.get(c.key) || "s"}${lit && !c.strong ? " dim" : ""}`;
-          const tf = isTag ? `translate(${Math.round(c.x - c.w / 2 + 18)}px, ${Math.round(c.y)}px) translate(0, -100%)` : `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px) translate(-50%, -100%)`;
+          const cn = isTag ? `kg-tag${c.key - n === ck ? " on" : ck >= 0 ? " away" : ""}${lit ? " dim" : ""}` : `kg-label ${cls.get(c.key) || "s"}${lit && !c.strong ? " dim" : ""}`;
+          const tf = `translate(${Math.round(c.x)}px, ${Math.round(c.y)}px) translate(-50%, -100%)`;
           const fresh = Math.max(0, Math.min(1, (now - since.get(c.key)!) / 380));
           const ops = (Math.round(fresh * 20) / 20).toString();
           if (d.className !== cn) d.className = cn;
@@ -469,14 +566,19 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         const {cluster: ck, focus: f, rotate: rot, hubSel: hs} = ctx.current;
         const idle = !rm && f < 0 && W.hover < 0 && !W.pathSet && !W.fly && now - W.lastInput > 1500;
         if (idle && rot && ck < 0) { W.angle += (dt / 1000) * SPIN; moved = true; }
+        // breathing: each cluster swells and settles about its hub (paused with the turn, none with reduced motion)
+        const live2 = !rm && rot;
+        if (live2) moved = true;
         for (let k = 0; k < W.unfold.length; k++) {
           const target = k === ck ? UNFOLD : 1, d = target - W.unfold[k];
           if (Math.abs(d) > 1e-3) { W.unfold[k] = rm ? target : W.unfold[k] + d * (1 - Math.exp(-dt / 240)); moved = true; }
           else if (d) { W.unfold[k] = target; moved = true; }
         }
         if (moved) {
-          cosmosDisplay(live, cm, W.unfold, W.angle, disp);
-          floor.rotation.y = -W.angle;
+          if (W.scale.length !== W.unfold.length) W.scale = new Float32Array(W.unfold.length);
+          for (let k = 0; k < W.unfold.length; k++) W.scale[k] = W.unfold[k] * (live2 && !cm.clusters[k].layer ? breath(k, W.time) : 1);
+          cosmosDisplay(live, cm, W.scale, W.angle, disp);
+          floor.rotation.y = orbitDots.rotation.y = -W.angle; specks.rotation.y = -W.angle * 0.25;
           geo.attributes.position.needsUpdate = true;
           W.refill();
           dirty = true;
@@ -508,12 +610,12 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
           if (k >= 1) { W.fly = null; stage.current?.setAttribute("data-fly", "0"); }
           dirty = true;
         }
-        if (!rm) {
+        if (!rm && rot) {
           W.time += dt / 1000; mat.uniforms.time.value = W.time;
           for (const Lr of [HUBL, NEAR, PATH]) Lr.pts.material.uniforms.time.value = W.time;
           dirty = true;
         }
-        mat.uniforms.drift.value = rm ? 0 : DRIFT;
+        mat.uniforms.drift.value = rm || !rot ? 0 : DRIFT;
         if (!dirty) return;
         place();
         renderer.render(scene, camera);
@@ -634,7 +736,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         cv.removeEventListener("pointercancel", onUp); cv.removeEventListener("pointerleave", onLeave); cv.removeEventListener("wheel", onWheel);
         cv.removeEventListener("contextmenu", onMenu); labelLayer.removeEventListener("click", onTag);
         document.removeEventListener("pointermove", onDocMove);
-        for (const o of [points, floor, rel, HUBL.pts, HUBL.line, NEAR.pts, NEAR.line, PATH.pts, PATH.line]) { o.geometry.dispose(); o.material.dispose(); }
+        for (const o of [points, floor, rel, specks, orbitDots, HUBL.pts, HUBL.line, NEAR.pts, NEAR.line, PATH.pts, PATH.line]) { o.geometry.dispose(); o.material.dispose(); }
         renderer.dispose(); cv.remove(); labelLayer.textContent = "";
       };
       setReady(true);
@@ -642,7 +744,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
     return () => { alive = false; cancelAnimationFrame(raf); world.current?.dispose?.(); world.current = null; setReady(false); };
   }, [ix]);
 
-  const home = () => { const W = world.current; if (!W?.cm) return null; const v = overview(W.cm, aspectOf(host.current)); W.homeR = v.r; return v; };
+  const home = () => { const W = world.current; if (!W?.cm) return null; const v = overview(W.cm, aspectOf(host.current), ctx.current.tilt3d); W.homeR = v.r; return v; };
 
   // ---- cosmos (grouping / star kind): the first one flies out of the hub, later ones regroup in place
   useEffect(() => {
@@ -669,8 +771,8 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
     if (rm) { morphFrame(W.morph, 1, W.live, W.grow); W.morph = null; stage.current?.setAttribute("data-morph", "0"); }
     W.geo.attributes.agrow.needsUpdate = true; W.moved = true;
     W.setMode(ctx.current.space.mode === "paper");
-    W.buildFloor(); W.buildRel(); W.restyle(); W.buildNear(); W.buildPath();
-    const v = overview(cosmos, aspectOf(host.current));
+    W.buildFloor(); W.buildRel(); W.buildOrbit(); W.restyle(); W.buildNear(); W.buildPath();
+    const v = overview(cosmos, aspectOf(host.current), ctx.current.tilt3d);
     W.homeR = v.r;
     if (first && !rm) Object.assign(W.cam, {...v, r: v.r * 1.55, phi: v.phi - 0.3, theta: v.theta - 0.5});
     if (ctx.current.focus < 0 && ctx.current.cluster < 0) W.flyTo(v, first ? ENTRANCE_MS : 1300);
@@ -684,7 +786,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
     W.restyle();
     const prev = lastCluster.current;
     lastCluster.current = cluster;
-    if (cluster >= 0 && cluster < W.cm.clusters.length) W.flyTo(clusterCam(W.cm, cluster, W.angle, aspectOf(host.current), W.cam.theta), 1400);
+    if (cluster >= 0 && cluster < W.cm.clusters.length) W.flyTo(clusterCam(W.cm, cluster, W.angle, aspectOf(host.current), W.cam.theta, ctx.current.tilt3d), 1400);
     else if (prev >= 0) { const v = home(); if (v) W.flyTo(v, 1400); }
     W.lastInput = performance.now();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -692,6 +794,16 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
 
   useEffect(() => { const W = world.current; if (W && ready && W.cm) { W.restyle(); W.dirty = true; } }, [hubSel, ready]);
   useEffect(() => { const W = world.current; if (W && ready && W.cm) { const v = home(); if (v) W.flyTo(v, 1200); } }, [resetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 3D | flat: glide between the tilted view and the map from above (into the unfolded cluster when there is one)
+  const firstTilt = useRef(true);
+  useEffect(() => {
+    const W = world.current;
+    if (firstTilt.current) { firstTilt.current = false; return; }
+    if (!W || !ready || !W.cm) return;
+    const ck = ctx.current.cluster;
+    const v = ck >= 0 ? clusterCam(W.cm, ck, W.angle, aspectOf(host.current), W.cam.theta, tilt3d) : home();
+    if (v) W.flyTo(v, 1300);
+  }, [tilt3d]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- lens / market / filter / theme
   useEffect(() => {
@@ -700,7 +812,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   }, [base, ready, lens]);
   useEffect(() => {
     const W = world.current;
-    if (W && ready && W.cm) { W.setMode(space.mode === "paper"); W.buildFloor(); W.buildPath(); W.clearLabels(); W.dirty = true; }
+    if (W && ready && W.cm) { W.setMode(space.mode === "paper"); W.buildFloor(); W.buildOrbit(); W.buildPath(); W.paintLinks(); W.clearLabels(); W.dirty = true; }
   }, [space, pal, ready]);
 
   // ---- focus: its links stay lit; the camera glides to it when the focus itself changes
@@ -745,7 +857,7 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
   return (
     <div className="kg-stage" ref={stage} style={stageStyle} data-ready={ready ? "1" : "0"} data-cluster={cluster} data-stage={space.mode}>
       <div className="kg-space" ref={host} tabIndex={0} role="application"
-        aria-label="Graph cosmos: clusters of books around a core of strategies. Arrow keys turn, plus and minus zoom, slash searches; cluster names are buttons."
+        aria-label="The map: a ring of strategies surrounded by clusters, one per guru or collection (or style), each with its books and their variants. Arrow keys turn, plus and minus zoom, slash searches, F full screen; cluster names are buttons."
         onKeyDown={e => {
           const m: Record<string, () => void> = {ArrowLeft: () => turn(-0.08), ArrowRight: () => turn(0.08), ArrowUp: () => turn(0, -0.06), ArrowDown: () => turn(0, 0.06),
             "+": () => zoom(0.85), "=": () => zoom(0.85), "-": () => zoom(1.18), "0": () => { const W = world.current, v = home(); if (W && v) W.flyTo(v, 1200); }};
@@ -756,15 +868,13 @@ export default function Universe({ix, lens, market, mask, tokens, focus, path, c
         {!ready && !error && <div className="kg-loading" role="status">Loading the cosmos…</div>}
         {error && <div className="kg-loading" role="alert"><b>3D unavailable.</b> {error} The 2D Explorer tab shows the same graph.</div>}
       </div>
-      <p className="kg-ov kg-hint-pill" aria-hidden="true">Drag to turn · scroll to zoom · click a name to unfold · F full screen</p>
-      <div className="kg-ov kg-legend2" aria-label="Legend">
-        <span><i className="hb" />Strategy (method)</span>
-        <span><i className="st" />Book</span>
-        <span><i className="arc" />Published in</span>
-        <span><i className="rl" />Close relatives</span>
-        {cosmos.indicators && <span><i className="in" />Indicator</span>}
+      <div className="kg-ov kg-ctl" role="toolbar" aria-label="Map controls" aria-orientation="vertical">
+        <button type="button" aria-label="Zoom in (+)" title="Zoom in (+)" onClick={() => zoom(0.8)}><Icon d="M12 5v14M5 12h14" /></button>
+        <button type="button" aria-label="Zoom out (−)" title="Zoom out (−)" onClick={() => zoom(1.25)}><Icon d="M5 12h14" /></button>
+        {controls}
       </div>
       {children}
     </div>
   );
 }
+

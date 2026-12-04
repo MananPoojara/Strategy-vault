@@ -69,8 +69,9 @@ export function spaceColors(t: Tokens): SpaceColors {
     return {mode: "paper", deep, mid, text, accent: t.blue, path: mix(t.blue, t.ink, 0.15), dim: mix(t.ink3, t.bg, 0.3),
       grid: mix(t.ink3, t.bg, 0.2), halo: mid};
   }
-  const base = t.bg, night: RGB = [3, 5, 10];
-  const deep = mix(base, night, 0.55), mid = mix(base, night, 0.25);
+  // night is near-black with only a trace of the theme's hue, so the clusters' colours carry the picture
+  const base = t.bg, night: RGB = [7, 8, 9];
+  const deep = mix(base, night, 0.9), mid = mix(base, night, 0.78);
   const text = lum(t.ink) < 170 ? mix(t.ink, [255, 255, 255], 0.7) : t.ink;
   return {mode: "night", deep, mid, text, accent: glowColor(t.blue, 0.3), path: glowColor(t.blue, 0.55), dim: mix(t.steel, night, 0.4),
     grid: glowColor(t.blue, 0.3), halo: deep};
@@ -83,6 +84,22 @@ export function galaxyPalette(t: Tokens): RGB[] {
   if (t.dark) return base.map(c => glowColor(c, 0.3));
   const paper = spaceColors(t).deep;
   return base.map(c => { let x = c; for (let k = 0; k < 6 && contrast(x, paper) < 3; k++) x = mix(x, t.ink, 0.2); return x; });
+}
+
+/** The map's cluster colours. Night: distinct glowing hues (lime, gold, coral, teal, soft blue, mauve, then four more) on the
+ *  near-black stage. Paper: the theme palette (galaxyPalette), stepped deeper for the second round, every hue at 3:1 or more
+ *  on the paper. The ring of strategies has its own colour (`ring`), and the labelled nodes inside it theirs (`inner`). */
+export const NIGHT_HUES: RGB[] = [[176, 228, 92], [244, 198, 82], [255, 136, 98], [74, 208, 178], [118, 162, 255], [198, 146, 222],
+  [255, 122, 168], [255, 172, 72], [96, 202, 240], [156, 136, 255]];
+export function mapPalette(t: Tokens): {hues: RGB[]; ring: RGB; inner: RGB; pale: (c: RGB) => RGB} {
+  if (t.dark) return {hues: NIGHT_HUES, ring: [128, 168, 255], inner: [206, 236, 196], pale: c => mix(c, [235, 235, 228], 0.62)};
+  const g = galaxyPalette(t), paper = spaceColors(t).deep, hues: RGB[] = [];
+  for (let k = 0; k < NIGHT_HUES.length; k++) {
+    let x = k < g.length ? g[k] : mix(g[k % g.length], t.ink, 0.28);
+    for (let q = 0; q < 6 && contrast(x, paper) < 3; q++) x = mix(x, t.ink, 0.2);
+    hues.push(x);
+  }
+  return {hues, ring: t.blue, inner: mix(t.green, t.ink, 0.25), pale: c => mix(mix(c, t.ink3, 0.55), paper, 0.15)};
 }
 
 /** Colour, size and opacity per node for the universe. Kind lens: each cluster (`cluster`, from the cosmos model) in a

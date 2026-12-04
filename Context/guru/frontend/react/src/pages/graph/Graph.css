@@ -345,3 +345,121 @@ html.kg-full-lock, html.kg-full-lock body { overflow: hidden; }
   .kg-card { animation: none; transition: none; }
   .kg-label, .kg-labels .kg-tag, .kg-groups, .kg-groups.open { transition: none; }
 }
+
+/* ---------------------------------------------------------------- the map (#/graph default): full viewport
+   The stage fills the window under the site header, edge to edge; only the map card (top left), the control stack (right),
+   the Legend pill (bottom left) and the search (bottom centre) float on it. --mk-* are the floating surfaces' colours:
+   warm near-black glass on the Dark stage, the theme's own panel on the Light one. */
+html.kg-map-on, html.kg-map-on body { overflow: hidden; overscroll-behavior: none; }
+.kg.kg-mapmode { padding: 0; }
+.kg-map { position: fixed; left: 0; right: 0; bottom: 0; top: var(--kg-top, 58px); z-index: 20; display: block; }
+.kg-map .kg-stage, .kg-cosmos.kg-map .kg-stage { height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.kg-map .kg-stage { --mk-bg: color-mix(in srgb, var(--panel) 90%, transparent); --mk-line: var(--rule); --mk-ink: var(--ink); --mk-ink2: var(--ink2); --mk-ink3: var(--ink3);
+  --mk-on: color-mix(in srgb, var(--ink) 8%, transparent); --mk-hover: color-mix(in srgb, var(--ink) 5%, transparent); --mk-shadow: 0 6px 24px rgb(0 0 0 / .08); }
+.kg-map .kg-stage[data-stage="night"] { --mk-bg: rgb(23 22 20 / .86); --mk-line: rgb(255 255 255 / .1); --mk-ink: #ece8df; --mk-ink2: #b3aea4; --mk-ink3: #8a867e;
+  --mk-on: rgb(255 255 255 / .12); --mk-hover: rgb(255 255 255 / .06); --mk-shadow: 0 10px 34px rgb(0 0 0 / .45); }
+.kg-map .kg-stage[data-stage="night"] .kg-space { background: radial-gradient(ellipse 70% 62% at 56% 52%, var(--sp-mid), var(--sp-deep) 92%); }
+.kg-map .kg-ov { color: var(--mk-ink); }
+.kg-map .kg-ov button:focus-visible, .kg-map .kg-find input:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--sp-accent); }
+.kg-glass, .kg-mapcard, .kg-ctl, .kg-legend-btn, .kg-legend-pop, .kg-map .kg-find .kg-search input {
+  background: var(--mk-bg); border: 1px solid var(--mk-line); box-shadow: var(--mk-shadow); backdrop-filter: blur(14px) saturate(1.1); -webkit-backdrop-filter: blur(14px) saturate(1.1); }
+
+/* the map card */
+.kg-mapcard { top: 18px; left: 18px; width: min(628px, calc(100% - 110px)); box-sizing: border-box; padding: 16px 20px 16px; border-radius: 14px; z-index: 6; }
+.kg-kicker { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; font: 600 10.5px var(--font); letter-spacing: .13em; text-transform: uppercase; color: var(--mk-ink3); }
+.kg-kicker nav { display: flex; gap: 2px; letter-spacing: .02em; text-transform: none; }
+.kg-kicker nav button { border: 0; background: none; padding: 2px 6px; border-radius: 6px; font: 500 11.5px var(--font); color: var(--mk-ink3); cursor: pointer; }
+.kg-kicker nav button:hover { color: var(--mk-ink); background: var(--mk-hover); }
+.kg-maptitle { margin: 7px 0 3px; font: 400 25px/1.15 "Newsreader", "Iowan Old Style", Georgia, serif; letter-spacing: -.005em; color: var(--mk-ink); }
+.kg-mapstats { margin: 0; font: 400 12.5px var(--font); color: var(--mk-ink2); font-variant-numeric: tabular-nums; }
+.kg-mapstats span { white-space: nowrap; }
+.kg-maptools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 13px; }
+.kg-segs { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--mk-line); border-radius: 10px; }
+.kg-segs button, .kg-scope { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px; border: 0; border-radius: 7px; background: transparent;
+  color: var(--mk-ink2); font: 500 13px var(--font); white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+.kg-segs button { padding: 0 10px; gap: 6px; }
+.kg-segs button:hover, .kg-scope:hover { background: var(--mk-hover); color: var(--mk-ink); }
+.kg-segs button.on { background: var(--mk-on); color: var(--mk-ink); box-shadow: inset 0 0 0 1px var(--mk-line); }
+.kg-segs svg { opacity: .8; }
+.kg-scope { height: 38px; padding: 0 14px; border: 1px solid var(--mk-line); border-radius: 10px; font-weight: 600; color: var(--mk-ink); max-width: 230px; overflow: hidden; text-overflow: ellipsis; display: inline-block; line-height: 36px; }
+.kg-scope.on { background: var(--mk-on); }
+.kg-mapcard .kg-hint { margin: 10px 0 0; color: var(--mk-ink2); }
+
+/* the control stack */
+.kg-ctl { right: 18px; top: 50%; transform: translateY(-38%); display: flex; flex-direction: column; gap: 2px; padding: 5px; border-radius: 12px; z-index: 6; transition: right .42s var(--ease); }
+.kg-ctl button { display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--mk-ink2); cursor: pointer; transition: background .15s, color .15s; }
+.kg-ctl button:hover { background: var(--mk-hover); color: var(--mk-ink); }
+.kg-ctl button[aria-pressed="true"] { color: var(--mk-ink); }
+.kg-cosmos.drawer-open .kg-ctl { right: 340px; }
+
+/* the Legend pill and its panel */
+.kg-legend-wrap { left: 18px; bottom: 18px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; z-index: 6; max-width: calc(100% - 36px); }
+.kg-legend-btn { display: inline-flex; align-items: center; gap: 9px; height: 42px; padding: 0 17px 0 14px; border-radius: 11px; color: var(--mk-ink); font: 600 14px var(--font); cursor: pointer; }
+.kg-legend-btn:hover, .kg-legend-btn.on { background: color-mix(in srgb, var(--mk-on) 60%, var(--mk-bg)); }
+.kg-legend-pop { width: 318px; max-width: 100%; box-sizing: border-box; max-height: calc(100vh - var(--kg-top, 58px) - 260px); min-height: 120px; overflow: auto; overscroll-behavior: contain;
+  padding: 12px 14px 12px; border-radius: 13px; font-size: 12.5px; animation: kg-in .25s var(--ease, ease-out); }
+.kg-legend-pop h2 { margin: 12px 0 5px; font: 600 10.5px var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--mk-ink3); }
+.kg-key2, .kg-legend-cl { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.kg-key2 li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 6px; color: var(--mk-ink2); }
+.kg-key2 b, .kg-legend-cl b { font: 600 11.5px var(--font-num, var(--font)); font-variant-numeric: tabular-nums; color: var(--mk-ink); }
+.kg-key2 i { justify-self: center; display: block; }
+.kg-key2 .dot { border-radius: 50%; width: 6px; height: 6px; }
+.kg-key2 .ring { width: 5px; height: 5px; } .kg-key2 .book { width: 7px; height: 7px; } .kg-key2 .leaf { width: 4px; height: 4px; opacity: .85; }
+.kg-key2 .inner { width: 8px; height: 8px; } .kg-key2 .hub { width: 11px; height: 11px; box-shadow: 0 0 9px currentColor; }
+.kg-key2 .ln { width: 20px; height: 1px; opacity: .75; }
+.kg-key2 .dots { width: 20px; height: 0; border-top: 2px dotted currentColor; }
+.kg-legend-cl button { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px;
+  background: none; color: var(--mk-ink); font: 500 12.5px var(--font); text-align: left; cursor: pointer; }
+.kg-legend-cl button:hover { background: var(--mk-hover); }
+.kg-legend-cl i { width: 8px; height: 8px; border-radius: 50%; }
+.kg-legend-cl span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kg-legend-note { margin: 10px 0 0; color: var(--mk-ink3); font-size: 11.5px; line-height: 1.45; }
+.kg-legend-pop .kg-how { margin-top: 8px; font-size: 12px; color: var(--mk-ink2); }
+
+/* search: a quiet bar at the bottom centre; its list opens upward */
+.kg-map .kg-find { top: auto; bottom: 18px; left: 50%; transform: translateX(-50%); width: min(560px, calc(100% - 420px)); z-index: 5; }
+.kg-map .kg-find .kg-search input { height: 46px; padding: 0 18px; border-radius: 14px; font: 14px var(--font); color: var(--mk-ink); }
+.kg-map .kg-find .kg-search input::placeholder { color: var(--mk-ink3); }
+.kg-map .kg-find .kg-search-list { top: auto; bottom: calc(100% + 6px); background: var(--mk-bg); border-color: var(--mk-line); color: var(--mk-ink); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.kg-map .kg-find .kg-search-list em { color: var(--mk-ink3); }
+
+/* cards and drawer sit clear of the control stack */
+.kg-map .kg-card { top: 18px; right: 74px; }
+.kg-map.drawer-open .kg-card { right: 392px; }
+.kg-map .kg-groups { top: 12px; bottom: 12px; right: 12px; }
+
+/* names: cluster names under their hub in a light tint of the cluster's colour; names inside the ring small and pale */
+.kg-map .kg-labels .kg-tag { padding: 1px 4px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; font: 600 11.5px var(--font); font-variant-caps: normal; letter-spacing: .01em;
+  color: color-mix(in srgb, var(--tint) 45%, var(--sp-text)); text-shadow: 0 0 4px var(--sp-halo), 0 0 8px var(--sp-halo); }
+.kg-map .kg-stage[data-stage="night"] .kg-labels .kg-tag { background: transparent; color: color-mix(in srgb, var(--tint) 38%, #fff); text-shadow: 0 1px 3px rgb(0 0 0 / .95), 0 0 8px rgb(0 0 0 / .8); }
+.kg-map .kg-labels .kg-tag:hover, .kg-map .kg-labels .kg-tag:focus-visible, .kg-map .kg-labels .kg-tag.on { background: color-mix(in srgb, var(--tint) 20%, transparent) !important; box-shadow: none; }
+.kg-map .kg-labels .kg-tag.dim { opacity: .4 !important; }
+.kg-map .kg-label.inner { font: 500 10.5px var(--font); color: color-mix(in srgb, var(--sp-text) 72%, transparent); }
+.kg-map .kg-stage[data-stage="night"] .kg-label.inner { color: rgb(214 236 205 / .82); }
+
+@media (max-width: 1100px) {
+  .kg-map .kg-find { left: auto; right: 74px; transform: none; width: min(380px, calc(100% - 260px)); }
+}
+@media (max-width: 720px) {
+  .kg-map .kg-stage { margin: 0; }
+  .kg-mapcard { top: 8px; left: 8px; right: 8px; width: auto; padding: 11px 12px 11px; border-radius: 12px; }
+  .kg-kicker { font-size: 9.5px; letter-spacing: .1em; }
+  .kg-kicker nav { display: none; }
+  .kg-maptitle { font-size: 19px; margin-top: 4px; }
+  .kg-mapstats { font-size: 11px; line-height: 1.45; }
+  .kg-maptools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-top: 9px; gap: 6px; }
+  .kg-maptools::-webkit-scrollbar { display: none; }
+  .kg-segs { flex: none; }
+  .kg-segs button { height: 28px; padding: 0 9px; font-size: 12px; }
+  .kg-scope { flex: none; height: 36px; line-height: 34px; font-size: 12px; max-width: 170px; }
+  .kg-ctl { top: auto; bottom: 66px; right: 8px; transform: none; padding: 3px; }
+  .kg-ctl button { width: 34px; height: 34px; }
+  .kg-legend-wrap { left: 8px; bottom: 66px; }
+  .kg-legend-btn { height: 38px; font-size: 13px; }
+  .kg-legend-pop { width: calc(100vw - 16px); max-height: 52vh; }
+  .kg-map .kg-find { left: 8px; right: 8px; bottom: 8px; width: auto; transform: none; }
+  .kg-map .kg-find .kg-search input { height: 44px; }
+  .kg-map .kg-card { right: 0; top: auto; }
+  .kg-map.drawer-open .kg-card { right: 0; }
+  .kg-cosmos.drawer-open .kg-ctl { right: 8px; }
+}

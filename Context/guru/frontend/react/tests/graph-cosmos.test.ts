@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { indexGraph, type UiGraph, type UiNode } from "../src/services/graph/model";
 import {
-  blocksOf, buildCosmos, closeRelatives, clusterCounts, clusterTotals, cosmosDisplay, cosmosStats, entranceFrom, guruOf, HUB_Y, jaccard, parseCosmos, styleOf, turnPoint,
-  UNFOLD, VIS_CORE, VIS_HIDDEN, VIS_IND, VIS_STAR,
+  blocksOf, breath, BURST_FLAT, buildCosmos, closeRelatives, clusterCounts, clusterTotals, cosmosDisplay, cosmosStats, dandelion, entranceFrom, guruOf, HUB_Y, jaccard,
+  LINK_AUTHORED, LINK_PUBLISHED, LINK_STRATEGY, LINK_STYLE, linkLit, mapStats, parseCosmos, relax, ringPoint, sphereDir, styleOf, turnPoint,
+  UNFOLD, VIS_CORE, VIS_HIDDEN, VIS_HUB, VIS_IND, VIS_INNER, VIS_LEAF, VIS_STAR,
 } from "../src/services/graph/cosmos";
 
 const n = (id: string, kind: UiNode["kind"], extra: Partial<UiNode> = {}): UiNode => ({id, kind, label: id.split(":")[1], p3: [0, 0, 0], p2: [0, 0], ...extra});
@@ -46,40 +47,60 @@ describe("cosmos model", () => {
     expect(jaccard([1, 2, 3], [2, 3, 4])).toBeCloseTo(0.5);
     expect(jaccard([], [1])).toBe(0);
   });
-  it("by guru: books are stars in their author's cluster, biggest first; strategies (methods) form the core", () => {
+  it("by guru: each cluster is a guru's burst (hub, books, their variants); strategies (methods) form the centre ring", () => {
     const c = buildCosmos(ix, "guru");
-    expect(c.clusters.map(k => [k.label, k.stars.length])).toEqual([["Larry Connors", 2], ["Larry Williams", 1]]);
+    expect(c.clusters.map(k => [k.label, k.stars.length, k.leaves.length])).toEqual([["Larry Connors", 2, 4], ["Larry Williams", 1, 1]]);
+    expect(c.vis[at("guru:connors")]).toBe(VIS_HUB);
     expect(c.vis[at("book:b1")]).toBe(VIS_STAR);
+    expect(c.vis[at("strategy:v1")]).toBe(VIS_LEAF);
     expect(c.vis[at("method:m1")]).toBe(VIS_CORE);
-    expect(c.vis[at("strategy:v1")]).toBe(VIS_HIDDEN);
     expect(c.vis[at("primitive:rsi")]).toBe(VIS_HIDDEN); // indicators are a separate layer, off by default
     expect(c.clusters.some(k => k.layer)).toBe(false);
     expect(c.fan.get(at("method:m2"))).toEqual([at("book:b2")]);
     expect(c.fan.get(at("book:b2"))?.sort()).toEqual([at("method:m2"), at("method:m3")].sort());
-    // every core strategy sits inside the core ball, books sit outside it
-    for (const m of c.core) expect(Math.hypot(c.pos[m * 3], c.pos[m * 3 + 2])).toBeLessThanOrEqual(c.hubR + 1e-6);
+    // the hub is the cluster's centre; a book and its variants belong to the book's cluster and sit inside its radius
+    expect(xyz(c.pos, at("guru:connors"))).toEqual(c.clusters[0].c.map(v => Math.fround(v)));
+    for (const i of [at("book:b1"), at("strategy:v1"), at("strategy:v1b"), at("strategy:v3")]) {
+      expect(c.clusterOf[i]).toBe(0);
+      const C = c.clusters[0].c;
+      expect(Math.hypot(c.pos[i * 3] - C[0], c.pos[i * 3 + 1] - C[1], c.pos[i * 3 + 2] - C[2])).toBeLessThanOrEqual(c.clusters[0].r + 1e-3);
+    }
+    // every strategy lies on the ring (radius within a thin band), at the ring's height; every book outside it
+    for (const m of c.core) {
+      expect(Math.abs(Math.hypot(c.pos[m * 3], c.pos[m * 3 + 2]) / c.hubR - 1)).toBeLessThan(0.05);
+      expect(Math.abs(c.pos[m * 3 + 1] - HUB_Y)).toBeLessThan(c.hubR * 0.03);
+    }
     for (const b of c.stars) expect(Math.hypot(c.pos[b * 3], c.pos[b * 3 + 2])).toBeGreaterThan(c.hubR);
-    // a variant waits at its strategy; a guru above its cluster
-    expect(xyz(c.pos, at("strategy:v2"))).toEqual(xyz(c.pos, at("method:m2")));
-    expect(c.clusterOf[at("guru:connors")]).toBe(0);
+    // the biggest clusters are the coloured ones
+    expect(c.clusters.every(k => k.major)).toBe(true);
   });
-  it("by style: the clusters are styles, keyed to the style node", () => {
+  it("inside the ring: the top styles by guru (not the catch-all), the top gurus and collections by style", () => {
+    const g = buildCosmos(ix, "guru");
+    expect(g.inner).toEqual([at("style:mean_reversion")]); // breakout has no HAS_STYLE edge in the fixture
+    expect(g.vis[at("style:mean_reversion")]).toBe(VIS_INNER);
+    for (const i of g.inner) expect(Math.hypot(g.pos[i * 3], g.pos[i * 3 + 2])).toBeLessThan(g.hubR);
+    const st = buildCosmos(ix, "style");
+    expect(st.inner).toEqual([at("guru:connors"), at("guru:williams")]);
+  });
+  it("by style: the clusters are styles, keyed to the style node, which is the hub", () => {
     const c = buildCosmos(ix, "style");
     expect(c.clusters.map(k => k.label).sort()).toEqual(["Breakout", "Mean reversion"]);
-    expect(c.clusters.find(k => k.label === "Breakout")!.node).toBe(at("style:breakout"));
+    const b = c.clusters.find(k => k.label === "Breakout")!;
+    expect(b.node).toBe(at("style:breakout"));
+    expect(c.vis[at("style:breakout")]).toBe(VIS_HUB);
   });
-  it("clusters never overlap each other or the core", () => {
-    const c = buildCosmos(ix, "guru");
-    for (const a of c.clusters) {
-      expect(Math.hypot(a.c[0], a.c[2])).toBeGreaterThanOrEqual(c.hubR + a.r);
-      for (const b of c.clusters) if (a !== b) expect(Math.hypot(a.c[0] - b.c[0], a.c[2] - b.c[2])).toBeGreaterThanOrEqual(a.r + b.r);
+  it("clusters never overlap each other or the ring", () => {
+    for (const g of ["guru", "style"] as const) {
+      const c = buildCosmos(ix, g);
+      for (const a of c.clusters) {
+        expect(Math.hypot(a.c[0], a.c[2])).toBeGreaterThanOrEqual(c.hubR + a.r);
+        for (const b of c.clusters) if (a !== b) expect(Math.hypot(a.c[0] - b.c[0], a.c[2] - b.c[2])).toBeGreaterThanOrEqual(a.r + b.r);
+      }
     }
   });
-  it("close relatives join books of one cluster that share an indicator, never across clusters", () => {
+  it("close relatives join books that share an indicator", () => {
     const blocks = new Map([[1, [10, 11]], [2, [10]], [3, [20]], [4, [10, 11]]]);
     expect(closeRelatives([1, 2, 3, 4], blocks)).toEqual([[1, 4], [2, 4]]);
-    const c = buildCosmos(ix, "guru");
-    for (const [a, b] of c.relatives) expect(c.clusterOf[a]).toBe(c.clusterOf[b]);
   });
   it("the indicator layer adds indicator and concept clusters whose arcs go to the strategies that use them", () => {
     const c = buildCosmos(ix, "guru", true);
@@ -88,12 +109,39 @@ describe("cosmos model", () => {
     expect(c.vis[at("primitive:rsi")]).toBe(VIS_IND);
     expect(c.fan.get(at("primitive:rsi"))?.sort()).toEqual([at("method:m1"), at("method:m2")].sort());
     expect(c.fan.get(at("concept:stop"))).toEqual([at("method:m1")]);
-    for (const [a, b] of c.relatives) expect(c.clusters[c.clusterOf[a]].layer).toBe(false);
+    // no USES_PRIMITIVE / HAS_CONCEPT edge is drawn as a resting link
+    for (let l = 0; l < c.linkKind.length; l++) for (const e of [c.links[l * 2], c.links[l * 2 + 1]]) expect(c.vis[e]).not.toBe(VIS_IND);
   });
-  it("arcs at rest go from a strategy to its own book, a share of every cluster", () => {
-    const c = buildCosmos(ix, "guru", false, 1);
-    for (const [m, b] of c.rest) expect(ix.g.nodes[m].book).toBe(ix.g.nodes[b].id);
-    expect(new Set(c.rest.map(([, b]) => c.clusterOf[b])).size).toBe(c.clusters.length);
+  it("links are pack edges between drawn nodes: guru → book, variant → book, strategy → book (and style → variant by style)", () => {
+    const c = buildCosmos(ix, "guru"), T = ix.g.edge_types;
+    const kinds = [0, 0, 0, 0];
+    for (let l = 0; l < c.linkKind.length; l++) {
+      const a = c.links[l * 2], b = c.links[l * 2 + 1], k = c.linkKind[l];
+      kinds[k]++;
+      if (k === LINK_STRATEGY) expect(ix.g.nodes[a].book).toBe(ix.g.nodes[b].id);
+      else expect(ix.g.edges.some(([t, x, y]) => x === a && y === b && T[t] === (k === LINK_AUTHORED ? "AUTHORED" : "PUBLISHED_IN"))).toBe(true);
+    }
+    expect(kinds).toEqual([3, 5, 4, 0]); // 3 AUTHORED, 5 PUBLISHED_IN, 4 strategies with a book; the inner style's edge is not drawn
+    expect(mapStats(ix, c)).toEqual({strategies: 4, variants: 5, books: 3, groups: 2, links: 12});
+    // per-node index: each link is listed under both of its ends
+    for (let i = 0; i < c.vis.length; i++) for (let q = c.linkAt[i]; q < c.linkAt[i + 1]; q++) {
+      const l = c.linkIds[q]; expect([c.links[l * 2], c.links[l * 2 + 1]]).toContain(i);
+    }
+    const st = buildCosmos(ix, "style"), sk = [...st.linkKind];
+    expect(sk.filter(k => k === LINK_STYLE)).toHaveLength(1); // v1 → mean reversion, inside its own cluster
+    const l = sk.indexOf(LINK_STYLE);
+    expect(st.links[l * 2]).toBe(at("style:mean_reversion"));
+    expect(sk.filter(k => k === LINK_AUTHORED)).toHaveLength(3); // the gurus sit inside the ring by style
+    expect(sk.filter(k => k === LINK_PUBLISHED)).toHaveLength(5);
+  });
+  it("pointing at a node lights its own links; a hub lights its whole cluster", () => {
+    const c = buildCosmos(ix, "guru"), b2 = at("book:b2");
+    const L = linkLit(c, b2);
+    expect(L.nodes).toEqual(new Set([b2, at("guru:connors"), at("strategy:v2"), at("strategy:v3"), at("method:m2"), at("method:m3")]));
+    const H = linkLit(c, at("guru:connors"));
+    for (const i of [at("book:b1"), at("book:b2"), at("strategy:v1"), at("method:m1"), at("method:m3")]) expect(H.nodes.has(i)).toBe(true);
+    expect(H.nodes.has(at("book:b3"))).toBe(false);
+    expect(H.links).toHaveLength(2 + 4 + 3); // 2 AUTHORED + 4 PUBLISHED_IN + 3 strategy links of Connors' books
   });
   it("is deterministic", () => {
     expect([...buildCosmos(ix, "style").pos]).toEqual([...buildCosmos(ix, "style").pos]);
@@ -120,6 +168,26 @@ describe("cosmos motion, links and counts", () => {
     expect(e.from[at("book:b3") * 3 + 1]).toBe(HUB_Y);
     expect(e.delay[at("book:b1")]).toBeLessThan(e.delay[at("book:b3")]);
     expect(e.enter.every(v => v === 1)).toBe(true);
+  });
+  it("burst geometry: books near the hub, variants out toward the rim; ring points on the ring; relax separates circles", () => {
+    const d = dandelion([3, 0, 5], 100, 1);
+    expect(d.book).toHaveLength(3);
+    expect(d.leaf.map(l => l.length)).toEqual([3, 0, 5]);
+    for (const p of d.book) expect(Math.hypot(p[0], p[1] / BURST_FLAT, p[2])).toBeLessThanOrEqual(36 + 1e-9);
+    for (const l of d.leaf) for (const p of l) { const r = Math.hypot(p[0], p[1] / BURST_FLAT, p[2]); expect(r).toBeGreaterThanOrEqual(50 - 1e-9); expect(r).toBeLessThanOrEqual(100 + 1e-9); }
+    expect(Math.hypot(...dandelion([4], 50, 2).book[0])).toBe(0); // a lone book sits at the hub
+    for (let k = 0; k < 20; k++) expect(Math.hypot(...sphereDir(k, 20, 3))).toBeCloseTo(1, 9);
+    for (let k = 0; k < 50; k++) { const p = ringPoint(k, 50, 200, k); expect(Math.abs(Math.hypot(p[0], p[2]) - 200)).toBeLessThanOrEqual(7.01); }
+    const xz = [[0, 0], [5, 0], [0, 5], [300, 0]], r = [40, 30, 20, 10];
+    relax(xz, r, 50, 4);
+    for (let a = 0; a < 4; a++) {
+      expect(Math.hypot(xz[a][0], xz[a][1])).toBeGreaterThanOrEqual(50 + r[a] - 1e-6);
+      for (let b = a + 1; b < 4; b++) expect(Math.hypot(xz[a][0] - xz[b][0], xz[a][1] - xz[b][1])).toBeGreaterThanOrEqual(r[a] + r[b] + 4 - 1e-6);
+    }
+  });
+  it("clusters breathe gently, each in its own phase", () => {
+    for (let t = 0; t < 30; t += 0.7) for (let k = 0; k < 5; k++) { expect(breath(k, t)).toBeGreaterThanOrEqual(0.97); expect(breath(k, t)).toBeLessThanOrEqual(1.03); }
+    expect(breath(0, 1)).not.toBeCloseTo(breath(1, 1), 3);
   });
   it("older ?u= links map onto the grouping and the indicator layer", () => {
     const q = (s: string) => parseCosmos(new URLSearchParams(s));
