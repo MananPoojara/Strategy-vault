@@ -11,7 +11,7 @@ pub fn apply(out: &mut [Trade], p: &Params, schema: Option<Vec<ParamDef>>, map: 
             let slot = format!("{{{}}}", d.key);
             if new.contains(&slot) {
                 let v = p.get(d.key).copied().unwrap_or(d.def);
-                new = new.replace(&slot, &if v == 0.75 { "3/4".to_string() } else { v.to_string() });
+                new = new.replace(&slot, &if v == 0.75 && old.contains("3/4") { "3/4".to_string() } else { v.to_string() });
             }
         }
         if new.contains('{') { continue 'next; }

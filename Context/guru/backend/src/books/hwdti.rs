@@ -65,6 +65,12 @@ fn open(dir: f64, i: usize, px: f64) -> Trade {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("WMA20 crossed above SMA56", "WMA{fast} crossed above SMA{slow}"), ("WMA20 crossed below SMA56", "WMA{fast} crossed below SMA{slow}")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "hwdti_ma_sar" || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).max(1.) as usize;
     let (w, s) = (wma(&x.c, g("fast", 20.)), crate::connors::sma(&x.c, g("slow", 56.)));

@@ -239,6 +239,12 @@ fn year(d: &str) -> i64 { d[0..4].parse().unwrap_or(0) }
 fn month(d: &str) -> i64 { d[0..4].parse::<i64>().unwrap_or(0) * 12 + d[5..7].parse::<i64>().unwrap_or(0) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("5-month SMA crossed below 21-month SMA", "{fast}-month SMA crossed below {slow}-month SMA"), ("5-month SMA crossed above 21-month SMA", "{fast}-month SMA crossed above {slow}-month SMA")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let twin_nse = id.ends_with("_nse");
     let id = id.trim_end_matches("_nse");
