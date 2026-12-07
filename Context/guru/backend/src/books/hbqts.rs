@@ -450,6 +450,12 @@ fn daynumber(doi: &[bool], to: usize) -> Vec<Option<i64>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("20-day low breakout (close)", "{lo}-day low breakout (close)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("hbqts_") { return None; }
     let schema = params(id)?;
     // This separately reviewed close-entry rule retains a true terminal entry,
