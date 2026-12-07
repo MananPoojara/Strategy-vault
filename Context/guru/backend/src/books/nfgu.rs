@@ -224,7 +224,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let ready = [tb[i], inf[i], sfc[i], sfa[i], sa[i]].iter().all(|v| v.is_finite());
                 let real = tb[i] - inf[i];
                 let long = ready && c[i] > sa[i] && real < rr && sfc[i] > sfa[i];
-                let short = ready && c[i] < sa[i] && real >= rr && sfc[i] < sfa[i]; // the 2000 handout prints <=: the same 492 trades (r2_ref.py)
+                let short = ready && c[i] < sa[i] && real >= rr && sfc[i] < sfa[i]; // the 2000 handout prints <=: the same 487 trades (r2_ref2.py)
                 let cur = pos.map_or(0, |q| q.dir);
                 let mut v = vec![];
                 if long && cur != 1 { v.push(entry(1, Ty::Mkt, 0., "R-Squared long")); }
