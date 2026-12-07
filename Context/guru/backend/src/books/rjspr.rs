@@ -11,7 +11,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     };
     vec![
         d("rjspr_reloaded", "S&P Reloaded (initial move, pause, false resumption, reload, 2-bar entry)", "Rules to Reloaded · Exit rules · 2-bar setup",
-          NeedsData("intraday S&P 500 E-mini bars (the book's charts are intraday minute charts; the bar interval for the 14-bar %K is not stated) plus a defined session; no daily-bar equivalent"), &[
+          NeedsData("intraday S&P 500 E-mini bars plus a defined session; no daily-bar equivalent (re-check 3 Dec 2026: S&P 500 cash 1-minute bars are now held, but the bar interval for the 14-bar %K, the choice among the three protective-stop handlings (p.11), the congestion judgement and the volatility-tied 4.25-point minimum (p.15) are still open)"), &[
             "F|\"the market has to make a minimum 4.25 point move within a 45-minute time frame, from top to bottom\" (Rules to Reloaded #1, p.7)",
             "F|\"The rule for an initial retracement is defined by whether the 14-bar %K stochastic crosses the 50% level\" (#2, p.8)",
             "F|False resumption: 2-bar setup - after the minimum retracement, the first bar whose low is lower than the previous bar's; resumption when price breaks the high of the higher of the two bars (#3, p.8-9; 2-Bar Setup Rule p.13-14)",
