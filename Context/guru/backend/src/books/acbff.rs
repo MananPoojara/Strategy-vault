@@ -731,6 +731,12 @@ pub(crate) fn mega_minutes(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 // ---- end lane K38 block
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("no new high in 10 days", "no new high in {m} days"), ("no new low in 10 days", "no new low in {m} days")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("acbff_") { return None; }
     let defs = catalogue();
     let d = defs.iter().find(|d| d.id == id)?;

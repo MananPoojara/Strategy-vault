@@ -124,6 +124,12 @@ pub fn machine(x: &Ctx, from: usize, to: usize, sig: &[Option<i8>], flat: Option
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("back above 25 (after both <= 25)", "back above {lo} (after both <= {lo})"), ("back below 75 (after both >= 75)", "back below {hi} (after both >= {hi})")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.c.len();
     if n == 0 || from > to || to >= n { return Some(vec![]); }
