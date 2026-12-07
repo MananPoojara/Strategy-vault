@@ -125,6 +125,8 @@ pub fn machine(x: &Ctx, from: usize, to: usize, sig: &[Option<i8>], flat: Option
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("10-bar MA of highs", "{h}-bar MA of highs"), ("8-bar MA of lows", "{l}-bar MA of lows")]);
+    if let Some(k) = p.get("k").filter(|&&v| id == "jbcaf_mac_10h8l" && v != 2.0) { for t in &mut out { t.reason = t.reason.replace("two closes", &format!("{k} closes")); } }
     crate::books::relabel::apply(&mut out, p, params(id), &[("back above 25 (after both <= 25)", "back above {lo} (after both <= {lo})"), ("back below 75 (after both >= 75)", "back below {hi} (after both >= {hi})")]);
     Some(out)
 }
