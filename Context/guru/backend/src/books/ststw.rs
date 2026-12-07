@@ -274,9 +274,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let high = |i: usize| if hl { x.highest_high(i, n) } else { i + 1 >= n && c[i + 1 - n..=i].iter().all(|&v| c[i] >= v) };
             let low = |i: usize| if hl { x.lowest_low(i, n) } else { x.lowest_close(i, n) };
             match id {
-                "ststw_10d_high_buy" => close(1.0, &|i| high(i), &|i| below(c[i], ma[i]).then(|| "Close < 10-day SMA".into())),
-                "ststw_10d_high_short" => close(-1.0, &|i| high(i), &|i| below(c[i], ma[i]).then(|| "Close < 10-day SMA".into())),
-                _ => close(1.0, &|i| low(i), &|i| above(c[i], ma[i]).then(|| "Close > 10-day SMA".into())),
+                "ststw_10d_high_buy" => close(1.0, &|i| high(i), &|i| below(c[i], ma[i]).then(|| format!("Close < {}-day SMA", u("ma")))),
+                "ststw_10d_high_short" => close(-1.0, &|i| high(i), &|i| below(c[i], ma[i]).then(|| format!("Close < {}-day SMA", u("ma")))),
+                _ => close(1.0, &|i| low(i), &|i| above(c[i], ma[i]).then(|| format!("Close > {}-day SMA", u("ma")))),
             }
         }
         "ststw_overnight" => (from..to)
@@ -287,7 +287,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             .collect(),
         "ststw_rsi2_under5" => {
             let (ma, rs, xm, lo) = (x.sma_n(u("trend")), x.rsi_n(u("rsi_n").max(2)), x.sma_n(u("exit_ma")), g("entry"));
-            close(1.0, &|i| above(c[i], ma[i]) && rs[i] < lo, &|i| above(c[i], xm[i]).then(|| "Close > 5-day SMA".into()))
+            close(1.0, &|i| above(c[i], ma[i]) && rs[i] < lo, &|i| above(c[i], xm[i]).then(|| format!("Close > {}-day SMA", u("exit_ma"))))
         }
         "ststw_cum_rsi_35" | "ststw_cum_rsi_50" => {
             let (ma, rs, days, y, ex) = (x.sma_n(u("trend")), x.rsi_n(u("rsi_n").max(2)), u("days"), g("sum"), g("exit"));
@@ -298,7 +298,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ststw_double7" => {
             let (ma, n, xn) = (x.sma_n(u("trend")), u("n"), u("x"));
             close(1.0, &|i| above(c[i], ma[i]) && x.lowest_close(i, n),
-                  &|i| (i + 1 >= xn && c[i + 1 - xn..=i].iter().all(|&v| c[i] >= v)).then(|| "7-day closing high".into()))
+                  &|i| (i + 1 >= xn && c[i + 1 - xn..=i].iter().all(|&v| c[i] >= v)).then(|| format!("{xn}-day closing high")))
         }
         "ststw_vix_stretch" => {
             let (ma, st, days, ex, rmax) = (x.sma_n(u("trend")), x.vix.stretched(g("pct")), u("days"), g("exit"), g("rsi_max"));
@@ -313,7 +313,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "ststw_sp_short" => {
             let (ma, up, xm) = (x.sma_n(u("trend")), u("up"), x.sma_n(u("exit_ma")));
-            close(-1.0, &|i| below(c[i], ma[i]) && x.up_closes[i] >= up, &|i| below(c[i], xm[i]).then(|| "Close < 5-day SMA".into()))
+            close(-1.0, &|i| below(c[i], ma[i]) && x.up_closes[i] >= up, &|i| below(c[i], xm[i]).then(|| format!("Close < {}-day SMA", u("exit_ma"))))
         }
         _ => return None,
     })
