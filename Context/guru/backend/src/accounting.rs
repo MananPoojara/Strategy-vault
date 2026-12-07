@@ -58,7 +58,9 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
     let off=crate::futures::trade_offset(ctx,t);
     let o=|k:usize|ctx.o[k]+off; let h=|k:usize|ctx.h[k]+off; let l=|k:usize|ctx.l[k]+off; let c=|k:usize|ctx.c[k]+off;
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
-        let m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
+        let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
+        // Q561 (R4 #460): FUT1 ledger view: day k's raw futures minutes on the contract held at the trade's entry
+        if let Some(of)=ctx.extra.get(crate::fut1::VIEW_OFF) {let d=of[k]-of[e];for b in &mut m {b.o+=d;b.h+=d;b.l+=d;b.c+=d;}}
         let (lo,hi)=(l(k),h(k));let eps=1e-9*hi.abs();
         let keep:Vec<crate::intraday::Bar1>=m.iter().filter(|b|b.l>=lo-eps&&b.h<=hi+eps).cloned().collect();
         if (m.len()-keep.len())*10>m.len() {None} else {Some(keep)}
