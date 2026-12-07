@@ -408,12 +408,14 @@ pub fn raw_basis(x: &Ctx, trades: Vec<Trade>) -> Result<(Vec<Trade>, Vec<f64>), 
 /// them on the trade's prices (MAE/MFE path, entry-type checks). 0 elsewhere.
 pub fn trade_offset(x: &Ctx, t: &Trade) -> f64 {
     let e = t.legs[0].i;
+    // Q561 (R4 #460): a FUT1 ledger view carries back-adjusted futures bars; the contract held at entry = adjusted - the entry bar's offset
+    if let Some(o) = x.extra.get(crate::fut1::VIEW_OFF) { return o.get(e).map_or(0., |o| -o); }
     raw_close(x).and_then(|r| r.get(e)).map_or(0., |r| r - x.c[e])
 }
 /// The close series an equity curve marks shifted futures trades with (back-adjusted close + each trade's offset over its
 /// window), None on a non-futures context. Gross equity / gross statistics use it like normalized_run does.
 pub fn marks(x: &Ctx, trades: &[Trade]) -> Option<Vec<f64>> {
-    raw_close(x)?;
+    if !x.extra.contains_key(crate::fut1::VIEW_OFF) { raw_close(x)?; }
     let mut close = x.c.clone();
     for t in trades { let off = trade_offset(x, t); for k in t.legs[0].i..=t.exit_i.min(close.len() - 1) { close[k] = x.c[k] + off; } }
     Some(close)
