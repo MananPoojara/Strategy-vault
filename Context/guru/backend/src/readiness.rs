@@ -57,7 +57,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// today-vs-yesterday ratio, a level test, an N-day simple average that blanks for exactly N bars) with no cumulative or EMA state carried
 /// through the gap: a missing INTERIOR day blanks the signal for that look-back (NaN compares false, nothing is filled) so it must not
 /// move the start. Leading gaps still refuse and auto-start says so. Each id is read in its module (see authors/backlog-1118/Q9/FINAL.md).
-const GAP_FIXED_WINDOW:&[&str]=&["kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+/// Q572 (3 Dec 2026): nfgu_r2_metals tests DTB3 as a same-day level; a day without it makes no new signal (nfgu.rs keeps the stops).
+const GAP_FIXED_WINDOW:&[&str]=&["nfgu_r2_metals","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -205,7 +206,11 @@ mod gap_fixed_window_tests {
         let defs=crate::connors::catalogue();
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
-            let mut ctx=Ctx::new(&rows,&rows,&[]);
+            // Q572: nfgu_r2_metals is a silver-futures card (fixed US$ stops), refused on DJI before any series check
+            let silver:Vec<crate::Row>=rows.iter().map(|r|crate::Row {ticker:"Silver (Norgate &SI)".into(),..r.clone()}).collect();
+            let used=if *id=="nfgu_r2_metals" {&silver} else {&rows};
+            let mut ctx=Ctx::new(used,used,&[]);
+            if *id=="nfgu_r2_metals" {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
@@ -222,7 +227,8 @@ mod gap_fixed_window_tests {
             }
             if !required_series(def,&Params::new(),false).is_empty() {
                 assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 10 trading day")),"{id} trailing gap inside the window refuses");
-                assert!(check(&ctx,def,0,289,&Params::new()).is_none(),"{id} window ending at the last value runs");
+                // the franc (Data2) is not loaded in unit tests: that later refusal is the only one accepted
+                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|i.note.contains("as a second data series")),"{id} window ending at the last value runs");
             }
         }
     }

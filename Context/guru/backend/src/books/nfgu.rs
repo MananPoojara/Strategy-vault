@@ -220,10 +220,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sa = sma(c, u("sma"));
             let (trl, rr) = (crate::futures::usd_points(x, from, g("trl_usd"))?, g("rr"));
             sim(x, from, to, init, false, |i, pos, _| {
-                if ![tb[i], inf[i], sfc[i], sfa[i], sa[i]].iter().all(|v| v.is_finite()) { return vec![]; }
+                // Q572: a day without an input (a bond-market holiday has no DTB3) makes no new signal; the open position's trailing stop still rests
+                let ready = [tb[i], inf[i], sfc[i], sfa[i], sa[i]].iter().all(|v| v.is_finite());
                 let real = tb[i] - inf[i];
-                let long = c[i] > sa[i] && real < rr && sfc[i] > sfa[i];
-                let short = c[i] < sa[i] && real >= rr && sfc[i] < sfa[i]; // the 2000 handout prints <=: the same 492 trades (r2_ref.py)
+                let long = ready && c[i] > sa[i] && real < rr && sfc[i] > sfa[i];
+                let short = ready && c[i] < sa[i] && real >= rr && sfc[i] < sfa[i]; // the 2000 handout prints <=: the same 492 trades (r2_ref.py)
                 let cur = pos.map_or(0, |q| q.dir);
                 let mut v = vec![];
                 if long && cur != 1 { v.push(entry(1, Ty::Mkt, 0., "R-Squared long")); }
