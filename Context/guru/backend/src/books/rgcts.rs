@@ -538,7 +538,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(t) = cur.as_ref() {
                     let e = t.legs[0].i;
                     if s > e && s - e > hold {
-                        if let Some(px) = sell_fill(x, i, x.l[s] - m * atr3[s]) { close(cur.take().unwrap(), i, px, "BarsSinceEntry>4 stop", &mut out); }
+                        if let Some(px) = sell_fill(x, i, x.l[s] - m * atr3[s]) { close(cur.take().unwrap(), i, px, &format!("BarsSinceEntry>{hold} stop"), &mut out); }
                     }
                     continue;
                 }

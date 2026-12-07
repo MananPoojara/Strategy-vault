@@ -295,7 +295,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let k = u("n");
             let r = on_mask(&wk, c, |v| if g("wilder") >= 0.5 { rsi(v, k) } else { rsi_simple(v, k) });
             let lvl = vec![g("lvl"); n];
-            run_states(x, from, to, &st_cross(&r, &lvl), long_only, ["weekly RSI closed above 50", "weekly RSI closed below 50"])
+            run_states(x, from, to, &st_cross(&r, &lvl), long_only, [&format!("weekly RSI closed above {}", g("lvl")), &format!("weekly RSI closed below {}", g("lvl"))])
         }
         "mpmm_cm_wma69w" | "mpmm_cm_ema42w" | "mpmm_cm_sma45w" => {
             let k = u("n");
@@ -308,7 +308,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "mpmm_cm_15_36w" => {
             let (f, s) = (on_mask(&wk, c, |v| sma(v, u("fast"))), on_mask(&wk, c, |v| sma(v, u("slow"))));
-            run_states(x, from, to, &st_cross(&f, &s), long_only, ["15/36 ratio crossed above zero", "15/36 ratio crossed below zero"])
+            run_states(x, from, to, &st_cross(&f, &s), long_only, [&format!("{}/{} ratio crossed above zero", u("fast"), u("slow")), &format!("{}/{} ratio crossed below zero", u("fast"), u("slow"))])
         }
         "mpmm_dev26_40w" | "mpmm_dev26_40w_adv10" => {
             let adv = if id.ends_with("adv10") { g("adv").round().max(0.) as usize } else { 0 };
@@ -318,7 +318,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (0..v.len()).map(|i| a[i] / b[i]).collect()
             });
             let sig = on_mask(&wk, &osc, |v| sma(v, m));
-            run_states(x, from, to, &st_cross(&osc, &sig), long_only, ["oscillator crossed above its 10-week MA", "oscillator crossed below its 10-week MA"])
+            run_states(x, from, to, &st_cross(&osc, &sig), long_only, [&format!("oscillator crossed above its {m}-week MA"), &format!("oscillator crossed below its {m}-week MA")])
         }
         "mpmm_kst_lt" => {
             let me = period_ends(x, true);
@@ -346,7 +346,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (0..v.len()).map(|i| sum[i] - ma[i]).collect()
             });
             let zero = vec![0.; n];
-            run_states(x, from, to, &st_cross(&diff, &zero), long_only, ["Summation Index crossed above its 35-day MA", "Summation Index crossed below its 35-day MA"])
+            run_states(x, from, to, &st_cross(&diff, &zero), long_only, [&format!("Summation Index crossed above its {m}-day MA"), &format!("Summation Index crossed below its {m}-day MA")])
         }
         "mpmm_kst_wk" => {
             let (parts, sig): ([(usize, usize, f64); 4], usize) = match g("kst").round() as i64 {
@@ -397,7 +397,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 pk = kk;
             }
-            run_states(x, from, to, &st, false, ["39-week %K crossed above 50 with %K and close up", "39-week %K crossed below 50 with %K and close down"])
+            run_states(x, from, to, &st, false, [&format!("{k}-week %K crossed above {lvl} with %K and close up"), &format!("{k}-week %K crossed below {lvl} with %K and close down")])
         }
         _ => return None,
     })
