@@ -151,7 +151,7 @@ fn vol(x: &Ctx) -> Vec<f64> { x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).c
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
-    crate::books::relabel::apply(&mut out, p, params(id), &[("3.5% target", "{target}% target"), ("VIX closed below 20", "VIX closed below {sell}"), ("VIX closed above 30", "VIX closed above {buy}")]);
+    crate::books::relabel::apply(&mut out, p, params(id), &[("3.5% target", "{target}% target"), ("15% stop", "{stop}% stop"), ("VIX closed below 20", "VIX closed below {sell}"), ("VIX closed above 30", "VIX closed above {buy}")]);
     Some(out)
 }
 

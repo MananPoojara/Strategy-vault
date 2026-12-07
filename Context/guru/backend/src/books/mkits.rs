@@ -473,7 +473,7 @@ fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
-    crate::books::relabel::apply(&mut out, p, params(id), &[("CI fell 40 ", "CI fell {ci_rev} ")]);
+    crate::books::relabel::apply(&mut out, p, params(id), &[("CI fell 40 ", "CI fell {ci_rev} "), ("SAR(.04,.1)", "SAR({sar_step},{sar_max})")]);
     Some(out)
 }
 

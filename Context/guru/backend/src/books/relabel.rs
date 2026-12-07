@@ -11,7 +11,9 @@ pub fn apply(out: &mut [Trade], p: &Params, schema: Option<Vec<ParamDef>>, map: 
             let slot = format!("{{{}}}", d.key);
             if new.contains(&slot) {
                 let v = p.get(d.key).copied().unwrap_or(d.def);
-                new = new.replace(&slot, &if v == 0.75 && old.contains("3/4") { "3/4".to_string() } else { v.to_string() });
+                let s = v.to_string();
+                // as printed: "3/4", and ".04" without the leading zero inside "SAR(.04,.1)"
+                new = new.replace(&slot, &if v == 0.75 && old.contains("3/4") { "3/4".to_string() } else if old.contains("(.") && s.starts_with("0.") { s[1..].to_string() } else { s });
             }
         }
         if new.contains('{') { continue 'next; }
