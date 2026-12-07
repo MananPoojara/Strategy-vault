@@ -59,7 +59,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// move the start. Leading gaps still refuse and auto-start says so. Each id is read in its module (see authors/backlog-1118/Q9/FINAL.md).
 /// Q572 (3 Dec 2026): nfgu_r2_metals tests DTB3 as a same-day level; a day without it makes no new signal (nfgu.rs keeps the stops).
 /// Q571 (3 Dec 2026, R4 #415 applied): ftfed_small_large reads DTB3 only as the last published value within six bars of each month end (rotation.rs), so a bond-market holiday carries no information.
-const GAP_FIXED_WINDOW:&[&str]=&["nfgu_r2_metals","ftfed_small_large","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+/// Q575 (7 Dec 2026): mzwws_prime_rate and stad5_im2 compare each DPRIME print with the last one seen, so a bond-market holiday carries no information.
+const GAP_FIXED_WINDOW:&[&str]=&["nfgu_r2_metals","mzwws_prime_rate","stad5_im2","ftfed_small_large","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -207,10 +208,10 @@ mod gap_fixed_window_tests {
         let defs=crate::connors::catalogue();
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
-            // a rotation card is checked in its only published context, SPY; nfgu_r2_metals (Q572, fixed US$ stops) on silver futures with its unadjusted bars
-            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) {r.ticker="SPY".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} r}).collect();
+            // a rotation card is checked in its only published context, SPY; stad5_im2 / mzwws_prime_rate (Q575) and nfgu_r2_metals (Q572) on their own instruments, futures with unadjusted bars
+            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) {r.ticker="SPY".into();} if *id=="stad5_im2" {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="mzwws_prime_rate" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} r}).collect();
             let mut ctx=Ctx::new(&used,&used,&[]);
-            if *id=="nfgu_r2_metals" {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
+            if *id=="stad5_im2" || *id=="nfgu_r2_metals" {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
@@ -227,8 +228,8 @@ mod gap_fixed_window_tests {
             }
             if !required_series(def,&Params::new(),false).is_empty() {
                 assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 10 trading day")),"{id} trailing gap inside the window refuses");
-                // the franc (Data2) is not loaded in unit tests: that later refusal is the only one accepted
-                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|i.note.contains("as a second data series")),"{id} window ending at the last value runs");
+                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests
+                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(*id=="stad5_im2" && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
             }
         }
     }

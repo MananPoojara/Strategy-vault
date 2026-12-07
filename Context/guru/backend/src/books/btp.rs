@@ -178,6 +178,7 @@ struct Bst {
     entered: bool,           // a position was opened on this bar
     setup_bar: bool,         // ... by its order's setup bar
     armed: bool,             // the bar has passed the arming level of its setup-bar orders (8-Day condition 3)
+    entry_min: usize,        // daily-path days: the minute of a stop entry on this bar (0 = held or entered at the open)
 }
 
 fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Trade> {
@@ -266,6 +267,12 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         // R4 #351 (2): when that minute is the session's FIRST, the daily open stands in for the minute file's first open (they differ on some days)
         crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().find(|(_, b)| if long { b.h >= lv } else { b.l <= lv }))
             .map_or(lv, |(k, b)| { let op = if k == 0 { o[j] } else { b.o }; if long { op.max(lv) } else { op.min(lv) } })
+    };
+    // R4 #464 (Q586): the same rule for the protective stop on a daily-path day. The first minute from the entry minute `from_min` that reaches the stop decides: a LATER
+    // minute that opens beyond it fills at its open; the entry minute itself (order inside it unknown) and the session's first minute keep the level.
+    let exit_fill = |j: usize, lv: f64, long: bool, from_min: usize| -> f64 {
+        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().skip(from_min).find(|(_, b)| if long { b.l <= lv } else { b.h >= lv }))
+            .map_or(lv, |(k, b)| if k <= from_min { lv } else if long { b.o.min(lv) } else { b.o.max(lv) })
     };
     let bar_old = |j: usize, st: &mut Bst| {
         if let Some(mut p) = st.pos.take() {
@@ -412,11 +419,17 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 let px = g.fill(lv);
                 match k {
                     // V10: a stop entry on a DAILY-bar path segment (the equal-probe walk only: `daily_path`, never the minute walk, whose segments already carry the minutes) fills as the daily rule does (R4 #349 (1): the first minute that reaches the level, at its open when it opens beyond it); minute-gap segments already carry that open
-                    0 => { let o0 = od.unwrap(); let fill = if g.gap || !daily_path.get() { px } else { stop_fill(j, lv, o0.dir > 0.0) }; enter(st, &o0, j, fill) }
+                    0 => {
+                        let o0 = od.unwrap();
+                        let fill = if g.gap || !daily_path.get() { px } else { stop_fill(j, lv, o0.dir > 0.0) };
+                        enter(st, &o0, j, fill);
+                        if !g.gap && daily_path.get() { st.entry_min = crate::intraday_w2b::day(x, j).and_then(|m| m.iter().position(|b| if o0.dir > 0.0 { b.h >= lv } else { b.l <= lv })).unwrap_or(0); }
+                    }
                     4 => { let p = st.pos.as_mut().unwrap(); if let Some((_, why)) = half_level(p) { p.half = Some((j, px)); p.why_half = why; } }
                     _ => {
                         let p = st.pos.take().unwrap();
                         let why = if k == 2 { "stop".to_string() } else { format!("{:.0}% profit target", ex.target_pct.unwrap_or(0.0) * 100.0) };
+                        let px = if k == 2 && !g.gap && daily_path.get() { exit_fill(j, lv, p.dir > 0.0, st.entry_min) } else { px };
                         done(p, j, j, px, why, &mut st.today, false);
                         st.done_bar = true;
                     }
