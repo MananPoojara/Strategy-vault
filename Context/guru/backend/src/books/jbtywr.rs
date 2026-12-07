@@ -75,7 +75,7 @@ pub fn outside_day(x: &Ctx, from: usize, to: usize, exit_day: usize, stop: f64) 
     for i in from.max(2)..=to {
         if let Some(t) = cur.as_ref() {
             if i >= t.legs[0].i + hold {
-                out.push(finish(cur.take().unwrap(), i, x.c[i], i, "Day-60 close"));
+                out.push(finish(cur.take().unwrap(), i, x.c[i], i, &format!("Day-{} close", exit_day.max(4))));
             } else if x.c[i] < t.legs[0].px * (1.0 - stop) {
                 out.push(finish(cur.take().unwrap(), i, x.c[i], i, "Closing stop"));
             }
@@ -117,6 +117,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = outside_day(&x, 0, r.len() - 1, 60, 0.06);
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (2, 59));
+        assert_eq!(t[0].reason, "Day-60 close");
+        assert_eq!(outside_day(&x, 0, r.len() - 1, 20, 0.06)[0].reason, "Day-20 close"); // the label follows the chosen day
         r[10].close = 11.7; // below 12.5 x 0.94 = 11.75
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(outside_day(&x, 0, r.len() - 1, 60, 0.06)[0].exit_i, 10);

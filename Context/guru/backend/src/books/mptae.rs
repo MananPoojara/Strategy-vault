@@ -138,7 +138,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "mptae_russell" => {
             let (f, s) = (on_ends(&wk, c, |v| sma(v, u("fast"))), on_ends(&wk, c, |v| sma(v, u("slow"))));
-            states(x, from, to, &(0..n).map(|i| sign(f[i], s[i])).collect::<Vec<_>>(), long_only, ["13-week average crossed above the 50-week", "13-week average crossed below the 50-week"])
+            states(x, from, to, &(0..n).map(|i| sign(f[i], s[i])).collect::<Vec<_>>(), long_only, [&format!("{}-week average crossed above the {}-week", u("fast"), u("slow")), &format!("{}-week average crossed below the {}-week", u("fast"), u("slow"))])
         }
         "mptae_1030w" => {
             let (f, s) = (on_ends(&wk, c, |v| sma(v, u("fast"))), on_ends(&wk, c, |v| sma(v, u("slow"))));
@@ -150,7 +150,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if f[i] > s[i] && f[i] > f[j] && s[i] > s[j] { st[i] = Some(1) } else if f[i] < s[i] && s[i] < s[j] { st[i] = Some(-1) }
                 }
             }
-            states(x, from, to, &st, long_only, ["both averages rising, 10-week above", "10-week below a declining 30-week"])
+            states(x, from, to, &st, long_only, [&format!("both averages rising, {}-week above", u("fast")), &format!("{}-week below a declining {}-week", u("fast"), u("slow"))])
         }
         "mptae_tw9m" => {
             let (mn, rn) = (u("ma"), u("roc"));
@@ -158,7 +158,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let r = on_ends(&mo, c, |v| (0..v.len()).map(|i| if i >= rn { v[i] / v[i - rn] } else { f64::NAN }).collect());
             let rm = on_ends(&mo, &r, |v| sma(v, mn));
             let st: Vec<Option<i8>> = (0..n).map(|i| match (sign(c[i], m[i]), sign(r[i], rm[i])) { (Some(a), Some(b)) if a == b => Some(a), _ => None }).collect();
-            states(x, from, to, &st, long_only, ["price and ROC above their 9-month averages", "price and ROC below their 9-month averages"])
+            states(x, from, to, &st, long_only, [&format!("price and ROC above their {mn}-month averages"), &format!("price and ROC below their {mn}-month averages")])
         }
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
         _ => return None,
