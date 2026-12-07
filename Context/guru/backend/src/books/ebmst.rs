@@ -14,7 +14,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings] EMA alpha = 2/(n+1), started at the first close the vault holds (full history warms it; the book does not give a start value). Cross above = today's 3-EMA above the 6-EMA after yesterday's at or below it (below: the mirror). The 6-versus-18 test is read on the cross day. The book gives no order type: signals are taken at the close and filled at the next day's open (fill 1 = the signal close). A cross down exits a long and, when the 6-EMA is below the 18-EMA, opens the short at the same price (and the mirror). A signal on the last bar is not filled; a position still open on the last bar is marked at its close. No stop or target: the tutorials' breakeven management is not in this e-book.";
 
-const TUT_NOTE: &str = "[Declared readings] EMA alpha = 2/(n+1) from the first close held. Bounce = a bar of the counter-trend (from the 3 crossing under the 6 up to the bar before the trigger) whose low reaches the 18 EMA; one or two such bars. The stop entry is good for the next day only [book silent] and fills at the worse of the open and the stop price. Targets are measured from the fill. On the entry day only the protective stop is tested; on later days the stop is tested before a target. A swing low is a bar with a lower low than both neighbours, acted on at the close of the first later day whose high exceeds the highest high from entry to that bar. [Adaptation] The weekly Dow filter is read on the market benchmark (SPX for US, NIFTY 50 for India), last completed week. [Not coded] IBD relative-strength 99 stock screen (ranking data not held), trailing under bars that break horizontal levels (levels not defined), chart-pattern setups, and the optional alternative exits. UNVERIFIED: the tutorials print chart examples, no trade list.";
+const TUT_NOTE: &str = "[Declared readings] EMA alpha = 2/(n+1) from the first close held. Bounce = a bar of the counter-trend (from the 3 crossing under the 6 up to the bar before the trigger) whose low reaches the 18 EMA; one or two such bars, consecutive (one bounce). The stop entry is good for the next day only [book silent] and fills at the worse of the open and the stop price. Targets are measured from the fill. On the entry day only the protective stop is tested; on later days the stop is tested before a target. A swing low is a bar with a lower low than both neighbours, acted on at the close of the first later day whose high exceeds the highest high from entry up to the bar before it. [Adaptation] The weekly Dow filter is read on the market benchmark (SPX for US, NIFTY 50 for India), as the weekly chart stands at the signal close (forming week included). [Not coded] IBD relative-strength 99 stock screen (ranking data not held), trailing under bars that break horizontal levels (levels not defined), chart-pattern setups, and the optional alternative exits. UNVERIFIED: the tutorials print chart examples, no trade list.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "ebmst_ema_3_6_18", name: "3-6-18 EMA continuation: 3 crosses the 6 on the side of the 18, exit on the cross back", group: "Burke stock trends",
@@ -51,7 +51,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("fill", "Fill: 0 = next day's open, 1 = signal close [book silent]", 0., 0., 1., 1.)]),
         "ebmst_tut_continuation" => Some(vec![p("side", "Sides: 0 = long and short (book), 1 = long only, 2 = short only", 0., 0., 2., 1.),
             p("market", "Weekly market filter: 1 = on (book), 0 = off", 1., 0., 1., 1.),
-            p("bounce", "Most bars touching the 18 EMA in the counter-trend (book 2)", 2., 1., 10., 1.),
+            p("bounce", "Most consecutive bars in the one bounce on the 18 EMA (book 2)", 2., 1., 10., 1.),
             p("t1", "First target in maximum-risk units, sells 1/3 (book 1)", 1., 0.5, 5., 0.5),
             p("t2", "Final target in maximum-risk units (book 3)", 3., 1., 10., 0.5),
             p("trail", "Swing-low trailing stop: 1 = on (book), 0 = off", 1., 0., 1., 1.)]),
@@ -102,21 +102,24 @@ fn week(d: &str) -> i64 {
     (365 * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + dd - 719469 + 3).div_euclid(7)
 }
 
-/// Per bar: sign of (3 EMA - 6 EMA) of the benchmark's weekly closes up to the last completed week (0 = none yet).
+/// Per bar: sign of (3 EMA - 6 EMA) on the benchmark's weekly chart as it stands at that day's close: completed weeks
+/// plus the forming week at its latest close (0 = no completed week yet).
 fn weekly_market(x: &Ctx) -> Vec<f64> {
-    let (mut closes, mut cur, mut last, mut state) = (Vec::<f64>::new(), None::<i64>, f64::NAN, 0.);
+    let (mut closes, mut cur, mut last) = (Vec::<f64>::new(), None::<i64>, f64::NAN);
     x.r.iter().enumerate().map(|(i, r)| {
         let w = week(&r.date);
         if cur.is_some_and(|c| c != w) && last.is_finite() {
             closes.push(last);
             last = f64::NAN;
-            let (a, b) = (ema(&closes, 3), ema(&closes, 6));
-            let d = a[a.len() - 1] - b[b.len() - 1];
-            state = if d > 0. { 1. } else if d < 0. { -1. } else { 0. };
         }
         cur = Some(w);
         if x.bench_c[i].is_finite() { last = x.bench_c[i]; }
-        state
+        if closes.is_empty() { return 0.; }
+        if last.is_finite() { closes.push(last); }
+        let (a, b) = (ema(&closes, 3), ema(&closes, 6));
+        let d = a[a.len() - 1] - b[b.len() - 1];
+        if last.is_finite() { closes.pop(); }
+        if d > 0. { 1. } else if d < 0. { -1. } else { 0. }
     }).collect()
 }
 
@@ -134,10 +137,15 @@ fn tutorial(x: &Ctx, from: usize, to: usize, p: &Params, schema: &[ParamDef]) ->
         if !(d * (f[t] - m[t]) > 0. && d * (f[t - 1] - m[t - 1]) <= 0. && d * (f[t] - s[t]) > 0. && d * (m[t] - s[t]) > 0.) { return false; }
         if use_mkt && mkt[t] != d { return false; }
         let mut k = t - 1;
-        let mut touches = 0;
+        // the touching bars are one consecutive bounce: count, and first/last touching index
+        let (mut touches, mut first, mut end) = (0, 0, 0);
         while k > 0 && d * (f[k] - m[k]) <= 0. {
-            if lo(d, k) <= d * s[k] { touches += 1; }
-            if d * (f[k - 1] - m[k - 1]) > 0. { return touches >= 1 && touches <= most; }
+            if lo(d, k) <= d * s[k] {
+                if touches == 0 { end = k; }
+                first = k;
+                touches += 1;
+            }
+            if d * (f[k - 1] - m[k - 1]) > 0. { return touches >= 1 && touches <= most && end - first + 1 == touches; }
             k -= 1;
         }
         false
