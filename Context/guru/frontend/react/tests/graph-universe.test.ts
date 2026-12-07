@@ -2,9 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FILTERS, findPath, indexGraph, matchMask, type MarketRollup, type UiGraph, type UiNode } from "../src/services/graph/model";
 import {
-  aggregateLinks, arc, CORE_SCALE, displayPositions, frameNodes, glowSize, highlightAlpha, importance, importances, keyLine, keyNumbers,
-  litAlpha, modeCamera, modeCounts, modeLayout, modeStyles, modeTopLabels, modeVis, morphFrame, MORPH_STAGGER, neighbourhood, parseMode,
-  searchNodes, shellPoint, spaceColors, spiralPack, startMorph, topLabels, trailPoints, universeStyles, VIS_HIDDEN, VIS_SATELLITE, VIS_STAR,
+  bridge, cullLabels, fitDistance, fitView, frameNodes, glowSize, highlightAlpha, importance, importances, keyLine, keyNumbers, labelWidth, morphFrame, MORPH_STAGGER,
+  contrast, galaxyPalette, neighbourhood, searchNodes, spaceColors, spiralPack, stageMode, trailPoints, universeStyles, type LabelCand,
 } from "../src/services/graph/universe";
 import type { Tokens } from "../src/services/graph/visual";
 
@@ -45,6 +44,7 @@ const imp = importances(ix);
 const light: Tokens = {bg: [242, 249, 250], panel: [255, 255, 255], ink: [11, 42, 51], ink2: [52, 82, 92], ink3: [107, 138, 147], steel: [203, 226, 231], rule: [225, 239, 242],
   blue: [6, 122, 135], chart: [10, 163, 180], green: [10, 154, 82], red: [224, 45, 60], bh: [143, 169, 179], dark: false};
 const dark: Tokens = {...light, bg: [13, 23, 39], panel: [19, 33, 53], ink: [237, 245, 253], blue: [101, 188, 233], dark: true};
+const packPositions = () => { const p = new Float32Array(ix.g.nodes.length * 3); ix.g.nodes.forEach((x, i) => p.set(x.p3, i * 3)); return p; };
 const lum = (c: number[]) => (c[0] * 299 + c[1] * 587 + c[2] * 114) / 1000;
 
 describe("universe sizes and layout", () => {
@@ -59,14 +59,6 @@ describe("universe sizes and layout", () => {
     expect(glowSize("guru", 400)).toBeGreaterThan(glowSize("guru", 10));
     expect(glowSize("guru", 10)).toBeGreaterThan(glowSize("book", 10));
     expect(glowSize("strategy", 100) - glowSize("strategy", 10)).toBeCloseTo(glowSize("strategy", 10) - glowSize("strategy", 0.1), 0);
-  });
-  it("spreads only the hub core; galaxies keep the pack's positions", () => {
-    const p = displayPositions(ix);
-    expect(p[at("guru:g1") * 3]).toBe(600);
-    expect(p[at("primitive:rsi") * 3]).toBeCloseTo(10 * CORE_SCALE);
-  });
-  it("labels the biggest galaxies and hubs only", () => {
-    expect(topLabels(ix, imp, 1, 1)).toEqual([at("guru:g1"), at("primitive:rsi")]);
   });
 });
 
@@ -122,10 +114,13 @@ describe("universe lenses", () => {
     expect(lens.alpha[at("strategy:s2")]).toBeLessThan(kind.alpha[at("strategy:s2")]);
     expect(lens.alpha[at("primitive:rsi")]).toBeLessThan(kind.alpha[at("primitive:rsi")]);
   });
-  it("galaxy lens: a galaxy's books and strategies share its hue; filtered-out nodes dim in place", () => {
-    const st = universeStyles(ix, "kind", "all", mask, light, imp);
+  it("cluster lens: nodes of one cluster share its hue; filtered-out nodes dim in place", () => {
+    const cl = new Int32Array(ix.g.nodes.length).fill(-1);
+    cl[at("book:b1")] = cl[at("book:b2")] = 0; cl[at("guru:g1")] = 1;
+    const st = universeStyles(ix, "kind", "all", mask, light, imp, cl);
     const c = (id: string) => [...st.color.slice(at(id) * 3, at(id) * 3 + 3)];
-    expect(c("book:b1")).toEqual(c("strategy:s1"));
+    expect(c("book:b1")).toEqual(c("book:b2"));
+    expect(c("book:b1")).not.toEqual(c("guru:g1"));
     const dimmed = universeStyles(ix, "kind", "all", mask.map((m, i) => i !== at("strategy:s1") && m), light, imp);
     expect(dimmed.alpha[at("strategy:s1")]).toBeLessThan(0.2);
   });
@@ -136,29 +131,61 @@ describe("universe path and canvas", () => {
     const p = findPath(ix, at("guru:g1"), at("collection:g2"))!;
     expect(p.nodes.map(i => ix.g.nodes[i].kind)).not.toContain("market");
     expect(p.nodes).toContain(at("primitive:trix")); // the rare hub, not the busy RSI
-    const pos = displayPositions(ix), tr = trailPoints(pos, p.nodes, 20);
+    const pos = packPositions(), tr = trailPoints(pos, p.nodes, 20);
     expect(tr.t[0]).toBe(0);
     expect(tr.t[tr.t.length - 1]).toBeCloseTo(1);
     expect([...tr.xyz.slice(0, 3)]).toEqual([...pos.slice(at("guru:g1") * 3, at("guru:g1") * 3 + 3)]);
     expect(trailPoints(pos, [at("guru:g1")]).t.length).toBe(0);
   });
   it("frames a path so all of it is in view", () => {
-    const pos = displayPositions(ix), f = frameNodes(pos, [at("guru:g1"), at("collection:g2")]);
+    const pos = packPositions(), f = frameNodes(pos, [at("guru:g1"), at("collection:g2")]);
     expect(f.c[0]).toBeCloseTo(0);
     expect(f.r).toBeGreaterThan(600);
   });
-  it("galaxy threads go to each galaxy's most-used core hubs only", () => {
-    const links = aggregateLinks(ix, 3, 1);
-    expect(links.every(l => ["primitive", "concept", "style"].includes(ix.g.nodes[l.hub].kind))).toBe(true);
-    expect(links.filter(l => l.galaxy === at("guru:g1")).map(l => ix.g.nodes[l.hub].id)).toEqual(["primitive:rsi", "primitive:trix"]);
-    expect(arc([0, 0, 0], [10, 0, 0], 4)).toHaveLength(15);
+  it("a bridge is a curve that starts and ends on its nodes and rises above them", () => {
+    const b = bridge([0, 0, 0], [100, 0, 0], 4, 0.3);
+    expect(b).toHaveLength(15);
+    expect(b.slice(0, 3)).toEqual([0, 0, 0]);
+    expect(b.slice(12)).toEqual([100, 0, 0]);
+    expect(b[7]).toBeGreaterThan(10); // the middle point is lifted
   });
-  it("the canvas has its own night in light and dark themes, with light text", () => {
-    for (const t of [light, dark]) {
-      const sc = spaceColors(t);
-      expect(lum(sc.deep)).toBeLessThan(40);
-      expect(lum(sc.text)).toBeGreaterThan(170);
-    }
+  it("the stage follows the theme: paper in a light theme, night in a dark one", () => {
+    expect(stageMode(light)).toBe("paper");
+    expect(stageMode(dark)).toBe("night");
+    const paper = spaceColors(light), night = spaceColors(dark);
+    expect(paper.mode).toBe("paper");
+    expect(night.mode).toBe("night");
+    // paper: an off-white canvas from the theme background and panel, ink labels at 7:1 or better, a faint grey grid
+    expect(lum(paper.deep)).toBeGreaterThan(220);
+    expect(lum(paper.mid)).toBeGreaterThanOrEqual(lum(paper.deep));
+    expect(contrast(paper.text, paper.deep)).toBeGreaterThanOrEqual(7);
+    expect(contrast(paper.text, paper.mid)).toBeGreaterThanOrEqual(7);
+    expect(lum(paper.grid)).toBeGreaterThan(lum(light.ink));
+    expect(lum(paper.grid)).toBeLessThan(lum(paper.deep));
+    expect(paper.accent).toEqual(light.blue);
+    // night: the deep canvas with light text, as before
+    expect(lum(night.deep)).toBeLessThan(40);
+    expect(lum(night.text)).toBeGreaterThan(170);
+    expect(contrast(night.text, night.deep)).toBeGreaterThanOrEqual(7);
+  });
+  it("a pale light theme still gets dark enough labels", () => {
+    const pale: Tokens = {...light, bg: [250, 250, 248], panel: [255, 255, 255], ink: [120, 120, 120]};
+    const sc = spaceColors(pale);
+    expect(contrast(sc.text, sc.deep)).toBeGreaterThanOrEqual(7);
+  });
+  it("the cluster palette: theme hues kept on paper (each dot 3:1 on the canvas), lifted toward white at night", () => {
+    const pp = galaxyPalette(light), np = galaxyPalette(dark), bg = spaceColors(light).deep;
+    expect(pp).toHaveLength(np.length);
+    for (const c of pp) expect(contrast(c, bg)).toBeGreaterThanOrEqual(3);
+    expect(pp[0]).toEqual(light.blue); // the accent already holds 3:1: unchanged
+    for (let k = 0; k < np.length; k++) expect(lum(np[k])).toBeGreaterThan(lum(pp[k]) - 1);
+  });
+  it("on paper a book keeps its cluster's theme colour; at night it is lifted toward white", () => {
+    const mask = ix.g.nodes.map(() => true), b = at("book:b1"), cl = new Int32Array(ix.g.nodes.length).fill(-1);
+    cl[b] = 0;
+    const p = universeStyles(ix, "kind", "all", mask, light, imp, cl), d = universeStyles(ix, "kind", "all", mask, dark, imp, cl);
+    expect([p.color[b * 3], p.color[b * 3 + 1], p.color[b * 3 + 2]].map(v => Math.round(v * 255))).toEqual(galaxyPalette(light)[0]);
+    expect(lum([d.color[b * 3], d.color[b * 3 + 1], d.color[b * 3 + 2]].map(v => v * 255))).toBeGreaterThan(lum(light.blue));
   });
 });
 
@@ -176,149 +203,46 @@ describe("graph lazy loading", () => {
   });
 });
 
-describe("universe modes: layout", () => {
-  const dist = (p: Float32Array, a: number, b: number) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]);
-  const norm = (p: Float32Array, a: number) => Math.hypot(p[a * 3], p[a * 3 + 2]); // distance from the axis of the disc
-  it("parses the mode from the URL and falls back to all", () => {
-    expect(parseMode("books")).toBe("books");
-    expect(parseMode("categories")).toBe("categories");
-    expect(parseMode("planets")).toBe("all");
-    expect(parseMode(null)).toBe("all");
+describe("labels, framing and transitions", () => {
+  const cand = (key: number, x: number, y: number, pri: number, strong = false, w = 60): LabelCand => ({key, x, y, w, h: 16, pri, strong});
+  it("label culling: higher priority wins an overlap, strong labels always stay, nothing overlaps, the cap holds", () => {
+    const out = cullLabels([cand(1, 100, 100, 5), cand(2, 110, 104, 9), cand(3, 400, 100, 1), cand(4, 300, 300, 0, true), cand(5, 302, 302, 99)], 10, 800, 600);
+    const keys = out.map(c => c.key);
+    expect(keys).toContain(4); expect(keys).toContain(2); expect(keys).toContain(3); expect(keys).not.toContain(1); expect(keys).not.toContain(5); // a strong label holds its place against any priority
+    const many = Array.from({length: 400}, (_, k) => cand(k, 40 + (k % 20) * 70, 30 + Math.floor(k / 20) * 30, k));
+    const shown = cullLabels(many, 150, 1440, 900);
+    expect(shown.length).toBeLessThanOrEqual(150);
+    for (let a = 0; a < shown.length; a++) for (let b = a + 1; b < shown.length; b++) {
+      const A = shown[a], B = shown[b];
+      expect(Math.abs(A.x - B.x) < (A.w + B.w) / 2 && Math.abs(A.y - B.y) < A.h).toBe(false);
+    }
+    expect(cullLabels([cand(1, -20, 100, 9)], 10, 800, 600)).toHaveLength(0); // off screen
+    expect(labelWidth("abcd", 10)).toBeGreaterThan(labelWidth("ab", 10));
   });
-  it("each mode shows one kind as stars; a book's author and strategies are satellites in Books", () => {
-    expect(modeVis("all", "method")).toBe(VIS_STAR);
-    expect(modeVis("books", "book")).toBe(VIS_STAR);
-    expect(modeVis("books", "guru")).toBe(VIS_SATELLITE);
-    expect(modeVis("books", "strategy")).toBe(VIS_SATELLITE);
-    expect(modeVis("books", "primitive")).toBe(VIS_HIDDEN);
-    expect(modeVis("authors", "collection")).toBe(VIS_STAR);
-    expect(modeVis("authors", "book")).toBe(VIS_SATELLITE);
-    expect(modeVis("categories", "style")).toBe(VIS_STAR);
-    expect(modeVis("categories", "concept")).toBe(VIS_STAR);
-    expect(modeVis("categories", "strategy")).toBe(VIS_HIDDEN);
-    expect(modeVis("categories", "market")).toBe(VIS_HIDDEN);
+  it("spiral packing keeps a reserved centre free and never overlaps equal discs", () => {
+    const r = Array.from({length: 120}, () => 10), {xz} = spiralPack(r, 2, 50);
+    for (let a = 0; a < r.length; a++) {
+      expect(Math.hypot(xz[a * 2], xz[a * 2 + 1])).toBeGreaterThanOrEqual(50);
+      for (let b = a + 1; b < r.length; b++) expect(Math.hypot(xz[a * 2] - xz[b * 2], xz[a * 2 + 1] - xz[b * 2 + 1])).toBeGreaterThanOrEqual(20);
+    }
   });
-  it("spiral packing puts the largest item in the centre and never overlaps equal discs", () => {
-    const r = Array.from({length: 120}, () => 10), {xz, outer} = spiralPack(r, 2);
-    expect(xz[0]).toBe(0); expect(xz[1]).toBe(0);
-    let min = Infinity;
-    for (let a = 0; a < r.length; a++) for (let b = a + 1; b < r.length; b++) min = Math.min(min, Math.hypot(xz[a * 2] - xz[b * 2], xz[a * 2 + 1] - xz[b * 2 + 1]));
-    expect(min).toBeGreaterThanOrEqual(20);
-    expect(outer).toBeLessThan(12 * Math.sqrt(120) * 1.6); // compact: about the area of the discs
-    const kept = spiralPack([5, 5], 0, 8);
-    expect(Math.hypot(kept.xz[0], kept.xz[1])).toBeGreaterThan(8); // a reserved centre stays free
+  it("fitting the camera puts every point on screen and centres them", () => {
+    const pts = [[-500, 0, -200], [500, 0, -200], [-300, 80, 300], [300, 80, 300]];
+    for (const aspect of [1.6, 0.5]) {
+      const v = fitView(pts, Math.PI / 2, 0.95, aspect);
+      expect(v.r).toBeGreaterThanOrEqual(fitDistance(pts, [v.tx, v.ty, v.tz], v.theta, v.phi, aspect, 55, 0.9) - 1e-6);
+      expect(v.r).toBeLessThan(5000);
+    }
+    expect(fitView(pts, Math.PI / 2, 0.95, 0.5).r).toBeGreaterThan(fitView(pts, Math.PI / 2, 0.95, 1.6).r); // a tall screen backs off
   });
-  it("satellite shells sit at the given radius", () => {
-    for (let j = 0; j < 7; j++) expect(Math.hypot(...shellPoint(j, 7, 12))).toBeCloseTo(12, 5);
-  });
-  it("all mode keeps the pack positions", () => {
-    const L = modeLayout(ix, "all");
-    expect([...L.pos]).toEqual([...displayPositions(ix)]);
-    expect(L.vis.every(v => v === VIS_STAR)).toBe(true);
-  });
-  it("books mode groups books into author galaxies with the author at the centre and strategies around their book", () => {
-    const L = modeLayout(ix, "books"), p = L.pos;
-    expect(L.vis[at("book:b1")]).toBe(VIS_STAR);
-    expect(L.vis[at("primitive:rsi")]).toBe(VIS_HIDDEN);
-    // the heavier galaxy (g1: 2 strategies) is packed in the middle
-    expect(norm(p, at("guru:g1"))).toBeLessThan(norm(p, at("collection:g2")));
-    expect(dist(p, at("book:b1"), at("guru:g1"))).toBeLessThan(dist(p, at("book:b1"), at("collection:g2")));
-    expect(dist(p, at("strategy:s1"), at("book:b1"))).toBeLessThan(25);
-    expect(dist(p, at("strategy:s1"), at("book:b1"))).toBeGreaterThan(1);
-    expect(dist(p, at("strategy:s1"), at("strategy:s2"))).toBeGreaterThan(1);
-    expect(L.radius).toBeGreaterThan(0);
-  });
-  it("authors mode packs the biggest author in the centre; books wait on a shell around their author", () => {
-    const L = modeLayout(ix, "authors"), p = L.pos;
-    expect(norm(p, at("guru:g1"))).toBeLessThan(norm(p, at("collection:g2")));
-    expect(L.vis[at("book:b2")]).toBe(VIS_SATELLITE);
-    expect(dist(p, at("book:b2"), at("collection:g2"))).toBeLessThan(dist(p, at("book:b2"), at("guru:g1")));
-  });
-  it("categories mode keeps only hubs, busiest first", () => {
-    const L = modeLayout(ix, "categories"), p = L.pos;
-    expect(L.vis[at("primitive:rsi")]).toBe(VIS_STAR);
-    expect(L.vis[at("strategy:s1")]).toBe(VIS_HIDDEN);
-    expect(norm(p, at("primitive:rsi"))).toBeLessThan(norm(p, at("primitive:trix")));
-  });
-  it("layouts are deterministic", () => {
-    expect([...modeLayout(ix, "books").pos]).toEqual([...modeLayout(ix, "books").pos]);
-  });
-  it("mode styles fade non-stars out and keep satellites ready; colours are untouched", () => {
-    const base = universeStyles(ix, "kind", "all", ix.g.nodes.map(() => true), light, imp);
-    const L = modeLayout(ix, "books"), st = modeStyles(base, L.vis, "books");
-    expect(st.color).toBe(base.color);
-    expect(st.alpha[at("book:b1")]).toBe(base.alpha[at("book:b1")]);
-    expect(st.size[at("book:b1")]).toBeGreaterThan(base.size[at("book:b1")]);
-    expect(st.alpha[at("guru:g1")]).toBe(0);
-    expect(st.size[at("guru:g1")]).toBe(base.size[at("guru:g1")]);
-    expect(st.alpha[at("primitive:rsi")]).toBe(0);
-    expect(st.size[at("primitive:rsi")]).toBeLessThan(base.size[at("primitive:rsi")]);
-    expect(modeStyles(base, modeLayout(ix, "all").vis, "all")).toBe(base);
-  });
-  it("lighting a book in Books shows its author and strategies, never hidden hubs", () => {
-    const L = modeLayout(ix, "books"), base = modeStyles(universeStyles(ix, "kind", "all", ix.g.nodes.map(() => true), light, imp), L.vis, "books");
-    const N = neighbourhood(ix, at("book:b1"), imp), a = litAlpha(base.alpha, L.vis, N.lit);
-    expect(a[at("guru:g1")]).toBeGreaterThanOrEqual(0.55);
-    expect(a[at("strategy:s1")]).toBeGreaterThanOrEqual(0.55);
-    expect(a[at("book:b2")]).toBeCloseTo(base.alpha[at("book:b2")] * 0.2);
-    const H = neighbourhood(ix, at("strategy:s1"), imp), b = litAlpha(base.alpha, L.vis, H.lit);
-    expect(b[at("primitive:rsi")]).toBe(0);
-    // with every node a star, mode lighting is plain highlighting
-    expect([...litAlpha(base.alpha, modeLayout(ix, "all").vis, N.lit)]).toEqual([...highlightAlpha(base.alpha, N.lit, 0.2)]);
-    expect(litAlpha(base.alpha, L.vis, null)).toBe(base.alpha);
-  });
-  it("names at rest follow the mode", () => {
-    expect(modeTopLabels(ix, "authors", imp)).toEqual([at("guru:g1"), at("collection:g2")]);
-    expect(modeTopLabels(ix, "categories", imp)).toEqual([at("primitive:rsi"), at("primitive:trix")]);
-    expect(modeTopLabels(ix, "books", imp)).toContain(at("book:b1"));
-  });
-  it("counts come from the pack", () => {
-    const c = modeCounts(ix);
-    expect(c.books).toBe(2); expect(c.authors).toBe(2); expect(c.categories).toBe(2); expect(c.galaxiesWithBooks).toBe(2);
-    expect(c.guru).toBe(1); expect(c.collection).toBe(1); expect(c.primitive).toBe(2);
-  });
-});
-
-describe("universe modes: transitions", () => {
-  const all = modeLayout(ix, "all"), books = modeLayout(ix, "books");
-  it("stars fly from where they are, new stars start in the centre, unseen nodes jump", () => {
-    const live = all.pos.slice(), m = startMorph(live, all.vis, books);
-    const b1 = at("book:b1"), g1 = at("guru:g1");
-    expect([...m.from.slice(b1 * 3, b1 * 3 + 3)]).toEqual([...live.slice(b1 * 3, b1 * 3 + 3)]);
-    expect(m.enter[b1]).toBe(0);
-    // books → authors: authors were satellites, so they bloom out of the centre
-    const m2 = startMorph(books.pos.slice(), books.vis, modeLayout(ix, "authors"));
-    expect(m2.enter[g1]).toBe(1);
-    expect([...m2.from.slice(g1 * 3, g1 * 3 + 3)]).toEqual([0, 0, 0]);
-    // the first frame of the page: everything blooms
-    const m3 = startMorph(new Float32Array(all.pos.length), null, all);
-    expect(m3.enter.every(e => e === 1)).toBe(true);
-    // a hub hidden in books and in authors never travels visibly
-    const m4 = startMorph(books.pos.slice(), books.vis, modeLayout(ix, "authors")), r = at("primitive:rsi");
-    expect([...m4.from.slice(r * 3, r * 3 + 3)]).toEqual([...m4.to.slice(r * 3, r * 3 + 3)]);
-  });
-  it("frames start at the old layout and land exactly on the new one", () => {
-    const m = startMorph(all.pos.slice(), all.vis, books), n = books.vis.length, out = new Float32Array(n * 3), grow = new Float32Array(n);
+  it("a transition starts where it is, lands exactly, and staggers entering nodes", () => {
+    const from = new Float32Array([0, 0, 0, 0, 0, 0]), to = new Float32Array([10, 0, 0, 0, 20, 0]);
+    const m = {from, to, delay: new Float32Array([0, MORPH_STAGGER]), enter: new Uint8Array([1, 1])}, out = new Float32Array(6), grow = new Float32Array(2);
     expect(morphFrame(m, 0, out, grow)).toBe(false);
-    expect([...out]).toEqual([...m.from]);
+    expect([...out]).toEqual([...from]);
+    morphFrame(m, 0.4, out, grow);
+    expect(grow[0]).toBeGreaterThan(grow[1]);
     expect(morphFrame(m, 1, out, grow)).toBe(true);
-    expect([...out]).toEqual([...books.pos]);
-    expect(grow.every(g => g === 1)).toBe(true);
-  });
-  it("blooms outward: inner stars are further along than outer ones mid-way, and grow with progress", () => {
-    const L = modeLayout(ix, "categories"), m = startMorph(new Float32Array(L.pos.length), null, L), n = L.vis.length;
-    const out = new Float32Array(n * 3), grow = new Float32Array(n), inner = at("primitive:rsi"), outer = at("primitive:trix");
-    expect(m.delay[inner]).toBeLessThan(m.delay[outer]);
-    expect(Math.max(...m.delay)).toBeLessThanOrEqual(MORPH_STAGGER + 1e-6);
-    morphFrame(m, 0.45, out, grow);
-    expect(grow[inner]).toBeGreaterThan(grow[outer]);
-    let last = -1;
-    for (const t of [0.1, 0.3, 0.5, 0.7, 0.9, 1]) { morphFrame(m, t, out, grow); expect(grow[outer]).toBeGreaterThanOrEqual(last); last = grow[outer]; }
-  });
-  it("the camera frames a mode from above and backs off on a tall phone screen", () => {
-    expect(modeCamera(all, 1.6)).toEqual({phi: 1.2, r: 1450});
-    const big = {...books, radius: 600}, wide = modeCamera(big, 1.6), tall = modeCamera(big, 0.46);
-    expect(wide.phi).toBeLessThan(1.2);
-    expect(tall.r).toBeGreaterThan(wide.r);
+    expect([...out]).toEqual([...to]);
   });
 });
