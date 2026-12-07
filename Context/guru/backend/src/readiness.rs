@@ -57,7 +57,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// today-vs-yesterday ratio, a level test, an N-day simple average that blanks for exactly N bars) with no cumulative or EMA state carried
 /// through the gap: a missing INTERIOR day blanks the signal for that look-back (NaN compares false, nothing is filled) so it must not
 /// move the start. Leading gaps still refuse and auto-start says so. Each id is read in its module (see authors/backlog-1118/Q9/FINAL.md).
-const GAP_FIXED_WINDOW:&[&str]=&["kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+/// Q571 (3 Dec 2026, R4 #415 applied): ftfed_small_large reads DTB3 only as the last published value within six bars of each month end (rotation.rs), so a bond-market holiday carries no information.
+const GAP_FIXED_WINDOW:&[&str]=&["ftfed_small_large","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -205,7 +206,9 @@ mod gap_fixed_window_tests {
         let defs=crate::connors::catalogue();
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
-            let mut ctx=Ctx::new(&rows,&rows,&[]);
+            // a rotation card is checked in its only published context, SPY (elsewhere it is refused before the series are read)
+            let spy:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) {r.ticker="SPY".into();} r}).collect();
+            let mut ctx=Ctx::new(&spy,&spy,&[]);
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
