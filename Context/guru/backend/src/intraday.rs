@@ -4,36 +4,63 @@
 //! `<dir>/<TICKER>.m1idx.csv` (Date,offset,bytes), built offline by library/intraday/m1_normalise.py. Padded, no-open
 //! (NULL) and stale-open minutes are already removed there, so no such minute can ever produce a fill. Days the builder
 //! excluded (outage, late start, >5% minutes dropped, ...) are absent: a rule needing that day's path makes no trade.
-//! Memory: the day index (about 6k lines per ticker), plus (PERF-1, 10 Dec 2026) the parsed bars of each day once read (`DayCache`).
+//! Memory: the day index (about 6k lines per ticker), plus (PERF-1, 10 Dec 2026) the parsed bars of each day once read (`MinuteCache`).
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar1 { pub m: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64 }
 
-pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<DayCache> } // cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
+pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<MinuteCache> } // cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
 
 /// PERF-1 (10 Dec 2026): the parsed text of each day block of one minute file, shared by every copy of the series (`cut_at`).
-/// Scheduling only: a summary read the same day blocks ~630k times (68% of a NIFTY 50 summary's CPU was this parse). The block
-/// at (offset, bytes) is a pure function of the file, which is read-only for the life of the process (its day index is read once
-/// at load, so the offsets already assume that). Only the parse is kept; the minute cut, the FUT1 shift (`fut1::minute_shift`,
-/// set per run) and the daily-range check still run on every call exactly as before, on an identical copy of the parsed bars.
-/// A failed read (I/O error) is not kept, so it is retried as before. VAULT_DAY_CACHE=0 turns the cache off.
+/// Scheduling only: a summary read the same day blocks ~630k times (68% of a NIFTY 50 summary's CPU was this parse). Only the
+/// parse is kept; the minute cut, the FUT1 shift (`fut1::minute_shift`, set per run) and the daily-range check still run on every
+/// call exactly as before, on an identical copy of the parsed bars. See `DayCache` for when a day is kept or refused.
 /// Memory: at most the parsed size of the days that were read (about 40 bytes per minute bar; ~75 MB for all of NIFTY 50).
-#[derive(Default)]
-pub struct DayCache { bars: std::sync::RwLock<std::collections::HashMap<String, Option<std::sync::Arc<[Bar1]>>>>, vols: std::sync::RwLock<std::collections::HashMap<String, Option<std::sync::Arc<[f64]>>>> }
+pub struct MinuteCache { bars: DayCache<[Bar1]>, vols: DayCache<[f64]> }
+impl MinuteCache {
+    fn new(path: &std::path::Path) -> MinuteCache { MinuteCache { bars: DayCache::new(path), vols: DayCache::new(path) } }
+}
 pub fn day_cache_on() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("VAULT_DAY_CACHE").map_or(true, |v| v != "0"))
 }
-/// The kept value of `key`, or `make()` (None = read failed: returned, not kept). Concurrent first readers may both parse; the
-/// first insert wins and both values are equal, because the parse is a pure function of the same bytes.
-/// Keyed by the date (the day index maps each date to exactly one block, and the parse checks the date).
-pub fn cached<T: ?Sized>(map: &std::sync::RwLock<std::collections::HashMap<String, Option<std::sync::Arc<T>>>>, date: &str, make: impl FnOnce() -> Option<Option<std::sync::Arc<T>>>) -> Option<Option<std::sync::Arc<T>>> {
-    if !day_cache_on() { return make(); }
-    if let Some(v) = map.read().unwrap_or_else(|e| e.into_inner()).get(date) { return Some(v.clone()); }
-    let v = make()?;
-    Some(map.write().unwrap_or_else(|e| e.into_inner()).entry(date.to_string()).or_insert(v).clone())
+/// Identity of a data file when it was loaded: (device, inode, length, mtime, ctime with nanoseconds).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct FileStamp(u64, u64, u64, i64, i64, i64, i64);
+impl FileStamp {
+    pub fn of(path: &std::path::Path) -> Option<FileStamp> {
+        use std::os::unix::fs::MetadataExt;
+        let m = std::fs::metadata(path).ok()?;
+        Some(FileStamp(m.dev(), m.ino(), m.len(), m.mtime(), m.mtime_nsec(), m.ctime(), m.ctime_nsec()))
+    }
+}
+/// PERF-1: the parsed value of each day block of one data file (minutes, minute volumes, option chains), keyed by date (the day
+/// index maps each date to exactly one block). The file's stamp is taken when the series is loaded, together with its day index:
+/// - every access first compares the file with that stamp; a changed (or vanished) file is REFUSED (the caller's existing "no data
+///   for this day" value), because its day index offsets are no longer valid either; nothing cached is served for it;
+/// - the stamp is compared again after a read, so a read torn by a concurrent rewrite is refused and never kept;
+/// - only a successful parse is kept: an I/O error (outer None) or a parse failure (Some(None)) is returned and recomputed next time.
+/// When the file did not exist at load (no stamp) nothing is kept or compared (the original read-every-time path).
+/// VAULT_DAY_CACHE=0 keeps nothing; the stamp checks still apply, so cache on and off return the same values.
+pub struct DayCache<T: ?Sized> { stamp: Option<FileStamp>, on: bool, map: std::sync::RwLock<std::collections::HashMap<String, std::sync::Arc<T>>> }
+impl<T: ?Sized> DayCache<T> {
+    pub fn new(path: &std::path::Path) -> DayCache<T> { DayCache { stamp: FileStamp::of(path), on: day_cache_on(), map: Default::default() } }
+    #[cfg(test)]
+    pub fn set_on(&mut self, on: bool) { self.on = on; }
+    fn unchanged(&self, path: &std::path::Path) -> bool { self.stamp.is_none() || FileStamp::of(path) == self.stamp }
+    /// None = refused (file changed since load or during the read) or the read failed; Some(None) = the block did not parse.
+    pub fn get(&self, path: &std::path::Path, date: &str, make: impl FnOnce() -> Option<Option<std::sync::Arc<T>>>) -> Option<Option<std::sync::Arc<T>>> {
+        if !self.unchanged(path) { return None; }
+        let keep = self.on && self.stamp.is_some();
+        if keep { if let Some(v) = self.map.read().unwrap_or_else(|e| e.into_inner()).get(date) { return Some(Some(v.clone())); } }
+        let v = make()?;
+        if !self.unchanged(path) { return None; }
+        // concurrent first readers may both parse; the first insert wins and both values are equal (same bytes, same stamp)
+        if keep { if let Some(a) = &v { self.map.write().unwrap_or_else(|e| e.into_inner()).entry(date.to_string()).or_insert_with(|| a.clone()); } }
+        Some(v)
+    }
 }
 fn read_block(path: &std::path::Path, off: u64, n: usize) -> Option<Vec<u8>> {
     let mut f = std::fs::File::open(path).ok()?;
@@ -54,7 +81,8 @@ impl Minutes {
             let mut f = l.split(',');
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
-        (!idx.is_empty()).then(|| Minutes { idx, path: format!("{dir}/{t}.m1.csv").into(), cut: 0, range: Default::default(), parsed: Default::default() })
+        let path: std::path::PathBuf = format!("{dir}/{t}.m1.csv").into();
+        (!idx.is_empty()).then(|| Minutes { parsed: std::sync::Arc::new(MinuteCache::new(&path)), idx, path, cut: 0, range: Default::default() })
     }
     /// Q18 (R4 #361 (2), 19 Nov 2026): read every day's minutes through the DAILY bar the engine trades on. A minute bar whose low/high lies outside the day's
     /// daily low..high is dropped (missing, never altered); a day with more than a tenth of its bars outside is rejected (None = no minutes for that day).
@@ -78,8 +106,8 @@ impl Minutes {
     }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> {
         let &(off, n) = self.idx.get(date)?;
-        // PERF-1: outer None = the block could not be read or is not UTF-8 (returned None before, as now); inner = the parse
-        let parsed = cached(&self.parsed.bars, date, || {
+        // PERF-1: outer None = refused (file changed) or the block could not be read (None before, as now); inner = the parse
+        let parsed = self.parsed.bars.get(&self.path, date, || {
             let buf = read_block(&self.path, off, n)?;
             let Ok(text) = std::str::from_utf8(&buf) else { return Some(None) };
             let all: Option<Vec<Bar1>> = text.lines().map(|l| {
@@ -109,6 +137,7 @@ impl Minutes {
 impl Minutes {
     pub fn scan_fut(path: &str) -> Option<Minutes> {
         use std::io::BufRead;
+        let parsed = std::sync::Arc::new(MinuteCache::new(std::path::Path::new(path))); // PERF-1: stamped before the day index is built
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
         let (mut line, mut pos) = (String::new(), 0u64);
@@ -129,14 +158,14 @@ impl Minutes {
             head = false;
             pos += n as u64;
         }
-        (!idx.is_empty()).then(|| Minutes { idx, path: path.into(), cut: 0, range: Default::default(), parsed: Default::default() })
+        (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default() })
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {
         let m = self.day(date)?;
         let &(off, n) = self.idx.get(date)?;
-        // PERF-1: the day's volume column, parsed once (same rules as `day`: a failed read is not kept)
-        let vols = cached(&self.parsed.vols, date, || {
+        // PERF-1: the day's volume column, parsed once (same rules as `day`)
+        let vols = self.parsed.vols.get(&self.path, date, || {
             let buf = read_block(&self.path, off, n)?;
             let Ok(text) = std::str::from_utf8(&buf) else { return Some(None) };
             Some(text.lines().map(|l| l.split(',').nth(6)?.parse::<f64>().ok()).collect::<Option<Vec<f64>>>().map(std::sync::Arc::from))
@@ -535,5 +564,125 @@ mod q18_daily_range_tests {
         assert!(m.day("2026-01-05").is_none()); // 2 of 12 outside: more than a tenth
         assert_eq!(m.day("2026-01-06").unwrap().len(), 10);
         assert!(m.day("2026-01-07").is_none());
+    }
+}
+
+#[cfg(test)]
+mod perf1_cache_tests {
+    //! PERF-1 (review): the parsed-day cache never changes a value: cache on = cache off, a failed read or parse is not kept, and a
+    //! data file rewritten after load is refused, never answered from the cache.
+    use super::*;
+    use std::sync::Arc;
+    fn dir(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("perf1_{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+    /// writes T.m1.csv + T.m1idx.csv; returns the minute file's path
+    fn write_m1(d: &std::path::Path, days: &[(&str, &[&str])]) -> std::path::PathBuf {
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        for (day, lines) in days {
+            let start = body.len();
+            for l in *lines { body.push_str(&format!("{day},{l}\n")); }
+            idx.push_str(&format!("{day},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(d.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(d.join("T.m1idx.csv"), &idx).unwrap();
+        d.join("T.m1.csv")
+    }
+    fn set_on(m: &mut Minutes, on: bool) {
+        let c = Arc::get_mut(&mut m.parsed).unwrap();
+        c.bars.set_on(on);
+        c.vols.set_on(on);
+    }
+    const DATES: [&str; 5] = ["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07", "2026-01-08"];
+    fn sample(d: &std::path::Path) -> std::path::PathBuf {
+        write_m1(d, &[
+            ("2026-01-02", &["09:15,100.25,101,99.5,100.5", "09:16,100.5,100.75,100,100.25"]),
+            ("2026-01-05", &["09:15,100,101,99,100", "09:16,x,101,99,100"]), // malformed minute: the day does not parse
+            ("2026-01-06", &["09:15,100,101,99,100", "15:31,100,150,99,100"]),
+            ("2026-01-07", &[]),
+        ])
+    }
+
+    #[test]
+    fn a_failed_read_or_parse_is_not_kept_and_a_parsed_day_is() {
+        let d = dir("keep");
+        let p = d.join("f.csv");
+        std::fs::write(&p, "x\n").unwrap();
+        let mut c: DayCache<[f64]> = DayCache::new(&p);
+        c.set_on(true);
+        assert!(c.get(&p, "d1", || None).is_none()); // I/O failure: returned, not kept
+        assert_eq!(c.get(&p, "d1", || Some(Some(Arc::from(vec![1.0])))).unwrap().as_deref(), Some(&[1.0][..]));
+        assert!(c.get(&p, "d2", || Some(None)).unwrap().is_none()); // parse failure: returned, not kept
+        assert_eq!(c.get(&p, "d2", || Some(Some(Arc::from(vec![2.0])))).unwrap().as_deref(), Some(&[2.0][..]));
+        // a parsed day is kept: the reader is not called again
+        assert_eq!(c.get(&p, "d1", || panic!("kept day re-read")).unwrap().as_deref(), Some(&[1.0][..]));
+        // a read torn by a rewrite (the file changes while the day is read) is refused and not kept
+        let q = d.join("g.csv");
+        std::fs::write(&q, "aaaa\n").unwrap();
+        let mut t: DayCache<[f64]> = DayCache::new(&q);
+        t.set_on(true);
+        let torn = t.get(&q, "d1", || { std::thread::sleep(std::time::Duration::from_millis(20)); std::fs::write(&q, "bbbb\n").unwrap(); Some(Some(Arc::from(vec![9.0]))) });
+        assert!(torn.is_none());
+        assert!(t.map.read().unwrap().is_empty());
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn cache_on_and_off_return_the_same_minutes() {
+        let d = dir("onoff");
+        sample(&d);
+        let rows: Vec<crate::Row> = DATES.iter().map(|day| crate::Row { ticker: "T".into(), date: day.to_string(), open: 99., high: 101., low: 99., close: 100., volume: None }).collect();
+        let mut on = Minutes::load(d.to_str().unwrap(), "T").unwrap().with_daily(&rows);
+        let mut off = Minutes::load(d.to_str().unwrap(), "T").unwrap().with_daily(&rows);
+        set_on(&mut on, true);
+        set_on(&mut off, false);
+        for _pass in 0..3 { // first pass fills the cache, later passes are hits
+            for day in DATES { assert_eq!(on.day(day), off.day(day), "{day}"); }
+        }
+        assert!(on.day("2026-01-02").is_some() && on.day("2026-01-05").is_none());
+        assert_eq!(on.parsed.bars.map.read().unwrap().len(), 3); // 01-02, 01-06 and the empty 01-07 parsed; the malformed 01-05 is not kept
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn cache_on_and_off_return_the_same_futures_minutes_and_volumes() {
+        let d = dir("fut");
+        let p = d.join("T.FUT1.m1.csv");
+        std::fs::write(&p, "Date,Time,Open,High,Low,Close,Volume,OI\n\
+            2026-01-02,09:15,100,101,99,100,10,5\n2026-01-02,15:29,100,101,99,100.5,7,5\n2026-01-02,15:30,100,101,99,100,3,5\n\
+            2026-01-05,09:15,200,201,199,200,0,5\n2026-01-05,09:16,200,202,199,201,4,5\n").unwrap();
+        let mut on = Minutes::scan_fut(p.to_str().unwrap()).unwrap();
+        let mut off = Minutes::scan_fut(p.to_str().unwrap()).unwrap();
+        set_on(&mut on, true);
+        set_on(&mut off, false);
+        for _pass in 0..3 { for day in ["2026-01-02", "2026-01-05", "2026-01-06"] { assert_eq!(on.fut_day(day), off.fut_day(day), "{day}"); assert_eq!(on.day(day), off.day(day)); } }
+        let (m, v) = on.fut_day("2026-01-02").unwrap();
+        assert_eq!((m.len(), v), (2, vec![10.0, 7.0])); // the 15:30 minute is outside, as before
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn a_minute_file_rewritten_after_load_is_refused_never_served_from_the_cache() {
+        for cache in [true, false] {
+            let d = dir(if cache { "stale_on" } else { "stale_off" });
+            let p = sample(&d);
+            let mut m = Minutes::load(d.to_str().unwrap(), "T").unwrap();
+            set_on(&mut m, cache);
+            let old = m.day("2026-01-02").unwrap();
+            assert_eq!(old[0].c, 100.5);
+            assert_eq!(m.fut_day("2026-01-02"), None); // not a futures file (no volume column): unchanged behaviour
+            std::thread::sleep(std::time::Duration::from_millis(30)); // past the file system's timestamp granularity
+            let text = std::fs::read_to_string(&p).unwrap();
+            let new = text.replacen("09:15,100.25,101,99.5,100.5", "09:15,100.25,101,99.5,100.7", 1);
+            assert_eq!((new.len(), new != text), (text.len(), true)); // same length, a different close, rewritten in place
+            std::fs::write(&p, new).unwrap();
+            let again = m.day("2026-01-02");
+            assert_ne!(again.as_ref(), Some(&old), "cache={cache}: the old value was served after the file changed");
+            assert!(again.is_none(), "cache={cache}: a changed file is refused (its day offsets are no longer trusted)");
+            assert!(m.day("2026-01-06").is_none()); // every day of the changed file, cached or not
+            std::fs::remove_dir_all(&d).ok();
+        }
     }
 }

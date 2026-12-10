@@ -55,9 +55,9 @@ impl Q {
     }
 }
 
-/// `parsed`: PERF-1 (10 Dec 2026) the sorted chain of each day already read (see intraday::DayCache: the file is read-only for
-/// the life of the process; only the parse is kept, a failed read is not; VAULT_DAY_CACHE=0 turns it off).
-pub struct Chain { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, us: bool, parsed: std::sync::RwLock<std::collections::HashMap<String, Option<std::sync::Arc<[Q]>>>> }
+/// `parsed`: PERF-1 (10 Dec 2026) the sorted chain of each day already read (intraday::DayCache: kept only while the file is
+/// unchanged since load; a changed file is refused; a failed read is not kept; VAULT_DAY_CACHE=0 keeps nothing).
+pub struct Chain { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, us: bool, parsed: crate::intraday::DayCache<[Q]> }
 
 impl Chain {
     /// None when the ticker has no option files (every option rule then reports a data gap).
@@ -72,15 +72,15 @@ impl Chain {
             let mut f = l.split(',');
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
-        (!idx.is_empty()).then_some(Chain { idx, path, us, parsed: Default::default() })
+        (!idx.is_empty()).then_some(Chain { parsed: crate::intraday::DayCache::new(&path), idx, path, us })
     }
     pub fn first(&self) -> &str { self.idx.keys().next().map_or("", |s| s.as_str()) }
     pub fn last(&self) -> &str { self.idx.keys().next_back().map_or("", |s| s.as_str()) }
     /// The day's chain sorted by (expiry, put/call, strike); empty when the day has no rows.
     pub fn day(&self, date: &str) -> Vec<Q> {
         let Some(&(off, n)) = self.idx.get(date) else { return vec![] };
-        // PERF-1: outer None = the read failed (empty chain, as before, and not kept); the inner value is always Some here
-        crate::intraday::cached(&self.parsed, date, || Some(Some(std::sync::Arc::from(self.read_day(date, off, n)?)))).flatten().map_or_else(Vec::new, |v| v.to_vec())
+        // PERF-1: None = refused (file changed since load) or the read failed: the empty chain, as for a failed read before
+        self.parsed.get(&self.path, date, || Some(Some(std::sync::Arc::from(self.read_day(date, off, n)?)))).flatten().map_or_else(Vec::new, |v| v.to_vec())
     }
     /// The parse of `day` (unchanged); None = the block could not be read.
     fn read_day(&self, date: &str, off: u64, n: usize) -> Option<Vec<Q>> {
@@ -389,5 +389,60 @@ mod tests {
         assert_eq!(nearest(&[95.0, 100.0, 105.0], 102.6), Some(105.0));
         assert_eq!(week_of(20240315), week_of(20240311)); // Fri and Mon of one week
         assert_ne!(week_of(20240317), week_of(20240318)); // Sun / Mon
+    }
+}
+
+#[cfg(test)]
+mod perf1_cache_tests {
+    //! PERF-1 (review): the parsed-chain cache never changes a value (cache on = off) and a chain file rewritten after load is refused.
+    use super::*;
+    fn write_chain(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let d = std::env::temp_dir().join(format!("perf1_chain_{name}_{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let days: [(&str, &[&str]); 3] = [
+            ("2026-01-02", &["20260129,P,100,1,2,0.5,1.5,1.4,10,5", "20260129,C,95,1,2,0.5,1.25,1.4,0,5", "20260129,C,90,3,4,2.5,3.5,3.4,2,5"]),
+            ("2026-01-05", &["20260129,C,90,3,4,2.5,3.5,3.4,2,5", "bad,row"]),
+            ("2026-01-06", &[]),
+        ];
+        let (mut body, mut idx) = (String::from("Date,Expiry,Type,Strike,Open,High,Low,Close,Settle,Contracts,OI\n"), String::from("Date,offset,bytes\n"));
+        for (day, lines) in days {
+            let start = body.len();
+            for l in lines { body.push_str(&format!("{day},{l}\n")); }
+            idx.push_str(&format!("{day},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(d.join("T.opt.csv"), &body).unwrap();
+        std::fs::write(d.join("T.optidx.csv"), &idx).unwrap();
+        (d.clone(), d.join("T.opt.csv"))
+    }
+    #[test]
+    fn cache_on_and_off_return_the_same_chains() {
+        let (d, _) = write_chain("onoff");
+        let mut on = Chain::load(d.to_str().unwrap(), "T").unwrap();
+        let mut off = Chain::load(d.to_str().unwrap(), "T").unwrap();
+        on.parsed.set_on(true);
+        off.parsed.set_on(false);
+        for _pass in 0..3 { for day in ["2026-01-02", "2026-01-05", "2026-01-06", "2026-01-07"] { assert_eq!(format!("{:?}", on.day(day)), format!("{:?}", off.day(day)), "{day}"); } } // Debug: NaN fields (bid/ask of an India row) compare equal, every f64 printed round-trip exact
+        let c = on.day("2026-01-02");
+        assert_eq!((c.len(), c[0].strike, c[0].put), (3, 90.0, false)); // sorted by (expiry, put/call, strike), as before
+        std::fs::remove_dir_all(&d).ok();
+    }
+    #[test]
+    fn a_chain_file_rewritten_after_load_is_refused_never_served_from_the_cache() {
+        for cache in [true, false] {
+            let (d, p) = write_chain(if cache { "stale_on" } else { "stale_off" });
+            let mut ch = Chain::load(d.to_str().unwrap(), "T").unwrap();
+            ch.parsed.set_on(cache);
+            let old = ch.day("2026-01-02");
+            assert_eq!(old.iter().find(|q| q.put).unwrap().close, 1.5);
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            let text = std::fs::read_to_string(&p).unwrap();
+            let new = text.replacen("20260129,P,100,1,2,0.5,1.5,", "20260129,P,100,1,2,0.5,1.7,", 1);
+            assert_eq!((new.len(), new != text), (text.len(), true));
+            std::fs::write(&p, new).unwrap();
+            let again = ch.day("2026-01-02");
+            assert_ne!(format!("{again:?}"), format!("{old:?}"), "cache={cache}: the old chain was served after the file changed");
+            assert!(again.is_empty(), "cache={cache}: a changed file is refused (the existing empty-chain / data-gap path)");
+            std::fs::remove_dir_all(&d).ok();
+        }
     }
 }

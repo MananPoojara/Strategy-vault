@@ -737,9 +737,9 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
     let cat=query_catalogue(q);
     if q.get("id").is_some_and(|id| !cat.iter().any(|d| d.id==id)) { return Err("unknown strategy".into()); }
     // PERF-1 (10 Dec 2026): each row is independent (read-only context, the same admission the summary workers run), so the rows are
-    // computed on summary_workers() scoped workers and kept in catalogue order: the body is byte-identical to the sequential map.
+    // computed on readiness_workers() scoped workers and kept in catalogue order: the body is byte-identical to the sequential map.
     let wanted:Vec<&connors::StrategyDef>=cat.iter().filter(|d| q.get("id").map_or(true,|id| d.id==id)).collect();
-    let rows:Vec<String>=ordered_parallel_map(wanted.len(),summary_workers(),|k| {
+    let rows:Vec<String>=ordered_parallel_map(wanted.len(),readiness_workers(),|k| {
         let d=wanted[k];
         let admitted=admit(ctx,d,from,to,&p,&selected,st,q);
         // Q32b (lane K4): readiness only (the run path is untouched): the structural check the run will make, over the window the run will use
@@ -1295,6 +1295,13 @@ fn summary_workers() -> usize {
     static FIXED: OnceLock<Option<usize>> = OnceLock::new();
     FIXED.get_or_init(|| std::env::var("VAULT_SUMMARY_WORKERS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=64).contains(n)))
         .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |v| v.get()).min(64))
+}
+/// PERF-1 (review): readiness runs on the LIGHT lane next to single /run backtests, so it takes about half the engine's cores
+/// (at least 1) and leaves the rest for them. VAULT_READINESS_WORKERS (1-64) overrides it.
+fn readiness_workers() -> usize {
+    static FIXED: OnceLock<Option<usize>> = OnceLock::new();
+    FIXED.get_or_init(|| std::env::var("VAULT_READINESS_WORKERS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=64).contains(n)))
+        .unwrap_or_else(|| (std::thread::available_parallelism().map_or(1, |v| v.get()).min(64) / 2).max(1))
 }
 /// PERF-1: `f(0..n)` on up to `workers` scoped threads (each takes the next index), results returned in index order.
 /// A panic in `f` is re-raised on the caller, as the sequential loop would.
@@ -3400,5 +3407,22 @@ mod connors_final_tests {
         let mut ctx2=Ctx::new(&r,&r,&[]);let mut t2=vec![1.0;r.len()];for g in (50..900).step_by(100){t2[g]=f64::NAN;}ctx2.extra.insert("TRIN".into(),t2);
         let refuse2=|f:usize,t:usize|readiness::check(&ctx2,&d,f,t,&p);
         assert!(longest_span(&ctx2,&d,0,899,&p,&r[0].date,&refuse2).is_none(),"99-day stretches are below the floor");
+    }
+}
+
+#[cfg(test)]
+mod perf1_parallel_tests {
+    use super::*;
+    #[test]
+    fn ordered_parallel_map_keeps_index_order_with_uneven_work() {
+        for workers in [1, 2, 3, 8, 64] {
+            let got = ordered_parallel_map(257, workers, |k| { std::thread::sleep(std::time::Duration::from_micros(((k * 7919) % 13) as u64 * 150)); (k, k * k) });
+            assert_eq!(got, (0..257).map(|k| (k, k * k)).collect::<Vec<_>>(), "workers={workers}");
+        }
+        // the first item is by far the slowest: every later index finishes first, the order is still the index order
+        let got = ordered_parallel_map(16, 4, |k| { if k == 0 { std::thread::sleep(std::time::Duration::from_millis(60)); } format!("row{k}") });
+        assert_eq!(got, (0..16).map(|k| format!("row{k}")).collect::<Vec<_>>());
+        assert!(ordered_parallel_map(0, 8, |k| k).is_empty());
+        assert_eq!(ordered_parallel_map(1, 8, |k| k + 1), vec![1]);
     }
 }
