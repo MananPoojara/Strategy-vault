@@ -74,7 +74,9 @@ services:
       VAULT_BASKET_DATA_DIR: /basket-data
       VAULT_CAPTURE_DIR: /captures/current  # PERF item 1 (1 Dec 2026): the 'current' symlink of the live precomputed-summary set (install-captures.sh / auto-baseline)
       # Q39 (W2, private India engine replay): RSS ratchets with every strategy run; glibc multi-arena fragmentation is part of it. One arena cut the growth of 1,200 repeated runs 55 -> 16 MB; see authors/lanes-1120/W2-Q39.md. Env only, no calculation touched.
-      MALLOC_ARENA_MAX: '1'
+      # PERF-1 (10 Dec 2026): with one arena every allocation of a summary's parallel workers queues on one lock (GLD summary: 2/4/8 workers
+      # 9.5/9.2/11.4 s at 1 arena, 6.7/4.1/2.1 s at 8). VAULT_MALLOC_ARENAS (runtime .env) = the engine's cores on the 8-core server; default 1 keeps Q39.
+      MALLOC_ARENA_MAX: '${VAULT_MALLOC_ARENAS:-1}'
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/market-data}:/basket-data:ro'
@@ -89,6 +91,7 @@ services:
     environment:
       VAULT_BASKET_DATA_DIR: /us-basket-data
       VAULT_CAPTURE_DIR: /captures/current  # PERF item 1: same set, the engine takes its own region's entries
+      MALLOC_ARENA_MAX: '${VAULT_MALLOC_ARENAS:-1}'  # PERF-1: as engine-in (the engine image already carries MALLOC_ARENA_MAX=1)
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_US_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/us-market-data}:/us-basket-data:ro'

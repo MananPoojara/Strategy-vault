@@ -55,7 +55,9 @@ impl Q {
     }
 }
 
-pub struct Chain { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, us: bool }
+/// `parsed`: PERF-1 (10 Dec 2026) the sorted chain of each day already read (see intraday::DayCache: the file is read-only for
+/// the life of the process; only the parse is kept, a failed read is not; VAULT_DAY_CACHE=0 turns it off).
+pub struct Chain { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, us: bool, parsed: std::sync::RwLock<std::collections::HashMap<String, Option<std::sync::Arc<[Q]>>>> }
 
 impl Chain {
     /// None when the ticker has no option files (every option rule then reports a data gap).
@@ -70,16 +72,21 @@ impl Chain {
             let mut f = l.split(',');
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
-        (!idx.is_empty()).then_some(Chain { idx, path, us })
+        (!idx.is_empty()).then_some(Chain { idx, path, us, parsed: Default::default() })
     }
     pub fn first(&self) -> &str { self.idx.keys().next().map_or("", |s| s.as_str()) }
     pub fn last(&self) -> &str { self.idx.keys().next_back().map_or("", |s| s.as_str()) }
     /// The day's chain sorted by (expiry, put/call, strike); empty when the day has no rows.
     pub fn day(&self, date: &str) -> Vec<Q> {
         let Some(&(off, n)) = self.idx.get(date) else { return vec![] };
+        // PERF-1: outer None = the read failed (empty chain, as before, and not kept); the inner value is always Some here
+        crate::intraday::cached(&self.parsed, date, || Some(Some(std::sync::Arc::from(self.read_day(date, off, n)?)))).flatten().map_or_else(Vec::new, |v| v.to_vec())
+    }
+    /// The parse of `day` (unchanged); None = the block could not be read.
+    fn read_day(&self, date: &str, off: u64, n: usize) -> Option<Vec<Q>> {
         let mut buf = vec![0u8; n];
         let ok = std::fs::File::open(&self.path).and_then(|mut f| { f.seek(SeekFrom::Start(off))?; f.read_exact(&mut buf) });
-        if ok.is_err() { return vec![]; }
+        if ok.is_err() { return None; }
         let us = self.us;
         let mut v: Vec<Q> = std::str::from_utf8(&buf).unwrap_or("").lines().filter_map(|l| {
             let f: Vec<&str> = l.split(',').collect();
@@ -93,7 +100,7 @@ impl Chain {
             })
         }).collect();
         v.sort_by(|a, b| (a.expiry, a.put).cmp(&(b.expiry, b.put)).then(a.strike.total_cmp(&b.strike)));
-        v
+        Some(v)
     }
 }
 

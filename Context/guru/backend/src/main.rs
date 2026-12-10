@@ -736,7 +736,11 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
     let p=checked_params_of(q)?;
     let cat=query_catalogue(q);
     if q.get("id").is_some_and(|id| !cat.iter().any(|d| d.id==id)) { return Err("unknown strategy".into()); }
-    let rows:Vec<String>=cat.iter().filter(|d| q.get("id").map_or(true,|id| d.id==id)).map(|d| {
+    // PERF-1 (10 Dec 2026): each row is independent (read-only context, the same admission the summary workers run), so the rows are
+    // computed on summary_workers() scoped workers and kept in catalogue order: the body is byte-identical to the sequential map.
+    let wanted:Vec<&connors::StrategyDef>=cat.iter().filter(|d| q.get("id").map_or(true,|id| d.id==id)).collect();
+    let rows:Vec<String>=ordered_parallel_map(wanted.len(),summary_workers(),|k| {
+        let d=wanted[k];
         let admitted=admit(ctx,d,from,to,&p,&selected,st,q);
         // Q32b (lane K4): readiness only (the run path is untouched): the structural check the run will make, over the window the run will use
         let admitted=admitted.and_then(|(s,e,a)|match window_start(ctx,d,s).filter(|&w|w<e).and_then(|w|readiness::structural_issue(ctx,d,w,e,&p)){Some(i)=>Err(i),None=>Ok((s,e,a))});
@@ -746,7 +750,7 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
         let (mut status,note)=issue.as_ref().map_or(("ready",ready.as_str()),|i| (i.status,i.note.as_str()));
         let note=if let Some(roll)=costs.rollover_issue(){if issue.is_none(){status="needs_data";}format!("{note} {roll}")}else{note.into()};
         format!("{{\"id\":\"{}\",\"status\":\"{}\",\"note\":\"{}\",\"from\":\"{}\",\"to\":\"{}\"{}}}",d.id,status,esc(&note),ctx.r[start].date,ctx.r[end].date,auto.json())
-    }).collect();
+    });
     Ok(format!("{{\"ticker\":\"{}\",\"from\":\"{}\",\"to\":\"{}\",\"strategies\":[{}],\"costs\":{},\"provenance\":{}}}",esc(&ctx.r[0].ticker),ctx.r[from].date,ctx.r[to].date,rows.join(","),if q.get("id").is_some_and(|id|books::hbqts::reviewed::is_dema_index(id)){unit_exposure_report::costs_json(costs)}else{costs.json()},source_provenance(st,q)))
 }
 
@@ -1284,6 +1288,32 @@ fn window_refusal(ctx: &Ctx, d: &connors::StrategyDef, from: usize, to: usize) -
     "Required volatility-index data does not cover this period".into()
 }
 
+/// PERF-1 (10 Dec 2026): workers of one whole-catalogue summary. Was capped at 4, so an engine given 8 cores ran a summary on 4
+/// (NIFTY 50 2010-2020: 4 workers each busy ~95 s). Now the cores this process may use: `available_parallelism` follows the
+/// container's cpuset and CPU quota. VAULT_SUMMARY_WORKERS (1-64) overrides it. Rows are still reassembled in catalogue order.
+fn summary_workers() -> usize {
+    static FIXED: OnceLock<Option<usize>> = OnceLock::new();
+    FIXED.get_or_init(|| std::env::var("VAULT_SUMMARY_WORKERS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=64).contains(n)))
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |v| v.get()).min(64))
+}
+/// PERF-1: `f(0..n)` on up to `workers` scoped threads (each takes the next index), results returned in index order.
+/// A panic in `f` is re-raised on the caller, as the sequential loop would.
+fn ordered_parallel_map<T: Send>(n: usize, workers: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let workers = workers.min(n).max(1);
+    if workers <= 1 { return (0..n).map(&f).collect(); }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let parts: Vec<Vec<(usize, T)>> = std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..workers).map(|_| sc.spawn(|| {
+            let mut got = Vec::new();
+            loop { let k = next.fetch_add(1, Ordering::Relaxed); if k >= n { break; } got.push((k, f(k))); }
+            got
+        })).collect();
+        hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+    });
+    let mut slots: Vec<Option<T>> = (0..n).map(|_| None).collect();
+    for part in parts { for (k, v) in part { slots[k] = Some(v); } }
+    slots.into_iter().map(|v| v.expect("every index is computed once")).collect()
+}
 #[cfg(test)]
 fn summary(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {summary_until(st,q,&AtomicBool::new(false))}
 /// `stop` is set by the job table when no client is left; checked once per strategy. A stopped run is an Err nobody reads.
@@ -1296,7 +1326,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let single_session_catalogue=!q.contains_key("id") && definitions.iter().any(|d|reviewed_single_session(d.id));
     let (ctx, from, to, _cost) = resolve_context_window(&held, q, single_session_catalogue)?;
     let costs=accounting::Costs::parse(q)?;costs.ensure_rollover()?;
-    // PERF item 3 (R4, 1 Dec 2026): the per-definition work is independent (read-only context), so it runs on up to 4 scoped workers; rows are
+    // PERF item 3 (R4, 1 Dec 2026): the per-definition work is independent (read-only context), so it runs on scoped workers (summary_workers); rows are
     // reassembled in catalogue order, so the body is byte-identical to the sequential loop. `stop` is checked before every definition as before.
     let one = |k: usize| -> Result<Vec<String>, String> {
     let mut rows = Vec::new();
@@ -1329,7 +1359,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     // Q519 item 2: a background summary job exposes done/total (thread-local set by the job thread; None for a synchronous request)
     let prog = basket_portfolio::PROGRESS.with(|p| p.borrow().clone());
     if let Some(p) = &prog { p.total.store(n, Ordering::Relaxed); p.done.store(0, Ordering::Relaxed); p.phase.store(4, Ordering::Relaxed); }
-    let workers = std::thread::available_parallelism().map_or(1, |v| v.get()).min(4).min(n.max(1));
+    let workers = summary_workers().min(n.max(1));
     let mut slots: Vec<Option<Result<Vec<String>, String>>> = (0..n).map(|_| None).collect();
     if workers <= 1 {
         for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); } let bad = r.is_err(); *slot = Some(r); if bad { break; } }
