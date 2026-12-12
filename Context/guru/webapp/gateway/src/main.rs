@@ -396,6 +396,12 @@ async fn static_files(State(app): State<App>, request: Request<Body>) -> Respons
     if revalidates && request.method() == Method::GET && !request.headers().contains_key(header::RANGE)
         && gzcache::accepts_gzip(request.headers().get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok())) {
         if let Some(file) = gzcache::eligible(root, &path) {
+            // a revalidation is answered from the file's metadata (no read, no build); same ETag as the body and ServeDir
+            if let Some((_, _, etag)) = gzcache::probe(&file) {
+                if if_none_match.as_ref().and_then(|v| v.to_str().ok()) == Some(etag.as_str()) {
+                    if let Ok(etag) = header::HeaderValue::from_str(&etag) { return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response(); }
+                }
+            }
             if let Some(body) = gzcache::get(file).await {
                 if let (Ok(etag), Ok(modified)) = (header::HeaderValue::from_str(&body.etag), header::HeaderValue::from_str(&body.last_modified)) {
                     if if_none_match.as_ref() == Some(&etag) {
