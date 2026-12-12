@@ -1,3 +1,4 @@
+mod gzcache;
 mod policy;
 
 use axum::{
@@ -390,6 +391,26 @@ async fn static_files(State(app): State<App>, request: Request<Body>) -> Respons
     let mut request = request;
     if revalidates {
         request.headers_mut().remove(header::IF_MODIFIED_SINCE);
+    }
+    // PERF-2: the large /data JSON files go out as a gzip body built once per file version (gzcache: identity-checked per request)
+    if revalidates && request.method() == Method::GET && !request.headers().contains_key(header::RANGE)
+        && gzcache::accepts_gzip(request.headers().get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok())) {
+        if let Some(file) = gzcache::eligible(root, &path) {
+            if let Some(body) = gzcache::get(file).await {
+                if let (Ok(etag), Ok(modified)) = (header::HeaderValue::from_str(&body.etag), header::HeaderValue::from_str(&body.last_modified)) {
+                    if if_none_match.as_ref() == Some(&etag) {
+                        return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
+                    }
+                    return ([
+                        (header::CONTENT_TYPE, header::HeaderValue::from_static("application/json")),
+                        (header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip")),
+                        (header::VARY, header::HeaderValue::from_static("accept-encoding")),
+                        (header::LAST_MODIFIED, modified),
+                        (header::ETAG, etag),
+                    ], Body::from(body.gzip.clone())).into_response();
+                }
+            }
+        }
     }
     match ServeDir::new(root).try_call(request).await {
         Ok(response) => {

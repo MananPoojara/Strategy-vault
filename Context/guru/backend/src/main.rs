@@ -727,6 +727,21 @@ fn catalogue_json(guru: &str) -> String {
     format!("[{}]", items.join(","))
 }
 
+/// PERF-2 (12 Dec 2026): the /strategies and /params bodies are built from compiled tables only (no data, query, clock or file: both
+/// engines serve the same bytes), yet the Connors catalogue took 1.2-1.4 s to build (21.5 MB) on EVERY page load. Each body is built once
+/// per process by the same functions and kept; static_catalogue_bodies_equal_fresh_builds checks the cached bytes equal a fresh build.
+const STATIC_CATALOGUE_ROUTES: [(&str, &str, bool); 6] = [
+    ("/api/guru/connors/strategies", "connors", false), ("/api/guru/connors/params", "connors", true),
+    ("/api/guru/chande/strategies", "chande", false), ("/api/guru/chande/params", "chande", true),
+    ("/api/guru/ross/strategies", "ross", false), ("/api/guru/ross/params", "ross", true),
+];
+fn static_catalogue_body(path: &str) -> Option<&'static str> {
+    static BODIES: [std::sync::OnceLock<String>; 6] = [const { std::sync::OnceLock::new() }; 6];
+    let i = STATIC_CATALOGUE_ROUTES.iter().position(|r| r.0 == path)?;
+    let (_, guru, params) = STATIC_CATALOGUE_ROUTES[i];
+    Some(BODIES[i].get_or_init(|| if params { params_json(guru) } else { catalogue_json(guru) }).as_str())
+}
+
 /// Market/date-specific data admission; this does not claim book-result reproduction.
 fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     if q.contains_key("p.__raw_query_error") || q.get("id").is_some_and(|id|books::lkqts::stock_research_profile(id)) {checked_params_of(q)?;}
@@ -2290,12 +2305,7 @@ fn handle(mut stream: TcpStream, st: Arc<State>) {
                 connors::GURU_ID, esc(connors::GURU_NAME), esc(connors::TAGLINE), esc(connors::BOOK), cat.len(), live, thesis.join(","), ross.len()
             )), &mut stream)
         }
-        "/api/guru/connors/strategies" => json(Ok(catalogue_json("connors")), &mut stream),
-        "/api/guru/connors/params" => json(Ok(params_json("connors")), &mut stream),
-        "/api/guru/chande/strategies" => json(Ok(catalogue_json("chande")), &mut stream),
-        "/api/guru/chande/params" => json(Ok(params_json("chande")), &mut stream),
-        "/api/guru/ross/strategies" => json(Ok(catalogue_json("ross")), &mut stream),
-        "/api/guru/ross/params" => json(Ok(params_json("ross")), &mut stream),
+        p if static_catalogue_body(p).is_some() => respond(&mut stream, "200 OK", "application/json; charset=utf-8", static_catalogue_body(p).unwrap_or_default().as_bytes()),
         "/api/notes" => match note_path(&q) {
             Ok(f) => respond(&mut stream, "200 OK", "text/plain; charset=utf-8", &std::fs::read(f).unwrap_or_default()),
             Err(e) => respond(&mut stream, "400 Bad Request", "text/plain", e.as_bytes()),
@@ -2324,6 +2334,22 @@ mod pristine_route_tests {
         client.write_all(line).unwrap();client.shutdown(Shutdown::Write).unwrap();
         let mut output=String::new();client.read_to_string(&mut output).unwrap();
         server.join().unwrap();output
+    }
+    #[test]
+    fn static_catalogue_bodies_equal_fresh_builds() {
+        // PERF-2: the cached /strategies and /params bodies are byte-identical to a fresh build, also over HTTP, for every guru
+        let _serial=SERIAL.lock().unwrap();
+        for (path, guru, params) in STATIC_CATALOGUE_ROUTES {
+            let fresh = if params { params_json(guru) } else { catalogue_json(guru) };
+            assert_eq!(static_catalogue_body(path), Some(fresh.as_str()), "{path}");
+            assert_eq!(static_catalogue_body(path), Some(fresh.as_str()), "{path} (second call)");
+            let out = request(format!("GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes());
+            let (head, body) = out.split_once("\r\n\r\n").unwrap();
+            assert!(head.starts_with("HTTP/1.1 200 OK") && head.contains("Content-Type: application/json; charset=utf-8"), "{path}");
+            assert_eq!(body, fresh, "{path} over HTTP");
+        }
+        assert_eq!(static_catalogue_body("/api/guru/connors/summary"), None);
+        assert_eq!(static_catalogue_body("/api/guru/pristine/strategies"), None);
     }
     #[test]
     fn metadata_is_separate_and_has_no_published_book_figures() {
@@ -2492,6 +2518,9 @@ fn main() {
     }
     let _=DATA_FILES.set(collect_data_files(Some(&csv),&[Some(&vix_dir),Some(&extra_dir),intraday_dir.as_deref(),options_dir.as_deref()],std::env::var("VAULT_BASKET_DATA_DIR").ok().map(|d|std::path::Path::new(&d).join("index.csv"))));
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).expect("bind");
+    // PERF-2: build the static catalogue bodies in the background so the first visitor does not wait for them (a request that
+    // arrives first simply builds or waits on the same OnceLock).
+    std::thread::spawn(|| for r in STATIC_CATALOGUE_ROUTES { let _ = static_catalogue_body(r.0); });
     println!("Guru API on http://localhost:{port}/api/gurus  ({} tickers from {csv})", data.len());
     for s in listener.incoming().flatten() {
         let st = st.clone();
