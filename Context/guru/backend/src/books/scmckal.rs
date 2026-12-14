@@ -31,6 +31,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 fn avg(v: &[f64], n: usize, back: usize, t: usize) -> f64 { if t < back + n - 1 { f64::NAN } else { v[t + 1 - n - back..=t - back].iter().sum::<f64>() / n as f64 } }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("low of 4 bars", "low of {n} bars"), ("high of 4 bars", "high of {n} bars")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));

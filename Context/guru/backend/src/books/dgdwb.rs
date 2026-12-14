@@ -61,12 +61,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     }
 }
 
-fn ymd(s: &str) -> (i32, u32, u32) {
+pub(super) fn ymd(s: &str) -> (i32, u32, u32) {
     let mut it = s.split('-').map(|t| t.parse::<i32>().unwrap_or(0));
     (it.next().unwrap_or(0), it.next().unwrap_or(1) as u32, it.next().unwrap_or(1) as u32)
 }
 /// date minus k calendar months, day clamped to the month's length, as YYYY-MM-DD.
-fn minus_months(s: &str, k: i32) -> String {
+pub(super) fn minus_months(s: &str, k: i32) -> String {
     let (y, m, d) = ymd(s);
     let t = y * 12 + m as i32 - 1 - k;
     let (yy, mm) = (t.div_euclid(12), t.rem_euclid(12) as u32 + 1);
@@ -76,7 +76,7 @@ fn minus_months(s: &str, k: i32) -> String {
 }
 /// new_high[i]: high strictly above every high dated on/after (date_i - months) before bar i; false while the data
 /// does not yet cover a full period.
-fn new_highs(x: &Ctx, months: i32) -> Vec<bool> {
+pub(super) fn new_highs(x: &Ctx, months: i32) -> Vec<bool> {
     let n = x.r.len();
     let mut out = vec![false; n];
     let mut lo = 0usize;

@@ -630,7 +630,7 @@ fn channel_sar(x: &Ctx, n: usize, from: usize, to: usize) -> Vec<Trade> {
             Some((d, i, px)) if j > i => {
                 if if d > 0.0 { l[j] <= lo } else { h[j] >= hi } {
                     let xp = if d > 0.0 { o[j].min(lo) } else { o[j].max(hi) };
-                    out.push(mk(d, i, px, j, xp, if d > 0.0 { "stop & reverse: 2-bar low broken" } else { "stop & reverse: 2-bar high taken out" }, false));
+                    out.push(mk(d, i, px, j, xp, &if d > 0.0 { format!("stop & reverse: {n}-bar low broken") } else { format!("stop & reverse: {n}-bar high taken out") }, false));
                     pos = Some((-d, j, xp));
                 }
             }

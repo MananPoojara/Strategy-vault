@@ -59,6 +59,7 @@ export default {
     "ccl07": {"type":"course_manual","people":["Larry Connors","Curt Carlson"]},
     "stc9": {"type":"course_manual","people":[]},
     "alpha": {"type":"book","people":["Chris Cain","Larry Connors"]},
+    "tsoma": {"type":"book","people":["Laurence Connors","Matt Radtke"]},
     "ststw": {"type":"book","people":["Cesar Alvarez","Larry Connors"]},
     "ccl08": {"type":"course_manual","people":[]},
     "hpetf": {"type":"book","people":["Cesar Alvarez","Larry Connors"]},

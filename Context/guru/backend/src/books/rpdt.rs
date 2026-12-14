@@ -155,6 +155,12 @@ pub fn range_sar(x: &Ctx, from: usize, to: usize, up_m: f64, dn_m: f64, strict: 
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("held 2 days", "held {days} days"), ("3-day high / low break", "{n}-day high / low break"), ("5-day high break / MA cross", "{n}-day high break / MA cross")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let s = params(id)?;
     if validate(id, p).is_some() || from >= to || to >= x.r.len() { return None }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);

@@ -463,6 +463,13 @@ fn swing(v: &[f64], i: usize, inst: usize, s: usize, len: usize, hi: bool) -> Op
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("Highest(High,40) stop", "Highest(High,{entry}) stop"), ("Lowest(Low,40) stop", "Lowest(Low,{entry}) stop"), ("Highest(High,20) stop", "Highest(High,{exit}) stop"), ("Lowest(Low,20) stop", "Lowest(Low,{exit}) stop"), ("SlowK crossed above 25", "SlowK crossed above {thres}"), ("DRV crossed above -0.4", "DRV crossed above -{lvl}"), ("DRV crossed below 0.4", "DRV crossed below {lvl}"), ("close 3 ATR below", "close {mult} ATR below"), ("close 3 ATR above", "close {mult} ATR above")]);
+    if let Some(th) = p.get("thres") { let s = format!("SlowK crossed below {}", 100.0 - th); for t in &mut out { t.reason = t.reason.replace("SlowK crossed below 75", &s); } }
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("lkcpt_") || id == "lkcpt_pctf20" {
         return None;
     }

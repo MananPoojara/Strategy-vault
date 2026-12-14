@@ -74,6 +74,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 struct Pend { dir: f64, px: f64, add: bool }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("Stop 3 ATR", "Stop {stop_atr} ATR"), ("Target 3 ATR", "Target {target_atr} ATR"), ("RSI > 55,", "RSI > {long_exit},"), ("RSI < 45,", "RSI < {short_exit},")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let ui = |k: &str| g(k).round().max(1.0) as usize;

@@ -34,6 +34,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("25-day SMA turned", "{fast}-day SMA turned")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "pwabal_abalone" || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| (p.get(k).copied().unwrap_or(d).max(1.)) as usize;
     let (a, b) = (x.sma_n(g("fast", 25.)), x.sma_n(g("slow", 50.)));

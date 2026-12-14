@@ -310,7 +310,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (hc, lc) = (highest(c, k), lowest(c, k));
             let avg_rng = sma(&rng, u("rng_len"));
             let (tb, pct) = (u("trend"), g("pct"));
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 // orders for bar j = i + 1; i is "the prior day"
                 let j = i + 1;
                 if j >= n || j < tb { return vec![]; }
@@ -324,7 +324,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if c[i] < c[j - tb] && !longs_only { v.push(entry(S, Stop, (o[j] - pct * rng[i]).min(lc[i]), "four-close sell")); }
                 }
                 v
-            })
+            }), &[("62% ORB / 4-close stop", format!("{}% ORB / {k}-close stop", (pct * 10000.0).round() / 100.0))])
         }
         "putg_daily_range" => sim(x, from, to, |i, _| {
             let mid = (h[i] + l[i]) / 2.0;
@@ -350,7 +350,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "putg_narrow_range" => {
             let (tb, orb, lb) = (u("trend"), g("pct"), u("lookback"));
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 let j = i + 1;
                 if j >= n { return vec![]; }
                 let mut v = vec![];
@@ -362,7 +362,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if c[i] < c[j - tb] { v.push(entry(S, Stop, (o[j] - orb * rng[i]).min(l[i]), "narrow range sell")); }
                 }
                 v
-            })
+            }), &[("0.5 ORB stop", format!("{orb} ORB stop"))])
         }
         "putg_reversal_day" => reversal_day(x, from, to, u("trend"), g("orb"), &rng, g("open_ref") >= 0.5),
         "putg_hook" => sim(x, from, to, |i, _| {
@@ -456,6 +456,12 @@ fn reversal_day(x: &Ctx, from: usize, to: usize, tb: usize, orb: f64, rng: &[f64
     }
     if let Some(t) = cur { push(&mut out, t, to, c[to], "open", to, true); }
     out
+}
+
+/// Exit texts name the parameter in use, not its printed default.
+fn relabel(mut v: Vec<Trade>, map: &[(&str, String)]) -> Vec<Trade> {
+    for t in &mut v { for (old, new) in map { if old != new { t.reason = t.reason.replace(old, new); } } }
+    v
 }
 
 #[cfg(test)]

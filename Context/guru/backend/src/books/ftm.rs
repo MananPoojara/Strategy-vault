@@ -279,6 +279,12 @@ pub fn home(id: &str, ticker: &str, p: &Params) -> Option<String> {
 // ------------------------------------------------------------------ run
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("open - 0.6 x range stop", "open - {ext} x range stop"), ("open + 0.6 x range stop", "open + {ext} x range stop"), ("20-bar low stop", "{n}-bar low stop"), ("20-bar high stop", "{n}-bar high stop"), ("close 3 days after entry", "close {hold} days after entry"), ("beyond 1.5 SD stop", "beyond {stop} SD stop")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));
