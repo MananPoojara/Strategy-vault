@@ -1,12 +1,12 @@
 //! Jake Bernstein, 'Seasonal Concepts in Futures Trading' (Wiley 1986), ch.6 'Key Seasonal Date Trading', Figure 6-3 (list of illustrations p.xvii; table printed on pp.72-73 of the scan): the key date trade in July oats,
-//! sell short on 2/13, cover on 3/23, with an 11% stop loss of the entry price (printed 1967-1984 trade table, cumulated profit 88.70 cents).
+//! sell short on 2/13, cover on 3/23, with an 11% closing-basis stop loss of the entry price (printed 1967-1984 trade table, cumulated profit 88.70 cents).
 //! Book id `jbscft`. Lane K1 (catalogue-1214, D015906). Independent reference authors/conv-1123/K1/cat1214/jbscft_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jbscft";
 const ID: &str = "jbscft_oats_0213";
 
-pub const NOTE: &str = "[Declared adaptation (R4 #340) + 3 card-specific unstated choices] The book prints (Figure 6-3): 'Key Seasonal Date Trade in July Oats, Selling Short on 2/13 and Covering Short on 3/23 with an 11% Stop Loss of Entry Price', with a table of 18 years (1967-1984) giving sell price, buy price, profit and a running total (88.70 cents). Run on the Norgate Oats continuous contract (data from 1978-04-26), which is the nearby contract, not the July contract the book trades: the printed prices cannot be reproduced and the printed profits are not compared. Unstated: (1) the trade is filled at the close of the start / end date (the printed table gives dates but no time of day); (2) a date that is not a trading day moves to the next trading day (the printed 1980 cover is 3/24, the Monday after the Sunday 3/23); (3) the 11% of the entry price is taken on the unadjusted contract price (the engine's bars are back-adjusted), and the stop is a stop order checked on each bar after the entry bar, filled at the stop price or at the open when the bar opens beyond it (no stop is applied on the entry day).";
+pub const NOTE: &str = "[Declared adaptation (R4 #340) + 3 card-specific unstated choices] The book prints (Figure 6-3): 'Key Seasonal Date Trade in July Oats, Selling Short on 2/13 and Covering Short on 3/23 with an 11% Stop Loss of Entry Price', with a table of 18 years (1967-1984) giving sell price, buy price, profit and a running total (88.70 cents). Run on the Norgate Oats continuous contract (data from 1978-04-26), which is the nearby contract, not the July contract the book trades: the printed prices cannot be reproduced and the printed profits are not compared. The stop is on a closing basis as printed on p.74 ('STOP LOSS IS CLOSING BASIS'): the trade is covered at the first close on or after the day after entry that is at or above the entry close plus 11%, filled at that close, and the entry and the cover on 3/23 are also at the close. Unstated, labelled (2): (1) a date that is not a trading day moves to the next trading day (the printed 1980 cover is 3/24, the Monday after the Sunday 3/23); (2) the 11% is taken on the unadjusted entry close (the engine's bars are back-adjusted) and laid on the adjusted entry";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bernstein key seasonal date trade in oats: short 13 February, cover 23 March, 11% stop", group: "Bernstein · Seasonal Concepts in Futures Trading", session: 0,
@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let stop = entry + stop_pct * raw;
         let mut exit = (j, x.c[j], format!("cover on {}", "3/23"));
         for k in i + 1..=j {
-            if x.h[k] >= stop { exit = (k, x.o[k].max(stop), format!("{}% stop", stop_pct * 100.0)); break; }
+            if x.c[k] >= stop { exit = (k, x.c[k], format!("{}% stop (close)", stop_pct * 100.0)); break; }
         }
         out.push(Trade { dir: -1.0, legs: vec![Leg { i, px: entry, w: 1.0 }], exit_i: exit.0, exit_px: exit.1, reason: exit.2, entry_kind: "close", signal_i: i, open: false, exits: vec![] });
     }
