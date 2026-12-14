@@ -9,6 +9,7 @@
 .lab-library li > button[data-lab-item]:disabled, .lab-library button[disabled] { color: var(--ink3); cursor: not-allowed; }
 .lab-library .tag { flex: none; font: 600 10px "IBM Plex Mono", monospace; letter-spacing: .04em; text-transform: uppercase; padding: 1px 5px; border: 1px solid var(--steel); border-radius: 0; color: var(--ink3); background: none; white-space: nowrap; }
 .lab-library .tag.warn { border-color: var(--red); color: var(--red); }
+.lab-library li > .tag { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; } /* a long status ("formula unpublished") shortens instead of hiding the name and pushing "i" out of the rail */
 .lab-library li > .dbtn.sm { flex: none; width: 20px; height: 20px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--rule); background: none; color: var(--ink3); font: italic 600 11px Georgia, serif; }
 .lab-library li > .dbtn.sm:hover { color: var(--ink); border-color: var(--steel); }
 .lab-library summary { cursor: pointer; font-weight: 600; color: var(--ink2); padding: 4px 0; }
@@ -34,7 +35,7 @@
 .lab-detail dt { color: var(--ink2); font-weight: 600; } .lab-detail dd { margin: 0; }
 @media (max-width: 900px) { .lab-library { position: static; max-height: 60vh; } }
 .lab-toolbar { padding-top: 10px; padding-bottom: 10px; }
-.lab-library li > .dbtn.sm.lab-mine-edit { width: auto; border-radius: var(--r-field); padding: 0 8px; font: 600 11px var(--font); font-style: normal; }
+.lab-library li > .dbtn.sm:is(.lab-mine-edit, .lab-mine-new) { white-space: nowrap; /* not the round "i" button above */ width: auto; border-radius: var(--r-field); padding: 0 8px; font: 600 11px var(--font); font-style: normal; }
 .lab-library .lab-mine-new { margin: 2px 0 4px; }
 .lab-library .lab-mine li.cap { padding: 4px 2px; font-size: 12px; }
 

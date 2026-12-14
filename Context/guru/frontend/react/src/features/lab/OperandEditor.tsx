@@ -101,7 +101,11 @@ export function OperandEditor({ operand, side, catalogue, onChange, label, heldO
       {catalogue.price_sources.map((s) => <option key={s} value={s}>{s}</option>)}
     </select>}
     {kind === "indicator" && ind && <IndicatorFields operand={series!} ind={ind} computed={computed} groups={groups}
-      set={set} replace={(id) => onChange({ ...dropParams(series!), s: id })} brief={brief} />}
+      set={set} brief={brief} replace={(id) => {
+        // a picked indicator starts on AmiBroker's calculation, as a new rule does (01-12-2026), and says so in its spec
+        const picked = catalogue.indicators.find((i) => i.id === id), ab = picked ? amibrokerChoices(picked) : {};
+        onChange({ ...dropParams(series!), s: id, ...(Object.keys(ab).length ? { p: ab } : {}) });
+      }} />}
     {kind === "calendar" && (() => { const calendarValue = `${series!.s}.${series!.out ?? catalogue.indicators.find((i) => i.id === series!.s)?.outputs[0] ?? ""}`; return <>
       <select aria-label="Calendar value" value={calendarValue}
         onChange={(e) => { const [s, out] = e.target.value.split("."); onChange({ ...dropParams(series!), s, out }); }}>

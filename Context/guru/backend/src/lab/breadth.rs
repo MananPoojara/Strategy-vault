@@ -1,12 +1,12 @@
 //! Market breadth family (TradingView Advance/Decline Line, A/D Ratio, CVI; AmiBroker ADLine, Trin, AdvIssues…):
-//! statistics of the instrument's market (NSE for India, NYSE for US), daily bars only.
+//! counted over member stocks on any timeframe (dyn_breadth: a portfolio's universe, an Indian instrument's index members), or the NYSE file daily for the US.
 use super::bars::{Bars, Breadth};
 use super::catalogue::{IndicatorDef, Needs, Output, Params, Placement};
 use super::ta::NA;
 
 const CAT: &str = "Breadth";
 const B: Needs = Needs { breadth: true, ..Needs::NONE };
-fn br(b: &Bars) -> &Breadth { b.breadth.as_ref().expect("catalogue::run checks needs.breadth") }
+fn br(b: &Bars) -> std::borrow::Cow<'_, Breadth> { super::dyn_breadth::of(b) }
 fn div(a: f64, b: f64) -> f64 { if b == 0. || a.is_nan() || b.is_nan() { NA } else { a / b } }
 /// Running total; a NaN term outputs NaN and the total continues from the last value.
 fn cum(x: impl Iterator<Item = f64>) -> Vec<f64> { let mut s = 0.; x.map(|v| if v.is_nan() { NA } else { s += v; s }).collect() }
@@ -31,9 +31,9 @@ const fn def(id: &'static str, name: &'static str, outputs: &'static [&'static s
 }
 pub const DEFS: &[IndicatorDef] = &[
     def("breadth", "Market Breadth (raw)", &["advances", "declines", "unchanged", "adv_volume", "dec_volume", "unch_volume"],
-        "the market's advancing/declining/unchanged issues and volumes (NSE for India, NYSE for US) aligned to this instrument's dates; NaN where the source has no value; unch_volume is US only", &[0, 0, 0, 0, 0, 0], breadth),
+        "advancing/declining/unchanged stocks and their volumes: in a portfolio, counted over the universe's members on each date; on one Indian instrument, over its index's members by date (NIFTY 50 for a stock); in the US, NYSE issues (daily only); NaN where nothing was counted", &[0, 0, 0, 0, 0, 0], breadth),
     def("adl", "Advance/Decline Line", &["adl"], "cumulative (advances − declines); a day without breadth is NaN and the total continues", &[0], adl),
-    def("ad_ratio", "Advance/Decline Ratio", &["ratio"], "advances / declines of the index's own member stocks in India (NIFTY 50 only, from the dealers' Daily ADR; other Indian indices have no member data), of NYSE issues in the US; zero declines → NaN", &[0], ad_ratio),
+    def("ad_ratio", "Advance/Decline Ratio", &["ratio"], "advances ÷ declines: in a portfolio, counted over the universe's members on each date; on one Indian instrument, over its index's members by date (NIFTY 50 for a stock); 50 when nothing declined, as the desk Advance Decline AFL; in the US, NYSE issues (zero declines → NaN)", &[0], ad_ratio),
     def("cvi", "Cumulative Volume Index", &["cvi"], "cumulative (advancing volume − declining volume); missing days NaN, total continues", &[0], cvi),
     def("trin", "TRIN (Arms Index)", &["trin"], "(advances/declines) / (advancing volume/declining volume); any zero → NaN", &[0], trin),
 ];

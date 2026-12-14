@@ -1,55 +1,56 @@
 import type { ReactNode } from "react";
 import { modeOf } from "../execution-model";
 import { MAX_RUNS } from "../monte-carlo";
+import { MAX_BROOM } from "../MonteCarlo";
 import type { Spec } from "../types";
 import { setMc, useRunPrefs, type McPrefs } from "./run-prefs";
-import { CASH_ONLY, NOT_IN_LAB, Why } from "./common";
+import { CASH_ONLY, Check, Group, Radio, Row } from "./common";
 
-/** AmiBroker Analysis settings › Monte Carlo: the options the Monte Carlo panel uses on the closed trades of a run. */
-export function MonteCarloTab({ spec }: { spec: Spec }) {
-  const mc = useRunPrefs().mc, off = !mc.enabled, money = modeOf(spec) === "money";
+/** AmiBroker Analysis settings › Monte Carlo, placed as AmiBroker: the options the Monte Carlo panel (Results › Stats & equity) uses on a run's
+ *  closed trades. `mc` / `onMc`: the panel's draft (Advance applies it on OK); without them the shared store, live. */
+export function MonteCarloTab({ spec, mc: draft, onMc }: { spec: Spec; mc?: McPrefs; onMc?(patch: Partial<McPrefs>): void }) {
+  const stored = useRunPrefs().mc, mc = draft ?? stored, put = onMc ?? setMc;
+  const off = !mc.enabled, money = modeOf(spec) === "money", bars = mc.source === "equity";
   const runs = Number(mc.runs), badRuns = !Number.isInteger(runs) || runs < 1 || runs > MAX_RUNS;
-  const check = (k: "enabled" | "curves" | "logFinal" | "negativeDd", label: string) =>
-    <div className="lab-row"><label className="lab-check"><input type="checkbox" aria-label={label} checked={mc[k]} disabled={k !== "enabled" && off} onChange={(e) => setMc({ [k]: e.target.checked } as Partial<McPrefs>)} /> {label}</label></div>;
-  const radio = (name: string, label: string, checked: boolean, pick: () => void, why?: string, disabled = false, amount?: ReactNode) =>
-    <div className="lab-row" key={label}><label className="lab-check"><input type="radio" name={name} aria-label={label} checked={checked} disabled={off || disabled || !!why} onChange={pick} /> {label}</label>{amount}<Why text={why} /></div>;
-  // money-only sizes stay visible (disabled, with the reason) in % returns mode
-  const sizing = (v: McPrefs["sizing"], label: string, amount?: ["shares" | "value" | "percent", string, string?]) => {
-    const cash = v === "shares" || v === "value";
-    return radio("lab-mc-sizing", label, mc.sizing === v, () => setMc({ sizing: v }), cash && !money ? CASH_ONLY : undefined, false,
-      amount && <label className="dfield"><input type="number" aria-label={amount[1]} min={0} step="any" value={mc[amount[0]]}
-        disabled={off || (cash && !money)} onChange={(e) => setMc({ [amount[0]]: e.target.value } as Partial<McPrefs>)} />{amount[2] && <span className="cap">{amount[2]}</span>}</label>);
+  const check = (k: "enabled" | "curves" | "logFinal" | "negativeDd" | "logDd", label: string) =>
+    <Check label={label} checked={mc[k]} onChange={k !== "enabled" && off ? undefined : (on) => put({ [k]: on } as Partial<McPrefs>)} />;
+  const text = (k: "runs" | "shares" | "value" | "percent" | "broom", label: string, disabled: boolean, max?: number) =>
+    <input type="number" aria-label={label} min={0} max={max} step={k === "runs" || k === "broom" ? 1 : "any"} value={mc[k]} disabled={disabled} onChange={(e) => put({ [k]: e.target.value } as Partial<McPrefs>)} />;
+  // money-only sizes stay in place, greyed with the reason, in % returns mode; AmiBroker greys position sizing when it resamples equity changes
+  const sizing = (v: McPrefs["sizing"], label: string, amount?: ReactNode) => {
+    const why = (v === "shares" || v === "value") && !money ? CASH_ONLY : null;
+    return <div className="ab-f" key={v} title={why ?? undefined}><Radio name="lab-mc-sizing" label={label} checked={mc.sizing === v} disabled={off || bars || !!why} onPick={() => put({ sizing: v })} />{amount}</div>;
   };
-  return <div className="lab-mc-tab" data-lab-mc-tab>
-    <p className="cap lab-stab-intro">Resamples the closed trades of a run, many times, to show the spread of outcomes.</p>
-    {/* MonteCarloPanel is not mounted in the Results tabs, so the tab says so rather than implying a run */}
-    <p className="cap" data-lab-mc-unshown>The Monte Carlo results are not shown in the lab yet; these options are kept for them.</p>
-    {check("enabled", "Enable Monte Carlo simulation")}
-    <div className="lab-row">
-      <label className="dfield">Number of runs<input type="number" aria-label="Number of runs" min={1} max={MAX_RUNS} step={1} value={mc.runs} disabled={off} onChange={(e) => setMc({ runs: e.target.value })} /></label>
-      {badRuns && !off && <p className="rnote">Runs must be a whole number from 1 to {MAX_RUNS}.</p>}
-    </div>
-    {radio("lab-mc-source", "Simulate using portfolio equity changes", false, () => {}, NOT_IN_LAB)}
-    {radio("lab-mc-source", "Simulate using trade list", true, () => {})}
-    <fieldset className="lab-fieldset" data-lab-mc-sizing>
-      <legend>Position sizing</legend>
-      {sizing("none", "Don't change")}
-      {sizing("shares", "Fixed size", ["shares", "Shares per trade", "shares/contracts"])}
-      {sizing("value", "Constant Value", ["value", "Value per trade"])}
-      {sizing("fraction", "Percent of Equity", ["percent", "Percent of equity"])}
-    </fieldset>
-    {check("curves", "Enable MC Equity curves (Min/Max/Avg)")}
-    <fieldset className="lab-fieldset" data-lab-mc-curves>
-      <legend>Equity curves</legend>
-      {radio("lab-mc-scale", "Show Absolute values in linear scale", mc.scale === "linear", () => setMc({ scale: "linear" }), undefined, !mc.curves)}
-      {radio("lab-mc-scale", "Show Absolute values in logarithmic scale", mc.scale === "log", () => setMc({ scale: "log" }), undefined, !mc.curves)}
-      {radio("lab-mc-scale", "Show Percent change", mc.scale === "percent", () => setMc({ scale: "percent" }), undefined, !mc.curves)}
-      {!mc.curves && !off && <Why text="Tick Enable MC Equity curves to draw them" />}
-      <div className="lab-row"><label className="dfield">Straw broom chart plots<input type="number" aria-label="Straw broom chart plots" value={0} disabled readOnly /></label><Why text={NOT_IN_LAB} /></div>
-    </fieldset>
-    {check("logFinal", "Use logarithmic scale for Final equity")}
-    <div className="lab-row"><label className="lab-check"><input type="checkbox" aria-label="Use logarithmic scale for $ Drawdown" checked={false} disabled readOnly /> Use logarithmic scale for $ Drawdown</label><Why text={NOT_IN_LAB} /></div>
-    {check("negativeDd", "Use negative numbers for Drawdown (reverse Drawdown CDF)")}
-    {off && <p className="cap">Monte Carlo is off: the panel will not run until this is ticked.</p>}
+  const cash = off || bars || !money;
+  // AmiBroker's one Monte Carlo page in three groups (simulation, position sizing, charts) so it reads in columns, not one long indented list
+  return <div className="ab-tab lab-mc-tab" data-lab-mc-tab>
+    <Group title="Simulation">
+      {check("enabled", "Enable Monte Carlo simulation")}
+      {off && <p className="ab-why" data-lab-mc-off><span>Monte Carlo is off: the panel under Results › Stats &amp; equity will not run until this is ticked.</span></p>}
+      <Row label="Number of runs:" title={badRuns && !off ? `Runs must be a whole number from 1 to ${MAX_RUNS}.` : undefined}>{text("runs", "Number of runs", off, MAX_RUNS)}
+        {badRuns && !off && <span className="rnote">Runs must be a whole number from 1 to {MAX_RUNS}.</span>}</Row>
+      <Radio name="lab-mc-source" label="Simulate using portfolio equity changes" checked={bars} disabled={off} onPick={() => put({ source: "equity" })} />
+      <Radio name="lab-mc-source" label="Simulate using trade list" checked={!bars} disabled={off} onPick={() => put({ source: "trades" })} />
+    </Group>
+    <Group title="Position sizing" data-lab-mc-sizing>
+      <div className="ab-stack ab-mc-sizing">
+        {sizing("none", "Don't change")}
+        {sizing("shares", "Fixed size", <span className="ab-amount">{text("shares", "Shares per trade", cash)}<span className="ab-hint">shares/contracts</span></span>)}
+        {sizing("value", "Constant Value", text("value", "Value per trade", cash))}
+        {sizing("fraction", "Percent of Equity", text("percent", "Percent of equity", off || bars))}
+      </div>
+    </Group>
+    <Group title="Charts" data-lab-mc-curves>
+      {check("curves", "Enable MC Equity curves (Min/Max/Avg)")}
+      <div className="ab-stack ab-indent" title={!mc.curves && !off ? "Tick Enable MC Equity curves to draw them" : undefined}>
+        <Radio name="lab-mc-scale" label="Show Absolute values in linear scale" checked={mc.scale === "linear"} disabled={off || !mc.curves} onPick={() => put({ scale: "linear" })} />
+        <Radio name="lab-mc-scale" label="Show Absolute values in logarithmic scale" checked={mc.scale === "log"} disabled={off || !mc.curves} onPick={() => put({ scale: "log" })} />
+        <Radio name="lab-mc-scale" label="Show Percent change" checked={mc.scale === "percent"} disabled={off || !mc.curves} onPick={() => put({ scale: "percent" })} />
+        <Row label="Straw broom chart plots:" title={`Single runs drawn over the curves; 0 = none, at most ${MAX_BROOM}.`}>{text("broom", "Straw broom chart plots", off || !mc.curves, MAX_BROOM)}</Row>
+      </div>
+      {check("logFinal", "Use logarithmic scale for Final equity")}
+      {check("logDd", "Use logarithmic scale for $ Drawdown")}
+      {check("negativeDd", "Use negative numbers for Drawdown (reverse Drawdown CDF)")}
+    </Group>
   </div>;
 }

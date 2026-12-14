@@ -87,8 +87,7 @@
 /* the box is checked and greyed, and its title says always on; the caption would only wrap the narrow last column */
 :root .lab-page[data-lab-page] .lab-portfolio-card.lab-ami label:has([aria-label="Disable trade size limit when bar volume is zero"]) > .cap { display: none; }
 /* AmiBroker settings heading on the cards' left edge, with the same 20px above it as between the cards */
-:root .lab-page[data-lab-page] .lab-settings-body > .lab-more-settings { margin-top: 20px; padding-top: 0; border-top: 0; }
-:root .lab-page[data-lab-page] .lab-settings-body > .lab-more-settings > .lab-ami-h { padding: 0 0 10px; }
+:root .lab-page[data-lab-page] .lab-settings-body > .lab-more-settings { margin-top: 20px; } /* a card like Portfolio and Backtest parameters (settings.css) */
 
 /* Portfolio card › Watchlist / Ranking: the groups sit side by side on a grid; the Database group holding Vault's long list takes the
    full width and its rows flow in two columns, each row's kind and size in fixed columns so they line up down the list */
@@ -126,3 +125,7 @@
 :root .lab-page[data-lab-page] .lab-turnover-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 :root .lab-page[data-lab-page] .lab-basics .lab-sgroup .lab-turnover-years.lab-turnover-years .lab-turnover-tools label.dfield { display: inline-flex; align-items: center; gap: 10px; min-height: 0; margin: 0; padding: 0; border: 0; font-size: 13px; }
 :root .lab-page[data-lab-page] .lab-basics .lab-sgroup .lab-turnover-years.lab-turnover-years .lab-turnover-tools label.dfield input { width: 12ch; }
+/* Backtest parameters: the AFL Param panel three to a row, in its order (owner, 09-12-2026 Q16) */
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics > .lab-sgroup > div:has(> [data-lab-afl-params]) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1000px) { :root .lab-page[data-lab-page] .lab-settings-body .lab-basics > .lab-sgroup > div:has(> [data-lab-afl-params]) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { :root .lab-page[data-lab-page] .lab-settings-body .lab-basics > .lab-sgroup > div:has(> [data-lab-afl-params]) { grid-template-columns: minmax(0, 1fr); } }

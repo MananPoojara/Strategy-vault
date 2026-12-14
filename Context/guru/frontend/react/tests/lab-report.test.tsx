@@ -3,7 +3,7 @@ import { act } from "react";
 import { distribution, formulaText, parameterLines, ReportPanel, reportSheets, settingsLines, symbolRows } from "../src/features/lab/Report";
 import { defaultSpec } from "../src/features/lab/spec-model";
 import type { LabReport, ReportSide, Trade } from "../src/features/lab/types";
-import { mount } from "./fixtures/lab";
+import { mount, unmount } from "./fixtures/lab";
 
 const group = { count: 1, pct: 0.5, total: 0.1, avg: 0.1, avg_bars: 3, largest: 0.1, bars_in_largest: 3, max_consecutive: 1 };
 const side = (trades: number): ReportSide => ({ trades, avg: 0.02, avg_bars: 3, profit_factor: 2, payoff: 1.5, winners: group, losers: { ...group, total: -0.05, avg: -0.05, largest: -0.05 } });
@@ -53,6 +53,14 @@ it("money mode opens with capital, ending capital and costs; Buy&Hold names the 
   expect(rows.find((r) => r[0] === "Transaction costs")![1]).toBe("321.50");
   expect(host.querySelector("[data-lab-report-stats] thead th:last-child")!.textContent).toBe("Buy&Hold (NIFTY 50)");
   expect(host.querySelector("[data-lab-report-constants]")!.textContent).toContain("Buy&Hold: NIFTY 50");
+});
+
+it("a run's report ends with AmiBroker's Monte Carlo page; a bare report (no run) has none", async () => {
+  const run = { from: "2020-01-01", to: "2021-01-01", instrument: { ticker: "NIFTY 50" }, money: { capital: 100000, final_equity: 112500, costs_total: 0 } };
+  const host = await mount(<ReportPanel report={report} trades={[trade(0.1, -0.02, 0.12)]} run={run} />);
+  expect(host.querySelector("[data-lab-report] + [data-lab-monte-carlo]")).not.toBeNull();
+  await unmount();
+  expect((await mount(<ReportPanel report={report} trades={[]} />)).querySelector("[data-lab-monte-carlo]")).toBeNull();
 });
 
 it("is labelled simulated · not a book method, Buy&Hold beside the system rows, gross profit rows and the readable Settings that ran", async () => {

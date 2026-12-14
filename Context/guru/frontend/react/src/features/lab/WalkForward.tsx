@@ -9,7 +9,7 @@ import "./report.css";
 export const WF_LABEL = "out-of-sample results only · simulated";
 const MAX_WINDOWS = 60, MIN_IS_BARS = 21; // backend walkforward.rs MAX_WINDOWS and the 21-bar in-sample floor
 
-const addMonths = (d: string, m: number) => {
+export const addMonths = (d: string, m: number) => {
   const k = Number(d.slice(0, 4)) * 12 + Number(d.slice(5, 7)) - 1 + m;
   return `${String(Math.floor(k / 12)).padStart(4, "0")}-${String((k % 12) + 1).padStart(2, "0")}${d.slice(7)}`;
 };

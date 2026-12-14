@@ -22,7 +22,7 @@ export function changeExecution(spec: Spec, path: string, value: unknown): Spec 
   }
   return next;
 }
-const REFERENCE: Record<string, string> = { in: "NIFTY 50", us: "SPX" };
+export const REFERENCE: Record<string, string> = { in: "NIFTY 50", us: "SPX" };
 export const TICK_NOTE = "Tick size: as in AmiBroker, only exits by the built-in stops round to the tick; max loss, trailing and breakeven against you (sells down, covers up), profit targets and take-profits toward their level. Entries and other exits keep their price; stop levels are tested unrounded. Futures use the contract tick.";
 export const PAD_NOTE = "Pad and align: bars follow the reference's trading days within this instrument's own dates. A missing day repeats the previous close (O=H=L=C, volume 0) and is an ordinary bar to rules and fills, as in AmiBroker; days the reference lacks are dropped.";
 export const MARGIN_NOTE = "Account margin: buying power = equity × 100 / margin %. The part of a long position above the account's cash is a loan: Margin rate [%] is charged on it per year, by calendar day (0 = no charge). Shorts borrow no cash. There is no margin call; idle-cash interest is earned only on cash not in positions.";
@@ -40,8 +40,9 @@ export function useReferenceSymbols(market: string): InstrumentOption[] | null {
 }
 export const isIndex = (o: InstrumentOption) => !o.type || o.type === "index";
 
-/** AmiBroker General › Pad and align all data to reference symbol (first in the tab) and Tick size (one instrument, unit or money mode); `tick={false}` leaves Tick size to the caller. */
-export function GeneralData({ spec, instrument, onChange, tick = true }: { spec: Spec; instrument: InstrumentContext; onChange(spec: Spec): void; tick?: boolean }) {
+/** AmiBroker General › Pad and align all data to reference symbol (first in the tab) and Tick size (one instrument, unit or money mode); `tick={false}` leaves Tick size to the caller.
+ *  `why` greys both controls with that reason (a portfolio engine that does not take pad_align). */
+export function GeneralData({ spec, instrument, onChange, tick = true, why }: { spec: Spec; instrument: InstrumentContext; onChange(spec: Spec): void; tick?: boolean; why?: string | null }) {
   const ex = spec.execution ?? {}, symbols = useReferenceSymbols(instrument.market);
   const indices = (symbols ?? []).filter(isIndex), others = (symbols ?? []).filter((o) => !isIndex(o));
   // the box shows the chosen symbol; `true` (from older strategies) means the market benchmark, which is the first index listed
@@ -49,11 +50,12 @@ export function GeneralData({ spec, instrument, onChange, tick = true }: { spec:
   const on = ex.pad_align === true || typeof ex.pad_align === "string";
   const [pick, setPick] = useState<string | undefined>(undefined); // the choice while the box is unticked
   const chosen = typeof ex.pad_align === "string" ? ex.pad_align : pick ?? fallback ?? "";
+  // AmiBroker's words; the full rule is the row's tooltip once it is on
   return <>
-    <div className="lab-row" data-lab-general-data>
-      <label className="lab-check"><input type="checkbox" aria-label="Pad and align all data to reference symbol" disabled={!on && !chosen}
-        checked={on} onChange={(e) => onChange(changeExecution(spec, "pad_align", e.target.checked ? chosen || true : undefined))} /> Pad and align all data to reference symbol</label>
-      <label className="dfield">Reference symbol<select aria-label="Reference symbol" value={chosen} disabled={!symbols?.length}
+    <div className="lab-row ab-f" data-lab-general-data title={why || (on ? PAD_NOTE : undefined)}>
+      <label className="lab-check ab-c"><input type="checkbox" aria-label="Pad and align all data to reference symbol" disabled={!!why || (!on && !chosen)}
+        checked={on} onChange={(e) => onChange(changeExecution(spec, "pad_align", e.target.checked ? chosen || true : undefined))} /> Pad and align all data to reference symbol:</label>
+      <label className="dfield"><span className="sr-only">Reference symbol</span><select aria-label="Reference symbol" value={chosen} disabled={!!why || !symbols?.length}
         onChange={(e) => { setPick(e.target.value); if (on) onChange(changeExecution(spec, "pad_align", e.target.value)); }}>
         {!symbols && <option value={chosen}>{chosen || "Loading…"}</option>}
         {symbols && !symbols.some((o) => o.ticker === chosen) && chosen && <option value={chosen}>{chosen}</option>}
@@ -61,8 +63,7 @@ export function GeneralData({ spec, instrument, onChange, tick = true }: { spec:
         {others.length > 0 && <optgroup label="Other symbols">{others.map((o) => <option key={o.ticker} value={o.ticker}>{o.label}</option>)}</optgroup>}
       </select></label>
     </div>
-    <p className="cap">Turning this on may slightly change indicators where data has holes.</p>
-    {on && <p className="cap" data-lab-pad-note>{PAD_NOTE}</p>}
+    <p className="ab-hint ab-indent">(turning this on may slightly change indicators if you have data holes)</p>
     {tick && <TickSize spec={spec} onChange={onChange} />}
   </>;
 }

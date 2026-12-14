@@ -102,3 +102,14 @@ it("Re-entry offers Fresh and Running for the Base filter; a new filter starts F
   await old.render();
   expect(document.querySelector("[aria-label='Date re-entry'] .active")).toBeNull();
 });
+it("with a % Swing entry the dates are the AFL's plain Base rule: Fresh / Running is dropped and explained", async () => {
+  const onChange = vi.fn();
+  const spec = { ...m.starterSpec(), entry: { all: [{ swing: { of: "close", rise_pct: 5, fall_pct: 5 } }] }, date_filter: defaultDates() } as Spec;
+  const sets: DateSetsState = { list: [], reload: async () => [], canSave: false, canShare: false };
+  await mount(<DateFilterPanel spec={spec} onChange={onChange} sets={sets} />);
+  const next = onChange.mock.calls.at(-1)?.[0] as Spec;
+  expect(next.date_filter?.reentry).toBeUndefined();
+  expect(next.date_filter?.windows).toEqual(spec.date_filter!.windows);
+  expect(document.querySelector('[aria-label="Date re-entry"]')).toBeNull();
+  expect(q("[data-lab-swing-dates]").textContent).toContain("starts the swing again at each period's start");
+});

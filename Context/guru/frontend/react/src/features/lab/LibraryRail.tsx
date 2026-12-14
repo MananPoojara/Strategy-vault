@@ -30,7 +30,7 @@ export function LibraryRail({ catalogue, market, hasVolume, tf, onAdd, onRead, m
   const [searchShut, setSearchShut] = useState<Set<string>>(new Set()); // groups closed by hand while a search is showing
   const [mobile, setMobile] = useState(narrow);
   const simple = useSimple();
-  const [all, setAll] = useState(false); // Simple view: Popular only until the analyst asks for every category
+  const [all, setAll] = useState(true); // every category by default (user, 08-12-2026); Simple view keeps "Show popular only"
   useEffect(() => {
     const mq = window.matchMedia?.("(max-width: 900px)");
     if (!mq) return;
@@ -55,7 +55,7 @@ export function LibraryRail({ catalogue, market, hasVolume, tf, onAdd, onRead, m
         <b title={ind.name}>{fullName ? ind.name : shortName(ind)}</b>
         <small>{reason || (fullName ? ind.category : (simple && plainOf(ind)) || ind.definition)}</small>
       </button>
-      {(() => { const tag = statusTag(ind, ok, hasVolume); return tag && <span className={`tag${tag.warn ? " warn" : ""}`} data-lab-status={tag.label}>{tag.label}</span>; })()}
+      {(() => { const tag = statusTag(ind, ok, hasVolume); return tag && <span className={`tag${tag.warn ? " warn" : ""}`} data-lab-status={tag.label} title={tag.label}>{tag.label}</span>; })()}
       <button type="button" className="dbtn ghost sm" aria-label={`About ${ind.name}`} onClick={() => onRead(ind)}>i</button>
     </li>;
   };

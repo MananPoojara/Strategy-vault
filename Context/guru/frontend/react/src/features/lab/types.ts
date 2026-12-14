@@ -44,6 +44,10 @@ export interface CatalogueExecution {
   max_consecutive_losses?: number; max_pause_bars?: number; max_drawdown_pct_below?: number;
   /** The AFL entry gates this engine applies (execution.dead_stock, penny_price, turnover_filter, aux1, aux2). */
   entry_gates?: string[];
+  /** The engine offers execution.limits.amibroker_precision (portfolio share counts and order values in AmiBroker's float32). */
+  amibroker_precision?: boolean;
+  /** The engine offers execution.hold_delisted (portfolio: AmiBroker DEAD STOCK BACKTEST off, a delisted holding kept to the end). */
+  hold_delisted?: boolean;
 }
 export interface Instrument {
   ticker: string; type: string; native: boolean; market: SavedMarket | null; currency: string | null;
@@ -53,6 +57,8 @@ export interface Instrument {
 export interface TickerRow {
   ticker: string; first: string; last: string; has_volume: boolean; series: string[];
   symbol?: string; basket?: string; native?: boolean; asset_type?: string; price_status?: string; market?: SavedMarket; trusted_market?: Market;
+  /** AmiBroker database the stock's prices come from (ami:<db>:<ticker>); `basket` is then the database id. */
+  database?: string;
 }
 export type GlInstrumentRow =
   | { instrument: Instrument; status: "ready"; first: string; last: string; bars: number; tradable_from: string | null }
@@ -80,7 +86,9 @@ export interface AnyNode { any: RuleNode[]; [extra: string]: unknown }
 export interface NotNode { not: RuleNode; [extra: string]: unknown }
 export interface AtLeastNode { at_least: number; of: number; when: RuleNode; [extra: string]: unknown }
 export interface ThenNode { then: RuleNode[]; within: number; [extra: string]: unknown }
-export type RuleNode = Cond | RangeNode | TrendNode | AllNode | AnyNode | NotNode | AtLeastNode | ThenNode;
+/** rules.rs entry.swing, the AmiBroker "EMA_%Swing_Entry_Reset after Exit" entry: a top-level long entry rule only. */
+export interface SwingNode { swing: { of?: "close" | "high"; rise_pct: number; fall_pct: number }; [extra: string]: unknown }
+export type RuleNode = Cond | RangeNode | TrendNode | AllNode | AnyNode | NotNode | AtLeastNode | ThenNode | SwingNode;
 export type Dist = { pct: number } | { atr: number; atr_length?: number } | { points: number } | { profit_pct: number };
 /** AmiBroker trade price fields (Analysis settings › Trades); average = (O+H+L+C)/4. */
 export type TradePrice = "open" | "high" | "low" | "close" | "average";
@@ -137,7 +145,7 @@ export interface Execution {
   report?: { rf_sharpe?: number; rf_upi?: number };
   /** AFL entry gates (absent = off): no buy on the last bar and an exit at its close; a buy needs Close > penny_price,
    *  Volume x Close above the AFL's year table, and the data's Aux1 / Aux2 column = 1 on the signal bar. */
-  dead_stock?: true; penny_price?: number; turnover_filter?: true; aux1?: true; aux2?: true;
+  dead_stock?: true; /** Portfolio, with dead_stock off: a member whose data ends while held keeps its position, slot and cash at its last close to the end. */ hold_delisted?: true; penny_price?: number; turnover_filter?: true; aux1?: true; aux2?: true;
   /** The turnover floor by year as [from year, minimum] rows, years rising; absent = the AFL's own table. */
   turnover_floor?: [number, number][];
   /** The AFL's "ST For Foreign Filter": two SuperTrends on another symbol gate the buys (and, with exit, sell). */
@@ -146,7 +154,7 @@ export interface Execution {
 }
 export interface PositionLimits {
   min_shares?: number; round_lot?: number; min_value?: number; max_value?: number; max_volume_pct?: number;
-  shrink?: boolean; prev_bar_equity?: boolean; interest_pct?: number; margin_pct?: number; margin_rate_pct?: number; [extra: string]: unknown;
+  shrink?: boolean; prev_bar_equity?: boolean; amibroker_precision?: boolean; interest_pct?: number; margin_pct?: number; margin_rate_pct?: number; [extra: string]: unknown;
 }
 export interface Origin { book: string; method: string; template_version: number }
 export interface OptimizeDim { path: string; from: number; to: number; step: number }
@@ -276,7 +284,7 @@ export interface LabErrorFields {
 }
 
 // Phase 8 portfolios have their own result kind and never invent a single execution instrument.
-export interface PortfolioCapability { modes: string[]; max_universe: number; max_universe_list: number; max_open: number; max_rank?: number; max_combos: number; max_work: number; max_source_bars?:number;max_member_bars?:number;max_compiled_cells?:number;max_workers?:number; rebalance: string[]; instruments?: {ticker:string;type:string;market:Market}[]; baskets: {id:string;label?:string;/** an AmiBroker watchlist's database folder (membership_kind "ami_watchlist") */database?:string;members:number;available_members?:number;membership_kind:string;supported?:boolean}[] }
+export interface PortfolioCapability { modes: string[]; max_universe: number; max_universe_list: number; max_open: number; max_rank?: number; max_combos: number; max_work: number; max_source_bars?:number;max_member_bars?:number;max_compiled_cells?:number;max_workers?:number; rebalance: string[]; /** The execution settings the portfolio engine takes ("prices", "delays", "exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "reentry", "reenter_on_exit_bar", "bars_held_from"); absent: none. */ accepts?: string[]; instruments?: {ticker:string;type:string;market:Market}[]; baskets: {id:string;label?:string;/** an AmiBroker watchlist's database folder (membership_kind "ami_watchlist") */database?:string;members:number;available_members?:number;membership_kind:string;supported?:boolean}[] }
 export interface PortfolioSpec { universe: {basket:string;tickers?:never}|{tickers:string[];basket?:never}; mode?: "signals"|"rotation"; score?: Operand; rank?: "highest"|"lowest"; max_open?:number; worst_rank_held?:number; rebalance?:"bar"|"W"|"M"|"Q"|"Y"; /** AmiBroker SetBacktestMode: "regular" = a skipped buy blocks its stock until its own exit (rules.rs); absent = regular raw. */ backtest_mode?:"regular"|"regular_raw"; [extra:string]:unknown }
 export interface PortfolioMeta {mode:"signals"|"rotation";backtest_mode?:"regular"|"regular_raw";max_open:number;worst_rank_held:number;rank:"highest"|"lowest";rebalance:string|null;universe:{basket:string|null;members:number;admitted:number;refused:{ticker:string;reason:string}[]}}
 export interface Membership {kind:string;historical_membership_verified:false;note:string}

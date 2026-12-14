@@ -287,4 +287,4 @@
 .lab-page[data-lab-page] .lab-design-studio .lab-ami :is(input, select):disabled { background: color-mix(in srgb, var(--ink2) 12%, var(--card)); border-style: dashed; color: var(--ink2); opacity: .75; cursor: not-allowed; }
 .lab-ami button:disabled { opacity: .5; cursor: not-allowed; }
 .lab-ami input[type="number"] { min-width: 84px; }
-.lab-basics :is(input[aria-label="Initial equity"], input[aria-label="Equity allocation"]), .lab-ami input[aria-label="Initial equity"] { min-width: 140px; }
+.lab-basics :is(input[aria-label="Initial Equity"], input[aria-label="EQUITY ALLOCATION"]), .lab-ami input[aria-label="Initial equity"] { min-width: 140px; }

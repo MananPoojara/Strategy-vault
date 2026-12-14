@@ -15,7 +15,7 @@ const RANGE_OPS = ["between", "outside"], TREND_OPS = ["rising", "falling"];
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-export type NodeKind = "cmp" | "range" | "trend" | "all" | "any" | "not" | "at_least" | "then" | "setup" | "unknown";
+export type NodeKind = "cmp" | "range" | "trend" | "all" | "any" | "not" | "at_least" | "then" | "setup" | "swing" | "unknown";
 export function nodeKind(n: unknown): NodeKind {
   if (!isObj(n)) return "unknown";
   if ("lhs" in n) return RANGE_OPS.includes(n.op as string) ? "range" : TREND_OPS.includes(n.op as string) ? "trend" : isCond(n) ? "cmp" : "unknown";
@@ -24,6 +24,7 @@ export function nodeKind(n: unknown): NodeKind {
   if ("not" in n) return "not";
   if ("at_least" in n) return "at_least";
   if ("setup" in n && "trigger" in n) return "setup";
+  if (isObj(n.swing)) return "swing";
   return Array.isArray(n.then) ? "then" : "unknown";
 }
 export const isLeaf = (k: NodeKind) => k === "cmp" || k === "range" || k === "trend";
@@ -62,6 +63,8 @@ export function operandKind(o: Operand, cat: Catalogue): OperandKind {
 /** + Add condition: an indicator against a threshold, the usual first rule (every part can be changed in the card). */
 export const DEFAULT_COND: Cond = { lhs: { s: "rsi", p: { length: 14, variant: 2 } }, op: "crosses_above", rhs: { value: 30 } };
 export const DEFAULT_STATE_COND: Cond = { lhs: { s: "close" }, op: "crosses_above", rhs: { s: "ema", p: { length: 50 } } };
+/** + Swing % entry: AmiBroker's EMA %Swing (Reset after Exit) entry at its AFL defaults (Swing is of Highest Close, 5 %, 5 %). */
+export const newSwing = (): RuleNode => ({ swing: { of: "close", rise_pct: 5, fall_pct: 5 } });
 /** A new Indicator filter row: a trend state that holds over days (a crossing lasts one candle), close above its 200-day EMA. */
 export const newFilter = (): RuleNode => ({ lhs: { s: "close" }, op: ">", rhs: { s: "ema", p: { length: 200 } }, filter: true } as RuleNode);
 export function newNode(kind: "cond" | "all" | "any" | "not" | "at_least" | "then"): RuleNode {
@@ -180,6 +183,7 @@ function walkNode(n: RuleNode, path: string, root: string, top: boolean, f: Emit
     case "at_least": knob(f, `${path}.at_least`, root, x.at_least, 1); knob(f, `${path}.of`, root, x.of, 1); walkNode(x.when as RuleNode, `${path}.when`, root, false, f); break;
     case "then": kids("then").forEach((c, i) => walkNode(c, `${path}.then[${i}]`, root, false, f)); knob(f, `${path}.within`, root, x.within, 1); break;
     case "setup": for (const k of ["setup", "trigger", "cancel"]) if (x[k] !== undefined) walkNode(x[k] as RuleNode, `${path}.${k}`, root, false, f); break;
+    case "swing": { const s = x.swing as Obj; for (const k of ["rise_pct", "fall_pct"]) f({ t: "knob", path: `${path}.swing.${k}`, root, value: s[k] as number, whole: false, min: 0.01, max: 99.99 }); break; }
   }
 }
 function walkOperand(o: Operand | undefined, path: string, root: string, held: boolean, f: Emit) {
@@ -402,6 +406,7 @@ export function describeNode(n: RuleNode, cat: Catalogue): string {
     case "at_least": return `At least ${x.at_least} of ${x.of} bars: ${describeNode(x.when as RuleNode, cat)}`;
     case "then": return `${(x.then as RuleNode[]).map((c) => describeNode(c, cat)).join(" then ")} within ${x.within} bars`;
     case "setup": return `after ${describeNode(x.setup as RuleNode, cat)}, ${describeNode(x.trigger as RuleNode, cat)}${x.cancel ? `; cancelled by ${describeNode(x.cancel as RuleNode, cat)}` : ""}${x.period_end ? ` (at ${x.period_end === "W" ? "week" : "month"} end)` : ""}`;
+    case "swing": { const s = x.swing as Obj; return `the ${s.of === "high" ? "high" : "close"} rises ${s.rise_pct}% above its lowest close, then the close falls ${s.fall_pct}% below that swing high (starts again after each exit)`; }
     default: return "kept as is";
   }
 }

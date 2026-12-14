@@ -11,7 +11,8 @@ export const ENVELOPE_POINTS = 200;
 
 /** "fixed": rets are each trade's P&L in units of the initial equity, added (not compounded): AmiBroker fixed size / fixed value. */
 export type Sizing = { kind: "none" } | { kind: "fraction"; pct: number } | { kind: "fixed" };
-export interface McInput { rets: number[]; runs: number; sizing: Sizing; seed: number; years: number | null }
+/** `broom`: how many of the runs to keep whole for AmiBroker's straw broom chart (0: none). */
+export interface McInput { rets: number[]; runs: number; sizing: Sizing; seed: number; years: number | null; broom?: number }
 /** maxDd and maxDdAbs ≤ 0 (AmiBroker sign): the 1% row is the worst drawdown. maxDdAbs is in units of the initial equity. */
 export interface McPath { final: number; cagr: number | null; maxDd: number; maxDdAbs: number; lowest: number }
 export interface McRow { p: number; final: number; cagr: number | null; maxDd: number; maxDdAbs: number; lowest: number }
@@ -22,6 +23,8 @@ export interface McResult {
   finals: number[]; drawdowns: number[]; drawdownsAbs: number[]; lowests: number[];
   /** Equity after trade at[j] (0 is the start, 1.0) across runs, at up to ENVELOPE_POINTS trade numbers. */
   envelope: { at: number[]; min: number[]; median: number[]; max: number[] };
+  /** The first `broom` runs, each at the envelope's trade numbers (the straw broom chart). */
+  brooms: number[][];
 }
 
 /** mulberry32: small deterministic PRNG returning [0, 1). */
@@ -67,6 +70,11 @@ export function tradeReturns(trades: Trade[], ledger?: LedgerRow[], capital?: nu
   });
 }
 
+/** AmiBroker "Simulate using portfolio equity changes": each bar's equity change (a ruined or missing bar is skipped). */
+export function equityReturns(equity: number[]): number[] {
+  return equity.slice(1).flatMap((v, i) => { const r = v / equity[i] - 1; return equity[i] > 0 && Number.isFinite(r) ? [r] : []; });
+}
+
 /**
  * AmiBroker Monte Carlo "Fixed size" (shares per trade) and "Fixed value" (money per trade): each closed trade's P&L over
  * `capital`, as shares × entry price × trade % or value × trade %, so the trade % (costs included) drives the result.
@@ -97,18 +105,20 @@ export function equityPath(rets: ArrayLike<number>, sizing: Sizing, years: numbe
   return { final: eq, cagr: years ? (eq > 0 ? eq ** (1 / years) - 1 : -1) : null, maxDd, maxDdAbs, lowest };
 }
 
-export function runMonteCarlo({ rets, runs, sizing, seed, years }: McInput): McResult {
+export function runMonteCarlo({ rets, runs, sizing, seed, years, broom = 0 }: McInput): McResult {
   const n = rets.length, asked = Math.max(1, Math.min(MAX_RUNS, Math.floor(runs)));
   const R = Math.max(1, Math.min(asked, Math.floor(MAX_WORK / Math.max(1, n))));
   const rand = mulberry32(seed), sample = new Float64Array(n), path = new Float64Array(n + 1);
   // only the sampled trade numbers are kept: ENVELOPE_POINTS columns, not n + 1
   const at = n + 1 <= ENVELOPE_POINTS ? Array.from({ length: n + 1 }, (_, k) => k) : Array.from({ length: ENVELOPE_POINTS }, (_, j) => Math.round((j * n) / (ENVELOPE_POINTS - 1)));
   const cols = at.map(() => new Float64Array(R));
+  const brooms: number[][] = [];
   const finals = new Float64Array(R), dds = new Float64Array(R), ddAbs = new Float64Array(R), lows = new Float64Array(R), cagrs = new Float64Array(R);
   for (let r = 0; r < R; r++) {
     for (let i = 0; i < n; i++) sample[i] = rets[Math.floor(rand() * n)];
     const res = equityPath(sample, sizing, years, path);
     at.forEach((k, j) => { cols[j][r] = path[k]; });
+    if (r < broom) brooms.push(at.map((k) => path[k]));
     finals[r] = res.final; dds[r] = res.maxDd; ddAbs[r] = res.maxDdAbs; lows[r] = res.lowest; cagrs[r] = res.cagr ?? NaN;
   }
   [finals, dds, ddAbs, lows, cagrs].forEach((a) => a.sort());
@@ -116,5 +126,5 @@ export function runMonteCarlo({ rets, runs, sizing, seed, years }: McInput): McR
   for (const col of cols) { col.sort(); min.push(col[0]); median.push(percentile(col, 50)); max.push(col[R - 1]); }
   // Each column is its own distribution (AmiBroker's Monte Carlo table), so a row is not one run.
   const rows = PERCENTILES.map((p) => ({ p, final: percentile(finals, p), cagr: years ? percentile(cagrs, p) : null, maxDd: percentile(dds, p), maxDdAbs: percentile(ddAbs, p), lowest: percentile(lows, p) }));
-  return { runs: R, trades: n, rows, capped: R < asked, finals: [...finals], drawdowns: [...dds], drawdownsAbs: [...ddAbs], lowests: [...lows], envelope: { at, min, median, max } };
+  return { runs: R, trades: n, rows, capped: R < asked, finals: [...finals], drawdowns: [...dds], drawdownsAbs: [...ddAbs], lowests: [...lows], envelope: { at, min, median, max }, brooms };
 }

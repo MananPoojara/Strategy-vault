@@ -18,7 +18,10 @@ impl Frames {
     pub fn new(d: Bars) -> Frames {
         let r = |tf| resample::resample(&d, tf);
         let (w, m, q, y) = (r(Tf::W), r(Tf::M), r(Tf::Q), r(Tf::Y));
-        Frames { d, w, m, q, y, cache_identity: FRAME_ID.fetch_add(1, Ordering::Relaxed).to_string() }
+        let mut f = Frames { d, w, m, q, y, cache_identity: FRAME_ID.fetch_add(1, Ordering::Relaxed).to_string() };
+        // counted breadth (dyn_breadth) reaches weekly, monthly, quarterly and yearly bars too; a market file stays daily only
+        if let Some(source) = f.d.breadth.as_ref().and_then(|b| b.counts.as_ref()).map(|l| l.source.clone()) { super::dyn_breadth::set_periods(&mut f, &source); }
+        f
     }
     pub fn bars(&self, tf: Tf) -> Cow<'_, Bars> {
         match tf {
@@ -172,7 +175,7 @@ pub(super) fn align_period(run: &[String], other: &[String], values: &[f64], tf:
     }).collect()
 }
 
-pub enum Val { Arr(Vec<f64>), Const(f64), Held, Since(Box<SinceVal>), Setup(Box<SetupVal>) }
+pub enum Val { Arr(Vec<f64>), Const(f64), Held, Since(Box<SinceVal>), Setup(Box<SetupVal>), Swing(Box<SwingVal>) }
 /// The open position a top-level exit condition reads: `held` is the bar bars_held counts from (the fill bar, or the
 /// signal bar with execution.bars_held_from "signal"), `entry` the fill bar and `px` the entry fill price.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -210,6 +213,48 @@ impl SetupVal {
         if let Some(n) = self.armed.get(i + 1) { n.set(a); }
     }
 }
+/// A compiled entry.swing, the loop variables of the AFL "EMA_%Swing_Entry_Reset after Exit": swing high `h`, lowest close
+/// `lc` and the rise flag after bar i's opening steps; `sig[i]` whether bar i's close is the entry. Written by the bar loop
+/// through [`Compiled::prime_swings`] / [`Compiled::step_swings`]. `start`: the date filter's window starts (None: the
+/// run's first bar).
+pub struct SwingVal { price: Vec<f64>, close: Vec<f64>, rise: f64, fall: f64, start: Option<Vec<bool>>, from: Cell<usize>, st: Cell<(f64, f64, bool)>, sig: Vec<Cell<bool>> }
+impl SwingVal {
+    /// The AFL's reset value of the lowest close (`Lc = 10000000`).
+    const NO_LOW: f64 = 1e7;
+    fn new(price: Vec<f64>, close: Vec<f64>, rise: f64, fall: f64) -> SwingVal {
+        let sig = (0..close.len()).map(|_| Cell::new(false)).collect();
+        SwingVal { price, close, rise, fall, start: None, from: Cell::new(0), st: Cell::new((0., Self::NO_LOW, false)), sig }
+    }
+    fn at(&self, i: usize) -> bool { self.sig[i].get() }
+    fn starts(&self, i: usize) -> bool { self.start.as_ref().map_or(i == self.from.get(), |s| s[i]) }
+    /// Bar i before its trade decisions (AFL lines 514-542): a window's first bar restarts the swing, the swing high follows
+    /// the price, and a high more than `rise` % above the lowest close confirms the rise.
+    fn open(&self, i: usize) {
+        let (mut h, mut lc, mut rise) = self.st.get();
+        if self.starts(i) { (h, lc, rise) = (self.price[i], self.close[i], false); }
+        if self.price[i] > h { h = self.price[i]; }
+        if h > lc * (1. + self.rise / 100.) { rise = true; }
+        self.st.set((h, lc, rise));
+        self.sig[i].set(rise && self.close[i] < h * (1. - self.fall / 100.));
+    }
+    /// After bar i's decisions: a sell on bar i resets the swing (AFL lines 640-650); until a rise is found the lowest close
+    /// follows the close and the swing high restarts every bar (lines 701-704).
+    fn shut(&self, i: usize, exited: bool) {
+        let (mut h, mut lc, mut rise) = self.st.get();
+        if exited { (h, lc, rise) = (0., Self::NO_LOW, false); }
+        if !rise && !self.starts(i) { lc = lc.min(self.close[i]); h = 0.; }
+        self.st.set((h, lc, rise));
+    }
+    /// The AFL loop runs from the first bar of data: bars before `from` run with no trades, then bar `from` opens.
+    fn prime(&self, from: usize) {
+        self.from.set(from);
+        self.st.set((0., Self::NO_LOW, false));
+        self.sig.iter().for_each(|s| s.set(false));
+        for k in 0..from.min(self.close.len()) { self.open(k); self.shut(k, false); }
+        if from < self.close.len() { self.open(from); }
+    }
+    fn step(&self, i: usize, exited: bool) { self.shut(i, exited); if i + 1 < self.close.len() { self.open(i + 1); } }
+}
 /// Sparse table for the highest / lowest value over an inclusive bar range in O(1); NaN values are skipped and a range
 /// with no number gives NaN.
 pub struct Rmq { t: Vec<Vec<f64>>, max: bool }
@@ -241,6 +286,7 @@ impl Val {
             Val::Held => pos.filter(|p| p.held <= i).map_or(f64::NAN, |p| (i - p.held) as f64),
             Val::Since(s) => pos.map_or(f64::NAN, |p| s.at(i, p)),
             Val::Setup(s) => truth(s.at(i)),
+            Val::Swing(s) => truth(s.at(i)),
         }
     }
 }
@@ -301,6 +347,11 @@ impl Compiled {
     pub fn step_setups(&self, i: usize, clear: impl Fn(&RCond) -> bool) {
         for r in self.entry.iter().chain(&self.exit) { if let Val::Setup(s) = &r.lhs { s.step(i, clear(r)); } }
     }
+    /// entry.swing nodes start at bar `from` (bars before it run with no trades, as the AFL loop from the first bar).
+    pub fn prime_swings(&self, from: usize) { for s in self.swings() { s.prime(from); } }
+    /// Advance this side's entry.swing nodes past bar i; `exited`: this side's position was sold on bar i.
+    pub fn step_swings(&self, i: usize, exited: bool) { for s in self.swings() { s.step(i, exited); } }
+    fn swings(&self) -> impl Iterator<Item = &SwingVal> { self.entry.iter().filter_map(|r| if let Val::Swing(s) = &r.lhs { Some(&**s) } else { None }) }
     fn setups(&self) -> impl Iterator<Item = &SetupVal> { self.entry.iter().chain(&self.exit).filter_map(|r| if let Val::Setup(s) = &r.lhs { Some(&**s) } else { None }) }
     /// Price distance of `d` from `px`, using ATR at bar `k` (a bar whose close is already known). NaN while ATR warms up.
     pub fn dist(&self, d: Dist, px: f64, k: usize) -> f64 {
@@ -357,6 +408,8 @@ fn list(ns: &[Node], at: &str, fr: &Frames, others: &Others, cache: &mut Cache) 
             let (setup, trigger, cancel) = setup_masks(setup, trigger, cancel.as_deref(), *period_end, fr, others, cache)?;
             RCond { lhs: Val::Setup(Box::new(SetupVal::new(setup, trigger, cancel))), op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) }
         }
+        Node::Swing { high, rise, fall } => RCond { lhs: Val::Swing(Box::new(SwingVal::new(if *high { fr.d.high.clone() } else { fr.d.close.clone() }, fr.d.close.clone(), *rise, *fall))),
+            op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) },
         _ => RCond { lhs: Val::Arr(mask_in(n, fr, others, cache)?), op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) },
     })).collect()
 }
@@ -365,7 +418,7 @@ fn arr_in(o: &Operand, fr: &Frames, others: &Others, cache: &mut Cache) -> Resul
     match val(o, fr, others, cache)? {
         Val::Arr(v) => Ok(v),
         Val::Const(x) => Ok(vec![x; fr.d.len()]),
-        Val::Held | Val::Since(_) | Val::Setup(_) => Err(LabError::Invalid("bars_held and since_entry values are only available in top-level exit conditions".into())),
+        Val::Held | Val::Since(_) | Val::Setup(_) | Val::Swing(_) => Err(LabError::Invalid("bars_held and since_entry values are only available in top-level exit conditions".into())),
     }
 }
 /// A setup node's setup, trigger (false off its period's last bar when `period_end` is set) and cancel arrays.
@@ -561,6 +614,12 @@ fn mask_in(n: &Node, fr: &Frames, others: &Others, cache: &mut Cache) -> Result<
             let s = { let (a, b, c) = setup_masks(setup, trigger, cancel.as_deref(), *period_end, fr, others, cache)?; SetupVal::new(a, b, c) };
             (0..len).map(|i| { let v = s.at(i); s.step(i, v); truth(v) }).collect()
         }
+        Node::Swing { high, rise, fall } => {
+            // No trade loop here (scans, execution.shadow filter rows): the swing never resets on an exit
+            let s = SwingVal::new(if *high { fr.d.high.clone() } else { fr.d.close.clone() }, fr.d.close.clone(), *rise, *fall);
+            s.prime(0);
+            (0..len).map(|i| { let v = s.at(i); s.step(i, false); truth(v) }).collect()
+        }
     })
 }
 pub fn compile_with(spec: &Spec, fr: &Frames, others: &Others, cache: &mut Cache) -> Result<Compiled, LabError> {
@@ -581,6 +640,12 @@ pub fn compile_with(spec: &Spec, fr: &Frames, others: &Others, cache: &mut Cache
         None => {}
     }
     for x in &spec.blackouts { c.clip.push(Clip { blocked: within(&x.windows), running: x.running, why: format!("{}: window started", x.name) }); }
+    // entry.swing restarts on the first bar of each window the date filter allows entries in (AFL: first bar of a Base 1 window)
+    if let Some(d) = &spec.date_filter {
+        let ok: Vec<bool> = within(&d.windows).into_iter().map(|w| w == d.inside).collect();
+        let start: Vec<bool> = (0..ok.len()).map(|i| ok[i] && (i == 0 || !ok[i - 1])).collect();
+        for r in &mut c.entry { if let Val::Swing(s) = &mut r.lhs { s.start = Some(start.clone()); } }
+    }
     entry_gates(&mut c, &spec.exec, &fr.d)?;
     if let Some(o) = c.other.as_deref_mut() { entry_gates(o, &spec.exec, &fr.d)?; }
     if let Some(f) = &spec.exec.foreign_filter {
@@ -778,12 +843,41 @@ fn dual_bands(d: &DualAtr, short: bool, fr: &Frames, cache: &mut Cache) -> Resul
     let (m1, m2) = (d.initial.mult, d.favour.mult);
     let n = fr.d.len();
     let end = if d.tf == Tf::D { vec![false; n] } else { period_ends(&fr.d.date, d.tf) };
+    // AmiBroker computes the AFL's daily bands in single precision, step by step; a stop that ties the close to the last digit
+    // falls on AmiBroker's side only this way (Book2: MMTC 2020, IOC 2014, KANSAINER 2015). The warm-up stays the f64 one.
+    // shortcut: weekly / monthly bands stay f64 (completed-period values); move them too if a W/M parity run shows a tie
+    if d.tf == Tf::D {
+        let (b1, b2) = (single_band(&fr.d, &d.initial, &a1), single_band(&fr.d, &d.favour, &a2));
+        let at = |(p, a): &(Vec<f32>, Vec<f32>), i: usize, s: f64, m: f64| f64::from(p[i] + ((s * m) as f32) * a[i]);
+        return Ok(DualBands {
+            init: (0..n).map(|i| if a1[i].is_finite() { at(&b1, i, -sign, m1) } else { f64::NAN }).collect(),
+            fav: (0..n).map(|i| if a2[i].is_finite() { at(&b2, i, -sign, m2) } else { f64::NAN }).collect(),
+            up: (0..n).map(|i| if a2[i].is_finite() { at(&b2, i, sign, m2) } else { f64::NAN }).collect(),
+            close, end, end_only: d.period_end_only,
+        });
+    }
     Ok(DualBands {
         init: (0..n).map(|i| p1[i] - sign * m1 * a1[i]).collect(),
         fav: (0..n).map(|i| p2[i] - sign * m2 * a2[i]).collect(),
         up: (0..n).map(|i| p2[i] + sign * m2 * a2[i]).collect(),
         close, end, end_only: d.period_end_only,
     })
+}
+/// One Dual ATR band's Avg Val price and ATR in AmiBroker's single precision: true range max(H, C1) − min(L, C1) (bar 0: H − L),
+/// the sum of the last `period` added oldest first, ÷ period; the price as the AFL writes it ((High+Low)/2, …). Bars where
+/// the f64 ATR (`f64_atr`) is still warming up are NaN.
+fn single_band(d: &super::bars::Bars, b: &super::rules::AtrBand, f64_atr: &[f64]) -> (Vec<f32>, Vec<f32>) {
+    let f = |v: &[f64]| v.iter().map(|x| *x as f32).collect::<Vec<f32>>();
+    let (o, h, l, c) = (f(&d.open), f(&d.high), f(&d.low), f(&d.close));
+    let n = c.len();
+    let tr: Vec<f32> = (0..n).map(|k| if k == 0 { h[0] - l[0] } else { h[k].max(c[k - 1]) - l[k].min(c[k - 1]) }).collect();
+    let p = b.period;
+    let atr: Vec<f32> = (0..n).map(|k| if k + 1 < p || !f64_atr[k].is_finite() { f32::NAN } else { tr[k + 1 - p..=k].iter().fold(0f32, |s, x| s + x) / p as f32 }).collect();
+    let price: Vec<f32> = (0..n).map(|k| match b.price.as_str() {
+        "open" => o[k], "high" => h[k], "low" => l[k], "oc2" => (o[k] + c[k]) / 2., "hl2" => (h[k] + l[k]) / 2.,
+        "hlc3" => (h[k] + l[k] + c[k]) / 3., "ohlc4" => (o[k] + h[k] + l[k] + c[k]) / 4., _ => c[k],
+    }).collect();
+    (price, atr)
 }
 
 /// Human-readable condition, recorded as a trade's exit reason, e.g. `rsi(length=2) crosses_above 70`.
@@ -868,6 +962,7 @@ pub fn describe_node(n: &Node) -> String {
             if let Some(tf) = period_end { t = format!("{t} at {} end", if *tf == Tf::W { "week" } else { "month" }); }
             t
         }
+        Node::Swing { high, rise, fall } => format!("swing: {} {rise}% above the lowest close, then a close {fall}% below that swing high (resets after each exit)", if *high { "high" } else { "close" }),
     }
 }
 

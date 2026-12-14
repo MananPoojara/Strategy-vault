@@ -1,0 +1,27 @@
+/* Chart tab docked like TradingView (user, 01-12-2026): under the title-and-tabs row the chart workspace runs edge to edge.
+   No page margins, cards, gaps or rounded corners: the toolbar, drawing tools, indicator library, chart and range bar meet at 1 px rules.
+   Loaded last, after build-polish.css. */
+.page .lab-page[data-chart-workspace] { row-gap: 0; }
+.page .lab-page[data-chart-workspace] > .lab-grid { gap: 0; margin: 0 -32px -8px; } /* main.page pads 32 px each side, 8 px below */
+@media (max-width: 700px) { .page .lab-page[data-chart-workspace] > .lab-grid { margin: 0 -14px -8px; } }
+.lab-page[data-chart-workspace] .lab-main, .lab-page[data-chart-workspace] #lab-panel-chart { gap: 0; }
+:root .lab-page[data-chart-workspace] #lab-panel-chart section.lab-workbench { border: 0; border-radius: 0; box-shadow: none; }
+:root .lab-page[data-chart-workspace] #lab-panel-chart .lab-chart-topbar { border-radius: 0; }
+
+/* the library sits between the drawing tools and the chart, as tall as the chart, and scrolls on its own */
+.lab-chart-body:has(> .lab-side-dock) { grid-template-columns: 44px 264px minmax(0, 1fr); }
+.lab-chart-body > .lab-side-dock { grid-column: 2; position: relative; min-width: 0; border-right: 1px solid var(--rule); background: var(--card); }
+.lab-chart-body:has(> .lab-side-dock) > div:last-child { grid-column: 3; }
+.lab-side-dock > .lab-side-rail { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 0; }
+:root .lab-page[data-lab-page] .lab-chart-body > .lab-side-dock .lab-library { flex: 1; min-height: 0; max-height: none; overflow: auto; margin: 0; padding: 0 0 10px; border: 0; border-radius: 0; background: none; box-shadow: none; }
+
+/* full screen: the same docked workspace fills the whole window, edge to edge */
+.lab-page .lab-maximized { padding: 0; }
+
+/* phone and narrow windows: the library sits above the chart instead of beside it */
+@media (max-width: 900px) {
+  .lab-chart-body:has(> .lab-side-dock) { grid-template-columns: 36px minmax(0, 1fr); }
+  .lab-chart-body > .lab-side-dock { grid-column: 1 / -1; grid-row: 1; height: 320px; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .lab-chart-body:has(> .lab-side-dock) > .lab-draw-rail { grid-row: 2; }
+  .lab-chart-body:has(> .lab-side-dock) > div:last-child { grid-column: 2; grid-row: 2; }
+}

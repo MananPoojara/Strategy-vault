@@ -1,4 +1,4 @@
-import { Fragment, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { COPY } from "./labels";
 import { NumField, OperandEditor } from "./OperandEditor";
@@ -8,17 +8,13 @@ import { addCond, conditionCount, conds, isCond, isSeries, OPERATOR_LABELS, remo
 import type { Catalogue, Cond, Spec } from "./types";
 import { ExecutionPanel } from "./ExecutionPanel";
 import { DateField } from "./DateField";
-import { RiskPanel } from "./RiskPanel";
 import { BacktestParams } from "./settings/BacktestParams";
-import { GeneralTab } from "./settings/GeneralTab";
-import { ordered, TradesTab } from "./settings/TradesTab";
-import { StopsTab } from "./settings/StopsTab";
-import { ReportTab } from "./settings/ReportTab";
+import { ordered } from "./settings/TradesTab";
+import { AnalysisSettings } from "./settings/AnalysisSettings";
 import { PortfolioTab } from "./settings/PortfolioTab";
 import { defaultForeignSymbol, ForeignFilterPanel, withForeignFilter } from "./ForeignFilterPanel";
 import { useForeignScope } from "./ForeignFields";
 import { foreignOptions } from "./foreign-model";
-import { SettingGroup } from "./settings/common";
 import { RuleList, type TreeCaps } from "./NodeEditor";
 import { budget, limits, newFilter, readsSessionDates, usesHigherTimeframes, type ListPath } from "./rule-tree";
 import { modeOf, entryOrderType, type InstrumentContext } from "./execution-model";
@@ -57,6 +53,8 @@ export function RuleBuilder(props: {
   problems: string[]; running: boolean; onRun(): void;
   /** Shown at the right of the Settings heading (the Simple / Advanced switch). */
   settingsAside?: ReactNode;
+  /** AmiBroker settings has unapplied changes (OK / Cancel pending): Run and Optimize wait on every step. `onSettingsPending` reports it. */
+  settingsPending?: boolean; onSettingsPending?(pending: boolean): void;
   /** Opens the optimizer for these rules (the Optimize button beside Run backtest). */
   onOptimize?(): void;
   /** The portfolio controls (PortfolioPanel), shown on the Portfolio card at the top of Strategy settings. */
@@ -106,7 +104,7 @@ function FilterChoice({ dates, indicator, foreign, windows = false, onDates, onI
   </div>;
 }
 
-function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market: "in" }, onChange, settings, onSettings, problems, running, onRun, onOptimize, portfolio, part, dates, shortWindows, chartMatch, settingsAside, barsLabel }: Parameters<typeof RuleBuilder>[0]) {
+function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market: "in" }, onChange, settings, onSettings, problems, running, onRun, onOptimize, portfolio, part, dates, shortWindows, chartMatch, settingsAside, barsLabel, settingsPending, onSettingsPending }: Parameters<typeof RuleBuilder>[0]) {
   const showRules = part !== "settings", showSettings = part !== "rules";
   const both = spec.direction === "both", b = budget(spec), lim = limits(catalogue), bytes = specBytes(spec);
   const single = !spec.portfolio; // per-side prices, re-entry delays and limits are single-instrument settings
@@ -152,6 +150,9 @@ function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market
     return [<Fragment key={`${tag} signals`}>{one(signals, (n) => [...n, ...filters], title, tag)}</Fragment>, filterList] as const;
   };
   const simple = useSimple(), compact = useCompact(), problemsId = useId();
+  // unapplied AmiBroker settings (OK / Cancel pending): Run and Optimize wait, as behind AmiBroker's settings window
+  const [pending, setPending] = useState(false);
+  const blocked = pending || settingsPending ? "Press OK or Cancel under AmiBroker settings first." : undefined;
   const foreignScope = useForeignScope();
   const money = modeOf(spec) === "money", cost = spec.execution?.cost_bps;
   const fill = ordered(spec) ? "order level" : usesTradePrices(spec.execution) ? "price and delay set in Trades" : spec.execution?.fill === "close" ? "same close" : "next open";
@@ -215,10 +216,10 @@ function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market
   const costs = money ? null : <>
     {cost !== undefined ? <NumField label="Brokerage (bps / side)" value={cost} min={0} placeholder="0" onChange={(n) => n !== undefined && onChange(setExecution(spec, { cost_bps: n }))} /> : <label className="dfield">Brokerage (bps / side)<input type="number" aria-label="Brokerage (bps / side)" min={0} step="any" placeholder="0" value={settings.fees} onChange={(e) => onSettings({ fees: e.target.value })} /></label>}
   </>;
-  const run = <button type="button" className="dbtn primary" data-lab-action="run" disabled={running || problems.length > 0} aria-describedby={problems.length ? problemsId : undefined} title={problems[0] ?? `Signal at the bar's close · fill at the ${fill}`} onClick={onRun}>{!running && <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13 8 4 2.5Z" /></svg>}{running ? "Running…" : "Run backtest"}</button>;
+  const run = <button type="button" className="dbtn primary" data-lab-action="run" disabled={running || problems.length > 0 || !!blocked} aria-describedby={problems.length ? problemsId : undefined} title={blocked ?? problems[0] ?? `Signal at the bar's close · fill at the ${fill}`} onClick={onRun}>{!running && <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.5v11L13 8 4 2.5Z" /></svg>}{running ? "Running…" : "Run backtest"}</button>;
   // the run and Optimize buttons sit at the right of the Positions · From · To row (Your idea only), with how trades fill beside them
   // after the rules are set, Optimize tries ranges of their numbers (AmiBroker's Optimize beside Backtest)
-  const optimize = onOptimize && <button type="button" className="dbtn" data-lab-open-optimize disabled={problems.length > 0} title={problems[0] ?? "Try ranges of this strategy's numbers"} onClick={onOptimize}>Optimize</button>;
+  const optimize = onOptimize && <button type="button" className="dbtn" data-lab-open-optimize disabled={problems.length > 0 || !!blocked} title={blocked ?? problems[0] ?? "Try ranges of this strategy's numbers"} onClick={onOptimize}>Optimize</button>;
   // how trades fill is the Run backtest tooltip, not a line of text beside it
   const runTop = <span className="lab-run-top">{optimize}{run}</span>;
   return <section className={`box lab-rules lab-design-studio${showRules ? " lab-idea" : ""}`} tabIndex={-1}>
@@ -258,17 +259,9 @@ function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market
     {!simple && <>
     <section className="lab-more-settings lab-ami" data-lab-more-settings aria-label="AmiBroker settings">
       <h3 className="lab-ami-h">AmiBroker settings <span className="cap">{changed.length ? `· ${changed.length} changed: ${changed.join(", ")}` : "· all at their defaults"}</span></h3>
-    {/* AmiBroker's Analysis settings window, tab by tab in its order; the lab's own position size and risk follow General's fields */}
-    <SettingsTabs rail labels={["General", "Trades", "Stops", "Report"]}>
-      <>
-        <p className="cap lab-stab-intro">In AmiBroker's order: the data, the backtest options, commissions and rates, then the lab's position size and risk.</p>
-        <GeneralTab spec={spec} catalogue={catalogue} instrument={instrument} onChange={onChange} />
-        <SettingGroup title="Position size & risk"><RiskPanel spec={spec} catalogue={catalogue} instrument={instrument} onChange={onChange} /></SettingGroup>
-      </>
-      <TradesTab spec={spec} catalogue={catalogue} onChange={onChange} />
-      <StopsTab spec={spec} onChange={onChange} />
-      <ReportTab spec={spec} instrument={instrument} onChange={onChange} />
-    </SettingsTabs></section></>}
+    {/* AmiBroker's Analysis settings window: its tabs in its order (less Portfolio) and placement, with Load · Save · OK · Cancel · Help; opens only in Advanced */}
+    <AnalysisSettings spec={spec} catalogue={catalogue} instrument={instrument} onChange={onChange} period={settings} onPeriod={onSettings} bars={barsLabel?.replace(/ bars$/, "")} onDirty={(d) => { setPending(d); onSettingsPending?.(d); }} />
+    </section></>}
     </div>}
     {readsSessionDates(spec) && <p className="cap">{COPY.sessionDatesHint}</p>}
     {usesHigherTimeframes(spec) && <p className="cap">{COPY.wmRule}</p>}
@@ -344,10 +337,14 @@ function LegacyRuleBuilder({ spec, catalogue, onChange, settings, onSettings, pr
 
 /** AmiBroker Analysis settings: tabs over the execution controls; every panel stays mounted (hidden) so edits are never lost.
  *  `rail`: a vertical category list beside the panel when the settings card is wide (orders.css), a scrolling strip when it is not. */
-export function SettingsTabs({ labels, children, ariaLabel = "Analysis settings", rail = false, next }: { labels: string[]; children: ReactNode[]; ariaLabel?: string; rail?: boolean;
+export function SettingsTabs({ labels, children, ariaLabel = "Analysis settings", rail = false, next, select, onSelect }: { labels: string[]; children: ReactNode[]; ariaLabel?: string; rail?: boolean;
   /** Ends each panel but the last with "Next: <tab> ›" (Results read in order: tradesheet, stats, YOY); `next(label)` names the tab. */
-  next?(label: string): string }) {
-  const [tab, setTab] = useState(0);
+  next?(label: string): string;
+  /** A tab chosen from outside (the shared Report mode); the strip follows it when it changes. `onSelect`: the user picked a tab. */
+  select?: number; onSelect?(tab: number): void }) {
+  const [tab, setTabState] = useState(select ?? 0);
+  useEffect(() => { if (select !== undefined) setTabState(select); }, [select]);
+  const setTab = (i: number) => { setTabState(i); onSelect?.(i); };
   const id = useId(), list = useRef<HTMLDivElement>(null);
   // ARIA tab pattern: one Tab stop, arrows / Home / End move and select; a rail also takes Up / Down
   const key = (e: KeyboardEvent) => {

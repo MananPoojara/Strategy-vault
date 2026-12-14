@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChartPopup } from "./ChartPopup";
 import { ProvisionalStrip, Segmented } from "./ui";
-import type { InstrumentOption } from "./instruments";
+import { databasesOf, groupedOptions, type InstrumentOption } from "./instruments";
 import { RANGE_BUTTONS, type ChartRange, type Market, type Timeframe } from "./types";
 import "./library.css";
 import "./chart-timeframes.css";
@@ -25,6 +25,12 @@ export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timef
   const [symbolsOpen, setSymbolsOpen] = useState(false);
   const [search, setSearch] = useState("");
   const selected = options.find((o) => o.ticker === ticker);
+  // India: pick the AmiBroker database first, then its stock, as in AmiBroker (prices never mixed across databases)
+  const databases = market === "in" ? databasesOf(options) : [];
+  const [chosenDb, setChosenDb] = useState<string>();
+  const database = databases.some((d) => d.value === chosenDb) ? chosenDb : selected?.database ?? databases[0]?.value;
+  const groups = groupedOptions(options, ticker, market, database);
+  const listed = groups.flatMap((g) => g.options);
   const quick = QUICK_TF.filter((t) => timeframes.includes(t));
   const more = timeframes.filter((t) => !QUICK_TF.includes(t));
   if (chartWorkspace) return <div className="lab-toolbar lab-toolbar-chart">
@@ -59,15 +65,16 @@ export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timef
       <div className="lab-symbol-search">
         <label><span className="sr-only">Search instruments</span><input aria-label="Search instruments" type="search" placeholder="Search symbol or instrument name" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <Segmented label="Market" value={market} options={MARKETS} onChange={(next) => { setSearch(""); onMarket(next); }} />
+        {database && <Segmented label="Database" value={database} options={databases} onChange={setChosenDb} />}
       </div>
       <div className="lab-symbol-results" aria-label="Instruments">
-        {options.filter((option) => `${option.ticker} ${option.label}`.toLowerCase().includes(search.trim().toLowerCase())).map((option) =>
+        {listed.filter((option) => `${option.ticker} ${option.label}`.toLowerCase().includes(search.trim().toLowerCase())).map((option) =>
           <button key={option.ticker} type="button" disabled={option.disabled} title={option.reason} aria-pressed={option.ticker === ticker} onClick={() => { onTicker(option.ticker); setSymbolsOpen(false); }}>
-            <span><b>{option.ticker}</b><small>{option.label !== option.ticker ? option.label : option.type ?? ""}</small></span>
-            <span>{option.disabled ? option.reason ?? "Not available" : option.market?.toUpperCase() ?? MARKETS.find((item) => item.value === market)?.label}</span>
+            <span><b>{option.label}</b><small>{option.type === "individual_stock" ? "Stock" : option.type === "etf" ? "ETF" : option.type ?? "Index"}</small></span>
+            <span>{option.disabled ? option.reason ?? "Not available" : MARKETS.find((item) => item.value === (option.market ?? market))?.label ?? option.market?.toUpperCase()}</span>
           </button>)}
         {!options.length && <p className="empty">No instruments available</p>}
-        {!!options.length && !options.some((option) => `${option.ticker} ${option.label}`.toLowerCase().includes(search.trim().toLowerCase())) && <p className="empty">No instrument matches “{search}”.</p>}
+        {!!options.length && !listed.some((option) => `${option.ticker} ${option.label}`.toLowerCase().includes(search.trim().toLowerCase())) && <p className="empty">No instrument matches “{search}”.</p>}
       </div>
     </ChartPopup>}
   </div>;
@@ -78,9 +85,14 @@ export function Toolbar({ market, onMarket, options, ticker, onTicker, tf, timef
         <div className="dfield" title="Which exchange's instruments to list">Market
           <Segmented label="Market" value={market} options={MARKETS} onChange={onMarket} />
         </div>
+        {database && <label className="dfield" title="AmiBroker database the stock's prices come from">Database
+          <select value={database} onChange={(e) => setChosenDb(e.target.value)}>
+            {databases.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+        </label>}
         <label className="dfield">Instrument
           <select value={options.length ? ticker : ""} disabled={!options.length} onChange={(e) => onTicker(e.target.value)}>
-            {options.length ? options.map((o) => <option key={o.ticker} value={o.ticker} disabled={o.disabled} title={o.reason}>{o.label}</option>)
+            {options.length ? groups.map((g) => <optgroup key={g.label} label={g.label}>{g.options.map((o) => <option key={o.ticker} value={o.ticker} disabled={o.disabled} title={o.reason}>{o.label}</option>)}</optgroup>)
               : <option value="">No instruments available</option>}
           </select>
         </label>

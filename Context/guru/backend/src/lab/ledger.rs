@@ -156,10 +156,11 @@ pub fn book(trades: &[Trade], dates: &[String], m: &Money, span: &Span) -> Booke
             let mut q = lots(free.min(by_value).min(by_volume), lot);
             let cut = q < lots(free, lot);
             // AmiBroker without shrinking: an order the cash on hand cannot pay for in full is skipped, not cut
-            let poor = !lim.shrink && lots(room, lot) < lots(wanted.min(by_value).min(by_volume), lot);
+            let shrink = lim.shrink == Some(true);
+            let poor = !shrink && lots(room, lot) < lots(wanted.min(by_value).min(by_volume), lot);
             let value = q * l.px * k.point_value;
             // a cap that leaves no lot names itself, shrink or not
-            let skip = if cut && (!lim.shrink || q <= 0.) { Some(if by_volume < by_value { "max_volume_pct" } else { "max_value" }) }
+            let skip = if cut && (!shrink || q <= 0.) { Some(if by_volume < by_value { "max_volume_pct" } else { "max_value" }) }
                 else if poor { Some("insufficient_cash") } else if q <= 0. { None } else if q < lim.min_shares { Some("min_shares") } else if value < lim.min_value { Some("min_value") } else { None };
             if let Some(r) = skip { q = 0.; if entries.is_empty() { why = r; } }
             if q <= 0. { if entries.is_empty() { break; } else { continue; } }
@@ -317,7 +318,7 @@ mod tests {
         let with = |limits| Money { limits, ..money(Sizing::PctEquity(100.), costs.clone()) };
         // 100 shares wanted; after the 20 commission the cash pays for 99
         assert_eq!(book(&t, &dates(10), &money(Sizing::PctEquity(100.), costs.clone())).rows[0].qty, 99., "no limits: today's shrink");
-        assert_eq!(book(&t, &dates(10), &with(Limits { shrink: true, ..Limits::default() })).rows[0].qty, 99.);
+        assert_eq!(book(&t, &dates(10), &with(Limits { shrink: Some(true), ..Limits::default() })).rows[0].qty, 99.);
         let b = book(&t, &dates(10), &with(Limits::default()));
         assert_eq!((b.rows.len(), b.skipped, b.final_equity), (0, 1, 10_000.));
         assert_eq!(b.skip_reasons.get("insufficient_cash"), Some(&1));
@@ -328,14 +329,14 @@ mod tests {
     }
     #[test] fn caps_shrink_or_skip_and_volume_is_the_entry_bars() {
         let t = [trade(1., &[(1, 30., 1.)], (3, 31.), "close")];
-        let cap = |shrink| Limits { max_value: Some(600.), shrink, ..Limits::default() };
+        let cap = |shrink| Limits { max_value: Some(600.), shrink: Some(shrink), ..Limits::default() };
         assert_eq!(book(&t, &dates(10), &limited(Sizing::Value(1000.), cap(true))).rows[0].qty, 20.);
         let skip = book(&t, &dates(10), &limited(Sizing::Value(1000.), cap(false)));
         assert_eq!((skip.rows.len(), skip.skip_reasons.get("max_value")), (0, Some(&1)));
         assert_eq!(book(&t, &dates(10), &limited(Sizing::Value(500.), cap(false))).rows[0].qty, 16.); // under the cap: untouched
         let volume = [1e9, 500., 1e9, 1e9, 1e9];
         let span = Span { close: &[], volume: Some(&volume), from: 0, to: 4 };
-        let vol = |shrink| Limits { max_volume_pct: Some(10.), shrink, ..Limits::default() };
+        let vol = |shrink| Limits { max_volume_pct: Some(10.), shrink: Some(shrink), ..Limits::default() };
         let b = super::book(&t, &dates(5), &limited(Sizing::Units(100.), vol(true)), &span);
         assert_eq!(b.rows[0].qty, 50.); // 10% of the entry bar's 500
         let b = super::book(&t, &dates(5), &limited(Sizing::Units(100.), vol(false)), &span);
@@ -372,7 +373,7 @@ mod tests {
     #[test] fn volume_cap_reads_only_volume_complete_at_the_fill() {
         let volume = [300., 500., 1e9, 1e9, 1e9];
         let span = Span { close: &[], volume: Some(&volume), from: 0, to: 4 };
-        let m = limited(Sizing::Units(100.), Limits { max_volume_pct: Some(10.), shrink: true, ..Limits::default() });
+        let m = limited(Sizing::Units(100.), Limits { max_volume_pct: Some(10.), shrink: Some(true), ..Limits::default() });
         let qty = |kind| super::book(&[trade(1., &[(1, 30., 1.)], (3, 31.), kind)], &dates(5), &m, &span).rows[0].qty;
         assert_eq!((qty("close"), qty("next_open"), qty("limit")), (50., 30., 30.)); // bar 1's volume is unknown at its open
         // a cap that leaves no lot is reported as that cap, shrink or not (10 % of volume 5 = 0.5 → 0 lots)
@@ -385,7 +386,7 @@ mod tests {
     }
     #[test] fn max_value_caps_the_whole_scaled_in_position() {
         let t = [trade(1., &[(1, 30., 0.5), (2, 30., 0.5)], (3, 31.), "close")];
-        let cap = |shrink| Limits { max_value: Some(600.), shrink, ..Limits::default() };
+        let cap = |shrink| Limits { max_value: Some(600.), shrink: Some(shrink), ..Limits::default() };
         // leg 1: 16 shares (480); leg 2 has 120 of room left: 4 shares with shrink, dropped without it
         let b = book(&t, &dates(10), &limited(Sizing::Value(1000.), cap(true)));
         assert_eq!(b.rows[0].entries.iter().map(|f| f.qty).collect::<Vec<_>>(), vec![16., 4.]);
@@ -414,11 +415,11 @@ mod tests {
 
     #[test] fn account_margin_multiplies_buying_power_and_lends_no_idle_cash() {
         let t = [trade(1., &[(1, 100., 1.)], (3, 110.), "close")];
-        let half = |interest_pct| limited(Sizing::PctEquity(100.), Limits { margin_pct: 50., shrink: true, interest_pct, ..Limits::default() });
+        let half = |interest_pct| limited(Sizing::PctEquity(100.), Limits { margin_pct: 50., shrink: Some(true), interest_pct, ..Limits::default() });
         let b = book(&t, &dates(5), &half(0.));
         assert_eq!((b.rows[0].qty, b.rows[0].pnl), (200., 2000.)); // 10,000 × 100 / 50 buys 20,000 of stock
         assert!(b.rows[0].real.legs[0].w > 1.99, "the position is twice the equity");
-        let full = book(&t, &dates(5), &limited(Sizing::PctEquity(100.), Limits { shrink: true, ..Limits::default() }));
+        let full = book(&t, &dates(5), &limited(Sizing::PctEquity(100.), Limits { shrink: Some(true), ..Limits::default() }));
         assert_eq!(full.rows[0].qty, 100., "margin 100: no leverage");
         // interest: bar 1 on all cash, bars 2-3 nothing (the 20,000 position exceeds equity; the loan pays no interest), bar 4 again
         let span = Span { close: &[], volume: None, from: 0, to: 4 };
@@ -427,7 +428,7 @@ mod tests {
         assert!((b.final_equity - after * 1.001).abs() < 1e-9, "{}", b.final_equity);
     }
     #[test] fn margin_rate_charges_the_long_loan_by_calendar_day() {
-        let margin = |rate| limited(Sizing::PctEquity(100.), Limits { margin_pct: 50., shrink: true, margin_rate_pct: rate, ..Limits::default() });
+        let margin = |rate| limited(Sizing::PctEquity(100.), Limits { margin_pct: 50., shrink: Some(true), margin_rate_pct: rate, ..Limits::default() });
         let span = Span { close: &[], volume: None, from: 0, to: 4 };
         let long = [trade(1., &[(1, 100., 1.)], (3, 110.), "close")];
         let b = super::book(&long, &dates(5), &margin(36.5), &span); // 0.1% a day
@@ -440,7 +441,7 @@ mod tests {
         assert_eq!(super::book(&long, &dates(5), &margin(0.), &span).final_equity, 12_000., "rate 0: no charge");
         let short = super::book(&[trade(-1., &[(1, 100., 1.)], (3, 100.), "close")], &dates(5), &margin(36.5), &span);
         assert_eq!((short.margin_interest, short.final_equity), (0., 10_000.), "a short borrows no cash");
-        let cash = super::book(&long, &dates(5), &limited(Sizing::PctEquity(100.), Limits { shrink: true, margin_rate_pct: 36.5, ..Limits::default() }), &span);
+        let cash = super::book(&long, &dates(5), &limited(Sizing::PctEquity(100.), Limits { shrink: Some(true), margin_rate_pct: 36.5, ..Limits::default() }), &span);
         assert_eq!(cash.margin_interest, 0., "no account margin: nothing is borrowed");
     }
     #[test] fn tick_size_rounds_fills_against_the_trader_and_limits_toward_their_limit() {

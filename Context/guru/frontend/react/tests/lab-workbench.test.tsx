@@ -741,3 +741,22 @@ it("groups the chart controls by purpose: what is drawn, then the view", async (
   expect([...groups[0].querySelectorAll("button")].some((b) => b.textContent === "Indicators")).toBe(true);
   expect(groups[1].querySelector("[data-lab-fullscreen]")!.getAttribute("title")).toBe("Full screen");
 });
+
+it("a pane whose indicator stops before the last bar stays on the price chart's bars (A/D on stale breadth)", async () => {
+  // the chart library will not scroll a chart past its own last value, so such a pane slid out of line with the price
+  const make = (window.LightweightCharts as unknown as { createChart: (...a: unknown[]) => Record<string, unknown> }).createChart, options: object[][] = [];
+  window.LightweightCharts = { CrosshairMode: { Normal: 0 }, createChart: vi.fn((...a: unknown[]) => {
+    const chart = make(...a), add = chart.addLineSeries as (o: object) => Spy, mine: object[] = [];
+    options.push(mine);
+    return { ...chart, addLineSeries: (o: object) => { mine.push(o); return add(o); } };
+  }) } as never;
+  const early = vi.fn(async (q: { id: string }) => q.id === "stoch"
+    ? seriesFixture("stoch", ["k", "d"], { k: [1, 2, 3, null, null, null], d: [1, 2, 3, null, null, null] }) : load(q));
+  await mount(<Workbench {...props} chips={[chips[3]]} loadSeries={early} />);
+  await flush();
+  const pane = charts[1];
+  const lastPoint = (s: Spy) => (s.setData.mock.calls.at(-1)?.[0] as { time: string; value?: number }[] | undefined)?.at(-1);
+  const anchors = pane.series.filter((s) => lastPoint(s)?.time === dates[5] && typeof lastPoint(s)?.value === "number");
+  expect(anchors).toHaveLength(1); // one series reaching the last price bar …
+  expect(options[1][pane.series.indexOf(anchors[0])]).toMatchObject({ visible: false }); // … never drawn, so it neither shows nor scales the pane
+});

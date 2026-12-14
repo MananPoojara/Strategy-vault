@@ -11,7 +11,7 @@ pub const MAX_OFFSET: usize = 1000;
 pub const PRICE_SOURCES: &[&str] = &["open", "high", "low", "close", "hl2", "hlc3", "ohlc4", "oc2", "volume"];
 pub const OPERATORS: &[&str] = &["crosses_above", "crosses_below", ">", "<", ">=", "<=", "=", "!=", "crosses", "between", "outside", "rising", "falling"];
 /// Group kinds a rule list may hold besides comparisons (spec §4.1).
-pub const NODE_KINDS: &[&str] = &["all", "any", "not", "at_least", "then", "setup"];
+pub const NODE_KINDS: &[&str] = &["all", "any", "not", "at_least", "then", "setup", "swing"];
 /// Whole-spec bounds (spec §4.3): comparisons, and comparisons + groups + expressions, over every rule list.
 pub const MAX_LEAVES: usize = 40;
 pub const MAX_NODES: usize = 120;
@@ -45,7 +45,7 @@ pub struct SeriesRef { pub id: String, pub params: Params, pub tf: Tf, pub out: 
 pub struct Foreign { pub symbol: Option<String>, pub vs: Option<String>, pub fixup: bool }
 pub const MAX_FOREIGN: usize = 4;
 pub const MAX_SYMBOL_LEN: usize = 80;
-pub const MAX_UNIVERSE: usize = 120;
+pub const MAX_UNIVERSE: usize = 500; // AmiBroker runs whole NSE 500 / F&O watchlists (user, 12-12-2026)
 pub const MAX_UNIVERSE_LIST: usize = 50;
 /// Max. open positions and Rotation's worst rank held: AmiBroker has no small cap here; 5000 is the top of the team AFLs'
 /// Param("MAXIMUM POSITION",1,1,5000) (user, 23-11-2026; was 50 and 120 when a universe held at most 120 stocks).
@@ -139,6 +139,11 @@ pub enum Node {
     /// bar ends its W/M period when `period_end` is set): AmiBroker's loop flag pattern. Top-level entry/exit rule only,
     /// because its state follows the trade loop (series::SetupVal).
     Setup { setup: Box<Node>, trigger: Box<Node>, cancel: Option<Box<Node>>, period_end: Option<Tf> },
+    /// AmiBroker "EMA_%Swing_Entry_Reset after Exit" (`{"swing":{"of","rise_pct","fall_pct"}}`): once the swing high (the
+    /// highest close, or high) is more than `rise` % above the lowest close since the last reset, a close more than `fall` %
+    /// below that swing high is the entry. It resets on the first bar of each date-filter window and on the strategy's own
+    /// sell. Top-level long entry rule only, because its state follows the trade loop (series::SwingVal).
+    Swing { high: bool, rise: f64, fall: f64 },
     /// A rule switched off (`"off": true`): kept, validated and walked like the rule, skipped by the engine. Only a
     /// top-level entry/exit rule or a condition of an all/any group.
     Off(Box<Node>),
@@ -153,6 +158,10 @@ pub struct Target { pub path: String, pub slot: Option<Slot> }
 /// Market orders fill at the next bar's open (default) or at the signal bar's own close (the book convention).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Fill { NextOpen, Close }
+impl Fill {
+    /// A portfolio's fill for an admitted execution.prices / delays side: (close, 0) is the close, anything else the next open.
+    pub fn of(o: (Px, usize)) -> Fill { if o == (Px::Close, 0) { Fill::Close } else { Fill::NextOpen } }
+}
 /// AmiBroker trade price field (Analysis settings › Trades) of a market order's fill bar; Average = (O+H+L+C)/4.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Px { Open, High, Low, Close, Average }
@@ -201,18 +210,21 @@ pub enum TaxSide { Buy, Sell, Both }
 pub struct MoneyCosts { pub per_order: f64, pub per_unit: f64, pub pct: f64, pub slip_bps: f64, pub slip_ticks: f64, pub taxes: Vec<(String, f64, TaxSide)>, pub borrow_pct_year: Option<f64> }
 /// AmiBroker Analysis settings › General / Portfolio position limits (money mode only).
 /// `shrink` (AmiBroker "Allow position size shrinking"): an entry that a max_value / max_volume_pct cap or the cash on hand cuts
-/// takes the smaller size; off (the default, as in AmiBroker), it is skipped. Without `execution.limits` the ledger uses
-/// [`Limits::none`], today's behaviour.
+/// takes the smaller size; off, it is skipped. Absent (None): off for one instrument (AmiBroker's default), on in a portfolio, whose
+/// ledger has always shrunk to the cash on hand (portfolio.rs), so a saved portfolio keeps its result. Without `execution.limits`
+/// the ledger uses [`Limits::none`], today's behaviour.
 #[derive(Clone, Copy, Debug, PartialEq)]
 /// `margin_pct` (AmiBroker "Account margin", 100 = no margin): a cash account's buying power is equity × 100 / margin_pct.
 /// `margin_rate_pct` (AmiBroker "Margin rate"): annual interest charged on the part of a long cash position the account borrows.
-pub struct Limits { pub min_shares: f64, pub round_lot: f64, pub min_value: f64, pub max_value: Option<f64>, pub max_volume_pct: Option<f64>, pub shrink: bool, pub prev_bar_equity: bool, pub interest_pct: f64, pub margin_pct: f64, pub margin_rate_pct: f64 }
+/// `amibroker_precision` (portfolio backtests): share counts and order values in AmiBroker's single precision (float32), so a
+/// count that lands a hair from a whole number rounds as AmiBroker's does; cash stays in double (portfolio.rs, Book.ami_precision).
+pub struct Limits { pub min_shares: f64, pub round_lot: f64, pub min_value: f64, pub max_value: Option<f64>, pub max_volume_pct: Option<f64>, pub shrink: Option<bool>, pub prev_bar_equity: bool, pub interest_pct: f64, pub margin_pct: f64, pub margin_rate_pct: f64, pub amibroker_precision: bool }
 impl Default for Limits {
-    fn default() -> Self { Limits { min_shares: 0., round_lot: 1., min_value: 0., max_value: None, max_volume_pct: None, shrink: false, prev_bar_equity: false, interest_pct: 0., margin_pct: 100., margin_rate_pct: 0. } }
+    fn default() -> Self { Limits { min_shares: 0., round_lot: 1., min_value: 0., max_value: None, max_volume_pct: None, shrink: None, prev_bar_equity: false, interest_pct: 0., margin_pct: 100., margin_rate_pct: 0., amibroker_precision: false } }
 }
 impl Limits {
     /// No `execution.limits`: no caps, and a cash shortfall shrinks the order to the affordable lots.
-    pub fn none() -> Self { Limits { shrink: true, ..Limits::default() } }
+    pub fn none() -> Self { Limits { shrink: Some(true), ..Limits::default() } }
 }
 pub const MAX_VALID_BARS: usize = 20;
 pub const MAX_DELAY: usize = 10;
@@ -288,6 +300,9 @@ pub struct Exec {
     /// `penny_price` (> 0): an entry signal needs close > it; `turnover_filter`: volume × close above the AFL's year floor;
     /// `aux` [Aux1, Aux2] ON: the signal bar's Aux column == 1. Run-level: read from the main side, gating both sides.
     pub dead_stock: bool, pub penny_price: f64, pub turnover_filter: bool, pub aux: [bool; 2],
+    /// `hold_delisted` (DEAD STOCK BACKTEST OFF in AmiBroker, portfolios): a member whose data ends while held is never sold; it keeps
+    /// its slot and cash at its last close to the end of the test, and a buy on its last bar is allowed (AFL deadstocksellsig = 0).
+    pub hold_delisted: bool,
     /// execution.turnover_floor: the year-wise floor as [from year, minimum] rows, years ascending (a year uses the last row
     /// at or before it; earlier years the first row). None: the AFL's own table (series.rs turnover_floor).
     pub turnover_floor: Option<Vec<(i32, f64)>>,
@@ -306,7 +321,7 @@ impl Default for Exec {
                cooldown: None, max_trades: None, risk: Risk::default(), capital: None, costs: MoneyCosts::default(), futures: None, limits: None, market: None, reentry: None,
                exit_at_stop: [1; 4], stops_immediately: true, nbar_first: false, same_bar: true,
                tick_size: 0., pad_align: false, pad_ref: None, held_from_signal: false, dual_atr: None, dual_line: None, filter_exits: vec![], reenter_on_exit_bar: false, fresh_reentry_exits: false, restart_virtual_on_signal: false, defer_exit_on_circuit: false, skip_entry_on_circuit: false,
-               dead_stock: false, penny_price: 0., turnover_filter: false, turnover_floor: None, foreign_filter: None, aux: [false; 2], shadow: None, filter_rows: vec![] }
+               dead_stock: false, hold_delisted: false, penny_price: 0., turnover_filter: false, turnover_floor: None, foreign_filter: None, aux: [false; 2], shadow: None, filter_rows: vec![] }
     }
 }
 impl Exec {
@@ -409,7 +424,7 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
     };
     let mut cost_bps = None;
     if let Some(ex) = root.get("execution") {
-        fields(ex, "execution", &["fill", "exit_fill", "cost_bps", "opposite", "delay_bars", "entry_on", "intrabar", "sizing", "cooldown", "max_trades", "risk", "capital", "costs", "instrument", "prices", "delays", "reentry", "limits", "exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "report", "tick_size", "pad_align", "bars_held_from", "reenter_on_exit_bar", "fresh_reentry_exits", "restart_virtual_on_signal", "defer_exit_on_circuit", "skip_entry_on_circuit", "shadow", "dead_stock", "penny_price", "turnover_filter", "turnover_floor", "foreign_filter", "aux1", "aux2"], &["limit", "stop"])?;
+        fields(ex, "execution", &["fill", "exit_fill", "cost_bps", "opposite", "delay_bars", "entry_on", "intrabar", "sizing", "cooldown", "max_trades", "risk", "capital", "costs", "instrument", "prices", "delays", "reentry", "limits", "exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "report", "tick_size", "pad_align", "bars_held_from", "reenter_on_exit_bar", "fresh_reentry_exits", "restart_virtual_on_signal", "defer_exit_on_circuit", "skip_entry_on_circuit", "shadow", "dead_stock", "hold_delisted", "penny_price", "turnover_filter", "turnover_floor", "foreign_filter", "aux1", "aux2"], &["limit", "stop"])?;
         if let Some(v) = ex.get("instrument") { exec.futures = instrument(v)?; }
         if let Some(c) = ex.get("capital") {
             exec.capital = Some(c.as_f64().filter(|c| c.is_finite() && *c > 0. && *c <= MAX_CAPITAL).ok_or_else(|| inv(format!("execution.capital must be a number above 0 and at most {MAX_CAPITAL}")))?);
@@ -422,6 +437,9 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
         if let Some(v) = ex.get("limits") {
             if exec.capital.is_none() { return Err(inv("execution.limits needs money mode (execution.capital)")); }
             exec.limits = Some(limits(v)?);
+            if exec.limits.is_some_and(|l| l.amibroker_precision) && portfolio.is_none() {
+                return Err(LabError::Unsupported("execution.limits.amibroker_precision applies to portfolio backtests".into()));
+            }
         }
         if let Some(v) = ex.get("tick_size") {
             exec.tick_size = v.as_f64().filter(|t| t.is_finite() && (0. ..=1e6).contains(t)).ok_or_else(|| inv("execution.tick_size must be a number from 0 (no rounding) to 1e6"))?;
@@ -525,6 +543,8 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
         exec.defer_exit_on_circuit = flag("defer_exit_on_circuit", false)?;
         exec.skip_entry_on_circuit = flag("skip_entry_on_circuit", false)?;
         (exec.dead_stock, exec.turnover_filter, exec.aux) = (flag("dead_stock", false)?, flag("turnover_filter", false)?, [flag("aux1", false)?, flag("aux2", false)?]);
+        exec.hold_delisted = flag("hold_delisted", false)?;
+        if exec.hold_delisted && exec.dead_stock { return Err(inv("execution.hold_delisted is AmiBroker's DEAD STOCK BACKTEST OFF; it cannot be combined with dead_stock (ON)")); }
         if let Some(v) = ex.get("turnover_floor") {
             let bad = || inv("execution.turnover_floor must be 1 to 100 [year, minimum] rows: whole years 0 to 9999 in rising order, minimums from 0 to 1e15");
             let Json::Arr(rows) = v else { return Err(bad()) };
@@ -587,12 +607,19 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
         return Err(inv("futures runs do not combine with scale_in or take_profits yet"));
     }
     let report = root.get("execution").and_then(|x| x.get("report")).map(super::report::rates).transpose()?;
-    if report.is_some() && portfolio.is_some() { return Err(LabError::Unsupported("execution.report applies to single-instrument runs; a portfolio run has no AmiBroker report".into())); }
+    // a portfolio run has the same AmiBroker report (api.rs portfolio_run_json), so its risk-free rates apply there too
     if !blackouts.is_empty() || date_filter.as_ref().is_some_and(|d| d.running.is_some()) {
         let at = "Fresh / Running re-entry (date_filter.reentry, blackouts)";
         if exec.shadow.is_some() { return Err(inv(format!("{at} does not combine with execution.shadow"))); }
         if [Some(&exec), short_side.as_ref().map(|s| &s.exec)].into_iter().flatten().any(|x| x.scale_in.is_some() || !x.take_profits.is_empty()) { return Err(inv(format!("{at} does not combine with entry.scale_in or take_profits"))); }
         if portfolio.is_some() { return Err(LabError::Unsupported(format!("{at} applies to single-instrument runs"))); }
+    }
+    if has_swing(&entry) || short_side.as_ref().is_some_and(|s| has_swing(&s.entry)) {
+        let no = |why: &str| Err(LabError::Unsupported(format!("entry.swing {why}")));
+        if exec.short || short_side.is_some() { return no("is a long entry; direction short or both is not supported"); }
+        // its reset follows the real trades; these modes run paper trades first
+        if !blackouts.is_empty() || date_filter.as_ref().is_some_and(|d| d.running.is_some()) { return no("with Fresh / Running re-entry (date_filter.reentry, blackouts) is not supported; use a plain date filter"); }
+        if exec.shadow.is_some() { return no("does not combine with execution.shadow"); }
     }
     let mut spec = Spec { entry, exit, cost_bps, optimize: vec![], exec, origin, short_side, portfolio, report, date_filter, blackouts };
     validate_applied(&spec)?;
@@ -909,17 +936,17 @@ fn portfolio_rules(s:&Spec)->Result<(),LabError>{
     if x.risk!=Risk::default(){return unsupported("execution.risk");}
     if x.futures.is_some(){return unsupported("execution.instrument futures");}
     if x.delay!=1{return unsupported("execution.delay_bars");}
-    if x.market.is_some(){return unsupported("execution.prices / execution.delays");}
+    // a portfolio fills at a close or the next open (Book fill / exit_fill): AmiBroker's Close with delay 0 or Open with delay 1
+    if x.market.is_some_and(|m|m.iter().any(|&o|o!=(Px::Close,0)&&o!=(Px::Open,1))){return unsupported("execution.prices / execution.delays other than close with delay 0 or open with delay 1");}
     // its armed state follows the single-instrument trade loop; the portfolio ledger does not step it
     if s.entry.iter().chain(&s.exit).any(|n|matches!(n,Node::Setup{..})||matches!(n,Node::Off(x) if matches!(**x,Node::Setup{..}))){return unsupported("a setup/trigger rule");}
-    if x.reentry.is_some(){return unsupported("execution.reentry");}
-    if x.reenter_on_exit_bar{return unsupported("execution.reenter_on_exit_bar");}
-    if x.exit_at_stop!=[1;4]||!x.stops_immediately||x.nbar_first||!x.same_bar{return unsupported("execution.exit_at_stop, activate_stops_immediately, nbar_has_priority or allow_same_bar_exit");}
-    // AmiBroker's UsePrevBarEquityForPosSizing is the one position limit the portfolio ledger applies (portfolio.rs Book)
-    if x.limits.is_some_and(|l|Limits{prev_bar_equity:false,..l}!=Limits::default()){return unsupported("execution.limits other than prev_bar_equity");}
+    if has_swing(&s.entry){return unsupported("a swing entry (entry.swing)");}
+    // execution.reentry, reenter_on_exit_bar, exit_at_stop, activate_stops_immediately, nbar_has_priority, allow_same_bar_exit and
+    // bars_held_from run per member as in the single-instrument loop (portfolio.rs run, simulate.rs PortfolioPosition)
+    // the portfolio ledger applies AmiBroker's position limits per order (portfolio.rs enter); interest and margin are single-instrument ledger only
+    if x.limits.is_some_and(|l|l.interest_pct!=0.||l.margin_pct!=100.||l.margin_rate_pct!=0.){return unsupported("execution.limits interest_pct, margin_pct or margin_rate_pct");}
     if x.tick_size>0.{return unsupported("execution.tick_size");}
     if x.pad_align{return unsupported("execution.pad_align");}
-    if x.held_from_signal{return unsupported("execution.bars_held_from");}
     // the circuits and the BACKTEST PARAMETER gates run per member: skip_entry_on_circuit, penny_price, turnover_filter and
     // aux join each member's compiled entry rules (series.rs); defer_exit_on_circuit and dead_stock are in portfolio.rs run
     if x.shadow.is_some(){return unsupported("execution.shadow");}
@@ -1015,7 +1042,7 @@ fn distances(x: &Exec) -> Vec<Dist> {
 }
 
 fn limits(v: &Json) -> Result<Limits, LabError> {
-    fields(v, "execution.limits", &["min_shares", "round_lot", "min_value", "max_value", "max_volume_pct", "shrink", "prev_bar_equity", "interest_pct", "margin_pct", "margin_rate_pct"], &[])?;
+    fields(v, "execution.limits", &["min_shares", "round_lot", "min_value", "max_value", "max_volume_pct", "shrink", "prev_bar_equity", "interest_pct", "margin_pct", "margin_rate_pct", "amibroker_precision"], &[])?;
     let num = |k: &str, ok: &dyn Fn(f64) -> bool, want: &str| -> Result<Option<f64>, LabError> {
         v.get(k).map(|x| x.as_f64().filter(|x| x.is_finite() && ok(*x)).ok_or_else(|| inv(format!("execution.limits.{k} must be {want}")))).transpose()
     };
@@ -1028,10 +1055,11 @@ fn limits(v: &Json) -> Result<Limits, LabError> {
         // AmiBroker: 0 means no maximum / no volume limit
         max_value: num("max_value", &|x| (0. ..=MAX_CAPITAL).contains(&x), "a number from 0 (no maximum) to 1e12")?.filter(|x| *x > 0.),
         max_volume_pct: num("max_volume_pct", &|x| (0. ..=100.).contains(&x), "a number from 0 (no limit) to 100")?.filter(|x| *x > 0.),
-        shrink: flag("shrink")?, prev_bar_equity: flag("prev_bar_equity")?,
+        shrink: v.get("shrink").map(|_| flag("shrink")).transpose()?, prev_bar_equity: flag("prev_bar_equity")?,
         interest_pct: num("interest_pct", &|x| (0. ..=100.).contains(&x), "a number from 0 to 100")?.unwrap_or(d.interest_pct),
         margin_pct: num("margin_pct", &|x| (1. ..=100.).contains(&x), "a number from 1 to 100 (100 = no margin)")?.unwrap_or(d.margin_pct),
         margin_rate_pct: num("margin_rate_pct", &|x| (0. ..=100.).contains(&x), "a number from 0 to 100")?.unwrap_or(d.margin_rate_pct),
+        amibroker_precision: flag("amibroker_precision")?,
     };
     if l.max_value.is_some_and(|m| l.min_value > m) { return Err(inv("execution.limits.min_value must not exceed max_value")); }
     Ok(l)
@@ -1185,7 +1213,8 @@ fn conds(v: Option<&Json>, at: &str, exit: bool, may_be_empty: bool, b: &mut Bud
 /// A rule that may carry `"off"` (a top-level entry/exit rule or a condition of an all/any group).
 /// `top`: a rule-list item, where a setup node may stand.
 fn switchable(v: &Json, at: &str, held: bool, top: bool, b: &mut Budget) -> Result<Node, LabError> {
-    let one = |v: &Json, b: &mut Budget| if top && (v.get("setup").is_some() || v.get("trigger").is_some()) { setup(v, at, b) } else { node(v, at, held, b) };
+    let one = |v: &Json, b: &mut Budget| if top && !held && v.get("swing").is_some() { swing(v, at, b) }
+        else if top && (v.get("setup").is_some() || v.get("trigger").is_some()) { setup(v, at, b) } else { node(v, at, held, b) };
     match v.get("off") {
         None => one(v, b),
         Some(Json::Bool(off)) => { let n = one(&without(v, "off"), b)?; Ok(if *off { Node::Off(Box::new(n)) } else { n }) }
@@ -1196,6 +1225,7 @@ fn node(v: &Json, at: &str, held: bool, b: &mut Budget) -> Result<Node, LabError
     if v.get("off").is_some() { return Err(inv(format!("{at}.off: only a top-level rule or a condition of an all/any group can be switched off"))); }
     if v.get("lhs").is_some() { return leaf(v, at, held, b); }
     if v.get("setup").is_some() || v.get("trigger").is_some() { return Err(inv(format!("{at}: a setup node is only allowed as a top-level entry or exit rule"))); }
+    if v.get("swing").is_some() { return Err(inv(format!("{at}: a swing rule is only allowed as a top-level entry rule"))); }
     b.take(false)?;
     let list = |key: &str, b: &mut Budget| -> Result<Vec<Node>, LabError> {
         let Some(Json::Arr(items)) = v.get(key) else { return Err(inv(format!("{at}.{key} must be a list"))) };
@@ -1239,6 +1269,18 @@ fn setup(v: &Json, at: &str, b: &mut Budget) -> Result<Node, LabError> {
     };
     Ok(Node::Setup { setup, trigger, cancel, period_end })
 }
+fn swing(v: &Json, at: &str, b: &mut Budget) -> Result<Node, LabError> {
+    fields(v, at, &["swing"], &[])?;
+    b.take(true)?;
+    let at = format!("{at}.swing");
+    let s = v.get("swing").filter(|s| matches!(s, Json::Obj(_))).ok_or_else(|| inv(format!("{at} must be an object (of, rise_pct, fall_pct)")))?;
+    fields(s, &at, &["of", "rise_pct", "fall_pct"], &[])?;
+    let high = match s.get("of") { None => false, Some(o) => match o.as_str() { Some("close") => false, Some("high") => true, _ => return Err(inv(format!("{at}.of must be close or high"))) } };
+    let pct = |k: &str| s.get(k).and_then(Json::as_f64).filter(|p| swing_pct(*p)).ok_or_else(|| inv(format!("{at}.{k} must be a number above 0 and below 100")));
+    Ok(Node::Swing { high, rise: pct("rise_pct")?, fall: pct("fall_pct")? })
+}
+fn swing_pct(p: f64) -> bool { p > 0. && p < 100. }
+fn has_swing(l: &[Node]) -> bool { l.iter().any(|n| matches!(n, Node::Swing { .. }) || matches!(n, Node::Off(x) if matches!(**x, Node::Swing { .. }))) }
 /// A whole number from `min` to MAX_OFFSET (window lengths, counts, sequence spans).
 fn whole(v: Option<&Json>, at: &str, min: usize) -> Result<usize, LabError> {
     v.and_then(Json::as_f64).filter(|n| n.fract() == 0. && *n >= min as f64 && *n <= MAX_OFFSET as f64).map(|n| n as usize)
@@ -1613,6 +1655,7 @@ fn walk_node(n: &mut Node, at: &str, f: &mut dyn FnMut(String, Knob)) {
             walk_node(setup, &format!("{at}.setup"), f); walk_node(trigger, &format!("{at}.trigger"), f);
             if let Some(c) = cancel { walk_node(c, &format!("{at}.cancel"), f); }
         }
+        Node::Swing { rise, fall, .. } => { f(format!("{at}.swing.rise_pct"), Knob::Value(rise)); f(format!("{at}.swing.fall_pct"), Knob::Value(fall)); }
     }
 }
 fn walk_operand(o: &mut Operand, at: &str, f: &mut dyn FnMut(String, Knob)) {
@@ -1688,6 +1731,8 @@ fn consistent(n: &Node) -> Result<(), String> {
         Node::AtLeast { when, .. } | Node::Not(when) => consistent(when),
         Node::All(v) | Node::Any(v) | Node::Then { steps: v, .. } => v.iter().try_for_each(consistent),
         Node::Setup { setup, trigger, cancel, .. } => [Some(setup), Some(trigger), cancel.as_ref()].into_iter().flatten().try_for_each(|n| consistent(n)),
+        Node::Swing { rise, fall, .. } if !swing_pct(*rise) || !swing_pct(*fall) => Err(format!("swing rise_pct ({rise}) and fall_pct ({fall}) must be above 0 and below 100")),
+        Node::Swing { .. } => Ok(()),
         Node::Cmp(c) => [&c.lhs, &c.rhs].into_iter().try_for_each(consistent_operand),
         Node::Range { x, lo, hi, .. } => [x, lo, hi].into_iter().try_for_each(consistent_operand),
         Node::Trend { x, .. } => consistent_operand(x),
@@ -2051,7 +2096,7 @@ mod tests {
             (r#"{"lhs":{"s":"close"},"op":"between","lo":{"value":1}}"#, "entry.all[0].hi is required"),
             (r#"{"lhs":{"s":"close"},"op":"between","lo":{"value":1},"hi":{"value":2},"rhs":{"value":3}}"#, "unknown field 'rhs' in entry.all[0]"),
             (r#"{"not":{"lhs":{"s":"bars_held"},"op":">","rhs":{"value":1}}}"#, "only available as a plain comparison"),
-            (r#"{"maybe":[]}"#, "must be a comparison (lhs, op, rhs) or a group (all, any, not, at_least, then, setup)"),
+            (r#"{"maybe":[]}"#, "must be a comparison (lhs, op, rhs) or a group (all, any, not, at_least, then, setup, swing)"),
         ] {
             let e = err(&ONE_EXIT.replace("NODE", node));
             assert_eq!(e.status(), "invalid", "{node}");
@@ -2434,8 +2479,10 @@ mod tests {
     #[test] fn execution_limits_parse_in_money_mode_only() {
         let money = |limits: &str| with(r#""fill": "next_open", "cost_bps": 12"#, &format!(r#""fill": "next_open", "capital": 100000, "limits": {limits}"#));
         let s = parse_spec(&money(r#"{"min_shares":5,"round_lot":10,"min_value":100,"max_value":5000,"max_volume_pct":2.5,"shrink":true,"prev_bar_equity":true,"interest_pct":4}"#)).unwrap();
-        assert_eq!(s.exec.limits, Some(Limits { min_shares: 5., round_lot: 10., min_value: 100., max_value: Some(5000.), max_volume_pct: Some(2.5), shrink: true, prev_bar_equity: true, interest_pct: 4., margin_pct: 100., margin_rate_pct: 0. }));
+        assert_eq!(s.exec.limits, Some(Limits { min_shares: 5., round_lot: 10., min_value: 100., max_value: Some(5000.), max_volume_pct: Some(2.5), shrink: Some(true), prev_bar_equity: true, interest_pct: 4., margin_pct: 100., margin_rate_pct: 0., amibroker_precision: false }));
         assert_eq!(parse_spec(&money("{}")).unwrap().exec.limits, Some(Limits::default()));
+        // AmiBroker precision is a portfolio option: a single-instrument run says so instead of ignoring it
+        assert!(matches!(parse_spec(&money(r#"{"amibroker_precision":true}"#)), Err(LabError::Unsupported(m)) if m.contains("portfolio")));
         for (limits, msg) in [(r#"{"round_lot":0.5}"#, "round_lot must be a whole number"), (r#"{"max_volume_pct":101}"#, "max_volume_pct must be"), (r#"{"shrink":1}"#, "shrink must be true or false"),
             (r#"{"min_value":10,"max_value":5}"#, "min_value must not exceed max_value"), (r#"{"lots":1}"#, "unknown field 'lots'")] {
             assert!(err(&money(limits)).message().contains(msg), "{limits}");
@@ -2444,7 +2491,12 @@ mod tests {
         let unit = err(&with(r#""cost_bps": 12"#, r#""cost_bps": 12, "limits": {}"#));
         assert_eq!((unit.status(), unit.message()), ("invalid", "execution.limits needs money mode (execution.capital)"));
         let port = r#"{"v":1,"entry":{"all":[{"lhs":{"s":"rsi","p":{"length":2}},"op":"<","rhs":{"value":10}}]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}]},"execution":{"capital":1000000,"limits":{"round_lot":10}},"portfolio":{"universe":{"basket":"nifty50"},"max_open":5}}"#;
-        assert_eq!(err(port).status(), "unsupported");
+        // AmiBroker's position limits apply per order in a portfolio; shrink stays unset (the portfolio's own default) unless given
+        let l = parse_spec(&port.replace(r#""round_lot":10"#, r#""round_lot":10,"min_shares":1,"min_value":1000,"max_value":50000,"max_volume_pct":5,"shrink":false"#)).unwrap().exec.limits.unwrap();
+        assert_eq!((l.round_lot, l.min_value, l.max_value, l.max_volume_pct, l.shrink), (10., 1000., Some(50000.), Some(5.), Some(false)));
+        assert_eq!(parse_spec(port).unwrap().exec.limits.unwrap().shrink, None);
+        assert_eq!(parse_spec(&port.replace(r#""limits":{"round_lot":10}"#, r#""report":{"rf_sharpe":3,"rf_upi":0}"#)).unwrap().report, Some((3., 0.)), "a portfolio's report takes the rates");
+        for single_only in [r#""interest_pct":4"#, r#""margin_pct":50"#, r#""margin_rate_pct":9"#] { assert_eq!(err(&port.replace(r#""round_lot":10"#, single_only)).status(), "unsupported", "{single_only}"); }
         // AmiBroker UsePrevBarEquityForPosSizing and an N-monthly-candle exit (since_entry count of month ends) run in a portfolio
         let prev = port.replace(r#""round_lot":10"#, r#""prev_bar_equity":true"#).replace(r#"{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}"#, r#"{"lhs":{"since_entry":"count","when":{"lhs":{"s":"period_end","out":"m"},"op":">","rhs":{"value":0}}},"op":">=","rhs":{"value":1}}"#);
         assert!(parse_spec(&prev).unwrap().exec.limits.unwrap().prev_bar_equity);
@@ -2567,6 +2619,16 @@ mod phase8_grammar_tests {
         assert!(error(&PORT.replace(r#"{"capital":1000000}"#,r#"{}"#)).message().contains("capital"));
         let t=rotation().replace(r#""any":[]"#,r#""any":[],"breakeven":{"after":{"pct":2}}"#);assert!(error(&t).message().contains("rotation"));
     }
+    #[test] fn portfolio_takes_the_advance_stop_and_trade_settings_but_only_close_0_or_open_1_trade_prices() {
+        let with=|x:&str|PORT.replace(r#"{"capital":1000000}"#,&format!(r#"{{"capital":1000000,{x}}}"#));
+        for x in [r#""prices":{"buy":"close","sell":"open"},"delays":{"buy":0,"sell":1}"#,r#""exit_at_stop":{"stop_loss":0,"bars":2}"#,r#""activate_stops_immediately":false"#,
+            r#""nbar_has_priority":true"#,r#""allow_same_bar_exit":false"#,r#""reentry":{"stop_loss":3}"#,r#""reenter_on_exit_bar":true"#,r#""bars_held_from":"signal""#] {
+            assert!(parse_spec(&with(x)).is_ok(),"{x}: {:?}",parse_spec(&with(x)).err());
+        }
+        for x in [r#""prices":{"buy":"high"}"#,r#""delays":{"sell":2}"#,r#""prices":{"buy":"close"}"#,r#""tick_size":0.05"#] {
+            assert_eq!(error(&with(x)).status(),"unsupported","{x}");
+        }
+    }
     #[test] fn portfolio_universe_field_and_work_caps_are_enforced() {
         for u in [r#"{"basket":"bad basket!"}"#,r#"{"tickers":["A"]}"#,r#"{"tickers":["A","A"]}"#,r#"{"basket":"x","tickers":["A","B"]}"#] {assert_eq!(error(&PORT.replace(r#"{"basket":"nifty50"}"#,u)).status(),"invalid");}
         let list=format!(r#"{{"tickers":[{}]}}"#,(0..51).map(|i|format!("\"S{i}\"")).collect::<Vec<_>>().join(","));assert!(error(&PORT.replace(r#"{"basket":"nifty50"}"#,&list)).message().contains("50"));
@@ -2661,15 +2723,16 @@ mod amibroker_trades_tests {
         let s = parse_spec(&BASE.replace(r#"{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":3}}"#, r#"{"lhs":{"value":5},"op":"<=","rhs":{"s":"bars_held"}}"#)).unwrap();
         assert_eq!(s.exit[0].cmp().unwrap().rhs, Operand::BarsHeld);
     }
-    #[test] fn reentry_parses_and_portfolios_refuse_the_new_fields() {
+    #[test] fn reentry_parses_and_portfolios_refuse_other_trade_prices() {
         assert_eq!(ex(r#"{"reentry":{"stop_loss":3,"bars":2}}"#).unwrap().exec.reentry, Some([3, 0, 0, 2]));
         assert_eq!(ex(r#"{"reentry":{"stop_loss":1,"target":2,"trailing":3,"bars":4},"cooldown":{"bars":5}}"#).unwrap().exec.reentry, Some([1, 2, 3, 4]));
         assert!(msg(r#"{"reentry":{"breakeven":1}}"#).contains("unknown field 'breakeven' in execution.reentry"));
         assert!(msg(r#"{"reentry":{"target":-1}}"#).contains("execution.reentry.target must be a whole number from 0"));
         let port = r#"{"v":1,"entry":{"all":[{"lhs":{"s":"rsi","p":{"length":2}},"op":"<","rhs":{"value":10}}]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}]},"execution":{"capital":1000000},"portfolio":{"universe":{"basket":"nifty50"},"score":{"abs":{"s":"rsi","p":{"length":14}}},"rank":"lowest","max_open":5}}"#;
-        for extra in [r#""prices":{"buy":"close"}"#, r#""delays":{"sell":2}"#, r#""reentry":{"stop_loss":2}"#] {
-            assert_eq!(parse_spec(&port.replace(r#""capital":1000000"#, &format!(r#""capital":1000000,{extra}"#))).unwrap_err().status(), "unsupported");
-        }
+        let with = |extra: &str| parse_spec(&port.replace(r#""capital":1000000"#, &format!(r#""capital":1000000,{extra}"#)));
+        // a portfolio fills at a close (delay 0) or the next open (delay 1); it takes the re-entry delay (portfolio.rs)
+        for extra in [r#""prices":{"buy":"close"}"#, r#""delays":{"sell":2}"#] { assert_eq!(with(extra).unwrap_err().status(), "unsupported"); }
+        assert_eq!(with(r#""reentry":{"stop_loss":2}"#).unwrap().exec.reentry, Some([2, 0, 0, 0]));
     }
 }
 

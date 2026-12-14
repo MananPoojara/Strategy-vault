@@ -54,14 +54,14 @@ it("an index runs in money from the initial equity like a stock; India shorts st
   const { host } = await risk(withMode(defaultSpec(), "money"), { kind: "index", market: "in" });
   const equity = host.querySelector<HTMLInputElement>('input[aria-label="Initial equity"]')!;
   expect(equity.disabled).toBe(false);
-  expect(equity.value).toBe("1000000"); // the AFL's Initial Equity
+  expect(equity.value).toBe("1000000"); // the AFL's Initial equity
   expect(host.querySelector("[data-lab-money-blocked]")).toBeNull(); // no index note: the page says the run is simulated
   const short = await risk(withDirection(defaultSpec(), "short"), { kind: "individual_stock", market: "in" });
   expect(short.host.querySelector("[data-lab-money-blocked]")!.textContent).toBe(MONEY_BLOCKED.indiaShort);
 });
 
 it("money mode on a US ETF: capital, sizing in shares, costs, taxes, borrow for shorts", async () => {
-  // the page puts an ETF in money mode (IndicatorsPage); the AFLs' Initial Equity is the default
+  // the page puts an ETF in money mode (IndicatorsPage); the AFLs' Initial equity is the default
   const { host, last } = await risk(withMode(setExecution(defaultSpec(), { cost_bps: 10 }), "money"), usEtf);
   expect(withMode(defaultSpec(), "money").execution).toEqual({ capital: 1_000_000 });
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Initial equity"]')!.value).toBe("1000000");
@@ -88,15 +88,16 @@ it("unit mode offers % of equity only; Share and Fixed equity need money mode; r
   const risky = await risk(setExecution(defaultSpec(), { sizing: { risk_pct: 2 } }), usEtf);
   expect([...risky.host.querySelector<HTMLSelectElement>('select[aria-label="Position size per"]')!.options].map((o) => o.value)).toEqual(["equity", "units", "risk_pct"]);
   expect(risky.host.querySelector<HTMLInputElement>('input[aria-label="Risk %"]')!.value).toBe("2");
-  expect(risky.host.querySelector('select[aria-label="Equity mode"]')).toBeNull();
+  expect(risky.host.querySelector<HTMLSelectElement>('select[aria-label="Equity mode"]')!.disabled).toBe(true); // in its place, greyed
 });
 
 it("the AFL backtest parameter rows, in its order, with its defaults", async () => {
   const { host } = await risk(withMode(defaultSpec(), "money"), { kind: "index", market: "in" });
   const block = host.querySelector('[aria-label="Backtest parameters"]')!;
   const labels = [...block.querySelectorAll("input[aria-label], select[aria-label]")].map((e) => e.getAttribute("aria-label"));
+  // AmiBroker's words and order, three to a row (owner, 09-12-2026), then SV's own switches
   expect(labels.slice(0, 13)).toEqual(["Initial equity", "Position size per", "Equity mode", "% of equity", "Equity allocation", "Brokerage (%)",
-    "Maximum position", "Use previous bar equity for position sizing", "Dead stock backtest", "Penny stock price", "Turnover filter", "Aux1", "Aux2"]);
+    "Maximum position", "Dead stock backtest", "Penny stock price", "Turnover filter", "Aux1", "Aux2", "Use previous bar equity for position sizing"]);
   const val = (l: string) => block.querySelector<HTMLInputElement | HTMLSelectElement>(`[aria-label="${l}"]`)!;
   expect(["Initial equity", "% of equity", "Equity allocation", "Maximum position", "Penny stock price"].map((l) => val(l).value)).toEqual(["1000000", "100", "100000", "1", "0"]);
   expect([...block.querySelectorAll<HTMLSelectElement>("select")].slice(0, 6).map((s) => s.selectedOptions[0].textContent))
@@ -107,7 +108,7 @@ it("the AFL backtest parameter rows, in its order, with its defaults", async () 
 it("equity mode and share sizing map to the spec as the AFL's SetPositionSize", async () => {
   const { host, last, rerender } = await risk(withMode(defaultSpec(), "money"), usEtf);
   await choose(host.querySelector('select[aria-label="Equity mode"]')!, "value");
-  expect(last().execution?.sizing).toEqual({ value: 100_000 }); // spsValue, EQUITY ALLOCATION
+  expect(last().execution?.sizing).toEqual({ value: 100_000 }); // spsValue, Equity allocation
   await rerender(last());
   expect(host.querySelector<HTMLInputElement>('input[aria-label="Equity allocation"]')!.disabled).toBe(false);
   expect(host.querySelector<HTMLInputElement>('input[aria-label="% of equity"]')!.disabled).toBe(true);
@@ -120,7 +121,7 @@ it("equity mode and share sizing map to the spec as the AFL's SetPositionSize", 
   expect(last().execution?.sizing).toEqual({ value: 300_000 });
   await rerender(withSizingKind(last(), "full"));
   await rerender(setExecution(last(), { sizing: { units: 100 } }));
-  expect(host.querySelector('select[aria-label="Equity mode"]')).toBeNull(); // Share has no equity mode
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="Equity mode"]')!.disabled).toBe(true); // SHARE has no equity mode
   await type(host.querySelector('input[aria-label="No. of shares"]')!, "250");
   expect(last().execution?.sizing).toEqual({ units: 250 }); // spsShares
 });
@@ -128,7 +129,13 @@ it("equity mode and share sizing map to the spec as the AFL's SetPositionSize", 
 const gateCat = { ...moneyCat, execution: { ...moneyCat.execution, entry_gates: ["dead_stock", "penny_price", "turnover_filter", "aux1", "aux2"] } };
 it("each entry gate writes its execution field and removes it when off", async () => {
   const { host, last, rerender } = await setup(withMode(defaultSpec(), "money"), { ...usEtf, hasVolume: true }, gateCat);
-  for (const [label, field] of [["Dead stock backtest", "dead_stock"], ["Turnover filter", "turnover_filter"], ["Aux1", "aux1"], ["Aux2", "aux2"]] as const) {
+  await choose(host.querySelector('select[aria-label="Dead stock backtest"]')!, "yes");
+  expect(last().execution?.dead_stock).toBe(true);
+  await rerender(last());
+  await choose(host.querySelector('select[aria-label="Dead stock backtest"]')!, "no"); // one instrument: NO is no field
+  expect(last().execution).not.toHaveProperty("dead_stock");
+  await rerender(last());
+  for (const [label, field] of [["Turnover filter", "turnover_filter"], ["Aux1", "aux1"], ["Aux2", "aux2"]] as const) {
     await choose(host.querySelector(`select[aria-label="${label}"]`)!, "on");
     expect(last().execution?.[field], label).toBe(true);
     await rerender(last());
@@ -226,7 +233,8 @@ it("position limits and commissions (AmiBroker General tab) edit in money mode o
   expect((await risk(withMode(defaultSpec(), "money"), usEtf)).host.querySelector('input[aria-label="Round lot size"]')).toBeNull(); // not repeated under position size & risk
   const { host, last, rerender } = await general(withMode(defaultSpec(), "money"), usEtf);
   expect(host.querySelector('input[aria-label^="Limit trade size"]')).toBeNull(); // on the Portfolio tab
-  await type(host.querySelector('input[aria-label="$ per trade"]')!, "20");
+  await click(host.querySelector('input[aria-label="$ per trade"]')!); // AmiBroker's radio, then its one amount box
+  await type(host.querySelector('input[aria-label="Commission amount"]')!, "20");
   expect(last().execution?.costs).toEqual({ commission: { per_order: 20 } });
   await type(host.querySelector('input[aria-label="Round lot size"]')!, "10");
   expect(last().execution?.limits).toEqual({ round_lot: 10 });
@@ -257,7 +265,7 @@ it("General: Pad and align (a reference symbol from the market's own list, first
   await click(host.querySelector('input[aria-label="Pad and align all data to reference symbol"]')!);
   expect(last().execution).toEqual({ tick_size: 0.05, pad_align: "DJI" });
   await rerender(last());
-  expect(host.querySelector("[data-lab-pad-note]")!.textContent).toBe(PAD_NOTE);
+  expect(host.querySelector("[data-lab-general-data]")!.getAttribute("title")).toBe(PAD_NOTE); // the full rule, as the row's tooltip
   await act(async () => { ref().value = "SPY"; ref().dispatchEvent(new Event("change", { bubbles: true })); });
   expect(last().execution).toEqual({ tick_size: 0.05, pad_align: "SPY" });
   await rerender(last());
@@ -269,7 +277,8 @@ it("General: Pad and align (a reference symbol from the market's own list, first
   const fut = await general(setExecution(defaultSpec(), { instrument: { kind: "futures" } }), usEtf);
   expect((fut.host.querySelector('input[aria-label="Tick size"]') as HTMLInputElement).disabled).toBe(true);
   const port = await general({ ...withMode(defaultSpec(), "money"), portfolio: { universe: { basket: "nifty50" } } } as Spec, usEtf);
-  expect(port.host.querySelector("[data-lab-general-data]")).toBeNull();
+  // AmiBroker's place, greyed: the portfolio engine does not take it
+  expect(port.host.querySelector<HTMLInputElement>('input[aria-label="Pad and align all data to reference symbol"]')!.disabled).toBe(true);
 });
 
 it("Account margin and Margin rate edit execution.limits and disclose the loan interest", async () => {

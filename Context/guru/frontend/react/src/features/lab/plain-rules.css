@@ -14,9 +14,12 @@
 .lab-starter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .lab-starter-row .cap { margin: 0; min-width: 104px; }
 .lab-default-exit-rule { line-height: 2.1; }
-:is(.lab-default-exit-rule, .lab-default-exit-parts, .lab-sentence-text, .lab-candle) .lab-inline-num { display: inline-flex; vertical-align: baseline; margin: 0 2px; }
-:is(.lab-default-exit-rule, .lab-default-exit-parts, .lab-sentence-text, .lab-candle) .lab-inline-num input { width: 58px; padding: 1px 4px; font: 600 13.5px var(--font); text-align: right; background: var(--card); color: var(--ink); border: 1px solid var(--steel); border-radius: 4px; }
+:is(.lab-default-exit-rule, .lab-default-exit-parts, .lab-sentence-text, .lab-candle, .lab-swing) .lab-inline-num { display: inline-flex; vertical-align: baseline; margin: 0 2px; }
+:is(.lab-default-exit-rule, .lab-default-exit-parts, .lab-sentence-text, .lab-candle, .lab-swing) .lab-inline-num input { width: 58px; padding: 1px 4px; font: 600 13.5px var(--font); text-align: right; background: var(--card); color: var(--ink); border: 1px solid var(--steel); border-radius: 4px; }
 .lab-candle .lab-ord { margin-left: -4px; }
+/* the % Swing entry reads as one sentence: words, boxes and the select on one centre line */
+.lab-cond.lab-swing { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.lab-cond.lab-swing > :is(.lab-word, select, label, .lab-inline-num) { align-self: center; margin-block: 0; }
 .lab-no-trades { display: grid; gap: 6px; }
 .lab-no-trades p { margin: 0; }
 .lab-no-trades-rows { display: grid; gap: 4px; margin: 0; padding-left: 18px; }

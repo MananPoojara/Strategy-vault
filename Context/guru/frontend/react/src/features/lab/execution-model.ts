@@ -121,16 +121,16 @@ export function tradePriceProblems(spec: Spec): string[] {
   });
 }
 /** Re-entry delays and position limits as rules.rs checks them (reentry: whole 0..1000; limits: rules.rs limits()). */
-export function amiProblems(spec: Spec): string[] {
+export function amiProblems(spec: Spec, accepts: string[] = []): string[] {
   const ex = spec.execution ?? {}, out = tradePriceProblems(spec);
   for (const [k, v] of Object.entries(ex.reentry ?? {})) if (!bounded(v, 0, 1000, true)) out.push(`Re-entry delay (${k.replace("_", "-")}) must be a whole number of bars from 0 to 1000.`);
-  // rules.rs refuses the AmiBroker stop settings in a portfolio (its engine keeps today's stops)
-  if (spec.portfolio && [ex.exit_at_stop, ex.activate_stops_immediately, ex.nbar_has_priority, ex.allow_same_bar_exit, ex.bars_held_from, ex.reenter_on_exit_bar].some((x) => x !== undefined))
+  // rules.rs refuses these AmiBroker settings in a portfolio unless the engine lists them (catalogue.portfolio.accepts)
+  const single = (["exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "bars_held_from", "reenter_on_exit_bar"] as const).filter((k) => ex[k] !== undefined && !accepts.includes(k));
+  if (spec.portfolio && single.length)
     out.push("Exit at stop?, Activate stops immediately, N-bar Has priority, Allow same bar exit / entry signal, Re-enter on the exit bar and Count bars held from the signal bar apply to one instrument only; remove them on the Trades tab.");
-  // rules.rs tick_size / report::rates bounds; execution.report is refused in a portfolio
+  // rules.rs tick_size / report::rates bounds (the rates apply to a portfolio's report too)
   if (ex.tick_size !== undefined && !bounded(ex.tick_size, 0, 1e6)) out.push("Tick size must be from 0 (no rounding) to 1,000,000.");
   for (const [k, what] of [["rf_sharpe", "Sharpe ratio"], ["rf_upi", "UPI"]] as const) { const v = ex.report?.[k]; if (v !== undefined && !bounded(v, 0, 100)) out.push(`Risk-free rate for ${what} must be from 0% to 100%.`); }
-  if (spec.portfolio && ex.report) out.push("The risk-free rates (Settings › Report) apply to single-instrument runs only; remove them on the General tab.");
   const l = ex.limits;
   if (l) {
     const check = (v: unknown, ok: boolean, what: string) => { if (v !== undefined && !ok) out.push(what); };
@@ -378,7 +378,7 @@ export function executionProblems(spec: Spec, cat: Catalogue, ctx: InstrumentCon
     if (risk.max_drawdown_pct !== undefined && (!bounded(risk.max_drawdown_pct, Number.MIN_VALUE, caps?.max_drawdown_pct_below ?? 100) || risk.max_drawdown_pct >= (caps?.max_drawdown_pct_below ?? 100)))
       out.push("Drawdown stop must be above 0% and below 100%.");
   }
-  out.push(...amiProblems(spec));
+  out.push(...amiProblems(spec, cat.portfolio?.accepts));
   if (getAt(spec, "execution.instrument.kind") === "futures") out.push(FUTURES_NOTE);
   return out;
 }

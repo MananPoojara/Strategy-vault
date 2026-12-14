@@ -44,16 +44,31 @@ pub fn day_number(date: &str) -> i64 {
     let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
     era * 146_097 + (yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719_468
 }
+/// AmiBroker's weekly bars put a weekend session (NSE's Budget Saturday, Diwali Muhurat Sunday) in the NEXT week, so the Friday
+/// before it ends its week (Book2 RSI weekly portfolio: 2,120 of 2,120 entries cross on that rule, 2,045 on Monday-Sunday weeks).
+/// On for an engine started with VAULT_AMIBROKER_WEEKS=1 (engine-in: Indian data trades Monday-Friday with rare weekend
+/// sessions); off elsewhere, so 7-day data (crypto, test fixtures) keeps Monday-Sunday weeks.
+fn weekend_opens_next_week() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("VAULT_AMIBROKER_WEEKS").is_ok_and(|v| v == "1"))
+}
+/// The Monday-anchored week of day number `n` (1970-01-01 was a Thursday; Monday = 0); `next`: a Saturday or Sunday counts in
+/// the week after it.
+fn week_key(n: i64, next: bool) -> i64 {
+    let wd = (n + 3).rem_euclid(7);
+    let n = if next && wd >= 5 { n + 7 - wd } else { n };
+    n - (n + 3).rem_euclid(7)
+}
 pub(crate) fn key(date: &str, tf: Tf) -> i64 {
     match tf {
         Tf::D | Tf::Days(_) => day_number(date),
         Tf::Q => period_key(date, 3),
         Tf::Y => period_key(date, 4),
-        Tf::W => { let n = day_number(date); n - (n + 3).rem_euclid(7) } // 1970-01-01 was a Thursday
+        Tf::W => week_key(day_number(date), weekend_opens_next_week()),
         Tf::M => date[0..4].parse::<i64>().unwrap_or(0) * 12 + date[5..7].parse::<i64>().unwrap_or(0),
     }
 }
-/// Calendar period of a "YYYY-MM-DD" date: 1 = week (Monday–Sunday), 2 = month, 3 = quarter, 4 = year.
+/// Calendar period of a "YYYY-MM-DD" date: 1 = week (Monday–Friday, a weekend session opening the next week; see key), 2 = month, 3 = quarter, 4 = year.
 pub fn period_key(date: &str, anchor: usize) -> i64 {
     let num = |r: std::ops::Range<usize>| date.get(r).and_then(|s| s.parse::<i64>().ok()).unwrap_or(0);
     let (y, m) = (num(0..4), num(5..7));
@@ -140,6 +155,18 @@ mod tests {
     }
     #[test] fn civil_round_trips() { for d in ["2021-01-04", "2024-02-29", "2000-03-01", "2020-01-01"] { assert_eq!(civil(day_number(d)), d); } }
     #[test] fn day_number_epoch() { assert_eq!(day_number("1970-01-01"), 0); assert_eq!(day_number("2024-03-01"), 19783); }
+    #[test] fn amibroker_weeks_put_a_weekend_session_in_the_next_week() {
+        let n = |d: &str| day_number(d);
+        // Fri 2012-03-02, Sat 03 (NSE special session), Mon 05: the Friday ends its week, the Saturday opens the next
+        assert_ne!(week_key(n("2012-03-02"), true), week_key(n("2012-03-03"), true));
+        assert_eq!(week_key(n("2012-03-03"), true), week_key(n("2012-03-05"), true));
+        // a Diwali Muhurat Sunday (12-11-2023) opens the week of Mon 13
+        assert_eq!(week_key(n("2023-11-12"), true), week_key(n("2023-11-13"), true));
+        assert_ne!(week_key(n("2023-11-10"), true), week_key(n("2023-11-12"), true));
+        // weekdays are unchanged, and without the rule a weekend closes its Monday week (Monday-Sunday)
+        for d in ["2012-02-27", "2012-03-01", "2012-03-02"] { assert_eq!(week_key(n(d), true), week_key(n(d), false)); }
+        assert_eq!(week_key(n("2012-03-03"), false), week_key(n("2012-03-02"), false));
+    }
     #[test] fn weekly_groups_by_monday_and_dates_last_day() {
         // Fri 2024-01-05, Mon 08, Tue 09, Fri 12 (holiday-short week), Mon 15
         let d = daily(&["2024-01-05", "2024-01-08", "2024-01-09", "2024-01-12", "2024-01-15"], &[1., 2., 3., 4., 5.]);

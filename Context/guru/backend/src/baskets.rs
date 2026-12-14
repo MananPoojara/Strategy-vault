@@ -31,6 +31,11 @@ impl NativeEvidence {
     // No staged source currently supplies reviewed historical price-unit/tick
     // conventions. A manifest boolean cannot certify this scientific claim.
     pub fn source_price_units_verified(&self)->bool {false}
+    pub fn membership_source(&self)->&str {&self.membership_source}
+    /// A stock picked from an AmiBroker database in the Indicators lab (lab/ami.rs): India, prices as that database holds them.
+    pub fn ami_database(db_label:&str)->Self {
+        Self{market:Market::India,membership_kind:"ami_database".into(),membership_source:db_label.into(),membership_source_sha:String::new(),mapped_index:"NIFTY 50",adjustment_status:"as_in_amibroker_database".into()}
+    }
     #[cfg(test)]
     pub(crate) fn us_test_fixture()->Self {
         Self{market:Market::UnitedStates,membership_kind:"current_snapshot".into(),membership_source:"Test source list".into(),membership_source_sha:"a".repeat(64),mapped_index:"SPX",adjustment_status:"not_independently_verified".into()}

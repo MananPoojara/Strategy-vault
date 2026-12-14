@@ -85,3 +85,8 @@
 :root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v input[type=text] { width: 140px; }
 :root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v select { width: auto; field-sizing: content; min-width: 80px; max-width: 280px; }
 :root .lab-page[data-lab-page] .lab-idea .lab-param-row > .lab-param-v .lab-ind-btn { width: auto; max-width: 320px; }
+
+/* ---- the % Swing entry is one sentence (no part captions over it): words, select and boxes on one centre line, not the
+   22 px caption offset the condition rows use (builder-studio.css) */
+.lab-page[data-lab-page] .lab-design-studio .lab-cond.lab-node.lab-swing { align-items: center; }
+.lab-page[data-lab-page] .lab-design-studio .lab-cond.lab-node.lab-swing > :is(.lab-onoff, .lab-word, select, .lab-inline-num, button) { align-self: center; margin-top: 0; }

@@ -9,8 +9,8 @@ flag is 1 (the AFLs' `Buy = Buy AND Aux1 == 1`); a held stock that leaves the li
 Output (outside Git): prices/<sha>.csv once per stock (date,open,high,low,close,volume,open_interest,aux1,aux2; aux2 =
 the F&O flag) and index.csv, one row per universe and stock with the periods the flag was 1 ("from..to;from..to").
 Prices come from the broad C&P DATABASE, which has each company's full history; an index database can start late
-(BEL and TRENT start 2022-06-23 in the NIFTY 50 one). Sources are read only. Nothing is repaired; the one known vendor
-hole (2025-12-16, every stock) takes the official NSE quote already admitted in the engine's basket data, when present.
+(BEL and TRENT start 2022-06-23 in the NIFTY 50 one). Sources are read only. Every bar AmiBroker holds is kept, as AmiBroker
+has it (no vendor-hole fill: 2025-12-16 stays missing, as in AmiBroker; user, 12-12-2026); see clean() for the two exceptions.
 
 AmiBroker native file (BROKDAt5): 0x4A0-byte header (u32 record count at byte 1180; bytes after the counted records
 are left-over garbage, e.g. ABB's last 6), then 40-byte records:
@@ -29,8 +29,6 @@ UNIVERSES = [
     ('midcap100_cp', 'MIDCAP100 C&P_Updated Till  16-10-2026', 1, 'NIFTY MIDCAP 100 (members by date)'),
     ('midcapselect_cp', 'MIDCAP SELECT C&P UPDATED TILL 16-10-2026', 1, 'NIFTY MIDCAP SELECT (members by date)'),
 ]
-SUPPLEMENT = Path('/home/aff34/.cache/strategy-vault-dharmil/basket-data')  # admitted official quotes for the vendor hole
-HOLES = {'2025-12-16'}
 HEADER, RECORD, MAGIC = 0x4A0, 40, b'BROKDAt5'
 COLUMNS = ['date', 'open', 'high', 'low', 'close', 'volume', 'open_interest', 'aux1', 'aux2']
 INDEX = ['universe', 'label', 'ticker', 'symbol', 'path', 'first', 'last', 'bars', 'member_days', 'periods', 'price_source',
@@ -63,13 +61,27 @@ def valid(row):
     return bool(ok_date) and nums and min(o, h, l, c) > 0 and v >= 0 and l <= h and l <= o <= h and l <= c <= h
 
 
-def valid_suffix(rows):
-    """The longest contiguous run of valid, strictly increasing dates ending at the last record (the engine's
-    loader refuses a file with any bad row); the count of earlier records left out is reported, never repaired."""
-    start = len(rows)
-    while start > 0 and valid(rows[start - 1]) and (start == len(rows) or rows[start - 1][0] < rows[start][0]):
-        start -= 1
-    return rows[start:], start
+def clean(rows):
+    """Every bar AmiBroker holds, for the engine's strict loader (it refuses a file with any bad row; user, 12-12-2026).
+    A bar whose open or close lies outside its low-high (old 1995-96 quotes, a few later typos) keeps its open and close and
+    gets low/high widened to include them; a bar with a bad date, a date not after the previous bar, a non-positive price or
+    negative volume is left out (only that bar). Returns (rows, bars left out, bars widened)."""
+    out, widened = [], 0
+    for r in rows:
+        d, o, h, l, c = r[:5]
+        lo, hi = min(o, h, l, c), max(o, h, l, c)
+        w = (d, o, hi, lo, c) + tuple(r[5:])
+        if not (valid(w) and all(x == x and abs(x) != float('inf') for x in r[1:])) or out and d <= out[-1][0]:
+            continue
+        widened += (lo, hi) != (l, h)
+        out.append(w)
+    return out, len(rows) - len(out), widened
+
+
+assert clean([('1996-01-01', 7., 8., 7.5, 7.6, 1., 0., 0., 0.), ('1996-01-01', 1., 1., 1., 1., 1., 0., 0., 0.),
+              ('1996-01-02', 0., 1., 1., 1., 1., 0., 0., 0.), ('1996-01-03', 2., float('nan'), 2., 2., 1., 0., 0., 0.),
+              ('1996-01-04', 2., 2., 2., 2., 1., 0., 0., 0.)]) == \
+    ([('1996-01-01', 7., 8., 7., 7.6, 1., 0., 0., 0.), ('1996-01-04', 2., 2., 2., 2., 1., 0., 0., 0.)], 3, 1)
 
 
 def periods(dates, flags):
@@ -120,31 +132,16 @@ def symbols(folder):
 def native(path):
     data = path.read_bytes()
     try:
-        rows, cut = valid_suffix(read_native(data))
+        rows, cut, _widened = clean(read_native(data))
     except ValueError:
         return None
     return (rows, cut, hashlib.sha256(data).hexdigest()) if len(rows) >= 2 else None
 
 
-def supplements():
-    """Official quotes for the vendor hole, by ticker, from the engine's admitted basket data."""
-    out = {}
-    index = SUPPLEMENT / 'index.csv'
-    if not index.exists():
-        return out
-    for r in csv.DictReader(index.open()):
-        if r['ticker'] in out:
-            continue
-        for row in csv.DictReader((SUPPLEMENT / r['path']).open()):
-            if row['date'] in HOLES:
-                out.setdefault(r['ticker'], {})[row['date']] = tuple([row['date']] + [float(row[k]) for k in COLUMNS[1:]])
-    return out
-
-
 def convert(out, only=None):
     out = Path(out)
     (out / 'prices').mkdir(parents=True, exist_ok=True)
-    broad_files, extra = symbols(BROAD), supplements()
+    broad_files = symbols(BROAD)
     loaded, written, index = {}, {}, []
 
     def load(folder, name, path):
@@ -170,14 +167,12 @@ def convert(out, only=None):
                 rows, cut, src, price_source = broad[0], broad[1], broad[2], BROAD
             ticker = re.sub(r'[^A-Za-z0-9&.-]', '_', name)
             if ticker not in written or written[ticker][0] != price_source:
-                have = {r[0] for r in rows}
-                add = [r for d, r in extra.get(ticker, {}).items() if d not in have and rows[0][0] < d < rows[-1][0]]
-                full = sorted(list(rows) + add)
+                full = rows
                 text = ','.join(COLUMNS) + '\n' + ''.join(f'{r[0]},' + ','.join(num(x) for x in r[1:]) + '\n' for r in full)
                 sha = hashlib.sha256(text.encode()).hexdigest()
                 rel = f'prices/{sha[:24]}.csv'
                 (out / rel).write_text(text)
-                written[ticker] = (price_source, rel, sha, full, len(add))
+                written[ticker] = (price_source, rel, sha, full, 0)
             _, rel, sha, full, added = written[ticker]
             kept += 1
             index.append(dict(universe=uid, label=label, ticker=ticker, symbol=name, path=rel, first=full[0][0], last=full[-1][0],
@@ -188,7 +183,7 @@ def convert(out, only=None):
         w = csv.DictWriter(f, INDEX)
         w.writeheader()
         w.writerows(index)
-    (out / 'source.json').write_text(json.dumps({'share': str(SHARE), 'broad': BROAD, 'universes': UNIVERSES, 'holes': sorted(HOLES)}, indent=1))
+    (out / 'source.json').write_text(json.dumps({'share': str(SHARE), 'broad': BROAD, 'universes': UNIVERSES, 'vendor_hole_fill': False}, indent=1))
     return index
 
 

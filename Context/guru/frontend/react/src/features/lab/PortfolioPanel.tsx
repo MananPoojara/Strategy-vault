@@ -1,4 +1,4 @@
-import type {ReactNode} from "react";
+import {useRef,type ReactNode} from "react";
 import {ForeignProvider,useForeignScope} from "./ForeignFields";
 import {NumField,OperandEditor} from "./OperandEditor";
 import {removeAt,setExecution} from "./spec-model";
@@ -7,7 +7,7 @@ import {NodeEditor} from "./NodeEditor";
 import {SettingsTabs} from "./RuleBuilder";
 import {Segmented} from "./ui";
 import {Note,SettingGroup} from "./settings/common";
-import {memberOptions,portfolioEnabled,portfolioShape,withPortfolioMode} from "./portfolio-model";
+import {crossDefaults,memberOptions,portfolioEnabled,portfolioShape,withPortfolioMode} from "./portfolio-model";
 import type {Catalogue,Market,PortfolioSpec,Spec} from "./types";
 import type {InstrumentOption} from "./instruments";
 import "./portfolio.css";
@@ -16,12 +16,20 @@ type Mode="off"|"signals"|"rotation";
 const VAULT="Vault lists (C&P members by date, today's lists, your own)";
 /** Strategy settings › Portfolio: what the backtest runs on (one instrument by default), and for a portfolio its watchlist, ranking and positions as tabs. */
 export function PortfolioPanel({spec,catalogue,market,options,onChange}:{spec:Spec;catalogue:Catalogue;market:Market;options:readonly InstrumentOption[];onChange(s:Spec):void}){
+ const kept=useRef<PortfolioSpec|undefined>(undefined); // before the early returns (hook order)
  const p=spec.portfolio,cap=catalogue.portfolio;if(!Object.hasOwn(spec,"portfolio")&&!portfolioEnabled(catalogue))return null;
  if(Object.hasOwn(spec,"portfolio")&&!portfolioShape(p))return <section className="box lab-portfolio"><p className="lab-kept">Portfolio settings kept as is: <code>{JSON.stringify(p)}</code></p><button type="button" className="dbtn sm" onClick={()=>onChange(removeAt(spec,"portfolio"))}>Turn portfolio off</button></section>;
  const patch=(x:Partial<PortfolioSpec>)=>p&&onChange({...spec,portfolio:{...p,...x}});const members=memberOptions(options,market);const b=budget(spec),lim=limits(catalogue);
- const modes:Mode[]=["off",...(cap?.modes??(p?[p.mode??"signals"]:[])) as Mode[]];
- const name=(m:Mode)=>m==="off"?"Single instrument":m==="rotation"?"Portfolio · rank rotation":"Portfolio · entry and exit signals";
+ // two buttons; rank rotation is a Ranking type under Ranking (owner, 09-12-2026 Q20)
+ const modes:Mode[]=cap?.modes?.length||p?["off","signals"]:["off"],rotates=!!cap?.modes?.includes("rotation")||p?.mode==="rotation";
+ const name=(m:Mode)=>m==="off"?"Single instrument":"Portfolio · entry and exit signals";
  const picked=cap?.baskets.find(x=>x.id===p?.universe.basket);
+ // Single instrument and back keeps the watchlist, ranking and backtest mode (01-12-2026 report: they reset); a first portfolio
+ // starts on the team's NIFTY 50 C&P 141 watchlist in AmiBroker's default mode (backtestRegular)
+ // watchlist, from the latest "NIFTY 50 C&P (With Aux On - Off)" database (owner, 09-12-2026 Q24), with MAXIMUM POSITION 10
+ const n50=(cap?.baskets??[]).filter(x=>/nifty 50 c&p 141/i.test(x.label??"")&&x.supported!==false),till=(d?:string)=>d?.match(/(\d{2})-(\d{2})-(\d{4})\s*$/)?.slice(1).reverse().join("")??"";
+ const team=n50.filter(x=>/^nifty 50 c&p \(with aux on - off\)/i.test(x.database??"")).sort((x,y)=>till(y.database).localeCompare(till(x.database)))[0]??n50[0];
+ const fresh=():PortfolioSpec=>({universe:team?{basket:team.id}:{tickers:[]},max_open:10,backtest_mode:"regular"});
  // AmiBroker databases (their watchlists), then Vault's own lists: dated C&P lists first, then today's lists
  const all=cap?.baskets??[],dbs=[...new Set(all.flatMap(x=>x.database?[x.database]:[]))];
  // the team's scratch lists stay hidden (user, 25-11-2026), unless this strategy already uses one
@@ -33,8 +41,10 @@ export function PortfolioPanel({spec,catalogue,market,options,onChange}:{spec:Sp
  const rankWhy=p?.mode==="rotation"&&!p.score?"Rotation holds the best-ranked names, so it needs a rank score.":null;
  return <section className="lab-portfolio" data-lab-portfolio>
   <div className="lab-portfolio-mode"><span className="lab-portfolio-mode-h">Backtest on</span>
-   <Segmented label="Strategy mode" value={(p?.mode??(p?"signals":"off")) as Mode} onChange={m=>onChange(withPortfolioMode(spec,m))}
-    options={modes.map(m=>({value:m,label:name(m),disabled:m!=="off"&&(!cap||market==="gl"),title:m==="off"?"The instrument on the chart":m==="rotation"?"Hold the best-ranked names, swapping at each rebalance":"Every stock in the watchlist trades your entry and exit rules, sharing one account"}))}/>
+   <Segmented label="Strategy mode" value={p?"signals":"off"} onChange={m=>{if(m==="off"&&p)kept.current=p;if((m==="off")===!p)return;
+    const next=withPortfolioMode(spec,m==="off"?"off":kept.current?.mode??"signals",kept.current??fresh()),basket=cap?.baskets.find(x=>x.id===next.portfolio?.universe.basket);
+    onChange(crossDefaults(next,m!=="off",{aux:!!basket?.database,deadStock:!!catalogue.execution?.entry_gates?.includes("dead_stock")}));}}
+    options={modes.map(m=>({value:m,label:name(m),disabled:m!=="off"&&(!cap||market==="gl"),title:m==="off"?"The instrument on the chart":"Every stock in the watchlist trades your entry and exit rules, sharing one account"}))}/>
   </div>
   {p&&<>
    {spec.origin&&<p className="rnote">Book origins cannot combine with portfolio execution. <button type="button" className="dbtn sm" onClick={()=>onChange(removeAt(spec,"origin"))}>Remove book origin explicitly</button></p>}
@@ -67,6 +77,9 @@ export function PortfolioPanel({spec,catalogue,market,options,onChange}:{spec:Sp
     </>
     <>
      <SettingGroup title="Ranking">
+      {rotates&&<div className="lab-row" role="radiogroup" aria-label="Ranking type"><span className="lab-portfolio-mode-h">Ranking type</span>
+       {(["signals","rotation"] as const).map(m=><label key={m} className="lab-check"><input type="radio" name="lab-ranking-type" value={m} checked={(p.mode??"signals")===m}
+        onChange={()=>onChange(withPortfolioMode(m==="signals"?{...spec,portfolio:{...p,backtest_mode:"regular"}}:spec,m))}/> {m==="signals"?"Signal ranking":"Rank rotation"}</label>)}</div>}
       {rankWhy&&<p className="cap" role="note">{rankWhy}</p>}
       <label className="dfield">Rank by<select aria-label="Rank by" value={p.score?"score":"none"} onChange={e=>patch({score:e.target.value==="score"?p.score??{s:"close"}:undefined})}><option value="none">No ranking (A to Z)</option><option value="score">An indicator or price</option></select></label>
       <label className="dfield">Prefer<select aria-label="Portfolio ranking" value={p.rank??"highest"} onChange={e=>patch({rank:e.target.value as "highest"|"lowest"})}><option value="highest">Highest score (TopBottom)</option><option value="lowest">Lowest score (BottomUp)</option></select></label>

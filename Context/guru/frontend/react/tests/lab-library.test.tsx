@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { act } from "react";
-import { availability, groupByCategory, searchIndicators } from "../src/features/lab/catalogue";
+import { availability, BREADTH_WHERE, groupByCategory, searchIndicators } from "../src/features/lab/catalogue";
 import { defaultTicker, optionsFromGl, optionsFromTickers, savedMarket } from "../src/features/lab/instruments";
 import { LibraryRail, statusTag } from "../src/features/lab/LibraryRail";
 import { IndicatorDetail } from "../src/features/lab/IndicatorDetail";
@@ -23,7 +23,9 @@ it("availability: listed, volume, breadth and other data needs", () => {
   expect(availability(byId("or_range"), ctx)).toEqual({ ok: false, reason: "Needs intraday (minute) bars; not available yet." });
   expect(availability(byId("obv"), ctx).reason).toBe("Needs volume; this instrument has no volume in its data.");
   expect(availability(byId("obv"), { ...ctx, hasVolume: true }).ok).toBe(true);
-  expect(availability(byId("ad_line"), { ...ctx, tf: "W" }).reason).toBe("Breadth data exists only for India and US daily bars.");
+  expect(availability(byId("ad_line"), { ...ctx, tf: "W" }).ok).toBe(true); // India counts member stocks on weekly bars too
+  expect(availability(byId("ad_line"), { ...ctx, market: "us", tf: "W" }).reason).toBe(BREADTH_WHERE);
+  expect(availability(byId("ad_line"), { ...ctx, tf: "2D" }).ok).toBe(false);
   expect(availability(byId("ad_line"), ctx).ok).toBe(true);
   expect(availability(byId("ad_line"), { ...ctx, market: "gl" }).ok).toBe(false);
   const listedOnly = { ...byId("ema"), computed: false };

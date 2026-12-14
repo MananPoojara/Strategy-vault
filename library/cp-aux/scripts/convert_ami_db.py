@@ -8,13 +8,13 @@ lab's Aux1 / Aux2 switches gate buys per stock exactly as the AFLs' `Buy = Buy A
 
 Output (outside Git): prices/<sha>.csv (date,open,high,low,close,volume,open_interest,aux1,aux2), symbols.csv (one row per
 database and symbol) and watchlists.csv (one row per watchlist member, the watchlist's basket id first). Sources are read
-only; nothing is repaired except the known vendor hole (convert_cp.py), whose added row carries the previous bar's Aux.
+only; every bar AmiBroker holds is kept as AmiBroker has it (convert_cp.clean), with no vendor-hole fill.
 The INDEX watchlist is left out: an index cannot stand in for a stock universe (AGENTS.md).
 """
 import argparse, csv, hashlib, json, re, sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-from convert_cp import COLUMNS, HOLES, native, num, supplements  # noqa: E402
+from convert_cp import COLUMNS, native, num  # noqa: E402
 
 SNAPSHOT = Path('/run/user/1000/gvfs/smb-share:server=192.168.4.50,share=share/DATABASE/Updated Data Base For Optim/Updated Till 16-10-2026')
 # folder prefix -> short id (basket ids are at most 40 letters, digits, _ or -)
@@ -35,7 +35,7 @@ def slug(name):
 def convert(out, snapshot=SNAPSHOT):
     out, snapshot = Path(out), Path(snapshot)
     (out / 'prices').mkdir(parents=True, exist_ok=True)
-    extra, symbols, watch, written = supplements(), [], [], set()
+    symbols, watch, written = [], [], set()
     for root in sorted(p for p in snapshot.iterdir() if p.is_dir()):
         db, label = short(root.name), root.name.strip()
         files = {p.name: p for p in sorted(root.glob('*/*')) if p.is_file() and p.parent.name not in ('Layouts', 'WatchLists') and not p.name.startswith('broker')}
@@ -46,12 +46,7 @@ def convert(out, snapshot=SNAPSHOT):
                 continue
             rows, _cut, src = got
             ticker = re.sub(r'[^A-Za-z0-9&.-]', '_', name)
-            have, add = {r[0] for r in rows}, []
-            for d, r in extra.get(ticker, {}).items():
-                if d not in have and rows[0][0] < d < rows[-1][0]:
-                    prev = max((x for x in rows if x[0] < d), key=lambda x: x[0])
-                    add.append(tuple(r[:7]) + tuple(prev[7:9]))  # the vendor hole: official quote, this database's Aux of the day before
-            full = sorted(list(rows) + add)
+            full = rows
             text = ','.join(COLUMNS) + '\n' + ''.join(f'{r[0]},' + ','.join(num(x) for x in r[1:]) + '\n' for r in full)
             sha = hashlib.sha256(text.encode()).hexdigest()
             rel = f'prices/{sha[:24]}.csv'
@@ -60,7 +55,7 @@ def convert(out, snapshot=SNAPSHOT):
                 written.add(rel)
             tickers[name] = ticker
             symbols.append(dict(db=db, db_label=label, symbol=name, ticker=ticker, path=rel, first=full[0][0], last=full[-1][0], bars=len(full),
-                                supplemented=len(add), source_sha256=src))
+                                supplemented=0, source_sha256=src))
         lists = 0
         for tls in sorted((root / 'WatchLists').glob('*.tls')):
             if tls.stem.upper() in SKIP_WATCHLISTS:
@@ -88,7 +83,7 @@ def convert(out, snapshot=SNAPSHOT):
             w = csv.DictWriter(f, cols)
             w.writeheader()
             w.writerows(rows)
-    (out / 'source.json').write_text(json.dumps({'snapshot': str(snapshot), 'skip_watchlists': sorted(SKIP_WATCHLISTS), 'holes': sorted(HOLES)}, indent=1))
+    (out / 'source.json').write_text(json.dumps({'snapshot': str(snapshot), 'skip_watchlists': sorted(SKIP_WATCHLISTS), 'vendor_hole_fill': False}, indent=1))
 
 
 if __name__ == '__main__':

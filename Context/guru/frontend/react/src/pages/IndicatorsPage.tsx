@@ -1,6 +1,6 @@
 import "../features/lab/rhythm.css";
 import "../features/lab/builder-studio.css";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import { getAccount } from "../services/api";
 import { vaultStore } from "../state/store";
 import * as lab from "../features/lab/client";
@@ -33,24 +33,28 @@ import { loadRegimeSets, regimeSets, type RegimeSet } from "../features/lab/mast
 import { ShortWindowsPanel } from "../features/lab/ShortWindowsPanel";
 import { RunResults, RunTables, tradeTable, YoyMonthly } from "../features/lab/RunResults";
 import { NoTradesHelp } from "../features/lab/NoTrades";
-import { DEFAULT_FROM, firstRule } from "../features/lab/defaults";
+import { DEFAULT_FROM, firstRule, ownExit } from "../features/lab/defaults";
 import { ChartMatch, pickName, ruleIndicators, type ChartPick } from "../features/lab/PlainRules";
 import { BacktestBarsContext } from "../features/lab/OperandEditor";
 import { ReportPanel } from "../features/lab/Report";
 import { ExplorePanel } from "../features/lab/Explore";
 import { ScreenerPanel, chartTickerOf } from "../features/lab/Screener";
+import { SectorsPanel } from "../features/lab/Sectors";
 import { OptimizePanel } from "../features/lab/OptimizePanel";
 import { CustomizePanel } from "../features/lab/CustomizePanel";
 import { SavedStrategies } from "../features/lab/SavedStrategies";
 import { ReviewQueue } from "../features/lab/ReviewQueue";
 import { CompactContext, LabModeContext, ModeSwitch, type LabMode } from "../features/lab/simple";
+import { setReport, useRunPrefs, type ReportMode } from "../features/lab/settings/run-prefs";
 import { OPENING } from "../features/lab/opening";
 import type {
   Catalogue, DateSet, DateWindow, FormulaInfo, Indicator, InstrumentsResponse, SavedIndicator, LabStrategy, Market, Role, LabRunResult, Spec, TemplateResponse, TemplatesResponse, TickerRow,
+  RuleNode,
 } from "../features/lab/types";
 import "../features/lab/typography.css";
 import "../features/lab/colour-pass.css";
 import "../features/lab/build-polish.css";
+import "../features/lab/chart-dock.css";
 
 const TF_BARS: Record<string, string> = { W: "Weekly", M: "Monthly", Q: "Quarterly", Y: "Yearly" };
 export function IndicatorsPage() {
@@ -60,7 +64,7 @@ export function IndicatorsPage() {
 /** Everything loaded for one market, tagged so a late answer for another market is never used. */
 type MarketData = { market: Market; cat: Catalogue; rows?: TickerRow[]; gl?: InstrumentsResponse } | { market: Market; error: unknown };
 
-const LAB_TABS = [{ id: "chart", label: "Chart" }, { id: "strategy", label: "Strategy & backtest" }, { id: "explore", label: "Explore" }, { id: "screener", label: "Screener" }, { id: "optimization", label: "Optimization" }, { id: "customize", label: "Customize" }, { id: "saved", label: "Saved strategies" }] as const;
+const LAB_TABS = [{ id: "chart", label: "Chart" }, { id: "strategy", label: "Strategy & backtest" }, { id: "explore", label: "Explore" }, { id: "screener", label: "Screener" }, { id: "sectors", label: "Sectors" }, { id: "cosmos", label: "Cosmos" }, { id: "optimization", label: "Optimization" }, { id: "customize", label: "Customize" }, { id: "saved", label: "Saved strategies" }] as const;
 type LabTab = typeof LAB_TABS[number]["id"];
 
 /** The Strategy & backtest tab as three plain-language steps, each a tab (the chart has its own tab). */
@@ -72,6 +76,8 @@ const STEPS = [
 type Step = typeof STEPS[number]["id"];
 
 const Part = ({ children }: { children: ReactNode }) => <LabErrorBoundary>{children}</LabErrorBoundary>;
+// the Cosmos tab carries three.js, so it loads only when opened
+const CosmosPanel = lazy(() => import("../features/lab/cosmos/CosmosPanel"));
 
 function IndicatorsLab() {
   const query = useMemo(() => readLabQuery(), []);
@@ -84,6 +90,8 @@ function IndicatorsLab() {
   const tabs = LAB_TABS.filter((t) => t.id !== "optimization");
   // Simple / Advanced is a Settings choice (its switch is in the Settings heading); the rules and the chart always show everything
   const setMode = setModeState;
+  const reportMode = useRunPrefs().report; // Advance › Report › Result list shows: the view a portfolio run opens on
+  const [settingsPending, setSettingsPending] = useState(false); // Advance has unapplied changes: Run waits on Build strategy too
   const [step, setStep] = useState<Step>("idea");
   const [fromOptimize, setFromOptimize] = useState(false); // Stats on an optimizer row: Results offers the way back
   const stepIndex = STEPS.findIndex((s) => s.id === step);
@@ -363,13 +371,21 @@ function IndicatorsLab() {
     onAdd: (ind: Indicator) => { if (availability(ind, { market, hasVolume, tf: state.tf, maxForeign: cat.max_foreign }).ok) { dispatch({ type: "chip-add", indicator: ind }); setAdded(ind.name); } },
     onRead: (ind: Indicator) => setReading((cur) => (cur?.id === ind.id ? null : ind)),
     mine: { list: mine, error: mineError ?? undefined, canEdit: canEditMine, onAdd: (row: SavedIndicator) => void addMine(row), onEdit: (row: SavedIndicator | null) => setEditing(row ?? "new") } };
+  // an indicator's default rules become the strategy (mirrored for a short one); filters stay
+  const applyRules = (ind: Indicator, entry: RuleNode, exit?: RuleNode) => {
+    const short = state.spec.direction === "short", filters = state.spec.entry.all.filter((n) => (n as Record<string, unknown>).filter === true);
+    const [buy, sell] = short ? [firstRule(ind, {}, true), undefined] : [entry, exit];
+    dispatch({ type: "spec", spec: { ...state.spec, entry: { ...state.spec.entry, all: [buy, ...filters] }, exit: { ...state.spec.exit, any: sell ? [sell] : [] } } });
+    setTab("strategy"); setStep("idea");
+  };
   const indicatorLibrary = libraryProps && <div className="lab-library-slot"><Part><LibraryRail docked {...libraryProps} /></Part></div>;
-  // the left rail (the October layout's library column, Barchart-style site nav) on the Chart tab only: the library adds to the
-  // chart, so other tabs do not show it (user, 01-12-2026); the sidebar icon that starts the chart toolbar shows and hides it
-  const sideRail = libraryProps && tab === "chart" && railOpen && <div className="lab-library-slot lab-side-rail" data-lab-side-rail>
+  // the indicator library on the Chart tab only: the library adds to the chart, so other tabs do not show it (user, 01-12-2026);
+  // docked inside the chart workspace like TradingView's panels, between the drawing tools and the chart (user, 01-12-2026);
+  // the sidebar icon that starts the chart toolbar shows and hides it
+  const sideRail = libraryProps && tab === "chart" && railOpen && <div className="lab-side-dock" data-lab-side-rail><div className="lab-library-slot lab-side-rail">
     {added && <p className="cap lab-side-added" role="status">{added} added to the chart</p>}
     <Part><LibraryRail {...libraryProps} /></Part>
-  </div>;
+  </div></div>;
   const railToggle = libraryProps && <button type="button" className="lab-rail-toggle" data-lab-rail-toggle aria-pressed={railOpen}
     aria-label={railOpen ? "Hide indicator library" : "Show indicator library"} title={railOpen ? "Hide indicator library" : "Show indicator library"} onClick={() => setRailChoice(!railOpen)}>
     <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7.5 3.5v13" /></svg></button>;
@@ -398,8 +414,7 @@ function IndicatorsLab() {
   else if (!cat || !options) work = <Loading text="Loading the Indicators lab…" />;
   else work = (
     <LabModeContext.Provider value={mode}><CompactContext.Provider value={true}><ForeignProvider value={foreignScope!}><FormulaContext.Provider value={formulaScope}>
-    <div className={sideRail ? "lab-grid lab-grid-rail" : "lab-grid lab-grid-focused"} data-lab-rail={libraryProps && tab === "chart" ? (railOpen ? "open" : "hidden") : undefined}>
-      {sideRail}
+    <div className="lab-grid lab-grid-focused" data-lab-rail={libraryProps && tab === "chart" ? (railOpen ? "open" : "hidden") : undefined}>
       <div className="lab-main">
         <LabModeContext.Provider value="advanced">
         <div role="tabpanel" id="lab-panel-chart" aria-labelledby="lab-tab-chart" hidden={tab !== "chart"} className="lab-tab-panel">
@@ -408,7 +423,7 @@ function IndicatorsLab() {
             <Workbench quietKeys={quietChips.current} toolbar={(controls) => chartToolbar(<>{controls}
               {/* the next step sits at the trailing end of the chart's own toolbar, so the chart keeps the whole screen */}
               <button type="button" className="dbtn primary lab-build-cta" data-lab-build title={chartPicks.length ? "Your indicators are on the chart. Turn them into buy and sell rules and test them." : "Add indicators to the chart, or go straight to buy and sell rules."}
-                onClick={() => { setTab("strategy"); setStep("idea"); }}>Build a strategy ›</button></>)} onRange={(range) => dispatch({ type: "range", range })} library={indicatorLibrary} market={savedMarketValue} ticker={ticker} tf={state.tf} range={state.range} catalogue={chartCat!} chips={state.chips}
+                onClick={() => { setTab("strategy"); setStep("idea"); }}>Build a strategy ›</button></>)} onRange={(range) => dispatch({ type: "range", range })} library={indicatorLibrary} side={sideRail || undefined} market={savedMarketValue} ticker={ticker} tf={state.tf} range={state.range} catalogue={chartCat!} chips={state.chips}
               trades={result?.kind==="lab_simulation"?result.trades:undefined} loadSeries={loadSeries} instrumentLabel={option?.instrumentLabel}
               onChipChange={(key, params) => dispatch({ type: "chip-set", key, params })}
               onChipRemove={(key) => dispatch({ type: "chip-remove", key })} onChipLook={(key, looks) => dispatch({ type: "chip-look", key, looks })} comparisonOptions={comparisonOptions}
@@ -417,12 +432,7 @@ function IndicatorsLab() {
         </Part>
         {/* Reference and formula windows leave the chart in place. */}
         {reading && <Part><ChartPopup wide title="Indicator reference" onClose={() => setReading(null)}><div className="lab-browser-heading"><h2>{reading.name}</h2><button type="button" className="dbtn sm ghost" aria-label="Close reference window" onClick={() => setReading(null)}>×</button></div><IndicatorDetail indicator={reading} catalogue={cat} onClose={() => setReading(null)}
-          onUse={(entry, exit) => { // this indicator's default rules become the strategy (mirrored for a short one); filters stay
-            const short = state.spec.direction === "short", filters = state.spec.entry.all.filter((n) => (n as Record<string, unknown>).filter === true);
-            const [buy, sell] = short ? [firstRule(reading, {}, true), undefined] : [entry, exit];
-            dispatch({ type: "spec", spec: { ...state.spec, entry: { ...state.spec.entry, all: [buy, ...filters] }, exit: { ...state.spec.exit, any: sell ? [sell] : [] } } });
-            setReading(null); setTab("strategy"); setStep("idea");
-          }} /></ChartPopup></Part>}
+          onUse={(entry, exit) => { applyRules(reading, entry, exit); setReading(null); }} /></ChartPopup></Part>}
         {editing && <Part><ChartPopup wide title="Formula editor" onClose={() => setEditing(null)}><div className="lab-browser-heading"><h2>{editing === "new" ? "New indicator" : editing.name}</h2><button type="button" className="dbtn sm ghost" aria-label="Close formula window" onClick={() => setEditing(null)}>×</button></div><FormulaEditor key={editing === "new" ? "new" : editing.id} row={editing === "new" ? null : editing} functions={cat.formula_functions ?? []}
           canEdit={canEditMine} check={(text) => lab.formulaInfo(market, text)} api={lab.indicators}
           onSaved={mineSaved} onDeleted={mineDeleted} onClose={() => setEditing(null)}
@@ -444,7 +454,7 @@ function IndicatorsLab() {
           {!cat.execution && portfolioPanel}
           <RuleBuilder spec={state.spec} catalogue={cat} instrument={instrument} onChange={(spec) => dispatch({ type: "spec", spec })}
             settings={runSettings} onSettings={changeSettings}
-            problems={problems} running={running} onRun={() => void run()} onOptimize={() => setTab("optimization")} portfolio={portfolioPanel} part="rules" dates={datesPanel} shortWindows={shortWindows} barsLabel={`${TF_BARS[runTf] ?? "Daily"} bars`}
+            problems={problems} running={running} onRun={() => void run()} onOptimize={() => setTab("optimization")} portfolio={portfolioPanel} part="rules" dates={datesPanel} settingsPending={settingsPending} shortWindows={shortWindows} barsLabel={`${TF_BARS[runTf] ?? "Daily"} bars`}
             chartMatch={<ChartMatch spec={state.spec} catalogue={cat} chips={state.chips} onSpec={(spec) => dispatch({ type: "spec", spec })}
               onChartSet={(key, params) => dispatch({ type: "chip-set", key, params })}
               onChartAdd={(ind, params) => { const key = `c${state.nextChip}`; dispatch({ type: "chip-add", indicator: ind }); dispatch({ type: "chip-set", key, params }); }} />} />
@@ -457,7 +467,7 @@ function IndicatorsLab() {
           <RuleBuilder spec={state.spec} catalogue={cat} instrument={instrument} onChange={(spec) => dispatch({ type: "spec", spec })}
             settings={runSettings} onSettings={changeSettings}
             problems={problems} running={running} onRun={() => void run()} onOptimize={() => setTab("optimization")} portfolio={portfolioPanel} part="settings" dates={datesPanel}
-            settingsAside={<ModeSwitch mode={mode} onChange={setMode} />} />
+            settingsAside={<ModeSwitch mode={mode} onChange={setMode} />} barsLabel={`${TF_BARS[runTf] ?? "Daily"} bars`} onSettingsPending={setSettingsPending} />
         </Part>
         </div>
         <div className="lab-step" hidden={step !== "results"} data-lab-step-results>
@@ -481,7 +491,11 @@ function IndicatorsLab() {
                       {result.report && <ReportPanel report={result.report} trades={result.trades} spec={ranSpec ?? undefined} run={result} tradeRows={tradeTable(result).csv} />}</>],
                     ["3 · YOY-Monthly", <RunTables result={result} part="monthly" />],
                   ];
-                return <SettingsTabs ariaLabel="Backtest results" labels={tabs.map(([l]) => l)} next={(l) => l.replace(/^\d · /, "")}>{tabs.map(([, el]) => el)}</SettingsTabs>;
+                // a portfolio run opens on AmiBroker's "Result list shows" (Advance › Report), one value with these tabs: Trade list, Summary, Detailed log
+                const portfolioRun = result.kind === "lab_portfolio_simulation", views: (ReportMode | undefined)[] = ["trades", "summary", undefined, "log"];
+                const shown = portfolioRun ? Math.max(0, views.indexOf(reportMode === "log" && !result.log?.length ? "trades" : reportMode)) : undefined;
+                return <SettingsTabs ariaLabel="Backtest results" labels={tabs.map(([l]) => l)} next={(l) => l.replace(/^\d · /, "")} select={shown}
+                  onSelect={portfolioRun ? (i) => { const m = views[i]; if (m) setReport(m); } : undefined}>{tabs.map(([, el]) => el)}</SettingsTabs>;
               })()}
             </section>}
         </Part> : <div className="box empty lab-row" data-lab-no-result><span>No test yet. Set up your idea and settings, then run it.</span>
@@ -510,6 +524,17 @@ function IndicatorsLab() {
         {tab === "screener" && (cat ? <Part key={`screener|${market}`}><ScreenerPanel catalogue={chartCat ?? cat} market={savedMarketValue} chartTicker={(sym) => chartTickerOf(options ?? [], sym)}
           onOpen={(t) => { opened.current = null; setSwapNote(""); dispatch({ type: "ticker", ticker: t }); setTab("chart"); }} /></Part>
           : <p className="box empty">Loading the market…</p>)}
+        </div>
+        <div role="tabpanel" id="lab-panel-cosmos" aria-labelledby="lab-tab-cosmos" hidden={tab !== "cosmos"} className="lab-tab-panel">
+        {tab === "cosmos" && (cat ? <Part><Suspense fallback={<div className="box empty">Loading the cosmos…</div>}><CosmosPanel catalogue={cat}
+          onChart={(ind) => { const a = availability(ind, { market, hasVolume, tf: state.tf, maxForeign: cat.max_foreign }); if (!a.ok) return a.reason ?? "Not available here.";
+            dispatch({ type: "chip-add", indicator: ind }); setTab("chart"); return null; }}
+          onUse={(ind) => applyRules(ind, firstRule(ind, {}), ownExit(ind, {}))} /></Suspense></Part> : <div className="box empty">Loading the catalogue…</div>)}
+        </div>
+        <div role="tabpanel" id="lab-panel-sectors" aria-labelledby="lab-tab-sectors" hidden={tab !== "sectors"} className="lab-tab-panel">
+        {/* Sectors: NSE industries as a treemap by calendar month, a sector-by-month table and a rotation graph vs NIFTY 50 */}
+        {tab === "sectors" && <Part key={`sectors|${market}`}><SectorsPanel market={savedMarketValue}
+          onOpenStock={(sym) => { const t = chartTickerOf(options ?? [], sym); if (t) { opened.current = null; setSwapNote(""); dispatch({ type: "ticker", ticker: t }); setTab("chart"); } }} /></Part>}
         </div>
         <div role="tabpanel" id="lab-panel-optimization" aria-labelledby="lab-tab-optimization" hidden={tab !== "optimization"} className="lab-tab-panel">
         <div className="lab-step-nav lab-opt-back"><button type="button" className="dbtn" data-lab-back-strategy onClick={() => { setTab("strategy"); setStep("idea"); }}>‹ Back to your strategy</button></div>
@@ -570,7 +595,7 @@ function IndicatorsLab() {
       </div>
       </div>
       {/* the tabs share the title row; the market bar takes its own row (on Strategy & backtest it opens Build strategy instead) */}
-      {tab !== "chart" && tab !== "strategy" && <div className="lab-tabs-row" data-lab-market-row>{chartToolbar(null)}</div>}
+      {tab !== "chart" && tab !== "strategy" && tab !== "cosmos" && <div className="lab-tabs-row" data-lab-market-row>{chartToolbar(null)}</div>}
       {swapNote && <p className="rnote" data-lab-swap>{swapNote}</p>}
       <BacktestBarsContext.Provider value={runTf}>{work}</BacktestBarsContext.Provider>
       {askChart.length > 0 && tab === "chart" && <ChartPopup title="Show the strategy's indicators on the chart?" onClose={() => setAskChart([])}>

@@ -197,7 +197,7 @@ pub fn report_json(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f
 /// The conventions a portfolio run's report states instead of NOTES (api.rs portfolio_run_json).
 pub const PORTFOLIO_NOTES: &[&str] = &[
     "Portfolio statistics on the cash equity of the whole portfolio (1.0 = initial capital); a trade's money profit is its ledger P&L after declared costs.",
-    "Trade % returns are each trade's own: P&L after costs / entry value. Bars held count the stock's own bars from the entry to the exit bar, both included (AmiBroker # bars).",
+    "Trade % returns are each trade's own: P&L after costs / entry value. Bars held count every market day from the entry to the exit, both included, as AmiBroker's # bars (an open trade one more); trade statistics run in exit order, as AmiBroker's report.",
     "MAE and MFE use the highs and lows of the stock's bars from the entry bar to the exit bar, as fractions of the entry price.",
     NOTES[2], NOTES[3],
     "Exposure as AmiBroker's portfolio Exposure %: the value of the open positions / portfolio equity, averaged over the run's bars. Net RAR, RAR and RAR/MaxDD follow it.",

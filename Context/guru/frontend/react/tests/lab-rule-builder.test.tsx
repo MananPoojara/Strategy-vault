@@ -202,11 +202,14 @@ const panel = (host: HTMLElement, label: string) => {
   return [...host.querySelectorAll<HTMLElement>("[role=tabpanel]")].find((p) => p.id === tab.getAttribute("aria-controls"))!;
 };
 const scenario = (host: HTMLElement) => host.querySelector<HTMLSelectElement>('select[aria-label="Scenario"]')!;
+/** AmiBroker's OK: the panel's draft goes to the strategy. */
+const ok = (host: HTMLElement) => act(async () => host.querySelector<HTMLButtonElement>("[data-lab-ab-ok]")!.click());
+const TABS = ["General", "Trades", "Stops", "Report", "Walk-Forward", "Monte Carlo"]; // no Portfolio tab: its values have their boxes above
 
 it("settings tabs follow AmiBroker and the ARIA tab pattern; hidden panels stay mounted", async () => {
   const { host } = await tree(defaultSpec(), { portfolio: <p data-portfolio-slot>portfolio controls</p> });
-  expect(tabs(host).map((t) => t.textContent)).toEqual(["General", "Trades", "Stops", "Report"]); // AmiBroker's window, tab by tab (walk-forward is in Optimize, collapsed)
-  expect(tabs(host).map((t) => t.tabIndex)).toEqual([0, -1, -1, -1]);
+  expect(tabs(host).map((t) => t.textContent)).toEqual(TABS); // AmiBroker's window, tab by tab
+  expect(tabs(host).map((t) => t.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
   expect(panel(host, "Report").querySelector("[data-lab-report-settings]")).not.toBeNull(); // risk-free rates on their own tab, as in AmiBroker
   for (const t of tabs(host)) expect(panel(host, t.textContent!).getAttribute("aria-labelledby")).toBe(t.id);
   // the basics come first; Positions and From/To sit over the rule cards in Your idea; the AmiBroker settings are always open, named when something is changed
@@ -222,29 +225,30 @@ it("settings tabs follow AmiBroker and the ARIA tab pattern; hidden panels stay 
   expect(host.querySelectorAll('[data-lab-action="run"]')).toHaveLength(1);
   expect(host.querySelector('[data-lab-idea-run] [data-lab-action="run"]')).not.toBeNull(); // Optimize and Run, side by side above the Entry rules
   expect(host.querySelector("[data-lab-more-settings] [role=tablist]")).not.toBeNull();
-  expect([...panel(host, "General").querySelectorAll(".lab-sgroup > h4")].map((h) => h.textContent)).toEqual(["Data", "Backtest", "Commissions & rates", "Position size & risk"]);
-  expect(panel(host, "General").querySelector("input[type=checkbox]")!.getAttribute("aria-label")).toBe("Pad and align all data to reference symbol"); // pad & align first, as asked
-  expect(panel(host, "General").querySelector('[data-lab-exec="options"]')).not.toBeNull(); // same-bar options and instrument data
+  expect([...panel(host, "General").querySelectorAll(".ab-group > legend")].map((h) => h.textContent)).toEqual(["Data", "Backtest", "Commissions & rates", "Strategy Vault extras"]);
+  expect(panel(host, "General").querySelector('[data-lab-sv-extras="general"] input[aria-label="Re-enter on the exit bar"]')).not.toBeNull(); // the lab's own options under extras
   expect(panel(host, "Stops").querySelector("[data-lab-stops-tab]")).not.toBeNull();
-  // nothing appears twice inside the AmiBroker settings (Scenario is on Trades and Stops, as in AmiBroker)
-  expect(host.querySelectorAll('[aria-label="Initial equity"]')).toHaveLength(1); // under Starting money only
-  expect(host.querySelectorAll('[data-lab-more-settings] [aria-label="Positions"]')).toHaveLength(0); // Positions is on the Your idea row only
-  const once = ["Min. shares", "Round lot size", "Tick size", "$ per trade", "Allow position size shrinking", "Reverse entry signal forces exit", "Risk-free rate for UPI (%)"];
+  // nothing appears twice inside the AmiBroker settings (Scenario is on Trades and Stops, as in AmiBroker); the values AmiBroker's window shares with
+  // Backtest parameters show in both places, one value
+  expect(host.querySelectorAll('[data-lab-afl-params] [aria-label="Initial equity"]')).toHaveLength(1); // Backtest parameters
+  expect(host.querySelectorAll('[data-lab-more-settings] [aria-label="Initial equity"]')).toHaveLength(1); // General
+  expect(host.querySelectorAll('[data-lab-more-settings] [aria-label="Positions"]')).toHaveLength(1); // AmiBroker's General › Positions, the Entry card's choice
+  const once = ["Min. shares", "Round lot size", "Tick size", "Commission amount", "Allow position size shrinking", "Reverse entry signal forces exit", "UPI", "Activate stops immediately"];
   for (const l of once) expect(host.querySelectorAll(`[data-lab-more-settings] [aria-label="${l}"]`), l).toHaveLength(1);
-  expect(host.querySelectorAll('[data-lab-more-settings] [aria-label="Max. Open Positions"]')).toHaveLength(0); // a portfolio setting, so not on one instrument
-  expect([...host.querySelectorAll("[data-lab-more-settings] label.lab-check")].filter((l) => l.textContent!.startsWith("Activate stops immediately"))).toHaveLength(1);
+  expect(host.querySelector<HTMLInputElement>('[data-lab-afl-params] [aria-label="Maximum position"]')!.disabled).toBe(true); // one instrument holds one position
+  expect(host.querySelector('[data-lab-more-settings] [aria-label="Max. Open Positions"]')).toBeNull();
   expect(host.querySelector(".lab-settings-h")!.textContent).toContain("Backtest settings");
   expect(panel(host, "Trades").querySelector('[data-lab-trade-prices="preset"]')).not.toBeNull(); // grid always visible, greyed for presets
   // Portfolio is the first card, above Backtest parameters, in both views; the AmiBroker rail has no Portfolio tab
   expect(host.querySelector("[data-lab-portfolio-card] [data-portfolio-slot]")).not.toBeNull();
   expect(host.querySelector("[data-lab-more-settings] [data-portfolio-slot]")).toBeNull();
-  expect(host.querySelectorAll('[aria-label="Use previous bar equity for position sizing"]')).toHaveLength(1);
+  expect(host.querySelectorAll('[aria-label="Use previous bar equity for position sizing"]')).toHaveLength(1); // Backtest parameters only
   const list = host.querySelector<HTMLElement>("[role=tablist]")!;
   await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
   expect(tabs(host)[1].getAttribute("aria-selected")).toBe("true");
   expect(document.activeElement).toBe(tabs(host)[1]);
   await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "End", bubbles: true })));
-  expect(tabs(host)[3].tabIndex).toBe(0);
+  expect(tabs(host)[5].tabIndex).toBe(0); // End = the last tab (Monte Carlo)
   await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true })));
   expect(tabs(host)[0].getAttribute("aria-selected")).toBe("true"); // wraps
   await act(async () => tabs(host)[3].click());
@@ -252,70 +256,76 @@ it("settings tabs follow AmiBroker and the ARIA tab pattern; hidden panels stay 
   expect(panel(host, "Trades").querySelector('select[aria-label="Scenario"]')).not.toBeNull(); // hidden, not unmounted
 });
 
-it("the AmiBroker settings tabs are a vertical rail: Up / Down move as well as Left / Right; other tab strips stay horizontal", async () => {
+it("the AmiBroker settings tabs are a strip on top: Left / Right move; a strip can follow a tab chosen elsewhere", async () => {
   const { host } = await tree(defaultSpec());
   const list = host.querySelector<HTMLElement>("[data-lab-more-settings] [role=tablist]")!;
-  expect(list.getAttribute("aria-orientation")).toBe("vertical");
-  expect(list.parentElement!.classList.contains("lab-settings-rail")).toBe(true);
+  expect(list.hasAttribute("aria-orientation")).toBe(false);
+  expect(list.parentElement!.classList.contains("lab-settings-rail")).toBe(false);
+  await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true })));
+  expect(tabs(host)[5].getAttribute("aria-selected")).toBe("true"); // wraps to the last tab (Monte Carlo)
   await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-  expect(tabs(host)[1].getAttribute("aria-selected")).toBe("true");
-  expect(document.activeElement).toBe(tabs(host)[1]);
-  await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
-  await act(async () => list.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true })));
-  expect(tabs(host)[3].getAttribute("aria-selected")).toBe("true"); // wraps
+  expect(tabs(host)[5].getAttribute("aria-selected")).toBe("true"); // a horizontal strip ignores Up / Down
   await unmount();
-  const plain = await mount(<SettingsTabs labels={["A", "B"]}>{[<p key="a">a</p>, <p key="b">b</p>]}</SettingsTabs>);
-  const strip = plain.querySelector<HTMLElement>("[role=tablist]")!;
-  expect(strip.hasAttribute("aria-orientation")).toBe(false);
-  await act(async () => strip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true })));
-  expect(plain.querySelectorAll("[role=tab]")[0].getAttribute("aria-selected")).toBe("true"); // a horizontal strip ignores Up / Down
+  const onSelect = vi.fn();
+  const Strip = () => { const [sel, setSel] = useState(1); return <><button type="button" data-pick onClick={() => setSel(0)}>A</button>
+    <SettingsTabs labels={["A", "B"]} select={sel} onSelect={onSelect}>{[<p key="a">a</p>, <p key="b">b</p>]}</SettingsTabs></>; };
+  const plain = await mount(<Strip />);
+  const tab = (i: number) => plain.querySelectorAll("[role=tab]")[i];
+  expect(tab(1).getAttribute("aria-selected")).toBe("true");
+  await act(async () => plain.querySelector<HTMLButtonElement>("[data-pick]")!.click());
+  expect(tab(0).getAttribute("aria-selected")).toBe("true");
+  expect(onSelect).not.toHaveBeenCalled(); // followed, not picked
+  await act(async () => (tab(1) as HTMLButtonElement).click());
+  expect(onSelect).toHaveBeenLastCalledWith(1);
 });
 
 it("Scenario presets rewrite the fills, keep Same-bar order, and show Custom for mixed settings", async () => {
   const { host, last } = await tree(defaultSpec());
   expect(scenario(host).value).toBe("next_open");
-  await choose(scenario(host), "prices");
+  await choose(scenario(host), "prices"); await ok(host);
   expect(last().execution).toEqual({ prices: { buy: "open", sell: "open" }, delays: { buy: 1, sell: 1 } });
+  // a preset writes the four stops' Exit at stop? too: a strategy without a stop otherwise shows AmiBroker's 0 (owner Q6)
+  const intraday = { stop_loss: 1, target: 1, trailing: 1, bars: 1 };
   const fromPrices = await tree(last());
-  await choose(scenario(fromPrices.host), "close");
-  expect(fromPrices.last().execution).toEqual({ fill: "close" });
+  await choose(scenario(fromPrices.host), "close"); await ok(fromPrices.host);
+  expect(fromPrices.last().execution).toEqual({ fill: "close", exit_at_stop: intraday });
   const ohlc = await tree({ ...defaultSpec(), execution: { intrabar: "ohlc_path" } });
   expect(scenario(ohlc.host).value).toBe("next_open"); // Same-bar order is not part of the scenario
-  await choose(scenario(ohlc.host), "close");
-  expect(ohlc.last().execution).toEqual({ fill: "close", intrabar: "ohlc_path" });
+  await choose(scenario(ohlc.host), "close"); await ok(ohlc.host);
+  expect(ohlc.last().execution).toEqual({ fill: "close", intrabar: "ohlc_path", exit_at_stop: intraday });
   const mixed = await tree({ ...defaultSpec(), execution: { exit_fill: "close" } });
   expect(scenario(mixed.host).value).toBe("custom");
-  expect([...scenario(mixed.host).options].find((o) => o.value === "custom")!.textContent).toBe("Custom (see the fields below)");
+  expect([...scenario(mixed.host).options].find((o) => o.value === "custom")!.textContent).toBe("Mixed fills (see Strategy Vault extras)");
   expect([...scenario(mixed.host).options].filter((o) => o.disabled)).toEqual([]);
   expect(scenario(mixed.host).textContent).not.toContain("not modelled");
 });
 
 it("stop scenarios set Exit at stop? of all four stops and are recognised back; mixed modes read Custom", async () => {
-  const { host, last } = await tree(defaultSpec());
-  await choose(scenario(host), "next_open_stops_open");
-  expect(last().execution).toEqual({ exit_at_stop: { stop_loss: 2, target: 2, trailing: 2, bars: 2 } });
-  expect(scenario((await tree(last())).host).value).toBe("next_open_stops_open");
-  await choose(scenario(host), "close_stops_close");
-  expect(last().execution).toEqual({ fill: "close", exit_at_stop: { stop_loss: 0, target: 0, trailing: 0, bars: 0 } });
-  const back = await tree(last());
+  let t = await tree(defaultSpec());
+  await choose(scenario(t.host), "next_open_stops_open"); await ok(t.host);
+  expect(t.last().execution).toEqual({ exit_at_stop: { stop_loss: 2, target: 2, trailing: 2, bars: 2 } });
+  expect(scenario((await tree(t.last())).host).value).toBe("next_open_stops_open");
+  t = await tree(defaultSpec());
+  await choose(scenario(t.host), "close_stops_close"); await ok(t.host);
+  expect(t.last().execution).toEqual({ fill: "close", exit_at_stop: { stop_loss: 0, target: 0, trailing: 0, bars: 0 } });
+  const back = await tree(t.last());
   expect(scenario(back.host).value).toBe("close_stops_close");
-  await choose(scenario(back.host), "close"); // the intraday preset clears the modes
-  expect(back.last().execution).toEqual({ fill: "close" });
+  await choose(scenario(back.host), "close"); await ok(back.host); // the intraday preset writes 1s
+  expect(back.last().execution).toEqual({ fill: "close", exit_at_stop: { stop_loss: 1, target: 1, trailing: 1, bars: 1 } });
   expect(scenario((await tree({ ...defaultSpec(), execution: { exit_at_stop: { target: 0 } } })).host).value).toBe("custom");
-  expect(scenario((await tree({ ...defaultSpec(), execution: { exit_at_stop: { stop_loss: 0, target: 0, trailing: 0, bars: 0 } } })).host).value).toBe("custom"); // next open + stops on close
+  expect(scenario((await tree({ ...defaultSpec(), execution: { exit_at_stop: { stop_loss: 0, target: 0, trailing: 0, bars: 0 } } })).host).value).toBe("next_open_stops_close");
   const port = await tree({ ...defaultSpec(), execution: { capital: 1e6 }, portfolio: { universe: { basket: "nifty50" } } } as Spec);
-  expect([...scenario(port.host).options].filter((o) => o.disabled).map((o) => o.value)).toEqual(["next_open_stops_open", "close_stops_close", "prices"]); // single-instrument modes, shown greyed
+  // what the portfolio engine does not list (catalogue.portfolio.accepts) is shown greyed
+  expect([...scenario(port.host).options].filter((o) => o.disabled).map((o) => o.value)).toEqual(["prices", "next_open_stops_close", "next_open_stops_open", "close_stops_close", "close_stops_open"]);
 });
 
 it("Activate stops immediately is a real toggle in the Stops tab whose default keeps today's behaviour, with a disclosure", async () => {
   const { host, last } = await tree(defaultSpec());
-  const box = () => [...panel(host, "Stops").querySelectorAll<HTMLLabelElement>("label.lab-check")].find((l) => l.textContent!.startsWith("Activate stops immediately"))!.querySelector("input")!;
-  expect([box().checked, box().disabled]).toEqual([true, false]);
-  expect(panel(host, "Stops").textContent).toContain("AmiBroker's default is unchecked");
-  await act(async () => box().click());
+  const box = () => panel(host, "Stops").querySelector<HTMLInputElement>('input[aria-label="Activate stops immediately"]')!;
+  expect([box().checked, box().disabled]).toEqual([true, false]); // a stop is set (the N-bar exit): the engine's on
+  expect(box().closest("[title]")!.getAttribute("title")).toContain("Unticked (AmiBroker's default): stops are first checked on the bar after the entry bar.");
+  await act(async () => box().click()); await ok(host);
   expect(last().execution).toEqual({ activate_stops_immediately: false });
-  const off = await tree(last());
-  expect(panel(off.host, "Stops").textContent).toContain("Stops are first checked on the bar after the entry bar.");
 });
 
 it("the Exit card sets N candle, ATR, Supertrend, HSL and Profit booking; only the other exits sit under + More exits; a portfolio greys per-side prices", async () => {
@@ -381,9 +391,9 @@ it("the Exit card sets N candle, ATR, Supertrend, HSL and Profit booking; only t
   expect(p.host.querySelector('input[aria-label^="Re-entry delay"]')).toBeNull();
   // visible but greyed with the reason (Trades and Stops), not hidden
   expect([...p.host.querySelectorAll<HTMLFieldSetElement>("[data-lab-trade-group]")].every((g) => g.disabled)).toBe(true);
-  expect(p.host.querySelector<HTMLInputElement>('input[aria-label="Stop-loss re-entry delay"]')!.closest("fieldset:disabled")).not.toBeNull();
+  expect(p.host.querySelector<HTMLInputElement>('input[aria-label="Stop-loss re-entry delay"]')!.disabled).toBe(true);
   expect([...scenario(p.host).options].find((o) => o.value === "prices")!.disabled).toBe(true);
-  await act(async () => p.host.querySelector<HTMLButtonElement>("[data-lab-portfolio-stray] button")!.click());
+  await act(async () => p.host.querySelector<HTMLButtonElement>("[data-lab-portfolio-stray] button")!.click()); await ok(p.host);
   expect(p.last().execution).toEqual({ capital: 1e6 });
 });
 
@@ -394,7 +404,7 @@ it("Simple view: the same Portfolio card (Backtest on and the portfolio tabs) at
   const box = host.querySelector("[data-lab-portfolio-card]")!;
   expect(box.compareDocumentPosition(host.querySelector("[data-lab-basics]")!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // at the top, before Backtest parameters
   expect(box.querySelector("[data-portfolio-slot]")).not.toBeNull();
-  expect(box.querySelector("[data-lab-portfolio-tab] legend")!.textContent).toBe("Single-instrument settings");
+  expect(box.querySelector("[data-lab-portfolio-tab] legend")!.textContent).toBe("Trade size");
   expect(host.querySelector("[data-lab-settings-tabs]")).toBeNull(); // General, Trades, Stops, Report stay Advanced
 });
 

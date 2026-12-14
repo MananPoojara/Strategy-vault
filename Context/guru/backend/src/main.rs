@@ -784,6 +784,8 @@ impl SelectedContext<'_>{
                     if is_vix_series(key)&&self.volatility_source(st).is_none(){continue;}
                     if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));}
                 }
+                // an AmiBroker database stock keeps its own database's Aux1 / Aux2 (execution.aux1 / aux2, as the AFL's Aux1 == 1)
+                if let Some([a1,a2])=rows.first().and_then(|r|lab::ami::aux(&r.ticker)){ctx.extra.insert("Aux1".into(),a1);ctx.extra.insert("Aux2".into(),a2);}
                 // EP4 (K51, #223): second series from the engine's own price file (NDX-SPX for hfm Ch.6 on US stocks, D1 CUD-06, unchanged)
                 if let Some(data)=books::rotation::PRELOADED.get() {second::inject(&mut ctx,data);}
                 ContextRef::Native(ctx)
@@ -817,6 +819,11 @@ fn select_context<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<SelectedC
     if let Some(evidence)=st.baskets.native_evidence(ticker){
         for key in ["from","to"] {if q.get(key).is_some_and(|value|!value.is_empty()&&!baskets::valid_date(value)){return Err(format!("needs_data: Native requested {key} must be a valid YYYY-MM-DD date; no date is repaired."));}}
         return st.baskets.rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
+    }
+    // Indicators lab: a stock from one AmiBroker database (ami:<db>:<ticker>); books never name one
+    if let Some(evidence)=lab::ami::evidence(ticker){
+        for key in ["from","to"] {if q.get(key).is_some_and(|value|!value.is_empty()&&!baskets::valid_date(value)){return Err(format!("needs_data: requested {key} must be a valid YYYY-MM-DD date; no date is repaired."));}}
+        return lab::ami::rows(ticker).map(|rows|SelectedContext::Native{rows,evidence});
     }
     Err(format!("unknown ticker {ticker}"))
 }
@@ -2125,6 +2132,7 @@ fn handle(mut stream: TcpStream, st: Arc<State>) {
                 .map(|(t, c)| format!("{{\"ticker\":\"{}\",\"first\":\"{}\",\"last\":\"{}\",\"has_volume\":{},\"series\":[{}]}}", esc(t), c.r[0].date, c.r[c.r.len() - 1].date, c.has_volume, c.extra.keys().filter(|k| c.series(k).is_some()).map(|k| format!("\"{}\"", esc(k))).collect::<Vec<_>>().join(",")))
                 .collect();
             items.extend(st.baskets.tickers_json());
+            items.extend(lab::ami::tickers_json());
             json(Ok(format!("[{}]", items.join(","))), &mut stream)
         }
         "/api/gurus" => {

@@ -5,13 +5,15 @@ import { nBarStop } from "./AmiSettings";
 import { directionOf, SIDE_LABEL, TRADE_SIDES, tradeKeys, usesTradePrices } from "./execution-model";
 import { exprKey, nodeKind } from "./rule-tree";
 import { ENTRY_KIND_LABELS } from "./labels";
-import type { LabReport, MoneySummary, ReportGroup, ReportSide, RunResult, Spec, StopKey, Trade } from "./types";
+import type { LabReport, LedgerRow, MoneySummary, ReportGroup, ReportSide, RunResult, Spec, StopKey, Trade } from "./types";
+import { MonteCarloPanel } from "./MonteCarlo";
 import { Segmented } from "./ui";
 import { saveBytes, xlsx, XLSX_TYPE } from "./xlsx";
 import "./report.css";
 
 /** What the report needs from the run beyond the report itself (optional: the report still renders without it). */
-export type ReportRun = Pick<RunResult, "from" | "to"> & { dates?: string[]; instrument?: Pick<RunResult["instrument"], "ticker">; money?: Pick<MoneySummary, "capital" | "final_equity" | "costs_total"> };
+/** `ledger` (money P&L per trade) and `equity` feed the Monte Carlo below the report. */
+export type ReportRun = Pick<RunResult, "from" | "to"> & { dates?: string[]; instrument?: Pick<RunResult["instrument"], "ticker">; money?: Pick<MoneySummary, "capital" | "final_equity" | "costs_total">; ledger?: LedgerRow[]; equity?: number[] };
 
 type Col = "all" | "long" | "short" | "bh";
 const COLS: [Col, string][] = [["all", "All trades"], ["long", "Long trades"], ["short", "Short trades"], ["bh", "Buy&Hold"]];
@@ -350,7 +352,7 @@ export function ReportPanel({ report, trades, spec, run, tradeRows }: { report: 
   const params = spec ? parameterLines(spec) : [];
   // the Buy&Hold column only when the engine sent buy-and-hold figures (older responses may have none)
   const cols = report.buy_hold || report.buyhold ? COLS : COLS.filter(([c]) => c !== "bh");
-  return (
+  return (<>
     <section className="box lab-report" data-lab-report>
       <h3 className="box-h">Report <small>AmiBroker-style statistics · simulated · not a book method</small>
         <button type="button" className="dbtn sm primary lab-report-download" data-lab-download-report onClick={() => saveBytes(xlsx(reportSheets(report, run, tradeRows)),
@@ -386,5 +388,7 @@ export function ReportPanel({ report, trades, spec, run, tradeRows }: { report: 
       </p>
         <ul className="rnote lab-report-notes">{report.notes.map((n) => <li key={n}>{n}</li>)}</ul></details>
     </section>
-  );
+    {/* AmiBroker's Monte Carlo page of the report: options in Settings › Monte Carlo; one instrument or a portfolio */}
+    {run && <MonteCarloPanel trades={trades} from={run.from} to={run.to} ledger={run.ledger} capital={run.money?.capital} equity={run.equity} />}
+  </>);
 }

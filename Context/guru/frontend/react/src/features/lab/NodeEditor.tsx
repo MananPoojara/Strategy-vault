@@ -2,7 +2,7 @@ import { createContext, Fragment, useContext, useEffect, useRef, useState, type 
 import { COPY } from "./labels";
 import { NumField, OperandEditor } from "./OperandEditor";
 import { CANDLES, OPERATOR_LABELS, candleCount, candleCountNode, isSeries, isValue, ordinal, rulePhrase, setAt, type CandleKind, type Side } from "./spec-model";
-import { EXIT_PRESETS, MAX_STEPS, MAX_WHOLE, describeNode, isLeaf, move, newFilter, newNode, nodeKind, unwrap, withOp, wrap, type ListPath } from "./rule-tree";
+import { EXIT_PRESETS, MAX_STEPS, MAX_WHOLE, describeNode, isLeaf, move, newFilter, newNode, newSwing, nodeKind, unwrap, withOp, wrap, type ListPath } from "./rule-tree";
 import type { Catalogue, Operand, RuleNode } from "./types";
 import { DetailContext, useCompact, useSimple } from "./simple";
 import { useForeignScope } from "./ForeignFields";
@@ -54,7 +54,7 @@ export function RuleList({ list, onChange, listPath, title, tag, catalogue, caps
           onRemove={remove} onMove={(d) => onChange(move(list, i, d))} canUp={i > 0} canDown={i < list.length - 1}
           catalogue={catalogue} side={side} top caps={caps} label={`${tag} ${i + 1}`} />;
       return <Fragment key={i}>
-        {simple && !(params && (plainRule(node, catalogue) || nodeKind(node) === "setup")) ? <SentenceRow node={node} catalogue={catalogue} label={`${tag} ${i + 1}`} onChange={(n) => put(i, n)} onRemove={remove} editor={editor} open={i === fresh} /> : editor}
+        {simple && nodeKind(node) !== "swing" && !(params && (plainRule(node, catalogue) || nodeKind(node) === "setup")) ? <SentenceRow node={node} catalogue={catalogue} label={`${tag} ${i + 1}`} onChange={(n) => put(i, n)} onRemove={remove} editor={editor} open={i === fresh} /> : editor}
         {filters && <label className="lab-check lab-filter-exit" title="As the AFLs' filter exits (ST Exit, Base exit): the trade closes on any candle where this filter is false">
           <input type="checkbox" aria-label={`${tag} ${i + 1}: ${COPY.filterExit}`} checked={x.filter_exit === true} onChange={(e) => put(i, mark(bare as RuleNode, e.target.checked))} />{COPY.filterExit}</label>}
       </Fragment>;
@@ -62,6 +62,9 @@ export function RuleList({ list, onChange, listPath, title, tag, catalogue, caps
     </FoldAll.Provider>
     <div className="lab-list-actions">
     <AddMenu title={title} caps={caps} top onAdd={(n) => { setFresh(list.length); onChange([...list, filters ? newFilter() : n]); }} />
+    {side === "entry" && !short && !filters && catalogue.node_kinds?.includes("swing") && !list.some((n) => nodeKind(n) === "swing") &&
+      <button type="button" className="dbtn sm" data-lab-add-swing disabled={caps.leaves || caps.nodes || caps.top} title={COPY.swingTip}
+        onClick={() => { setFresh(list.length); onChange([...list, newSwing()]); }}>+ Swing % entry</button>}
     {side === "exit" && <select data-lab-exit-presets aria-label={`Add a ready-made exit to ${title}`} value=""
       title="Exits measured from the entry: the Nth candle of a kind, a trail on an indicator or the close, or a stop / target on the close"
       onChange={(e) => { const p = EXIT_PRESETS.find((x) => x.id === e.target.value); if (p && !(caps.leaves || caps.nodes || caps.top)) onChange([...list, p.node(short)]); }}>
@@ -166,6 +169,20 @@ export function NodeEditor({ node, onChange, onRemove, onMove, canUp = false, ca
   // a band setup (close outside a band, then back inside) as one parameter list; "Simple compare" turns it back into a crossing
   if (kind === "setup") return <BandRule node={node} catalogue={catalogue} label={label} exit={side === "exit"} onChange={onChange} onOff={onOff} remove={remove}
     renderNode={renderNode} onSimple={() => { const b = parseBand(node, catalogue); onChange(b ? { ...simpleOf(b), ...(off ? { off: true } : {}) } as RuleNode : x.setup as RuleNode); }} />;
+  if (kind === "swing") {
+    const s = x.swing as { of?: "close" | "high"; rise_pct: number; fall_pct: number }, put = (p: Partial<typeof s>) => set({ swing: { ...s, ...p } });
+    const pct = (k: "rise_pct" | "fall_pct", name: string) => <NumField label={`${label}: ${name}`} hideLabel value={s[k]} min={0.1} max={99} step={0.5}
+      onChange={(n) => n !== undefined && n > 0 && n < 100 && put({ [k]: n })} />;
+    return <div className={`lab-cond lab-node lab-swing${offClass}`} data-lab-node data-lab-kind="swing" data-lab-off={off || undefined} title={COPY.swingTip}>
+      {onOff}
+      <span className="lab-word">Swing: once the</span>
+      <select aria-label={`${label}: swing of`} value={s.of ?? "close"} onChange={(e) => put({ of: e.target.value as "close" | "high" })}>
+        <option value="close">close</option><option value="high">high</option></select>
+      <span className="lab-word">is</span>{pct("rise_pct", "rise %")}<span className="lab-word">% above the lowest close, buy on a close</span>
+      {pct("fall_pct", "fall %")}<span className="lab-word">% below that swing high</span>
+      {remove}
+    </div>;
+  }
   if (kind === "unknown") return <div className="lab-cond lab-node" data-lab-node data-lab-kind="unknown">
     <span className="lab-kept">{COPY.keptAsIs} <code>{JSON.stringify(node)}</code></span>{remove}
   </div>;

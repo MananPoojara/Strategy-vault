@@ -117,6 +117,19 @@ export interface ScreenResult extends Provisional { label: string; kind: "lab_sc
 export const screen = (m: SavedMarket, q: { universe: string; columns: Operand[]; filters: RuleNode[]; to?: string }) =>
   engine<ScreenResult>(m, "lab/scan", { mode: "screen", universe: q.universe, columns: JSON.stringify(q.columns), to: q.to,
     spec: JSON.stringify({ v: 1, entry: { all: q.filters }, exit: { any: [{ lhs: { s: "bars_held" }, op: ">=", rhs: { value: 1 } }] } }) });
+/** Sectors (/lab/scan, mode=sectors): NSE industries from NSE's NIFTY 500 list, prices from the C&P database. A stock cell is
+ *  one calendar month (index 0-11, 12 = all months pooled): [avg %, % of years up, years, years up, median %], null when too
+ *  few years. Table and Rotation read equal-weight sector composites (not the official NSE sector indices). The scan route's
+ *  spec is a placeholder: the gateway asks every lab/scan call for one. */
+export type SectorCell = [number, number, number, number, number] | null;
+export interface SectorStock { symbol: string; name: string; turnover: number; cells: SectorCell[] }
+export interface SectorRotation { dates: string[]; sectors: Record<string, { ratio: (number | null)[]; mom: (number | null)[] }> }
+export interface SectorsResult extends Provisional { label: string; kind: "lab_sectors"; data_end: string;
+  window: { start: string; end: string; months: number; years: number; min_years: number; latest: string }; exclude: number[]; stocks: number;
+  industries: { industry: string; stocks: SectorStock[] }[]; table: { months: string[]; nifty: (number | null)[]; sectors: Record<string, (number | null)[]> };
+  rotation: { daily: SectorRotation; weekly: SectorRotation }; missing: string[]; notes: string[] }
+export const sectors = (m: SavedMarket, q: { years?: number; from?: string; to?: string; exclude?: number[] }) =>
+  engine<SectorsResult>(m, "lab/scan", { mode: "sectors", spec: '{"v":1}', years: q.from ? undefined : q.years, from: q.from, to: q.to, exclude: q.exclude?.length ? q.exclude.join(",") : undefined });
 export const tickers = (m: "in" | "us") => cached(`tickers:${m}`, () => engine<TickerRow[]>(m, "tickers"));
 export const labInstruments = () => cached("gl:instruments", () => engine<InstrumentsResponse>("gl", "lab/instruments"));
 export const templates = (m: SavedMarket) => cached(`templates:${engineBase(m)}`, () => engine<TemplatesResponse>(m, "lab/templates"));

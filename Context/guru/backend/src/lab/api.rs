@@ -99,7 +99,7 @@ pub fn catalogue_json() -> String {
             d.compute.is_some(), quoted(d.outputs.iter().copied()), arr(d.first.iter().map(|&f| if f == usize::MAX { "null".into() } else { f.to_string() })), d.sparse, esc(d.definition), esc(d.note), esc(tv), esc(ab))
     });
     let mut body = format!(
-        "{{\"label\":\"{LABEL}\",\"price_sources\":{},\"operators\":{},\"timeframes\":[\"D\",\"W\",\"M\",\"Q\",\"Y\"],\"custom_days\":[2,{}],\"expand_modes\":[\"last\",\"first\",\"point\"],\"max_conditions\":{},\"max_leaves\":{},\"max_nodes\":{},\"node_kinds\":{},\"expressions\":{},\"max_spec_bytes\":{},\"max_query_bytes\":16384,\"execution\":{{\"direction\":[\"long\",\"short\",\"both\"],\"fill\":[\"next_open\",\"close\"],\"opposite\":[\"reverse\",\"exit\",\"ignore\"],\"entry_on\":[\"level\",\"edge\"],\"intrabar\":[\"stop_first\",\"ohlc_path\"],\"sizing\":[\"pct_equity\",\"risk_pct\",\"units\",\"value\"],\"distances\":[\"pct\",\"atr\",\"points\",\"at\"],\"max_take_profits\":{},\"max_legs\":{},\"max_valid_bars\":{},\"max_delay_bars\":{},\"cooldown_after\":[\"any\",\"loss\",\"win\"],\"max_cooldown_bars\":{},\"max_trades_per\":[\"W\",\"M\",\"Q\",\"Y\"],\"max_trades_count\":{},\"max_consecutive_losses\":{},\"max_pause_bars\":{},\"max_drawdown_pct_below\":100,\"entry_gates\":[\"dead_stock\",\"penny_price\",\"turnover_filter\",\"aux1\",\"aux2\",\"foreign_filter\"]}},\"max_combos\":{},\"indicators\":{}}}",
+        "{{\"label\":\"{LABEL}\",\"price_sources\":{},\"operators\":{},\"timeframes\":[\"D\",\"W\",\"M\",\"Q\",\"Y\"],\"custom_days\":[2,{}],\"expand_modes\":[\"last\",\"first\",\"point\"],\"max_conditions\":{},\"max_leaves\":{},\"max_nodes\":{},\"node_kinds\":{},\"expressions\":{},\"max_spec_bytes\":{},\"max_query_bytes\":16384,\"execution\":{{\"direction\":[\"long\",\"short\",\"both\"],\"fill\":[\"next_open\",\"close\"],\"opposite\":[\"reverse\",\"exit\",\"ignore\"],\"entry_on\":[\"level\",\"edge\"],\"intrabar\":[\"stop_first\",\"ohlc_path\"],\"sizing\":[\"pct_equity\",\"risk_pct\",\"units\",\"value\"],\"distances\":[\"pct\",\"atr\",\"points\",\"at\"],\"max_take_profits\":{},\"max_legs\":{},\"max_valid_bars\":{},\"max_delay_bars\":{},\"cooldown_after\":[\"any\",\"loss\",\"win\"],\"max_cooldown_bars\":{},\"max_trades_per\":[\"W\",\"M\",\"Q\",\"Y\"],\"max_trades_count\":{},\"max_consecutive_losses\":{},\"max_pause_bars\":{},\"max_drawdown_pct_below\":100,\"entry_gates\":[\"dead_stock\",\"penny_price\",\"turnover_filter\",\"aux1\",\"aux2\",\"foreign_filter\"],\"amibroker_precision\":true,\"hold_delisted\":true}},\"max_combos\":{},\"indicators\":{}}}",
         quoted(rules::PRICE_SOURCES.iter().copied()), quoted(rules::OPERATORS.iter().copied()), super::resample::MAX_DAYS, rules::MAX_CONDITIONS, rules::MAX_LEAVES, rules::MAX_NODES,
         quoted(rules::NODE_KINDS.iter().copied()), quoted(rules::EXPRESSIONS.iter().copied()), rules::MAX_SPEC_BYTES, rules::MAX_TAKE_PROFITS, rules::MAX_LEGS, rules::MAX_VALID_BARS, rules::MAX_DELAY,
         rules::MAX_OFFSET, rules::MAX_OFFSET, rules::MAX_OFFSET, rules::MAX_PAUSE, crate::MAX_COMBOS, arr(defs));
@@ -129,7 +129,7 @@ fn symbol_market(st: &State, ticker: &str) -> Option<&'static str> {
     if markets::gl(ticker).is_some() { return Some("gl"); }
     match ticker {
         "INDIA VIX" => Some("in"), "CBOE VIX" => Some("us"),
-        _ => st.baskets.native_evidence(ticker).map(|e| e.market()).or_else(|| crate::preloaded_market(ticker)).map(|m| m.code()),
+        _ => st.baskets.native_evidence(ticker).or_else(|| super::ami::evidence(ticker)).map(|e| e.market()).or_else(|| crate::preloaded_market(ticker)).map(|m| m.code()),
     }
 }
 pub(super) fn close_fills(spec: &Spec) -> bool {
@@ -764,15 +764,15 @@ fn catalogue_for_state(st:&State)->String{
     let mut dated=dated;if market==Some("in"){dated.extend(super::ami::universes().into_iter().map(|(id,name,db,n)|format!("{{\"id\":\"{}\",\"label\":\"{}\",\"database\":\"{}\",\"members\":{n},\"available_members\":{n},\"membership_kind\":\"ami_watchlist\",\"supported\":true}}",esc(&id),esc(&name),esc(&db))));}
     if !dated.is_empty(){baskets=if baskets=="[]"{format!("[{}]",dated.join(","))}else{format!("{},{}]",&baskets[..baskets.len()-1],dated.join(","))};}
     let instruments=arr(st.ctxs.iter().filter_map(|(ticker,ctx)|{let kind=instrument_policy::selected_type(ticker,st.baskets.native_evidence(ticker).is_some());let m=symbol_market(st,ticker);if !matches!(kind,"etf"|"individual_stock")||m!=market||market.is_none()||ctx.r.is_empty()||ctx.r.iter().any(|r|r.ticker!=*ticker){return None;}Some(format!("{{\"ticker\":\"{}\",\"type\":\"{kind}\",\"market\":\"{}\"}}",esc(ticker),m.unwrap()))}));
-    let capabilities=if market.is_some()&&markets::engine_market().as_deref()!=Some("gl"){format!("{{\"modes\":[\"signals\",\"rotation\"],\"max_universe\":{},\"max_universe_list\":{},\"max_open\":{},\"max_rank\":{},\"max_combos\":{},\"max_work\":{},\"max_source_bars\":500000,\"max_member_bars\":50000,\"max_compiled_cells\":8000000,\"max_workers\":2,\"rebalance\":[\"bar\",\"W\",\"M\",\"Q\",\"Y\"],\"baskets\":{baskets},\"instruments\":{instruments}}}",rules::MAX_UNIVERSE,rules::MAX_UNIVERSE_LIST,rules::MAX_OPEN,rules::MAX_RANK,rules::MAX_PORTFOLIO_COMBOS,PORTFOLIO_MAX_WORK)}else{"null".into()};
+    let capabilities=if market.is_some()&&markets::engine_market().as_deref()!=Some("gl"){format!("{{\"modes\":[\"signals\",\"rotation\"],\"max_universe\":{},\"max_universe_list\":{},\"max_open\":{},\"max_rank\":{},\"max_combos\":{},\"max_work\":{},\"max_source_bars\":3000000,\"max_member_bars\":50000,\"max_compiled_cells\":48000000,\"max_workers\":2,\"rebalance\":[\"bar\",\"W\",\"M\",\"Q\",\"Y\"],\"accepts\":[\"prices\",\"delays\",\"exit_at_stop\",\"activate_stops_immediately\",\"nbar_has_priority\",\"allow_same_bar_exit\",\"reentry\",\"reenter_on_exit_bar\",\"bars_held_from\"],\"baskets\":{baskets},\"instruments\":{instruments}}}",rules::MAX_UNIVERSE,rules::MAX_UNIVERSE_LIST,rules::MAX_OPEN,rules::MAX_RANK,rules::MAX_PORTFOLIO_COMBOS,PORTFOLIO_MAX_WORK)}else{"null".into()};
     catalogue_json().replace("\"foreign_volatility\":null",&format!("\"foreign_volatility\":{}",vix.map_or("null".into(),|s|format!("\"{}\"",esc(s))))).replace("\"portfolio\":null",&format!("\"portfolio\":{capabilities}"))
 }
 fn portfolio_costs_json(spec:&Spec)->String{declared_costs_json(&ledger::Money{capital:spec.exec.capital.unwrap(),sizing:spec.exec.sizing,costs:spec.exec.costs.clone(),contract:ledger::CASH,limits:rules::Limits::none()})}
 
 
-pub(super) const PORTFOLIO_MAX_SOURCE_BARS:usize=500_000;
+pub(super) const PORTFOLIO_MAX_SOURCE_BARS:usize=3_000_000; // 500 stocks: nse500 holds 2.29M bars
 pub(super) const PORTFOLIO_MAX_MEMBER_BARS:usize=50_000;
-const PORTFOLIO_MAX_COMPILED_CELLS:usize=8_000_000;
+const PORTFOLIO_MAX_COMPILED_CELLS:usize=48_000_000;
 const PORTFOLIO_MAX_WORKERS:usize=2;
 fn finish_portfolio(body:String,deadline:std::time::Instant,opt:bool)->Result<String,LabError>{
     portfolio_deadline(deadline).map_err(|e|if opt{LabError::Invalid("portfolio optimization stopped after 300 s; narrow the grid. No partial ranking is published.".into())}else{e})?;Ok(body)
@@ -793,7 +793,7 @@ fn operand_cells(o:&rules::Operand)->usize{
 fn node_cells(n:&rules::Node)->usize{use rules::Node;1+match n{
     Node::Cmp(c)=>operand_cells(&c.lhs)+operand_cells(&c.rhs),Node::Range{x,lo,hi,..}=>operand_cells(x)+operand_cells(lo)+operand_cells(hi),Node::Trend{x,..}=>operand_cells(x),
     Node::Off(n)=>node_cells(n),Node::All(v)|Node::Any(v)=>v.iter().map(node_cells).sum(),Node::Not(n)|Node::AtLeast{when:n,..}=>node_cells(n),Node::Then{steps,..}=>steps.iter().map(node_cells).sum(),
-    Node::Setup{setup,trigger,cancel,..}=>node_cells(setup)+node_cells(trigger)+cancel.as_deref().map_or(0,node_cells),
+    Node::Setup{setup,trigger,cancel,..}=>node_cells(setup)+node_cells(trigger)+cancel.as_deref().map_or(0,node_cells),Node::Swing{..}=>0,
 }}
 fn portfolio_resource_counts(member_bars:&[usize],other_bars:usize,units:usize)->Result<usize,LabError>{portfolio_resource_counts_within(member_bars,other_bars,units,PORTFOLIO_MAX_SOURCE_BARS,PORTFOLIO_MAX_COMPILED_CELLS)}
 fn portfolio_resource_counts_within(member_bars:&[usize],other_bars:usize,units:usize,max_bars:usize,max_cells:usize)->Result<usize,LabError>{
@@ -867,6 +867,8 @@ fn prepare_portfolio(st:&State,q:&Query,spec:&Spec,deadline:std::time::Instant)-
     let tf=period_tf(q)?;let cut=ctx.r[to].date.clone(); // the window's last session, before `to` counts period bars
     let period=if tf==Tf::D{None}else{let (rows,src,pf,pt)=period_portfolio(&mut loaded,ctx,tf,from,to);from=pf;to=pt;
         if from>=to{return Err(LabError::NeedsData("the window holds fewer than two portfolio bars on this timeframe".into()));}Some((rows,src))};
+    // breadth rules count this universe's own members on each date (AmiBroker ~Advances/~Declines over the watchlist being tested)
+    if rules::series_ids(spec).iter().any(|id|super::catalogue::get(id).is_some_and(|d|d.needs.breadth)){super::dyn_breadth::attach(&mut loaded.members,tf,spec.exec.aux);}
     let (others,foreign_json)=others_for(st,&loaded.reference,&spec.foreign_locations(),close_fills(spec),true)?;
     // a weekly/monthly portfolio reads another symbol period by period, its last period ending with the window (series.rs)
     let others=others.on_period(tf,&cut);
@@ -892,7 +894,7 @@ fn portfolio_book(spec:&Spec)->Result<super::portfolio::Book,LabError>{
     rules::validate_applied(spec)?;let p=spec.portfolio.as_ref().unwrap();
     if spec.exec.costs.slip_ticks>0.{return Err(LabError::Unsupported("tick slippage needs a futures contract".into()));}
     let capital=spec.exec.capital.ok_or_else(||LabError::Invalid("portfolio money mode requires execution.capital".into()))?;
-    Ok(super::portfolio::Book{capital,mode:p.mode,max_open:p.max_open,worst_rank_held:p.worst_rank_held(),rebalance:p.rebalance,lowest:p.lowest,fill:spec.exec.fill,exit_fill:spec.exec.exit_fill,size:if spec.exec.sizing==rules::Sizing::Full{rules::Sizing::PctEquity(100./p.max_open as f64)}else{spec.exec.sizing},costs:spec.exec.costs.clone(),prev_bar_equity:spec.exec.limits.is_some_and(|l|l.prev_bar_equity),regular:p.regular,log:false})
+    Ok(super::portfolio::Book{capital,mode:p.mode,max_open:p.max_open,worst_rank_held:p.worst_rank_held(),rebalance:p.rebalance,lowest:p.lowest,fill:spec.exec.market.map_or(spec.exec.fill,|m|rules::Fill::of(m[0])),exit_fill:spec.exec.market.map_or(spec.exec.exit_fill,|m|rules::Fill::of(m[1])),size:if spec.exec.sizing==rules::Sizing::Full{rules::Sizing::PctEquity(100./p.max_open as f64)}else{spec.exec.sizing},costs:spec.exec.costs.clone(),prev_bar_equity:spec.exec.limits.is_some_and(|l|l.prev_bar_equity),regular:p.regular,log:false,ami_precision:spec.exec.limits.is_some_and(|l|l.amibroker_precision),limits:spec.exec.limits.unwrap_or_else(rules::Limits::none)})
 }
 fn portfolio_stats(ctx:&Ctx,prepared:&PreparedPortfolio,led:&super::portfolio::Ledger,capital:f64,net:bool)->BTreeMap<&'static str,f64>{
     let mut trades:Vec<_>=led.trades.iter().map(|t|t.as_trade(net)).collect();trades.sort_by_key(|t|(t.legs[0].i,t.exit_i));
@@ -920,17 +922,25 @@ fn portfolio_run_json(st:&State,q:&Query,spec:&Spec,gl:bool)->Result<String,LabE
     // trade drawdown and MAE/MFE read that stock; money profit = ledger P&L / capital; exposure = AmiBroker's position value / equity.
     let (mut trows,mut rts)=(Vec::new(),Vec::new());
     for t in &led.trades{let m=&lanes[t.lane].m;let d=&m.frames.d;let start=trows.len();
-        trows.extend((t.entry_i..=t.exit_i).filter_map(|i|m.at[i]).map(|k|crate::Row{ticker:String::new(),date:d.date[k].clone(),open:d.open[k],high:d.high[k],low:d.low[k],close:d.close[k],volume:None}));
+        // AmiBroker's # bars counts every market day from entry to exit, both included, also the days the stock did not trade
+        // (Book2 BBTC 06-01..09-02-2000: 24 days, 14 of its own bars); such a day repeats the stock's previous bar, so the
+        // trade's drawdown and MAE/MFE are unchanged. An open trade counts one bar more, as AmiBroker's open positions do.
+        let row=|k:usize|crate::Row{ticker:String::new(),date:d.date[k].clone(),open:d.open[k],high:d.high[k],low:d.low[k],close:d.close[k],volume:None};
+        let mut last:Option<crate::Row>=None;
+        for i in t.entry_i..=t.exit_i {if let Some(k)=m.at[i]{last=Some(row(k));} if let Some(r)=&last{trows.push(r.clone());}}
+        if t.open {if let Some(r)=last{trows.push(r);}}
         if trows.len()==start{trows.push(crate::Row{ticker:String::new(),date:dates[t.entry_i].clone(),open:t.entry_px,high:t.entry_px,low:t.entry_px,close:t.entry_px,volume:None});}
         rts.push(report::ReportTrade{dir:1.,entry_i:start,exit_i:trows.len()-1,entry_px:t.entry_px,exit_px:t.exit_px,ret:t.pnl()/(t.entry_px*t.qty),profit:t.pnl()/book.capital});}
-    let mut ordered:Vec<_>=led.trades.iter().zip(&rts).map(|(t,r)|((t.entry_i,t.exit_i),*r)).collect();ordered.sort_by_key(|(k,_)|*k);
+    // AmiBroker's report lists (and counts streaks over) the trades in exit order (Book2: 11 wins / 27 losses in a row by exit,
+    // 12 / 28 by entry)
+    let mut ordered:Vec<_>=led.trades.iter().zip(&rts).map(|(t,r)|((t.exit_i,t.entry_i,&lanes[t.lane].m.ticker),*r)).collect();ordered.sort_by(|a,b|a.0.cmp(&b.0));
     let ordered:Vec<_>=ordered.into_iter().map(|(_,r)|r).collect();let years=report::years(&ctx.r,from,to);
     let eq:Vec<f64>=led.equity.iter().map(|v|v/book.capital).collect();let bh:Vec<f64>=(from..=to).map(|i|ctx.c[i]/ctx.c[from]).collect();
     let report=report::report_json_notes(&trows,&eq,&ordered,report::car(&eq,years),stats["avg_exposure"],eq.len() as f64/years,&bh,report::car(&bh,years),spec.report.unwrap_or(report::DEFAULT_RATES),report::PORTFOLIO_NOTES);
     let trades=arr(led.trades.iter().zip(&rts).map(|(t,rt)|{let (mae,mfe)=report::excursion(&trows,rt);format!("{{\"ticker\":\"{}\",\"entry\":\"{}\",\"exit\":\"{}\",\"entry_i\":{},\"exit_i\":{},\"entry_px\":{},\"exit_px\":{},\"qty\":{},\"notional\":{},\"costs\":{},\"ret\":{},\"bars\":{},\"open\":{},\"signal\":\"{}\",\"entry_signal\":\"{}\",\"reason\":\"{}\",\"rank\":{},\"score\":{},\"dir\":1,\"entry_kind\":\"{}\",\"mae\":{},\"mfe\":{}}}",esc(&lanes[t.lane].m.ticker),dates[t.entry_i],dates[t.exit_i],t.entry_i-from,t.exit_i-from,full(t.entry_px),full(t.exit_px),full(t.qty),full(t.entry_px*t.qty),full(t.entry_cost+t.exit_cost),full(t.pnl()/t.equity_at_signal),t.exit_i-t.entry_i,t.open,dates[t.exit_signal_i],dates[t.signal_i],esc(&t.reason),t.rank,full(t.score),t.kind,full(mae),full(mfe))}));
     let provenance=arr(lanes.iter().map(|l|crate::source_provenance(st,&Query::from([("ticker".into(),l.m.ticker.clone())]))));
     let costs=portfolio_costs_json(spec);
-    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_simulation\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"execution_model\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"from\":\"{}\",\"to\":\"{}\",\"dates\":{},\"equity\":{},\"gross_equity\":{},\"cash\":{},\"exposure\":{},\"positions\":{},\"bh\":{},\"trades\":{trades},\"skipped\":{{\"no_slot\":{},\"no_cash\":{},\"no_bar\":{},\"data_end\":{},\"final_bar\":{}}},\"stats\":{},\"gross_stats\":{},\"report\":{report},\"money\":{{\"capital\":{},\"final_equity\":{},\"costs_total\":{},\"currency\":\"{}\"}},\"costs\":{costs},\"provenance\":{provenance},\"log\":{}{}}}",portfolio_meta(spec,&prepared,lanes.len(),&refused),membership_json(&prepared.loaded),portfolio_model(Some(&led.events)),esc(&prepared.loaded.reference),prepared.foreign_json,dates[from],dates[to],quoted(dates[from..=to].iter().map(String::as_str)),arr(led.equity.iter().map(|v|full(v/book.capital))),arr(led.gross_equity.iter().map(|v|full(v/book.capital))),arr(led.cash.iter().map(|v|full(*v))),arr(led.invested.iter().map(|v|full(*v))),arr(led.positions.iter().map(|v|v.to_string())),arr((from..=to).map(|i|full(ctx.c[i]/ctx.c[from]))),led.skipped.no_slot,led.skipped.no_cash,led.skipped.no_bar,led.skipped.data_end,led.skipped.final_bar,crate::stats_json(&stats),crate::stats_json(&gross),full(book.capital),full(*led.equity.last().unwrap()),full(led.costs_total),if symbol_market(st,&prepared.loaded.reference)==Some("in"){"INR"}else{"USD"},arr(led.log.iter().map(|(i,lines)|format!("{{\"date\":{},\"lines\":{}}}",dates.get(*i).map_or("null".into(),|d|format!("\"{d}\"")),quoted(lines.iter().map(String::as_str))))),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
+    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_simulation\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"execution_model\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"from\":\"{}\",\"to\":\"{}\",\"dates\":{},\"equity\":{},\"gross_equity\":{},\"cash\":{},\"exposure\":{},\"positions\":{},\"bh\":{},\"trades\":{trades},\"skipped\":{{\"no_slot\":{},\"no_cash\":{},\"no_bar\":{},\"data_end\":{},\"final_bar\":{},\"limits\":{}}},\"stats\":{},\"gross_stats\":{},\"report\":{report},\"money\":{{\"capital\":{},\"final_equity\":{},\"costs_total\":{},\"currency\":\"{}\"}},\"costs\":{costs},\"provenance\":{provenance},\"log\":{}{}}}",portfolio_meta(spec,&prepared,lanes.len(),&refused),membership_json(&prepared.loaded),portfolio_model(Some(&led.events)),esc(&prepared.loaded.reference),prepared.foreign_json,dates[from],dates[to],quoted(dates[from..=to].iter().map(String::as_str)),arr(led.equity.iter().map(|v|full(v/book.capital))),arr(led.gross_equity.iter().map(|v|full(v/book.capital))),arr(led.cash.iter().map(|v|full(*v))),arr(led.invested.iter().map(|v|full(*v))),arr(led.positions.iter().map(|v|v.to_string())),arr((from..=to).map(|i|full(ctx.c[i]/ctx.c[from]))),led.skipped.no_slot,led.skipped.no_cash,led.skipped.no_bar,led.skipped.data_end,led.skipped.final_bar,led.skipped.limits,crate::stats_json(&stats),crate::stats_json(&gross),full(book.capital),full(*led.equity.last().unwrap()),full(led.costs_total),if symbol_market(st,&prepared.loaded.reference)==Some("in"){"INR"}else{"USD"},arr(led.log.iter().map(|(i,lines)|format!("{{\"date\":{},\"lines\":{}}}",dates.get(*i).map_or("null".into(),|d|format!("\"{d}\"")),quoted(lines.iter().map(String::as_str))))),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
     finish_portfolio(body,deadline,false)
 }
 fn portfolio_work(members:usize,combos:usize)->Result<(),LabError>{
@@ -1836,7 +1846,7 @@ mod tests {
         assert_eq!((c.get("max_leaves").and_then(|v| v.as_f64()), c.get("max_query_bytes").and_then(|v| v.as_f64())), (Some(40.), Some(16384.)));
         let ex = c.get("execution").unwrap();
         assert_eq!((ex.get("max_pause_bars").and_then(|v| v.as_f64()), catalogue_json().contains("\"ticks\"")), (Some(100000.), false));
-        assert!(catalogue_json().contains("\"node_kinds\":[\"all\",\"any\",\"not\",\"at_least\",\"then\",\"setup\"]") && catalogue_json().contains("\"timeframes\":[\"D\",\"W\",\"M\",\"Q\",\"Y\"]"));
+        assert!(catalogue_json().contains("\"node_kinds\":[\"all\",\"any\",\"not\",\"at_least\",\"then\",\"setup\",\"swing\"]") && catalogue_json().contains("\"timeframes\":[\"D\",\"W\",\"M\",\"Q\",\"Y\"]"));
     }
     #[test] fn each_instrument_kind_labels_or_refuses_its_result() {
         use crate::lab::model::{CRYPTO_SHORT, INDEX, US_SHORT_UNIT};
@@ -2142,7 +2152,7 @@ mod portfolio_api_tests {
       let deadline=std::time::Instant::now()-std::time::Duration::from_millis(1);assert!(finish_portfolio("ready".into(),deadline,false).unwrap_err().message().contains("90 s"));assert!(finish_portfolio("ready".into(),deadline,true).unwrap_err().message().contains("300 s"));
     }
     #[test] fn portfolio_api_resource_caps_have_checked_boundaries_without_large_allocations(){
-       assert!(portfolio_resource_counts(&[50_000;10],0,16).is_ok());assert!(portfolio_resource_counts(&[50_001],0,1).unwrap_err().message().contains("50000"));assert!(portfolio_resource_counts(&[50_000;11],0,1).is_err());assert!(portfolio_resource_counts(&[50_000;10],0,17).unwrap_err().message().contains("8000000"));assert!(portfolio_resource_counts(&[1],usize::MAX,1).is_err());assert!(portfolio_resource_counts(&[1],0,usize::MAX).is_err());
+       assert!(portfolio_resource_counts(&[50_000;60],0,16).is_ok());assert!(portfolio_resource_counts(&[50_001],0,1).unwrap_err().message().contains("50000"));assert!(portfolio_resource_counts(&[50_000;61],0,1).is_err());assert!(portfolio_resource_counts(&[50_000;60],0,17).unwrap_err().message().contains("48000000"));assert!(portfolio_resource_counts(&[1],usize::MAX,1).is_err());assert!(portfolio_resource_counts(&[1],0,usize::MAX).is_err());
     }
     #[test] fn portfolio_api_failed_combination_returns_error_without_partial_ranking() {
         let (_d,st)=super::super::universe::tests::india("api-opt-fail");let s=PSPEC.replace(r#""max_open":2}}"#,r#""max_open":2},"optimize":[{"path":"entry.all[0].rhs.p.length","from":76,"to":78,"step":1}]}"#);
@@ -2165,7 +2175,7 @@ mod catalogue_state_tests {
   assert!(catalogue_for_state(&st).contains("\"foreign_volatility\":\"CBOE VIX\""));st.vix[0].ticker="INDIA VIX".into();assert!(catalogue_for_state(&st).contains("\"foreign_volatility\":null"));
   st.vix[0].ticker="CBOE VIX".into();st.vix[0].date=st.vix[1].date.clone();assert!(catalogue_for_state(&st).contains("\"foreign_volatility\":null"));
   assert!(catalogue_json().contains("\"foreign_volatility\":null"));
-  let (_d,india)=super::super::universe::tests::india("catalogue-caps");let j=super::super::json::parse(&catalogue_for_state(&india)).unwrap();let p=j.get("portfolio").unwrap();assert_eq!(p.get("max_combos").and_then(super::super::json::Json::as_f64),Some(200.));let b=match p.get("baskets").unwrap(){super::super::json::Json::Arr(v)=>v,_=>panic!()};assert_eq!(b.len(),2);assert!(b.iter().any(|r|r.get("id").and_then(super::super::json::Json::as_str)==Some("nse500")&&r.get("members").and_then(super::super::json::Json::as_f64)==Some(130.)));
+  let (_d,india)=super::super::universe::tests::india("catalogue-caps");let j=super::super::json::parse(&catalogue_for_state(&india)).unwrap();let p=j.get("portfolio").unwrap();assert_eq!(p.get("max_combos").and_then(super::super::json::Json::as_f64),Some(200.));let b=match p.get("baskets").unwrap(){super::super::json::Json::Arr(v)=>v,_=>panic!()};assert_eq!(b.len(),2);assert!(b.iter().any(|r|r.get("id").and_then(super::super::json::Json::as_str)==Some("nse500")&&r.get("members").and_then(super::super::json::Json::as_f64)==Some(501.)));
  }
 }
 

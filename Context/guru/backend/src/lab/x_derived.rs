@@ -29,7 +29,7 @@ fn both_dir(a: &[f64], c: &[f64], i: usize) -> f64 {
     if da.is_nan() || dc.is_nan() { NA } else if da > 0. && dc > 0. { 1. } else if da < 0. && dc < 0. { -1. } else { 0. }
 }
 fn vol(b: &Bars) -> &[f64] { b.volume.as_deref().expect("catalogue::run checks needs.volume") }
-fn br(b: &Bars) -> &Breadth { b.breadth.as_ref().expect("catalogue::run checks needs.breadth") }
+fn br(b: &Bars) -> std::borrow::Cow<'_, Breadth> { super::dyn_breadth::of(b) }
 fn ma(x: &[f64], k: usize, exponential: bool) -> Vec<f64> { if exponential { ta::ema(x, k) } else { ta::sma(x, k) } }
 
 // ---- Trend ----

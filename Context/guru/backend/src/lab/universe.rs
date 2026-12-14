@@ -248,11 +248,11 @@ pub(crate) mod tests {
         let mut add = |basket: &str, symbol: &str, skip: usize, member: bool| {
             let text = csv(skip); let file = format!("{basket}_{symbol}.csv");
             std::fs::write(dir.join(&file), &text).unwrap();
-            index.push_str(&format!("{basket},{symbol},{file},2024-01-01,2024-03-04,{},Test,{},{},Current snapshot,ready,true,{member},{}\n", if skip<60 {59} else {60}, "a".repeat(64), sha(text.as_bytes()), if basket=="nifty50" {2} else {130}));
+            index.push_str(&format!("{basket},{symbol},{file},2024-01-01,2024-03-04,{},Test,{},{},Current snapshot,ready,true,{member},{}\n", if skip<60 {59} else {60}, "a".repeat(64), sha(text.as_bytes()), if basket=="nifty50" {2} else {501}));
         };
         add("nifty50", "A", 99, true); add("nifty50", "B", 10, true);
         add("nifty50", "QUOTE_ONLY", 99, false);
-        for k in 0..130 { add("nse500", &format!("S{k:03}"), 99, true); }
+        for k in 0..501 { add("nse500", &format!("S{k:03}"), 99, true); }
         std::fs::write(dir.join("index.csv"), index).unwrap();
         let rows: &'static [crate::Row] = Box::leak((0..60usize).map(|i| crate::Row { ticker:"NIFTY 50".into(), date:format!("2024-{:02}-{:02}",1+i/28,1+i%28),open:1., high:2.,low:0.5, close:1.5,volume:None }).collect::<Vec<_>>().into_boxed_slice());
         let st = crate::State {ctxs:[("NIFTY 50".into(),crate::connors::Ctx::new(rows,rows,&[]))].into(), baskets:crate::baskets::Catalogue::load(&dir).unwrap(),vix:vec![],market_extra:BTreeMap::new()};
@@ -289,7 +289,7 @@ pub(crate) mod tests {
         assert_eq!(load(&st,&list("SPY")).err().unwrap().status(),"needs_data","cross-market list refused before any missing US source can be guessed");
         assert_eq!(load(&st,&Universe::Basket("nope".into())).err().unwrap().message(),"portfolio.universe.basket: no basket 'nope' on this engine");
         let error=load(&st,&Universe::Basket("nse500".into())).err().unwrap();
-        assert_eq!(error.status(),"invalid"); assert!(error.message().contains("nse500 has 130 members; the portfolio limit is 120"));
+        assert_eq!(error.status(),"invalid"); assert!(error.message().contains("nse500 has 501 members; the portfolio limit is 500"));
     }
     #[test] fn missing_member_files_are_listed_without_discarding_valid_peers() {
         let (dir,mut st)=india("missing");

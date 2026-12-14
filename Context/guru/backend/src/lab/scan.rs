@@ -33,7 +33,8 @@ pub fn signals(c: &Compiled, n: usize) -> [Vec<bool>; 4] {
     // setup nodes without a position: each disarms on the bar it fires (not on an entry/exit), as series::mask_in
     for s in std::iter::once(c).chain(c.other.as_deref()) {
         s.reset_setups();
-        for i in 0..n { s.step_setups(i, |r| r.holds(i, None)); }
+        s.prime_swings(0); // entry.swing with no trades: it never resets on an exit
+        for i in 0..n { s.step_setups(i, |r| r.holds(i, None)); s.step_swings(i, false); }
     }
     let entry = |s: &Compiled, i| !s.entry.is_empty() && s.entry.iter().all(|r| r.holds(i, None));
     let exit = |s: &Compiled, i| s.exit.iter().any(|r| r.holds(i, None));
@@ -70,6 +71,7 @@ fn notes() -> String { format!("[{}]", NOTES.iter().map(|n| format!("\"{}\"", es
 
 pub fn scan_json(st: &State, q: &Query) -> Result<String, LabError> {
     if q.get("mode").is_some_and(|m| m == "screen") { return screen_json(st, q); }
+    if q.get("mode").is_some_and(|m| m == "sectors") { return super::sectors::sectors_json(st, q); } // the Sectors tab (sectors.rs)
     let spec = rules::parse_spec(q.get("spec").ok_or_else(|| inv("spec is required"))?)?;
     if spec.exec.futures.is_some() { return Err(LabError::NeedsData("futures contract data is not admitted; a cash index or ETF is never used as a stand-in".into())); }
     let explore = match q.get("mode").map_or("scan", String::as_str) { "scan" | "" => false, "explore" => true, _ => return Err(inv("mode must be scan, explore or screen")) };

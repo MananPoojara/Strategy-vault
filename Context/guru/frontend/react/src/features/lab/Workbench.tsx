@@ -70,6 +70,8 @@ export interface WorkbenchProps {
   /** Chips added with their settings already confirmed (the strategy's indicators): they do not open the Parameters window. */
   quietKeys?: ReadonlySet<string>;
   library?: ReactNode;
+  /** Docked beside the chart, between the drawing tools and the price chart (the Chart tab's indicator library). */
+  side?: ReactNode;
   toolbar?(controls: ReactNode): ReactNode; onRange?(range: ChartRange): void;
   market: SavedMarket; ticker: string; tf: string; range: ChartRange; catalogue: Catalogue; chips: Chip[];
   trades?: Trade[];
@@ -100,7 +102,7 @@ const PIVOT_TYPES = ["Traditional", "Fibonacci", "Woodie", "Classic", "DM", "Cam
 type Marker = { time: string; position: string; shape: string; color: string; text?: string; size?: number };
 type Disposable = NonNullable<ReturnType<typeof createLabChart>>;
 
-export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chips, trades, loadSeries, onChipChange, onChipRemove, onChipLook, instrumentLabel, comparisonOptions = [], onChipVsChange, onChipTfChange, onChipLevels, library, toolbar, onRange }: WorkbenchProps) {
+export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chips, trades, loadSeries, onChipChange, onChipRemove, onChipLook, instrumentLabel, comparisonOptions = [], onChipVsChange, onChipTfChange, onChipLevels, library, side, toolbar, onRange }: WorkbenchProps) {
   const workspaceRef = useRef<HTMLElement>(null);
   const priceRef = useRef<HTMLDivElement>(null);
   const panesRef = useRef<HTMLDivElement>(null);
@@ -428,6 +430,9 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
             target = pane.chart;
             const line = target.addLineSeries({ color, ...look, priceLineVisible: false, lastValueVisible: true });
             line.setData(onBars(res.dates, values));
+            // The chart library never scrolls a chart past its own last value, so a pane whose line stops early (A/D on stale
+            // breadth) slid out of step with the price bars: a hidden copy of the closes keeps every price bar on the pane.
+            target.addLineSeries({ visible: false, priceLineVisible: false, lastValueVisible: false }).setData(linePoints(px.d, px.c));
             seriesViews.push({ key: chip.key, series: line, visible: look.visible !== false });
             // threshold lines (RSI 70 / 30 …), dashed, with their value on the axis
             for (const price of levelsOf(chip)) line.createPriceLine?.({ price, color: colors.ink3, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "" });
@@ -555,7 +560,9 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       const ws = workspaceRef.current?.getBoundingClientRect();
       const above = ws ? box.top - ws.top : 48, below = ws ? ws.bottom - box.bottom : panesHeight + 72;
       const pageTop = ws ? Math.max(0, ws.top + window.scrollY) : 0; // the workspace's place on the page, not on the scrolled screen
-      setFit(Math.max(360, Math.round(fs ? window.innerHeight - top - panesHeight - 48 : window.innerHeight - pageTop - above - below - 8)));
+      // the docked Chart tab ends at the window's bottom edge (chart-dock.css cancels the page's 8 px bottom padding)
+      const tail = workspaceRef.current?.closest("#lab-panel-chart") ? 0 : 8;
+      setFit(Math.max(360, Math.round(fs ? window.innerHeight - top - panesHeight - 48 : window.innerHeight - pageTop - above - below - tail)));
     };
     measure();
     // notes and the strip under the chart change after the data loads (trades, provisional notes): measure again
@@ -679,6 +686,7 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       <DrawRail hidden={ohlcError !== null || timeless} tool={tool} setTool={setTool} prefs={prefs} setPrefs={setPrefs} drawings={drawings.length} indicators={chips.length}
         zoomed={zooms.length > 0} onZoomOut={() => { priceApi.current?.chart.timeScale().setVisibleLogicalRange?.(zooms[zooms.length - 1]); setZooms(zooms.slice(0, -1)); }}
         onUndo={() => saveDrawings(drawings.slice(0, -1))} onRemoveDrawings={() => saveDrawings([])} onRemoveIndicators={() => chips.forEach((c) => onChipRemove(c.key))} />
+        {side}
         <div hidden={ohlcError !== null}>
           <div className={`lab-price${tool ? " lab-drawing" : ""} lab-cursor-${prefs.cursor}`}>
             <div className="lwc px" ref={priceRef} style={{ height: paneHeights.price ?? fit }} data-lab-chart role="img" aria-label={timeless ? `${ticker} ${typeName} chart` : `${ticker} price chart`} />

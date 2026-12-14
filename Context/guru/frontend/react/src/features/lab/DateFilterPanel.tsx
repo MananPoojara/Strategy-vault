@@ -1,11 +1,12 @@
 /** The Dates filter: trade only in the bull or the bear periods of Base 1, Base 2 (built in) or the user's own dates, uploaded
  *  as CSV / Excel or pasted in any date format. The strategy carries the chosen periods; saved sets live in the auth service. */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { dateSets as defaultApi, type DateSetsApi } from "./client";
 import { BUILT_IN } from "./builtin-periods";
 import { chosenPhase, dmy, pairs, parseDateTable, parseSheets, phaseWindows, withBear, type Parsed, type Phase } from "./date-sets";
 import { readXlsx } from "./xlsx-read";
 import { Segmented } from "./ui";
+import { nodeKind } from "./rule-tree";
 import type { DateSet, DateWindow, Reentry, Spec } from "./types";
 import "./rules.css";
 
@@ -27,6 +28,12 @@ export const defaultDates = () => ({ set: { name: BUILT_IN[0].name }, windows: p
 export function DateFilterPanel({ spec, onChange, sets }: { spec: Spec; onChange(spec: Spec): void; sets: DateSetsState }) {
   const df = spec.date_filter;
   const [own, setOwn] = useState<Base | null>(null); // dates used in this visit that could not be saved
+  // the % Swing entry follows the AFL's plain Base rule (buy only inside a period, close when it ends, the swing restarts at
+  // each period's start); Fresh / Running run paper trades first, which the engine refuses for it
+  const swing = (spec.entry?.all ?? []).some((n) => nodeKind(n) === "swing");
+  useEffect(() => {
+    if (swing && df?.reentry) { const { reentry: _, ...rest } = df; onChange({ ...spec, date_filter: rest }); }
+  }, [swing, df?.reentry]); // eslint-disable-line react-hooks/exhaustive-deps -- only when either changes
   const bases: Base[] = [...BUILT_IN.map((b) => ({ key: b.name, ...b })), ...(sets.list ?? []).filter((s) => !BUILT_IN.some((b) => b.name === s.name)).map((s) => ({ key: `set-${s.id}`, name: s.name, id: s.id, windows: s.windows })),
     ...(own && !(sets.list ?? []).some((s) => s.name === own.name) ? [own] : [])];
   if (!df) return null;
@@ -46,7 +53,8 @@ export function DateFilterPanel({ spec, onChange, sets }: { spec: Spec; onChange
       <Segmented label="Trade in" value={phase} options={PHASES.map((p) => ({ value: p, label: p }))} onChange={(p) => base && use(base, p as Phase)} />
     </span></div>
     {/* a strategy saved before Fresh / Running shows neither: it keeps the older rule (a new signal inside the period) until one is picked */}
-    {df.exit_at_change !== false && <div className="lab-param-row"><span className="lab-param-k">Re-entry</span><span className="lab-param-v">
+    {df.exit_at_change !== false && swing && <p className="cap" data-lab-swing-dates>% Swing entry: buys only inside the periods, closes a trade when its period ends, and starts the swing again at each period's start (as the AFL). No Fresh / Running re-entry.</p>}
+    {df.exit_at_change !== false && !swing && <div className="lab-param-row"><span className="lab-param-k">Re-entry</span><span className="lab-param-v">
       <Segmented label="Date re-entry" value={df.reentry ?? ("" as Reentry)} options={REENTRY} onChange={(reentry) => onChange({ ...spec, date_filter: { ...df, reentry } })} />
     </span></div>}
     {/* an open trade always closes when its period ends (the AFLs' forced exit); the box shows only for a strategy that turned it off */}

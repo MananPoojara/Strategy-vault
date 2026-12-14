@@ -50,8 +50,12 @@ fn dual_step(c: &Compiled, p: &mut Pos, i: usize, d: f64) -> bool {
         let close = d * a.close[k];
         // AFL "Dual ATR_Modified" (16-11-2026, long and short): Flag = 1 once the close clears both the previous bar's switch
         // band and its initial stop (a NaN stop never switches)
-        if !st.favour && close > st.up && close > st.init { st.favour = true; }
-        hit = (if st.favour { close < st.fav } else { close < st.init }) && (!a.end_only || a.end[k]);
+        // compared in AmiBroker's single precision: a close that equals the stop (MMTC 01-09-2020 18.55, IOC 20-03-2014
+        // 42.1867) is not below it there, though the double-precision stop is a hair above the close
+        // shortcut: only the Dual ATR tests use f32; other rule comparisons stay f64 until a tie shows up in a parity run
+        let (gt, lt) = (|x: f64, y: f64| (x as f32) > (y as f32), |x: f64, y: f64| (x as f32) < (y as f32));
+        if !st.favour && gt(close, st.up) && gt(close, st.init) { st.favour = true; }
+        hit = (if st.favour { lt(close, st.fav) } else { lt(close, st.init) }) && (!a.end_only || a.end[k]);
         // f64::max/min skip a NaN operand, so a level starts once its ATR is known
         st.init = st.init.max(d * a.init[k]);
         st.fav = st.fav.max(d * a.fav[k]);
@@ -204,13 +208,29 @@ impl PortfolioPosition {
         let line = dline_step(c, b, &mut self.0, i, 1.);
         if atr { Some("exit.dual_atr") } else if line { Some("exit.dual_line") } else { None }
     }
-    pub(super) fn price_exit(&mut self, c: &Compiled, b: &Bars, i: usize) -> Option<(f64, String)> {
+    /// The signal bar (the bars-held anchor with execution.bars_held_from "signal").
+    pub(super) fn signal(&self) -> usize { self.0.sig }
+    /// "Has priority": an N-bar stop due on bar i keeps the other stops from being checked (simulate.rs nbar_due).
+    fn nbar_due(&self, c: &Compiled, i: usize, at: At) -> bool { c.exec.nbar_first && c.exit.iter().any(|r| nbar(r) && i - self.0.e >= c.exec.min_bars && r.holds(i, Some(at))) }
+    /// Bar i's price exit, as the single-instrument loop: `Ok` fills now at (price, reason); `Err` is an ExitAtStop 2 stop, filled
+    /// at the next bar's regular exit price. `open_exit`: the exit price is the open, where ExitAtStop 0 stops are tested first.
+    pub(super) fn price_exit(&mut self, c: &Compiled, b: &Bars, i: usize, at: At, open_exit: bool) -> Option<Result<(f64, String), String>> {
         if self.0.e == i && self.0.kind == "close" { return None; }
-        match self.0.price_exit(c, b, i, 1., None, false) {
-            Some(Hit::Exit(px, reason)) => Some((px, reason)),
-            // With rev=None there is no reversal order; portfolios refuse exit_at_stop, so neither Reverse nor Next occurs.
-            Some(Hit::Reverse | Hit::Next(_)) | None => None,
+        let due = self.nbar_due(c, i, at);
+        if open_exit && self.0.e < i { if let Some(w) = self.0.trade_price_stop(c, i, 1., b.open[i], due) { return Some(Ok((b.open[i], w.into()))); } }
+        match self.0.price_exit(c, b, i, 1., None, due) {
+            Some(Hit::Exit(px, reason)) => Some(Ok((px, reason))),
+            Some(Hit::Next(reason)) => Some(Err(reason)),
+            Some(Hit::Reverse) | None => None, // rev=None: no reversal order
         }
+    }
+    /// ExitAtStop 0 on a close exit price: a stop tested on bar i's close, before the rule exits (simulate.rs stop0).
+    pub(super) fn close_stop(&self, c: &Compiled, b: &Bars, i: usize, at: At) -> Option<&'static str> { self.0.trade_price_stop(c, i, 1., b.close[i], self.nbar_due(c, i, at)) }
+    /// "Activate stops immediately" off: an exit due at bar i's open sells at a stop's level instead when the bar reaches one
+    /// (simulate.rs fill_due; AmiBroker NIFTY 50, open delay 1, 10-05-1996).
+    pub(super) fn stop_before_open_exit(&mut self, c: &Compiled, b: &Bars, i: usize, at: At) -> Option<(f64, String)> {
+        if c.exec.stops_immediately { return None; }
+        match self.0.price_exit(c, b, i, 1., None, self.nbar_due(c, i, at)) { Some(Hit::Exit(px, w)) => Some((px, w)), _ => None }
     }
     pub(super) fn observe_completed_bar(&mut self, b: &Bars, i: usize) {
         if !(self.0.limit_bar && self.0.e == i) { self.0.best = self.0.best.max(b.high[i]); }
@@ -290,9 +310,10 @@ fn kind(px: Px) -> &'static str { match px { Px::Open => "next_open", Px::Close 
 /// Which AmiBroker re-entry delay a closed trade starts: 0 stop_loss, 1 target, 2 trailing, 3 a bars_held rule exit (N-bar stop;
 /// a top-level comparison with bars_held on either side; bars_held inside all/any groups is not recognised).
 /// An N-bar stop for its exit mode and "Has priority": a top-level bars_held comparison with a number (known before the bar opens).
-fn nbar(r: &RCond) -> bool { matches!((&r.lhs, &r.rhs), (Val::Held, Val::Const(_)) | (Val::Const(_), Val::Held)) }
-fn exit_kind(c: &Compiled, t: &Trade) -> Option<usize> {
-    let r = t.reason.as_str();
+pub(super) fn nbar(r: &RCond) -> bool { matches!((&r.lhs, &r.rhs), (Val::Held, Val::Const(_)) | (Val::Const(_), Val::Held)) }
+fn exit_kind(c: &Compiled, t: &Trade) -> Option<usize> { reentry_kind(c, &t.reason) }
+/// The re-entry delay slot (execution.reentry: max loss, target, trailing, N-bar) of an exit reason, or None.
+pub(super) fn reentry_kind(c: &Compiled, r: &str) -> Option<usize> {
     ["exit.stop_loss", "exit.target", "exit.trailing"].iter().position(|k| r.starts_with(k))
         .or_else(|| c.exit.iter().any(|e| (matches!(e.lhs, Val::Held) || matches!(e.rhs, Val::Held)) && e.label == r).then_some(3))
 }
@@ -579,7 +600,7 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
     let mut add_signal = [None; 2];
     // equity-level state from closed trades (spec §6.5): loss streak, compounded closed equity and its peak, pause, stop
     let (mut events, mut risk) = (Vec::new(), RiskState::new());
-    if !reentry && !single_entry { for s in &sides { s.reset_setups(); } }
+    if !reentry && !single_entry { for s in &sides { s.reset_setups(); s.prime_swings(from); } }
     for i in from..=to {
         // bar i - 1 ended at its last `continue` or at the loop's end; nothing has changed the state since
         if let (Some(r), true) = (rec.as_mut(), i > from) { r.push(snapshot(&sides, &pos, i - 1)); }
@@ -596,6 +617,8 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
                     || pos.as_ref().is_some_and(|(ps, p)| *ps == s && (p.sig == j || pending_exit.as_ref().is_some_and(|e| e.0 == j)))
                     || trades.iter().rev().take_while(|t| t.exit_i >= j).any(|t| t.signal_i == j && (t.dir < 0.) == side.exec.short);
                 side.step_setups(j, |_| traded());
+                // entry.swing resets on a sell of this side on bar j (a lower-circuit hold sells later, and resets then)
+                side.step_swings(j, trades.iter().rev().take_while(|t| t.exit_i >= j).any(|t| t.exit_i == j && (t.dir < 0.) == side.exec.short));
             }
         }
         let expiry = c.expiry_bar.get(i).copied().unwrap_or(false);
@@ -1999,12 +2022,12 @@ mod tests {
             let e = parse_spec(&format!(r#"{base},"execution":{bad}}}"#)).unwrap_err();
             assert!(e.message().contains(msg), "{bad}: {}", e.message());
         }
-        // shared by both sides; refused for portfolios (the portfolio engine keeps today's stops)
+        // shared by both sides; a portfolio takes them per member (portfolio.rs)
         let both = r#"{"v":1,"direction":"both","entry":{"all":[{"lhs":{"s":"close"},"op":">","rhs":{"value":1}}]},"exit":{"any":[],"stop_loss":{"pct":5}},"short_side":{"entry":{"all":[{"lhs":{"s":"close"},"op":"<","rhs":{"value":1}}]},"exit":{"any":[],"stop_loss":{"pct":5}}},"execution":{"exit_at_stop":{"trailing":0},"allow_same_bar_exit":false}}"#;
         let s = parse_spec(both).unwrap().short_side.unwrap().exec;
         assert_eq!((s.exit_at_stop, s.same_bar), ([1, 1, 0, 1], false));
         let port = r#"{"v":1,"entry":{"all":[{"lhs":{"s":"close"},"op":">","rhs":{"value":1}}]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}]},"execution":{"capital":1000000,"nbar_has_priority":true},"portfolio":{"universe":{"basket":"nifty50"},"max_open":5}}"#;
-        assert!(matches!(parse_spec(port), Err(crate::lab::rules::LabError::Unsupported(m)) if m.contains("nbar_has_priority")));
+        assert!(parse_spec(port).unwrap().exec.nbar_first);
     }
 }
 
@@ -2855,7 +2878,8 @@ mod afl_backtest_parameter_tests {
     }
     #[test] fn gate_values_are_validated() {
         let spec = |x: &str| parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{ALWAYS}]}},"exit":{HELD1},"execution":{{{x}}}}}"#));
-        for bad in [r#""penny_price":-1"#, r#""penny_price":"5""#, r#""dead_stock":1"#, r#""turnover_filter":"yes""#, r#""aux1":0"#] { assert!(spec(bad).is_err(), "{bad}"); }
+        for bad in [r#""penny_price":-1"#, r#""penny_price":"5""#, r#""dead_stock":1"#, r#""turnover_filter":"yes""#, r#""aux1":0"#, r#""hold_delisted":1"#, r#""hold_delisted":true,"dead_stock":true"#] { assert!(spec(bad).is_err(), "{bad}"); }
+        assert!(spec(r#""hold_delisted":true"#).unwrap().exec.hold_delisted && !spec("").unwrap().exec.hold_delisted, "off unless asked for");
         let s = spec(r#""penny_price":2.5,"dead_stock":true,"turnover_filter":true,"aux2":true"#).unwrap();
         assert_eq!((s.exec.penny_price, s.exec.dead_stock, s.exec.turnover_filter, s.exec.aux), (2.5, true, true, [false, true]));
         let port = r#"{"v":1,"entry":{"all":[{"lhs":{"s":"close"},"op":">","rhs":{"value":0}}]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}]},"execution":{"capital":1000000,"penny_price":5},"portfolio":{"universe":{"tickers":["SPY","QQQ"]},"max_open":2}}"#;
@@ -2985,5 +3009,44 @@ mod levels_tests {
             assert_eq!(pos(&rec), held_by(&t, 0, 9), "fixture {k}");
             assert_eq!(simulate_levels(c, b, 2, 7).len(), 6);
         }
+    }
+}
+#[cfg(test)]
+mod swing_entry_tests {
+    use super::*;
+    use crate::lab::rules::parse_spec;
+    use crate::lab::series::{compile, Cache, Frames};
+    use crate::lab::testdata::from_ohlc;
+    const CLOSES: [f64; 14] = [100., 98., 96., 100., 102., 97., 96., 95., 93., 94., 99., 94., 93., 92.];
+    fn run(extra: &str) -> Vec<(usize, usize)> {
+        let b = from_ohlc(&CLOSES.iter().map(|&c| (c, c + 0.5, c - 0.5, c)).collect::<Vec<_>>());
+        let s = parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"swing":{{"of":"close","rise_pct":5,"fall_pct":5}}}}]}},"exit":{{"any":[{{"lhs":{{"s":"bars_held"}},"op":">=","rhs":{{"value":2}}}}]}},"execution":{{"fill":"close"}}{extra}}}"#)).unwrap();
+        let fr = Frames::new(b);
+        simulate(&compile(&s, &fr, &mut Cache::new()).unwrap(), &fr.d, 0, CLOSES.len() - 1).into_iter().map(|t| (t.legs[0].i, t.exit_i)).collect()
+    }
+    #[test] fn rise_then_fall_enters_and_an_exit_restarts_the_swing_from_the_exit_close() {
+        // low 96 (bar 2), 102 on bar 4 is > 5 % above it, 96 on bar 6 is < 102 × 0.95: buy; sold on bar 8 at 93.
+        // The sell resets the swing: the low restarts at 93, 99 (bar 10) is the new rise, 94 (bar 11) < 99 × 0.95 buys again.
+        // Without the reset, bar 9 (94 < 102 × 0.95) would buy straight after the sell.
+        assert_eq!(run(""), vec![(6, 8), (11, 13)]);
+    }
+    #[test] fn a_date_filter_window_start_restarts_the_swing() {
+        // the window opens on bar 5 (97): the low restarts there, so 102 before it no longer counts and nothing rises 5 %
+        // until bar 10 (99 vs low 93 on bar 8); bar 11 (94) buys
+        let d = |i: usize| crate::lab::testdata::from_ohlc(&CLOSES.iter().map(|&c| (c, c, c, c)).collect::<Vec<_>>()).date[i].clone();
+        let t = run(&format!(r#","date_filter":{{"windows":[["{}","2999-01-01"]]}}"#, d(5)));
+        assert_eq!(t, vec![(11, 13)]);
+    }
+    #[test] fn the_swing_rule_is_a_top_level_long_entry_with_percentages_between_0_and_100() {
+        let spec = |entry: &str, exit: &str, extra: &str| parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{entry}]}},"exit":{{"any":[{exit}]}},"execution":{{"fill":"close"}}{extra}}}"#));
+        let (sw, held) = (r#"{"swing":{"rise_pct":5,"fall_pct":5}}"#, r#"{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":2}}"#);
+        assert!(matches!(&spec(sw, held, "").unwrap().entry[0], crate::lab::rules::Node::Swing { high: false, .. }));
+        let err = |r: Result<crate::lab::rules::Spec, crate::lab::rules::LabError>| format!("{:?}", r.err().expect("refused"));
+        assert!(err(spec(&format!(r#"{{"all":[{sw}]}}"#), held, "")).contains("only allowed as a top-level entry rule"));
+        let e = err(spec(r#"{"lhs":{"s":"close"},"op":">","rhs":{"value":1}}"#, sw, "")); assert!(e.contains("only allowed as a top-level entry rule"), "{e}");
+        assert!(err(spec(r#"{"swing":{"rise_pct":0,"fall_pct":5}}"#, held, "")).contains("rise_pct must be a number above 0"));
+        assert!(err(spec(r#"{"swing":{"of":"low","rise_pct":5,"fall_pct":5}}"#, held, "")).contains("of must be close or high"));
+        assert!(err(spec(sw, held, r#","direction":"short""#)).contains("long entry"));
+        assert!(err(spec(sw, held, r#","date_filter":{"windows":[["2024-01-01","2024-02-01"]],"reentry":"fresh"}"#)).contains("plain date filter"));
     }
 }

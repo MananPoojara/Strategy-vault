@@ -6,7 +6,7 @@ import { setExecution } from "./spec-model";
 import { Segmented } from "./ui";
 import type { Catalogue, Fill, ShortSide, Spec } from "./types";
 import { usesTradePrices } from "./AmiSettings";
-import { Note } from "./settings/common";
+import { accepts, Note, PORTFOLIO_NOT_YET } from "./settings/common";
 import "./orders.css";
 
 /** `part` splits the panel for the AmiBroker-style layout: "direction" (positions) above the rules, "fills" (Trades tab). */
@@ -23,6 +23,8 @@ export function ExecutionPanel({ spec, catalogue, onChange, part = "all" }: { sp
   const showDirection = ["all", "direction", "positions"].includes(part), showOptions = ["all", "direction", "options"].includes(part);
   const showCircuits = part === "all" || part === "circuits";
   const showFills = part === "all" || part === "fills", ami = usesTradePrices(ex); // AmiBroker per-side prices replace fill/exit_fill/delay
+  // in a portfolio, a setting is offered when the portfolio engine lists it (catalogue.portfolio.accepts)
+  const refused = (key: string) => !!spec.portfolio && !accepts(catalogue, key);
   return <div className="lab-exec" data-lab-exec={part}>
     <div className="lab-row">
       {showDirection && <><span className="dfield">Positions</span>
@@ -31,10 +33,10 @@ export function ExecutionPanel({ spec, catalogue, onChange, part = "all" }: { sp
       {direction === "both" && <Segmented label="When the other side signals" value={opposite}
         options={[{ value: "reverse", label: "Reverse" }, { value: "exit", label: "Exit only" }, { value: "ignore", label: "Ignore" }]}
         onChange={(o) => onChange(setExecution(spec, { opposite: o === "reverse" ? undefined : o }))} />}</>}
-      {showOptions && <><label className="lab-check" title={spec.portfolio ? "A single-instrument setting" : undefined}><input type="checkbox" disabled={!!spec.portfolio} checked={sameBar}
+      {showOptions && <><label className="lab-check" title={refused("allow_same_bar_exit") ? PORTFOLIO_NOT_YET : undefined}><input type="checkbox" disabled={refused("allow_same_bar_exit")} checked={sameBar}
         onChange={(e) => onChange(setExecution(spec, { allow_same_bar_exit: e.target.checked ? undefined : false }))} />Allow same bar exit / entry signal</label>
-      <label className="lab-check" title={spec.portfolio ? "A single-instrument setting" : "As an AFL bar loop that runs its sell block before its buy block: a trade that closes on a bar may be followed by a new buy on that same bar (e.g. sell and buy again at the same Close). Off: no new entry on a bar a position closed."}>
-        <input type="checkbox" disabled={!!spec.portfolio} checked={ex.reenter_on_exit_bar === true}
+      <label className="lab-check" title={refused("reenter_on_exit_bar") ? PORTFOLIO_NOT_YET : "As an AFL bar loop that runs its sell block before its buy block: a trade that closes on a bar may be followed by a new buy on that same bar (e.g. sell and buy again at the same Close). Off: no new entry on a bar a position closed."}>
+        <input type="checkbox" disabled={refused("reenter_on_exit_bar")} checked={ex.reenter_on_exit_bar === true}
         onChange={(e) => onChange(setExecution(spec, { reenter_on_exit_bar: e.target.checked ? true : undefined }))} />Re-enter on the exit bar</label></>}
       {/* the AFLs' circuit rules, in Settings › Trade, together and named as in the AFLs; off for a new strategy (most AFLs leave them out) */}
       {showCircuits && <div className="lab-row lab-circuits" role="group" aria-label="Circuits" data-lab-circuits><b className="lab-circuits-h">Circuits</b>
@@ -52,8 +54,8 @@ export function ExecutionPanel({ spec, catalogue, onChange, part = "all" }: { sp
         const f = e.target.value as Fill;
         onChange(setExecution(spec, { exit_fill: f === fill ? undefined : f, ...(f === "close" ? { delay_bars: undefined } : {}) }));
       }}>{fills.map((f) => <option key={f.value} value={f.value}>{f.label}</option>)}</select></label>}
-      <label className="lab-check" title={spec.portfolio ? "A single-instrument setting" : "AmiBroker AFL counts BarsSince(Buy) from the signal bar; with a next-open fill that exits one bar earlier. Close fills are not affected."}>
-        <input type="checkbox" disabled={!!spec.portfolio} checked={ex.bars_held_from === "signal"}
+      <label className="lab-check" title={refused("bars_held_from") ? PORTFOLIO_NOT_YET : "AmiBroker AFL counts BarsSince(Buy) from the signal bar; with a next-open fill that exits one bar earlier. Close fills are not affected."}>
+        <input type="checkbox" disabled={refused("bars_held_from")} checked={ex.bars_held_from === "signal"}
           onChange={(e) => onChange(setExecution(spec, { bars_held_from: e.target.checked ? "signal" : undefined }))} />Count bars held from the signal bar</label>
       <button type="button" className="dbtn sm ghost" data-lab-timing-options aria-expanded={timing} onClick={() => setTiming(!timing)}>{timing ? "▾" : "▸"} Timing options</button></>}
     </div>

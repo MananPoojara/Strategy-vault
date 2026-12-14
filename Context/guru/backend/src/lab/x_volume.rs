@@ -12,7 +12,7 @@ const PN: Placement = Placement::Pane;
 
 fn div(a: f64, b: f64) -> f64 { if b == 0. || a.is_nan() || b.is_nan() { NA } else { a / b } }
 fn vol(b: &Bars) -> &[f64] { b.volume.as_deref().unwrap_or(&[]) }
-fn br(b: &Bars) -> &Breadth { b.breadth.as_ref().expect("catalogue::run checks needs.breadth") }
+fn br(b: &Bars) -> std::borrow::Cow<'_, Breadth> { super::dyn_breadth::of(b) }
 fn zip(a: &[f64], b: &[f64], f: impl Fn(f64, f64) -> f64) -> Vec<f64> { a.iter().zip(b).map(|(&x, &y)| f(x, y)).collect() }
 fn map(n: usize, f: impl Fn(usize) -> f64) -> Vec<f64> { (0..n).map(f).collect() }
 /// Running total; a NaN term outputs NaN and the total continues.

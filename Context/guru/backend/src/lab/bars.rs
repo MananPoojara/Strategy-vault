@@ -10,7 +10,7 @@ pub struct Bars {
     pub close: Vec<f64>,
     pub volume: Option<Vec<f64>>,
     pub end: Vec<usize>,
-    /// Daily breadth of the market (from extra_data `<MARKET>_ADV_DEC.csv`); None on W/M bars and markets without it.
+    /// Breadth of the market (extra_data `<MARKET>_ADV_DEC.csv`), or advances/declines counted over member stocks on any frame (dyn_breadth).
     pub breadth: Option<Breadth>,
     /// Pair indicator vs close aligned to these daily bars; absent outside pair computation.
     pub second: Option<Vec<f64>>,
@@ -37,6 +37,8 @@ pub struct Breadth {
     pub members_ratio: Option<Vec<f64>>,
     /// The A/D ratio must come from the index's members: NSE counts span the whole exchange, not one index.
     pub members_required: bool,
+    /// Counted over member stocks when an indicator reads it (dyn_breadth::of): a portfolio's universe, or one Indian instrument's index members.
+    pub counts: Option<super::dyn_breadth::Lazy>,
 }
 
 impl Bars {
@@ -90,7 +92,13 @@ impl Bars {
             let nan = || vec![f64::NAN; adv.len()];
             b.breadth = Some(Breadth { unch: col("Unchanged").unwrap_or_else(nan), adv_vol: col("AdvVolume").unwrap_or_else(nan),
                 dec_vol: col("DecVolume").unwrap_or_else(nan), unch_vol: col("UnchVolume").unwrap_or_else(nan), adv, dec,
-                members_ratio: ctx.extra.get("MEMBERS_AD_RATIO").cloned(), members_required: key("Advances").is_some_and(|k| k.starts_with("NSE_")) });
+                members_ratio: ctx.extra.get("MEMBERS_AD_RATIO").cloned(), members_required: key("Advances").is_some_and(|k| k.starts_with("NSE_")),
+                // India counts its own index's members by date (NIFTY 50 for a stock); the NSE file stays the fallback
+                counts: None });
+            let india = b.breadth.as_ref().is_some_and(|x| x.members_required);
+            if let (true, Some(list)) = (india, ctx.r.first().and_then(|r| super::dyn_breadth::list_for(&r.ticker))) {
+                b.breadth.as_mut().unwrap().counts = Some(super::dyn_breadth::Lazy { source: super::dyn_breadth::Source::Index(list), frame: 0, tf: super::resample::Tf::D });
+            }
         }
         b
     }

@@ -1,0 +1,10 @@
+{
+  "_doc": "Pinned headline numbers of the indicator cosmos (docs/kg/KG_SCHEMA.md §5). A full build that gives different values fails until this file is updated in the same change, with the reason below (human sign-off).",
+  "as_of": "engine report3-20261202-1438, catalogue read 02-12-2026",
+  "H1_catalogue_entries": 1030,
+  "H2": { "computed": 734, "listed_only": 296 },
+  "H3": { "own_rule": 602, "generic_rule": 132 },
+  "H4": { "has_exit": 478, "no_exit": 256 },
+  "H7_level_nodes": 13,
+  "changes": []
+}

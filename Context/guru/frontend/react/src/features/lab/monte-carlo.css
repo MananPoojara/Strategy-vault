@@ -7,6 +7,7 @@
 .lab-mc .tbl td, .lab-mc .tbl th { padding-top: 4px; padding-bottom: 4px; }
 .lab-mc-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
 .lab-mc polyline { fill: none; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.lab-mc polyline.broom { stroke: var(--steel); stroke-width: 1; opacity: .35; }
 .lab-mc polyline.mid { stroke: var(--blue); } .lab-mc polyline.lo { stroke: var(--red); } .lab-mc polyline.hi { stroke: var(--green); }
 
 /* ---------- Finish for Monte Carlo (same language as "Finish for Your idea" in rules.css) ---------- */

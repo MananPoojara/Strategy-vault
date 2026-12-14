@@ -1,5 +1,5 @@
 //! Shared-cash portfolio simulation; book strategy calculations remain untouched.
-use super::{ledger::{self, Fill as MoneyFill}, rules::{Fill, LabError, Mode, MoneyCosts, Sizing}, series::Compiled, universe::Member};
+use super::{ledger::{self, Fill as MoneyFill}, rules::{Fill, LabError, Limits, Mode, MoneyCosts, Sizing}, series::Compiled, universe::Member};
 use crate::connors::{Leg, Trade};
 use std::{sync::atomic::{AtomicBool,Ordering},time::Instant};
 
@@ -16,7 +16,21 @@ pub struct Book {
     pub regular: bool,
     /// Write AmiBroker's "Detailed log" (Ledger.log); runs only, an optimization leaves it off.
     pub log: bool,
+    /// AmiBroker's single precision (execution.limits.amibroker_precision): AmiBroker 6.40 works out share counts and order values in
+    /// float32 (an AFL 1000000.01 prints 1000000.000000). Ritik's RSI Parabolic portfolio, 03-12-2026: double precision reproduced
+    /// 2,001 of 2,428 AmiBroker quantities; float32 counts and values reproduced 2,426 of 2,429 in a replay of AmiBroker's own log.
+    /// Cash stays in double. Off: Strategy Vault's double-precision sizing, as before.
+    pub ami_precision: bool,
+    /// AmiBroker's position limits (execution.limits): Round lot size, Min. shares, Min. / Max. pos. value, Limit trade size as % of
+    /// entry bar volume and Allow position size shrinking, applied to each buy (enter). [`Limits::none`] without execution.limits:
+    /// whole shares, no caps, a cash shortfall shrinks the buy, as before these settings ran in a portfolio.
+    pub limits: Limits,
 }
+/// float32 product and quotient, rounded as AmiBroker's AFL engine rounds them (each operand to f32, the result to f32)
+fn mul32(a:f64,b:f64)->f64 {((a as f32)*(b as f32)) as f64}
+fn div32(a:f64,b:f64)->f64 {((a as f32)/(b as f32)) as f64}
+/// What an order of `qty` shares at `px` moves in cash: float32 under AmiBroker precision, else the exact product.
+fn order_value(b:&Book,qty:f64,px:f64)->f64 {if b.ami_precision {mul32(qty,px)} else {qty*px}}
 pub struct PTrade {
     pub lane: usize, pub signal_i: usize, pub exit_signal_i: usize, pub entry_i: usize, pub exit_i: usize,
     pub entry_px: f64, pub exit_px: f64, pub qty: f64, pub entry_cost: f64, pub exit_cost: f64,
@@ -33,7 +47,9 @@ impl PTrade {
     }
 }
 #[derive(Default,Debug,PartialEq)]
-pub struct Skipped { pub no_slot: usize, pub no_cash: usize, pub no_bar: usize, pub data_end: usize, pub final_bar: usize }
+pub struct Skipped { pub no_slot: usize, pub no_cash: usize, pub no_bar: usize, pub data_end: usize, pub final_bar: usize,
+    /// buys a position limit refused: Max. pos. value or % of bar volume without shrinking, under Min. shares or Min. pos. value
+    pub limits: usize }
 pub struct Ledger {
     pub equity: Vec<f64>, pub gross_equity: Vec<f64>, pub cash: Vec<f64>, pub invested: Vec<f64>, pub positions: Vec<usize>,
     pub trades: Vec<PTrade>, pub skipped: Skipped, pub events: Vec<String>, pub costs_total: f64,
@@ -49,7 +65,8 @@ struct Held {
     /// backtestRegular: a skipped buy kept as a position with no shares, no cash and no slot, only to block the stock until its exit
     ghost:bool,
 }
-struct PendingExit { signal_i:usize, entry_i:usize, reason:String }
+/// An exit due on the next bar: at its open, or (`at_close`, an ExitAtStop 2 stop with a close exit price) at its close.
+struct PendingExit { signal_i:usize, entry_i:usize, reason:String, at_close:bool }
 #[derive(Clone)]
 struct Candidate {
     lane:usize, signal_i:usize, signal_k:usize, equity:f64, qty:f64, requested:f64, score:f64, key:f64, rank:usize,
@@ -58,6 +75,11 @@ struct Account {
     cash:f64, paid:f64, held:Vec<Option<Held>>, pending:Vec<Option<PendingExit>>, marks:Vec<f64>, count:usize,
     /// Detailed log: member names, this bar's signal lines and action lines (empty when Book.log is off).
     names:Vec<String>, head:Vec<String>, body:Vec<String>,
+    /// A buy on this bar found too little cash for one share: AmiBroker opens nothing more on the bar (Book2: none of the 46
+    /// lower-ranked buys Strategy Vault took after such a skip is an AmiBroker trade; 2,082 of its other 2,104 are)
+    broke:bool,
+    /// each member's latest exit (reference bar, reason), for execution.reentry
+    last_exit:Vec<Option<(usize,String)>>,
 }
 fn invalid(message:impl Into<String>)->LabError {LabError::Invalid(message.into())}
 fn pulse(deadline:Instant,stop:Option<&AtomicBool>)->Result<(),LabError> {
@@ -75,9 +97,10 @@ impl Account {
     fn skip(&mut self,b:&Book,lane:usize,why:String) {if b.log {self.body.push(format!("Skipped {}: {why}",self.names[lane]));}}
     fn open(&mut self,out:&mut Ledger,b:&Book,ln:&Lane,c:&Candidate,i:usize,k:usize,raw:f64,kind:&'static str)->Result<(),LabError> {
         if self.held[c.lane].is_some(){return Ok(());}
-        let skipped=out.skipped.no_slot+out.skipped.no_cash;
+        let missed=|o:&Ledger|o.skipped.no_slot+o.skipped.no_cash+o.skipped.limits;
+        let skipped=missed(out);
         self.enter(out,b,ln,c,i,k,raw,kind)?;
-        if b.regular&&b.mode==Mode::Signals&&out.skipped.no_slot+out.skipped.no_cash>skipped {
+        if b.regular&&b.mode==Mode::Signals&&missed(out)>skipped {
             self.held[c.lane]=Some(Held {qty:0.,entry:ledger::fill(&b.costs,&ledger::CASH,i,raw,1.,true,true),entry_k:k,signal_i:c.signal_i,equity:c.equity,rank:c.rank,score:c.score,kind,
                 position:super::simulate::PortfolioPosition::new(&ln.c,k,raw,c.signal_k,kind),ghost:true});
             if b.log {self.body.push(format!("{} blocked until its own exit (backtestRegular)",self.names[c.lane]));}
@@ -86,22 +109,39 @@ impl Account {
     }
     fn enter(&mut self,out:&mut Ledger,b:&Book,ln:&Lane,c:&Candidate,i:usize,k:usize,raw:f64,kind:&'static str)->Result<(),LabError> {
         if self.count>=b.max_open {out.skipped.no_slot+=1;self.skip(b,c.lane,format!("no free position ({} of {} open), rank {}",self.count,b.max_open,c.rank));return Ok(());}
-        if c.qty<1. {out.skipped.no_cash+=1;self.skip(b,c.lane,format!("size rounds to 0 shares, rank {}",c.rank));return Ok(());}
+        if self.broke {out.skipped.no_cash+=1;self.skip(b,c.lane,format!("not enough cash: no buy after an unaffordable one on this bar (AmiBroker), rank {}",c.rank));return Ok(());}
+        let (l,shrink)=(&b.limits,b.limits.shrink.unwrap_or(true));let lots=|q:f64|(q/l.round_lot).floor()*l.round_lot;
+        if lots(c.qty)<1. {out.skipped.no_cash+=1;self.skip(b,c.lane,format!("size rounds to 0 shares, rank {}",c.rank));return Ok(());}
+        // Max. pos. value and % of bar volume cap the requested size; the volume is the last bar complete at the fill, as ledger.rs:
+        // a close fill's own bar, a next-open fill's signal bar. A bar with no volume does not cap (AmiBroker's default).
+        let vol=ln.m.frames.d.volume.as_ref().map_or(0.,|v|v[if kind=="close" {k} else {k.saturating_sub(1)}]);
+        let by_value=l.max_value.map_or(f64::INFINITY,|v|v/raw);
+        let by_volume=match l.max_volume_pct {Some(p) if vol>0. => p/100.*vol, _ => f64::INFINITY};
+        let capped=lots(c.qty.min(by_value).min(by_volume));
+        if capped<lots(c.qty)&&(!shrink||capped<1.) {out.skipped.limits+=1;
+            self.skip(b,c.lane,format!("{} caps the size{}, rank {}",if by_volume<by_value {"% of entry bar volume"} else {"Max. pos. value"},if shrink {" to 0 shares"} else {" and position size shrinking is off"},c.rank));return Ok(());}
         let unit=ledger::fill(&b.costs,&ledger::CASH,i,raw,1.,true,true);
         let unit_cost=finite(unit.costs()-b.costs.per_order,"per-unit entry costs")?;
         let room=finite((self.cash-b.costs.per_order).max(0.)/(raw+unit_cost),"affordable quantity")?.floor();
-        let mut qty=c.qty.min(room).floor();
-        if qty<1. {out.skipped.no_cash+=1;self.skip(b,c.lane,format!("not enough cash ({:.2}), rank {}",self.cash,c.rank));return Ok(());}
+        let mut qty=lots(capped.min(room));
+        // AmiBroker without shrinking: a buy the cash cannot pay for in full is skipped, not cut (a cheaper buy after it may still fill)
+        let short=|a:&mut Self,out:&mut Ledger|{out.skipped.no_cash+=1;a.skip(b,c.lane,format!("not enough cash ({:.2}) for the full size and position size shrinking is off, rank {}",a.cash,c.rank));};
+        if !shrink&&qty<capped {short(self,out);return Ok(());}
+        if qty<1. {out.skipped.no_cash+=1;self.broke=true;self.skip(b,c.lane,format!("not enough cash ({:.2}), rank {}",self.cash,c.rank));return Ok(());}
         let mut entry=ledger::fill(&b.costs,&ledger::CASH,i,raw,qty,true,true);
-        let mut debit=finite(qty*raw+entry.costs(),"entry debit")?;
+        let mut debit=finite(order_value(b,qty,raw)+entry.costs(),"entry debit")?;
         // Affine affordability solves once. At a floating-point boundary, reduce once rather than loop per share.
         if debit>self.cash {
-            let reduced=qty-1.;if reduced==qty {return Err(invalid("portfolio whole-share affordability exceeds numeric precision"));}
+            if !shrink {short(self,out);return Ok(());}
+            let reduced=qty-l.round_lot;if reduced==qty {return Err(invalid("portfolio whole-share affordability exceeds numeric precision"));}
             qty=reduced;
-            if qty<1. {out.skipped.no_cash+=1;self.skip(b,c.lane,format!("not enough cash ({:.2}), rank {}",self.cash,c.rank));return Ok(());}
-            entry=ledger::fill(&b.costs,&ledger::CASH,i,raw,qty,true,true);debit=finite(qty*raw+entry.costs(),"entry debit")?;
+            if qty<1. {out.skipped.no_cash+=1;self.broke=true;self.skip(b,c.lane,format!("not enough cash ({:.2}), rank {}",self.cash,c.rank));return Ok(());}
+            entry=ledger::fill(&b.costs,&ledger::CASH,i,raw,qty,true,true);debit=finite(order_value(b,qty,raw)+entry.costs(),"entry debit")?;
         }
         if debit>self.cash {return Err(invalid("portfolio entry would exceed available cash; no result is published"));}
+        // Min. shares and Min. pos. value judge the size actually bought, after shrinking (ledger.rs)
+        if qty<l.min_shares||qty*raw<l.min_value {out.skipped.limits+=1;
+            self.skip(b,c.lane,format!("{qty} shares ({:.2}) is under {}, rank {}",qty*raw,if qty<l.min_shares {"Min. shares"} else {"Min. pos. value"},c.rank));return Ok(());}
         self.cash-=debit;self.paid=finite(self.paid+entry.costs(),"paid costs")?;
         self.held[c.lane]=Some(Held {qty,entry,entry_k:k,signal_i:c.signal_i,equity:c.equity,rank:c.rank,score:c.score,kind,
             position:super::simulate::PortfolioPosition::new(&ln.c,k,raw,c.signal_k,kind),ghost:false});
@@ -111,10 +151,11 @@ impl Account {
     }
     fn close(&mut self,out:&mut Ledger,b:&Book,m:usize,i:usize,raw:f64,signal_i:usize,reason:String)->Result<(),LabError> {
         let Some(h)=self.held[m].take() else {self.pending[m]=None;return Ok(());};
+        self.last_exit[m]=Some((i,reason.clone()));
         if h.ghost {self.pending[m]=None;return Ok(());} // a blocked stock's would-be exit: frees it, no trade
         let exit=ledger::fill(&b.costs,&ledger::CASH,i,raw,h.qty,false,!reason.starts_with("exit.target"));
         let costs=finite(exit.costs(),"exit costs")?;
-        self.cash=finite(self.cash+h.qty*raw-costs,"cash after exit")?;
+        self.cash=finite(self.cash+order_value(b,h.qty,raw)-costs,"cash after exit")?;
         if self.cash<0. {return Err(invalid("portfolio declared exit costs exhaust available cash; no result is published"));}
         self.paid=finite(self.paid+costs,"paid costs")?;
         self.pending[m]=None;self.count-=1;let t=finish(m,h,i,raw,signal_i,reason,Some(exit));
@@ -131,16 +172,20 @@ fn finish(lane:usize,h:Held,i:usize,raw:f64,signal_i:usize,reason:String,exit:Op
         entry_cost:h.entry.costs(),exit_cost:exit.as_ref().map_or(0.,MoneyFill::costs),equity_at_signal:h.equity,rank:h.rank,score:h.score,
         reason,open:exit.is_none(),kind:h.kind,entry:h.entry,exit}
 }
+/// The exit rules' anchor: bars held from the fill bar, or from the signal bar (execution.bars_held_from "signal").
+fn held_at(ln:&Lane,h:&Held)->super::series::At {super::series::At {held:if ln.c.exec.held_from_signal {h.position.signal()} else {h.entry_k},entry:h.entry_k,px:h.entry.px}}
 fn level(ln:&Lane,k:usize)->bool {ln.c.entry.iter().all(|r|r.holds(k,None))}
 fn fires(ln:&Lane,k:usize)->bool {level(ln,k)&&(!ln.c.exec.edge||k==0||!level(ln,k-1))}
 fn quantity(b:&Book,ln:&Lane,k:usize,equity:f64)->Result<(f64,f64),LabError> {
     let px=ln.m.frames.d.close[k];
     let stop=ln.c.exec.stop_loss.map_or(f64::NAN,|d|ln.c.dist_at(d,px,k,k));
+    // AmiBroker precision: shares = floor(f32(f32(pct/100) * f32(equity)) / f32(price)), as AmiBroker's float32 sizing
+    let pct=|p:f64|if b.ami_precision {div32(mul32(p/100.,equity),px)} else {equity*p/100./px};
     let (qty,requested)=match b.size {
-        Sizing::Full => {let p=100./b.max_open as f64;(equity*p/100./px,p)},
-        Sizing::PctEquity(p)=>(equity*p/100./px,p),Sizing::Value(v)=>(v/px,v),Sizing::Units(n)=>(n,n),
+        Sizing::Full => {let p=100./b.max_open as f64;(pct(p),p)},
+        Sizing::PctEquity(p)=>(pct(p),p),Sizing::Value(v)=>(if b.ami_precision {div32(v,px)} else {v/px},v),Sizing::Units(n)=>(n,n),
         Sizing::RiskPct(_) if !stop.is_finite()||stop<=0. => (0.,0.),
-        Sizing::RiskPct(r)=>{let q=equity*r/100./stop;(q,q*px)},
+        Sizing::RiskPct(r)=>{let q=if b.ami_precision {div32(mul32(r/100.,equity),stop)} else {equity*r/100./stop};(q,q*px)},
     };
     Ok((finite(qty,"requested quantity")?.floor().max(0.),finite(requested,"requested ranking size")?))
 }
@@ -195,7 +240,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
     let n=to-from+1;
     let mut out=Ledger {equity:Vec::with_capacity(n),gross_equity:Vec::with_capacity(n),cash:Vec::with_capacity(n),invested:Vec::with_capacity(n),positions:Vec::with_capacity(n),trades:vec![],skipped:Skipped::default(),events:vec![],costs_total:0.,log:vec![]};
     let mut log_lines=0usize;
-    let mut a=Account {cash:b.capital,paid:0.,held:lanes.iter().map(|_|None).collect(),pending:lanes.iter().map(|_|None).collect(),marks:vec![f64::NAN;lanes.len()],count:0,names:lanes.iter().map(|l|l.m.ticker.clone()).collect(),head:vec![],body:vec![]};
+    let mut a=Account {cash:b.capital,paid:0.,held:lanes.iter().map(|_|None).collect(),pending:lanes.iter().map(|_|None).collect(),marks:vec![f64::NAN;lanes.len()],count:0,names:lanes.iter().map(|l|l.m.ticker.clone()).collect(),head:vec![],body:vec![],broke:false,last_exit:lanes.iter().map(|_|None).collect()};
     // Coverage end is a declared historical adaptation, not the final quote BEFORE a selected window's holiday.
     let terminal:Vec<_>=lanes.iter().map(|ln| {
         pulse(deadline,stop)?;
@@ -206,28 +251,63 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
     // the whole database is only where the data stops, so AmiBroker keeps that position open and may still buy on it.
     let db_end=lanes.iter().filter_map(|ln|ln.m.at.iter().rposition(Option::is_some)).max().unwrap_or(to);
     let dead_on_to=|m:usize|db_end>to&&lanes[m].m.at[to].is_some_and(|k|k+1==lanes[m].m.frames.d.len());
+    // execution.hold_delisted (AFL DEAD STOCK BACKTEST OFF): a member's last bar is an ordinary bar, no forced sell and no blocked buy
+    let ends=|m:usize,i:usize|!lanes[m].c.exec.hold_delisted&&(terminal[m]==Some(i)||i==to&&dead_on_to(m));
     let mut queued=Vec::<Candidate>::new();
+    // execution.reentry (AmiBroker re-entry delay): no new buy while its fill bar is that close to the member's exit of a delayed kind
+    let waiting=|a:&Account,m:usize,k:usize|lanes[m].c.exec.reentry.is_some_and(|n|a.last_exit[m].as_ref().is_some_and(|(xi,why)|
+        lanes[m].m.at[*xi].zip(super::simulate::reentry_kind(&lanes[m].c,why)).is_some_and(|(xk,kind)|k+usize::from(b.fill==Fill::NextOpen)-xk<n[kind])));
     // execution.defer_exit_on_circuit: a rule exit on a lower-circuit close waits for the next unlocked close (simulate.rs `locked`)
     let mut deferred:Vec<Option<String>>=vec![None;lanes.len()];
     let locked=|ln:&Lane,k:usize|ln.c.exec.defer_exit_on_circuit&&k>0&&{let d=&ln.m.frames.d;d.low[k]==d.close[k]&&d.close[k]<d.close[k-1]};
+    // backtestRegular: AmiBroker runs each stock's AFL loop from its first bar, so a signal trade still open when the range starts
+    // blocks that stock until its own exit; its buy, before the range, is not a trade (Book2 07-01-2000: the six stocks
+    // AmiBroker passed over each held a December-1999 signal trade, the nine it bought held none)
+    if b.regular&&b.mode==Mode::Signals {
+        for (m,ln) in lanes.iter().enumerate() {
+            pulse(deadline,stop)?;
+            let Some(kf)=(from..=to).find_map(|i|ln.m.at[i]).filter(|&k|k>0) else {continue;};
+            let d=&ln.m.frames.d;
+            let Some(t)=super::simulate::simulate(&ln.c,d,0,kf-1).pop().filter(|t|t.open) else {continue;};
+            let (k0,raw)=(t.legs[0].i,t.legs[0].px);
+            let mut position=super::simulate::PortfolioPosition::new(&ln.c,k0,raw,k0,t.entry_kind);
+            for k in k0..kf {position.observe_completed_bar(d,k);}
+            a.held[m]=Some(Held {qty:0.,entry:ledger::fill(&b.costs,&ledger::CASH,from,raw,1.,true,true),entry_k:k0,signal_i:from,equity:b.capital,rank:0,score:0.,kind:t.entry_kind,position,ghost:true});
+            if b.log {a.body.push(format!("{} blocked until its own exit: signal trade from {} still open (backtestRegular, AFL from the first bar)",a.names[m],d.date[k0]));}
+        }
+    }
     for i in from..=to {
-        pulse(deadline,stop)?;let mut exited=vec![false;lanes.len()];
+        pulse(deadline,stop)?;let mut exited=vec![false;lanes.len()];a.broke=false;
+        // a member that sold at this bar's open ("Allow same bar exit / entry signal" off: no buy fills on it this bar)
+        let mut sold_at_open=vec![false;lanes.len()];
         // Open exits precede ranked entries; a missing quote keeps an exit but cancels an entry.
-        for &m in &order {pulse(deadline,stop)?;if let Some(k)=lanes[m].m.at[i] {
-            if let Some(p)=a.pending[m].take(){if a.held[m].as_ref().is_some_and(|h|h.entry.i==p.entry_i){a.close(&mut out,b,m,i,lanes[m].m.frames.d.open[k],p.signal_i,p.reason)?;}}
-        }}
+        for &m in &order {pulse(deadline,stop)?;let Some(k)=lanes[m].m.at[i] else {continue;};
+            let Some(p)=a.pending[m].take() else {continue;};
+            if p.at_close {a.pending[m]=Some(p);continue;}
+            let Some(h)=a.held[m].as_mut().filter(|h|h.entry.i==p.entry_i) else {continue;};
+            let at=held_at(&lanes[m],h);let d=&lanes[m].m.frames.d;
+            let (px,sig,why)=match h.position.stop_before_open_exit(&lanes[m].c,d,k,at) {Some((px,w))=>(px,i,w),None=>(d.open[k],p.signal_i,p.reason)};
+            a.close(&mut out,b,m,i,px,sig,why)?;sold_at_open[m]=true;
+        }
         for c in std::mem::take(&mut queued) {
             pulse(deadline,stop)?;
-            if terminal[c.lane]==Some(i)||i==to&&dead_on_to(c.lane) {out.skipped.data_end+=1;out.events.push(format!("{}: entry skipped on coverage-ending {}",lanes[c.lane].m.ticker,dates[i]));continue;}
+            if !lanes[c.lane].c.exec.same_bar&&sold_at_open[c.lane] {a.skip(b,c.lane,"sold at this open and Allow same bar exit / entry signal is off".into());continue;}
+            if ends(c.lane,i) {out.skipped.data_end+=1;out.events.push(format!("{}: entry skipped on coverage-ending {}",lanes[c.lane].m.ticker,dates[i]));continue;}
             let Some(k)=lanes[c.lane].m.at[i] else {out.skipped.no_bar+=1;continue;};
             a.open(&mut out,b,&lanes[c.lane],&c,i,k,lanes[c.lane].m.frames.d.open[k],"next_open")?;
         }
         for &m in &order {pulse(deadline,stop)?;let Some(k)=lanes[m].m.at[i] else {continue;};
-            let hit=a.held[m].as_mut().and_then(|h|h.position.price_exit(&lanes[m].c,&lanes[m].m.frames.d,k));
-            if let Some((px,reason))=hit {a.close(&mut out,b,m,i,px,i,reason)?;exited[m]=true;}
+            let hit=a.held[m].as_mut().and_then(|h|{let at=held_at(&lanes[m],h);h.position.price_exit(&lanes[m].c,&lanes[m].m.frames.d,k,at,b.exit_fill==Fill::NextOpen).map(|x|(x,h.entry.i))});
+            match hit {
+                Some((Ok((px,reason)),_))=>{a.close(&mut out,b,m,i,px,i,reason)?;exited[m]=true;},
+                // ExitAtStop 2: sells on the next bar at the regular exit price (an exit already due keeps its bar)
+                Some((Err(reason),entry_i)) if i<to&&a.pending[m].is_none()=>a.pending[m]=Some(PendingExit {signal_i:i,entry_i,reason,at_close:b.exit_fill==Fill::Close}),
+                _=>{},
+            }
             a.marks[m]=lanes[m].m.frames.d.close[k];
         }
         for &m in &order {pulse(deadline,stop)?;if terminal[m]==Some(i)&&a.held[m].as_ref().is_some_and(|h|!h.ghost){
+            if lanes[m].c.exec.hold_delisted {out.events.push(format!("{}: data ends {}; held to the end at its last close, keeping its slot (DEAD STOCK BACKTEST off)",lanes[m].m.ticker,dates[i]));continue;}
             let k=lanes[m].m.at[i].unwrap();a.close(&mut out,b,m,i,lanes[m].m.frames.d.close[k],i,"data_end".into())?;exited[m]=true;
             out.events.push(format!("{}: data ends {}; closed at the last close (historical coverage-end adaptation)",lanes[m].m.ticker,dates[i]));
         }}
@@ -238,16 +318,33 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
         if b.mode==Mode::Signals {
             for &m in &order {pulse(deadline,stop)?;if a.held[m].is_none(){deferred[m]=None;} // a stop or data end closed it first
                 let (Some(k),Some(h))=(lanes[m].m.at[i],a.held[m].as_mut()) else {continue;};
-                if a.pending[m].is_some()||k-h.entry_k<lanes[m].c.exec.min_bars {continue;}
-                let at=super::series::At {held:h.entry_k,entry:h.entry_k,px:h.entry.px};let entry_i=h.entry.i;
+                let (at,entry_i,d,x)=(held_at(&lanes[m],h),h.entry.i,&lanes[m].m.frames.d,&lanes[m].c.exec);
+                // a close exit due now (ExitAtStop 2 set on an earlier bar) fills at this close, unless a lower circuit defers it
+                if let Some(p)=a.pending[m].as_ref().filter(|p|p.at_close&&p.signal_i<i) {
+                    if !(locked(&lanes[m],k)&&i<to) {let (sig,why)=(p.signal_i,p.reason.clone());a.close(&mut out,b,m,i,d.close[k],sig,why)?;exited[m]=true;}
+                    continue;
+                }
+                let next_stop=a.pending[m].as_ref().is_some_and(|p|p.at_close);
+                if a.pending[m].is_some()&&!next_stop {continue;}
+                // ExitAtStop 0 on a close exit price: the stop tested on the close, before the rule exits
+                if let Some(w)=(b.exit_fill==Fill::Close).then(||h.position.close_stop(&lanes[m].c,d,k,at)).flatten() {a.close(&mut out,b,m,i,d.close[k],i,w.into())?;exited[m]=true;continue;}
+                if k-h.entry_k<x.min_bars {continue;}
+                // "Allow same bar exit / entry signal" off: no close exit on the entry bar
+                if !x.same_bar&&b.exit_fill==Fill::Close&&k==h.entry_k {continue;}
                 // rule exits first, then exit.dual_atr / exit.dual_line, at the rule exits' fill (simulate.rs, in the same order)
                 let why=deferred[m].take().or_else(||lanes[m].c.exit.iter().find(|r|r.holds(k,Some(at))).map(|r|r.label.clone()))
                     .or_else(||h.position.dual_exit(&lanes[m].c,&lanes[m].m.frames.d,k).map(String::from));
-                if let Some(reason)=why {if b.log&&!h.ghost {a.head.push(format!("Exit signal: {}=Sell ({reason})",a.names[m]));} match b.exit_fill {
-                    Fill::Close if locked(&lanes[m],k)&&i<to=>deferred[m]=Some(reason),
-                    Fill::Close=>{a.close(&mut out,b,m,i,lanes[m].m.frames.d.close[k],i,reason)?;exited[m]=true;},
-                    Fill::NextOpen if i<to=>a.pending[m]=Some(PendingExit {signal_i:i,entry_i,reason}),_=>{},
-                }}
+                // an N-bar stop in ExitAtStop 2 sells on the next bar at the exit price (simulate.rs)
+                let nbar_next=|why:&str|x.exit_at_stop[3]==2&&lanes[m].c.exit.iter().any(|r|r.label==why&&super::simulate::nbar(r));
+                let Some(reason)=why else {continue;};
+                if next_stop&&nbar_next(&reason) {continue;} // the stop set on this bar keeps its fill
+                if b.log&&!h.ghost {a.head.push(format!("Exit signal: {}=Sell ({reason})",a.names[m]));}
+                match b.exit_fill {
+                    Fill::Close if nbar_next(&reason)=>if i<to {a.pending[m]=Some(PendingExit {signal_i:i,entry_i,reason,at_close:true});},
+                    Fill::Close if locked(&lanes[m],k)&&i<to=>{a.pending[m]=None;deferred[m]=Some(reason)},
+                    Fill::Close=>{a.close(&mut out,b,m,i,d.close[k],i,reason)?;exited[m]=true;},
+                    Fill::NextOpen if i<to=>a.pending[m]=Some(PendingExit {signal_i:i,entry_i,reason,at_close:false}),_=>{},
+                }
             }
         }
         let rebalance=b.mode==Mode::Rotation&&b.rebalance.map_or(true,|anchor|i<to&&super::resample::period_key(&dates[i],anchor)!=super::resample::period_key(&dates[i+1],anchor));
@@ -259,7 +356,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             for &m in &order {pulse(deadline,stop)?;let (Some(k),Some(h))=(lanes[m].m.at[i],a.held[m].as_ref()) else {continue;};
                 if a.pending[m].is_some()||k-h.entry_k<lanes[m].c.exec.min_bars {continue;}
                 let reason=match ranked.iter().find(|c|c.lane==m) {None=>Some("not eligible".into()),Some(c) if c.rank>b.worst_rank_held=>Some(format!("rank exit (rank {} > worst_rank_held {})",c.rank,b.worst_rank_held)),_=>None};
-                if let Some(reason)=reason {match b.exit_fill {Fill::Close=>{a.close(&mut out,b,m,i,lanes[m].m.frames.d.close[k],i,reason)?;exited[m]=true;},Fill::NextOpen if i<to=>a.pending[m]=Some(PendingExit {signal_i:i,entry_i:h.entry.i,reason}),_=>{}}}
+                if let Some(reason)=reason {match b.exit_fill {Fill::Close=>{a.close(&mut out,b,m,i,lanes[m].m.frames.d.close[k],i,reason)?;exited[m]=true;},Fill::NextOpen if i<to=>a.pending[m]=Some(PendingExit {signal_i:i,entry_i:h.entry.i,reason,at_close:false}),_=>{}}}
             }
         }
         // Observe completed highs only AFTER price checks and BEFORE any close-filled new position exists.
@@ -273,8 +370,12 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             if b.mode==Mode::Signals {
                 let mut outside=vec![];
                 for &m in &order {pulse(deadline,stop)?;let Some(k)=lanes[m].m.at[i] else {continue;};
-                    let flat=a.held[m].is_none()||(b.fill==Fill::NextOpen&&a.pending[m].is_some());
-                    if !flat||(b.fill==Fill::Close&&exited[m])||!fires(&lanes[m],k){continue;}
+                    let flat=a.held[m].is_none()||(b.fill==Fill::NextOpen&&a.pending[m].as_ref().is_some_and(|p|!p.at_close));
+                    if !flat||!fires(&lanes[m],k)||waiting(&a,m,k){continue;}
+                    // a close buy on a bar this member sold: only with "Re-enter on exit bar" and same-bar exits allowed
+                    let x=&lanes[m].c.exec;if b.fill==Fill::Close&&(exited[m]&&!(x.reenter_on_exit_bar&&x.same_bar)||sold_at_open[m]&&!x.same_bar){continue;}
+                    // AFL DEAD STOCK BACKTEST NO (execution.hold_delisted): Buy AND BarIndex() != 0, no buy on a stock's first bar
+                    if k==0&&lanes[m].c.exec.hold_delisted {continue;}
                     if b.log&&!lanes[m].m.can_enter(k){outside.push(a.names[m].as_str());}
                     if let Some(c)=candidate(&lanes[m],m,i,k,signal_equity,b)?{entries.push(c);}
                 }
@@ -283,7 +384,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             } else {
                 // Preserve ranks in the full eligible universe, including held/non-edge names.
                 for mut c in ranked {let m=c.lane;let k=c.signal_k;
-                    let flat=a.held[m].is_none()||(b.fill==Fill::NextOpen&&a.pending[m].is_some());
+                    let flat=a.held[m].is_none()||(b.fill==Fill::NextOpen&&a.pending[m].as_ref().is_some_and(|p|!p.at_close));
                     if !flat||(b.fill==Fill::Close&&exited[m])||!fires(&lanes[m],k){continue;}
                     let (qty,requested)=quantity(b,&lanes[m],k,signal_equity)?;c.qty=qty;c.requested=requested;c.equity=signal_equity;entries.push(c);
                 }
@@ -293,7 +394,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             match b.fill {
                 Fill::NextOpen=>queued=entries,
                 Fill::Close=>for c in entries {pulse(deadline,stop)?;let m=c.lane;let k=c.signal_k;
-                    if terminal[m]==Some(i)||i==to&&dead_on_to(m){out.skipped.data_end+=1;out.events.push(format!("{}: close entry skipped on coverage-ending {}",lanes[m].m.ticker,dates[i]));continue;}
+                    if ends(m,i){out.skipped.data_end+=1;out.events.push(format!("{}: close entry skipped on coverage-ending {}",lanes[m].m.ticker,dates[i]));continue;}
                     a.open(&mut out,b,&lanes[m],&c,i,k,lanes[m].m.frames.d.close[k],"close")?;
                 },
             }
@@ -319,7 +420,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
 #[cfg(test)]
 pub(crate) mod tests {
     use super::{run, Book, Lane, Ledger};
-    use crate::lab::{rules::{Dist, Fill, Mode, MoneyCosts, Op, Sizing, TaxSide},series::{Compiled,Frames,RCond,Val},testdata::from_ohlc,universe::{Member,calendar_map}};
+    use crate::lab::{rules::{Dist, Fill, Limits, Mode, MoneyCosts, Op, Sizing, TaxSide},series::{Compiled,Frames,RCond,Val},testdata::from_ohlc,universe::{Member,calendar_map}};
     use std::{sync::atomic::AtomicBool,time::{Duration,Instant}};
     pub(crate) fn dates(n:usize)->Vec<String> {(0..n).map(|i|crate::lab::resample::civil(crate::lab::resample::day_number("2024-01-01")+i as i64)).collect()}
     pub(crate) fn member(t:&str,base:f64,n:usize,gaps:&[usize])->Member {
@@ -334,7 +435,7 @@ pub(crate) mod tests {
         Lane {m,c:Compiled::new(vec![rule(sig(on))],if off.is_empty(){vec![]}else{vec![rule(sig(off))]}),score}
     }
     pub(crate) fn book(max_open:usize,size:Sizing)->Book {
-        Book {capital:10_000.,mode:Mode::Signals,max_open,worst_rank_held:max_open,rebalance:None,lowest:false,fill:Fill::NextOpen,exit_fill:Fill::NextOpen,size,costs:MoneyCosts::default(),prev_bar_equity:false,regular:false,log:true}
+        Book {capital:10_000.,mode:Mode::Signals,max_open,worst_rank_held:max_open,rebalance:None,lowest:false,fill:Fill::NextOpen,exit_fill:Fill::NextOpen,size,costs:MoneyCosts::default(),prev_bar_equity:false,regular:false,log:true,ami_precision:false,limits:Limits::none()}
     }
     pub(crate) fn go(lanes:&[Lane],b:&Book,n:usize)->Ledger {let l=run(lanes,b,&dates(n),0,n-1,Instant::now()+Duration::from_secs(30),None).unwrap();invariants(&l,b);l}
     pub(crate) fn invariants(l:&Ledger,b:&Book) {
@@ -355,6 +456,36 @@ pub(crate) mod tests {
         assert!(day(3).is_empty(),"a bar with no activity is not logged");
         let mut quiet=close_book(1,Sizing::PctEquity(50.));quiet.log=false;
         assert!(go(&[lane(&a,&[2],&[5],None)],&quiet,10).log.is_empty());
+    }
+    #[test] fn amibroker_precision_sizes_and_books_in_float32() {
+        // 10 % of 10,02,339.19 / 9.44 is 10,617.99989 in double (10,617 shares) and 10,618.000977 in float32 (AmiBroker buys 10,618)
+        let a=constant("A",9.44,6);
+        let run=|ami:bool|{let bk=Book {capital:1_002_339.19,ami_precision:ami,..close_book(1,Sizing::PctEquity(10.))};go(&[lane(&a,&[2],&[4],None)],&bk,6)};
+        let (dbl,ami)=(run(false),run(true));
+        assert_eq!((dbl.trades[0].qty,ami.trades[0].qty),(10_617.,10_618.));
+        // cash moves by the float32 order value under AmiBroker precision, by the exact product otherwise
+        assert_eq!(ami.cash[2],1_002_339.19-((10_618f32*9.44f32) as f64));
+        assert_eq!(dbl.cash[2],1_002_339.19-10_617.*9.44);
+        assert_eq!(ami.cash[4],ami.cash[2]+((10_618f32*9.44f32) as f64),"the sale credits the same float32 value");
+    }
+    #[test] fn no_buy_after_one_the_cash_cannot_cover_on_the_same_bar() {
+        // name order A, B, C on bar 2: A takes 90 % of 10,000; B (5,000 a share) cannot get one share; C (50) could, but
+        // AmiBroker opens nothing more on that bar
+        let (a,b,c)=(constant("A",100.,6),constant("B",5000.,6),constant("C",50.,6));
+        let l=go(&[lane(&a,&[2],&[],None),lane(&b,&[2],&[],None),lane(&c,&[2],&[],None)],&close_book(3,Sizing::PctEquity(90.)),6);
+        assert_eq!(l.trades.iter().map(|t|t.lane).collect::<Vec<_>>(),[0]);
+        assert_eq!(l.skipped.no_cash,2);
+        let day2=&l.log.iter().find(|d|d.0==2).unwrap().1;
+        assert!(day2.iter().any(|x|x.starts_with("Skipped C: not enough cash: no buy after an unaffordable one")),"{day2:?}");
+    }
+    #[test] fn backtest_regular_carries_a_signal_trade_still_open_when_the_range_starts() {
+        // A signals on bar 1, before the range (bars 3..9), and its own exit is bar 6; its signal on 4 falls inside that trade
+        let a=member("A",100.,10,&[]);
+        let lanes=[lane(&a,&[1,4,8],&[6,9],None)];
+        let trades=|regular:bool|{let bk=Book {regular,..close_book(1,Sizing::PctEquity(50.))};
+            run(&lanes,&bk,&dates(10),3,9,Instant::now()+Duration::from_secs(30),None).unwrap().trades.iter().map(|t|(t.entry_i,t.exit_i)).collect::<Vec<_>>()};
+        assert_eq!(trades(false),[(4,6),(8,9)]); // regular raw: the run starts flat
+        assert_eq!(trades(true),[(8,9)]); // AmiBroker: the AFL is still in the bar-1 trade on bar 4
     }
     #[test] fn backtest_regular_blocks_a_skipped_buy_until_its_own_exit_and_sorts_ties_by_amibroker_names() {
         // one slot. A buys on 2 and sells on 4; B's buy on 2 is skipped, its own exit is 6, it signals again on 5 and 8
@@ -413,6 +544,32 @@ pub(crate) mod tests {
             assert_eq!(port,single,"{exit}");
         }
     }
+    #[test] fn advance_stop_and_trade_settings_exit_a_member_exactly_as_the_single_instrument_run() {
+        // gapping, oscillating member; always-on entry so every exit is followed by a re-entry decision
+        let n=140;let cl=|i:usize|100.+8.*(i as f64*0.5).sin()+0.2*i as f64;
+        let px:Vec<(f64,f64,f64,f64)>=(0..n).map(|i|{let (o,c)=(if i==0 {cl(0)} else {cl(i-1)+0.8*(i as f64*1.3).sin()},cl(i));(o,o.max(c)+1.2,o.min(c)-1.2,c)}).collect();
+        let mut m=member("A",100.,n,&[]);let mut d=from_ohlc(&px);d.date=dates(n);m.frames=Frames::new(d);
+        let fills=[r#""fill":"close","exit_fill":"close""#,r#""fill":"next_open","exit_fill":"next_open""#,
+            r#""prices":{"buy":"close","sell":"open"},"delays":{"buy":0,"sell":1}"#,r#""prices":{"buy":"open","sell":"close"},"delays":{"buy":1,"sell":0}"#];
+        let options=["",r#","exit_at_stop":{"stop_loss":0,"target":0,"trailing":0,"bars":0}"#,r#","exit_at_stop":{"stop_loss":2,"target":2,"trailing":2,"bars":2}"#,
+            r#","activate_stops_immediately":false"#,r#","nbar_has_priority":true"#,r#","allow_same_bar_exit":false"#,r#","reentry":{"stop_loss":3,"target":2,"trailing":1,"bars":2}"#,
+            r#","reenter_on_exit_bar":true"#,r#","bars_held_from":"signal""#,
+            r#","exit_at_stop":{"stop_loss":2,"target":0,"trailing":1,"bars":2},"activate_stops_immediately":false,"nbar_has_priority":true,"reentry":{"stop_loss":2,"bars":1}"#];
+        let mut checked=0;
+        for fill in fills {let mut seen=std::collections::BTreeSet::new();for opt in options {
+            let spec=crate::lab::rules::parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"close"}},"op":">","rhs":{{"value":0}}}}]}},"exit":{{"stop_loss":{{"pct":3}},"target":{{"pct":6}},"trailing":{{"pct":4}},"any":[{{"lhs":{{"s":"bars_held"}},"op":">=","rhs":{{"value":7}}}}]}},"execution":{{{fill}{opt}}}}}"#)).unwrap();
+            let c=crate::lab::series::compile(&spec,&m.frames,&mut crate::lab::series::Cache::new()).unwrap();
+            let single:Vec<_>=crate::lab::simulate::simulate(&c,&m.frames.d,0,n-1).into_iter().filter(|t|!t.open).map(|t|(t.legs[0].i,t.exit_i,format!("{:.4}",t.exit_px),t.reason)).collect();
+            let x=&spec.exec;let b=Book {fill:x.market.map_or(x.fill,|m|Fill::of(m[0])),exit_fill:x.market.map_or(x.exit_fill,|m|Fill::of(m[1])),..book(1,Sizing::Units(1.))};
+            let l=go(&[Lane {m:&m,c,score:None}],&b,n);
+            let port:Vec<_>=l.trades.iter().filter(|t|!t.open).map(|t|(t.entry_i,t.exit_i,format!("{:.4}",t.exit_px),t.reason.clone())).collect();
+            assert!(single.len()>=8,"{fill}{opt}: {single:?}");
+            assert_eq!(port,single,"{fill}{opt}");checked+=1;seen.insert(format!("{port:?}"));
+        }
+        // the settings change the trades (the comparison is not of ten identical runs)
+        assert!(seen.len()>=6,"{fill}: {} distinct trade lists",seen.len());}
+        assert_eq!(checked,40);
+    }
     #[test] fn one_member_uses_identifiable_fills_and_signal_close_quantity() {
         let m=member("A",100.,10,&[]);let lanes=[lane(&m,&[2],&[5],None)];let l=go(&lanes,&book(1,Sizing::PctEquity(50.)),10);let t=&l.trades[0];
         assert_eq!((t.signal_i,t.entry_i,t.entry_px,t.exit_signal_i,t.exit_i,t.exit_px,t.qty,t.open),(2,3,103.,5,6,106.,48.,false));assert_eq!(l.equity[9],10_144.);
@@ -436,6 +593,24 @@ pub(crate) mod tests {
         let (a,b)=(constant("A",100.,6),constant("B",100.,6));let lanes=[lane(&a,&[1],&[],None),lane(&b,&[1],&[],None)];
         let cfg=Book {capital:1000.,costs:MoneyCosts {per_order:20.,..MoneyCosts::default()},..book(2,Sizing::Units(5.))};let l=go(&lanes,&cfg,6);
         assert_eq!(l.trades.iter().map(|t|t.qty).collect::<Vec<_>>(),[5.,4.]);assert_eq!((l.cash[2],l.invested[2],l.equity[2],l.gross_equity[2]),(60.,900.,960.,1000.));assert_eq!(l.costs_total,40.);
+    }
+    #[test] fn position_limits_round_cap_shrink_or_skip_each_buy_like_amibroker() {
+        // A and B both ask for 600 of a 100 stock on capital 1000 (next-open fill): A takes 6 shares, B can pay for 4 of its 6
+        let (a,b)=(constant("A",100.,6),constant("B",100.,6));
+        let run=|a:&Member,l:Limits|go(&[lane(a,&[1],&[],None),lane(&b,&[1],&[],None)],&Book {capital:1000.,limits:l,..book(2,Sizing::Value(600.))},6);
+        let qty=|l:&Ledger|l.trades.iter().map(|t|t.qty).collect::<Vec<_>>();
+        assert_eq!(qty(&run(&a,Limits::none())),[6.,4.],"no limits: the short buy shrinks to the cash, as before");
+        assert_eq!(qty(&run(&a,Limits {prev_bar_equity:true,..Limits::default()})),[6.,4.],"shrink unset keeps the portfolio's shrinking");
+        let off=run(&a,Limits {shrink:Some(false),..Limits::default()});assert_eq!((qty(&off),off.skipped.no_cash),(vec![6.],1),"shrinking off: skipped, not cut");
+        assert_eq!(qty(&run(&a,Limits {round_lot:5.,..Limits::none()})),[5.,5.]);
+        for (l,why) in [(Limits {min_value:500.,..Limits::none()},"Min. pos. value"),(Limits {min_shares:5.,..Limits::none()},"Min. shares")] {
+            let r=run(&a,l);assert_eq!((qty(&r),r.skipped.limits),(vec![6.],1),"{why}");assert!(r.log.iter().flat_map(|d|&d.1).any(|x|x.contains(why)),"{why}");}
+        assert_eq!(qty(&run(&a,Limits {max_value:Some(300.),..Limits::none()})),[3.,3.],"Max. pos. value caps with shrinking");
+        let capped=run(&a,Limits {max_value:Some(300.),shrink:Some(false),..Limits::default()});assert_eq!((capped.trades.len(),capped.skipped.limits),(0,2),"and skips without it");
+        // % of bar volume reads the signal bar (40) for a next-open fill, not the fill bar (1000): no look-ahead; 0 volume = no cap
+        let mut v=a.frames.d.clone();v.volume=Some(vec![0.,40.,1000.,1000.,1000.,1000.]);let mut a2=constant("A",100.,6);a2.frames=Frames::new(v.clone());
+        assert_eq!(qty(&run(&a2,Limits {max_volume_pct:Some(10.),..Limits::none()})),[4.,6.],"B has no volume: not capped");
+        v.volume=Some(vec![0.;6]);a2.frames=Frames::new(v);assert_eq!(qty(&run(&a2,Limits {max_volume_pct:Some(10.),..Limits::none()})),[6.,4.]);
     }
     #[test] fn effective_trades_reconcile_declared_costs_without_changing_observed_fill_prices() {
         let a=constant("A",100.,6);let cfg=Book {costs:MoneyCosts {per_order:2.,slip_bps:10.,taxes:vec![("Declared".into(),0.1,TaxSide::Sell)],..MoneyCosts::default()},..book(1,Sizing::Units(10.))};
@@ -524,6 +699,25 @@ pub(crate) mod tests {
         let gone={let mut m=member("GONE",100.,6,&[]);m.at.extend([None;6]);m};let next=member("NEXT",100.,12,&[]);
         let l=go(&[lane(&gone,&[1],&[],None),lane(&next,&[7],&[],None)],&book(1,Sizing::Full),12);assert_eq!((l.trades[0].exit_i,l.trades[0].exit_px,l.trades[0].reason.as_str()),(5,105.5,"data_end"));assert_eq!(l.trades[1].entry_i,8);assert!(l.events.iter().any(|e|e.contains("GONE: data ends")));
         let l=go(&[lane(&gone,&[5],&[],None),lane(&next,&[5],&[],None)],&close_book(1,Sizing::Full),12);assert_eq!(l.trades.len(),1);assert_eq!(l.trades[0].lane,1);assert_eq!(l.skipped.data_end,1);
+    }
+    #[test] fn hold_delisted_keeps_a_dead_members_position_slot_and_cash_to_the_end_like_amibroker_dead_stock_off() {
+        let gone={let mut m=member("GONE",100.,6,&[]);m.at.extend([None;6]);m};let next=member("NEXT",100.,12,&[]);
+        let held=|on:usize|{let mut ln=lane(&gone,&[on],&[],None);ln.c.exec.hold_delisted=true;ln};
+        // bought at bar 2's open, data ends bar 5: never sold, NEXT's bar-7 buy finds no free slot, marked at GONE's last close
+        let l=go(&[held(1),lane(&next,&[7],&[],None)],&book(1,Sizing::Full),12);
+        assert_eq!(l.trades.len(),1);let t=&l.trades[0];
+        assert_eq!((t.lane,t.entry_i,t.open,t.exit_i,t.exit_px,t.reason.as_str()),(0,2,true,11,105.5,"open"));
+        assert_eq!((l.skipped.no_slot,l.positions[11]),(1,1));assert!((l.invested[11]-t.qty*105.5).abs()<1e-9);
+        assert!(l.events.iter().any(|e|e.contains("GONE: data ends")&&e.contains("held to the end")));
+        // a buy on its last bar is allowed (AFL deadstocksellsig = 0) and stays open
+        let l=go(&[held(5),lane(&next,&[5],&[],None)],&close_book(1,Sizing::Full),12);
+        assert_eq!((l.trades.len(),l.trades[0].lane,l.trades[0].entry_i,l.trades[0].open,l.skipped.data_end),(1,0,5,true,0));
+    }
+    #[test] fn dead_stock_off_buys_nothing_on_a_members_first_bar_like_the_afl() {
+        // LATE lists at bar 3; with hold_delisted (AFL DEAD STOCK NO) its bar-3 signal is not a buy, the bar-5 one is
+        let late=member("LATE",100.,8,&[0,1,2]);
+        let entries=|hold:bool|{let mut ln=lane(&late,&[3,5],&[],None);ln.c.exec.hold_delisted=hold;go(&[ln],&close_book(1,Sizing::Full),8).trades.iter().map(|t|t.entry_i).collect::<Vec<_>>()};
+        assert_eq!((entries(false),entries(true)),(vec![3],vec![5]));
     }
     #[test] fn a_window_ending_on_a_member_holiday_is_not_a_data_end_liquidation() {
         let a=member("A",100.,10,&[5]);let lanes=[lane(&a,&[1],&[],None)];let cfg=book(1,Sizing::Units(1.));

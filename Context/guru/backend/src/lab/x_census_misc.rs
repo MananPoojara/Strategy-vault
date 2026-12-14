@@ -20,7 +20,7 @@ const V: Needs = Needs { volume: true, ..Needs::NONE };
 const BR: Needs = Needs { breadth: true, ..Needs::NONE };
 const BRD: &str = "Breadth";
 
-fn br(b: &Bars) -> &Breadth { b.breadth.as_ref().expect("catalogue::run checks needs.breadth") }
+fn br(b: &Bars) -> std::borrow::Cow<'_, Breadth> { super::dyn_breadth::of(b) }
 fn div(a: f64, b: f64) -> f64 { if b == 0. || a.is_nan() || b.is_nan() { NA } else { a / b } }
 fn zip(a: &[f64], b: &[f64], f: impl Fn(f64, f64) -> f64) -> Vec<f64> { a.iter().zip(b).map(|(&x, &y)| f(x, y)).collect() }
 
@@ -150,7 +150,7 @@ fn ad_percent(b: &Bars, _: &Params) -> Output {
 }
 /// Advancing minus declining volume over total volume; unchanged volume counts where the source has it (US only).
 fn vol_share(r: &Breadth, scale: f64) -> Vec<f64> { (0..r.adv_vol.len()).map(|i| div(scale * (r.adv_vol[i] - r.dec_vol[i]), r.adv_vol[i] + r.dec_vol[i] + nz(r.unch_vol[i]))).collect() }
-fn ad_volume_percent(b: &Bars, _: &Params) -> Output { Ok(vec![vol_share(br(b), 100.)]) }
+fn ad_volume_percent(b: &Bars, _: &Params) -> Output { Ok(vec![vol_share(&br(b), 100.)]) }
 fn rana(r: &Breadth) -> Vec<f64> { zip(&r.adv, &r.dec, |a, d| div(1000. * (a - d), a + d)) }
 /// DecisionPoint ITBM/ITVM: ema(McClellan oscillator + its 19-day "10%" EMA, 20), signal ema(·, 10).
 fn dp_momentum(x: &[f64]) -> Vec<Vec<f64>> {
@@ -158,12 +158,12 @@ fn dp_momentum(x: &[f64]) -> Vec<Vec<f64>> {
     let sig = ta::ema(&it, 10);
     vec![it, sig]
 }
-fn itbm(b: &Bars, _: &Params) -> Output { Ok(dp_momentum(&rana(br(b)))) }
-fn itvm(b: &Bars, _: &Params) -> Output { Ok(dp_momentum(&vol_share(br(b), 1000.))) }
+fn itbm(b: &Bars, _: &Params) -> Output { Ok(dp_momentum(&rana(&br(b)))) }
+fn itvm(b: &Bars, _: &Params) -> Output { Ok(dp_momentum(&vol_share(&br(b), 1000.))) }
 const STO: &[ParamSpec] = &[int("basis", "Basis (DecisionPoint 0 STO-B issues, 1 STO-V volume)", 0., 0., 1.)];
 fn swenlin_sto(b: &Bars, prm: &Params) -> Output {
     let r = br(b);
-    let x = if p(prm, "basis") == 1. { zip(&r.adv_vol, &r.dec_vol, |a, d| div(1000. * (a - d), a + d)) } else { rana(r) };
+    let x = if p(prm, "basis") == 1. { zip(&r.adv_vol, &r.dec_vol, |a, d| div(1000. * (a - d), a + d)) } else { rana(&r) };
     Ok(vec![ta::sma(&ta::ema(&x, 4), 5)])
 }
 

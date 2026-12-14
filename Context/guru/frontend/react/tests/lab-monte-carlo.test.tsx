@@ -1,11 +1,12 @@
 import { afterEach, expect, it } from "vitest";
 import { act } from "react";
 import { MonteCarloPanel } from "../src/features/lab/MonteCarlo";
-import { ENVELOPE_POINTS, equityPath, fixedReturns, MAX_WORK, mulberry32, percentile, PERCENTILES, runMonteCarlo, spanYears, tradeReturns } from "../src/features/lab/monte-carlo";
+import { ENVELOPE_POINTS, equityPath, equityReturns, fixedReturns, MAX_WORK, mulberry32, percentile, PERCENTILES, runMonteCarlo, spanYears, tradeReturns } from "../src/features/lab/monte-carlo";
 import type { LedgerRow, Trade } from "../src/features/lab/types";
 import { mount, unmount } from "./fixtures/lab";
+import { resetRunPrefs, setMc } from "../src/features/lab/settings/run-prefs";
 
-afterEach(unmount);
+afterEach(async () => { await unmount(); act(resetRunPrefs); }); // the Monte Carlo options are a shared store (Settings › Monte Carlo)
 const close = (a: number, b: number) => expect(a).toBeCloseTo(b, 10);
 
 it("interpolates percentiles of a known small case", () => {
@@ -156,4 +157,26 @@ it("the panel offers Fixed size and Fixed value in money mode only, with the amo
   // every run draws from +5,000 and −2,500: finals lie between 100,000 − 2 × 2,500 and 100,000 + 2 × 5,000
   const finals = [...host.querySelectorAll("[data-lab-mc-table] tbody tr")].map((tr) => Number(tr.children[1].textContent!.replace(/,/g, "")));
   expect(Math.min(...finals)).toBeGreaterThanOrEqual(95_000); expect(Math.max(...finals)).toBeLessThanOrEqual(110_000);
+});
+
+it("equity changes: each bar's change, a ruined bar skipped; straw broom keeps the first runs whole", () => {
+  const r = equityReturns([1, 1.1, 0, 0.5, 0.55]);
+  expect(r).toHaveLength(3);
+  [0.1, -1, 0.1].forEach((v, i) => close(r[i], v));
+  const res = runMonteCarlo({ rets: [0.1, -0.05, 0.02], runs: 20, sizing: { kind: "none" }, seed: 1, years: null, broom: 3 });
+  expect(res.brooms).toHaveLength(3);
+  expect(res.brooms.every((b) => b.length === res.envelope.at.length && b[0] === 1)).toBe(true);
+  expect(runMonteCarlo({ rets: [0.1], runs: 5, sizing: { kind: "none" }, seed: 1, years: null }).brooms).toEqual([]);
+});
+
+it("Settings › Monte Carlo: equity changes resample the bars (sizing greyed), straw broom lines drawn over the envelope", async () => {
+  act(() => setMc({ source: "equity", broom: "2" }));
+  const host = await mount(<MonteCarloPanel trades={[]} from="2020-01-01" to="2022-01-01" equity={[1, 1.1, 1.05, 1.2]} />);
+  expect(host.querySelector("[data-lab-mc-note]")!.textContent).toContain("Resamples 3 bar-to-bar equity changes");
+  expect((host.querySelector('[aria-label="Sizing"]') as HTMLSelectElement).disabled).toBe(true);
+  await act(async () => [...host.querySelectorAll("button")].find((b) => b.textContent === "Run Monte Carlo")!.click());
+  expect(host.querySelectorAll("[data-lab-mc-chart=envelope] polyline.broom")).toHaveLength(2);
+  expect(host.querySelector("[data-lab-mc-chart=envelope] .lab-report-axis")!.textContent).toContain("Bar #");
+  act(() => setMc({ source: "trades" }));
+  expect(host.querySelector("[data-lab-mc-note]")!.textContent).toBe("No closed trades to resample.");
 });

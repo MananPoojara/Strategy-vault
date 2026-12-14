@@ -1,4 +1,5 @@
 import {portfolioCatalogueFixture,portfolioResultFixture} from "./fixtures/portfolio";
+import {resetRunPrefs,setReport} from "../src/features/lab/settings/run-prefs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act } from "react";
 import { IndicatorsPage } from "../src/pages/IndicatorsPage";
@@ -95,10 +96,12 @@ it("the chart is its own tab; Strategy & backtest opens on Your idea, with Your 
   catalogueAnswer = catalogue7Fixture;
   const { host } = await go("#/indicators?tk=NIFTY%2050");
   expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => [t.textContent, t.getAttribute("aria-selected")])).toEqual([
-    ["Chart", "true"], ["Strategy & backtest", "false"], ["Explore", "false"], ["Screener", "false"], ["Customize", "false"], ["Saved strategies", "false"]]); // Explore is its own workspace; Optimize is on every step
+    ["Chart", "true"], ["Strategy & backtest", "false"], ["Explore", "false"], ["Screener", "false"], ["Sectors", "false"], ["Cosmos", "false"], ["Customize", "false"], ["Saved strategies", "false"]]); // Explore is its own workspace; Optimize is on every step
   expect(host.querySelector<HTMLElement>("#lab-panel-chart")!.hidden).toBe(false);
   expect(host.querySelector<HTMLElement>("#lab-panel-strategy")!.hidden).toBe(true);
   expect(host.querySelector("[data-lab-side-rail]")).not.toBeNull(); // the indicator rail shows beside the chart by default; the toolbar icon hides it (user, 01-12-2026)
+  // docked inside the chart workspace like TradingView: drawing tools, then the library, then the chart (user, 01-12-2026)
+  expect([...host.querySelector("#lab-panel-chart .lab-chart-body")!.children].map((el) => el.matches(".lab-draw-rail") ? "draw" : el.matches("[data-lab-side-rail]") ? "library" : "chart")).toEqual(["draw", "library", "chart"]);
   await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-build]")!.click()); // Build a strategy ›
   expect(host.querySelector<HTMLElement>("#lab-panel-strategy")!.hidden).toBe(false);
   const steps = [...host.querySelectorAll<HTMLButtonElement>("[data-lab-steps] [data-lab-step]")];
@@ -273,7 +276,7 @@ it("an unavailable template leaves the open snapshot named in the URL", async ()
 });
 
 
-it("an index runs in money from the AFL's Initial Equity by default, at 100 % of equity (an engine that admits index money)", async () => {
+it("an index runs in money from the AFL's Initial equity by default, at 100 % of equity (an engine that admits index money)", async () => {
   catalogueAnswer = { ...catalogue7Fixture, execution: { ...catalogue7Fixture.execution!, sizing: [...catalogue7Fixture.execution!.sizing, "units", "value"], entry_gates: ["dead_stock", "penny_price", "turnover_filter", "aux1", "aux2"] } };
   const { host, f } = await go("#/indicators?tk=NIFTY%2050");
   await flush();
@@ -297,7 +300,7 @@ it("an index stays in % when the engine has no money sizing", async () => {
 it("Phase7 money requests omit legacy cost and slippage transport", async () => {
   catalogueAnswer = { ...catalogue7Fixture, execution: { ...catalogue7Fixture.execution!, sizing: [...catalogue7Fixture.execution!.sizing, "units", "value"] } };
   usTickers = [...tickersFixture, { ticker: "SPY", native: true, asset_type: "etf", has_volume: true } as typeof tickersFixture[number]];
-  // an ETF runs in money from the AFLs' Initial Equity without any toggle
+  // an ETF runs in money from the AFLs' Initial equity without any toggle
   const { host, f } = await go("#/indicators?region=us&tk=SPY");
   await flush();
   expect(host.querySelector('[aria-label="Results in"]')).toBeNull();
@@ -407,7 +410,7 @@ it("keeps foreign controls absent on older engines and blocks a saved invalid fo
 });
 
 // the portfolio panel's controls: a select, the Backtest on buttons (by mode) or the watchlist radios (by basket id)
-const MODE_NAMES:Record<string,string>={off:"Single instrument",signals:"Portfolio · entry and exit signals",rotation:"Portfolio · rank rotation"};
+const MODE_NAMES:Record<string,string>={off:"Single instrument",signals:"Portfolio · entry and exit signals"};
 function pickPortfolio(host:HTMLElement,label:string,value:string){const el=host.querySelector(`[aria-label="${label}"]`)!;
  if(el instanceof HTMLSelectElement){el.value=value;el.dispatchEvent(new Event("change",{bubbles:true}));return;}
  const b=[...el.querySelectorAll("button")].find(x=>x.textContent===MODE_NAMES[value]);(b??el.querySelector<HTMLInputElement>(`input[value="${value}"]`)!).click();}
@@ -416,10 +419,17 @@ it("runs a shared-money portfolio while leaving the chart instrument as referenc
  const {host,f}=await go("#/indicators?tk=NIFTY%2050");
  const choose=async(label:string,value:string)=>act(async()=>pickPortfolio(host,label,value));
  await choose("Strategy mode","signals");await choose("Portfolio universe","nifty50");await atrOff(host);await exitRow(host);
- await flush();expect(host.querySelector<HTMLInputElement>('input[aria-label="Initial equity"]')!.disabled).toBe(false); // a portfolio runs in money, no toggle
+ await flush();expect(host.querySelector<HTMLInputElement>('input[aria-label="Initial equity"]')!.value).toBe("10000000"); // a portfolio runs in money from the AFL's 1,00,00,000
  expect(host.querySelector<HTMLButtonElement>('[data-lab-action="run"]')!.disabled).toBe(false);await run(host);
  const call=f.calls.find(c=>c.url.includes("/lab/run"))!;const q=new URL(call.url,"http://x").searchParams;expect(q.has("ticker")).toBe(false);expect(q.has("cost")).toBe(false);
  expect(host.querySelector('[data-lab-portfolio-result]')).not.toBeNull();expect(host.querySelector('[data-lab-result]')).toBeNull();expect(host.textContent).toContain("ACTUAL");
+ // AmiBroker's "Result list shows" (Advance › Report) is the view a portfolio run opens on, one value both ways
+ const resultTab=(n:string)=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Backtest results"] [role=tab]')].find(t=>t.textContent!.includes(n))!;
+ expect(resultTab("Tradesheet").getAttribute("aria-selected")).toBe("true");
+ await act(async()=>resultTab("Stats & equity").click());expect(JSON.parse(localStorage.getItem("lab.runPrefs")!).report).toBe("summary");
+ await act(async()=>setReport("log"));expect(resultTab("Tradesheet").getAttribute("aria-selected")).toBe("true"); // no detailed log in this run
+ await act(async()=>setReport("summary"));expect(resultTab("Stats & equity").getAttribute("aria-selected")).toBe("true");
+ act(resetRunPrefs);
 });
 it("an old portfolio run cannot land after its universe changes",async()=>{
  catalogueAnswer=portfolioCatalogueFixture;let release!:(r:Response)=>void;runAnswer=()=>new Promise<Response>(resolve=>{release=resolve;});
@@ -439,7 +449,7 @@ it("the indicator rail is the Chart tab's: shown there by default, hidden and sh
   expect(rail()).toBeNull();
   await act(async () => toggle().click());
   expect(rail()).not.toBeNull();
-  for (const id of ["strategy", "explore", "screener", "customize", "saved"]) {
+  for (const id of ["strategy", "explore", "screener", "sectors", "customize", "saved"]) {
     await act(async () => host.querySelector<HTMLButtonElement>(`#lab-tab-${id}`)!.click());
     expect(rail()).toBeNull();
     expect(host.querySelector(`#lab-panel-${id} [data-lab-rail-toggle], [data-lab-market-row] [data-lab-rail-toggle]`)).toBeNull();

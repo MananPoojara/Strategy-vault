@@ -35,13 +35,15 @@ export function groupByCategory(list: Indicator[]): [string, Indicator[]][] {
 }
 
 /** Footprint files are per ticker and the catalogue cannot see them: the indicator stays addable and the engine answers needs_data where none exists. */
+export const BREADTH_WHERE = "Breadth is counted for India on daily, weekly, monthly, quarterly and yearly bars; US breadth is daily only.";
 export const ORDER_FLOW_NOTE = "Needs order-flow data (trades at bid/ask); shows Data needed until this instrument has a footprint file.";
 /** First matching rule wins (plan Task 7). */
 export function availability(ind: Indicator, { market, hasVolume, tf, maxForeign }: { market: Market; hasVolume: boolean; tf: Timeframe; maxForeign?: number }): { ok: boolean; reason?: string } {
   const n = ind.needs;
   if (!ind.computed) return { ok: false, reason: ind.note || "Listed only; the engine does not compute it yet." };
   if (n.volume && !hasVolume) return { ok: false, reason: "Needs volume; this instrument has no volume in its data." };
-  if (n.breadth && (market === "gl" || tf !== "D")) return { ok: false, reason: "Breadth data exists only for India and US daily bars." };
+  // India counts advances/declines over member stocks on any calendar timeframe (engine dyn_breadth); the US reads the NYSE daily file
+  if (n.breadth && (market === "gl" || !["D", "W", "M", "Q", "Y"].includes(tf) || (market === "us" && tf !== "D"))) return { ok: false, reason: BREADTH_WHERE };
   if (n.order_flow) return tf === "D" ? { ok: true, reason: ORDER_FLOW_NOTE } : { ok: false, reason: "Order-flow indicators use daily (D) bars only." };
   if (n.second_symbol) {
     if (!isPair(ind.id) || !Number.isInteger(maxForeign) || !(maxForeign! > 0)) return { ok: false, reason: ind.note || "Comparison instruments are not advertised by this engine yet." };

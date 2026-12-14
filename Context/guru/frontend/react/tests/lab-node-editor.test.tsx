@@ -222,3 +222,22 @@ it("group headers summarise their size; Collapse all / Expand all folds every gr
   const flat = await setup([C]);
   expect(flat.host.querySelector("[data-lab-fold-all]")).toBeNull(); // no groups: no control
 });
+
+it("adds AmiBroker's % Swing entry to a long buy list when the engine has it, and edits its three fields", async () => {
+  const swingCat = { ...catalogue7Fixture, node_kinds: [...(catalogue7Fixture.node_kinds ?? []), "swing"] };
+  // an engine without the rule (node_kinds) and a sell list offer no button
+  expect((await setup([C])).host.querySelector("[data-lab-add-swing]")).toBeNull();
+  expect((await setup([C], { catalogue: swingCat, listPath: "exit.any", title: "Exit", tag: "Exit" })).host.querySelector("[data-lab-add-swing]")).toBeNull();
+  let { host, last } = await setup([C], { catalogue: swingCat });
+  await click(host.querySelector<HTMLButtonElement>("[data-lab-add-swing]")!);
+  expect(last()[1]).toEqual({ swing: { of: "close", rise_pct: 5, fall_pct: 5 } });
+  ({ host, last } = await setup([{ swing: { of: "close", rise_pct: 5, fall_pct: 5 } } as RuleNode], { catalogue: swingCat }));
+  expect(nodeKind({ swing: { rise_pct: 5, fall_pct: 5 } } as RuleNode)).toBe("swing");
+  expect(host.querySelector("[data-lab-add-swing]")).toBeNull(); // one swing rule per list
+  const card = host.querySelector('[data-lab-kind="swing"]')!;
+  expect(card.textContent).toContain("% above the lowest close, buy on a close");
+  await choose(card.querySelector<HTMLSelectElement>('select[aria-label="Entry 1: swing of"]')!, "high");
+  expect(last()[0]).toEqual({ swing: { of: "high", rise_pct: 5, fall_pct: 5 } });
+  await type(card.querySelector<HTMLInputElement>('input[aria-label="Entry 1: rise %"]')!, "7");
+  expect((last()[0] as { swing: { rise_pct: number } }).swing.rise_pct).toBe(7);
+});

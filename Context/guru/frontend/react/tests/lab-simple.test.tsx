@@ -50,7 +50,7 @@ it("opens in the Simple view: Simple / Advanced only trims Settings (no AmiBroke
   expect(host.querySelector<HTMLElement>("[data-lab-settings-body]")!.hidden).toBe(false);
   expect(host.querySelector('.lab-settings-aside [data-lab-mode="simple"]')).not.toBeNull(); // the switch is in the Settings heading
   expect(host.querySelector('.lab-tabs-row [data-lab-mode]')).toBeNull(); // not beside the workspace tabs
-  expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => t.textContent)).toEqual(["Chart", "Strategy & backtest", "Explore", "Screener", "Customize", "Saved strategies"]);
+  expect([...host.querySelectorAll(".lab-tabs [role=tab]")].map((t) => t.textContent)).toEqual(["Chart", "Strategy & backtest", "Explore", "Screener", "Sectors", "Cosmos", "Customize", "Saved strategies"]);
   const rules = host.querySelector(".lab-rules")!;
   expect(rules.querySelector(".box-h")!.firstChild!.textContent).toBe("Strategy rules"); // no "values from completed bars only" note
   expect([...rules.querySelectorAll("[data-lab-card] .lab-rule-section-h h3")].slice(0, 3).map((h) => h.textContent)).toEqual(["Entry rules", "Exit rules", "Filters · optional"]); // each rule section has a descriptive semantic heading
@@ -151,9 +151,12 @@ it("Simple chart opens the same searchable popup with all indicators and no libr
   expect([...popup.querySelectorAll<HTMLElement>("[data-lab-item]")].map(row => row.dataset.labItem)).toEqual(["rsi"]);
 });
 
-it("the standalone Simple library preserves its popular shortlist and show-all control", async () => {
+it("the standalone Simple library opens on every category; the popular shortlist is one click away", async () => {
   const host = await mount(<LabModeContext.Provider value="simple"><LibraryRail catalogue={catalogue7Fixture} market="in" hasVolume tf="D" onAdd={() => {}} onRead={() => {}} /></LabModeContext.Provider>);
   const popular = POPULAR.filter((id) => catalogue7Fixture.indicators.some((i) => i.id === id));
+  expect(host.querySelectorAll("[data-lab-library] [data-lab-item]")).toHaveLength(catalogue7Fixture.indicators.length); // every category (user, 08-12-2026)
+  expect(host.querySelector("[data-lab-show-all]")).toBeNull();
+  await click([...host.querySelectorAll("button")].find((b) => b.textContent === "Show popular only") ?? null);
   expect([...host.querySelectorAll<HTMLElement>("[data-lab-library] [data-lab-item]")].map(button => button.dataset.labItem)).toEqual(popular);
   await click(host.querySelector("[data-lab-show-all]"));
   expect(host.querySelectorAll("[data-lab-library] [data-lab-item]")).toHaveLength(catalogue7Fixture.indicators.length);

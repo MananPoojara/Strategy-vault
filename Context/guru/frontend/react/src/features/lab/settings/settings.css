@@ -10,7 +10,7 @@
 }
 
 /* every tab body stacks on the 12px gap; rows inside keep 8/12 */
-.lab-ami :is(.lab-trades-tab, .lab-stops-tab), .lab-wf-fold .lab-wf-tab { display: grid; gap: 12px; min-width: 0; }
+.lab-ami :is(.lab-trades-tab, .lab-stops-tab):not(.ab-tab), .lab-wf-fold .lab-wf-tab { display: grid; gap: 12px; min-width: 0; }
 .lab-ami .lab-stab-panel > p.cap.lab-stab-intro, .lab-ami .lab-stab-panel > * > p.cap.lab-stab-intro { max-width: none; }
 
 /* the reason greyed fields are off: once per group, as its first line */
@@ -23,33 +23,6 @@
 .lab-ami .lab-note > summary:focus-visible { outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent); outline-offset: 2px; border-radius: 2px; }
 .lab-ami .lab-note > p { margin: 4px 0 0 16px; }
 
-/* General: the tick size field and shrink box join the limits row; a tick note set below still takes its own line */
-.lab-ami [data-lab-general-limits] > .lab-row { margin: 0; }
-.lab-ami [data-lab-general-limits] > p { flex-basis: 100%; }
-
-/* General on a wide screen: two columns, AmiBroker's order read down each one (Data, Backtest | Commissions, Position size) */
-@media (min-width: 1600px) {
-  .lab-ami .lab-stab-panel:has(> .lab-sgroup[aria-label="Data"]) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto auto 1fr; column-gap: 24px; align-items: start; }
-  /* the last row is the flexible one, so the tall Backtest group grows it and Position size stays right under Commissions */
-  .lab-ami .lab-stab-panel:has(> .lab-sgroup[aria-label="Data"]) > .lab-stab-intro { grid-column: 1 / -1; }
-  .lab-ami .lab-stab-panel > .lab-sgroup[aria-label="Data"] { grid-area: 2 / 1; }
-  .lab-ami .lab-stab-panel > .lab-sgroup[aria-label="Backtest"] { grid-area: 3 / 1 / span 2; }
-  .lab-ami .lab-stab-panel > .lab-sgroup[aria-label="Commissions & rates"] { grid-area: 2 / 2 / span 2; }
-  .lab-ami .lab-stab-panel > .lab-sgroup[aria-label="Position size & risk"] { grid-area: 4 / 2; }
-}
-
-/* Trades: long and short side by side at their own width; problems run full width below */
-.lab-ami .lab-trades-tab .lab-trade-prices { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: stretch; }
-.lab-ami .lab-trades-tab .lab-trade-prices > fieldset { flex: 0 1 auto; min-width: min(100%, 320px); }
-.lab-ami .lab-trades-tab .lab-trade-prices > :not(fieldset) { flex-basis: 100%; margin: 0; }
-/* the short delay note sits beside the boxes where there is room */
-.lab-ami .lab-trades-tab .lab-trade-prices > p.cap { flex: 1 1 240px; align-self: center; }
-
-/* Stops: scenario and stop activation on one line; two stop boxes per row down to a laptop (never three), one on a narrow screen */
-.lab-ami .lab-stops-top { gap: 8px 24px; }
-.lab-ami .lab-stops-top > .lab-row { margin: 0; }
-.lab-ami .lab-stops-tab .lab-stops { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(480px, calc(50% - 8px))), 1fr)); gap: 12px 16px; }
-
 /* Walk-forward: in-sample and out-of-sample side by side; everything else full width */
 .lab-wf-fold .lab-wf-tab { grid-template-columns: repeat(auto-fit, minmax(min(100%, max(520px, calc(50% - 8px))), 1fr)); gap: 12px 16px; align-items: start; }
 .lab-wf-fold .lab-wf-tab > :not(.lab-fieldset) { grid-column: 1 / -1; margin: 0; }
@@ -58,8 +31,197 @@
 .lab-circuits { flex-basis: 100%; align-items: center; gap: 6px 14px; }
 .lab-circuits-h { font: 600 12px var(--font); color: var(--ink2); margin-right: 2px; }
 
-/* fixed report behaviour: a plain list of what the report always contains, not a bank of disabled controls */
-.lab-fixed-h { margin: 12px 0 6px; font: 600 13.5px var(--font); color: var(--ink); }
-.lab-fixed-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 6px 20px; margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--ink2); }
-.lab-fixed-list li { display: flex; gap: 8px; align-items: baseline; }
-.lab-fixed-list li[data-on] span { color: var(--green); font-weight: 700; }
+/* Advance › AmiBroker settings (ab-*), critique 09-12-2026: one card like Portfolio and Backtest parameters (tinted header bar); the tab strip with
+   Load · Save · OK · Cancel · Help pinned under the Settings bar; groups flat inside (no card in a card) in up to three columns read down each one;
+   a row per field as Backtest parameters (label left, control right, a hairline between); what is greyed says why on screen.
+   Own classes, so the card / 46px-row styling of .lab-sgroup and .lab-fieldset in colour-pass.css does not reach it. */
+:root .lab-page[data-lab-page] .lab-more-settings.lab-ami {
+  margin: 0; border: 1px solid var(--cp-line); border-radius: 12px; background: var(--card); overflow: clip;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 6px 18px -12px color-mix(in srgb, var(--blue) 50%, transparent);
+}
+:root .lab-page[data-lab-page] .lab-more-settings.lab-ami > .lab-ami-h {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 0; padding: 10px 16px; background: var(--cp-tint); border-bottom: 1px solid var(--cp-line);
+  color: var(--blue); font: 700 15px/1.4 var(--font);
+}
+:root .lab-page[data-lab-page] .lab-more-settings.lab-ami > .lab-ami-h > .cap { color: var(--ink2); font: 400 13px var(--font); }
+
+/* the strip and the buttons share one pinned row: the tabs list is lifted out of its wrapper into the panel's grid */
+.ab-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; --ab-top: calc(58px + var(--cp-title-h, 50px) + var(--cp-step-h, 48px) + var(--cp-settings-h, 70px)); }
+.ab-panel > .lab-settings-tabs { display: contents; }
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs {
+  grid-area: 1 / 1; position: sticky; top: var(--ab-top); z-index: 18; display: flex; gap: 2px; min-height: 48px; margin: 0; padding: 0 8px;
+  border: 0; border-bottom: 1px solid var(--cp-line); border-radius: 0; background: var(--card); overflow-x: auto; scrollbar-width: thin;
+}
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs [role=tab] {
+  min-height: 48px; margin: 0 0 -1px; padding: 6px 12px; border: 0; border-radius: 0; background: none; color: var(--ink2); font: 600 13.5px var(--font); white-space: nowrap;
+  box-shadow: inset 0 -2px transparent; transition: color 150ms ease, box-shadow 150ms ease;
+}
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs [role=tab]:hover { color: var(--ink); box-shadow: inset 0 -2px var(--steel); }
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs [role=tab][aria-selected=true] { color: var(--blue); box-shadow: inset 0 -2px var(--blue); }
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs [role=tab]:focus-visible { outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { :root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stabs [role=tab] { transition: none; } }
+.ab-foot {
+  grid-area: 1 / 2; position: sticky; top: var(--ab-top); z-index: 18; display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-height: 48px; padding: 0 12px;
+  border-bottom: 1px solid var(--cp-line); background: var(--card);
+}
+.ab-foot > .ab-status { margin-right: 4px; color: var(--ink2); white-space: nowrap; }
+.ab-panel[data-dirty] .ab-foot > .ab-status { color: var(--ink); font-weight: 600; }
+/* a disabled OK is plainly off, not a primary button fading in */
+:root[data-theme] body .lab-page[data-lab-page] .lab-design-studio .ab-foot .dbtn.primary:disabled { background: var(--card); border-color: var(--rule); color: var(--ink3); opacity: 1; }
+:root .lab-page[data-lab-page] .ab-panel > .lab-settings-tabs > .lab-stab-panel { grid-column: 1 / -1; display: block; columns: auto; padding: 16px 16px 4px; }
+
+/* a tab: groups in up to three columns, read down each one (AmiBroker's order); the scenario row and the activate box run across */
+.ab-tab { display: block; columns: 3 440px; column-gap: 32px; min-width: 0; font-size: 13.5px; color: var(--ink); }
+.ab-tab > * { break-inside: avoid; margin: 0 0 24px; }
+.ab-tab > :is(.ab-scenario, .ab-c) { column-span: all; }
+.ab-tab > .ab-trade-prices { display: contents; }
+.ab-tab > .ab-trade-prices > * { break-inside: avoid; margin: 0 0 20px; }
+.ab-tab > .ab-trade-prices > :not(fieldset) { column-span: all; }
+
+/* a group: its heading as the Portfolio card's "Trade size", then its rows; no frame (it is inside the card) */
+.ab-group { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: 0; align-content: start; }
+.ab-group > legend { float: none; width: auto; margin: 0 0 4px; padding: 4px 0 0; border: 0; background: none; font: 600 13px var(--font); color: var(--ink2); }
+.ab-group > legend .ab-c { min-height: 0; border: 0; font-weight: 600; color: var(--ink2); }
+.ab-group:disabled > legend { color: var(--ink3); }
+/* the lab's own options: the same group, its heading in the theme colour so they read as Strategy Vault's, not AmiBroker's */
+.ab-extras > legend { color: var(--blue); }
+/* why a group's greyed controls are off, on screen, one line each */
+.ab-why { display: grid; gap: 2px; margin: 0 0 6px; font-size: 12.5px; line-height: 1.45; color: var(--ink2); }
+
+/* a row: label left, control(s) right, a hairline under it */
+.ab-cols, .ab-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; min-width: 0; align-content: start; }
+.ab-cols > .ab-c { order: 1; } /* AmiBroker's right-hand boxes follow the fields when the group is one column */
+.ab-f { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 44px; min-width: 0; margin: 0; padding: 4px 0; border-bottom: 1px solid var(--rule); }
+.ab-f > .ab-l:first-child { flex: 1 1 12ch; }
+.ab-f:has(> :is(input, select, .dfield):disabled, > .dfield :disabled) > .ab-l { color: var(--ink3); }
+.ab-f .ab-f { min-height: 0; padding: 0; border: 0; }
+.ab-top { align-items: flex-start; }
+.ab-top > .ab-l { padding-top: 6px; }
+.ab-c { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; font-size: 13.5px; color: var(--ink); cursor: pointer; }
+:is(.ab-group, .ab-cols, .ab-stack, .ab-unused, .ab-tab) > .ab-c { border-bottom: 1px solid var(--rule); }
+.ab-c:has(input:disabled) { color: var(--ink3); cursor: default; }
+.ab-c input { flex: none; margin: 0; accent-color: var(--blue); }
+.ab-f > .ab-c { min-height: 0; }
+.ab-hint { font-size: 12.5px; color: var(--ink2); margin: 0; }
+[data-ab-always] > .ab-hint { margin-left: auto; color: var(--ink2); }
+/* AmiBroker's "(zero means …)" under its field: the row above gives up its hairline */
+:is(.ab-cols, .ab-stack, .ab-group) > .ab-hint { display: block; padding: 0 0 8px; text-align: right; border-bottom: 1px solid var(--rule); }
+.ab-f:has(+ .ab-hint) { border-bottom: 0; padding-bottom: 0; }
+.ab-indent { padding-left: 24px; }
+.ab-wide { grid-column: 1 / -1; }
+
+/* fields at their content's width, the page's 36px height */
+.ab-f > .dfield, .ab-f > .dfield.lab-inline-num { display: inline-flex; margin: 0; }
+:root .lab-page[data-lab-page] .ab-panel :is(select, input:not([type=checkbox], [type=radio], [type=range])) { min-height: 36px; padding: 4px 10px; font-size: 13.5px; }
+:root .lab-page[data-lab-page] .ab-panel .ab-tab input[type=number] { width: 11ch; }
+:root .lab-page[data-lab-page] .ab-panel .ab-tab input[type=text] { width: 16ch; }
+:root .lab-page[data-lab-page] .ab-panel .ab-tab select { width: auto; max-width: 100%; }
+.ab-path input[type=text] { flex: 1 1 12ch; }
+
+/* a value with its own box elsewhere on the page: the value, then a link to that box */
+.ab-linked { display: inline-flex; align-items: baseline; gap: 12px; }
+.ab-ro { font: 600 13.5px 'Inter Numbers', var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
+.ab-link { padding: 0; border: 0; background: none; color: var(--blue); font: 500 12.5px var(--font); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ab-link:hover { color: var(--ink); }
+.ab-link:focus-visible { outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent); outline-offset: 2px; border-radius: 2px; }
+
+/* AmiBroker options the lab never uses: one folded line at the end of their group */
+.ab-unused { border-bottom: 1px solid var(--rule); }
+.ab-unused > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; list-style: none; cursor: pointer; color: var(--ink2); font-size: 13px; }
+.ab-unused > summary::-webkit-details-marker { display: none; }
+.ab-unused > summary::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border: solid var(--ink3); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.ab-unused[open] > summary::before { transform: rotate(45deg) translate(-2px, -1px); }
+.ab-unused > summary:hover { color: var(--ink); }
+.ab-unused > summary:focus-visible { outline: 2px solid color-mix(in srgb, var(--blue) 45%, transparent); outline-offset: 2px; border-radius: 2px; }
+.ab-unused > .ab-why { padding-left: 16px; }
+.ab-unused > :is(.ab-c, .ab-f) { padding-left: 16px; }
+.ab-unused > :last-child { border-bottom: 0; }
+
+/* Stops: in each stop group the type list left, exit mode and amounts right; no hairlines inside */
+.ab-stop { grid-template-columns: max-content minmax(0, 1fr); column-gap: 20px; }
+.ab-stop > :is(legend, .ab-why) { grid-column: 1 / -1; }
+.ab-stop > .ab-stack > .ab-c, .ab-stop .ab-f, .ab-stop-right > .ab-c { min-height: 34px; border: 0; padding: 0; }
+.ab-stop-right { display: grid; gap: 6px; align-content: start; justify-items: start; }
+.ab-stop-amounts { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.ab-stop .ab-f > .ab-l:first-child { flex: none; }
+.ab-short-stops { display: grid; gap: 6px; padding-top: 8px; }
+/* Walk-Forward: the in-sample / out-of-sample groups left, the window list right; rows compact (dates pair up across) */
+[data-lab-wf-tab].ab-tab { display: grid; columns: auto; grid-template-columns: minmax(0, max-content) minmax(280px, 1fr); gap: 16px 32px; align-items: start; }
+[data-lab-wf-tab].ab-tab > * { margin: 0; }
+[data-lab-wf-tab].ab-tab > :not(.ab-wf-list) { grid-column: 1; }
+[data-lab-wf-tab] .ab-cols { grid-template-columns: max-content minmax(0, 1fr); column-gap: 32px; }
+[data-lab-wf-tab] .ab-cols > .ab-c { order: 0; }
+[data-lab-wf-tab] :is(.ab-f, .ab-c) { min-height: 40px; justify-content: flex-start; border: 0; }
+[data-lab-wf-tab] .ab-f > .ab-l:first-child { flex: none; min-width: 6em; }
+.ab-modes { gap: 4px 20px; }
+.ab-follows { color: var(--ink3); }
+.lab-page [data-lab-wf-tab].ab-tab > .ab-wf-list { grid-column: 2; grid-row: 1 / span 6; max-width: none; max-height: 440px; overflow: auto; margin: 0; border-radius: var(--r-box); }
+.ab-wf-list > table { width: 100%; overflow: clip; }
+.ab-wf-list thead th { position: sticky; top: 0; z-index: 1; box-shadow: inset 0 -1px var(--steel); }
+/* Report: Result list shows' three choices on one line */
+[data-lab-report-settings] .ab-f > .ab-stack { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+[data-lab-report-settings] .ab-f > .ab-stack > .ab-c { min-height: 36px; border: 0; }
+[data-lab-report-settings] .ab-f.ab-top { align-items: center; }
+[data-lab-report-settings] .ab-f.ab-top > .ab-l { padding-top: 0; }
+/* General: the long Backtest group may continue in the next column, so the three columns come out even */
+.ab-tab > [data-lab-general-limits] { break-inside: auto; }
+.ab-tab > [data-lab-general-limits] :is(.ab-f, .ab-c) { break-inside: avoid; }
+/* a label's own note (AmiBroker's "(zero means …)") under it, inside the row */
+.ab-l > .ab-hint { display: block; margin-top: 1px; }
+/* Monte Carlo sizing: the amount beside its choice */
+.ab-mc-sizing > .ab-f > .ab-c { min-height: 0; border: 0; }
+.ab-amount { display: inline-flex; align-items: center; gap: 8px; }
+/* the lab's position size and risk card inside General's extras sits flat, and its "Trade after a losing streak" box gets the group look, not the browser's groove */
+.ab-panel .lab-shadow { margin: 8px 0 0; padding: 0; border: 0; }
+.lab-more-settings .ab-extras > .lab-risk { border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; background: none; }
+.lab-more-settings .ab-extras > .lab-risk > summary { min-height: 40px; padding: 8px 0; border-radius: 0; }
+.lab-more-settings .ab-extras > .lab-risk > summary:hover { background: none; color: var(--blue); }
+.lab-more-settings .ab-extras > .lab-risk[open] > summary { border-bottom: 0; }
+.lab-more-settings .ab-extras > .lab-risk > .lab-risk-body { padding: 0 0 12px; }
+.ab-panel .lab-shadow > legend { padding: 0 0 4px; font: 600 13px var(--font); color: var(--ink2); }
+@media (max-width: 760px) {
+  .ab-panel { grid-template-columns: minmax(0, 1fr); }
+  .ab-foot { grid-area: auto; position: static; flex-wrap: wrap; }
+  .ab-tab { columns: 1; }
+  [data-lab-wf-tab].ab-tab, .ab-stop { grid-template-columns: minmax(0, 1fr); }
+  .lab-page [data-lab-wf-tab].ab-tab > .ab-wf-list { grid-column: 1; grid-row: auto; }
+}
+
+/* ---- Strategy settings, one system for its three cards (UX pass 09-12-2026). Portfolio, Backtest parameters and AmiBroker settings share
+   the header (section size), the row (44px: a label-size label left, a 36px box right, a hairline), the three-column grid and 20px between
+   cards. Sizes are typography.css's tokens; the two !important lines only move an element to the token its role has there. */
+:root .lab-page[data-lab-page] .lab-settings-body > .lab-basics.lab-basics { padding-bottom: 0; }
+:root .lab-page[data-lab-page] .lab-settings-body > .lab-basics.lab-basics > .lab-sgroup { margin-bottom: 0; }
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics > .lab-sgroup > h4 { padding: 10px 16px; font-size: var(--lab-type-section) !important; font-weight: 600 !important; line-height: 1.5 !important; }
+/* AmiBroker rows: the label is a span (inherits body size); it takes the label size, like the tick boxes and radios beside it */
+:root .lab-page[data-lab-page] .ab-panel .ab-f > .ab-l { font-size: var(--lab-type-label) !important; }
+:root .lab-page[data-lab-page] .lab-settings-body :is(.lab-basics, .lab-portfolio-card) :is(.lab-sgroup, .lab-fieldset) :is(label.dfield, label.lab-check) {
+  min-height: 44px; padding: 4px 0; color: var(--ink);
+}
+:root .lab-page[data-lab-page] .lab-settings-body :is(.lab-basics, .lab-portfolio-card) :is(.lab-sgroup, .lab-fieldset) label.dfield :is(input, select:not([multiple])) {
+  box-sizing: border-box; height: 36px; min-height: 36px; padding-block: 0;
+}
+/* Portfolio card, one instrument: the trade-size box takes one column of the grid below, not two (its label wraps, as AmiBroker's hints do) */
+:root .lab-page[data-lab-page] .lab-settings-body .lab-portfolio-card.lab-ami fieldset.lab-fieldset > .lab-row > label.dfield:has(> input[aria-label^="Limit trade size"]) { grid-column: span 1; }
+/* Backtest parameters › Circuits: its two boxes on the card's grid (one column each, like the rows above), its heading a sub-heading */
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics .lab-exec:has([data-lab-circuits]),
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics .lab-exec:has([data-lab-circuits]) > .lab-row,
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics [data-lab-circuits].lab-row { display: contents; }
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics .lab-exec:has([data-lab-circuits]) > :not(.lab-row) { grid-column: 1 / -1; }
+:root .lab-page[data-lab-page] .lab-settings-body .lab-basics [data-lab-circuits] > .lab-circuits-h { grid-column: 1 / -1; padding: 14px 0 2px; font-size: var(--lab-type-label); font-weight: 400; color: var(--ink2); }
+/* one "Not used by Strategy Vault" fold per tab, across the foot; opened, its rows keep a column's width */
+.ab-tab > .ab-unused { column-span: all; margin: 0; border-bottom: 0; }
+.ab-tab > .ab-unused > :is(.ab-c, .ab-f, .ab-why) { max-width: min(100%, max(440px, calc((100% - 64px) / 3))); box-sizing: border-box; }
+/* Strategy Vault extras › position size, re-entry and risk: the same rows as the AmiBroker groups beside it */
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body { gap: 0; }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body .lab-row { display: block; }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body .lab-row:empty { display: none; }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body label.dfield {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0; padding: 4px 0;
+  border-bottom: 1px solid var(--rule); color: var(--ink); text-transform: none; letter-spacing: 0;
+}
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body label.dfield input { flex: none; width: 11ch; }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body label.dfield select { flex: none; width: auto; min-width: 11ch; }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-body label.dfield:has(:disabled) { color: var(--ink3); }
+:root .lab-page[data-lab-page] .lab-more-settings .ab-extras .lab-risk-taxes { padding: 8px 0; border-bottom: 1px solid var(--rule); }
+@media (max-width: 760px) { .ab-tab > .ab-unused > :is(.ab-c, .ab-f, .ab-why) { max-width: none; } }

@@ -36,13 +36,13 @@ export function TradePrices({ spec, onChange, preset = false }: { spec: Spec; on
 
 type ReentryKey = keyof NonNullable<Execution["reentry"]>;
 /** AmiBroker Stops › Re-entry delay: bars to wait after a stop of that kind before a new entry on the same side (one value for both sides). */
-export function ReentryDelay({ spec, stop, label = "Re-entry delay (bars)", onChange }: { spec: Spec; stop: ReentryKey; label?: string; onChange(spec: Spec): void }) {
+export function ReentryDelay({ spec, stop, label = "Re-entry delay (bars)", onChange, hideLabel, disabled }: { spec: Spec; stop: ReentryKey; label?: string; onChange(spec: Spec): void; hideLabel?: boolean; disabled?: boolean }) {
   const re = spec.execution?.reentry ?? {};
   const set = (n: number | undefined) => {
     const clean = Object.fromEntries(Object.entries({ ...re, [stop]: n || undefined }).filter(([, v]) => v !== undefined));
     onChange(setExecution(spec, { reentry: Object.keys(clean).length ? clean : undefined }));
   };
-  return <NumField label={label} value={re[stop] ?? 0} min={0} max={1000} step={1} onChange={set} />;
+  return <NumField label={label} hideLabel={hideLabel} disabled={disabled} value={re[stop] ?? 0} min={0} max={1000} step={1} onChange={set} />;
 }
 
 /** AmiBroker Stops › N-bar stop: a top-level `bars_held >= n` exit rule (the form the engine's N-bar re-entry delay recognises). */

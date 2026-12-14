@@ -28,12 +28,11 @@ it("Settings › Report: AmiBroker's two risk-free rates write execution.report;
   expect((onChange.mock.lastCall![0] as Spec).execution?.report).toBeUndefined();
 });
 
-it("a portfolio spec disables the rates (single-instrument report only) and offers to remove stale ones", async () => {
+it("a portfolio spec edits the rates too: its run has the same report (api.rs portfolio_run_json)", async () => {
   const onChange = vi.fn();
   const spec: Spec = { ...defaultSpec(), execution: { capital: 1000, report: { rf_upi: 3 } }, portfolio: { universe: { basket: "nifty50" }, mode: "signals", max_open: 2 } };
   const host = await mount(<ReportSettings spec={spec} onChange={onChange} />);
-  expect([field(host, SHARPE).disabled, field(host, UPI).disabled]).toEqual([true, true]);
-  expect(host.textContent).toContain("single-instrument runs only");
-  await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
-  expect((onChange.mock.lastCall![0] as Spec).execution?.report).toBeUndefined();
+  expect([field(host, SHARPE).disabled, field(host, UPI).disabled]).toEqual([false, false]);
+  expect(host.textContent).not.toContain("single-instrument");
+  expect(host.querySelector("button")).toBeNull();
 });
