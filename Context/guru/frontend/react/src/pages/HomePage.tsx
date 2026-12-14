@@ -45,18 +45,18 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           const f = (v: number | undefined) => v !== undefined ? v.toLocaleString("en-US") : "Checking";
           const n = (v: number | undefined) => ok ? f(v) : "Checking";
           const type = (k: string) => share?.by_type.find(([x]) => x === k)?.[1];
-          const tiles: [string, string, string, string, string][] = [
-            ["Resources on the research share", f(share?.resources_total), share ? `${f(type("Book"))} books · ${f(type("Article"))} articles · ${f(type("Code file"))} code files · ${f(type("Other convertible document"))} other` : "", "Every book, article, code file and document on the research share, each counted once (videos and duplicate copies excluded). Breakdown in the Research share tab.", "shareResources"],
-            ["Authors on the research share", f(share?.authors.distinct_author_names), "distinct author names", "Distinct author names on the research share. Some names are firms or collections; unnamed items are grouped by source in the Research share tab.", "shareAuthors"],
-            ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "Distinct trading methods coded from the material so far. Variants = every coded setting of those strategies.", "strategies"],
-            ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "Strategies with at least one simulated result on the live site.", "backtested"],
+          /* 14 Dec 2026 (user): short labels, no definition lines under the tiles. */
+          const tiles: [string, string, string, string][] = [
+            ["Resources", f(share?.resources_total), share ? `${f(type("Book"))} books · ${f(type("Article"))} articles · ${f(type("Code file"))} code files · ${f(type("Other convertible document"))} other` : "", "shareResources"],
+            ["Authors", f(share?.authors.distinct_author_names), "distinct author names", "shareAuthors"],
+            ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "strategies"],
+            ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "backtested"],
           ];
-          return tiles.map(([label, value, sub, def, key]) => (
+          return tiles.map(([label, value, sub, key]) => (
             <div key={key} data-tile={key}>
               <dt>{label}</dt>
               <dd data-count={value}>{value}</dd>
               {sub ? <dd className="count-sub">{sub}</dd> : null}
-              <dd className="count-def">{def}</dd>
             </div>
           ));
         })()}
