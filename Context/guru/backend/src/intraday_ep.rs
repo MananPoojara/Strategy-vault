@@ -96,7 +96,7 @@ pub const M1: &[&str] = &["jbudt_volspike", "aanto_trend_one", "dmpub_poly4", "d
 pub fn m1(id: &str) -> bool { M1.contains(&id) }
 pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K80.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
 pub fn us_id(id: &str) -> bool { US.contains(&id) || CV4_US.contains(&id) }
-pub fn book(b: &str) -> bool { matches!(b, "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd") }
+pub fn book(b: &str) -> bool { matches!(b, "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd") }
 // ---- lane K42 block (4 Nov 2026, decision #211; authors/titles-1030/K42.tsv)
 /// No fixed amount: all four minute tickers. Ford's three NinjaTrader systems on 60-minute bars (EP2) and the STAD Vol 3
 /// inside-day breakout failure on 30-minute bars with a daily Data2 (EP1).
@@ -181,7 +181,7 @@ pub const D1_SPX: &[&str] = &["clomw_early_range_breakout", "lpgap_fade_spx", "i
 // ---- end lane D1 block
 // ---- lane K6 block (15 Dec 2026; authors/catalog-1214/K6; books/blitz.rs)
 /// The e-Mini Blitzer: 5.00 / 7.00 / 4.00 / 6.00 / 25.00 S&P points, SPX only (R4 #340).
-pub const K6_SPX: &[&str] = crate::books::blitz::SPX;
+pub const K6_SPX: &[&str] = &["blitz_emini", "logtr_acd_a", "logtr_acd_c"];
 // ---- end lane K6 block
 // ---- lane K75 block (11 Nov 2026, R4 #279 (2); authors/titles-1030/K75.tsv)
 /// Daily rules that read the first-hour / last-hour series built from the real 1-minute bars (intraday::session_series):
