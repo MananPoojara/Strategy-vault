@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 1270,
   author: { id: "kacher", name: "Chris Kacher & Gil Morales", tagline: "O'Neil disciples · pocket pivots, buyable gap-ups and the seven-week rule (judgement-based, held)", books: [
-    { id: "kmtld", sourceIds: ["title-34c3189b69f02c8c", "title-2b9f0c289e337d32"], title: "Trade Like an O'Neil Disciple", year: 2010, blurb: "Morales & Kacher, 2010 · pocket pivots, gap-ups, 10/50-day sell guides, market direction model; held: leading-stock and base-quality judgement, model not disclosed" },
+    { id: "kmtld", sourceIds: ["title-34c3189b69f02c8c", "title-2b9f0c289e337d32"], title: "Trade Like an O'Neil Disciple", year: 2010, blurb: "Morales & Kacher, 2010 · pocket pivot volume signature with the Seven-Week Rule exit coded on stocks (kmtldpp_sevenweek); gap-ups, market direction model; held: leading-stock and base-quality judgement, model not disclosed" },
     { id: "kmitc", sourceIds: ["title-47b3251474394b71"], title: "In the Trading Cockpit with the O'Neil Disciples", year: 2013, blurb: "Kacher & Morales, 2013 · buyable gap-ups and the seven-week rule; held: gap size 'eyeballed', exit only" },
     { id: "kmssd", sourceIds: ["title-ce28056178d468a8"], title: "Short-Selling with the O'Neil Disciples", year: 2015, blurb: "Morales & Kacher, 2015 · short-sale chart patterns in former leaders; held: chart judgement" }] },
   identities: ["Chris Kacher","Gil Morales"],
