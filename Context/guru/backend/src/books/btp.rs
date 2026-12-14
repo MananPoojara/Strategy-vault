@@ -163,6 +163,7 @@ struct Ex<'a> {
     target_pct: Option<f64>,  // Gipsons (b): whole position off at this fractional profit
     rule: Option<Rule<'a>>,   // close-of-bar rule
     order: bool,              // EP6 (#243): order-dependent bars on the real 1-minute path
+    book_check: bool,         // an EP6 id run with order = 0 (the daily-bar book check): no minute-open stop exit
 }
 
 /// One bar's simulator state (EP6 lane K59: the old loop body works on it unchanged; the flags are the minute walk's).
@@ -198,8 +199,14 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         crate::intraday_ep6::mark(&mut t, p.od);
         out.push(t);
     };
-    // Manage an open position on bar j; Some((price, reason)) = closed on this bar.
-    let manage = |j: usize, p: &mut Pos, entry_bar: bool, setup_bar: bool, exit_open: &mut Option<String>| -> Option<(f64, String)> {
+    // R4 #464 (Q586): the same rule for the protective stop on a daily-path or daily-bar day (Q591, R4 #465). The first minute from the entry minute `from_min` that reaches the stop decides: a LATER
+    // minute that opens beyond it fills at its open; the entry minute itself (order inside it unknown) and the session's first minute keep the level.
+    let exit_fill = |j: usize, lv: f64, long: bool, from_min: usize| -> f64 {
+        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().skip(from_min).find(|(_, b)| if long { b.l <= lv } else { b.h >= lv }))
+            .map_or(lv, |(k, b)| if k <= from_min { lv } else if long { b.o.min(lv) } else { b.o.max(lv) })
+    };
+    // Manage an open position on bar j; Some((price, reason)) = closed on this bar. `from_min` = the entry minute on the entry bar, else 0.
+    let manage = |j: usize, p: &mut Pos, entry_bar: bool, setup_bar: bool, from_min: usize, exit_open: &mut Option<String>| -> Option<(f64, String)> {
         let long = p.dir > 0.0;
         if !entry_bar {
             if let Some(n) = ex.trail.filter(|&n| n > 0 && j >= n && (!ex.trail_after_half || p.half.is_some())) {
@@ -219,7 +226,8 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
                 hit &= (!gapped && !setup_bar) || (safe_fill && closed_beyond);
             }
             if hit {
-                return Some((if gapped && !entry_bar { o[j] } else { p.stop }, "stop".into()));
+                let px = if gapped && !entry_bar { o[j] } else if ex.book_check { p.stop } else { exit_fill(j, p.stop, long, from_min) };
+                return Some((px, "stop".into()));
             }
         }
         let reach = |tg: f64| if long { h[j] >= tg } else { l[j] <= tg };
@@ -268,17 +276,11 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().find(|(_, b)| if long { b.h >= lv } else { b.l <= lv }))
             .map_or(lv, |(k, b)| { let op = if k == 0 { o[j] } else { b.o }; if long { op.max(lv) } else { op.min(lv) } })
     };
-    // R4 #464 (Q586): the same rule for the protective stop on a daily-path day. The first minute from the entry minute `from_min` that reaches the stop decides: a LATER
-    // minute that opens beyond it fills at its open; the entry minute itself (order inside it unknown) and the session's first minute keep the level.
-    let exit_fill = |j: usize, lv: f64, long: bool, from_min: usize| -> f64 {
-        crate::intraday_w2b::day(x, j).and_then(|m| m.into_iter().enumerate().skip(from_min).find(|(_, b)| if long { b.l <= lv } else { b.h >= lv }))
-            .map_or(lv, |(k, b)| if k <= from_min { lv } else if long { b.o.min(lv) } else { b.o.max(lv) })
-    };
     let bar_old = |j: usize, st: &mut Bst| {
         if let Some(mut p) = st.pos.take() {
             if let Some(w) = st.exit_open.take() {
                 done(p, j, j - 1, o[j], w, &mut st.today, false);
-            } else if let Some((px, w)) = manage(j, &mut p, false, false, &mut st.exit_open) {
+            } else if let Some((px, w)) = manage(j, &mut p, false, false, 0, &mut st.exit_open) {
                 done(p, j, j, px, w, &mut st.today, false);
             } else {
                 st.pos = Some(p);
@@ -331,10 +333,18 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
             } else if entry_open_beyond_stop(od, px) {
                 // Q440 (R4 #427): an entry at the open that is already beyond its initial stop is stopped at that open (zero length, no half or trail credit)
                 done(p, j, j, px, "stop".into(), &mut st.today, false);
-            } else if let Some((xp, w)) = manage(j, &mut p, true, j == od.setup, &mut st.exit_open) {
-                done(p, j, j, xp, w, &mut st.today, false);
             } else {
-                st.pos = Some(p);
+                // the minute of an intrabar stop entry (0 = filled at the open)
+                let from_min = match od.fill {
+                    Fill::Stop(lv) if if od.dir > 0.0 { o[j] < lv } else { o[j] > lv } => crate::intraday_w2b::day(x, j)
+                        .and_then(|m| m.iter().position(|b| if od.dir > 0.0 { b.h >= lv } else { b.l <= lv })).unwrap_or(0),
+                    _ => 0,
+                };
+                if let Some((xp, w)) = manage(j, &mut p, true, j == od.setup, from_min, &mut st.exit_open) {
+                    done(p, j, j, xp, w, &mut st.today, false);
+                } else {
+                    st.pos = Some(p);
+                }
             }
         }
         };
@@ -823,6 +833,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut orders: Vec<Ord> = Vec::new();
 
     let ep6 = crate::intraday_ep6::on(id, p); // EP6 (#243): same-day order on 1-minute bars
+    let book_check = !ep6 && crate::intraday_ep6::IDS.contains(&id);
     let trades = match id {
         "btp_cbp_short" => {
             let (wk, last) = weekly(x.r);
@@ -951,7 +962,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     }
                 }
             }
-            sim(x, orders, &Ex { order: ep6, ..kit() }, from, to)
+            sim(x, orders, &Ex { order: ep6, book_check, ..kit() }, from, to)
         }
         "btp2_8day_hl_reversal_long" | "btp2_8day_hl_reversal_short" => {
             let (lb, cw, ew, tk, long) = (u("lookback"), u("cond3_window"), u("entry_window"), g("tick"), long_only);
@@ -971,7 +982,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     }
                 }
             }
-            sim(x, orders, &Ex { order: ep6, ..kit() }, from, to)
+            sim(x, orders, &Ex { order: ep6, book_check, ..kit() }, from, to)
         }
         // ---- intraday wave 1: real 1-minute path (default for the OOPS ids and the WREG sells); daily readings stay as path = 0
         "btp2_10pct_oops_long" | "btp2_10pct_oops_short" | "btp2_10pct_oops" | "btp2_wide_range_exhaustion_gap_short" if g("path") >= 0.5 => {
@@ -1040,7 +1051,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 i = end.max(i + 1);
             }
-            sim(x, orders, &Ex { order: ep6, ..kit() }, from, to)
+            sim(x, orders, &Ex { order: ep6, book_check, ..kit() }, from, to)
         }
         "btp2_gipsons_long" | "btp2_gipsons_short" => {
             let (pd, md, adx) = dmi3(x.r, u("adx_len"));
@@ -1064,7 +1075,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 3 => Ex { trail: Some(tn), ..Default::default() },
                 _ => Ex { rule: Some(hvx), trail: Some(tn), trail_after_half: true, ..Default::default() },
             };
-            sim(x, orders, &Ex { order: ep6, ..ex }, from, to)
+            sim(x, orders, &Ex { order: ep6, book_check, ..ex }, from, to)
         }
         "btp2_wide_range_exhaustion_gap_long" | "btp2_wide_range_exhaustion_gap_short" => {
             let hvv = hv(c, u("hv_len"));
@@ -1084,7 +1095,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let strong = if p.dir > 0.0 { loc >= 1.0 - carry } else { loc <= carry };
                 Some(if strong { Act::NextOpen("closed at the extreme: carried, out on the next open".into()) } else { Act::Close("locked in near the close".into()) })
             };
-            sim(x, orders, &Ex { rule: Some(rule), order: ep6, ..Default::default() }, from, to)
+            sim(x, orders, &Ex { rule: Some(rule), order: ep6, book_check, ..Default::default() }, from, to)
         }
         _ => return None,
     };

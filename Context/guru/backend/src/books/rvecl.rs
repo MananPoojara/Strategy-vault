@@ -58,6 +58,12 @@ fn run_ec(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("(21-day low)", "({xlen}-day low)"), ("(21-day high)", "({xlen}-day high)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != EC || from >= to || to >= x.r.len() { return None; }
     Some(run_ec(x, from, to, p))
 }

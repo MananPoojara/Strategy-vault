@@ -36,6 +36,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "incl", label: "1 = the window includes today (vault reading), 0 = the n days before today", def: 1., min: 0., max: 1., step: 1. }])
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("the 50-day midpoint", "the {n}-day midpoint")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "fbs50_midpoint" || from > to || to >= x.r.len() { return None; }
     for (k, v) in p { let d = params(id)?.into_iter().find(|d| d.key == k)?; if !v.is_finite() || *v < d.min || *v > d.max || v.fract() != 0. { return None; } }
     let n = p.get("n").map_or(50., |v| *v) as usize;

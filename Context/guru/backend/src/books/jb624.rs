@@ -371,7 +371,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(t) = cur.as_ref() {
                     if with_stop && t.legs[0].i < i {
                         if let Some(px) = stop_fill(x, i, -t.dir, stop) {
-                            out.push(finish(cur.take().unwrap(), i, px, i, "Stop: 2 x channel width"));
+                            out.push(finish(cur.take().unwrap(), i, px, i, &format!("Stop: {stop_w} x channel width")));
                         }
                     }
                 }
@@ -413,13 +413,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     // stop first (conservative), then target, then reversing signal on the close
                     if stop_range {
                         if let Some(px) = stop_fill(x, i, -d, stp) {
-                            out.push(finish(cur.take().unwrap(), i, px, i, "Stop: range of the 5 bars"));
+                            out.push(finish(cur.take().unwrap(), i, px, i, &format!("Stop: range of the {run_n} bars")));
                             i += 1;
                             continue;
                         }
                     }
                     if let Some(px) = limit_fill(x, i, -d, tgt) {
-                        out.push(finish(cur.take().unwrap(), i, px, i, "Profit target: range of the 5 bars"));
+                        out.push(finish(cur.take().unwrap(), i, px, i, &format!("Profit target: range of the {run_n} bars")));
                         i += 1;
                         continue;
                     }
@@ -561,7 +561,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                             let mut t = cur.take().unwrap();
                             t.exits.push((i, px, 1.0 - part));
                             let avg = t.exits.iter().map(|e| e.1 * e.2).sum::<f64>();
-                            out.push(finish(t, i, avg, i, "Trailing stop (75% of open profit) on the balance"));
+                            out.push(finish(t, i, avg, i, &format!("Trailing stop ({}% of open profit) on the balance", g("trail"))));
                             continue;
                         }
                         if (d > 0.0 && x.c[i] < cstop) || (d < 0.0 && x.c[i] > cstop) {

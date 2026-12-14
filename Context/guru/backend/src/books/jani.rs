@@ -24,6 +24,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("50-day MA stop", "{stop}-day MA stop"), ("opposite 5/25 cross", "opposite {fast}/{slow} cross")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || to >= x.c.len() || from >= to { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.0) as usize;
     let (nf, ns, nt) = (g("fast", 5.0), g("slow", 25.0), g("stop", 50.0));

@@ -277,6 +277,12 @@ pub fn haurlan(p: &[f64], k: f64) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, prm)?;
+    crate::books::relabel::apply(&mut out, prm, params(id), &[("10-week average crossed", "{n}-week average crossed"), ("10-day A-D total", "{n}-day A-D total")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() {
         return None;

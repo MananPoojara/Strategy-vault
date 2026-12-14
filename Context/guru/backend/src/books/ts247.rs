@@ -66,6 +66,12 @@ fn ymd(date: &str) -> (u32, u32) {
 /// The stop set at bar i's close: stop_f of the CLOSE (R4 #423: of the entry contract's raw close on a flagged Norgate futures run, then put on the adjusted scale with bar i's offset; offset 0 elsewhere, so the plain value is unchanged).
 fn stop_level(x: &Ctx, i: usize, dir: f64, stop_f: f64) -> f64 { let off = crate::fut1::offset(i); (x.c[i] - off) * (1.0 - dir * stop_f) + off }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("0.5% stop", "{stop_pct}% stop")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
     let (a, b, stop_f) = (g("after_day"), g("before_day"), g("stop_pct") / 100.0);

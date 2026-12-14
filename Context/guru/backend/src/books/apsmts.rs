@@ -178,6 +178,12 @@ fn ema_stab(v: &[f64], a: f64) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, prm)?;
+    crate::books::relabel::apply(&mut out, prm, params(id), &[("the 0.15 average", "the {a1} average"), ("close 5% above the lowest", "close {pct}% above the lowest"), ("close 5% below the highest", "close {pct}% below the highest")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() {
         return None;
