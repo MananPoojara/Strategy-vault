@@ -35,7 +35,7 @@ pub fn targets(days: &[i64]) -> Vec<i8> {
     while q <= b {
         if q.rem_euclid(4) == 0 {
             let (nm, fm) = (lunar_event(q), lunar_event(q + 2));
-            let e = days.iter().position(|&d| d >= nm);
+            let e = if nm < days[0] { None } else { days.iter().position(|&d| d >= nm) }; // a series that starts inside a lunation has no new-moon entry for it (K6 review 14 Dec)
             let x = days.iter().position(|&d| d >= fm).unwrap_or(days.len());
             if let Some(e) = e { for t in e..x.max(e) { tgt[t] = 1; } }
         }
@@ -64,5 +64,12 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((r[t[0].legs[0].i].date.as_str(), r[t[0].exit_i].date.as_str()), ("2000-01-06", "2000-01-20"));
+    }
+    #[test]
+    fn a_series_starting_inside_a_lunation_does_not_enter_mid_lunation() {
+        // 2000-01-10 is between the 2000-01-06 new moon and the 2000-01-20 full moon: the first trade is the next new moon, 2000-02-04
+        let r: Vec<Row> = (10..=31).map(|d| Row { ticker: "T".into(), date: format!("2000-01-{d:02}"), open: 100., high: 101., low: 99., close: 100. + d as f64, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
 }
