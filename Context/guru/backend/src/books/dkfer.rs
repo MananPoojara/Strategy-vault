@@ -1,5 +1,5 @@
 //! Daniel T. Ferrera, "The Keys to Successful Speculation" (Sacred Science Library; research share copy with the .htm sibling, text via OCR, catalogue row D042370).
-//! Book id `dkfer`. "Understanding the probability of a price move" (pp.24-25): after 3 consecutive down closes, if today trades lower than yesterday, buy when the market comes back up
+//! Book id `dkfer`. "Understanding the probability of a price move" (pp.24-26): after 3 consecutive down closes, if today trades lower than yesterday, buy when the market comes back up
 //! to yesterday's low, stop 1 tick below today's low, target = today's low + the average (high - low) of the past 3 days; mirror for 3 up closes. Lane K3 (14 Dec 2026).
 //! The book's Opportunist system (p.95, NYSE advances minus declines) needs a series the vault does not hold and is not coded. Independent reference authors/conv-1123/K3/dkfer_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
@@ -8,15 +8,15 @@ use crate::intraday::{day_trade, session_open, Bar1};
 pub const BOOK: &str = "dkfer";
 const ID: &str = "dkfer_three_close";
 
-const NOTE: &str = "[4 counted unstated choices (R4 #339/#400)] (1) 'Today trades lower than yesterday' is read as a minute trading below yesterday's low (above yesterday's high for the short); the buy then fires in the first LATER minute whose high reaches yesterday's low, as a buy-stop: fill at max(open, yesterday's low) (the book gives no bar order within a day, so the minute series fixes it). (2) 'Today's low' is the lowest minute low before the fill minute; the tick is 0.05 index points (the NSE index tick). (3) 'The past 3 days' average trading range' is the mean of (high - low) for the three days ending yesterday. (4) After the fill the stop and target work from the next minute, stop before target inside one minute (open through a level fills at the open), and a trade that reaches neither is closed at the day's last minute close (R4 #466: day-trade method with no printed exit). One trade a day. Run on index minute series only.";
+const NOTE: &str = "[4 counted unstated choices (R4 #339/#400)] (1) 'Today trades lower than yesterday' is read as a minute trading below yesterday's low (above yesterday's high for the short); the buy then fires in the first LATER minute whose high reaches yesterday's low, as a buy-stop: fill at max(open, yesterday's low) (the book gives no bar order within a day, so the minute series fixes it). (2) 'Today's low' is the lowest minute low before the fill minute; the tick is 0.05 index points (the NSE index tick). (3) 'The past 3 days' average trading range' is the mean of (high - low) for the three days ending yesterday. (4) After the fill the stop and target work from the next minute, stop before target inside one minute (open through a level fills at the open), and a trade that reaches neither is closed at the day's last minute close. The book prints a maximum duration of 3 bars (3 days) for the trade (p.26); the card shortens it to the entry day as a declared adaptation (R4 #340/#364: the minute engine runs it as a day trade), and the book's 'maximum risk stop for account protection' is not defined and is not applied. One trade a day. Run on index minute series only.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Three same-direction closes: counter-trend entry back at yesterday's extreme, 1-tick stop beyond today's extreme, 3-day average range target", group: "Ferrera · Keys to Successful Speculation",
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0,
         rules: &[
-            "F|\"We have had 3-consecutive down closes in a row, (2) today trades lower than yesterday\" (pp.24-25); mirror: 3 consecutive up closes, today trades higher than yesterday's high.",
+            "F|\"We have had 3-consecutive down closes in a row, (2) today trades lower than yesterday\" (pp.24-26); mirror: 3 consecutive up closes, today trades higher than yesterday's high.",
             "E|\"(3) we buy long if the market comes back up to yesterday's low\"; short: \"we sell short if the market comes back down to yesterday's high\" (p.25).",
-            "X|\"(4) we place our stop 1-tick below today's low\"; \"the profit objective can be based on the average trading range (High - Low) for the past 3-days ... add this average trading range to today's low\"; short: stop just above today's high, target = high minus the average range (p.25).",
+            "X|\"(4) we place our stop 1-tick below today's low\"; \"the profit objective can be based on the average trading range (High - Low) for the past 3-days ... add this average trading range to today's low\"; short: stop just above today's high, target = high minus the average range (p.26); \"The maximum allowed duration of the trade is 3 bars (3 days)\" (p.26; shortened to the entry day here, declared).",
         ],
         notes: NOTE, claim: None }]
 }
