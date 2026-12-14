@@ -374,6 +374,12 @@ fn prev_extreme_bar(x: &Ctx, i: usize, n: usize, hi: bool) -> Option<usize> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("new 20-bar extreme", "new {n}-bar extreme")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let defs = params(id)?;
     if from >= to || to >= x.r.len() { return Some(vec![]); }
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)

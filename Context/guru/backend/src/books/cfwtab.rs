@@ -290,6 +290,12 @@ const AMB: &str = " [ambiguous minute: TradeStation bar path]";
 // ---- end RangeLeader ----
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    if let Some(n) = p.get("bsi").map(|v| v.round() as i64).filter(|&n| n != 8) { for t in &mut out { t.reason = t.reason.replace("8th close after entry", &format!("close {n} bars after entry")); } }
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "cfwtab_rangeleader" && from < to && to < x.r.len() {
         let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
         return Some(rangeleader(x, from, to, g("stop", 1.), g("target", 3.)));

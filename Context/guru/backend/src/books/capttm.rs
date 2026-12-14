@@ -126,6 +126,12 @@ fn close(out: &mut Vec<Trade>, cur: &mut Option<Trade>, i: usize, px: f64, why: 
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("14-day average crossed below the 50-day", "{fast}-day average crossed below the {slow}-day"), ("14-day average crossed above the 50-day", "{fast}-day average crossed above the {slow}-day")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) { return None; }
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }

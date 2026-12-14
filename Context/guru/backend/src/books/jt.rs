@@ -238,7 +238,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 o
             };
-            stop_sim(x, from, to, 0, &orders, ["ATR stop (last close -/+ AvgTrueRange)", "opposite 20-day breakout (reverse)"])
+            stop_sim(x, from, to, 0, &orders, ["ATR stop (last close -/+ AvgTrueRange)", &format!("opposite {k}-day breakout (reverse)")])
         }
         "jt_luxor_daily" => {
             let (fast, slow) = (sma(&x.c, u("fast")), sma(&x.c, u("slow")));

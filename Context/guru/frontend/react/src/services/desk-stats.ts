@@ -19,8 +19,9 @@ export function maeFigures(trades: Trade[] = []) {
 export function barsInMarket(dates: string[] = [], trades: Trade[] = []): number | null {
   const ok = (x?: string) => /^\d{4}-\d{2}-\d{2}$/.test(x || "");
   if (!dates.length || trades.some(t => !ok(t.entry) || (!t.open && !ok(t.exit)))) return null;
+  // An open trade runs to its last marked bar (t.exit), as the Excel export counts it: a futures series can end before the date axis does.
   const last = dates[dates.length - 1];
-  return dates.filter(d => trades.some(t => d >= t.entry! && d <= (t.open ? last : t.exit!))).length;
+  return dates.filter(d => trades.some(t => d >= t.entry! && d <= (t.open ? (ok(t.exit) ? t.exit! : last) : t.exit!))).length;
 }
 
 /** Strategy Metrics rows: [label, gross, net, kind]; a single-basis figure fills both cells. */

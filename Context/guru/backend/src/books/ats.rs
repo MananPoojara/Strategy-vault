@@ -773,7 +773,8 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
             extend = g("extend") > 0.5;
         }
         _ => {
-            let mv = sma(&vc, g("ma") as usize);
+            let ma_n = g("ma") as usize;
+            let mv = sma(&vc, ma_n);
             let ma1 = align(&at, &prev(&mv)); // yesterday's MA (previous VIX bar)
             let t = g("pct") / 100.0;
             // entry SMA: today's MA (lag 0) = the text's 'its'; lag 1 (yesterday's) reproduces 71-73 of the 75 appendix entries on VXO, today's 53-55
@@ -790,7 +791,7 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
             let (h2, l2) = (align(&at, &vh), align(&at, &vl));
             exit = Box::new(move |i, p| {
                 let back = if p.dir > 0.0 { l2[i] < ma1[i] } else { h2[i] > ma1[i] };
-                back.then(|| (At::Close, "VIX traded back through yesterday's 10-day MA".to_string()))
+                back.then(|| (At::Close, format!("VIX traded back through yesterday's {ma_n}-day MA")))
             });
         }
     }
@@ -1183,6 +1184,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ats_gipsons" => {
             let (pdi, mdi, adx) = dmi3(x.r, u("adx_n"));
             let (s6, s100) = (book_hv(c, u("short"), hvr()), book_hv(c, u("long"), hvr()));
+            let hv = format!("{}-day HV reached the {}-day HV", u("short"), u("long"));
             let (lim, rt, t) = (g("adx"), g("ratio"), tick());
             let sig = |i: usize| {
                 if !(adx[i] > lim && s6[i] / s100[i] < rt) {
@@ -1199,7 +1201,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let all = g("exit_all") > 0.5;
             let ex = |i: usize, p: &Pos| {
                 (s6[i] >= s100[i] && p.half.is_none())
-                    .then(|| if all { (At::Close, "6-day HV reached the 100-day HV".to_string()) } else { (At::Half, "half off: 6-day HV reached the 100-day HV".to_string()) })
+                    .then(|| if all { (At::Close, hv.clone()) } else { (At::Half, format!("half off: {hv}")) })
             };
             let mm = if all { MM0 } else { Mm { trail: u("trail_n"), after_half: true, ..MM0 } };
             sim(x, from, to, &Rules { sig: &sig, touch: no_touch, exit: &ex, reverse: false, extend: false, stop_pct: 0.0, mm, trail: None, ep6 })

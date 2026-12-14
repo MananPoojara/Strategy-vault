@@ -90,6 +90,12 @@ fn hh(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().copied().f
 fn ll(v: &[f64], i: usize, n: usize) -> f64 { v[i + 1 - n..=i].iter().copied().fold(f64::INFINITY, f64::min) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("EMA50 > EMA300", "EMA{fast} > EMA{slow}"), ("EMA50 < EMA300", "EMA{fast} < EMA{slow}"), ("HH20 stop", "HH{exit} stop"), ("LL20 stop", "LL{exit} stop"), ("HH300 long entry", "HH{entry} long entry"), ("LL300 short entry", "LL{entry} short entry")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("mjmcr_") || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).max(1.) as usize;
     match id {

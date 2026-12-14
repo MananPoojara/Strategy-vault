@@ -379,7 +379,8 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
             let m = |k: usize| if k >= lag { ma[k - lag] } else { f64::NAN };
             let sig = v.on(&|k| sign(vl[k] > m(k) && vc[k] >= m(k) * (1.0 + pct), vh[k] < m(k) && vc[k] <= m(k) * (1.0 - pct)));
             let back = |i: usize, dir: f64| v.at[i].map_or(false, |k| k > 0 && if dir > 0.0 { vl[k] < ma[k - 1] } else { vh[k] > ma[k - 1] });
-            sar(x, from, to, &sig, 0, Some((&back, "VIX traded back through yesterday's 10-day MA")), 0.0, rs)
+            let why = format!("VIX traded back through yesterday's {}-day MA", u("ma"));
+            sar(x, from, to, &sig, 0, Some((&back, &why)), 0.0, rs)
         }
         "ptjmt_cvr4" | "ptjmt_cvr4_friday" => {
             let (pts, fri) = (g("pts") - 1e-9, id == "ptjmt_cvr4_friday"); // "1.50 or more", float-safe

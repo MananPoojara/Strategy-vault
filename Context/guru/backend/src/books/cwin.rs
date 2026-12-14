@@ -670,6 +670,12 @@ fn single_setups(b: &Bars, up: &[bool], dn: &[bool], i: usize, tick: f64, gap: b
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_inner(id, x, from, to, p)?;
+    if let Some(n) = p.get("ma_len") { let sma = format!("close beyond SMA{}", n.round().max(1.0)); for t in &mut out { t.reason = t.reason.replace("close beyond SMA4", &sma); } }
+    Some(out)
+}
+
+fn run_inner(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def);
     let u = |k: &str| g(k).round().max(1.0) as usize;

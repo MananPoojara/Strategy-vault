@@ -162,6 +162,12 @@ pub fn ndb(c: &[f64], o: &[f64], from: usize, to: usize, sw: f64, pen: f64, rule
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("5% rise)", "{rise}% rise)"), ("5% decline)", "{rise}% decline)"), ("(2% above last Top)", "({pen}% above last Top)"), ("(2% below last Bottom)", "({pen}% below last Bottom)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map(|d| d.def).unwrap_or(0.0));
