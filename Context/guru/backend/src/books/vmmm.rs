@@ -20,7 +20,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"If the daily opens are through the entry points, we enter on the open\" (p.60)",
             "X|\"The system is always in the market\" (p.60): the opposite stop is the exit and the reversal; no other exit",
             "X|Read: a day that touches both levels takes the level nearer the open first (daily bars carry no intraday order); the first trade is the first touch after the 20-day window exists"],
-        notes: "Book example: 1987 OEX (S&P 100), 6 trades, geometric mean at optimal f 1.12445, TWR 2.02 (p.61). The book prints the 6 trades only as a table without dates in the text we hold, so no figure is compared. Declared adaptation (R4 #340): the S&P 500 index (SPX, also index ETFs) stands in for the OEX and the test runs on the years the vault holds, not 1987. The options half of the example is not coded.",
+        notes: "Book example: 1987 OEX (S&P 100), 6 trades, geometric mean at optimal f 1.12445, TWR 2.02 (p.61). The book prints the 6 trades only as a table without dates in the text we hold, so no figure is compared. Declared adaptation (R4 #340): the S&P 500 index (SPX, and the other indices) stands in for the OEX and the test runs on the years the vault holds, not 1987. The options half of the example is not coded.",
         claim: None }]
 }
 
@@ -66,10 +66,3 @@ mod tests {
         assert!(t.last().unwrap().open);
     }
 }
-
-// Declared adaptation: an index rule runs on indices and index ETFs only.
-pub const ADMISSION_VMMM: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "Ralph Vince showed this 20-day channel breakout on the 1987 OEX index; it runs on the S&P 500 index and index ETFs, as a declared adaptation (the OEX is not held), on the years the vault holds; stocks are not admitted.",
-    basis: "Ralph Vince, The Mathematics of Money Management (1992), ch.1 'The Fundamental Equation of Trading', book p.60 (PDF p.42): simple 20-day channel breakout, stop entries, gap entries at the open, always in the market.",
-};
