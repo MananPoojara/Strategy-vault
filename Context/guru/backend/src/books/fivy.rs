@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "fivy";
 const ID: &str = "fivy_sma10";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated choices] The book tests total-return series for the S&P 500 and 20+ asset classes back to 1900; the NSE run uses the NIFTY 50 and NIFTYBANK price index series only (no dividends). (1) 'Monthly price' is the close of the last trading day of the calendar month in the series, and the 10-month SMA is the mean of the last 10 such month-end closes including the current one (the book's 'monthly price > 10-month SMA'). (2) A close exactly equal to the SMA changes nothing (the position stays as it is); the first signal needs ten month-ends. (3) Cash earns nothing here (the book uses 90-day T-bills); a position still held at the last bar is marked at that close. Long only, one position, no costs (the book excludes taxes, commissions and slippage).";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated choices (the book's S&P 500 is run here as the SPX price index, 1983 on, as well)] The book tests total-return series for the S&P 500 and 20+ asset classes back to 1900; the run uses the SPX, NIFTY 50 and NIFTYBANK price index series only (no dividends; SPX starts in 1983, so the printed 1900-2008 total-return Table 7.2 is not matched, R4 #368). (1) 'Monthly price' is the close of the last trading day of the calendar month in the series, and the 10-month SMA is the mean of the last 10 such month-end closes including the current one (the book's 'monthly price > 10-month SMA'). (2) A close exactly equal to the SMA changes nothing (the position stays as it is); the first signal needs ten month-ends. (3) The last month of the series is never a month-end (the book ignores what happens during the rest of the month, so an unfinished month gives no signal). Cash earns nothing here (the book uses 90-day T-bills); a position still held at the last bar is marked at that close. Long only, one position, no costs (the book excludes taxes, commissions and slippage).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Faber timing model: long while the month-end close is above its 10-month SMA, cash otherwise", group: "Faber · The Ivy Portfolio",
@@ -29,10 +29,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let n = p.get("n").copied().unwrap_or(10.).max(2.) as usize;
     let len = x.r.len();
-    // month-end bars: the last bar of each calendar month in the series
+    // month-end bars: the last bar of each calendar month that is followed by a bar of the next month (the final, possibly unfinished, month never counts: "anything going on during the rest of the month is ignored")
     let mut me: Vec<usize> = Vec::new();
     for i in 0..len {
-        let last = i + 1 == len || x.r[i].date.get(..7) != x.r[i + 1].date.get(..7);
+        let last = i + 1 < len && x.r[i].date.get(..7) != x.r[i + 1].date.get(..7);
         if last { me.push(i); }
     }
     let mut out: Vec<Trade> = Vec::new();
