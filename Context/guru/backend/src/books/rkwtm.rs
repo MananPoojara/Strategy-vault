@@ -14,7 +14,7 @@ const SHORT: &str = "rkwtm_short_abc";
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules| StrategyDef { id, name, group: "Ch.8-9 ABC entry setups", session: 0, dir, status: Status::Live, needs_volume: false,
         needs_vix: false, needs_series: &[], book: BOOK, rules, claim: None,
-        notes: "Book: no results printed for the rule (chart examples only). Declared readings: the percentage filters are the chart values of ch.8 (A 3.5%, B 1.5%, p.77); the filter reversal is tested against the extreme of the bars before the day; C is the extreme of the bars before the entry bar (the entry day's own range is not used to move the level); one tick = 0.01 price units; the entry is a stop order (a gap through it fills at the open); after a stop or target a new A is looked for from that bar (the ch.13 re-entry technique is not coded); when the stop and the target both fall inside the entry bar the stop counts first." };
+        notes: "Book: no results printed for the rule (chart examples only). Declared choices (4): (1) one tick = 0.01% of Turn Point C (a fraction of price, so the two ticks scale with the instrument; the book's tick is the market's own); (2) fills: the entry is a stop order, a gap through it fills at the open, and when the stop and the target both fall inside one bar the stop counts first; (3) after a stop or target a new Turn Point A is looked for from that bar (the ch.13 re-entry technique is not coded); (4) the page's further confirmations (trend line support at C, Fibonacci support, the alternative entry C + C x 0.025) are discretionary and not coded. No look-ahead: the filters are measured from the extremes of the bars before the day, and C is the extreme of the bars before the entry bar (R4 #373, not a choice)" };
     vec![
         d(LONG, "ABC long: entry C + (B-A)/4, stop 2 ticks below C, target C + (B-A)", "Long", &[
             "F|\"We found suspected Turn Point A with a 3.5% filter. From each high after suspected Turn Point A we measured with a one and one-half percent filter until we found suspected Turn Point B\" (p.78)",
@@ -32,14 +32,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    matches!(id, LONG | SHORT).then(|| vec![p("fa", "Turn Point A filter %", 3.5, 1., 10., 0.5), p("fb", "Turn Point B filter %", 1.5, 0.5, 5., 0.5), p("tick", "One tick (price units)", 0.01, 0.0, 1., 0.01), p("ticks", "Stop ticks beyond C", 2., 0., 10., 1.)])
+    matches!(id, LONG | SHORT).then(|| vec![p("fa", "Turn Point A filter %", 3.5, 1., 10., 0.5), p("fb", "Turn Point B filter %", 1.5, 0.5, 5., 0.5), p("tick", "One tick, % of Turn Point C", 0.01, 0.0, 1., 0.005), p("ticks", "Stop ticks beyond C", 2., 0., 10., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !matches!(id, LONG | SHORT) || from > to || to >= x.c.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let (fa, fb, gap) = (g("fa") / 100., g("fb") / 100., g("tick") * g("ticks"));
+    let (fa, fb, gap) = (g("fa") / 100., g("fb") / 100., g("tick") / 100. * g("ticks")); // gap = fraction of C
     let s = if id == LONG { 1. } else { -1. };
     let fav = |i: usize| if s > 0. { x.h[i] } else { x.l[i] };  // the side the trade profits from
     let adv = |i: usize| if s > 0. { x.l[i] } else { x.h[i] };
@@ -65,7 +65,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let e = c_ + (b_ - a_) / 4.;
                 if s * (fav(i) - e) >= 0. {
                     epx = if s > 0. { x.o[i].max(e) } else { x.o[i].min(e) };
-                    ei = i; stop = c_ - s * gap; tgt = c_ + (b_ - a_);
+                    ei = i; stop = c_ - s * c_ * gap; tgt = c_ + (b_ - a_);
                     if s * (adv(i) - stop) <= 0. { out.push(tr(s, i, epx, i, stop, "Stop (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
                     else if s * (fav(i) - tgt) >= 0. { out.push(tr(s, i, epx, i, tgt, "Profit target (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
                     else { ph = 3; }

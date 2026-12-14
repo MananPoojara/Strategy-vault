@@ -12,7 +12,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "htbws";
 const IDS: [&str; 9] = ["htbws_s1_ma_cross", "htbws_s2_four_up", "htbws_s3_noise", "htbws_s4_noise_ls", "htbws_s7_donchian", "htbws_s8_donchian_ema", "htbws_s9_tema", "htbws_s11_rsi", "htbws_s14_gap"];
-const GEN: &str = "Book test: S&P 500 stocks 1 Aug 2000 - 1 Aug 2010 (Norgate), a PORTFOLIO of at most 10 equal positions chosen by RSI ranking, 0.2% commission each way, no stops (p.179-180); this card runs the rule on one stock, so the book's portfolio figures are not comparable.";
+macro_rules! gen_note { () => { "Book test: S&P 500 stocks 1 Aug 2000 - 1 Aug 2010 (Norgate), a PORTFOLIO of at most 10 equal positions chosen by RSI ranking, 0.2% commission each way, no stops (p.179-180); this card runs the rule on one stock, so the book's portfolio figures are not comparable." } }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Ch.6 Trading systems", session: 0, dir, status: Status::Live, needs_volume: false,
@@ -22,47 +22,47 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"buys a stock when the 10-week moving average crosses over the 18-week moving average\" (p.181)",
             "X|\"sells it when it crosses back under\" (p.181)",
             "F|\"The weekly moving average is calculated using the open price while entries and exits are initiated on the close\" (p.181)"],
-            "Book: 281 trades, 49% winners, CAR 13.37% (portfolio). The averages are simple (\"moving average\"). GEN"),
+            concat!("Book: 281 trades, 49% winners, CAR 13.37% (portfolio). The averages are simple (\"moving average\"). ", gen_note!())),
         d(IDS[1], "System 2: four weeks up in a row (long only)", "Long", &[
             "E|\"enters a position after a stock has opened higher 4 weeks in a row\" (p.182)",
             "X|\"sells when the 10-week EMA crosses under the 15-week EMA\" (p.182)",
-            "F|Read: each of the last 4 weekly opens is above the one before it; entry at that week's close (no time is given); EMAs of the weekly close (no price is given)"],
-            "Book: 198 trades, 53% winners, CAR 14.21% (portfolio). GEN"),
+            "F|Read (4 declared choices): (1) each of the last 4 weekly opens is above the open before it; (2) entry at that week's close (no time is given); (3) EMAs of the weekly close (no price is given); (4) the exit is the cross event itself, so a position entered while the 10-week EMA is already under the 15-week EMA stays until the next cross-under"],
+            concat!("Book: 198 trades, 53% winners, CAR 14.21% (portfolio). ", gen_note!())),
         d(IDS[2], "System 3: trading the noise (long only)", "Long", &[
             "F|\"N = (Low/Open) + (Close/High) + (Open/High) + (Low/Close)\", weekly (p.183)",
             "E|\"A 5-week moving average is then taken of the noise (N) and a position is entered when N is above 3.8\" (p.183)",
             "X|\"A sell order is initiated when N drops back below 3.64\" (p.183)",
             "F|\"Noise is calculated using the previous week's data and positions are entered on the close\" (p.183): read as the signal from the last completed week, filled at the close of the following week"],
-            "Book: 29 trades, 51.7% winners, CAR 21.99% (portfolio). The 5-week average is simple. GEN"),
+            concat!("Book: 29 trades, 51.7% winners, CAR 21.99% (portfolio). The 5-week average is simple. ", gen_note!())),
         d(IDS[3], "System 4: trading the noise plus shorts", "Long/Short", &[
             "E|System 3 plus \"Short positions are entered when the noise drops below 3.64\" (p.184)",
             "X|\"and covered when the noise moves above 3.8\" (p.184)"],
-            "Book: 40 trades, 67.5% winners, CAR 23.93% (portfolio). Between 3.64 and 3.8 the position is kept. GEN"),
+            concat!("Book: 40 trades, 67.5% winners, CAR 23.93% (portfolio). Between 3.64 and 3.8 the position is kept. ", gen_note!())),
         d(IDS[4], "System 7: Donchian-style weekly breakout", "Long/Short", &[
             "E|\"enters a position on the open after a 55-week high\"; \"Shorts are entered after a 75-week low\" (p.187)",
             "X|\"sells on the open after a 20-week low\"; shorts \"covered after a 30-week high\" (p.187)",
             "F|Read: a 55-week high = the week's high is the highest of the last 55 weeks (that week included); the order fills at the next week's open"],
-            "Book: 135 trades, 40% winners, CAR 14.97% (portfolio); the book limits shorts to 5 of the 10 positions (a portfolio rule, not coded). GEN"),
+            concat!("Book: 135 trades, 40% winners, CAR 14.97% (portfolio); the book limits shorts to 5 of the 10 positions (a portfolio rule, not coded). ", gen_note!())),
         d(IDS[5], "System 8: weekly breakout with EMA confirmation", "Long/Short", &[
             "E|System 7, \"longs are entered on a breakout but only if the 5-week EMA is above the 20-week EMA. Similarly, shorts are entered only if the 50 week EMA is below the 40 week EMA\" (p.188)",
             "X|Exits as system 7 (20-week low sells, 30-week high covers) (p.188)",
             "F|The short filter is coded as printed (50-week EMA below the 40-week EMA); EMAs of the weekly close"],
-            "Book: 124 trades, 41.1% winners, CAR 17.49% (portfolio). GEN"),
+            concat!("Book: 124 trades, 41.1% winners, CAR 17.49% (portfolio). ", gen_note!())),
         d(IDS[6], "System 9: weekly 80/95 TEMA crossover", "Long/Short", &[
             "E|\"goes long when the 80-week TEMA crosses over the 95-week TEMA and goes short when the opposite occurs\" (p.189)",
             "X|The opposite cross closes the position and reverses it (p.189)",
-            "F|Read: TEMA = 3 EMA - 3 EMA(EMA) + EMA(EMA(EMA)) of the weekly close; always in the market after the first cross; fills at the close of the crossing week"],
-            "Book: 81 trades, 53.1% winners, CAR 23.07% (portfolio). GEN"),
+            "F|Read: TEMA = 3 EMA - 3 EMA(EMA) + EMA(EMA(EMA)) of the weekly close; always in the market after the first cross; fills at the close of the crossing week; declared warm-up reading (1 of the 2 choices): no signal until the slower TEMA exists (3(95-1)+1 = 283 weeks), so the first trades do not open on the EMA seed"],
+            concat!("Book: 81 trades, 53.1% winners, CAR 23.07% (portfolio). ", gen_note!())),
         d(IDS[7], "System 11: daily RSI(14) 70/30 trend rule", "Long/Short", &[
             "E|\"buys when the 14-day RSI crosses 70\" (p.191)",
             "X|\"It exits when the RSI crosses under 30 and the reverse is true for shorts\" (p.191)",
             "F|\"Since RSI is calculated using the closing price, this model trades on the next day's open\" (p.191)",
             "F|Read: a long is exited, and a short entered, on the cross under 30; a short is covered, and a long entered, on the cross over 70 (always in the market after the first cross); Wilder RSI"],
-            "Book: 154 trades, 46.1% winners, CAR 18.23% (portfolio, risk doubled, with an equity-curve position-size filter that is not defined and not coded). GEN"),
+            concat!("Book: 154 trades, 46.1% winners, CAR 18.23% (portfolio, risk doubled, with an equity-curve position-size filter that is not defined and not coded). ", gen_note!())),
         d(IDS[8], "System 14: trading the gap (long only)", "Long", &[
             "E|\"buys a stock when it opens 1% lower than the previous week's low\" (p.194)",
             "X|\"exits the position at the end of the week\" (p.194)"],
-            "Book: 231 trades, 51.5% winners, CAR 51.49% (portfolio, risk increased). Weekly bars: bought at the week's open, sold at its close. GEN"),
+            concat!("Book: 231 trades, 51.5% winners, CAR 51.49% (portfolio, risk increased). Weekly bars: bought at the week's open, sold at its close. ", gen_note!())),
     ]
 }
 
@@ -99,7 +99,8 @@ fn sma(v: &[f64], n: usize) -> Vec<f64> {
 }
 fn tema(v: &[f64], n: usize) -> Vec<f64> {
     let (a, b, c) = { let a = ema(v, n); let b = ema(&a, n); let c = ema(&b, n); (a, b, c) };
-    (0..v.len()).map(|i| 3. * a[i] - 3. * b[i] + c[i]).collect()
+    // a TEMA needs three chained EMAs: no value before 3(n-1)+1 bars (reviewer REV-1215-K5-cat: no signal on the seed)
+    (0..v.len()).map(|i| if i < 3 * (n - 1) { f64::NAN } else { 3. * a[i] - 3. * b[i] + c[i] }).collect()
 }
 fn hi_n(v: &[f64], w: usize, n: usize) -> f64 { if w + 1 < n { f64::NAN } else { v[w + 1 - n..=w].iter().copied().fold(f64::NEG_INFINITY, f64::max) } }
 fn lo_n(v: &[f64], w: usize, n: usize) -> f64 { if w + 1 < n { f64::NAN } else { v[w + 1 - n..=w].iter().copied().fold(f64::INFINITY, f64::min) } }

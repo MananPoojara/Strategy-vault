@@ -16,7 +16,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &["E|\"buy the currency after a monthly appreciation and sell it after a depreciation\" (p.207, AR1)",
             "F|Read: the month's change = this month-end close over the previous month-end close; the position is taken at the month-end close and held to the next month-end close (a one-month forecast), then re-decided",
             "X|Read: the position reverses at each month-end close (always in the market); a month with exactly no change makes no new signal and the position is closed flat for that month"],
-        notes: "Book: $/Euro and $/Yen, monthly, end May 1987 to end July 2002 (Tables 8.3-8.4: Corr(F,X) 0.139 / 0.151); the table gives the strategy's mean and standard deviation of monthly returns (Mean(F) $/Euro 0.073%, $/Yen 0.151%), which include the carry; declared adaptation (R4 #340): the Norgate back-adjusted Euro FX and Japanese Yen futures stand in for the spot-plus-carry series, from 1999 (euro) and 1972 (yen).",
+        notes: "Book: $/Euro and $/Yen, monthly, end May 1987 to end July 2002 (Tables 8.3-8.4: AR(1) Corr(F,X) 0.139 $/Euro and 0.019 $/Yen; FRB 0.128 and 0.191); the table gives the strategy's mean and standard deviation of monthly returns (Mean(F) $/Euro 0.073%, $/Yen 0.151%), which include the carry; declared adaptation (R4 #340): the Norgate back-adjusted Euro FX and Japanese Yen futures stand in for the spot-plus-carry series, from 1999 (euro) and 1972 (yen).",
         claim: None }]
 }
 
