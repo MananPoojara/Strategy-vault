@@ -4,9 +4,9 @@
 .rc .rp-section { margin-top: 4px !important; margin-bottom: 0; }
 .rc-src { margin: 0; }
 .rc { --t-conv: var(--rp-ok); --t-held: var(--rp-held); --t-data: var(--rp-c2); --t-norule: color-mix(in srgb, var(--ink2) 60%, var(--rp-surface));
-      --t-unread: var(--rp-c5); --t-rem: var(--rp-c6); --t-ed: var(--rp-c4); --t-todo: color-mix(in srgb, var(--ink3) 28%, var(--rp-surface)); }
+      --t-unread: var(--rp-c5); --t-rem: var(--rp-c6); --t-ed: var(--rp-c4); --t-chk: var(--rp-c1); --t-todo: color-mix(in srgb, var(--ink3) 28%, var(--rp-surface)); }
 .rc .t-conv { --c: var(--t-conv); } .rc .t-held { --c: var(--t-held); } .rc .t-data { --c: var(--t-data); } .rc .t-norule { --c: var(--t-norule); }
-.rc .t-unread { --c: var(--t-unread); } .rc .t-rem { --c: var(--t-rem); } .rc .t-ed { --c: var(--t-ed); } .rc .t-todo { --c: var(--t-todo); }
+.rc .t-unread { --c: var(--t-unread); } .rc .t-rem { --c: var(--t-rem); } .rc .t-ed { --c: var(--t-ed); } .rc .t-chk { --c: var(--t-chk); } .rc .t-todo { --c: var(--t-todo); }
 
 .rc-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
 .rp .rc-card { display: grid; gap: 4px; text-align: left; padding: 14px 16px; border-radius: var(--rp-radius); border: 1px solid var(--rp-line);
