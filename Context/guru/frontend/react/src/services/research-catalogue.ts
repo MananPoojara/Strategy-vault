@@ -3,7 +3,8 @@
    (categories, books, share paths) and match_v2.py (each book's status from the live catalogue and the share audit). The generator
    stops if a category's statuses do not add up to its book count; the functions here recount every number in the browser. */
 
-export interface CatBucket { key: string; label: string; done: boolean; explain: string }
+/** done = counts as finished (user, 14 Dec 2026: finished = converted + read, no proper rules); next = what the work does with it */
+export interface CatBucket { key: string; label: string; done: boolean; explain: string; next?: string }
 export type Counts = Record<string, number>;
 export interface CatSub { key: string; n: number; counts?: Counts }
 export interface CatGroup { key: string; n: number; started: boolean; counts?: Counts; subs: CatSub[] }

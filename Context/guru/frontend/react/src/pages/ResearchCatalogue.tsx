@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "./ResearchCatalogue.css";
 import { fmtDate } from "../services/research";
 import { checkGroup, doneKeys, filterBooks, loadCatalogue, openKeys, pct, sumOf, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
@@ -73,6 +73,7 @@ function Queued({ g, first }: { g: CatGroup; first: CatGroup }) {
 
 function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
   const chk = useMemo(() => checkGroup(g, d.books, d.buckets), [d, g]);
+  const dlg = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState(""), [status, setStatus] = useState(""), [sub, setSub] = useState(""), [page, setPage] = useState(1);
   const rows = useMemo(() => filterBooks(chk.books, d.buckets, q, status, sub), [chk, d.buckets, q, status, sub]);
   useEffect(() => setPage(1), [q, status, sub]);
@@ -82,7 +83,10 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
   return (
     <div className="rp-panel rc-detail">
       <h3>{g.key}</h3>
-      <p className="rc-big"><b>{num(done)}</b> of <b>{num(g.n)}</b> books finished · <b>{num(open)}</b> remaining</p>
+      <button type="button" className="rc-big" onClick={() => dlg.current?.showModal()} aria-haspopup="dialog" title="What finished and remaining mean">
+        <b>{num(done)}</b> of <b>{num(g.n)}</b> books finished · <b>{num(open)}</b> remaining <span className="rc-info" aria-hidden="true">i</span>
+      </button>
+      <Meaning ref={dlg} g={g} d={d} counts={chk.recount} done={done} open={open} />
       <Bar counts={chk.recount} buckets={d.buckets} n={g.n} />
       <div className="rc-tiles">
         {d.buckets.map(b => (
@@ -152,5 +156,32 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
         </div>
       )}
     </div>
+  );
+}
+
+/* The headline's explanation (user, 14 Dec 2026: clicking the numbers opens a popup that says what they mean). Built from the page data. */
+function Meaning({ ref, g, d, counts, done, open }: { ref: React.Ref<HTMLDialogElement>; g: CatGroup; d: Catalogue; counts: Record<string, number>; done: number; open: number }) {
+  const fin = d.buckets.filter(b => b.done), rem = d.buckets.filter(b => !b.done);
+  const close = (e: React.MouseEvent<HTMLDialogElement>) => { if (e.target === e.currentTarget) e.currentTarget.close(); };
+  const Row = ({ b }: { b: CatBucket }) => (
+    <li className={TONE[b.key]}><b>{num(counts[b.key] ?? 0)}</b><div><span>{b.label}</span><p>{b.explain}</p>{!b.done && b.next && <p className="rc-next">Next: {b.next}</p>}</div></li>
+  );
+  return (
+    <dialog ref={ref} className="rc-dialog" aria-labelledby="rc-dialog-h" onClick={close}>
+      <div className="rc-dialog-in">
+        <h3 id="rc-dialog-h" tabIndex={-1} autoFocus>What “{num(done)} finished · {num(open)} remaining” means</h3>
+        <p>Every one of the <b>{num(g.n)}</b> books in <b>{g.key}</b> (Book Record's list) has exactly one status. Counted in books, not strategies.</p>
+        <h4>Finished: {fin.map(b => num(counts[b.key] ?? 0)).join(" + ")} = {num(done)} books</h4>
+        <ul className="rc-means">{fin.map(b => <Row key={b.key} b={b} />)}</ul>
+        <h4>Remaining: {rem.map(b => num(counts[b.key] ?? 0)).join(" + ")} = {num(open)} books</h4>
+        <ul className="rc-means">{rem.map(b => <Row key={b.key} b={b} />)}</ul>
+        <h4>How a book gets its status</h4>
+        <p className="rp-small">A book counts as worked on only when it is clearly the same book as our work: the same file as a book in our catalogue, a share copy of
+          a catalogue book, the same file (same path or same file name) in the share audit, or the same title and author as a catalogue book. Identical copies listed
+          by Book Record count too; other editions and parts do not. When it is not certain, the book stays “Not read yet”. Each book's row shows which match was used.</p>
+        <p className="rp-small">The work goes category by category: this category's remaining books are finished first, then the next category starts.</p>
+        <form method="dialog"><button type="submit">Close</button></form>
+      </div>
+    </dialog>
   );
 }
