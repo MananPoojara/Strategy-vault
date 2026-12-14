@@ -79,6 +79,12 @@ fn major_trend(x: &Ctx, m: usize) -> (Vec<f64>, Vec<bool>) {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("50/100 sell cross", "{fast}/{slow} sell cross"), ("50/100 buy cross", "{fast}/{slow} buy cross")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let (mt, is_end) = major_trend(x, g("months", 20.));

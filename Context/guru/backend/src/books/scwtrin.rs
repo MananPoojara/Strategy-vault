@@ -52,6 +52,12 @@ pub fn wtrin10(adv: &[f64], dec: &[f64], av: &[f64], dv: &[f64]) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("downtick after 80", "downtick after {sell}")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let Some(s) = (if id.ends_with("_nse") { NSE_AD } else { AD }).iter().map(|k| x.series(k)).collect::<Option<Vec<&[f64]>>>() else { return Some(vec![]) }; // no breadth: no trades
     let wt = wtrin10(s[0], s[1], s[2], s[3]);

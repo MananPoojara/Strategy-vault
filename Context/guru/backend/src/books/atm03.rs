@@ -382,6 +382,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 // ------------------------------------------------------------------ run
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("5% stop", "{stop}% stop"), ("closed with 5% profit", "closed with {target}% profit"), ("profit >= 5% on the close", "profit >= {target}% on the close")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.r.len();
     if !checked(p, &schema) || from > to || to >= n { return None; }

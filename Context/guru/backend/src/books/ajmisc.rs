@@ -274,6 +274,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("(10-close high)", "({exit_len}-close high)"), ("(20-close low)", "({long_exit_len}-close low)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     if id == DUAL { return Some(dual_tf(x, from, to, g("length", 13.).round().max(1.) as usize, if g("d2", 1.).round() >= 2. { 2 } else { 1 })); }

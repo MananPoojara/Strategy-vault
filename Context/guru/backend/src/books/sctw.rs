@@ -75,6 +75,12 @@ pub(crate) fn touch(o: f64, h: f64, l: f64, level: f64, buy: bool) -> Option<f64
 enum Kind { BuyEntry, ShortEntry, ExitLong, ExitShort }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("(40% of 20-day range)", "({exit_long_pct}% of {trade_len}-day range)"), ("(60% of 20-day range)", "({exit_short_pct}% of {trade_len}-day range)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (tl, rl) = (g("trend_len").round().max(1.0) as usize, g("trade_len").round().max(1.0) as usize);

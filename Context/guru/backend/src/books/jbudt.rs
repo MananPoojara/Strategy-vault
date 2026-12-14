@@ -258,7 +258,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 for (d, px) in fills {
                     if let Some(t) = cur.take() {
-                        out.push(finish(t, i, px, i, "Opposite 16-bar breakout (reverse)"));
+                        out.push(finish(t, i, px, i, &format!("Opposite {n}-bar breakout (reverse)")));
                     }
                     if i < to {
                         cur = Some(new_trade(d as f64, i, px, "stop", i - 1));

@@ -377,6 +377,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 // ------------------------------------------------------------------ run
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("4% swing", "{pct}% swing"), ("the 20-dma", "the {n}-dma"), ("the 25-wma", "the {n}-wma"), ("50-dma crossed over the 200-dma", "{fast}-dma crossed over the {slow}-dma"), ("50-dma fell below the 200-dma", "{fast}-dma fell below the {slow}-dma"), ("May 3", "May {exit_day}")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.r.len();
     if n == 0 || from > to || to >= n {

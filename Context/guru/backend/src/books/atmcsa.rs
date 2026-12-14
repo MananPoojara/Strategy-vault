@@ -179,6 +179,12 @@ fn weekly_psar_flips(x: &Ctx, to: usize, af0: f64, afmax: f64) -> Vec<(usize, i8
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("3 x ATR loss stop", "{k} x ATR loss stop"), ("opposite 20-day stop", "opposite {n}-day stop")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.r.len();
     if !p.keys().all(|k| schema.iter().any(|d| d.key == k)) || from > to || to >= n { return None; }

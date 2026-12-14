@@ -120,7 +120,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "vsbrw_dec5" => {
                 let (e, k) = (g("entry_from_end").round() as usize, g("exit_from_end").round() as usize);
                 if e == 0 || k == 0 || k >= e || e > cnt { continue; }
-                (b + 1 - e, b + 1 - k, "close of the 2nd last trading day of December")
+                (b + 1 - e, b + 1 - k, match k { 1 => "close of the last trading day of December", 2 => "close of the 2nd last trading day of December", 3 => "close of the 3rd last trading day of December", 4 => "close of the 4th last trading day of December", 5 => "close of the 5th last trading day of December", _ => "close of an earlier trading day of December" })
             }
             "vsbrw_decmonth" => {
                 if a == 0 || ym(&x.r[a - 1].date).1 != 11 { continue; } // last November bar must exist

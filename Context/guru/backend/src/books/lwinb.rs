@@ -45,6 +45,12 @@ pub fn lr_slope(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("after 30 bars: Average(low,5) - 0.1% stop", "after {wait} bars: Average(low,{ma}) - {pct}% stop"), ("after 30 bars: Average(high,5) + 0.1% stop", "after {wait} bars: Average(high,{ma}) + {pct}% stop")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let sl = g(p, "slope_len", 80.).max(2.) as usize;
     let lag = sl / 4;

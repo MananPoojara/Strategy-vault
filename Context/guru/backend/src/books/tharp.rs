@@ -152,7 +152,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     continue;
                 }
                 let px = if t.dir > 0. { x.o[i].min(*stop) } else { x.o[i].max(*stop) };
-                out.push(close_trade(cur.take().unwrap().0, i, px, "3x volatility trailing stop"));
+                out.push(close_trade(cur.take().unwrap().0, i, px, &format!("{mult}x volatility trailing stop")));
             }
             if i < to && v[i].is_finite() && v[i] > 0. {
                 let dir = if splitmix(&mut rng) >> 63 == 1 { 1. } else { -1. };

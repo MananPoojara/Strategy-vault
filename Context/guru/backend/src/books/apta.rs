@@ -509,7 +509,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (oct, mayx) = (last_oct(i, if best { 1 } else { 2 }), may(i));
                 match (best, h) {
                     (true, false) if oct => Some("last trading day of October".into()),
-                    (true, true) if mayx => Some("last trading day on or before May 4".into()),
+                    (true, true) if mayx => Some(format!("last trading day on or before May {}", md.1)),
                     (false, false) if mayx => Some("trading day closest to May 4".into()),
                     (false, true) if oct => Some("next-to-last trading day of October".into()),
                     _ => None,
@@ -534,7 +534,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 } else if !h && e[i] >= buy {
                     Some("breadth EMA rose to the buy level".into())
                 } else if h && e[i] <= sell && filt[i] < mx {
-                    Some(if mx.is_finite() { "breadth EMA at/below sell level and MACD below 1%" } else { "breadth EMA fell to the sell level" }.into())
+                    Some(if mx.is_finite() { format!("breadth EMA at/below sell level and MACD below {mx}%") } else { "breadth EMA fell to the sell level".into() })
                 } else {
                     None
                 }

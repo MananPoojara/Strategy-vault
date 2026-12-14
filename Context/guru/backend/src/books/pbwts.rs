@@ -54,6 +54,12 @@ impl St {
     pub fn bars_since_entry(&self, i: usize) -> usize { self.pos.as_ref().map_or(0, |p| i - p.i) }
 }
 
+/// Exit texts name the parameter in use, not its printed default.
+fn relabel(mut v: Vec<Trade>, map: &[(&str, String)]) -> Vec<Trade> {
+    for t in &mut v { for (old, new) in map { if old != new { t.reason = t.reason.replace(old, new); } } }
+    v
+}
+
 #[cfg(test)]
 thread_local! { pub static FORCE_PATH: std::cell::Cell<u8> = const { std::cell::Cell::new(0) }; } // test only (R4 #240): 1 = open-high-low-close, 2 = open-low-high-close
 /// TradeStation bar path: open, nearer extreme, other extreme, close.
@@ -649,7 +655,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if gpos == -1 && hh[i - 1].is_finite() && h[i] > hh[i - 1] { gp = gpx - hh[i - 1].max(o[i]); gpos = 0; }
                 profit[i] = gp;
             }
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 let mut v = vec![];
                 let ok = !ghost_on || profit[i] < 0.0;
                 if i >= 1 && st.mp() == 0.0 && ok && xc[i] > xh[i] && xb(i) { v.push(entry(B, Stop, h[i], "Ghost buy")); }
@@ -657,7 +663,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if st.mp() == B { v.push(exit(S, Stop, ll[i], "Lowest(Low,20)")); }
                 if st.mp() == S { v.push(exit(B, Stop, hh[i], "Highest(High,20)")); }
                 v
-            })
+            }), &[("Lowest(Low,20)", format!("Lowest(Low,{en})")), ("Highest(High,20)", format!("Highest(High,{en})"))])
         }
         "pbwts_money_manager" | "pbwts_donchian40" => {
             let mm = id == "pbwts_money_manager";
@@ -674,7 +680,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let adx = dmi(x.r, u("adx_len")).1;
             let (m1, m2, thr, en) = (sma(c, u("ma1")), sma(c, u("ma2")), g("adx_min"), u("exit_len"));
             let (hh, ll) = (highest(h, en), lowest(l, en));
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 let mut v = vec![];
                 if adx[i] >= thr {
                     if cross_above(&m1, &m2, i) { v.push(entry(B, Stop, h[i], "ADX buy")); }
@@ -685,7 +691,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if st.mp() == S { v.push(exit(B, Stop, hh[i], "Highest(High,4)")); }
                 }
                 v
-            })
+            }), &[("Lowest(Low,4)", format!("Lowest(Low,{en})")), ("Highest(High,4)", format!("Highest(High,{en})"))])
         }
         "pbwts_ma_channel" => {
             let ma = sma(c, u("ma"));
