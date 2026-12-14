@@ -1,0 +1,49 @@
+/* Research catalogue (14 Dec 2026). Loaded with the lazy ResearchCatalogue chunk; scoped under .rp .rc and built only from the research
+   page's tokens (--rp-*, --ink*, --blue), so the light and Midnight themes both work. */
+.rc { display: grid; gap: 14px; margin-bottom: 26px; }
+.rc .rp-section { margin-top: 4px !important; margin-bottom: 0; }
+.rc-src { margin: 0; }
+.rc { --t-conv: var(--rp-ok); --t-held: var(--rp-held); --t-data: var(--rp-c2); --t-norule: color-mix(in srgb, var(--ink2) 60%, var(--rp-surface));
+      --t-unread: var(--rp-c5); --t-rem: var(--rp-c6); --t-ed: var(--rp-c4); --t-todo: color-mix(in srgb, var(--ink3) 28%, var(--rp-surface)); }
+.rc .t-conv { --c: var(--t-conv); } .rc .t-held { --c: var(--t-held); } .rc .t-data { --c: var(--t-data); } .rc .t-norule { --c: var(--t-norule); }
+.rc .t-unread { --c: var(--t-unread); } .rc .t-rem { --c: var(--t-rem); } .rc .t-ed { --c: var(--t-ed); } .rc .t-todo { --c: var(--t-todo); }
+
+.rc-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.rp .rc-card { display: grid; gap: 4px; text-align: left; padding: 14px 16px; border-radius: var(--rp-radius); border: 1px solid var(--rp-line);
+  background: var(--rp-surface); color: var(--ink); font-size: 14px; }
+.rp .rc-card:hover { border-color: color-mix(in srgb, var(--blue) 45%, var(--rp-line)); }
+.rp .rc-card.on { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent); }
+.rc-card.queued { background: color-mix(in srgb, var(--ink) 2.5%, var(--rp-surface)); }
+.rc-card-name { font-weight: 600; font-size: 15px; }
+.rc-card-n b, .rc-card-done b { font: 600 15px var(--font-num); font-variant-numeric: tabular-nums; }
+.rc-card-done { font-size: 13px; }
+
+.rc-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; background: var(--t-todo); }
+.rc-bar i { display: block; height: 100%; background: var(--c); }
+.rc-detail { display: grid; gap: 12px; }
+.rc-detail h3 { margin: 0; font: 600 19px var(--font-heading); }
+.rc-big { margin: 0; font-size: 17px; }
+.rc-big b { font: 600 24px var(--font-num); font-variant-numeric: tabular-nums; }
+
+.rc-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.rp .rc-tile { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--rp-line);
+  border-left: 5px solid var(--c); background: var(--rp-surface); color: var(--ink); }
+.rp .rc-tile.on { background: color-mix(in srgb, var(--c) 14%, var(--rp-surface)); }
+.rc-tile b { font: 600 22px/1.1 var(--font-num); font-variant-numeric: tabular-nums; }
+.rc-tile span { font-size: 13.5px; }
+.rc-tile small { font-size: 11.5px; color: var(--ink2); text-transform: uppercase; letter-spacing: .04em; }
+
+.rc-subtable tr.on td { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.rc-subtable .rp-link { padding: 0; border: 0; background: none; color: var(--ink); text-align: left; }
+.rc-subbar { width: 32%; min-width: 120px; vertical-align: middle !important; }
+.rc-list-h { margin: 6px 0 0; font: 600 16px var(--font-heading); }
+.rc-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rp .rc-filters input { flex: 1 1 260px; width: auto; }
+.rc-filters select { font: inherit; font-size: 14px; color: var(--ink); background: var(--rp-surface); border: 1px solid var(--rp-line); border-radius: 8px; padding: 8px 10px; }
+.rc-books td { font-size: 13.5px; }
+.rc-books td:first-child { min-width: 220px; }
+.rc-pill { display: inline-block; white-space: nowrap; font-size: 12.5px; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--c) 18%, var(--rp-surface)); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); }
+.rc-path code { font-size: 12px; word-break: break-all; color: var(--ink2); }
+.rc-pages { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.rc-subs-plain { margin: 0; padding-left: 18px; columns: 2; font-size: 14px; }

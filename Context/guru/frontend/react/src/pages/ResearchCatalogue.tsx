@@ -1,0 +1,156 @@
+import { useEffect, useMemo, useState } from "react";
+import "./ResearchCatalogue.css";
+import { fmtDate } from "../services/research";
+import { checkGroup, doneKeys, filterBooks, loadCatalogue, openKeys, pct, sumOf, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
+
+/* Research catalogue (14 Dec 2026). Lazy-loaded at the top of the Research share tab. Categories and books are the Book Record
+   catalogue's; each book's status comes from the page data and every number is recounted here (see services/research-catalogue). */
+
+const num = (n: number) => n.toLocaleString("en-IN");
+const TONE: Record<string, string> = {
+  converted: "t-conv", coded_held: "t-held", rules_need_data: "t-data", read_no_rules: "t-norule", unreadable: "t-unread",
+  rules_not_coded: "t-rem", other_edition: "t-ed", not_reviewed: "t-todo",
+};
+const PER = 50;
+
+export default function ResearchCatalogue() {
+  const [d, setD] = useState<Catalogue | null>(null), [err, setErr] = useState("");
+  const [pick, setPick] = useState("");
+  useEffect(() => { let live = true; loadCatalogue().then(c => live && setD(c), (e: Error) => live && setErr(e.message)); return () => { live = false; }; }, []);
+  if (err) return <div className="rp-problem" role="alert">The catalogue could not be loaded: {err}</div>;
+  if (!d) return <p className="rp-loading">Loading the catalogue…</p>;
+  const first = d.groups.find(g => g.started) ?? d.groups[0];
+  const g = d.groups.find(x => x.key === pick) ?? first;
+  return (
+    <div className="rc" data-research-catalogue>
+      <h2 className="rp-section">Research catalogue</h2>
+      <p className="rp-muted rc-src">
+        Categories and books from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
+        <b>{num(d.source.books)}</b> books in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
+      </p>
+      <div className="rc-groups" role="list">
+        {d.groups.map(x => <GroupCard key={x.key} g={x} buckets={d.buckets} on={x.key === g.key} pick={() => setPick(x.key)} />)}
+      </div>
+      {g.started ? <GroupDetail key={g.key} d={d} g={g} /> : <Queued g={g} first={first} />}
+      <p className="rp-small rp-muted">Page data built {fmtDate(d.generated_at)}. A book in two categories or subcategories counts in each; the main-category totals are Book Record's.</p>
+    </div>
+  );
+}
+
+function Bar({ counts, buckets, n }: { counts: Record<string, number>; buckets: CatBucket[]; n: number }) {
+  return (
+    <span className="rc-bar" aria-hidden="true">
+      {buckets.filter(b => counts[b.key]).map(b => <i key={b.key} className={TONE[b.key]} style={{ width: `${(100 * counts[b.key]) / n}%` }} />)}
+    </span>
+  );
+}
+
+function GroupCard({ g, buckets, on, pick }: { g: CatGroup; buckets: CatBucket[]; on: boolean; pick: () => void }) {
+  const done = g.counts ? sumOf(g.counts, doneKeys(buckets)) : 0;
+  return (
+    <button type="button" role="listitem" className={`rc-card${on ? " on" : ""}${g.started ? "" : " queued"}`} aria-pressed={on} onClick={pick}>
+      <span className="rc-card-name">{g.key}</span>
+      <span className="rc-card-n"><b>{num(g.n)}</b> books</span>
+      {g.started && g.counts ? (
+        <>
+          <Bar counts={g.counts} buckets={buckets} n={g.n} />
+          <span className="rc-card-done"><b>{num(done)}</b> of {num(g.n)} finished ({pct(done, g.n)}%)</span>
+        </>
+      ) : <span className="rc-card-done rp-muted">Queued, not started</span>}
+    </button>
+  );
+}
+
+function Queued({ g, first }: { g: CatGroup; first: CatGroup }) {
+  return (
+    <div className="rp-panel rc-detail">
+      <h3>{g.key} <span className="rp-muted">· {num(g.n)} books</span></h3>
+      <p>Queued. This category starts after <b>{first.key}</b> is finished; its books get a status then.</p>
+      <ul className="rc-subs-plain">{g.subs.map(s => <li key={s.key}>{s.key} <span className="rp-muted">{num(s.n)}</span></li>)}</ul>
+    </div>
+  );
+}
+
+function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
+  const chk = useMemo(() => checkGroup(g, d.books, d.buckets), [d, g]);
+  const [q, setQ] = useState(""), [status, setStatus] = useState(""), [sub, setSub] = useState(""), [page, setPage] = useState(1);
+  const rows = useMemo(() => filterBooks(chk.books, d.buckets, q, status, sub), [chk, d.buckets, q, status, sub]);
+  useEffect(() => setPage(1), [q, status, sub]);
+  const done = sumOf(chk.recount, doneKeys(d.buckets)), open = sumOf(chk.recount, openKeys(d.buckets));
+  const label = (k: string) => d.buckets.find(b => b.key === k)?.label ?? k;
+  const pages = Math.max(1, Math.ceil(rows.length / PER)), shown = rows.slice((page - 1) * PER, page * PER);
+  return (
+    <div className="rp-panel rc-detail">
+      <h3>{g.key}</h3>
+      <p className="rc-big"><b>{num(done)}</b> of <b>{num(g.n)}</b> books finished · <b>{num(open)}</b> remaining</p>
+      <Bar counts={chk.recount} buckets={d.buckets} n={g.n} />
+      <div className="rc-tiles">
+        {d.buckets.map(b => (
+          <button type="button" key={b.key} className={`rc-tile ${TONE[b.key]}${status === b.key ? " on" : ""}`} aria-pressed={status === b.key}
+            onClick={() => setStatus(status === b.key ? "" : b.key)} title={b.explain}>
+            <b>{num(chk.recount[b.key] ?? 0)}</b><span>{b.label}</span><small>{b.done ? "finished" : "remaining"}</small>
+          </button>
+        ))}
+      </div>
+      <div className="rp-checks">
+        <p className={`rp-check ${chk.adds ? "ok" : "bad"}`}><b aria-hidden="true">{chk.adds ? "✓" : "✗"}</b>{" "}
+          Every book has exactly one status: {d.buckets.map(b => num(chk.recount[b.key] ?? 0)).join(" + ")} = {num(chk.total)}{chk.adds ? "" : ` (category has ${num(g.n)})`} books.</p>
+        <p className={`rp-check ${chk.sameAsFile ? "ok" : "bad"}`}><b aria-hidden="true">{chk.sameAsFile ? "✓" : "✗"}</b>{" "}
+          Recounted in the browser from the {num(chk.books.length)} book rows: {chk.sameAsFile ? "equal to the page data's counts" : "differs from the page data's counts"}.</p>
+        <p className={`rp-check ${chk.subs.every(s => s.adds) ? "ok" : "bad"}`}><b aria-hidden="true">{chk.subs.every(s => s.adds) ? "✓" : "✗"}</b>{" "}
+          Each of the {chk.subs.length} subcategories adds up to its Book Record total.</p>
+      </div>
+      <div className="rp-scroll">
+        <table className="rp-table rc-subtable">
+          <thead><tr><th>Subcategory</th><th className="n">Books</th><th className="n">Finished</th><th className="n">Converted</th><th className="n">Remaining</th><th aria-label="Progress" /></tr></thead>
+          <tbody>
+            {chk.subs.map(s => (
+              <tr key={s.key} className={sub === s.key ? "on" : undefined}>
+                <td><button type="button" className="rp-link" onClick={() => setSub(sub === s.key ? "" : s.key)}>{s.key}</button></td>
+                <td className="n">{num(s.n)}</td><td className="n">{num(sumOf(s.counts, doneKeys(d.buckets)))}</td>
+                <td className="n">{num(s.counts.converted ?? 0)}</td><td className="n">{num(sumOf(s.counts, openKeys(d.buckets)))}</td>
+                <td className="rc-subbar"><Bar counts={s.counts} buckets={d.buckets} n={s.n} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h4 className="rc-list-h">Books</h4>
+      <div className="rc-filters">
+        <input type="search" placeholder="Search title, author, year or path" value={q} onChange={e => setQ(e.target.value)} aria-label="Search books" />
+        <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
+          <option value="">Every status</option><option value="done">Finished ({num(done)})</option><option value="open">Remaining ({num(open)})</option>
+          {d.buckets.map(b => <option key={b.key} value={b.key}>{b.label} ({num(chk.recount[b.key] ?? 0)})</option>)}
+        </select>
+        <select value={sub} onChange={e => setSub(e.target.value)} aria-label="Subcategory">
+          <option value="">Every subcategory</option>
+          {g.subs.map(s => <option key={s.key} value={s.key}>{s.key} ({num(s.n)})</option>)}
+        </select>
+        <span className="rp-muted rp-small" data-rc-shown>{num(rows.length)} of {num(chk.books.length)} books</span>
+      </div>
+      <div className="rp-scroll">
+        <table className="rp-table rc-books">
+          <thead><tr><th>Book</th><th>Status</th><th>Why</th><th>On the share</th></tr></thead>
+          <tbody>
+            {shown.map(b => (
+              <tr key={b.id} data-book={b.id}>
+                <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}</div></td>
+                <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
+                <td className="rp-small">{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}</td>
+                <td className="rc-path"><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code></td>
+              </tr>
+            ))}
+            {!shown.length && <tr><td colSpan={4} className="rp-muted">No book matches these filters.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {pages > 1 && (
+        <div className="rc-pages">
+          <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</button>
+          <span className="rp-small rp-muted">Page {page} of {pages}</span>
+          <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)}>Next</button>
+        </div>
+      )}
+    </div>
+  );
+}

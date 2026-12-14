@@ -226,3 +226,8 @@ a.rp-card:hover, .rp-emp:hover { border-color: var(--blue); box-shadow: 0 6px 18
 .rp-totals .rp-stat small { color: var(--ink3); font-size: 12px; line-height: 1.4; margin-top: 4px; }
 .rp-totals p { grid-column: 1 / -1; margin: 0; }
 @media (max-width: 640px) { .rp-totals { grid-template-columns: 1fr; } }
+
+/* 14 Dec 2026: the earlier file-level share view, collapsed under the research catalogue */
+.rp-share-files { margin-top: 10px; padding: 12px 16px; border: 1px solid var(--rp-line); border-radius: var(--rp-radius); background: var(--rp-surface); }
+.rp-share-files > summary { cursor: pointer; font-size: 15px; }
+.rp-share-files[open] > summary { margin-bottom: 10px; }

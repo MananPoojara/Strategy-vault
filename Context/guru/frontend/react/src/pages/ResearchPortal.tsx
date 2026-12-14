@@ -4,6 +4,8 @@ import { VerificationView } from "./VerificationView";
 import { DailyWorkSection, SnapshotModal } from "./SnapshotModal";
 /* Research share breakdown (share-viz, 2 Dec 2026): its own chunk, loaded only when the admin opens the Research share tab. */
 const ShareBreakdown = lazy(() => import("./ShareBreakdown"));
+/* Research catalogue (14 Dec 2026, user): the category-by-category book catalogue that now leads the Research share tab. */
+const ResearchCatalogue = lazy(() => import("./ResearchCatalogue"));
 import {
   research, snapshotDetail, VERDICTS, NOTE_TYPES, SITE, fmtDate, fmtStamp, fmtBytesBoth, ago, dayKey, readHashParams, hashWith,
   type Card, type Employee, type Me, type Note, type NoteType, type Page, type ShareInventory, type Site, type Strategy,
@@ -545,6 +547,9 @@ function ShareBody({ d }: { d: ShareInventory }) {
   return (
     <section className="rp-share">
       <h1>Research share</h1>
+      <Suspense fallback={<p className="rp-loading">Loading the catalogue…</p>}><ResearchCatalogue /></Suspense>
+      <details className="rp-share-files" data-share-files>
+      <summary><b>File-level counts of the share</b> <span className="rp-muted">(the earlier view: files, resources and strategies counted from the share listing)</span></summary>
       <p className="rp-muted">What <code>{L.root}</code> holds, counted file by file from the read-only listing of <b>{fmtStamp(L.date)}</b>.</p>
       <div className="rp-stats">
         <Stat n={L.files} label="Files" cls="team" />
@@ -566,6 +571,7 @@ function ShareBody({ d }: { d: ShareInventory }) {
       </p>}
       <h2 className="rp-section">What Claude has done</h2>
       <ClaudeDone d={d} />
+      </details>
     </section>
   );
 }
