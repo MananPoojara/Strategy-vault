@@ -1,0 +1,69 @@
+//! Stephen Satchell (ed.), "Advances in Portfolio Construction and Implementation" (Butterworth-Heinemann 2003), ch.8 Emmanuel
+//! Acar, "Modelling directional hedge funds", s.8.6 "An empirical application to the currency markets" (book p.207, PDF p.225). Book id `satac`.
+//! The AR(1) forecasting strategy: "an autoregressive model of length one. This trend-following strategy simply says buy the
+//! currency after a monthly appreciation and sell it after a depreciation." Monthly stop-and-reverse, always in the market.
+//! The second strategy of s.8.6 (FRB, forward-rate bias: the sign of the forthcoming monthly carry) needs the foreign interest
+//! rate and is not coded (no foreign rates are held).
+use crate::books::lg3k::tr;
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const BOOK: &str = "satac";
+const ID: &str = "satac_fx_ar1";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Currency AR(1): buy after a monthly appreciation, sell after a depreciation", group: "Ch.8 Acar · s.8.6 currency markets",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &["E|\"buy the currency after a monthly appreciation and sell it after a depreciation\" (p.207, AR1)",
+            "F|Read: the month's change = this month-end close over the previous month-end close; the position is taken at the month-end close and held to the next month-end close (a one-month forecast), then re-decided",
+            "X|Read: the position reverses at each month-end close (always in the market); a month with exactly no change makes no new signal and the position is closed flat for that month"],
+        notes: "Book: $/Euro and $/Yen, monthly, end May 1987 to end July 2002 (Tables 8.3-8.4: Corr(F,X) 0.139 / 0.151); the table gives the strategy's mean and standard deviation of monthly returns (Mean(F) $/Euro 0.073%, $/Yen 0.151%), which include the carry; declared adaptation (R4 #340): the Norgate back-adjusted Euro FX and Japanese Yen futures stand in for the spot-plus-carry series, from 1999 (euro) and 1972 (yen).",
+        claim: None }]
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    (id == ID).then_some(("satac_ar1", "Currency AR(1) (Acar)", "Monthly · always in the market"))
+}
+pub fn params(id: &str) -> Option<Vec<ParamDef>> { let _ = id; None }
+
+/// Indices of the last bar of each calendar month (a bar whose next bar is in another month; the final bar only if `last`).
+pub(crate) fn month_ends(x: &Ctx, to: usize) -> Vec<usize> {
+    let ym = |i: usize| &x.r[i].date[..7];
+    (0..=to).filter(|&i| i == to || ym(i) != ym(i + 1)).collect()
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || from > to || to >= x.c.len() { return None; }
+    let me = month_ends(x, to);
+    let mut out = vec![];
+    // the final bar is a month end only when the next bar (not loaded) is in another month: it is treated as the open mark instead
+    let full: Vec<usize> = me.iter().copied().filter(|&i| i < to || x.r.get(to + 1).is_some_and(|n| n.date[..7] != x.r[to].date[..7])).collect();
+    for w in 0..full.len() {
+        let m = full[w];
+        if m < from { continue; }
+        let Some(&p) = w.checked_sub(1).and_then(|k| full.get(k)) else { continue };
+        let d = if x.c[m] > x.c[p] { 1. } else if x.c[m] < x.c[p] { -1. } else { continue };
+        match full.get(w + 1) {
+            Some(&n) if n <= to => out.push(tr(d, m, x.c[m], n, x.c[n], "Next month-end close (reversal point)", "close", false)),
+            _ => out.push(tr(d, m, x.c[m], to, x.c[to], "open", "close", true)),
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    #[test]
+    fn month_end_signal_and_hold() {
+        let d = ["2000-01-30", "2000-01-31", "2000-02-15", "2000-02-29", "2000-03-15", "2000-03-31", "2000-04-14", "2000-04-28"];
+        let c = [100., 101., 99., 98., 99., 100., 100., 103.];
+        let r: Vec<Row> = d.iter().zip(c).map(|(d, c)| Row { ticker: "T".into(), date: d.to_string(), open: c, high: c, low: c, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 7, &Params::new()).unwrap();
+        // Jan end 101 (first month end, no prior); Feb end 98 < 101 -> short to Mar end (100); Mar end 100 > 98 -> long, still open at the last bar
+        assert_eq!(t.len(), 2);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (-1., 3, 5));
+        assert_eq!((t[1].dir, t[1].legs[0].i, t[1].exit_i, t[1].open), (1., 5, 7, true)); // the last loaded bar is not a known month end
+    }
+}
