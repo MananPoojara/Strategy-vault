@@ -7,22 +7,25 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tfmae";
 const IDS: [&str; 4] = ["tfmae_bb75", "tfmae_sma75", "tfmae_cross50_75", "tfmae_hh75_ll25"];
 
-const NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) The guide offers 'a simple break' or 'a close' for every entry and says 'Stick to one approach'; it calls the close 'a higher degree of confidence', so this card enters and exits on the daily close, at that close (the guide gives no fill price). (2) 'Highest high of the last x' is taken over the x bars before the signal bar, so today's own bar is not in the band. (3) The standard deviation of the Bollinger band is the population one (the guide only says 'standard deviation'). Not applied: the 2-ATR initial stop and pyramiding of the course manual (not part of this guide; the guide says the entry exits here are used 'after the stop was moved to breakeven'), so the exits shown are the guide's final exits.";
+const NOTE_BB: &str = "[2 card-specific unstated choices (R4 #339)] (1) The guide offers 'a simple break' or 'a close' for every entry and says 'Stick to one approach' (p.16); it calls the close 'a higher degree of confidence', so this card enters and exits on the daily close, at that close (the guide gives no fill price). (2) The standard deviation of the Bollinger band is the population one (the guide only says 'standard deviation'). Not applied: the 2-ATR initial stop and pyramiding of the course manual (not part of this guide: p.4 and p.21 say the entries here exit 'after the stop was moved to breakeven'), so the exits shown are the guide's final exits.";
+const NOTE_SMA: &str = "[1 card-specific unstated choice (R4 #339)] (1) The guide offers 'a simple break' or 'a close' for every entry and says 'Stick to one approach' (p.16); it calls the close 'a higher degree of confidence', so this card enters and exits on the daily close, at that close (the guide gives no fill price). Not applied: the 2-ATR initial stop and pyramiding of the course manual (not part of this guide: p.4 and p.21 say the entries here exit 'after the stop was moved to breakeven'), so the exits shown are the guide's final exits.";
+const NOTE_CROSS: &str = "[1 card-specific unstated choice (R4 #339)] (1) The guide offers 'a simple break' or 'a close' for every entry and says 'Stick to one approach' (p.16); it calls the close 'a higher degree of confidence', so this card enters and exits on the daily close, at that close (the guide gives no fill price). Not applied: the 2-ATR initial stop and pyramiding of the course manual (not part of this guide: p.4 and p.21 say the entries here exit 'after the stop was moved to breakeven'), so the exits shown are the guide's final exits.";
+const NOTE_HH: &str = "[2 card-specific unstated choices (R4 #339)] (1) The guide offers 'a simple break' or 'a close' for every entry and says 'Stick to one approach' (p.16); it calls the close 'a higher degree of confidence', so this card enters and exits on the daily close, at that close (the guide gives no fill price). (2) 'Highest high of the last x' is taken over the x bars before the signal bar, so today's own bar is not in the band. Not applied: the 2-ATR initial stop and pyramiding of the course manual (not part of this guide: p.4 and p.21 say the entries here exit 'after the stop was moved to breakeven'), so the exits shown are the guide's final exits.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    let d = |id: &'static str, name: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Trend Following Manifesto · Alternative Entries", session: 0,
-        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes: NOTE, claim: None };
+    let d = |id: &'static str, name: &'static str, notes: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Trend Following Manifesto · Alternative Entries", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
     vec![
-        d(IDS[0], "Bollinger band entry (75 days, +/-2 SD), exit at the midpoint", &[
+        d(IDS[0], "Bollinger band entry (75 days, +/-2 SD), exit at the midpoint", NOTE_BB, &[
             "E|\"If the market closes above the upper Bollinger Band then you enter a long position. If the market closes below the lower Bollinger Band then you enter a short position.\" (p.18); examples 'Bollinger Band - 75 day in length with a +2 upper standard deviation and a -2 standard deviation' (p.22)",
             "X|\"Typically traders use a move back to the Midpoint as an exit.\" (p.18)"]),
-        d(IDS[1], "Single 75-day moving average entry and exit", &[
+        d(IDS[1], "Single 75-day moving average entry and exit", NOTE_SMA, &[
             "E|\"Waiting until you have a close above the moving average offers another level of confidence\"; a close below it for shorts (pp.9-10); 'Single Moving Average Crossover - 75 days in length' (p.22)",
             "X|\"As Soybeans closed above the simple moving average ... you entered the market ... When the market broke below the average you exited the trade.\" (p.16)"]),
-        d(IDS[2], "50-day / 75-day moving average crossover", &[
+        d(IDS[2], "50-day / 75-day moving average crossover", NOTE_CROSS, &[
             "E|\"As the intermediate average crosses above the long term average you will enter the market\"; short when it crosses below (pp.11-12, p.17); 'Moving Average Crossover - 50 days for the fast moving average and 75 days for the slow moving average' (p.22)",
             "X|the counter crossover: \"you can switch to a counter crossover (the short term average crossing below the long term average)\" (p.21)"]),
-        d(IDS[3], "75-day highest high entry, 25-day low exit", &[
+        d(IDS[3], "75-day highest high entry, 25-day low exit", NOTE_HH, &[
             "E|\"As a market breaks the highest high of the last x timeframe then you enter the market\", the close above it being the more confident filter; shorts on the lowest low (pp.13-14); '75 day highest highs' (p.22)",
             "X|\"The first blue dot signals an entry into the market ... a 25 day low, the red dot, signaled a trade exit.\" (p.15)"]),
     ]
