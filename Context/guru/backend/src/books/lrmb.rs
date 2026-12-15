@@ -8,7 +8,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "lrmb";
 const ID: &str = "lrmb_ad_buster";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated choices (#339/#400)] The book prints the five rules and a performance remark (better than $700 a trade, a small profit on the short side) with no table; run here on the S&P 500 index (SPX) with the vault's NYSE advances and declines (1965-03 to 2020-02), so the printed dollar figure on futures is not compared (R4 #368). (1) The RSI is Wilder's: the first average gain and loss are the simple means of the first three changes of the three-day average, then avg = (2 avg + x) / 3, RSI = 100 G / (G + L); a bar without breadth data is skipped and the next bar's change is taken against the last valid one. (2) 'Downticks from the 70 level' = the previous RSI was above 70 and today's is lower, the thrust being the size of that one-day RSI change (below 40); the buy is the mirror below 30; the 100-day EMA is alpha 2/101 seeded with the first close. (3) The trade is entered at the close of the signal day; 'exit in three days' = the close of the third day after entry; signals while a trade is open are ignored. (4) The 2 percent stop is intraday on the days after entry: filled at the stop price, or at the open when the bar opens through it, tested before the time exit; no costs.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated choices (#339/#400)] The book prints the five rules and a performance remark (better than $700 a trade, a small profit on the short side) with no table; run here on the S&P 500 index (SPX) with the vault's NYSE advances and declines (1965-03 to 2020-02), so the printed dollar figure on futures is not compared (R4 #368). The book prints no fill time, so the signal is read at the close and filled at the NEXT OPEN (R4 #469, #373); the same-close fill is the labelled option fill=1, not tradable; SPX opens are real from 2014-01-01 only, so the published results start there (clamp_open, R4 #166). Standard constructions that count as no choice: Wilder's RSI (first averages = simple means of the first three changes of the three-day average, then avg = (2 avg + x) / 3; a bar without breadth data is skipped), the exponential average with alpha 2/(n+1) seeded with the first close, and the intraday 2 percent stop filled at the stop price or at the open when the bar opens through it, tested before the time exit. Counted choices: (1) 'downticks from the 70 level' = the previous RSI was above 70 and today's is lower, the buy is the mirror below 30; (2) the thrust is the size of that one-day RSI change (below 40); (3) 'exit in three days' = the close of the third session counting the entry session, the stop tested from the entry session; (4) signals while a trade is open are ignored; no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Raschke Advance/Decline Market Buster: RSI(3) of the 3-day NYSE A-D average, trend filter, 3-day exit, 2% stop", group: "Raschke · Advance/Decline Market Buster", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["NYSE_ADV", "NYSE_DECL"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
@@ -21,13 +21,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("hold", "Exit after N days (3)", 3., 1., 10., 1.), p("stop", "Stop percent (2)", 2., 0.5, 10., 0.5), p("thrust", "Maximum RSI change (40)", 40., 5., 100., 5.), p("ema", "Trend EMA days (100)", 100., 20., 300., 10.)])
+    Some(vec![p("hold", "Exit after N days (3)", 3., 1., 10., 1.), p("stop", "Stop percent (2)", 2., 0.5, 10., 0.5), p("thrust", "Maximum RSI change (40)", 40., 5., 100., 5.), p("ema", "Trend EMA days (100)", 100., 20., 300., 10.), p("fill", "Fill: 0 = next open (default); 1 = fills at the signal close - not tradable", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (hold, stop, thrust, ed) = (g("hold", 3.) as usize, g("stop", 2.) / 100., g("thrust", 40.), g("ema", 100.));
+    let close_fill = p.get("fill").copied().unwrap_or(0.) >= 0.5; // labelled option: fills at the signal close, not tradable
     let (Some(adv), Some(dec)) = (x.series("NYSE_ADV"), x.series("NYSE_DECL")) else { return Some(vec![]) };
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
@@ -57,16 +58,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else if r0 > 70. && r1 < r0 && r0 - r1 < thrust && c[t] < ema[t] { -1. }
             else if r0 < 30. && r1 > r0 && r1 - r0 < thrust && c[t] > ema[t] { 1. } else { 0. };
         if side == 0. || t + 1 > to { t += 1; continue; }
-        let entry = c[t];
+        let (e, entry) = if close_fill { (t, c[t]) } else { (t + 1, o[t + 1]) };
         let lvl = entry * (1. - side * stop);
+        let last = t + hold; // the third session after the signal close, counting the entry session when the fill is the next open
         let mut done: Option<(usize, f64, &str)> = None;
-        for k in t + 1..=(t + hold).min(to) {
-            if side * (o[k] - lvl) <= 0. { done = Some((k, o[k], "stop (gap)")); break; }
+        for k in (if close_fill { t + 1 } else { e })..=last.min(to) {
+            if k > e && side * (o[k] - lvl) <= 0. { done = Some((k, o[k], "stop (gap)")); break; }
             if side * ((if side > 0. { l[k] } else { h[k] }) - lvl) <= 0. { done = Some((k, lvl, "stop")); break; }
-            if k == t + hold { done = Some((k, c[k], "three days")); }
+            if k == last { done = Some((k, c[k], "three days")); }
         }
         let (k, px, why, open) = match done { Some((k, px, w)) => (k, px, w, false), None => (to, c[to], "open", true) };
-        out.push(Trade { dir: side, legs: vec![Leg { i: t, px: entry, w: 1.0 }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: t, open, exits: vec![] });
+        out.push(Trade { dir: side, legs: vec![Leg { i: e, px: entry, w: 1.0 }], exit_i: k, exit_px: px, reason: why.into(), entry_kind: if close_fill { "close" } else { "open" }, signal_i: t, open, exits: vec![] });
         t = k + 1;
     }
     Some(out)
