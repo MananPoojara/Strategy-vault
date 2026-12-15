@@ -11,7 +11,7 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     basis: "Radge, Unholy Grails (2012), Section 2 strategy outlines; independent check authors/catalog-1214/k4/ugr_ref.py. The summary tables are charts in the book and are not reproduced.",
 };
 
-pub const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] (1) Execution: a signal is read on a bar's close and the order fills at the next bar's open, the convention the New Yearly Highs and Index Filter text states ('buy on the next days open', 'exit on the next open'), applied to every card; an exit is read from the close of the entry bar onward; one position at a time. (2) A 'new N-day high' is a close above the highest high of the previous N bars (not including today); the exit is a close below the lowest low of the previous N bars. (3) The 20% Flipper: the low is the lowest low since the last exit (or the start) and the buy signal is a close above 1.2 x that low; the exit signal is a close at or below 0.8 x the highest high since the signal day (the signal day's high included). (4) TechTrader: 'highest value over the last 70 trading days' is the close at or above the highest close of the last 70 bars including today; 'crosses the highest high of the last 10 days' is a close above the highest high of the previous 10 bars; the initial 10 percent stop and the 180-day exponential average of the lows (the previous bar's value) are intraday stop orders, the higher of the two being the stop, filled at the level or at the open if the bar opens beyond it. Bollinger bands use the population standard deviation of closes.";
+pub const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] (1) Execution: a signal is read on a bar's close and the order fills at the next bar's open, the convention the New Yearly Highs and Index Filter text states ('buy on the next days open', 'exit on the next open'), applied to every card; an exit is read from the close of the entry bar onward; one position at a time. (2) A 'new N-day high' is a close above the highest high of the previous N bars (not including today); the exit is a close below the lowest low of the previous N bars. (3) The 20% Flipper: the low is the lowest low since the last exit (or the start) and the buy signal is a close above 1.2 x that low; the exit signal is a close at or below 0.8 x the highest high since the signal day (the signal day's high included). (4) TechTrader: 'highest value over the last 70 trading days' is the close at or above the highest close of the last 70 bars including today; 'crosses the highest high of the last 10 days' is a close above the highest high of the previous 10 bars; the stop is the higher of the initial 10 percent stop and the 180-day exponential average of the lows (seeded at the first low, read at the previous bar), and it is read on the close like every other card here (a close at or under the stop exits at the next open, the book's own convention for the New Yearly Highs text), not as an intraday stop order. Bollinger bands use the population standard deviation of closes.";
 
 const IDS: [&str; 8] = ["ugr_nyh", "ugr_hi100", "ugr_trendpilot", "ugr_golden", "ugr_mac", "ugr_techtrader", "ugr_flipper", "ugr_bbo"];
 
@@ -154,15 +154,13 @@ fn techtrader(x: &Ctx, start: usize, to: usize, g: &dyn Fn(&str) -> f64, u: &dyn
         let mut tr = mk(i, ent);
         let mut j = i;
         let mut done = false;
-        while j <= to {
+        while j < to {
             let stop = init.max(el[j - 1]);
-            if o[j] <= stop { out.push(fin(tr.clone(), j, o[j], "stop (gap below)")); done = true; }
-            else if l[j] <= stop { out.push(fin(tr.clone(), j, stop, if stop > init { "trailing stop: 180-day EMA of the lows" } else { "initial stop" })); done = true; }
-            if done { break; }
+            if c[j] <= stop { out.push(fin(tr.clone(), j + 1, o[j + 1], if stop > init { "close at or under the 180-day EMA of the lows, next open" } else { "close at or under the initial stop, next open" })); done = true; break; }
             j += 1;
         }
         if !done { tr.exit_i = to; tr.exit_px = c[to]; tr.reason = "open".into(); tr.signal_i = to; tr.open = true; out.push(tr); break; }
-        t = j.max(t + 1);
+        t = (j + 1).max(t + 1);
     }
     out
 }
