@@ -1,7 +1,7 @@
 //! Connors Research, "Buy the Fear, Sell the Greed" (Connors Research, 2018; Laurence Connors). Book id `bfsg`. Lane K4 (catalogue-1214, D010790).
 //! Chapter 2 RSI PowerZones (SPY), Chapter 3 CRASH (short stocks), Chapter 7 Trading New Highs, Chapter 9 Terror Gaps (ETFs). Chapters 4-6 (VXX) need the VXX
 //! series, which the vault does not hold; Chapter 8 TPS is the 1-2-3-4 variant of the TPS cards already in the engine.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{rsi, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "bfsg";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -48,6 +48,20 @@ fn avg_vol(vol: &[Option<f64>], t: usize, n: usize) -> Option<f64> {
 fn leg(i: usize, px: f64) -> Leg { Leg { i, px, w: 1. } }
 fn half(i: usize, px: f64) -> Leg { Leg { i, px, w: 0.5 } }
 
+/// ConnorsRSI(3,2,100): mean of RSI(close,3), RSI(streak,2) and the percent rank of the one-day return among the previous 100 returns (own copy; the csel module was withdrawn as a duplicate of K5's crsel set).
+fn crsi(c: &[f64]) -> Vec<f64> {
+    let n = c.len();
+    let mut streak = vec![0.0; n];
+    for i in 1..n { streak[i] = if c[i] > c[i - 1] { if streak[i - 1] > 0. { streak[i - 1] + 1. } else { 1. } } else if c[i] < c[i - 1] { if streak[i - 1] < 0. { streak[i - 1] - 1. } else { -1. } } else { 0. }; }
+    let (r3, rs) = (rsi(c, 3), rsi(&streak, 2));
+    let ret: Vec<f64> = (0..n).map(|i| if i == 0 { f64::NAN } else { c[i] / c[i - 1] - 1. }).collect();
+    (0..n).map(|i| {
+        if i < 101 || r3[i].is_nan() || rs[i].is_nan() { return f64::NAN; }
+        let below = (i - 100..i).filter(|&k| ret[k] < ret[i]).count() as f64;
+        (r3[i] + rs[i] + below) / 3.
+    }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !IDS.contains(&id) || from >= to || to >= x.r.len() { return None; }
     let s = params(id)?;
@@ -74,7 +88,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some(mut t) = cur.take() { t.exit_i = to; t.exit_px = c[to]; t.reason = "open".into(); t.signal_i = to; t.open = true; out.push(t); }
         return Some(out);
     }
-    let cr = super::csel::crsi(c);
+    let cr = crsi(c);
     let start = from.max(280);
     let short = id == "bfsg_crash";
     let mut t = start;
