@@ -4,7 +4,7 @@
 use crate::connors::{Ctx, Leg, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "hca13";
-const NOTE: &str = "[Printed dated seasonal trades; unverified] Each card is one trade the almanac text prints with its market, direction and both ends or a hold. 4 card-wide unstated choices (R4 #339): (1) 'on or about' a date = the first session on or after it, at its close, in every year; (2) 'holding for about N days' = N trading sessions; (3) the contract month the text names is the continuous Norgate contract (declared adaptation, R4 #340), so histories start where the vault's series start and differ from the book's 29-43 year records; (4) a win is a positive back-adjusted close-to-close move in the trade's direction, no costs. Trades whose text gives only one end, only a month, or no market are not coded.";
+const NOTE: &str = "[Printed dated seasonal trades; unverified] Each card is one trade the almanac text prints with its market, direction and both ends or a hold. 4 card-wide unstated choices (R4 #339): (1) 'on or about' a date = the first session on or after it, at its close, in every year (a year whose first session lies more than 7 days after the date, as in the vault's first data year, is skipped); (2) 'holding for about N days' = N trading sessions; (3) the contract month the text names is the continuous Norgate contract (declared adaptation, R4 #340), so histories start where the vault's series start and differ from the book's 29-43 year records; (4) a win is a positive back-adjusted close-to-close move in the trade's direction, no costs. Trades whose text gives only one end, only a month, or no market are not coded.";
 
 /// (id, month, day, direction, exit kind, exit a, exit b): kind 0 = calendar date (month a, day b, in the same or the next year), kind 1 = a hold of a trading sessions
 pub const ROWS: &[(&str, u32, u32, f64, u8, u32, u32)] = &[
@@ -119,6 +119,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for y in y0..=y1 {
         let e = first_from(&format!("{y:04}-{em:02}-{ed:02}"), 0);
         if e >= n || x.r[e].date[..4] != format!("{y:04}") || e < from || e >= to { continue; }
+        // a year whose first session is more than 7 days after the printed date is a data gap (the file starts later), not the printed trade
+        if crate::day_number(&x.r[e].date) - crate::day_number(&format!("{y:04}-{em:02}-{ed:02}")) > 7 { continue; }
         let xi = if kind == 0 {
             let xy = if (a, b) < (em, ed) { y + 1 } else { y };
             first_from(&format!("{xy:04}-{a:02}-{b:02}"), e)
