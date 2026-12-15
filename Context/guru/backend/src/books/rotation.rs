@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large"]; // + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500"]; // + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -115,6 +115,27 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 let tb12 = (rs.iter().map(|r| 1. + r.unwrap() / 1200.).product::<f64>() - 1.) * 100.;
                 let a = if tb12 < cpi[k] { 0 } else { 1 };
                 ev.push(Ev { k: f, open: true, hold: vec![(a, 1.)], why: format!("{} (T-bill-12m {:.2}% {} inflation-12m {:.2}%; month {} signal applied two months later)", if a == 0 { "Small (IWM)" } else { "Large (SPY)" }, tb12, if a == 0 { "below" } else { "at or above" }, cpi[k], &x.r[me[j]].date[..7]) });
+            }
+            (ev, true)
+        }
+        "gadm_gem" | "gadm_abs_sp500" => {
+            // Antonacci, Dual Momentum Investing ch.8 (GEM p.101, Table 8.1 p.95). u = [SPY, EFA, AGG] (GEM) or [SPY, AGG]: at each month's last close compare the 12-month returns of SPY and EFA
+            // (GEM only), take the better one; hold it if its 12-month return beats the 12 compounded monthly bill returns (DTB3 / 12), else the aggregate bond ETF; the choice is held from that close
+            let gem = id == "gadm_gem";
+            let agg = if gem { 2 } else { 1 };
+            let Some(tb) = x.extra.get("DTB3") else { return (ev, true) };
+            let rate = |k: usize| (k.saturating_sub(6)..=k).rev().map(|i| tb[i]).find(|v| v.is_finite());
+            for j in 12..me.len() {
+                let (k, b) = (me[j], me[j - 12]);
+                if !(ok(u.c[0][k]) && ok(u.c[0][b]) && ok(u.c[agg][k])) { continue; }
+                if gem && !(ok(u.c[1][k]) && ok(u.c[1][b])) { continue; }
+                let rs: Vec<Option<f64>> = (j - 11..=j).map(|m| rate(me[m])).collect();
+                if rs.iter().any(|r| r.is_none()) { continue; }
+                let tb12 = rs.iter().map(|r| 1. + r.unwrap() / 1200.).product::<f64>() - 1.;
+                let r_us = ret(&u.c[0], k, k - b);
+                let (a, r) = if gem { let r_ex = ret(&u.c[1], k, k - b); if r_ex > r_us { (1, r_ex) } else { (0, r_us) } } else { (0, r_us) };
+                let hold = if r > tb12 { a } else { agg };
+                ev.push(Ev { k, open: false, hold: vec![(hold, 1.)], why: format!("{} held (better of {}: 12-month {} vs bills {}; month-end decision)", name(hold), if gem { "SPY and EFA" } else { "SPY" }, pct(r), pct(tb12)) });
             }
             (ev, true)
         }
@@ -331,6 +352,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let names: Vec<&'static str> = match id {
             "stv7_sell_in_may" => vec!["SPY", if p.get("sector").copied().unwrap_or(0.) >= 0.5 { "XLV" } else { "XLP" }],
             "maetf_small_large" | "ftfed_small_large" => vec!["IWM", "SPY"],
+            "gadm_gem" => vec!["SPY", "EFA", "AGG"],
+            "gadm_abs_sp500" => vec!["SPY", "AGG"],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
