@@ -18,7 +18,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"The stock's price closes above $5 per share. The average volume over the past 21 trading days is greater than 500,000 shares. The stock closes with a ConnorsRSI(3,2,100) value greater than X (75, 80, 85, 90 or 95). HV(100) greater than 40. ADX(10) greater than 40\" (p.12)",
             "E|\"Today's High is the highest high in the past N days (7, 10 or 13)\"; \"If the previous day was a Setup, then we Enter a trade by submitting a limit order to short the stock at a price Y % above yesterday's close, where Y is 2, 4, 6, 8, or 10\" (p.12); variable limits: 1.5 times the limit when the Setup close is above MA(200) (p.13)",
             "X|\"The stock closes with a ConnorsRSI value less than 20 / 30 / 40 (8a-8c); the closing price is less than the 5-day moving average (8d); the closing price is lower than the previous day's close, the First Down Close (8e)\", all closed at the close of the signal day (p.12-13)"],
-        notes: "Book: the parameter grid is printed as portfolio-level tables for a watchlist 2000-2012, so one stock is not compared; the worked trade is OSIR (Setup 21 Jun 2012, ConnorsRSI 93.15, HV(100) 76.22, ADX(10) 51.90, limit 9% above 11.59 = 12.63, exit at 11.42 on 27 Jun, +9.6%), a ticker that is not held. Defaults are that example: X 90, N 10, Y 6, exit 8b (ConnorsRSI below 30), variable limit on. Declared choices (4): (1) the 21-day volume floor and price floor are the printed 500,000 shares and $5 on the US stock's own prices; (2) HV(100) is the sample-stdev form x sqrt(252) and ADX(10) is Wilder's, as the engine computes them; (3) one position at a time, a short limit fills at the limit or the higher open, and the exit is tested from the entry day's own close; (4) ConnorsRSI is Connors' own (RSI(3), RSI(2) of the streak, percent rank of the 1-day return over 100 days)" }]
+        notes: "Book: the parameter grid is printed as portfolio-level tables for a watchlist 2000-2012, so one stock is not compared; the worked trade is OSIR (Setup 21 Jun 2012, ConnorsRSI 93.15, HV(100) 76.22, ADX(10) 51.90, limit 9% above 11.59 = 12.63, exit at 11.42 on 27 Jun, +9.6%), a ticker that is not held. Defaults are that example: X 90, N 10, Y 6, exit 8b (ConnorsRSI below 30), variable limit on. Declared choices (5): (1) the 21-day volume floor and price floor are the printed 500,000 shares and $5 on the US stock's own prices; (2) HV(100) is the sample-stdev form x sqrt(252) and ADX(10) is Wilder's, as the engine computes them; (3) one position at a time, a short limit fills at the limit or the higher open, the exit is tested from the entry day's own close and no new entry is taken on the bar of an exit; (4) ConnorsRSI is Connors' own (RSI(3), RSI(2) of the streak, percent rank of the 1-day return over 100 days); (5) rule 6 counts a tie with an earlier high as the highest high (high >= each of the past N highs)" }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     (id == ID).then_some(("crssh_short", "ConnorsRSI short stock strategy (Connors Research)", "Overbought N-day high shorted on a limit above the close"))
@@ -48,7 +48,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pos: Option<(usize, f64)> = None;
     for i in from..=to {
         if let Some((ei, epx)) = pos {
-            if hit(i) { out.push(tr(-1., ei, epx, i, c[i], "Exit", "limit", false)); pos = None; } else { continue; }
+            if hit(i) { out.push(tr(-1., ei, epx, i, c[i], "Exit", "limit", false)); pos = None; }
+            continue;
         }
         if i > from && i >= 1 && setup(i - 1) {
             let yy = if var && c[i - 1] > ma200[i - 1] { y * 1.5 } else { y };
