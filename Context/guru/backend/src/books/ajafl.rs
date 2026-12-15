@@ -15,7 +15,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"a good buy will be when the Macd line crosses the Signal line and at the same time the Adx is above 30\": Buy = Cross( MACD( ), SIGNAL( ) ) AND ADX( ) > 30; buy price Open, buy delay 1 (pdf p.160-163)",
             "X|\"The long position thus acquired will be closed when the Signal line crosses the Macd line\": Sell = Cross( SIGNAL( ), MACD( ) ); sell price Close, sell delay 0 (pdf p.160-164)",
             "X|\"Set the Maximum loss stop at 6%. Set the Profit target at 10%. Disable the trailing stop. Set the N-bar stop at 12 bars\" (pdf p.164)"],
-        notes: "Book: a software tutorial's worked back test on the Nifty 50 shares, 01/01/2015-12/31/2018, four positions at 25% each, results shown only as an image (Fig. 9.6), so nothing is compared. Defaults are the printed settings (MACD 12,26,9 and ADX 14 'with its default values'). Declared choices (4): (1) the stops are checked inside each bar from the entry bar: the 6% loss first, then the 10% target, filled at the stop price or at the open when the bar gaps through it; (2) the 12-bar stop closes the position at the close of the 12th bar after the entry bar; (3) the EMA behind MACD starts at the first close, ADX is Wilder's 14-day ADX as the engine computes it; (4) each stock is run alone with one position at a time (the four-position, 25% portfolio is not modelled)." }]
+        notes: "Book: a software tutorial's worked back test on the Nifty 50 shares, 01/01/2015-12/31/2018, four positions at 25% each, results shown only as an image (Fig. 9.6), so nothing is compared. Defaults are the printed settings (MACD 12,26,9 and ADX 14 'with its default values'). Declared choices (4): (1) the 6% loss stop and the 10% target are tested on the bars after the entry bar by the bar's low and high touching the level, and the exit is made at that bar's close, the book's printed sell price (so a bar touching both needs no priority and a gap needs no fill rule); (2) the 12-bar stop closes the position at the close of the 12th bar after the entry bar; (3) the EMAs behind MACD start at the first close; (4) ADX is Wilder's 14-day ADX as the engine computes it. One position per stock follows from the printed ExRem; the four-position, 25% portfolio is not modelled (stated, not a pick)." }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("ajafl_macd_adx", "AFL back test example (Ajan K K)", "MACD cross with an ADX filter and percentage stops")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
@@ -49,8 +49,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from.max(1)..=to {
         if let Some((ei, e)) = pos {
             let (sl, tg) = (e * (1. - stop), e * (1. + target));
-            let ex: Option<(f64, &str)> = if x.l[i] <= sl { Some((x.o[i].min(sl), "Maximum loss stop")) }
-                else if x.h[i] >= tg { Some((x.o[i].max(tg), "Profit target")) }
+            let ex: Option<(f64, &str)> = if i > ei && x.l[i] <= sl { Some((c[i], "Maximum loss stop")) }
+                else if i > ei && x.h[i] >= tg { Some((c[i], "Profit target")) }
                 else if i >= ei + nb { Some((c[i], "N-bar stop")) }
                 else if down(i) { Some((c[i], "Signal line crosses the MACD line")) } else { None };
             if let Some((px, why)) = ex { out.push(tr(1., ei, e, i, px, why, "open", false)); pos = None; }
