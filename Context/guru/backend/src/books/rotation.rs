@@ -120,22 +120,24 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
         }
         "gadm_gem" | "gadm_abs_sp500" => {
             // Antonacci, Dual Momentum Investing ch.8 (GEM p.101, Table 8.1 p.95). u = [SPY, EFA, AGG] (GEM) or [SPY, AGG]: at each month's last close compare the 12-month returns of SPY and EFA
-            // (GEM only), take the better one; hold it if its 12-month return beats the 12 compounded monthly bill returns (DTB3 / 12), else the aggregate bond ETF; the choice is held from that close
+            // (GEM only), take the better one; hold it if its 12-month return beats the 12 compounded monthly bill returns (DTB3 / 12), else the aggregate bond ETF. R4 #372 (publication timing): each month's bill yield is the DTB3
+            // print of the last business day BEFORE the month end (published by then); the decision is made at the month-end close and filled at the open of the SECOND trading day of the next month
             let gem = id == "gadm_gem";
             let agg = if gem { 2 } else { 1 };
             let Some(tb) = x.extra.get("DTB3") else { return (ev, true) };
-            let rate = |k: usize| (k.saturating_sub(6)..=k).rev().map(|i| tb[i]).find(|v| v.is_finite());
+            let rate = |k: usize| (k.saturating_sub(7)..k).rev().map(|i| tb[i]).find(|v| v.is_finite());
             for j in 12..me.len() {
                 let (k, b) = (me[j], me[j - 12]);
-                if !(ok(u.c[0][k]) && ok(u.c[0][b]) && ok(u.c[agg][k])) { continue; }
-                if gem && !(ok(u.c[1][k]) && ok(u.c[1][b])) { continue; }
+                let f = k + 2;
+                if f >= n || !(ok(u.c[0][k]) && ok(u.c[0][b]) && ok(u.o[agg][f]) && ok(u.o[0][f])) { continue; }
+                if gem && !(ok(u.c[1][k]) && ok(u.c[1][b]) && ok(u.o[1][f])) { continue; }
                 let rs: Vec<Option<f64>> = (j - 11..=j).map(|m| rate(me[m])).collect();
                 if rs.iter().any(|r| r.is_none()) { continue; }
                 let tb12 = rs.iter().map(|r| 1. + r.unwrap() / 1200.).product::<f64>() - 1.;
                 let r_us = ret(&u.c[0], k, k - b);
                 let (a, r) = if gem { let r_ex = ret(&u.c[1], k, k - b); if r_ex > r_us { (1, r_ex) } else { (0, r_us) } } else { (0, r_us) };
                 let hold = if r > tb12 { a } else { agg };
-                ev.push(Ev { k, open: false, hold: vec![(hold, 1.)], why: format!("{} held (better of {}: 12-month {} vs bills {}; month-end decision)", name(hold), if gem { "SPY and EFA" } else { "SPY" }, pct(r), pct(tb12)) });
+                ev.push(Ev { k: f, open: true, hold: vec![(hold, 1.)], why: format!("{} held (better of {}: 12-month {} vs bills {}; decided at the month-end close, filled at the open of the second trading day of the next month)", name(hold), if gem { "SPY and EFA" } else { "SPY" }, pct(r), pct(tb12)) });
             }
             (ev, true)
         }
