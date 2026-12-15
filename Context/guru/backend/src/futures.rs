@@ -717,7 +717,7 @@ const RINADM: &str = "RINA Systems, Portfolio Analysis and Money Management Work
 const CARDS_K6RDM: &[(&str, &str, &str)] = &[("rinadm_long", "&6E", RINADM), ("rinadm_long", "&6J", RINADM), ("rinadm_long", "&6B", RINADM), ("rinadm_long", "&6S", RINADM), ("rinadm_short", "&6E", RINADM), ("rinadm_short", "&6J", RINADM), ("rinadm_short", "&6B", RINADM), ("rinadm_short", "&6S", RINADM)];
 const SFXINC: &str = "Ryan Williamson, Secret Forex Income, Chapter 6 'Fire Away Pip Gainer' pp.25-29 (60-period moving average slope with the OSMA(14,24,8) sign; the book names no pair or timeframe): run on the Norgate currency futures as the held currency series (R4 #340 adaptation).";
 const CARDS_K6SFX: &[(&str, &str, &str)] = &[("sfxinc_fire_away", "&6A", SFXINC), ("sfxinc_fire_away", "&6B", SFXINC), ("sfxinc_fire_away", "&6C", SFXINC), ("sfxinc_fire_away", "&6E", SFXINC), ("sfxinc_fire_away", "&6J", SFXINC), ("sfxinc_fire_away", "&6S", SFXINC)];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_K5AL).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -1217,6 +1217,46 @@ const FTMCOT: &str = "Murray Ruggiero, What makes a system a winner, Futures Mag
 const NFR2: &str = "Nelson Freeburg, TAG XVIII formulas p.2 (1996 workbook PDF p.4) and the 2000 handout Fig. 24 p.11, R-Squared Silver/Gold system: long silver when silver is above its 12-day average, the real T-bill rate (3-month bill yield minus the 12-month change of the CPI-U, each CPI month used only from its ReleaseDate) is below 1.0% and the Swiss franc is above its 4-day average, short the reverse, $2,000 initial and $2,500 trailing stop; run on the Norgate silver continuous contract with the Norgate Swiss franc contract as Data2 (R4 #346). DECLARED READINGS, UNVERIFIED.";
 const MOORE: &str = "Steve Moore (Moore Research Center), 'Speaking of Seasonals', S&C V.12:10 (1994) p.420-429, Figures 2, 4, 6 (December crude oil, S&P 500 and T-bond seasonal trades 1983-1993, printed entry and exit dates, protective stops $1,250 / $2,600 / $2,600): run on the Norgate continuous contract of the printed market only (the book's trades are in the December contract), lane C6 (R4 #293 (1), #339).";
 const JBSEA: &str = "Jake Bernstein, Seasonality: Systems, Strategies, and Signals (Wiley 1998) ch.7 p.99-106, the critical month indicator (CMI): copper with the December high/low and gold with the January high/low, weekly closes (the book prints a year-by-year commentary, no trade list): run on the Norgate continuous contract of the named market, back-adjusted daily bars (R4 #293 (1)), lane CV3.";
+const HCA13: &str = "Hirsch & Person, Commodity Trader's Almanac 2013, dated seasonal trades: each card runs on the Norgate continuous contract of its own market (a labelled adaptation of the contract month the text names; lane K5, 15 Dec 2026)";
+const CARDS_K5AL: &[(&str, &str, &str)] = &[
+    ("hca13_6e_0104_0508", "&6E", HCA13),
+    ("hca13_si_0220_0425", "&SI", HCA13),
+    ("hca13_cc_0314_0417", "&CC", HCA13),
+    ("hca13_6b_0321_0423", "&6B", HCA13),
+    ("hca13_zb_0424_0819", "&ZB", HCA13),
+    ("hca13_hg_0510_0530", "&HG", HCA13),
+    ("hca13_si_0514_0625", "&SI", HCA13),
+    ("hca13_kc_0522_0808", "&KC", HCA13),
+    ("hca13_6b_0529_0610", "&6B", HCA13),
+    ("hca13_cc_0604_0709", "&CC", HCA13),
+    ("hca13_sb_0617_h32", "&SB", HCA13),
+    ("hca13_le_0620_0207", "&LE", HCA13),
+    ("hca13_zc_0626_0801", "&ZC", HCA13),
+    ("hca13_sp_0715_0724", "&SP", HCA13),
+    ("hca13_ng_0724_1021", "&NG", HCA13),
+    ("hca13_cc_0725_1101", "&CC", HCA13),
+    ("hca13_6s_0808_1016", "&6S", HCA13),
+    ("hca13_kc_0816_0905", "&KC", HCA13),
+    ("hca13_cc_0820_0924", "&CC", HCA13),
+    ("hca13_gc_0826_1001", "&GC", HCA13),
+    ("hca13_cl_0912_1210", "&CL", HCA13),
+    ("hca13_cc_0916_1031", "&CC", HCA13),
+    ("hca13_6b_0918_1104", "&6B", HCA13),
+    ("hca13_si_1004_1029", "&SI", HCA13),
+    ("hca13_6j_1016_0207", "&6J", HCA13),
+    ("hca13_zs_1022_1107", "&ZS", HCA13),
+    ("hca13_6e_1024_0102", "&6E", HCA13),
+    ("hca13_sp_1025_1224", "&SP", HCA13),
+    ("hca13_he_1104_1121", "&HE", HCA13),
+    ("hca13_cc_1106_1226", "&CC", HCA13),
+    ("hca13_gc_1119_1204", "&GC", HCA13),
+    ("hca13_zb_1120_0428", "&ZB", HCA13),
+    ("hca13_6s_1126_1231", "&6S", HCA13),
+    ("hca13_zw_1207_h20", "&ZW", HCA13),
+    ("hca13_hg_1213_0224", "&HG", HCA13),
+    ("hca13_6s_1227_0227", "&6S", HCA13),
+    ("hca13_6b_1227_0320", "&6B", HCA13),
+];
 const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), ("jbsea_cmi_gold", "&GC", JBSEA)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];
 const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("nfgu_r2_metals", "&SI", NFR2)];
