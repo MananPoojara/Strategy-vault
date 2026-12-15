@@ -80,6 +80,24 @@ export function simpleOf(b: Band): RuleNode {
     : { lhs: { s: "close", ...tf }, op, rhs: { ...b.ind, out: b.from } }) as unknown as RuleNode;
 }
 
+/** AmiBroker "fresh" cross, the AFL loop flag `if(LongPosition==0 AND freshb==0 AND x > level) freshb=1; Buy when x < level
+ *  AND freshb` (Below %B Long Base2): a setup node whose setup is the side before the cross, armed only on a bar with no
+ *  position (when_flat), and whose trigger is the side after it. [setup op, trigger op] per crossing. */
+const FRESH: Record<string, [string, string]> = { crosses_below: [">", "<"], crosses_above: ["<", ">"] };
+export const canFresh = (n: RuleNode) => FRESH[(n as Obj).op as string] !== undefined;
+export function freshOf(n: RuleNode): RuleNode | undefined {
+  const { off: _o, ...x } = n as Obj, ops = FRESH[x.op as string];
+  return ops && { setup: { lhs: x.lhs, op: ops[0], rhs: x.rhs }, trigger: { lhs: x.lhs, op: ops[1], rhs: x.rhs }, when_flat: true } as unknown as RuleNode;
+}
+/** The crossing a fresh cross was built from, or undefined for any other setup node. */
+export function crossOfFresh(n: RuleNode): RuleNode | undefined {
+  const { off: _o, ...x } = n as Obj;
+  if (nodeKind(n) !== "setup" || x.when_flat !== true || x.cancel !== undefined || x.period_end !== undefined) return undefined;
+  const s = x.setup as Obj, t = x.trigger as Obj, op = Object.keys(FRESH).find((k) => FRESH[k][0] === s?.op && FRESH[k][1] === t?.op);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return op && same(s.lhs, t.lhs) && same(s.rhs, t.rhs) ? { lhs: s.lhs, op, rhs: s.rhs } as unknown as RuleNode : undefined;
+}
+
 /** A band's lines by their place, not the engine's output names (basis is the middle band). */
 export const BAND_NAMES: Record<string, string> = { upper: "Upper band", basis: "Middle band", lower: "Lower band" };
 const lineName = (o: string) => BAND_NAMES[o] ?? `Middle band (${o})`;

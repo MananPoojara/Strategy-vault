@@ -3,7 +3,7 @@ import { NumField } from "./OperandEditor";
 import { multiCompare } from "./ParamRule";
 import { isSupertrendExit, nCandleOf } from "./ExitChoice";
 import { describeNode } from "./rule-tree";
-import { bandWords } from "./BandRule";
+import { bandWords, crossOfFresh } from "./BandRule";
 import { isChoice, ordinal, ruleWords } from "./spec-model";
 import { alwaysIn, defaultExitParts, MAX_DEFAULT_COUNT, stopsOn, tradeBlockers, usesDefaultExit, validDefaultExit, type DefaultExit } from "./defaults";
 import { SHORT } from "./simple";
@@ -35,6 +35,9 @@ export function words(n: RuleNode, cat: Catalogue): { text: string; when: boolea
     const per = nc.tf === "W" ? "weekly" : "monthly";
     return { text: nc.kind === "any" ? `after ${nc.n} ${per} candle${nc.n === 1 ? "" : "s"}` : `at the ${ordinal(nc.n)} ${per} ${nc.kind} close after entry`, when: false };
   }
+  const cross = crossOfFresh(bare as RuleNode);
+  if (cross) { const w = ruleWords(cross, cat) ?? { text: describeNode(cross, cat), when: true };
+    return { ...w, text: `${w.text} (fresh: only after it was on the other side on a bar with no position, as the AmiBroker AFL)` }; }
   const band = bandWords(bare as RuleNode, cat);
   if (band) return { text: band, when: true };
   return ruleWords(bare as RuleNode, cat) ?? { text: describeNode(bare as RuleNode, cat), when: true };

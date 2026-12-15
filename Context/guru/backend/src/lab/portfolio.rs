@@ -276,8 +276,28 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             if b.log {a.body.push(format!("{} blocked until its own exit: signal trade from {} still open (backtestRegular, AFL from the first bar)",a.names[m],d.date[k0]));}
         }
     }
+    // Setup/trigger rules (AFL loop flags such as Below %B's freshb): each member's armed state runs from its first bar, so the
+    // bars before the range are replayed with that member's own trades there; next_k[m] is the member bar to step next.
+    let mut next_k=vec![0usize;lanes.len()];
+    for (m,ln) in lanes.iter().enumerate().filter(|(_,ln)|ln.c.has_setups()) {
+        pulse(deadline,stop)?;ln.c.reset_setups();
+        let Some(kf)=(from..=to).find_map(|i|ln.m.at[i]) else {continue;};
+        let warm=if kf>0 {super::simulate::simulate(&ln.c,&ln.m.frames.d,0,kf-1)} else {vec![]};
+        ln.c.reset_setups();
+        // (entry signal bar, exit signal bar or none while open); a next-open fill was signalled on the bar before
+        let span:Vec<(usize,Option<usize>)>=warm.iter().map(|t|(t.legs[0].i.saturating_sub(usize::from(b.fill==Fill::NextOpen)),(!t.open).then_some(t.signal_i))).collect();
+        for k in 0..kf {
+            let held=span.iter().any(|&(s,e)|s<k&&e.is_none_or(|e|k<=e));
+            let traded=span.iter().any(|&(s,e)|s==k||e==Some(k));
+            ln.c.step_setups(k,|_|traded,!held);
+        }
+        next_k[m]=kf;
+    }
     for i in from..=to {
         pulse(deadline,stop)?;let mut exited=vec![false;lanes.len()];a.broke=false;
+        // AFL LongPosition == 0 at the start of this bar: no held (or ghost) position, or one whose exit was signalled on the
+        // bar before; an entry signalled on the bar before (queued for this open) is already held
+        let flat_start:Vec<bool>=(0..lanes.len()).map(|m|(a.held[m].is_none()||a.pending[m].as_ref().is_some_and(|p|!p.at_close))&&!queued.iter().any(|c|c.lane==m)).collect();
         // a member that sold at this bar's open ("Allow same bar exit / entry signal" off: no buy fills on it this bar)
         let mut sold_at_open=vec![false;lanes.len()];
         // Open exits precede ranked entries; a missing quote keeps an exit but cancels an entry.
@@ -365,6 +385,8 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
         // previous-bar equity: a close fill sizes on the prior bar's closing equity; a next-open fill's prior bar is this one
         if b.prev_bar_equity&&b.fill==Fill::Close {signal_equity=out.equity.last().copied().unwrap_or(b.capital);}
         // AmiBroker also buys on the final bar at its close (kept open, marked there); a next-open fill has no later bar
+        // a member whose buy signal passed its own gates this bar (taken, ghost or no slot): the AFL Buy that clears its setups
+        let mut signalled=vec![false;lanes.len()];
         if b.mode==Mode::Signals&&(i<to||b.fill==Fill::Close)||rebalance&&i<to {
             let mut entries=vec![];
             if b.mode==Mode::Signals {
@@ -389,6 +411,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
                     let (qty,requested)=quantity(b,&lanes[m],k,signal_equity)?;c.qty=qty;c.requested=requested;c.equity=signal_equity;entries.push(c);
                 }
             }
+            for c in &entries {signalled[c.lane]=true;}
             // AmiBroker: "Entry signals(score):" in rank order; without a rank score its PositionScore is 1
             if b.log&&!entries.is_empty(){let line=format!("Entry signals(score): {}",entries.iter().map(|c|format!("{}=Buy({})",a.names[c.lane],if lanes[c.lane].score.is_some(){format!("{:.4}",c.score)}else{"1".into()})).collect::<Vec<_>>().join(", "));a.head.insert(0,line);}
             match b.fill {
@@ -398,6 +421,10 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
                     a.open(&mut out,b,&lanes[m],&c,i,k,lanes[m].m.frames.d.close[k],"close")?;
                 },
             }
+        }
+        for (m,ln) in lanes.iter().enumerate().filter(|(_,ln)|ln.c.has_setups()) {let Some(k)=ln.m.at[i] else {continue;};
+            for kk in next_k[m]..k {ln.c.step_setups(kk,|_|false,flat_start[m]);} // member bars with no portfolio date
+            ln.c.step_setups(k,|_|signalled[m]||exited[m]||sold_at_open[m],flat_start[m]);next_k[m]=k+1;
         }
         let (invested,equity)=a.value(&order)?;
         if equity<=0. {return Err(invalid("calculation_unavailable: nonpositive portfolio equity; no result is published"));}
@@ -504,6 +531,32 @@ pub(crate) mod tests {
         let (h,k)=(member("HDFC_12072023",100.,6,&[]),member("HDFCBANK",100.,6,&[]));
         let first=|regular:bool|{let l=go(&[lane(&k,&[2],&[],None),lane(&h,&[2],&[],None)],&Book {regular,..close_book(1,Sizing::PctEquity(50.))},6);l.trades[0].lane};
         assert_eq!((first(false),first(true)),(0,1));
+    }
+    /// A setup/trigger entry in a portfolio, as the Below %B AFL's fresh flag: setup on bars 1, 5 (the exit bar) and 8,
+    /// trigger on 2, 6, 9 and 10, exit signals on 5 and 12, Aux blocks bar 9.
+    fn fresh_lane(m:&Member,when_flat:bool)->Lane<'_> {
+        let at=|bars:&[usize]|{let mut v=vec![0.;m.frames.d.len()];for &i in bars {v[m.at[i].unwrap()]=1.;}v};
+        let setup=crate::lab::series::SetupVal::new(at(&[1,5,8]),at(&[2,6,9,10]),None,when_flat);
+        let entry=RCond {lhs:Val::Setup(Box::new(setup)),op:Op::Gt,rhs:Val::Const(0.5),label:"fresh".into()};
+        let exit=RCond {lhs:Val::Arr(at(&[5,12])),op:Op::Gt,rhs:Val::Const(0.5),label:"exit".into()};
+        Lane {m,c:Compiled::new(vec![entry],vec![exit]),score:None}
+    }
+    #[test] fn when_flat_setup_arms_only_on_flat_bars_and_survives_a_blocked_buy() {
+        let mut a=member("A",100.,14,&[]);a.eligible=Some((0..14).map(|k|k!=9).collect());
+        let entries=|when_flat:bool,regular:bool|go(&[fresh_lane(&a,when_flat)],&Book {regular,..close_book(1,Sizing::PctEquity(50.))},14).trades.iter().map(|t|t.entry_i).collect::<Vec<_>>();
+        for regular in [false,true] {
+            // AFL: bar 5 began held, so its setup does not arm and 6 does not buy; 8 arms (flat), the Aux-blocked 9 keeps it, 10 buys
+            assert_eq!(entries(true,regular),[2,10],"regular {regular}");
+            // the plain setup arms on the exit bar too and buys again on 6, then holds until 12
+            assert_eq!(entries(false,regular),[2,6],"regular {regular}");
+        }
+    }
+    #[test] fn when_flat_setup_replays_the_bars_before_the_range() {
+        // the range starts on 2: bar 1's setup (before the range) is replayed, so 2 buys; without it 2 would not, 5 would arm
+        // (flat) and 6 would buy instead
+        let a=member("A",100.,14,&[]);
+        let l=run(&[fresh_lane(&a,true)],&Book {regular:true,..close_book(1,Sizing::PctEquity(50.))},&dates(14),2,13,Instant::now()+Duration::from_secs(30),None).unwrap();
+        assert_eq!(l.trades.iter().map(|t|t.entry_i).collect::<Vec<_>>(),[2,9]);
     }
     #[test] fn previous_bar_equity_sizes_a_close_fill_on_the_prior_close() {
         let (a,b)=(member("A",100.,10,&[]),member("B",50.,10,&[]));

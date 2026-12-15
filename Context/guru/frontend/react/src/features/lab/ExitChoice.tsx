@@ -13,8 +13,11 @@ import type { SidePre } from "./execution-model";
 import type { RuleNode, Spec } from "./types";
 
 type Obj = Record<string, unknown>;
-/** The AFLs' Supertrend exit: period 5, factor 1, AmiBroker calculation (mode 1), band centre (H+L)/2 (price 0). */
-const SUPERTREND = { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1, price: 0 }, out: "direction" };
+/** The AFLs' Supertrend exit: period 5, factor 1, AmiBroker + crossed-band rule (mode 2), band centre (H+L)/2 (price 0). */
+/** Supertrend calculation: AmiBroker (mode 1), AmiBroker AFLs with the crossed-band line `Close > LineUp[i-1] && Close < LineDn[i-1]
+ *  && LineDn[i-1]==LineDn[i-2]` tested first (mode 2, e.g. Chetan's MTF Base2 AFL), TradingView (mode 0). */
+const ST_CALC = [{ value: "1", label: "AmiBroker" }, { value: "2", label: "AmiBroker + crossed-band rule" }, { value: "0", label: "TradingView" }];
+const SUPERTREND = { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2, price: 0 }, out: "direction" };
 /** rules.rs supertrend price: the band centre, in the AFLs' "ST Avg Val" list's order of meaning. */
 const ST_PRICES: [number, string][] = [[0, "(High+Low)/2"], [1, "Close"], [2, "Open"], [3, "High"], [4, "Low"], [5, "(Open+Close)/2"], [6, "(H+L+C)/3"], [7, "(O+H+L+C)/4"]];
 /** The AFLs' ATR-Based Exit defaults: ATR 5, initial ×2, favour ×4, Avg Val (High+Low)/2, daily. */
@@ -188,7 +191,7 @@ export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec;
           {row("Period", num("Supertrend: period", a.atr_length, 1, 500, 1, (n) => putDual({ ...a, atr_length: n }, { ...b, atr_length: n })))}
           {row("Initial multiplier", num("Supertrend: initial multiplier", a.factor, 0.1, 50, 0.5, (n) => putDual({ ...a, factor: n }, b)))}
           {row("Favour multiplier", num("Supertrend: favour multiplier", b.factor, 0.1, 50, 0.5, (n) => putDual(a, { ...b, factor: n })))}
-          {row("Calculation", <Segmented label="Supertrend: calculation" value={String(stDual.initial.p?.mode ?? 0)} options={[{ value: "1", label: "AmiBroker" }, { value: "0", label: "TradingView" }]}
+          {row("Calculation", <Segmented label="Supertrend: calculation" value={String(stDual.initial.p?.mode ?? 0)} options={ST_CALC}
             onChange={(v) => putDual({ ...a, mode: Number(v) }, { ...b, mode: Number(v) })} />)}
           {row("Avg Val", sel("Supertrend: avg val", String(a.price ?? 0), ST_PRICES.map(([v, t]) => [String(v), t]), (v) => putDual({ ...a, price: Number(v) }, { ...b, price: Number(v) })))}
           {row("Timeframe", sel("Supertrend: timeframe", stDual.initial.tf ?? "D", TFS, (v) => putDual(a, b, v)))}
@@ -200,7 +203,7 @@ export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec;
           {sts.length > 1 && row(`Supertrend ${i + 1}`, <button type="button" className="dbtn sm ghost" aria-label={`Remove Supertrend ${i + 1}`} onClick={() => dropSt(i)}>Remove</button>)}
           {row("Period", num(`${name}period`, p.atr_length, 1, 500, 1, (n) => putSt(i, { ...p, atr_length: n })))}
           {row("Multiplier", num(`${name}multiplier`, p.factor, 0.1, 50, 0.5, (n) => putSt(i, { ...p, factor: n })))}
-          {row("Calculation", <Segmented label={`${name}calculation`} value={String(x.lhs.p?.mode ?? 0)} options={[{ value: "1", label: "AmiBroker" }, { value: "0", label: "TradingView" }]}
+          {row("Calculation", <Segmented label={`${name}calculation`} value={String(x.lhs.p?.mode ?? 0)} options={ST_CALC}
             onChange={(v) => putSt(i, { ...p, mode: Number(v) })} />)}
           {row("Avg Val", sel(`${name}avg val`, String(p.price ?? 0), ST_PRICES.map(([v, t]) => [String(v), t]), (v) => putSt(i, { ...p, price: Number(v) })))}
           {row("Timeframe", sel(`${name}timeframe`, (x.lhs as { tf?: string }).tf ?? "D", TFS, (v) => putStTf(i, v)))}</Wrap>; })}

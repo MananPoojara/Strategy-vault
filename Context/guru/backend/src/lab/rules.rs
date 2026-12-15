@@ -137,8 +137,9 @@ pub enum Node {
     Then { steps: Vec<Node>, within: usize },
     /// Armed by `setup`, disarmed by `cancel` or by the side's entry/exit, true on a later bar where `trigger` holds (and the
     /// bar ends its W/M period when `period_end` is set): AmiBroker's loop flag pattern. Top-level entry/exit rule only,
-    /// because its state follows the trade loop (series::SetupVal).
-    Setup { setup: Box<Node>, trigger: Box<Node>, cancel: Option<Box<Node>>, period_end: Option<Tf> },
+    /// because its state follows the trade loop (series::SetupVal). `when_flat` (entry rules): arms only on a bar the side began
+    /// flat, as the AFL fresh flag `if(LongPosition==0 AND freshb==0 AND setup) freshb=1` (Below %B Long Base2).
+    Setup { setup: Box<Node>, trigger: Box<Node>, cancel: Option<Box<Node>>, period_end: Option<Tf>, when_flat: bool },
     /// AmiBroker "EMA_%Swing_Entry_Reset after Exit" (`{"swing":{"of","rise_pct","fall_pct"}}`): once the swing high (the
     /// highest close, or high) is more than `rise` % above the lowest close since the last reset, a close more than `fall` %
     /// below that swing high is the entry. It resets on the first bar of each date-filter window and on the strategy's own
@@ -938,8 +939,6 @@ fn portfolio_rules(s:&Spec)->Result<(),LabError>{
     if x.delay!=1{return unsupported("execution.delay_bars");}
     // a portfolio fills at a close or the next open (Book fill / exit_fill): AmiBroker's Close with delay 0 or Open with delay 1
     if x.market.is_some_and(|m|m.iter().any(|&o|o!=(Px::Close,0)&&o!=(Px::Open,1))){return unsupported("execution.prices / execution.delays other than close with delay 0 or open with delay 1");}
-    // its armed state follows the single-instrument trade loop; the portfolio ledger does not step it
-    if s.entry.iter().chain(&s.exit).any(|n|matches!(n,Node::Setup{..})||matches!(n,Node::Off(x) if matches!(**x,Node::Setup{..}))){return unsupported("a setup/trigger rule");}
     if has_swing(&s.entry){return unsupported("a swing entry (entry.swing)");}
     // execution.reentry, reenter_on_exit_bar, exit_at_stop, activate_stops_immediately, nbar_has_priority, allow_same_bar_exit and
     // bars_held_from run per member as in the single-instrument loop (portfolio.rs run, simulate.rs PortfolioPosition)
@@ -1214,7 +1213,7 @@ fn conds(v: Option<&Json>, at: &str, exit: bool, may_be_empty: bool, b: &mut Bud
 /// `top`: a rule-list item, where a setup node may stand.
 fn switchable(v: &Json, at: &str, held: bool, top: bool, b: &mut Budget) -> Result<Node, LabError> {
     let one = |v: &Json, b: &mut Budget| if top && !held && v.get("swing").is_some() { swing(v, at, b) }
-        else if top && (v.get("setup").is_some() || v.get("trigger").is_some()) { setup(v, at, b) } else { node(v, at, held, b) };
+        else if top && (v.get("setup").is_some() || v.get("trigger").is_some()) { setup(v, at, held, b) } else { node(v, at, held, b) };
     match v.get("off") {
         None => one(v, b),
         Some(Json::Bool(off)) => { let n = one(&without(v, "off"), b)?; Ok(if *off { Node::Off(Box::new(n)) } else { n }) }
@@ -1256,8 +1255,10 @@ fn node(v: &Json, at: &str, held: bool, b: &mut Budget) -> Result<Node, LabError
     Err(inv(format!("{at} must be a comparison (lhs, op, rhs) or a group ({})", NODE_KINDS.join(", "))))
 }
 
-fn setup(v: &Json, at: &str, b: &mut Budget) -> Result<Node, LabError> {
-    fields(v, at, &["setup", "trigger", "cancel", "period_end"], &[])?;
+fn setup(v: &Json, at: &str, exit: bool, b: &mut Budget) -> Result<Node, LabError> {
+    fields(v, at, &["setup", "trigger", "cancel", "period_end", "when_flat"], &[])?;
+    let when_flat = match v.get("when_flat") { None => false, Some(Json::Bool(w)) => *w, Some(_) => return Err(inv(format!("{at}.when_flat must be true or false"))) };
+    if when_flat && exit { return Err(inv(format!("{at}.when_flat is only for entry rules (it arms while the position is flat)"))); }
     b.take(false)?;
     let kid = |k: &str, b: &mut Budget| v.get(k).map(|n| node(n, &format!("{at}.{k}"), false, b).map(Box::new)).transpose();
     let (setup, trigger, cancel) = (kid("setup", b)?, kid("trigger", b)?, kid("cancel", b)?);
@@ -1267,7 +1268,7 @@ fn setup(v: &Json, at: &str, b: &mut Budget) -> Result<Node, LabError> {
         None => None,
         Some(p) => Some(p.as_str().and_then(Tf::parse).filter(|t| matches!(t, Tf::W | Tf::M)).ok_or_else(|| inv(format!("{at}.period_end must be W or M")))?),
     };
-    Ok(Node::Setup { setup, trigger, cancel, period_end })
+    Ok(Node::Setup { setup, trigger, cancel, period_end, when_flat })
 }
 fn swing(v: &Json, at: &str, b: &mut Budget) -> Result<Node, LabError> {
     fields(v, at, &["swing"], &[])?;
@@ -2127,11 +2128,15 @@ mod tests {
             assert_eq!(e.status(), "invalid", "{node}");
             assert!(e.message().contains(needle), "{needle:?} not in {:?}", e.message());
         }
-        // the portfolio ledger does not step setup state: refused there
+        // the portfolio steps each member's setup state (portfolio.rs run): accepted there, when_flat too
         let port = r#"{"v":1,"entry":{"all":[NODE]},"exit":{"any":[{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":5}}]},"execution":{"capital":1000000},"portfolio":{"universe":{"basket":"nifty50"},"max_open":5}}"#;
         assert!(parse_spec(&port.replace("NODE", c)).is_ok());
-        let e = err(&port.replace("NODE", &format!(r#"{{"setup":{c},"trigger":{d}}}"#)));
-        assert_eq!((e.status(), e.message().contains("a setup/trigger rule")), ("unsupported", true), "{}", e.message());
+        assert!(parse_spec(&port.replace("NODE", &format!(r#"{{"setup":{c},"trigger":{d}}}"#))).is_ok());
+        assert!(matches!(&parse_spec(&port.replace("NODE", &format!(r#"{{"setup":{c},"trigger":{d},"when_flat":true}}"#))).unwrap().entry[0], Node::Setup { when_flat: true, .. }));
+        // when_flat: entry rules only, a boolean
+        let e = err(&ONE_EXIT.replace("NODE", c).replace(r#""exit":{"any":["#, &format!(r#""exit":{{"any":[{{"setup":{c},"trigger":{d},"when_flat":true}},"#)));
+        assert!(e.message().contains("when_flat is only for entry rules"), "{}", e.message());
+        assert!(err(&ONE_EXIT.replace("NODE", &format!(r#"{{"setup":{c},"trigger":{d},"when_flat":1}}"#))).message().contains("when_flat must be true or false"));
     }
     #[test] fn whole_spec_bounds_count_nested_comparisons_and_nodes() {
         let c = r#"{"lhs":{"s":"close"},"op":">","rhs":{"value":1}}"#;

@@ -48,7 +48,7 @@ export function exitVariants(base: Spec, plan: ExitPlan): ExitVariant[] {
     spec: clean({ dual_atr: { initial: { period: p, mult: a, price: da?.initial?.price ?? "hl2" }, favour: { period: p, mult: b, price: da?.favour?.price ?? "hl2" },
       ...(da?.tf ? { tf: da.tf } : {}), ...(da?.period_end_only !== undefined ? { period_end_only: da.period_end_only } : {}) } }) });
   for (const [p, f, f2] of pairs(use("supertrend"))) {
-    const st = (factor: number) => ({ s: "supertrend", p: { atr_length: p, factor, mode: stBase?.p?.mode ?? 1, price: stBase?.p?.price ?? 0 }, ...(stTf && stTf !== "D" ? { tf: stTf } : {}) });
+    const st = (factor: number) => ({ s: "supertrend", p: { atr_length: p, factor, mode: stBase?.p?.mode ?? 2, price: stBase?.p?.price ?? 0 }, ...(stTf && stTf !== "D" ? { tf: stTf } : {}) });
     out.push(f2 === undefined
       ? { label: `Supertrend (${fmt(p)},${fmt(f)})${TF[stTf ?? ""] ?? ""}`, tab: `ST ${fmt(p)}-${fmt(f)}${TAB[stTf ?? ""] ?? ""}`, spec: clean({ any: [{ lhs: { ...st(f), out: "direction" }, op: cross, rhs: { value: 0 } }] }) }
       : { label: `Supertrend (${fmt(p)},${fmt(f)}) (${fmt(p)},${fmt(f2)})${TF[stTf ?? ""] ?? ""}`, tab: `ST ${fmt(p)}-${fmt(f)},${fmt(f2)}${TAB[stTf ?? ""] ?? ""}`,

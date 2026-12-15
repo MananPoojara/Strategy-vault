@@ -144,7 +144,7 @@ const EXITS = [
   { key: "min_bars", label: "Minimum holding period (sell rules wait N candles; stops still work)", initial: 1 },
   { key: "dual_atr", label: "Widening ATR stop (tight at first, wider once the trade is in profit)", initial: { initial: { period: 5, mult: 2, price: "hl2" }, favour: { period: 5, mult: 4, price: "hl2" } } },
   { key: "dual_line", label: "Widening Supertrend stop (tight line first, wider once the trend is confirmed)", initial: {
-    initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1 }, out: "supertrend" }, favour: { s: "supertrend", p: { atr_length: 5, factor: 4, mode: 1 }, out: "supertrend" } } },
+    initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2 }, out: "supertrend" }, favour: { s: "supertrend", p: { atr_length: 5, factor: 4, mode: 2 }, out: "supertrend" } } },
 ] as const;
 /** rules.rs DUAL_ATR_PRICES, in the AmiBroker AFL "ATR Avg Val" list's order. */
 export const DUAL_PRICES: [string, string][] = [["open", "Open"], ["high", "High"], ["low", "Low"], ["close", "Close"], ["oc2", "(Open+Close)/2"],

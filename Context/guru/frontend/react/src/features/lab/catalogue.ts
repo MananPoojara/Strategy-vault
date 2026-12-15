@@ -3,9 +3,12 @@ import type { Indicator, Market, Timeframe } from "./types";
 
 export const MAX_PRICE_OVERLAYS = 4;
 /** AmiBroker's own defaults as SV parameters (AFL function signatures; the @AB columns of AllIndicators_AB_vs_SV_Exploration.afl):
- *  only the keys that differ from SV's defaults or pick the AmiBroker variant. Supertrend mode 1 is the user's AmiBroker AFL. */
+ *  only the keys that differ from SV's defaults or pick the AmiBroker variant. Supertrend mode 2 is the team's AmiBroker AFLs (crossed-band line); mode 1 the plain Supertrend AFL. */
 /** Parameters a rule starts with when the indicator is picked: the research team's AFL settings (Supertrend 5 × 1, AmiBroker SMA of TR, (H+L)/2). */
-export const PICK_DEFAULTS: Record<string, Record<string, number>> = { supertrend: { atr_length: 5, factor: 1, mode: 1, price: 0 } };
+export const PICK_DEFAULTS: Record<string, Record<string, number>> = { supertrend: { atr_length: 5, factor: 1, mode: 2, price: 0 } };
+/** Bars ago a picked price line starts on: the team's AFLs read Supertrend as `Ref(ST, -1)` (Cross(Close, yesterday's line)).
+ *  Its direction state is already that comparison, so it stays on 0. */
+export const PICK_AGO: Record<string, number> = { supertrend: 1 };
 /** A setting's name in a rule, as the Exit card and the AFLs call it. */
 export const PARAM_NAMES: Record<string, Record<string, string>> = { supertrend: { atr_length: "Period", factor: "Multiplier", mode: "Calculation", price: "Avg Val" } };
 export const AB_DEFAULTS: Record<string, Record<string, number>> = {
@@ -14,7 +17,7 @@ export const AB_DEFAULTS: Record<string, Record<string, number>> = {
   kc: { length: 15, mult: 2, atr_length: 15, basis_type: 1, source: 0, range: 0 }, envelope: { length: 15, percent: 2, exponential: 0 },
   mass_index: { ema: 9, length: 25 }, chaikin_osc: { fast: 9, slow: 14 }, asi: { limit: 100 }, swing_index: { limit: 100 }, tvi: { min_tick: 0.1 },
   beta: { length: 21, returns: 0 }, price_osc: { fast: 9, slow: 18, exponential: 1 }, apo: { fast: 9, slow: 18, exponential: 1 },
-  eom: { variant: 1 }, percentrank: { variant: 1 }, supertrend: { mode: 1 },
+  eom: { variant: 1 }, percentrank: { variant: 1 }, supertrend: { mode: 2 },
 };
 export const MAX_PANES = 3;
 /** Short ids read as the familiar abbreviation (SMA, RSI, MACD); longer ids keep the full name. */

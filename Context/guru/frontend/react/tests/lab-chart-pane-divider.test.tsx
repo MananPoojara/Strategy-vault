@@ -57,3 +57,27 @@ it('ignores nonprimary presses and releases capture on cancellation or unmount',
   await pointer(divider,'pointerdown',200); await unmount();
   expect(release).toHaveBeenCalledTimes(2);
 });
+
+it('as a column divider, widens and narrows with left/right drags within its own limits', async () => {
+  function Column() {
+    const [width, setWidth] = useState(264);
+    return <ChartPaneDivider vertical label="Indicator library width" height={width} defaultHeight={264} min={200} max={640} onChange={setWidth} />;
+  }
+  const host = await mount(<Column />), divider = host.querySelector<HTMLElement>('[role="separator"]')!;
+  Object.assign(divider, {setPointerCapture:vi.fn(),hasPointerCapture:()=>true,releasePointerCapture:vi.fn()});
+  expect(divider.getAttribute('aria-orientation')).toBe('vertical');
+  const drag = (type: string, x: number) => act(async () => {
+    const event = new MouseEvent(type, { clientX:x, clientY:999, button:0, bubbles:true });
+    Object.defineProperty(event, 'pointerId', {value:7}); divider.dispatchEvent(event);
+  });
+  await drag('pointerdown',300);
+  await drag('pointermove',400);
+  expect(divider.getAttribute('aria-valuenow')).toBe('364');
+  await drag('pointermove',2000);
+  expect(divider.getAttribute('aria-valuenow')).toBe('640');
+  await drag('pointermove',0);
+  expect(divider.getAttribute('aria-valuenow')).toBe('200');
+  await drag('pointerup',0);
+  await key(divider,'ArrowRight');
+  expect(divider.getAttribute('aria-valuenow')).toBe('224');
+});

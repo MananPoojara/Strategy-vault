@@ -14,7 +14,7 @@ const st = { ...base, id: "supertrend", name: "Supertrend", category: "Trend", o
   { key: "price", label: "Price (0 (H+L)/2, 1 Close, 2 Open, 3 High, 4 Low, 5 (O+C)/2, 6 (H+L+C)/3, 7 (O+H+L+C)/4)", default: 0, min: 0, max: 7, step: 1, integer: true }] };
 const cat: Catalogue = { ...catalogue7Fixture, indicators: [...catalogue7Fixture.indicators, st] };
 
-it("a Supertrend picked in a rule starts at the AFL's 5 × 1 AmiBroker (H+L)/2, labelled as in the Exit card; plain words show only the numbers", async () => {
+it("a Supertrend picked in a rule starts at the AFL's 5 × 1 AmiBroker + crossed-band rule (H+L)/2, labelled as in the Exit card; plain words show only the numbers", async () => {
   expect(operandLabel({ s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1, price: 0 } }, cat)).toBe("Supertrend(5, 1)");
   const { ruleWords } = await import("../src/features/lab/spec-model");
   expect(ruleWords({ lhs: { s: "close" }, op: "crosses_above", rhs: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1, price: 0 }, offset: 1 } } as unknown as RuleNode, cat)!.text)
@@ -36,13 +36,12 @@ it("a Supertrend picked in a rule starts at the AFL's 5 × 1 AmiBroker (H+L)/2, 
   const indRow = [...card().querySelectorAll(".lab-param-row")].find((r) => r.querySelector(".lab-param-k")!.textContent === "Indicator")!;
   await act(async () => indRow.querySelector("button")!.click());
   await act(async () => { card().querySelector('li[data-id="supertrend"]')!.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); });
-  expect((last().entry.all[0] as { rhs: { p: unknown } }).rhs.p).toEqual({ atr_length: 5, factor: 1, mode: 1, price: 0 });
+  // the AFLs read the line as Ref(ST, -1): a picked Supertrend starts 1 bar ago, so More opens on Bars ago 1 with the calculation
+  expect((last().entry.all[0] as { rhs: { p: unknown; offset: number } }).rhs).toMatchObject({ p: { atr_length: 5, factor: 1, mode: 2, price: 0 }, offset: 1 });
   const labels = () => [...card().querySelectorAll(".lab-param-k")].map((k) => k.textContent);
-  // AmiBroker's calculation is the default, so Calculation and Avg Val wait behind More
-  expect(labels()).toEqual(expect.arrayContaining(["Period", "Multiplier"]));
-  expect(labels()).not.toContain("Calculation");
-  await act(async () => card().querySelector<HTMLButtonElement>("[data-lab-param-more]")!.click());
-  expect(labels()).toEqual(expect.arrayContaining(["Period", "Multiplier", "Calculation", "Avg Val"]));
+  expect(labels()).toEqual(expect.arrayContaining(["Period", "Multiplier", "Calculation", "Avg Val", "Bars ago"]));
+  expect(card().querySelector<HTMLInputElement>('input[aria-label="Entry 1 compare with bars ago"]')!.value).toBe("1");
+  expect(card().querySelector("[data-lab-param-more]")).toBeNull();
   expect(labels()).not.toContain("ATR length");
 });
 
@@ -59,7 +58,11 @@ it("a non-price line (direction) is read against a Threshold: picking it sets 0 
   const line = card().querySelector<HTMLSelectElement>('select[aria-label="Entry 1 check line"]')!;
   await act(async () => { line.value = "direction"; line.dispatchEvent(new Event("change", { bubbles: true })); });
   expect(last().entry.all[0]).toMatchObject({ lhs: { s: "supertrend", out: "direction" }, rhs: { value: 0 } });
+  expect((last().entry.all[0] as { lhs: { offset?: number } }).lhs.offset).toBeUndefined();
   expect(card().querySelector('select[aria-label="Entry 1 compare with type"] option[value="price"]')).toBeNull();
+  // back to the price line: it starts 1 bar ago (the AFL's Ref(ST, -1)); the direction state above stays on the current bar
+  await act(async () => { line.value = "supertrend"; line.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(last().entry.all[0]).toMatchObject({ lhs: { s: "supertrend", out: "supertrend", offset: 1 } });
   expect(card().querySelector('input[aria-label="Entry 1 compare with threshold"]')).not.toBeNull();
 });
 

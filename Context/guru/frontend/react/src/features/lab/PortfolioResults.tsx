@@ -7,9 +7,9 @@ import {num,pct,int} from "./format";
 import {MetricTiles,Segmented,ServerLabel} from "./ui";
 import {PortfolioLog} from "./PortfolioLog";
 import {ReportPanel} from "./Report";
-import type {PortfolioRunResult} from "./types";
+import type {PortfolioRunResult,RunResult} from "./types";
 import {friendlyReason} from "./spec-model";
-import {reasonLabeler,type RunContext} from "./trade-explain";
+import {reasonLabeler,rulesSheet,type RunContext} from "./trade-explain";
 import {saveBytes,xlsx,XLSX_TYPE,type CellValue} from "./xlsx";
 import "./results.css";
 import "./portfolio.css";
@@ -22,6 +22,27 @@ export function portfolioExcelRows(r:PortfolioRunResult,label:(reason:string)=>s
  const n=(x:number|null|undefined)=>typeof x==="number"&&Number.isFinite(x)?x:null;
  return [["Ticker","Entry date","Entry signal date","Order","Entry price","Exit date","Exit price","Qty","Notional","Declared costs","Contribution / signal equity %","Bars","Rank","Score","Exit reason"],
   ...r.trades.map(t=>[t.ticker,dayFirst(t.entry),dayFirst(t.entry_signal),t.entry_kind,n(t.entry_px),t.open?"Open":dayFirst(t.exit),n(t.exit_px),n(t.qty),n(t.notional),n(t.costs),typeof t.ret==="number"?Math.round(t.ret*1e6)/1e4:null,n(t.bars),n(t.rank),n(t.score),t.open?"Open":label(t.reason)])];
+}
+/** The Excel Rules sheet: the strategy's rules (as the single-instrument Rules sheet) and the portfolio settings the run used. */
+export function portfolioRulesRows(r:PortfolioRunResult,ctx?:RunContext):CellValue[][]{
+ const p=r.portfolio,ex=ctx?.spec.execution,sz=ex?.sizing as Record<string,unknown>|undefined,basket=p.universe.basket??"Custom list";
+ const rules:CellValue[][]=ctx?rulesSheet(ctx,{instrument:{ticker:basket},from:r.from,to:r.to} as unknown as RunResult).map(row=>row[0]==="Instrument"?["Universe",row[1]]:row):[["STRATEGY RULES"],[],["Strategy"],["Universe",basket],["Backtest date range",`${dayFirst(r.from)} → ${dayFirst(r.to)}`]];
+ const add=(k:string,v:CellValue)=>rules.push([k,v]);
+ rules.push([],["Portfolio"]);
+ add("Universe members",`${p.universe.admitted} of ${p.universe.members} admitted`);
+ add("Reference index",r.reference.ticker);
+ add("Mode",p.mode==="rotation"?`Rotation${p.rebalance?` · rebalance ${p.rebalance}`:""}`:"Signals");
+ add("Backtest mode",p.backtest_mode==="regular"?"Regular (a skipped buy waits for its own exit)":"Regular raw");
+ add("Maximum open positions",p.max_open);
+ add("Rank",p.rank==="lowest"?"Lowest score first":"Highest score first");
+ add("Worst rank held",p.worst_rank_held);
+ add(`Initial capital · ${r.money.currency}`,r.money.capital);
+ if(sz)add("Position size","pct_equity" in sz?`${sz.pct_equity}% of equity`:Object.entries(sz).map(([k,v])=>`${k.replace(/_/g," ")} ${v}`).join(" "));
+ add("Membership",r.membership.note);
+ const skipped=Object.entries(r.skipped).map(([k,v])=>`${k.replaceAll("_"," ")}: ${v}`);if(skipped.length)add("Skipped signals",skipped.join(" · "));
+ for(const n of r.execution_model.notes)add("Engine note",n);
+ for(const n of r.adaptations??[])add("Declared adaptation",n);
+ return rules;
 }
 const PAGE=100;
 const KPI=["Net Profit %","CAR","MaxSysDD","CAR/MDD","# winners","# trades","Sharpe"];
@@ -40,7 +61,7 @@ export function PortfolioResults({result:r,part,explain}:{result:PortfolioRunRes
  },[r,theme]);
  const label=portfolioReason(explain?reasonLabeler(explain):friendlyReason),table=portfolioTradeRows(r,label),show=(p:string)=>!part||part===p;
  // portfolioTradeRows lists newest first (the CSV keeps that order); the page shows AmiBroker's oldest first unless asked
- const rows=table.slice(1),ordered=order==="newest"?rows:[...rows].reverse(),pages=Math.max(1,Math.ceil(rows.length/PAGE)),at=Math.min(page,pages-1),shown=ordered.slice(at*PAGE,(at+1)*PAGE);const download=()=>saveBytes(xlsx([{name:"Trades",rows:portfolioExcelRows(r,label),autoFilter:true}]),`portfolio-${r.from}-${r.to}.xlsx`,XLSX_TYPE);
+ const rows=table.slice(1),ordered=order==="newest"?rows:[...rows].reverse(),pages=Math.max(1,Math.ceil(rows.length/PAGE)),at=Math.min(page,pages-1),shown=ordered.slice(at*PAGE,(at+1)*PAGE);const download=()=>saveBytes(xlsx([{name:"Rules",rows:portfolioRulesRows(r,explain),layout:"form"},{name:"Trades",rows:portfolioExcelRows(r,label),autoFilter:true}]),`portfolio-${r.from}-${r.to}.xlsx`,XLSX_TYPE);
  return <section className="box lab-result lab-portfolio-result" data-lab-portfolio-result tabIndex={-1}>
   {show("stats")&&<>
   <h2 className="box-h">Portfolio backtest <small>{dayFirst(r.from)} → {dayFirst(r.to)} · {r.reference.ticker} reference · {r.portfolio.universe.admitted} of {r.portfolio.universe.members} names · {r.portfolio.max_open} maximum positions · {r.money.currency} {int(r.money.capital)}</small></h2><ServerLabel text={r.label}/>

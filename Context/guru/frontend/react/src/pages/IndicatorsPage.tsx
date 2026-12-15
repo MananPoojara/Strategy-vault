@@ -1,6 +1,7 @@
 import "../features/lab/rhythm.css";
 import "../features/lab/builder-studio.css";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { ChartPaneDivider } from "../features/lab/ChartPaneDivider";
 import { getAccount } from "../services/api";
 import { vaultStore } from "../state/store";
 import * as lab from "../features/lab/client";
@@ -23,6 +24,8 @@ import { defaultTicker, optionsFromGl, optionsFromTickers, savedMarket } from ".
 import { ErrorNotice, LabErrorBoundary, Loading } from "../features/lab/ui";
 import { Toolbar } from "../features/lab/Toolbar";
 import { LibraryRail } from "../features/lab/LibraryRail";
+
+const LIBRARY_WIDTH = 264; // the docked indicator library's default width, px
 import { IndicatorDetail } from "../features/lab/IndicatorDetail";
 import { ChartPopup } from "../features/lab/ChartPopup";
 import { Workbench } from "../features/lab/Workbench";
@@ -126,6 +129,9 @@ function IndicatorsLab() {
   }, []);
   const [railChoice, setRailChoice] = useState<boolean | null>(null);
   const railOpen = railChoice ?? !narrow;
+  // the docked library's width: dragged at its right edge, kept per browser (user, 15-12-2026)
+  const [libWidth, setLibWidth] = useState(() => Number(localStorage.getItem("sv.lab.libraryWidth")) || LIBRARY_WIDTH);
+  useEffect(() => { localStorage.setItem("sv.lab.libraryWidth", String(libWidth)); }, [libWidth]);
   const [added, setAdded] = useState("");
   useEffect(() => setAdded(""), [tab]);
   const [templates, setTemplates] = useState<TemplatesResponse | null>(null);
@@ -385,7 +391,7 @@ function IndicatorsLab() {
   const sideRail = libraryProps && tab === "chart" && railOpen && <div className="lab-side-dock" data-lab-side-rail><div className="lab-library-slot lab-side-rail">
     {added && <p className="cap lab-side-added" role="status">{added} added to the chart</p>}
     <Part><LibraryRail {...libraryProps} /></Part>
-  </div></div>;
+  </div>{!narrow && <ChartPaneDivider vertical label="Indicator library width" height={libWidth} onChange={setLibWidth} defaultHeight={LIBRARY_WIDTH} min={200} max={640} />}</div>;
   const railToggle = libraryProps && <button type="button" className="lab-rail-toggle" data-lab-rail-toggle aria-pressed={railOpen}
     aria-label={railOpen ? "Hide indicator library" : "Show indicator library"} title={railOpen ? "Hide indicator library" : "Show indicator library"} onClick={() => setRailChoice(!railOpen)}>
     <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" /><path d="M7.5 3.5v13" /></svg></button>;
@@ -414,7 +420,7 @@ function IndicatorsLab() {
   else if (!cat || !options) work = <Loading text="Loading the Indicators lab…" />;
   else work = (
     <LabModeContext.Provider value={mode}><CompactContext.Provider value={true}><ForeignProvider value={foreignScope!}><FormulaContext.Provider value={formulaScope}>
-    <div className="lab-grid lab-grid-focused" data-lab-rail={libraryProps && tab === "chart" ? (railOpen ? "open" : "hidden") : undefined}>
+    <div className="lab-grid lab-grid-focused" style={{ "--lab-lib-w": `${libWidth}px` } as CSSProperties} data-lab-rail={libraryProps && tab === "chart" ? (railOpen ? "open" : "hidden") : undefined}>
       <div className="lab-main">
         <LabModeContext.Provider value="advanced">
         <div role="tabpanel" id="lab-panel-chart" aria-labelledby="lab-tab-chart" hidden={tab !== "chart"} className="lab-tab-panel">
@@ -483,7 +489,7 @@ function IndicatorsLab() {
                   ? [["1 · Tradesheet", <PortfolioResults result={result} part="trades" explain={ranSpec && ranOwn && cat ? { spec: ranSpec, own: ranOwn, catalogue: cat, tf: state.tf, fees: settings.fees, slippage: settings.slippage } : undefined} />],
                     ["2 · Stats & equity", <PortfolioResults result={result} part="stats" />],
                     ["3 · YOY-Monthly", <section className="box lab-result-tables"><YoyMonthly dates={result.dates} equity={result.equity} name="Portfolio" empty /></section>],
-                    ...(result.log?.length ? [["4 · Detailed log", <PortfolioResults result={result} part="log" />] as [string, ReactNode]] : [])]
+                    ...(result.log?.length ? [["4 · Detailed log", <PortfolioResults result={result} part="log" />] as [string, ReactNode]] : []),]
                   : [
                     // trades first (the default tab), then tiles, equity and underwater, and the AmiBroker statistics
                     ["1 · Tradesheet", <RunTables result={result} part="trades" explain={ranSpec && ranOwn && cat ? { spec: ranSpec, own: ranOwn, catalogue: cat, tf: state.tf, fees: settings.fees, slippage: settings.slippage } : undefined} />],
@@ -492,7 +498,7 @@ function IndicatorsLab() {
                     ["3 · YOY-Monthly", <RunTables result={result} part="monthly" />],
                   ];
                 // a portfolio run opens on AmiBroker's "Result list shows" (Advance › Report), one value with these tabs: Trade list, Summary, Detailed log
-                const portfolioRun = result.kind === "lab_portfolio_simulation", views: (ReportMode | undefined)[] = ["trades", "summary", undefined, "log"];
+                const portfolioRun = result.kind === "lab_portfolio_simulation", views: (ReportMode | undefined)[] = ["trades", "summary", undefined, ...(result.kind === "lab_portfolio_simulation" && result.log?.length ? ["log" as const] : [])];
                 const shown = portfolioRun ? Math.max(0, views.indexOf(reportMode === "log" && !result.log?.length ? "trades" : reportMode)) : undefined;
                 return <SettingsTabs ariaLabel="Backtest results" labels={tabs.map(([l]) => l)} next={(l) => l.replace(/^\d · /, "")} select={shown}
                   onSelect={portfolioRun ? (i) => { const m = views[i]; if (m) setReport(m); } : undefined}>{tabs.map(([, el]) => el)}</SettingsTabs>;

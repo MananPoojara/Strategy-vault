@@ -59,17 +59,47 @@ fn st_price(b: &Bars, code: f64) -> Vec<f64> {
         _ => b.hl2(),
     }
 }
-fn supertrend_afl(b: &Bars, f: f64, len: usize, hl2: Vec<f64>) -> Output {
-    let atr = ta::sma(&ta::tr(b, true), len);
+/// The AFL's band centre in AmiBroker's single precision ("ST Avg Val": (H+L)/2 … (O+H+L+C)/4, summed left to right).
+fn st_price_f32(b: &Bars, code: f64) -> Vec<f32> {
+    let g = |v: &[f64], i: usize| v[i] as f32;
+    (0..b.len()).map(|i| match code as u8 {
+        1 => g(&b.close, i), 2 => g(&b.open, i), 3 => g(&b.high, i), 4 => g(&b.low, i),
+        5 => (g(&b.open, i) + g(&b.close, i)) / 2., 6 => (g(&b.high, i) + g(&b.low, i) + g(&b.close, i)) / 3.,
+        7 => (g(&b.open, i) + g(&b.high, i) + g(&b.low, i) + g(&b.close, i)) / 4.,
+        _ => (g(&b.high, i) + g(&b.low, i)) / 2.,
+    }).collect()
+}
+/// AmiBroker's arithmetic for the AFL bands (user, 14-12-2026, Chetan MTF FilterToggle Base2): every array is float32, so a close
+/// that equals the band there (GLAXO 14-03-2002 176.00 = 176.00) is no cross; ATR(1) is Null on the first bar (no previous close),
+/// so satr = ATR(1) + Ref(ATR(1),-1) + … (newest first, float32 sums) / period starts one bar later than an H−L first bar would.
+fn st_bands_f32(b: &Bars, f: f64, len: usize, price: f64) -> (Vec<f64>, Vec<f64>) {
     let m = b.len();
-    let mut up: Vec<f64> = (0..m).map(|i| hl2[i] + f * atr[i]).collect();
-    let mut dn: Vec<f64> = (0..m).map(|i| hl2[i] - f * atr[i]).collect();
+    let (h, l, c): (Vec<f32>, Vec<f32>, Vec<f32>) = (b.high.iter().map(|&x| x as f32).collect(), b.low.iter().map(|&x| x as f32).collect(), b.close.iter().map(|&x| x as f32).collect());
+    let tr: Vec<Option<f32>> = (0..m).map(|i| (i > 0).then(|| h[i].max(c[i - 1]) - l[i].min(c[i - 1]))).collect();
+    let centre = st_price_f32(b, price);
+    let (f32f, n) = (f as f32, len.max(1));
+    let (mut up, mut dn) = (vec![NA; m], vec![NA; m]);
+    for i in n - 1..m {
+        let w: Option<Vec<f32>> = (0..n).map(|k| tr[i - k]).collect();
+        let Some(w) = w else { continue };
+        let atr = w[1..].iter().fold(w[0], |s, &x| s + x) / n as f32;
+        up[i] = (centre[i] + atr * f32f) as f64;
+        dn[i] = (centre[i] - atr * f32f) as f64;
+    }
+    (up, dn)
+}
+/// `crossed`: mode 2, the AFLs that test `Close > LineUp[i-1] && Close < LineDn[i-1] && LineDn[i-1] == LineDn[i-2]` first (→ down),
+/// e.g. Chetan's MultiTimeFrame_FilterToggle_RemoveTrades_Final_Base FirstTrade Running_Base2.afl line 250; mode 1 AFLs lack it.
+fn supertrend_afl(b: &Bars, f: f64, len: usize, price: f64, crossed: bool) -> Output {
+    let m = b.len();
+    let (mut up, mut dn) = st_bands_f32(b, f, len, price);
     let mut is_up = vec![true; m];
     for i in len.max(1)..m {
-        let (u1, d1, c) = (up[i - 1], dn[i - 1], b.close[i]);
-        // AFL order: Close > lineUp[i-1] is tested first, so a close above the up band is up even when the bands have crossed
-        // (a freak bar pulls up below dn: NIFTY 50 08-10-2012 stays up in AmiBroker); a comparison with Null counts as Close > band
-        is_up[i] = if u1.is_nan() || c > u1 { true } else if !d1.is_nan() && c < d1 { false } else { is_up[i - 1] };
+        let (u1, d1, c) = (up[i - 1], dn[i - 1], b.close[i] as f32 as f64);
+        // mode 1 AFL order: Close > lineUp[i-1] is tested first, so a close above the up band is up even when the bands have crossed
+        // (a freak bar pulls up below dn: NIFTY 50 08-10-2012 stays up in AmiBroker); a comparison with Null counts as Close > band.
+        // mode 2 first sends a close between the crossed bands down while dn has not moved (INFY 07-10-2003 in Chetan's MTF AFL)
+        is_up[i] = if crossed && i >= 2 && c > u1 && c < d1 && d1 == dn[i - 2] { false } else if u1.is_nan() || c > u1 { true } else if !d1.is_nan() && c < d1 { false } else { is_up[i - 1] };
         // AFL: the active band tightens only while the trend holds (IsUp[i] && IsUp[i-1]); a flip bar keeps its raw band
         if is_up[i] && is_up[i - 1] { if !d1.is_nan() { dn[i] = if dn[i].is_nan() { d1 } else { dn[i].max(d1) }; } }
         else if !is_up[i] && !is_up[i - 1] && !u1.is_nan() { up[i] = if up[i].is_nan() { u1 } else { up[i].min(u1) }; }
@@ -81,7 +111,8 @@ fn supertrend_afl(b: &Bars, f: f64, len: usize, hl2: Vec<f64>) -> Output {
 fn supertrend(b: &Bars, prm: &Params) -> Output {
     let (f, m) = (p(prm, "factor"), b.len());
     let hl2 = st_price(b, p(prm, "price"));
-    if p(prm, "mode") == 1. { return supertrend_afl(b, f, n(prm, "atr_length"), hl2); }
+    let mode = p(prm, "mode");
+    if mode >= 1. { return supertrend_afl(b, f, n(prm, "atr_length"), p(prm, "price"), mode == 2.); }
     let atr = ta::rma(&ta::tr(b, true), n(prm, "atr_length"));
     let (mut st, mut dir) = (vec![NA; m], vec![NA; m]);
     let (mut u1, mut l1, mut st1) = (NA, NA, NA);
@@ -178,9 +209,9 @@ pub const DEFS: &[IndicatorDef] = &[
         int("variant", "Variant (0 Wilder/TradingView/AmiBroker/MetaTrader iADXWilder, 1 MetaTrader iADX)", 0., 0., 1.)], &["plus_di", "minus_di", "adx"], Placement::Pane,
         "up=change(high), dn=-change(low); +DM=(up>dn&&up>0)?up:0; tr=tr(false); +DI=100*rma(+DM)/rma(tr) held when rma(tr)=0; ADX=100*rma(|+DI--DI|/(sum==0?1:sum)); variant 1 (MetaTrader 4/5 iADX, ADX.mq5): +DM = max(up, 0), −DM = max(dn, 0), the smaller zeroed and both zeroed on a tie; +DI = ema(100·+DM/TR, di_length) (TR 0 → 0), −DI likewise; ADX = ema(100·|+DI − −DI|/(+DI + −DI), adx_smoothing) (sum 0 → 0); every EMA alpha 2/(n+1) starts from 0 at bar 0 (MetaTrader's seed), so values exist from bar 1 and the first ~n bars are seed-biased (MetaTrader starts drawing at bar n)", &[14, 14, 27], dmi),
     def("supertrend", "Supertrend", &[len("atr_length", "ATR length", 10.), real("factor", "Factor", 3., 0.5, 20., 0.5),
-        int("mode", "Mode (0 TradingView, 1 AmiBroker)", 0., 0., 1.),
+        int("mode", "Mode (0 TradingView, 1 AmiBroker, 2 AmiBroker + crossed-band rule)", 0., 0., 2.),
         int("price", "Price (0 (H+L)/2, 1 Close, 2 Open, 3 High, 4 Low, 5 (O+C)/2, 6 (H+L+C)/3, 7 (O+H+L+C)/4)", 0., 0., 7.)], &["supertrend", "direction"], Placement::Price,
-        "atr=rma(tr(true)); bands hl2+-factor*atr with carry rules; direction -1 uptrend / +1 downtrend; NaN where atr is NaN; mode 1 (the user's AmiBroker Supertrend AFL): atr = sma(tr(true), atr_length), up = hl2 + factor·atr, dn = hl2 − factor·atr, isUp true on every bar before atr_length; from bar atr_length: close > up[1] (or up[1] NaN) → up (tested first, so also when the bands have crossed), close < dn[1] → down, else unchanged; while the trend holds (this bar and the last both up) dn = max(dn, dn[1]), both down up = min(up, up[1]); a flip bar keeps its raw band (the inactive band is not carried, no reset); supertrend = isUp ? dn : up; price (both modes) sets the band centre instead of hl2: 1 close, 2 open, 3 high, 4 low, 5 (O+C)/2, 6 (H+L+C)/3, 7 (O+H+L+C)/4", &[9, 9], supertrend),
+        "atr=rma(tr(true)); bands hl2+-factor*atr with carry rules; direction -1 uptrend / +1 downtrend; NaN where atr is NaN; mode 1 (the user's AmiBroker Supertrend AFL): AmiBroker float32 arithmetic throughout, atr = (TR + TR[1] + … + TR[atr_length−1]) / atr_length with TR Null on the first bar (ATR(1) has no previous close, so the bands start at bar atr_length), up = hl2 + factor·atr, dn = hl2 − factor·atr, isUp true on every bar before atr_length; from bar atr_length: close > up[1] (or up[1] NaN) → up (tested first, so also when the bands have crossed), close < dn[1] → down, else unchanged; mode 2 (the AFLs with the crossed-band line) first: close > up[1] and close < dn[1] and dn[1] = dn[2] → down; while the trend holds (this bar and the last both up) dn = max(dn, dn[1]), both down up = min(up, up[1]); a flip bar keeps its raw band (the inactive band is not carried, no reset); supertrend = isUp ? dn : up; price (both modes) sets the band centre instead of hl2: 1 close, 2 open, 3 high, 4 low, 5 (O+C)/2, 6 (H+L+C)/3, 7 (O+H+L+C)/4", &[9, 9], supertrend),
     def("sar", "Parabolic SAR", &[real("start", "Start", 0.02, 0.001, 1., 0.001), real("increment", "Increment", 0.02, 0.001, 1., 0.001), real("max", "Maximum", 0.2, 0.01, 1., 0.01)], &["sar"], Placement::Price,
         "TradingView ta.sar: initial direction long if high[1]>high[0]; sar+=af*(ep-sar); reverse on strict penetration; clipped to the last two lows (long) / highs (short)", &[1], sar),
     def("aroon", "Aroon", LEN14, &["up", "down"], Placement::Pane,
@@ -262,12 +293,13 @@ mod tests {
         }
     }
     #[test] fn supertrend_amibroker_afl_starts_up_and_ratchets_only_the_active_band() {
-        // TR 2, 2, 3.5, 3, 6.5 (n 1: atr = TR); dn = hl2 − atr = 8, 9, 10, 11.5 ratcheted up; bar 4 closes below dn[3] = 11.5 → down,
-        // and on that flip bar the up band stays raw (AFL tightens only while the trend holds): up = hl2 + atr = 12.25 + 6.5 = 18.75
+        // TR Null (bar 0: AmiBroker's ATR(1) has no previous close), 2, 3.5, 3, 6.5 (n 1: atr = TR); dn = hl2 − atr = 9, 10, 11.5
+        // ratcheted up; bar 4 closes below dn[3] = 11.5 → down, and on that flip bar the up band stays raw (AFL tightens only while
+        // the trend holds): up = hl2 + atr = 12.25 + 6.5 = 18.75
         let b = from_ohlc(&[(10., 11., 9., 10.), (11., 12., 10., 11.5), (13., 15., 12., 14.), (14., 16., 13., 15.), (15., 15.5, 9., 9.5)]);
         let o = go("supertrend", &b, &many(&[("atr_length", 1.), ("factor", 1.), ("mode", 1.)]));
-        assert_series(&o[0], &[8., 9., 10., 11.5, 18.75]);
-        assert_series(&o[1], &[-1., -1., -1., -1., 1.]);
+        assert_series(&o[0], &[N, 9., 10., 11.5, 18.75]);
+        assert_series(&o[1], &[N, -1., -1., -1., 1.]);
     }
     #[test] fn supertrend_amibroker_afl_keeps_the_trend_up_when_a_freak_bar_crosses_the_bands() {
         // NIFTY 50 17-09-2012 … 10-10-2012 (05-10-2012 flash crash, low 4888.2). That bar pulls the up band to 5580.815, below dn
@@ -279,7 +311,24 @@ mod tests {
             (5751.55, 5807.25, 5751.35, 5787.6), (5815.0, 5815.35, 4888.2, 5746.95), (5751.85, 5751.85, 5666.2, 5676.0), (5708.15, 5728.65, 5677.9, 5704.6),
             (5671.15, 5686.5, 5647.05, 5652.15)]);
         let o = go("supertrend", &b, &many(&[("atr_length", 5.), ("factor", 1.), ("mode", 1.)]));
-        assert_series(&o[0][11..], &[5724.89, 5724.89, 5724.89, 5937.055, 5906.575]);
+        // float32 like AmiBroker: 5724.89 is 5724.8896484375 there (one float32 step under the literal); every value is a float32 number
+        assert_series(&o[0][11..], &[5724.8896484375, 5724.8896484375, 5724.8896484375, 5937.0546875, 5906.57470703125]);
+        assert!(o[0].iter().all(|v| v.is_nan() || *v == *v as f32 as f64));
         assert_series(&o[1][11..], &[-1., -1., -1., 1., 1.]);
+    }
+    #[test] fn supertrend_amibroker_crossed_band_rule_turns_down_between_crossed_bands() {
+        // Same NIFTY 50 bars: mode 2 (AFLs with `Close > LineUp[i-1] && Close < LineDn[i-1] && LineDn[i-1]==LineDn[i-2]` first) turns
+        // down on 08-10-2012 (bar 13: 5676 between up 5580.8 and dn 5724.89, dn unchanged since 04-10); bars before agree with mode 1.
+        let b = from_ohlc(&[(5631.75, 5652.2, 5585.15, 5610.0), (5602.4, 5620.55, 5586.45, 5600.05), (5536.95, 5581.35, 5534.9, 5554.25),
+            (5577.0, 5720.0, 5575.45, 5691.15), (5691.95, 5709.85, 5662.75, 5669.6), (5674.9, 5702.7, 5652.45, 5673.9), (5653.4, 5672.8, 5638.65, 5663.45),
+            (5673.75, 5693.7, 5639.7, 5649.5), (5684.8, 5735.15, 5683.45, 5703.3), (5704.75, 5722.95, 5694.0, 5718.8), (5727.7, 5743.25, 5715.8, 5731.25),
+            (5751.55, 5807.25, 5751.35, 5787.6), (5815.0, 5815.35, 4888.2, 5746.95), (5751.85, 5751.85, 5666.2, 5676.0), (5708.15, 5728.65, 5677.9, 5704.6),
+            (5671.15, 5686.5, 5647.05, 5652.15)]);
+        let at = |mode: f64| go("supertrend", &b, &many(&[("atr_length", 5.), ("factor", 1.), ("mode", mode)]));
+        let (one, two) = (at(1.), at(2.));
+        for k in 0..2 { assert_series(&two[k][..13], &one[k][..13]); }
+        assert_eq!(two[1][13], 1., "mode 2 turns down on 08-10-2012");
+        assert_eq!(one[1][13], -1., "mode 1 stays up on 08-10-2012");
+        eprintln!("mode 2 st {:?} dir {:?}", &two[0][11..], &two[1][11..]);
     }
 }

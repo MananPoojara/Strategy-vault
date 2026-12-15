@@ -6,7 +6,7 @@ import { CALENDAR_IDS, convertOperand, nodeKind, operandKind, withOp } from "./r
 import { amibrokerChoices, isChoice, variantChoices } from "./ParamsDialog";
 import { Segmented } from "./ui";
 import { useForeignScope } from "./ForeignFields";
-import { PARAM_NAMES, PICK_DEFAULTS } from "./catalogue";
+import { PARAM_NAMES, PICK_AGO, PICK_DEFAULTS } from "./catalogue";
 import { BAND_NAMES, isBand } from "./BandRule";
 import { foreignEnabled, foreignOptions, withForeignField } from "./foreign-model";
 import { notPriceLine } from "./price-lines";
@@ -60,10 +60,12 @@ const thresholdOnly = (lhs: Operand, rhs: Operand, cat: Catalogue) => {
 /** One condition as AmiBroker's Parameters window shows it: one setting per line (Indicator, Period, Timeframe, Condition,
  *  Threshold). More adds Bars ago, Symbol and the calculation variant; it starts open when the rule uses Bars ago, a Symbol or
  *  several lines. A chosen calculation variant (AmiBroker, Avg Val) shows without opening More. */
-export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff, remove, onBand }: {
+export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff, remove, onBand, fresh = false, onFresh }: {
   node: RuleNode; catalogue: Catalogue; label: string; onChange(n: RuleNode): void;
   /** A band indicator is in the rule: offer the band setup (close outside the band, then back inside on a later bar). */
   onBand?(): void;
+  /** An entry crossing: offer the AmiBroker fresh cross (BandRule freshOf); `fresh` when the rule is one. */
+  fresh?: boolean; onFresh?(on: boolean): void;
   /** The left side changed (picking an indicator also sets its usual comparison). */
   onLhs(o: Operand): void; onOff?: ReactNode; remove?: ReactNode;
 }) {
@@ -115,7 +117,8 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
           // a new indicator starts on AmiBroker's calculation (its choice settings from AB_DEFAULTS) and the team's AFL numbers where set
           const picked = computed.find((i) => i.id === id);
           const p = { ...(picked ? amibrokerChoices(picked) : {}), ...PICK_DEFAULTS[id] };
-          put({ ...rest, s: id, ...(Object.keys(p).length ? { p } : {}) });
+          const ago = rest.offset === undefined && PICK_AGO[id] ? { offset: PICK_AGO[id] } : {};
+          put({ ...rest, s: id, ...(Object.keys(p).length ? { p } : {}), ...ago });
         }} />, `${who}-ind`),
         ...ind.params.filter((p) => !isChoice(p) || extra || choiceUsed).map((p) => isChoice(p) ? row(PARAM_NAMES[ind.id]?.[p.key] ?? "Calculation",
           <select aria-label={named("calculation")} value={s.p?.[p.key] ?? p.default} onChange={(e) => put({ ...s, p: { ...s.p, [p.key]: Number(e.target.value) } })}>
@@ -124,7 +127,9 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
           <NumField hideLabel label={named(paramLabel(p.label))} value={s.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}
             onChange={(n) => n !== undefined && n >= p.min && n <= p.max && put({ ...s, p: { ...s.p, [p.key]: n } })} />, `${who}-${p.key}`)),
         ind.outputs.length > 1 && row(isBand(ind) ? "Band" : "Line", <select aria-label={named("line")} value={s.out ?? ind.outputs[0]} onChange={(e) => {
-          const next = { ...s, out: e.target.value };
+          const { offset: o0, ...plain } = s, ago = PICK_AGO[s.s], state = notPriceLine({ ...s, out: e.target.value }, cat);
+          // the default Bars ago follows the line: on for the price line, off for a state (Supertrend direction); a set value stays
+          const next = { ...(ago && state && o0 === ago ? plain : ago && !state && o0 === undefined ? { ...s, offset: ago } : s), out: e.target.value };
           // a line that is not a price cannot be read against the close: switch Compare with to Threshold 0
           if (isLhs && !many && notPriceLine(next, cat) && operandKind(rhss[0], cat) === "price") onChange({ ...x, lhs: next, rhs: { value: 0 } } as RuleNode);
           else put(next);
@@ -153,8 +158,10 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
         {remove}
       </span>
     </div>
-    {onBand && !many && row("Rule", <Segmented label={`${label} rule type`} value="compare" onChange={(v) => v === "band" && onBand()}
-      options={[{ value: "compare", label: "Compare" }, { value: "band", label: "Band setup" }]} />, "band")}
+    {(onBand || onFresh) && !many && row("Rule", <Segmented label={`${label} rule type`} value={fresh ? "fresh" : "compare"}
+      onChange={(v) => v === "band" ? onBand?.() : onFresh?.(v === "fresh")}
+      options={[{ value: "compare", label: "Compare" }, ...(onBand ? [{ value: "band", label: "Band setup" }] : []),
+        ...(onFresh ? [{ value: "fresh", label: "Fresh cross", title: "AmiBroker fresh flag: the cross counts only after the line was on the other side on a bar with no position (a buy blocked by Aux or a circuit keeps it waiting)" }] : [])]} />, "band")}
     {side(lhs, many ? (o) => onChange(build(o, op, rhss, must)) : onLhs, "Check", false, false, true)}
     {row("Condition", <select aria-label={`${label} condition`} value={op} onChange={(e) => onChange(many && nodeKind(withOp({ lhs, op, rhs: rhss[0] } as RuleNode, e.target.value)) === "cmp" ? build(lhs, e.target.value, rhss, must) : withOp(many ? build(lhs, op, [rhss[0]], must) : node, e.target.value))}>
       {[...new Set([...cat.operators, op])].map((o) => <option key={o} value={o}>{OPERATOR_LABELS[o] ?? o}</option>)}

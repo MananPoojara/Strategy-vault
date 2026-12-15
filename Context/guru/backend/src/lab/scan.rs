@@ -34,7 +34,7 @@ pub fn signals(c: &Compiled, n: usize) -> [Vec<bool>; 4] {
     for s in std::iter::once(c).chain(c.other.as_deref()) {
         s.reset_setups();
         s.prime_swings(0); // entry.swing with no trades: it never resets on an exit
-        for i in 0..n { s.step_setups(i, |r| r.holds(i, None)); s.step_swings(i, false); }
+        for i in 0..n { s.step_setups(i, |r| r.holds(i, None), true); s.step_swings(i, false); }
     }
     let entry = |s: &Compiled, i| !s.entry.is_empty() && s.entry.iter().all(|r| r.holds(i, None));
     let exit = |s: &Compiled, i| s.exit.iter().any(|r| r.holds(i, None));

@@ -7,7 +7,7 @@ import type { Catalogue, Operand, RuleNode } from "./types";
 import { DetailContext, useCompact, useSimple } from "./simple";
 import { useForeignScope } from "./ForeignFields";
 import { ParamRule, plainRule, useParamList } from "./ParamRule";
-import { BandRule, bandOf, defaultBand, parseBand, simpleOf } from "./BandRule";
+import { BandRule, bandOf, canFresh, crossOfFresh, defaultBand, freshOf, parseBand, simpleOf } from "./BandRule";
 import { defaultRhs, round2, seriesRange } from "./scale-check";
 import { pickedComparison } from "./side-mirror";
 import "./tree.css";
@@ -166,6 +166,12 @@ export function NodeEditor({ node, onChange, onRemove, onMove, canUp = false, ca
     onChange={(n) => n !== undefined && Number.isInteger(n) && n >= 1 && n <= MAX_WHOLE && set({ [field]: n })} />;
   // a small caption over each part of a top-level row (both views), so a row reads "what to check · condition · compared with"
   const part = (caption: string, el: ReactNode) => top ? <span className="lab-part"><small className="lab-part-cap">{caption}</small><span className="lab-part-body">{el}</span></span> : el;
+  // an AmiBroker fresh cross shows as its crossing with "Fresh cross" picked; editing keeps it fresh while it stays a crossing
+  const fresh = kind === "setup" && top && side === "entry" ? crossOfFresh(node) : undefined;
+  const keepOff = (n: RuleNode) => ({ ...(n as object), ...(off ? { off: true } : {}) } as RuleNode);
+  if (fresh) return <ParamRule node={fresh} catalogue={catalogue} label={label} onOff={onOff} remove={remove} fresh
+    onChange={(n) => onChange(keepOff(freshOf(n) ?? n))} onLhs={(o) => onChange(keepOff(freshOf({ ...(fresh as object), lhs: o } as RuleNode)!))}
+    onFresh={(on) => !on && onChange(keepOff(fresh))} />;
   // a band setup (close outside a band, then back inside) as one parameter list; "Simple compare" turns it back into a crossing
   if (kind === "setup") return <BandRule node={node} catalogue={catalogue} label={label} exit={side === "exit"} onChange={onChange} onOff={onOff} remove={remove}
     renderNode={renderNode} onSimple={() => { const b = parseBand(node, catalogue); onChange(b ? { ...simpleOf(b), ...(off ? { off: true } : {}) } as RuleNode : x.setup as RuleNode); }} />;
@@ -204,7 +210,8 @@ export function NodeEditor({ node, onChange, onRemove, onMove, canUp = false, ca
   const listed = params && top && plainRule(node, catalogue);
   const band = kind === "cmp" ? bandOf(x.lhs as Operand, catalogue) ?? bandOf(x.rhs as Operand, catalogue) : undefined;
   if (listed) return <ParamRule node={node} catalogue={catalogue} label={label} onChange={onChange} onLhs={setLhs} onOff={onOff} remove={remove}
-    onBand={band && (() => onChange({ ...defaultBand(band, (side === "exit") !== shortSide), ...(off ? { off: true } : {}) } as RuleNode))} />;
+    onBand={band && (() => onChange({ ...defaultBand(band, (side === "exit") !== shortSide), ...(off ? { off: true } : {}) } as RuleNode))}
+    onFresh={side === "entry" && canFresh(node) ? (on) => on && onChange({ ...freshOf(node)!, ...(off ? { off: true } : {}) } as RuleNode) : undefined} />;
   if (isLeaf(kind)) return <div className={`lab-cond lab-node${offClass}`} data-lab-node data-lab-kind={kind} data-lab-off={off || undefined}>
     {onOff}
     <DetailContext.Provider value={more}>

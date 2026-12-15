@@ -143,7 +143,7 @@ it("a failed run clears the previous result", async () => {
   expect(tables).not.toBeNull();
   expect(tables.closest("[data-lab-results-tabs]")).not.toBeNull(); // every result view is a tab of the Results box under Run backtest
   const tabs = [...host.querySelectorAll<HTMLElement>('[data-lab-results-tabs] [role=tab]')].map((t) => t.textContent);
-  expect(tabs).toEqual(["1 · Tradesheet", "2 · Stats & equity", "3 · YOY-Monthly"]); // the user's reading order; Explore is its own workspace tab
+  expect(tabs).toEqual(["1 · Tradesheet", "2 · Stats & equity", "3 · YOY-Monthly"]); // the user's reading order, then what the run used (14-12-2026); Explore is its own workspace tab
   expect(host.querySelector('[data-lab-results-tabs] [role=tab][aria-selected=true]')?.textContent).toBe("1 · Tradesheet"); // the default view
   expect(host.querySelector("[data-lab-step-results] [data-lab-result]")).not.toBeNull();
   runAnswer = () => jsonResponse({ status: "needs_data", error: "NIFTY 50: invalid OHLC bar on 2001-03-02", label: catalogueFixture.label }, 400);

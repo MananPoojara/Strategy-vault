@@ -2,7 +2,7 @@
 import { candleCount, friendlyReason, ruleWords } from "./spec-model";
 import { stopsOn, changedSettings } from "./defaults";
 import { describeNode, nodeKind } from "./rule-tree";
-import { bandWords } from "./BandRule";
+import { bandWords, crossOfFresh } from "./BandRule";
 import { isSupertrendExit, nCandleOf } from "./ExitChoice";
 import type { Catalogue, RuleNode, RunResult, Spec } from "./types";
 import { dateFilterName } from "./date-sets";
@@ -16,7 +16,13 @@ const TF: Record<string, string> = { D: "Daily", W: "Weekly", M: "Monthly", Q: "
 const bare = (n: RuleNode) => { const { off: _o, filter: _f, filter_exit: _e, ...x } = n as Obj; return x as RuleNode; };
 /** A rule in the words the rule cards use ("RSI(14) crosses above 30"). */
 export const ruleText = (n: RuleNode | undefined, cat: Catalogue) => words(n, cat);
-const words = (n: RuleNode | undefined, cat: Catalogue) => (n ? bandWords(bare(n), cat) ?? ruleWords(bare(n), cat)?.text ?? describeNode(bare(n), cat) : "");
+const words = (n: RuleNode | undefined, cat: Catalogue): string => {
+  if (!n) return "";
+  // a fresh cross reads as its crossing plus the AFL flag, as Plain rules words it
+  const cross = crossOfFresh(bare(n));
+  if (cross) return `${words(cross, cat)} (fresh: only after it was on the other side on a bar with no position, as the AmiBroker AFL)`;
+  return bandWords(bare(n), cat) ?? ruleWords(bare(n), cat)?.text ?? describeNode(bare(n), cat);
+};
 const sides = (s: Spec): { pre: string; side: Side; short: boolean }[] =>
   [{ pre: "", side: s as unknown as Side, short: s.direction === "short" },
     ...(s.short_side ? [{ pre: "short_side.", side: s.short_side as unknown as Side, short: true }] : [])];

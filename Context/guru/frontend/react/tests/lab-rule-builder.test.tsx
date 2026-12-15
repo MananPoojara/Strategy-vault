@@ -470,8 +470,8 @@ it("Supertrend with two multipliers: Initial then Favour, as the AFLs' ST Factor
   const mode = (t: string) => act(async () => [...card.querySelectorAll<HTMLButtonElement>('[aria-label="Supertrend: multipliers"] button')].find((b) => b.textContent === t)!.click());
   await mode("Two (Initial → Favour)");
   expect(last().exit.any).toEqual([]);
-  expect(last().exit.dual_line).toEqual({ initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1, price: 0 }, out: "supertrend" },
-    favour: { s: "supertrend", p: { atr_length: 5, factor: 2, mode: 1, price: 0 }, out: "supertrend" } });
+  expect(last().exit.dual_line).toEqual({ initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2, price: 0 }, out: "supertrend" },
+    favour: { s: "supertrend", p: { atr_length: 5, factor: 2, mode: 2, price: 0 }, out: "supertrend" } });
   expect(card.querySelector('select[aria-label^="Add exit"] option[value="dual_line"]')).toBeNull(); // the Supertrend button is the two-line exit
   await mode("One");
   expect(last().exit.dual_line).toBeUndefined();

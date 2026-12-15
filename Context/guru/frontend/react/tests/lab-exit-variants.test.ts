@@ -14,7 +14,7 @@ it("one variant per typed exit, the entry kept and the other exits cleared", () 
   expect(v.every((x) => JSON.stringify(x.spec.entry) === JSON.stringify(base.entry))).toBe(true);
   expect(v[0].spec.exit).toEqual({ any: [{ lhs: { s: "bars_held" }, op: ">=", rhs: { value: 3 } }] }); // the strategy's stop-loss is not carried
   expect(v[3].spec.exit).toEqual({ any: [], dual_atr: { initial: { period: 5, mult: 1, price: "hl2" }, favour: { period: 5, mult: 1, price: "hl2" } } });
-  expect(v[5].spec.exit.any).toEqual([{ lhs: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1, price: 0 }, out: "direction" }, op: "crosses_above", rhs: { value: 0 } }]);
+  expect(v[5].spec.exit.any).toEqual([{ lhs: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2, price: 0 }, out: "direction" }, op: "crosses_above", rhs: { value: 0 } }]);
   expect((v[6].spec.exit as Record<string, unknown>).dual_line).toMatchObject({ initial: { p: { factor: 1 } }, favour: { p: { factor: 2 } } });
   expect(v[8].spec.exit.any).toEqual([{ ...rsiExit, rhs: { value: 70 } }]); // only the indicator row, threshold replaced
 });

@@ -347,8 +347,12 @@ fn clip_trades(c: &Compiled, b: &Bars, from: usize, to: usize, paper: Vec<Trade>
         if fill == Fill::Close { (Px::Close, 0) } else { (Px::Open, side.exec.delay) }));
     let shares_open = sides.iter().all(|side| !side.has_order() && market(side)[0].1 > 0);
     for side in &sides { side.reset_setups(); }
+    // side s held no trade at the start of bar i (when_flat setups arm only then)
+    // shortcut: a next-open exit counts as held until its fill bar here (the AFL is flat from the signal bar); exact in the main loop
+    let mut flat = [true; 2];
     for i in from..=to {
-        if i > from { for (s, side) in sides.iter().enumerate() { side.step_setups(i - 1, |_| clear[s]); } }
+        if i > from { for (s, side) in sides.iter().enumerate() { side.step_setups(i - 1, |_| clear[s], flat[s]); } }
+        flat = [0, 1].map(|s| !actual.as_ref().is_some_and(|t| usize::from(t.dir < 0. && sides.len() == 2) == s));
         clear = [false; 2];
         if c.exec.restart_virtual_on_signal {
             // The ROC AFL's dp_running_trade: each signal outside every Fresh clip starts the virtual trade again, fresh exits.
@@ -419,7 +423,7 @@ fn clip_trades(c: &Compiled, b: &Bars, from: usize, to: usize, paper: Vec<Trade>
             let side = sides.iter().position(|s| s.exec.short == (t.dir < 0.)).unwrap_or(0);
             clear[side] = true;
             actual = if c.exec.fresh_reentry_exits {
-                for (s, compiled) in sides.iter().enumerate() { compiled.step_setups(i, |_| clear[s]); }
+                for (s, compiled) in sides.iter().enumerate() { compiled.step_setups(i, |_| clear[s], flat[s]); }
                 let p = Pos::open(sides[side], i, b.close[i], i, "close", t.dir);
                 let mut fresh = signal_events_from(c, b, i + 1, to, Some((side, p)), None).0.into_iter().next()
                     .expect("a held position always ends as a trade");
@@ -601,6 +605,9 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
     // equity-level state from closed trades (spec §6.5): loss streak, compounded closed equity and its peak, pause, stop
     let (mut events, mut risk) = (Vec::new(), RiskState::new());
     if !reentry && !single_entry { for s in &sides { s.reset_setups(); s.prime_swings(from); } }
+    // side s was flat at the start of bar i (AFL LongPosition == 0 before the bar: an exit signalled earlier is flat, an
+    // entry signalled earlier is held); when_flat setups arm only on such a bar
+    let mut flat_start = [true; 2];
     for i in from..=to {
         // bar i - 1 ended at its last `continue` or at the loop's end; nothing has changed the state since
         if let (Some(r), true) = (rec.as_mut(), i > from) { r.push(snapshot(&sides, &pos, i - 1)); }
@@ -616,11 +623,12 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
                     || add_signal[s] == Some(j)
                     || pos.as_ref().is_some_and(|(ps, p)| *ps == s && (p.sig == j || pending_exit.as_ref().is_some_and(|e| e.0 == j)))
                     || trades.iter().rev().take_while(|t| t.exit_i >= j).any(|t| t.signal_i == j && (t.dir < 0.) == side.exec.short);
-                side.step_setups(j, |_| traded());
+                side.step_setups(j, |_| traded(), flat_start[s]);
                 // entry.swing resets on a sell of this side on bar j (a lower-circuit hold sells later, and resets then)
                 side.step_swings(j, trades.iter().rev().take_while(|t| t.exit_i >= j).any(|t| t.exit_i == j && (t.dir < 0.) == side.exec.short));
             }
         }
+        flat_start = [0, 1].map(|s| !(pos.as_ref().is_some_and(|(ps, _)| *ps == s) && pending_exit.is_none()) && !pending_entry.is_some_and(|e| e.0 == s));
         let expiry = c.expiry_bar.get(i).copied().unwrap_or(false);
         if expiry { pending_entry = None; pending_add = None; orders = [None,None]; }
         // Market orders due on bar i at a stage: the open (field open) or after the rule exits (any other field). Exit
@@ -2660,25 +2668,29 @@ mod setup_tests {
         eprintln!("{} trades; {}", t.len(), crate::lab::series::describe_node(&parse_spec(&spec).unwrap().entry[0]));
         for t in t.iter().take(5) { eprintln!("entry {} exit {}", b.date[t.legs[0].i], b.date[t.exit_i]); }
     }
-    /// TradeTiger MATCH ST_SMA AFL (Supertrend 5 × 1, (H+L)/2, SMA of TR): the engine's AmiBroker Supertrend equals the AFL loop
-    /// re-written here on every NIFTY 50 bar, and the 07-09-2012 trade exits on 08-10-2012 as in the AFL (needs VAULT_IDX_CSV).
+    /// TradeTiger MATCH ST AFL (Supertrend 5 × 1, (H+L)/2, SMA of TR, with the crossed-band line → engine mode 2): the engine's
+    /// AmiBroker Supertrend equals the AFL loop re-written here in float32 on every NIFTY 50 bar, and the 07-09-2012 trade exits on
+    /// 08-10-2012 as in the AFL (needs VAULT_IDX_CSV).
     #[test] fn nifty_supertrend_afl_parity() {
         let Ok(path) = std::env::var("VAULT_IDX_CSV") else { eprintln!("VAULT_IDX_CSV not set; Supertrend parity skipped"); return };
         let b = Bars::from_rows(&crate::load_csv(&path).unwrap()["NIFTY 50"]);
-        let (n, p, f) = (b.len(), 5usize, 1.);
-        let tr: Vec<f64> = (0..n).map(|i| if i == 0 { b.high[0] - b.low[0] } else { (b.high[i] - b.low[i]).max((b.high[i] - b.close[i - 1]).abs()).max((b.low[i] - b.close[i - 1]).abs()) }).collect();
-        let atr: Vec<f64> = (0..n).map(|i| if i + 1 < p { f64::NAN } else { tr[i + 1 - p..=i].iter().sum::<f64>() / p as f64 }).collect();
-        let (mut up, mut dn): (Vec<f64>, Vec<f64>) = (0..n).map(|i| { let m = (b.high[i] + b.low[i]) / 2.; (m + atr[i] * f, m - atr[i] * f) }).unzip();
+        let (n, p, f) = (b.len(), 5usize, 1f32);
+        let (h, l, c): (Vec<f32>, Vec<f32>, Vec<f32>) = (b.high.iter().map(|&x| x as f32).collect(), b.low.iter().map(|&x| x as f32).collect(), b.close.iter().map(|&x| x as f32).collect());
+        // AmiBroker: TR Null on bar 0, ATR(p) = (TR + TR[1] + … + TR[p−1]) / p, all float32
+        let tr: Vec<f32> = (0..n).map(|i| if i == 0 { f32::NAN } else { h[i].max(c[i - 1]) - l[i].min(c[i - 1]) }).collect();
+        let atr: Vec<f32> = (0..n).map(|i| if i + 1 < p || i + 1 - p == 0 { f32::NAN } else { (1..p).fold(tr[i], |s, k| s + tr[i - k]) / p as f32 }).collect();
+        let (mut up, mut dn): (Vec<f32>, Vec<f32>) = (0..n).map(|i| { let m = (h[i] + l[i]) / 2.; (m + atr[i] * f, m - atr[i] * f) }).unzip();
         let mut is_up = vec![true; n];
         for i in p..n {
-            let c = b.close[i];
-            is_up[i] = if c > up[i - 1] && c < dn[i - 1] && dn[i - 1] == dn[i - 2] { false } else if c > up[i - 1] { true } else if c < dn[i - 1] { false } else { is_up[i - 1] };
-            if is_up[i] && is_up[i - 1] { dn[i] = dn[i].max(dn[i - 1]) } else if !is_up[i] && !is_up[i - 1] { up[i] = up[i].min(up[i - 1]) }
+            let c = c[i];
+            is_up[i] = if c > up[i - 1] && c < dn[i - 1] && dn[i - 1] == dn[i - 2] { false } else if up[i - 1].is_nan() || c > up[i - 1] { true } else if c < dn[i - 1] { false } else { is_up[i - 1] };
+            if is_up[i] && is_up[i - 1] { if !dn[i - 1].is_nan() { dn[i] = if dn[i].is_nan() { dn[i - 1] } else { dn[i].max(dn[i - 1]) } } }
+            else if !is_up[i] && !is_up[i - 1] && !up[i - 1].is_nan() { up[i] = if up[i].is_nan() { up[i - 1] } else { up[i].min(up[i - 1]) } }
         }
-        let eng = &super::super::testdata::go("supertrend", &b, &[("atr_length", 5.), ("factor", 1.), ("mode", 1.), ("price", 0.)])[0];
-        let diff = (p..n).filter(|&i| eng[i].is_finite() && ((if is_up[i] { dn[i] } else { up[i] }) - eng[i]).abs() > 1e-9).count();
+        let eng = &super::super::testdata::go("supertrend", &b, &[("atr_length", 5.), ("factor", 1.), ("mode", 2.), ("price", 0.)])[0];
+        let diff = (p..n).filter(|&i| eng[i].is_finite() && (if is_up[i] { dn[i] } else { up[i] }) as f64 != eng[i]).count();
         assert_eq!(diff, 0, "bars where the engine's Supertrend differs from the AFL loop");
-        let st = r#"{"s":"supertrend","p":{"atr_length":5,"factor":1,"mode":1,"price":0}"#;
+        let st = r#"{"s":"supertrend","p":{"atr_length":5,"factor":1,"mode":2,"price":0}"#;
         let spec = format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"close"}},"op":"crosses_above","rhs":{st},"out":"supertrend","offset":1}}}}]}},"exit":{{"any":[{{"lhs":{st},"out":"direction"}},"op":"crosses_above","rhs":{{"value":0}}}}]}}{AT_CLOSE}}}"#);
         let t = simulate(&compiled(&spec, &b), &b, 0, b.len() - 1);
         let sep = t.iter().find(|t| b.date[t.legs[0].i].to_string().starts_with("2012-09-07")).expect("the 07-09-2012 trade");

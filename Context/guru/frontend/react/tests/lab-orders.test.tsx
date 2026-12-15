@@ -183,8 +183,8 @@ it("trailing stop: choosing % of profit writes exit.trailing { profit_pct: 40 }"
 it("Two-line exit: added from More exits with the MultiTF Supertrend lines, each line edited as an operand, removable", async () => {
   const { host, last, rerender } = await orders(defaultSpec());
   await choose(host.querySelector('select[aria-label="Add exit (long)"]')!, "dual_line");
-  expect(last().exit.dual_line).toEqual({ initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 1 }, out: "supertrend" },
-    favour: { s: "supertrend", p: { atr_length: 5, factor: 4, mode: 1 }, out: "supertrend" } });
+  expect(last().exit.dual_line).toEqual({ initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2 }, out: "supertrend" },
+    favour: { s: "supertrend", p: { atr_length: 5, factor: 4, mode: 2 }, out: "supertrend" } });
   await rerender(last());
   const favour = host.querySelector('[role="group"][aria-label="Favour line"]')!;
   expect(favour).not.toBeNull();

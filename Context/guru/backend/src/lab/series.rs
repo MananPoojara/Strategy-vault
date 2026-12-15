@@ -201,15 +201,18 @@ impl SinceVal {
 }
 /// A compiled setup node: `armed[i]` is the armed flag at the start of bar i, written by the bar loop through
 /// [`Compiled::step_setups`]; `trigger` already holds the period-end gate. Its value on bar i is armed[i] && trigger[i].
-pub struct SetupVal { setup: Vec<f64>, trigger: Vec<f64>, cancel: Option<Vec<f64>>, armed: Vec<Cell<bool>> }
+pub struct SetupVal { setup: Vec<f64>, trigger: Vec<f64>, cancel: Option<Vec<f64>>, armed: Vec<Cell<bool>>, when_flat: bool }
 impl SetupVal {
-    fn new(setup: Vec<f64>, trigger: Vec<f64>, cancel: Option<Vec<f64>>) -> SetupVal { let armed = (0..setup.len()).map(|_| Cell::new(false)).collect(); SetupVal { setup, trigger, cancel, armed } }
-    fn at(&self, i: usize) -> bool { self.armed[i].get() && self.trigger[i] == 1. }
+    pub(crate) fn new(setup: Vec<f64>, trigger: Vec<f64>, cancel: Option<Vec<f64>>, when_flat: bool) -> SetupVal { let armed = (0..setup.len()).map(|_| Cell::new(false)).collect(); SetupVal { setup, trigger, cancel, armed, when_flat } }
+    /// when_flat: a setup on bar i arms before the same bar's entry test (AFL order); entries are only tested while flat.
+    fn at(&self, i: usize) -> bool { (self.armed[i].get() || self.when_flat && self.setup[i] == 1.) && self.trigger[i] == 1. }
     /// After bar i's decisions: `clear` (the side entered or exited on bar i), then cancel, then setup (AFL loop order).
-    fn step(&self, i: usize, clear: bool) {
-        let mut a = self.armed[i].get() && !clear;
+    /// when_flat (AFL `if(LongPosition==0 AND freshb==0 AND setup) freshb=1`, freshb=0 only on a Buy): setup arms only on a
+    /// bar the side began flat (`flat`), before that bar's entry, so a buy on it clears it; cancel then disarms.
+    fn step(&self, i: usize, clear: bool, flat: bool) {
+        let mut a = if self.when_flat { (self.armed[i].get() || flat && self.setup[i] == 1.) && !clear } else { self.armed[i].get() && !clear };
         if self.cancel.as_ref().is_some_and(|c| c[i] == 1.) { a = false; }
-        if self.setup[i] == 1. { a = true; }
+        if !self.when_flat && self.setup[i] == 1. { a = true; }
         if let Some(n) = self.armed.get(i + 1) { n.set(a); }
     }
 }
@@ -343,10 +346,12 @@ impl Compiled {
     pub fn has_order(&self) -> bool { self.exec.has_order() }
     /// Setup nodes start disarmed: a Compiled is run again per window (walk-forward, optimize).
     pub fn reset_setups(&self) { for s in self.setups() { s.armed.iter().for_each(|a| a.set(false)); } }
-    /// Advance this side's setup nodes past bar i; `clear(r)`: rule r disarms on bar i before its cancel and setup.
-    pub fn step_setups(&self, i: usize, clear: impl Fn(&RCond) -> bool) {
-        for r in self.entry.iter().chain(&self.exit) { if let Val::Setup(s) = &r.lhs { s.step(i, clear(r)); } }
+    /// Advance this side's setup nodes past bar i; `clear(r)`: rule r disarms on bar i before its cancel and setup;
+    /// `flat`: this side held no position at the start of bar i (when_flat setups arm only then).
+    pub fn step_setups(&self, i: usize, clear: impl Fn(&RCond) -> bool, flat: bool) {
+        for r in self.entry.iter().chain(&self.exit) { if let Val::Setup(s) = &r.lhs { s.step(i, clear(r), flat); } }
     }
+    pub fn has_setups(&self) -> bool { self.setups().next().is_some() }
     /// entry.swing nodes start at bar `from` (bars before it run with no trades, as the AFL loop from the first bar).
     pub fn prime_swings(&self, from: usize) { for s in self.swings() { s.prime(from); } }
     /// Advance this side's entry.swing nodes past bar i; `exited`: this side's position was sold on bar i.
@@ -404,9 +409,9 @@ fn list(ns: &[Node], at: &str, fr: &Frames, others: &Others, cache: &mut Cache) 
     // switched-off rules are skipped; the others keep their position in the label
     ns.iter().enumerate().filter(|(_, n)| !matches!(n, Node::Off(_))).map(|(k, n)| Ok(match n {
         Node::Cmp(c) => RCond { lhs: val(&c.lhs, fr, others, cache)?, op: c.op, rhs: val(&c.rhs, fr, others, cache)?, label: format!("{at}[{k}]: {}", describe(c)) },
-        Node::Setup { setup, trigger, cancel, period_end } => {
+        Node::Setup { setup, trigger, cancel, period_end, when_flat } => {
             let (setup, trigger, cancel) = setup_masks(setup, trigger, cancel.as_deref(), *period_end, fr, others, cache)?;
-            RCond { lhs: Val::Setup(Box::new(SetupVal::new(setup, trigger, cancel))), op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) }
+            RCond { lhs: Val::Setup(Box::new(SetupVal::new(setup, trigger, cancel, *when_flat))), op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) }
         }
         Node::Swing { high, rise, fall } => RCond { lhs: Val::Swing(Box::new(SwingVal::new(if *high { fr.d.high.clone() } else { fr.d.close.clone() }, fr.d.close.clone(), *rise, *fall))),
             op: Op::Gt, rhs: Val::Const(0.5), label: format!("{at}[{k}]: {}", describe_node(n)) },
@@ -608,11 +613,11 @@ fn mask_in(n: &Node, fr: &Frames, others: &Others, cache: &mut Cache) -> Result<
                 if last[i] == 1. && unk[i + 1] - unk[i.saturating_sub(*within)] > 0 { f64::NAN } else { 0. }
             }).collect()
         }
-        Node::Setup { setup, trigger, cancel, period_end } => {
+        Node::Setup { setup, trigger, cancel, period_end, when_flat } => {
             // No trade loop here (execution.shadow filter rows, filter exits): the node disarms when it fires instead of on
-            // the side's entry/exit, as scan::signals.
-            let s = { let (a, b, c) = setup_masks(setup, trigger, cancel.as_deref(), *period_end, fr, others, cache)?; SetupVal::new(a, b, c) };
-            (0..len).map(|i| { let v = s.at(i); s.step(i, v); truth(v) }).collect()
+            // the side's entry/exit, as scan::signals; with no position it is always flat.
+            let s = { let (a, b, c) = setup_masks(setup, trigger, cancel.as_deref(), *period_end, fr, others, cache)?; SetupVal::new(a, b, c, *when_flat) };
+            (0..len).map(|i| { let v = s.at(i); s.step(i, v, true); truth(v) }).collect()
         }
         Node::Swing { high, rise, fall } => {
             // No trade loop here (scans, execution.shadow filter rows): the swing never resets on an exit
@@ -956,8 +961,8 @@ pub fn describe_node(n: &Node) -> String {
         Node::Not(c) => format!("not({})", describe_node(c)),
         Node::AtLeast { k, of, when } => format!("at_least {k} of {of}({})", describe_node(when)),
         Node::Then { steps, within } => format!("then({}) within {within}", join(steps)),
-        Node::Setup { setup, trigger, cancel, period_end } => {
-            let mut t = format!("setup({}) then trigger({})", describe_node(setup), describe_node(trigger));
+        Node::Setup { setup, trigger, cancel, period_end, when_flat } => {
+            let mut t = format!("setup({}){} then trigger({})", describe_node(setup), if *when_flat { " while flat" } else { "" }, describe_node(trigger));
             if let Some(c) = cancel { t = format!("{t} cancel({})", describe_node(c)); }
             if let Some(tf) = period_end { t = format!("{t} at {} end", if *tf == Tf::W { "week" } else { "month" }); }
             t
