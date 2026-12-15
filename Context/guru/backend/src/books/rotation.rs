@@ -353,7 +353,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -624,6 +624,43 @@ fn zsjml(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     plans
 }
 
+/// Gray & Vogel, Quantitative Momentum (2016) ch.8 pp.120-122 (Figure 8.1; the FIP of Da, Gurun, Warachka): at the last close of Feb, May, Aug and Nov
+/// take the top 10 percent of the universe on the 12-2 return (close one month ago / close 12 months ago, minus 1), rank those on
+/// FIP = sign(past return) x (share of negative days - share of positive days) over the last 252 trading days, lower is better, keep the best
+/// half, equal weight, held three months (next rebalance). A stock needs the 12-2 return and all 252 daily returns. Ties: ticker.
+fn qmgv(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
+    let mut plans = vec![];
+    for q in 12..me.len() {
+        let s = me[q];
+        if s < from || s > to || !matches!(&x.r[s].date[5..7], "02" | "05" | "08" | "11") || s < 252 { continue; }
+        let e = me.get(q + 3).copied();
+        let mut sc = vec![f64::NAN; m.len()];
+        let mut fip = vec![f64::NAN; m.len()];
+        for a in 0..m.len() {
+            if !m.can_buy(a, s) || !m.has(a, me[q - 1]) || !m.has(a, me[q - 12]) || !(s - 252..=s).all(|k| m.has(a, k)) { continue; }
+            sc[a] = u.c[a][me[q - 1]] / u.c[a][me[q - 12]] - 1.;
+            let (mut neg, mut pos) = (0usize, 0usize);
+            for k in s - 251..=s { let r = u.c[a][k] / u.c[a][k - 1] - 1.; if r < 0. { neg += 1; } else if r > 0. { pos += 1; } }
+            fip[a] = (if sc[a] > 0. { 1. } else if sc[a] < 0. { -1. } else { 0. }) * (neg as f64 / 252. - pos as f64 / 252.) + 0.; // + 0. turns -0.0 into 0.0 (a tie is a tie)
+        }
+        let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        let dec = (elig.len() as f64 * 0.1).floor() as usize;
+        let nsel = dec / 2;
+        if nsel == 0 { continue; }
+        let mut top: Vec<usize> = elig[..dec].to_vec();
+        top.sort_by(|&a, &b| fip[a].total_cmp(&fip[b]).then(u.names[a].cmp(u.names[b])));
+        for (r, &a) in top[..nsel].iter().enumerate() {
+            let (xi, gone) = m.exit_at(a, e.unwrap_or(n));
+            plans.push(P5 { a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: nsel,
+                why: format!("bought: FIP rank {} of {} (lowest FIP {:+.3}) among the {} top-decile stocks of {} by the 12-2 return {} at {}", r + 1, dec, fip[a], dec, elig.len(), pct(sc[a]), x.r[s].date),
+                xwhy: if gone { "the stock's price file ends".into() } else { "three-month holding period ended".into() } });
+        }
+    }
+    plans
+}
+
 /// lane K81: O'Shaughnessy, What Works on Wall Street (1997) p.28, 192: at each year's last close buy the 50 stocks with the
 /// largest price change over the year (this close / the previous year-end close), equal weight, sold at the next year-end
 /// close; p.worst = 1: the 50 worst. One portfolio a year (one sleeve).
@@ -873,6 +910,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             }
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, hmrw(x, &m, from, to, p))?,
             "alpha_weekly_mr" => {
