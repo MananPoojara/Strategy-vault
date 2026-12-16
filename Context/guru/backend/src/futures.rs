@@ -120,6 +120,8 @@ pub const MARKETS: &[Market] = &[
         source: "Eurex DAX index futures, quoted in index points (EUR); read only as Data2 closes by stad9_iic, no US$ value is used (futures::NON_USD)" },
     Market { sym: "&LFT", name: "FTSE 100", tick: 0.5, usd: &[("1994-10-11", f64::NAN)],
         source: "ICE Futures Europe FTSE 100 index futures, quoted in index points (GBP); read only as Data2 closes by stad9_iic, no US$ value is used (futures::NON_USD)" },
+    Market { sym: "&LLG", name: "Long Gilt", tick: 0.01, usd: &[("1988-02-23", f64::NAN)],
+        source: "ICE Futures Europe long gilt futures, quoted in price points (GBP); run by kdifs_gar2 on its own closes, no US$ value is used (futures::NON_USD)" },
 ];
 
 pub fn ticker(m: &Market) -> String { format!("{} (Norgate {})", m.name, m.sym) }
@@ -132,7 +134,7 @@ pub fn is_futures(t: &str) -> bool { of_ticker(t).is_some() }
 pub fn ctx_market(x: &Ctx) -> Option<&'static Market> { x.r.first().and_then(|r| of_ticker(&r.ticker)) }
 /// US$ per 1.00 of the quote on `date` (the multiplier in force on the trade date, #293 (3)).
 /// Contracts whose `usd` row is NOT in US$ (review PF2 ca66231c M20): no US$ conversion is made for them.
-pub const NON_USD: &[&str] = &["&YAP", "&FESX", "&SXF", "&FCE", "&FDAX", "&LFT"];
+pub const NON_USD: &[&str] = &["&YAP", "&FESX", "&SXF", "&FCE", "&FDAX", "&LFT", "&LLG"];
 /// A NaN entry ends a known period: from that date the multiplier is unknown (None), so US$ rules fail closed (R4 #324 M1).
 pub fn usd_per_point(m: &Market, date: &str) -> Option<f64> {
     if NON_USD.contains(&m.sym) { return None; }
@@ -740,7 +742,17 @@ const FSPIP: &str = "Forex Supreme Course (Ethan Wilson), the Easy Pip Gainer (p
 const CARDS_K3FX: &[(&str, &str, &str)] = &[("fspip_easy_gainer", "&6B", FSPIP), ("fspip_easy_gainer", "&6E", FSPIP), ("fspip_easy_gainer", "&6S", FSPIP), ("bfxc_charlie1_2r", "&6B", BFXC), ("bfxc_charlie1_2r", "&6E", BFXC), ("bfxc_charlie1_2r", "&6S", BFXC), ("bfxc_charlie1_ema7", "&6B", BFXC), ("bfxc_charlie1_ema7", "&6E", BFXC), ("bfxc_charlie1_ema7", "&6S", BFXC)];
 const ENGCRAB: &str = "Eng, The Day Trader's Manual, Ch.10 pp.173-174 (Toby Crabel's two-day pattern in live cattle: day-1 open above the previous close and day-2 open above the day-1 close, sell the day-2 open and cover at its close; the book reports 1390 trades, 46% winners, $173 average win, $135 average loss, $10,389 gross): run on the Norgate continuous live cattle series as the held series (R4 #340 adaptation).";
 const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB)];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K1ENG).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(CARDS_K5AL).chain(CARDS_K4GM).chain(CARDS_K4PT).chain(CARDS_K4BD).chain(CARDS_K4DT).chain(CARDS_K4TS) }
+/// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
+fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
+    static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL].iter().flat_map(|l| l.iter().copied()).collect())
+}
+/// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards), concatenated once like k5_cards (long .chain() overflows the type checker).
+fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
+    static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS].iter().flat_map(|l| l.iter().copied()).collect())
+}
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -1243,6 +1255,24 @@ const NFR2: &str = "Nelson Freeburg, TAG XVIII formulas p.2 (1996 workbook PDF p
 const MOORE: &str = "Steve Moore (Moore Research Center), 'Speaking of Seasonals', S&C V.12:10 (1994) p.420-429, Figures 2, 4, 6 (December crude oil, S&P 500 and T-bond seasonal trades 1983-1993, printed entry and exit dates, protective stops $1,250 / $2,600 / $2,600): run on the Norgate continuous contract of the printed market only (the book's trades are in the December contract), lane C6 (R4 #293 (1), #339).";
 const JBSEA: &str = "Jake Bernstein, Seasonality: Systems, Strategies, and Signals (Wiley 1998) ch.7 p.99-106, the critical month indicator (CMI): copper with the December high/low and gold with the January high/low, weekly closes (the book prints a year-by-year commentary, no trade list): run on the Norgate continuous contract of the named market, back-adjusted daily bars (R4 #293 (1)), lane CV3.";
 const HCA13: &str = "Hirsch & Person, Commodity Trader's Almanac 2013, dated seasonal trades: each card runs on the Norgate continuous contract of its own market (a labelled adaptation of the contract month the text names; lane K5, 15 Dec 2026)";
+const BMSOS: &str = "David Bromley, Seeds of Success (MODUS 2006) Studies 1-4: the DMAC double moving average crossover (60/120 days) with a 2.00 ATR protective stop on corn; the Norgate continuous contract, a labelled adaptation (lane K5, 16 Dec 2026)";
+const CARDS_K5BM: &[(&str, &str, &str)] = &[("bmsos_dmac", "&ZC", BMSOS)];
+const KDIFS: &str = "Jason Kingdon, Intelligent Systems and Financial Forecasting (Springer 1997) ch.8 p.151: GA-Rule 2 on the long gilt series (t1 = 142, t2 = 210 days, 50-step horizon), on the Norgate continuous long gilt, a labelled adaptation (lane K5, 16 Dec 2026)";
+const CARDS_K5KD: &[(&str, &str, &str)] = &[("kdifs_gar2", "&LLG", KDIFS)];
+const EYKPA: &str = "Bill Eykyn, Price Action Trading (Harriman House 2003) ch.7 p.87 and glossary p.160, the Oops trade (buy yesterday's low when the day opens below it and trades back up to it, flat at the close); the book's T-bond and FTSE 100, on the Norgate continuous contracts, a labelled adaptation (lane K5, 16 Dec 2026)";
+const CARDS_K5EY: &[(&str, &str, &str)] = &[("eykpa_oops", "&ZB", EYKPA), ("eykpa_oops", "&LFT", EYKPA)];
+const BNTNT: &str = "Mr Naked Trader (Robbie Burns), The Naked Trader (2008) p.174: buy the FTSE 100 in mid December (the book example, 15 December) and sell in early January (12 January); on the Norgate continuous FTSE 100 future, a labelled adaptation of the spread bet (lane K5, 16 Dec 2026)";
+const CARDS_K5BN: &[(&str, &str, &str)] = &[("bntnt_ftse_dec_jan", "&LFT", BNTNT)];
+const SWMAE: &str = "John Sweeney, Maximum Adverse Excursion (Wiley 1996) Appendix J pp.153-154: the crude oil trend trade (close against the close 12 and 60 days earlier) with the .31 MAE stop, on the Norgate continuous crude oil, a labelled adaptation (lane K5, 16 Dec 2026)";
+const CARDS_K5SW: &[(&str, &str, &str)] = &[("swmae_crude_trend", "&CL", SWMAE)];
+const DBWAT: &str = "Kevin J. Davey, Building Winning Algorithmic Trading Systems (2014) Appendix A Strategy 1: two lower closes buy / two higher closes sell short, stop and reverse, min(ssl1 x ATR(14), $2,000) stop; on the Norgate continuous Euro FX, a labelled choice of market (lane K5, 16 Dec 2026)";
+const CARDS_K5DB: &[(&str, &str, &str)] = &[("dbwat_baseline", "&6E", DBWAT)];
+const JRSAS: &str = "Joe Ross, Trading Spreads and Seasonals (1999) ch.19 pp.184-188: the Moore Research date rules the book prints with 15-year records (buy September Swiss Franc 31 Jul to 22 Aug; short September Cocoa 24 Jul to 17 Aug), bare dates on the Norgate continuous contracts (lane K5, 16 Dec 2026)";
+const CARDS_K5JR: &[(&str, &str, &str)] = &[("jrsas_chf_sep", "&6S", JRSAS), ("jrsas_cocoa_sep", "&CC", JRSAS)];
+const BMTGR: &str = "David Bromley, The Ten Golden Rules of the Winning Traders (2006) pp.9-17, 90-91: the 20 day high / 10 day low rule and the 30/60 DMAC, both walked through on dated British Pound futures prices; on the Norgate continuous British Pound (lane K5, 16 Dec 2026)";
+const CARDS_K5BT: &[(&str, &str, &str)] = &[("bmtgr_break20_10", "&6B", BMTGR), ("bmtgr_dmac30_60", "&6B", BMTGR)];
+const TLPRO: &str = "Trade Like a Pro (Wiley) pdf 113-115, 153, 155, 182-183: the 50-day moving average crossing as the entry and exit of the underlying leg, on the Norgate continuous E-mini S&P 500, gold and euro FX of the examples (crude oil is not run, see the card note) (lane K5, 16 Dec 2026)";
+const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpro_ma50", "&GC", TLPRO), ("tlpro_ma50", "&6E", TLPRO)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_6e_0104_0508", "&6E", HCA13),
     ("hca13_si_0220_0425", "&SI", HCA13),
