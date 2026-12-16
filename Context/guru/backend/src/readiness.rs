@@ -296,6 +296,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if matches!(def.id,"lbdt_swing_stoch") && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","Le Beau and Lucas trade 30-minute S&P futures; the card is run on the 1-minute bars of SPY resampled to 30-minute bars, and every other symbol is refused.".to_string());
     }
+    if def.id=="migdt_explosion" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","The Migliorino price-explosion system needs the order of the entry level and the stop inside the day, which daily bars cannot give; the card is run on the 1-minute bars of SPY only and every other symbol is refused.".to_string());
+    }
     if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
     }
