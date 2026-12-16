@@ -35,8 +35,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     };
     let claim = crate::connors::claim("n/a (500+ stocks, 7 years)", "a little under 50%", "about 1 5/8 points (1.58% net)", "5 days", "US stocks above $50, to 1997 (p.39)");
     vec![
-        d("jc5dm_long", "5 Day Momentum Method · buys, 5 Day Exit", "Long", Status::Live, LONG, NOTES, claim),
-        d("jc5dm_short", "5 Day Momentum Method · short sales, 5 Day Exit", "Short", Status::Live, SHORT, NOTES, None),
+        d("jc5dm_long", "5 Day Momentum Method · buys, 5 Day Exit", "Long", Status::NeedsData("Unadjusted US stock closes (R4 #488a, decision #166): the book's fixed dollar price filter and 1/16-point tick need actual US prices; our US closes are split-adjusted"), LONG, NOTES, claim),
+        d("jc5dm_short", "5 Day Momentum Method · short sales, 5 Day Exit", "Short", Status::NeedsData("Unadjusted US stock closes (R4 #488a, decision #166): the book's fixed dollar price filter and 1/16-point tick need actual US prices; our US closes are split-adjusted"), SHORT, NOTES, None),
         d("jc5dm_trailing", "5 Day Momentum Method · Trailing Stop Exit", "Long/Short",
           Status::NotTestable("the final half is held \"as you see fit\" (p.31): no exit rule for it"),
           &["E|Same entry as the 5 Day Exit version (p.11-12)",
