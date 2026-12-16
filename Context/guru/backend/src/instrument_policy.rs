@@ -124,6 +124,14 @@ fn connors_final_policy(def:&StrategyDef)->Option<Policy> {
 }
 /// us: whether the selected instrument is a US one (None = decide from the ticker).
 fn connors_final_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool,us:Option<bool>)->Option<Issue> {
+    if def.book==crate::books::ha6mk::BOOK {
+        let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
+        return (!us).then(||Issue{status:"needs_data",note:format!("The Sixth Market's Wedge Buy and Wedge Sell set their entry and stop an eighth of a point beyond the last day and their target at 3 points (pp.168-172). Dollar amounts mean what the book meant only on US prices, so the rule runs on US stocks, indices and ETFs only (user rule: $-amount rules run on US data only); {ticker} is not a US instrument.")});
+    }
+    if def.book==crate::books::stwiz::BOOK {
+        let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
+        return (!us).then(||Issue{status:"needs_data",note:format!("Tony Oz's swing scans keep stocks above $5 (shorts above $8) with a net change of 5/8, a 7/8 stop and a stop at even after 5/8 (Stock Trading Wizard pp.23, 127, 137-138). Dollar amounts mean what the book meant only on US prices, so the rule runs on US stocks, indices and ETFs only (user rule: $-amount rules run on US data only); {ticker} is not a US instrument.")});
+    }
     if !connors_final_reviewed(def) {return None;}
     if cbp_us(def) {
         let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
@@ -1951,7 +1959,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
