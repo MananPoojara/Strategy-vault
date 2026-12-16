@@ -293,6 +293,10 @@ mod chaikin_candidate_readiness_tests {
 }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    if def.id=="schdt_official" { // lane K2: the Schannep Dow Theory card needs both Dow indices on the S&P 500 calendar; say so instead of "Strategy implementation unavailable"
+        if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Schannep's Dow Theory card reads the Dow Jones Industrial Average (DJI) rows beside the S&P 500; it runs on the actual S&P 500 index context (SPX) with the DJI rows loaded. Other symbols, stocks and baskets are not tested.".to_string());}
+        if books::rotation::PRELOADED.get().is_none() {return issue("needs_data","The Dow rows (DJI) the card reads are not loaded for this run.".to_string());}
+    }
     if def.book=="atrio" && !matches!(ctx.r.first().map(|r|r.ticker.as_str()),Some("DJI"|"SPX"|"NDX")) { // R1 audit: say why, instead of "Strategy implementation unavailable"
         return issue("needs_data",format!("The source workbook defines three self-trading markets, the Dow, the S&P 500 and the Nasdaq 100, with cross-index ratios; the card runs on DJI, SPX and NDX only. {} is outside that scope, and no ETF, stock or Indian index is substituted; no result is published.",ctx.r.first().map_or("this instrument",|r|r.ticker.as_str())));
     }

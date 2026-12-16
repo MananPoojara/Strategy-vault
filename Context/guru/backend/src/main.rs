@@ -3178,6 +3178,17 @@ mod tests {
                 other_path += 1;
                 continue;
             }
+            if matches!(d.id,"rbifx_mom"|"schdt_official") {
+                // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
+                // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows (books::rbifx / schdt)
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                // the bare calculator says "Strategy implementation unavailable" (as apta_nhnl); the HTTP path reads readiness first, which must give the real reason
+                assert_eq!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err(),"Strategy implementation unavailable","{}",d.id);
+                let iss=readiness::check(&ctx,d,0,rows.len()-1,&Params::new()).or_else(||instrument_policy::check(d,"NIFTY 50",false));
+                assert!(iss.as_ref().is_some_and(|i|i.status=="needs_data"||i.status=="not_testable"),"{}: no readiness reason on this context: {:?}",d.id,iss.map(|i|i.note));
+                other_path += 1;
+                continue;
+            }
             if spread::is_rule(d.id) {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
