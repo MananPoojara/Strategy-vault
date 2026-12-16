@@ -75,6 +75,6 @@ mod tests {
 // Instrument admission: Gately (lane K1, 16 Dec 2026). A declared application on S&P futures proxies: actual US indices and ETFs.
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "gtlypt" && crate::books::gtlypt::reviewed(def.id),
-    label: "A calendar day trade the book states for S&P 500 futures with no printed results; actual US indices and ETFs are a declared application.",
+    label: "A calendar day trade the book states for S&P 500 futures with no printed results; actual US indices and ETFs are a declared application (the third-Friday US options calendar; no stocks, no NSE instruments).",
     basis: "Ed Gately, Forecasting Profits Using Price & Time, Ch.5 The Monday Phenomenon, book p.86",
 };

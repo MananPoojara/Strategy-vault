@@ -845,6 +845,14 @@ fn itatw_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Optio
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
     Some(Issue{status:"needs_data",note:format!("This version uses the manual's dollar exits ($1.00 trailing stop, $1.00 target, $0.50 stop, set for General Electric at about $30). Dollar-amount rules run on US indices, ETFs and stocks only; {ticker} is outside that scope, so no result is published.")})
 }
+// Gately's Monday-before-expiration trade (lane K1, review REV-1216e): the third-Friday US options calendar and the S&P futures
+// day trade, so US indices and ETFs only (no stocks, no NSE instruments).
+fn gtlypt_symbol_issue(def:&StrategyDef,ticker:&str,stock:bool,us:Option<bool>)->Option<Issue> {
+    if !(crate::books::gtlypt::ADMISSION.reviewed)(def) {return None;}
+    if stock {return Some(Issue{status:"needs_data",note:format!("Gately's Monday-before-options-expiration trade is an S&P 500 index futures day trade, so it runs on US indices and ETFs only; {ticker} is a single stock and no result is published.")});}
+    if us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
+    Some(Issue{status:"needs_data",note:format!("Gately's Mondays are counted from the US monthly options expiration (third Friday); Indian options expire on a different calendar, so the rule runs on US indices and ETFs only. {ticker} is not a US instrument; no result is published.")})
+}
 // BTTK 2.0 shipped records (K30, 3 Nov 2026): OptionExp() = the US monthly equity option expiry (lead decision 181) -> US only.
 fn phbttk_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !(crate::books::phbttk::ADMISSION_K30.reviewed)(def) || !crate::books::phbttk::US_ONLY.contains(&def.id) {return None;}
@@ -1514,6 +1522,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=fosback_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Fosback (K5)
     if let Some(issue)=itatw_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // INVESTools (K7)
     if let Some(issue)=phbttk_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // BTTK option expiry (K30)
+    if let Some(issue)=gtlypt_symbol_issue(def,ticker,native_stock,native_stock.then_some(false)){return Some(issue);} // Gately (K1)
     if let Some(issue)=downs_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Walter T. Downs block
     if let Some(issue)=schaap_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Schaap block
     if let Some(issue)=landry_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Landry block
@@ -1559,6 +1568,7 @@ pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Opti
     if let Some(issue)=fosback_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Fosback (K5)
     if let Some(issue)=itatw_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // INVESTools (K7)
     if let Some(issue)=phbttk_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // BTTK option expiry (K30)
+    if let Some(issue)=gtlypt_symbol_issue(def,ticker,evidence.asset_type()=="individual_stock",Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Gately (K1)
     if let Some(issue)=downs_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Walter T. Downs block
     if let Some(issue)=schaap_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Schaap block
     if let Some(issue)=landry_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Landry block
@@ -1919,7 +1929,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
