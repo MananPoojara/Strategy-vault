@@ -1,4 +1,4 @@
-//! Hayden Van Der Post / James Ma Weiming, "Mastering Python for Finance" (2nd ed., Packt 2019), chapter on event-driven
+//! James Ma Weiming, "Mastering Python for Finance" (2nd ed., Packt 2019), chapter on event-driven
 //! backtesting, class `MeanRevertingStrategy` (book pp.487-497; research share Programming/Python copy, catalogue book D000736).
 //! Book id `mpfin`. Lane K2 (catalogue 1214, 16 Dec 2026). Independent check authors/catalog-1214/K2w/mpfin_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
