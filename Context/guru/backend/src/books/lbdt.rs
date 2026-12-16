@@ -86,7 +86,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if b[i + 1].day != b[i].day || b[i + 1].day < from { i += 1; continue; }
             if b[i + 1].day > to { break; }
             let (ent, day) = (b[i + 1].o, b[i + 1].day);
-            let mut stop = if d > 0. { b[i - 1].l - tick } else { b[i - 1].h + tick };
+            let stop = if d > 0. { b[i - 1].l - tick } else { b[i - 1].h + tick };
             let mut res: Option<(usize, f64, &str)> = None;
             let mut j = i + 1;
             loop {

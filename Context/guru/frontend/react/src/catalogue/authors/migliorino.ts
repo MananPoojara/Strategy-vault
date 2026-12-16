@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 3172,
   author: { id: "migliorino", name: "Giuseppe Migliorino", tagline: "Italian day and short-term trading · the price-explosion system (open plus the previous day's volatility)", books: [
-    { id: "migdt", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/Guiuseppe Migliorino - Daytrade (Italian)/G. Migliorino - Daytrade (Italian).pdf"], title: "Day Trade: i segreti dello short-term trading e delle tecniche intraday", year: null, blurb: "Migliorino · chapter 10: buy or sell short when price passes the open plus (minus) the previous day's volatility, reverse on the first opposite signal, stop at 50 percent of the volatility; run on daily index, ETF and stock bars; the other chapters are descriptive set-ups" },
+    { id: "migdt", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/Guiuseppe Migliorino - Daytrade (Italian)/G. Migliorino - Daytrade (Italian).pdf"], title: "Day Trade: i segreti dello short-term trading e delle tecniche intraday", year: null, blurb: "Migliorino · chapter 10: buy or sell short when price passes the open plus (minus) the previous day's volatility, reverse on the first opposite signal, stop at 50 percent of the volatility; coded on SPY 1-minute bars only and WITHHELD (5.25 percent of its trades depend on the order inside a minute, over the 5 percent limit); the other chapters are descriptive set-ups" },
   ] },
   identities: ["Giuseppe Migliorino"],
   profile: {

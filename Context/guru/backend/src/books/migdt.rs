@@ -1,7 +1,7 @@
 //! Giuseppe Migliorino, "Day Trade - I segreti dello short-term trading e delle tecniche intraday" (Italian), chapter 10 'Le tendenze iniziano da un'esplosione di prezzi' (printed pp.67-70, pdf pp.32-33): an upward explosion day is a day whose
 //! price exceeds the previous day's volatility (the larger of high minus close and close minus low) added to the day's open, a downward one a day whose price falls below the open less that volatility; "buy (long) or sell (short) on these signals
 //! and close the position on the first opposite signal, with a stop-loss equal to 50 percent of the previous day's volatility". Catalogue book D056794, text D056794.txt. Book id `migdt`. Lane K2 (catalogue 1214, 17 Dec 2026).
-//! Independent check authors/catalog-1214/K2w/migdt_ref.py. Daily bars; runs on any index, ETF or stock.
+//! Independent check authors/catalog-1214/K2w/migdt_cmp.py. SPY 1-minute bars only (daily bars cannot give the order of the entry level and the stop); WITHHELD at 5.25% order dependence (R4 #175).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
 use crate::intraday::{fill_px, session_open, Level};
