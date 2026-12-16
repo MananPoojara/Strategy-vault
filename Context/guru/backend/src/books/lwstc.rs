@@ -1,6 +1,6 @@
 //! Larry Williams, "Sure Thing Commodity Trading" (seminar manual, 2006, 91 pp). Book id `lwstc`.
-//! Source copy: Books/Larry Williams/Sure Thing Commodity Trading.pdf (text, read in full). Catalogue only: every rule needs
-//! futures/COT/sentiment data, has no stated exit, or is already in the vault; see library/lwstc/README.md.
+//! Source copy: Books/Larry Williams/Sure Thing Commodity Trading.pdf (text, read in full). Two Live cards (below); the other rules are catalogue only: they need
+//! futures/COT/sentiment data, have no stated exit, or are already in the vault; see library/lwstc/README.md.
 //! Lane K6 (16 Dec 2026, row D038705, audit-found) adds two Live futures cards: the 18-day average two-bar system (printed p.62-63, pdf p.64-65) and the soybean 30 October seasonal (printed p.42, pdf p.44). Reference authors/conv-1214/K6/lwstc_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -27,7 +27,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|Monthly tendencies and \"most reliable trades\" lists (p.39-41); soybeans from Oct 30 rallied 33 of 43 years for 5 days, avg +2% / -1.3% (p.42); lumber from end of October 77% for 20 days, +5.4% (p.42)",
               "F|OI decline ~20% in a consolidation after an uptrend = rally (p.56); premium coming on = bullish (p.58)"], ""),
         d("lwstc_entries", "Channel breakout, 18-day MA two-bar entry, qualified trend line, swing points, volatility breakout, 60/40 oscillator, Van Div", "Section 2 · Entry techniques",
-            NotTestable("Entries to be taken only in a set-up market and without stated exits; trend lines and \"when primed\" are judgement. The Turtle rules quoted (20-day breakout / 10-day stop, 50-day / 20-day, p.60) are already coded as cov_turtle_s1/s2. The 18-day rule is lwicw_18day_ma (no exit)."),
+            NotTestable("Entries to be taken only in a set-up market and without stated exits; trend lines and \"when primed\" are judgement. The Turtle rules quoted (20-day breakout / 10-day stop, 50-day / 20-day, p.60) are already coded as cov_turtle_s1/s2. The 18-day rule is the live card lwstc_ma18_two_bar (p.62-63)."),
             &["E|\"two consecutive days with lows that are above ... the 18 day moving average ... Neither of these days can be an inside day ... go long at the highest high of these two bars\" (p.62)",
               "E|\"buy at the opening price of the next day plus 90% of the previous day's range\" when \"primed\" (p.67)"],
             "18-day results table (p.63): profits in $000 over 10 years, e.g. B Pound 132.9, J Yen 147.5, Coffee 188.0 (commodities, all buys and sells; exit not stated)."),
@@ -41,7 +41,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    id.starts_with("lwstc_").then_some(("lwstc", "Sure Thing Commodity Trading", if id.contains("setups") || id.contains("seasonals") { "Needs data" } else { "Not testable" }))
+    id.starts_with("lwstc_").then_some(("lwstc", "Sure Thing Commodity Trading", match id { "lwstc_ma18_two_bar" => "18-day average two-bar, stop and reverse", "lwstc_soy_oct30" => "Soybean 30 October seasonal", _ if id.contains("setups") || id.contains("seasonals") => "Needs data", _ => "Not testable" }))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
