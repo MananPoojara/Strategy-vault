@@ -36,6 +36,7 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           </p>
           <a className="gp-all" href={model.strategiesLink}>Browse all strategies <span aria-hidden="true">→</span></a>
         </div>
+        <div className="gp-stats">
         <dl className="gp-ledger library-summary library-summary-four" data-guru-four>
           {(() => {
             const t = model.counts, ok = !!(t && model.progressCurrent);
@@ -58,8 +59,9 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
             ));
           })()}
         </dl>
+        {model.counts && model.progressCurrent ? <p className="count-asof gp-asof" data-counts-as-of>Counts as of {model.counts.asOf.text}</p> : null}
+        </div>
       </div>
-      {model.counts && model.progressCurrent ? <p className="count-asof gp-asof" data-counts-as-of>Counts as of {model.counts.asOf.text}</p> : null}
       {!model.progressCurrent ? <p className="rnote" role="status">Backtest progress is being checked against the current catalogue. No completion is inferred from enabled code.</p> : null}
       <LibraryControls model={model} state={snapshot.state} chips={false} />
       <DataCoverageNotice issues={model.summaryIssues} />
