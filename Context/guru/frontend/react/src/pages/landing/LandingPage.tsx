@@ -75,7 +75,7 @@ export default function LandingPage() {
       const vh = innerHeight, wide = innerWidth > 980;
       if (shelf) {
         const b = shelf.getBoundingClientRect(), p = Math.min(1, Math.max(0, (vh - b.top) / (vh + b.height)));
-        if (artEl) artEl.style.transform = `translateY(${-6 + 20 * p}%)`;
+        if (artEl) artEl.style.transform = `translateY(${-8 + 16 * p}px)`; // a small drift; the line stays in its corner
         if (faces) faces.style.transform = `translateX(${40 - 100 * p}px)`;
         if (wide && r1) r1.style.transform = `translateX(${-span(r1) * 0.45 * p}px)`;
         if (wide && r2) r2.style.transform = `translateX(${-span(r2) * 0.45 * (1 - p)}px)`;
@@ -86,7 +86,7 @@ export default function LandingPage() {
         const p = Math.min(1, Math.max(0, (start - b.top) / (start - end + b.height)));
         sayWords.forEach((w, i) => { w.style.opacity = String(Math.min(1, Math.max(0.15, 0.15 + (p * sayWords.length - i) * 0.85))); });
       }
-      if (chips && say) { const b = chips.getBoundingClientRect(), p = Math.min(1, Math.max(0, (vh - b.top) / (vh + b.height))); chips.style.transform = `translateY(${40 - 60 * p}px)`; }
+      if (chips && say) { const b = chips.getBoundingClientRect(), p = Math.min(1, Math.max(0, (vh - b.top) / (vh + b.height))); chips.style.transform = `translateY(${12 - 24 * p}px)`; } // small drift: never onto the note below
     };
     const on = () => { if (!raf) raf = requestAnimationFrame(update); };
     addEventListener("scroll", on, { passive: true }); addEventListener("resize", on);

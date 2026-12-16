@@ -49,9 +49,9 @@ export function ReaderFigure({ books }: { books: LandingBook[] }) {
       const fillA = Math.round((a / TRIPS) * SLOTS * (book.strategies / biggest) + (a ? 1 : 0)), fillB = Math.round((b / TRIPS) * SLOTS * (book.strategies / biggest) + (b ? 1 : 0));
       slots.A.forEach((s, i) => s && (s.style.opacity = i < fillA ? "1" : "0"));
       slots.B.forEach((s, i) => s && (s.style.opacity = i < fillB ? "1" : "0"));
-      const found = Math.round((book.strategies * trips) / TRIPS), tested = Math.min(found, Math.round((book.backtested * trips) / TRIPS));
-      const key = `${bi}|${found}|${tested}`;
-      if (key !== prev) { prev = key; setShown({ book: bi, found, tested }); }
+      // The readout shows the book's real totals at once (review 16 Dec: no counting up from 0); only the machine moves.
+      const key = `${bi}`;
+      if (key !== prev) { prev = key; setShown({ book: bi, found: book.strategies, tested: book.backtested }); }
       lamp?.classList.toggle("on", !done && route === "A" && u > 0.86);
       return t >= total + PAUSE;
     };
