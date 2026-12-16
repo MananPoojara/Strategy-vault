@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "revdk";
 const ID: &str = "revdk_gap_fade";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 2 counted unstated choices (#339/#400)] The book runs the rule on the 30 Dow Jones stocks (Dec 1997 to Dec 1999, one share each); here the US stock basket (S&P 500 constituents held) is the stock route and the NSE index series are a declared adaptation (one fixed unit, no costs, NIFTY 50 from the real-open date 2011-01-01, before it the daily open is the previous close), so the printed counts are not comparable. The limits are orders placed before the open and fill at the open (the book: 74.94 against a 74.80 limit): an open at or below the buy limit buys at the open, an open at or above the sell limit sells at the open, otherwise no trade. Counted choices: (1) the position is closed at the same day close (the book: no overnight risk); (2) the 2.5 percent distance is the printed middle value (1 and 2 percent are shown too), parameter pct. Labelled option intraday = 1: a limit touched later in the day also fills at its level (the nearer limit when both are touched); this is not the book rule."; // see gate row
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 2 counted unstated choices (#339/#400)] The book runs the rule on the 30 Dow Jones stocks (Dec 1997 to Dec 1999, one share each); here the US Dow 30 basket is the stock route (the dated 1997-99 membership is not held, today's constituents are used) and the NSE index series are a declared adaptation (one fixed unit, no costs, NIFTY 50 from the real-open date 2011-01-01, before it the daily open is the previous close), so the printed counts are not comparable. The limits are orders placed before the open and fill at the open (the book: 74.94 against a 74.80 limit): an open at or below the buy limit buys at the open, an open at or above the sell limit sells at the open, otherwise no trade. Counted choices: (1) the position is closed at the same day close (the book: no overnight risk); (2) the 2.5 percent distance is the printed middle value (1 and 2 percent are shown too), parameter pct. Labelled option intraday = 1: a limit touched later in the day also fills at its level (the nearer limit when both are touched); this is not the book rule."; // see gate row
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
@@ -49,6 +49,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn default_fills_at_the_open_and_intraday_touch_at_the_level() {
+        let mut r = super::super::sctraub::tests::bars(5);
+        for b in r.iter_mut() { b.open = 100.; b.high = 100.; b.low = 100.; b.close = 100.; }
+        r[1].open = 96.0; r[1].low = 95.0; r[1].high = 97.0; r[1].close = 96.5; // opens 4% below: buys at the open
+        r[2].open = 96.5; r[2].low = 93.0; r[2].high = 97.0; r[2].close = 96.5; for b in r.iter_mut().skip(3) { b.open = 96.5; b.high = 96.5; b.low = 96.5; b.close = 96.5; } // opens flat on the previous close 96.5, touches the buy limit 96.5 * 0.975 later
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 4, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].px, t[0].exit_px, t[0].dir), (96.0, 96.5, 1.));
+        let mut p = Params::new(); p.insert("intraday".into(), 1.);
+        let t = run(ID, &x, 0, 4, &p).unwrap();
+        assert_eq!(t.len(), 2);
+        assert!((t[1].legs[0].px - 96.5 * 0.975).abs() < 1e-9 && t[1].exit_px == 96.5);
+    }
     #[test]
     fn revdk_runs() {
         let r = super::super::sctraub::tests::bars(3000);
