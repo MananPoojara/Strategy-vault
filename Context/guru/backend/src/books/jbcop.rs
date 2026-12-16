@@ -14,7 +14,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "jbcop_dema", name: "Bernstein Dual Exponential Moving Average (.213, .108, .199): buy when the average rises above the oscillator, sell when it falls below", group: "Cycles of Profit (ch.11 DEMA)",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "jbcop", rules: &[
             "F|\"I use the following values ... .213 exponential MA, .108 exponential MA, and a .199 exponential MA of the difference of the first two MAs. The result is a two-line indicator that generates buy and sell signals on closing crossovers.\" (p.151)",
-            "E|\"When the average value falls below the oscillator value a sell signal occurs. A buy signal occurs when the average value rises above the oscillator value.\" (p.150)"],
+            "E|\"When the average value falls below the oscillator value a sell signal occurs. A buy signal occurs when the average value rises above the oscillator value.\" (p.150)",
+            "X|the opposite crossover is the exit: a sell signal closes the long and a buy signal closes the short, the system always in (a stop-and-reverse on the closing crossovers, pp.150-151)"],
         notes: NOTE, claim: None }]
 }
 

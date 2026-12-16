@@ -13,7 +13,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "mpfin_zrev", name: "Mastering Python for Finance daily z-score mean reversion (20 days, buy -1.5, sell +1.5, one unit, next open)", group: "Mastering Python for Finance (event-driven backtest)",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mpfin", rules: &[
             "F|\"lookback_intervals=20, buy_threshold=-1.5, sell_threshold=1.5\" (MeanRevertingStrategy.__init__, p.488); \"z_score = ((returns - returns.mean()) / returns.std())[-1]\" on the percentage returns of the last 20 closes (p.490)",
-            "E|\"if self.buy_threshold > signal_value and not self.is_long: ... BUY signal ... elif self.sell_threshold < signal_value and not self.is_short: ... SELL signal\" (p.489); \"orders are executed at the opening of the next day\" (p.491)"],
+            "E|\"if self.buy_threshold > signal_value and not self.is_long: ... BUY signal ... elif self.sell_threshold < signal_value and not self.is_short: ... SELL signal\" (p.489); \"orders are executed at the opening of the next day\" (p.491)",
+            "X|the opposite signal is the exit: a SELL signal when long and a BUY signal when short closes the one-unit position (`not self.is_long` / `not self.is_short`, p.489); flat-first, with reversal as the option (reverse = 1)"],
         notes: NOTE, claim: None }]
 }
 

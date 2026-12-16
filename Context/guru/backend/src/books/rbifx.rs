@@ -37,7 +37,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = x.c.len();
     // Lead ruling (REV-1216f): a return over 3 or 12 months is the chain of daily returns, each = the day's change of the back-adjusted close over the unadjusted close of the day before
     // (the % return of the contract held), never a ratio of additively back-adjusted closes (wrong % and can change sign).
-    let raw = crate::futures::raw_close(x)?;
+    // on a futures run the unadjusted close is always loaded; on any other series (no back-adjustment) the series itself is the unadjusted close
+    let raw: &[f64] = crate::futures::raw_close(x).unwrap_or(&x.c[..]);
     let mut cum = vec![1.0f64; n];
     for i in 1..n { cum[i] = cum[i - 1] * (1. + (x.c[i] - x.c[i - 1]) / raw[i - 1]); }
     let me: Vec<usize> = (0..n - 1).filter(|&i| x.r[i].date.get(0..7) != x.r[i + 1].date.get(0..7)).collect(); // month-end bars (not the last bar)
