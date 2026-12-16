@@ -305,6 +305,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="mbpb_balance" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","Harrison's balance-point rule is run on the 1-minute bars of SPY aggregated to 5-minute bars; every other symbol is refused.".to_string());
     }
+    if def.id=="scagf_calendar" && !crate::futures::ctx_market(ctx).is_some_and(|m|books::scagf::CAL.iter().any(|r|r.0==m.sym)) { // lane K2: the book's twelve held outrights only
+        return issue("not_testable","The ContiCommodity seasonal calendar is run on the Norgate continuous contracts of corn, oats, soybeans, soybean meal, wheat, live cattle, lean hogs, cocoa, coffee, cotton, orange juice and sugar; every other market is refused.".to_string());
+    }
     if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
     }
