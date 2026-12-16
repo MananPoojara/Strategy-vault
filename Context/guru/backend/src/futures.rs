@@ -748,7 +748,7 @@ const CARDS_K6CB: &[(&str, &str, &str)] = &[("cbotsc_price_scalper", "&GC", CBOT
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -1276,6 +1276,8 @@ const BMTGR: &str = "David Bromley, The Ten Golden Rules of the Winning Traders 
 const CARDS_K5BT: &[(&str, &str, &str)] = &[("bmtgr_break20_10", "&6B", BMTGR), ("bmtgr_dmac30_60", "&6B", BMTGR)];
 const TLPRO: &str = "Trade Like a Pro (Wiley) pdf 113-115, 153, 155, 182-183: the 50-day moving average crossing as the entry and exit of the underlying leg, on the Norgate continuous E-mini S&P 500, gold and euro FX of the examples (crude oil is not run, see the card note) (lane K5, 16 Dec 2026)";
 const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpro_ma50", "&GC", TLPRO), ("tlpro_ma50", "&6E", TLPRO)];
+const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345: TD Exit One on the Norgate continuous E-mini S&P 500, the market of the S&P chart in Figure 9.3 (lane K5, 16 Dec 2026)";
+const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_6e_0104_0508", "&6E", HCA13),
     ("hca13_si_0220_0425", "&SI", HCA13),
