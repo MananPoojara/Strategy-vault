@@ -9,11 +9,11 @@ use super::msws::rsi;
 pub const REVIEWED: &[&str] = &["wilbb_bb_rsi"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A band touch = the bar's low at or below the lower band (high at or above the upper band), not a close beyond it. (2) The text says prices hit the upper end of the band with the RSI above 70, the table says the upper half: the text reading (upper-band touch) is used. (3) 'Showing signs of a weakness' / RSI coming down from the overbought zone is a soft qualifier and is not applied; the table rows that touch a band with the RSI on the wrong side are no trade, which the two-part condition already gives. (4) Signal on the bar, fill at the next bar's open. Bollinger Bands = 20-bar simple average of the close +/- 2 population standard deviations (chart labels 'Bollinger Bands 20 2'), RSI = 14-bar Wilder RSI (chart label 'RSI 14'). The book's long signal (band touch with RSI under 30) buys; the opposite signal (upper band with RSI over 70) books profits and, as the text allows ('or go short'), goes short: short = 1 is the default stop-and-reverse, short = 0 is long only. No price stop is printed. Candlestick confirmation is optional in the book and not applied.";
+const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A band touch = the bar's low at or below the lower band (high at or above the upper band), not a close beyond it; the band's standard deviation is the population one (divide by 20), as most charting packages draw it. (2) The text says prices hit the upper end of the band with the RSI above 70, the table says the upper half: the text reading (upper-band touch) is used. (3) 'Nearing 30' is read as under 30. 'Showing signs of a weakness' / RSI coming down from the overbought zone is a soft qualifier and is not applied; the table rows that touch a band with the RSI on the wrong side are no trade, which the two-part condition already gives. (4) Signal on the bar, fill at the next bar's open. Bollinger Bands = 20-bar simple average of the close +/- 2 population standard deviations (chart labels 'Bollinger Bands 20 2'), RSI = 14-bar Wilder RSI (chart label 'RSI 14'). The book's long signal (band touch with RSI under 30) buys; the opposite signal (upper band with RSI over 70) books profits: the default (short = 0) is long only, flat after that signal; short = 1 is the labelled stop-and-reverse option for the text's 'or go short'. No price stop is printed. Candlestick confirmation is optional in the book and not applied.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "wilbb_bb_rsi", name: "Wilson Bollinger Bands (20, 2) with RSI(14): lower band and RSI under 30 = buy, upper band and RSI over 70 = sell or go short, next open", group: "Bollinger Band Trading (ch.9 BB with RSI)",
-        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "wilbb", rules: &[
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "wilbb", rules: &[
             "F|\"Bollinger Bands 20 2\" and \"RSI 14\" (chart labels, p.17)",
             "E|\"If the stock prices touch the lower band of the Bollinger Bands and the RSI is below 30 ... Consider buying the stock.\" (table, p.17); \"when the prices are near the lower end of the Bollinger band and the RSI is nearing 30 ... go long in the stock and book out profits from a short position\" (p.16)",
             "X|\"when the prices hit the upper end of the Bollinger band and the RSI is above 70 ... book profits or go short in the security\" (p.16); \"touches the upper Bollinger Band and the RSI is less than 70 - No trade\" (table)"],
@@ -28,7 +28,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     reviewed(id).then(|| vec![p("len", "Bollinger length (20)", 20., 5., 60., 1.), p("k", "Band width in standard deviations (2)", 2., 1., 4., 0.1),
         p("rlen", "RSI length (14)", 14., 2., 50., 1.), p("lo", "Buy when RSI is under (30)", 30., 10., 50., 1.), p("hi", "Sell when RSI is over (70)", 70., 50., 90., 1.),
-        p("short", "1 = go short on the upper-band signal, 0 = long only", 1., 0., 1., 1.)])
+        p("short", "0 = book profits and stay flat on the upper-band signal (book), 1 = go short as well (text option)", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -60,10 +60,10 @@ mod tests {
             Row { ticker: "T".into(), date: format!("{:05}", i), open: c + 0.3, high: c + 1.5, low: c - 1.5, close: c, volume: None } }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("wilbb_bb_rsi", &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert!(t.len() > 3 && t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.));
-        let mut lp = Params::new(); lp.insert("short".into(), 0.);
+        assert!(t.len() > 3 && t.iter().all(|z| z.dir > 0.));
+        let mut lp = Params::new(); lp.insert("short".into(), 1.);
         let l = run("wilbb_bb_rsi", &x, 0, r.len() - 1, &lp).unwrap();
-        assert!(!l.is_empty() && l.iter().all(|z| z.dir > 0.));
+        assert!(l.iter().any(|z| z.dir < 0.));
         assert!(run("wilbb_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
