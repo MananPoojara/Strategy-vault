@@ -13,6 +13,7 @@ it("registers both lab pages in navigation, after Manan's Research page", () => 
     ["/research", "Research", true],
     ["/indicators", "Indicators", true],
     ["/yt-strategies", "YT Strategies", true],
+    ["/graph", "Graph", true], // Manan's Graph page (KG Phase 3), merged 16-12-2026
   ]);
   expect(customPages.find((p) => p.path === "/maintenance")?.showInNavigation).toBe(false);
 });

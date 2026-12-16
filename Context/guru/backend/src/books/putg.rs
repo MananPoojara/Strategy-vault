@@ -99,7 +99,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"have a buy order three ticks above the high of the bar with a sell order three ticks below the low of the bar\" (p.49-50)",
               "X|Day trade: liquidate on the close (Table 3.6 header 'Buy/sell breakout from inside bar - day trade')",
               "F|\"Trading in the direction of the close of the bar immediately preceding the inside bar\" (item 3, p.50): buy only if that bar closed above its open, sell only if it closed below; \"Tables 3.5 and 3.6 show that it is statistically significant ... if the preceding bar showed evidence of demand by closing above the opening (item 3 above)\" (p.50). Option dir_filter = 0: both stops every inside day",
-              "X|[intraday wave 2b] Default p.path=1: the breakout day is walked on real 1-minute bars in time order, so the minutes show which stop came first; each stop fills at most once (at its level, or the minute's open when it opened through it) and a second fill reverses the first; inside one minute the module's TradeStation path is used (open, nearer extreme, other extreme) [convention]. Runs on SPY, SPX, NIFTY 50, NIFTYBANK with an offset of 3 ticks of the traded instrument (US 0.01, NSE 0.05; lead decision 199, decision 57; no daily open is read). NIFTY 50 days from 2026-08-11 skipped (bad closing minutes). p.path=0 = the old daily bar path [Not from the book]."],
+              "X|[intraday wave 2b] Default p.path=1: the breakout day is walked on real 1-minute bars in time order, so the minutes show which stop came first; each stop fills at most once (at its level, or the minute's open when it opened through it) and a second fill reverses the first; inside one minute the module's TradeStation path is used (open, nearer extreme, other extreme) [convention]. Runs on SPY, SPX, NIFTY 50, NIFTYBANK with an offset of 3 ticks of the traded instrument (US 0.01, NSE 0.05; lead decision 199, decision 57; no daily open is read). days whose minutes fail the daily-range check (R4 #361 (2), #362) have no minutes and make no trade. p.path=0 = the old daily bar path [Not from the book]."],
             "Fitted reading (C): the text ties the tables to item 3, and SPX 1984-1999 gives 15 trades/yr with it vs 33 without (book 17). Tick: the traded instrument's own tick (US 0.01, NSE 0.05; lead decisions 57, 199), so 3 ticks = 0.03 on SPY/SPX and 0.15 on NSE; p.tick = 0.05 keeps the old S&P-futures-tick reading [labelled option]. Table 3.6 (p.51): 22 futures 1/1/84-6/30/99, no costs; S&P 500 row: 17 trades/yr, 49.6%, $5,245.",
             claim("17/yr (S&P 500 futures)", "49.6%", "$5,245 total", "day trade", "1/1/84-6/30/99")),
         live!("putg_reversal_day", "Reversal day (trend filtered)", CH3, "Long/Short",
@@ -310,7 +310,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (hc, lc) = (highest(c, k), lowest(c, k));
             let avg_rng = sma(&rng, u("rng_len"));
             let (tb, pct) = (u("trend"), g("pct"));
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 // orders for bar j = i + 1; i is "the prior day"
                 let j = i + 1;
                 if j >= n || j < tb { return vec![]; }
@@ -324,7 +324,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if c[i] < c[j - tb] && !longs_only { v.push(entry(S, Stop, (o[j] - pct * rng[i]).min(lc[i]), "four-close sell")); }
                 }
                 v
-            })
+            }), &[("62% ORB / 4-close stop", format!("{}% ORB / {k}-close stop", (pct * 10000.0).round() / 100.0))])
         }
         "putg_daily_range" => sim(x, from, to, |i, _| {
             let mid = (h[i] + l[i]) / 2.0;
@@ -350,7 +350,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "putg_narrow_range" => {
             let (tb, orb, lb) = (u("trend"), g("pct"), u("lookback"));
-            sim(x, from, to, |i, st| {
+            relabel(sim(x, from, to, |i, st| {
                 let j = i + 1;
                 if j >= n { return vec![]; }
                 let mut v = vec![];
@@ -362,7 +362,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if c[i] < c[j - tb] { v.push(entry(S, Stop, (o[j] - orb * rng[i]).min(l[i]), "narrow range sell")); }
                 }
                 v
-            })
+            }), &[("0.5 ORB stop", format!("{orb} ORB stop"))])
         }
         "putg_reversal_day" => reversal_day(x, from, to, u("trend"), g("orb"), &rng, g("open_ref") >= 0.5),
         "putg_hook" => sim(x, from, to, |i, _| {
@@ -456,6 +456,12 @@ fn reversal_day(x: &Ctx, from: usize, to: usize, tb: usize, orb: f64, rng: &[f64
     }
     if let Some(t) = cur { push(&mut out, t, to, c[to], "open", to, true); }
     out
+}
+
+/// Exit texts name the parameter in use, not its printed default.
+fn relabel(mut v: Vec<Trade>, map: &[(&str, String)]) -> Vec<Trade> {
+    for t in &mut v { for (old, new) in map { if old != new { t.reason = t.reason.replace(old, new); } } }
+    v
 }
 
 #[cfg(test)]

@@ -120,6 +120,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|\"Exit S&P 500 when the above criteria are not met and hold 3-month T-Bills.\" (p.102)",
              "A|[Declared adaptation, R4 #340 (data substitution), and declared reading 1, lane U3 19 Nov 2026, R4 #343/#346] 'T-Bond Yield' is not defined; read as the 10-year constant-maturity Treasury yield (FRED DGS10, 1962-) in place of the 30-year bond (DGS30 has no print 2002-02-19..2006-02-08); 3-month bill = FRED DTB3, discount basis",
              "A|[Declared reading 2] weekly bars as in nfgu_pal_model: a week ends on its last trading day; the S&P close is that day's close and a yield is the last published daily value of the week; no value from another week, no interpolation. Timing: Treasury.gov publishes a day's rate the same evening, the H.15 copy (FRED) the next business day; the engine uses the Friday value for the next bar's open",
+             "A|[Publication lag, R4 #372] the H.15 / FRED print of day t is published on the afternoon of the next business day, so the week-end state is used only from the close of the first trading day after the week's last print and the order fills at the open after that (parameter lag = 1, default). lag = 0 is the earlier reading (state used at the week's last close, fill at the next open) and looks ahead on the rates [labelled option, not the default].",
              "A|[Declared reading 3] 'MA' = simple average of the weekly values including the current week; a week without every input (including the 40-week warm-up) gives no signal and keeps the previous state",
              "A|[Declared reading 4] orders fill at the next bar's open after the week's last close (option fill = 1: at that last close, as the printed table's entry prices look; that option uses the week's last yield print, which FRED/H.15 publishes the next business day, so it looks one day ahead on the rates); 'hold 3-month T-Bills' while out is not simulated: out of the market = flat with no interest (the printed table's T-bill legs are shown separately, 0.0% each)"],
            "Book: S&P 500 1/31/43-12/31/97, weekly closes, 10.2% compound a.r. (Master p.364; Spreadsheet 2.25 p.103 prints the trade list with T-bill legs). The vault's S&P context starts 1983 and DTB3 / DGS10 in 1954 / 1962, so the book window is not covered and no figure is compared: UNVERIFIED. Indices only (R4 #364 (2)); the India engine holds no US rates and refuses it. adapted: 4 labelled readings plus one declared data substitution (R4 #340).",
@@ -224,6 +225,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             ParamDef { key: "spma", label: "S&P simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
             ParamDef { key: "tbma", label: "T-bill yield simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
             ParamDef { key: "bdma", label: "T-bond yield simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
+            ParamDef { key: "lag", label: "1 = the H.15 print of day t is used only from the close of day t+1 (published the next business day; fill at the t+2 open; R4 #372, default); 0 = [labelled option, looks ahead] the week's last print is used at that same close (fill at the next open)", def: 1.0, min: 0.0, max: 1.0, step: 1.0 },
             ParamDef { key: "fill", label: "[Option, not the default] 1 = fill at the week's last close instead of the next open; it uses the week's last yield print, which FRED/H.15 publishes the next business day, so it looks one day ahead on the rates", def: 0.0, min: 0.0, max: 1.0, step: 1.0 },
         ]),
         "mbhfe_tbill_roc" | "mbhfe_tbond_roc" | "mbhfe_yield_curve" => Some(vec![
@@ -312,7 +314,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if id == "mbhfe_sp_40wk_rates" { // lane U3 (Q29): same weekly state machine as nfgu_pal_model, other rule
         let u = |k: &str| g(k).round().max(1.) as usize;
-        let Some(tgt) = crate::books::nfgu::weekly_rate_targets(x, u("spma"), u("tbma"), u("bdma"), |sp, sa, t, ta, b, ba| sp > sa && (t < ta || b < ba)) else { return Some(vec![]) };
+        let Some(tgt) = crate::books::nfgu::weekly_rate_targets(x, u("spma"), u("tbma"), u("bdma"), g("lag") >= 0.5, |sp, sa, t, ta, b, ba| sp > sa && (t < ta || b < ba)) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, g("fill") < 0.5, "criteria no longer met"));
     }
     if matches!(id, "mbhfe_tbill_roc" | "mbhfe_tbond_roc" | "mbhfe_yield_curve") { // lane H1b: monthly state of the Ch.2 rate rules

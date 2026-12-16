@@ -98,13 +98,16 @@ fn mk(d: f64, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, kind: &'static 
     Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: si, open, exits: vec![] }
 }
 
-fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) -> Vec<Trade> {
+pub(crate) fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) -> Vec<Trade> {
     let (o, h, l) = (&x.o, &x.h, &x.l);
     let (mut out, mut pos) = (vec![], None::<(f64, usize, f64)>);
     let (mut hh, mut ll) = (h[from], l[from]);
+    let mut r = from; // the bar that reset HHigh / LLow (the entry bar of the position): its contract is the entry contract
     for t in from + 1..=to {
         let mp = pos.map_or(0., |p| p.0);
-        let (sell, buy) = (hh * (1. - 0.01 * sz), ll * (1. + 0.01 * bz));
+        // R4 #421: the percent is taken of the raw entry-contract price: raw = adjusted - offset of the reset bar (0 outside a FUT1 run)
+        let off = crate::fut1::offset(r);
+        let (sell, buy) = (off + (hh - off) * (1. - 0.01 * sz), off + (ll - off) * (1. + 0.01 * bz));
         let (s_hit, b_hit) = (mp >= 0. && l[t] <= sell, mp <= 0. && h[t] >= buy);
         let new_dir = match (s_hit, b_hit) { (true, false) => -1., (false, true) => 1., _ => 0. };
         if new_dir != 0. {
@@ -112,7 +115,7 @@ fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) -> Vec<Trade>
             if let Some((d, ei, ep)) = pos { out.push(mk(d, ei, ep, t, px, "reversal stop", "stop", t, false)); }
             pos = if t < to { Some((new_dir, t, px)) } else { None };
         }
-        if new_dir != 0. { hh = h[t]; ll = l[t]; } else { hh = hh.max(h[t]); ll = ll.min(l[t]); }
+        if new_dir != 0. { hh = h[t]; ll = l[t]; r = t; } else { hh = hh.max(h[t]); ll = ll.min(l[t]); }
     }
     if let Some((d, ei, ep)) = pos { out.push(mk(d, ei, ep, to, x.c[to], "open", "stop", to, true)); }
     out
@@ -277,5 +280,23 @@ mod tests {
         assert_eq!(catalogue().len(), 7);
         assert!(catalogue().iter().all(|d| reviewed(d.id)));
         assert!(catalogue().iter().find(|d| d.id == "djcs_tfs").unwrap().needs_volume);
+    }
+    /// R4 #421: a percent stop is taken of the raw entry-contract price (adjusted price - the offset of the bar that reset HHigh / LLow), not of the adjusted price.
+    #[test]
+    fn percent_stop_is_a_percent_of_the_raw_entry_contract_price() {
+        let r = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "NIFTY 50".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: Some(1.) };
+        let rows = [r("2020-01-01", 100., 110., 109.5, 109.8), r("2020-01-02", 109.5, 110., 108., 109.), r("2020-01-03", 109., 111., 108.5, 110.)];
+        let x = Ctx::new(&rows, &rows, &[]);
+        crate::fut1::set_offsets_for_test(vec![10., 10., 10.]);
+        let t = pct_reversal(&x, 0, 2, 2., 1.);
+        crate::fut1::set_offsets_for_test(vec![]);
+        // raw highest high 100 (adjusted 110 - 10): the sell stop is 1% under it = raw 99 = adjusted 109 (a percent of the ADJUSTED 110 would be 108.9)
+        assert_eq!(t.len(), 1);
+        assert!((t[0].legs[0].px - 109.0).abs() < 1e-9, "{}", t[0].legs[0].px);
+        // raw lowest low 98 (adjusted 108 - 10): the buy stop is 2% over it = raw 99.96 = adjusted 109.96 (adjusted percent: 110.16)
+        assert!((t[0].exit_px - 109.96).abs() < 1e-9, "{}", t[0].exit_px);
+        // outside a FUT1 run (no offsets) the same rows give the plain percent
+        let t0 = pct_reversal(&x, 0, 2, 2., 1.);
+        assert!((t0[0].legs[0].px - 109.5f64.min(110. * 0.99)).abs() < 1e-9);
     }
 }

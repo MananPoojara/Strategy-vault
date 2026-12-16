@@ -65,7 +65,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"If it does not trigger on the entry date, or on the close of trading the next business day, then allow the trade 15 percent more time\" (p.33)",
               "X|\"Once a seasonal trade has achieved its average profit per trade ... the stop is moved to a break-even stop\" (p.43); 75% trailing stop after the exit date (p.44)"],
             "Example (p.44-45): 2004 long on the close 10/27/04 at 1128.80, exit 11/1/04 at 1130.80, +6.00 points."),
-        def!("jb30d_seasonal_futures", "Commodity key-date seasonals (hogs, heating oil, soybeans, Canadian dollar)", "Lessons 3-5 · Seasonality", "Long/Short", NeedsData("individual futures contract histories (July lean hogs, September heating oil, September soybeans, September Canadian dollar)"),
+        def!("jb30d_seasonal_futures", "Commodity key-date seasonals (hogs, heating oil, soybeans, Canadian dollar)", "Lessons 3-5 · Seasonality", "Long/Short", NotTestable("duplicate of the 6-2-4 report's four setups: the setup records run as jb624_kd_*, and the stochastic-triggered version leaves the trigger's validity undefined (jb624_seasonal)"),
             &["E|Same four setups and stochastic trigger as the 6-2-4 report (Tables 3.1-3.4, 4.1-4.2, p.24-36)"], "Duplicate of jb624_seasonal."),
         def!("jb30d_gap_tick", "Gap trade · futures rule (2-tick gap and penetration)", "Lesson 12 · Gap Trade", "Long/Short", Live,
             &["F|\"Use day-session daily-price data only\"; \"If a market opens below the low of the previous day, the market has set up a gap buy trade\" (p.100)",
@@ -236,7 +236,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let rng = x.h[i - 1] - x.l[i - 1];
                 let (gs, pa) = if id == "jb30d_gap_tick" { (g("gs") * g("tick"), g("pa") * g("tick")) } else { (g("gs_pct") / 100.0 * rng, g("pa_pct") / 100.0 * rng) };
                 let d = if x.o[i] <= x.l[i - 1] - gs && x.o[i] < x.l[i - 1] { 1.0 } else if x.o[i] >= x.h[i - 1] + gs && x.o[i] > x.h[i - 1] { -1.0 } else { continue };
-                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let lvl = if d > 0.0 { x.l[i - 1] + pa } else { x.h[i - 1] - pa };
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, px| Some(Level { up: d < 0.0, px: px - d * sf * rng })) else { continue };
                 out.push(match xs {

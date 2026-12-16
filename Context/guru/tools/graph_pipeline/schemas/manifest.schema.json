@@ -1,0 +1,151 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kg/manifest.schema.json",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "pack_id",
+  "schema_version",
+  "ontology_version",
+  "release",
+  "capture_run",
+  "builder",
+  "inputs",
+  "outputs",
+  "counts",
+  "content_sha256",
+  "built_at",
+  "gates",
+  "scope"
+ ],
+ "properties": {
+  "pack_id": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9._-]+-[0-9a-f]{8}$"
+  },
+  "schema_version": {
+   "const": 1
+  },
+  "ontology_version": {
+   "type": "string"
+  },
+  "release": {
+   "type": "string"
+  },
+  "capture_run": {
+   "type": "object",
+   "required": [
+    "path",
+    "stamp_sha256",
+    "capture_manifest_sha256",
+    "binary_sha256"
+   ],
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "stamp_sha256": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "capture_manifest_sha256": {
+     "type": "string"
+    },
+    "binary_sha256": {
+     "type": "string"
+    }
+   }
+  },
+  "builder": {
+   "type": "object",
+   "required": [
+    "git_commit",
+    "script",
+    "code_sha256"
+   ],
+   "properties": {
+    "git_commit": {
+     "type": "string"
+    },
+    "script": {
+     "type": "string"
+    },
+    "code_sha256": {
+     "type": "string"
+    }
+   }
+  },
+  "inputs": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "name",
+     "path",
+     "sha256",
+     "bytes"
+    ],
+    "properties": {
+     "name": {
+      "enum": [
+       "catalogue-definitions.json",
+       "library-progress.json",
+       "CAPTURE-MANIFEST.json",
+       "ONTOLOGY.json",
+       "author-files",
+       "captures-summary",
+       "layer-b-batch"
+      ]
+     },
+     "path": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "bytes": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "outputs": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "sha256",
+     "lines"
+    ],
+    "properties": {
+     "sha256": {
+      "type": "string"
+     },
+     "lines": {
+      "type": "integer"
+     }
+    }
+   }
+  },
+  "counts": {
+   "type": "object"
+  },
+  "scope": {
+   "type": "object"
+  },
+  "content_sha256": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{64}$"
+  },
+  "built_at": {
+   "type": "string"
+  },
+  "gates": {
+   "type": "object"
+  }
+ }
+}

@@ -18,6 +18,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(|| vec![pd("dev", "deviation from the open (percent)", 2.5, 0.5, 10., 0.5)]) }
 fn quarter(d: &str) -> i32 { let (y, m): (i32, i32) = (d[0..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(1)); y * 4 + (m - 1) / 3 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("at +2.5% of the open", "at +{dev}% of the open"), ("at -2.5% of the open", "at -{dev}% of the open")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let dev = g(p, "dev", 2.5) / 100.0;
     let (open, n) = (&x.o, x.c.len());

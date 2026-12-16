@@ -841,9 +841,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mbb = u("slow").max(ch).max(tr).max(rl);
             let (mut lep, mut sep, mut lc, mut sc, mut rc, mut curp_prev) = (0.0, 0.0, -999i64, -999i64, 0i64, 0i8);
             run_ts(x, from, to, mbb, |i, st, _now, nx| {
-                if xover(&fa, &sl, i) && st.bn > 1 { lep = highest(h, ch, i) * up; lc = st.bn; }
+                if xover(&fa, &sl, i) && st.bn > 1 { let fo = crate::fut1::offset(i); lep = (highest(h, ch, i) - fo) * up + fo; lc = st.bn; } // Q536 (K1 review 4.1): the percent of the channel high is taken on the signal bar's contract price (adjusted - offset), offset 0 off FUT1
                 if st.pos != 1 && st.bn < lc + ch as i64 { nx.push(o(A::Buy, P::Stop(lep), "Cross Over Buy")); }
-                if xunder(&fa, &sl, i) && st.bn > 1 { sep = lowest(l, ch, i) * dn; sc = st.bn; }
+                if xunder(&fa, &sl, i) && st.bn > 1 { let fo = crate::fut1::offset(i); sep = (lowest(l, ch, i) - fo) * dn + fo; sc = st.bn; }
                 if st.pos != -1 && st.bn < sc + ch as i64 { nx.push(o(A::Sell, P::Stop(sep), "Cross Under Sell")); }
                 if st.pos == 1 { lc = -999; nx.push(o(A::Xl, P::Stop(lowest(l, tr, i)), "LongTStop")); }
                 if st.pos == -1 { sc = -999; nx.push(o(A::Xs, P::Stop(highest(h, tr, i)), "ShortTStop")); }

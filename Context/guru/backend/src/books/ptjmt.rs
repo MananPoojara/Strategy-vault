@@ -269,7 +269,8 @@ fn sar(x: &Ctx, from: usize, to: usize, sig: &[i8], hold: usize, xf: Option<(&dy
         let s = sig[i];
         if let Some((t, ci)) = cur.take() {
             if stop > 0.0 && i > t.legs[0].i {
-                let sp = t.legs[0].px * (1.0 - t.dir * stop);
+                let off = crate::fut1::offset(t.legs[0].i); // R4 #423: the % stop is taken on the entry contract's raw price on a flagged Norgate futures run (offset 0 elsewhere)
+                let sp = (t.legs[0].px - off) * (1.0 - t.dir * stop) + off;
                 let fill = if t.dir > 0.0 { (l[i] <= sp).then(|| o[i].min(sp)) } else { (h[i] >= sp).then(|| o[i].max(sp)) };
                 if let Some(px) = fill {
                     done(t, i, px, format!("{}% stop", stop * 100.0), &mut out);
@@ -378,7 +379,8 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
             let m = |k: usize| if k >= lag { ma[k - lag] } else { f64::NAN };
             let sig = v.on(&|k| sign(vl[k] > m(k) && vc[k] >= m(k) * (1.0 + pct), vh[k] < m(k) && vc[k] <= m(k) * (1.0 - pct)));
             let back = |i: usize, dir: f64| v.at[i].map_or(false, |k| k > 0 && if dir > 0.0 { vl[k] < ma[k - 1] } else { vh[k] > ma[k - 1] });
-            sar(x, from, to, &sig, 0, Some((&back, "VIX traded back through yesterday's 10-day MA")), 0.0, rs)
+            let why = format!("VIX traded back through yesterday's {}-day MA", u("ma"));
+            sar(x, from, to, &sig, 0, Some((&back, &why)), 0.0, rs)
         }
         "ptjmt_cvr4" | "ptjmt_cvr4_friday" => {
             let (pts, fri) = (g("pts") - 1e-9, id == "ptjmt_cvr4_friday"); // "1.50 or more", float-safe

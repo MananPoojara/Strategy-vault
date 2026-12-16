@@ -21,8 +21,8 @@ export interface BacktestSettings {
   /** % per side */ brokerage: number; /** bps per side */ slippage: number; /** bps per actual futures roll */ rollover: number; deadStock: boolean; penny: number;
   maxPositions: number; basket: boolean;
 }
-type Draft = Record<"equity" | "sizeMode" | "sizePct" | "alloc" | "brokerage" | "slippage" | "rollover" | "deadStock" | "penny", string>;
-const draftOf = (b: BacktestSettings): Draft => ({equity: String(b.equity), sizeMode: b.sizeMode, sizePct: String(b.sizePct), alloc: String(b.alloc),
+type Draft = Record<"equity" | "sizeMode" | "sizePct" | "alloc" | "maxPos" | "brokerage" | "slippage" | "rollover" | "deadStock" | "penny", string>;
+const draftOf = (b: BacktestSettings): Draft => ({equity: String(b.equity), sizeMode: b.sizeMode, sizePct: String(b.sizePct), alloc: String(b.alloc), maxPos: String(b.maxPositions),
   brokerage: String(b.brokerage), slippage: String(b.slippage), rollover: "0", deadStock: b.deadStock ? "1" : "0", penny: String(b.penny)});
 const BOOK_DRAFT = (b: BacktestSettings): Draft => ({...draftOf(b), sizeMode: "fixed", sizePct: "100", alloc: String(b.equity), brokerage: "0", slippage: "0", rollover: "0", deadStock: "0", penny: "0"});
 const num = (raw: string, lo: number, hi: number, open = false) => raw.trim() !== "" && Number.isFinite(+raw) && (open ? +raw > lo : +raw >= lo) && +raw <= hi;
@@ -37,14 +37,15 @@ export function draftErrors(d: Draft): Partial<Record<keyof Draft, string>> {
   if (!num(d.slippage, 0, 500)) e.slippage = "Enter 0 to 500 bps.";
   if (!num(d.rollover, 0, 500)) e.rollover = "Enter 0 to 500 bps.";
   if (!num(d.penny, 0, 1e6)) e.penny = "Enter a price of 0 or more.";
+  if (!num(d.maxPos, 1, 100) || !Number.isInteger(+d.maxPos)) e.maxPos = "Enter a whole number from 1 to 100.";
   return e;
 }
-/** URL-state keys of a draft. Brokerage is stored as the engine's fee in bps per side. */
-export function draftPatch(d: Draft): Record<string, string> {
-  return {report_mode: d.sizeMode, equity: String(+d.equity), size_pct: String(+d.sizePct), alloc: String(+d.alloc),
+/** URL-state keys of a draft. Brokerage is stored as the engine's fee in bps per side; open positions apply to basket runs only. */
+export function draftPatch(d: Draft, basket = false): Record<string, string> {
+  return {...(basket ? {max_positions: String(+d.maxPos), position_choice: ["10", "20"].includes(String(+d.maxPos)) ? String(+d.maxPos) : "custom"} : {}), report_mode: d.sizeMode, equity: String(+d.equity), size_pct: String(+d.sizePct), alloc: String(+d.alloc),
     cost: String(+(+d.brokerage * 100).toFixed(6)), slippage: String(+d.slippage), rollover: "0", dead_stock: d.deadStock, penny: String(+d.penny)};
 }
-const RERUN: (keyof Draft)[] = ["brokerage", "slippage", "rollover", "deadStock", "penny"];
+const RERUN: (keyof Draft)[] = ["maxPos", "brokerage", "slippage", "rollover", "deadStock", "penny"];
 const valid = (p: StrategyParameter, raw: string) => raw.trim() !== "" && Number.isFinite(+raw)
   && (p.min === undefined || +raw >= p.min) && (p.max === undefined || +raw <= p.max);
 /** Same encoding as the optimizer's Apply: every key when any differs from the book, empty for the book rule. */
@@ -118,7 +119,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
 
   return <>
     <button ref={trigger} type="button" className="strategy-settings-trigger"
-      aria-label="Strategy settings" title="Strategy settings" aria-haspopup="dialog"
+      aria-label="Backtest settings" title="Backtest settings" aria-haspopup="dialog"
       aria-expanded={open} aria-controls={open ? `${id}-dialog` : undefined}
       onClick={() => {setDraft(mode); setValues(current()); setDraftBt(bt && draftOf(bt)); setOpen(true);}}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -133,13 +134,13 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
           role="dialog" aria-modal="true" aria-labelledby={`${id}-title`}
           aria-describedby={`${id}-description`} tabIndex={-1}>
           <header className="strategy-settings-heading">
-            <h2 id={`${id}-title`}>Strategy settings</h2>
-            <button type="button" className="strategy-settings-close" aria-label="Close strategy settings" onClick={close}>
+            <h2 id={`${id}-title`}>Backtest settings</h2>
+            <button type="button" className="strategy-settings-close" aria-label="Close backtest settings" onClick={close}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                 strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </header>
-          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Set the account, costs and filters for this backtest. Costs and filters re-run it on the same instrument and period." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
+          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Set the account, the strategy's parameters, costs and filters for this backtest. Parameters, costs and filters re-run it on the same instrument and period." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
           {settings && !hideParameters && !bt && <section className="strategy-settings-group" data-settings-group="parameters" aria-labelledby={`${id}-params`}>
             <h3 id={`${id}-params`} className="strategy-settings-legend">Strategy settings used in this backtest</h3>
             {params.length ? <>
@@ -162,8 +163,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
                 : <button type="button" className="strategy-settings-reset" onClick={() => setValues(Object.fromEntries(params.map(p => [p.key, String(p.def)])))}>Reset to book defaults</button>}
             </> : <p className="strategy-settings-note">This rule has no adjustable settings; it runs exactly as written in the book.</p>}
           </section>}
-          {bt && draftBt && !hideParameters && params.length > 0 && <fieldset className="bt-section bt-params" data-settings-group="parameters">
-            <legend>Parameters <em>re-runs the backtest</em></legend>
+          {bt && draftBt ? <BacktestForm id={id} bt={bt} draft={draftBt} errors={errors} set={(k, v) => setDraftBt(d => d && {...d, [k]: v})} paramRows={hideParameters ? null : <>
             {params.map(p => {
               const raw = values[p.key] ?? "", ok = valid(p, raw), changed = ok && +raw !== p.def;
               return <div key={p.key} data-param={p.key} className={`bt-row${ok ? "" : " bad"}${changed ? " changed" : ""}`}>
@@ -174,8 +174,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
                   : changed ? <><b>Changed</b> · book default {p.def}</> : `Book default ${p.def}`}</small>
               </div>;
             })}
-          </fieldset>}
-          {bt && draftBt ? <BacktestForm id={id} bt={bt} draft={draftBt} errors={errors} set={(k, v) => setDraftBt(d => d && {...d, [k]: v})} /> : <>
+            </>} /> : <>
           <fieldset className="strategy-settings-group" data-settings-group="return-display" disabled={Boolean(disabledReason)}>
             <legend>{pristine ? 'Closed Pristine-return display' : unitExposure ? 'Closed unit-return display' : sourceAccount ? "Closed weighted-return display" : "Net Profit calculation"}</legend>
             <label className={`strategy-settings-option ${draft === "fixed" ? "selected" : ""}`}>
@@ -210,7 +209,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
             </>}
             <button type="button" onClick={close}>Cancel</button>
             <button type="button" className="strategy-settings-apply" disabled={invalid || Object.keys(errors).length > 0 || (bt ? !btChanged && !paramsChanged : Boolean(disabledReason) && !paramsChanged)}
-              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt) : undefined;
+              onClick={() => {close(); const patch = bt && draftBt && btChanged ? draftPatch(draftBt, bt.basket) : undefined;
                 if (patch) onApply(patch.report_mode as ReturnDisplayMode, paramsChanged ? encoded! : undefined, patch);
                 else if (paramsChanged) onApply(draft, encoded!); else onApply(draft);}}>{bt && (rerun || paramsChanged) ? "Run backtest" : "Apply"}</button>
           </footer>
@@ -221,8 +220,8 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
 }
 
 /** Money, costs and trade filters, one row per setting (user request 25 Nov 2026). */
-function BacktestForm({id, bt, draft, errors, set}: {id: string; bt: BacktestSettings; draft: Draft; errors: Partial<Record<keyof Draft, string>>; set: (k: keyof Draft, v: string) => void}) {
-  const sizing = bt.basket ? "Basket runs give each position an equal slot of the portfolio; set the number of positions on the page." : "";
+function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: BacktestSettings; draft: Draft; errors: Partial<Record<keyof Draft, string>>; set: (k: keyof Draft, v: string) => void; paramRows: ReactNode}) {
+  const sizing = bt.basket ? "Basket runs give each open position an equal slot of the portfolio; set how many under Parameters." : "";
   const filters = bt.basket ? "Not available for basket runs." : "";
   const row = (k: keyof Draft, label: string, help: string, control: ReactNode) => <div className={`bt-row${errors[k] ? " bad" : ""}`} data-bt={k}>
     <label htmlFor={`${id}-bt-${k}`}>{label}</label>{control}
@@ -242,10 +241,13 @@ function BacktestForm({id, bt, draft, errors, set}: {id: string; bt: BacktestSet
       {draft.sizeMode === "compound"
         ? row("sizePct", "% of equity per trade", "100% puts the whole account in each trade; the rest stays in cash.", input("sizePct", {min: 0.01, max: 100, unit: "%"}))
         : row("alloc", "Amount per trade", "Up to the initial equity. Equal to it means the full account in each trade.", input("alloc", {min: 1, unit: "cur"}))}
-      <div className="bt-row" data-bt="max"><label htmlFor={`${id}-bt-max`}>Maximum positions</label>
-        <span className="bt-input"><input id={`${id}-bt-max`} type="number" value={bt.maxPositions} disabled readOnly /></span>
-        <small>{bt.basket ? "Set on the page for basket runs." : "One instrument holds one position at a time."}</small></div>
       {sizing && <p className="bt-locked">{sizing}</p>}
+    </fieldset>
+    <fieldset className="bt-section bt-params" data-settings-group="parameters">
+      <legend>Parameters <em>re-runs the backtest</em></legend>
+      {row("maxPos", "Maximum open positions", bt.basket ? "How many basket stocks can be held at once; each gets an equal share of the equity." : "One instrument holds one position at a time; scale-ins add to it as the rule states.",
+        input("maxPos", {min: 1, max: 100, step: 1, disabled: !bt.basket}))}
+      {paramRows}
     </fieldset>
     <fieldset className="bt-section">
       <legend>Costs <em>re-runs the backtest</em></legend>

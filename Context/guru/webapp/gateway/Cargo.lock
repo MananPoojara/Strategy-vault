@@ -1352,6 +1352,9 @@ name = "vault-webapp"
 version = "0.1.0"
 dependencies = [
  "axum",
+ "bytes",
+ "flate2",
+ "httpdate",
  "reqwest",
  "serde",
  "serde_json",

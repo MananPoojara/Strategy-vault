@@ -361,10 +361,13 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
             let mut ev = vec![];
             let pts: Vec<(f64, f64, bool)> = if segs.is_empty() { vec![(o, o, false)] } else { segs.iter().map(|g| (g.a, g.b, g.gap)).collect() };
             for (mut a, b, gap) in pts {
+                // Q411 (K1): a level that has just filled does not fill again at the same price until the path moves on. A zero-range prior day gives HBOP == LBOP,
+                // and the old walk then flipped long/short at that one price until the 12-pass cap (MDY 1995-07-28: 13 zero-return trades).
+                let mut filled_level: Option<f64> = None;
                 for _ in 0..12 {
                     let ords = orders(s, *done);
                     // already through at the current price (gap / new order): stops first
-                    let now = ords.iter().filter(|q| crossed(q, a)).min_by_key(|q| !q.2);
+                    let now = ords.iter().filter(|q| crossed(q, a) && filled_level != Some(q.0)).min_by_key(|q| !q.2);
                     let next = if b < a {
                         ords.iter().filter(|q| ((q.1 && !q.2) || (!q.1 && q.2)) && q.0 < a && q.0 >= b).max_by(|p, q| p.0.total_cmp(&q.0))
                     } else {
@@ -373,6 +376,7 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
                     let (q, px, na) = match (now, next) { (Some(q), _) => (*q, if gap { b } else { a }, a), (None, Some(q)) => (*q, if gap { b } else { q.0 }, q.0), _ => break };
                     ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });
                     fire(s, q.3, px, done, cur, out);
+                    filled_level = Some(q.0);
                     a = na;
                 }
             }
@@ -519,6 +523,16 @@ mod tests {
         let t = &ts[0];
         assert!(t.dir > 0. && t.entry_kind == "stop" && t.legs[0].i > ci);
         assert_eq!(t.legs[0].px, x.o[t.legs[0].i].max(x.h[ci]));
+    }
+
+    #[test]
+    fn rt_zero_range_day_does_not_flip_long_short_at_one_price() {
+        // Q411 (K1): a zero-range day (H = L = C) puts HBOP and LBOP on the same price; the next day crossing it must not reverse back and forth until the walk cap
+        let v = [[50., 51., 49., 50.], [50., 51., 49., 50.], [50., 51., 49., 50.], [52., 52., 52., 52.], [52.5, 52.5, 51.5, 52.]];
+        let r = rows(&v); let x = Ctx::new(&r, &r, &[]);
+        let t = rt_system(&x, 0, 4, 2, 0., true, None);
+        let zero = t.iter().filter(|q| q.legs[0].i == q.exit_i && q.legs[0].px == q.exit_px).count();
+        assert!(zero <= 2, "{} same-price same-bar trades: {:?}", zero, t.iter().map(|q| (q.dir, q.legs[0].i, q.exit_i, q.exit_px)).collect::<Vec<_>>());
     }
 }
 

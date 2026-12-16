@@ -14,22 +14,110 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // batch chunk 2 (Q416 batch, 26 Nov 2026): daily-bar rules, roll-aware references at 0 mismatches
     "rpdt_range_bo", "tscom_imaster", "upg18_safer2005", "vrsdd_double_doji", "wwnc_dmi",
     // batch chunk 3 (Q416 batch, 26 Nov 2026): K72 DAILY as51 rules, roll-aware references at 0 mismatches
-    "as51_donchian_pb", "as51_fractal_sma"];
-/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): none after the re-run of 25 Nov with the real definition (K1/fut1/india-better-real.json) .
-pub const FLAGGED: &[(&str, &str)] = &[];
+    "as51_donchian_pb", "as51_fractal_sma",
+    // batch fut1c chunk A (Q416c, 26 Nov 2026): references written from the source text, 0 mismatches
+    "tcdt_idp2", "lwmdc_open_up_oc", "rgc_runaway_gap",
+    // fut1c chunk B (Q416c, 26 Nov 2026): same-day minute rule with day-reset state, registered K53 reference on the raw FUT1 minutes at 0 mismatches
+    "stad7_idbo",
+    // fut1c chunk C (probe list: K3 Q416c-K3.tsv PUBLISH ids)
+    "lg3k_tr_day",
+    // fut1c chunk D (probe list)
+    "djcs_pct_reversal",
+    // fut1c chunk F (Q416c, 26 Nov 2026): references written from the book code (Art Collins, TradeStationFormulas.doc Tables 18.4, 20.3, 42.3, 44.2, 44.3)
+    "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2",
+    // Q427 (27 Nov 2026): references written from the source text
+    "bllstr_fma_1_50_1", "kets_stoch_sig_stop",
+    // Q536 (K2, 2 Dec 2026): the 9 INDIA231 minute-resolved pairs, on the futures minutes (pairs: Q536_PAIRS only; the other NIFTY pairs of these ids keep their cash-minute result)
+    "ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1",
+    // Q536 sweep batch C1 (K2, 2 Dec 2026): M3_SPX daily rules, registered references on the back-adjusted FUT1 bars at 0 mismatches (K2q536/ref_C.out)
+    "msws_hanging_man_hammer_mfi", "qsfund_trendline", "scjleq_vol", "sdtcp_nr7id", "slct_ct_formula", "tbabc_powertool", "tdperl_clop_short", "tttt1_tradetimer",
+    // Q536 sweep batch B (minute-resolved SPX179 cards): futures minutes shifted by the roll offset, see Q536_MIN
+    "bfmmx_nql4",
+    // Q536 sweep batch C2 (K2): STAD daily/EP6 rules, K43 stad_ref.py (written from the Omega Research STAD text) on the same back-adjusted bars at 0 mismatches (K2q536/ref_stad.out)
+    "stad1_maco", "stad2_ccibb", "stad3_bdsr", "stad5_dsdb", "stad7_masr", "stad9_dyf", "stad9_nohurry", "stad9_redrover",
+    // Q536 sweep batch D (K2): the multi-unit STAD card stad9_luxor and stad13_luxor (reference rerun at the card default ADXLength 15: K2q536/ref_luxor13_q536.py), units account on the entry contract (MULTI)
+    "stad9_luxor", "stad13_luxor",
+    // Q536: atm01_deep_pockets, EP6 minute-resolved (Q536_MIN), K62w reference on the day-shifted futures minutes (K2q536/ref_ep6mm_q536.py)
+    "atm01_deep_pockets",
+    // Q536 sweep batch E (K2): lgsc_sstda_fpo, minute-resolved (EP6), R2D reference lgsc_ref.py on the adjusted bars
+    "lgsc_sstda_fpo",
+    // Q536 sweep batch F (K2): same-day minute rule of the K70 family, raw futures minutes like as51_ema_scalp, K72 reference
+    "as51_st_pivot",
+    // Q536 sweep batch G (K2): same-day minute cards of the laneb references (VOLPAT, Collins open-relative), raw futures minutes
+    "lgvp_volpat", "acbff_open_rel",
+    // Q536 sweep batch I (K2): Murakami 30-minute MA cross (carried across days; futures minutes shifted by the roll offset, Q536_MIN), NIFTY 50 only (NIFTY_ONLY), K39 reference
+    "jmls_ma_cross_30m"];
+/// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
+pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets"];
+/// Ids re-opened on NIFTY 50 only (the NIFTYBANK pair was never withdrawn).
+pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m"];
+/// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
+pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
+/// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
+pub const MULTI: &[&str] = &["cov_turtle_s1", "stad9_luxor", "stad13_luxor"];
+/// The futures-scale series of the last MULTI run, indexed like the India context: back-adjusted open / close (carried over days without futures minutes) and each bar's back-adjustment offset.
+pub struct UnitsScale { pub o: Vec<f64>, pub c: Vec<f64>, pub off: Vec<f64> }
+thread_local! { static UNITS_OK: Cell<bool> = const { Cell::new(false) }; static SCALE: std::cell::RefCell<Option<UnitsScale>> = const { std::cell::RefCell::new(None) }; }
+pub struct UnitsGuard;
+impl Drop for UnitsGuard { fn drop(&mut self) { UNITS_OK.with(|a| a.set(false)); } }
+pub fn units_scope() -> UnitsGuard { UNITS_OK.with(|a| a.set(true)); SCALE.with(|c| *c.borrow_mut() = None); UnitsGuard }
+pub fn take_scale() -> Option<UnitsScale> { SCALE.with(|c| c.borrow_mut().take()) }
+/// Cards whose book code needs 50 bars of history (highestbar(c,50)): the futures series is short, so entries on the first 50 bars (incomplete look-backs) are dropped.
+pub const WARMUP: &[&str] = &["acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66", "acbff_six_q66_v2"];
+/// (id, ticker) pairs withheld by the #231/#234 India-better test against the tradable SPY result (average trade > 3x and > 0.003 pp, AND compounded > 10x): stad7_idbo / NIFTY 50 (26 Nov: avg +0.0571% vs SPY +0.0007%, compounded +146.3% vs -2.2%; K1/fut1c Q416C-B-INDIA-BETTER.txt); the 25 Nov re-run of the first six ids flagged none .
+pub const FLAGGED: &[(&str, &str)] = &[("stad7_idbo", "NIFTY 50")];
+thread_local! { static MSHIFT: std::cell::RefCell<std::collections::HashMap<String, f64>> = std::cell::RefCell::new(std::collections::HashMap::new()); }
+/// Q536 (K2): the back-adjustment offset of the futures MINUTES of `date` while a FUT1 run of a minute-resolved (EP6) card is active (0 otherwise): adjusted minute = raw minute + the day's offset,
+/// so the minute walk of a trade day sees the same price level as the back-adjusted daily bars the card trades on (a roll sits between days, never inside one).
+pub fn minute_shift(date: &str) -> f64 { MSHIFT.with(|m| m.borrow().get(date).copied().unwrap_or(0.0)) }
+/// A FUT1 re-opened run is active on this thread (the NIFTY 50 cash-minute rejection from intraday_w2b::NIFTY_BAD_FROM does not apply to futures minutes).
+pub fn active() -> bool { ACTIVE.with(|a| a.get()) }
 thread_local! { static ACTIVE: Cell<bool> = const { Cell::new(false) }; static REFUSAL: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) }; }
 /// The runtime refusal set by reopen_with (R4 #419): main.rs turns it into the run's error instead of publishing a result.
+thread_local! { static OFFSETS: std::cell::RefCell<Vec<f64>> = const { std::cell::RefCell::new(Vec::new()) }; }
+/// R4 #421: the back-adjustment offset of bar `i` of the context being run (0 outside a FUT1 run). A percent level of a PRICE must be taken on the entry
+/// contract's own price (adjusted price - the offset of the bar that fixed the reference), never on the back-adjusted price.
+pub fn offset(i: usize) -> f64 { if !ACTIVE.with(|a| a.get()) { return 0.0; } OFFSETS.with(|o| o.borrow().get(i).copied().unwrap_or(0.0)) } // review L1: 0 unless a FUT1 run is active
+/// Clears the per-run thread state when the run ends, also on a panic/unwind (review L1).
+pub struct RunGuard;
+impl Drop for RunGuard { fn drop(&mut self) { ACTIVE.with(|a| a.set(false)); OFFSETS.with(|o| o.borrow_mut().clear()); MSHIFT.with(|m| m.borrow_mut().clear()); } }
+#[cfg(test)]
+pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty())); OFFSETS.with(|o| *o.borrow_mut() = v); }
+/// R4 #423 (Q433, K3): opt-in per-bar raw-price offsets for a NORGATE futures context. For a card in futures::PERCENT_RAW run on a Norgate continuous contract,
+/// offset(i) = back-adjusted close - unadjusted close of bar i (adjusted = raw + offset, the same convention and the same ACTIVE / drop-clear guards as the FUT1
+/// run above), so a card's percent level can be taken on the entry contract's raw price. None (nothing set, offset() stays 0) for every other card, context
+/// or nested run, which keeps every existing futures result bit-identical.
+pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
+    if ACTIVE.with(|a| a.get()) || !crate::futures::percent_raw(id) { return None; }
+    let raw = crate::futures::raw_close(x)?;
+    // LOW (REV-1127i): a bar without a finite unadjusted close is an explicit refusal for a flagged card, never a silent zero offset
+    if let Some(i) = (0..x.c.len()).find(|&i| !raw.get(i).is_some_and(|v| v.is_finite())) {
+        REFUSAL.with(|f| *f.borrow_mut() = Some(format!("needs_data: no unadjusted futures close on {} (a percent level of {id} needs the entry contract's raw price)", x.r.get(i).map_or("?", |r| r.date.as_str()))));
+        return None;
+    }
+    let off: Vec<f64> = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect();
+    OFFSETS.with(|o| *o.borrow_mut() = off);
+    ACTIVE.with(|a| a.set(true));
+    Some(RunGuard)
+}
+#[cfg(test)]
+pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
-pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) }
-pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes). The book's market is not NSE index futures: no printed result is comparable.";
+pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) && (!NIFTY_ONLY.contains(&id) || ticker == "NIFTY 50") && (!Q536_IDS.contains(&id) || crate::intraday_ep6::INDIA231.contains(&(id, ticker))) }
+pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each expiry switch, and prices are shown on the contract held at entry. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255). Days whose futures minutes carry no usable volume are left out (P19, R4 #443): 66 of 1,876 NIFTY 50 days and 15 of 607 BANKNIFTY days, so look-backs and time exits span those gaps.";
+/// jmls_ma_cross_30m (Q536 sweep I): NIFTY 50 only, fills at bar closes, so its own label (the generic Q536_LABEL speaks of both pairs, stop / limit levels and the 2026-11 window).
+pub const JMLS_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED), NIFTY 50 only: run on NIFTY near-month futures minutes, 2018-12-31 to 2026-10-07 (the end of the cash-index 1-minute file), back-adjusted at each expiry switch, prices on the contract held at entry; days with no usable futures volume left out (P19); the cash-index minute result for NIFTY 50 is withdrawn (#231). NIFTYBANK runs on cash-index minutes.";
+pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes), and a same-day rule that reads several earlier daily bars takes no entry while that look-back contains a roll day (lgvp_volpat: 4 days). A same-day rule's run window ends with the cash-index 1-minute file (NIFTY 50 2026-10-07, NIFTYBANK 2026-04-22; latest trades 2026-10-07 / 2026-03-30), earlier than the futures file (NIFTY 50 to 2026-11-12, NIFTYBANK to 2026-08-05). The book's market is not NSE index futures: no printed result is comparable.";
 /// The policy source_basis with the FUT1 label appended (cached: policy() returns &'static str).
 pub fn basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<std::collections::BTreeMap<String, &'static str>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let mut m = C.lock().unwrap_or_else(|e| e.into_inner());
-    m.entry(id.to_string()).or_insert_with(|| Box::leak(format!("{old} {NOTE}").into_boxed_str()))
+    m.entry(id.to_string()).or_insert_with(|| Box::leak(if id == "jmls_ma_cross_30m" { format!("{old} {JMLS_LABEL}") } else if Q536_IDS.contains(&id) || Q536_MIN.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
-pub const SAME_DAY: &[&str] = &["as51_ema_scalp"];
+/// Q549 (K4 note 2): a same-day card whose entry reads the last N daily bars of the RAW futures series takes no entry on a day whose N-bar look-back (the day itself and the N-1 days before) contains a roll day (the first day of a new contract): lgvp_volpat reads the 3-day true range and 4 days of patterns. Other same-day cards read only the day itself or the previous day (roll day entries are dropped, so the previous day is on the same contract).
+pub const LOOKBACK: &[(&str, usize)] = &[("lgvp_volpat", 4)];
+pub const SAME_DAY: &[&str] = &["as51_ema_scalp", "stad7_idbo", "as51_st_pivot", "lgvp_volpat", "acbff_open_rel"];
 /// date -> contract expiry from `<T>.FUT1.days.csv` (next to the minute file); empty when unreadable.
 fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".days.csv");
@@ -49,6 +137,42 @@ pub fn back_adjust(rows: &[crate::Row], exp: &[String]) -> (Vec<crate::Row>, Vec
     let adj = rows.iter().zip(&off).map(|(r, o)| crate::Row { open: r.open + o, high: r.high + o, low: r.low + o, close: r.close + o, ..r.clone() }).collect();
     (adj, off, rolls)
 }
+/// Q561 (R4 #460): extra series of a ledger view: the back-adjustment offset of every bar.
+pub const VIEW_OFF: &str = "FUT1.OFF";
+/// Cards that build their own futures daily bars (books::sprfs::fut_daily_rows, raw front contract) outside the re-open wrapper.
+fn futures_daily(id: &str) -> bool { id.starts_with("acbff_fut_") || id.starts_with("sprfs_fut_") || matches!(id, "atm03_fut_or_rev" | "atm04_fut_vomund" | "atm10_fut_one_pct") }
+/// Q561 (R4 #460, K4 FINDING-1203): the context the LEDGER (MAE / MFE path) and the daily equity marks of a futures-daily or FUT1 re-open run read. The
+/// trades are found on futures bars, so their excursions and open marks must come from futures bars too, not from the cash index rows: same bar
+/// indices and dates as `x`; open / high / low / close = the futures daily bars the card ran on (back-adjusted for a multi-day re-open, raw for a
+/// same-day re-open and for the futures-daily cards), a cash day without futures minutes carries the last futures close; `VIEW_OFF` lets
+/// futures::trade_offset shift them to the contract held at each trade's entry; minutes = the futures minutes before 15:30. None for every other run.
+/// Trades, fills, returns, buy and hold and the snapshots never read this view.
+pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<Ctx<'a>> {
+    let t = &x.r.first()?.ticker;
+    if !matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK") { return None; }
+    let reopened = applies(id, t);
+    if !reopened && !futures_daily(id) { return None; }
+    let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
+    if rows.len() < 2 { return None; }
+    let (use_rows, off) = if reopened && !SAME_DAY.contains(&id) {
+        let ex = x.fut.map(expiries).unwrap_or_default();
+        let e: Vec<String> = rows.iter().map(|r| ex.get(&r.date).cloned().unwrap_or_default()).collect();
+        if e.iter().any(|s| s.is_empty()) { return None; }
+        let (a, o, _) = back_adjust(&rows, &e); (a, o)
+    } else { let n = rows.len(); (rows, vec![0.0; n]) };
+    let mut v = Ctx::new(x.r, x.r, &[]);
+    let mut all = vec![0.0; x.r.len()];
+    for (k, r) in use_rows.iter().enumerate() {
+        let i = map[k];
+        (v.o[i], v.h[i], v.l[i], v.c[i], all[i]) = (r.open, r.high, r.low, r.close, off[k]);
+        for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) { (v.o[j], v.h[j], v.l[j], v.c[j], all[j]) = (r.close, r.close, r.close, r.close, off[k]); }
+    }
+    v.extra.insert(VIEW_OFF.into(), all);
+    v.fut = x.fut;
+    v.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
+    Some(v)
+}
+
 /// Runs the card on the futures daily bars (+ futures minutes for the same-day rules) of an India context; None when the pair is not re-opened.
 pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if ACTIVE.with(|a| a.get()) || !applies(id, &x.r.first()?.ticker) { return None; }
@@ -56,6 +180,7 @@ pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 }
 /// The roll-aware wrapper; `run` is the card's own run on the prepared futures context (a closure so the wrapper can be tested on its own).
 pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx) -> Option<Vec<Trade>>) -> Option<Vec<Trade>> {
+    REFUSAL.with(|f| *f.borrow_mut() = None); // a refusal left by an earlier run on this thread must never reach this id (every caller: backtest, units, readiness, baskets)
     let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
     if rows.len() < 2 { return Some(vec![]); }
     let same_day = SAME_DAY.contains(&id);
@@ -66,12 +191,34 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     let (use_rows, off) = if same_day { (rows.clone(), vec![0.0; rows.len()]) } else { let (a, o, _) = back_adjust(&rows, &e); (a, o) };
     let mut y = Ctx::new(&use_rows, &use_rows, &[]);
     if same_day { y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30)); }
+    // Q536: a minute-resolved (EP6) multi-day card walks the futures minutes (before 15:30) shifted by each day's back-adjustment offset, the order of its same-day levels is decided there
+    if !same_day && (crate::intraday_ep6::IDS.contains(&id) || Q536_MIN.contains(&id)) {
+        y.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
+        MSHIFT.with(|m| *m.borrow_mut() = use_rows.iter().zip(&off).map(|(r, o)| (r.date.clone(), *o)).collect());
+    }
     y.fut = x.fut;
+    OFFSETS.with(|o| *o.borrow_mut() = off.clone());
     ACTIVE.with(|a| a.set(true));
+    let guard = RunGuard;
     let r = run(&y);
-    ACTIVE.with(|a| a.set(false));
+    drop(guard);
     // same-day rules keep EMA state across days: no entry on a roll day (the first day of a new contract), where the state still holds the old contract's closes
-    let r = r.map(|t| if same_day { t.into_iter().filter(|z| !roll_day[z.legs[0].i]).collect() } else { t });
+    let r = r.map(|t| if WARMUP.contains(&id) { t.into_iter().filter(|z| z.legs[0].i >= 51).collect() } else { t });
+    let back = LOOKBACK.iter().find(|(i, _)| *i == id).map_or(1, |(_, n)| *n);
+    let r = r.map(|t| if same_day { t.into_iter().filter(|z| { let i = z.legs[0].i; !(i + 1 >= back && (i + 1 - back..=i).any(|j| roll_day[j])) }).collect() } else { t });
+    if MULTI.contains(&id) {
+        // Q536: a multi-leg trade is returned on the back-adjusted scale and only inside the units account, which prices each unit on its own entry contract from the scale below
+        if !UNITS_OK.with(|a| a.get()) {
+            REFUSAL.with(|f| *f.borrow_mut() = Some(format!("calculation_unavailable: FUT1 re-opening of {id}: its multi-unit trades are priced only inside the units account. No performance is published.")));
+            return Some(vec![]);
+        }
+        let n = x.r.len();
+        let (mut o, mut c, mut of) = (vec![f64::NAN; n], vec![f64::NAN; n], vec![0.0; n]);
+        for (k, r) in use_rows.iter().enumerate() { o[map[k]] = r.open; c[map[k]] = r.close; of[map[k]] = off[k]; }
+        for i in 1..n { if c[i].is_nan() { c[i] = c[i - 1]; } }
+        SCALE.with(|s| *s.borrow_mut() = Some(UnitsScale { o, c, off: of }));
+        return r.map(|t| crate::books::sprfs::remap(t, &map));
+    }
     // runtime guard (also in release builds, R4 #419): a multi-leg or scale-out trade would need its own entry-bar offset per leg; the cards in REOPEN open one
     // position per trade, so anything else is refused, never priced on one offset.
     if r.as_ref().is_some_and(|t| t.iter().any(|z| z.legs.len() != 1 || !z.exits.is_empty())) {
@@ -129,6 +276,39 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// Q561 (R4 #460, K4 FINDING-1203): the ledger view of a re-opened pair reads the futures bars on the contract held at entry, never the cash rows.
+    #[test]
+    fn ledger_view_marks_a_reopened_trade_on_the_held_contract() {
+        let dir = std::env::temp_dir().join(format!("fut1-view-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // contract A on days 1-2 (around 100), contract B from day 3 opening 30 higher (the roll gap); the 4th cash day has no futures minutes
+        let days = [("2020-01-01", 100., Some("A")), ("2020-01-02", 100., Some("A")), ("2020-01-03", 130., Some("B")), ("2020-01-06", 130., None), ("2020-01-07", 130., Some("B"))];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (date, p, c) in days { if let Some(c) = c { m += &format!("{date},09:15,{p},{},{},{p},10,1\n", p + 1., p - 1.); d += &format!("{date},{c},store,1,09:15,09:15,1,75.0,\n"); } }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        // cash rows far below the futures: any cash price in the path or the marks shows
+        let cash: Vec<crate::Row> = days.iter().map(|(date, _, _)| row(date, 60., 65., 50., 60.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let stub = |y: &Ctx| Some(vec![Trade { dir: 1., legs: vec![Leg { i: 1, px: y.r[1].close, w: 1. }], exit_i: y.r.len() - 1, exit_px: y.r[y.r.len() - 1].close, reason: "stub".into(), entry_kind: "close", signal_i: y.r.len() - 1, open: false, exits: vec![] }]);
+        let t = reopen_with("sdtcp_donchian", &x, 0, 4, &stub).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].legs[0].px, t[0].exit_px), (1, 4, 100., 100.));
+        let v = ledger_view("sdtcp_donchian", &x, 0, 4).expect("a re-opened pair has a view");
+        let pts = crate::accounting::path_points(&v, &t[0]);
+        assert!(!pts.is_empty() && pts.iter().all(|p| p.1 >= 99. - 1e-9 && p.1 <= 101. + 1e-9), "every price on the entry contract: {pts:?}");
+        let (mae, mfe, _) = crate::accounting::excursion(&v, &t[0]).unwrap();
+        assert!((mae + 0.01).abs() < 1e-9 && (mfe - 0.01).abs() < 1e-9 && mae <= t[0].ret(0.) && t[0].ret(0.) <= mfe, "{mae} {mfe}");
+        let marks = crate::futures::marks(&v, &t).unwrap();
+        assert!((1..=4).all(|k| (marks[k] - 100.).abs() < 1e-9), "{marks:?}");
+        assert!(crate::accounting::excursion(&x, &t[0]).unwrap().0 < -0.4, "the cash context is what the finding saw");
+        // a futures-daily card reads the raw front contract: no adjustment, no shift
+        let r = ledger_view("acbff_fut_2hl_2", &x, 0, 4).unwrap();
+        assert_eq!((r.c[1], r.c[2], r.c[3], r.c[4]), (100., 130., 130., 130.));
+        assert!(ledger_view("conn_rsi2", &x, 0, 4).is_none(), "no view for a cash run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     #[test]
     fn a_multi_leg_trade_is_refused_at_runtime() {
         let dir = std::env::temp_dir().join(format!("fut1-leg-{}", std::process::id()));
@@ -151,6 +331,72 @@ mod tests {
         let msg = take_refusal().expect("a refusal is set");
         assert!(msg.starts_with("calculation_unavailable:") && msg.contains("more than one leg"), "{msg}");
         assert!(take_refusal().is_none(), "taken once");
+        // regression (review F1): a refusal set by one id and never taken must not reach the next id's run, whichever caller runs it
+        reopen_with("sdtcp_donchian", &x, 0, 2, &|_| Some(vec![two.clone()])).unwrap();
+        let next = reopen_with("djcs_pct_reversal", &x, 0, 2, &|_| Some(vec![])).unwrap();
+        assert!(next.is_empty() && take_refusal().is_none(), "a stale refusal leaked into the next run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn norgate_scope_refuses_a_missing_raw_price() {
+        let mk = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").unwrap();
+        let t = crate::futures::ticker(mk);
+        let r: Vec<crate::Row> = (0..3).map(|i| crate::Row { ticker: t.clone(), date: format!("2004-01-{:02}", 1 + i), open: 110., high: 111., low: 109., close: 110., volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), vec![100., f64::NAN, 102.]);
+        let _ = take_refusal();
+        assert!(norgate_scope("mhp_ftse_3_20040712", &x).is_none(), "no scope");
+        let why = take_refusal().expect("explicit refusal");
+        assert!(why.contains("2004-01-02") && why.starts_with("needs_data"), "{why}");
+        assert_eq!(offset(1), 0.0);
+    }
+    /// Review M1 (R4 #421): a percent stop through reopen_with with a NON-constant offset vector [42, 42, 12, 12, 0, 0] (two rolls). The short is opened on bar 2
+    /// (reset bar, offset 12) and the buy stop is hit on bar 4 (offset 0), after a roll: raw lowest low on the entry contract 127 -> level 127 x 1.02 = 129.54 on that
+    /// contract = 141.54 on the adjusted series. Taking the percent at the hit bar's offset (140.76) or at bar 0's offset (139.94) gives different prices.
+    #[test]
+    fn percent_levels_use_the_reset_bars_offset_across_two_rolls() {
+        let dir = std::env::temp_dir().join(format!("fut1-pct-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // (date, contract, raw open, high, low, close)
+        let days = [("2020-01-01", "A", 100., 100., 100., 100.), ("2020-01-02", "A", 100., 100., 100., 100.), ("2020-01-03", "B", 130., 130., 128., 129.),
+                    ("2020-01-06", "B", 129., 129., 127., 128.), ("2020-01-07", "C", 140., 142., 139.5, 141.), ("2020-01-08", "C", 141., 142., 141., 141.5)];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (date, c, o, h, l, cl) in days { m += &format!("{date},09:15,{o},{h},{l},{cl},10,1\n"); d += &format!("{date},{c},store,1,09:15,09:15,1,75.0,\n"); }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        let cash: Vec<crate::Row> = days.iter().map(|(date, _, o, h, l, c)| row(date, *o, *h, *l, *c)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let t = reopen_with("djcs_pct_reversal", &x, 0, 5, &|y| Some(crate::books::djcs::pct_reversal(y, 0, y.r.len() - 1, 2., 1.))).unwrap();
+        assert_eq!(t.len(), 2, "{:?}", t.iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>());
+        // short: entry on bar 2 (contract B, shown 129), exit 141.54 adjusted = 129.54 on contract B
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i), (-1., 2, 4));
+        assert!((t[0].legs[0].px - 129.0).abs() < 1e-9 && (t[0].exit_px - 129.54).abs() < 1e-9, "{} {}", t[0].legs[0].px, t[0].exit_px);
+        // long: entry on bar 4 (contract C, offset 0) at 141.54, marked open at the last close 141.5
+        assert!((t[1].legs[0].px - 141.54).abs() < 1e-9 && (t[1].exit_px - 141.5).abs() < 1e-9, "{} {}", t[1].legs[0].px, t[1].exit_px);
+        assert_eq!(offset(2), 0.0, "no offsets outside a run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// Review L1: a panic inside the card's run must not leave offsets or the ACTIVE flag behind.
+    #[test]
+    fn a_panicking_run_leaves_no_offsets_behind() {
+        let dir = std::env::temp_dir().join(format!("fut1-pan-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let days = [("2020-01-01", 100.), ("2020-01-02", 100.), ("2020-01-03", 130.)];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        let mut d = String::from("Date,expiry,source,bars,first,last,volume_verified,vol_over_bhav_contracts,flag\n");
+        for (i, (date, p)) in days.iter().enumerate() { m += &format!("{date},09:15,{p},{p},{p},{p},10,1\n"); d += &format!("{date},{},store,1,09:15,09:15,1,75.0,\n", if i < 2 { "A" } else { "B" }); }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), d).unwrap();
+        let cash: Vec<crate::Row> = days.iter().map(|(date, p)| row(date, *p, *p, *p, *p)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reopen_with("djcs_pct_reversal", &x, 0, 2, &|_| { assert!(offset(0) == 30.0, "offsets visible inside the run"); panic!("card failed") })));
+        assert!(r.is_err());
+        assert_eq!(offset(0), 0.0, "offsets cleared after the unwind");
+        assert!(!ACTIVE.with(|a| a.get()), "ACTIVE cleared after the unwind");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

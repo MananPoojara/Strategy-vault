@@ -12,21 +12,23 @@ const dates = ['2026-10-07', '2026-10-08', '2026-10-09', '2026-10-12', '2026-11-
 const run = {dates, stats: {total_return: 0.1}};
 const prices = (d: string[]) => ({d, c: d.map((_, i) => 100 + i)});
 
-it('benchmark prices come from the engine series, the static file only as a fallback', async () => {
+it('benchmark prices come from the engine series only: a failed engine call is an error, never the stored snapshot (Q512)', async () => {
   const line = part('const benchmarkOhlc', '\n');
   const engine = prices(dates), stale = prices(dates.slice(0, 3));
   const make = (full: () => Promise<unknown>) => new Function('fullOhlc', 'staticOhlc', 'API', `${line};return benchmarkOhlc;`)(full, async () => stale, '/api/in');
   expect(await make(async () => engine)('NIFTY 50')).toBe(engine);
-  expect(await make(async () => {throw Error('down');})('NIFTY 50')).toBe(stale);
+  await expect(make(async () => {throw Error('down');})('NIFTY 50')).rejects.toThrow('down');
+  expect(stale).not.toBe(engine);
   // the strategy page, the basket page and the export all read it; none reads the static snapshot directly
   expect(runtime).toContain("await benchmarkOhlc(isUS()?'SPX':'NIFTY 50',runApi)");
   expect(runtime).toContain('await benchmarkOhlc(benchmark,api)');
   expect(runtime).toContain('await benchmarkOhlc(st.benchmarkTk)');
+  expect(runtime).toContain('data-benchmark-retry');
   expect(runtime).not.toMatch(/await ohlc\((isUS\(\)|benchmark|st\.benchmarkTk)/);
 });
 
 it('a benchmark that ends before the strategy is withheld with a reason, never shown for another period', () => {
-  const benchmarkFor = new Function('VaultReport', `${part(' function benchmarkFor(', ' function benchmarkHTML(')};return benchmarkFor;`)(VaultReport);
+  const benchmarkFor = new Function('VaultReport', `${part(' const BENCH_MISSING', ' function benchmarkHTML(')};return benchmarkFor;`)(VaultReport);
   const short = benchmarkFor(run, prices(dates.slice(0, 3)));
   expect(short.b).toBeNull();
   expect(short.note).toContain('2026-10-07 to 2026-10-09');
@@ -35,15 +37,18 @@ it('a benchmark that ends before the strategy is withheld with a reason, never s
   expect(full.note).toBeNull();
   expect([full.b.from, full.b.to]).toEqual(['2026-10-07', '2026-11-12']);
   expect(full.b.total_return).toBeCloseTo(0.04, 12);
-  expect(benchmarkFor(run, null).note).toBe('Benchmark price coverage is missing.');
+  expect(benchmarkFor(run, null).note).toContain('could not be loaded');
 });
 
-it('a run ending a day past the benchmark\'s last bar still gets the benchmark, with its real dates', () => {
-  const benchmarkFor = new Function('VaultReport', `${part(' function benchmarkFor(', ' function benchmarkHTML(')};return benchmarkFor;`)(VaultReport);
+it('a benchmark that ends a day before the run is withheld with its real dates and a Retry, never shown for a shorter period (Q512)', () => {
+  const benchmarkFor = new Function('VaultReport', `${part(' const BENCH_MISSING', ' function benchmarkHTML(')};return benchmarkFor;`)(VaultReport);
   const lag = benchmarkFor({dates: [...dates.slice(0, 4), '2026-10-13'], stats: {}}, prices(dates.slice(0, 4)));
-  expect(lag.note).toBeNull();
-  expect([lag.b.from, lag.b.to]).toEqual(['2026-10-07', '2026-10-12']);
-  expect(benchmarkFor({dates: [...dates.slice(0, 4), '2026-10-30'], stats: {}}, prices(dates.slice(0, 4))).b).toBeNull();
+  expect(lag.b).toBeNull(); expect(lag.retry).toBe(true);
+  expect(lag.note).toContain('2026-10-07 to 2026-10-12'); expect(lag.note).toContain('2026-10-07 to 2026-10-13');
+  const none = benchmarkFor(run, null);
+  expect(none.b).toBeNull(); expect(none.retry).toBe(true); expect(none.note).toContain('No stored snapshot');
+  const ok = benchmarkFor({dates: [...dates.slice(0, 3)], stats: {}}, prices(dates)); // series longer than the run: exactly the run's dates
+  expect([ok.b.from, ok.b.to]).toEqual(['2026-10-07', '2026-10-09']);
 });
 
 it('optimiser trades export carries the Net Profit display and report link of the optimised run', async () => {
@@ -85,4 +90,10 @@ it('ohlc(): the engine series first (daily, and weekly aggregation), the static 
   expect([w.o[1], w.h[1], w.l[1], w.c[1]]).toEqual([20, 27, 18, 23]);
   expect(await make(async () => {throw Error('down');})('NIFTY 50')).toBe(stale);
   expect(await make(async () => ({d, c: engine.c}))('NIFTY 50', 'W')).toBe(stale);
+});
+
+it('unit-exposure benchmark column is labelled with the traded instrument and the run dates (R4 #446)', () => {
+  const fn = part(' function benchmarkHTML(', '\n');
+  expect(fn).toContain("unitTk=d.unit_exposure_report&&d.ticker?d.ticker:null");
+  expect(fn).toContain("Buy &amp; Hold${unitTk&&b?`, ${escText(b.from)}-${escText(b.to)}`:''}");
 });

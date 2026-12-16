@@ -2,7 +2,7 @@ import type {AuthorFile} from '../author-files';
 
 export default {
   order: 350,
-  author: { id: 'clayburg', name: 'John Clayburg', tagline: 'Self-adaptive systems · nothing testable on daily data', books: [{ id: 'clfs', title: 'Four Steps to Trading Success', year: 2001, blurb: 'Judged by eye on 1–2 minute charts' }, { id: 'clomw', title: 'Parallel Functions in Self-Adaptive Systems', year: 2000, blurb: 'Needs intraday bars' }] },
+  author: { id: 'clayburg', name: 'John Clayburg', tagline: 'Self-adaptive systems · a five-minute stochastic day system', books: [{ id: 'clday', sourceIds: [], readerPaths: ["Trading Knowledge I/Stocks & Commodities DVD 11.26 (1982 - 2008) (traders.com)/VOLUMES/V20/C03"], title: "If At First You Don't Succeed (Clayburg, S&C V.20:3)", year: 2002, blurb: 'Clayburg · a five-minute short day system printed with its rules: a stochastic filter and trigger arm a sell stop at the ten-bar low, out at the end of the day (run on NSE indices)' }, { id: 'clfs', title: 'Four Steps to Trading Success', year: 2001, blurb: 'Judged by eye on 1–2 minute charts' }, { id: 'clomw', title: 'Parallel Functions in Self-Adaptive Systems', year: 2000, blurb: 'Needs intraday bars' }] },
   identities: ["John Clayburg"],
   profile: {
     "kind": "person",
@@ -23,6 +23,7 @@ export default {
   },
   sourceReview: {
     "clfs": {"type":"book","people":["John Clayburg"]},
+    "clday": {"type":"article","people":["John Clayburg"]},
     "clomw": {"type":"article","people":["John Clayburg"]},
   },
 } satisfies AuthorFile;

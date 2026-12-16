@@ -10,6 +10,7 @@ mod release; // lane M3 (R4 #346): extra_data series keyed by their ReleaseDate
 mod futures; // lane F1 (R4 #293): Norgate continuous futures
 mod spread; // lane P1: two-leg spread positions
 mod jobs;
+mod summary_store; // PERF item 1 (1 Dec 2026): precomputed default summaries served from the release's capture files
 mod connors;
 mod family_split; // R4 #386 / Q390: family grouping split for families of distinct printed systems
 mod readiness;
@@ -17,6 +18,7 @@ mod gate;
 mod accounting;
 mod baskets;
 mod basket_portfolio;
+mod basket_jobs; // Q511 (A)(2): background basket runs with progress
 mod instrument_policy;
 mod trade_validation;
 mod lab;
@@ -286,6 +288,8 @@ struct Run {
     source_account:Option<books::elcim_account::Account>,
     bandy_account:Option<books::hbiab_reviewed::Account>,
     unit_exposure_report:Option<unit_exposure_report::Report>,
+    /// Q561 (R4 #460): close series a futures-daily / FUT1 run marks open trades with (fut1::ledger_view), None elsewhere
+    fut_marks:Option<Vec<f64>>,
     /// options phase 2: overlapping option positions valued daily at the held contracts' own prices
     option_account:Option<options::Account>,
 }
@@ -296,13 +300,13 @@ fn backtest_costs(ctx:&Ctx,id:&str,from:usize,to:usize,costs:accounting::Costs,p
         let trades=connors::run(id,ctx,from,to,p).ok_or("QTS DEMA source implementation unavailable")?;
         trade_validation::check_structure(&trades,from,to)?;
         let report=unit_exposure_report::build(ctx,&trades,from,to,costs)?;
-        return Ok(Run{trades,from,to,equity:report.days.iter().map(|d|d.equity).collect(),bh:report.days.iter().map(|d|d.benchmark_equity).collect(),source_account:None,bandy_account:None,unit_exposure_report:Some(report),option_account:None});
+        return Ok(Run{trades,from,to,equity:report.days.iter().map(|d|d.equity).collect(),bh:report.days.iter().map(|d|d.benchmark_equity).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:Some(report),option_account:None});
     }
 
     if !books::hbiab_reviewed::reviewed(id){return backtest(ctx,id,from,to,costs.side_rate(),p);}
     let account=books::hbiab_reviewed::run_with_bps(id,ctx,from,to,costs.fees_bps,costs.slippage_bps,p)?;
     trade_validation::check(&account.trades,from,to,0.)?;
-    Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:Some(account),unit_exposure_report:None,option_account:None})
+    Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:Some(account),fut_marks:None,unit_exposure_report:None,option_account:None})
 }
 
 fn selected_backtest_costs(selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>,ctx:&Ctx,id:&str,from:usize,to:usize,costs:accounting::Costs,p:&Params)->Result<Run,String>{
@@ -318,28 +322,33 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     // options phase 2: option rules run on their own account (overlapping positions valued at the held contracts' prices)
     if let Some(pos)=options::positions(id,ctx,from,to,p) {return option_run(ctx,pos?,from,to,cost);}
     // lane P1: two-leg spreads (books::vanvliet, books::ecqt on spread.rs), both legs entered and exited together on one account
-    if let Some(a)=spread::run(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:futures::buy_hold(ctx,from,to).unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=spread::run(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:futures::buy_hold(ctx,from,to).unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K28: rotation rules hold several ETFs on one account (books::rotation), valued at each ETF's own close
-    if let Some(a)=books::rotation::account(id,ctx,from,to,cost,p,books::rotation::PRELOADED.get().copied()) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=books::rotation::account(id,ctx,from,to,cost,p,books::rotation::PRELOADED.get().copied()) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K56 (EP5): basket ranking rules hold several stocks of a vault basket on one account (books::rotation)
-    if let Some(a)=books::rotation::basket_account(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=books::rotation::basket_account(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K43: pyramids, unequal lots and overlapping positions of one rule on one account (books::units)
-    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)});}
+    if let Some(a)=books::units::run(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
 
     if books::hbiab_reviewed::reviewed(id) {
         let account=books::hbiab_reviewed::run(id,ctx,from,to,cost,p)?;
         // This cash account validates paid fees on true filled notionals itself.
         trade_validation::check(&account.trades,from,to,0.)?;
-        return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:Some(account),unit_exposure_report:None,option_account:None});
+        return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:Some(account),fut_marks:None,unit_exposure_report:None,option_account:None});
     }
     if id==books::elcim_account::ID {
         let account=books::elcim_account::run(ctx,from,to,cost,p)?;
         trade_validation::check(&account.trades,from,to,cost)?;
-        return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,unit_exposure_report:None,option_account:None});
+        return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None});
     }
+    fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
     let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
-    normalized_run(ctx,trades,from,to,cost)
+    let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
+    let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
+    // Q417 (lane K2): only where the single-position guard refused, the units account runs the id (results that existed stay as they were)
+    if let Err(e)=&r { if books::units::refused_by_guard(e) { if let Some(a)=books::units::run_refused(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});} } }
+    r
 }
 
 /// Shared ordinary percentage account finalization, also exercised with frozen
@@ -369,14 +378,16 @@ fn apply_trade_filters(ctx:&Ctx,run:Run,(penny,dead):(f64,bool),cost:f64)->Resul
         let e=t.legs[0].i;
         !(dead&&e>=to) && !(penny>0.&&ctx.c[if t.entry_kind=="close"{e}else{e.saturating_sub(1)}]<=penny)
     }).map(|mut t|{if dead&&t.open {t.open=false;t.reason="dead stock: sold at the last close".into();}t}).collect();
-    normalized_run(ctx,trades,from,to,cost)
+    normalized_run_marked(ctx,trades,from,to,cost,run.fut_marks)
 }
 
-fn normalized_run(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, cost: f64) -> Result<Run,String> {
+fn normalized_run(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, cost: f64) -> Result<Run,String> {normalized_run_marked(ctx,trades,from,to,cost,None)}
+/// `fut_marks`: Q561 (R4 #460) the futures close series a futures-daily / FUT1 run marks open trades with; buy and hold stays on `ctx`.
+fn normalized_run_marked(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, cost: f64, fut_marks: Option<Vec<f64>>) -> Result<Run,String> {
     // lane F1 (R4 #293 (2)): on a futures context each trade is priced in the contract held at entry (unadjusted)
     let (trades,futures_close)=if futures::ctx_market(ctx).is_some() {let (t,c)=futures::raw_basis(ctx,trades)?;(t,Some(c))} else {(trades,None)};
     trade_validation::check_structure(&trades,from,to)?;
-    let mut equity = equity_curve(futures_close.as_deref().unwrap_or(&ctx.c), &trades, from, to, cost);
+    let mut equity = equity_curve(fut_marks.as_deref().or(futures_close.as_deref()).unwrap_or(&ctx.c), &trades, from, to, cost);
     if equity.iter().any(|v|!v.is_finite()) {return Err("calculation_unavailable: Unsupported nonfinite normalized equity; no reset, clipping or invented funding is applied.".into());}
     // Ruin (user request 2026-10-24): the account is wiped out on the first day equity reaches 0. The run stops at the
     // end of the trade that did it: later trades are dropped, equity stays 0, nothing is borrowed or refunded.
@@ -387,7 +398,7 @@ fn normalized_run(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, cost: f
         trade_validation::check(&trades[..n],from,to,cost)?;
     } else {trade_validation::check(&trades,from,to,cost)?;}
     let bh = futures::buy_hold(ctx,from,to).unwrap_or_else(|| (from..=to).map(|k| ctx.c[k] / ctx.c[from]).collect());
-    Ok(Run { trades, from, to, equity, bh,source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None })
+    Ok(Run { trades, from, to, equity, bh,source_account:None,bandy_account:None,fut_marks,unit_exposure_report:None,option_account:None })
 }
 
 /// options phase 2: the run of an option rule. Equity = options::account (each open position valued every day at its
@@ -398,7 +409,7 @@ fn option_run(ctx:&Ctx,pos:Vec<options::Pos>,from:usize,to:usize,cost:f64)->Resu
     if a.trades.iter().any(|t|!t.exit_px.is_finite()||!t.legs[0].px.is_finite()||t.legs[0].px<=0.) {return Err("calculation_unavailable: an option position has no finite value. No performance is published.".into());}
     let equity=a.equity[..=to-from].to_vec();
     if equity.iter().any(|v|!v.is_finite()) {return Err("calculation_unavailable: Unsupported nonfinite option account equity.".into());}
-    Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:Some(a)})
+    Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)})
 }
 
 /// Daily equity: each trade's legs marked to the close (scale-out pieces at their fill once out).
@@ -582,7 +593,7 @@ fn financial_stats(ctx: &Ctx, run: &Run, costs: accounting::Costs) -> BTreeMap<&
 
     if let Some(account)=&run.bandy_account {
         let mut s=stats(ctx,run,costs.side_rate());
-        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:Some(account.clone()),unit_exposure_report:None,option_account:None};
+        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:Some(account.clone()),fut_marks:None,unit_exposure_report:None,option_account:None};
         let gross=stats(ctx,&zero,0.);
         for (key,source) in [("gross_total_return","total_return"),("gross_avg_trade","avg_trade"),("gross_win_rate","win_rate"),("gross_sharpe","sharpe"),("gross_max_dd","max_dd")] {s.insert(key,gross[source]);}
         let (mut ledger,mut fees,mut slips)=(0.,0.,0.);
@@ -593,7 +604,7 @@ fn financial_stats(ctx: &Ctx, run: &Run, costs: accounting::Costs) -> BTreeMap<&
     }
     if let Some(a)=&run.option_account {
         let mut s=stats(ctx,run,costs.side_rate());
-        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:a.gross[..run.equity.len()].to_vec(),bh:run.bh.clone(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:a.gross[..run.equity.len()].to_vec(),bh:run.bh.clone(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
         let gross=stats(ctx,&zero,0.);
         for (key,source) in [("gross_total_return","total_return"),("gross_avg_trade","avg_trade"),("gross_win_rate","win_rate"),("gross_sharpe","sharpe"),("gross_max_dd","max_dd")] {s.insert(key,gross[source]);}
         s.insert("avg_net_pnl",s["avg_trade"]);
@@ -605,10 +616,10 @@ fn financial_stats(ctx: &Ctx, run: &Run, costs: accounting::Costs) -> BTreeMap<&
     }
     let mut s=stats(ctx,run,costs.side_rate());
     let gross=if let Some(account)=&run.source_account {
-        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
         stats(ctx,&zero,0.)
     } else if costs.side_rate()==0. {s.clone()} else {
-        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:equity_curve(futures::marks(ctx,&run.trades).as_deref().unwrap_or(&ctx.c),&run.trades,run.from,run.to,0.),bh:run.bh.clone(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None}; // lane F3: futures marks
+        let zero=Run{trades:run.trades.clone(),from:run.from,to:run.to,equity:equity_curve(run.fut_marks.clone().or_else(||futures::marks(ctx,&run.trades)).as_deref().unwrap_or(&ctx.c),&run.trades,run.from,run.to,0.),bh:run.bh.clone(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None}; // lane F3: futures marks
         stats(ctx,&zero,0.)
     };
     for (key,source) in [("gross_total_return","total_return"),("gross_avg_trade","avg_trade"),("gross_win_rate","win_rate"),("gross_sharpe","sharpe"),("gross_max_dd","max_dd")] {s.insert(key,gross[source]);}
@@ -633,7 +644,7 @@ fn financial_stats(ctx: &Ctx, run: &Run, costs: accounting::Costs) -> BTreeMap<&
 fn benchmark_stats(ctx:&Ctx,run:&Run)->BTreeMap<&'static str,f64>{
     if let Some(report)=&run.unit_exposure_report {return report.benchmark_stats(ctx,run.from,run.to);}
 
-    let benchmark=Run{trades:vec![],from:run.from,to:run.to,equity:run.bh.clone(),bh:run.bh.clone(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+    let benchmark=Run{trades:vec![],from:run.from,to:run.to,equity:run.bh.clone(),bh:run.bh.clone(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
     let all=stats(ctx,&benchmark,0.);
     ["total_return","cagr","sharpe","max_dd","vol","sortino","mar"].into_iter().map(|k|(k,all[k])).collect()
 }
@@ -717,6 +728,21 @@ fn catalogue_json(guru: &str) -> String {
     format!("[{}]", items.join(","))
 }
 
+/// PERF-2 (12 Dec 2026): the /strategies and /params bodies are built from compiled tables only (no data, query, clock or file: both
+/// engines serve the same bytes), yet the Connors catalogue took 1.2-1.4 s to build (21.5 MB) on EVERY page load. Each body is built once
+/// per process by the same functions and kept; static_catalogue_bodies_equal_fresh_builds checks the cached bytes equal a fresh build.
+const STATIC_CATALOGUE_ROUTES: [(&str, &str, bool); 6] = [
+    ("/api/guru/connors/strategies", "connors", false), ("/api/guru/connors/params", "connors", true),
+    ("/api/guru/chande/strategies", "chande", false), ("/api/guru/chande/params", "chande", true),
+    ("/api/guru/ross/strategies", "ross", false), ("/api/guru/ross/params", "ross", true),
+];
+fn static_catalogue_body(path: &str) -> Option<&'static str> {
+    static BODIES: [std::sync::OnceLock<String>; 6] = [const { std::sync::OnceLock::new() }; 6];
+    let i = STATIC_CATALOGUE_ROUTES.iter().position(|r| r.0 == path)?;
+    let (_, guru, params) = STATIC_CATALOGUE_ROUTES[i];
+    Some(BODIES[i].get_or_init(|| if params { params_json(guru) } else { catalogue_json(guru) }).as_str())
+}
+
 /// Market/date-specific data admission; this does not claim book-result reproduction.
 fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     if q.contains_key("p.__raw_query_error") || q.get("id").is_some_and(|id|books::lkqts::stock_research_profile(id)) {checked_params_of(q)?;}
@@ -726,7 +752,11 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
     let p=checked_params_of(q)?;
     let cat=query_catalogue(q);
     if q.get("id").is_some_and(|id| !cat.iter().any(|d| d.id==id)) { return Err("unknown strategy".into()); }
-    let rows:Vec<String>=cat.iter().filter(|d| q.get("id").map_or(true,|id| d.id==id)).map(|d| {
+    // PERF-1 (10 Dec 2026): each row is independent (read-only context, the same admission the summary workers run), so the rows are
+    // computed on readiness_workers() scoped workers and kept in catalogue order: the body is byte-identical to the sequential map.
+    let wanted:Vec<&connors::StrategyDef>=cat.iter().filter(|d| q.get("id").map_or(true,|id| d.id==id)).collect();
+    let rows:Vec<String>=ordered_parallel_map(wanted.len(),readiness_workers(),|k| {
+        let d=wanted[k];
         let admitted=admit(ctx,d,from,to,&p,&selected,st,q);
         // Q32b (lane K4): readiness only (the run path is untouched): the structural check the run will make, over the window the run will use
         let admitted=admitted.and_then(|(s,e,a)|match window_start(ctx,d,s).filter(|&w|w<e).and_then(|w|readiness::structural_issue(ctx,d,w,e,&p)){Some(i)=>Err(i),None=>Ok((s,e,a))});
@@ -736,7 +766,7 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
         let (mut status,note)=issue.as_ref().map_or(("ready",ready.as_str()),|i| (i.status,i.note.as_str()));
         let note=if let Some(roll)=costs.rollover_issue(){if issue.is_none(){status="needs_data";}format!("{note} {roll}")}else{note.into()};
         format!("{{\"id\":\"{}\",\"status\":\"{}\",\"note\":\"{}\",\"from\":\"{}\",\"to\":\"{}\"{}}}",d.id,status,esc(&note),ctx.r[start].date,ctx.r[end].date,auto.json())
-    }).collect();
+    });
     Ok(format!("{{\"ticker\":\"{}\",\"from\":\"{}\",\"to\":\"{}\",\"strategies\":[{}],\"costs\":{},\"provenance\":{}}}",esc(&ctx.r[0].ticker),ctx.r[from].date,ctx.r[to].date,rows.join(","),if q.get("id").is_some_and(|id|books::hbqts::reviewed::is_dema_index(id)){unit_exposure_report::costs_json(costs)}else{costs.json()},source_provenance(st,q)))
 }
 
@@ -1264,6 +1294,9 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usiz
     if !d.needs_vix {
         return Some(from);
     }
+    if d.id == "ats_cvr1" && futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the volatility source is VXO_OHLC, not the served CBOE VIX
+        return ctx.series("VXO_OHLC.Close").and_then(|v| v.iter().position(|x| x.is_finite())).map(|f| from.max(f));
+    }
     ctx.vix.first.map(|f| from.max(f))
 }
 
@@ -1278,6 +1311,39 @@ fn window_refusal(ctx: &Ctx, d: &connors::StrategyDef, from: usize, to: usize) -
     "Required volatility-index data does not cover this period".into()
 }
 
+/// PERF-1 (10 Dec 2026): workers of one whole-catalogue summary. Was capped at 4, so an engine given 8 cores ran a summary on 4
+/// (NIFTY 50 2010-2020: 4 workers each busy ~95 s). Now the cores this process may use: `available_parallelism` follows the
+/// container's cpuset and CPU quota. VAULT_SUMMARY_WORKERS (1-64) overrides it. Rows are still reassembled in catalogue order.
+fn summary_workers() -> usize {
+    static FIXED: OnceLock<Option<usize>> = OnceLock::new();
+    FIXED.get_or_init(|| std::env::var("VAULT_SUMMARY_WORKERS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=64).contains(n)))
+        .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |v| v.get()).min(64))
+}
+/// PERF-1 (review): readiness runs on the LIGHT lane next to single /run backtests, so it takes about half the engine's cores
+/// (at least 1) and leaves the rest for them. VAULT_READINESS_WORKERS (1-64) overrides it.
+fn readiness_workers() -> usize {
+    static FIXED: OnceLock<Option<usize>> = OnceLock::new();
+    FIXED.get_or_init(|| std::env::var("VAULT_READINESS_WORKERS").ok().and_then(|v| v.trim().parse::<usize>().ok()).filter(|n| (1..=64).contains(n)))
+        .unwrap_or_else(|| (std::thread::available_parallelism().map_or(1, |v| v.get()).min(64) / 2).max(1))
+}
+/// PERF-1: `f(0..n)` on up to `workers` scoped threads (each takes the next index), results returned in index order.
+/// A panic in `f` is re-raised on the caller, as the sequential loop would.
+fn ordered_parallel_map<T: Send>(n: usize, workers: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    let workers = workers.min(n).max(1);
+    if workers <= 1 { return (0..n).map(&f).collect(); }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let parts: Vec<Vec<(usize, T)>> = std::thread::scope(|sc| {
+        let hs: Vec<_> = (0..workers).map(|_| sc.spawn(|| {
+            let mut got = Vec::new();
+            loop { let k = next.fetch_add(1, Ordering::Relaxed); if k >= n { break; } got.push((k, f(k))); }
+            got
+        })).collect();
+        hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+    });
+    let mut slots: Vec<Option<T>> = (0..n).map(|_| None).collect();
+    for part in parts { for (k, v) in part { slots[k] = Some(v); } }
+    slots.into_iter().map(|v| v.expect("every index is computed once")).collect()
+}
 #[cfg(test)]
 fn summary(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {summary_until(st,q,&AtomicBool::new(false))}
 /// `stop` is set by the job table when no client is left; checked once per strategy. A stopped run is an Err nobody reads.
@@ -1290,8 +1356,11 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
     let single_session_catalogue=!q.contains_key("id") && definitions.iter().any(|d|reviewed_single_session(d.id));
     let (ctx, from, to, _cost) = resolve_context_window(&held, q, single_session_catalogue)?;
     let costs=accounting::Costs::parse(q)?;costs.ensure_rollover()?;
+    // PERF item 3 (R4, 1 Dec 2026): the per-definition work is independent (read-only context), so it runs on scoped workers (summary_workers); rows are
+    // reassembled in catalogue order, so the body is byte-identical to the sequential loop. `stop` is checked before every definition as before.
+    let one = |k: usize| -> Result<Vec<String>, String> {
     let mut rows = Vec::new();
-    for d in definitions.iter() {
+    for d in definitions[k..k + 1].iter() {
         if stop.load(Ordering::Relaxed) {return Err("cancelled".into());}
         let (from,to,auto)=match admit(ctx,d,from,to,&Params::new(),&selected,st,q) {Ok(a)=>a,Err(issue)=>{
             rows.push(format!("{{\"id\":\"{}\",\"blocked\":\"{}\",\"readiness\":\"{}\"}}", d.id, esc(&issue.note), issue.status));
@@ -1313,6 +1382,41 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
+    }
+    Ok(rows)
+    };
+    let n = definitions.len();
+    // Q519 item 2: a background summary job exposes done/total (thread-local set by the job thread; None for a synchronous request)
+    let prog = basket_portfolio::PROGRESS.with(|p| p.borrow().clone());
+    if let Some(p) = &prog { p.total.store(n, Ordering::Relaxed); p.done.store(0, Ordering::Relaxed); p.phase.store(4, Ordering::Relaxed); }
+    let workers = summary_workers().min(n.max(1));
+    let mut slots: Vec<Option<Result<Vec<String>, String>>> = (0..n).map(|_| None).collect();
+    if workers <= 1 {
+        for (k, slot) in slots.iter_mut().enumerate() { let r = one(k); if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); } let bad = r.is_err(); *slot = Some(r); if bad { break; } }
+    } else {
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        let failed = AtomicBool::new(false);
+        let parts: Vec<Vec<(usize, Result<Vec<String>, String>)>> = std::thread::scope(|sc| {
+            let hs: Vec<_> = (0..workers).map(|_| sc.spawn(|| {
+                let mut got = Vec::new();
+                loop {
+                    if failed.load(Ordering::Relaxed) { break; }
+                    let k = next.fetch_add(1, Ordering::Relaxed);
+                    if k >= n { break; }
+                    let r = one(k);
+                    if let Some(p) = &prog { p.done.fetch_add(1, Ordering::Relaxed); }
+                    if r.is_err() { failed.store(true, Ordering::Relaxed); }
+                    got.push((k, r));
+                }
+                got
+            })).collect();
+            hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+        });
+        for part in parts { for (k, r) in part { slots[k] = Some(r); } }
+    }
+    let mut rows: Vec<String> = Vec::with_capacity(n);
+    for slot in slots {
+        match slot { Some(Ok(mut r)) => rows.append(&mut r), Some(Err(e)) => return Err(e), None => return Err("cancelled".into()) }
     }
     Ok(format!("[{}]", rows.join(",")))
 }
@@ -1522,7 +1626,7 @@ fn bandy_detail(ctx:&Ctx,id:&str,from:usize,to:usize,costs:accounting::Costs,run
         let snapshot=|index:usize,phase:&str,px:f64|format!("{{\"date\":\"{}\",\"phase\":\"{}\",\"execution_px\":{},\"basis\":\"Fill or mark event; completed future-close indicators omitted\"}}",ctx.r[index].date,phase,precise(px));
         trades.push(format!("{{\"dir\":1,\"legs\":{},\"entry\":\"{}\",\"exit\":\"{}\",\"exit_i\":{},\"exit_px\":{},\"avg_px\":{},\"ret\":{},\"ret_full_precision\":{},\"bars\":{},\"open\":{},\"reason\":\"{}\",\"entry_kind\":\"{}\",\"at_entry\":{},\"at_exit\":{},\"signal\":\"{}\",\"exits\":[],\"accounting\":{}}}",legs,ctx.r[t.legs[0].i].date,ctx.r[t.exit_i].date,t.exit_i-from,precise(t.exit_px),precise(t.legs[0].px),precise(a.net/a.entry_equity),precise(a.net/a.entry_equity),t.exit_i-t.legs[0].i,t.open,esc(&t.reason),t.entry_kind,snapshot(t.legs[0].i,t.entry_kind,t.legs[0].px),snapshot(t.exit_i,if t.open{"mark"}else{t.entry_kind},t.exit_px),ctx.r[t.signal_i].date,account.ledger_json(i,ctx,costs.fees_bps,costs.slippage_bps)));
     }
-    let gross=Run{trades:run.trades.clone(),from,to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:Some(account.clone()),unit_exposure_report:None,option_account:None};
+    let gross=Run{trades:run.trades.clone(),from,to,equity:account.days.iter().map(|d|d.gross).collect(),bh:run.bh.clone(),source_account:None,bandy_account:Some(account.clone()),fut_marks:None,unit_exposure_report:None,option_account:None};
     let ohlc=format!("{{\"d\":{},\"o\":{},\"h\":{},\"l\":{},\"c\":{},\"v\":{}}}",dates,numbers(&ctx.o[from..=to]),numbers(&ctx.h[from..=to]),numbers(&ctx.l[from..=to]),numbers(&ctx.c[from..=to]),list((from..=to).map(|i|ctx.r[i].volume.map_or("null".into(),precise)).collect()));
     format!("{{\"id\":\"{}\",\"book\":\"hbiab\",\"dates\":{},\"close\":{},\"equity\":{},\"gross_equity\":{},\"bh\":{},\"trades\":{},\"ohlc\":{},\"source_account\":{},\"model_initial_equity\":1,\"stats\":{},\"gross_stats\":{},\"benchmark_symbol\":\"{}\",\"benchmark_stats\":{},\"costs\":{},\"accounting_basis\":\"{}\"}}",id,dates,numbers(&ctx.c[from..=to]),numbers(&run.equity),numbers(&gross.equity),numbers(&run.bh),list(trades),ohlc,account.json(ctx),stats_json(&financial_stats(ctx,run,costs)),stats_json(&stats(ctx,&gross,0.)),esc(&ctx.r[from].ticker),stats_json(&benchmark_stats(ctx,run)),bandy_costs_json(costs),esc(books::hbiab_reviewed::basis(id)))
 }
@@ -1595,13 +1699,14 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     // Lane E6 (decisions #208/#239): a large trade list is served summary-only or by page; a run at or under the cap is unchanged.
     let page=trade_page(q,run.trades.len(),run.source_account.is_none()&&!(def.book=="kfsc"&&books::kfsc::reviewed_hv_rule(id)))?; // both carry per-trade arrays
     let mut allocation=1.;
+    let fut_view=fut1::ledger_view(id,ctx,run.from,run.to);let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
     arr(&mut o, &mut run.trades.iter().enumerate().filter_map(|(i,t)| {
         if let Some(account)=&run.source_account {allocation=account.trade_audit[i].entry_equity;}
         if let Some(a)=&run.option_account {allocation=a.alloc[i];}
         // Outside the page: only the allocation moves on. TradeLedger::new's net_ret is t.ret(side rate) (source accounts are
         // never paged); skipping its excursion pass (a minute-file read per partial bar) keeps a summary-only answer fast.
         if page.is_some_and(|(offset,limit)|i<offset||i>=offset+limit) {allocation*=1.+t.ret(costs.side_rate());return None;}
-        let mut ledger=if run.source_account.is_some(){accounting::TradeLedger::source_account(ctx,t,allocation,costs)}else{accounting::TradeLedger::new(ctx,t,allocation,costs)};
+        let mut ledger=if run.source_account.is_some(){accounting::TradeLedger::source_account(ctx,t,allocation,costs)}else{accounting::TradeLedger::new(lctx,t,allocation,costs)};
         // R4 #348 lane W1: Stridsman stop/target/reversal exits are price-level fills (accounting::path_points_with); strmm/strtw cards only
         // options phase 2: the underlying's daily range says nothing about the option's excursion
         if run.option_account.as_ref().is_some_and(|a|a.model!=books::units::MODEL) {ledger.observed_mae=None;ledger.observed_mfe=None;ledger.excursion_bars=0;} // a multi-unit trade is on the underlying itself (lane K43)
@@ -1682,9 +1787,9 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
         for (i,value) in run.equity.iter().enumerate(){if i>0{o.push(',');}o.push_str(&precise(*value));}
         o.push_str("]}");
     }
-    let gross_equity=if let Some(a)=&run.option_account {a.gross[..run.equity.len()].to_vec()} else {run.source_account.as_ref().map_or_else(||equity_curve(futures::marks(ctx,&run.trades).as_deref().unwrap_or(&ctx.c),&run.trades,from,to,0.),|a|a.days.iter().map(|d|d.gross).collect())};
+    let gross_equity=if let Some(a)=&run.option_account {a.gross[..run.equity.len()].to_vec()} else {run.source_account.as_ref().map_or_else(||equity_curve(run.fut_marks.clone().or_else(||futures::marks(ctx,&run.trades)).as_deref().unwrap_or(&ctx.c),&run.trades,from,to,0.),|a|a.days.iter().map(|d|d.gross).collect())};
     o.push_str(",\"gross_equity\":");arr(&mut o,&mut gross_equity.iter().copied().map(num));
-    let gross=Run{trades:run.trades.clone(),from,to,equity:gross_equity,bh:run.bh.clone(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+    let gross=Run{trades:run.trades.clone(),from,to,equity:gross_equity,bh:run.bh.clone(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
     if let Some(a)=&run.option_account {
         let _=write!(o,",\"option_account\":{{\"model\":\"{}\",\"basis\":\"{}\"}},\"model_initial_equity\":1,\"stats\":{},\"gross_stats\":{},\"benchmark_symbol\":\"{}\",\"benchmark_stats\":{},\"costs\":{},\"accounting_basis\":\"{}\"}}",a.model,esc(a.basis),stats_json(&financial_stats(ctx,&run,costs)),stats_json(&stats(ctx,&gross,0.)),esc(&ctx.r[from].ticker),stats_json(&benchmark_stats(ctx,&run)),costs.json(),esc(a.basis));
         return Ok(o);
@@ -1713,7 +1818,7 @@ fn compute_endpoint(st:&State,endpoint:&str,q:&BTreeMap<String,String>,stop:&Ato
     match result {
         Ok(body)=>{
             // The basket time budget depends on the moment and on host load, not on the request.
-            let cacheable=!(endpoint=="basket-run"&&body.contains("checked 90-second resource budget"));
+            let cacheable=!(endpoint=="basket-run"&&body.contains("-second resource budget; no partial result"));
             jobs::Outcome{status:"200 OK",ctype:JSON_TYPE,body:body.into_bytes(),cacheable}
         }
         Err(note)=>jobs::Outcome{status:if note.starts_with("busy:")&&endpoint=="basket-run"{"429 Too Many Requests"}else{"400 Bad Request"},ctype:TEXT_TYPE,body:note.into_bytes(),cacheable:false},
@@ -1746,10 +1851,75 @@ fn data_fingerprint(st:&State,q:&BTreeMap<String,String>)->u64{
 /// Two workers for whole-catalogue work on the engine's two cores, two more so a 16 ms single backtest never waits behind a 13 s summary.
 fn job_table()->&'static jobs::Table{
     static TABLE:OnceLock<Arc<jobs::Table>>=OnceLock::new();
-    TABLE.get_or_init(||jobs::Table::start(2,2))
+    TABLE.get_or_init(||{
+        // PERF 4: optional SSD copy of the expensive bodies. VAULT_DISK_CACHE_DIR unset = off. The salt ties a file to THIS binary (FNV over its bytes)
+        // and THIS data (size + mtime of every path argument, the basket dir and the gap file), so a deploy or the nightly data job makes old files unreachable.
+        if let Ok(dir)=std::env::var("VAULT_DISK_CACHE_DIR") {
+            let mut h=jobs::disk::fnv(&std::fs::read(std::env::current_exe().unwrap_or_default()).unwrap_or_default(),0xcbf29ce484222325);
+            let mut ids: Vec<String>=std::env::args().skip(1).filter(|a|a.starts_with('/')||a.starts_with('.')).collect();
+            if let Ok(b)=std::env::var("VAULT_BASKET_DATA_DIR") { ids.push(b); }
+            for a in ids {
+                let m=std::fs::metadata(&a).ok();
+                let t=m.as_ref().and_then(|m|m.modified().ok()).and_then(|t|t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0,|d|d.as_nanos());
+                h=jobs::disk::fnv(format!("{a}|{}|{t}",m.as_ref().map_or(0,|m|m.len())).as_bytes(),h);
+                // one level down: a data directory's own mtime does not change when a file inside is rewritten
+                if m.as_ref().is_some_and(|m|m.is_dir()) { if let Ok(rd)=std::fs::read_dir(&a) { let mut v: Vec<(String,u64,u128)>=rd.filter_map(|e|e.ok()).filter_map(|e|{let m=e.metadata().ok()?;Some((e.file_name().to_string_lossy().into_owned(),m.len(),m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_nanos()))}).collect(); v.sort(); for (n,l,t) in v { h=jobs::disk::fnv(format!("{n}|{l}|{t}").as_bytes(),h); } } }
+            }
+            jobs::disk::configure(&dir,format!("{h:016x}"));
+        }
+        jobs::Table::start(2,2)
+    })
 }
-fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,q:BTreeMap<String,String>){
+fn serve_job(mut stream:TcpStream,st:Arc<State>,path:&str,guru:&str,endpoint:&str,mut q:BTreeMap<String,String>){
+    // PERF follow-up 6: `stale_ok=1` is a transport flag (the page accepts a labelled previous-night answer while the data is being recomputed); it never reaches the calculation or the keys
+    let stale_ok=q.remove("stale_ok").as_deref()==Some("1");
+    // `job` (basket-run only) selects the background mode; `_job` is internal and a caller cannot set it
+    let job_mode=if matches!(endpoint,"basket-run"|"summary"){q.remove("job")}else{None};
+    q.remove("_job");
+    if matches!(endpoint,"summary"|"readiness"|"basket-run") { // a captured default run (summary, readiness, basket run) is stored with the same key scheme and stamps (PERF 1/5, Q511)
+        if let Some(body)=summary_store::lookup(path,&q) {
+            let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+            let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+            return;
+        }
+        if stale_ok {
+            if let Some((body,as_of))=summary_store::lookup_stale(path,&q) {
+                let head=format!("HTTP/1.1 200 OK\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\nX-Vault-Source: precomputed-stale\r\nX-Vault-Stale: {as_of}\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&body);
+                return;
+            }
+        }
+    }
     let key=format!("{path}\0{q:?}\0{:x}",data_fingerprint(&st,&q));
+    if let Some(mode)=job_mode {
+        let reply=if mode=="start" {
+            let (st2,guru2,q2)=(st.clone(),guru.to_string(),q.clone());
+            if endpoint=="summary" {
+                let ep=endpoint.to_string();
+                basket_jobs::start(key,move|stop|{let _slot=basket_jobs::summary_slot();let owned=owned_query(&q2,&guru2);compute_endpoint(&st2,&ep,&owned,stop)})
+            } else {
+                basket_jobs::start(key,move|stop|{let mut owned=owned_query(&q2,&guru2);owned.insert("_job".into(),"1".into());compute_endpoint(&st2,"basket-run",&owned,stop)})
+            }
+        } else {basket_jobs::poll(&mode)};
+        let no_store="Cache-Control: no-store\r\n";
+        match reply {
+            basket_jobs::Reply::Running(json)=>{
+                let head=format!("HTTP/1.1 202 Accepted\r\nContent-Type: {JSON_TYPE}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",json.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(json.as_bytes());
+            }
+            basket_jobs::Reply::Finished(out)=>{
+                let head=format!("HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{no_store}Access-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",out.status,out.ctype,out.body.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(&out.body);
+            }
+            basket_jobs::Reply::Unknown=>respond(&mut stream,"404 Not Found",TEXT_TYPE,b"unknown or expired basket job; start the run again"),
+            basket_jobs::Reply::Busy=>{
+                let note=b"busy: The basket queue is full; retry shortly.";
+                let head=format!("HTTP/1.1 429 Too Many Requests\r\nContent-Type: {TEXT_TYPE}\r\nContent-Length: {}\r\nRetry-After: 5\r\nAccess-Control-Allow-Origin: *\r\nConnection: close\r\n\r\n",note.len());
+                let _=stream.write_all(head.as_bytes());let _=stream.write_all(note);
+            }
+        }
+        return;
+    }
     let lane=if matches!(endpoint,"run"|"readiness"){jobs::Lane::Light}else{jobs::Lane::Heavy};
     let (guru,endpoint)=(guru.to_string(),endpoint.to_string());
     let compute:jobs::Compute=Box::new(move|stop|compute_endpoint(&st,&endpoint,&owned_query(&q,&guru),stop));
@@ -2145,12 +2315,7 @@ fn handle(mut stream: TcpStream, st: Arc<State>) {
                 connors::GURU_ID, esc(connors::GURU_NAME), esc(connors::TAGLINE), esc(connors::BOOK), cat.len(), live, thesis.join(","), ross.len()
             )), &mut stream)
         }
-        "/api/guru/connors/strategies" => json(Ok(catalogue_json("connors")), &mut stream),
-        "/api/guru/connors/params" => json(Ok(params_json("connors")), &mut stream),
-        "/api/guru/chande/strategies" => json(Ok(catalogue_json("chande")), &mut stream),
-        "/api/guru/chande/params" => json(Ok(params_json("chande")), &mut stream),
-        "/api/guru/ross/strategies" => json(Ok(catalogue_json("ross")), &mut stream),
-        "/api/guru/ross/params" => json(Ok(params_json("ross")), &mut stream),
+        p if static_catalogue_body(p).is_some() => respond(&mut stream, "200 OK", "application/json; charset=utf-8", static_catalogue_body(p).unwrap_or_default().as_bytes()),
         p if p.starts_with("/api/lab/") => lab::api::serve(&mut stream, p, &st, &q),
         "/api/notes" => match note_path(&q) {
             Ok(f) => respond(&mut stream, "200 OK", "text/plain; charset=utf-8", &std::fs::read(f).unwrap_or_default()),
@@ -2180,6 +2345,22 @@ mod pristine_route_tests {
         client.write_all(line).unwrap();client.shutdown(Shutdown::Write).unwrap();
         let mut output=String::new();client.read_to_string(&mut output).unwrap();
         server.join().unwrap();output
+    }
+    #[test]
+    fn static_catalogue_bodies_equal_fresh_builds() {
+        // PERF-2: the cached /strategies and /params bodies are byte-identical to a fresh build, also over HTTP, for every guru
+        let _serial=SERIAL.lock().unwrap();
+        for (path, guru, params) in STATIC_CATALOGUE_ROUTES {
+            let fresh = if params { params_json(guru) } else { catalogue_json(guru) };
+            assert_eq!(static_catalogue_body(path), Some(fresh.as_str()), "{path}");
+            assert_eq!(static_catalogue_body(path), Some(fresh.as_str()), "{path} (second call)");
+            let out = request(format!("GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").as_bytes());
+            let (head, body) = out.split_once("\r\n\r\n").unwrap();
+            assert!(head.starts_with("HTTP/1.1 200 OK") && head.contains("Content-Type: application/json; charset=utf-8"), "{path}");
+            assert_eq!(body, fresh, "{path} over HTTP");
+        }
+        assert_eq!(static_catalogue_body("/api/guru/connors/summary"), None);
+        assert_eq!(static_catalogue_body("/api/guru/pristine/strategies"), None);
     }
     #[test]
     fn metadata_is_separate_and_has_no_published_book_figures() {
@@ -2246,6 +2427,7 @@ fn main() {
     let csv = args.get(1).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../idx_data.csv").into());
     let port = args.get(2).cloned().unwrap_or_else(|| "8090".into());
     let vix_dir = args.get(3).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../india_vix").into());
+    let startup_stamp = summary_store::data_stamp(&csv, &vix_dir); // PERF item 1: identity of the data about to be loaded (taken before it is read)
     let t0 = std::time::Instant::now();
     let vix = load_vix_dir(&vix_dir);
     match (vix.first(), vix.last()) {
@@ -2307,7 +2489,7 @@ fn main() {
             let (source_vix,volatility_source)=market_vix(&vix,market);
             let mut c = Ctx::new(rows, bench, source_vix);
             // intraday phase 1: index only; days are read on demand
-            c.minutes = intraday_dir.as_deref().and_then(|d| intraday::Minutes::load(d, t)).map(|m| &*Box::leak(Box::new(m)));
+            c.minutes = intraday_dir.as_deref().and_then(|d| intraday::Minutes::load(d, t)).map(|m| &*Box::leak(Box::new(m.with_daily(rows)))); // Q18 (R4 #361 (2))
             if t.starts_with("NIFTY") { c.fut = intraday_dir.as_deref().and_then(|d| intraday::Minutes::scan_fut(&format!("{d}/{}.FUT1.m1.csv", t.replace(' ', "_")))).map(|m| &*Box::leak(Box::new(m))); } // lane M1
             c.options = options_dir.as_deref().and_then(|d| options::Chain::load(d, t)).map(|m| &*Box::leak(Box::new(m)));
             // the VIX's own daily OHLC as built-in series (VIX.Open/High/Low/Close), aligned by date
@@ -2342,8 +2524,14 @@ fn main() {
         })
         .collect();
     let st = Arc::new(State { ctxs,baskets,vix,market_extra:extra });
+    if let Ok(root)=std::env::var("VAULT_CAPTURE_DIR") {
+        println!("{}",summary_store::init(&root,if data.contains_key("SPX"){"us"}else{"in"},startup_stamp.clone()));
+    }
     let _=DATA_FILES.set(collect_data_files(Some(&csv),&[Some(&vix_dir),Some(&extra_dir),intraday_dir.as_deref(),options_dir.as_deref()],std::env::var("VAULT_BASKET_DATA_DIR").ok().map(|d|std::path::Path::new(&d).join("index.csv"))));
     let listener = TcpListener::bind(format!("0.0.0.0:{port}")).expect("bind");
+    // PERF-2: build the static catalogue bodies in the background so the first visitor does not wait for them (a request that
+    // arrives first simply builds or waits on the same OnceLock).
+    std::thread::spawn(|| for r in STATIC_CATALOGUE_ROUTES { let _ = static_catalogue_body(r.0); });
     println!("Guru API on http://localhost:{port}/api/gurus  ({} tickers from {csv})", data.len());
     for s in listener.incoming().flatten() {
         let st = st.clone();
@@ -2759,7 +2947,7 @@ mod tests {
         let state=accounting_state();let ctx=&state.ctxs["SPX"];
         let trade=Trade{dir:1.,legs:vec![connors::Leg{i:0,px:100.,w:1.}],exit_i:5,exit_px:110.,reason:"arithmetic close".into(),entry_kind:"close",signal_i:5,open:false,exits:vec![]};
         let costs=accounting::Costs::parse(&accounting_query()).unwrap();
-        let run=Run{trades:vec![trade],from:0,to:5,equity:equity_curve(&ctx.c,&[Trade{dir:1.,legs:vec![connors::Leg{i:0,px:100.,w:1.}],exit_i:5,exit_px:110.,reason:String::new(),entry_kind:"close",signal_i:5,open:false,exits:vec![]}],0,5,costs.side_rate()),bh:vec![1.;6],source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+        let run=Run{trades:vec![trade],from:0,to:5,equity:equity_curve(&ctx.c,&[Trade{dir:1.,legs:vec![connors::Leg{i:0,px:100.,w:1.}],exit_i:5,exit_px:110.,reason:String::new(),entry_kind:"close",signal_i:5,open:false,exits:vec![]}],0,5,costs.side_rate()),bh:vec![1.;6],source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
         let legacy=stats(ctx,&run,costs.side_rate());let added=financial_stats(ctx,&run,costs);
         for (key,value) in legacy {assert!(added[key].to_bits()==value.to_bits(),"Legacy statistic {key} changed");}
         assert!((added["ledger_gross_return"]-added["fee_return"]-added["slippage_return"]-added["total_return"]).abs()<1e-12);
@@ -2774,7 +2962,7 @@ mod tests {
         let state=accounting_state();let ctx=&state.ctxs["SPX"];
         let make=|start,end,exit_px,open|Trade{dir:1.,legs:vec![connors::Leg{i:start,px:100.,w:1.}],exit_i:end,exit_px,reason:String::new(),entry_kind:"close",signal_i:start,open,exits:vec![]};
         let trades=vec![make(0,2,110.,false),make(3,5,80.,false),make(6,7,150.,true)];
-        let run=Run{equity:equity_curve(&ctx.c,&trades,0,7,0.),trades,from:0,to:7,bh:vec![1.;8],source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+        let run=Run{equity:equity_curve(&ctx.c,&trades,0,7,0.),trades,from:0,to:7,bh:vec![1.;8],source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
         let s=financial_stats(ctx,&run,accounting::Costs{fees_bps:0.,slippage_bps:0.,rollover_bps:0.});
         assert_eq!(s["trades"],2.);
         assert!((s["net_profit"]+0.1).abs()<1e-12);
@@ -2785,7 +2973,7 @@ mod tests {
     #[test]
     fn initial_loss_or_fee_is_in_daily_risk_and_drawdown(){
         let state=accounting_state();let ctx=&state.ctxs["SPX"];
-        let run=Run{trades:vec![],from:0,to:2,equity:vec![0.9,0.99,0.98],bh:vec![1.;3],source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+        let run=Run{trades:vec![],from:0,to:2,equity:vec![0.9,0.99,0.98],bh:vec![1.;3],source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
         let s=stats(ctx,&run,0.);
         assert!((s["total_return"]+0.02).abs()<1e-12);
         assert!((s["max_dd"]+0.1).abs()<1e-12);
@@ -2933,7 +3121,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id, "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030") {
+            if matches!(d.id, "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
                 // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
@@ -3063,6 +3251,14 @@ mod tests {
                     continue;
                 }
                 if let Err(reason) = trade_validation::check(&raw,0,rows.len()-1,cost) {
+                    if books::units::is_fallback(d.id) && books::units::refused_by_guard(&reason) {
+                        // Q417 (lane K2): the guard's refusal is answered by the multi-unit account, never by a repaired trade list
+                        let run=backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_or_else(|e|panic!("{}: {e}",d.id));
+                        let a=run.option_account.as_ref().unwrap();
+                        assert!(a.model==books::units::MODEL && run.trades.len()==a.alloc.len() && run.equity.iter().all(|v|v.is_finite()),"{}",d.id);
+                        other_path += 1;
+                        continue;
+                    }
                     assert!(backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_err().contains(&reason),"{}",d.id);
                     other_path += 1;
                     continue;
@@ -3256,5 +3452,22 @@ mod connors_final_tests {
         let mut ctx2=Ctx::new(&r,&r,&[]);let mut t2=vec![1.0;r.len()];for g in (50..900).step_by(100){t2[g]=f64::NAN;}ctx2.extra.insert("TRIN".into(),t2);
         let refuse2=|f:usize,t:usize|readiness::check(&ctx2,&d,f,t,&p);
         assert!(longest_span(&ctx2,&d,0,899,&p,&r[0].date,&refuse2).is_none(),"99-day stretches are below the floor");
+    }
+}
+
+#[cfg(test)]
+mod perf1_parallel_tests {
+    use super::*;
+    #[test]
+    fn ordered_parallel_map_keeps_index_order_with_uneven_work() {
+        for workers in [1, 2, 3, 8, 64] {
+            let got = ordered_parallel_map(257, workers, |k| { std::thread::sleep(std::time::Duration::from_micros(((k * 7919) % 13) as u64 * 150)); (k, k * k) });
+            assert_eq!(got, (0..257).map(|k| (k, k * k)).collect::<Vec<_>>(), "workers={workers}");
+        }
+        // the first item is by far the slowest: every later index finishes first, the order is still the index order
+        let got = ordered_parallel_map(16, 4, |k| { if k == 0 { std::thread::sleep(std::time::Duration::from_millis(60)); } format!("row{k}") });
+        assert_eq!(got, (0..16).map(|k| format!("row{k}")).collect::<Vec<_>>());
+        assert!(ordered_parallel_map(0, 8, |k| k).is_empty());
+        assert_eq!(ordered_parallel_map(1, 8, |k| k + 1), vec![1]);
     }
 }

@@ -139,6 +139,12 @@ fn long_cash(x: &Ctx, from: usize, to: usize, buy: &[bool], sell: &[bool], bwhy:
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("rose 8.4% from the low", "rose {up}% from the low"), ("fell 7.2% from the high", "fell {down}% from the high"), ("40-day TRIN", "{n}-day TRIN"), ("its 25-day average", "its {n}-day average")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let n = x.c.len();

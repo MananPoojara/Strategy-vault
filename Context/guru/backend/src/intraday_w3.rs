@@ -43,6 +43,7 @@ pub const SPY: &[&str] = &["ats_15min_adx_breakout", "ptjdt_adx15_breakout", "hf
     "jmls_bar_breakout" /* lane K39 (EP2 15-minute bars): SPX compounded > 10x SPY's (test c) */,
     "gfstsb_ema_cross" /* lane K42 (EP2 60-minute bars): average trade SPY +0.0122% vs SPX -0.0215% (test a) */,
     "vdso_supreme_order" /* lane K48 (daily bars on the minute path, 2014-2025): SPX avg +0.163% vs SPY +0.009% (test b) */,
+    "alfrd_onyx_intraday" /* lane Q15 (30-minute bars, 2008-01..2025-10): average trade SPY +0.0549% vs SPX -0.1151% (test a; SPY the better series) */,
     "jbcdt_mac" /* lane K55 (5-minute, 2014-2025): average trade SPY +0.0161% vs SPX -0.0111% (test a; SPY the better series, as gfstsb_ema_cross) */,
     "stad2_bullbeater" /* lane K55 (5-minute, 2014-2025): SPY -0.0247% vs SPX +0.0537% (test a) */,
     "stad2_opengap" /* lane K55 (10-minute, 2014-2025): compounded SPX +33.1% vs SPY +2.6% (test c) */,
@@ -59,7 +60,7 @@ pub const SPY: &[&str] = &["ats_15min_adx_breakout", "ptjdt_adx15_breakout", "hf
 pub fn spy_id(id: &str) -> bool { SPY.contains(&id) }
 /// Decision #232 (1): the SPY-only rules whose #177a flag has the tradable SPY as the BETTER series (gate `ours` numbers);
 /// their withdrawal note says the cash index understates the rule. Every other SPY id was flagged with SPX better.
-pub const SPY_BETTER: &[&str] = &["gfstsb_ema_cross", "jbcdt_mac", "rwmts_60m_seven", "rwmts_30m_rsi_cross"]; // #232 (1): SPY the better series
+pub const SPY_BETTER: &[&str] = &["gfstsb_ema_cross", "jbcdt_mac", "alfrd_onyx_intraday", "rwmts_60m_seven", "rwmts_30m_rsi_cross"]; // #232 (1): SPY the better series
 pub fn spy_better(id: &str) -> bool { SPY_BETTER.contains(&id) }
 /// Decision #177b: SPX-point minute rules that fail the tradable check on SPY with the points scaled by SPX/SPY (sign flip:
 /// 23; SPX average trade >3x and >0.10 pt, or SPX compounded >10x: 13). SPX is their only ticker, so nothing is published.
@@ -101,12 +102,13 @@ mod tests {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
         for &(id, t) in INDIA_HELD {
+            if crate::fut1::applies(id, t) { continue; } // R4 #416: the FUT1 re-opened pairs are no longer withdrawn
             let d = cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}"));
             assert!(ip::intraday_p1(d), "{id}");
             assert_eq!(ip::check(d, t, false).unwrap().note, INDIA_HELD_NOTE, "{id} {t}");
             assert!(!ip::intraday_tickers(id).contains(&t), "{id} {t}");
             assert!(ip::check(d, "SPY", false).is_none() && !crate::intraday_w3::spy_id(id), "{id}");
-            for o in ["NIFTY 50", "NIFTYBANK"] { assert_eq!(ip::check(d, o, false).is_none(), !india_held(id, o), "{id} {o}"); }
+            for o in ["NIFTY 50", "NIFTYBANK"] { assert_eq!(ip::check(d, o, false).is_none(), !india_held(id, o) || crate::fut1::applies(id, o), "{id} {o}"); }
             assert!(crate::gate::get(id).unwrap().reason.contains("#231"), "{id}");
         }
     }
@@ -221,7 +223,7 @@ mod tests {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
         fn find<'a>(cat: &'a [crate::connors::StrategyDef], id: &str) -> &'a crate::connors::StrategyDef { cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}")) }
-        assert_eq!((SPY.len(), SPX_HELD.len()), (26, 38)); // + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
+        assert_eq!((SPY.len(), SPX_HELD.len()), (27, 38)); // + alfrd_onyx_intraday (Q15); + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
         assert!(SPY_BETTER.iter().all(|id| SPY.contains(id))); // #232 (1)
         for id in SPY { // #177a: SPY only; the cash-index minute results are withdrawn with the card reason
             let d = find(&cat, id);
@@ -250,7 +252,7 @@ mod tests {
         for id in ["ats_10pct_oops", "ss_momentum_pinball", "btp2_10pct_oops", "btp2_10pct_oops_long", "btp2_10pct_oops_short",
             "lwdg2_0105", "mhp_ftse_12_20041015", "tdnmtt_trap_long", "lgvp_volpat"] {
             let d = find(&cat, id);
-            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), !india_held(id, t), "{id} {t}"); } // #231: India pairs withdrawn separately
+            for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), !india_held(id, t) || crate::fut1::applies(id, t), "{id} {t}"); } // #231: India pairs withdrawn separately
             assert!(crate::gate::get(id).unwrap().reason.contains("NIFTY cash-index minutes; the same rule passed the tradable-vs-cash check on SPY/SPX"), "{id}");
         }
         for id in ["lwdg2_0105", "lgvp_volpat", "tdnmtt_trap_long"] { assert!(crate::gate::get(id).unwrap().ours.contains("#177d near miss"), "{id}"); }

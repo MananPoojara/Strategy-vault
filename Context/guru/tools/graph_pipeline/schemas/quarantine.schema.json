@@ -1,0 +1,47 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kg/quarantine.schema.json",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "id",
+  "gate",
+  "reason_code",
+  "record_kind",
+  "record"
+ ],
+ "properties": {
+  "id": {
+   "type": "string"
+  },
+  "gate": {
+   "enum": [
+    "G0",
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6",
+    "G7"
+   ]
+  },
+  "reason_code": {
+   "type": "string"
+  },
+  "detail": {
+   "type": "string"
+  },
+  "record_kind": {
+   "enum": [
+    "node",
+    "edge",
+    "receipt",
+    "candidate"
+   ]
+  },
+  "record": {
+   "type": "object"
+  }
+ }
+}

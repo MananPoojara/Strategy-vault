@@ -295,7 +295,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 i >= days && trend(i) && beyond_ma(c[i], ma[i])
                     && (i + 1 - days..=i).all(|k| if long { h[k] < h[k - 1] && l[k] < l[k - 1] } else { h[k] > h[k - 1] && l[k] > l[k - 1] })
             };
-            run_spec(w, &ent, &worse, &|i| beyond_ma(ma[i], c[i]).then(|| "Close back across the 5-day SMA".into()))
+            run_spec(w, &ent, &worse, &|i| beyond_ma(ma[i], c[i]).then(|| format!("Close back across the {}-day SMA", u("ma"))))
         }
         "rsi25" => {
             let (rs, en, ex, ad) = (x.rsi_n(u("rsi_n").max(2)), g("entry"), g("exit"), g("add"));
@@ -319,11 +319,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "mdd" => {
             let (ma, k, of) = (x.sma_n(u("ma")), u("k"), u("of"));
             let ent = |i: usize| i >= of && trend(i) && beyond_ma(c[i], ma[i]) && (i + 1 - of..=i).filter(|&j| beyond(c[j], c[j - 1])).count() >= k;
-            run_spec(w, &ent, &worse, &|i| beyond_ma(ma[i], c[i]).then(|| "Close back across the 5-day SMA".into()))
+            run_spec(w, &ent, &worse, &|i| beyond_ma(ma[i], c[i]).then(|| format!("Close back across the {}-day SMA", u("ma"))))
         }
         "rsi10" => {
             let (r, en, ad, ma) = (&x.rsi2, g("entry"), g("add"), x.sma_n(u("ma")));
-            run_spec(&two, &|i| trend(i) && beyond(r[i], en), &|i, _| beyond(r[i], ad), &|i| beyond_ma(ma[i], c[i]).then(|| "Close back across the 5-day SMA".into()))
+            run_spec(&two, &|i| trend(i) && beyond(r[i], en), &|i, _| beyond(r[i], ad), &|i| beyond_ma(ma[i], c[i]).then(|| format!("Close back across the {}-day SMA", u("ma"))))
         }
         _ => {
             let (r, en, days, ex) = (&x.rsi2, g("entry"), u("days"), g("exit"));

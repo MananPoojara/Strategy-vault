@@ -66,7 +66,7 @@ it('removes the fee input while retaining a supplied fee token when stock contro
 });
 it('uses the existing settings popup with Pristine audited closed-field wording and applies only the display mode',async()=>{
   const onApply=vi.fn();await mount(<StrategySettings pristine mode="fixed" onApply={onApply}/>);
-  await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   const dialog=document.querySelector<HTMLElement>('[role="dialog"]')!;
   expect(dialog.textContent).toContain('Closed Pristine-return display');expect(dialog.textContent).toContain('audited closed-return sum');expect(dialog.textContent).toContain('audited closed-compound return');
   expect(dialog.textContent).not.toMatch(/Fixed quantity|last closed exit|SafeZone|risk controller/);

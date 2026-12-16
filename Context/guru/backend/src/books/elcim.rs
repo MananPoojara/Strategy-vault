@@ -441,6 +441,12 @@ pub fn validate_with(schema: &[ParamDef], p: &Params) -> Option<String> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("2-day Force Index", "{fi}-day Force Index")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     // Cost-aware API execution is dispatched before this generic book interface.
     // Direct zero-cost callers must receive the same protected account decisions.
     if id==super::elcim_account::ID {return super::elcim_account::run(x,from,to,0.,p).ok().map(|a|a.trades);}

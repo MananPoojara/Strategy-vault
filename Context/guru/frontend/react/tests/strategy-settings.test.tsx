@@ -15,7 +15,7 @@ async function mount(mode?: ReturnDisplayMode) {
   const onApply = vi.fn();
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   await act(async () => root!.render(<StrategySettings mode={mode} onApply={onApply} />));
-  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!;
+  const trigger = host.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!;
   await act(async () => trigger.click());
   return {onApply, trigger};
 }
@@ -28,7 +28,7 @@ it('opens an accessible settings dialog with the default fixed choice focused an
   expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
   expect(trigger.getAttribute('aria-expanded')).toBe('true');
   expect(dialog().getAttribute('aria-modal')).toBe('true');
-  expect(document.getElementById(dialog().getAttribute('aria-labelledby')!)?.textContent).toBe('Strategy settings');
+  expect(document.getElementById(dialog().getAttribute('aria-labelledby')!)?.textContent).toBe('Backtest settings');
   expect(radio('fixed').checked).toBe(true);
   expect(document.activeElement).toBe(radio('fixed'));
   expect(dialog().textContent).toContain('No share quantity supplied.');
@@ -96,7 +96,7 @@ it('traps forward and backward Tab navigation at the dialog boundaries', async (
 
 it('the header close button dismisses without committing the draft', async () => {
   const {onApply} = await mount('compound');
-  await act(async () => dialog().querySelector<HTMLButtonElement>('[aria-label="Close strategy settings"]')!.click());
+  await act(async () => dialog().querySelector<HTMLButtonElement>('[aria-label="Close backtest settings"]')!.click());
   expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(onApply).not.toHaveBeenCalled();
 });
@@ -108,9 +108,9 @@ it('the popup lists the parameters first, marks a changed one and runs the backt
   const backtest = {currency: '₹', equity: 1e6, sizeMode: 'fixed' as const, sizePct: 100, alloc: 1e6, brokerage: 0, slippage: 0, rollover: 0, deadStock: false, penny: 0, maxPositions: 1, basket: false};
   const settings = {params: [{key: 'rsi', label: 'RSI under', def: 10, value: 10}], assumptions: [] as [string, string][], backtest};
   await act(async () => root!.render(<StrategySettings onApply={onApply} settings={settings} />));
-  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   expect([...dialog().querySelectorAll('.bt-section legend')].map(l => l.firstChild?.textContent?.trim()))
-    .toEqual(['Parameters', 'Account and position size', 'Costs', 'Trade filters']);
+    .toEqual(['Account and position size', 'Parameters', 'Costs', 'Trade filters']);
   const input = dialog().querySelector<HTMLInputElement>('[data-param="rsi"] input')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '11'); input.dispatchEvent(new Event('input', {bubbles: true})); });
   expect(dialog().querySelector('[data-param="rsi"]')!.className).toContain('changed');
@@ -125,7 +125,7 @@ it('the popup leaves parameters to the page when asked, keeping the Net Profit m
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   const settings = {params: [{key: 'rsi', label: 'RSI under', def: 10, value: 10}], assumptions: [['Fills', 'Next open']] as [string, string][]};
   await act(async () => root!.render(<StrategySettings onApply={vi.fn()} settings={settings} hideParameters />));
-  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Strategy settings"]')!.click());
+  await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   expect(dialog().textContent).toContain('Fixed quantity');
   expect(dialog().textContent).toContain('Next open');
   expect(dialog().textContent).not.toContain('RSI under');

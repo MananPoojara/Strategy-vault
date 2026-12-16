@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Account } from "../services/api";
 import { saveSettings, signOut } from "../services/api";
 import type { ViewSnapshot } from "../state/store";
@@ -31,6 +31,7 @@ export function AppHeader({
   const [theme, setTheme] = useState(account?.settings.theme || "aqua"),
     [signingOut, setSigningOut] = useState(false),
     [message, setMessage] = useState("");
+  const themeChoice = useRef(0);
   const customPath = resolveRoute(location.hash).path;
   const onCustom = customPages.some((page) => page.path === customPath);
   // The runtime maps unknown paths to 'home'; on a custom page no research link is active.
@@ -93,14 +94,26 @@ export function AppHeader({
                 background: `linear-gradient(135deg,${base} 50%,${accent} 50%)`,
               }}
               onClick={async () => {
+                const mine = ++themeChoice.current;
                 setTheme(key);
                 window.VaultRuntime?.changeTheme(key);
                 try {
                   await saveSettings({ theme: key });
                 } catch {
+                  // Q520: the choice stays applied here; say so, and try once more later instead of dropping it.
                   setMessage(
-                    "Theme changed on this device; saving to your account failed.",
+                    "Theme changed on this device; saving to your account failed. Retrying in 30 seconds.",
                   );
+                  setTimeout(() => {
+                    if (themeChoice.current !== mine) return; // a newer choice was made: never re-send the older one
+                    saveSettings({ theme: key })
+                      .then(() => setMessage("Theme saved to your account."))
+                      .catch(() =>
+                        setMessage(
+                          "Theme changed on this device; it is not saved to your account. Choose it again to retry.",
+                        ),
+                      );
+                  }, 30000);
                 }
               }}
             />

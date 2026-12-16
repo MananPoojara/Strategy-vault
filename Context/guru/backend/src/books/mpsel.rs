@@ -90,6 +90,12 @@ fn trade(dir: f64, i: usize, px: f64) -> Trade {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("its 130-day average", "its {ma}-day average")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
@@ -98,7 +104,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = c.len();
     // per bar: (enter long, enter short, close long, close short) and the reasons
     let mut el = vec![false; n]; let mut es = vec![false; n]; let mut xl = vec![false; n]; let mut xs = vec![false; n];
-    let mut why_l = vec![""; n]; let mut why_s = vec![""; n];
+    // exit texts quote the levels of this run (not the book defaults)
+    let level = |k: &str| if id == "mpsel_wellinvested" { format!("smoothed RSI fell below {}", g(k)) } else { String::new() };
+    let (rsi_l, rsi_s) = (level("ob"), level("os"));
+    let mut why_l: Vec<&str> = vec![""; n]; let mut why_s: Vec<&str> = vec![""; n];
     match id {
         "mpsel_kst_lt" => {
             let k = kst_daily(c);
@@ -135,8 +144,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in 0..n {
                 el[i] = cross(c, &ma, i); es[i] = cross(&ma, c, i);
                 xl[i] = es[i] || osc_l[i]; xs[i] = el[i] || osc_s[i];
-                why_l[i] = if es[i] { "close crossed below the average" } else if id == "mpsel_cmo7" { "CMO above its level" } else { "smoothed RSI fell below 65" };
-                why_s[i] = if el[i] { "close crossed above the average" } else if id == "mpsel_cmo7" { "CMO below its level" } else { "smoothed RSI fell below 35" };
+                why_l[i] = if es[i] { "close crossed below the average" } else if id == "mpsel_cmo7" { "CMO above its level" } else { &rsi_l };
+                why_s[i] = if el[i] { "close crossed above the average" } else if id == "mpsel_cmo7" { "CMO below its level" } else { &rsi_s };
             }
         }
         _ => return None,

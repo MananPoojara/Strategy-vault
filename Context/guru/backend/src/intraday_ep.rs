@@ -87,22 +87,23 @@ impl Rsi {
 /// Rules on these bars that run on all four minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK): no fixed amount; clock times,
 /// where a rule has them, are minutes after the session open (the book's own way of moving its times to other markets).
 pub const IDS: &[&str] = &["acbff_open_rel", "acbff_2bar_open", "acbff_final_third", "acbff_1230", "acbff_9oc", "acbff_midpoint",
-    "acbff_rsi_5min", "atm04_60min", "jmls_bar_breakout", "jmls_ma_cross_30m"];
+    "acbff_rsi_5min", "atm04_60min", "jmls_bar_breakout", "jmls_ma_cross_30m",
+    "jbcdt2_add", "alfrd_onyx_intraday" /* lane Q15 (19 Nov 2026): no fixed amount, session-relative times */];
 /// Rules whose time filter is a US Eastern clock time the book gives no NSE equivalent for: SPY and SPX only.
 pub const US: &[&str] = &["jmls_ls_model"];
 /// Lane M1 (17 Nov 2026, R4 #340 / #346 (4)): rules on the NIFTY / BANKNIFTY futures 1-minute series with volume (Ctx::fut, lane DI): NIFTY 50 and NIFTYBANK only.
 pub const M1: &[&str] = &["jbudt_volspike", "aanto_trend_one", "dmpub_poly4", "dmpub_fm4", "tmem_bounce", "tmem_escalator", "tmem_opening", "tmem_wider", "tmem_modesc", "pvbs_cam_h4", "tdscal_scalper", "sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sprfs_fut_nr4ib", "sprfs_fut_hvr_nr4ib", "sprfs_fut_hvr_nr4", "atm04_fut_vomund", "atm03_fut_or_rev", "acbff_fut_5c_perp", "acbff_fut_5c1_perp", "acbff_fut_2hl_3", "atm10_fut_one_pct", "acbff_fut_2hl_2", "acbff_fut_rx_filter"];
 pub fn m1(id: &str) -> bool { M1.contains(&id) }
-pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K80.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
+pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K80.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
 pub fn us_id(id: &str) -> bool { US.contains(&id) || CV4_US.contains(&id) }
-pub fn book(b: &str) -> bool { matches!(b, "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet") }
+pub fn book(b: &str) -> bool { matches!(b, "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd") }
 // ---- lane K42 block (4 Nov 2026, decision #211; authors/titles-1030/K42.tsv)
 /// No fixed amount: all four minute tickers. Ford's three NinjaTrader systems on 60-minute bars (EP2) and the STAD Vol 3
 /// inside-day breakout failure on 30-minute bars with a daily Data2 (EP1).
 pub const K42: &[&str] = &["gfstsb_ema_cross", "gfstsb_channel", "gfstsb_perfect_order", "stad3_idbf"];
 /// Book amounts in S&P points ('20 point' = 0.20 S&P points, McNutt): SPX only (instrument_policy::intraday_w1_spx_id).
 pub const K42_SPX: &[&str] = &["kftsm_first_hour"];
-pub fn spx_id(id: &str) -> bool { K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46_SPX.contains(&id) || K48_SPX.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) }
+pub fn spx_id(id: &str) -> bool { K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46_SPX.contains(&id) || K48_SPX.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) }
 // jbcdt2_or30 (30-Minute Breakout, S&P points) is coded in books/jbcdt2.rs but held: 29.3% of its SPX trades depend on the
 // order inside one minute (decision #175 limit 5%); the #177b scaled-SPY check passed (K42w/check177b.out).
 // ---- end lane K42 block
@@ -178,6 +179,10 @@ pub const PA1_SPX: &[&str] = crate::books::sckzthr::INTRA;
 // ---- lane D1 block (16 Nov 2026; authors/relax-339/D1/FINAL.md; R4 #339/#340): S&P-point minute rules, SPX only, always UNVERIFIED
 pub const D1_SPX: &[&str] = &["clomw_early_range_breakout", "lpgap_fade_spx", "impet_demo"];
 // ---- end lane D1 block
+// ---- lane K6 block (15 Dec 2026; authors/catalog-1214/K6; books/blitz.rs)
+/// The e-Mini Blitzer: 5.00 / 7.00 / 4.00 / 6.00 / 25.00 S&P points, SPX only (R4 #340).
+pub const K6_SPX: &[&str] = &["blitz_emini", "logtr_acd_a", "logtr_acd_c"];
+// ---- end lane K6 block
 // ---- lane K75 block (11 Nov 2026, R4 #279 (2); authors/titles-1030/K75.tsv)
 /// Daily rules that read the first-hour / last-hour series built from the real 1-minute bars (intraday::session_series):
 /// they run only on the minute tickers, over the minute years; a day without minutes makes no trade. No fixed amount.
@@ -310,7 +315,7 @@ mod tests {
             for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (want.contains(t) && !crate::intraday_w3::india_held(id, t)) || crate::fut1::applies(id, t), "{id} {t}"); } // #231/#234: India pairs withdrawn
             assert!(ip::check(d, "QQQ", false).is_some() && ip::check(d, "AAPL", true).is_some(), "{id}");
             let g = crate::gate::get(id).unwrap_or_else(|| panic!("gate {id}"));
-            assert!((matches!(g.verdict, "unverified" | "verified") || (crate::intraday_w3::spx_held(id) && g.verdict == "withheld")) && (g.reason.contains("K39") || g.reason.contains("K42") || g.reason.contains("K44") || g.reason.contains("K45") || g.reason.contains("K46") || g.reason.contains("K48") || g.reason.contains("K55") || g.reason.contains("K53") || g.reason.contains("K70") || g.reason.contains("K75") || g.reason.contains("PA1")) && (g.reason.contains("p.") || g.reason.contains(".txt")), "{id}");
+            assert!((matches!(g.verdict, "unverified" | "verified") || (crate::intraday_w3::spx_held(id) && g.verdict == "withheld")) && (g.reason.contains("K39") || g.reason.contains("K42") || g.reason.contains("K44") || g.reason.contains("K45") || g.reason.contains("K46") || g.reason.contains("K48") || g.reason.contains("K55") || g.reason.contains("K53") || g.reason.contains("K70") || g.reason.contains("K75") || g.reason.contains("PA1") || g.reason.contains("Q15")) && (g.reason.contains("p.") || g.reason.contains(".txt")), "{id}");
         }
         assert!(ip::check(cat.iter().find(|d| d.id == "jmls_ls_model").unwrap(), "NIFTY 50", false).unwrap().note.contains("US Eastern clock time"));
     }

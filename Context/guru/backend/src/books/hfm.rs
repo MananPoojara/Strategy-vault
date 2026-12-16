@@ -45,7 +45,7 @@ const NEWS_RULES: &[&str] = &[
     "X|Rule #4: after you are filled, stops should be placed at the morning's opening price",
     "X|[Not from the book] Whether the opening-price stop traded after the fill on the entry day is decided by the TradeStation bar path (O-H-L-C if the open is nearer the high, else O-L-H-C); stop_mode 0 = only if the close is beyond the open (optimistic upper bound), 1 = conservative (the extreme went more than one tick beyond the open and the close is no better than the fill)",
     "X|Exit on the close of the entry day (the book values its examples as a \"day trading profit\"); hold = N keeps the opening-price stop for N days",
-    "X|[intraday wave 2b] Default p.path=1: the entry day runs on real 1-minute bars: the entry stop fills on the first minute that reaches it (at the level, or the minute's open when it opened through it); the stop at the morning's opening price (official daily open) then counts on the minutes after the fill. Fill minute that also reaches the open [convention]: filled then stopped, unless that minute opened beyond the stop, then stopped only if it closed beyond it. Runs on SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK; NIFTY 50 days from 2026-08-11 are skipped (bad closing minutes in the source). Later days of hold > 1 use the daily stop. p.path=0 = the old daily reading (stop_mode) [Not from the book].",
+    "X|[intraday wave 2b] Default p.path=1: the entry day runs on real 1-minute bars: the entry stop fills on the first minute that reaches it (at the level, or the minute's open when it opened through it); the stop at the morning's opening price (official daily open) then counts on the minutes after the fill. Fill minute that also reaches the open [convention]: filled then stopped, unless that minute opened beyond the stop, then stopped only if it closed beyond it. Runs on SPY, SPX (from 2014, real daily opens), NIFTY 50 and NIFTYBANK; days whose minutes fail the daily-range check (R4 #361 (2), #362) have no minutes and make no trade. Later days of hold > 1 use the daily stop. p.path=0 = the old daily reading (stop_mode) [Not from the book].",
 ];
 
 const UND_RULES: &[&str] = &[
@@ -504,7 +504,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (Some(adv), Some(dec)) = (x.series(a), x.series(dc)) else { return Some(out) };
             let (thr, n, off, hold) = (g("thr"), u("n"), pct("off"), u("hold"));
             // [labelled option] pts > 0 on SPX: the book's literal point offset instead of the % (decision #186)
-            let pts = if id == "hfm_chadtp" && x.r.first().map_or(false, |r| r.ticker == "SPX") { g("pts") } else { 0.0 };
+            // Q433: on a Norgate S&P futures context the book's literal .10 S&P points is the default (the contract trades in points; nothing is a % of price)
+            let on_fut = id == "hfm_chadtp" && crate::futures::ctx_market(x).is_some();
+            let pts = if on_fut { if g("pts") > 0.0 { g("pts") } else { 0.10 } } else if id == "hfm_chadtp" && x.r.first().map_or(false, |r| r.ticker == "SPX") { g("pts") } else { 0.0 };
             // (sum of n days' advances - sum of n days' declines) / n; NaN if any day in the window is missing
             let ch: Vec<f64> = (0..c.len()).map(|i| if i + 1 < n { f64::NAN } else { (i + 1 - n..=i).map(|k| adv[k] - dec[k]).sum::<f64>() / n as f64 }).collect();
             // [Not from the book] scale = 1: threshold as a share of issues traded, thr/base × mean(adv + dec) of the window

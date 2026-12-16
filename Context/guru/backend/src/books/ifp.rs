@@ -1,0 +1,94 @@
+//! 'Instant Futures Profits' (Trade With Success, 2003; research share USB HDD 1/TradeStation Systems & Indicators/SP Instant Futures
+//! Profit System for TS + Manual/IFP.pdf, system rules box p.36). Book id `ifp`. ES 30-minute bars: close vs day's open, CCI(14), ADX(15),
+//! XMA(14) entry filters in the first 2.5 hours, CCI zero-cross exit, flat 15 minutes before the close; run here on real 1-minute bars
+//! aggregated to 30 minutes. Lane K4 (27 Nov 2026, Q424). Independent pandas reference: authors/code-1123/ref/ifp_ref.py.
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const BOOK: &str = "ifp";
+const ID: &str = "ifp_es30";
+
+const NOTE: &str = "[Declared readings] Instant Futures Profits system (p.36, read in full: the entry filters are built up on pp.20-34 and the box on p.36 is the final system). 30-minute bars, price = the close of the current bar (printed: 'using the close of the current bar for price'), so every fill is the signal bar's close. Entries only in the first 2.5 hours: the first five 30-minute bars of the session (09:15-11:45 IST). Long: close > the day's open, CCI(14) > 0, ADX(15) < 25, close > XMA(14); short mirrored (close < open, CCI < 0, ADX < 25, close < XMA). Exit a long when CCI(14) < 0, a short when CCI(14) > 0 (the manual: an opposite-side signal reverses the position, p.33); all positions close at the close of the bar that ends 15 minutes before the session close (printed: 15 minutes before the close of the ES session; for NSE 15:30 that bar ends 15:15). Two numbered unstated choices (R4 #400): (1) CCI, ADX and XMA are read as the platform built-ins: CCI = (typical price - its 14-bar mean) / (0.015 x mean absolute deviation) with typical price (H+L+C)/3; ADX = Wilder DMI with 15-bar smoothing (first ADX = the mean of the first 15 DX, so the first signal is the 30th candle); XMA = exponential average with alpha 2/15 seeded with the first close; (2) the three indicators run as one continuous candle series through the window's days (the overnight gap is one bar step), as a continuous chart does. Declared adaptation (#340, not counted): the ES session 09:30-16:15 becomes the NSE session 09:15-15:30 IST on NIFTY 50 and NIFTYBANK 1-minute bars, 30-minute candles from the session's first minute; the rules print no price distances, so nothing else is scaled.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Instant Futures Profits: 30-minute CCI / ADX / XMA trend filter, first 2.5 hours", group: "Trade With Success · Instant Futures Profits", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"Time must be in the first 2.5 hours of the session ... Long trades: Price must be above the day's open, CCI(14) > 0, ADX(15) < 25, Price > XMA(14). Short trades: Price must be below the day's open, CCI(14) < 0, ADX(15) < 25, Price < XMA(14)\"  (p.36; ES, 30 minute bars, using the close of the current bar for price)",
+            "E|\"ES, 30 minute bars, using the close of the current bar for price\"",
+            "X|\"If CCI(14) < 0 Exit Long trade; If CCI(14) > 0 Exit Short trade; Exit all trades at close of stock market (15 mins. before close of ES session)\""],
+        notes: NOTE, claim: None }]
+}
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id != ID { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(vec![p("cci", "CCI length (printed 14)", 14., 5., 30., 1.), p("adx", "ADX length (printed 15)", 15., 5., 30., 1.),
+              p("xma", "XMA length (printed 14)", 14., 5., 30., 1.), p("adxmax", "ADX must be below (printed 25)", 25., 10., 40., 1.)])
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    (id == ID).then_some(("ifp_es30", "Instant Futures Profits", "30-minute CCI / ADX / XMA trend filter"))
+}
+
+const BAR: u16 = 30;
+const WINDOW: usize = 5; // first 2.5 hours = five 30-minute candles
+const LAST: usize = 11;  // the candle that ends 15 minutes before the NSE close (09:15 + 12 x 30 min = 15:15)
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID { return None; }
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (nc, na, nx, amax) = (g("cci", 14.) as usize, g("adx", 15.) as usize, g("xma", 14.) as usize, g("adxmax", 25.));
+    let alpha = 2. / (nx as f64 + 1.);
+    let mut out = Vec::new();
+    // continuous series state
+    let (mut tp, mut ph, mut pl, mut pc): (Vec<f64>, f64, f64, f64) = (vec![], f64::NAN, f64::NAN, f64::NAN);
+    let (mut xm, mut k) = (f64::NAN, 0usize);
+    let (mut str_, mut sp, mut sm) = (0., 0., 0.);
+    let (mut dxsum, mut adx, mut ndx) = (0., f64::NAN, 0usize);
+    for j in from..=to.min(x.r.len().saturating_sub(1)) {
+        let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
+        let Some(first) = b.first() else { continue };
+        let (m0, day_open) = (first.m, first.o);
+        // candles: (open, high, low, close)
+        let mut cs: Vec<(f64, f64, f64, f64)> = vec![];
+        let mut kk: Vec<u16> = vec![];
+        for z in b.iter() {
+            let q = (z.m - m0) / BAR;
+            if kk.last() == Some(&q) { let c = cs.last_mut().unwrap(); c.1 = c.1.max(z.h); c.2 = c.2.min(z.l); c.3 = z.c; } else { kk.push(q); cs.push((z.o, z.h, z.l, z.c)); }
+        }
+        let last = LAST.min(cs.len() - 1);
+        let mut pos: Option<(f64, f64)> = None; // (dir, entry)
+        let push = |out: &mut Vec<Trade>, dir: f64, entry: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: j, open: false, exits: vec![] });
+        for (i, &(_, h, l, c)) in cs.iter().enumerate() {
+            // indicators on this candle (the series continues across days even after the day's last tradable candle)
+            tp.push((h + l + c) / 3.);
+            let cci = if tp.len() >= nc {
+                let w = &tp[tp.len() - nc..]; let mut s = 0.; for v in w { s += v; } let sma = s / nc as f64;
+                let mut d = 0.; for v in w { d += (v - sma).abs(); } let md = d / nc as f64;
+                Some(if md == 0. { 0. } else { (tp[tp.len() - 1] - sma) / (0.015 * md) })
+            } else { None };
+            xm = if xm.is_nan() { c } else { xm + alpha * (c - xm) };
+            if !pc.is_nan() {
+                let tr = (h - l).max((h - pc).abs()).max((l - pc).abs());
+                let up = h - ph; let dn = pl - l;
+                let pdm = if up > dn && up > 0. { up } else { 0. }; let mdm = if dn > up && dn > 0. { dn } else { 0. };
+                k += 1;
+                if k <= na { str_ += tr; sp += pdm; sm += mdm; } else { str_ = str_ - str_ / na as f64 + tr; sp = sp - sp / na as f64 + pdm; sm = sm - sm / na as f64 + mdm; }
+                if k >= na {
+                    let (pi, mi) = (100. * sp / str_, 100. * sm / str_);
+                    let dx = if pi + mi == 0. { 0. } else { 100. * (pi - mi).abs() / (pi + mi) };
+                    if ndx < na { dxsum += dx; ndx += 1; if ndx == na { adx = dxsum / na as f64; } } else { adx = (adx * (na as f64 - 1.) + dx) / na as f64; }
+                }
+            }
+            ph = h; pl = l; pc = c;
+            if i > last { continue; }
+            if i == last { if let Some((d, en)) = pos.take() { push(&mut out, d, en, c, "day end"); } continue; }
+            let Some(cci) = cci else { continue };
+            if let Some((d, en)) = pos { if (d > 0. && cci < 0.) || (d < 0. && cci > 0.) { push(&mut out, d, en, c, "CCI exit"); pos = None; } }
+            if pos.is_none() && i < WINDOW && !adx.is_nan() && adx < amax {
+                if c > day_open && cci > 0. && c > xm { pos = Some((1., c)); } else if c < day_open && cci < 0. && c < xm { pos = Some((-1., c)); }
+            }
+        }
+    }
+    Some(out)
+}

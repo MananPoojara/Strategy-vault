@@ -13,8 +13,15 @@ use std::time::{Duration, Instant};
 /// Cache budget. Engine base is about 200-290 MB under a 1 GiB container cap. Measured: retained bodies cost about 2.7x their
 /// size in resident memory (allocator fragmentation), and 150 MB plus four concurrent US /tickers was OOM-killed at 1 GiB.
 /// Q39 (W2): a catalogue sweep of one index returns 7-40 MB run bodies that recompute in ~0.1 s; the 8-14 MB summaries (13-60 s) are the
-/// bodies worth keeping. So 32 MB total and 16 MB per entry: two summaries stay, a 20-40 MB run body is never cached.
-const MAX_CACHE_BYTES: usize = 32 << 20;
+/// bodies worth keeping. So 16 MB per entry and a 20-40 MB run body is never cached.
+/// PERF 4 (1 Dec 2026): the container cap is now 3 GiB (was 1 GiB), so the budget is 512 MB (was 32 MB, i.e. two summaries): all ~120
+/// default summaries of one engine fit. Worst case resident = base + 2.7 x 512 MB, measured against the cap in conv-1123/K2/perf4.md.
+const MAX_CACHE_BYTES: usize = 512 << 20;
+/// VAULT_CACHE_MB overrides the budget per engine (the US engine's base is ~0.93 GB, India's ~0.23 GB; deploy may set a lower figure for US).
+fn max_cache_bytes() -> usize {
+    static V: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *V.get_or_init(|| std::env::var("VAULT_CACHE_MB").ok().and_then(|v| v.parse::<usize>().ok()).map_or(MAX_CACHE_BYTES, |mb| mb.clamp(16, 1536) << 20))
+}
 /// One optimizer or basket body above this is kept out, so it cannot empty the cache on its own.
 const MAX_ENTRY_BYTES: usize = 16 << 20;
 /// Results cheaper than this are recomputed: a 16 ms run (2.5-4 MB) must not evict a 13 s summary.
@@ -22,6 +29,72 @@ const MIN_COST: Duration = Duration::from_millis(100);
 /// Waiting jobs per lane. Above this the client is told to come back (429 + Retry-After).
 const MAX_QUEUED: usize = 16;
 const POLL: Duration = Duration::from_millis(100);
+
+/// PERF 4: optional persistent copy of the expensive bodies, keyed by (binary identity, data identity, query). Off unless the server sets a directory.
+/// A body is the exact bytes the memory cache holds, so a disk hit is byte-identical to a live compute of the same query on the same binary and data.
+pub mod disk {
+    use std::io::Write;
+    use std::path::PathBuf;
+    use std::sync::OnceLock;
+    use std::time::SystemTime;
+    struct Cfg { dir: PathBuf, salt: String }
+    static CFG: OnceLock<Cfg> = OnceLock::new();
+    /// Only bodies that cost at least this long to compute are written (a summary is 13-120 s).
+    pub const MIN_COST_DISK: std::time::Duration = std::time::Duration::from_secs(2);
+    /// The directory is trimmed to this many bytes, oldest file first.
+    const MAX_DISK_BYTES: u64 = 2 << 30;
+    pub fn fnv(bytes: &[u8], mut h: u64) -> u64 { for b in bytes { h ^= *b as u64; h = h.wrapping_mul(0x100000001b3); } h }
+    /// `salt` must change whenever the binary or the data change (the server builds it from the executable's bytes and the data files' sizes and mtimes).
+    pub fn configure(dir: &str, salt: String) {
+        if dir.is_empty() { return; }
+        let dir = PathBuf::from(dir);
+        if std::fs::create_dir_all(&dir).is_err() { return; }
+        let _ = CFG.set(Cfg { dir, salt });
+    }
+    pub fn enabled() -> bool { CFG.get().is_some() }
+    fn path(key: &str) -> Option<PathBuf> {
+        let c = CFG.get()?;
+        let h = fnv(key.as_bytes(), fnv(c.salt.as_bytes(), 0xcbf29ce484222325));
+        Some(c.dir.join(format!("{h:016x}-{:08x}.body", key.len() as u32)))
+    }
+    fn ctype_of(name: &str) -> Option<&'static str> {
+        ["application/json; charset=utf-8", "text/plain; charset=utf-8", "text/plain"].into_iter().find(|t| *t == name)
+    }
+    /// File layout: line 1 = the full key (collision check), line 2 = content type, then the body.
+    pub fn get(key: &str) -> Option<super::Outcome> {
+        let p = path(key)?;
+        let raw = std::fs::read(&p).ok()?;
+        let n1 = raw.iter().position(|b| *b == b'\n')?;
+        if &raw[..n1] != key.as_bytes() { return None; }
+        let rest = &raw[n1 + 1..];
+        let n2 = rest.iter().position(|b| *b == b'\n')?;
+        let ctype = ctype_of(std::str::from_utf8(&rest[..n2]).ok()?)?;
+        let _ = std::fs::File::open(&p).and_then(|f| f.set_modified(SystemTime::now())); // LRU by mtime
+        Some(super::Outcome { status: "200 OK", ctype, body: rest[n2 + 1..].to_vec(), cacheable: true })
+    }
+    pub fn put(key: &str, out: &super::Outcome) {
+        let Some(p) = path(key) else { return };
+        if !out.status.starts_with("200") || ctype_of(out.ctype).is_none() { return; }
+        let tmp = p.with_extension("tmp");
+        let ok = (|| -> std::io::Result<()> {
+            let mut f = std::fs::File::create(&tmp)?;
+            f.write_all(key.as_bytes())?; f.write_all(b"\n")?; f.write_all(out.ctype.as_bytes())?; f.write_all(b"\n")?; f.write_all(&out.body)?;
+            f.sync_data()?;
+            std::fs::rename(&tmp, &p)
+        })().is_ok();
+        if !ok { let _ = std::fs::remove_file(&tmp); return; }
+        trim();
+    }
+    fn trim() {
+        let Some(c) = CFG.get() else { return };
+        let Ok(rd) = std::fs::read_dir(&c.dir) else { return };
+        let mut files: Vec<(SystemTime, u64, PathBuf)> = rd.filter_map(|e| e.ok()).filter_map(|e| { let m = e.metadata().ok()?; Some((m.modified().ok()?, m.len(), e.path())) }).collect();
+        let mut total: u64 = files.iter().map(|f| f.1).sum();
+        if total <= MAX_DISK_BYTES { return; }
+        files.sort();
+        for (_, len, path) in files { if total <= MAX_DISK_BYTES { break; } if std::fs::remove_file(&path).is_ok() { total -= len; } }
+    }
+}
 
 pub struct Outcome {
     pub status: &'static str,
@@ -118,18 +191,22 @@ impl Table {
                 }
             };
             let started = Instant::now();
+            // PERF 4: an expensive body already on disk for this binary + data + query is served without the calculation (byte-identical).
+            let from_disk = disk::enabled().then(|| disk::get(&key)).flatten();
+            let was_disk = from_disk.is_some();
             // A panic closes the connection without a response, exactly as when it killed a per-connection thread.
-            let out = catch_unwind(AssertUnwindSafe(|| compute(&job.stop))).ok().map(|mut out| {
+            let out = if let Some(o) = from_disk { Some(Arc::new(o)) } else { catch_unwind(AssertUnwindSafe(|| compute(&job.stop))).ok().map(|mut out| {
                 // Only a body that will be kept is trimmed, and only when its slack is worth a realloc (a 20-40 MB body is no
                 // longer copied just to drop a few KB). The budget counts capacity, i.e. the memory really held.
                 let kept = out.cacheable && out.status.starts_with("200") && out.body.len() <= MAX_ENTRY_BYTES && started.elapsed() >= MIN_COST;
                 if kept && out.body.capacity() - out.body.len() > out.body.len() / 8 { out.body.shrink_to_fit(); }
+                if disk::enabled() && out.cacheable && out.status.starts_with("200") && started.elapsed() >= disk::MIN_COST_DISK { disk::put(&key, &out); }
                 Arc::new(out)
-            });
+            }) };
             {
                 let mut inner = self.inner.lock().unwrap();
                 if inner.running.get(&key).is_some_and(|j| Arc::ptr_eq(j, &job)) { inner.running.remove(&key); }
-                if let Some(out) = out.as_ref().filter(|o| o.cacheable && o.status.starts_with("200") && o.body.len() <= MAX_ENTRY_BYTES && started.elapsed() >= MIN_COST) {
+                if let Some(out) = out.as_ref().filter(|o| o.cacheable && o.status.starts_with("200") && o.body.len() <= MAX_ENTRY_BYTES && (was_disk || started.elapsed() >= MIN_COST)) {
                     inner.store(key, out.clone());
                 }
             }
@@ -146,7 +223,7 @@ impl Inner {
         let entry = Cached { out, last_used: self.tick, cost };
         if let Some(old) = self.cache.insert(key, entry) { self.bytes -= old.cost; }
         self.bytes += cost;
-        while self.bytes > MAX_CACHE_BYTES {
+        while self.bytes > max_cache_bytes() {
             // ponytail: linear scan on eviction; a few hundred entries at most, add a linked LRU only if this ever shows up in a profile.
             let Some(oldest) = self.cache.iter().min_by_key(|(_, c)| c.last_used).map(|(k, _)| k.clone()) else { break };
             if let Some(old) = self.cache.remove(&oldest) { self.bytes -= old.cost; }
@@ -268,10 +345,10 @@ mod tests {
         let table = Table::start(0, 0);
         let mut inner = table.inner.lock().unwrap();
         let big = |n: usize| Arc::new(Outcome { status: "200 OK", ctype: "text/plain", body: vec![0; n], cacheable: true });
-        for i in 0..6 { inner.store(format!("k{i}"), big(30 << 20)); }
+        for i in 0..20 { inner.store(format!("k{i}"), big(30 << 20)); }
         assert!(inner.bytes <= MAX_CACHE_BYTES);
-        assert!(!inner.cache.contains_key("k0") && inner.cache.contains_key("k5"));
-        inner.store("k5".into(), big(1 << 20));
+        assert!(!inner.cache.contains_key("k0") && inner.cache.contains_key("k19"));
+        inner.store("k19".into(), big(1 << 20));
         assert_eq!(inner.bytes, inner.cache.values().map(|c| c.cost).sum::<usize>(), "replacing a key must not leak budget");
     }
 
@@ -297,5 +374,23 @@ mod tests {
         drop(client);
         sleep(Duration::from_millis(50));
         assert!(peer_gone(&server));
+    }
+
+    /// PERF 4: the disk copy returns exactly the bytes that were stored, only for the same salt, and a hit survives a fresh Table.
+    #[test]
+    fn disk_cache_round_trips_the_exact_bytes_and_ignores_other_keys() {
+        let dir = std::env::temp_dir().join(format!("vault-disk-cache-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        disk::configure(dir.to_str().unwrap(), "salt-a".into());
+        assert!(disk::enabled());
+        let body: Vec<u8> = (0..100_000u32).map(|i| (i % 251) as u8).chain(b"\nnewline\n".iter().copied()).collect();
+        let out = Outcome { status: "200 OK", ctype: "application/json; charset=utf-8", body: body.clone(), cacheable: true };
+        disk::put("/api/in/guru/connors/summary?ticker=NIFTY+50", &out);
+        let hit = disk::get("/api/in/guru/connors/summary?ticker=NIFTY+50").expect("stored");
+        assert_eq!((hit.status, hit.ctype, hit.body.as_slice()), ("200 OK", "application/json; charset=utf-8", body.as_slice()));
+        assert!(disk::get("/api/in/guru/connors/summary?ticker=NIFTYBANK").is_none());
+        disk::put("e", &Outcome { status: "400 Bad Request", ..Outcome { status: "400 Bad Request", ctype: "text/plain; charset=utf-8", body: vec![1], cacheable: true } });
+        assert!(disk::get("e").is_none(), "only 200 bodies are written");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

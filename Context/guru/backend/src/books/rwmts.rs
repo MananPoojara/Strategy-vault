@@ -128,6 +128,12 @@ fn level_fill(x: &Ctx, t: usize, dir: f64, stop: Option<f64>, tgt: Option<f64>) 
 fn sim(x: &Ctx, from: usize, to: usize, ent: &dyn Fn(usize) -> i8, cx: &dyn Fn(usize, &Pos) -> Option<&'static str>,
        lv: &dyn Fn(usize, &Pos) -> (Option<f64>, Option<f64>)) -> Vec<Trade> { sim_ep6(x, from, to, ent, cx, lv, false) }
 
+/// Exit text quoting the run's own setting (the sim closures return fixed strings carrying the book default).
+fn relabel(mut t: Vec<Trade>, book: &str, run: String) -> Vec<Trade> {
+    for x in t.iter_mut().filter(|x| x.reason == book) { x.reason = run.clone(); }
+    t
+}
+
 /// `sim` with EP6 (#243, lane K62): with `on`, a bar on which the stop and the target are both inside the range (the open
 /// through neither) is decided on the real 1-minute path (intraday_ep6::stop_target); level_fill (stop first) otherwise.
 fn sim_ep6(x: &Ctx, from: usize, to: usize, ent: &dyn Fn(usize) -> i8, cx: &dyn Fn(usize, &Pos) -> Option<&'static str>,
@@ -593,9 +599,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if id == "rwmts_psar" { sim(x, from, to, &fd, &no_cx, &no_lv) } else {
                 let (n, k) = (u("n"), g("k"));
                 let (m, sdv) = (sma(c, n), sd(c, n));
-                sim(x, from, to, &|s| if fd(s) != 0 && (c[s] - m[s]).abs() < k * sdv[s] { -fd(s) } else { 0 },
+                relabel(sim(x, from, to, &|s| if fd(s) != 0 && (c[s] - m[s]).abs() < k * sdv[s] { -fd(s) } else { 0 },
                     &|s, q| if (q.dir > 0.0 && c[s] <= m[s] - k * sdv[s]) || (q.dir < 0.0 && c[s] >= m[s] + k * sdv[s]) { Some("2.5 SD fail-safe (close beyond the band)") }
-                        else if fd(s) != 0 { Some("parabolic flip (fade reverses)") } else { None }, &no_lv)
+                        else if fd(s) != 0 { Some("parabolic flip (fade reverses)") } else { None }, &no_lv), "2.5 SD fail-safe (close beyond the band)", format!("{k} SD fail-safe (close beyond the band)"))
             }
         }
         "rwmts_psar" | "rwmts_psar_fade" => {
@@ -717,9 +723,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (lo, hi, xl, xs) = (g("lo"), g("hi"), g("xl"), g("xs"));
             let usd = id == "rwmts_rsi200_usd";
             let (st, pts) = (g("stop") / 100.0, g("pts"));
-            sim(x, from, to, &|s| if ri[s] < lo && c[s] > m[s] { 1 } else if ri[s] > hi && c[s] < m[s] { -1 } else { 0 },
+            relabel(sim(x, from, to, &|s| if ri[s] < lo && c[s] > m[s] { 1 } else if ri[s] > hi && c[s] < m[s] { -1 } else { 0 },
                 &|s, q| if (q.dir > 0.0 && xabove(&ro, |_| xl, s)) || (q.dir < 0.0 && xbelow(&ro, |_| xs, s)) { Some("RSI(14) exit cross") } else { None },
-                &|_, q| (Some(if usd { q.epx - q.dir * pts } else { q.epx * (1.0 - q.dir * st) }), None))
+                &|_, q| (Some(if usd { q.epx - q.dir * pts } else { q.epx * (1.0 - q.dir * st) }), None)), "RSI(14) exit cross", format!("RSI({}) exit cross", u("rsi_out")))
         }
         "rwmts_bb200" => {
             let (n, k) = (u("n"), g("k"));

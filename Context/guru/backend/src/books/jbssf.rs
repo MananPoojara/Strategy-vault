@@ -112,7 +112,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let s = if ab >= need { 1 } else if be >= need { -1 } else { 0 };
                 (s != 0 && s != last).then(|| { last = s; s })
             }).collect();
-            Some(machine(x, from, to, &sig, None, false, ["momentum above its 28-day MA (2 closes)", "momentum below its 28-day MA (2 closes)", ""]))
+            let side = |w: &str| format!("momentum {w} its {}-day MA ({need} closes)", u("ma"));
+            Some(machine(x, from, to, &sig, None, false, [&side("above"), &side("below"), ""]))
         }
         "jbssf_ma3" => {
             let u = |k: &str| g(k).round().max(1.0) as usize;
@@ -124,7 +125,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let s = if gt(a[i], b[i]) && gt(b[i], c[i]) { 1 } else if gt(b[i], a[i]) && gt(c[i], b[i]) { -1 } else { 0 };
                 (s != 0 && s != last).then(|| { last = s; s })
             }).collect();
-            Some(machine(x, from, to, &sig, None, false, ["4 > 9 > 18-day MAs", "4 < 9 < 18-day MAs", ""]))
+            let order = |op: &str| format!("{} {op} {} {op} {}-day MAs", u("fast"), u("mid"), u("slow"));
+            Some(machine(x, from, to, &sig, None, false, [&order(">"), &order("<"), ""]))
         }
         _ => Some(vec![]),
     }

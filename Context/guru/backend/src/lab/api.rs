@@ -360,7 +360,7 @@ fn backtest(ctx: &Ctx, c: &Compiled, d: &Bars, from: usize, to: usize, cost: f64
     };
     if equity.iter().any(|v| !v.is_finite() || *v <= 0.) { return Err(LabError::Invalid("calculation_unavailable: nonpositive or nonfinite equity; no result is published".into())); }
     let bh = (from..=to).map(|k| ctx.c[k] / ctx.c[from]).collect();
-    Ok((crate::Run { trades, from, to, equity, bh, source_account: None, bandy_account: None, unit_exposure_report: None, option_account: None }, events, booked))
+    Ok((crate::Run { trades, from, to, equity, bh, source_account: None, bandy_account: None, fut_marks: None, unit_exposure_report: None, option_account: None }, events, booked))
 }
 /// Money mode on a cash instrument: capital, sizing and the declared costs (futures add their contract in lab/futures.rs).
 fn money_of(spec: &Spec, q: &Query, market: Option<&str>) -> Result<Option<ledger::Money>, LabError> {
@@ -450,9 +450,9 @@ fn money_json(b: &ledger::Booked, m: &ledger::Money, currency: Option<&str>) -> 
 fn gross_run(ctx: &Ctx, run: &crate::Run, booked: Option<&ledger::Booked>, money: Option<&ledger::Money>) -> crate::Run {
     match (booked, money) {
         (Some(b), Some(m)) => crate::Run { trades: b.fills(), from: run.from, to: run.to,
-            equity: b.equity(&ctx.c, &ctx.r.iter().map(|r| r.date.clone()).collect::<Vec<_>>(), run.from, run.to, m, false), bh: run.bh.clone(), source_account: None, bandy_account: None, unit_exposure_report: None, option_account: None },
+            equity: b.equity(&ctx.c, &ctx.r.iter().map(|r| r.date.clone()).collect::<Vec<_>>(), run.from, run.to, m, false), bh: run.bh.clone(), source_account: None, bandy_account: None, fut_marks: None, unit_exposure_report: None, option_account: None },
         _ => crate::Run { trades: run.trades.clone(), from: run.from, to: run.to,
-            equity: crate::equity_curve(&ctx.c, &run.trades, run.from, run.to, 0.), bh: run.bh.clone(), source_account: None, bandy_account: None, unit_exposure_report: None, option_account: None },
+            equity: crate::equity_curve(&ctx.c, &run.trades, run.from, run.to, 0.), bh: run.bh.clone(), source_account: None, bandy_account: None, fut_marks: None, unit_exposure_report: None, option_account: None },
     }
 }
 fn result_stats(ctx: &Ctx, run: &crate::Run, costs: accounting::Costs, booked: Option<&ledger::Booked>, money: Option<&ledger::Money>) -> BTreeMap<&'static str, f64> {
@@ -898,7 +898,7 @@ fn portfolio_book(spec:&Spec)->Result<super::portfolio::Book,LabError>{
 }
 fn portfolio_stats(ctx:&Ctx,prepared:&PreparedPortfolio,led:&super::portfolio::Ledger,capital:f64,net:bool)->BTreeMap<&'static str,f64>{
     let mut trades:Vec<_>=led.trades.iter().map(|t|t.as_trade(net)).collect();trades.sort_by_key(|t|(t.legs[0].i,t.exit_i));
-    let run=crate::Run{trades,from:prepared.from,to:prepared.to,equity:if net{&led.equity}else{&led.gross_equity}.iter().map(|v|v/capital).collect(),bh:(prepared.from..=prepared.to).map(|i|ctx.c[i]/ctx.c[prepared.from]).collect(),source_account:None,bandy_account:None,unit_exposure_report:None,option_account:None};
+    let run=crate::Run{trades,from:prepared.from,to:prepared.to,equity:if net{&led.equity}else{&led.gross_equity}.iter().map(|v|v/capital).collect(),bh:(prepared.from..=prepared.to).map(|i|ctx.c[i]/ctx.c[prepared.from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None};
     let mut stats=crate::stats(ctx,&run,0.);
     if let Some(bpy)=period_bars_per_year(prepared.tf,markets::bars_per_year(&ctx.r[0].ticker)){let f=(bpy/markets::bars_per_year(&ctx.r[0].ticker)).sqrt();for k in ["vol","sharpe","sortino","gross_sharpe"]{if let Some(v)=stats.get_mut(k){*v*=f;}}}
     // AmiBroker's # trades and winners count the positions still open on the last bar too; a zero-profit trade is a loser

@@ -449,7 +449,15 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
             mm.add(&pos, if sym == file { sym.to_string() } else { format!("{sym} ({file})") }, &rs);
         }
     } else {
-        for m in &list { let rs = cat.rows(&m.key).map_err(|e| format!("needs_data: {}: {e}", m.symbol))?; mm.add(&pos, m.symbol.clone(), &rs); }
+        // PERF-1 (10 Dec 2026): the files are read, checksum-verified and parsed on `summary_workers()` scoped threads, a chunk of 8 files per
+        // worker at a time, then added in basket order exactly as before (same rows, same order, the first failing file in basket order is
+        // the error); memory stays bounded to one chunk of files (~64 stocks' rows). A cold S&P 500 load (1,802 files) held every basket
+        // rule of a summary ~19 s behind this mutex (cold minus warm run of the slowest rule); on 8 cores the load takes ~5 s.
+        let workers = crate::summary_workers().max(1);
+        for chunk in list.chunks(8 * workers) {
+            let got = crate::ordered_parallel_map(chunk.len(), workers, |k| cat.rows(&chunk[k].key));
+            for (m, rs) in chunk.iter().zip(got) { let rs = rs.map_err(|e| format!("needs_data: {}: {e}", m.symbol))?; mm.add(&pos, m.symbol.clone(), &rs); }
+        }
     }
     let m = std::sync::Arc::new(mm);
     if named && m.len() != ATM04_18.len() { return Err("needs_data: a stock of the 18-stock portfolio has no bar on this calendar".into()); }

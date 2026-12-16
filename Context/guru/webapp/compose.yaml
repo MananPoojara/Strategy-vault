@@ -72,8 +72,11 @@ services:
     command: [/data/idx_data.csv, '8090', /data/india_vix, /data/extra_data/india, /data/intraday, /data/options/india]
     environment:
       VAULT_BASKET_DATA_DIR: /basket-data
+      VAULT_CAPTURE_DIR: /captures/current  # PERF item 1 (1 Dec 2026): the 'current' symlink of the live precomputed-summary set (install-captures.sh / auto-baseline)
       # Q39 (W2, private India engine replay): RSS ratchets with every strategy run; glibc multi-arena fragmentation is part of it. One arena cut the growth of 1,200 repeated runs 55 -> 16 MB; see authors/lanes-1120/W2-Q39.md. Env only, no calculation touched.
-      MALLOC_ARENA_MAX: '1'
+      # PERF-1 (10 Dec 2026): with one arena every allocation of a summary's parallel workers queues on one lock (GLD summary: 2/4/8 workers
+      # 9.5/9.2/11.4 s at 1 arena, 6.7/4.1/2.1 s at 8). VAULT_MALLOC_ARENAS (runtime .env) = the engine's cores on the 8-core server; default 1 keeps Q39.
+      MALLOC_ARENA_MAX: '${VAULT_MALLOC_ARENAS:-1}'
       # Dated index membership (C&P databases' Aux flags, library/cp-aux); absent data leaves those universes off.
       VAULT_CP_DATA_DIR: /cp-data
       VAULT_AMI_DB_DIR: /ami-db
@@ -85,12 +88,14 @@ services:
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/market-data}:/basket-data:ro'
+      - '${VAULT_RUNTIME_ROOT}/live-captures:/captures:ro'
       - '${VAULT_CP_DATA_ROOT:-/home/server/.cache/strategy-vault/cp-membership}:/cp-data:ro'
       # AmiBroker databases and watchlists (library/cp-aux/scripts/convert_ami_db.py); absent: no database choice
       - '${VAULT_AMI_DB_ROOT:-/home/server/.cache/strategy-vault/ami-db}:/ami-db:ro'
       - '${VAULT_SECTOR_ROOT:-/home/server/.cache/strategy-vault/sector-data}:/sector-data:ro'
-    cpus: 2
-    cpuset: '${VAULT_CPUSET:-0,1}'
+    cpus: 4  # PERF item 2 (1 Dec 2026): own cores, a summary no longer shares them with lane builds
+    # VAULT_CPUSET_IN (Manan's server, default 4-7); a deployment that sets only VAULT_CPUSET (8180: 0,1) keeps its cores
+    cpuset: '${VAULT_CPUSET_IN:-${VAULT_CPUSET:-4,5,6,7}}'
     # NSE 500 members by date (1,447 stocks since 2000) peaks near 1.3 GB in one run; 3g also covers Manan's Q39 limit
     mem_limit: 3g
     restart: unless-stopped
@@ -99,11 +104,14 @@ services:
     command: [/data/us_data.csv, '8090', /data/us_vix, /data/extra_data/us, /data/intraday, /data/options/us]
     environment:
       VAULT_BASKET_DATA_DIR: /us-basket-data
+      VAULT_CAPTURE_DIR: /captures/current  # PERF item 1: same set, the engine takes its own region's entries
+      MALLOC_ARENA_MAX: '${VAULT_MALLOC_ARENAS:-1}'  # PERF-1: as engine-in (the engine image already carries MALLOC_ARENA_MAX=1)
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'
       - '${VAULT_US_BASKET_DATA_ROOT:-/home/server/.cache/strategy-vault/us-market-data}:/us-basket-data:ro'
-    cpus: 2
-    cpuset: '${VAULT_CPUSET:-0,1}'
+      - '${VAULT_RUNTIME_ROOT}/live-captures:/captures:ro'
+    cpus: 4
+    cpuset: '${VAULT_CPUSET_US:-8,9,10,11}'
     mem_limit: 3g
     restart: unless-stopped
   engine-gl:

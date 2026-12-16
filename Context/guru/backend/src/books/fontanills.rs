@@ -150,6 +150,12 @@ fn close(mut t: Trade, i: usize, px: f64, sig: usize, why: &str, out: &mut Vec<T
 fn vol(x: &Ctx) -> Vec<f64> { x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect() }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("3.5% target", "{target}% target"), ("15% stop", "{stop}% stop"), ("VIX closed below 20", "VIX closed below {sell}"), ("VIX closed above 30", "VIX closed above {buy}")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let ni = |k: &str, d: f64| g(k, d).round().max(1.) as usize;

@@ -5,11 +5,20 @@ import { BookCard } from "../components/BookCard";
 import { Pagination } from "../components/Pagination";
 import { DataCoverageNotice } from "../components/DataCoverageNotice";
 import { LivingBook } from "../components/LivingBook";
-import { shareReview as share } from "../services/source-review-data";
 import { CLEAR_ALL } from "../services/author-filters";
-const shareAsOf = new Date(share.asOf).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+import { useEffect, useState } from "react";
+
+type ShareCount = { resources_total: number; by_type: [string, number][]; authors: { distinct_author_names: number } };
+// User 2 Dec 2026: the Guru page shows four numbers, starting from the research share (data/research-share-count.json,
+// the independently verified share-only count). The full breakdown lives in the Research share tab.
+function useShareCount() {
+  const [d, setD] = useState<ShareCount | null>(null);
+  useEffect(() => { let live = true; fetch("data/research-share-count.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => { if (live) setD(j); }).catch(() => {}); return () => { live = false; }; }, []);
+  return d;
+}
 export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
   const model = snapshot.home;
+  const share = useShareCount();
   if (!model) return null;
   return (
     <>
@@ -30,20 +39,29 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
           </a>
         </div>
       </section>
-      <dl className="lstrip library-summary library-summary-strategies">
-        {[
-          ["Trading authors (estimate)", share.authors],
-          ["Trading books (estimate)", share.books],
-          ["Total Strategies", model.strategiesFound],
-          ["Backtested Strategies", model.progressCurrent ? model.backtestedStrategies : "Checking"],
-        ].filter(([, value]) => value !== undefined).map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd data-count={value}>{value}</dd>
-            {label === "Trading authors (estimate)" || label === "Trading books (estimate)" ? <dd className="count-asof">as of {shareAsOf}</dd> : null}
-          </div>
-        ))}
+      <dl className="lstrip library-summary library-summary-four" data-guru-four>
+        {(() => {
+          const t = model.counts, ok = !!(t && model.progressCurrent);
+          const f = (v: number | undefined) => v !== undefined ? v.toLocaleString("en-US") : "Checking";
+          const n = (v: number | undefined) => ok ? f(v) : "Checking";
+          const type = (k: string) => share?.by_type.find(([x]) => x === k)?.[1];
+          /* 14 Dec 2026 (user): short labels, no definition lines under the tiles. */
+          const tiles: [string, string, string, string][] = [
+            ["Resources", f(share?.resources_total), share ? `${f(type("Book"))} books · ${f(type("Article"))} articles · ${f(type("Code file"))} code files · ${f(type("Other convertible document"))} other` : "", "shareResources"],
+            ["Authors", f(share?.authors.distinct_author_names), "distinct author names", "shareAuthors"],
+            ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "strategies"],
+            ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "backtested"],
+          ];
+          return tiles.map(([label, value, sub, key]) => (
+            <div key={key} data-tile={key}>
+              <dt>{label}</dt>
+              <dd data-count={value}>{value}</dd>
+              {sub ? <dd className="count-sub">{sub}</dd> : null}
+            </div>
+          ));
+        })()}
       </dl>
+      {model.counts && model.progressCurrent ? <p className="count-asof" data-counts-as-of>Counts as of {model.counts.asOf.text}</p> : null}
       {!model.progressCurrent ? <p className="rnote" role="status">Backtest progress is being checked against the current catalogue. No completion is inferred from enabled code.</p> : null}
       <LibraryControls model={model} state={snapshot.state} />
       <DataCoverageNotice issues={model.summaryIssues} />

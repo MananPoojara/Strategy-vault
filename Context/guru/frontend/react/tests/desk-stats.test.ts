@@ -37,3 +37,11 @@ describe("desk stats", () => {
     expect(extendedRisk({stats: {profit_factor: 2, win_rate: 0.5, payoff: 2}, dates, equity}).find(c => c.label === "CPC Index")!.value).toBe(2);
   });
 });
+
+describe("barsInMarket open trade", () => {
+  it("ends at the open trade's last marked bar, not the date axis end (futures series shorter than the cash axis)", () => {
+    const dates = ["2026-03-27", "2026-03-30", "2026-04-01", "2026-04-02"];
+    expect(barsInMarket(dates, [{open: true, entry: "2026-03-27", exit: "2026-03-30"}])).toBe(2);
+    expect(barsInMarket(dates, [{open: true, entry: "2026-03-27", exit: "2026-04-02"}])).toBe(4);
+  });
+});

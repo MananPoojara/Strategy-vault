@@ -1,0 +1,266 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kg/edge.schema.json",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "id",
+  "type",
+  "layer",
+  "from",
+  "to",
+  "status",
+  "evidence_type",
+  "receipts"
+ ],
+ "properties": {
+  "id": {
+   "type": "string"
+  },
+  "type": {
+   "type": "string"
+  },
+  "layer": {
+   "enum": [
+    "A",
+    "B"
+   ]
+  },
+  "from": {
+   "type": "string"
+  },
+  "to": {
+   "type": "string"
+  },
+  "attrs": {
+   "type": "object"
+  },
+  "status": {
+   "enum": [
+    "verified",
+    "review_flagged"
+   ]
+  },
+  "evidence_type": {
+   "enum": [
+    "explicit",
+    "inferred",
+    "derived"
+   ]
+  },
+  "receipts": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/receipt"
+   }
+  },
+  "model": {
+   "type": "object"
+  }
+ },
+ "allOf": [
+  {
+   "if": {
+    "properties": {
+     "layer": {
+      "const": "B"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "receipts": {
+      "minItems": 1
+     }
+    },
+    "required": [
+     "model"
+    ]
+   }
+  },
+  {
+   "if": {
+    "properties": {
+     "layer": {
+      "const": "A"
+     }
+    }
+   },
+   "then": {
+    "properties": {
+     "evidence_type": {
+      "const": "derived"
+     },
+     "status": {
+      "const": "verified"
+     }
+    }
+   }
+  }
+ ],
+ "$defs": {
+  "receipt": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "source_kind",
+    "source_ref_id",
+    "locator",
+    "verbatim_quote",
+    "evidence_type",
+    "status"
+   ],
+   "properties": {
+    "source_kind": {
+     "enum": [
+      "vault_text",
+      "book_pdf"
+     ]
+    },
+    "source_ref_id": {
+     "type": "string"
+    },
+    "locator": {
+     "oneOf": [
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "field_path",
+        "source_sha256"
+       ],
+       "properties": {
+        "field_path": {
+         "type": "string",
+         "pattern": "^/"
+        },
+        "source_sha256": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$"
+        }
+       }
+      },
+      {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "file_sha256",
+        "page"
+       ],
+       "properties": {
+        "file_sha256": {
+         "type": "string",
+         "pattern": "^[0-9a-f]{64}$"
+        },
+        "page": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "printed_page": {
+         "type": [
+          "string",
+          "null"
+         ]
+        },
+        "char_start": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "char_end": {
+         "type": "integer",
+         "minimum": 0
+        },
+        "extraction": {
+         "type": "object",
+         "required": [
+          "tool",
+          "tool_version",
+          "ocr"
+         ],
+         "properties": {
+          "tool": {
+           "enum": [
+            "pdftotext",
+            "ocr"
+           ]
+          },
+          "tool_version": {
+           "type": "string"
+          },
+          "ocr": {
+           "type": "boolean"
+          }
+         }
+        }
+       }
+      }
+     ]
+    },
+    "verbatim_quote": {
+     "type": "string",
+     "minLength": 8,
+     "maxLength": 600
+    },
+    "evidence_type": {
+     "enum": [
+      "explicit",
+      "inferred"
+     ]
+    },
+    "status": {
+     "enum": [
+      "verified",
+      "review_flagged",
+      "rejected"
+     ]
+    },
+    "gate_notes": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "source_kind": {
+        "const": "vault_text"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "locator": {
+        "required": [
+         "field_path",
+         "source_sha256"
+        ]
+       }
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "source_kind": {
+        "const": "book_pdf"
+       }
+      }
+     },
+     "then": {
+      "properties": {
+       "locator": {
+        "required": [
+         "file_sha256",
+         "page"
+        ]
+       }
+      }
+     }
+    }
+   ]
+  }
+ }
+}

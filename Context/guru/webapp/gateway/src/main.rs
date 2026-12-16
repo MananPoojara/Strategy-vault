@@ -1,3 +1,4 @@
+mod gzcache;
 mod policy;
 
 use axum::{
@@ -176,6 +177,8 @@ async fn proxy(app: &App, url: String, request: Request<Body>, timeout: Duration
             result.headers_mut().append(name.clone(), value.clone());
         }
     }
+    // PERF follow-up 6: a previous-night answer served while the data is recomputed carries its date; the page must be able to label it
+    if let Some(value) = headers.get("x-vault-stale") { result.headers_mut().insert(header::HeaderName::from_static("x-vault-stale"), value.clone()); }
     result.headers_mut().insert(
         header::CACHE_CONTROL,
         header::HeaderValue::from_static("no-store"),
@@ -327,7 +330,7 @@ async fn health(State(app): State<App>) -> Response {
     for engine in [&app.india, &app.us] {
         ready &= app
             .client
-            .get(format!("{engine}/api/tickers"))
+            .get(format!("{engine}/api/gurus"))
             .timeout(Duration::from_secs(3))
             .send()
             .await
@@ -393,6 +396,32 @@ async fn static_files(State(app): State<App>, request: Request<Body>) -> Respons
     let mut request = request;
     if revalidates {
         request.headers_mut().remove(header::IF_MODIFIED_SINCE);
+    }
+    // PERF-2: the large /data JSON files go out as a gzip body built once per file version (gzcache: identity-checked per request)
+    if revalidates && request.method() == Method::GET && !request.headers().contains_key(header::RANGE)
+        && gzcache::accepts_gzip(request.headers().get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok())) {
+        if let Some(file) = gzcache::eligible(root, &path) {
+            // a revalidation is answered from the file's metadata (no read, no build); same ETag as the body and ServeDir
+            if let Some((_, _, etag)) = gzcache::probe(&file) {
+                if if_none_match.as_ref().and_then(|v| v.to_str().ok()) == Some(etag.as_str()) {
+                    if let Ok(etag) = header::HeaderValue::from_str(&etag) { return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response(); }
+                }
+            }
+            if let Some(body) = gzcache::get(file).await {
+                if let (Ok(etag), Ok(modified)) = (header::HeaderValue::from_str(&body.etag), header::HeaderValue::from_str(&body.last_modified)) {
+                    if if_none_match.as_ref() == Some(&etag) {
+                        return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
+                    }
+                    return ([
+                        (header::CONTENT_TYPE, header::HeaderValue::from_static("application/json")),
+                        (header::CONTENT_ENCODING, header::HeaderValue::from_static("gzip")),
+                        (header::VARY, header::HeaderValue::from_static("accept-encoding")),
+                        (header::LAST_MODIFIED, modified),
+                        (header::ETAG, etag),
+                    ], Body::from(body.gzip.clone())).into_response();
+                }
+            }
+        }
     }
     match ServeDir::new(root).try_call(request).await {
         Ok(response) => {

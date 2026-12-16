@@ -303,7 +303,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let t41 = |d| p("two_for_one", "Ch 28 Two-for-One: half off at +1x initial risk (1 = on)", d, 0.0, 1.0, 1.0);
     let exitp = || p("exit", "[Not from the book] exit: 0 = close after hold bars, 1 = 2 x ATR(5) trailing stop, 2 = first up close (shorts: first down close)", 0.0, 0.0, 2.0, 1.0);
     Some(match id {
-        "ats_cvr1" | "ats_cvr_equities" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0)],
+        "ats_cvr1" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0),
+            p("src", "Volatility index: 0 = the server's CBOE VIX (default), 1 = VXO_OHLC, the CBOE OEX volatility index the book used (Q484)", 0.0, 0.0, 1.0, 1.0)],
+        "ats_cvr_equities" => vec![p("n", "VIX N-day high/low", 15.0, 5.0, 30.0, 1.0), hold(3.0), side(), rev(), ext(1.0)],
         "ats_cvr2" => vec![p("rsi_n", "VIX RSI period", 5.0, 2.0, 14.0, 1.0), p("ob", "VIX RSI overbought (buy) at or above", 70.0, 55.0, 90.0, 5.0),
             p("os", "VIX RSI oversold (sell) at or below", 30.0, 10.0, 45.0, 5.0), hold(8.0), side(), rev(), ext(1.0)],
         "ats_cvr3" => vec![p("ma", "VIX SMA length", 10.0, 5.0, 20.0, 1.0), p("pct", "VIX close % beyond its SMA", 10.0, 3.0, 20.0, 1.0),
@@ -661,7 +663,7 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
         }
         match ord.kind {
             Kind::Close => {
-                let stop = if r.stop_pct > 0.0 { c[i] * (1.0 - ord.dir * r.stop_pct / 100.0) } else { ord.stop };
+                let stop = if r.stop_pct > 0.0 { let off = crate::fut1::offset(i); (c[i] - off) * (1.0 - ord.dir * r.stop_pct / 100.0) + off } else { ord.stop }; // R4 #423: percent of the entry contract's raw close on a flagged Norgate futures run (offset 0 elsewhere)
                 pos = Some(Pos::new(ord.dir, i, c[i], stop, true, "close"));
                 pend = None;
             }
@@ -720,6 +722,18 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
     let col = |f: fn(&Row) -> f64| -> Vec<f64> { keep.iter().map(|&k| f(&rows[k])).collect() };
     let prev = |v: &[f64]| -> Vec<f64> { (0..v.len()).map(|k| if k > 0 { v[k - 1] } else { f64::NAN }).collect() };
     let (vo, vh, vl, vc) = (col(|r| r.open), col(|r| r.high), col(|r| r.low), col(|r| r.close));
+    // Q484/Q481 option p.src = 1 (ats_cvr1 only; default 0 = the server's CBOE VIX, unchanged): the book's own index, the CBOE OEX
+    // volatility index (VXO_OHLC); its bars are the days with a full OHLC row, the N-day high/low run over those bars.
+    let (vo, vh, vl, vc, at) = if g("src") == 1.0 || (k == 1 && crate::futures::ctx_market(x).is_some()) { // R4 #441: VXO is the source on futures contexts (&SP)
+        let n = x.c.len();
+        let colx = |k: &str| x.series(&format!("VXO_OHLC.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
+        let (xo, xh, xl, xc) = (colx("Open"), colx("High"), colx("Low"), colx("Close"));
+        let days: Vec<usize> = (0..n).filter(|&i| [xo[i], xh[i], xl[i], xc[i]].iter().all(|v| v.is_finite())).collect();
+        let mut a2: Vec<Option<usize>> = vec![None; n];
+        for (k, &i) in days.iter().enumerate() { a2[i] = Some(k); }
+        let pick = |v: &[f64]| -> Vec<f64> { days.iter().map(|&i| v[i]).collect() };
+        (pick(&xo), pick(&xh), pick(&xl), pick(&xc), a2)
+    } else { (vo, vh, vl, vc, at) };
     let (o, h, l, c) = (align(&at, &vo), align(&at, &vh), align(&at, &vl), align(&at, &vc));
     let side = g("side");
     let ok = move |d: f64| side == 0.0 || side == d;
@@ -759,7 +773,8 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
             extend = g("extend") > 0.5;
         }
         _ => {
-            let mv = sma(&vc, g("ma") as usize);
+            let ma_n = g("ma") as usize;
+            let mv = sma(&vc, ma_n);
             let ma1 = align(&at, &prev(&mv)); // yesterday's MA (previous VIX bar)
             let t = g("pct") / 100.0;
             // entry SMA: today's MA (lag 0) = the text's 'its'; lag 1 (yesterday's) reproduces 71-73 of the 75 appendix entries on VXO, today's 53-55
@@ -776,7 +791,7 @@ fn cvr(k: u8, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
             let (h2, l2) = (align(&at, &vh), align(&at, &vl));
             exit = Box::new(move |i, p| {
                 let back = if p.dir > 0.0 { l2[i] < ma1[i] } else { h2[i] > ma1[i] };
-                back.then(|| (At::Close, "VIX traded back through yesterday's 10-day MA".to_string()))
+                back.then(|| (At::Close, format!("VIX traded back through yesterday's {ma_n}-day MA")))
             });
         }
     }
@@ -800,7 +815,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let ep6 = crate::intraday_ep6::on(id, p); // EP6 (#243, lane K63)
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
-    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def);
+    let g = |k: &str| { if k == "src" && !schema.iter().any(|d| d.key == "src") { return 0.0; } // Q484: only ats_cvr1 carries the VXO option
+        p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap_or_else(|| panic!("{id} has no param {k}")).def) };
     let u = |k: &str| g(k).round().max(1.0) as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
@@ -1091,7 +1107,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let cl = x.close_loc(k);
                 let (dir, lv) = if ok(1.0) && cl <= loc && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, l[k]) }
                     else if ok(-1.0) && cl >= 1.0 - loc && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, h[k]) } else { continue };
-                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| stop_on.then(|| Level { up: dir < 0.0, px: o[i] });
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
                 out.push(day_trade(dir, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "protective stop near the day-two open" } else { "MOC" }, "stop", false));
@@ -1109,7 +1125,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (sd, mv) = (c[k - 1] * hv[k - 1] / 100.0 / div, c[k] - c[k - 1]);
                 let (dir, lv, sp) = if ok(1.0) && mv <= -k_sd * sd && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, c[k], l[k]) }
                     else if ok(-1.0) && mv >= k_sd * sd && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, c[k], h[k]) } else { continue };
-                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: rejected NIFTY 50 minute days (from 2026-08-11) make no trade
+                let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &|_, _| Some(Level { up: dir < 0.0, px: sp })) else { continue };
                 let strong = if dir > 0.0 { x.close_loc(i) >= 1.0 - carry } else { x.close_loc(i) <= carry };
                 out.push(match xs {
@@ -1168,6 +1184,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ats_gipsons" => {
             let (pdi, mdi, adx) = dmi3(x.r, u("adx_n"));
             let (s6, s100) = (book_hv(c, u("short"), hvr()), book_hv(c, u("long"), hvr()));
+            let hv = format!("{}-day HV reached the {}-day HV", u("short"), u("long"));
             let (lim, rt, t) = (g("adx"), g("ratio"), tick());
             let sig = |i: usize| {
                 if !(adx[i] > lim && s6[i] / s100[i] < rt) {
@@ -1184,7 +1201,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let all = g("exit_all") > 0.5;
             let ex = |i: usize, p: &Pos| {
                 (s6[i] >= s100[i] && p.half.is_none())
-                    .then(|| if all { (At::Close, "6-day HV reached the 100-day HV".to_string()) } else { (At::Half, "half off: 6-day HV reached the 100-day HV".to_string()) })
+                    .then(|| if all { (At::Close, hv.clone()) } else { (At::Half, format!("half off: {hv}")) })
             };
             let mm = if all { MM0 } else { Mm { trail: u("trail_n"), after_half: true, ..MM0 } };
             sim(x, from, to, &Rules { sig: &sig, touch: no_touch, exit: &ex, reverse: false, extend: false, stop_pct: 0.0, mm, trail: None, ep6 })

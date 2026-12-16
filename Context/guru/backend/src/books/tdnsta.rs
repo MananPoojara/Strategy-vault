@@ -283,7 +283,7 @@ pub(crate) fn run_countdown(x: &Ctx, from: usize, to: usize, short: bool, cfg: &
             if b.c[i] < p.stop { p.below += 1 } else { p.below = 0 }
             if p.below >= ex.stop_closes.max(1) { out.push(close_t(p.t, i, "TD stop loss (close beyond the level)")); last_exit = Some(i); continue; }
             if let Some(d) = p.decided {
-                if i > d && osigs.binary_search(&i).is_ok() { out.push(close_t(p.t, i, "Reverse signal: opposite countdown 13")); last_exit = Some(i); continue; }
+                if i > d && osigs.binary_search(&i).is_ok() { out.push(close_t(p.t, i, &format!("Reverse signal: opposite countdown {}", cfg.cd_n))); last_exit = Some(i); continue; }
                 pos = Some(p); continue;
             }
             if let Some(k) = p.wait {

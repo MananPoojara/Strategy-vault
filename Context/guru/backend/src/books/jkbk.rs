@@ -90,7 +90,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let u = |k: &str| g(k).max(1.0).round() as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
-        "jkbk_buy_monday_ts83" => buy_monday(x, from, to, if g("stop_usd") > 0.0 { g("stop_usd") / g("pt_usd") } else { 0.0 }),
+        "jkbk_buy_monday_ts83" => buy_monday(x, from, to, if g("stop_usd") > 0.0 { if crate::futures::ctx_market(x).is_some() { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") } } else { 0.0 }), // Q458c (K3): futures: the $ stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window); other contexts unchanged
         "jkbk_safe" => {
             let (bp, sp, lag) = (g("buy_pct") / 100.0, g("sell_pct") / 100.0, u("lag"));
             sim(x, from, to, 0.0, false, |i, pos, _| {

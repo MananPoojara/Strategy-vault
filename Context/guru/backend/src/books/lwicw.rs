@@ -493,7 +493,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from > to || to >= x.r.len() { return None; }
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let g = getter(&schema, p);
-    let pts = g("stop_usd") / g("pt_usd");
+    let pts = if id.starts_with("lwicw_sp_") && crate::futures::ctx_market(x).is_some() && g("stop_usd") > 0.0 { crate::futures::usd_points(x, from, g("stop_usd"))? } else { g("stop_usd") / g("pt_usd") }; // Q461 (K3): on the Norgate &SP contract the dollar stop is converted ONCE at `from` (valid only inside the US$500-per-point pit window 1982-04-21..1995-07-31); other contexts unchanged.
     let mut cfg = Cfg::new(pts);
     let wd = |i: usize| dow(&x.r[i].date);
     let td = tdm(x);

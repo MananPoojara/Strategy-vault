@@ -1,0 +1,76 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "kg/node.schema.json",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "id",
+  "kind",
+  "key",
+  "label",
+  "layer",
+  "attrs",
+  "source"
+ ],
+ "properties": {
+  "id": {
+   "type": "string",
+   "pattern": "^[a-z_]+:[A-Za-z0-9_.~:%@\\-]+$"
+  },
+  "kind": {
+   "enum": [
+    "guru",
+    "collection",
+    "book",
+    "strategy",
+    "method",
+    "rule",
+    "run",
+    "market",
+    "instrument",
+    "primitive",
+    "concept",
+    "style",
+    "holding_bucket",
+    "direction",
+    "verdict"
+   ]
+  },
+  "key": {
+   "type": "string",
+   "minLength": 1
+  },
+  "label": {
+   "type": "string",
+   "minLength": 1
+  },
+  "layer": {
+   "const": "A"
+  },
+  "attrs": {
+   "type": "object"
+  },
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "file",
+    "path"
+   ],
+   "properties": {
+    "file": {
+     "enum": [
+      "catalogue-definitions.json",
+      "library-progress.json",
+      "author-file",
+      "captures-summary",
+      "ontology"
+     ]
+    },
+    "path": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}
