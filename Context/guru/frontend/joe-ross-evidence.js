@@ -923,7 +923,8 @@ window.JoeRossEvidence = {
       "id": "jrsas",
       "title": "Trading Spreads and Seasonals",
       "year": 1999,
-      "blurb": "Moore Research date rules the book prints with 15-year records: buy September Swiss Franc on 31 July and sell on 22 August, short September Cocoa on 24 July and cover on 17 August; run on the continuous futures, close to close."
+      "readerPaths": ["Jitin/#Manan/Seasonality/Sources/files/f955ba1113acfec2481e63cba6a44db0b93d39b0ba011ce8ee38b5473ee33eb9.pdf", "VIKAS/Study Material/j/Joe Ross - Spread Trading E-Trading Stagionale (Italian)/Joe Ross - Spread Trading E-Trading Stagionale (Italian).pdf"],
+      "blurb": "Moore Research date rules the book prints with 15-year records: buy September Swiss Franc on 31 July and sell on 22 August, short September Cocoa on 24 July and cover on 17 August; run on the continuous futures, close to close. Also the Italian edition (Spread trading e trading stagionale, D001106), same rules."
     }
   ],
   "finding": "The Manual prints 96.5% for two standard deviations; normal coverage is approximately 95.45%, without guaranteed market-band coverage. The printed CCI divisor is 1.5 versus standard 0.015; the source conflict is explicit and no CCI backtest is enabled."
