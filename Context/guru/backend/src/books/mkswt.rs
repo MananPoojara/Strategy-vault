@@ -11,11 +11,11 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     basis: "J.D. Markman, Swing Trading ch.1 pdf pp.63-65; independent check authors/catalog-1214/k4/mkswt_ref.py.",
 };
 
-const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] The book prints (pdf pp.63-65): 'a cup with handle is a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs on strong volume'; 'most cup with handle patterns are completed over 9 to 16 weeks'; 'To swing-trade, place a buy stop order a fraction above the rim of the cup. ... Place a sell stop approximately 5 percent below the breakout'; the technical target 'is derived by adding the height of the cup portion of the pattern to the eventual breakout from the handle portion'. The book prints no result for the pattern. Unstated: (1) the first top is the highest high of its preceding 252 trading days ('a new high') and the rim is the highest high of the 30 bars before the breakout bar, the cup low the lowest low in the 60 bars before the rim and the handle low the lowest low after the rim, all on daily highs and lows, weeks = 5 trading days; (2) 'falling just short' = the rim is below the first top and at most 5 percent under it; (3) 'strong volume' on the breakout is not known when a buy stop fills (R4 #373) and is not used; (4) the buy stop is 0.1 percent above the rim, a gap over it fills at the open, the 5 percent stop is below that fill, the target is the fill plus the cup height (first top minus cup low), a bar touching both exits at the stop, each rim is traded once, one position at a time; the book's optional close-below-the-breakout invalidation is not coded.";
+const NOTE: &str = "[6 card-specific unstated choices: HELD (R4 #339 allows 4)] The book prints (pdf pp.63-65): 'a cup with handle is a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs on strong volume'; 'most cup with handle patterns are completed over 9 to 16 weeks'; 'To swing-trade, place a buy stop order a fraction above the rim of the cup. ... Place a sell stop approximately 5 percent below the breakout'; the technical target 'is derived by adding the height of the cup portion of the pattern to the eventual breakout from the handle portion'. The book prints no result for the pattern. Unstated: (1) the first top is the highest high of its preceding 252 trading days ('a new high'); (2) the rim is the highest high of the 30 bars before the breakout bar, the cup low the lowest low in the 60 bars before the rim and the handle low the lowest low after the rim, all on daily highs and lows, weeks = 5 trading days; the rim is the top that follows the cup, so a breakout through the first top itself is a different bar and is not traded here; (3) 'falling just short' = the rim is below the first top and at most 5 percent under it, and the book's '9 to 16 weeks in all' ('most patterns', p.64) is not a cap (parameter span, 0 = none); (4) 'strong volume' on the breakout is not known when a buy stop fills (R4 #373) and is not used; (5) the buy stop is 0.1 percent above the rim, a gap over it fills at the open, the 5 percent stop is below that fill, the target is the fill plus the cup height (first top minus cup low), a bar touching both exits at the stop, each rim is traded once, one position at a time; the book's optional close-below-the-breakout invalidation is not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Cup with handle: buy stop above the rim, 5 percent stop, cup-height target", group: "Markman · Swing Trading", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::NotTestable("Withheld (R4 #403, lead review REV-1216g): more than four unstated choices, six in all: (1) the first top is the highest high of its preceding 252 bars; (2) the rim, cup low and handle low are read as the highest high of the 30 bars before the breakout bar, the lowest low of the 60 bars before the rim and the lowest low after the rim; (3) a week is 5 trading days; (4) 'falling just short' of the first top is at most 5 percent under it, and the book's '9 to 16 weeks in all' (p.64, 'most' patterns) is not applied as a cap because the printed 8-12 week decline plus the rally and handle already exceed it; (5) 'strong volume' is not used (unknown when a buy stop fills, #373); (6) the buy stop is 0.1 percent over the rim with gap fills at the open, a bar touching both stop and target exits at the stop. Code and independent reference are kept; run results are in the gate row."), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"a rally to a new high, a decline of 20 percent to 50 percent over 8 to 12 weeks, a rally falling just short of making a new high, a second decline of 8 percent to 20 percent over one to four weeks, followed by a breakout to fresh new highs\" (pdf p.63); 9 to 16 weeks in all (pdf p.64)",
             "E|\"To swing-trade, place a buy stop order a fraction above the rim of the cup\" (pdf p.65)",
@@ -27,13 +27,14 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("high", "New-high lookback for the first top, days (reading)", 252., 60., 504., 21.), p("short", "Rim at most this percent under the first top (reading)", 5., 1., 20., 1.),
-        p("offset", "Buy stop above the rim, percent (a fraction: reading)", 0.1, 0., 2., 0.05), p("stop", "Stop below the entry, percent (printed about 5)", 5., 1., 20., 0.5)])
+        p("offset", "Buy stop above the rim, percent (a fraction: reading)", 0.1, 0., 2., 0.05), p("stop", "Stop below the entry, percent (printed about 5)", 5., 1., 20., 0.5), p("span", "Longest pattern from the first top, bars (0 = no cap; the book says most take 9-16 weeks)", 0., 0., 200., 5.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let span = g("span", 0.).round().max(0.) as usize;
     let (hl, short, off, stp) = (g("high", 252.).round().max(20.) as usize, g("short", 5.) / 100., g("offset", 0.1) / 100., g("stop", 5.) / 100.);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let ok = |t: usize| [o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite());
@@ -51,15 +52,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let trig = h3 * (1. + off);
             if h[t] >= trig && used != Some(i3) && i3 > t - 30 + 0 && (t - 30..t).all(|i| ok(i)) {
                 // cup low before the rim, first top before the cup low
+                if i3 < 61 { continue; }
                 let i2 = argmin(i3 - 60, i3 - 1);
+                if i2 < 61 { continue; }
                 let i1 = argmax(i2 - 60, i2 - 1);
                 let i4 = argmin(i3 + 1, t - 1);
                 let (h1, l2, l4) = (h[i1], l[i2], l[i4]);
                 let cup = (h1 - l2) / h1;
                 let hand = (h3 - l4) / h3;
-                let new_high = (i1 - hl..i1).all(|i| h[i] <= h1);
-                if new_high && (0.20..=0.50).contains(&cup) && (40..=60).contains(&(i2 - i1)) && h3 < h1 && h3 >= h1 * (1. - short)
-                    && (0.08..=0.20).contains(&hand) && (5..=20).contains(&(i4 - i3)) && (45..=80).contains(&(t - i1)) {
+                let new_high = i1 >= hl && (i1 - hl..i1).all(|i| h[i] <= h1);
+                if new_high && (0.20..=0.50).contains(&cup) && i2 >= i1 && (40..=60).contains(&(i2 - i1)) && h3 < h1 && h3 >= h1 * (1. - short)
+                    && (0.08..=0.20).contains(&hand) && i4 >= i3 && (5..=20).contains(&(i4 - i3)) && (span == 0 || t - i1 <= span) {
                     let ep = o[t].max(trig);
                     used = Some(i3);
                     pos = Some((t, ep, ep * (1. - stp), ep + (h1 - l2), i3));
@@ -109,6 +112,11 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert!((t[0].legs[0].px - 98.098).abs() < 1e-6, "{}", t[0].legs[0].px);
         assert!((t[0].exit_px - 124.098).abs() < 1e-6 && t[0].reason == "cup-height target", "{} {}", t[0].exit_px, t[0].reason);
+    }
+    #[test]
+    fn fewer_than_252_prior_bars_give_no_trade_and_no_panic() {
+        let v: Vec<(f64, f64)> = (0..120).map(|i| (100. + (i % 7) as f64, 90. + (i % 5) as f64)).collect();
+        assert!(run_hl(&v).is_empty());
     }
     #[test]
     fn a_handle_deeper_than_twenty_percent_is_no_pattern() {

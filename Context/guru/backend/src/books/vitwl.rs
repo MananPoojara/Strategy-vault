@@ -7,7 +7,7 @@ pub const BOOK: &str = "vitwl";
 const ID: &str = "vitwl_sma9";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "The book's sample strategy runs on 159 unnamed US stocks, 2001-2006 (pdf p.240); here the same daily price rule runs on daily bars of actual stocks, one per run (US and NSE); indices and ETFs are a labelled application, and the checks in this repository used SPY and QQQ because no US single-stock file is held here (R4 #340).",
+    label: "The book's sample strategy runs on 159 unnamed US stocks, 2001-2006 (pdf p.240); here the same daily price rule runs on daily bars of actual stocks, one per run (US and NSE); indices and ETFs are a labelled application, and the checks used SPY, QQQ and eight US stocks of the held Norgate S&P 500 basket (R4 #340).",
     basis: "Pascal Willain, Value in Time ch.5 pdf pp.242, 251-262; independent check authors/catalog-1214/k4/vitwl_ref.py.",
 };
 
@@ -48,7 +48,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if c[t] >= ep * (1. + tg) { sell = Some("profit target"); }
             else if c[t] <= ep * (1. - sl) { sell = Some("stop loss"); }
             else if lim > 0 && t - e + 1 >= lim { sell = Some("time limit"); }
-        } else if t < to && c[t] > c[t + 1 - n..=t].iter().sum::<f64>() / n as f64 { buy = Some(t); }
+        } else if t < to && c[t] * n as f64 > c[t + 1 - n..=t].iter().sum::<f64>() + 1e-9 { buy = Some(t); } // a tie to rounding is not above
     }
     if let Some((e, ep, sg)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }); }
     Some(out)
