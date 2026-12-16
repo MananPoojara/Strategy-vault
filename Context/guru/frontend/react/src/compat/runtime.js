@@ -3,7 +3,7 @@ import {vaultStore} from '../state/store';
 import {resolveRoute} from '../app/routes';
 import {customPages} from '../app/custom-pages';
 import {LIB} from './catalogue.js';
-import {authorProfileHtml} from '../services/author-profiles';
+import {authorProfileHtml,authorProfile} from '../services/author-profiles';
 import {stripDeclaredReadings} from '../services/strip-declared-readings';
 import {loadOwnerRows,failureRecord,retryDue} from '../services/summary-loader';
 import {engineCalls} from '../services/engine-calls';
@@ -1780,7 +1780,8 @@ async function viewList() {
   // Author shelves use their book statistics, never the ranked strategy rows.
   const rs = R.name==='guru'&&!S.book ? [] : await rows();
   let head;
-  if (R.name === 'guru') {
+  if (R.name === 'guru' && !S.book) head = authorBand(GURU[R.id]);
+  else if (R.name === 'guru') {
     const g = GURU[R.id], api = GURUS_API.find(a => a.id === g.id), b = S.book && BOOK[S.book];
     head = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span>${b ? `<a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><span>${esc(b.title)}</span>` : `<span>${esc(g.name)}</span>`}${graphLink(b ? 'book:' + b.id : 'guru:' + g.id)}</nav>
       <section class="ghero${b?' ghero-book':''}"><div class="guilloche" aria-hidden="true">${GUILL}</div><div class="ghero-copy"><h1>${esc(b ? b.title : g.name)}</h1><p class="lede">${esc(b ? `${g.name} · ${bookYear(b)}` : api?.tagline || g.tagline || 'Reading library · objective strategy review pending')}</p>${b ? '' : authorProfileHtml(g.id)}</div><figure class="guru-portrait"><div class="portrait ${g.id==='ross'?'portrait-ross':''}">${pframe(g)}</div>${g.photoSource?`<figcaption class="photo-credit">Photo: <a href="${esc(g.photoSource)}" target="_blank" rel="noopener noreferrer">Trading Educators</a></figcaption>`:''}</figure></section>
@@ -1829,14 +1830,82 @@ function shelfFilters(g){
   return `<div class="shelf-filters" role="group" aria-label="Filter books"><form class="shelf-search" id="library-search-form" role="search"><label class="sr-only" for="library-query">Search this author's books</label><input id="library-query" type="search" value="${esc(S.library_q)}" placeholder="Search books…" autocomplete="off"></form>
     <div class="join sm">${pill('book_progress','','All',inCat.length)}${statuses.map(([k,t])=>pill('book_progress',k,t,status[k])).join('')}</div>
     ${cats.length>1?`<div class="join sm">${pill('book_category','','All categories')}${cats.map(([k,t,n])=>pill('book_category',k,t,n)).join('')}</div>`:''}
-    <label class="library-sort">Sort <select id="library-sort"><option value="default" ${S.library_sort==='default'?'selected':''}>Catalogue order</option><option value="newest" ${S.library_sort==='newest'?'selected':''}>Newest edition</option><option value="name" ${S.library_sort==='name'?'selected':''}>Title A–Z</option></select></label></div>`;
+    <label class="library-sort">Sort <select id="library-sort"><option value="default" ${S.library_sort==='default'?'selected':''}>Catalogue order</option><option value="strategies" ${S.library_sort==='strategies'?'selected':''}>Most strategies</option><option value="newest" ${S.library_sort==='newest'?'selected':''}>Newest edition</option><option value="backtested" ${S.library_sort==='backtested'?'selected':''}>Most backtested</option><option value="name" ${S.library_sort==='name'?'selected':''}>Title A–Z</option></select></label></div>`;
 }
 async function bookShelf(g) {
   const records=VaultLibraryBrowser.search(authorLibraryRecords(g.id),{category:S.book_category,query:S.library_q,sort:S.library_sort});
-  const filtered=records.filter(record=>!S.book_progress||recordProgress(record).status===S.book_progress);
-  const page=Math.max(1,Math.min(Math.ceil(filtered.length/25)||1,+S.source_page||1)),start=(page-1)*25; // 5 per row
-  return `<div class="shelfbar"><h2 class="section-h">Books</h2><a class="olink" href="${href('/strategies',{guru:g.id})}">Browse strategies</a></div>${shelfFilters(g)}
-    ${filtered.length?`<div class="shelf book-grid">${filtered.slice(start,start+25).map((r,i)=>authorBookCard(r,i)).join('')}</div>${libraryPagination(filtered.length,page,'source_page','books',25)}`:'<div class="empty"><b>No books in this status</b>Choose All books to see the full collection.</div>'}`;
+  let filtered=records.filter(record=>!S.book_progress||recordProgress(record).status===S.book_progress);
+  // Design sort chips (16 Dec): most strategies / most backtested; ties keep catalogue order.
+  const metric=S.library_sort==='strategies'?'strategies':S.library_sort==='backtested'?'backtested':'';
+  if(metric)filtered=filtered.map((r,i)=>({r,i,n:r.kind==='catalogue'?recordProgress(r)[metric]||0:-1})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.r);
+  const page=Math.max(1,Math.min(Math.ceil(filtered.length/24)||1,+S.source_page||1)),start=(page-1)*24; // 4 per row
+  const reset={library_limit:'24',library_page:'1',source_page:'1'};
+  const chip=(v,label)=>`<button type="button" aria-pressed="${S.library_sort===v}" data-library-set="${ds({library_sort:v,...reset})}">${label}</button>`;
+  return `<section class="gpg-sec" aria-labelledby="gpg-books-h"><div class="gpg-sec-h"><div><h2 id="gpg-books-h">Books</h2><p>Each book with the strategies we took from it.</p></div>
+    <div class="gpg-sec-r"><div class="gpg-sorts" role="group" aria-label="Order books by">${chip('strategies','Most strategies')}${chip('newest','Newest')}${chip('backtested','Most backtested')}</div><a class="olink" href="${href('/strategies',{guru:g.id})}">Browse strategies</a></div></div>${shelfFilters(g)}
+    ${filtered.length?`<div class="gpg-books">${filtered.slice(start,start+24).map((r,i)=>authorBookTile(r,i)).join('')}</div>${libraryPagination(filtered.length,page,'source_page','books',24)}`:'<div class="empty"><b>No books in this status</b>Choose All books to see the full collection.</div>'}</section>${relatedGurus(g)}`;
+}
+// ---- author page: header band, book tiles and related gurus (design guru.html, ported 16 Dec 2026)
+const GP_TINTS=['#4A3B63','#6A2E5E','#2F5866','#7B4B3A','#3F5A3C','#5C5F6E','#80344A','#2E4A72'];
+const gpHash=s=>[...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+function gpRosette(seed){let h=seed;const r=()=>((h=(h*1103515245+12345)>>>0)/4294967296);const cx=20+r()*60,cy=10+r()*40,out=[];
+  for(let k=0;k<3;k++){const R_=34+k*15+r()*8,a=4+r()*6,m=5+Math.floor(r()*9),ph=r()*6.283;let d='';
+    for(let i=0;i<=180;i++){const t=i/180*6.2832,rr=R_+a*Math.sin(m*t+ph);d+=(i?'L':'M')+(cx+rr*Math.cos(t)).toFixed(1)+' '+(cy+rr*.86*Math.sin(t)).toFixed(1);}
+    out.push(`<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${.13+k*.05}" stroke-width=".55"/>`);}
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${out.join('')}</svg>`;}
+function gpPlateText(name,person){
+  const clean=String(name).replace(/\(.*?\)/g,'').trim();
+  if(!person)return {head:clean.split(/\s+/).slice(0,3).join(' ').replace(/[,&]+$/,''),rest:''};
+  const people=clean.split(/\s*(?:,|&| and )\s*/).filter(Boolean),sur=w=>w.split(/\s+/).filter(x=>!/^(jr\.?|sr\.?|iii|ii)$/i.test(x)).pop()||w;
+  const main=people.map(sur);return {head:main.length>2?main.slice(0,2).join(' & '):main.join(' & '),rest:people.length>1?(main.length>2?`and ${main.length-2} more`:''):(people[0]||'').split(/\s+/).slice(0,-1).join(' ')};}
+function gpPortrait(g,cls,shelf){const ph=photoOf(g);
+  if(ph)return `<span class="${cls}"><img src="${esc(ph)}" alt="${esc(g.name)}" loading="lazy"></span>`;
+  const {head,rest}=gpPlateText(g.name,shelf.person);
+  return `<span class="${cls} gpg-plate" style="--tint:${GP_TINTS[gpHash(g.name)%8]}" role="img" aria-label="${esc(g.name)}, no portrait on file">${gpRosette(gpHash(g.name))}${shelf.firstYear?`<span class="yr">${shelf.firstYear}</span>`:''}<b>${esc(head)}</b>${rest?`<small>${esc(rest)}</small>`:''}</span>`;}
+const authorSaveKey=id=>'guru|'+id;
+const authorSaved=id=>VaultUI.savedList().some(x=>x.key===authorSaveKey(id));
+function authorBand(g){
+  const progress=currentLibraryProgress(),shelf=authorShelf(g,progress),api=GURUS_API.find(a=>a.id===g.id),entries=libraryEntryCounts(g.id).total;
+  const n=progress.counts(g.books.map(x=>x.id)),pct=n.strategies?Math.round(100*n.backtested/n.strategies):0,saved=authorSaved(g.id);
+  const collection=authorProfile(g.id)?.kind==='collection';
+  const bg=shelf.covers.find(c=>c.src)?.src||photoOf(g)||'';
+  const arrow='<svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  return `<section class="gpg-band">${bg?`<div class="gpg-bg" aria-hidden="true" style="background-image:url('${esc(bg)}')"></div>`:''}<div class="gpg-in">
+    <nav class="crumbs gpg-crumbs"><a href="#/gurus"><svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>All gurus</a><span>/</span><span>${esc(g.name)}</span>${graphLink('guru:'+g.id)}</nav>
+    <div class="gpg-hero"><figure class="gpg-fig">${gpPortrait(g,'gpg-port',shelf)}${g.photoSource?`<figcaption class="photo-credit">Photo: <a href="${esc(g.photoSource)}" target="_blank" rel="noopener noreferrer">Trading Educators</a></figcaption>`:''}</figure><div class="gpg-copy">
+      ${collection?'<span class="gpg-kind">Research house</span>':''}
+      <h1>${esc(g.name)}</h1><div class="gpg-yrs">${esc(shelf.years||'Undated')} · ${entries} book${entries===1?'':'s'} in the library</div>
+      <p class="lede">${esc(api?.tagline||g.tagline||'Reading library · objective strategy review pending')}</p>
+      ${authorProfileHtml(g.id)}
+      <dl class="gpg-stats library-summary" data-author-counts><div><dt>Books</dt><dd>${entries}</dd></div><div><dt>Strategies found</dt><dd>${n.strategies}</dd></div><div class="t"><dt>Backtested</dt><dd>${n.backtested}</dd></div>
+        <div class="gpg-bar"><i role="img" aria-label="${n.backtested} of ${n.strategies} strategies backtested"><u style="width:${pct}%"></u></i><span>${n.strategies?`${pct}% of the strategies have a backtest`:'No strategies catalogued yet'}</span></div></dl>
+      <div class="gpg-cta">${n.strategies?`<a class="gpg-btn p" href="${href('/strategies',{guru:g.id})}">Open all ${n.strategies} strategies ${arrow}</a>`:''}<button type="button" class="gpg-btn" data-save-author="${esc(g.id)}" aria-pressed="${saved}" title="Stored in this browser, listed under Saved">${saved?'Saved':'Save author'}</button></div>
+    </div></div></div></section>`;
+}
+function authorBookTile(record,index=0){
+  const b=record.book||record.source||record,link=libraryBookLink(record),progress=recordProgress(record),title=record.title||'Title not recorded';
+  const catalogued=record.kind==='catalogue',total=catalogued?progress.strategies||0:0,backtested=catalogued?progress.backtested||0:0,pct=total?Math.round(100*backtested/total):0; // India and US together, as on the book card
+  const year=record.year||'Edition unconfirmed',cloth=b.c||CLOTH[gpHash(title)%CLOTH.length],cover=BOOK_COVERS[record.id],summary=BOOK_SUMMARIES[record.id]?.summary;
+  const tags=(record.categories||[]).map(c=>CATEGORY_LABELS[c]).filter(Boolean);
+  const arrow='<svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  const art=cover?`<img class="bk-img" src="data/${esc(cover.file)}" alt="Cover of ${esc(title)}" loading="lazy">`
+    :`<div class="bk-made"><span class="bk-made-author">${esc(record.authorName)}</span><span class="bk-made-title">${esc(title)}</span><span class="bk-made-year">${esc(String(year))}</span></div>`;
+  return `<article class="gpg-book bk" data-library-book="${esc(record.id)}" style="--c:${esc(cloth)};--i:${index%24}">
+    <a class="bk-stage gpg-stage" href="${link}" aria-label="Open ${esc(title)}" tabindex="-1"><span class="bk-book">${art}</span></a>
+    <div class="gpg-book-body"><h3><a href="${link}">${esc(title)}</a></h3><span class="gpg-book-yr">${esc(String(year))}</span>${summary?`<p class="gpg-book-sum" title="${esc(summary)}">${esc(summary)}</p>`:''}${tags.length?`<div class="gpg-tags">${tags.map(t=>`<i>${esc(t)}</i>`).join('')}</div>`:''}</div>
+    <div class="gpg-book-foot">${catalogued?`<div class="gpg-n"><span><b>${total}</b> strategies</span><span class="t"><b>${backtested}</b> backtested</span></div><div class="gpg-m"><i role="img" aria-label="${backtested} of ${total} strategies backtested"><u style="width:${pct}%"></u></i><span>${backtested} of ${total} tested</span></div><a class="gpg-open" href="${link}">Open this book's strategies ${arrow}</a>`
+      :`<p class="gpg-src">Reading source; no strategies catalogued from it yet.</p><a class="gpg-open" href="${link}">Open this source ${arrow}</a>`}</div></article>`;
+}
+// Authors whose researched profiles share a topic with this one (same kind), most shared topics first.
+function relatedGurus(g){
+  const own=authorProfile(g.id);if(!own?.mastery?.length)return '';
+  const topics=new Set(own.mastery.map(t=>t.toLowerCase())),progress=currentLibraryProgress();
+  const list=LIB.filter(x=>x.id!==g.id&&x.books?.length).map(x=>{const p=authorProfile(x.id);return {x,shared:p&&p.kind===own.kind?p.mastery.filter(t=>topics.has(t.toLowerCase())).length:0};})
+    .filter(r=>r.shared).map(r=>({...r,n:progress.counts(r.x.books.map(b=>b.id))})).filter(r=>r.n.strategies>0)
+    .sort((a,b)=>b.shared-a.shared||b.n.strategies-a.n.strategies).slice(0,6);
+  if(!list.length)return '';
+  return `<section class="gpg-sec gpg-more" aria-labelledby="gpg-more-h"><div class="gpg-sec-h"><h2 id="gpg-more-h">More gurus on the same topics</h2><a class="olink" href="#/gurus">All gurus</a></div>
+    <div class="gpg-more-grid">${list.map(({x,n})=>`<a class="gpg-mg" href="${guruLink(x.id)}">${gpPortrait(x,'gpg-ph',authorShelf(x,progress))}<div><b>${esc(x.name)}</b><span>${n.strategies} strategies · ${n.backtested} backtested</span></div></a>`).join('')}</div></section>`;
 }
 
 const BOOK_BLURB = { stc9: 'TradingMarkets Swing Trading College IX (2010) · 14 sessions: the 4 Keys, R3, TPS, 5x5x5, H10 and the market-timing rules (RSI, DMI, %b, VIX, end of month).' };
@@ -2262,11 +2331,14 @@ addEventListener('afterprint',()=>{document.body.classList.remove('report-print'
 let busy = 0, lastName = '', LIST_HASH = ''; // the list (with its filters) the user last looked at
 function viewSaved() {
   const list = VaultUI.savedList(), I = VaultUI.ICON;
-  const rows = list.map(x => { const v = ALLCAT.find(c => c.id === x.id); return `<div class="saved-row">${I.saved}<div><a class="t" href="${esc(x.hash)}">${esc(x.name)}</a><small>${esc(v ? BOOK[v.book]?.title || '' : '')}${v ? ' · ' : ''}${esc(LABEL[x.tk] || x.tk.split(':').at(-1))} · saved ${esc(x.at)}</small></div><button type="button" class="ibtn" data-unsave="${esc(x.key)}" title="Remove from Saved" aria-label="Remove from Saved">${I.save}</button></div>`; }).join('');
+  const rows = list.map(x => { const v = ALLCAT.find(c => c.id === x.id); return `<div class="saved-row">${I.saved}<div><a class="t" href="${esc(x.hash)}">${esc(x.name)}</a><small>${esc(v ? BOOK[v.book]?.title || '' : '')}${v ? ' · ' : ''}${esc(x.kind === 'author' ? 'Author' : LABEL[x.tk] || String(x.tk || '').split(':').at(-1))} · saved ${esc(x.at)}</small></div><button type="button" class="ibtn" data-unsave="${esc(x.key)}" title="Remove from Saved" aria-label="Remove from Saved">${I.save}</button></div>`; }).join('');
   return `<section class="box"><div class="box-h">Saved strategies <small>${list.length} saved · stored in this browser</small></div>${list.length ? `<div class="saved-list">${rows}</div>` : '<p class="rnote">Nothing saved yet. Open a strategy and press Save to keep it here, with its index and settings.</p>'}</section>`;
 }
 function savedCount() { const n = VaultUI.savedList().length, el = $('#saved-count'); if (el) { el.textContent = n; el.hidden = !n; } }
 document.addEventListener('vault-saved', () => { savedCount(); if (R.name === 'saved') render(); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-save-author]'); if (!a) return; const g = GURU[a.dataset.saveAuthor]; if (!g) return; const key = authorSaveKey(g.id), list = VaultUI.savedList(), on = !list.some(x => x.key === key);
+  VaultUI.writeSaved(on ? [{ key, kind: 'author', id: '', guru: g.id, tk: '', name: g.name, hash: guruLink(g.id), at: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }, ...list] : list.filter(x => x.key !== key));
+  a.setAttribute('aria-pressed', String(on)); a.textContent = on ? 'Saved' : 'Save author'; });
 document.addEventListener('click', e => { const b = e.target.closest('[data-unsave]'); if (b) VaultUI.writeSaved(VaultUI.savedList().filter(x => x.key !== b.dataset.unsave)); });
 // Everything that decides which calculation a page asks for. A sort, a view or a theme change leaves calls running.
 let ENGINE_PAGE='';
@@ -2493,7 +2565,7 @@ window.VaultRuntime={
  bootstrap:account=>startup||(startup=initializeRuntime(account)),commit:commitReactPage,cleanup:cleanupCharts,patch:setState,changeTheme:theme=>setTheme(theme,true),
  activateReportTab:resizeVisibleReportCharts,pristineCurrent,exportPristine:(data,view,kind)=>VaultUI.pristineExport(data,view,kind),
  openAuthor:(id,event)=>window.openGuru(id,event),closeAuthor:()=>window.closeGuru(),actions:()=>VaultUI.actions(),themes:THEMES,
- saved:()=>VaultUI.savedList().map(item=>({...item,book:BOOK[ALLCAT.find(v=>v.id===item.id)?.book]?.title||'',symbol:LABEL[item.tk]||item.tk.split(':').at(-1)})),removeSaved:key=>VaultUI.writeSaved(VaultUI.savedList().filter(item=>item.key!==key))
+ saved:()=>VaultUI.savedList().map(item=>({...item,book:BOOK[ALLCAT.find(v=>v.id===item.id)?.book]?.title||'',symbol:item.kind==='author'?'Author':LABEL[item.tk]||String(item.tk||'').split(':').at(-1)})),removeSaved:key=>VaultUI.writeSaved(VaultUI.savedList().filter(item=>item.key!==key))
 };
 
 function readingModel(){

@@ -1,4 +1,5 @@
 import {PristineStrategyReport} from '../components/PristineStrategyReport';
+import "./GuruPage.css";
 import type { ViewSnapshot } from "../state/store";
 import { ResearchMarkup } from "../components/ResearchMarkup";
 import { StrategySettings } from "../components/StrategySettings";
