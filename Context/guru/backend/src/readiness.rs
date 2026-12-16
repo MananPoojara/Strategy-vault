@@ -299,6 +299,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="migdt_explosion" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The Migliorino price-explosion system needs the order of the entry level and the stop inside the day, which daily bars cannot give; the card is run on the 1-minute bars of SPY only and every other symbol is refused.".to_string());
     }
+    if def.id=="mnsl_open30" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","Busby's first-30-minute bar break is run on the 1-minute bars of SPY (reference bar 9:30-9:59 New York); every other symbol is refused.".to_string());
+    }
     if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
     }

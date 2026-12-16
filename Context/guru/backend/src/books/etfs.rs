@@ -1,5 +1,5 @@
 //! Louizos Alexander Louizos, "Easy Trade Forex System" (easytradeforex.com), pdf pp.12-41, D055086: the 1-2-3-4 pattern. Points 1 and 2 run with the trend, point 3 retraces 38 / 50 / 62 percent of 1-2, point 4 lies as far from 3 as 2 from 1 (1-2 = 3-4); the trade is a counter-trend limit order at point 4
-//! (sell in an uptrend, buy in a downtrend), stop 10 percent of the 1-2 distance beyond 4, moved to point 4 once the trade is 20-30 pips in favour, target at point 2. Book id `etfs`. Lane K2 (catalogue 1214, 17 Dec 2026). Four counted unstated readings, listed in NOTE.
+//! (sell in an uptrend, buy in a downtrend), stop 10 percent of the 1-2 distance beyond 4, moved to point 4 once the trade is 20-30 pips in favour, target at point 2. Book id `etfs`. Lane K2 (catalogue 1214, 17 Dec 2026). Three counted unstated readings, listed in NOTE.
 //! Independent check authors/catalog-1214/K2w/etfs_ref.py. Daily bars of Norgate currency futures (futures.rs).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
@@ -8,7 +8,7 @@ pub const BOOK: &str = "etfs";
 pub const ID: &str = "etfs_1234";
 pub fn reviewed(id: &str) -> bool { id == ID }
 
-pub const NOTE: &str = "[Four counted unstated readings (R4 #339); declared adaptation R4 #340, #471: daily bars of currency futures instead of the author's 4-hour spot charts] The book picks points 1, 2 and 3 by eye (with a Fibonacci calculator): \"point 1 and 2 should point to the direction of the trend, prices should reverse at 2, point 3 a retracement of 38% or 50% or 62% of the distance from 1 to 2\", \"a retracement level is valid if prices fail to meet this level by 10 percent of the movement\", \"valid as long as the candlestick body is outside this fib level and only its shadow overshoots\", point 4 \"at the same distance as 1 to 2 from 3\", stop \"10% in pips of the distance between 3 to 4\", \"when the market moves in favor 20-30 pips move your stop loss to cost\" (point 4), \"take profit orders at the level of 2 points\". Four counted unstated readings: (1) the swing points are a zigzag of 2 percent on daily highs and lows, confirmed by the reversal; (2) the order set after the bar that confirms point 3 lives until the next swing is confirmed; (3) the 20-30 pips are read as one quarter of the 1-2 distance, then the stop moves to point 4; (4) the retracement is tested on the shadows only (the body-outside-the-level rule is not coded). The 0.10 tolerance and the 1-2 trend direction are the book's words. The two-lot variant and the time symmetry are declared omissions (not coded, uncounted). Labelled engine conventions, not counted: one position, no costs.";
+pub const NOTE: &str = "[Three counted unstated readings (R4 #339); declared adaptation R4 #340, #471: daily bars of currency futures instead of the author's 4-hour spot charts] The book picks points 1, 2 and 3 by eye (with a Fibonacci calculator): \"point 1 and 2 should point to the direction of the trend, prices should reverse at 2, point 3 a retracement of 38% or 50% or 62% of the distance from 1 to 2\", \"a retracement level is valid if prices fail to meet this level by 10 percent of the movement\", \"valid as long as the candlestick body is outside this fib level and only its shadow overshoots\", point 4 \"at the same distance as 1 to 2 from 3\", stop \"10% in pips of the distance between 3 to 4\", \"when the market moves in favor 20-30 pips move your stop loss to cost\" (point 4), \"take profit orders at the level of 2 points\". Three counted unstated readings: (1) the swing points are a zigzag of 2 percent on daily highs and lows, confirmed by the reversal; (2) the order set after the bar that confirms point 3 lives until the next swing is confirmed; (3) the 20-30 pips are read as one quarter of the 1-2 distance, then the stop moves to point 4. The retracement test is coded as printed: a level is valid when point 3 stops short of it by at most 10 percent of the 1-2 move, or passes it with the candle body (daily open and close) of point 3's bar still outside the level. The 0.10 tolerance and the 1-2 trend direction are the book's words. The two-lot variant and the time symmetry are declared omissions (not coded, uncounted). Labelled engine conventions, not counted: one position, no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Easy Trade Forex System: counter-trend limit order at point 4 of the 1-2-3-4 pattern", group: "Louizos · Easy Trade Forex System",
@@ -80,10 +80,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (p1, p2, p3) = (piv[m - 3], piv[m - 2], piv[m - 1]);
                 let dist = (p2.1 - p1.1).abs();
                 let r = (p2.1 - p3.1).abs() / dist;
-                if dist > 0. && [0.38, 0.5, 0.62].iter().any(|t| (r - t).abs() <= tol) {
+                let up = !p1.2 && p2.2 && !p3.2 && p3.1 > p1.1;
+                let dn = p1.2 && !p2.2 && p3.2 && p3.1 < p1.1;
+                // retracement valid: short of the level by at most `tol` of the 1-2 move, or past it with the candle body (open, close) of point 3's bar still outside the level and only the shadow beyond it (p.37)
+                let (bo, bc) = (o[p3.0], c[p3.0]);
+                let valid = [0.38, 0.5, 0.62].iter().any(|t| {
+                    let level = if up { p2.1 - t * dist } else { p2.1 + t * dist };
+                    if r <= *t { t - r <= tol } else if up { bo.min(bc) >= level } else { bo.max(bc) <= level }
+                });
+                if dist > 0. && valid {
                     // up-trend 1 low, 2 high, 3 higher low: sell at 4 = 3 + dist; down-trend: buy at 4 = 3 - dist
-                    let up = !p1.2 && p2.2 && !p3.2 && p3.1 > p1.1;
-                    let dn = p1.2 && !p2.2 && p3.2 && p3.1 < p1.1;
                     if up { ord = Some(Ord { d: -1., p4: p3.1 + dist, p2: p2.1, dist, sig: j }); }
                     else if dn { ord = Some(Ord { d: 1., p4: p3.1 - dist, p2: p2.1, dist, sig: j }); }
                 }
