@@ -21,10 +21,11 @@ pub const TBTB: &str = "jr_tbtb";
 pub const TNT1: &str = "jr_tnt1";
 pub const TNT3: &str = "jr_tnt3";
 pub const LOC: &str = "jr_loc";
+pub const DTDE: &str = "jr_dtde";
 
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
 pub const REVIEWED: &[&str] = &[
-    "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_bb2_l", "jr_bb2_s",
+    "jr_zulu", "jr_ambush", "jr_ledge_tbtb", "jr_sne_l", "jr_sne_s", "jr_sne_vol_l", "jr_sne_vol_s", "jr_bb2_l", "jr_bb2_s",
     "jr_123_std_l", "jr_123_std_s", "jr_hook_std_l", "jr_hook_std_s",
 ];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -82,6 +83,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|[Declared] a fourth consecutive lower low becomes the new third low; three consecutive higher highs cancel the short setup; each setup trades once",
               "X|Exit as soon as a bar violates the previous bar's high: buy stop one tick above it, from the bar after entry (p.232 in reverse)"],
             "Mirror of jr_sne_l. Daily index/ETF/stock runs are a declared application; cash-index shorts are hypothetical exposure. [Unstated choices, honest count 5 (R4 #400/#408)] (1) a correction bar is required by default; (2) a fourth lower low replaces the third low [declared]; (3) three higher highs cancel the setup [declared]; (4) each setup trades once; (5) one tick is the instrument's tick size."),
+        def!("jr_sne_vol_l", "Successive new extremes with the volatility stop: three higher highs · Long", "Day-Trading (German edition) · Ch.17, 23, 27", "Long", DTDE,
+            &["F|\"Ich muss drei Notierungsstaebe sehen, die in Folge hoehere Hochs gemacht haben\" (pdf p.141): three bars each with a higher high than the bar before",
+              "E|\"werde ich versuchen, bei einem Ausbruch durch das dritte Hoch zu kaufen\" (p.141; p.159): buy one tick above the third high at once (default); correction=1 waits for a correction bar (the Ross hook fallback); no entry when the bar gaps through the level (pp.29, 42)",
+              "X|Initial stop one average volatility (mean high-low of the 5 bars before entry) below the entry (pp.152, 163-164)",
+              "X|\"Ich werde meine Kosten decken, sobald ich vier Ticks in dem Geschaeft habe\" (p.141) and pp.152-158: at +1 average volatility the stop goes to breakeven, then trails to lock in 50 percent of the maximum open profit"],
+            "Same entry as jr_sne_l; the exit is the German book's volatility stop, breakeven and 50% trail. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the average-volatility variant of the three printed initial stops, from the 5 bars before entry (the book text at p.152 may include the entry bar; p.157 says the last five bars); (2) breakeven and the 50% trail are applied once the maximum open profit reaches 1 average volatility, as stop = entry + 50% of the maximum open profit (this includes breakeven), checked from the next bar; (3) the doji stop and the 4-bar-correction exit are not coded (no size of doji or correction count in the order of the stop); (4) daily bars (the author sanctions any time frame, p.147), one tick = the instrument's tick, no entry before 5 bars of history. Daily index/ETF/stock runs are a declared application."),
+        def!("jr_sne_vol_s", "Successive new extremes with the volatility stop: three lower lows · Short", "Day-Trading (German edition) · Ch.17, 23, 27", "Short", DTDE,
+            &["F|\"drei aufeinanderfolgende Tiefs\" (pdf p.150): three bars each with a lower low than the bar before",
+              "E|\"verkaufte ich beim Ausbruch durch das Tief des dritten Stabes\" (p.150): sell one tick below the third low at once (default; correction=1 waits for a correction bar), no entry on a gap through the level",
+              "X|Initial stop one average volatility above the entry (pp.152, 163-164)",
+              "X|At +1 average volatility the stop goes to breakeven, then trails to lock in 50 percent of the maximum open profit (pp.152-158)"],
+            "Mirror of jr_sne_vol_l; the same four unstated choices."),
         def!("jr_bb2_l", "Bollinger Bands Method #2 · Long", "Electronic Trading TNT III · Bollinger Bands", "Long", TNT3,
             &["F|\"In Method #2, we set the moving average for the Bollinger Bands to a value of 9 bars ... The standard deviation set at two remains\" (TNT III p.218); p.len 20 = German Band III (p.171) [labelled option]",
               "F|\"Once prices are clearly in the upper channel, they remain there until prices drop cleanly below the moving average ... It requires only one price bar to move entirely into the opposite channel\" (p.218): upper channel from a bar entirely above the average until a bar entirely below it",
@@ -133,6 +146,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jr_ledge_tbtb" => ("jr_ledge_tbtb", "Ledge straddle (Trading by the Book)", "Long/Short"),
         "jr_sne_l" => ("jr_sne", "Simple count (successive new extremes)", "Long"),
         "jr_sne_s" => ("jr_sne", "Simple count (successive new extremes)", "Short"),
+        "jr_sne_vol_l" => ("jr_snevol", "Successive new extremes, volatility stop", "Long"),
+        "jr_sne_vol_s" => ("jr_snevol", "Successive new extremes, volatility stop", "Short"),
         "jr_bb2_l" => ("jr_bb2", "Bollinger Bands Method #2", "Long"),
         "jr_bb2_s" => ("jr_bb2", "Bollinger Bands Method #2", "Short"),
         // the same methods as the held source references jr_123 / jr_hook: counted once
@@ -167,6 +182,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("against_ticks", "Entry ticks beyond the ledge against the current leg (book at least 3)", 3.0, 1.0, 5.0, 1.0),
             p("match_pct", "[Not from the book] wider match: highs/lows within this % of price instead of match_ticks (0 = off, book)", 0.0, 0.0, 0.5, 0.05),
             book_tick(0.015, "1 tick = % of the previous close: 0.015 = the book's S&P 500 futures (0.05 point at 348.00, TBTB p.246: 34800 - 34795); -1 = auto (0.01% on an index/ETF, the real tick on a stock) [declared]")],
+        "jr_sne_vol_l" | "jr_sne_vol_s" => vec![p("correction", "Wait for a correction bar before arming the break (0 = break of the third high at once, p.141 primary entry; 1 = hook fallback only)", 0.0, 0.0, 1.0, 1.0), p("avg_bars", "Average volatility bars before entry (book 5)", 5.0, 3.0, 10.0, 1.0), p("trail_pct", "Trail: % of the maximum open profit locked in (book 50)", 50.0, 25.0, 75.0, 5.0), tick()],
         "jr_sne_l" | "jr_sne_s" => vec![p("correction", "Wait for a correction bar (1 = TNT I p.231; 0 = By the Minute 1999 recap) ", 1.0, 0.0, 1.0, 1.0), tick()],
         "jr_bb2_l" | "jr_bb2_s" => vec![p("len", "Average and band length (9 = TNT III; 20 = German Band III)", 9.0, 5.0, 30.0, 1.0), p("sd", "Standard deviations", 2.0, 1.0, 3.0, 0.5),
             p("band_exit", "Exit on a reversal bar at the band (1 = book)", 1.0, 0.0, 1.0, 1.0), tick()],
@@ -231,6 +247,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
             let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
             violation_trades(x, from, to, d, &lv, &tick, None)
+        }
+        "jr_sne_vol_l" | "jr_sne_vol_s" => {
+            let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
+            let lv = sne_levels(x, to, d, g("correction") >= 0.5, &tick);
+            vol_trades(x, from, to, d, &lv, &tick, g("avg_bars").round().max(2.0) as usize, g("trail_pct") / 100.0)
         }
         "jr_bb2_l" | "jr_bb2_s" => {
             let d = if id.ends_with("_l") { 1.0 } else { -1.0 };
@@ -549,6 +570,39 @@ fn violation_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[f64], tick: &
     out
 }
 
+/// jr_sne_vol: entry as violation_trades (level +/- 1 tick, no fill on a gap); from the bar after entry the stop starts one
+/// average volatility (mean high-low of the `nb` bars before entry) from the entry; once the maximum open profit reaches
+/// one average volatility the stop is entry + `trail` of the maximum open profit (breakeven included). Never loosened.
+fn vol_trades(x: &Ctx, from: usize, to: usize, d: f64, lv: &[f64], tick: &dyn Fn(usize) -> f64, nb: usize, trail: f64) -> Vec<Trade> {
+    let (o, h, l) = (&x.o, &x.h, &x.l);
+    let (mut out, mut pos): (Vec<Trade>, Option<(Pos, f64, f64)>) = (Vec::new(), None); // (position, average volatility, max open profit)
+    for k in from..=to {
+        if let Some((p, av, mfe)) = pos.as_mut() {
+            if let Some((px, _)) = bar_exit(x, k, d, p.stop, f64::NAN) {
+                out.push(trade(p, k, px, k, "volatility stop"));
+                pos = None;
+            } else {
+                *mfe = mfe.max(d * (if d > 0.0 { h[k] } else { l[k] } - p.px));
+                if *mfe >= *av {
+                    let s = p.px + d * trail * *mfe;
+                    p.stop = if d > 0.0 { p.stop.max(s) } else { p.stop.min(s) };
+                }
+            }
+            continue;
+        }
+        if !lv[k].is_finite() || k < nb { continue; }
+        let e = lv[k] + d * tick(k);
+        let gap = if d > 0.0 { o[k] >= e } else { o[k] <= e };
+        let hit = if d > 0.0 { h[k] >= e } else { l[k] <= e };
+        if !gap && hit {
+            let av = (k - nb..k).map(|i| h[i] - l[i]).sum::<f64>() / nb as f64;
+            pos = Some((Pos { dir: d, e: k, px: e, stop: e - d * av, tgt: f64::NAN, kind: "stop" }, av, 0.0));
+        }
+    }
+    if let Some((p, _, _)) = pos { out.push(open_trade(&p, x, to)); }
+    out
+}
+
 // ---------------------------------------------------------------- Law of Charts 1-2-3 and Ross Hook
 
 /// An order working during one bar: raw level (entry = level +/- 1 tick), the stop reference (point 3; NaN for a
@@ -736,5 +790,29 @@ mod tests {
         assert!(t[0].open);
         let no_corr = run("jr_sne_l", &x, 0, 6, &Params::from([("correction".to_string(), 0.0), ("tick_pct".to_string(), 0.01)])).unwrap();
         assert_eq!(no_corr[0].legs[0].i, 5); // working from bar 4 already, but bar 4 (high 11.8) does not reach 12
+    }
+
+    #[test]
+    fn sne_vol_matches_independent_reference() {
+        // authors/titles-1030/K1w/k1_snevol_ref.py (written from the German Day-Trading text, not from this module)
+        let txt = include_str!("../../testdata/jr_snevol_ref.txt");
+        let (mut r, mut want) = (vec![], vec![]);
+        for l in txt.lines() {
+            let f: Vec<&str> = l.split('\t').collect();
+            if f[0] == "B" { let v: Vec<f64> = f[2..].iter().map(|s| s.parse().unwrap()).collect(); r.push(Row { ticker: "SPY".into(), date: f[1].into(), open: v[0], high: v[1], low: v[2], close: v[3], volume: None }); }
+            else { want.push((f[1].parse::<f64>().unwrap(), f[2].parse::<usize>().unwrap(), f[3].parse::<f64>().unwrap(), f[4].parse::<usize>().unwrap(), f[5].parse::<f64>().unwrap(), f[6] == "1")); }
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        for (id, d) in [("jr_sne_vol_l", 1.0), ("jr_sne_vol_s", -1.0)] {
+            let t = run(id, &x, 0, r.len() - 1, &tp(0.01)).unwrap();
+            let w: Vec<_> = want.iter().filter(|w| w.0 == d).collect();
+            assert_eq!(t.len(), w.len(), "{id}");
+            assert!(w.len() > 20, "{id} {}", w.len());
+            let _ = run(id, &x, 0, r.len() - 1, &Params::from([("correction".to_string(), 1.0), ("tick_pct".to_string(), 0.01)])).unwrap(); // the labelled option still runs
+            for (a, w) in t.iter().zip(&w) {
+                assert_eq!((a.legs[0].i, a.exit_i, a.open), (w.1, w.3, w.5), "{id}");
+                assert!((a.legs[0].px - w.2).abs() < 1e-9 && (a.exit_px - w.4).abs() < 1e-9, "{id} {:?} {:?}", (a.legs[0].px, a.exit_px), w);
+            }
+        }
     }
 }
