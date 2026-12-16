@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 980,
   author: { id: "burke", name: "Edward Burke", tagline: "CNBC Million Dollar Portfolio Challenge winner · the 3-6-18 EMA continuation system runs here", books: [
-    { id: "ebmst", sourceIds: [], title: "How I Won: Making Money in Stock Trends", year: 2009, blurb: "Burke · buy when the 3-day EMA crosses above the 6-day while the 6 is above the 18, sell when the 3 crosses back below the 6; short is the mirror" }] },
+    { id: "ebmst", sourceIds: [], title: "How I Won: Making Money in Stock Trends", year: 2009, blurb: "Burke · buy when the 3-day EMA crosses above the 6-day while the 6 is above the 18, sell when the 3 crosses back below the 6; short is the mirror; the email tutorials add an 18 EMA bounce setup with a stop entry and a 1/3 at 1R, rest at 3R exit" }] },
   identities: ["Edward Burke"],
   profile: {
     "kind": "person",

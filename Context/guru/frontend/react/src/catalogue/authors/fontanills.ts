@@ -4,6 +4,7 @@ export default {
   order: 600,
   author: { id: "fontanills", name: "George A. Fontanills", tagline: "Optionetics founder and options educator · Volex bands, ROC/ADX momentum, volume and moving-average ETF systems from his courses with Tom Gentile", books: [
     { id: "fgitc", sourceIds: ["title-2c7a4a19e234e1ab"], title: "The Index Trading Course", year: 2006, blurb: "Fontanills & Gentile, 2006 · Volex bands, ROC/ADX momentum, QQQQ volume system, 10/20 EMA ETF system; seasonal rules repeat Kaeppel" },
+    { id: "itcwb", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/George A.Fontanills & Tom Gentile - The Index Trading Course WorkBook/the index trading course workbook.pdf"], title: "The Index Trading Course Workbook", year: 2006, blurb: "Fontanills & Gentile, 2006 · DIA monthly expiration system (short the close before expiry after a lower Dow close; run on DIA); the workbook's other systems are exercises without full rules" },
     { id: "fgitsm", sourceIds: ["title-a07933c3570be209"], title: "Interactive Technical Trading Seminar (manual)", year: null, blurb: "Optionetics seminar manual · Reverse VolEx and volume-spike systems; Elliott-wave trades are proprietary" },
     { id: "fgsmc", sourceIds: ["title-516adf9252b9d55c"], title: "The Stock Market Course", year: 2001, blurb: "Fontanills & Gentile, 2001 · 50/200-day crossover; the VIX rule uses the old OEX index" },
     { id: "fgtofd", sourceIds: ["title-7310501fb0b6fb77"], title: "Trading Options For Dummies", year: 2008, blurb: "Fontanills, 2008 · 20/50-day EMA crossover example and the Select Sector SPDR tilt (weekly 3-month rank, SPY 50/200 filter); option strategies need data" },
@@ -27,6 +28,7 @@ export default {
   },
   sourceReview: {
     "fgitc": {"type":"book","people":["George A. Fontanills"]},
+    "itcwb": {"type":"book","people":["George A. Fontanills","Tom Gentile"]},
     "fgitsm": {"type":"book","people":["George A. Fontanills"]},
     "fgsmc": {"type":"book","people":["George A. Fontanills"]},
     "fgtofd": {"type":"book","people":["George A. Fontanills"]},

@@ -181,6 +181,12 @@ fn sample(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade
     out
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("10-bar close breakout", "{length}-bar close breakout"), ("below the 3-bar low", "below the {exit}-bar low"), ("above the 3-bar high", "above the {exit}-bar high"), ("2 SD stop", "{stop_sd} SD stop"), ("ADX < 20: 10 bars since entry", "ADX < {adx_lo}: {bse} bars since entry")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if validate(id, p).is_some() || from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);

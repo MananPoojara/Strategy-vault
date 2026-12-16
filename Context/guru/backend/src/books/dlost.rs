@@ -532,7 +532,7 @@ fn cvr3m(x: &Ctx, from: usize, to: usize, len: usize, pct: f64, lag: usize, src:
         else if ws && h[i] < m(k) && c[i] <= m(k) * (1.0 - pct) && c[i] > o[i] { -1 } else { 0 }
     })).collect();
     let back = |i: usize, d: f64, _e: usize| at[i].and_then(|k| (k > 0 && if d > 0.0 { l[i] < ma[k - 1] } else { h[i] > ma[k - 1] })
-        .then(|| "VIX traded back through yesterday's 10-day MA".to_string()));
+        .then(|| format!("VIX traded back through yesterday's {len}-day MA")));
     close_sar(x, from, to, &sig, &back, 0)
 }
 

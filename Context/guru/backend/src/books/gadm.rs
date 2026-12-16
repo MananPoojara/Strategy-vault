@@ -3,7 +3,7 @@
 //! from the epub page anchors. Transcription: library/gadm/.
 //! Every model switches monthly between total-return indices and needs Treasury bills and/or a bond index, which the
 //! vault does not hold. No proxies are used (S&P price index without T-bills/bonds would not be the book's rule), so
-//! every entry is NeedsData or NotTestable and `run` returns None.
+//! most entries are NeedsData or NotTestable and `run` returns None. Lane K5 (15 Dec 2026, R4 #340): gadm_gem and gadm_abs_sp500 run as ETF rotations (books/rotation.rs) now that SPY, EFA, AGG and FRED DTB3 are held.
 use crate::connors::{ParamDef, Params, Status, StrategyDef, Ctx, Trade};
 
 pub const BOOK: &str = "gadm";
@@ -11,25 +11,26 @@ pub const BOOK: &str = "gadm";
 const TB_AGG: &str = "Needs monthly total returns of 90-day US Treasury bills and the Barclays US Aggregate index (investment-grade fixed income) (plus S&P 500 total return); not in the vault (it has only price OHLC for SPX/SPY and no T-bill or fixed-income series).";
 const ACWI: &str = "Needs monthly total returns of MSCI ACWI ex-U.S. (MSCI World ex-US before 1988), S&P 500, 90-day US Treasury bills and the Barclays US Aggregate index (investment-grade fixed income); these series are not in the vault (it has S&P price OHLC only).";
 
+const ROT_NOTE: &str = "[Declared adaptation, R4 #339/#340/#400; 4 labelled readings; unverified] Antonacci monthly rule: compare the past 12 months, hold the stronger of the S&P 500 and (GEM only) ACWI ex-U.S. if it also beats U.S. Treasury bills over the same 12 months, else the U.S. Aggregate bond index; repeated every month (GEM p.101, Table 8.1 p.95). Printed result for comparison: GEM 1974-2013 41% S&P 500, 29% ACWI ex-U.S., 30% aggregate bonds, 1.35 switches a year, 17.43% a year (p.102-103); the book's total-return indexes and window differ, nothing is compared. Unstated choices, numbered one per item (R4 #400; 4): (1) the 12 months run from the last close of the month 12 months earlier to the last close of this month; (2) the bill return over the 12 months is the compounded product of 12 monthly returns, each the DTB3 print of the last business day before that month end (within six earlier bars; R4 #372, published by the decision date) divided by 12; (3) the decision is made at the month-end close and filled at the open of the second trading day of the next month (the book gives no fill price; R4 #372) and held until the next month's decision; (4) a month with a missing price or bill value is skipped and the earlier holding stays. Declared adaptations, labelled apart and not counted: SPY for the S&P 500, EFA (MSCI EAFE, developed ex-U.S.) for ACWI ex-U.S., AGG for the Barclays Aggregate, FRED DTB3 (3-month bill, secondary market) for the 90-day bill, price returns for total returns (the vault holds no dividend-adjusted series); the account starts when AGG exists (2003-09) and 12 months of history are present. SPY calendar only (rotation account).";
 macro_rules! nd {
     ($id:expr, $name:expr, $group:expr, $status:expr, $rules:expr, $notes:expr) => {
         StrategyDef { id: $id, name: $name, group: $group, session: 0, dir: "Long", status: $status, needs_volume: false,
-            needs_vix: false, needs_series: &[], book: BOOK, rules: $rules, notes: $notes, claim: None }
+            needs_vix: false, needs_series: if matches!($id, "gadm_gem" | "gadm_abs_sp500") { &["DTB3"] } else { &[] }, book: BOOK, rules: $rules, notes: $notes, claim: None }
     };
 }
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
-        nd!("gadm_gem", "Global Equities Momentum (GEM)", "Ch. 8 · Global Equities Momentum", Status::NeedsData(ACWI),
+        nd!("gadm_gem", "Global Equities Momentum (GEM)", "Ch. 8 · Global Equities Momentum", Status::Live,
             &["F|\"We first compare the S&P 500 to the ACWI ex-U.S. over the past year and select whichever one has performed better\" (p.101)",
               "E|\"We then check to see if our selected index has done better than U.S. Treasury bills. If it has, we invest in that index\" (p.101)",
               "X|\"If it has not, we invest instead in U.S. aggregate bonds. We repeat this procedure every month\" (p.101)",
               "F|Look-back 12 months, no skip month (p.94-95); \"Its only parameter is a 12-month look-back period\" (p.112)"],
-            "Published (p.102-103): 1974-2013, 41% S&P 500 / 29% ACWI ex-U.S. / 30% aggregate bonds, 1.35 switches per year, 17.43% average annual return, 12.64% SD, Sharpe 0.87, max drawdown 22.7%. Table 8.5 tests 3-12 month look-backs. ETF route (p.112): 252-day returns of US stock, non-US stock and T-bill ETFs."),
-        nd!("gadm_abs_sp500", "S&P 500 absolute momentum (Table 8.1)", "Ch. 8 · Applied absolute momentum", Status::NeedsData(TB_AGG),
+            ROT_NOTE),
+        nd!("gadm_abs_sp500", "S&P 500 absolute momentum (Table 8.1)", "Ch. 8 · Applied absolute momentum", Status::Live,
             &["E|\"if the S&P 500 shows a positive excess return (return less the Treasury bill rate) during the past 12 months, we stay invested in it\" (p.95)",
               "X|\"If the prior 12-month excess return of the S&P 500 is negative, we exit the S&P 500 Index and hold the Barclays U.S. Aggregate Bond Index instead. We stay in aggregate bonds until the excess return of the S&P 500 is again positive\" (p.95)"],
-            "Table 8.1, 1974-2013 (image). Text p.122: 70% of the time in stocks, 31 trades in 40 years (0.83/yr)."),
+            ROT_NOTE),
         nd!("gadm_rel_acwi", "ACWI relative momentum (Table 8.3)", "Ch. 8 · Relative vs absolute momentum", Status::NeedsData(ACWI),
             &["E|\"We apply relative momentum to ACWI by selecting the stronger of its two components [S&P 500, ACWI ex-U.S.] based on their relative performance over the preceding 12 months\" (p.98)", "X|Re-evaluated monthly (p.98)"],
             "Text p.98: +556 bp/yr over ACWI 1974-2013."),
