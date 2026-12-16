@@ -3101,7 +3101,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if d.id == "apta_nhnl_nse" {
+            if matches!(d.id, "apta_nhnl_nse" | "bouchr_40wk_switch") { // bouchr: lane K6, the FRED DTB3/DGS10 series are not in the test price file: no run, readiness says needs_data
                 // lane Q3: admitted on the NIFTY contexts, but the NSE_NHNL series is installed by the lead (not in the test price file):
                 // with no series there is no run and readiness says needs_data, never a fill.
                 assert!(instrument_policy::check(d,"NIFTY 50",false).is_none());
