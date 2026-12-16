@@ -1,6 +1,6 @@
 //! Lane K4 (17 Dec 2026, D012204; lead order 02:16): Robert C. Miner, "High Probability Trading Strategies" (Wiley 2008), the Dual Time Frame Momentum Strategy (ch.2, printed pp.28-30, 43-46,
 //! Tables 2.1 / 2.2) with the Chapter 6 trailing buy-stop / sell-stop entry (pp.155-159) and the short-term-unit exit (pp.179, 187). Book id `dtfms`. Weekly / daily, the book's position-trade pair
-//! (p.163). HELD: five counted labelled choices (R4 #339); the code and the independent reference (authors/catalog-1214/k4/dtfms_ref.py) are kept, no result is published.
+//! (p.163). Live after REV-1217d (R4 #489d): the printed tick is coded, price-scaled (R4 #380/#457), leaving four counted choices. Independent reference authors/catalog-1214/k4/dtfms_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::tselhs::Book;
 
@@ -9,11 +9,11 @@ pub const BOOK: &str = "dtfms";
 const EPS: f64 = 1e-9;
 const ID: &str = "dtfms_weekly_daily_stoch";
 
-const NOTE: &str = "[HELD: 5 counted labelled choices (R4 #339, #403)] The book prints (ch.2): 'DTF Momentum Rule 1: Only trade in the direction of the larger time frame momentum trend unless the momentum position is overbought or oversold. DTF Momentum Rule 2: A trade execution may be made following a smaller time frame momentum reversal in the direction of the larger time frame momentum trend' (pp.28-29); the setup Table 2.2 for the Stochastic (OB 75, OS 25, both lines in the zone, a reversal = the fast line crossing the slow line, pp.32-34, 43-46, 61): higher time frame bull and not OB: long after a bullish reversal made below the OB zone; bull and OB: no new long, a short after a bearish reversal; bear and not OS: short after a bearish reversal made above the OS zone; bear and OS: no new short, a long after a bullish reversal. Entry (p.155): 'trail the buy-stop or sell-stop to enter the trade one tick above the high or below the low of the last completed bar. Place the initial protective stop one tick beyond the swing high or low made prior to entry'; the entry is cancelled when the smaller time frame momentum reverses back or reaches OB/OS before the fill (pp.157, 159). Exit (pp.179, 187): the trailing stop at the one-bar low (high) once the second momentum reversal against the trade has been made. Weekly / daily is the book's position-trade pair (p.163); the weekly value used on a day is that of the last completed week (no look-ahead). Counted choices: (1) the Stochastic settings (the book fits them per market): fast line = 14-bar raw %K, slow line = 3-bar simple average, on both time frames; (2) the swing low (high) = the lowest low (highest high) from the last opposite daily reversal to the bar before entry, no stop check on the entry bar; (3) the pattern, price and time confirmations (Elliott wave, Fibonacci price and time zones) are dropped, as the book allows the strategy to stand alone only in part (p.30 against p.25); (4) the 61.8 percent retracement branch of the short-term-unit exit is omitted (only the second-reversal trail is used); (5) one tick is taken as zero (no tick size is stated for a price-return series; stops and entries are exactly at the bar's high or low). Fills: a stop gapped through fills at the open. Price return, no costs, no position sizing (risk limits pp.174-177 not applied). Not coded: the long-term-unit exit (p.180) and the Chapter 8 trader case studies.";
+const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + price-relative scaling (R4 #380/#457)] The book prints (ch.2): 'DTF Momentum Rule 1: Only trade in the direction of the larger time frame momentum trend unless the momentum position is overbought or oversold. DTF Momentum Rule 2: A trade execution may be made following a smaller time frame momentum reversal in the direction of the larger time frame momentum trend' (pp.28-29); the setup Table 2.2 for the Stochastic (OB 75, OS 25, both lines in the zone, a reversal = the fast line crossing the slow line, pp.32-34, 43-46, 61): higher time frame bull and not OB: long after a bullish reversal made below the OB zone; bull and OB: no new long, a short after a bearish reversal; bear and not OS: short after a bearish reversal made above the OS zone; bear and OS: no new short, a long after a bullish reversal. Entry (p.155): 'trail the buy-stop or sell-stop to enter the trade one tick above the high or below the low of the last completed bar. Place the initial protective stop one tick beyond the swing high or low made prior to entry'; the entry is cancelled when the smaller time frame momentum reverses back or reaches OB/OS before the fill (pp.157, 159). Exit (pp.179, 187): the trailing stop at the one-bar low (high) once the second momentum reversal against the trade has been made. Weekly / daily is the book's position-trade pair (p.163); the weekly value used on a day is that of the last completed week (no look-ahead). Counted choices: (1) the Stochastic settings (the book fits them per market): fast line = 14-bar raw %K, slow line = 3-bar simple average, on both time frames; (2) the swing low (high) = the lowest low (highest high) from the last opposite daily reversal to the bar before entry, no stop check on the entry bar; (3) the pattern, price and time confirmations (Elliott wave, Fibonacci price and time zones) are dropped, as the book allows the strategy to stand alone only in part (p.30 against p.25); (4) the 61.8 percent retracement branch of the short-term-unit exit is omitted (only the second-reversal trail is used). Scaling (R4 #380/#457, outside the count): the printed one tick is coded as one basis point of the level it offsets (about one cent on a 100 dollar stock; the parameter tick_bp, default 1), because the book's tick is a contract tick and a price-return series has none. Fills: a stop gapped through fills at the open. Price return, no costs, no position sizing (risk limits pp.174-177 not applied). Not coded: the long-term-unit exit (p.180) and the Chapter 8 trader case studies.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Miner dual time frame momentum: weekly and daily Stochastic setup, trailing buy-stop / sell-stop entry at the last bar's high / low, swing stop, trail after the second reversal", group: "Miner · Dual Time Frame Momentum Strategy",
-        session: 0, dir: "Both", status: Status::NotTestable("Withheld (R4 #339 / #403): five counted labelled choices (the Stochastic settings, the swing stop, the dropped pattern/price/time confirmations, the omitted 61.8 percent exit branch, the tick); the code and the independent reference are kept, no result is published"),
+        session: 0, dir: "Both", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|weekly Stochastic position (bull or bear, OB / OS with both lines in the zone) and a daily Stochastic reversal made below OB (long) or above OS (short): Table 2.2 (p.61)",
             "E|\"trail the buy-stop or sell-stop to enter the trade one tick above the high or below the low of the last completed bar\"; \"Place the initial protective stop one tick beyond the swing high or low made prior to entry\" (p.155)",
@@ -23,7 +23,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Miner dual time frame momentum", "High Probability Trading Strategies")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let pd = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    (id == ID).then(|| vec![pd("n", "Stochastic lookback (fitted per market in the book)", 14., 5., 40., 1.), pd("d", "Slow line smoothing", 3., 2., 10., 1.), pd("ob", "Overbought level (printed 75)", 75., 60., 95., 1.), pd("os", "Oversold level (printed 25)", 25., 5., 40., 1.)])
+    (id == ID).then(|| vec![pd("n", "Stochastic lookback (fitted per market in the book)", 14., 5., 40., 1.), pd("d", "Slow line smoothing", 3., 2., 10., 1.), pd("ob", "Overbought level (printed 75)", 75., 60., 95., 1.), pd("os", "Oversold level (printed 25)", 25., 5., 40., 1.), pd("tick_bp", "One tick as basis points of the level (printed: one tick)", 1., 0., 20., 0.5)])
 }
 
 /// Fast (raw %K over n bars) and slow (simple average of d fast values) lines of one series; NaN until defined.
@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID || to >= x.c.len() || from > to { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (n, d, ob, os) = (g("n").round() as usize, g("d").round() as usize, g("ob"), g("os"));
-    let tick = 0.0;
+    let tk = g("tick_bp") / 10_000.0;
     let nn = x.c.len();
     let (fast, slow) = stoch(&x.h, &x.l, &x.c, n, d);
     // weekly bars (Monday-based weeks) and the index of each day's week
@@ -64,7 +64,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // orders and stops on bar t
         if let Some((dir, ei, stop, cnt)) = pos {
             let mut stop = stop;
-            if cnt >= 2 { stop = if dir > 0.0 { stop.max(x.l[t - 1] - tick) } else { stop.min(x.h[t - 1] + tick) }; }
+            if cnt >= 2 { stop = if dir > 0.0 { stop.max(x.l[t - 1] * (1.0 - tk)) } else { stop.min(x.h[t - 1] * (1.0 + tk)) }; }
             pos = Some((dir, ei, stop, cnt));
             if t > ei {
                 let hit = if dir > 0.0 { if x.o[t] <= stop { Some(x.o[t]) } else if x.l[t] <= stop { Some(stop) } else { None } }
@@ -72,12 +72,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(px) = hit { b.exit(t, px, if cnt >= 2 { "trailing stop" } else { "stop" }); pos = None; }
             }
         } else if let Some((dir, rev)) = pending {
-            let level = if dir > 0.0 { x.h[t - 1] + tick } else { x.l[t - 1] - tick };
+            let level = if dir > 0.0 { x.h[t - 1] * (1.0 + tk) } else { x.l[t - 1] * (1.0 - tk) };
             let fill = if dir > 0.0 { if x.o[t] >= level { Some(x.o[t]) } else if x.h[t] >= level { Some(level) } else { None } }
                        else if x.o[t] <= level { Some(x.o[t]) } else if x.l[t] <= level { Some(level) } else { None };
             if let Some(px) = fill {
                 let sw = if dir > 0.0 { last_bear } else { last_bull }.unwrap_or(rev);
-                let stop = if dir > 0.0 { x.l[sw..t].iter().cloned().fold(f64::MAX, f64::min) - tick } else { x.h[sw..t].iter().cloned().fold(f64::MIN, f64::max) + tick };
+                let stop = if dir > 0.0 { x.l[sw..t].iter().cloned().fold(f64::MAX, f64::min) * (1.0 - tk) } else { x.h[sw..t].iter().cloned().fold(f64::MIN, f64::max) * (1.0 + tk) };
                 b.enter(dir, t, px, "buy-stop");
                 pos = Some((dir, t, stop, 0));
                 pending = None;
@@ -116,8 +116,8 @@ mod tests {
     }
     fn civil(z: i64) -> (i64, i64, i64) { let z = z + 719468; let era = z.div_euclid(146097); let doe = z - era * 146097; let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let y = yoe + era * 400; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); let mp = (5 * doy + 2) / 153; let d = doy - (153 * mp + 2) / 5 + 1; let m = if mp < 10 { mp + 3 } else { mp - 9 }; (if m <= 2 { y + 1 } else { y }, m, d) }
     #[test]
-    fn the_card_is_held_and_trades_both_ways_on_a_synthetic_series() {
-        assert!(matches!(catalogue()[0].status, Status::NotTestable(_)));
+    fn the_card_is_live_and_trades_both_ways_on_a_synthetic_series() {
+        assert!(matches!(catalogue()[0].status, Status::Live));
         let r = rows(900);
         let x = Ctx::new(&r, &r, &[]);
         assert!(run("other", &x, 0, 899, &Params::new()).is_none());
@@ -155,7 +155,7 @@ mod tests {
         r.sort_by(|a, b| a.date.cmp(&b.date));
         let x = Ctx::new(&r, &r, &[]);
         let mut s = String::new();
-        for (tag, kv) in [("", ""), ("|n=8", "n=8")] {
+        for (tag, kv) in [("", ""), ("|n=8", "n=8"), ("|tick_bp=0", "tick_bp=0")] {
             let mut p = Params::new();
             if let Some((k, v)) = kv.split_once('=') { p.insert(k.into(), v.parse().unwrap()); }
             for tr in run(ID, &x, 0, r.len() - 1, &p).unwrap() { s += &format!("{ID}{tag}\t{}\t{}\t{}\t{:.6}\t{:.6}\t{}\t{}\n", tr.dir, r[tr.legs[0].i].date, r[tr.exit_i].date, tr.legs[0].px, tr.exit_px, tr.reason, tr.open); }
@@ -163,3 +163,10 @@ mod tests {
         std::fs::write(out, s).unwrap();
     }
 }
+
+// Instrument admission: Miner, High Probability Trading Strategies ch.2 / 6 / 7 (lane K4, 17 Dec 2026): a weekly / daily rule on stocks, ETFs and indices, US and India, as a declared application.
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID,
+    label: "Miner's worked examples are on gold, the S&P e-mini and EUR/USD; the rule runs on stocks, ETFs and indices (weekly and daily bars), US and India, as a declared application.",
+    basis: "Miner, High Probability Trading Strategies pp.28-30, 43-46, 155-159, 179, 187; independent check authors/catalog-1214/k4/dtfms_ref.py",
+};

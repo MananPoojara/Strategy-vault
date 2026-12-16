@@ -61,7 +61,6 @@ pub const SPY: &[&str] = &["ats_15min_adx_breakout", "ptjdt_adx15_breakout", "hf
     "gsorb_open_break" /* lane K1 (1-minute, 2014-2025): SPY avg +0.0052% vs SPX +0.0187% (test b) */,
     "lbrpt_first_hour" /* lane K4: SPY-only by R4 #476 (tradable SPY; SPX avg +0.0428% vs SPY +0.0064% is a comparison line, withdrawn) */,
     "tdzit_two_close_orb" /* lane K4: SPY-only by R4 #476 (SPY avg -0.0116% vs SPX -0.0040%, 2014-2025) */,
-    "tamnt_trend_alignment" /* lane K4: SPY-only by R4 #476 (2014-2025: SPY avg +0.0014% vs SPX +0.0088%, test b) */,
     "rudorb_45" /* lane K1: no #177a flag on 2014-2025 (SPY avg +0.0139% vs SPX +0.0400%); SPY-only by R4 #476: the tradable is SPY, SPX is a comparison line */,
     "gutgap_open_gap" /* lane K1 (1-minute, 2014-2025): SPY avg +0.0068% vs SPX -0.0013% (test a; SPY the better series, #232 (1)) */];
 pub fn spy_id(id: &str) -> bool { SPY.contains(&id) }
@@ -230,7 +229,7 @@ mod tests {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
         fn find<'a>(cat: &'a [crate::connors::StrategyDef], id: &str) -> &'a crate::connors::StrategyDef { cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id}")) }
-        assert_eq!((SPY.len(), SPX_HELD.len()), (34, 38)); // + gutgap_open_gap, rudorb_45, gsorb_open_break, nasspiv_pivot (K1); + alfrd_onyx_intraday (Q15); + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
+        assert_eq!((SPY.len(), SPX_HELD.len()), (33, 38)); // + gutgap_open_gap, rudorb_45, gsorb_open_break, nasspiv_pivot (K1); + alfrd_onyx_intraday (Q15); + jr_tbtm_shrl, jr_tbtm_3day (K80); + as51_double_rsi, as51_ha_psar, as51_ema_scalp (K70); // + tdperl_rebo, rwmts_60m_rsi200h, rwmts_60m_seven, rwmts_30m_rsi_cross, rwmts_15m_5m_rsi (K53); + jbcdt_mac, stad2_bullbeater, stad2_opengap (K55); // + jmls_bar_breakout (K39); + gfstsb_ema_cross, kftsm_first_hour (K42); + vdso_supreme_order, rsrl_rlevels (K48); - kftsm_zones (K50: lag=1 default passes #177a)
         assert!(SPY_BETTER.iter().all(|id| SPY.contains(id))); // #232 (1)
         for id in SPY { // #177a: SPY only; the cash-index minute results are withdrawn with the card reason
             let d = find(&cat, id);
