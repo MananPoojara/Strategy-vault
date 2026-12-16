@@ -1,0 +1,108 @@
+//! Pascal Willain, 'Value in Time: Better Trading through Effective Volume' (Wiley 2008), ch.5 'Performance', the sample trading strategy (pdf pp.242, 251-262, 276) with the
+//! next-open fill convention of ch.6 (pdf p.292). Book id `vitwl`. Lane K4 (catalogue-1214, D044231; lead audit 16 Dec 2026 found the rule). The book's own Effective Volume,
+//! Active Boundaries and supply-model systems need 1-minute single-stock bars and share counts and are not coded. Independent reference authors/catalog-1214/k4/vitwl_ref.py.
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const BOOK: &str = "vitwl";
+const ID: &str = "vitwl_sma9";
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
+    label: "The book's sample strategy runs on 159 unnamed US stocks, 2001-2006 (pdf p.240); here the same daily price rule runs on daily bars of actual US and NSE stocks, one stock per run (R4 #340).",
+    basis: "Pascal Willain, Value in Time ch.5 pdf pp.242, 251-262; independent check authors/catalog-1214/k4/vitwl_ref.py.",
+};
+
+const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (pdf pp.242, 252, 258, 262): 'buying a stock whenever the price is higher than its nine-day average, and keeping it unless obliged to sell due to one of the tuning parameters'; 'as soon as we take our profit, the trading strategy will quickly indicate that the stock price is above the nine-day average and force us to buy'; the headline tuning parameters are a 20 percent profit target and a -10 percent stop loss (the author's own balance is -12.5 percent, p.258; a 30-day time limit variant, p.276); costs of 0.25 percent per side (p.248). The author calls it 'not a very good strategy' and 'not much different from a buy-and-hold strategy' (pp.248, 252): it is a vehicle for studying the exits. The book prints distributions and yearly expected returns of 159 stocks, not trade lists. Unstated: (1) the average is the 9-day simple average of closes and the card is long whenever it is flat and the close is above it (so it re-enters on the day after any exit); (2) the signal is read at the close and the fill is the next open, for the buy and for the sell ('evaluate the signals at the close, but use the next day's opening price', p.292); (3) the profit target and the stop are tested on each close against the entry fill price, so a gap through the stop fills at the next open beyond it (the book's RHT trade of 24-26 Oct 2006 lost 23.64 percent against a -10 percent stop, Table 5.2); (4) no time limit (Fig. 5.19 names only the target and the stop); the parameter 'limit' adds the 30-day variant. Costs are the engine's cost setting, not built in. Adaptation: US and NSE stocks one per run, instead of the book's 159-stock sample.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Sample strategy: long above the 9-day average, 20 percent profit target and -10 percent stop", group: "Willain · Value in Time", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"The sample strategy ... consists of buying a stock whenever the price is higher than its nine-day average, and keeping it unless obliged to sell due to one of the tuning parameters\" (pdf p.242); signals at the close, next day's opening price as the buying price (pdf p.292)",
+            "X|profit target 20 percent and stop loss -10 percent (the sample strategy of Fig. 5.19, pdf p.262); \"as soon as we take our profit, the trading strategy will quickly indicate that the stock price is above the nine-day average and force us to buy\" (pdf p.252)"],
+        notes: NOTE, claim: None }]
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("vitwl_sma9", "Sample strategy: 9-day average with target and stop", "20 / -10")) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id != ID { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(vec![p("sma", "Average length, days (printed nine)", 9., 2., 100., 1.), p("target", "Profit target, percent (printed 20)", 20., 1., 100., 1.),
+        p("stop", "Stop loss, percent (printed 10; the author's balance 12.5)", 10., 1., 50., 0.5), p("limit", "Time limit, days (0 = none; the book's variant 30)", 0., 0., 250., 1.)])
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID { return None; }
+    if from >= to || to >= x.r.len() { return Some(Vec::new()); }
+    let g = |k: &str, d: f64| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or(d);
+    let (n, tg, sl, lim) = (g("sma", 9.).round().max(2.) as usize, g("target", 20.) / 100., g("stop", 10.) / 100., g("limit", 0.).round() as usize);
+    let (o, c) = (&x.o, &x.c);
+    let mut out = Vec::new();
+    let mut pos: Option<(usize, f64, usize)> = None; // entry bar, entry fill, signal bar
+    let mut sell: Option<&'static str> = None;
+    let mut buy: Option<usize> = None;
+    for t in from.max(n)..=to {
+        if !(o[t].is_finite() && c[t].is_finite()) { continue; }
+        if let Some(sg) = buy.take() { if pos.is_none() { pos = Some((t, o[t], sg)); } }
+        if let Some(why) = sell.take() { if let Some((e, ep, sg)) = pos.take() {
+            out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: o[t], reason: why.into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] }); } }
+        if let Some((e, ep, _)) = pos {
+            if c[t] >= ep * (1. + tg) { sell = Some("profit target"); }
+            else if c[t] <= ep * (1. - sl) { sell = Some("stop loss"); }
+            else if lim > 0 && t - e + 1 >= lim { sell = Some("time limit"); }
+        } else if t < to && c[t] > c[t + 1 - n..=t].iter().sum::<f64>() / n as f64 { buy = Some(t); }
+    }
+    if let Some((e, ep, sg)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }); }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+    fn run_bars(v: &[(f64, f64)]) -> Vec<Trade> {
+        let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, b)| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: b.0, high: b.0.max(b.1), low: b.0.min(b.1), close: b.1, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        run(ID, &x, 0, r.len() - 1, &BTreeMap::new()).unwrap()
+    }
+    #[test]
+    fn buys_the_next_open_above_the_average_and_sells_the_next_open_after_a_close_beyond_the_stop() {
+        let mut v: Vec<(f64, f64)> = (0..9).map(|_| (100., 100.)).collect();
+        v.push((100., 101.)); // close 101 > average 100.1 -> signal
+        v.push((101.5, 102.)); // buy at 101.5
+        v.push((102., 90.)); // close 90 <= 91.35: stop signal
+        v.push((88., 89.)); // sell at the open 88
+        let t = run_bars(&v);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].exit_i), (10, 12));
+        assert!((t[0].legs[0].px - 101.5).abs() < 1e-9 && (t[0].exit_px - 88.).abs() < 1e-9);
+    }
+    #[test]
+    fn a_close_at_the_profit_target_sells_the_next_open_and_the_stock_is_bought_again_while_above_the_average() {
+        let mut v: Vec<(f64, f64)> = (0..9).map(|_| (100., 100.)).collect();
+        v.push((100., 101.));
+        v.push((101., 122.)); // buy 101; close 122 >= 121.2: target
+        v.push((123., 124.)); // sell at 123; close 124 above the average: buy signal
+        v.push((124.5, 125.)); // buy again at 124.5
+        let t = run_bars(&v);
+        assert_eq!(t.len(), 2);
+        assert!((t[0].exit_px - 123.).abs() < 1e-9 && t[0].reason == "profit target");
+        assert!(t[1].open && (t[1].legs[0].px - 124.5).abs() < 1e-9);
+    }
+    /// Dumps the card's trades on one ticker of us_data.csv (VITWL_CSV, VITWL_T, VITWL_DUMP) for authors/catalog-1214/k4/vitwl_ref.py.
+    #[test]
+    fn dump_real() {
+        let (Ok(csv), Ok(tk), Ok(out)) = (std::env::var("VITWL_CSV"), std::env::var("VITWL_T"), std::env::var("VITWL_DUMP")) else { return };
+        let mut r: Vec<crate::Row> = Vec::new();
+        for l in std::fs::read_to_string(csv).unwrap().lines().skip(1) {
+            let c: Vec<&str> = l.split(',').collect();
+            if c[0] != tk { continue; }
+            let d: Vec<&str> = c[1].split('-').collect();
+            r.push(crate::Row { ticker: tk.clone(), date: format!("{}-{}-{}", d[2], d[1], d[0]), open: c[2].parse().unwrap(), high: c[3].parse().unwrap(), low: c[4].parse().unwrap(), close: c[5].parse().unwrap(), volume: None });
+        }
+        r.sort_by(|a, b| a.date.cmp(&b.date));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &BTreeMap::new()).unwrap();
+        let mut s = String::new();
+        for tr in &t { s += &format!("{}\t{}\t{}\t{}\t{:.6}\t{:.6}\t{}\n", tr.dir, r[tr.legs[0].i].date, r[tr.exit_i].date, tr.reason, tr.legs[0].px, tr.exit_px, tr.open); }
+        std::fs::write(out, s).unwrap();
+    }
+}
