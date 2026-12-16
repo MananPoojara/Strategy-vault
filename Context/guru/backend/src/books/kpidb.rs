@@ -1,4 +1,4 @@
-//! Robert Koppel, "The Mentally Tough Online Trader" (2000; catalogue row D054019). Book id `kpidb`. Part 3 (pdf pp.202, 213, 221; printed pp.173, 184, 192): "An inside day (ID) is one in which the day's range is below the high and above the low of the previous day's range ... should be traded by buying the
+//! Robert Koppel, "The Mentally Tough Online Trader" (2000; catalogue row D054019). Book id `kpidb`. Part 3 (pdf pp.202, 213, 221 (the audit puts the printed page 25 below the pdf page; the book index lists inside days at 173 and 183-84)): "An inside day (ID) is one in which the day's range is below the high and above the low of the previous day's range ... should be traded by buying the
 //! breakout above the previous day's high and selling a breakout below the previous day's low" (the high and low of the day that is the inside day "works well", with the opposite extreme as the stop: "This market should not trade below the ID low"). Lane K3 (16 Dec 2026).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
