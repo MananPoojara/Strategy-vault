@@ -201,6 +201,20 @@ pub const K75_SPY: &[&str] = &["atm03_shirley"];
 
 #[cfg(test)]
 mod tests {
+    /// K5 (REV-1217a, R4 #476): sedt / bbttw run on SPY and the NIFTY futures; the SPX cash-index minutes are never a published run.
+    #[test]
+    fn k5_us_cards_run_on_spy_and_india_not_spx() {
+        let cat = crate::connors::catalogue();
+        for id in K5_US {
+            let d = cat.iter().find(|d| d.id == *id).unwrap();
+            assert_eq!(crate::instrument_policy::intraday_tickers(id), &["SPY", "NIFTY 50", "NIFTYBANK"][..], "{id}");
+            assert!(crate::instrument_policy::check(d, "SPY", false).is_none() && crate::instrument_policy::check(d, "NIFTY 50", false).is_none(), "{id}");
+            let n = crate::instrument_policy::check(d, "SPX", false).unwrap();
+            assert!(n.status == "needs_data" && n.note.contains("comparison only"), "{id}");
+            let g = crate::gate::get(id).unwrap();
+            assert!(g.reason.contains("#177a") && g.ours.contains("SPX (withdrawn)"), "{id}");
+        }
+    }
     use super::*;
     fn b(m: u16, o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m, o, h, l, c } }
     #[test]
