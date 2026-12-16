@@ -80,7 +80,7 @@ pub fn resolve_conv<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &
     let (mut a, mut b) = (st.clone(), st.clone());
     if probe(&mut a, true) == probe(&mut b, false) { conv(st); return Day::Plain; }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return Day::Convention };
-    let (amb, s) = walk_minutes(&m, x.o[i], st.clone(), &walk);
+    let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;
     if amb { Day::Ambiguous } else { Day::Minutes }
 }
@@ -95,7 +95,7 @@ pub fn resolve_path<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &
     let (mut a, mut b) = (st.clone(), st.clone());
     if probe(&mut a, true) == probe(&mut b, false) { *st = a; return (Day::Plain, true); }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return (Day::Convention, false) };
-    let (amb, s) = walk_minutes(&m, x.o[i], st.clone(), &walk);
+    let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;
     (if amb { Day::Ambiguous } else { Day::Minutes }, true)
 }
@@ -109,11 +109,22 @@ pub struct Ev { pub k: u8, pub px: f64, pub up: bool }
 /// differ between its two extreme orders reached two levels inside it. #175: when the minute OPENED THROUGH exactly one of
 /// those levels (a level that was not live at the open, such as the stop of an entry filled later in the minute), that
 /// level's side came first and the minute is not ambiguous; otherwise it is ambiguous and the nearer extreme goes first.
-pub fn walk_minutes<S: Clone>(m: &[Bar1], open: f64, mut s: S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (bool, S) {
+/// True only when the data layer dropped bar i's opening minute for lying outside the daily range (M2-1216); false in every other case
+/// (no minute store, FUT1 runs, a first minute missing for any other reason): those days keep the daily-open -> first-minute move a gap.
+fn opening_dropped(x: &crate::connors::Ctx, i: usize) -> bool {
+    match (x.minutes, x.r.get(i)) { (Some(mi), Some(r)) => mi.opening_minute_dropped(&r.date), _ => false }
+}
+pub fn walk_minutes<S: Clone>(m: &[Bar1], open: f64, s: S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (bool, S) { walk_minutes_from(m, open, true, s, walk) }
+
+/// `walk_minutes` where `open_present` is false only when the day's opening minute was dropped by the data layer for lying outside the daily range (M2-1216, tracker rcmm_20 21-01-2008): the data layer
+/// DROPS an opening minute whose extremes poke outside the daily range (49 NIFTY days), so the first kept minute is not the first minute. The move
+/// from the daily open to that minute's open is then travelled through missing minutes, not a jump: a stop inside it fills at its level (as on the
+/// daily path), not at the far open.
+pub fn walk_minutes_from<S: Clone>(m: &[Bar1], open: f64, open_present: bool, mut s: S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (bool, S) {
     let (mut prev, mut amb) = (open, false);
     walk(&mut s, &[]); // a module's bar-open step (if it has one) runs once, before the first minute
-    for z in m {
-        if z.o != prev { walk(&mut s, &[Seg { a: prev, b: z.o, gap: true }]); }
+    for (n, z) in m.iter().enumerate() {
+        if z.o != prev { walk(&mut s, &[Seg { a: prev, b: z.o, gap: n > 0 || open_present }]); }
         let hf = ts_high_first(z.o, z.h, z.l);
         let (mut s1, mut s2) = (s.clone(), s.clone());
         let e1 = walk(&mut s1, &bar_segs(z.o, z.h, z.l, z.c, hf));
@@ -395,6 +406,18 @@ mod tests {
         // a gap through the entry level fills at the minute's open
         let (amb, s) = walk_minutes(&[b(100.0, 100.2, 99.9, 100.0), b(101.5, 101.8, 101.2, 101.6)], 100.0, st, &walk);
         assert!(!amb && s.long == Some(101.5));
+    }
+    #[test]
+    fn a_dropped_opening_minute_is_not_a_jump() {
+        // M2-1216 (rcmm_20 21-01-2008): the daily open is 100, the day's first kept minute opens at 98 (the opening minute was dropped by the
+        // data layer), and a buy stop at 101 lies between them on the way UP: with the opening minute present the move is a jump and the stop fills at
+        // the far open; with it missing the move is travelled and the stop fills at its level.
+        let st = St { e: 101.0, s: 99.0, long: None, out: vec![] };
+        let m = [b(102.0, 102.5, 101.8, 102.0)];
+        let (_, s) = walk_minutes_from(&m, 100.0, true, st.clone(), &walk);
+        assert_eq!(s.long, Some(102.0));
+        let (_, s) = walk_minutes_from(&m, 100.0, false, st, &walk);
+        assert_eq!(s.long, Some(101.0));
     }
     #[test]
     fn switch_and_window_defaults() {
