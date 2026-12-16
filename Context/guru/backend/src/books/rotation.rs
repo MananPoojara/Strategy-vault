@@ -378,7 +378,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -686,6 +686,44 @@ fn qmgv(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
     plans
 }
 
+/// Tortoriello, Quantitative Strategies for Achieving Alpha (2009) ch.9: at each year's last close (the book's December formation) rank the basket
+/// on the 52-week price range (close - 52-week low) / (52-week high - low), highs and lows of the last 252 closes (p.290), or on the 7-month rate of change
+/// (close / the month-end close seven months back, p.277); buy the top 20 percent (floor(0.2 x ranked), at least one), equal weight, sell at the next year-end
+/// close (12-month holding period, p.33). A stock needs a price on all 252 days (and on the month-end close for the 7-month rule). Ties: ticker.
+fn tortor(x: &Ctx, m: &Members, from: usize, to: usize, rs7: bool) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
+    let ye: Vec<usize> = (0..n).filter(|&k| year_end(x, k)).collect();
+    let mut plans = vec![];
+    for q in 0..ye.len() {
+        let s = ye[q];
+        if s < from || s > to || s < 252 { continue; }
+        let Some(mq) = me.iter().position(|&k| k == s) else { continue };
+        if rs7 && mq < 7 { continue; }
+        let mut sc = vec![f64::NAN; m.len()];
+        for a in 0..m.len() {
+            if !m.can_buy(a, s) || !(s - 251..=s).all(|k| m.has(a, k)) { continue; }
+            if rs7 {
+                if !m.has(a, me[mq - 7]) { continue; }
+                sc[a] = u.c[a][s] / u.c[a][me[mq - 7]] - 1.;
+            } else {
+                let w = &u.c[a][s - 251..=s];
+                let (hi, lo) = (w.iter().cloned().fold(f64::MIN, f64::max), w.iter().cloned().fold(f64::MAX, f64::min));
+                if hi > lo { sc[a] = (u.c[a][s] - lo) / (hi - lo); }
+            }
+        }
+        let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        let nsel = ((elig.len() as f64 * 0.2).floor() as usize).max(if elig.is_empty() { 0 } else { 1 });
+        for (r, &a) in elig[..nsel].iter().enumerate() {
+            let (xi, gone) = m.exit_at(a, ye.get(q + 1).copied().unwrap_or(n));
+            plans.push(P5 { a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: nsel,
+                why: format!("bought: rank {} of {} (top quintile = {}) by the {} {} at {}", r + 1, elig.len(), nsel, if rs7 { "7-month rate of change" } else { "52-week price range" }, if rs7 { pct(sc[a]) } else { format!("{:.3}", sc[a]) }, x.r[s].date),
+                xwhy: if gone { "the stock's price file ends".into() } else { "12-month holding period ended".into() } });
+        }
+    }
+    plans
+}
+
 /// lane K81: O'Shaughnessy, What Works on Wall Street (1997) p.28, 192: at each year's last close buy the 50 stocks with the
 /// largest price change over the year (this close / the previous year-end close), equal weight, sold at the next year-end
 /// close; p.worst = 1: the 50 worst. One portfolio a year (one sleeve).
@@ -936,6 +974,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "tortor_52wk_range" | "tortor_rs7" => (tortor(x, &m, from, to, id == "tortor_rs7"), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, hmrw(x, &m, from, to, p))?,
             "alpha_weekly_mr" => {
@@ -958,6 +997,24 @@ mod tests {
     fn rows(t: &str, closes: &[f64]) -> Vec<Row> {
         // 28 bars a month from January 2001
         closes.iter().enumerate().map(|(d, &c)| { let m = d / 28; Row { ticker: t.into(), date: format!("{}-{:02}-{:02}", 2001 + m / 12, m % 12 + 1, d % 28 + 1), open: c, high: c, low: c, close: c, volume: None } }).collect()
+    }
+    #[test]
+    fn tortoriello_buys_the_top_quintile_by_52_week_range_and_by_7_month_rate_of_change() {
+        // 3 years of 28-bar months, 50 stocks that all grow 0.05% a bar, but stock i closes each year's last bar (the formation day) (49 - i) x 0.4% below its trend,
+        // so the range and the 7-month change both rank i = 49 first (no dip) and the top quintile is i = 40..49
+        let n = 36 * 28;
+        let spy = rows("SPY", &vec![100.; n]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let mem: Vec<(String, Vec<Row>)> = (0..50).map(|i| { let t = format!("S{i:02}"); let r = rows(&t, &(0..n).map(|k| 10. * 1.0005f64.powi(k as i32) * if k % 336 == 335 { 1. - (49 - i) as f64 * 0.004 } else { 1. }).collect::<Vec<_>>()); (t, r) }).collect();
+        let m = Members::new(&x, mem);
+        for rs7 in [false, true] {
+            let pl = tortor(&x, &m, 0, n - 1, rs7);
+            // year ends 335 (Dec 2001, needs 252 bars: ok) and 671; bar 1007 is the last bar
+            assert_eq!(pl.len(), 20, "{rs7}");
+            assert!(pl.iter().all(|p| (p.i == 335 || p.i == 671) && p.legs == 10 && m.u.names[p.a] >= "S40"));
+            assert!(pl.iter().filter(|p| p.i == 335).all(|p| p.x == 671) && pl.iter().filter(|p| p.i == 671).all(|p| p.x == usize::MAX));
+        }
+        assert!(crate::gate::get("tortor_rs7").is_some_and(|g| g.allowed == Some(&["SPY"][..])) && crate::gate::get("tortor_52wk_range").is_some());
     }
     #[test]
     fn jowws_buys_the_50_best_one_year_performers_at_each_year_end() {
