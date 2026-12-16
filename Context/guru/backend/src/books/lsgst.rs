@@ -1,11 +1,12 @@
 //! Larry Swing, "A Practical Guide to Swing Trading" (mrswing.com e-book). The SwingLab FORCESWING scans and the
-//! Master Plan entry/exit rules. Every entry and every daily stop update depends on whether the stock opened 50 cents
-//! or more away from the prior close; on such gap days the price levels come from the first 5 or 30 minutes of the
-//! session, so the rules need intraday data the vault does not have. Page numbers are pdf pages. Sources: library/lsgst/.
+//! Master Plan entry/exit rules. Held (R4 #485 re-check, K3 17 Dec 2026): the Master Plan is a multi-day swing whose entry and trailing-stop
+//! levels, on every day the stock opens $0.50 or more from the prior close, come from the first 5 or 30 minutes of that stock's session; minute bars are held
+//! for SPY only and the engine's minute route is a day-trade route, and the book's scan is a screen over many US stocks (volume, price over 12 dollars, ADX over 30),
+//! which on SPY alone would be a different test. Page numbers are pdf pages. Sources: library/lsgst/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 const BOOK: &str = "lsgst";
-const GAP: &str = "intraday bars: on any day the stock opens $0.50 or more from the prior close the Master Plan waits 30 minutes (gap with the trade) or 5 minutes (gap against it) and then sets the buy stop 6 cents beyond that day's high/low so far, and the trailing stop 6 cents beyond that day's low/high so far (pdf p.29-33); kept literally ($0.50 = 0.50 price points), so on index points or NSE rupee prices nearly every day is a gap day. Needs per-ticker series of the high and low of the first 5 and 30 minutes (e.g. OPEN5_HIGH/LOW, OPEN30_HIGH/LOW).";
+const GAP: &str = "held, real blocker (R4 #485 re-check): the Master Plan is a multi-day swing whose buy stop and trailing stop on any day the stock opens $0.50 or more from the prior close are set from the high and low of the first 30 minutes (gap with the trade) or 5 minutes (gap against it) of that stock's session (pdf p.29-33), so every position needs per-stock minute bars; the vault holds minute bars for SPY only and the minute route runs day trades, not multi-day positions with a daily-moving stop; the SwingLab scan is a screen over many US stocks (20-day average volume 500,000, close over 12 dollars, ADX20 over 30) and the best 10 of 20-25 daily candidates are taken, so SPY alone would not be the book's rule; $0.50 and 6 cents are US dollar amounts.";
 const P0: &str = "E|No gap (open within $0.50 of the prior close): \"buy the stock the moment it trades 6 cents (1/16) above the previous day's high ... using a buy stop order\" (pdf p.30)";
 const P1: &str = "E|Gap of $0.50 or more: \"buy the stock the moment it trades 6 cents above the high of the new day. This would be 30 minutes after the market opens for a gap up or 5 minutes after the market opens for a gap down.\" (pdf p.30)";
 const P2: &str = "E|Not executed: \"You can repeat the process for up to 5 trading days.\" (pdf p.31)";

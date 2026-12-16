@@ -13,7 +13,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "the author says the 5/20/60 simple-exponential crosses 'ARE NOT MEANT TO BE USED ALONE' (p.58); entries and trailing stops are judged on the chart",
            &[]),
         nt("rbfscalp_1min", "One-minute forex scalping", "Forex Scalping", "rbfscalp",
-           "1-minute forex bars with 10-pip stops; ranges and trend lines are drawn by the trader",
+           "held, real blocker (R4 #485 re-check): the waves (petit trends of 10 to 30 minutes), the stagnations and the trend lines are drawn by the trader with no numeric definition, so the entry and the stop each hide more than 4 readings; the 10-pip stops and the 1-minute spot forex bars are secondary",
            &[]),
     ]
 }
