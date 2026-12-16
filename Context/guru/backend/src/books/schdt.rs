@@ -36,9 +36,8 @@ fn other(x: &Ctx, data: &BTreeMap<String, Vec<crate::Row>>, name: &str) -> Optio
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
-    // not the S&P 500 index context, or the Dow rows are not loaded: no trades (the card needs both indices)
-    if x.r.first().map_or(true, |r| r.ticker != "SPX") { return Some(vec![]); }
-    let Some(d) = super::rotation::PRELOADED.get().and_then(|m| other(x, m, "DJI")) else { return Some(vec![]) };
+    if x.r.first().map_or(true, |r| r.ticker != "SPX") { return None; }
+    let d = super::rotation::PRELOADED.get().and_then(|m| other(x, m, "DJI"))?;
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|q| q.key == k).unwrap().def);
     let (up, dn) = (g("up"), g("down"));
@@ -67,10 +66,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     #[test]
-    fn gives_no_trades_off_the_index_and_refuses_unknown_ids() {
+    fn refuses_other_tickers_and_unknown_ids() {
         let r: Vec<crate::Row> = (0..30).map(|i| { let c = 100. + i as f64; crate::Row { ticker: "AAPL".into(), date: format!("{:05}", i), open: c, high: c, low: c, close: c, volume: None } }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        assert!(run("schdt_official", &x, 0, 20, &Params::new()).unwrap().is_empty());
+        assert!(run("schdt_official", &x, 0, 20, &Params::new()).is_none());
         assert!(run("schdt_x", &x, 0, 20, &Params::new()).is_none());
         assert!(params("schdt_official").is_some());
     }
