@@ -1,5 +1,5 @@
-/* Minimal header options m1 / m2 (user 16 Dec 2026, dev preview; ?header=m1|m2). No bar colour of its own (the page
-   background), no shadows, a hairline only after scrolling, 52px, aligned to the page content edges. */
+/* App header (user 16 Dec 2026: minimal option m2). No bar colour of its own (the page background), no shadows, a
+   hairline only after scrolling, 52px, aligned to the page content edges; nav right after the wordmark. */
 :root{--hdr-h:52px}
 .topbar.hdr{position:sticky;top:0;z-index:40;display:block;height:auto;min-height:0;padding:0;gap:0;flex-wrap:nowrap;
   background:var(--top-grad,var(--bg));backdrop-filter:none;border-bottom:1px solid transparent;transition:border-color .2s;font-family:var(--font)}
@@ -33,15 +33,10 @@ html:has(.dz) .topbar.hdr{background:#F2F1F5}
 .hd-burger{display:none;width:32px;height:32px;margin-right:-6px;border:0;background:none;color:#1E1B24;cursor:pointer;padding:6px;place-items:center}
 .hd-burger svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
 
-/* m1: nav centred on the page */
-.hdr-m1 .hdr-in{display:grid;grid-template-columns:1fr auto 1fr}
-.hdr-m1 .wordmark{justify-self:start}
-.hdr-m1 .hd-right{justify-self:end}
-.hdr-m1 .topnav a.on::after{content:"";position:absolute;left:0;right:0;bottom:-8px;height:1.5px;background:#6A2E5E}
-/* m2: nav right after the wordmark, a small plum dot under the current page */
-.hdr-m2 .topnav{margin-left:44px}
-.hdr-m2 .hd-right{margin-left:auto}
-.hdr-m2 .topnav a.on::after{content:"";position:absolute;left:50%;bottom:-9px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#6A2E5E}
+/* nav right after the wordmark; a small plum dot under the current page */
+.hdr .topnav{margin-left:44px}
+.hdr .hd-right{margin-left:auto}
+.hdr .topnav a.on::after{content:"";position:absolute;left:50%;bottom:-9px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#6A2E5E}
 
 /* phone and narrow windows: wordmark + a two-line menu icon; the panel is a plain list under the bar */
 .hd-panel{border-top:1px solid #DEDAE4;padding:6px 32px 14px}
@@ -57,7 +52,6 @@ html:has(.dz) .topbar.hdr{background:#F2F1F5}
 @media (max-width:860px){
   .hdr .topnav,.hd-acct{display:none}
   .hd-burger{display:grid}
-  .hdr-m1 .hdr-in{display:flex;justify-content:space-between}
 }
 @media (min-width:861px){.hd-panel{display:none}}
 @media (max-width:700px){.hdr-in,.hd-panel{padding-left:14px;padding-right:14px}.hd-panel nav a.on::before{left:-9px}}

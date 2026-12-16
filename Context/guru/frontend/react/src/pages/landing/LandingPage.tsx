@@ -6,7 +6,7 @@ import "../design-palette.css";
 import "./landing.css";
 
 // UI 16 Dec 2026: the user-confirmed home design (home-concepts/reader/home.html) on live data. Books, portraits, covers
-// and counts come from the loaded catalogue + library progress (VaultRuntime.landing); the Nifty line from data/ohlc-NIFTY50-M.json.
+// and counts come from the loaded catalogue + library progress (VaultRuntime.landing). (The Nifty background line was removed at the user's request, 16 Dec.)
 // Motion without extra libraries: CSS for the intro, IntersectionObserver for reveals, one rAF-throttled scroll handler
 // for the shelf parallax and the statement; everything is static under prefers-reduced-motion.
 const Arrow = () => <svg className="lp-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>;
@@ -14,22 +14,6 @@ const Arrow = () => <svg className="lp-arrow" viewBox="0 0 24 24" aria-hidden="t
 const words = (text: string) => text.split(" ").flatMap((w, i) => [i ? " " : null, <span className="lp-wm" key={i}><span className="lp-w" style={{ "--i": i } as React.CSSProperties}>{w}</span></span>]);
 const short = (n: string) => n.replace(/\s*\(.*\)/, "").split(/ & |,/)[0];
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function useNiftyArt() {
-  const [art, setArt] = useState<{ path: string; from: number; to: number } | null>(null);
-  useEffect(() => {
-    let live = true;
-    fetch("data/ohlc-NIFTY50-M.json").then((r) => (r.ok ? r.json() : null)).then((j: { d?: string[]; c?: number[] } | null) => {
-      const d = j?.d || [], c = j?.c || [];
-      if (!live || c.length < 12 || d.length !== c.length) return;
-      const lg = c.map((v) => Math.log(v)), lo = Math.min(...lg), hi = Math.max(...lg);
-      const path = lg.map((v, i) => `${i ? "L" : "M"}${((i / (lg.length - 1)) * 1600).toFixed(1)} ${(560 - ((v - lo) / (hi - lo || 1)) * 500).toFixed(1)}`).join(" ");
-      setArt({ path, from: +d[0].slice(0, 4), to: +d[d.length - 1].slice(0, 4) });
-    }).catch(() => {});
-    return () => { live = false; };
-  }, []);
-  return art;
-}
 
 function Cover({ b }: { b: LandingBook }) {
   return (
@@ -44,7 +28,6 @@ function Cover({ b }: { b: LandingBook }) {
 export default function LandingPage() {
   const snap = useSyncExternalStore(vaultStore.subscribe, vaultStore.getSnapshot);
   const model = useMemo<LandingModel | null>(() => (snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [snap.revision]);
-  const art = useNiftyArt();
   useEffect(() => { document.title = "Strategy Vault"; }, []);
   const page = useRef<HTMLDivElement>(null);
   const rows = model ? [model.covers.filter((_, i) => i % 2 === 0), model.covers.filter((_, i) => i % 2 === 1)] : [[], []];
@@ -59,16 +42,14 @@ export default function LandingPage() {
     return () => io.disconnect();
   }, [model]);
 
-  // Scroll-linked layers: Nifty line, faces and the two cover rows move at different speeds; the statement lights up word by word.
+  // Scroll-linked layers: faces and the two cover rows move at different speeds; the statement lights up word by word.
   useEffect(() => {
     const el = page.current;
     if (!el || still()) return;
     const shelf = el.querySelector<HTMLElement>(".lp-shelf"), say = el.querySelector<HTMLElement>("[data-words]");
-    const artEl = el.querySelector<HTMLElement>(".lp-art"), faces = el.querySelector<HTMLElement>(".lp-faces"), line = el.querySelector<SVGPathElement>(".lp-art .ln");
+    const faces = el.querySelector<HTMLElement>(".lp-faces");
     const r1 = el.querySelector<HTMLElement>("#lp-row1"), r2 = el.querySelector<HTMLElement>("#lp-row2"), chips = el.querySelector<HTMLElement>(".lp-markets");
     const sayWords = say ? [...say.querySelectorAll<HTMLElement>(".w")] : [];
-    const L = line?.getTotalLength?.() || 0;
-    if (line && L) line.style.strokeDasharray = `${L}`;
     let raf = 0;
     const span = (r: HTMLElement | null) => (r ? Math.max(0, r.scrollWidth - innerWidth) : 0);
     const update = () => {
@@ -76,11 +57,9 @@ export default function LandingPage() {
       const vh = innerHeight, wide = innerWidth > 980;
       if (shelf) {
         const b = shelf.getBoundingClientRect(), p = Math.min(1, Math.max(0, (vh - b.top) / (vh + b.height)));
-        if (artEl) artEl.style.transform = `translateY(${-8 + 16 * p}px)`; // a small drift; the line stays in its corner
         if (faces) faces.style.transform = `translateX(${40 - 100 * p}px)`;
         if (wide && r1) r1.style.transform = `translateX(${-span(r1) * 0.45 * p}px)`;
         if (wide && r2) r2.style.transform = `translateX(${-span(r2) * 0.45 * (1 - p)}px)`;
-        if (line && L) { const q = Math.min(1, Math.max(0, (vh * 0.85 - b.top) / (vh * 0.85 - (vh / 2 - b.height / 2)))); line.style.strokeDashoffset = `${L * (1 - q)}`; }
       }
       if (say && sayWords.length) {
         const b = say.getBoundingClientRect(), start = vh * 0.8, end = vh * 0.45;
@@ -93,7 +72,7 @@ export default function LandingPage() {
     addEventListener("scroll", on, { passive: true }); addEventListener("resize", on);
     update();
     return () => { removeEventListener("scroll", on); removeEventListener("resize", on); cancelAnimationFrame(raf); };
-  }, [model, art]);
+  }, [model]);
 
   const statement: [string, boolean][] = [["We read the book. We write the rule down.", false], ["If it is vague, we say so and leave it out.", true], ["Then we run it on the markets you trade.", false]];
   return (
@@ -115,17 +94,6 @@ export default function LandingPage() {
       </section>
 
       <section className="lp-shelf lp-bleed" aria-labelledby="lp-sh">
-        <div className="lp-art" aria-hidden="true">
-          {art ? (
-            <svg viewBox="0 0 1600 600" preserveAspectRatio="none">
-              <defs><pattern id="lp-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="7" /></pattern></defs>
-              <g className="grid">{[120, 240, 360, 480].map((y) => <line key={y} x1="0" x2="1600" y1={y} y2={y} />)}</g>
-              <path className="fill" d={`${art.path} L1600 600 L0 600 Z`} />
-              <path className="ln" d={art.path} />
-            </svg>
-          ) : null}
-        </div>
-        {art ? <span className="lp-art-cap" aria-hidden="true">Nifty 50, monthly close {art.from} to {art.to} (log scale)</span> : null}
         <div className="lp-shelf-in">
           <div className="lp-shelf-head">
             <div>

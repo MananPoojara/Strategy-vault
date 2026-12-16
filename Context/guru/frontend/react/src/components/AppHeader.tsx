@@ -5,19 +5,7 @@ import type { ViewSnapshot } from "../state/store";
 import { customPages } from "../app/custom-pages";
 import "./AppHeader.css";
 
-/** Minimal header options for the user's comparison (16 Dec 2026, dev preview): ?header=m1|m2, remembered in this
- *  browser, default m1. m1 = nav centred; m2 = nav right after the wordmark. The option not chosen gets deleted. */
-export type HeaderVariant = "m1" | "m2";
-const HEADER_KEY = "vault-header";
-export function headerVariant(): HeaderVariant {
-  const pick = (v: string | null | undefined): HeaderVariant | null => (v === "m1" || v === "m2" ? v : null);
-  let asked: HeaderVariant | null = null;
-  try { asked = pick(new URLSearchParams(location.search).get("header")); } catch { /* no URL */ }
-  try {
-    if (asked) localStorage.setItem(HEADER_KEY, asked);
-    return asked || pick(localStorage.getItem(HEADER_KEY)) || "m1";
-  } catch { return asked || "m1"; }
-}
+// The app header (user picked the minimal "m2" option, 16 Dec 2026): wordmark with the nav right after it, account on the far right.
 
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "?";
 
@@ -39,7 +27,6 @@ export function AppHeader({
   account: Account | null;
   snapshot: ViewSnapshot;
 }) {
-  const [variant] = useState<HeaderVariant>(headerVariant);
   const [signingOut, setSigningOut] = useState(false),
     [message, setMessage] = useState(""),
     [menu, setMenu] = useState(false),
@@ -50,7 +37,6 @@ export function AppHeader({
   const menuId = useId(), mobileId = useId();
   usePopover(menu, setMenu, menuBox, menuButton);
   usePopover(mobile, setMobile, bar, mobileButton);
-  useEffect(() => { document.documentElement.dataset.header = variant; }, [variant]);
   // The hairline under the bar appears only once the page has scrolled.
   useEffect(() => {
     const on = () => setScrolled(scrollY > 4);
@@ -99,7 +85,7 @@ export function AppHeader({
   );
   return (
     <>
-      <header ref={bar} className={`topbar hdr hdr-${variant}${scrolled ? " hdr-scrolled" : ""}${mobile ? " hdr-open" : ""}`} data-header={variant}>
+      <header ref={bar} className={`topbar hdr${scrolled ? " hdr-scrolled" : ""}${mobile ? " hdr-open" : ""}`}>
         <div className="hdr-in">
           <a className="wordmark" href="#/" aria-label="Strategy Vault, home">Strategy Vault</a>
           <nav className="topnav" aria-label="Main">{links(true)}</nav>
