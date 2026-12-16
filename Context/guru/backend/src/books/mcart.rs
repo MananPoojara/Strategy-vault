@@ -15,7 +15,7 @@ const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] The book prints
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Pyramid Trading Point: stop entry one tick beyond the apex, stop one tick beyond the base leg", group: "McDowell · The ART of Trading", session: 0,
-        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long/Short", status: Status::NotTestable("Withheld (R4 #403, lead ruling REV-1216f): more than four unstated choices, nine in all: (1) apex = the last rising bar's high; (2) base leg = the second pullback bar's low; (3) the rising bars read bar by bar; (4) two-bar minimum pullback; (5) no primary / minor trend filter; (6) the stop entry works until the base leg breaks; (7) gap fills at the open and a same-bar stop-out; (8) no profit target; (9) stop-and-reverse on an opposite point. Code and reference (authors/catalog-1214/k4/mcart_ref.py, 0 mismatches) are kept."), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "E|\"The minimum requirements of a bullish Pyramid Trading Point are two previous bars with higher highs and higher lows and the following two bars of lower highs and lower lows\" (p.99-101); bearish is the mirror",
             "E|\"Enter one-tick above the Apex\" (bullish), \"Enter one-tick below the Apex\" (bearish) (p.98-99)",
