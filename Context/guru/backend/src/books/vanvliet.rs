@@ -13,8 +13,8 @@ pub fn is_spread(id: &str) -> bool { SPREAD_IDS.contains(&id) }
 
 /// vvqmm_pairs: the book names no pair ('pairs of stocks that are in the same sector and have similar fundamentals', p.63), so the
 /// vault declares two same-sector pairs per market (lead brief P1): (calendar, [(stock A, stock B); 2]). Spread = price B / price A.
-pub const PAIRS: &[(&str, &str, [(&str, &str); 2])] = &[("SPY", "us_sp500", [("KO", "PEP"), ("XOM", "CVX")]), ("NIFTY 50", "nifty50", [("HDFCBANK", "ICICIBANK"), ("TCS", "INFY")])];
-fn pair_key(sym: &str) -> String { format!("PAIR.{sym}.Close") }
+pub const PAIRS: &[(&str, &str, &[(&str, &str)])] = &[("SPY", "us_sp500", &[("KO", "PEP"), ("XOM", "CVX"), ("GM", "F")]), ("NIFTY 50", "nifty50", &[("HDFCBANK", "ICICIBANK"), ("TCS", "INFY")])];
+pub(crate) fn pair_key(sym: &str) -> String { format!("PAIR.{sym}.Close") }
 /// The declared pairs' daily closes from the vault's stock basket files, attached to the calendar context (extra series: exact date,
 /// NaN where the stock has no bar). Only stocks of the engine's own basket data load (US engine: us_sp500; India engine: nifty50).
 pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
