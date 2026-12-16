@@ -293,6 +293,9 @@ mod chaikin_candidate_readiness_tests {
 }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
+    }
     if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2 REV-1216k: SPY 1-minute bars only
         return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). The NSE cash-index minutes are not a tradable series and the NIFTY FUT1 run is not built, so every other symbol is refused.".to_string());
     }
