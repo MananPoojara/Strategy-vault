@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("jjmita_intermarket", "Intermarket ratio and stochastics signals (CRB, bonds, dollar, stocks)", "Intermarket Technical Analysis", "jjmita",
           "needs CRB, bond and dollar series and reads the relationships on charts", &["F|Buy signals in the CRB Index are bearish for bonds; read ratio charts"]),
         d("jjmvi_signals", "Indicator signals on ETF charts", "The Visual Investor", "jjmvi",
-          "the same textbook signals as Technical Analysis of the Financial Markets, explained on charts", &["E|Moving-average, RSI, stochastic and MACD crossings"]),
+          "the same textbook signals as Technical Analysis of the Financial Markets, explained on charts (the one fully defined rule, the 13/34 EMA crossover of pp.99, 106-107, is the separate live card jjmvi_ema1334)", &["E|Moving-average, RSI, stochastic and MACD crossings"]),
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
