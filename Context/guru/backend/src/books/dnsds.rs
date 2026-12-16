@@ -6,7 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "dnsds";
 const ID: &str = "dnsds_darvas_box";
 
-const NOTE: &str = "[4 counted unstated choices (#339/#400)] Printed (pdf pp.40-44): the box top is a high that three consecutive later days do not touch or penetrate (the p.42 example: day 1 high 61, then three days with highs below 61, so the top is 61, at least four days); the bottom is the same in reverse; buy when the stock moves above the box top; the bottom of the box is the stop-loss and a new, higher box raises it (p.43); adding on a break above a new higher box is optional (p.40, not done). The book's ISRG 2005-06 chart (seven boxes, 'a substantial profit in roughly three months') carries no trade list, so nothing is compared. Choices: (1) the bottom is searched from the day after the top day: the lowest low so far whose next three lows are all strictly higher (a later low at or below it replaces it); the top likewise, a later high at or above the candidate replaces it; (2) fills: a buy stop at the top, at the open when it gaps above; the stop is a sell stop at the bottom, at the open when it gaps below; if one bar both breaks the top and the bottom the entry is taken and the stop hit; (3) a box whose bottom is broken before the buy is dropped and a new top search starts on that bar, and after an exit the search starts on the exit bar; (4) while long, the stop rises to the bottom of each later completed box that is higher than the stop (no add-on purchases). The modern D.A.R.V.A.S. system of chapters 3 and 5 to 11 (earnings, relative strength, Stage 2 judged by eye) is not coded. The sibling Darvas box cards are dvycc_darcard (DAR-CARD) and jcdbox_classic. Run on index, ETF and stock daily bars (declared application, R4 #340). No costs.";
+const NOTE: &str = "[4 counted unstated choices (#339/#400)] Printed (pdf pp.40-44): the box top is a high that three consecutive later days do not touch or penetrate (the p.42 example: day 1 high 61, then three days with highs below 61, so the top is 61, at least four days); the bottom is the same in reverse; buy when the stock moves above the box top; the bottom of the box is the stop-loss and a new, higher box raises it (p.43); adding on a break above a new higher box is optional (p.40, not done). The book's ISRG 2005-06 chart (seven boxes, 'a substantial profit in roughly three months') carries no trade list, so nothing is compared. Choices: (1) the bottom is searched from the day after the top day: the lowest low so far whose next three lows are all strictly higher (a later low at or below it replaces it); the top likewise, a later high at or above the candidate replaces it; (2) fills: a buy stop at the top, at the open when it gaps above; the stop is a sell stop at the bottom, at the open when it gaps below; if one bar both breaks the top and the bottom the entry is taken and the stop hit; (3) a buy waits for the complete box: the order is live only after both the top and the bottom are confirmed (the bar after the later confirmation is the first that can fill it), and a box whose bottom is broken before the buy is dropped and a new top search starts on that bar, and after an exit the search starts on the exit bar; (4) while long, the stop rises to the bottom of each later completed box that is higher than the stop (no add-on purchases). The modern D.A.R.V.A.S. system of chapters 3 and 5 to 11 (earnings, relative strength, Stage 2 judged by eye) is not coded. The sibling Darvas box cards are dvycc_darcard (DAR-CARD) and jcdbox_classic. Run on index, ETF and stock daily bars (declared application, R4 #340). No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Traditional Darvas box: buy above the box top, stop at the box bottom (three-day boxes)", group: "Darvas box", session: 0,
@@ -104,5 +104,17 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
+    }
+    /// A hand-built box: bar 0 high 10 is the top (bars 1-3 stay below it), the lowest low 7 (bar 1) is the bottom (bars 2-4 lows stay above it), so the box is complete after bar 4;
+    /// bar 5 trades above 10 (buy at the top), bar 6 trades below 7 (stop at the bottom). A break above the top before the bottom is confirmed (bar 3 is only the top's third day) buys nothing.
+    #[test]
+    fn dnsds_buys_the_complete_box_and_stops_at_the_bottom() {
+        use crate::Row;
+        let b = [(9., 10., 8., 9.), (8.5, 9., 7., 8.), (8.5, 9., 7.5, 8.), (8.5, 9., 7.6, 8.), (8.5, 9., 7.7, 8.), (9.5, 10.5, 9.4, 10.2), (9., 9.1, 6.5, 6.8), (7., 7.2, 6.9, 7.)];
+        let r: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 7, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (5, 10., 6, 7., false));
     }
 }
