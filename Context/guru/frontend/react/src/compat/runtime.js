@@ -2472,7 +2472,7 @@ async function showRoute(){
 }
 async function initializeRuntime(account) {
   try {
-    setTheme(account.settings.theme||'aqua', false);
+    setTheme('plum', false); // one theme for everyone (user 16 Dec 2026); account.settings.theme is kept but not applied
     const get = async u => { const response = await fetch(API + u); if (!response.ok) throw new Error(await response.text()); return response.json(); };
     const [connorsCat, rossCat, chandeCat, tk, gurus, baskets] = await Promise.all([get('/guru/connors/strategies'), get('/guru/ross/strategies'), get('/guru/chande/strategies'), get('/tickers'), get('/gurus'), dataFile('baskets.json')]);
     const pristineCat=gurus.some(owner=>owner.id==='pristine')?await get('/guru/pristine/strategies'):[];
