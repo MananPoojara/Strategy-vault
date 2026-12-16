@@ -13,7 +13,7 @@ const NOTE: &str = "[Declared readings] The book prints annotated chart examples
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "dttw_level_fade", name: "DayTrade To Win odd-point level fade: sell (buy) 0.25 beyond the next level after penetrating the last, 2-tick target, 3-point stop", group: "DayTrade To Win · odd-point levels",
-        session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+        session: 0, dir: "Both", status: Status::NotTestable("withheld (R4 #175, #487a): more than 5% of the trades turn on a minute that reaches both the target and the stop (a 0.50-point target on a one-minute path), so no result is published; the card keeps the rule and the reference check"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|horizontal lines at every odd whole ES point, 2 points apart (p.26); trade from 9:40 to about 12:00 ET (pp.51-52)",
             "E|\"I will sell this market at 1487.25. Not 1487, but 1487.25\" after price penetrated 1485 and goes to 1487 (pp.29-31); buy 1486.75 coming down from 1489",
             "X|\"Take your 2 ticks, which equates to .50\" (p.41); \"I place an automatic 3-point stop at every Trade\" (p.47)"],
