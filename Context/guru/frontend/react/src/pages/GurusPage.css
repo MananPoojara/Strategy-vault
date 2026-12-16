@@ -81,11 +81,12 @@
 @media (max-width:1100px){.gp .library-fbar{position:static}}
 @media (max-width:760px){.gp .gp-ledger{grid-template-columns:1fr 1fr;width:100%}.gp .gp-ledger>div{max-width:none;min-width:0}.gp .gp-ledger>div:nth-child(3){border-left:0}.gp .gp-ledger>div:nth-child(n+3){border-top:1px solid var(--gp-line)}.gp .library-fbar .dsearch{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){.gc{transition:none}}
-/* User 16 Dec 2026: the stat strip sits higher, its top level with the intro paragraph, with "Counts as of" right
+/* User 16 Dec 2026: the stat strip sits higher, its top level with the "Gurus" heading, with "Counts as of" right
    under it; the filter bar keeps its place (head padding replaces the old separate as-of line). */
 .gp-head{padding-bottom:14px}
 .gp-stats{min-width:0;display:flex;flex-direction:column;align-items:flex-start}.gp-stats .gp-asof{align-self:stretch}
 .gp-stats .gp-asof{margin:24px 0 0}
 @media (min-width:1181px){.gp-head{grid-template-columns:minmax(0,1fr) auto;row-gap:0;align-items:start;padding-bottom:56px}.gp-head>div:first-child{display:contents}
   .gp-head h1{grid-column:1;grid-row:1}.gp-head .gp-lede{grid-column:1;grid-row:2}.gp-head .gp-all{grid-column:1;grid-row:3;justify-self:start}
-  .gp-head .gp-stats{grid-column:2;grid-row:2/span 2;align-self:start;margin-top:14px}.gp-stats .gp-asof{margin-top:8px}}
+  /* top edge level with the top of the heading's capitals (cap top sits .15em below the 1.0 line box) */
+  .gp-head .gp-stats{grid-column:2;grid-row:1/span 3;align-self:start;margin-top:calc(clamp(40px,4.4vw,64px) * .15)}.gp-stats .gp-asof{margin-top:8px}}
