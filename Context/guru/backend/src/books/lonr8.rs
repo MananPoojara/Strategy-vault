@@ -67,4 +67,23 @@ mod tests {
         for z in &t { assert_eq!(z.exit_i, z.legs[0].i); assert_eq!(z.legs[0].i, z.signal_i + 1); }
         assert!(run("lonr8_x", &x, 0, 5, &Params::new()).is_none());
     }
+
+    #[test]
+    fn a_day_that_reaches_both_orders_fills_the_nearer_and_stops_out_the_same_day() {
+        let bar = |i: usize, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: format!("{:05}", i), open: o, high: h, low: l, close: c, volume: None };
+        let mut r: Vec<Row> = (0..7).map(|i| bar(i, 100., 102.5, 97.5, 100.)).collect(); // range 5
+        r.push(bar(7, 100., 103., 97., 100.)); // range 6
+        r.push(bar(8, 100.5, 101., 100., 100.5)); // the smallest of the last 8 (range 1): orders at 101.25 and 99.75
+        r.push(bar(9, 100.6, 102., 99., 101.)); // opens inside the range and reaches both: the buy (0.65 away) fills first, the sell stops it out at 99.75
+        r.push(bar(10, 100., 104., 96., 100.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("lonr8_nr8", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!(t[0].dir > 0. && (t[0].legs[0].px - 101.25).abs() < 1e-9 && t[0].legs[0].i == 9 && t[0].exit_i == 9 && (t[0].exit_px - 99.75).abs() < 1e-9, "{:?}", (t[0].dir, t[0].legs[0].px, t[0].exit_px));
+        // the mirror: open nearer the sell order sells first and the buy order stops it out
+        let mut r2 = r.clone(); r2[9] = bar(9, 100.1, 102., 99., 101.);
+        let x2 = Ctx::new(&r2, &r2, &[]);
+        let t2 = run("lonr8_nr8", &x2, 0, r2.len() - 1, &Params::new()).unwrap();
+        assert!(t2.len() == 1 && t2[0].dir < 0. && (t2[0].legs[0].px - 99.75).abs() < 1e-9 && (t2[0].exit_px - 101.25).abs() < 1e-9);
+    }
 }
