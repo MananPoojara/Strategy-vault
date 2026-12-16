@@ -91,7 +91,9 @@ pub const INDIA_HELD: &[(&str, &str)] = &[
     ("mlhpt_ma3", "NIFTYBANK") /* avg +0.0753% vs SPY +0.0116%, compounded +28227.8% vs +124.0% */,
     ("atm04_60min", "NIFTYBANK") /* avg +0.0686% vs SPY +0.0066%, compounded +768.4% vs +18.2% */,
     ("as51_st_pivot", "NIFTY 50") /* lane K70: avg +0.0708% vs SPY +0.0217%, compounded +2323.0% vs +147.7% (2008-2025) */,
-    ("as51_st_pivot", "NIFTYBANK") /* lane K70: avg +0.0856% vs SPY +0.0161%, compounded +2301.6% vs +82.3% (2010-2025) */];
+    ("as51_st_pivot", "NIFTYBANK") /* lane K70: avg +0.0856% vs SPY +0.0161%, compounded +2301.6% vs +82.3% (2010-2025) */,
+    ("rudorb_45", "NIFTY 50") /* lane K1: avg +0.0687% vs SPY +0.0096%, compounded +484.5% vs +26.3% (2008-2025) */,
+    ("rudorb_45", "NIFTYBANK") /* lane K1: avg +0.0937% vs SPY +0.0123%, compounded +776.3% vs +34.6% (2010-2025) */];
 pub fn india_held(id: &str, ticker: &str) -> bool { INDIA_HELD.iter().any(|&(i, t)| i == id && (t == ticker || (t == "NIFTYBANK" && ticker == "NIFTY BANK"))) }
 pub const INDIA_HELD_NOTE: &str = "NSE cash-index minutes are dominated by stale component prices; there is no tradable India minute series and this result is more than 10x the tradable SPY result over the same dates (decision #231, 5 Nov 2026).";
 
