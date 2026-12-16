@@ -2,7 +2,8 @@ import type {AuthorFile} from '../author-files';
 
 export default {
   order: 30,
-  author: { id: 'radge', name: 'Nick Radge', tagline: 'Australian systematic trader · breakout and day-trade rules from his 2012 book and trading course', books: [{ id: 'radge', title: 'Successful Stock Trading & Trading Course', year: 2012, blurb: 'Radge, 2012 · 2/20 moving-average breakout, open-to-close day trades with point stops · chart patterns not testable' }] },
+  author: { id: 'radge', name: 'Nick Radge', tagline: 'Australian systematic trader · breakout and day-trade rules from his 2012 book and trading course', books: [{ id: 'radge', title: 'Successful Stock Trading & Trading Course', year: 2012, blurb: 'Radge, 2012 · 2/20 moving-average breakout, open-to-close day trades with point stops · chart patterns not testable' },
+    { id: 'ugr', sourceIds: [], readerPaths: ['Harshit sir/HARSHIT SIR_old share/aif reading material/[Nick_Radge]_Unholy_Grails_-_A_New_Road_to_Wealth(BookFi) (1).pdf'], title: 'Unholy Grails: A New Road to Wealth', year: 2012, blurb: 'Radge, 2012 · eight momentum strategies: new yearly high, 100-day high, TrendPilot, Golden Cross, moving average channel, TechTrader, 20% Flipper and the Bollinger band breakout' }] },
   identities: ["Nick Radge"],
   profile: {
     "kind": "person",
@@ -26,5 +27,6 @@ export default {
   },
   sourceReview: {
     "radge": {"type":"book","people":["Nick Radge"]},
+    "ugr": {"type":"book","people":["Nick Radge"]},
   },
 } satisfies AuthorFile;
