@@ -5,22 +5,21 @@ import type { ViewSnapshot } from "../state/store";
 import { customPages } from "../app/custom-pages";
 import "./AppHeader.css";
 
-/** Header options for the user's comparison (16 Dec 2026, dev preview): ?header=a|b|c, remembered in this browser.
- *  a = home-concepts design bar, b = dark plum bar, c = floating pill. The options not chosen get deleted. */
-export type HeaderVariant = "a" | "b" | "c";
+/** Minimal header options for the user's comparison (16 Dec 2026, dev preview): ?header=m1|m2, remembered in this
+ *  browser, default m1. m1 = nav centred; m2 = nav right after the wordmark. The option not chosen gets deleted. */
+export type HeaderVariant = "m1" | "m2";
 const HEADER_KEY = "vault-header";
 export function headerVariant(): HeaderVariant {
-  const pick = (v: string | null | undefined): HeaderVariant | null => (v === "a" || v === "b" || v === "c" ? v : null);
+  const pick = (v: string | null | undefined): HeaderVariant | null => (v === "m1" || v === "m2" ? v : null);
   let asked: HeaderVariant | null = null;
   try { asked = pick(new URLSearchParams(location.search).get("header")); } catch { /* no URL */ }
   try {
     if (asked) localStorage.setItem(HEADER_KEY, asked);
-    return asked || pick(localStorage.getItem(HEADER_KEY)) || "a";
-  } catch { return asked || "a"; }
+    return asked || pick(localStorage.getItem(HEADER_KEY)) || "m1";
+  } catch { return asked || "m1"; }
 }
 
 const initials = (name: string) => name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join("") || "?";
-const Arrow = () => <svg viewBox="0 0 24 24" aria-hidden="true" className="hd-ic"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>;
 
 /** Close a popover on Escape (focus back to its button) and on a click outside it. */
 function usePopover(open: boolean, setOpen: (v: boolean) => void, box: React.RefObject<HTMLElement | null>, button: React.RefObject<HTMLButtonElement | null>) {
@@ -31,14 +30,6 @@ function usePopover(open: boolean, setOpen: (v: boolean) => void, box: React.Ref
     document.addEventListener("keydown", key); document.addEventListener("mousedown", click);
     return () => { document.removeEventListener("keydown", key); document.removeEventListener("mousedown", click); };
   }, [open, setOpen, box, button]);
-}
-
-/** Header option b: open the existing All strategies search and put the cursor in it. */
-function openStrategySearch() {
-  if (!location.hash.startsWith("#/strategies")) location.hash = "#/strategies";
-  const started = Date.now();
-  const tick = () => { const q = document.getElementById("q") as HTMLInputElement | null; if (q) { q.focus(); q.scrollIntoView?.({ block: "center" }); } else if (Date.now() - started < 8000) setTimeout(tick, 120); };
-  tick();
 }
 
 export function AppHeader({
@@ -55,17 +46,17 @@ export function AppHeader({
     [mobile, setMobile] = useState(false),
     [scrolled, setScrolled] = useState(false);
   const menuBox = useRef<HTMLDivElement>(null), menuButton = useRef<HTMLButtonElement>(null);
-  const mobileBox = useRef<HTMLDivElement>(null), mobileButton = useRef<HTMLButtonElement>(null);
+  const bar = useRef<HTMLElement>(null), mobileButton = useRef<HTMLButtonElement>(null);
   const menuId = useId(), mobileId = useId();
   usePopover(menu, setMenu, menuBox, menuButton);
-  usePopover(mobile, setMobile, mobileBox, mobileButton);
+  usePopover(mobile, setMobile, bar, mobileButton);
   useEffect(() => { document.documentElement.dataset.header = variant; }, [variant]);
+  // The hairline under the bar appears only once the page has scrolled.
   useEffect(() => {
-    if (variant !== "c") return;
-    const on = () => setScrolled(scrollY > 24);
+    const on = () => setScrolled(scrollY > 4);
     on(); addEventListener("scroll", on, { passive: true });
     return () => removeEventListener("scroll", on);
-  }, [variant]);
+  }, []);
   // A route change closes the menus.
   useEffect(() => { const close = () => { setMenu(false); setMobile(false); }; addEventListener("hashchange", close); return () => removeEventListener("hashchange", close); }, []);
   // UI 16 Dec 2026: #/ is the landing page (no tab lit); the library tab is #/gurus.
@@ -101,28 +92,20 @@ export function AppHeader({
   };
   const accountItems = account && (
     <>
-      <div className="hd-who"><b>{account.user.name}</b><span>{account.user.role}</span></div>
+      <div className="hd-who"><span className="hd-name">{account.user.name}</span><span className="hd-role">{account.user.role}</span></div>
       {account.user.role === "admin" && <a href="/admin.html" className="hd-item">Accounts</a>}
       <button type="button" className="hd-item" disabled={signingOut} onClick={doSignOut}>Sign out</button>
     </>
   );
   return (
     <>
-      <header className={`topbar hdr hdr-${variant}${scrolled ? " hdr-scrolled" : ""}`} data-header={variant}>
+      <header ref={bar} className={`topbar hdr hdr-${variant}${scrolled ? " hdr-scrolled" : ""}${mobile ? " hdr-open" : ""}`} data-header={variant}>
         <div className="hdr-in">
-          <a className="wordmark" href="#/" aria-label="Strategy Vault, home">
-            Strategy<span>Vault</span>
-          </a>
+          <a className="wordmark" href="#/" aria-label="Strategy Vault, home">Strategy Vault</a>
           <nav className="topnav" aria-label="Main">{links(true)}</nav>
           {/* Spacer only: the market · instrument · tab line was removed at the user's request (27 Oct 2026). */}
           <div className="status" id="status" aria-hidden="true" />
           <div className="hd-right">
-            {variant === "a" && <a className="hd-go" href="#/gurus">Meet the gurus <Arrow /></a>}
-            {variant === "b" && (
-              <button type="button" className="hd-search" onClick={openStrategySearch} aria-label="Search strategies" title="Search strategies">
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="hd-ic"><circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" /></svg>
-              </button>
-            )}
             {account && (
               <div className="hd-acct" ref={menuBox}>
                 <button type="button" ref={menuButton} className="hd-avatar" aria-haspopup="true" aria-expanded={menu} aria-controls={menuId}
@@ -132,18 +115,14 @@ export function AppHeader({
                 <div className="hd-pop" id={menuId} hidden={!menu}>{accountItems}</div>
               </div>
             )}
-            <div className="hd-mob" ref={mobileBox}>
-              <button type="button" ref={mobileButton} className="hd-burger" aria-expanded={mobile} aria-controls={mobileId} aria-label={mobile ? "Close menu" : "Open menu"} onClick={() => setMobile(!mobile)}>
-                <svg viewBox="0 0 24 24" aria-hidden="true" className="hd-ic">{mobile ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}</svg>
-              </button>
-              <div className="hd-panel" id={mobileId} hidden={!mobile}>
-                <nav aria-label="Main menu">{links(false)}</nav>
-                {variant === "a" && <a className="hd-go" href="#/gurus">Meet the gurus <Arrow /></a>}
-                {variant === "b" && <button type="button" className="hd-item" onClick={() => { setMobile(false); openStrategySearch(); }}>Search strategies</button>}
-                {accountItems && <div className="hd-panel-acct">{accountItems}</div>}
-              </div>
-            </div>
+            <button type="button" ref={mobileButton} className="hd-burger" aria-expanded={mobile} aria-controls={mobileId} aria-label={mobile ? "Close menu" : "Open menu"} onClick={() => setMobile(!mobile)}>
+              <svg viewBox="0 0 20 20" aria-hidden="true">{mobile ? <path d="M5 5l10 10M15 5 5 15" /> : <path d="M3 7.5h14M3 12.5h14" />}</svg>
+            </button>
           </div>
+        </div>
+        <div className="hd-panel" id={mobileId} hidden={!mobile}>
+          <nav aria-label="Main menu">{links(false)}</nav>
+          {accountItems && <div className="hd-panel-acct">{accountItems}</div>}
         </div>
       </header>
       {message && (
