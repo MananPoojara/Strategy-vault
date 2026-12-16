@@ -731,7 +731,7 @@ const CARDS_K3FX: &[(&str, &str, &str)] = &[("bfxc_charlie1_2r", "&6B", BFXC), (
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD].iter().flat_map(|l| l.iter().copied()).collect())
 }
 fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
@@ -1254,6 +1254,8 @@ const BMTGR: &str = "David Bromley, The Ten Golden Rules of the Winning Traders 
 const CARDS_K5BT: &[(&str, &str, &str)] = &[("bmtgr_break20_10", "&6B", BMTGR), ("bmtgr_dmac30_60", "&6B", BMTGR)];
 const TLPRO: &str = "Trade Like a Pro (Wiley) pdf 113-115, 153, 155, 182-183: the 50-day moving average crossing as the entry and exit of the underlying leg, on the Norgate continuous E-mini S&P 500, gold and euro FX of the examples (crude oil is not run, see the card note) (lane K5, 16 Dec 2026)";
 const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpro_ma50", "&GC", TLPRO), ("tlpro_ma50", "&6E", TLPRO)];
+const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345: TD Exit One on the Norgate continuous E-mini S&P 500, the market of the S&P chart in Figure 9.3 (lane K5, 16 Dec 2026)";
+const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_6e_0104_0508", "&6E", HCA13),
     ("hca13_si_0220_0425", "&SI", HCA13),
