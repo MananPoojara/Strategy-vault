@@ -1,0 +1,60 @@
+//! Stephane Reverre, "The Complete Arbitrage Deskbook" (2001; book id `revdk`; catalogue row D012512; scanned, read as page images), Chapter 10 opening and closing gaps
+//! (printed p.486-490, Tables 10-7 and 10-8): before each open place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close,
+//! at most one executes, close the position the same day at the close. Lane K6 (16 Dec 2026). Reference authors/conv-1214/K6/revdk_ref.py.
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const BOOK: &str = "revdk";
+const ID: &str = "revdk_gap_fade";
+
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated choices (#339/#400)] The book runs the rule on the 30 Dow Jones stocks (Dec 1997 to Dec 1999, one share each); it is run here on the index series we hold, one fixed unit, no costs, NIFTY 50 from the real-open date 2011-01-01 (before it the daily open is the previous close), so the printed counts are not comparable. (1) Both limits are tested against the day's open first: an open at or below the buy limit (above the sell limit) fills at the open (the book fills 74.94 against a 74.80 limit), otherwise a limit touched later fills at its level; (2) if both limits are touched in one day without an open beyond either, the limit nearer the open executes (the book says at most one executes); (3) the position is closed at the same day's close (the book: no overnight risk); (4) the 2.5 percent threshold is the printed middle value (the text also shows 1 and 2 percent), exposed as the parameter pct.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
+        "E|\"place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close\" (p.486-490, Tables 10-7 and 10-8); at most one executes",
+        "X|the position is closed the same day at the close (no overnight risk)",
+    ] }]
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id != ID { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(vec![p("pct", "Distance of the limits from the previous close, % (printed 2.5; also 1 and 2)", 2.5, 0.5, 10., 0.1)])
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || from >= to || to >= x.r.len() { return None; }
+    let k = p.get("pct").copied().unwrap_or(2.5) / 100.;
+    let cut = x.r.first().and_then(|r| match r.ticker.as_str() { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None });
+    let mut out = Vec::new();
+    for t in from.max(1)..=to {
+        if cut.is_some_and(|d| x.r[t].date.as_str() < d) { continue; } // before the real-open date the daily open is the previous close (R4 #373)
+        let pc = x.c[t - 1];
+        let (buy, sell) = (pc * (1. - k), pc * (1. + k));
+        let (lo_hit, hi_hit) = (x.l[t] <= buy, x.h[t] >= sell);
+        let dir = match (lo_hit, hi_hit) {
+            (false, false) => continue,
+            (true, false) => 1.,
+            (false, true) => -1.,
+            (true, true) => if x.o[t] <= buy { 1. } else if x.o[t] >= sell { -1. } else if (x.o[t] - buy).abs() <= (sell - x.o[t]).abs() { 1. } else { -1. },
+        };
+        let fill = if dir > 0. { x.o[t].min(buy) } else { x.o[t].max(sell) };
+        let mut tr = crate::books::lg3k::tr(dir, t, fill, t, x.c[t], "closed at the same day's close", "limit", false);
+        tr.signal_i = t;
+        out.push(tr);
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn revdk_runs() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.iter().all(|t| t.exit_i == t.legs[0].i));
+        let t = run(ID, &x, 0, r.len() - 1, &{ let mut p = Params::new(); p.insert("pct".into(), 0.5); p }).unwrap();
+        assert!(!t.is_empty());
+    }
+}
