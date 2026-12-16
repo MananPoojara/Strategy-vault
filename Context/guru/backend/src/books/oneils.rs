@@ -74,8 +74,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
-pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID,
-    label: "O'Neil's short-selling template (How to Make Money Selling Stocks Short, pp.161-247) runs on individual stocks, indices and ETFs as a declared application: the former-leader screen is a 100 percent run-up reading and the market-trend filter is not applied",
-    basis: "O'Neil, How to Make Money Selling Stocks Short, pp.161-163, 194-195, 202, 217-223, 239-247; UNVERIFIED (hindsight model cases only)",
-};
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// REV-1216l: the former-leader rule is admitted on actual stocks only, never on an index or ETF.
+    #[test]
+    fn admitted_on_native_stocks_only() {
+        let d = catalogue().remove(0);
+        assert!(crate::instrument_policy::check(&d, "SPX", false).is_some());
+        assert!(crate::instrument_policy::check(&d, "SPY", false).is_some());
+        assert!(crate::instrument_policy::check(&d, "basket:us_sp500:CSCO", true).is_none());
+    }
+}
