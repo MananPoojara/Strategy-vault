@@ -49,12 +49,13 @@ const choose = async (host: HTMLElement, name: string, text: string) => {
 };
 const RESET = {library_limit: '24', library_page: '1', source_page: '1'};
 
-it('renders the home pill bar: Browse, Status, Topic, Type, Sort, Library and a search box (no Market pill)', async () => {
+it('renders the gurus bar: a Browse switch, then Status, Topic, Type, Sort, Library pills and a search box (no Market pill)', async () => {
   const {host} = await mount('in');
   expect(host.querySelector('section.fbar .fbar-in')).not.toBeNull();
-  expect([...host.querySelectorAll('.dd-l')].map(l => l.textContent)).toEqual(['Browse', 'Status', 'Topic', 'Type', 'Sort', 'Library']);
+  expect([...host.querySelectorAll('.dd-l')].map(l => l.textContent)).toEqual(['Status', 'Topic', 'Type', 'Sort', 'Library']);
   expect(host.querySelector('.dsearch input#library-filter-q')).not.toBeNull();
-  expect(pill(host, 'Browse')!.querySelector('b')!.textContent).toBe('Authors');
+  // UI 16 Dec 2026 (gurus design): Browse is a two-button switch.
+  expect([...host.querySelectorAll('.gp-seg button')].map(b => [b.textContent, b.getAttribute('aria-pressed')])).toEqual([['Authors', 'true'], ['Books', 'false']]);
   expect(pill(host, 'Sort')!.querySelector('b')!.textContent).toBe('Backtests first');
   expect(options(host, 'Sort').map(b => b.textContent)).toEqual(['Backtests first', 'Most strategies', 'Most books', 'A–Z']);
   // An unset filter pill shows only its name, as on the strategies page.
@@ -80,7 +81,7 @@ it('a filter pick patches its key and starts the list at page 1', async () => {
   expect(patch).toHaveBeenLastCalledWith({author_type: 'collection', ...RESET});
   await choose(host, 'Sort', 'Most strategies');
   expect(patch).toHaveBeenLastCalledWith({library_sort: 'strategies', ...RESET});
-  await choose(host, 'Browse', 'Books & reading');
+  await act(async () => host.querySelectorAll<HTMLButtonElement>('.gp-seg button')[1].click());
   expect(patch).toHaveBeenLastCalledWith({library_view: 'books', library_sort: 'default', ...RESET});
 });
 it('combined filters show one chip each, remove one at a time, and Clear all resets them together', async () => {
@@ -100,7 +101,7 @@ it('shows no chip row when nothing narrows the list', async () => {
 });
 it('the Books view swaps author filters for book status and book sorts', async () => {
   const {host, patch} = await mount('in', {model: {view: 'books', filterCounts: {book_progress: {backtested: 300, in_progress: 700}}}});
-  expect([...host.querySelectorAll('.dd-l')].map(l => l.textContent)).toEqual(['Browse', 'Status', 'Topic', 'Sort', 'Library']);
+  expect([...host.querySelectorAll('.dd-l')].map(l => l.textContent)).toEqual(['Status', 'Topic', 'Sort', 'Library']);
   expect(options(host, 'Status').map(b => b.querySelector('span')!.textContent)).toEqual(['All statuses', 'Backtested', 'In progress', 'Not Backtested']);
   expect(pill(host, 'Sort')!.querySelector('b')!.textContent).toBe('Catalogue order');
   await choose(host, 'Status', 'In progress');

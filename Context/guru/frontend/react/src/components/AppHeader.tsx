@@ -25,7 +25,9 @@ export function AppHeader({
     [signingOut, setSigningOut] = useState(false),
     [message, setMessage] = useState("");
   const themeChoice = useRef(0);
-  const active = snapshot.route?.name;
+  // UI 16 Dec 2026: #/ is the landing page (no tab lit); the library tab is #/gurus.
+  const landing = /^#?\/?$/.test(location.hash.split("?")[0]) && !location.hash.includes("?");
+  const active = landing ? undefined : snapshot.route?.name;
   const savedCount = window.VaultRuntime?.saved().length || 0;
   return (
     <>
@@ -35,13 +37,13 @@ export function AppHeader({
         </a>
         <nav className="topnav">
           <a
-            href="#/"
+            href="#/gurus"
             data-r="home"
             className={
               ["home", "author", "reading"].includes(active || "") ? "on" : ""
             }
           >
-            Guru's
+            Gurus
           </a>
           <a
             href="#/strategies"

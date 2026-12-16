@@ -15,6 +15,8 @@ it("preserves the book covers, three animated pages and accessible loading statu
  expect(html.match(/class="bpg"/g)).toHaveLength(3);expect(html).toContain("Loading this book…");expect(html).toContain('aria-hidden="true"');
 });
 it("shows the book during initial and SPA loads, retains the old page and clears it on completion or error",async()=>{
+ // UI 16 Dec 2026: #/ is the landing page (a custom page with its own loading); the vault loader shows on vault routes.
+ history.replaceState(null,"","#/gurus");
  const {App}=await import("../src/app/App"),{vaultStore}=await import("../src/state/store");
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
  window.VaultRuntime={actions:()=>"",saved:()=>[],commit:vi.fn(),cleanup:vi.fn()} as unknown as Window["VaultRuntime"];

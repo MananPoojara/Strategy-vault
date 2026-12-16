@@ -19,7 +19,10 @@ export function resolveRoute(hash: string): Route {
   const parts = path.split("/").filter(Boolean);
   const query = new URLSearchParams(search);
   const route: Route = { name: "not-found", path: path || "/", query };
-  if (!parts.length) return { ...route, name: "home" };
+  // UI 16 Dec 2026: #/ is the landing page (a custom page); the library moved to #/gurus. Old #/?filters links open the library.
+  if (!parts.length) return search ? { ...route, name: "home", path: "/gurus" } : { ...route, name: "home" };
+  if (parts.length === 1 && parts[0] === "gurus")
+    return { ...route, name: "home" };
   if (parts.length === 1 && parts[0] === "strategies")
     return { ...route, name: "strategies" };
   if (parts.length === 1 && parts[0] === "saved")

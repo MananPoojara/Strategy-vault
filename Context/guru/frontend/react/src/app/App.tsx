@@ -66,7 +66,7 @@ function ResearchRoute({ snapshot }: { snapshot: ViewSnapshot }) {
       ) : (
         <div className="empty">
           <b>Page not found</b>
-          <a href="#/">Return to the library</a>
+          <a href="#/gurus">Return to the library</a>
         </div>
       )}
     </div>
@@ -122,13 +122,14 @@ export function App() {
       clearTimeout(timer);
     };
   }, [account]);
-  const Custom = customPages.find(
+  const customPage = customPages.find(
     (page) => page.path === resolveRoute(hash).path,
-  )?.component;
+  );
+  const Custom = customPage?.component, needsVault = !!customPage?.needsVault;
   // A custom page brings its own data: the catalogues and library wait for the first page that reads them.
   useEffect(() => {
-    if (account && !Custom) void window.VaultRuntime.bootstrap(account);
-  }, [account, Custom]);
+    if (account && (!Custom || needsVault)) void window.VaultRuntime.bootstrap(account);
+  }, [account, Custom, needsVault]);
   return (
     <>
       <AppHeader
