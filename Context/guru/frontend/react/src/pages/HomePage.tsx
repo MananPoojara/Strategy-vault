@@ -6,6 +6,7 @@ import { Pagination } from "../components/Pagination";
 import { DataCoverageNotice } from "../components/DataCoverageNotice";
 import { activeFilters, CLEAR_ALL } from "../services/author-filters";
 import "./GurusPage.css";
+import "./design-palette.css";
 import { useEffect, useState } from "react";
 
 type ShareCount = { resources_total: number; by_type: [string, number][]; authors: { distinct_author_names: number } };
@@ -19,14 +20,12 @@ function useShareCount() {
 export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
   const model = snapshot.home;
   const share = useShareCount();
-  const [cols, setColsState] = useState<"3" | "4">(() => { try { return localStorage.getItem("vault-gurus-cols") === "4" ? "4" : "3"; } catch { return "3"; } });
-  const setCols = (n: "3" | "4") => { setColsState(n); try { localStorage.setItem("vault-gurus-cols", n); } catch { /* preference only */ } };
   useEffect(() => { document.title = "Gurus · Strategy Vault"; }, []);
   if (!model) return null;
   const books = model.view === "books", active = activeFilters(snapshot.state, model.view);
   const page = model.page, offset = (page.page - 1) * 24, shown = page.shown ?? Math.min(24, page.total - offset), left = page.total - offset - shown;
   return (
-    <div className="gp" data-cols={cols}>
+    <div className="gp dz">
       {/* UI 16 Dec 2026: user-confirmed gurus design (home-concepts/gurus.html); counts, filters and cards stay the live ones. */}
       <div className="gp-head">
         <div>
@@ -89,14 +88,6 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
             <button type="button" className="gp-clear" onClick={() => window.VaultRuntime.patch({ ...CLEAR_ALL, library_limit: "24", library_page: "1" })}>
               Clear filters
             </button>
-          ) : null}
-          {!books ? (
-            <span className="gp-per">
-              Cards per row{" "}
-              {(["3", "4"] as const).map((n) => (
-                <button type="button" key={n} aria-pressed={cols === n} onClick={() => setCols(n)}>{n}</button>
-              ))}
-            </span>
           ) : null}
         </div>
         {!books && (snapshot.state.library_sort || "default") === "default" ? <p className="library-backtest-note gp-note">

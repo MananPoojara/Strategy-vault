@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "reac
 import { vaultStore } from "../../state/store";
 import type { LandingBook, LandingModel } from "../../state/store";
 import { ReaderFigure } from "./ReaderFigure";
+import "../design-palette.css";
 import "./landing.css";
 
 // UI 16 Dec 2026: the user-confirmed home design (home-concepts/reader/home.html) on live data. Books, portraits, covers
@@ -96,7 +97,7 @@ export default function LandingPage() {
 
   const statement: [string, boolean][] = [["We read the book. We write the rule down.", false], ["If it is vague, we say so and leave it out.", true], ["Then we run it on the markets you trade.", false]];
   return (
-    <div className="lp" ref={page} data-landing>
+    <div className="lp dz" ref={page} data-landing>
       <section className="lp-hero" aria-labelledby="lp-h1">
         <div>
           <h1 id="lp-h1" aria-label="Every rule in the trading classics, put to the test." className="lp-intro">
