@@ -27,7 +27,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     reviewed(id).then(|| vec![p("pip", "One pip in quote units (0.0001)", 0.0001, 0.00001, 0.01, 0.00001), p("stop", "Stop, pips (100)", 100., 10., 500., 10.), p("target", "Target of unit 1, pips (100)", 100., 10., 500., 10.), p("be", "Break-even trigger, pips (50)", 50., 10., 500., 10.)])
 }
 
-fn sma(v: &[f64], n: usize) -> Vec<f64> {
+pub fn sma(v: &[f64], n: usize) -> Vec<f64> {
     let mut o = vec![f64::NAN; v.len()];
     for i in n.saturating_sub(1)..v.len() { if i + 1 >= n { let s: f64 = v[i + 1 - n..=i].iter().sum(); o[i] = s / n as f64; } }
     o
