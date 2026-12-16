@@ -5,7 +5,6 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ukalm";
-const SIX: &str = "ukalm_six_month";
 const SIXM: &str = "ukalm_six_macd";
 const TUE: &str = "ukalm_tue_reverses_mon";
 const DOW: &str = "ukalm_day_of_week";
@@ -13,7 +12,6 @@ const DOW: &str = "ukalm_day_of_week";
 /// Index-only (#364): the rules are the almanac's index rules for the FTSE All-Share / FTSE 100.
 pub fn index_only() -> &'static str { "Stephen Eckett, The UK Stock Market Almanac: calendar and MACD rules for the FTSE All-Share and FTSE 100 indices (the index is not held); run on actual indices only (SPX, NDX, DJI and the NSE indices) as a declared adaptation (R4 #340); UNVERIFIED" }
 
-const NOTE_SIX: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The almanac prints (2016 pp.159-163, 193): 'investing in the stock market during the period 1 November-30 April, and then selling up and putting the cash in a deposit account or buying sterling T-bills for the other six months'; 'The system enters the market at close on 31 October'. Result printed (p.163): GBP 100 in 1994 grew to GBP 617 by 2015 against GBP 459 for the FTSE 100 Total Return index, with the deposit interest and dividends, not compared. Unstated: (1) the buy is the close of the last trading day of October and the sale the close of the last trading day of April; (2) out of the market is cash with no interest; (3) price return, no costs. Adaptation: the FTSE index is not held, the rule runs on actual indices (R4 #340).";
 const NOTE_SIXM: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The almanac prints (2016 p.193): 'The system enters the market at close on 31 October. The system exits the market on the first MACD sell signal after 1 April. The parameters of the MACD indicator were increased from the usual default values to 24, 52, 18.' FTSE All-Share from 30 Oct 1999, start 1000: market 1295, Six-Month 1784, MACD variant 1975 (p.196), with the deposit interest, not compared. Unstated: (1) a sell signal is the MACD line crossing below its signal line (an EMA of 18 days of the MACD, each average seeded with the simple average of its first values), on a day from 1 April to 31 October; if none occurs the position is carried into the next year; (2) the buy is the close of the last trading day of October and the sale the close of the signal day; (3) out of the market is cash with no interest, price return, no costs. Adaptation: runs on actual indices (R4 #340).";
 const NOTE_TUE: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The almanac prints (2016 p.74, Portfolio 2 and 3): 'if the market is down on Monday this portfolio goes long the market at the end of Monday and closes the position at the end of Tuesday'; Portfolio 3 'goes short the market on Tuesday if Monday was up'. FTSE 100 from 2000, base 100 to mid-2015: Portfolio 2 155, Portfolio 3 198, the index 101, not compared. Unstated: (1) Monday up or down is Monday's close against the previous trading day's close, a flat day does nothing; (2) the position is taken at Monday's close and closed at the close of the next trading day, which must be a Tuesday (a Tuesday holiday cancels the trade); (3) the default is Portfolio 3 (long after a down Monday, short after an up Monday), parameter short = 0 gives Portfolio 2; no costs. Adaptation: runs on actual indices (R4 #340).";
 const NOTE_DOW: &str = "[3 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The almanac prints (2016 pp.126-128): short the FTSE 100 from Friday close through Monday, long on Tuesday, short on Wednesday, long on Thursday and on Friday, with a 1-point spread cost per transaction; 2012 to mid-2015 +54 percent against +20 percent for the index, not compared. Unstated: (1) each day is a separate position from the previous trading day's close to that day's close, short on a Monday and a Wednesday, long on the other days (so the Friday-close-to-Monday-close position is the Monday trade); (2) the day is the weekday of the bar; (3) no spread or costs (the 1-point cost is a FTSE 100 amount and is not carried over). Adaptation: runs on actual indices (R4 #340).";
@@ -21,9 +19,6 @@ const NOTE_DOW: &str = "[3 card-specific unstated choices (R4 #339) + declared a
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "Eckett · UK Stock Market Almanac", session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
     vec![
-        d(SIX, "Six-Month Strategy: in the index from the end of October to the end of April", "Long", &[
-            "E|\"investing in the stock market during the period 1 November-30 April\"; \"The system enters the market at close on 31 October\" (2016 pp.159, 193)",
-            "X|selling up at the end of April and holding cash for the other six months (2016 p.159)"], NOTE_SIX),
         d(SIXM, "Six-Month Strategy with the MACD(24,52,18) exit: buy at the October close, sell on the first MACD sell signal after 1 April", "Long", &[
             "E|\"The system enters the market at close on 31 October\" (2016 p.193)",
             "X|\"The system exits the market on the first MACD sell signal after 1 April\"; MACD parameters 24, 52, 18 (2016 p.193)"], NOTE_SIXM),
@@ -36,7 +31,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { SIX | SIXM => Some(("ukalm_six_month", "Six-Month Strategy", "calendar seasonal")), TUE | DOW => Some(("ukalm_day_of_week", "Day-of-week rules", "calendar day of week")), _ => None }
+    match id { SIXM => Some(("ukalm_six_macd", "Six-Month Strategy", "calendar seasonal")), TUE | DOW => Some(("ukalm_day_of_week", "Day-of-week rules", "calendar day of week")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != TUE { return None; }
@@ -64,7 +59,7 @@ fn ema(c: &[f64], n: usize) -> Vec<Option<f64>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if ![SIX, SIXM, TUE, DOW].contains(&id) { return None; }
+    if ![SIXM, TUE, DOW].contains(&id) { return None; }
     if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let (r, c) = (&x.r, &x.c);
     if !c[from..=to].iter().all(|v| v.is_finite()) { return Some(Vec::new()); }
@@ -73,14 +68,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let last_of = |i: usize, m: i64| month(i) == m && i + 1 < r.len() && month(i + 1) != m;
     let mut out = Vec::new();
     match id {
-        SIX => {
-            let mut pos: Option<(usize, f64)> = None;
-            for t in from..=to {
-                if let Some((e, ep)) = pos { if last_of(t, 4) { out.push(mk(1., e, ep, t, c[t], "end of April", false)); pos = None; } }
-                if pos.is_none() && last_of(t, 10) && t < to { pos = Some((t, c[t])); }
-            }
-            if let Some((e, ep)) = pos { out.push(mk(1., e, ep, to, c[to], "open", true)); }
-        }
         SIXM => {
             let all: Vec<f64> = c.iter().map(|v| if v.is_finite() { *v } else { 0. }).collect();
             let (e24, e52) = (ema(&all, 24), ema(&all, 52));
@@ -134,14 +121,6 @@ mod tests {
     }
     #[test]
     fn weekday_is_right() { assert_eq!(weekday("2020-01-06"), 1); assert_eq!(weekday("2020-01-07"), 2); assert_eq!(weekday("2024-02-29"), 4); assert_eq!(weekday("2000-01-01"), 6); }
-    #[test]
-    fn six_month_buys_the_last_october_close_and_sells_the_last_april_close() {
-        let v = [("2019-10-30", 100.), ("2019-10-31", 101.), ("2019-11-01", 102.), ("2020-04-29", 110.), ("2020-04-30", 111.), ("2020-05-01", 105.), ("2020-10-30", 106.), ("2020-10-31", 107.), ("2020-11-02", 108.)];
-        let t = ctx_run(SIX, &v, &BTreeMap::new());
-        assert_eq!(t.len(), 2);
-        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (1, 101., 4, 111., false));
-        assert_eq!((t[1].legs[0].i, t[1].open), (7, true)); // bought at the 2020 October close, still held at the last bar
-    }
     #[test]
     fn tuesday_reverses_monday() {
         // 2020-01-03 Fri 100, Mon 06 99 (down) -> long, Tue 07 101; Fri 10 102, Mon 13 103 (up) -> short, Tue 14 100
