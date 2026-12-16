@@ -1,4 +1,4 @@
-//! Ben Corcoran / Charles Corcoran, "Long/Short Market Dynamics: Trading Strategies for Bull and Bear Markets" (Wiley 2007; catalogue row D041856). Book id `corlsh`.
+//! Clive M. Corcoran, "Long/Short Market Dynamics: Trading Strategies for Today's Markets" (Wiley 2007; catalogue row D041856). Book id `corlsh`.
 //! Ch.8 Correlation and Convergence, the GM/Ford pairs trade (printed pp.188-190, note 10 p.331): ratio = the weekly closing price of GM divided by that of Ford, with a 50-week simple moving average and Bollinger
 //! bands at two 50-week standard deviations; "when the ratio falls below the -2 STD band ... the cheaper of the pair, GM, should be purchased as a long holding and the more expensive, Ford, should be taken as a short
 //! position"; the exit is "the crossover point" of the ratio and its moving average, the mirror trade above +2 STD; equal dollar amounts ($100 000) in each leg. Lane K3 (16 Dec 2026).

@@ -1,4 +1,4 @@
-//! Piper, "The Way to Trade" (catalogue row D001010; research share VIKAS/Study Material). Book id `pptrw`. Ch.10 "Putting it all together", the TTT weekly system (printed p.74, p.96-97 of the pdf, Fig 10.1):
+//! Piper, "The Way to Trade" (catalogue row D001010; research share VIKAS/Study Material). Book id `pptrw`. Ch.10 "Putting it all together", the TTT weekly system (printed pp.73-74, pdf pp.96-97, Fig 10.1):
 //! "We are going to use the weekly chart to determine trend. The rule will be that we must see two-weekly highs or lows taken out ... we must also see acceptance above that second high. The stop is the last major high or low.
 //! ... The stop will be moved to breakeven once we are 50 points in profit and will stay there. Otherwise we will only exit when we see a signal the other way." Lane K3 (16 Dec 2026).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
@@ -13,9 +13,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "TTT weekly system: weekly close beyond the two previous weekly highs/lows, stop at the last major swing, breakeven at +1%, stop and reverse", group: "Weekly trend system", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "F|\"We are going to use the weekly chart to determine trend. The rule will be that we must see two-weekly highs or lows taken out ... we must also see acceptance above that second high\" (Ch.10, printed p.74)",
-            "E|\"Entry can either be simply when the signal comes in\": long when the two previous weekly highs are taken out and accepted, short on two weekly lows (p.74)",
-            "X|\"The stop is the last major high or low ... moved to breakeven once we are 50 points in profit and will stay there. Otherwise we will only exit when we see a signal the other way\" (p.74)",
+            "F|\"We are going to use the weekly chart to determine trend. The rule will be that we must see two-weekly highs or lows taken out ... we must also see acceptance above that second high\" (Ch.10, printed pp.73-74)",
+            "E|\"Entry can either be simply when the signal comes in\": long when the two previous weekly highs are taken out and accepted, short on two weekly lows (pp.73-74)",
+            "X|\"The stop is the last major high or low ... moved to breakeven once we are 50 points in profit and will stay there. Otherwise we will only exit when we see a signal the other way\" (pp.73-74)",
         ],
         notes: NOTE, claim: None }]
 }

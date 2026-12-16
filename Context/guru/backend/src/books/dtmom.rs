@@ -7,7 +7,7 @@ use crate::intraday::day_trade;
 pub const BOOK: &str = "dtmom";
 const ID: &str = "dtmom_gap";
 
-const NOTE: &str = "[3 counted unstated choices (#339/#400)] Printed: a gap is an opening outside the previous day's range; trade with the initiative activity that caused the gap (long above, short below); the stop is the gap-erasure point, where a rotation trades completely through the gap. (1) Entry at the day's open (the book allows 'the first half hour' and advises waiting on extreme gaps, which is judgement and is not applied: every gap is treated alike, as the book says it does for the Special Situation properties). (2) The erasure point is the previous day's high (for an up gap) or low (for a down gap); the stop fills at that level, or at the open when the day opened through it (cannot, since a gap opens beyond it). 'Completely through it' is run as touching the level; the option `tk` adds ticks beyond it (default 0). (3) The book gives no profit exit for the trade itself; the day-timeframe trader is flat at the close (p.326), so the exit is the day's close. Daily OHLC is a declared application of a day-timeframe rule from futures (R4 #340); no costs. Rows without a previous bar are skipped.";
+const NOTE: &str = "[3 counted unstated choices (#339/#400)] Printed: a gap is an opening outside the previous day's range; trade with the initiative activity that caused the gap (long above, short below); the stop is the gap-erasure point, where a rotation trades completely through the gap. (1) Entry at the day's open (the book allows 'the first half hour' and advises waiting on extreme gaps, which is judgement and is not applied: every gap is treated alike, as the book says it does for the Special Situation properties). (2) The erasure point is the previous day's high (for an up gap) or low (for a down gap); the stop fills at that level, or at the open when the day opened through it (cannot, since a gap opens beyond it). 'Completely through it' is run as touching the level; the option `tk` adds hundredths of a percent of the previous close beyond it (default 0). (3) The book gives no profit exit for the trade itself; the day-timeframe trader is flat at the close (p.326), so the exit is the day's close. Daily OHLC is a declared application of a day-timeframe rule from futures (R4 #340); no costs. Rows without a previous bar are skipped.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Gap special situation: trade the direction of an opening gap, stop at the gap-erasure point, out at the close", group: "Special Situations", session: 0,
@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("dtmom", "Dalton gap special situation", "gap with the initiative, stop at the erasure point")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
-    Some(vec![ParamDef { key: "tk", label: "Ticks (price units, % of the previous close x 0.01) beyond the erasure point for 'completely through' (default 0)", def: 0., min: 0., max: 1., step: 0.05 }])
+    Some(vec![ParamDef { key: "tk", label: "Hundredths of a percent of the previous close beyond the erasure point for 'completely through' (default 0)", def: 0., min: 0., max: 1., step: 0.05 }])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {

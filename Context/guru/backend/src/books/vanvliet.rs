@@ -12,7 +12,7 @@ pub const SPREAD_IDS: &[&str] = &["vvbats_spread", "vvqmm_pairs"];
 pub fn is_spread(id: &str) -> bool { SPREAD_IDS.contains(&id) }
 
 /// vvqmm_pairs: the book names no pair ('pairs of stocks that are in the same sector and have similar fundamentals', p.63), so the
-/// vault declares two same-sector pairs per market (lead brief P1): (calendar, [(stock A, stock B); 2]). Spread = price B / price A.
+/// vault declares two same-sector pairs per market (a third US pair, GM/F, is read for books::corlsh only: vvqmm_pairs clamps its pair option to the first two) (lead brief P1): (calendar, [(stock A, stock B); 2]). Spread = price B / price A.
 pub const PAIRS: &[(&str, &str, &[(&str, &str)])] = &[("SPY", "us_sp500", &[("KO", "PEP"), ("XOM", "CVX"), ("GM", "F")]), ("NIFTY 50", "nifty50", &[("HDFCBANK", "ICICIBANK"), ("TCS", "INFY")])];
 pub(crate) fn pair_key(sym: &str) -> String { format!("PAIR.{sym}.Close") }
 /// The declared pairs' daily closes from the vault's stock basket files, attached to the calendar context (extra series: exact date,
