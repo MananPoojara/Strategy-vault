@@ -378,7 +378,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -576,21 +576,22 @@ fn pint(p: &Params, k: &str, d: f64, lo: f64, hi: f64) -> usize { p.get(k).copie
 
 /// Monthly cross-sectional momentum with overlapping vintages (Jegadeesh-Titman 1993, Chan-Jegadeesh-Lakonishok 1996,
 /// George-Hwang 2004, Molchanov-Stork in Gregoriou 2010). Ranked at a month's last close on data up to that close.
-struct Mom { j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool, long_only: bool }
+struct Mom { j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool, long_only: bool, skip_recent: usize }
 fn momentum(x: &Ctx, m: &Members, from: usize, to: usize, c: &Mom) -> Vec<P5> {
     let (n, u) = (x.r.len(), &m.u);
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
-    let lb = if c.high52 { 12 } else { c.j };
-    let what = if c.high52 { "close / 12-month highest close".to_string() } else { format!("{}-month return", c.j) };
+    let lb = if c.high52 { 12 } else { c.j + c.skip_recent }; // skip_recent (fqmom): the ranking return ends that many month-ends before the formation close; 0 for every other card
+    let what = if c.high52 { "close / 12-month highest close".to_string() } else if c.skip_recent > 0 { format!("{}-month return ending {} month before formation", c.j, c.skip_recent) } else { format!("{}-month return", c.j) };
     let mut plans = vec![];
     for q in lb..me.len() {
         let (s, b) = (me[q], me[q - lb]);
+        let sr = me[q - c.skip_recent]; // end of the ranking window (the formation close itself when skip_recent is 0)
         let e = if c.skip_month { match me.get(q + 1) { Some(&v) => v, None => continue } } else { s + c.entry_days };
         if e >= n || e < from || e > to { continue; }
         let xb = me.get(q + c.k + c.skip_month as usize).map(|&v| v + c.exit_days).filter(|&v| v < n);
         let sc: Vec<f64> = (0..m.len()).map(|a| {
-            if !(m.has(a, s) && m.has(a, b)) { return f64::NAN; }
-            if c.high52 { u.c[a][s] / u.c[a][b + 1..=s].iter().copied().filter(|v| ok(*v)).fold(f64::NAN, f64::max) } else { u.c[a][s] / u.c[a][b] - 1. }
+            if !(m.has(a, s) && m.has(a, sr) && m.has(a, b)) { return f64::NAN; }
+            if c.high52 { u.c[a][s] / u.c[a][b + 1..=s].iter().copied().filter(|v| ok(*v)).fold(f64::NAN, f64::max) } else { u.c[a][sr] / u.c[a][b] - 1. }
         }).collect();
         let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
         let nsel = if c.count > 0 { c.count } else { (elig.len() as f64 * c.frac).floor() as usize };
@@ -921,13 +922,14 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         let end = m.end(id == "atm04_mtpg").unwrap_or(0);
         if from >= end { return Err(format!("needs_data: the basket's stock prices end on {}; the selected period starts later, and no price is filled in", x.r[end].date)); }
         let side = p.get("long_only").copied().unwrap_or(0.) >= 0.5;
-        let mom = |j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool| Mom { j, k, high52, frac, count, entry_days, exit_days, skip_month, long_only: side };
+        let mom = |j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool| Mom { j, k, high52, frac, count, entry_days, exit_days, skip_month, long_only: side, skip_recent: 0 };
         let (plans, book) = match id {
             "jtwl_jk" | "jtwl_jk_skip" => {
                 let (j, k, d) = (pint(p, "j", 6., 1., 12.), pint(p, "k", 6., 1., 12.), if id == "jtwl_jk_skip" { 5 } else { 0 });
                 (momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
             }
             "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); (momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None }) }
+            "fqmom_ls_quintile" => (momentum(x, &m, from, to, &Mom { j: 11, k: 1, high52: false, frac: 0.2, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: side, skip_recent: 1 }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None }),
             "ggth_momentum" => {
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
@@ -1071,7 +1073,7 @@ mod tests {
         let (spy, mem) = basket(n, |a, d| if a < 10 { 10. * 1.01f64.powi(d as i32) } else { 10. }, 20);
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
-        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false });
+        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0 });
         // decile of 20 = 2: winners S00, S01 (ties by ticker), losers the last two by ticker S18, S19
         let first: Vec<(&str, f64)> = pl.iter().filter(|p| p.i == 55).map(|p| (m.u.names[p.a], p.dir)).collect();
         assert_eq!(first, vec![("S00", 1.), ("S01", 1.), ("S18", -1.), ("S19", -1.)]);
@@ -1083,7 +1085,7 @@ mod tests {
         let (spy, mem) = basket(n, |a, d| match a { 0 => 10. * 1.01f64.powi(d as i32), 3 => 10. * 0.99f64.powi(d as i32), _ => 10. }, 4);
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
-        let c = Mom { j: 1, k: 3, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: false };
+        let c = Mom { j: 1, k: 3, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0 };
         let pl = momentum(&x, &m, 0, n - 1, &c);
         let (t, al, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 3, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
         every_fill_is_a_real_bar(&m, &t);
@@ -1103,7 +1105,7 @@ mod tests {
         let (spy, mem) = basket(n, |a, d| 10. + (a * d) as f64 / 100., 12);
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
-        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 2, high52: false, frac: 0., count: 5, entry_days: 0, exit_days: 0, skip_month: true, long_only: false });
+        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 2, high52: false, frac: 0., count: 5, entry_days: 0, exit_days: 0, skip_month: true, long_only: false, skip_recent: 0 });
         // ranked at month end 1 (bar 27 vs bar ... ) : first ranking needs J = 1 month: me[1] = 55 vs me[0] = 27; bought at me[2] = 83
         assert_eq!(pl[0].i, 83);
         assert!(pl[0].why.contains(&x.r[55].date));
@@ -1121,7 +1123,7 @@ mod tests {
         let (x, x2) = (Ctx::new(&spy, &spy, &[]), Ctx::new(&spy2, &spy2, &[]));
         let (m, m2) = (Members::new(&x, mem), Members::new(&x2, mem2));
         let key = |v: Vec<P5>, lim: usize| v.into_iter().filter(|p| p.i < lim).map(|p| (p.a, p.i, p.dir, if p.x < lim { p.x } else { 0 })).collect::<Vec<_>>();
-        let mom = Mom { j: 3, k: 3, high52: true, frac: 0.3, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false };
+        let mom = Mom { j: 3, k: 3, high52: true, frac: 0.3, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0 };
         assert_eq!(key(momentum(&x, &m, 0, n - 1, &mom), cut - 1), key(momentum(&x2, &m2, 0, cut - 1, &mom), cut - 1));
         let p = Params::new();
         let pd = Params::from([("drop".to_string(), 0.)]); // any decline on day 1, so this small random basket has picks
@@ -1138,7 +1140,7 @@ mod tests {
         mem[3].1.retain(|r| r.date != spy[83].date);
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
-        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: true, long_only: false });
+        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: true, long_only: false, skip_recent: 0 });
         let (t, al, eq, skipped) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
         assert!(skipped.is_empty() && !pl.iter().any(|p| p.a == 3 && p.i == 83));
         let (j, tr) = t.iter().enumerate().find(|(_, tr)| tr.legs[0].i == 83).unwrap();
@@ -1154,7 +1156,7 @@ mod tests {
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
         assert!(!m.has(0, 83) && m.mark(0, 84) == m.u.c[0][82]);
-        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: true });
+        let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0 });
         assert!(!pl.iter().any(|p| p.a == 0 && p.i == 83)); // not ranked or bought on a day without its own bar
         assert_eq!(pl.iter().find(|p| p.a == 0 && p.i == 55).unwrap().x, 85); // its exit falls on its next real bar
         let (t, _, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
