@@ -33,8 +33,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let (pip, stop_p, step_p) = (g("pip"), g("stop") * g("pip"), g("step") * g("pip"));
-    let _ = pip;
+    let (_pip, stop_p, step_p) = (g("pip"), g("stop") * g("pip"), g("step") * g("pip"));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let n = c.len();
     let med: Vec<f64> = (0..n).map(|i| (h[i] + l[i]) / 2.).collect();

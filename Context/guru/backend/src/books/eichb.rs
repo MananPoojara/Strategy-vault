@@ -1,7 +1,7 @@
 //! Eichberger, "Handbook for Developing Trading Strategies" (research share), the worked RSI example, pdf pp.4-5 (TradeStation code) with the ES 10- and 20-minute tests pp.14-22:
 //! `if RSIValue crosses above OverSold then Buy next bar market; if RSIValue crosses below OverBought then SellShort next bar market` (RSI(Close,14), 30 / 70), an always-in reversal;
 //! catalogue book D049976, audit report authors/catalog-1214/audit-reads/reports/D049976.md. Book id `eichb`. Lane K2 (catalogue 1214, 16 Dec 2026).
-//! Independent check authors/catalog-1214/K2w/eichb_ref.py. Runs on the 1-minute bars of the context (SPY, the NSE indices) resampled to N-minute bars from the session open (R4 #476).
+//! Independent check authors/catalog-1214/K2w/eichb_ref.py. Runs on the 1-minute bars of SPY only resampled to N-minute bars from the session open (R4 #476).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::session_open;
 use super::rbtie::mk;
@@ -9,7 +9,7 @@ use super::rbtie::mk;
 pub const REVIEWED: &[&str] = &["eichb_rsi_sar"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared adaptation (R4 #340, #476) + 4 card-specific unstated choices, numbered one per item] The book tests the rule on E-mini S&P 500 10- and 20-minute bars (p.14, p.22); here the 1-minute bars of SPY (or of an NSE index) are resampled to N-minute bars counted from the regular-session open, one running series over all days (the chart is continuous; the overnight gap is one bar step). (1) RSI is Wilder's (TradeStation's RSI): the first average is the simple mean of the first 14 changes of the bar closes, then (previous x 13 + new) / 14. (2) 'Crosses above 30' = the previous bar's RSI at or below 30 and this bar's above 30 (below 70 mirrored); the order is placed on that completed bar and filled at the open of the next bar of the series, the first bar of the next day if it is the day's last. (3) Always in: the opposite signal closes and reverses at the same fill; the account starts flat; no end-of-day exit, as in the printed code. (4) Parameters: the book's default 14 / 30 / 70 on 10-minute bars (the reported optimum 30 / 44 / 72 and the 20-minute bars are one parameter edit away); no costs. Only regular-session minutes are used (US 09:30 ET, NSE per era). The book's reported figures are its own 'strategy potential' statistics from its software, not a net profit table of this rule (R4 #477).";
+const NOTE: &str = "[Declared adaptation (R4 #340, #476) + 4 card-specific unstated choices, numbered one per item] The book tests the rule on E-mini S&P 500 10- and 20-minute bars (p.14, p.22); here the 1-minute bars of SPY are resampled to N-minute bars counted from the regular-session open, one running series over all days (the chart is continuous; the overnight gap is one bar step). (1) RSI is Wilder's (TradeStation's RSI): the first average is the simple mean of the first 14 changes of the bar closes, then (previous x 13 + new) / 14. (2) 'Crosses above 30' = the previous bar's RSI at or below 30 and this bar's above 30 (below 70 mirrored); the order is placed on that completed bar and filled at the open of the next bar of the series, the first bar of the next day if it is the day's last. (3) Always in: the opposite signal closes and reverses at the same fill; the account starts flat; no end-of-day exit, as in the printed code. (4) Parameters: the book's default 14 / 30 / 70 on 10-minute bars (the reported optimum 30 / 44 / 72 and the 20-minute bars are one parameter edit away); no costs. Only regular-session minutes (09:30 ET) are used. SPY only: the NSE cash-index minutes are not a tradable series (R4 #476 asks for NIFTY FUT1, whose run is not built), so SPX, NIFTY, NIFTYBANK, stocks and other ETFs get no run. The book's reported figures are its own 'strategy potential' statistics from its software, not a net profit table of this rule (R4 #477).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "eichb_rsi_sar", name: "Eichberger RSI stop-and-reverse: buy next bar when RSI(14) crosses above 30, sell short when it crosses below 70, on N-minute bars", group: "Handbook for Developing Trading Strategies (pp.4-5, 14-22)",
@@ -36,7 +36,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (n, os, ob, bm) = (g("len").round().max(2.) as usize, g("os"), g("ob"), g("bar").round().max(1.) as u16);
-    let Some(mm) = x.minutes else { return Some(vec![]) };
+    // SPY only (REV-1216k, R4 #476): the NSE cash-index minutes are not a tradable series; the NIFTY FUT1 run is not built; no other ticker gets a run
+    if x.r.first().map_or(true, |r| r.ticker != "SPY") { return None; }
+    let mm = x.minutes?;
     let mut bars: Vec<Bar> = vec![];
     for i in 0..=to {
         let (date, ticker) = (&x.r[i].date, &x.r[i].ticker);
@@ -83,16 +85,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     #[test]
-    fn without_minutes_it_is_empty_and_unknown_ids_are_refused() {
-        let r = super::super::sctraub::tests::bars(300);
+    fn only_spy_runs_and_every_other_ticker_is_refused() {
+        for tk in ["SPY", "SPX", "NIFTY 50", "NIFTYBANK", "AAPL", "DIA"] {
+            let r: Vec<crate::Row> = (0..300).map(|i| crate::Row { ticker: tk.into(), date: format!("{:05}", i), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
+            let x = Ctx::new(&r, &r, &[]);
+            let got = run("eichb_rsi_sar", &x, 0, r.len() - 1, &Params::new());
+            assert!(got.is_none(), "{tk}"); // SPY without minutes is refused too (no minute file in the unit context)
+        }
+        let r: Vec<crate::Row> = (0..30).map(|i| crate::Row { ticker: "SPY".into(), date: format!("{:05}", i), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        assert!(run("eichb_rsi_sar", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
         assert!(run("eichb_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "eichb" && reviewed(def.id),
-    label: "The handbook tests the rule on E-mini S&P 500 10- and 20-minute bars; run on the 1-minute bars of SPY and the NSE indices resampled to N-minute bars as a declared adaptation (R4 #340, #476); other instruments have no minute bars and give no trades.",
+    label: "The handbook tests the rule on E-mini S&P 500 10- and 20-minute bars; run on the 1-minute bars of SPY resampled to N-minute bars as a declared adaptation (R4 #340, #476); every other instrument is refused.",
     basis: "Eichberger, Handbook for Developing Trading Strategies, pp.4-5, 14-22; independent check authors/catalog-1214/K2w/eichb_ref.py",
 };
