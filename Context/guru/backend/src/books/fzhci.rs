@@ -32,7 +32,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"SMA over s days ... LMA over l days ... s < l\" (p.914)",
               "E|\"Go long at P(o,t+1) if SMA(t) > LMA(t), where P(o,t+1) is the open at time t+1\" (p.914)",
               "X|\"Go short at P(o,t+1) if SMA(t) < LMA(t)\" (p.914)"],
-            note!("The chapter leaves s and l open ('3. Parameters: s, l'); default 10/40, the pair Tomek and Querin tested (Exhibit 40.1, p.921); p.s / p.l = 3/10 runs their other pair. Equal averages keep the position. A signal on the last bar of the window is not filled.")),
+            note!("The chapter leaves s and l open ('3. Parameters: s, l'); default 10/40, the pair Tomek and Querin tested (Exhibit 40.1, p.921); p.s / p.l = 3/10 runs their other pair. Equal averages keep the position. A signal on the last bar of the window is not filled. The same rule is Deboeck (ed.), Trading on the Edge, Introduction Rule 1 Single Moving Trend (pdf p.13: long if the 10-day average is at or above the 40-day average, otherwise short): that book (D056795) is linked to this card; the only difference is the tie, where the book goes long and this card keeps the position.")),
         live("fzhci_chan40", "Outside price channel breakout, always long or short (40 days)", "Ch.40 Park & Irwin (p.915, 927)",
             &["F|\"HH(t) = max{P(h,t-1), ..., P(h,t-n+1)}, LL(t) = min{P(l,t-1), ..., P(l,t-n+1)}\" (p.915)",
               "E|\"Go long at P(c,t) if P(c,t) > HH(t), where P(c,t) is the close at time t\" (p.915)",
