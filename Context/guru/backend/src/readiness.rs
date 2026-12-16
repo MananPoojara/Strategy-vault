@@ -649,6 +649,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::ecqt::PAIR { // lane P1
                     return issue("not_testable", format!("Not published on {}. Chan's GLD/GDX pair holds both ETFs and runs only in the GLD context (GDX is the second leg). Open it on GLD for the results.", row.ticker));
                 }
+                if def.id==books::aqfin::PAIR { // lane K5
+                    return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id==books::corlsh::PAIR { // lane K3
                     return issue("not_testable", format!("Not published on {}. The GM/Ford pairs trade holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are GM and Ford). Open it on SPY for the results.", row.ticker));
                 }
