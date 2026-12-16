@@ -914,6 +914,12 @@ window.JoeRossEvidence = {
       "blurb": "Technical volume of the stock course. Bollinger Bands Method #2 (9-bar bands, touch of the average, break of that bar) is a complete rule, run on daily bars as a declared application."
     },
     {
+      "id": "jr_dtde",
+      "title": "Day-Trading (German edition)",
+      "year": null,
+      "blurb": "Futures day-trading handbook. The successive-new-extremes method (three higher highs, a correction, buy the break; stop one average volatility, breakeven and a 50% trail) is a complete rule, run on daily bars as a declared application."
+    },
+    {
       "id": "jr_tbtm",
       "title": "Trading by the Minute",
       "year": 1999,
