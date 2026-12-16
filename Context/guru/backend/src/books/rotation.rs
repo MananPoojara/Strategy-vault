@@ -378,7 +378,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -607,6 +607,57 @@ fn momentum(x: &Ctx, m: &Members, from: usize, to: usize, c: &Mom) -> Vec<P5> {
                     xwhy: if gone { "the stock's price file ends".into() } else { format!("{}-month holding period ended", c.k) } });
             }
         }
+    }
+    plans
+}
+
+/// Haller, The Haller Theory of Stock Market Trends (1965), Part II ch.2 "The Ultimate Weapon" (pdf 86-87): at each month-end close rank the stocks priced at
+/// least 10 dollars on their `j`-month percentage price change, buy the single top stock at the next open, switch into a new top stock at the next open after a ranking date,
+/// and sell at the next open when a daily close is `stop` percent or more below the highest close since entry (rebought at a later ranking date). One position, no short, cash earns nothing.
+fn haller(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u, na) = (x.r.len(), &m.u, m.len());
+    let j = pint(p, "j", 6., 1., 12.);
+    let stop = p.get("stop").copied().unwrap_or(25.) / 100.;
+    let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
+    let mut top: Vec<Option<(usize, f64, usize)>> = vec![None; n]; // at a ranking close: (stock, its change, how many ranked)
+    for q in j..me.len() {
+        let (s, b) = (me[q], me[q - j]);
+        if s > to { break; }
+        let mut best: Option<(usize, f64)> = None;
+        let mut cnt = 0usize;
+        for a in 0..na {
+            if !(m.has(a, s) && m.has(a, b) && u.c[a][s] >= 10.) { continue; }
+            cnt += 1;
+            let sc = u.c[a][s] / u.c[a][b] - 1.;
+            if best.map_or(true, |(ba, bs)| sc > bs || (sc == bs && u.names[a] < u.names[ba])) { best = Some((a, sc)); }
+        }
+        top[s] = best.map(|(a, sc)| (a, sc, cnt));
+    }
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Option<(usize, usize, f64)> = None; // (plan, stock, highest close since entry)
+    for k in 0..=to.min(n - 1) {
+        if let Some((pi, a, hi)) = held {
+            if m.has(a, k) && k >= plans[pi].i {
+                let hi = if hi.is_finite() { hi.max(u.c[a][k]) } else { u.c[a][k] };
+                let (xi, gone) = m.exit_at(a, k + 1);
+                if u.c[a][k] <= hi * (1. - stop) && !gone {
+                    if k + 1 < n && xi < n { plans[pi].x = xi; plans[pi].xo = true; plans[pi].xwhy = format!("close {:.4} is {}% or more below the highest close since entry {:.4}: sold at the next open", u.c[a][k], stop * 100., hi); }
+                    held = None;
+                } else { held = Some((pi, a, hi)); }
+            }
+            if let Some((pi, a, _)) = held { if k == m.last[a] && m.exit_at(a, k + 1).1 { plans[pi].x = k; plans[pi].xo = false; plans[pi].xwhy = "the stock's price file ends".into(); held = None; } }
+        }
+        let Some((t, sc, cnt)) = top[k] else { continue };
+        let e = k + 1;
+        if e >= n || e < from || e > to || held.map(|h| h.1) == Some(t) || !m.can_buy(t, e) { continue; }
+        if let Some((pi, a, _)) = held {
+            let (xi, _) = m.exit_at(a, e);
+            plans[pi].x = xi; plans[pi].xo = true; plans[pi].xwhy = format!("{} became the top of the strongest-stock list at {}: switched at the next open", u.names[t], x.r[k].date);
+        }
+        plans.push(P5 { a: t, dir: 1., i: e, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: 1,
+            why: format!("top of {cnt} stocks priced 10 dollars or more by {j}-month change {} at {}", pct(sc), x.r[k].date), xwhy: String::new() });
+        held = Some((plans.len() - 1, t, f64::NAN));
+        if k + 1 == m.last[t] && m.exit_at(t, k + 2).1 { let pl = plans.last_mut().unwrap(); pl.x = k + 1; pl.xo = false; pl.xwhy = "the stock's price file ends".into(); held = None; }
     }
     plans
 }
@@ -930,6 +981,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             }
             "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); (momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None }) }
             "fqmom_ls_quintile" => (momentum(x, &m, from, to, &Mom { j: 11, k: 1, high52: false, frac: 0.2, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: side, skip_recent: 1 }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "hltm_ultimate_weapon" => (haller(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None }),
             "ggth_momentum" => {
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
