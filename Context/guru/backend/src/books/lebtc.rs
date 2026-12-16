@@ -186,7 +186,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let loss = k >= e && x.c[k] <= *ss;
                     let profit = k >= e && k - e + 1 >= hold && x.c[k] - px >= am * atr[k] && r[k] >= ob;
                     if loss || profit {
-                        let why = if loss { "Loss exit: close 25% below entry · next open" } else { "Profit exit: RSI overbought after 15 bars and 2 ATRs · next open" };
+                        let why = &if loss { format!("Loss exit: close {}% below entry · next open", g("risk")) } else { format!("Profit exit: RSI overbought after {hold} bars and {am} ATRs · next open") };
                         out.push(close_trade(cur.take().unwrap().0, i, x.o[i], k, why));
                     }
                     continue;

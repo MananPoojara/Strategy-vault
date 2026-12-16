@@ -134,6 +134,12 @@ fn finish(x: &Ctx, mut out: Vec<Trade>, cur: Option<Trade>, to: usize) -> Vec<Tr
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("more than 7% below", "more than {dd}% below"), ("the 5-week low (weekly close below the 40-week average)", "the {weeks}-week low (weekly close below the {ma}-week average)"), ("3% loss", "{loss}% loss"), ("15% profit", "{profit}% profit")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0., |d| d.def));

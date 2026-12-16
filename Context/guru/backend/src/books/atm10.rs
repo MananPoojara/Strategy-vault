@@ -70,6 +70,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("5 x ATR below entry", "{atr_k} x ATR below entry"), ("300 bars without an exit", "{idle} bars without an exit"), ("6 x ATR stop below", "{stop_k} x ATR stop below"), ("EMA20 crossed below EMA50", "EMA{fast} crossed below EMA{slow}"), ("more than 1% lower", "more than {drop}% lower"), ("1% stop", "{stop}% stop"), ("1% target", "{tgt}% target")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.r.len();
     if !p.keys().all(|k| schema.iter().any(|d| d.key == k)) || from > to || to >= n { return None; }

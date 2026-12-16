@@ -137,6 +137,12 @@ fn swing(v: &[f64], t: usize, up: bool) -> Option<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("swing low - 3 ATR", "swing low - {atrx} ATR"), ("swing high + 3 ATR", "swing high + {atrx} ATR"), ("swing high - 3 ATR", "swing high - {atrx} ATR"), ("swing low + 3 ATR", "swing low + {atrx} ATR")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut pos = Book::new();

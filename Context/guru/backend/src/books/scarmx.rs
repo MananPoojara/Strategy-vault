@@ -38,6 +38,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("Arms 21/55 cross", "Arms {fast}/{slow} cross")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let s: Vec<&[f64]> = match (if id.ends_with("_nse") { SERIES_NSE } else { SERIES }).iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };

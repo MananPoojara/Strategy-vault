@@ -9,7 +9,7 @@ import { checkGroup, doneKeys, filterBooks, loadCatalogue, openKeys, pct, sumOf,
 const num = (n: number) => n.toLocaleString("en-IN");
 const TONE: Record<string, string> = {
   converted: "t-conv", coded_held: "t-held", rules_need_data: "t-data", read_no_rules: "t-norule", unreadable: "t-unread",
-  rules_not_coded: "t-rem", other_edition: "t-ed", not_reviewed: "t-todo",
+  rules_not_coded: "t-rem", awaiting_check: "t-chk", other_edition: "t-ed", not_reviewed: "t-todo",
 };
 const PER = 50;
 

@@ -577,7 +577,7 @@ fn ath_trail(x: &Ctx, from: usize, to: usize, n: usize, mult: f64, trail_high: b
     let mut top = vec![f64::NEG_INFINITY; x.c.len()];
     for i in 0..x.c.len() { top[i] = if i > 0 { top[i - 1].max(x.c[i]) } else { x.c[i] }; }
     let mk = |e: usize, ep: f64, xi: usize, xp: f64, sig: usize, open: bool| Trade { dir: 1.0, legs: vec![Leg { i: e, px: ep, w: 1.0 }], exit_i: xi, exit_px: xp,
-        reason: if open { "open".into() } else { "10 ATR trailing stop".into() }, entry_kind: "open", signal_i: sig, open, exits: vec![] };
+        reason: if open { "open".into() } else { format!("{mult} ATR trailing stop") }, entry_kind: "open", signal_i: sig, open, exits: vec![] };
     let (mut out, mut i) = (vec![], from);
     let mut pos: Option<(usize, f64, f64, f64)> = None; // (entry bar, price, best, stop)
     while i <= to {

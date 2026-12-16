@@ -44,6 +44,13 @@ pub fn add_months(d: &str, k: i64) -> String {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    if let Some(m) = p.get("months").filter(|&&m| m != 8.0) { for t in &mut out { t.reason = t.reason.replace("eight calendar months", &format!("{m} calendar months")); } }
+    crate::books::relabel::apply(&mut out, p, params(id), &[("the last 2.65 reading", "the last {level} reading")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let Some(trin) = x.series(if id.ends_with("_nse") { "NSE_TRIN" } else { "NYSE_TRIN" }) else { return Some(vec![]) };
     let (level, months) = (p.get("level").copied().unwrap_or(2.65), p.get("months").copied().unwrap_or(8.).round() as i64);

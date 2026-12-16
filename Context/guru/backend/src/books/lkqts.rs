@@ -1128,6 +1128,12 @@ fn stoch_sar(k: &[f64], from: usize, to: usize, x: &Ctx, lo: f64, hi: f64) -> Ve
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("20-day lowest close", "{exit}-day lowest close"), ("20-day highest close", "{exit}-day highest close"), ("40-day highest close", "{entry}-day highest close"), ("40-day lowest close", "{entry}-day lowest close"), ("2 x ATR(20) stop", "{stop} x ATR({atr_n}) stop"), ("open profit > 3 x ATR(20)", "open profit > {target} x ATR({atr_n})"), ("80-day SMA of", "{n2}-day SMA of"), ("VIX score < -2", "VIX score < {lo}"), ("VIX score > +2", "VIX score > +{hi}"), ("VIX dropped below 20", "VIX dropped below {lo}"), ("2-sigma trailing stop", "{trail}-sigma trailing stop")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("lkqts_") {
         return None;
     }

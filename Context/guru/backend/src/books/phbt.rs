@@ -231,6 +231,12 @@ pub fn rs_lines(x: &Ctx, m: &[f64], from: usize, to: usize) -> Vec<Trade> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("exactly 5 bars after entry", "exactly {hold} bars after entry"), ("35 weeks after the buy", "{hold} weeks after the buy"), ("(15 days after the signal)", "({hold} days after the signal)")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     if id == "phbt_rs_lines" { return Some(x.series("BENCH.C").map_or(vec![], |m| rs_lines(x, m, from, to))); }

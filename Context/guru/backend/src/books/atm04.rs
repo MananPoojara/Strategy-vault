@@ -156,6 +156,12 @@ fn weeks(x: &Ctx) -> Vec<(usize, usize, f64, f64, f64, f64)> {
 fn month_id(d: &str) -> i64 { d[0..4].parse::<i64>().unwrap() * 12 + d[5..7].parse::<i64>().unwrap() }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut out = run_trades(id, x, from, to, p)?;
+    crate::books::relabel::apply(&mut out, p, params(id), &[("20-day time exit", "{max}-day time exit"), ("80% target", "{tgt}% target"), ("5-day hold", "{hold}-day hold")]);
+    Some(out)
+}
+
+fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let n = x.r.len();
     if !p.keys().all(|k| schema.iter().any(|d| d.key == k)) || from > to || to >= n { return None; }
