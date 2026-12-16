@@ -1,0 +1,92 @@
+/* Header options a / b / c (user 16 Dec 2026, dev preview; ?header=a|b|c). Colours are the home-concepts palette. */
+:root{--hdr-h:64px}
+:root[data-header="b"]{--hdr-h:60px}
+:root[data-header="c"]{--hdr-h:68px}
+.topbar.hdr{position:sticky;top:0;z-index:40;display:block;height:auto;min-height:0;padding:0;gap:0;flex-wrap:nowrap;border-bottom:0;background:none;backdrop-filter:none;font-family:var(--font)}
+.hdr-in{position:relative;display:flex;align-items:center;gap:28px;height:64px;padding:0 32px}
+.hdr .wordmark{font:700 19px/1 var(--font-heading,var(--font));font-stretch:normal;letter-spacing:-.02em;white-space:nowrap;text-decoration:none;color:#1E1B24}
+.hdr .wordmark span{color:#6A2E5E}
+.hdr .topnav{display:flex;gap:22px;height:auto;align-items:center;font-size:15px;font-weight:500}
+.hdr .topnav a,.hd-panel nav a{color:#575264;text-decoration:none;white-space:nowrap;padding:6px 0;border-bottom:2px solid transparent}
+.hdr .topnav a:hover{color:#1E1B24}
+.hdr .topnav a.on{color:#1E1B24;font-weight:600;border-color:#6A2E5E}
+.hdr a.off{color:#8E899A;cursor:default}
+.hdr a.off:hover{color:#8E899A}
+.hdr a em{font-style:normal;font-size:11px;margin-left:6px;padding:1px 7px;border:1px solid #DEDAE4;color:#8E899A;border-radius:99px}
+.hdr .cnt{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;border-radius:9px;background:#F1E6EE;color:#6A2E5E;font-size:11px;font-weight:700}
+.hdr .cnt[hidden]{display:none}
+.hdr .status{display:none}
+.hd-right{display:flex;align-items:center;gap:12px;margin-left:auto}
+.hd-ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hd-go{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;border-radius:999px;background:#1E1B24;color:#fff;font-weight:600;font-size:14px;white-space:nowrap;text-decoration:none;transition:background .2s}
+.hd-go:hover{background:#6A2E5E}
+.hd-go .hd-ic{width:16px;height:16px}
+.hd-acct{position:relative}
+.hd-avatar{width:38px;height:38px;border-radius:50%;border:1px solid #DEDAE4;background:#F1E6EE;color:#6A2E5E;font:700 13px/1 var(--font);letter-spacing:.02em;cursor:pointer;display:grid;place-items:center;padding:0}
+.hd-avatar:hover,.hd-avatar[aria-expanded=true]{border-color:#6A2E5E}
+.hd-pop{position:absolute;right:0;top:calc(100% + 10px);min-width:230px;background:#fff;border:1px solid #DEDAE4;border-radius:14px;box-shadow:0 18px 40px -18px #2b153066;padding:6px;z-index:50}
+.hd-pop[hidden],.hd-panel[hidden]{display:none}
+.hd-who{padding:10px 12px 12px;border-bottom:1px solid #DEDAE4;margin-bottom:6px}
+.hd-who b{display:block;font-size:14px;color:#1E1B24}
+.hd-who span{font-size:12.5px;color:#8E899A;text-transform:capitalize}
+.hd-item{display:block;width:100%;text-align:left;padding:9px 12px;border-radius:8px;border:0;background:none;color:#1E1B24;font:500 14px var(--font);text-decoration:none;cursor:pointer}
+.hd-item:hover{background:#F7F5F9;color:#6A2E5E}
+.hd-item:disabled{opacity:.5;cursor:default}
+.hdr :focus-visible{outline:2px solid #6A2E5E;outline-offset:3px;border-radius:6px}
+.hd-mob{display:none}
+.hd-burger,.hd-search{width:40px;height:40px;border-radius:12px;border:1px solid #DEDAE4;background:#fff;color:#1E1B24;display:grid;place-items:center;cursor:pointer;padding:0}
+.hd-search{border-radius:50%;width:38px;height:38px}
+.hd-panel{position:absolute;left:12px;right:12px;top:calc(100% + 8px);background:#fff;border:1px solid #DEDAE4;border-radius:16px;box-shadow:0 24px 50px -24px #2b153080;padding:10px;z-index:50;max-height:calc(100svh - 90px);overflow:auto}
+.hd-panel nav{display:flex;flex-direction:column}
+.hd-panel nav a{padding:12px 12px;border-bottom:0;border-radius:10px;font-size:16px;font-weight:500}
+.hd-panel nav a.on{background:#F1E6EE;color:#6A2E5E;font-weight:600}
+.hd-panel>.hd-go{display:flex;justify-content:center;margin:8px 4px 4px}
+.hd-panel>.hd-item{margin-top:4px}
+.hd-panel-acct{border-top:1px solid #DEDAE4;margin-top:8px;padding-top:8px}
+.hd-panel-acct .hd-who{border:0;margin:0;padding-bottom:6px}
+
+/* a: the design bar (home-concepts nav) */
+.topbar.hdr-a{background:#f2f1f5e6;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 0 #DEDAE4}
+
+/* b: dark plum bar, the landing band's colour */
+.topbar.hdr-b{background:#2B1530;box-shadow:0 1px 0 #00000040}
+.hdr-b .hdr-in{height:60px}
+.hdr-b .wordmark{color:#fff}
+.hdr-b .wordmark span{color:#F2B8DF}
+.hdr-b .topnav a{color:#CDBFD0}
+.hdr-b .topnav a:hover{color:#fff}
+.hdr-b .topnav a.on{color:#fff;border-color:#F2B8DF}
+.hdr-b .topnav a.off,.hdr-b .topnav a.off:hover{color:#9d8ca3}
+.hdr-b .topnav a em{border-color:#ffffff33;color:#CDBFD0}
+.hdr-b .topnav .cnt{background:#ffffff1f;color:#fff}
+.hdr-b .hd-avatar{background:#ffffff14;border-color:#ffffff40;color:#fff}
+.hdr-b .hd-avatar:hover,.hdr-b .hd-avatar[aria-expanded=true]{border-color:#F2B8DF}
+.hdr-b .hd-search,.hdr-b .hd-burger{background:#ffffff10;border-color:#ffffff33;color:#fff}
+.hdr-b .hd-search:hover{border-color:#F2B8DF}
+.hdr-b .hdr-in>:not(.hd-right) :focus-visible,.hdr-b .hd-right>button:focus-visible,.hdr-b .hd-avatar:focus-visible,.hdr-b .wordmark:focus-visible{outline-color:#F2B8DF}
+
+/* c: floating pill */
+.topbar.hdr-c{padding:12px 16px 0;pointer-events:none}
+.hdr-c .hdr-in{pointer-events:auto;max-width:1240px;margin:0 auto;height:56px;padding:0 10px 0 24px;border-radius:999px;background:rgb(255 255 255 / .72);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
+  border:1px solid rgb(222 218 228 / .85);box-shadow:0 12px 32px -20px #2b153066;transition:height .25s,max-width .25s,box-shadow .25s,background .25s}
+.hdr-c .topnav{margin:0 auto}
+.hdr-c .hd-right{margin-left:0}
+.hdr-c.hdr-scrolled .hdr-in{height:48px;max-width:1080px;background:rgb(255 255 255 / .86);box-shadow:0 16px 36px -18px #2b153080}
+.hdr-c.hdr-scrolled .hd-avatar{width:34px;height:34px}
+
+@media (max-width:1100px){.hdr .topnav{gap:16px;font-size:14px}.hdr-in{gap:18px}}
+@media (max-width:960px){
+  .hdr .topnav,.hd-acct,.hd-right>.hd-go,.hd-right>.hd-search{display:none}
+  .hd-mob{display:block}
+  .hdr-in{height:56px;padding:0 16px}
+  .hdr-b .hdr-in{height:56px}
+  .hdr-c .hdr-in{height:52px;padding:0 8px 0 18px}
+  .hdr-c.hdr-scrolled .hdr-in{height:48px}
+  .hdr-c .hd-right{margin-left:auto}
+  :root,:root[data-header="a"],:root[data-header="b"]{--hdr-h:56px}
+  :root[data-header="c"]{--hdr-h:64px}
+}
+@media (prefers-reduced-motion:reduce){.hdr-c .hdr-in,.hd-go{transition:none}}
+@media print{.hd-right{display:none}.hdr-c{padding:0}}
+/* styles.css forces the old bar's padding with !important below 850px; the new header sets its own. */
+@media (max-width:850px){.topbar.hdr{padding:0!important;gap:0!important}.topbar.hdr-c{padding:10px 10px 0!important}}

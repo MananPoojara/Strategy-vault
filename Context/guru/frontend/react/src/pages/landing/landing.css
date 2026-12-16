@@ -11,7 +11,7 @@
 .lp-arrow{width:1.1em;height:1.1em;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.15em}
 
 /* hero */
-.lp-hero{min-height:calc(100svh - 58px);padding-block:40px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,48px);align-items:center;max-width:1360px;margin:0 auto}
+.lp-hero{min-height:calc(100svh - var(--hdr-h,58px));padding-block:40px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(16px,3vw,48px);align-items:center;max-width:1360px;margin:0 auto}
 .lp-hero h1{font:600 clamp(38px,4.3vw,68px)/1.04 var(--font-heading);letter-spacing:-.025em;margin:0;color:var(--lp-ink)}
 .lp-wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.08em}
 .lp-w{display:inline-block}
