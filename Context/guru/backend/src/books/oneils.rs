@@ -1,0 +1,81 @@
+//! William O'Neil, "How to Make Money Selling Stocks Short" (book id `oneils`, catalogue row D037876), short selling template pp.161-163, 194-195, 202, 217-223, 239-247:
+//! sell short a former leader at least 5-7 months after its absolute peak when, after the first high-volume break below the 50-day average and then three to four rallies back
+//! above it, the stock breaks the 50-day average again on increased volume ("the first high-volume turn to the downside is your signal to sell short", p.240). Stop a little under
+//! the 8 percent long-side limit (p.194-195), cover at 20-30 percent profit (p.223). Lane K6 (16 Dec 2026), reference authors/conv-1214/K6/oneils_ref.py.
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const BOOK: &str = "oneils";
+const ID: &str = "oneils_short_50dma";
+
+const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts when the stock makes a new absolute high; (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The market follow-through-day and panic covers (p.83, 196-200) are market-level and not coded. The book prints hindsight model cases only, no backtest table.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "O'Neil short sale: former leader breaks the 50-day average on volume after 3-4 rallies above it", group: "O'Neil · How to Make Money Selling Stocks Short", session: 0, dir: "Short", status: Status::Live,
+        needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, notes: NOTE, claim: None, rules: &[
+            "E|\"After the stock rallies two to four times back above its 50-day moving average, the proper time and price point to execute the short sale will present itself ... the first high-volume turn to the downside is your signal to sell short.\" (p.239-240); at least 5-7 months after the absolute peak (p.163, 222); \"stick to those short sale candidates that have put in three to four rallies or more\" (p.246-247).",
+            "X|Loss limit \"a little less than the normal eight percent\" (p.194-195, read as 7 percent); \"Set 20-30% profit objectives\" (p.223, read as 20 percent).",
+        ] }]
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("oneils", "O'Neil short selling", "50-day break after 3-4 rallies")) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id != ID { return None; }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    Some(vec![
+        p("rallies", "Rallies back above the 50-day average before the short (printed 3-4)", 3., 2., 5., 1.),
+        p("stop", "Stop, percent above entry (printed a little under 8)", 7., 3., 8., 1.),
+        p("target", "Profit objective, percent (printed 20-30)", 20., 15., 30., 1.),
+        p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 63., 147., 1.),
+        p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
+    ])
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || from >= to || to >= x.r.len() { return None; }
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    let (need, stop, tgt, minb, lead) = (g("rallies", 3.).round() as usize, g("stop", 7.) / 100., g("target", 20.) / 100., g("months", 105.).round() as usize, g("leader", 100.) / 100.);
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let n = to + 1;
+    let sma = |v: &[f64], k: usize, w: usize| -> f64 { if k + 1 < w { return f64::NAN; } let s = &v[k + 1 - w..=k]; if s.iter().any(|a| !a.is_finite()) { f64::NAN } else { s.iter().sum::<f64>() / w as f64 } };
+    let mut out = Vec::new();
+    let (mut peak, mut peak_i) = (f64::MIN, 0usize);
+    let mut rallies = 0usize; let mut broke = false;
+    let mut i = 1;
+    while i < n {
+        if x.c[i] > peak { peak = x.c[i]; peak_i = i; rallies = 0; broke = false; }
+        let (m, m0) = (sma(&x.c, i, 50), sma(&x.c, i - 1, 50));
+        if m.is_finite() && m0.is_finite() && peak_i < i {
+            let up = x.c[i] > m && x.c[i - 1] <= m0; // close crosses above the 50-day average
+            let dn = x.c[i] < m && x.c[i - 1] >= m0; // close crosses below it
+            if up && broke { rallies += 1; }
+            if dn {
+                let vavg = sma(&vol, i, 50);
+                let hv = vavg.is_finite() && vol[i] > vavg;
+                if broke && rallies >= need && hv && i - peak_i >= minb && i >= from {
+                    let lo = (peak_i.saturating_sub(252)..=peak_i).map(|k| x.c[k]).fold(f64::MAX, f64::min);
+                    if peak / lo - 1. >= lead {
+                        let e = x.c[i]; let (sp, tp) = (e * (1. + stop), e * (1. - tgt));
+                        let mut ex: Option<(usize, f64, &str)> = None;
+                        for j in i + 1..n {
+                            if x.o[j] >= sp { ex = Some((j, x.o[j], "stop")); break; }
+                            if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
+                            if x.o[j] <= tp { ex = Some((j, x.o[j], "target")); break; }
+                            if x.l[j] <= tp { ex = Some((j, tp, "target")); break; }
+                        }
+                        let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
+                        if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] }); }
+                        rallies = 0; broke = false; i = xi + 1; continue;
+                    }
+                }
+                broke = true; // the first (or a later) break below the 50-day average
+            }
+        }
+        i += 1;
+    }
+    Some(out)
+}
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID,
+    label: "O'Neil's short-selling template (How to Make Money Selling Stocks Short, pp.161-247) runs on individual stocks, indices and ETFs as a declared application: the former-leader screen is a 100 percent run-up reading and the market-trend filter is not applied",
+    basis: "O'Neil, How to Make Money Selling Stocks Short, pp.161-163, 194-195, 202, 217-223, 239-247; UNVERIFIED (hindsight model cases only)",
+};
