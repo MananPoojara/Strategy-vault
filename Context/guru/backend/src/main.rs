@@ -3178,7 +3178,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"rbifx_mom"|"schdt_official"|"eichb_rsi_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30") {
+            if matches!(d.id,"rbifx_mom"|"schdt_official"|"eichb_rsi_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"mbpb_balance") {
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, eichb_rsi_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / eichb / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
