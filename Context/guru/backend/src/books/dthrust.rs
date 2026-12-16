@@ -29,7 +29,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if !reviewed(id) || from >= to || to >= x.r.len() || !x.has_volume { return None; }
+    if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if !x.has_volume { return Some(vec![]); } // the rule needs volume: no trades without it
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (n, na, lo, hi) = (g("swing").round().max(5.) as usize, g("adr").round().max(2.) as usize, g("lo"), g("hi"));
