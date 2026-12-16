@@ -1,4 +1,4 @@
-//! Bill Eykyn, "Price Action Trading: Day-Trading the T-Bonds off PAT" (2003; research share copy), ch.7 'The Oops trade' p.73-74 and glossary p.145:
+//! Bill Eykyn, "Price Action Trading: Day-Trading the T-Bonds off PAT" (2003; research share copy), ch.7 'The Oops trade' p.73-74 and glossary p.146:
 //! Larry Williams' Oops rule as the book prints it: "If the market opens below Yesterday's Low and trades back to Yesterday's Low, then buy Yesterday's Low." Long only.
 //! Book id `pattb`. Lane K4 (catalogue-1214, D001503; lead audit 16 Dec 2026 16:34 found the rule). Independent reference authors/catalog-1214/k4/pattb_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
@@ -6,13 +6,13 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "pattb";
 const ID: &str = "pattb_oops";
 
-const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (p.73, glossary p.145): \"If the market opens below Yesterday's Low and trades back to Yesterday's Low, then buy Yesterday's Low\"; \"The concept does not usually work the other way round i.e. selling Yesterday's High\". The book is a day-trading book (flat by the close); its stops and profit exits are chart support / resistance and report stand-asides, which are not objective. Unstated: (1) the buy is a limit fill at yesterday's low on the day the high reaches it; (2) the position is closed at that day's close (day trade); (3) no stop is applied (the book's stop is read from support and resistance); (4) a day that opens at or above yesterday's low gives no trade, and the long side only is coded as printed. Adaptation: the book trades the FTSE 100 and the T-bond future intraday; no intraday bars are held, so the rule runs on daily bars of the Norgate FTSE 100 and US T-bond continuous futures (the open, the prior low and the touch are daily values). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
+const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (p.73, glossary p.146): \"If the market opens below Yesterday's Low and trades back to Yesterday's Low, then buy Yesterday's Low\"; \"The concept does not usually work the other way round i.e. selling Yesterday's High\". The book is a day-trading book (flat by the close); its stops and profit exits are chart support / resistance and report stand-asides, which are not objective. Unstated: (1) the buy is a limit fill at yesterday's low on the day the high reaches it; (2) the position is closed at that day's close (day trade); (3) no stop is applied (the book's stop is read from support and resistance); (4) a day that opens at or above yesterday's low gives no trade, and the long side only is coded as printed. Adaptation: the book trades the FTSE 100 and the T-bond future intraday; no intraday bars are held, so the rule runs on daily bars of the Norgate FTSE 100 and US T-bond continuous futures (the open, the prior low and the touch are daily values). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Oops trade: open below yesterday's low, buy yesterday's low, exit at the close", group: "Price Action Trading (T-bonds) · Oops", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "E|\"If the market opens below Yesterday's Low and trades back to Yesterday's Low, then buy Yesterday's Low\" (p.73, glossary p.145)",
+            "E|\"If the market opens below Yesterday's Low and trades back to Yesterday's Low, then buy Yesterday's Low\" (p.73, glossary p.146)",
             "X|\"day trading\": the position is flat by the close of the day (the introduction, adaptation: closed at the day's close)"],
         notes: NOTE, claim: None }]
 }

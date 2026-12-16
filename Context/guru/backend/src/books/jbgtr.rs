@@ -11,7 +11,7 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     basis: "Larry B. Jacobs, Gann Trade Real Time, Swing Charts (printed p.187) and Types of orders (pdf p.203); independent check authors/catalog-1214/k4/jbgtr_ref.py.",
 };
 
-const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] The book prints (pdf p.193): 'Gann's trend line indicator was a 1-day swing chart. In a rising market he keep moving his trend line up until the low of the prior day was broken. When that point was broken, he moved his trend line down until the high of the prior day was broken. The principal of his 3-day swing chart is the same ... until the low of the last 3 days is broken'; 'when the 3-day swing chart goes long use the 1-day swing chart to enter the market'; 'Stops can be placed below or above the last important swing points' (p.193) and 'Stops can be placed below the last swing bottom in the market' (p.203). Unstated: (1) the entry is the first 1-day up-turn (price above the prior day's high, a stop order filled at that high or at a gap open) on a bar where the 3-day swing is up, the short side being the mirror image; a 1-day turn that happened before the 3-day swing turned is not entered late; (2) the last swing bottom (top for shorts) is the lowest low (highest high) of the latest 1-day down (up) leg, read when the 1-day swing turns, and the stop is that level; (3) the 3-day swing turning against the trade (the low of the last 3 days broken) also closes it, the exit being the higher (for shorts the lower) of the two levels, filled at the level or at a gap open; (4) the 1-day swing is re-read each day against the prior day only, an outside day turning the trend against its current direction, and a bar that enters and reaches the stop is a stop-out. The book's optional price filter (2 cents in corn) is not used. Daily bars of stocks, ETFs and indices are the data adaptation (R4 #340).";
+const NOTE: &str = "[4 card-specific unstated choices (R4 #339)] The book prints (pdf p.193): 'Gann's trend line indicator was a 1-day swing chart. In a rising market he keep moving his trend line up until the low of the prior day was broken. When that point was broken, he moved his trend line down until the high of the prior day was broken. The principal of his 3-day swing chart is the same ... until the low of the last 3 days is broken'; 'when the 3-day swing chart goes long use the 1-day swing chart to enter the market'; 'Stops can be placed below or above the last important swing points' (p.193) and 'Stops can be placed below the last swing bottom in the market' (p.203). Unstated: (1) the entry is the first 1-day up-turn (price above the prior day's high, a stop order filled at that high or at a gap open) on a bar where the 3-day swing is up; when the 3-day swing itself turns up on that same bar the fill is the higher of the prior day's high and the last 3 days' high, because the trend is only known once that level trades, the short side being the mirror image; a 1-day turn that happened before the 3-day swing turned is not entered late; (2) the last swing bottom (top for shorts) is the lowest low (highest high) of the latest 1-day down (up) leg, read when the 1-day swing turns, and the stop is that level; (3) the 3-day swing turning against the trade (the low of the last 3 days broken) also closes it, the exit being the higher (for shorts the lower) of the two levels, filled at the level or at a gap open; (4) the 1-day swing is re-read each day against the prior day only, an outside day turning the trend against its current direction, and a bar that enters and reaches the stop is a stop-out. The book's optional price filter (2 cents in corn) is not used. Daily bars of stocks, ETFs and indices are the data adaptation (R4 #340).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Gann 1-day / 3-day swing charts: enter on the 1-day turn in the 3-day trend, stop at the last swing point", group: "Jacobs · Gann Trade Real Time", session: 0,
@@ -67,15 +67,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             1 => { if dn1 { t1 = -1; flip1 = -1; top = leg_hi; leg_lo = l[t]; } else { leg_hi = leg_hi.max(h[t]); } }
             _ => { if up1 { t1 = 1; flip1 = 1; bottom = leg_lo; leg_hi = h[t]; } else { leg_lo = leg_lo.min(l[t]); } }
         }
+        let t3_before = t3;
         let (up3, dn3) = (h[t] > h3, l[t] < l3);
         match t3 { 0 => { if up3 && !dn3 { t3 = 1 } else if dn3 && !up3 { t3 = -1 } } 1 => { if dn3 { t3 = -1 } } _ => { if up3 { t3 = 1 } } }
         if pos.is_none() && !exited {
             if t3 == 1 && flip1 == 1 && bottom.is_finite() {
-                let fill = o[t].max(h[t - 1]);
+                // lookahead fix (REV-1216e): when the 3-day swing turns up on this very bar, it only turns once price passes the last 3 days' high, so the buy cannot fill below that level
+                let fill = if t3_before == 1 { o[t].max(h[t - 1]) } else { o[t].max(h[t - 1]).max(h3) };
                 let q = Pos { dir: 1., e: t, px: fill, level: bottom };
                 if l[t] <= bottom.max(l3) { let lv = bottom.max(l3); out.push(finish(&q, t, lv, "stop", false)); } else { pos = Some(q); }
             } else if t3 == -1 && flip1 == -1 && top.is_finite() {
-                let fill = o[t].min(l[t - 1]);
+                let fill = if t3_before == -1 { o[t].min(l[t - 1]) } else { o[t].min(l[t - 1]).min(l3) };
                 let q = Pos { dir: -1., e: t, px: fill, level: top };
                 if h[t] >= top.min(h3) { let lv = top.min(h3); out.push(finish(&q, t, lv, "stop", false)); } else { pos = Some(q); }
             }
@@ -98,12 +100,12 @@ mod tests {
     }
     #[test]
     fn enters_on_the_one_day_up_turn_in_a_three_day_uptrend_and_stops_at_the_swing_bottom() {
-        // bars 0-3 fall (1-day down leg, bottom 6), bar 4 breaks the prior high (1-day up; 3-day high of bars 1-3 is 9.6 -> 3-day up as well)
+        // bars 0-3 fall (1-day down leg, bottom 6), bar 4 breaks the prior high (1-day up; 3-day high of bars 1-3 is 9.8 -> the 3-day swing turns up on the same bar, so the fill is 9.8, not the prior high 8.0)
         let v = [(10., 10.5, 9., 9.5), (9.5, 9.8, 8., 8.5), (8.5, 9.0, 7., 7.5), (7.5, 8.0, 6., 6.5), (6.6, 10., 6.4, 9.9), (9.9, 11., 9.5, 10.8), (10.8, 10.9, 5.5, 6.)];
         let t = bars(&v);
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].dir, t[0].legs[0].i), (1., 4));
-        assert!((t[0].legs[0].px - 8.0).abs() < 1e-9); // the prior day's high, reached by the gap-free bar
+        assert!((t[0].legs[0].px - 9.8).abs() < 1e-9); // the last 3 days' high: the 3-day trend is only known once it trades
         assert!(t[0].reason == "stop" && t[0].exit_i == 6);
     }
     /// Dumps the card's trades on one ticker of us_data.csv (JBGTR_CSV, JBGTR_T, JBGTR_DUMP) for authors/catalog-1214/k4/jbgtr_ref.py.

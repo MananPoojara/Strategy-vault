@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID { return None; }
     if from >= to || to >= x.r.len() || x.series("RAW.Close").is_none() { return Some(Vec::new()); }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
-    let (pip, cushion, ds) = (g("pip", 0.0001), g("cushion", 2.) * g("pip", 0.0001), g("ds", 50.) * g("pip", 0.0001));
+    let (cushion, ds) = (g("cushion", 2.) * g("pip", 0.0001), g("ds", 50.) * g("pip", 0.0001));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let (e3, e50, e20, e100) = (ema(c, 3), ema(c, 50), ema(c, 20), ema(c, 100));
     let (eh, el) = (ema(h, 50), ema(l, 50));
@@ -75,7 +75,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else if e20[t] < e100[t] && macd[t] < 0. && macd[t] < sig[t] && e3[t] < e50[t] && c[t] < el[t] && c[t - 1] >= el[t - 1] { pend = Some((-1., l[t] - cushion, t)); }
         }
     }
-    let _ = pip;
     if let Some(q) = pos { out.push(finish(&q, to, c[to], "open", true)); }
     Some(out)
 }
