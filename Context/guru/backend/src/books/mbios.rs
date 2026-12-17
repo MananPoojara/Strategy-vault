@@ -1,7 +1,7 @@
 //! Lane K1 (17 Dec 2026, D053835): Sean T. McDonald, "The Market BIOS Manual", ch.3 the Inside Inverse and its trading procedures, pdf pp.37-38, 47-50.
 //! Book id `mbios`. Day 2 is inside Day 1 and has the inverse order of its high and low; on Day 3 a buy stop one increment above the Day 1 high and a sell stop one increment below the
 //! Day 1 low, the first filled wins; the stop is one increment beyond the Day 2 close and doubles as the reversal; a valid Day 3 (close beyond the Day 1 minor point, same sequence as Day 1)
-//! moves the stop to one increment beyond the Day 2 extreme on Day 4, otherwise the position goes at the Day 4 open. HELD (more than four counted choices).
+//! moves the stop to one increment beyond the Day 2 extreme on Day 4, otherwise the position goes at the Day 4 open. Live on the four minute tickers (four counted readings).
 //! Independent reference: authors/titles-1030/K1w/k1_mb_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
@@ -10,11 +10,11 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 pub const BOOK: &str = "mbios";
 pub const INTRA: &[&str] = &["mbios_inside_inverse"];
 
-const NOTE: &str = "[Declared readings] The book shows chart examples (S&P cash, T-Bonds, copper 1992) and no performance table; nothing is shown as reported performance. HELD (R4 #404, REV-1217f): five counted unstated choices, over the limit of four: (1) the vertical increment is 0.05 on SPY, price-scaled from the S&P's 0.25 (p.13); (2) the high/low order of a day is read from the minute bars (the book has none), the high first when both fall in one minute; (3) the Straight-Away and failed Straight-Away exits (pp.49-50) are not coded: the printed text puts the exit stop one increment beyond the Day 1 minor point when the stop is filled at the opposite end of the Day 1 range, but the order template here reverses at the Day 2 close inside that range, so coding it needs a mapping of the printed words to the orders that the book does not give (a reading, not a printed step); (4) the exit stop of a reversed position is never adjusted (the book adjusts it at an Intermediate point, which needs the Time Labeling Tool); (5) a valid position, and a reversed one, is closed at the close of the 3rd session after its entry (the book holds until a pattern develops). The Day 1 minor point is the printed second sequence point (p.37); the validity test compares the Day 3 close with the Day 1 high for a long and the Day 1 low for a short, which is the printed test for a Day 1 that goes low-high-close (the figure case) and is applied unchanged to the inverse sequence. SPY minutes replace the E-mini / cash index (labelled adaptation, R4 #476, not counted). Plus engine conventions (#404), not counted: both stop orders are live from the Day 3 open and the first to trade fills (a minute opening through one fills at its open); the position's stop is the Day 2 close less (plus) one increment and doubles as the reversal; the position is never reversed twice; Day 2 inside Day 1 means a lower high and a higher low.";
+const NOTE: &str = "[Declared readings] The book shows chart examples (S&P cash, T-Bonds, copper 1992) and no performance table; nothing is shown as reported performance. Four counted unstated readings (R4 #404, REV-1217h): (1) the vertical increment is 0.05 on SPY, price-scaled from the S&P's 0.25 (p.13); (2) the high/low order of a day is read from the minute bars (the book has none), the high first when both fall in one minute; (3) the exit stop of a position is never adjusted after Day 4 (the book adjusts it at an Intermediate point, which needs the Time Labeling Tool); (4) a position is closed at the close of the 3rd session after its entry (the book holds until a pattern develops). Coded as printed: the Day 1 minor point is the second sequence point of Day 1 (the low when Day 1 is high-first, else the high, p.37); a fill at the minor-point end is the regular case (stop one increment beyond the Day 2 close, doubled to reverse, the stop moved to one increment beyond the Day 2 extreme on Day 4 when Day 3 closes beyond the minor point with Day 1's sequence, else out at the next open, p.48); a fill at the opposite end is the Straight-Away (stop one increment beyond the minor point, no reversal, valid when Day 3 closes beyond Day 2's second sequence point, else out at the next open, pp.49-50). SPY minutes replace the E-mini / cash index (labelled adaptation, R4 #476, not counted). Conventions (#404), not counted: both stop orders are live from the Day 3 open and the first to trade fills (a minute opening through one fills at its open); the position is never reversed twice; Day 2 inside Day 1 means a lower high and a higher low.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "mbios_inside_inverse", name: "Market BIOS Inside Inverse: stop orders beyond Day 1, stop-and-reverse at the Day 2 close, valid-pattern test at the Day 3 close", group: "Market BIOS Manual · inside inverse",
-        session: 0, dir: "Both", status: Status::NotTestable("held (R4 #404): five counted choices, over the limit of four (the increment, the minute-bar sequence, the Straight-Away mapping, the unadjusted reversal exit, the hold limit); no result is published; the card keeps the rule and the reference check"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+        session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|Day 2 is inside Day 1 and its high-low sequence is the inverse of Day 1's (pp.37-38)",
             "E|\"Place a buy stop one vertical increment above the Day 1 high. Also, place a sell stop one vertical increment below the Day 1 low. Now, wait to see which order, if any, is filled first\" (p.48)",
             "X|\"move your stop loss order one vertical increment below the Day 2 close\" and reverse by doubling the sell stop; if Day 3 closes beyond the Day 1 minor point with the Day 1 sequence, the stop goes to one increment below the Day 2 low on Day 4, else \"exit on the opening the next day\" (p.48)"],
@@ -32,9 +32,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 #[derive(Clone, Debug)]
-struct Pos { d: f64, ep: f64, stop: f64, rev: bool, ei: usize }
+struct Pos { d: f64, ep: f64, stop: f64, rev: bool, ei: usize, st: bool }
 #[derive(Clone)]
-struct W { bl: f64, sl: f64, sr: [f64; 2], inc: f64, hi: f64, lo: f64, rev_ok: bool, pos: Option<Pos>, out: Vec<(Pos, f64, &'static str, bool)>, day: usize }
+struct W { bl: f64, sl: f64, sr: [f64; 2], sa: [f64; 2], minor_long: bool, inc: f64, hi: f64, lo: f64, rev_ok: bool, pos: Option<Pos>, out: Vec<(Pos, f64, &'static str, bool)>, day: usize }
 
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
     if !lv.is_finite() { return None; }
@@ -52,10 +52,10 @@ fn walk(s: &mut W, segs: &[Seg]) -> Vec<Ev> {
                     s.out.push((q.clone(), px, if q.rev { "reversal stop" } else { "stop" }, false));
                     s.pos = None;
                     ev.push(Ev { k: 1, px, up: q.d < 0.0 });
-                    if !q.rev && s.rev_ok {
+                    if !q.rev && !q.st && s.rev_ok {
                         let d = -q.d;
                         let stop = if d < 0.0 { s.hi + s.inc } else { s.lo - s.inc };
-                        s.pos = Some(Pos { d, ep: px, stop, rev: true, ei: s.day });
+                        s.pos = Some(Pos { d, ep: px, stop, rev: true, ei: s.day, st: false });
                         ev.push(Ev { k: 2, px, up: d > 0.0 });
                         g = Seg { a: px, b: g.b, gap: false };
                         continue;
@@ -66,7 +66,8 @@ fn walk(s: &mut W, segs: &[Seg]) -> Vec<Ev> {
             if s.bl.is_nan() { break; }
             let (u, d) = (reach(&g, s.bl, true), reach(&g, s.sl, false));
             let (dir, px) = match (u, d) { (Some(p), _) => (1.0, p), (None, Some(p)) => (-1.0, p), _ => break };
-            s.pos = Some(Pos { d: dir, ep: px, stop: if dir > 0.0 { s.sr[0] } else { s.sr[1] }, rev: false, ei: s.day });
+            let st = (dir > 0.0) != s.minor_long && s.rev_ok; // a fill at the end opposite the Day 1 minor point is the Straight-Away (p.49)
+            s.pos = Some(Pos { d: dir, ep: px, stop: if st { if dir > 0.0 { s.sa[0] } else { s.sa[1] } } else if dir > 0.0 { s.sr[0] } else { s.sr[1] }, rev: false, ei: s.day, st });
             s.bl = f64::NAN;
             ev.push(Ev { k: 0, px, up: dir > 0.0 });
             g = Seg { a: px, b: g.b, gap: false };
@@ -99,8 +100,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut carry: Option<(Pos, bool, f64)> = None;
     for i in from.max(2)..=to {
         let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, 1) else { continue };
-        let mut s = W { bl: f64::NAN, sl: f64::NAN, sr: [f64::NAN; 2], inc, hi: m[0].o, lo: m[0].o, rev_ok: false, pos: None, out: vec![], day: i };
-        let mut setup: Option<(f64, f64, bool)> = None; // (day 1 high, day 1 low, day 1 sequence), for the Day 3 validity test
+        let mut s = W { bl: f64::NAN, sl: f64::NAN, sr: [f64::NAN; 2], sa: [f64::NAN; 2], minor_long: true, inc, hi: m[0].o, lo: m[0].o, rev_ok: false, pos: None, out: vec![], day: i };
+        let mut setup: Option<(f64, f64, bool, f64)> = None; // Day 1 high, low, high first, Day 2's second sequence point // (day 1 high, day 1 low, day 1 sequence), for the Day 3 validity test
         if let Some((q, bad, _)) = carry.take() {
             if bad { out.push(trade(&q, i, m[0].o, "invalid day 3", false)); continue; }
             s.pos = Some(q.clone());
@@ -109,7 +110,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (Some(d2), Some(d1)) = (hl(i - 1), hl(i - 2)) else { continue };
             if !(d2.0 < d1.0 && d2.1 > d1.1 && d2.3 != d1.3) { continue; }
             s.bl = d1.0 + inc; s.sl = d1.1 - inc; s.sr = [d2.2 - inc, d2.2 + inc]; s.rev_ok = true;
-            setup = Some((d1.0, d1.1, d1.3));
+            s.minor_long = !d1.3; // Day 1 low-first: the minor top is the high; high-first: the minor bottom is the low
+            s.sa = [d1.1 - inc, d1.0 + inc]; // Straight-Away stop one increment beyond the Day 1 minor point
+            setup = Some((d1.0, d1.1, d1.3, if d2.3 { d2.1 } else { d2.0 }));
         }
         let carried = s.pos.is_some();
         if carried { if let Some(q) = s.pos.as_mut() { let _ = q; } }
@@ -127,12 +130,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let last = m.last().unwrap().c;
             let (hi3, lo3, c3, hf3) = (m.iter().map(|b| b.h).fold(f64::MIN, f64::max), m.iter().map(|b| b.l).fold(f64::MAX, f64::min), last, high_first(&m));
             let _ = (hi3, lo3);
-            if let Some((h1, l1, hf1)) = setup {
+            if let Some((h1, l1, hf1, d2sp)) = setup {
                 // Day 3 close: a plain (not reversed) position is valid when the close is beyond the minor point with Day 1's sequence
-                let valid = !q.rev && hf3 == hf1 && if q.d > 0.0 { c3 > h1 } else { c3 < l1 };
+                let valid = if q.st { if q.d > 0.0 { c3 > d2sp } else { c3 < d2sp } } else { !q.rev && hf3 == hf1 && if q.d > 0.0 { c3 > h1 } else { c3 < l1 } };
                 let (d2h, d2l) = (hl(i - 1).unwrap().0, hl(i - 1).unwrap().1);
                 let mut q2 = q.clone();
                 if q.rev { carry = Some((q2, false, 0.0)); }
+                else if valid && q.st { q2.rev = true; carry = Some((q2, false, 0.0)); }
                 else if valid { q2.stop = if q.d > 0.0 { d2l - inc } else { d2h + inc }; q2.rev = true; carry = Some((q2, false, 0.0)); }
                 else { carry = Some((q2, true, 0.0)); }
             } else if i >= q.ei + hold { out.push(trade(&q, i, last, "time", false)); }
@@ -145,7 +149,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn w() -> W { W { bl: 101.0, sl: 99.0, sr: [100.4, 100.6], inc: 0.05, hi: 100.0, lo: 100.0, rev_ok: true, pos: None, out: vec![], day: 5 } }
+    fn w() -> W { W { bl: 101.0, sl: 99.0, sr: [100.4, 100.6], sa: [98.95, 101.05], minor_long: true, inc: 0.05, hi: 100.0, lo: 100.0, rev_ok: true, pos: None, out: vec![], day: 5 } }
     #[test]
     fn buy_stop_fills_and_the_day_2_close_stop_reverses() {
         let mut s = w();
@@ -159,10 +163,17 @@ mod tests {
     }
     #[test]
     fn sell_stop_first_when_price_falls() {
+        // minor point at the high (Day 1 low-first): the sell fill is the opposite end, the Straight-Away: its stop is the Day 1 high plus an increment
         let mut s = w();
         walk(&mut s, &[Seg { a: 100.5, b: 98.0, gap: false }]);
         let q = s.pos.clone().unwrap();
-        assert!(q.d < 0.0 && (q.ep - 99.0).abs() < 1e-9 && (q.stop - 100.6).abs() < 1e-9, "{q:?}");
+        assert!(q.d < 0.0 && q.st && (q.ep - 99.0).abs() < 1e-9 && (q.stop - 101.05).abs() < 1e-9, "{q:?}");
+        // minor point at the low (Day 1 high-first): the sell fill is the regular case, stop at the Day 2 close plus an increment, reversible
+        let mut s = w();
+        s.minor_long = false;
+        walk(&mut s, &[Seg { a: 100.5, b: 98.0, gap: false }]);
+        let q = s.pos.clone().unwrap();
+        assert!(q.d < 0.0 && !q.st && (q.stop - 100.6).abs() < 1e-9, "{q:?}");
     }
     /// K1_MB_OUT=<csv> VAULT_US=.. VAULT_IDX=.. VAULT_M1_DIR=.. cargo test --release k1_mb_dump -- --ignored; then
     /// authors/titles-1030/K1w/cmp_ref.py k1_mb_ref. Every trade of the rule (default and two labelled options) on the minute tickers.
@@ -171,7 +182,7 @@ mod tests {
     fn k1_mb_dump() {
         use std::io::Write;
         let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K1_MB_OUT").unwrap()).unwrap());
-        for (file, t) in [("VAULT_US", "SPY")] {
+        for (file, t) in [("VAULT_US", "SPY"), ("VAULT_US", "SPX"), ("VAULT_IDX", "NIFTY 50"), ("VAULT_IDX", "NIFTYBANK")] {
             let rows = crate::load_csv(&std::env::var(file).unwrap()).unwrap().remove(t).unwrap();
             let mut x = Ctx::new(&rows, &rows, &[]);
             x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
