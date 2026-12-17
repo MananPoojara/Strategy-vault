@@ -1037,7 +1037,7 @@ const WAGNER_WHY: &str = "on the whole Norgate history 7.4% of its trades enter 
 /// R4 #423 (Q433): cards whose percent-of-price levels are taken on the entry contract's raw price on a Norgate futures context (fut1::norgate_scope sets the offsets for them only).
 pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "ats_trin_thrust", "ats_padi", "ts247_long", "ts247_short", "ts247_oct_apr", "mhp_ftse_3_20040712", "mhp_ftse_10_20040730", "mhp_ftse_5_20040922", "mhp_ftse_5_20041019", "mhp_ftse_12_20040917", "mhp_ftse_3_20041007", "mhp_ftse_12_20040930", "mhp_ftse_12_20040728"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) }
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
@@ -1704,6 +1704,8 @@ const CARDS_K1KZ: &[(&str, &str, &str)] = &[
     ("kzex_countertrend", "&SP", "Katz & McCormick, Testing Exit Strategies (Stocks & Commodities V16:3 pp.135-141): S&P 500 continuous contract 3 Jan 1983 - 30 Jul 1997, one contract, no slippage or commission, stops off: net $159,050, drawdown $62,425; run on the Norgate S&P 500 continuous contract ($500 per point to 1997-11-02)."),
 ];
 pub const DUAL_K1KZ: &[&str] = &["kzex_countertrend"];
+/// Lane K4 (REV-1217j/k): the Naked Trader festive trade runs on the FTSE 100 future (&LFT) and stays admitted on the index / ETF contexts (declared adaptation).
+pub const DUAL_K4NK: &[&str] = &["nktrd_ftse_december"];
 pub const DUAL_P21: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"];
 
 const CARDS_Q463: &[(&str, &str, &str)] = &[
