@@ -19,7 +19,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "the model's rules are not disclosed and depend on the 'quality' of NASDAQ/S&P base formations judged by experience ('a programmer would have a difficult if not impossible time programming the model', p.244)",
            &[]),
         nt("kmssd_setups", "Short-sale set-ups (head and shoulders, late-stage failed base, punchbowl of death)", "Short-Selling with the O'Neil Disciples · Ch.3-4", "kmssd",
-           "chart patterns in former leading stocks identified by eye; entries 'into rallies' and covers are judgement",
+           "re-checked under R4 #486-#495 (K1, 17 Dec 2026): not codable, the anchor is a chart pattern recognised by eye, not a count of readings. The late-stage failed base needs a 'late-stage base' and its breakout pivot identified on the chart (Ch.3 pp.61-62), the head-and-shoulders top and the punchbowl of death are named shapes, and the authors say not to 'get overly textbook about these chart pattern labels' (pdf p.68). The only numbers are exits: Rule #5 stops of 3-5 percent (3 percent when the stock rallies on above-average volume) and covering thirds at 3, 5 and 7 percent 'or any other permutations', which is a risk guide with no entry to attach to; position size under 1 percent of the average daily volume is a sizing guide. No short entry is stated that a rule can test",
            &["E|short the late-stage failed base or the right shoulder of a head-and-shoulders top in a former leader (Ch.3)"]),
         nt("kmtld_rules", "Trading commandments, case studies, psychology", "Trade Like an O'Neil Disciple · Ch.1-4, 8-10", "kmtld",
            "trading history, principles and psychology; no separate rule",
