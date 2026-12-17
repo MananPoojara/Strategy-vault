@@ -7,7 +7,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dvetf";
 
-const STYLE: &str = "price history of DIA/DJIA, QQQQ/Nasdaq-100, SPY/S&P 500, MDY/S&P 400, IJS/S&P 600 BARRA Value, IJT/S&P 600 BARRA Growth, IWM/Russell 2000 from 1997, ranked together (IJS/IJT and their indexes are not in the vault; the engine runs one ticker at a time)";
+const STYLE: &str = "price history of DIA/DJIA, QQQQ/Nasdaq-100, SPY/S&P 500, MDY/S&P 400, IJS/S&P 600 BARRA Value, IJT/S&P 600 BARRA Growth, IWM/Russell 2000 from 1997, ranked together (re-checked 17 Dec 2026, K1: US ETF/stock file, index file, Norgate ETF and futures folders and extra data hold DIA, QQQ, SPY, MDY and IWM but no IJS, IJT, VUSTX, iShares sector ETFs or Fidelity Select funds, so the seven-series ranking cannot be built; ranking only the five held series would change the rule, and the engine runs one ticker at a time)";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, status, rules, notes| StrategyDef {
