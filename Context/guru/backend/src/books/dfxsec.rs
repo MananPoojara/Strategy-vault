@@ -6,7 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dfxsec";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.id == "dfxsec_rsi", // the book also carries dfwma_wma5_20 (books/dfwma.rs, run on currency futures, not on this index/ETF adaptation)
+    reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
     label: "The ebook teaches these indicator rules on forex pairs ('all timeframes', best H1, H4, D1, W1, MN). No forex series is held: run on daily closes of actual indices and ETFs (US and NSE) as a declared adaptation (R4 #340); pips and lots do not enter the rules.",
     basis: "DebtFreedomFx.com Team, Secrets of Forex DebtFreedom v1.1, ch.4 and ch.6; independent check authors/catalog-1214/k4/dfxsec_ref.py.",
 };

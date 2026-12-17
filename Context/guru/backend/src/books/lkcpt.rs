@@ -125,6 +125,14 @@ enum T { Mkt, Stp(f64), Lmt(f64) }
 #[derive(Clone, Copy, Debug)]
 struct O { a: A, t: T, why: &'static str }
 fn o(a: A, t: T, why: &'static str) -> O { O { a, t, why } }
+/// "<n>-day low (contra buy)" / "<n>-day high (contra sell)" with the run's box length, one leaked copy per length.
+fn box_labels(n: usize) -> (&'static str, &'static str) {
+    use std::sync::{Mutex, OnceLock};
+    static C: OnceLock<Mutex<std::collections::HashMap<usize, (&'static str, &'static str)>>> = OnceLock::new();
+    *C.get_or_init(Default::default).lock().unwrap().entry(n).or_insert_with(|| {
+        (Box::leak(format!("{n}-day low (contra buy)").into_boxed_str()), Box::leak(format!("{n}-day high (contra sell)").into_boxed_str()))
+    })
+}
 
 pub struct St {
     pub pos: i8,
@@ -511,9 +519,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "lkcpt_box10" | "lkcpt_box40" => {
             let ch = u("ch");
+            // M2-1216 (tracker lkcpt_box40): the exit text named the box10 literal on every run; it names the run's box length (one shared copy per length)
+            let (lo_txt, hi_txt) = box_labels(ch);
             el(x, from, to, |i, st, ord| {
-                if l[i] == ll(l, i, ch) { ord.push(mkt(A::Buy, "10-day low (contra buy)")) }
-                if h[i] == hh(h, i, ch) { ord.push(mkt(A::Sell, "10-day high (contra sell)")) }
+                if l[i] == ll(l, i, ch) { ord.push(mkt(A::Buy, lo_txt)) }
+                if h[i] == hh(h, i, ch) { ord.push(mkt(A::Sell, hi_txt)) }
                 let (hi, lo) = (hh(h, i, ch), ll(l, i, ch));
                 let r = (c[i] - lo) / (hi - lo);
                 if st.pos < 0 && r < 0.6 { return Some((A::XS, "close in the lower 60% of the box")) }

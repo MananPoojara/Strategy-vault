@@ -1,9 +1,9 @@
 //! 'Secret of DebtFreedom Forex' (DebtFreedomFx.com Team, 2006; research share Trading Knowledge I/Secrets of Forex 1.1 Course (debtfreedomfx.com)/Forex master.pdf),
 //! Chapter 6 Weighted Moving Average, pp.26-31: WMA5 / WMA20 crossover, stop and reverse.
-//! Book id `dfxsec` (the same course e-book as books/dfxsec.rs: two cards of one book, card id kept `dfwma_wma5_20`). Lane K2 (catalogue 14 Dec 2026, D043158). Independent reference authors/catalog-1214/K2/dfwma_ref.py.
+//! Book id `dfwma`. Lane K2 (catalogue 14 Dec 2026, D043158). Independent reference authors/catalog-1214/K2/dfwma_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-pub const BOOK: &str = "dfxsec"; // one catalogue book with K4's dfxsec_rsi (same Forex master.pdf, int-1215d lead 20:36)
+pub const BOOK: &str = "dfwma";
 const ID: &str = "dfwma_wma5_20";
 
 const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (p.29-31): 'Make sure you open BUY position after WMA5 crosses with WMA20 ... when WMA20 crosses with WMA5 you need to CLOSE your BUY position', and the mirror for SELL ('open SELL position after WMA20 crosses with WMA5 ... when WMA5 crosses with WMA20 you must choose CLOSED position SELL'). WMA(n) = (n*p1 + (n-1)*p2 + ... + pn) / (n(n+1)/2), newest price weighted n (p.26). Not applied: the WMA100 hold hint and the RSI / Stochastic filter the author recommends are advice without a rule. Choices: (1) prices are daily closes and a cross is judged on the close of the bar, filled at that close (the book names no timeframe); (2) a cross needs a change of sign of WMA5 minus WMA20, a tie is no cross; (3) the first position opens at the first cross after 20 closes; (4) always in, a cross closes one side and opens the other. Adaptation: spot forex is not held, so it runs on the Norgate currency futures (back-adjusted continuous contracts) as a declared adaptation. UNVERIFIED: the book prints no result.";
