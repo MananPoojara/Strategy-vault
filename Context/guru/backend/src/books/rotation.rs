@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_abs_acwi", "gadm_ma10_sp500"]; // + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500"]; // + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -138,7 +138,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 let r_us = ret(&u.c[0], k, k - b);
                 let (a, r) = if gem { let r_ex = ret(&u.c[1], k, k - b); if r_ex > r_us { (1, r_ex) } else { (0, r_us) } } else { (0, r_us) };
                 let hold = if r > tb12 { a } else { agg };
-                ev.push(Ev { k: f, open: true, hold: if acwi { if r > tb12 { vec![(0, 0.5), (1, 0.5)] } else { vec![(2, 1.)] } } else { vec![(hold, 1.)] }, why: format!("{} held ({}: 12-month {} vs bills {}; decided at the month-end close, filled at the open of the second trading day of the next month)", if acwi && r > tb12 { "SPY + EFA (ACWI stand-in)" } else { name(hold) }, if gem { "better of SPY and EFA" } else { "S&P 500" }, pct(r), pct(tb12)) });
+                ev.push(Ev { k: f, open: true, hold: if acwi { if r > tb12 { vec![(0, 0.5), (1, 0.5)] } else { vec![(2, 1.)] } } else { vec![(hold, 1.)] }, why: format!("{} held ({}: 12-month {} vs bills {}; decided at the month-end close, filled at the open of the second trading day of the next month)", if acwi && r > tb12 { "SPY + EFA (ACWI stand-in)" } else { name(hold) }, if acwi { "S&P 500".to_string() } else { format!("better of {}", if gem { "SPY and EFA" } else { "SPY" }) }, pct(r), pct(tb12)) });
             }
             (ev, true)
         }
