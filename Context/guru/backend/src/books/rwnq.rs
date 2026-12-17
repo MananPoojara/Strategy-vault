@@ -23,7 +23,7 @@ pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option
 #[cfg(test)]
 mod tests {
     #[test]
-    fn catalogue_is_needsdata_and_owned() {
+    fn catalogue_is_not_testable_and_owned() {
         for s in &super::catalogue() {
             assert!(s.id.starts_with("rwnq_") && s.book == super::BOOK);
             assert!(matches!(s.status, crate::connors::Status::NotTestable(_)));

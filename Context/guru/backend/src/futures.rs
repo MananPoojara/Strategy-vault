@@ -745,6 +745,69 @@ const ENGCRAB: &str = "Eng, The Day Trader's Manual, Ch.10 pp.173-174 (Toby Crab
 const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const CARDS_K6CB: &[(&str, &str, &str)] = &[("cbotsc_price_scalper", "&GC", CBOTSC), ("cbotsc_price_scalper", "&SI", CBOTSC), ("cbotsc_price_scalper", "&ZB", CBOTSC)];
+const HCA11: &str = "Hirsch & Person, Commodity Trader's Almanac 2011, dated seasonal trades: each card runs on the Norgate continuous contract of its own market (a labelled adaptation of the contract month the line names; lane K3, 17 Dec 2026)";
+const CARDS_K3HC: &[(&str, &str, &str)] = &[
+    ("hca11_sp_0104_0121", "&SP", HCA11),
+    ("hca11_6e_0105_0209", "&6E", HCA11),
+    ("hca11_zw_0105_0509", "&ZW", HCA11),
+    ("hca11_sp_0124_0202", "&SP", HCA11),
+    ("hca11_zb_0203_0407", "&ZB", HCA11),
+    ("hca11_6j_0208_0509", "&6J", HCA11),
+    ("hca11_zs_0211_0527", "&ZS", HCA11),
+    ("hca11_cl_0214_0511", "&CL", HCA11),
+    ("hca11_gc_0217_0315", "&GC", HCA11),
+    ("hca11_si_0217_0425", "&SI", HCA11),
+    ("hca11_sb_0218_0415", "&SB", HCA11),
+    ("hca11_ng_0223_0421", "&NG", HCA11),
+    ("hca11_cc_0314_0414", "&CC", HCA11),
+    ("hca11_6j_0314_0401", "&6J", HCA11),
+    ("hca11_6e_0315_0328", "&6E", HCA11),
+    ("hca11_6b_0321_0420", "&6B", HCA11),
+    ("hca11_zb_0427_0822", "&ZB", HCA11),
+    ("hca11_sp_0427_0607", "&SP", HCA11),
+    ("hca11_le_0503_0615", "&LE", HCA11),
+    ("hca11_hg_0511_0531", "&HG", HCA11),
+    ("hca11_si_0513_0624", "&SI", HCA11),
+    ("hca11_kc_0523_0809", "&KC", HCA11),
+    ("hca11_6b_0527_0609", "&6B", HCA11),
+    ("hca11_zb_0602_0616", "&ZB", HCA11),
+    ("hca11_cc_0602_0707", "&CC", HCA11),
+    ("hca11_zs_0607_0728", "&ZS", HCA11),
+    ("hca11_zw_0608_1104", "&ZW", HCA11),
+    ("hca11_sb_0615_0801", "&SB", HCA11),
+    ("hca11_le_0620_0207", "&LE", HCA11),
+    ("hca11_zc_0624_0801", "&ZC", HCA11),
+    ("hca11_6b_0628_0721", "&6B", HCA11),
+    ("hca11_sp_0715_0726", "&SP", HCA11),
+    ("hca11_ng_0726_1021", "&NG", HCA11),
+    ("hca11_cc_0727_1103", "&CC", HCA11),
+    ("hca11_6s_0808_1014", "&6S", HCA11),
+    ("hca11_kc_0816_0902", "&KC", HCA11),
+    ("hca11_cc_0818_0922", "&CC", HCA11),
+    ("hca11_gc_0824_0929", "&GC", HCA11),
+    ("hca11_6e_0908_0930", "&6E", HCA11),
+    ("hca11_cl_0913_1209", "&CL", HCA11),
+    ("hca11_cc_0915_1101", "&CC", HCA11),
+    ("hca11_6b_0919_1103", "&6B", HCA11),
+    ("hca11_gc_1004_1108", "&GC", HCA11),
+    ("hca11_si_1005_1031", "&SI", HCA11),
+    ("hca11_6j_1018_0209", "&6J", HCA11),
+    ("hca11_zs_1024_1109", "&ZS", HCA11),
+    ("hca11_6e_1026_0104", "&6E", HCA11),
+    ("hca11_sp_1027_1227", "&SP", HCA11),
+    ("hca11_zc_1028_0510", "&ZC", HCA11),
+    ("hca11_he_1102_1121", "&HE", HCA11),
+    ("hca11_cc_1104_1223", "&CC", HCA11),
+    ("hca11_gc_1117_1202", "&GC", HCA11),
+    ("hca11_zb_1118_0425", "&ZB", HCA11),
+    ("hca11_sb_1123_0207", "&SB", HCA11),
+    ("hca11_6s_1125_1230", "&6S", HCA11),
+    ("hca11_zw_1207_0106", "&ZW", HCA11),
+    ("hca11_zc_1208_0111", "&ZC", HCA11),
+    ("hca11_hg_1214_0223", "&HG", HCA11),
+    ("hca11_6b_1228_0320", "&6B", HCA11),
+    ("hca11_6s_1228_0228", "&6S", HCA11),
+];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
@@ -753,7 +816,7 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K6CB].iter().flat_map(|l| l.iter().copied()).collect())
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K6CB, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).collect())
 }
 fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
