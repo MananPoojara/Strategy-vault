@@ -104,7 +104,16 @@ impl Minutes {
         let mut g = C.get_or_init(Default::default).lock().unwrap();
         g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone() })))
     }
-    pub fn day(&self, date: &str) -> Option<Vec<Bar1>> {
+    pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
+    /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
+    /// therefore dropped it. The only fact the minute walk uses to treat daily open -> first kept minute as travelled, not a jump.
+    pub fn opening_minute_dropped(&self, date: &str) -> bool {
+        let Some(&(lo, hi)) = self.range.get(date) else { return false };
+        let Some(m) = self.day_raw(date) else { return false };
+        let eps = 1e-9 * hi.abs();
+        m.first().map_or(false, |b| b.l < lo - eps || b.h > hi + eps)
+    }
+    fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> {
         let &(off, n) = self.idx.get(date)?;
         // PERF-1: outer None = refused (file changed) or the block could not be read (None before, as now); inner = the parse
         let parsed = self.parsed.bars.get(&self.path, date, || {
@@ -124,7 +133,7 @@ impl Minutes {
         // Q536: minutes of a FUT1 run of a minute-resolved card are lifted by the day's back-adjustment offset (0 outside such a run)
         let sh = crate::fut1::minute_shift(date);
         let all = all.map(|v| if sh == 0.0 { v } else { v.into_iter().map(|z| Bar1 { o: z.o + sh, h: z.h + sh, l: z.l + sh, c: z.c + sh, ..z }).collect() });
-        all.and_then(|m| self.read_through_daily(date, m))
+        all
     }
 }
 
@@ -564,6 +573,19 @@ mod q18_daily_range_tests {
         assert!(m.day("2026-01-05").is_none()); // 2 of 12 outside: more than a tenth
         assert_eq!(m.day("2026-01-06").unwrap().len(), 10);
         assert!(m.day("2026-01-07").is_none());
+    }
+    #[test]
+    fn opening_minute_dropped_only_when_the_first_minute_is_outside_the_daily_range() {
+        // M2-1216: the walk treats daily open -> first kept minute as travelled ONLY for this fact
+        let first_bad = ["09:30,100,150,99,100", "09:31,100,101,99,100", "09:32,100,101,99,100", "09:33,100,101,99,100", "09:34,100,101,99,100", "09:35,100,101,99,100", "09:36,100,101,99,100", "09:37,100,101,99,100", "09:38,100,101,99,100", "09:39,100,101,99,100", "09:40,100,101,99,100"];
+        let mid_bad = ["09:30,100,101,99,100", "09:31,100,150,99,100", "09:32,100,101,99,100", "09:33,100,101,99,100", "09:34,100,101,99,100", "09:35,100,101,99,100", "09:36,100,101,99,100", "09:37,100,101,99,100", "09:38,100,101,99,100", "09:39,100,101,99,100", "09:40,100,101,99,100"];
+        let late_start = ["09:55,100,101,99,100", "09:56,100,101,99,100"];
+        let m = load("m2open", &[("2026-01-02", &first_bad), ("2026-01-05", &mid_bad), ("2026-01-06", &late_start)])
+            .with_daily(&[row("2026-01-02", 99., 101.), row("2026-01-05", 99., 101.), row("2026-01-06", 99., 101.)]);
+        assert!(m.opening_minute_dropped("2026-01-02") && m.day("2026-01-02").unwrap().len() == 10);
+        assert!(!m.opening_minute_dropped("2026-01-05")); // a dropped mid-day minute: still a gap after it
+        assert!(!m.opening_minute_dropped("2026-01-06")); // a file that simply starts late: a gap
+        assert!(!m.opening_minute_dropped("2026-01-07")); // no minutes
     }
 }
 

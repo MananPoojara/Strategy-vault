@@ -3110,7 +3110,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id, "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
+            if matches!(d.id, "apbtm_weekly_breadth" | "cgscy_yield_curve" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
                 // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
@@ -3178,11 +3178,22 @@ mod tests {
                 other_path += 1;
                 continue;
             }
+            if matches!(d.id,"rbifx_mom"|"schdt_official") {
+                // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
+                // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows (books::rbifx / schdt)
+                assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
+                // the bare calculator says "Strategy implementation unavailable" (as apta_nhnl); the HTTP path reads readiness first, which must give the real reason
+                assert_eq!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err(),"Strategy implementation unavailable","{}",d.id);
+                let iss=readiness::check(&ctx,d,0,rows.len()-1,&Params::new()).or_else(||instrument_policy::check(d,"NIFTY 50",false));
+                assert!(iss.as_ref().is_some_and(|i|i.status=="needs_data"||i.status=="not_testable"),"{}: no readiness reason on this context: {:?}",d.id,iss.map(|i|i.note));
+                other_path += 1;
+                continue;
+            }
             if spread::is_rule(d.id) {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
                 match backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()) {
-                    Ok(run) => assert!(d.id=="vvqmm_pairs" && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
+                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
                     Err(e) => assert!(e.starts_with("needs_data") || e.starts_with("not_testable"),"{}: {e}",d.id),
                 }
                 other_path += 1;

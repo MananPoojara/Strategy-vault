@@ -33,7 +33,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"When any one of the four possible buy or one of the three possible sell indicators occurs, you should follow it by committing one-half of your intended investment position\" (p.171)"], ""),
         d("jsdow_bull_bear_defs", "Bull (+19%) / bear (-16%) market definitions", "Ch 1, 5-8",
           NotTestable("definitions used inside the Composite, not a stand-alone trading rule (no instruction to trade on them alone)"), &[
-            "F|\"My definition of a bear market is a drop of 16% on both the Dow Jones Industrial Average and the Standard & Poor's 500 Index ... a 19% rise in both ... my definition of a bull market\" (p.86-87)"], ""),
+            "F|\"My definition of a bear market is a drop of 16% on both the Dow Jones Industrial Average and the Standard & Poor's 500 Index ... a 19% rise in both ... my definition of a bull market\" (p.86-87)"], "Coded as the stand-alone buy and sell rule schdt_official (books/schdt.rs, D001169, the same Schannep book; the audit found the 19% / 16% rule used as buy and sell signals on pp.188, 197): count the book once."),
         d("jsdow_three_tops", "Three Tops and a Tumble (volume peak, inverted yield curve, consumer confidence)", "Part IV · Ch 11",
           NotTestable("warning conditions with no entry/exit rule; macro data (NYSE monthly volume, 3-month/10-year yields, Conference Board index)"), &[
             "F|\"as the ratio ... reaches or exceeds 0.95 percent, the economy drops into an official recession\" (p.133); peaks separated by at least 32.5 points of consumer confidence (p.136)"], ""),
