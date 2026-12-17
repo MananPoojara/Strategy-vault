@@ -670,6 +670,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::ecqt::PAIR { // lane P1
                     return issue("not_testable", format!("Not published on {}. Chan's GLD/GDX pair holds both ETFs and runs only in the GLD context (GDX is the second leg). Open it on GLD for the results.", row.ticker));
                 }
+                if def.id=="hmdma_pep_ko" { // lane K2: two actual stocks on the SPY calendar
+                    return issue("not_testable", format!("Not published on {}. The PEP / KO pairs trade holds two actual stocks and runs only on the SPY calendar; the index is the calendar and the benchmark, never a stand-in for the stocks.", row.ticker));
+                }
                 if def.id=="vvqmm_pairs" { // lane P1: two actual stocks on the index calendar
                     return issue("not_testable", format!("Not published on {}. Pairs trade of two actual stocks (pair chosen by the vault): runs only on the SPY calendar (US pairs) or the NIFTY 50 calendar (India pairs); the index is the calendar and the benchmark, the trades are the two stocks named in each trade.", row.ticker));
                 }
