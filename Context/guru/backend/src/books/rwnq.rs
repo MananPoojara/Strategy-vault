@@ -8,7 +8,7 @@ const NOTE: &str = "[Held, 6 counted unstated choices (#339), card not runnable]
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "rwnq_macd_scalp", name: "Nasdaq e-mini 1-minute scalp: 89 SMA side, Keltner channel, MACD 5/34/5 histogram, Stochastic Momentum -40, MACD average cross", group: "E-mini intraday", session: 0,
-        dir: "Long/Short", status: Status::NeedsData(WHY), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long/Short", status: Status::NotTestable(WHY), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|Price above or testing the 89 SMA on the 1-minute chart, within or near the 22-period Keltner channel (p.11)",
             "E|MACD (5/34/5) histogram below zero, Stochastic Momentum approaching or below -40, MACD 1-period average crosses back over its 5-period average; buy the open of the next bar (p.11-12)",
@@ -26,7 +26,7 @@ mod tests {
     fn catalogue_is_needsdata_and_owned() {
         for s in &super::catalogue() {
             assert!(s.id.starts_with("rwnq_") && s.book == super::BOOK);
-            assert!(matches!(s.status, crate::connors::Status::NeedsData(_)));
+            assert!(matches!(s.status, crate::connors::Status::NotTestable(_)));
             assert!(super::family_of(s.id).is_some());
         }
     }
