@@ -13,7 +13,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let mut v = vec![
         d("rfcfcp_dtdb", "Double-top / double-bottom swing breakout", "Ch.4 (p.45-51)", "rfcfcp", "Lane K77 (R4 #277 (1)): the swing default would be the percent of price the book's 300 points were at its own test (DJ EuroStoxx 50 futures, Aug 2001 - Aug 2002), but the vault holds no EuroStoxx 50 prices, so that percent cannot be derived from data (Table 4.1's three rounded trade prices, 3,727 / 3,500 / 2,700, are not a period level and disagree with each other: exit 3,550 vs re-entry 3,500), and the 3-trade table cannot be re-run. Held",
           &["E|Long on a close above the last swing peak, short below the last swing valley (p.45-51)", "X|Stop on a close beyond the previous opposite swing point; target one swing size; opposite signal reverses"]),
-        d("rfcfcp_fib618", "Fibonacci 61.8% correction system", "Ch.4 (p.52-66); also The New Fibonacci Trader Ch.3", "rfcfcp", "Lane K77 (R4 #277 (1)): the S&P sample rules (p.60) do not say when the 4-day trailing stop starts, and the stop is given two ways (p.55: the peak or valley before the entry; p.60: the low of the impulse's starting day). The plainest reading (zigzag swings of 80 S&P points on daily highs and lows, trail from the day after the entry, stop at the impulse start) on SPX Jan-Nov 2000 gives 17 trades and 7 winners against Table 4.3's 9 trades and 8 winners (p.62), and the table's prices (1,427.50, 1,449.80, 1,517.50) are not SPX prints (futures-like ticks). No reading fixed by the book reproduces the table. Held",
+        d("rfcfcp_fib618", "Fibonacci 61.8% correction system", "Ch.4 (p.52-66); also The New Fibonacci Trader Ch.3", "rfcfcp", "HELD (R4 #339 / #484, lead 05:56 order): coded with its independent reference, no result is published. Seven counted readings, more than four: (1) the 61.8% level is touched on the daily high or low, and the buy stop at the previous day's high works from the next day until the impulse start is broken; (2) a swing is a zigzag on daily highs and lows whose minimum size is the book's 80 S&P points scaled to a percent of price (5.5 percent, R4 #380); (3) the target is 0.618 x the impulse added to the entry price; (4) the 4-day trailing stop starts the second day after the entry and only tightens the impulse-start stop (the sample rules do not say when it starts); (5) the stop is the impulse start in both printed forms (p.55 says the peak or valley before the entry); (6) the stop is first when the stop and the target are both reached on one bar; (7) an opposite signal reverses and a setup that has traded is not re-entered. The impulse-start stop, the 0.618 target and the 4-day trailing stop are printed (Workbook pdf p.28-32, rfcfcp p.57-60). Held",
           &["E|After an impulse of at least the minimum swing and a 61.8% correction, buy stop at the previous day's high (p.57-60)", "X|Stop at the low of the impulse's first day; target 0.618 x impulse; trail the lowest low of the previous 4 days"]),
         d("rfcfcp_patterns", "Candlestick entries, chart patterns, PHI-channels and PHI-ellipses", "Ch.1-2, 5-9", "rfcfcp",
           "'end of a downtrend' is never defined and there is no exit besides the stop; the authors say PHI-ellipse signals cannot be computerised (p.146)", &["E|Judgement"]),
@@ -41,6 +41,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id.starts_with("rfcfcp_") || id.starts_with("rffaps_") || id.starts_with("rfnft_")).then_some(("rf_nt", "Fischer Fibonacci systems", "-"))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "rfcfcp_fib618" { return Some(vec![
+        ParamDef { key: "pct", label: "Minimum impulse swing, percent of price (book: 80 S&P points at about 1,450 = 5.5, R4 #380)", def: 5.5, min: 1., max: 15., step: 0.5 },
+        ParamDef { key: "trail", label: "Trailing stop: lowest low / highest high of the previous N days (book 4)", def: 4., min: 2., max: 10., step: 1. }]); }
     (id == "rfcfcp_dtdb").then(|| vec![ParamDef { key: "size", label: "Swing size and profit target (index points; the book: 300 on EuroStoxx 50 futures)", def: 300., min: 1., max: 5000., step: 10. },
         ParamDef { key: "zz", label: "Swing points from: 0 = daily highs and lows (vault reading), 1 = closes", def: 0., min: 0., max: 1., step: 1. }])
 }
@@ -58,7 +61,71 @@ fn zigzag(x: &Ctx, to: usize, size: f64, closes: bool) -> Vec<(Option<f64>, Opti
     }).collect()
 }
 
+/// Fischer's 61.8% correction system (The New Fibonacci Trader Workbook Ch.3 pdf p.27-32; also rfcfcp Ch.4), vault readings in the card note.
+fn fib618(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
+    let pct = p.get("pct").copied().unwrap_or(5.5) / 100.;
+    let tn = p.get("trail").copied().unwrap_or(4.).round().max(1.) as usize;
+    let n = to + 1; let (o, h, l) = (&x.o[..n], &x.h[..n], &x.l[..n]);
+    // zigzag on daily highs and lows: dir 0 = not yet decided, +1 = up leg (tracking the high), -1 = down leg (tracking the low)
+    let (mut dir, mut hi, mut lo, mut hi_i, mut lo_i) = (0i8, h[0], l[0], 0usize, 0usize);
+    let (mut last_v, mut last_p) = (None::<f64>, None::<f64>);
+    struct Setup { side: i8, v: f64, end: f64, touched: bool }
+    let mut setup: Option<Setup> = None;
+    let mut pos = 0i8; let mut ent = (0usize, 0.0f64); let (mut stop, mut tgt) = (0.0f64, 0.0f64);
+    let mut out: Vec<Trade> = Vec::new();
+    let mk = |d: i8, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool| Trade { dir: d as f64, legs: vec![Leg { i: ei, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: xi, open, exits: vec![] };
+    for t in 1..n {
+        // 1. open position: the impulse-start stop and the trailing stop first, then the profit target
+        if pos != 0 && t > ent.0 {
+            let mut sl = stop;
+            if t >= ent.0 + 2 {
+                let w = t.saturating_sub(tn).max(ent.0 + 1)..t;
+                sl = if pos > 0 { stop.max(l[w].iter().cloned().fold(f64::MAX, f64::min)) } else { stop.min(h[w].iter().cloned().fold(f64::MIN, f64::max)) };
+            }
+            let hit_s = if pos > 0 { l[t] <= sl } else { h[t] >= sl };
+            let hit_t = if pos > 0 { h[t] >= tgt } else { l[t] <= tgt };
+            if hit_s { let px = if pos > 0 { o[t].min(sl) } else { o[t].max(sl) }; out.push(mk(pos, ent.0, ent.1, t, px, "stop (impulse start / trailing)", false)); pos = 0; }
+            else if hit_t { let px = if pos > 0 { o[t].max(tgt) } else { o[t].min(tgt) }; out.push(mk(pos, ent.0, ent.1, t, px, "profit target", false)); pos = 0; }
+        }
+        // 2. working entry order (stop at the previous day's high / low), armed once the 61.8% level was touched on an earlier bar
+        if let Some(s) = &setup {
+            if s.touched {
+                let failed = if s.side > 0 { l[t] <= s.v } else { h[t] >= s.v };
+                let lvl = if s.side > 0 { h[t - 1] } else { l[t - 1] };
+                let fills = if s.side > 0 { h[t] >= lvl } else { l[t] <= lvl };
+                if failed { setup = None; }
+                else if fills && t > from {
+                    let (side, v, end) = (s.side, s.v, s.end);
+                    let px = if side > 0 { o[t].max(lvl) } else { o[t].min(lvl) };
+                    if pos != 0 && pos != side { out.push(mk(pos, ent.0, ent.1, t, px, "opposite signal (reverse)", false)); }
+                    pos = side; ent = (t, px); stop = v; tgt = px + side as f64 * 0.618 * (end - v).abs();
+                    setup = None;
+                    if (pos > 0 && l[t] <= stop) || (pos < 0 && h[t] >= stop) { out.push(mk(pos, ent.0, ent.1, t, stop, "stop (impulse start / trailing)", false)); pos = 0; }
+                }
+            }
+        }
+        // 3. zigzag with bar t, then the 61.8% touch of the latest impulse
+        if dir >= 0 && h[t] > hi { hi = h[t]; hi_i = t; }
+        if dir <= 0 && l[t] < lo { lo = l[t]; lo_i = t; }
+        if dir >= 0 && hi_i < t && l[t] <= hi * (1. - pct) {
+            // peak confirmed at hi: a down leg starts; the impulse up was last_v -> hi
+            last_p = Some(hi); dir = -1; lo = l[t]; lo_i = t;
+            setup = last_v.map(|v| Setup { side: 1, v, end: hi, touched: false });
+        } else if dir <= 0 && lo_i < t && h[t] >= lo * (1. + pct) {
+            last_v = Some(lo); dir = 1; hi = h[t]; hi_i = t;
+            setup = last_p.map(|pk| Setup { side: -1, v: pk, end: lo, touched: false });
+        }
+        if let Some(s) = &mut setup {
+            let level = if s.side > 0 { s.end - 0.618 * (s.end - s.v) } else { s.end + 0.618 * (s.v - s.end) };
+            if (s.side > 0 && l[t] <= level) || (s.side < 0 && h[t] >= level) { s.touched = true; }
+        }
+    }
+    if pos != 0 { out.push(mk(pos, ent.0, ent.1, to, x.c[to], "open", true)); let k = out.len() - 1; out[k].open = true; }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "rfcfcp_fib618" { if from >= to || to >= x.r.len() { return None; } return Some(fib618(x, from, to, p)); }
     if id != "rfcfcp_dtdb" || from > to || to >= x.r.len() { return None; }
     let size = p.get("size").copied().unwrap_or(300.);
     let z = zigzag(x, to, size, p.get("zz").copied().unwrap_or(0.) >= 0.5);
