@@ -2,7 +2,7 @@ import type {AuthorFile} from '../author-files';
 
 export default {
   order: 1570,
-  author: { id: 'livermore', name: 'Jesse Livermore', books: [{ id: 'howtotrade', title: 'How to Trade in Stocks', year: 1940 }] },
+  author: { id: 'livermore', name: 'Jesse Livermore', books: [{ id: 'howtotrade', title: 'How to Trade in Stocks', year: 1940 }, { id: 'smljl', title: 'Trade Like Jesse Livermore (Smitten)', year: 2005, blurb: 'Smitten · the Livermore Secret Market Key (six columns, six and three point rules): coded as a card but withheld, six unstated readings (R4 #491), no result published' }] },
   identities: ["Edwin LeFevre","Jesse Livermore"],
   profile: {
     "kind": "person",
@@ -24,5 +24,6 @@ export default {
   },
   sourceReview: {
     "howtotrade": {"type":"book","people":["Jesse Livermore"]},
+    "smljl": {"type":"book","people":["Richard Smitten"]},
   },
 } satisfies AuthorFile;
