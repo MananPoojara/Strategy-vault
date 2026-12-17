@@ -2456,7 +2456,7 @@ fn main() {
     let baskets=std::env::var("VAULT_BASKET_DATA_DIR").ok().map_or_else(baskets::Catalogue::default,|directory|baskets::Catalogue::load(std::path::Path::new(&directory)).unwrap_or_else(|error|{eprintln!("warning: basket admission unavailable: {error}");baskets::Catalogue::default()}));
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
-    for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
+    for (k,m) in books::vanvliet::pair_series(&baskets).into_iter().chain(books::polesa::pair_series(&baskets)) {extra.entry(k).or_insert(m);} // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
     println!("extra data: {} series from {extra_dir}", extra.len());
     // intraday phase 1: optional arg 5 = folder of <TICKER>.m1.csv / .m1idx.csv; missing = no minute data (results unchanged)
     let intraday_dir = args.get(5).cloned();
