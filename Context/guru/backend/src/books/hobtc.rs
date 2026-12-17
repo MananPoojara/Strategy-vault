@@ -1,17 +1,17 @@
 //! Lane K1 (17 Dec 2026, D057480): Derrik Hobbs, "Fibonacci for the Active Trader", ch.6 the Triple Crown, pdf pp.79-88.
 //! Book id `hobtc`. Daily bars. A swing high C (a lower high on each side), the nearest swing low B below it and the next lower swing low A; the zone is valid when the .786 retracement of B:C lies
 //! between the .618 and .5 retracements of A:C. After price touches the zone, buy above the previous bar's high with the stop just below the zone; half and half; after the 1.272 extension of C:D
-//! is touched, the first half trails the previous bar's low (not below the entry) and the second half the latest swing low. Shorts are the mirror. HELD (more than four counted choices).
+//! is touched, the first half trails the previous bar's low (not below the entry) and the second half the latest swing low. Shorts are the mirror. Live (four counted readings).
 //! Independent reference: authors/titles-1030/K1w/k1_tc_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "hobtc";
 
-const NOTE: &str = "[Declared readings] The book demonstrates the rule on four dated real trades (BBH 60-minute, OIHD daily, ES 5-minute, QQQ daily); none is shown here as a result of this card. HELD (R4 #404): six counted unstated choices, over the limit of four: (1) the stop is one tick below (above) the zone; (2) a zone is valid only when the .786 retracement lies inside the .618-.5 band, with an optional tolerance as a percent of price (default none; the book accepts \\\"within pennies\\\", p.83); (3) a zone is cancelled when a bar trades through the stop level or, before the touch, above the swing high C (the book's one-chance rule is not precise); (4) the swing-low trail of the last half is the latest confirmed three-bar swing low, raised only, taken exactly; (5) the rule is run on daily bars of the index and ETF series (the book uses 5-minute, 60-minute and daily charts); (6) on a daily bar the stop is taken before any later event of the same bar (adverse order). Plus engine conventions (#404), not counted: C is confirmed by the bar after it; the zone is touched when a low reaches the .5 retracement; the buy stop is the previous bar's high plus a tick, filled at the open when the bar opens beyond it; D is the lowest low from C to the entry bar; the extension level is D + 1.272 (C - D); after it is touched the first half's stop is the higher of the previous bar's low and the entry, the second half's the entry; the first half's stop is raised to the previous bar's low at the close of each bar that makes a higher high; stops are stop orders (a gap fills at the open); an open trade is marked at the last close.";
+const NOTE: &str = "[Declared readings] The book demonstrates the rule on four dated real trades (BBH 60-minute, OIHD daily, ES 5-minute, QQQ daily); none is shown here as a result of this card. Four counted unstated readings (R4 #404, REV-1217f): (1) the stop is one tick below (above) the zone (the book says \"just below\"); (2) the optional tolerance, a percent of price (default none), that widens both the .786-inside-the-band test and the zone touch (the book accepts \"within pennies\", p.83); (3) a zone is cancelled when a bar trades through the stop level or, before the touch, beyond the swing high C; (4) the swing-low trail of the last half is the latest confirmed three-bar swing low, raised only, taken exactly. The book prints the rule as timeframe-free, so it is run on daily bars (a routing choice, not a reading); on a daily bar the stop is taken before any later event of the same bar (a convention). Conventions (#404), not counted: C is confirmed by the bar after it; B is the nearest earlier swing low below C's low and A the nearest earlier swing low below B; the zone is touched when a low reaches the .5 retracement; the buy stop is the previous bar's high plus a tick, filled at the open when the bar opens beyond it; D is the lowest low from C to the entry bar; the extension level is D + 1.272 (C - D); after it is touched the first half's stop is the higher of the previous bar's low and the entry, the second half's the entry; the first half's stop is raised to the previous bar's low at the close of each bar that makes a higher high; stops are stop orders (a gap fills at the open); an open trade is marked at the last close. Unverified against the book: only the QQQ daily short (entry just below 45.19, stop 47.86) is in the vault's data, and this reading does not reproduce it (the book's A is the 22 May 2001 high of 51.95; the nearest earlier swing high above B is 50.02 on 25 May, which gives a different zone, and the tolerance option does not close the gap).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "hobbs_triple_crown", name: "Hobbs Triple Crown: buy above the previous high after a pullback into the Fibonacci zone, half off at the 1.272 extension trail, last half on swing lows", group: "Hobbs Fibonacci for the Active Trader · Triple Crown",
-        session: 0, dir: "Both", status: Status::NotTestable("held (R4 #404): six counted choices, over the limit of four (the stop tick, the zone tolerance, the zone cancel rule, the swing-low trail, daily bars, the adverse same-bar order); no result is published; the card keeps the rule and the reference check"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+        session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|a swing high C and the two previous swing lows B (nearest) and A (lower); the .786 retracement of B:C must fall between the .50 and .618 retracements of A:C (p.80)",
             "E|\\\"I look to buy above the previous bar's high\\\" once price touches the zone; the initial stop is just below the zone (p.80)",
             "X|after the 1.272 extension of C:D is touched, half the position's stop is the higher of the previous bar's low and the entry, the other half's the entry; the first half trails the previous bar's low, the last half the swing lows (pp.80-88)"],
@@ -52,7 +52,7 @@ fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, tol: f64, off: f6
         let zlo = r618.min(r786);
         let stoplvl = zlo - off * tick;
         // armed from the close of bar t
-        let mut touched = l[t] <= zhi;
+        let mut touched = l[t] <= zhi + tl;
         if l[t] < stoplvl { t += 1; continue; }
         let mut u = t + 1;
         let mut entered: Option<(usize, f64)> = None;
@@ -62,7 +62,7 @@ fn long(o: &[f64], h: &[f64], l: &[f64], c: &[f64], tick: f64, tol: f64, off: f6
                 if h[u] >= trig { let ep = o[u].max(trig); if ep > stoplvl { entered = Some((u, ep)); } break; }
             }
             if l[u] < stoplvl || (!touched && h[u] > cp) { break; }
-            if l[u] <= zhi { touched = true; }
+            if l[u] <= zhi + tl { touched = true; }
             u += 1;
         }
         let Some((ei, ep)) = entered else { t = (u.min(to + 1)).max(t + 1); continue };

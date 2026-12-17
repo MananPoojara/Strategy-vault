@@ -1,7 +1,7 @@
 //! Lane K1 (17 Dec 2026, D033596): Al Brooks, "Trading Price Action Reversals" (Wiley 2012), ch.24 the high 2 pullback to the moving average in a bull trend, PDF pp.13-15, 61, 446, 455-457, 517.
 //! Book id `brooksh2`. 5-minute bars from the vault's minute files: in a bull trend buy a high 2 whose setup bar touches or penetrates the 20-bar EMA, on a buy stop one tick above the signal bar,
 //! stop one tick below it; half off at a reward equal to the risk, the stop to breakeven, the rest trailed beyond swing lows; the low 2 in a bear trend is the mirror.
-//! HELD (more than four counted choices). Independent reference: authors/titles-1030/K1w/k1_h2_ref.py.
+//! Live on the four minute tickers (four counted readings). Independent reference: authors/titles-1030/K1w/k1_h2_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
 use crate::intraday_ep6::{self as ep6, Ev, Seg};
@@ -9,11 +9,11 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 pub const BOOK: &str = "brooksh2";
 pub const INTRA: &[&str] = &["brooks_high2"];
 
-const NOTE: &str = "[Declared readings] Brooks gives the high 2 as the most reliable beginner day trade; his \"60-70%\" figures are the author's own estimates, not backtest results, and nothing here is shown as reported performance. HELD (R4 #404): five counted unstated choices, over the limit of four: (1) the trend filter is the book's p.517 test, seven of the past ten closes beyond the 20-bar EMA (the p.457 chart-corner test has no stated tolerance); (2) a high 2 is counted from the latest bar that made a new high of the pullback's leg: after it, each bar with a high above the previous bar's high is one more high, the second being the signal bar (the count restarts after a signal and at every new leg high); (3) the optional tightening of the stop after a strong entry bar is omitted; (4) the swing-low trail is a three-bar low (lower than the bar before and the bar after), confirmed one bar later, and moves the stop to a tick beyond it once the half is out; (5) the E-mini is replaced by SPY minutes built into 5-minute bars (labelled adaptation, R4 #476). Plus engine conventions (#404), not counted: EMA(20) of the 5-minute close seeded on the session's first close; the signal bar must be a bull bar (bear for the short) whose low (high) reaches the EMA; the buy stop works through the next bar only; a minute that opens through it fills at its open; the half is a limit at one risk unit, the stop then moves to the entry price; a trade open at the last bar is closed there; ticks are the market tick.";
+const NOTE: &str = "[Declared readings] Brooks gives the high 2 as the most reliable beginner day trade; his \"60-70%\" figures are the author's own estimates, not backtest results, and nothing here is shown as reported performance. Four counted unstated readings (R4 #404): (1) the trend filter is the book's p.517 test, seven of the past ten closes beyond the 20-bar EMA (the p.457 chart-corner test has no stated tolerance); (2) a high 2 is counted from the latest bar that made a new high of the pullback's leg: after it, each bar with a high above the previous bar's high is one more high, the second being the signal bar (the count restarts after a signal and at every new leg high); (3) the optional tightening of the stop after a strong entry bar is omitted (the book does not define a strong bar); (4) the EMA(20) of the 5-minute close is seeded on each session's first close (the book's runs across days). The swing low of the trail is the printed definition (List of Terms: a bar whose low is at or below the bar before and the bar after), confirmed one bar later by the engine; the E-mini is replaced by SPY minutes (labelled adaptation, R4 #476). Conventions (#404), not counted: the tick is the market tick (0.01 on SPY); the signal bar must be a bull bar (bear for the short) whose low (high) reaches the EMA; the buy stop works through the next bar only; a minute that opens through it fills at its open; the half is a limit at one risk unit, the stop then moves to the entry price; a trade open at the last bar is closed there.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "brooks_high2", name: "Brooks high 2 pullback to the moving average: buy stop over the signal bar, stop under it, half off at 1R, trail beyond swing lows", group: "Brooks Trading Price Action Reversals · high 2",
-        session: 0, dir: "Both", status: Status::NotTestable("held (R4 #404): five counted choices, over the limit of four (the trend filter reading, the high 2 count, no stop tightening, the swing-low trail, the SPY adaptation); no result is published; the card keeps the rule and the reference check"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+        session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|\"traders should buy every high 2 where the setup bar touches or penetrates the moving average\" in a bull trend (p.457); \"if seven of the past 10 bars are mostly above the moving average ... only look to buy\" (p.517)",
             "E|a buy stop one tick above the signal bar's high; the stop one tick below the signal bar (pp.13, 457)",
             "X|\"scalping out of half at a reward that is equal to the risk ... and then move the stop to breakeven\"; trail the rest beyond swing lows on the 5 minute chart (pp.455-457)"],
@@ -117,8 +117,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // the half-out position trails beyond a confirmed three-bar swing low (high)
             if k >= 2 { if let Some(q) = s.pos.as_mut() { if q.half && k - 1 > q.eb {
                 let (a, bb, c) = (&v[k - 2], &v[k - 1], b);
-                if q.d > 0.0 && bb.l < a.l && bb.l < c.l { let ns = bb.l - tick; if ns > q.stop && ns < b.c { q.stop = ns; } }
-                if q.d < 0.0 && bb.h > a.h && bb.h > c.h { let ns = bb.h + tick; if ns < q.stop && ns > b.c { q.stop = ns; } }
+                if q.d > 0.0 && bb.l <= a.l && bb.l <= c.l { let ns = bb.l - tick; if ns > q.stop && ns < b.c { q.stop = ns; } }
+                if q.d < 0.0 && bb.h >= a.h && bb.h >= c.h { let ns = bb.h + tick; if ns < q.stop && ns > b.c { q.stop = ns; } }
             } } }
             // pullback counts
             if k >= 1 {
@@ -168,7 +168,7 @@ mod tests {
     fn k1_h2_dump() {
         use std::io::Write;
         let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K1_H2_OUT").unwrap()).unwrap());
-        for (file, t) in [("VAULT_US", "SPY")] {
+        for (file, t) in [("VAULT_US", "SPY"), ("VAULT_US", "SPX"), ("VAULT_IDX", "NIFTY 50"), ("VAULT_IDX", "NIFTYBANK")] {
             let rows = crate::load_csv(&std::env::var(file).unwrap()).unwrap().remove(t).unwrap();
             let mut x = Ctx::new(&rows, &rows, &[]);
             x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
