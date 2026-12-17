@@ -314,8 +314,8 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
     }
-    if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2 REV-1216k: SPY 1-minute bars only
-        return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). The NSE cash-index minutes are not a tradable series and the NIFTY FUT1 run is not built, so every other symbol is refused.".to_string());
+    if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K2 REV-1216k: SPY 1-minute bars only
+        return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
     }
     if def.id=="schdt_official" { // lane K2: the Schannep Dow Theory card needs both Dow indices on the S&P 500 calendar; say so instead of "Strategy implementation unavailable"
         if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Schannep's Dow Theory card reads the Dow Jones Industrial Average (DJI) rows beside the S&P 500; it runs on the actual S&P 500 index context (SPX) with the DJI rows loaded. Other symbols, stocks and baskets are not tested.".to_string());}
