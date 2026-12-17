@@ -18,7 +18,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "an essay without a trading rule",
           &["F|Prices follow the planets' motion around the Zodiac"]),
         d("gbytf_theory", "Time factors from planetary motion", "Time Factors in the Stock Market", "gbytf",
-          "astrological theory without a trading rule",
+          "Bayer's six methods (planetary degrees, circles and ellipses, ephemeris change points, Time Factors pp.69-141) are to be 'used jointly and not separately ... only when the major methods agree can you enter' (pdf p.49) and give no price entry or exit rule; independent audit read agrees (D056883)",
           &["F|Swing direction and distance from planetary cycles"]),
     ]
 }
