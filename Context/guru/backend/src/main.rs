@@ -341,7 +341,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
         return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None});
     }
     fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
-    let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
+    let trades = match connors::run(id, ctx, from, to, p) { Some(t) => t, None => return Err(fut1::take_refusal().unwrap_or_else(|| "Strategy implementation unavailable".into()).into()) };
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
     let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
     let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
