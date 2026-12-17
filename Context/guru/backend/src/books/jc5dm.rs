@@ -25,7 +25,7 @@ const SHORT: &[&str] = &[
     "X|5 Day Exit: buy back on the close of the 5th trading day counting the fill day (p.24)",
 ];
 const NOTES: &str = "Book tested \"a universe of over 500 stocks (above $50/share) over a seven year period\": about 1 5/8 points average gain per trade over five days, \"successful a little under 50% of the time\", profit to loss about 3-1, average price about $71 (p.39). \
-That US stock universe and period (to 1997) are not in the vault, so the published figures cannot be reproduced; run on an NSE stock (basket tickers) or an index = instrument swap only. Thresholds are literal: price > 50 / > 40 in the ticker's own units (always true on the indices), one tick = 1/16. \
+That US stock universe and period (to 1997) are not in the vault, so the published figures cannot be reproduced; held for data (R4 #488a, decision #166): the dollar price filter and the 1/16 tick need unadjusted US closes, which the vault does not hold; no live run on any ticker. Thresholds as printed: price > 50 / > 40, one tick = 1/16. \
 The Day Three order exists only if the trader was flat and trying on Day Two. One position at a time; signals while in a trade are ignored. The optional sell-half \"on profits you are happy with\" (p.25) is discretionary and not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
