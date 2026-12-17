@@ -9,7 +9,7 @@ pub const BOOK: &str = "jc5dm";
 
 const LONG: &[&str] = &[
     "F|\"we will only buy stocks whose ADX is 35 or higher and whose +DI is greater than its -DI reading\" (p.10). ADX/DI period: \"Default: 14 days\" (Appendix p.55); Wilder smoothing as printed on p.55-56",
-    "F|\"we will only trade stocks on the long-side whose price is above $50/share\" (p.10): close of Day One > 50 (in the ticker's own price units)",
+    "F|\"we will only trade stocks on the long-side whose price is above $50/share\" (p.10): scaled by the one price rule below, close of Day One > 50 / 71 x that close (every close below the book price level of about $71 passes)",
     "F|\"we use an eight period Fast % K\" (p.9); %K = (Close - Low for Period)/(High for Period - Low for Period) x 100 (p.56)",
     "E|\"Today (Day One), the Fast % K must close under 40 %\" (p.11)",
     "E|\"We will buy tomorrow (Day Two), one tick above today's high (1/16 point). If you are not filled tomorrow (Day Two) you will look to buy the next day (Day Three, a tick above the Day Two high).\" (p.11). Buy stop; a gap above it fills at the open",
@@ -18,15 +18,13 @@ const LONG: &[&str] = &[
 ];
 const SHORT: &[&str] = &[
     "F|\"For downtrending stocks (short selling), the ADX must be 35 or higher and the -DI reading will be above the +DI reading\" (p.10); 14-day ADX/DI (Appendix p.55)",
-    "F|\"For short sales, we will drop the requirement to above $40/share\" (p.10): close of Day One > 40",
+    "F|\"For short sales, we will drop the requirement to above $40/share\" (p.10): close of Day One > 40 / 71 x that close (the same one scaling rule)",
     "E|\"Today (Day One), the Fast % K must close above 60 %\" (p.11), eight-period Fast %K",
     "E|\"We will sell short tomorrow (Day Two), one tick below today's low (1/16 point). If you are not filled tomorrow (Day Two) you will look to sell the next day (Day Three, a tick below the Day Two low).\" (p.11-12)",
     "X|\"Upon being filled, our stop is at or 1 tick above the previous day's high\" (p.12): default at the high (stop_ticks 0)",
     "X|5 Day Exit: buy back on the close of the 5th trading day counting the fill day (p.24)",
 ];
-const NOTES: &str = "Book tested \"a universe of over 500 stocks (above $50/share) over a seven year period\": about 1 5/8 points average gain per trade over five days, \"successful a little under 50% of the time\", profit to loss about 3-1, average price about $71 (p.39). \
-That US stock universe and period (to 1997) are not in the vault, so the published figures cannot be reproduced; run on an NSE stock (basket tickers) or an index = instrument swap only. Thresholds are literal: price > 50 / > 40 in the ticker's own units (always true on the indices), one tick = 1/16. \
-The Day Three order exists only if the trader was flat and trying on Day Two. One position at a time; signals while in a trade are ignored. The optional sell-half \"on profits you are happy with\" (p.25) is discretionary and not coded.";
+const NOTES: &str = "[R4 #380 adaptation, UNVERIFIED; 4 counted unstated choices] Book tested \"a universe of over 500 stocks (above $50/share) over a seven year period\": about 1 5/8 points average gain per trade over five days, \"successful a little under 50% of the time\", profit to loss about 3-1, average price about $71 (p.39); the US universe and period (to 1997) are not in the vault, so the published figures are not reproduced. The $50 / $40 price filter and the 1/16-point tick are dollar amounts for 1997 US stocks and the vault's closes are split-adjusted, so ONE price-relative scaling rule is stated (R4 #380): constant / 71 (the book's average price, p.39, param scale) x the prior close, for the tick (1/16 / 71 x the prior close) and for the filter (50 / 71 x the close, so every close below the book level passes; unscaled 50 and 1/16 are quoted). Unstated choices: (1) that one scaling rule; (2) the stop placed AT the previous low or high, the first of the printed 'at or 1 tick under' (param stop_ticks); (3) on the entry bar the stop counts as hit if the bar reaches it (daily bars cannot order the fill and the stop; conservative); (4) one position at a time, signals while in a trade are ignored. Printed and coded as printed: Day Three order only if flat and the Day Two order unfilled; a gap through a buy stop fills at the open; the exit on the close of the fifth day counting the fill day (p.24). The optional sell-half 'on profits you are happy with' (p.25) is discretionary and not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, status, rules, notes, claim| StrategyDef {
@@ -81,7 +79,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         else { p("k_lvl", "Fast %K closes above (book 60)", 60., 50., 80., 5.) },
         if long { p("price", "Close above (book $50)", 50., 0., 100., 10.) }
         else { p("price", "Close above (book $40)", 40., 0., 100., 10.) },
-        p("tick", "One tick in price units (book 1/16)", 0.0625, 0.01, 0.25, 0.0125),
+        p("tick", "One tick at the book's price level (book 1/16 point)", 0.0625, 0.01, 0.25, 0.0125),
+        p("scale", "The book's average price, the scaling base of the $50 / $40 filter and the tick (book p.39: about $71)", 71., 20., 200., 1.),
         p("stop_ticks", "Stop ticks beyond the previous day's extreme (book: 'at or 1 tick'; 0 = at)", 0., 0., 1., 1.),
         p("hold", "Trading days held, fill day inclusive (book 5)", 5., 1., 10., 1.),
     ])
@@ -126,13 +125,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     if from >= to || to >= x.r.len() { return Some(vec![]); }
     let (adx_n, k_n, hold) = (g("adx_n").max(1.) as usize, g("k_n").max(1.) as usize, g("hold").max(1.) as usize);
-    let (adx_min, lvl, price, tick, stop_off) = (g("adx_min"), g("k_lvl"), g("price"), g("tick"), g("stop_ticks") * g("tick"));
+    // R4 #380: ONE price-relative scaling rule, constant / book price level (about $71, p.39) x the day's prior close, applied to the
+    // 1/16-point tick and to the $50 / $40 price filter; the filter scaled this way is satisfied by every close below the book level.
+    let (adx_min, lvl, price, tick, stop_ticks, base) = (g("adx_min"), g("k_lvl"), g("price"), g("tick"), g("stop_ticks"), g("scale").max(1.));
     let (pdi, mdi, adx) = dmi3(x, adx_n);
     let k = fast_k(x, k_n);
     let sig = |s: usize| s >= from && adx[s] >= adx_min && if dir > 0. {
-        pdi[s] > mdi[s] && x.c[s] > price && k[s] < lvl
+        pdi[s] > mdi[s] && x.c[s] > price / base * x.c[s] && k[s] < lvl
     } else {
-        mdi[s] > pdi[s] && x.c[s] > price && k[s] > lvl
+        mdi[s] > pdi[s] && x.c[s] > price / base * x.c[s] && k[s] > lvl
     };
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None; // (trade, stop)
@@ -155,10 +156,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let armed = sig(t - 1) || day3;
         day3 = false;
         if !armed { continue; }
-        let level = if dir > 0. { x.h[t - 1] + tick } else { x.l[t - 1] - tick };
+        let tk = tick / base * x.c[t - 1];
+        let level = if dir > 0. { x.h[t - 1] + tk } else { x.l[t - 1] - tk };
         let filled = if dir > 0. { x.h[t] >= level } else { x.l[t] <= level };
         if !filled { day3 = sig(t - 1); continue; }
         let px = if dir > 0. { x.o[t].max(level) } else { x.o[t].min(level) };
+        let stop_off = stop_ticks * tk;
         let stop = if dir > 0. { x.l[t - 1] - stop_off } else { x.h[t - 1] + stop_off };
         let mut tr = Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: px, reason: String::new(),
             entry_kind: "stop", signal_i: t - 1, open: false, exits: vec![] };
@@ -196,7 +199,7 @@ mod tests {
         let t = run("jc5dm_long", &x, 20, 69, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (62, 66));
-        assert!((t[0].legs[0].px - 130.4625).abs() < 1e-9 && t[0].exit_px == 133.);
+        assert!((t[0].legs[0].px - (130.4 + 0.0625 / 71. * 128.)).abs() < 1e-9 && t[0].exit_px == 133.);
         // stop hit on day 3 of the trade
         let mut r2 = r.clone(); r2[64].low = 124.;
         let t2 = run("jc5dm_long", &Ctx::new(&r2, &r2, &[]), 20, 69, &Params::new()).unwrap();
