@@ -7,7 +7,7 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 pub const BOOK: &str = "cmtl1";
 const ID: &str = "cmtl1_pnf_3box";
 
-const NOTE: &str = "[3 card-specific unstated choices, R4 #339] Printed (PDF pp.525-536): the first box is the close; a column of Xs is extended when the day's high fills a new box and only otherwise is the low tested for a reversal (and the mirror in a column of Os: 'if the trend is up the new high price is tested first; if the trend is down the low price is given preference', p.526); a new column needs the price to fill 3 boxes from the most extreme box of the last column (the extreme box stays blank, so the 4th box counted from it, p.526); the box size is 'initialized to a percentage of the price at the beginning of the test ... centered around 1 percent, so that gold at $1000 would have a box size of $10' (p.534, Table 22.2 tests 0.10 percent to 2.0 percent); buy when the column of Xs rises one box above the previous column of Xs, sell when the column of Os falls one box below the previous column of Os, always in the market (p.535-536). Unstated: (1) the start: the first mark is an X and no position is held until the first signal; (2) the fill: a signal formed on a day is filled at the next day's open (the book charts daily bars and gives no order); (3) one chart move a day: the day that starts a new column does not also extend it. The box is a fixed price amount (1 percent of the first close of the run, as printed) so it does not follow the price and a long run drifts away from the book's 1 percent (a run's figures depend on its start date); the box ladder is floor(price / box), anchored at 0; near-twin of kftsm_pf (same author and rule, log percent box), not independent evidence; Table 22.2b prints trade counts for the book's futures (2000-2010) that depend on the book's own data and are not reproduced. The book's alternative entries (pullbacks, second reversal, two-box confirmation), 45 degree trendlines, Davis formations and variable box sizes are not part of the basic rule and are not coded. No costs.";
+const NOTE: &str = "[4 card-specific unstated choices, R4 #339] Printed (PDF pp.525-536): the first box is the close; a column of Xs is extended when the day's high fills a new box and only otherwise is the low tested for a reversal (and the mirror in a column of Os: 'if the trend is up the new high price is tested first; if the trend is down the low price is given preference', p.526); a new column needs the price to fill 3 boxes from the most extreme box of the last column (the extreme box stays blank, so the 4th box counted from it, p.526); the box size is 'initialized to a percentage of the price at the beginning of the test ... centered around 1 percent, so that gold at $1000 would have a box size of $10' (p.534, Table 22.2 tests 0.10 percent to 2.0 percent); buy when the column of Xs rises one box above the previous column of Xs, sell when the column of Os falls one box below the previous column of Os, always in the market (p.535-536). Unstated: (1) the start: the first mark is an X and no position is held until the first signal; (2) the fill: a signal formed on a day is filled at the next day's open (the book charts daily bars and gives no order); (3) one chart move a day: the day that starts a new column does not also extend it; (4) the ladder is anchored at the first close of the run. R4 #496(a): the 1 percent box is taken from the current price as each box forms, so the chart is a geometric ladder (box k holds the prices from c0 x (1.01)^k up to c0 x (1.01)^(k+1), c0 = the first close of the run); the anchor of the ladder at c0 is a counted reading (4); near-twin of kftsm_pf (same author and rule, other edition), not independent evidence; Table 22.2b prints trade counts for the book's futures (2000-2010) that depend on the book's own data and are not reproduced. The book's alternative entries (pullbacks, second reversal, two-box confirmation), 45 degree trendlines, Davis formations and variable box sizes are not part of the basic rule and are not coded. No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Point-and-figure 3-box reversal, always in (CMT Level I, Kaufman)", group: "CMT · Level I Point-and-figure", session: 0,
@@ -21,19 +21,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Using the basic rules, you are always in the market, reversing from long to short and from short to long\" (p.536)"],
         notes: NOTE, claim: claim("not printed for this rule", "n/a", "Table 22.2: net profits per box size (futures 2000-2010, images)", "days to months", "futures, 2000-2010") }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl1_pnf_3box", "Point-and-figure 3-box reversal", "box size percent of the first close")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("cmtl1_pnf_3box", "Point-and-figure 3-box reversal", "box size percent of the current price")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("pct", "Box size, percent of the first close of the run (printed: around 1)", 1., 0.1, 5., 0.05), p("rev", "Reversal boxes (printed 3)", 3., 1., 6., 1.)])
+    Some(vec![p("pct", "Box size, percent of the current price (printed: around 1)", 1., 0.1, 5., 0.05), p("rev", "Reversal boxes (printed 3)", 3., 1., 6., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let pct = p.get("pct").copied().unwrap_or(1.0).max(0.01);
     let rev = p.get("rev").copied().unwrap_or(3.0).round().max(1.0) as i64;
-    let bx = x.c[from] * pct / 100.0;
-    let bi = |v: f64| (v / bx).floor() as i64;
+    // R4 #496(a): the box is a percentage of the CURRENT price as each box forms, i.e. a geometric ladder anchored at the first close of the run (box k holds the prices from c0 (1+p)^k up to c0 (1+p)^(k+1))
+    let (c0, step) = (x.c[from], (1.0 + pct / 100.0).ln());
+    let bi = |v: f64| ((v / c0).ln() / step).floor() as i64;
     // column state: dir 1 = column of Xs (top = highest X box, bot = lowest), -1 = column of Os
     let (mut dir, mut top, mut bot) = (1i8, bi(x.c[from]), bi(x.c[from]));
     let (mut last_x_top, mut last_o_bot): (Option<i64>, Option<i64>) = (None, None);

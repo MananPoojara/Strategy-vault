@@ -7,7 +7,7 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 pub const BOOK: &str = "jlmf";
 const ID: &str = "jlmf_uranus_saturn";
 
-const NOTE: &str = "[4 counted unstated readings, R4 #339] Printed (PDF pp.27-33): Uranus and Saturn meet every 46 years and then form, twice in a cycle, the aspects 30, 45, 60, 90, 120, 135, 150, 180 degrees; 60 and 120 degrees are favorable (bullish), 0, 90 and 180 degrees unfavorable (bearish); the book tabulates the Dow Jones on the exact dates and the result of each interval (bull intervals: last 0 degree aspect to last 60 degree aspect, last 90 to last 120, last 180 to last 120 on the return, last 90 to last 60; bear intervals: last 60 to last 90, last 120 to last 180, last 120 to last 90, last 60 to the next conjunction). Because of retrograde motion each aspect is hit up to three times (for 0 degrees 'January, June and September of 1897'); the tables use the LAST date of the group. Coded: long from the last exact bearish aspect to the last exact bullish aspect, short from the last bullish aspect to the next last bearish aspect. Unstated: (1) the planetary positions: the JPL approximate Keplerian elements of Standish (1800-2050, geocentric ecliptic longitudes of Saturn and Uranus, not the almanac the author used), whose exact dates differ from the book's printed dates by up to about five weeks (the 60 degree aspect of 8 Jun 1905 printed against 29 May 1905 computed; the last 180 degree hit of 27 Apr 1920 printed against 28 May 1920) and that miss the Oct 1935 return pass of the 60 degree aspect that the book prints, so a group can end earlier than in the book; (2) a group of hits belongs together when they are less than two years apart; (3) the date is acted on at the next session's open after the exact date of the last hit; (4) the market is long or short in the book's bull or bear zone, always in once the first group has ended. Uranus-Jupiter (14 years), the other planets, chain effects, eclipses and sun-spots of the book are interpretation by the author and are not coded. The book's Dow Jones tables (1897-1935) are not reproduced: the vault index data start in 1983.";
+const NOTE: &str = "[4 counted unstated readings, R4 #339] Printed (PDF pp.27-33): Uranus and Saturn meet every 46 years and then form, twice in a cycle, the aspects 30, 45, 60, 90, 120, 135, 150, 180 degrees; 60 and 120 degrees are favorable (bullish), 0, 90 and 180 degrees unfavorable (bearish); the book tabulates the Dow Jones on the exact dates and the result of each interval (bull intervals: last 0 degree aspect to last 60 degree aspect, last 90 to last 120, last 180 to last 120 on the return, last 90 to last 60; bear intervals: last 60 to last 90, last 120 to last 180, last 120 to last 90, last 60 to the next conjunction). Because of retrograde motion each aspect is hit up to three times (for 0 degrees 'January, June and September of 1897'); the tables use the LAST date of the group. Coded: long from the last exact bearish aspect to the last exact bullish aspect, short from the last bullish aspect to the next last bearish aspect. Unstated: (1) the planetary positions: the JPL approximate Keplerian elements of Standish (1800-2050, geocentric ecliptic longitudes of Saturn and Uranus, not the almanac the author used), whose exact dates were compared with the book's eight printed last dates: five agree within five days (9 Sep 1897, 7 Apr 1910, 28 May 1913, 10 Sep 1927, 16 Oct 1931), two within 17 days (2 Mar 1906 printed against 19 Mar, 8 Oct 1935 against 25 Oct) and the 180 degree group of 1920 ends 6 Jun against 27 Apr printed (40 days); the Table 2 terms b, c, s, f of Standish belong to the 3000 BC to 3000 AD elements and are not used; (2) a group of hits belongs together when they are less than two years apart; (3) the date is acted on at the next session's open after the exact date of the last hit; (4) the market is long or short in the book's bull or bear zone, always in once the first group has ended. Uranus-Jupiter (14 years), the other planets, chain effects, eclipses and sun-spots of the book are interpretation by the author and are not coded. The book's Dow Jones tables (1897-1935) are not reproduced: the vault index data start in 1983.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Uranus-Saturn aspect zones: long from the last bearish to the last bullish aspect (Langham)", group: "Langham · planetary long-pull indicator", session: 0,
@@ -27,16 +27,12 @@ type El = [f64; 12]; // a, a', e, e', I, I', L, L', long.peri, long.peri', long.
 const EARTH: El = [1.00000261, 0.00000562, 0.01671123, -0.00004392, -0.00001531, -0.01294668, 100.46457166, 35999.37244981, 102.93768193, 0.32327364, 0.0, 0.0];
 const SATURN: El = [9.53667594, -0.00125060, 0.05386179, -0.00050991, 2.48599187, 0.00193609, 49.95424423, 1222.49362201, 92.59887831, -0.41897216, 113.66242448, -0.28867794];
 const URANUS: El = [19.18916464, -0.00196176, 0.04725744, -0.00004397, 0.77263783, -0.00242939, 313.23810451, 428.48202785, 170.95427630, 0.40805281, 74.01692503, 0.04240589];
-const SATURN_X: [f64; 4] = [0.00025899, -0.13434469, 0.87320147, 38.35125000];
-const URANUS_X: [f64; 4] = [0.00058331, -0.97731848, 0.17689245, 7.67025000];
 
-fn helio(el: &El, ex: Option<&[f64; 4]>, jd: f64) -> (f64, f64) {
+fn helio(el: &El, jd: f64) -> (f64, f64) {
     let t = (jd - 2451545.0) / 36525.0;
     let (a, e, inc) = (el[0] + el[1] * t, el[2] + el[3] * t, el[4] + el[5] * t);
     let (l, w, om) = (el[6] + el[7] * t, el[8] + el[9] * t, el[10] + el[11] * t);
-    let mut m = l - w;
-    if let Some(&[b, c, s, f]) = ex { m += b * t * t + c * (f * t).to_radians().cos() + s * (f * t).to_radians().sin(); }
-    let m = (m + 180.0).rem_euclid(360.0) - 180.0;
+    let m = (l - w + 180.0).rem_euclid(360.0) - 180.0;
     let mr = m.to_radians();
     let mut ee = mr + e * mr.sin();
     for _ in 0..30 { ee -= (ee - e * ee.sin() - mr) / (1.0 - e * ee.cos()); }
@@ -46,13 +42,13 @@ fn helio(el: &El, ex: Option<&[f64; 4]>, jd: f64) -> (f64, f64) {
     let y = (wr.cos() * or.sin() + wr.sin() * or.cos() * ir.cos()) * xp + (-wr.sin() * or.sin() + wr.cos() * or.cos() * ir.cos()) * yp;
     (x, y)
 }
-fn geo_lon(el: &El, ex: &[f64; 4], jd: f64) -> f64 {
-    let (px, py) = helio(el, Some(ex), jd);
-    let (ex_, ey) = helio(&EARTH, None, jd);
+fn geo_lon(el: &El, jd: f64) -> f64 {
+    let (px, py) = helio(el, jd);
+    let (ex_, ey) = helio(&EARTH, jd);
     (py - ey).atan2(px - ex_).to_degrees().rem_euclid(360.0)
 }
 /// Saturn minus Uranus geocentric longitude, 0..360
-pub fn angle(jd: f64) -> f64 { (geo_lon(&SATURN, &SATURN_X, jd) - geo_lon(&URANUS, &URANUS_X, jd)).rem_euclid(360.0) }
+pub fn angle(jd: f64) -> f64 { (geo_lon(&SATURN, jd) - geo_lon(&URANUS, jd)).rem_euclid(360.0) }
 fn jd_of(y: i32, m: u32, d: u32) -> f64 { // Julian day number at 0h UT of a Gregorian date
     let (mut yy, mut mm) = (y, m as i32);
     if mm <= 2 { yy -= 1; mm += 12; }
@@ -112,13 +108,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
 mod tests {
     use super::*;
     #[test]
-    fn printed_aspect_dates_are_reproduced_within_five_weeks() {
-        // the book's printed dates (PDF pp.29-31): 0 degrees Jan/Sep 1897, 60 degrees Mar 1906, 90 degrees Apr 1910, 120 degrees May 1913, 180 degrees Apr 1920, 90 degrees Oct 1931, 60 degrees Oct 1935
+    fn printed_aspect_dates_are_reproduced() {
+        // the book's printed last dates of the groups (PDF pp.29-31): five within 5 days, two within 20 days, the 1920 group within 45 days
         let s = schedule();
-        let near = |y: i32, m: u32, d: u32, bull: bool| { let t = jd_of(y, m, d); s.iter().any(|&(j, b)| b == bull && (j - t).abs() <= 21.0) };
-        assert!(near(1897, 9, 9, false) && near(1906, 3, 2, true) && near(1910, 4, 7, false) && near(1913, 5, 28, true));
-        assert!(near(1927, 9, 10, true) && near(1931, 10, 16, false) && near(1935, 1, 25, true));
-        // the 180 degree group of 1920 ends 28 May 1920 in these elements against 27 April printed (31 days); the Oct 1935 return pass of the 60 degree aspect is not reproduced
-        assert!(s.iter().any(|&(j, b)| !b && (j - jd_of(1920, 4, 27)).abs() <= 35.0));
+        let near = |y: i32, m: u32, d: u32, bull: bool, tol: f64| { let t = jd_of(y, m, d); s.iter().any(|&(j, b)| b == bull && (j - t).abs() <= tol) };
+        assert!(near(1897, 9, 9, false, 5.0) && near(1910, 4, 7, false, 5.0) && near(1913, 5, 28, true, 5.0) && near(1927, 9, 10, true, 5.0) && near(1931, 10, 16, false, 5.0));
+        assert!(near(1906, 3, 2, true, 20.0) && near(1935, 10, 8, true, 20.0) && near(1920, 4, 27, false, 45.0));
     }
 }
