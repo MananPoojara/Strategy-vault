@@ -104,6 +104,10 @@ mod tests {
         let mut d = b.clone(); for i in 34..38 { d[i].1 += 4.0; } // the nearby candles are wider (mean range 3.7 > 3.0)
         let r3 = rows(&d); let x3 = Ctx::new(&r3, &r3, &[]);
         assert_eq!(signal(&x3, 39, 7), 0);
+        // beats the mean of the previous 10 ranges (1.25) but not the widest of them (3.5): the printed "greater than the previous 10 candlesticks" needs the widest
+        let mut e = b.clone(); e[30].1 += 2.5;
+        let r4 = rows(&e); let x4 = Ctx::new(&r4, &r4, &[]);
+        assert_eq!(signal(&x4, 39, 7), 0);
         let f: Vec<(f64, f64, f64, f64)> = (0..200).map(|i| { let q = 100.0 + (i % 2) as f64; (q, q + 1.0, q - 1.0, q) }).collect();
         let rf = rows(&f); let xf = Ctx::new(&rf, &rf, &[]);
         assert!(run(ID, &xf, 0, 199, &Params::new()).unwrap().is_empty());

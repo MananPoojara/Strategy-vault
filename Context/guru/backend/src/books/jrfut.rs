@@ -154,7 +154,8 @@ mod tests {
             let (h, l) = (x.h[ei - 1], x.l[ei - 1]);
             if tr.dir > 0.0 { assert!(tr.legs[0].px >= h + tick - 1e-9 && x.h[ei] >= h + tick - 1e-9, "buy stop not over yesterday's high: {tr:?}"); }
             else { assert!(tr.legs[0].px <= l - tick + 1e-9 && x.l[ei] <= l - tick + 1e-9, "sell stop not under yesterday's low: {tr:?}"); }
-            if !tr.open && tr.reason == "stop" { assert!(if tr.dir > 0.0 { tr.exit_px <= tr.legs[0].px } else { tr.exit_px >= tr.legs[0].px } || tr.exit_i > ei, "{tr:?}"); }
+
+            if !tr.open && tr.reason == "stop" { assert!(x.l[tr.exit_i] - 1e-9 <= tr.exit_px && tr.exit_px <= x.h[tr.exit_i] + 1e-9, "a stop fill outside the exit bar's range: {tr:?}"); }
         }
     }
     /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/jrfut_ref.py.
