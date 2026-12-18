@@ -792,7 +792,7 @@ const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_ma18_two_bar", "&HG", LWSTC1
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -1330,6 +1330,8 @@ const FMTDSR: &str = "Forex Marvel Trader (Faulkner) Dynamic SR set-up, pdf pp.2
 const CARDS_K5FM: &[(&str, &str, &str)] = &[("fmtdsr_dynsr", "&6C", FMTDSR), ("fmtdsr_dynsr", "&6E", FMTDSR), ("fmtdsr_dynsr", "&6B", FMTDSR), ("fmtdsr_dynsr", "&6A", FMTDSR)];
 const FTKSS: &str = "The Keys to Successful Speculation (Ferrera) three-consecutive-closes counter-trend set-up, pdf pp.30-32: daily bars on the Norgate continuous E-mini S&P 500, gold, crude oil and E-mini Nasdaq-100 futures (the book is about commodity and index futures in general and names no market for the set-up). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K5FK: &[(&str, &str, &str)] = &[("ftkss_three_close", "&ES", FTKSS), ("ftkss_three_close", "&GC", FTKSS), ("ftkss_three_close", "&CL", FTKSS), ("ftkss_three_close", "&NQ", FTKSS)];
+const TRSEC: &str = "Traders' Secrets (Ruggiero and Toghraie) Sheldon Knight chapter, volatility adjusted channel breakout, pdf pp.132-135: the Norgate continuous coffee future, the book's market (1980 to 1998 printed, the series runs to 2020-09-11); one point is 1.00 of the quote (one cent per pound). Norgate continuous futures; roll method not stated by the vendor.";
+const CARDS_K5TS: &[(&str, &str, &str)] = &[("trsec_volchan", "&KC", TRSEC)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_dated_trades", "&6B", HCA13),
     ("hca13_dated_trades", "&6E", HCA13),
