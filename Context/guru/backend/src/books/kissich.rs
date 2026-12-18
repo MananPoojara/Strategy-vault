@@ -47,16 +47,17 @@ fn trade(d: f64, e: usize, px: f64, xi: usize, xp: f64, why: &str, open: bool) -
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let pips = p.get("pips").copied().unwrap_or(15.);
-    let fut = crate::futures::ctx_market(x).is_some();
+    // futures-only: a pip is 0.0001 of the quote; no price scaling exists for other contexts (they are not published)
+    if crate::futures::ctx_market(x).is_none() { return Some(vec![]); }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
-    let dist = |b: f64| if fut { pips * 0.0001 } else { b * pips * 0.0001 / 1.10 }; // non-futures contexts are not published (futures.rs rows)
+    let dist = pips * 0.0001;
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry price
     for t in from.max(79)..=to {
         let (Some(cl_prev), Some(cl)) = (cloud(h, l, t - 1), cloud(h, l, t)) else { continue };
         if let Some((d, e, px)) = pos {
             // stop: the previous close's cloud border, pips beyond it
-            let lvl = if d > 0. { cl_prev.1 - dist(cl_prev.1) } else { cl_prev.0 + dist(cl_prev.0) };
+            let lvl = if d > 0. { cl_prev.1 - dist } else { cl_prev.0 + dist };
             let hit = if d > 0. { l[t] <= lvl } else { h[t] >= lvl };
             if hit { let xp = if d > 0. { o[t].min(lvl) } else { o[t].max(lvl) }; out.push(trade(d, e, px, t, xp, "stop beyond the cloud", false)); pos = None; }
         }
@@ -77,13 +78,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     #[test]
-    fn kumo_breakout_trades_in_order_and_rejects_other_ids() {
-        let r = super::super::sctraub::tests::bars(900);
+    fn kumo_breakout_pins_a_futures_trade_and_is_empty_elsewhere() {
+        let mut r = super::super::sctraub::tests::bars(900);
+        let plain = Ctx::new(&r, &r, &[]);
+        assert!(run(ID, &plain, 0, r.len() - 1, &Params::new()).unwrap().is_empty()); // not a futures context: nothing published
+        for z in r.iter_mut() { z.ticker = "Euro FX (Norgate &6E)".into(); }
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty());
         for z in t.iter() { assert!(z.exit_i >= z.legs[0].i); }
         for w in t.windows(2) { assert!(w[1].legs[0].i >= w[0].exit_i); }
+        let first = &t[0];
+        assert_eq!(first.legs[0].px, x.o[first.legs[0].i]); // filled at the open after the breakout close
         assert!(run("kissich_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
