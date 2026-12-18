@@ -782,6 +782,11 @@ const CARDS_K3HC: &[(&str, &str, &str)] = &[
     ("hca11_calendar_trades", "&ZS", HCA11),
     ("hca11_calendar_trades", "&ZW", HCA11),
 ];
+const LWSTC18: &str = "Larry Williams, Sure Thing Commodity Trading (2006) p.62-63, the 18-day average two-bar system: stop and reverse on the Norgate continuous contract of each market of the printed results table (back-adjusted daily bars; R4 #293 (1), #414); the book's ten test years, costs and roll are not printed, a declared adaptation; no costs, no amounts.";
+const LWSTCSOY: &str = "Larry Williams, Sure Thing Commodity Trading (2006) p.42, the soybean 30 October seasonal, run on the Norgate soybean continuous contract (&ZS, back-adjusted daily bars; R4 #293 (1), #414); the author's counts run from 1959; no costs, no amounts.";
+const DONCH: &str = "Trend Following Manifesto, Donchian 5 & 20 system sheet (pp.2-4, stated for commodity futures): run on the Norgate continuous contracts of corn, soybeans, wheat, coffee, sugar, copper and gold (back-adjusted daily bars; R4 #293 (1), #414), the price-unit table applied to the held prices, a declared adaptation; 7 labelled readings, HELD; no costs, no amounts.";
+const CARDS_K6DN: &[(&str, &str, &str)] = &[("donch_5_20", "&ZC", DONCH), ("donch_5_20", "&ZS", DONCH), ("donch_5_20", "&ZW", DONCH), ("donch_5_20", "&KC", DONCH), ("donch_5_20", "&SB", DONCH), ("donch_5_20", "&HG", DONCH), ("donch_5_20", "&GC", DONCH)];
+const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_ma18_two_bar", "&HG", LWSTC18), ("lwstc_ma18_two_bar", "&6S", LWSTC18), ("lwstc_ma18_two_bar", "&6B", LWSTC18), ("lwstc_ma18_two_bar", "&ZC", LWSTC18), ("lwstc_ma18_two_bar", "&GC", LWSTC18), ("lwstc_ma18_two_bar", "&6J", LWSTC18), ("lwstc_ma18_two_bar", "&KC", LWSTC18), ("lwstc_ma18_two_bar", "&HO", LWSTC18), ("lwstc_ma18_two_bar", "&ZS", LWSTC18), ("lwstc_ma18_two_bar", "&6E", LWSTC18), ("lwstc_ma18_two_bar", "&SB", LWSTC18), ("lwstc_ma18_two_bar", "&ZW", LWSTC18), ("lwstc_ma18_two_bar", "&ZB", LWSTC18), ("lwstc_soy_oct30", "&ZS", LWSTCSOY)];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
@@ -790,7 +795,7 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4JC, CARDS_K6CB, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).collect())
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4JC, CARDS_K6CB, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).collect())
 }
 fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
@@ -986,7 +991,7 @@ const CARDS_F1D: &[(&str, &str, &str)] = &[
 const CARDS_P1: &[(&str, &str, &str)] = &[("vvbats_spread", "&ES", "Benjamin Van Vliet, Building Automated Trading Systems (Academic Press 2007) ch.46 p.290-301 (Spreader_Example: spread = -1 x ES + 2 x NQ, z of the last 30 spread prices, |z| > 2 entry, target z = 0, stop 4 ES ticks): run on the Norgate E-mini S&P 500 continuous contract with the Norgate E-mini Nasdaq-100 contract as the second leg, joined by exact date, daily closes instead of bid/ask quotes (R4 #293 (1), #297), lane P1.")];
 /// (traded contract, second leg): the second leg's back-adjusted and unadjusted closes are attached to the traded contract's
 /// context as `<sym>.Close` / `<sym>.RAW.Close` (extra series: exact date, NaN where it has no bar).
-pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC")];
+pub const LEG2: &[(&str, &str)] = &[("&ZF", "&ZN"), ("&ES", "&NQ"), ("&CL", "&NG"), ("&RB", "&NG"), ("&NG", "&HO"), ("&SP", "&ZB"), ("&KE", "&ZC"), ("&ZW", "&ZC"), ("&SI", "&GC")];
 pub fn leg2_series(data: &BTreeMap<String, Vec<Row>>, extra: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
     for (a, b) in LEG2 {
         let (Some(ma), Some(mb)) = (MARKETS.iter().find(|m| m.sym == *a), MARKETS.iter().find(|m| m.sym == *b)) else { continue };
@@ -1339,6 +1344,8 @@ const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_dated_trades", "&ZW", HCA13),
 ];
 const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), ("jbsea_cmi_gold", "&GC", JBSEA)];
+const ABELL_SP: &str = "Howard Abell, Spread Trading (Dearborn 1997) Ch.5 (Moore Research Center seasonal spreads, DjVu pp.69, 71, 94): the printed calendar spread on the two Norgate continuous contracts joined by exact date, one contract of each leg, a labelled adaptation of the printed contract months (R4 #293 (1), #474), lane K6.";
+const CARDS_K6A: &[(&str, &str, &str)] = &[("abellsp_zw_zc_0805", "&ZW", ABELL_SP), ("abellsp_si_gc_0111", "&SI", ABELL_SP)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];
 const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("nfgu_r2_metals", "&SI", NFR2)];
 const CARDS_D3: &[(&str, &str, &str)] = &[("stad9_djnikkei", "&NKD", STAD9N), ("stad12_shifty", "&CL", STAD12S), ("jkbwts_gettess30", "&SP", JKGT)];

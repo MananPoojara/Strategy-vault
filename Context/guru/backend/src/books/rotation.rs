@@ -405,7 +405,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1182,6 +1182,53 @@ fn alpha_wmr<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Par
     }
 }
 
+/// Jansen, Machine Learning for Algorithmic Trading (2nd ed.) Ch.4-5 (pdf pp.139-141, 167-169), the MeanReversion factor: at each week's last close, for the stocks among the `screen` (1000) highest 30-day
+/// average dollar volume, z = (the latest 21-day return - the mean of the last 252 21-day returns) / their sample standard deviation (the 252 include the latest); long the `n` (25) lowest z, short the `n` highest;
+/// the orders go in at the next bar's open and the vintage is replaced at the following week's open (a name that stays is sold and bought again, the same equal weight).
+fn jansen_mr(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u, na) = (x.r.len(), &m.u, m.len());
+    let (nsel, screen, long_only) = (pint(p, "n", 25., 1., 200.), pint(p, "screen", 1000., 10., 5000.), p.get("long_only").copied().unwrap_or(0.) >= 0.5);
+    let z: Vec<Vec<f64>> = (0..na).map(|a| m.own(a, &u.c[a], |c| {
+        let l = c.len();
+        let r: Vec<f64> = (0..l).map(|t| if t >= 21 { c[t] / c[t - 21] - 1. } else { f64::NAN }).collect();
+        let (mut s1, mut s2) = (vec![0.; l + 1], vec![0.; l + 1]);
+        for t in 0..l { let v = if r[t].is_finite() { r[t] } else { 0. }; s1[t + 1] = s1[t] + v; s2[t + 1] = s2[t] + v * v; }
+        (0..l).map(|t| {
+            if t < 21 + 251 { return f64::NAN; }
+            let (a, b) = (t - 251, t + 1); let w = 252.;
+            let (m1, v) = ((s1[b] - s1[a]) / w, (s2[b] - s2[a] - (s1[b] - s1[a]).powi(2) / w) / (w - 1.));
+            if v > 0. { (r[t] - m1) / v.sqrt() } else { f64::NAN }
+        }).collect()
+    })).collect();
+    let adv: Vec<Vec<f64>> = (0..na).map(|a| m.own(a, &m.dv[a], |d| {
+        let l = d.len();
+        (0..l).map(|t| if t >= 29 && d[t - 29..=t].iter().all(|v| v.is_finite()) { d[t - 29..=t].iter().sum::<f64>() / 30. } else { f64::NAN }).collect()
+    })).collect();
+    let wk: Vec<usize> = (0..n.saturating_sub(1)).filter(|&k| week_end(x, k)).collect();
+    let mut plans = vec![];
+    for (q, &k) in wk.iter().enumerate() {
+        let ei = k + 1;
+        if ei < from || ei > to { continue; }
+        let mut el: Vec<usize> = (0..na).filter(|&a| m.has(a, k) && z[a][k].is_finite() && adv[a][k].is_finite()).collect();
+        el.sort_by(|&a, &b| adv[b][k].total_cmp(&adv[a][k]).then(u.names[a].cmp(u.names[b])));
+        el.truncate(screen);
+        if el.len() < 2 * nsel { continue; }
+        el.sort_by(|&a, &b| z[a][k].total_cmp(&z[b][k]).then(u.names[a].cmp(u.names[b])));
+        let xe = wk.get(q + 1).map_or(n, |&k2| k2 + 1);
+        let mut sel: Vec<(usize, f64, usize)> = el[..nsel].iter().enumerate().map(|(r, &a)| (a, 1., r + 1)).collect();
+        if !long_only { sel.extend(el[el.len() - nsel..].iter().rev().enumerate().map(|(r, &a)| (a, -1., r + 1))); }
+        let sel: Vec<_> = sel.into_iter().filter(|&(a, _, _)| m.can_buy(a, ei) && u.o[a][ei].is_finite()).collect();
+        let legs = sel.len();
+        for (a, dir, r) in sel {
+            let (xi, gone) = m.exit_at(a, xe);
+            plans.push(P5 { a, dir, i: ei, io: true, x: xi, xo: !gone, sleeve: 0, size: 0., legs,
+                why: format!("week-end {}: MeanReversion z {:+.2}, {} {r} of {} screened stocks ({} lowest first)", x.r[k].date, z[a][k], if dir > 0. { "lowest" } else { "highest" }, el.len(), nsel),
+                xwhy: if gone { "the stock's price file ends".into() } else { "weekly rebalance: the stock is no longer wanted or is re-bought at the same weight".into() } });
+        }
+    }
+    plans
+}
+
 fn atm04(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params, unfunded: &std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let losers = p.get("losers").copied().unwrap_or(0.) >= 0.5;
@@ -1262,6 +1309,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
                 (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
             }
+            "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
