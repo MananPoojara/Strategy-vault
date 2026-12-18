@@ -86,4 +86,16 @@ mod tests {
         assert!(!t.is_empty()); assert_eq!(t[0].dir, 1.); assert_eq!(t[0].legs[0].i, 6);
         assert!(t[0].exit_i > t[0].legs[0].i);
     }
+    #[test]
+    fn short_on_40_cross_covered_on_20_cross() {
+        let rows = |c: &[f64]| -> Vec<crate::Row> { c.iter().enumerate().map(|(i, &v)| crate::Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: v, high: v + 0.5, low: v - 0.5, close: v, volume: Some(1e6) }).collect() };
+        // flat at 10, then a drop (close crosses below the 3-day average at bar 5: short filled at bar 6 open 6), a slide, then a rally whose close crosses above the 2-day average at bar 9: cover at bar 10 open
+        let r = rows(&[10., 10., 10., 10., 10., 8., 6., 5., 5., 9., 12., 12.]);
+        let x = Ctx::new(&r, &r, &[]);
+        let mut p = Params::new(); p.insert("entry".into(), 3.); p.insert("exit".into(), 2.);
+        let t = run(ID, &x, 0, r.len() - 1, &p).unwrap();
+        assert_eq!(t[0].dir, -1.);
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (6, 6.));
+        assert_eq!((t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (10, 12., "20-day average exit"));
+    }
 }
