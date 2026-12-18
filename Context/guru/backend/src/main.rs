@@ -341,7 +341,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
         return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None});
     }
     fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
-    let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
+    let trades = match connors::run(id, ctx, from, to, p) { Some(t) => t, None => return Err(fut1::take_refusal().unwrap_or_else(|| "Strategy implementation unavailable".into()).into()) };
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
     let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
     let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
@@ -3194,7 +3194,7 @@ mod tests {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
                 match backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()) {
-                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
+                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
                     Err(e) => assert!(e.starts_with("needs_data") || e.starts_with("not_testable"),"{}: {e}",d.id),
                 }
                 other_path += 1;

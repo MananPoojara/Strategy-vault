@@ -758,6 +758,28 @@ const ENGCRAB: &str = "Eng, The Day Trader's Manual, Ch.10 pp.173-174 (Toby Crab
 const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const CARDS_K6CB: &[(&str, &str, &str)] = &[("cbotsc_price_scalper", "&GC", CBOTSC), ("cbotsc_price_scalper", "&SI", CBOTSC), ("cbotsc_price_scalper", "&ZB", CBOTSC)];
+const HCA11: &str = "Hirsch & Person, Commodity Trader's Almanac 2011, dated seasonal trades: the card runs on the Norgate continuous contract of the market chosen as the instrument (a labelled adaptation of the contract month the line names; lane K3, 17 Dec 2026)";
+const CARDS_K3HC: &[(&str, &str, &str)] = &[
+    ("hca11_calendar_trades", "&6B", HCA11),
+    ("hca11_calendar_trades", "&6E", HCA11),
+    ("hca11_calendar_trades", "&6J", HCA11),
+    ("hca11_calendar_trades", "&6S", HCA11),
+    ("hca11_calendar_trades", "&CC", HCA11),
+    ("hca11_calendar_trades", "&CL", HCA11),
+    ("hca11_calendar_trades", "&GC", HCA11),
+    ("hca11_calendar_trades", "&HE", HCA11),
+    ("hca11_calendar_trades", "&HG", HCA11),
+    ("hca11_calendar_trades", "&KC", HCA11),
+    ("hca11_calendar_trades", "&LE", HCA11),
+    ("hca11_calendar_trades", "&NG", HCA11),
+    ("hca11_calendar_trades", "&SB", HCA11),
+    ("hca11_calendar_trades", "&SI", HCA11),
+    ("hca11_calendar_trades", "&SP", HCA11),
+    ("hca11_calendar_trades", "&ZB", HCA11),
+    ("hca11_calendar_trades", "&ZC", HCA11),
+    ("hca11_calendar_trades", "&ZS", HCA11),
+    ("hca11_calendar_trades", "&ZW", HCA11),
+];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
@@ -766,7 +788,7 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K6CB].iter().flat_map(|l| l.iter().copied()).collect())
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K6CB, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).collect())
 }
 fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
@@ -1292,43 +1314,25 @@ const CARDS_K5TL: &[(&str, &str, &str)] = &[("tlpro_ma50", "&ES", TLPRO), ("tlpr
 const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345: TD Exit One on the Norgate continuous E-mini S&P 500, the market of the S&P chart in Figure 9.3 (lane K5, 16 Dec 2026)";
 const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
-    ("hca13_6e_0104_0508", "&6E", HCA13),
-    ("hca13_si_0220_0425", "&SI", HCA13),
-    ("hca13_cc_0314_0417", "&CC", HCA13),
-    ("hca13_6b_0321_0423", "&6B", HCA13),
-    ("hca13_zb_0424_0819", "&ZB", HCA13),
-    ("hca13_hg_0510_0530", "&HG", HCA13),
-    ("hca13_si_0514_0625", "&SI", HCA13),
-    ("hca13_kc_0522_0808", "&KC", HCA13),
-    ("hca13_6b_0529_0610", "&6B", HCA13),
-    ("hca13_cc_0604_0709", "&CC", HCA13),
-    ("hca13_sb_0617_h32", "&SB", HCA13),
-    ("hca13_le_0620_0207", "&LE", HCA13),
-    ("hca13_zc_0626_0801", "&ZC", HCA13),
-    ("hca13_sp_0715_0724", "&SP", HCA13),
-    ("hca13_ng_0724_1021", "&NG", HCA13),
-    ("hca13_cc_0725_1101", "&CC", HCA13),
-    ("hca13_6s_0808_1016", "&6S", HCA13),
-    ("hca13_kc_0816_0905", "&KC", HCA13),
-    ("hca13_cc_0820_0924", "&CC", HCA13),
-    ("hca13_gc_0826_1001", "&GC", HCA13),
-    ("hca13_cl_0912_1210", "&CL", HCA13),
-    ("hca13_cc_0916_1031", "&CC", HCA13),
-    ("hca13_6b_0918_1104", "&6B", HCA13),
-    ("hca13_si_1004_1029", "&SI", HCA13),
-    ("hca13_6j_1016_0207", "&6J", HCA13),
-    ("hca13_zs_1022_1107", "&ZS", HCA13),
-    ("hca13_6e_1024_0102", "&6E", HCA13),
-    ("hca13_sp_1025_1224", "&SP", HCA13),
-    ("hca13_he_1104_1121", "&HE", HCA13),
-    ("hca13_cc_1106_1226", "&CC", HCA13),
-    ("hca13_gc_1119_1204", "&GC", HCA13),
-    ("hca13_zb_1120_0428", "&ZB", HCA13),
-    ("hca13_6s_1126_1231", "&6S", HCA13),
-    ("hca13_zw_1207_h20", "&ZW", HCA13),
-    ("hca13_hg_1213_0224", "&HG", HCA13),
-    ("hca13_6s_1227_0227", "&6S", HCA13),
-    ("hca13_6b_1227_0320", "&6B", HCA13),
+    ("hca13_dated_trades", "&6B", HCA13),
+    ("hca13_dated_trades", "&6E", HCA13),
+    ("hca13_dated_trades", "&6J", HCA13),
+    ("hca13_dated_trades", "&6S", HCA13),
+    ("hca13_dated_trades", "&CC", HCA13),
+    ("hca13_dated_trades", "&CL", HCA13),
+    ("hca13_dated_trades", "&GC", HCA13),
+    ("hca13_dated_trades", "&HE", HCA13),
+    ("hca13_dated_trades", "&HG", HCA13),
+    ("hca13_dated_trades", "&KC", HCA13),
+    ("hca13_dated_trades", "&LE", HCA13),
+    ("hca13_dated_trades", "&NG", HCA13),
+    ("hca13_dated_trades", "&SB", HCA13),
+    ("hca13_dated_trades", "&SI", HCA13),
+    ("hca13_dated_trades", "&SP", HCA13),
+    ("hca13_dated_trades", "&ZB", HCA13),
+    ("hca13_dated_trades", "&ZC", HCA13),
+    ("hca13_dated_trades", "&ZS", HCA13),
+    ("hca13_dated_trades", "&ZW", HCA13),
 ];
 const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), ("jbsea_cmi_gold", "&GC", JBSEA)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];

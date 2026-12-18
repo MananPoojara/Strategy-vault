@@ -104,6 +104,8 @@ pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
 }
 #[cfg(test)]
 pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
+/// A card that cannot run the request leaves its reason here and returns None (hca11: a p.trade of another market).
+pub fn refuse(msg: String) { REFUSAL.with(|r| *r.borrow_mut() = Some(msg)); }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) && (!NIFTY_ONLY.contains(&id) || ticker == "NIFTY 50") && (!Q536_IDS.contains(&id) || crate::intraday_ep6::INDIA231.contains(&(id, ticker))) }
 pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each expiry switch, and prices are shown on the contract held at entry. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255). Days whose futures minutes carry no usable volume are left out (P19, R4 #443): 66 of 1,876 NIFTY 50 days and 15 of 607 BANKNIFTY days, so look-backs and time exits span those gaps.";
