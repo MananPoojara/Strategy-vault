@@ -36,6 +36,7 @@ export default {
     "jr_tnt3": {"type":"course_manual","people":["Joe Ross"]},
     "jr_dtde": {"type":"book","people":["Joe Ross"]},
     "jr_tbtm": {"type":"book","people":["Joe Ross"]},
+    "jrfut": {"type":"book","people":["Joe Ross"]},
     "jrsas": {"type":"book","people":["Joe Ross"]},
   },
 } satisfies AuthorFile;

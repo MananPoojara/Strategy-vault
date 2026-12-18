@@ -926,6 +926,12 @@ window.JoeRossEvidence = {
       "blurb": "Futures day-trading manual (1991 and 1999 editions). Two complete day trades run on the vault's 5-minute bars from the 1-minute files: Sagging Highs / Rising Lows and the three-day extreme breakout, both with the violation-method exit and out by the close. The other methods are held with the reason."
     },
     {
+      "id": "jrfut",
+      "title": "Futures-Trading (German edition)",
+      "year": null,
+      "blurb": "Futures position-trading handbook. The three-way test (the weekly 10/20 oscillator section for direction, the daily stochastic %D against it, a buy stop over yesterday's high with the stop under yesterday's low) is coded on daily bars with six counted choices, so held; Parts 1-2 (range breakout, 1-2-3, Ross hook) are the rules of the source-reference cards."
+    },
+    {
       "id": "jrsas",
       "title": "Trading Spreads and Seasonals",
       "year": 1999,
