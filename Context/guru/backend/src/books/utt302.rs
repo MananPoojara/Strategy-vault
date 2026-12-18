@@ -11,7 +11,7 @@ const CHP: &str = "utt302_chande_pb";
 pub fn reviewed(id: &str) -> bool { id == DON || id == CHP }
 
 pub const NOTE: &str = "Unorthodox Trading Tactics 302 (Trend Dynamics, 1999), printed pp.33-34 (Table 13) and 37-38 (Tables 16-17): run on the Norgate continuous futures (R4 #340 adaptation). Declared readings are listed on each card.";
-const NOTE_DON: &str = "[HELD: 6 counted unstated readings, more than four (R4 #339, #484); code and reference kept, no result published (R4 #486c). Near-twin: the Turtle System 1 card lwcmc_turtle_20_10 (20-day breakout in, 10-day exit), which has no 2N stop.] The six readings, one per item: (1) N = the average daily range (high minus low) of the last 10 days before the entry (the book says 'the last 10 or 15 days'; 15 is a parameter); (2) '4 weeks' = 20 trading days and '2 weeks' = 10: a breakout is a high above (low below) the highest high (lowest low) of the previous 20 days, filled at that level or at the open if it gaps beyond; the exit is a low below (high above) the previous 10-day extreme, filled the same way, and the 2N stop (entry minus or plus twice N) is checked on the entry day too; (3) when both the long and the short 20-day breakout fall on the same day no trade is taken; (4) one position at a time and a new breakout is taken only on a later day than the exit; (5) the 2N stop is also tested on the entry day, whose order of entry and stop inside the bar daily data cannot show; (6) the 2N stop is read from the entry price. The pages print only (1)-(2) in part (4 weeks, 2 weeks, the last 10 or 15 days, p.33); none of (3)-(6) is printed. The book's P/L filter is not applied (the book says so).";
+const NOTE_DON: &str = "[HELD: 6 counted unstated readings, more than four (R4 #339, #484); code and reference kept, no result published (R4 #486c). Near-twin: the Turtle System 1 card lwcmc_turtle_20_10 (20-day breakout in, 10-day exit), which has no 2N stop.] The six readings, one per item: (1) N = the average daily range (high minus low) of the 10 days before the entry (the book says the last 10 or 15 days; 15 is a parameter); (2) 4 weeks = 20 and 2 weeks = 10 trading days; (3) a breakout is a high above (low below) the previous 20-day extreme and the exit a low below (high above) the previous 10-day extreme, each filled at that level or at the open if it gaps beyond; (4) when both the long and the short 20-day breakout fall on the same day no trade is taken; (5) the 2N stop (entry minus or plus twice N) is also tested on the entry day, whose order of entry and stop inside the bar daily data cannot show; (6) one position at a time, and a new breakout is taken only on a later day than the exit. The pages print only part of (1) and (2) (4 weeks, 2 weeks, the last 10 or 15 days, p.33); none of (3)-(6) is printed. The book P/L filter is not applied (the book says so).";
 const NOTE_CHP: &str = "[4 counted unstated readings, one per item] (1) 'a new 5D low within 7 days of the past 20D high' = today's low is below the lowest low of the previous 5 bars while the highest high of the previous 20 bars is less than 7 bars old (age 0 to 6, the latest occurrence on ties); (2) the buy is at the next day's open, only when flat; (3) the $1,500 stop is converted to quote points with the contract multiplier in force (futures::usd_points), applies from the entry day (the open comes first) and fills at the stop or at the open on a gap; (4) the exit is the close of the nth bar after entry, n = 5 (the book tables 5 to 20 in steps of five; n is a parameter, not an optimisation). The book's $100 slippage and commission per trade (Table 17) is not charged here, and the stock-index or bond runs of Table 17 are run on the same contracts.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -41,6 +41,16 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         CHP => Some(vec![p("hold", "Exit on the close of the nth bar after entry (printed 5 to 20)", 5., 5., 20., 5.), p("stop", "Initial stop in dollars per contract (printed 1500)", 1500., 500., 3000., 500.)]),
         _ => None,
     }
+}
+
+/// The $-stop and time exit of one Chande trade: (bar, price, why), None when the data end first. A gap open at or under the stop fills at the open.
+fn chande_exit(o: &[f64], l: &[f64], c: &[f64], e: usize, last_bar: usize, last: usize, stop: f64) -> Option<(usize, f64, &'static str)> {
+    for k in e..=last_bar {
+        if k == e && o[k] <= stop { return Some((k, o[k], "stop at the open")); }
+        if l[k] <= stop { return Some((k, stop.min(o[k]), "$ stop")); }
+        if k == last { return Some((k, c[k], "time exit")); }
+    }
+    None
 }
 
 fn trade(d: f64, e: usize, px: f64, xi: usize, xp: f64, why: &str, open: bool) -> Trade {
@@ -91,12 +101,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let Some(pts) = crate::futures::usd_points(x, e, usd) else { continue };
             let (px, stop) = (o[e], o[e] - pts);
             let last = e + n;
-            let mut done = None;
-            for k in e..=last.min(to) {
-                if k == e && o[k] <= stop { done = Some((k, o[k], "stop at the open")); break; }
-                if l[k] <= stop { done = Some((k, stop.min(o[k]), "$ stop")); break; }
-                if k == last { done = Some((k, c[k], "time exit")); break; }
-            }
+            let done = chande_exit(o, l, c, e, last.min(to), last, stop);
             match done {
                 Some((k, xp, why)) => { out.push(trade(1., e, px, k, xp, why, false)); busy = k + 1; }
                 None => { out.push(trade(1., e, px, to, c[to], "open", true)); busy = to + 1; }
@@ -118,5 +123,14 @@ mod tests {
         for z in t.iter().filter(|z| !z.open) { assert!(z.exit_i >= z.legs[0].i); }
         assert!(run(CHP, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
         assert!(run("utt302_x", &x, 0, 5, &Params::new()).is_none());
+    }
+    #[test]
+    fn chande_exit_gap_stop_intraday_stop_and_time_exit() {
+        let (o, l, c) = ([10., 10., 10., 10., 10.], [9.5, 9.5, 9.5, 9.5, 9.5], [10., 10., 10., 10., 11.]);
+        assert_eq!(chande_exit(&o, &l, &c, 0, 4, 4, 9.0), Some((4, 11., "time exit"))); // never touched: the close of the nth bar
+        assert_eq!(chande_exit(&o, &[9.5, 9.5, 8.5, 9.5, 9.5], &c, 0, 4, 4, 9.0), Some((2, 9., "$ stop"))); // intraday touch fills at the stop
+        assert_eq!(chande_exit(&[10., 10., 8., 10., 10.], &[9.5, 9.5, 7.5, 9.5, 9.5], &c, 0, 4, 4, 9.0), Some((2, 8., "$ stop"))); // gap through the stop fills at the open
+        assert_eq!(chande_exit(&[8.5, 10., 10., 10., 10.], &l, &c, 0, 4, 4, 9.0), Some((0, 8.5, "stop at the open"))); // opens under the stop
+        assert_eq!(chande_exit(&o, &l, &c, 0, 3, 4, 9.0), None); // data end before the exit bar: left open
     }
 }
