@@ -51,7 +51,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     // position: dir, entry bar, entry px, stop; pending: dir, entry level, stop level
     let mut pos: Option<(f64, usize, f64, f64)> = None;
     let mut pend: Option<(f64, f64, f64)> = None;
-    let push = |out: &mut Vec<Trade>, d: f64, e: usize, px: f64, t: usize, f: f64, why: &str| out.push(Trade { dir: d, legs: vec![TLeg { i: e, px, w: 1.0 }], exit_i: t, exit_px: f, reason: why.into(), entry_kind: "limit", signal_i: t, open: false, exits: vec![] });
+    let push = |out: &mut Vec<Trade>, d: f64, e: usize, px: f64, t: usize, f: f64, why: &str| out.push(Trade { dir: d, legs: vec![TLeg { i: e, px, w: 1.0 }], exit_i: t, exit_px: f, reason: why.into(), entry_kind: "stop", signal_i: t, open: false, exits: vec![] });
     for t in 2..=to {
         if let Some((d, e, px, s)) = pos {
             let hit = if d > 0. { l[t] <= s } else { h[t] >= s };
@@ -78,7 +78,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
             else if l[t] < l[t - 1] && h[t] < h[t - 1] { pend = Some((1., h[t - 1], l[t])); }
         }
     }
-    if let Some((d, e, px, _)) = pos { out.push(Trade { dir: d, legs: vec![TLeg { i: e, px, w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "limit", signal_i: e, open: true, exits: vec![] }); }
+    if let Some((d, e, px, _)) = pos { out.push(Trade { dir: d, legs: vec![TLeg { i: e, px, w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "stop", signal_i: e, open: true, exits: vec![] }); }
     Some(out)
 }
 
@@ -149,6 +149,17 @@ mod tests {
         let t = run(HIK, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].reason.as_str(), t[0].open), (-1., 3, 10., "open", true));
+    }
+    #[test]
+    fn hikkake_long_mirror_fills_above_the_inside_day_high_and_stops() {
+        let rows = |b: &[(f64, f64, f64, f64)]| -> Vec<crate::Row> { b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1e6) }).collect() };
+        // bar 1 inside day (low 10 > 9, high 12 < 14); bar 2 lower low and lower high (9.5, 11.5): long above 12, stop below 9.5; bar 3 trades to 12.5 and fills at 12; bar 4 falls through 9.5 and is stopped there
+        let r = rows(&[(11., 14., 9., 12.), (11., 12., 10., 11.), (10.5, 11.5, 9.5, 10.), (11.5, 12.5, 11., 12.2), (12., 12.1, 9., 9.2)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(HIK, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (1., 3, 12., 4, 9.5, false));
+        assert_eq!(t[0].entry_kind, "stop");
     }
     #[test]
     fn corlsh_weekdays_and_wrong_context() {
