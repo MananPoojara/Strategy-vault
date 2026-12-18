@@ -29,6 +29,15 @@ pub fn pair_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), st
             }
         }
     }
+    // lane K3 (R4 #489a): the bank stocks of books::zvts on the India calendar
+    for sym in super::zvts::SYMS {
+        let key = format!("basket:nifty50:{sym}");
+        if !cat.contains(&key) || out.iter().any(|(k, _)| k.0 == "NIFTY 50" && k.1 == pair_key(sym)) { continue; }
+        match cat.rows(&key) {
+            Ok(rows) => out.push((("NIFTY 50".to_string(), pair_key(sym)), rows.into_iter().map(|r| (r.date, r.close)).collect())),
+            Err(e) => eprintln!("warning: zvts stock {key} not loaded: {e}"),
+        }
+    }
     out
 }
 

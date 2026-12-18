@@ -341,7 +341,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
         return Ok(Run{trades:account.trades.clone(),from,to,equity:account.days.iter().map(|d|d.equity).collect(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:Some(account),bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:None});
     }
     fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
-    let trades = connors::run(id, ctx, from, to, p).ok_or("Strategy implementation unavailable")?;
+    let trades = match connors::run(id, ctx, from, to, p) { Some(t) => t, None => return Err(fut1::take_refusal().unwrap_or_else(|| "Strategy implementation unavailable".into()).into()) };
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
     let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
     let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
@@ -2450,13 +2450,16 @@ fn main() {
     if data.contains_key("SPX") { if let Some(m) = futures::load_tbond(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-20200908")) { extra.entry(("*".to_string(), futures::TBOND_SERIES.to_string())).or_insert(m); } }
     if data.contains_key("SPX") { for (k, v) in futures::load_index_highs(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-us-indices-20200908")) { extra.entry(k).or_insert(v); } } // lane PG: Dow averages' highs (stad7_dow)
     if data.contains_key("NIFTY 50") { for t in &books::rbhetf::UNIVERSE[1..] { if let Some(rows) = data.get(*t) { extra.insert(("NIFTY 50".to_string(), books::rbhetf::idx_key(t)), rows.iter().map(|r| (r.date.clone(), r.close)).collect()); } } } // lane K3 (rbhetf): the other NSE indices ranked by ReIS, on the NIFTY 50 calendar
+    if let (Some(_), Some(rows)) = (data.get("SPY"), data.get("IWM")) { extra.insert(("SPY".to_string(), books::hljei::IWM.to_string()), rows.iter().map(|r| (r.date.clone(), r.close)).collect()); } // lane K4 (hljei): IWM on the SPY calendar, the small-cap leg of the January spread
     futures::leg2_series(data, &mut extra); // lane P1: the second leg of a two-contract spread (&NQ on the &ES context)
     // lane P1: Chan's GLD/GDX pair reads GDX (Norgate, futures/norgate-us-etfs-20200908 next to the US price file) on the GLD context
     if data.contains_key("GLD") { if let Some(m)=books::ecqt::gdx_series(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-us-etfs-20200908/GDX.csv")) {extra.entry(("GLD".into(),books::ecqt::GDX.into())).or_insert(m);} }
     let baskets=std::env::var("VAULT_BASKET_DATA_DIR").ok().map_or_else(baskets::Catalogue::default,|directory|baskets::Catalogue::load(std::path::Path::new(&directory)).unwrap_or_else(|error|{eprintln!("warning: basket admission unavailable: {error}");baskets::Catalogue::default()}));
     // lane K40 (scaim): Chan & Lin's Advance Issues Momentum, counted once from the US Dow basket's own closes; absent elsewhere
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
-    for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
+    for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
+    for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
+    for (k,m) in books::polesa::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Pole's Continental / AMR pair
     println!("extra data: {} series from {extra_dir}", extra.len());
     // intraday phase 1: optional arg 5 = folder of <TICKER>.m1.csv / .m1idx.csv; missing = no minute data (results unchanged)
     let intraday_dir = args.get(5).cloned();
@@ -3194,7 +3197,7 @@ mod tests {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
                 match backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()) {
-                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
+                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore"|"aqfin_voting_pair"|"vidpt_pairs_delta") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
                     Err(e) => assert!(e.starts_with("needs_data") || e.starts_with("not_testable"),"{}: {e}",d.id),
                 }
                 other_path += 1;

@@ -14,7 +14,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           NotTestable("the X-A-B-C-D swing points are chosen on the chart; the book gives no minimum swing size, so any automatic swing rule would be ours"),
           &["E|Enter at the pattern's completion point (e.g. D at .786 of XA) with a stop beyond it"]),
         d("lpopp_opening", "Opening Price Principle with pattern entries", "The Opening Price Principle", "lpopp",
-          NotTestable("a statistic (the open lies within 20% of the day's high or low about 70% of the time) used with judgement: 'Use your common sense. Exercise your trading judgment' (p.19); no entry or exit rule"),
+          NotTestable("a statistic (the open lies within 20% of the day's high or low about 70% of the time) used with judgement: 'Use your common sense. Exercise your trading judgment' (p.19); this pattern-entry card stays held, and the book's own mechanical .618-retracement-from-the-open rule (pp.84-87, 101-103) is the separate card opprice_618"),
           &["F|Trade away from an open that sits near the day's extreme, at a pattern level, with risk set per trade"]),
         d("lprmc_corn", "Ruth Miller corn method: Moon-Uranus aspects and Square of Nine ranges", "The Ruth Miller Method of Trading Corn", "lprmc",
           NeedsData("corn futures prices and an ephemeris; the Square-of-Nine levels are chosen by judgement"), &["E|Trade corn at Square-of-Nine levels on Moon-Uranus aspect days, 5-cent stops"]),

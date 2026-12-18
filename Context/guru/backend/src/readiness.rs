@@ -60,7 +60,7 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// Q572 (3 Dec 2026): nfgu_r2_metals tests DTB3 as a same-day level; a day without it makes no new signal (nfgu.rs keeps the stops).
 /// Q571 (3 Dec 2026, R4 #415 applied): ftfed_small_large reads DTB3 only as the last published value within six bars of each month end (rotation.rs), so a bond-market holiday carries no information.
 /// Q575 (7 Dec 2026): mzwws_prime_rate and stad5_im2 compare each DPRIME print with the last one seen, so a bond-market holiday carries no information.
-const GAP_FIXED_WINDOW:&[&str]=&["nfgu_r2_metals","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+const GAP_FIXED_WINDOW:&[&str]=&["nfgu_r2_metals","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -676,10 +676,16 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id=="hmdma_pep_ko" { // lane K2: two actual stocks on the SPY calendar
                     return issue("not_testable", format!("Not published on {}. The PEP / KO pairs trade holds two actual stocks and runs only on the SPY calendar; the index is the calendar and the benchmark, never a stand-in for the stocks.", row.ticker));
                 }
+                if def.id==books::vidpt::PAIR { // lane K5
+                    return issue("not_testable", format!("Not published on {}. The cointegration pairs rule holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
+                if def.id==books::aqfin::PAIR { // lane K5
+                    return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id==books::corlsh::PAIR { // lane K3
                     return issue("not_testable", format!("Not published on {}. The GM/Ford pairs trade holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are GM and Ford). Open it on SPY for the results.", row.ticker));
                 }
-                if def.id=="vvqmm_pairs" { // lane P1: two actual stocks on the index calendar
+                if def.id=="vvqmm_pairs" || books::polesa::is_spread(def.id) || books::palomar::is_spread(def.id) { // lane P1: two actual stocks on the index calendar
                     return issue("not_testable", format!("Not published on {}. Pairs trade of two actual stocks (pair chosen by the vault): runs only on the SPY calendar (US pairs) or the NIFTY 50 calendar (India pairs); the index is the calendar and the benchmark, the trades are the two stocks named in each trade.", row.ticker));
                 }
                 if books::rotation::is_rotation(def.id) {

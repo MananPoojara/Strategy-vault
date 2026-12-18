@@ -19,7 +19,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "astrology (needs a planetary ephemeris); no entry or exit",
            &[]),
         nt("rmsms_silver", "Silver cycles and solar/lunar timing", "The Sun, the Moon and Silver", "rmsms",
-           "silver futures and astrology; no entry or exit",
+           "the book says it is 'not a stand-alone system' (Introduction p.1): a time band from planetary Level One signatures and Sun/Moon sign tables (needs a planetary ephemeris, and the signatures are defined in the author's Gold Book), then a judged technical set-up (stochastics, CCI, an isolated high or low, a counted wave) and a stop 'slightly below the low' (case studies pp.68-88); the ten silver tips (ch.14 p.90) are advice around notice day without an entry or exit; read in full, Category 2 re-check 17 Dec 2026",
            &[]),
     ]
 }
