@@ -92,11 +92,14 @@ pub const IDS: &[&str] = &["acbff_open_rel", "acbff_2bar_open", "acbff_final_thi
 /// Rules whose time filter is a US Eastern clock time the book gives no NSE equivalent for: SPY and SPX only.
 pub const US: &[&str] = &["jmls_ls_model", "baat_open_2_4"];
 /// Lane M1 (17 Nov 2026, R4 #340 / #346 (4)): rules on the NIFTY / BANKNIFTY futures 1-minute series with volume (Ctx::fut, lane DI): NIFTY 50 and NIFTYBANK only.
-pub const M1: &[&str] = &["jbudt_volspike", "aanto_trend_one", "dmpub_poly4", "dmpub_fm4", "tmem_bounce", "tmem_escalator", "tmem_opening", "tmem_wider", "tmem_modesc", "pvbs_cam_h4", "tdscal_scalper", "sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sprfs_fut_nr4ib", "sprfs_fut_hvr_nr4ib", "sprfs_fut_hvr_nr4", "atm04_fut_vomund", "atm03_fut_or_rev", "acbff_fut_5c_perp", "acbff_fut_5c1_perp", "acbff_fut_2hl_3", "atm10_fut_one_pct", "acbff_fut_2hl_2", "acbff_fut_rx_filter"];
+pub const M1: &[&str] = &["bellafiore_gman_pullback", "jbudt_volspike", "aanto_trend_one", "dmpub_poly4", "dmpub_fm4", "tmem_bounce", "tmem_escalator", "tmem_opening", "tmem_wider", "tmem_modesc", "pvbs_cam_h4", "tdscal_scalper", "sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sedt_open_trend_run", "bytob_ten_oclock_bulls", "bbttw_fast_dance", "adtfl_orb5", "sprfs_fut_nr4ib", "sprfs_fut_hvr_nr4ib", "sprfs_fut_hvr_nr4", "atm04_fut_vomund", "atm03_fut_or_rev", "acbff_fut_5c_perp", "acbff_fut_5c1_perp", "acbff_fut_2hl_3", "atm10_fut_one_pct", "acbff_fut_2hl_2", "acbff_fut_rx_filter"];
 pub fn m1(id: &str) -> bool { M1.contains(&id) }
+/// K5 (17 Dec 2026, REV-1216l): M1 futures cards that also run on the US minute tickers (no volume needed): NIFTY 50 / NIFTYBANK on the futures minutes, SPY / SPX on their own minutes.
+pub const K5_US: &[&str] = &["sedt_open_trend_run", "bbttw_fast_dance"];
+pub fn k5_us(id: &str) -> bool { K5_US.contains(&id) }
 pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K80.contains(&id) || K1_RUD.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
 pub fn us_id(id: &str) -> bool { US.contains(&id) || CV4_US.contains(&id) }
-pub fn book(b: &str) -> bool { matches!(b, "rudorb" /* K1 */ | "nasspiv" | "gsorb" | "baat" | "gutgap" | "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd") }
+pub fn book(b: &str) -> bool { matches!(b, "lbrpt" | "tdzit" /* K4 */ | "rudorb" /* K1 */ | "nasspiv" | "gsorb" | "baat" | "gutgap" | "anglss" | "brooks" | "opprice" | "cal5" | "pifh" | "pipt" | "lgap" | "mbios" | "brooksh2" | "haddt" | "bellpb" | "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd" | "sedt" | "bytob" | "bbttw" | "adtfl") }
 // ---- lane K42 block (4 Nov 2026, decision #211; authors/titles-1030/K42.tsv)
 /// No fixed amount: all four minute tickers. Ford's three NinjaTrader systems on 60-minute bars (EP2) and the STAD Vol 3
 /// inside-day breakout failure on 30-minute bars with a daily Data2 (EP1).
@@ -168,7 +171,7 @@ pub const K80: &[&str] = crate::books::jrtbtm::INTRA;
 // ---- end lane K80 block
 // ---- lane K1 intraday batch (16 Dec 2026; books/rudorb.rs)
 /// Rudman 45-minute opening-range breakout (D050967): the four minute tickers, results routed by the instrument policy.
-pub const K1_RUD: &[&str] = &["rudorb_45", "nasspiv_pivot", "gsorb_open_break", "gutgap_open_gap"];
+pub const K1_RUD: &[&str] = &["lbrpt_first_hour", "tdzit_two_close_orb", "rudorb_45", "nasspiv_pivot", "gsorb_open_break", "gutgap_open_gap", "anglss_dow", "brooks_gap20", "opprice_618", "cal5_hh_breakout", "pifh_first_hour", "pipt_pivot_macd", "lgap_gap_fade", "mbios_inside_inverse", "brooks_high2", "haddt_inside_day", "haddt_constricted_day"];
 // ---- end lane K1 intraday batch
 // ---- lane CV4 block (19 Nov 2026; books/lbspx.rs)
 /// Labunsky 60-minute SPX system (SPX index): SPX and SPY only.
@@ -198,6 +201,20 @@ pub const K75_SPY: &[&str] = &["atm03_shirley"];
 
 #[cfg(test)]
 mod tests {
+    /// K5 (REV-1217a, R4 #476): sedt / bbttw run on SPY and the NIFTY futures; the SPX cash-index minutes are never a published run.
+    #[test]
+    fn k5_us_cards_run_on_spy_and_india_not_spx() {
+        let cat = crate::connors::catalogue();
+        for id in K5_US {
+            let d = cat.iter().find(|d| d.id == *id).unwrap();
+            assert_eq!(crate::instrument_policy::intraday_tickers(id), &["SPY", "NIFTY 50", "NIFTYBANK"][..], "{id}");
+            assert!(crate::instrument_policy::check(d, "SPY", false).is_none() && crate::instrument_policy::check(d, "NIFTY 50", false).is_none(), "{id}");
+            let n = crate::instrument_policy::check(d, "SPX", false).unwrap();
+            assert!(n.status == "needs_data" && n.note.contains("comparison only"), "{id}");
+            let g = crate::gate::get(id).unwrap();
+            assert!(g.reason.contains("#177a") && g.ours.contains("SPX (withdrawn)"), "{id}");
+        }
+    }
     use super::*;
     fn b(m: u16, o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m, o, h, l, c } }
     #[test]

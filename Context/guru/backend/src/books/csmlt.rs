@@ -69,7 +69,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "rules not fully defined: the strategies are picked to fit an expected market view and priced from quotes; entry and exit rules on the underlying are not specified (the book's Parts One-Two, 2nd ed.; scanned copy read by its contents)",
            &["F|Bull/bear, butterfly, calendar and ratio spreads, straddles and strangles (contents)"]) },
         StrategyDef { book: "csscf", ..nt("csscf_seasonals", "Seasonal price tendencies of commodity futures", "Seasonal Charts for Futures Traders (1987)",
-           "a sourcebook of futures seasonal charts and statistics; 'It should not be followed slavishly' (Preface) and it needs futures prices (read by preface and contents, scanned copy)",
+           "a statistics sourcebook, not a rule: the 'Highest reliable trends' tables (ch.3 p.31, calendar pp.359-369) list per delivery-month contract the month, long/short and a 1979-85 reliability percent (e.g. T-bonds June contract, February, short, 85.7), measured on monthly average prices; the book gives no entry day, exit day, stop or selection threshold (p.23 only 'a reasonable objective would be the average down move', p.27 'no clear line' for what is reliable) and says 'It should not be followed slavishly' (Preface p.9). Turning a table row into a trade needs more than four unstated choices (R4 #339/#468); independent audit read agrees (D015907)",
            &["F|Seasonal moves with over 80% reliability for timing entries, exits and stops (Preface)"]) },
         nt("csmlt_combined", "Combined methods, risk and Kelly sizing", "Ch.7, Ch.10",
            "position sizing and combinations of the other methods (majority vote, tightest stop) need a multi-method portfolio; no separate rule", &[]),

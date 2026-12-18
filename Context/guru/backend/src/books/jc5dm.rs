@@ -25,7 +25,7 @@ const SHORT: &[&str] = &[
     "X|5 Day Exit: buy back on the close of the 5th trading day counting the fill day (p.24)",
 ];
 const NOTES: &str = "Book tested \"a universe of over 500 stocks (above $50/share) over a seven year period\": about 1 5/8 points average gain per trade over five days, \"successful a little under 50% of the time\", profit to loss about 3-1, average price about $71 (p.39). \
-That US stock universe and period (to 1997) are not in the vault, so the published figures cannot be reproduced; run on an NSE stock (basket tickers) or an index = instrument swap only. Thresholds are literal: price > 50 / > 40 in the ticker's own units (always true on the indices), one tick = 1/16. \
+That US stock universe and period (to 1997) are not in the vault, so the published figures cannot be reproduced; held for data (R4 #488a, decision #166): the dollar price filter and the 1/16 tick need unadjusted US closes, which the vault does not hold; no live run on any ticker. Thresholds as printed: price > 50 / > 40, one tick = 1/16. \
 The Day Three order exists only if the trader was flat and trying on Day Two. One position at a time; signals while in a trade are ignored. The optional sell-half \"on profits you are happy with\" (p.25) is discretionary and not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -35,8 +35,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     };
     let claim = crate::connors::claim("n/a (500+ stocks, 7 years)", "a little under 50%", "about 1 5/8 points (1.58% net)", "5 days", "US stocks above $50, to 1997 (p.39)");
     vec![
-        d("jc5dm_long", "5 Day Momentum Method · buys, 5 Day Exit", "Long", Status::Live, LONG, NOTES, claim),
-        d("jc5dm_short", "5 Day Momentum Method · short sales, 5 Day Exit", "Short", Status::Live, SHORT, NOTES, None),
+        d("jc5dm_long", "5 Day Momentum Method · buys, 5 Day Exit", "Long", Status::NeedsData("unadjusted US stock closes: the printed price filter (above $50 long, $40 short) and the 1/16-point tick are dollar amounts for 1997 US stocks and the vault closes are split-adjusted (R4 #488a); a price-scaled filter would drop the printed one (#486a)"), LONG, NOTES, claim),
+        d("jc5dm_short", "5 Day Momentum Method · short sales, 5 Day Exit", "Short", Status::NeedsData("unadjusted US stock closes: the printed price filter (above $50 long, $40 short) and the 1/16-point tick are dollar amounts for 1997 US stocks and the vault closes are split-adjusted (R4 #488a); a price-scaled filter would drop the printed one (#486a)"), SHORT, NOTES, None),
         d("jc5dm_trailing", "5 Day Momentum Method · Trailing Stop Exit", "Long/Short",
           Status::NotTestable("the final half is held \"as you see fit\" (p.31): no exit rule for it"),
           &["E|Same entry as the 5 Day Exit version (p.11-12)",
@@ -45,7 +45,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Let the other half run as you see fit\" (p.31) - not mechanical"],
           "Examples (NOI, Visio, Ace) trail the stop and exit on judgement (\"we should strongly consider exiting\").", None),
         d("jc5dm_ibd_rs", "5 Day Momentum Method · IBD Relative Strength filter", "Long/Short",
-          Status::NeedsData("Investor's Business Daily Relative Strength ratings (RS >= 95 for buys; IBD lists of stocks recently under RS 50/30 for shorts) - not in the vault"),
+          Status::NeedsData("Investor's Business Daily Relative Strength ratings (RS >= 95 for buys; IBD lists of stocks recently under RS 50/30 for shorts) - not in the vault; the dollar price filter also needs unadjusted US closes"),
           &["F|\"If we do not want to use ADX, we will use Investors Business Daily Relative Strength Reading and only trade stocks whose Relative Strength reading is at 95 or higher\" (p.10)",
             "F|Shorts: \"stocks who have recently dropped to under 50 or 30 as mentioned in Investors Business Daily\" (p.10)",
             "E|Same Fast %K entry and exits as jc5dm_long / jc5dm_short"], "RS is a cross-sectional rating of the whole US market.", None),

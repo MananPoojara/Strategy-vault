@@ -31,7 +31,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NotTestable("Exits and order tactics for stocks picked by the A/D work and the check-list (judgement); no stand-alone entry."),
             &["X|\"place a stop loss order 3 points above a short or 3 points below a long ... on stocks selling for more than $90 ... 5% below your cost\" (p.110)", "X|\"If the stock has not begun its move within 4 trading days, close out the position\" (p.111)",
               "F|\"Fridays are up days about 65% of the time\"; the day before a holiday up about 70% (p.89)"], ""),
-        StrategyDef { id: MA, name: "Moving average penetration: close beyond the 10-week (50-day) average, stop and reverse", group: "Ch 1 · Moving averages", session: 0, dir: "Long/Short", status: Status::Live,
+        StrategyDef { id: MA, name: "Moving average penetration (the usual method the book criticises): close beyond the 10-week (50-day) average, stop and reverse", group: "Ch 1 · Moving averages", session: 0, dir: "Long/Short", status: Status::Live,
             needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
             rules: &["E|\"if a stock's price rises above its 10 week moving average, a buy signal is given\" (pdf p.13); optional filter: \"a percentage greater than the moving average\" (p.14)",
                      "X|\"when it falls below a 10 week moving average, a sell signal is produced\" (pdf p.13); the sell reverses to short, a labelled reading"],

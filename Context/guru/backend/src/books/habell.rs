@@ -8,7 +8,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: "Held after the 2026-10-24 reading (authors/abell/agents).", claim: None };
     vec![
         nt("haddt_method", "Digital Day Trading method (Taylor swing days, inside/constricted/wide-range days, two-day tests)", "Digital Day Trading · Ch.9 (p.107-166)", "haddt",
-           "patterns are described with judgement terms ('the smallest range of the past several days', 'considerably larger', 'be prepared to trade the breakouts in either direction') and no exit; intraday stock trading via market makers",
+           "re-checked under R4 #486-#495 (K1, 17 Dec 2026): the inside-day and constricted-range-day breakouts are coded and live as haddt_inside_day and haddt_constricted_day (books/haddt.rs); what stays held is the rest of the method: the wide-range day (\"buy breaks and sell rallies\" after a day \"considerably larger than the past several days\", no size), the Taylor swing-day setup, and the two-day high/low and double-bottom tests, whose proximity and trend conditions are chart judgements with no stated tolerance, and no profit exit is printed for them",
            &["E|\"Inside days ... should be traded by buying the breakout above the previous day's high and selling a breakout below the previous day's low\" (Ch.9)"]),
         nt("haddt_interviews", "Interviews and trading psychology", "Digital Day Trading · Ch.1-8, 10", "haddt",
            "interviews (Jamail, Shalowitz, Kershner) and principles; no rule",
@@ -19,7 +19,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
-fn mine(id: &str) -> bool { id.starts_with("haddt_") || id.starts_with("haspr_") }
+fn mine(id: &str) -> bool { (id.starts_with("haddt_") && id != "haddt_inside_day" && id != "haddt_constricted_day") || id.starts_with("haspr_") }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if mine(id) { Some(("habell_nt", "Abell day trading (held)", "-")) } else { None }
