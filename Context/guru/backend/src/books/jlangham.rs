@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
-fn mine(id: &str) -> bool { id.starts_with("jlmf_") || id.starts_with("jlpe_") }
+fn mine(id: &str) -> bool { id.starts_with("jlpe_") || (id.starts_with("jlmf_") && id != "jlmf_uranus_saturn") }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if mine(id) { Some(("jlangham_nt", "Langham planetary forecasting (held)", "-")) } else { None }
