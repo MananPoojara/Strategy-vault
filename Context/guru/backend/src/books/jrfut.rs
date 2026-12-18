@@ -1,5 +1,5 @@
 //! Lane K4 (18 Dec 2026, D001108): Joe Ross, "Futures-Trading: Positionsgeschaefte an den Futuresboersen" (German edition), Part 3 (the weekly oscillator, 3.4.2-3.4.4, pdf pp.147-155) and Part 4 (the daily oscillator
-//! and the three-way test, 4.1.1-4.1.5, pdf pp.161-167). Book id `jrfut`. Daily bars on indices, ETFs and stocks (declared application, R4 #340). HELD: six counted labelled choices (R4 #339, #484).
+//! and the three-way test, 4.1.1-4.1.5, pdf pp.161-167). Book id `jrfut`. Daily bars on indices, ETFs and stocks (declared application, R4 #340). HELD: seven counted labelled choices (R4 #339, #484).
 //! Independent reference authors/catalog-1214/k4/jrfut_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
@@ -9,11 +9,11 @@ pub const ID: &str = "jrfut_three_test";
 pub const POLICY_KIND: (&str, &[&str]) = ("index_etf_or_stock", &["index", "etf", "individual_stock"]);
 pub const POLICY_BASIS: &str = "Joe Ross, Futures-Trading (German edition) Part 4: the three-way test on futures daily charts; run on indices, index ETFs and stocks as a declared application (R4 #340), UNVERIFIED";
 
-const NOTE: &str = "[HELD: 6 counted labelled choices (R4 #339, #484) + declared adaptation (R4 #340)] The book prints (Part 3-4): the weekly oscillator is the 10-week simple average of the closes minus the 20-week average, the difference smoothed by the sum of ten values divided by ten, recomputed every day with the last weekly bar made of the last 5 trading days; 'a section of the weekly oscillator moves up or down when its value has changed by 1 %'; the daily oscillator is the stochastic %D (5-day %K averaged over 3 days) on an absolute scale; the trade passes three tests: (1) the weekly section gives the direction (no trade when the market moves sideways), (2) the daily oscillator moves against it ('weekly section up but the daily oscillator falling: prepare a buy order'; if the daily oscillator is already oversold when the weekly signal comes, enter at once unless it is at the other extreme), (3) the buy stop is placed 'genau ueber dem Hoch des vorangegangenen Tages', the protective stop 'einen Tick unter dem Tief von gestern'; sells mirror. The stop goes to break-even 'as soon as possible' and then to the correction points. Counted choices: (1) the weekly closes are the closes 5, 10, 15 ... trading days back from today (the book's rolling last bar); (2) the 1 % section: the oscillator against its value 5 days earlier, up or down when it moved by at least 1 % of the earlier absolute value, otherwise sideways and no trade; (3) the daily oscillator is overbought at 80 and above, oversold at 20 and below (the book names no levels); (4) the setup is the weekly section up with %D falling or oversold and not overbought (sell: mirror); the refinement of 4.2.1 is not applied (the book calls it unnecessary for the basic method); (5) the order is placed for the next bar only, one tick above the signal bar's high (below its low), and the stop is one tick under the signal bar's low (above its high); (6) the break-even and the trail: after a close beyond the entry the stop moves to the entry price, then to one tick beyond the previous bar's extreme when that is better; no reversal on the stop. Not counted (R4 #404/#240): a bar that gaps through an order fills at its open; an entry bar that also reaches the stop is stopped out. HELD: more than four counted, so no result is shown.";
+const NOTE: &str = "[HELD: 7 counted labelled choices (R4 #339, #484) + declared adaptation (R4 #340)] The book prints (Part 3-4): the weekly oscillator is the 10-week simple average of the closes minus the 20-week average, the difference smoothed by the sum of ten values divided by ten, recomputed every day with the last weekly bar made of the last 5 trading days; 'a section of the weekly oscillator moves up or down when its value has changed by 1 %'; the daily oscillator is the stochastic %D (5-day %K averaged over 3 days) on an absolute scale; the trade passes three tests: (1) the weekly section gives the direction (no trade when the market moves sideways), (2) the daily oscillator moves against it ('weekly section up but the daily oscillator falling: prepare a buy order'; if the daily oscillator is already oversold when the weekly signal comes, enter at once unless it is at the other extreme), (3) the buy stop is placed 'genau ueber dem Hoch des vorangegangenen Tages', the protective stop 'einen Tick unter dem Tief von gestern'; sells mirror. The stop goes to break-even 'as soon as possible' and then to the correction points. Counted choices: (1) the weekly closes are the closes 5, 10, 15 ... trading days back from today (the book's rolling last bar); (2) the 1 % section: the oscillator against its value 5 days earlier, up or down when it moved by at least 1 % of the earlier absolute value, otherwise sideways and no trade; (3) the daily oscillator is overbought at 80 and above, oversold at 20 and below (the book names no levels); (4) the setup is the weekly section up with %D falling or oversold and not overbought (sell: mirror); the refinement of 4.2.1 is not applied (the book calls it unnecessary for the basic method); (5) the order is placed for the next bar only, one tick above the signal bar's high (below its low), and the stop is one tick under the signal bar's low (above its high); (6) the break-even and the trail: after a close beyond the entry the stop moves to the entry price, then to one tick beyond the previous bar's extreme when that is better; (7) the stop only closes the trade: the book prints its initial stops as loss-limiting stops and also as reversal stops (Umkehrstopps) and leaves the choice to the trader, here the plain loss-limiting one. Not counted (R4 #404/#240): a bar that gaps through an order fills at its open; an entry bar that also reaches the stop is stopped out. HELD: more than four counted, so no result is shown.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Ross three-way test: weekly oscillator section for direction, daily %D against it, buy stop over yesterday's high with the stop under yesterday's low", group: "Joe Ross · Futures-Trading",
-        session: 0, dir: "Long/Short", status: Status::NotTestable("Withheld (R4 #339 / #484): six counted labelled choices (the rolling weekly closes, the 1 % section test, the overbought and oversold levels, the setup reading, the one-bar order and stop, the break-even and trail)"),
+        session: 0, dir: "Long/Short", status: Status::NotTestable("Withheld (R4 #339 / #484): seven counted labelled choices (the rolling weekly closes, the 1 % section test, the overbought and oversold levels, the setup reading, the one-bar order and stop, the break-even and trail, no reversal on the stop)"),
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|weekly oscillator (10-week minus 20-week average, smoothed by 10) section up by 1 percent; daily %D (5, 3) falling or oversold, not overbought (Part 3-4)",
             "E|buy stop one tick over yesterday's high for the next bar (sells mirror) (4.1.5)",
@@ -79,7 +79,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let hit = if dd > 0.0 { x.l[k] <= stop } else { x.h[k] >= stop };
             if hit {
                 let px = if dd > 0.0 { x.o[k].min(stop) } else { x.o[k].max(stop) };
-                out.push(day_trade(dd, ei, ep, k, px, "stop", "limit", false)); pos = None;
+                out.push(day_trade(dd, ei, ep, k, px, "stop", "stop", false)); pos = None;
             } else {
                 // break-even after a close beyond the entry, then trail one tick beyond the previous bar
                 let beyond = if dd > 0.0 { x.c[k] > ep } else { x.c[k] < ep };
@@ -98,7 +98,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             pend = Some((s, lvl, stop));
         }
     }
-    if let Some((dd, ei, ep, _, _)) = pos { out.push(day_trade(dd, ei, ep, to, x.c[to], "open at the end of the data", "limit", true)); }
+    if let Some((dd, ei, ep, _, _)) = pos { out.push(day_trade(dd, ei, ep, to, x.c[to], "open at the end of the data", "stop", true)); }
     Some(out)
 }
 
@@ -138,6 +138,24 @@ mod tests {
         assert_eq!(signal(&d, &w, 155, 80.0, 1.0), 0);
         w[155] = 9.7; d[155] = 60.0; d[154] = 55.0; // section down, %D rising: sell
         assert_eq!(signal(&d, &w, 155, 80.0, 1.0), -1);
+    }
+    #[test]
+    fn a_trending_market_with_pullbacks_makes_real_trades_that_obey_the_printed_orders() {
+        // a deterministic noisy uptrend (linear congruential steps), long enough for the 140-day warm-up
+        let (mut seed, mut c) = (12345u64, 100.0f64);
+        let b: Vec<(f64, f64, f64, f64)> = (0..900).map(|_| { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); let st = ((seed >> 33) % 1000) as f64 / 1000.0 - 0.42; let o = c; c += 3.0 * st; (o, o.max(c) + 0.8, o.min(c) - 0.8, c) }).collect();
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 899, &Params::new()).unwrap();
+        assert!(t.len() >= 3, "too few trades on a noisy uptrend: {}", t.len());
+        let tick = x.market_tick();
+        for tr in &t {
+            let ei = tr.legs[0].i;
+            let (h, l) = (x.h[ei - 1], x.l[ei - 1]);
+            if tr.dir > 0.0 { assert!(tr.legs[0].px >= h + tick - 1e-9 && x.h[ei] >= h + tick - 1e-9, "buy stop not over yesterday's high: {tr:?}"); }
+            else { assert!(tr.legs[0].px <= l - tick + 1e-9 && x.l[ei] <= l - tick + 1e-9, "sell stop not under yesterday's low: {tr:?}"); }
+            if !tr.open && tr.reason == "stop" { assert!(if tr.dir > 0.0 { tr.exit_px <= tr.legs[0].px } else { tr.exit_px >= tr.legs[0].px } || tr.exit_i > ei, "{tr:?}"); }
+        }
     }
     /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/jrfut_ref.py.
     #[test]

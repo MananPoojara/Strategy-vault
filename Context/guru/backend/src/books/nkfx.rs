@@ -9,11 +9,11 @@ pub const ID: &str = "nkfx_big_shadow";
 pub const POLICY_KIND: (&str, &[&str]) = ("index_etf_or_stock", &["index", "etf", "individual_stock"]);
 pub const POLICY_BASIS: &str = "Nekritin and Peters, Naked Forex ch.6 and ch.11: the big shadow on forex charts of any time frame; run on daily bars of indices, index ETFs and stocks as a declared application (R4 #340/#381), UNVERIFIED";
 
-const NOTE: &str = "[HELD: 5 counted labelled choices (R4 #339, #484) + declared adaptation (R4 #340/#381)] The book prints (ch.6 'The Rules'): a big shadow is a two-candlestick formation whose second candle has a higher high and a lower low than the previous one; it prints on a zone at an extreme high or low; a bearish one closes near the low, a bullish one near the high; its range is wider than the nearby candlesticks; the stop is 'a few pips' below the low of a bullish big shadow (above the high of a bearish one); the entry is a buy stop 'a few pips above the high' of a bullish big shadow (a sell stop a few pips below the low of a bearish one); the best ones have room to the left. Chapter 11 offers the three-bar exit: once three candles have printed after the setup the stop trails 'below the lowest low of the previous three candlesticks' (buy; the highest high for sell). Counted choices: (1) the zone is replaced by an extreme: the big shadow's low is the lowest low of the last 20 bars (bullish; the high is the highest of the last 20 for bearish), the book draws zones by eye; (2) 'near the high / low' is the close in the top (bottom) quarter of the big shadow's range; (3) 'wider than the nearby candlesticks' is a range above the average range of the previous 5 candles; (4) 'a few pips' is 3 ticks of the market (the pip does not exist on these markets); (5) the order works for the next bar only and the three-bar trail starts at the close of the third bar after the setup bar and moves only in the trade's favour. Not counted (R4 #404/#240): a bar that gaps through an order or the stop fills at its open; a bar that fills the entry and reaches the stop is stopped. HELD: more than four counted, so no result is shown.";
+const NOTE: &str = "[HELD: 6 counted labelled choices (R4 #339, #484) + declared adaptation (R4 #340/#381)] The book prints (ch.6 'The Rules'): a big shadow is a two-candlestick formation whose second candle has a higher high and a lower low than the previous one; it prints on a zone at an extreme high or low; a bearish one closes near the low, a bullish one near the high; its range is wider than the nearby candlesticks; the stop is 'a few pips' below the low of a bullish big shadow (above the high of a bearish one); the entry is a buy stop 'a few pips above the high' of a bullish big shadow (a sell stop a few pips below the low of a bearish one); the best ones have room to the left. Chapter 11 offers the three-bar exit: once three candles have printed after the setup the stop trails 'below the lowest low of the previous three candlesticks' (buy; the highest high for sell). Counted choices: (1) the zone, which the book draws by eye, is replaced by an extreme: the big shadow's low is lower than the low of each of the previous 7 candles (bullish; the high for bearish), the book's 'at least seven candlesticks' without a print; (2) the book's 'optimal characteristics' (an extreme of seven candles, a range greater than the previous 10 candlesticks) are applied as required filters, the range test against every one of the previous 10; (3) 'near the high / low' is the close in the top (bottom) quarter of the big shadow's range; (4) 'a few pips' is 3 ticks of the market (the pip does not exist on these markets); (5) the order works for the next bar only; (6) the three-bar trail starts at the close of the third bar after the setup bar and moves only in the trade's favour. Not counted (R4 #404/#240): a bar that gaps through an order or the stop fills at its open; a bar that fills the entry and reaches the stop is stopped. HELD: more than four counted, so no result is shown.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Naked Forex big shadow: outside candle closing near its extreme at a 20-bar extreme, buy/sell stop beyond it, stop beyond the candle, three-bar trailing exit", group: "Naked Forex",
-        session: 0, dir: "Long/Short", status: Status::NotTestable("Withheld (R4 #339 / #484): five counted labelled choices (the zone replaced by a 20-bar extreme, the near-the-close test, the wider-than-nearby test, a few pips as three ticks, the one-bar order and the three-bar trail start)"),
+    vec![StrategyDef { id: ID, name: "Naked Forex big shadow: outside candle closing near its extreme at a 7-bar extreme, buy/sell stop beyond it, stop beyond the candle, three-bar trailing exit", group: "Naked Forex",
+        session: 0, dir: "Long/Short", status: Status::NotTestable("Withheld (R4 #339 / #484): six counted labelled choices (the zone replaced by a 7-bar extreme, the optimal characteristics applied as filters, the near-the-extreme quarter, a few pips as three ticks, the one-bar order, the three-bar trail start)"),
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|big shadow: higher high and lower low than the previous candle, close near the extreme, wider than the nearby candles, at an extreme (ch.6 The Rules)",
             "E|buy stop a few pips above the high of a bullish big shadow (sell stop a few pips below the low of a bearish one) (ch.6 Entering the Trade)",
@@ -22,17 +22,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Naked Forex big shadow", "Naked Forex")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "ext", label: "Extreme lookback in bars (the book's zone, drawn by eye)", def: 20., min: 10., max: 60., step: 5. }, ParamDef { key: "buf", label: "A few pips, in ticks", def: 3., min: 1., max: 10., step: 1. }])
+    (id == ID).then(|| vec![ParamDef { key: "ext", label: "Extreme: no print at this level for this many candles (printed 7; the book's zone is drawn by eye)", def: 7., min: 5., max: 30., step: 1. }, ParamDef { key: "buf", label: "A few pips, in ticks", def: 3., min: 1., max: 10., step: 1. }])
 }
 
 /// +1 bullish big shadow, -1 bearish, 0 none, at the close of bar k.
 fn signal(x: &Ctx, k: usize, ext: usize) -> i32 {
-    if k < ext + 6 { return 0; }
+    if k < ext.max(10) + 1 { return 0; }
     let (h, l, c, ph, pl) = (x.h[k], x.l[k], x.c[k], x.h[k - 1], x.l[k - 1]);
     if !(h > ph && l < pl) { return 0; }
     let range = h - l;
-    let avg = (1..=5).map(|i| x.h[k - i] - x.l[k - i]).sum::<f64>() / 5.0;
-    if range <= avg || range <= 0.0 { return 0; }
+    let widest = (1..=10).map(|i| x.h[k - i] - x.l[k - i]).fold(f64::MIN, f64::max);
+    if range <= widest || range <= 0.0 { return 0; }
     let lo = x.l[k - ext..k].iter().cloned().fold(f64::MAX, f64::min);
     let hi = x.h[k - ext..k].iter().cloned().fold(f64::MIN, f64::max);
     if c >= h - 0.25 * range && l <= lo { return 1; }
@@ -62,7 +62,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let hit = if d > 0.0 { x.l[k] <= stop } else { x.h[k] >= stop };
             if hit {
                 let px = if d > 0.0 { x.o[k].min(stop) } else { x.o[k].max(stop) };
-                out.push(day_trade(d, ei, ep, k, px, "stop", "limit", false)); pos = None;
+                out.push(day_trade(d, ei, ep, k, px, "stop", "stop", false)); pos = None;
             } else {
                 let mut ns = stop;
                 if k >= sb + 3 {
@@ -78,7 +78,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             pend = Some(if s > 0 { (s, x.h[k] + buf, x.l[k] - buf, k) } else { (s, x.l[k] - buf, x.h[k] + buf, k) });
         }
     }
-    if let Some((d, ei, ep, _, _)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open at the end of the data", "limit", true)); }
+    if let Some((d, ei, ep, _, _)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open at the end of the data", "stop", true)); }
     Some(out)
 }
 
@@ -92,18 +92,18 @@ mod tests {
     #[test]
     fn a_bullish_big_shadow_needs_every_condition_and_a_flat_market_has_no_signal() {
         let mut b: Vec<(f64, f64, f64, f64)> = (0..40).map(|i| { let p = 100.0 - 0.2 * i as f64; (p, p + 0.5, p - 0.5, p - 0.1) }).collect();
-        // bar 39: outside the previous bar, new 20-bar low, wider than the 1.0 average range, closes in the top quarter
+        // bar 39: outside the previous bar, new 7-bar low, wider than every one of the previous 10 candles (range 1.0), closes in the top quarter
         let p = 100.0 - 0.2 * 39.0;
         b[39] = (p - 0.3, p + 1.0, p - 2.0, p + 0.8);
         let r = rows(&b);
         let x = Ctx::new(&r, &r, &[]);
-        assert_eq!(signal(&x, 39, 20), 1);
+        assert_eq!(signal(&x, 39, 7), 1);
         let mut c = b.clone(); c[39].3 = p - 0.5; // closes in the lower half
         let r2 = rows(&c); let x2 = Ctx::new(&r2, &r2, &[]);
-        assert_eq!(signal(&x2, 39, 20), 0);
+        assert_eq!(signal(&x2, 39, 7), 0);
         let mut d = b.clone(); for i in 34..38 { d[i].1 += 4.0; } // the nearby candles are wider (mean range 3.7 > 3.0)
         let r3 = rows(&d); let x3 = Ctx::new(&r3, &r3, &[]);
-        assert_eq!(signal(&x3, 39, 20), 0);
+        assert_eq!(signal(&x3, 39, 7), 0);
         let f: Vec<(f64, f64, f64, f64)> = (0..200).map(|i| { let q = 100.0 + (i % 2) as f64; (q, q + 1.0, q - 1.0, q) }).collect();
         let rf = rows(&f); let xf = Ctx::new(&rf, &rf, &[]);
         assert!(run(ID, &xf, 0, 199, &Params::new()).unwrap().is_empty());
