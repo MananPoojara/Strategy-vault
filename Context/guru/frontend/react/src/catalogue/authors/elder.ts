@@ -2,7 +2,7 @@ import type {AuthorFile} from '../author-files';
 
 export default {
   order: 380,
-  author: { id: 'elder', name: 'Alexander Elder', tagline: 'Triple Screen, Impulse System, Force Index', books: [{ id: 'elcim', title: 'Come Into My Trading Room', year: 2002, blurb: 'Elder, 2002 · Impulse System, Triple Screen with Force Index' }, { id: 'eltfl', title: 'Trading for a Living', year: 1993, blurb: 'Elder, 1993 · original Triple Screen with Elder-ray, Force Index, smoothed ROC' }, { id: 'elee', title: "Entries & Exits", year: 2006, blurb: "Elder, 2006 · interviews; Schutzman's 89-day average / Bollinger / 34-day channel system is coded (the visual MACD-divergence exit dropped, four counted choices); one system needs a sentiment index, the rest have judged exits" }, { id: 'elsss', title: "Sell and Sell Short", year: 2008, blurb: "Elder, 2008 · selling methods without complete rules" }, { id: 'elsgee', title: "Study Guide for Entries & Exits", year: 2006, blurb: "Elder, 2006 · questions and answers, no complete rule" }, { id: 'elsgss', title: "Study Guide for Sell & Sell Short", year: 2008, blurb: "Elder, 2008 · questions and answers, no complete rule" }] },
+  author: { id: 'elder', name: 'Alexander Elder', tagline: 'Triple Screen, Impulse System, Force Index', books: [{ id: 'elcim', title: 'Come Into My Trading Room', year: 2002, blurb: 'Elder, 2002 · Impulse System, Triple Screen with Force Index' }, { id: 'eltfl', title: 'Trading for a Living', year: 1993, blurb: 'Elder, 1993 · original Triple Screen with Elder-ray, Force Index, smoothed ROC' }, { id: 'elee', title: "Entries & Exits", year: 2006, blurb: "Elder, 2006 · interviews; Schutzman's 89-day average / Bollinger / 34-day channel system is coded (the visual MACD-divergence exit dropped, four counted choices); one system needs a sentiment index, the rest have judged exits" }, { id: 'elsss', title: "Sell and Sell Short", year: 2008, blurb: "Elder, 2008 · selling methods without complete rules" }, { id: 'elsgee', title: "Study Guide for Entries & Exits", year: 2006, blurb: "Elder, 2006 · questions and answers, no complete rule" }, { id: 'elsgss', title: "Study Guide for Sell & Sell Short", year: 2008, blurb: "Elder, 2008 · questions and answers, no complete rule" }, { id: 'elsbs', readerPaths: ["Step by Step Trading (Alexander Elder, StockCharts, 2015)"], title: "Step by Step Trading", year: 2015, blurb: "Elder, 2015 · Kerry Lovvorn end-of-day system: buy when the close returns above the 8-bar EMA of the lows after more than two bars below it, sell on a close below it (coded); the Pullback, Reversal and Impulse-based systems use weekly and daily screens, Force Index, value zone and channel targets with more than four unstated choices and are not coded" }] },
   identities: ["Alexander Elder"],
   profile: {
     "kind": "person",
@@ -31,5 +31,6 @@ export default {
     "elsss": {"type":"book","people":["Alexander Elder"]},
     "elsgee": {"type":"book","people":["Alexander Elder"]},
     "elsgss": {"type":"book","people":["Alexander Elder"]},
+    "elsbs": {"type":"book","people":["Alexander Elder"]},
   },
 } satisfies AuthorFile;
