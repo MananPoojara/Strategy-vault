@@ -28,13 +28,16 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("pct", "Box size, percent of the current price (printed: around 1)", 1., 0.1, 5., 0.05), p("rev", "Reversal boxes (printed 3)", 3., 1., 6., 1.)])
 }
 
+/// R4 #496(a): the geometric box ladder, box k holds the prices from c0 x (1 + pct/100)^k up to c0 x (1 + pct/100)^(k+1)
+fn box_index(v: f64, c0: f64, pct: f64) -> i64 { ((v / c0).ln() / (1.0 + pct / 100.0).ln()).floor() as i64 }
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let pct = p.get("pct").copied().unwrap_or(1.0).max(0.01);
     let rev = p.get("rev").copied().unwrap_or(3.0).round().max(1.0) as i64;
     // R4 #496(a): the box is a percentage of the CURRENT price as each box forms, i.e. a geometric ladder anchored at the first close of the run (box k holds the prices from c0 (1+p)^k up to c0 (1+p)^(k+1))
-    let (c0, step) = (x.c[from], (1.0 + pct / 100.0).ln());
-    let bi = |v: f64| ((v / c0).ln() / step).floor() as i64;
+    let c0 = x.c[from];
+    let bi = |v: f64| box_index(v, c0, pct);
     // column state: dir 1 = column of Xs (top = highest X box, bot = lowest), -1 = column of Os
     let (mut dir, mut top, mut bot) = (1i8, bi(x.c[from]), bi(x.c[from]));
     let (mut last_x_top, mut last_o_bot): (Option<i64>, Option<i64>) = (None, None);
@@ -77,9 +80,8 @@ mod tests {
     use crate::Row;
     #[test]
     fn the_box_ladder_is_geometric_in_the_current_price() {
-        // R4 #496(a): box k holds c0 x 1.01^k up to c0 x 1.01^(k+1): a 100 start, 1 percent boxes: 101.0 is box 1, 100.99 box 0, 110.46 (1.01^10) box 10, 90.5 box -10
-        let step = 1.01f64.ln();
-        let bi = |v: f64| ((v / 100.0).ln() / step).floor() as i64;
+        // R4 #496(a): box k holds c0 x 1.01^k up to c0 x 1.01^(k+1); c0 = 100: 100.99 is box 0, 101.01 box 1, 110.45 box 9, 110.47 box 10, 90.5 box -11 (0.905 = 1.01^-10.03)
+        let bi = |v: f64| box_index(v, 100.0, 1.0);
         assert_eq!((bi(100.0), bi(100.99), bi(101.01), bi(110.47), bi(110.45), bi(90.5)), (0, 0, 1, 10, 9, -11));
     }
     #[test]
