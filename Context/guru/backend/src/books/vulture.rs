@@ -88,6 +88,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID,
-    label: "The Vulture swing-chart method (Johnson, The Strike of the Vulture, 2003) is stated for SPI, FTSE, Dow and S&P index futures in index points; it runs on the index and ETF daily bars as a declared application with the 50 and 20 points scaled by price over the book's SPI level of 6000",
+    label: "The Vulture swing-chart method (Johnson, The Strike of the Vulture, 2003) is stated for SPI, FTSE, Dow and S&P index futures in index points; it runs on the Dow and S&P 500 index and ETF daily bars (SPX, SPY, DJI, DIA) as a declared application with the 1, 50 and 20 points scaled by price over the book's SPI level of 6000",
     basis: "Johnson, The Strike of the Vulture, manual L177-241, L309-331, L345-370; UNVERIFIED (the book prints no dated trades)",
 };
