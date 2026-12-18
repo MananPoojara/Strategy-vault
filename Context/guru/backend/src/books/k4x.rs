@@ -193,7 +193,7 @@ mod tests {
             let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
             x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
             let from = rows.partition_point(|r| r.date.as_str() < x.minutes.unwrap().first());
-            for id in crate::intraday_ep::K5_US {
+            for id in crate::intraday_ep::K5_US.iter().chain(crate::intraday_ep::K5_US_NOCMP.iter()) {
                 for z in crate::books::run(id, &x, from, rows.len() - 1, &Params::new()).unwrap() { writeln!(f, "{id},{t},,{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.reason).unwrap(); }
             }
         }
