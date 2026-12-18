@@ -6,7 +6,8 @@ export default {
     { id: "lppps", sourceIds: ["title-a6a6e5fbd863df33"], title: "Profitable Patterns for Stock Trading", year: 1999, blurb: "Pesavento · Gartley 222, AB=CD, butterfly; held: swing points chosen on the chart" },
     { id: "lpopp", sourceIds: ["title-0414f04cbc84d8db"], title: "The Opening Price Principle (with Peggy MacKay)", year: 2000, blurb: "Pesavento & MacKay, 2000 · the open is near the day's high or low ~70% of the time; held: used with judgement" },
     { id: "lprmc", sourceIds: ["title-bcdb3406527f189c"], title: "The Ruth Miller Method of Trading Corn", year: null, blurb: "Miller & Pesavento · Moon-Uranus aspects and Square of Nine for corn futures; needs data" },
-    { id: "lpastro", sourceIds: ["title-a069962e404f8eb3"], title: "Astro Cycles: The Trader's Viewpoint", year: null, blurb: "Pesavento · planetary cycles; no trading rule" }] },
+    { id: "lpastro", sourceIds: ["title-a069962e404f8eb3"], title: "Astro Cycles: The Trader's Viewpoint", year: null, blurb: "Pesavento · planetary cycles; no trading rule" },
+    { id: "tgfa", sourceIds: [], readerPaths: ["Jitin/Astrology/AstroTalk/Books/A Trader's Guide to Financial Astrology_ Forecasting Market -- Larry Pesavento & Shane Smoleny.pdf"], title: "A Trader's Guide to Financial Astrology", year: 2015, blurb: "Pesavento and Smoleny · chapter 8 New Moon window: buy 3 days before the New Moon, sell 14 days after (long only), tested on the Dow Jones 1885-2013 in the book; run on the index series we hold, a declared adaptation; the Moon dates come from the Meeus phase series and agree with the book appendix table to 3.4 minutes; the solar and lunar cycle oscillators are not coded" }] },
   identities: ["Larry Pesavento"],
   profile: {
     "kind": "person",
@@ -28,5 +29,6 @@ export default {
     "lpopp": {"type":"book","people":["Larry Pesavento"]},
     "lprmc": {"type":"book","people":["Larry Pesavento"]},
     "lpastro": {"type":"book","people":["Larry Pesavento"]},
+    "tgfa": {"type":"book","people":["Larry Pesavento","Shane Smoleny"]},
   },
 } satisfies AuthorFile;
