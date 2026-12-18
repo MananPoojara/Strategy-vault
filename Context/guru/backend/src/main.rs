@@ -2459,6 +2459,7 @@ fn main() {
     if let Some(m)=books::scaim::aim_series(&baskets) {extra.entry(("*".into(),books::scaim::SERIES.into())).or_insert(m);}
     for (k,m) in books::vanvliet::pair_series(&baskets) {extra.entry(k).or_insert(m);}
     for (k,m) in books::aqfin::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K5: the voting / non-voting share classes of the aqfin pairs rule // lane P1: the declared pairs' stock closes on the SPY / NIFTY 50 calendar
+    for (k,m) in books::pliuqt::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Google and Microsoft closes of the pliuqt z-score pairs rule
     for (k,m) in books::polesa::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Pole's Continental / AMR pair
     println!("extra data: {} series from {extra_dir}", extra.len());
     // intraday phase 1: optional arg 5 = folder of <TICKER>.m1.csv / .m1idx.csv; missing = no minute data (results unchanged)
@@ -3181,9 +3182,9 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"rbifx_mom"|"schdt_official"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar") {
+            if matches!(d.id,"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar") {
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
-                // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, stdow_primary the Norgate Dow series (books::rbifx / schdt / eichb / stdow)
+                // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
                 // the bare calculator says "Strategy implementation unavailable" (as apta_nhnl); the HTTP path reads readiness first, which must give the real reason
                 let be=backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err();
@@ -3197,7 +3198,7 @@ mod tests {
                 // lane P1: two-leg spread account (spread.rs, books::vanvliet / books::ecqt tests, P1-1113w/p1_ref.py); on NIFTY 50 the
                 // pairs run only with the stock files loaded, the ES/NQ spread and GLD/GDX never
                 match backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()) {
-                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore"|"aqfin_voting_pair"|"vidpt_pairs_delta") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
+                    Ok(run) => assert!(matches!(d.id,"vvqmm_pairs"|"corlsh_gmf_pair"|"hmdma_pep_ko"|"zvts_pairs_zscore"|"aqfin_voting_pair"|"pliuqt_zscore_pair"|"vidpt_pairs_delta") && run.option_account.is_some_and(|a|a.model==spread::MODEL) && run.equity.iter().all(|v|v.is_finite()),"{}",d.id),
                     Err(e) => assert!(e.starts_with("needs_data") || e.starts_with("not_testable"),"{}: {e}",d.id),
                 }
                 other_path += 1;
