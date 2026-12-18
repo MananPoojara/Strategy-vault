@@ -8,7 +8,7 @@ pub const BOOK: &str = "fxavbb";
 const ID: &str = "fxavbb_bb_breakout";
 pub fn reviewed(id: &str) -> bool { id == ID }
 
-const NOTE: &str = "[4 counted unstated readings, one per item] (1) 'a few pips' below the 20-day average = 3 pips of 0.0001 of the quote (a parameter); (2) 'the bands widening' = the band width (4 standard deviations) is larger than the day before; (3) the buy stop (sell stop for shorts) one pip beyond the signal candle is valid for the next bar only, and the stop is tested from the bar after the entry bar (daily data cannot show whether the entry-day low came before the fill); (4) the trailing stop follows the 20-day average of the previous close minus (plus) the buffer and never loosens. Bollinger bands 20 days, 2 standard deviations of the closes (population, p.27 and p.85); one position at a time; daily bars on the currency futures only (the book trades H1, H4 and daily charts, R4 #340 / #471). The book shows one worked chart (+13 pips, p.79) and no result table.";
+const NOTE: &str = "[4 counted unstated readings, one per item] (1) 'a few pips' below the 20-day average = 3 pips of 0.0001 of the quote (a parameter); (2) 'the bands widening' = the band width (4 standard deviations) is larger than the day before; (3) the buy stop (sell stop for shorts) one pip beyond the signal candle is valid for the next bar only, and the stop is tested from the bar after the entry bar (daily data cannot show whether the entry-day low came before the fill; measured on the five markets, 8 of 1,269 trades, 0.63 percent, reach the initial stop on the entry bar, under the 5 percent limit of R4 #175); (4) the trailing stop follows the 20-day average of the previous close minus (plus) the buffer and never loosens. Bollinger bands 20 days, 2 standard deviations of the closes (population, p.27 and p.85); one position at a time; daily bars on the currency futures only (the book trades H1, H4 and daily charts, R4 #340 / #471). The book shows one worked chart (+13 pips, p.79) and no result table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bollinger breakout: buy stop above the high of a close outside the band, stop trailing a few pips under the 20-day average", group: "Forex Avenger · Bollinger bands",
@@ -56,10 +56,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // flat: the order placed after the close of t - 1 is valid on bar t
         let (m1, s1) = band(t - 1);
-        let (m2, s2) = band(t - 2);
+        let (_, s2) = band(t - 2);
         if s1 <= s2 { continue; } // the bands must be widening
         let (d, lvl) = if c[t - 1] > m1 + 2. * s1 { (1., h[t - 1] + pip) } else if c[t - 1] < m1 - 2. * s1 { (-1., l[t - 1] - pip) } else { continue };
-        let _ = m2;
         let hit = if d > 0. { h[t] >= lvl } else { l[t] <= lvl };
         if hit {
             let px = if d > 0. { o[t].max(lvl) } else { o[t].min(lvl) };
