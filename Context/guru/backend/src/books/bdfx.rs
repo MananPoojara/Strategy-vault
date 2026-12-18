@@ -239,6 +239,30 @@ mod tests {
         let l = p[5].unwrap(); // H 14, L 0, C 3 -> P 17/3
         assert!((l[3] - 17.0 / 3.0).abs() < 1e-9 && (l[4] - (34.0 / 3.0)).abs() < 1e-9 && (l[2] - (34.0 / 3.0 - 14.0)).abs() < 1e-9);
     }
+    #[test]
+    fn the_channel_line_ratchets_and_a_forced_signal_needs_every_condition() {
+        // a steady rise: the up line exists, sits under the low and never falls
+        let b: Vec<(f64, f64, f64, f64)> = (0..80).map(|i| { let p = 100.0 + i as f64; (p, p + 1.0, p - 1.0, p + 0.5) }).collect();
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let (up, dn) = pcs(&x, 9, 0.3);
+        assert!(dn[79].is_nan() && up[79].is_finite() && up[79] < x.l[79]);
+        for i in 20..79 { assert!(up[i + 1] >= up[i], "the up line fell at {i}"); }
+        // forced indicators at k = 70: arrow, two blue rows, green candle, rising LSMA, channel under the low
+        let k = 70;
+        let m = 80;
+        let mut v = Ind { ema5: vec![1.0; m], ema15: vec![2.0; m], mom: vec![f64::NAN; m], dem: vec![f64::NAN; m], force: vec![f64::NAN; m], rsi: vec![f64::NAN; m], macd: vec![0.0; m], msig: vec![0.0; m], pdi: vec![0.0; m], mdi: vec![0.0; m], lsma: vec![0.0; m], pcs_up: vec![f64::NAN; m], pcs_dn: vec![f64::NAN; m] };
+        v.ema5[k - 2] = 1.0; v.ema15[k - 2] = 2.0; v.ema5[k - 1] = 3.0; v.ema15[k - 1] = 2.0; v.ema5[k] = 3.0; v.ema15[k] = 2.0;
+        v.mom[k] = 101.0; v.dem[k] = 0.6; v.force[k] = 1.0;
+        v.lsma[k] = 1.0; v.pcs_up[k] = x.l[k] - 1.0;
+        assert_eq!(signal(&x, &v, k), 1);
+        v.force[k] = -1.0; // a red row cancels the entry
+        assert_eq!(signal(&x, &v, k), 0);
+        v.force[k] = 1.0; v.lsma[k] = -1.0; // LSMA falling
+        assert_eq!(signal(&x, &v, k), 0);
+        v.lsma[k] = 1.0; v.pcs_up[k] = x.l[k] + 1.0; // channel line not under the candle
+        assert_eq!(signal(&x, &v, k), 0);
+    }
     /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/bdfx_ref.py.
     #[test]
     fn dump_real() {
