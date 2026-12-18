@@ -103,11 +103,13 @@ mod tests {
     /// REV-1217j/k: the card is routed on the FTSE 100 future (&LFT) and still admitted on the index, ETF contexts (the futures table does not turn it into a futures-only card).
     #[test]
     fn the_lft_routing_and_the_index_etf_routing_are_both_admitted() {
-        let def = catalogue().remove(0);
+        let def = catalogue().into_iter().find(|d| d.id == ID).unwrap();
         let lft = crate::futures::MARKETS.iter().find(|m| m.sym == "&LFT").map(crate::futures::ticker).unwrap();
         assert!(crate::futures::card_basis(&def).is_some(), "not routed on a futures contract");
         assert!(crate::instrument_policy::check(&def, &lft, false).is_none(), "&LFT refused: {:?}", crate::instrument_policy::check(&def, &lft, false).map(|i| i.note));
         for t in ["SPY", "SPX"] { assert!(crate::instrument_policy::check(&def, t, false).is_none(), "{t} refused: {:?}", crate::instrument_policy::check(&def, t, false).map(|i| i.note)); }
+        // readiness::check refuses a run when futures::home names a home; the dual routing must leave all three tickers unrefused there
+        for t in [lft.as_str(), "SPY", "SPX"] { assert!(crate::futures::home(ID, t).is_none(), "{t}: readiness home refuses it: {:?}", crate::futures::home(ID, t)); }
     }
     /// K4_CSV=<us_data.csv style file> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/nktrd_ref.py.
     #[test]
