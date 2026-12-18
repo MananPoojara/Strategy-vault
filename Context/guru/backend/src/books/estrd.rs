@@ -1,0 +1,103 @@
+//! EliteSwingTrader.com, "Elite Swing Trader: Minimum Effort, Maximum Effect Trading!", pdf pp.9, 13, 17, 20-21: fade a touch of a round level (two zeroes: multiples of 0.0100), SMA(20) slope not against the bounce,
+//! entry when a candle exceeds the previous candle's high (low), stop = lowest low of the last 3 candles - ATR(5) (highest high + ATR), exit at the next round level unless the following candle breaks it;
+//! catalogue book D016295, audit report authors/catalog-1214/audit-reads/reports/D016295.md. Book id `estrd`. Lane K2 (catalogue 1214, 16 Dec 2026). Independent check authors/catalog-1214/K2w/estrd_ref.py.
+//! Daily bars of the Norgate currency futures (R4 #471), registered in futures.rs.
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use super::rbtie::mk;
+use super::wsfc::sma;
+
+pub const REVIEWED: &[&str] = &["estrd_round_level"];
+pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
+
+const NOTE: &str = "[Declared adaptation (R4 #340, #471) + 4 card-specific unstated choices, numbered one per item] The book endorses 4-hour and daily charts (p.3, p.20) and shows H4 / H1 spot FX: here the DAILY bars of the Norgate currency futures (4); round levels (two zeroes, p.9) are the multiples of 0.0100 of the future's quote (a pip is 0.0001; on the Swiss franc and yen futures these levels are therefore not the book's price levels of USD/CHF and USD/JPY, a declared reading; the Swiss franc and yen futures are the INVERSE quotes of USD/CHF and USD/JPY, the rule runs unchanged on the future's own quote). A setup is a bar whose range reaches the round level above the previous close (a short setup, fade a touch from below) or at / below the round level under it (a long setup); a bar that reaches both is no setup. The exit level is the next round level in the trade direction beyond the entry price. (1) 'Flat' SMA(20) slope (p.13) = the day's change of the 20-day average within a tenth of ATR(5) either way; a short needs a slope at or below that flat band, a long at or above its negative. (2) The setup stays valid for 3 bars after the touch bar (the book gives no number): the trigger is the first of them whose high exceeds the previous bar's high (low below the previous bar's low for shorts), filled at that price, or at the open on a gap (p.17). (3) 'Break' of the next round level (p.21) = a close beyond it on the single waiting candle that follows the bar that touched it; a break moves the stop to that level and aims for the following round level (the waiting candle's own range is not used further), no break = exit at the waiting candle's close. Stop (p.20): lowest low of the last 3 candles before the trigger bar minus ATR(5) (highest high plus ATR(5) for shorts). Labelled engine conventions, not counted: ATR(5) is the simple 5-day mean of the true range; the stop is tested on the trigger bar and on every later bar before the level (pessimistic: the low may have come before the fill), a gap fills at the open, the first target is tested from the bar after the trigger, one position at a time, no costs. The book's optional double sizing at a prior reversal zone (p.26) is not coded.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: "estrd_round_level", name: "Elite Swing Trader: fade a touch of a round (xx00) level with the SMA(20) slope not against it; enter above the previous candle's high, stop lowest low of 3 - ATR(5), exit at the next round level", group: "Elite Swing Trader (pp.9-21)",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "estrd", rules: &[
+            "F|\"find a round level that price is close to. We will only consider levels with two 'zeroes' at the end to be round (1.3550 is NOT round)\" (p.9); \"We would require that the slope of the Moving Average would be in the direction of the bounce OR to be flat\" (20-period SMA, p.13)",
+            "E|\"For Long Trades: wait for candle to exceed the high of the previous candle. For Short trades: wait for a candle to exceed the low of the previous candlestick.\" (p.17)",
+            "X|\"Stop Loss (long trade): Lowest Low of last 3 candles - ATR(5)\" (short: Highest High of last 3 candles + ATR(5)); exit at the next round level: \"we will wait for 1 candle. If through this one candle price did not manage to break the level, we will exit the trade\"; if it breaks, continue to the following level and move the stop to the broken level (pp.20-21)"],
+        notes: NOTE, claim: None }]
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    (id == "estrd_round_level").then_some(("estrd_round_level", "Elite Swing Trader round-level fade", "round level, SMA(20) slope, previous-candle trigger"))
+}
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    reviewed(id).then(|| vec![p("step", "Round level spacing, quote units (0.0100)", 0.01, 0.001, 0.1, 0.001), p("valid", "Bars the setup stays valid (3)", 3., 1., 10., 1.), p("flat", "Flat slope band, fraction of ATR(5) (0.1)", 0.1, 0., 1., 0.05)])
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    let schema = params(id)?;
+    let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
+    let (s, valid, flat) = (g("step"), g("valid").round() as usize, g("flat"));
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let n = c.len();
+    let m20 = sma(c, 20);
+    let tr: Vec<f64> = (0..n).map(|i| if i == 0 { h[0] - l[0] } else { (h[i] - l[i]).max((h[i] - c[i - 1]).abs()).max((l[i] - c[i - 1]).abs()) }).collect();
+    let atr = sma(&tr, 5);
+    let lv_up = |cl: f64| ((cl / s + 1e-9).floor() + 1.) * s;
+    let lv_dn = |cl: f64| (cl / s + 1e-9).floor() * s;
+    let mut out = vec![];
+    let mut t = from.max(21);
+    while t < to {
+        let (up, dn) = (lv_up(c[t - 1]), lv_dn(c[t - 1]));
+        let slope = m20[t] - m20[t - 1];
+        let short = h[t] >= up && slope <= flat * atr[t];
+        let long = l[t] <= dn && c[t - 1] > dn && slope >= -flat * atr[t];
+        let shorts = h[t] >= up;
+        let longs = l[t] <= dn && c[t - 1] > dn;
+        if shorts && longs { t += 1; continue; }
+        let d = if short { -1. } else if long { 1. } else { t += 1; continue };
+        // trigger within `valid` bars after the touch bar
+        let mut trig: Option<(usize, f64)> = None;
+        for j in t + 1..=(t + valid).min(to) {
+            if d > 0. && h[j] > h[j - 1] { trig = Some((j, o[j].max(h[j - 1]))); break; }
+            if d < 0. && l[j] < l[j - 1] { trig = Some((j, o[j].min(l[j - 1]))); break; }
+        }
+        let Some((j, ep)) = trig else { t += 1; continue };
+        let stop0 = if d > 0. { l[j - 3..j].iter().cloned().fold(f64::MAX, f64::min) - atr[j - 1] } else { h[j - 3..j].iter().cloned().fold(f64::MIN, f64::max) + atr[j - 1] };
+        let mut stop = stop0;
+        // the next round level in the trade direction beyond the entry price
+        let mut tgt = if d > 0. { ((ep / s + 1e-9).floor() + 1.) * s } else { ((ep / s - 1e-9).ceil() - 1.) * s };
+        let mut waiting = false;
+        let mut res: Option<(usize, f64, &str)> = None;
+        for k in j..=to {
+            if (d > 0. && l[k] <= stop) || (d < 0. && h[k] >= stop) {
+                let gap = (d > 0. && o[k] <= stop) || (d < 0. && o[k] >= stop);
+                res = Some((k, if gap { o[k] } else { stop }, "stop")); break;
+            }
+            if k == j { continue; }
+            if waiting {
+                if (d > 0. && c[k] > tgt) || (d < 0. && c[k] < tgt) { stop = tgt; tgt += d * s; waiting = false; }
+                else { res = Some((k, c[k], "level held")); break; }
+            } else if (d > 0. && h[k] >= tgt) || (d < 0. && l[k] <= tgt) { waiting = true; }
+        }
+        match res {
+            Some((k, px, why)) => { out.push(mk(d, j, ep, "open", k, px, why, false, t)); t = k.max(t + 1); }
+            None => { out.push(mk(d, j, ep, "open", to, c[to], "open", true, t)); break; }
+        }
+    }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    #[test]
+    fn fades_round_level_touches_both_ways_and_refuses_unknown_ids() {
+        let mut st = 13u64;
+        let r: Vec<Row> = (0..4000).map(|i| { st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); let u = ((st >> 33) as f64) / (1u64 << 31) as f64;
+            let f = i as f64; let c = 1.10 + 0.06 * (f / 35.).sin() + 0.012 * (u - 0.5); let w = 0.002 + 0.004 * u;
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: c + 0.006 * (0.5 - u), high: c + w, low: c - w, close: c, volume: None } }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("estrd_round_level", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() > 5 && t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.), "{}", t.len());
+        assert!(t.iter().all(|z| z.exit_i >= z.legs[0].i));
+        assert!(run("estrd_x", &x, 0, 5, &Params::new()).is_none());
+    }
+}

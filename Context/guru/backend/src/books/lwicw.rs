@@ -168,7 +168,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("lwicw_setups", "Set-ups: Williams Valuation Index, Commercials (COT) index, +60 DMI, pinch and paunch, Market Vane sentiment, seasonals, open interest, premiums", "Set-ups", "Long/Short",
             NeedsData("Needs commodity futures, Gold, COT commercial positions, Market Vane sentiment, open interest and spread (nearby/next) data; the readings are also used by judgement ('a cluster of at least 4', p.1)."), &[], ""),
         sd!("lwicw_18day_ma", "18-day moving average two-bar entry", "Entry techniques", "Long/Short",
-            NotTestable("The entry is exact (two consecutive non-inside days with lows above / highs below the 18-day average, enter at their highest high / lowest low, p.17) but no exit is given for it; the 10-year table is commodity futures."), &[], ""),
+            NotTestable("The entry is exact (two consecutive non-inside days with lows above / highs below the 18-day average, enter at their highest high / lowest low, p.17) but no exit is given in this manual; the same rule is the live card lwstc_ma18_two_bar (Sure Thing Commodity Trading p.62-63, whose table takes all buys and sells = stop and reverse); count once."), &[], ""),
         sd!("lwicw_failure_days", "Fake out day, smash day, naked close, specialists' trap, qualified trend line, Pro-Go, volatility breakout, 3-bar exit, triangles, 8-week box", "Entry / exit techniques", "Long/Short",
             NotTestable("Entry patterns without stated exits, or judgement (\"when the market is primed\", 'set up of some sort', trend lines, boxes); Pro-Go rules 'as provided at the seminar' are not in the manual."), &[], ""),
     ]

@@ -11,7 +11,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let nt = |id, name, group, book, why, rules| StrategyDef { id, name, group, session: 0, dir: "Long/Short", status: Status::NotTestable(why),
         needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: "Held after the 2026-10-25 reading (authors/velez/agents).", claim: None };
     let mut v = vec![StrategyDef { id: KEY_BUY, name: "Key Buy: new high within 8 bars, 3+ lower highs, buy 1/8 above the prior bar's high; trailing stop, $1 break-even, 5-day time stop", group: "Tools & Tactics · Ch.14-15 (p.293-297, 306-313)", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "p_tools_tactics", rules: &[
+        dir: "Long", status: Status::NotTestable("held by R4 #175: on actual US stocks the entry bar reaches the 1/16-below-low initial stop in 12.7% of trades (limit 5%), so the order of the buy trigger and the stop inside the daily bar decides those trades and daily bars cannot settle it"), needs_volume: false, needs_vix: false, needs_series: &[], book: "p_tools_tactics", rules: &[
             "E|\"1. New high... no longer than 8 bars (days if looking at daily charts) ago. 2. Three or more consecutive lower highs... 3. Buy the stock whenever it trades 1/8 to 1/4 above a prior bar's high.\" (Ch.14, p.294-295)",
             "X|Initial stop 1/16 below the prior bar's low (p.306); once the stock has moved $1 in your favour move the stop to break even (p.311); from the close of day 2 raise the stop to 1/16 under each day's low (p.312); \"If by day 5 a stock has neither reached your profit objective nor stopped you out, sell it\" (p.313)"],
         notes: KEY_NOTE, claim: None }];

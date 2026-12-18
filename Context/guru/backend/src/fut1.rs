@@ -46,11 +46,13 @@ pub const REOPEN: &[&str] = &["as51_ema_scalp", "bfmm_esl", "sdtcp_donchian", "j
     // Q536 sweep batch G (K2): same-day minute cards of the laneb references (VOLPAT, Collins open-relative), raw futures minutes
     "lgvp_volpat", "acbff_open_rel",
     // Q536 sweep batch I (K2): Murakami 30-minute MA cross (carried across days; futures minutes shifted by the roll offset, Q536_MIN), NIFTY 50 only (NIFTY_ONLY), K39 reference
-    "jmls_ma_cross_30m"];
+    "jmls_ma_cross_30m",
+    // 17 Dec 2026 (K2, lead order 07:31): Eichberger RSI stop-and-reverse on the N-minute bars of the futures minutes (carried across days, shifted by the roll offset like jmls), NIFTY 50 only, own reference eichb_fut1_ref.py
+    "eichb_rsi_sar"];
 /// Q536 sweep: minute-resolved (EP6) cards opened on both India pairs; they get the Q536 label.
-pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets"];
+pub const Q536_MIN: &[&str] = &["bfmmx_nql4", "lgsc_sstda_fpo", "jmls_ma_cross_30m", "atm01_deep_pockets", "eichb_rsi_sar"];
 /// Ids re-opened on NIFTY 50 only (the NIFTYBANK pair was never withdrawn).
-pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m"];
+pub const NIFTY_ONLY: &[&str] = &["jmls_ma_cross_30m", "eichb_rsi_sar"];
 /// Q536: the exact (id, ticker) pairs opened for the Q536 ids: the pairs the #231/#234/#255 withdrawal covers (intraday_ep6::INDIA231); a pair that runs on cash minutes today is not touched.
 pub const Q536_IDS: &[&str] = &["ltcoat_coat_tails", "stad2_adxdiff", "wwnc_tbp", "lgtt30_tt30", "ss_hist_vol_crabel", "cov_turtle_s1"];
 /// Q536: multi-leg cards run only inside the units account (books::units::run_any opens units_scope): every unit is then priced on the contract held at its own entry bar.
@@ -102,17 +104,20 @@ pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
 }
 #[cfg(test)]
 pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futures::raw_close(x)?; OFFSETS.with(|o| *o.borrow_mut() = (0..x.c.len()).map(|i| x.c[i] - raw[i]).collect()); ACTIVE.with(|a| a.set(true)); Some(RunGuard) }
+/// A card that cannot run the request leaves its reason here and returns None (hca11: a p.trade of another market).
+pub fn refuse(msg: String) { REFUSAL.with(|r| *r.borrow_mut() = Some(msg)); }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) && (!NIFTY_ONLY.contains(&id) || ticker == "NIFTY 50") && (!Q536_IDS.contains(&id) || crate::intraday_ep6::INDIA231.contains(&(id, ticker))) }
 pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each expiry switch, and prices are shown on the contract held at entry. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255). Days whose futures minutes carry no usable volume are left out (P19, R4 #443): 66 of 1,876 NIFTY 50 days and 15 of 607 BANKNIFTY days, so look-backs and time exits span those gaps.";
 /// jmls_ma_cross_30m (Q536 sweep I): NIFTY 50 only, fills at bar closes, so its own label (the generic Q536_LABEL speaks of both pairs, stop / limit levels and the 2026-11 window).
 pub const JMLS_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED), NIFTY 50 only: run on NIFTY near-month futures minutes, 2018-12-31 to 2026-10-07 (the end of the cash-index 1-minute file), back-adjusted at each expiry switch, prices on the contract held at entry; days with no usable futures volume left out (P19); the cash-index minute result for NIFTY 50 is withdrawn (#231). NIFTYBANK runs on cash-index minutes.";
 pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (at each expiry switch of FUT1.days.csv the gap = the new contract's first open minus the old contract's last close is removed from all earlier bars, so the roll-day overnight move is dropped with it), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes), and a same-day rule that reads several earlier daily bars takes no entry while that look-back contains a roll day (lgvp_volpat: 4 days). A same-day rule's run window ends with the cash-index 1-minute file (NIFTY 50 2026-10-07, NIFTYBANK 2026-04-22; latest trades 2026-10-07 / 2026-03-30), earlier than the futures file (NIFTY 50 to 2026-11-12, NIFTYBANK to 2026-08-05). The book's market is not NSE index futures: no printed result is comparable.";
+pub const EICHB_LABEL: &str = "FUT1 (R4 #476, #340, UNVERIFIED), NIFTY 50 only: the RSI(14) 30 / 70 stop-and-reverse on 10-minute bars built from the NIFTY near-month futures minutes (9:15 to 15:29, tradable), not the cash index; the futures minutes of each day are lifted by that day's back-adjustment offset at each expiry switch so the RSI runs on one continuous series, and prices are shown on the contract held at entry; days with no usable futures volume are left out (P19); window 2018-12 to 2026-10 (the end of the cash-index minute file). The cash-index minute result of NIFTY 50 and every NIFTYBANK, stock or other run are refused.";
 /// The policy source_basis with the FUT1 label appended (cached: policy() returns &'static str).
 pub fn basis(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<std::collections::BTreeMap<String, &'static str>> = std::sync::Mutex::new(std::collections::BTreeMap::new());
     let mut m = C.lock().unwrap_or_else(|e| e.into_inner());
-    m.entry(id.to_string()).or_insert_with(|| Box::leak(if id == "jmls_ma_cross_30m" { format!("{old} {JMLS_LABEL}") } else if Q536_IDS.contains(&id) || Q536_MIN.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
+    m.entry(id.to_string()).or_insert_with(|| Box::leak(if id == "jmls_ma_cross_30m" { format!("{old} {JMLS_LABEL}") } else if id == "eichb_rsi_sar" { format!("{old} {EICHB_LABEL}") } else if Q536_IDS.contains(&id) || Q536_MIN.contains(&id) { format!("{old} {Q536_LABEL}") } else { format!("{old} {NOTE}") }.into_boxed_str()))
 }
 /// Cards that decide and fill inside one day on the raw FUT1 minutes (no roll can lie between their entry and exit): raw bars.
 /// Q549 (K4 note 2): a same-day card whose entry reads the last N daily bars of the RAW futures series takes no entry on a day whose N-bar look-back (the day itself and the N-1 days before) contains a roll day (the first day of a new contract): lgvp_volpat reads the 3-day true range and 4 days of patterns. Other same-day cards read only the day itself or the previous day (roll day entries are dropped, so the previous day is on the same contract).

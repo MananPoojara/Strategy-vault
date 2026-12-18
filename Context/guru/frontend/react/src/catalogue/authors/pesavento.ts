@@ -3,6 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 1410,
   author: { id: "pesavento", name: "Larry Pesavento", tagline: "Fibonacci pattern trader · Gartley, AB=CD and butterfly ratio patterns, the opening price principle, astro cycles", books: [
+    { id: "pesai", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/Larry Pesavento - Artificial Intelligence/Artificial Intelligence by Larry Pesavento.pdf"], title: "Artificial Intelligence: New Era of Technical Analysis", year: 1995, blurb: "Pesavento, 1995 · Tomahawk neural-net diary of 21 S&P days; the printed Volatility Stop & Reverse (5-minute, 7-bar range x 2.5) is coded and held (five counted choices, the neural-net gate is not reproducible); the harmonic and Gartley material has no complete rule" },
     { id: "lppps", sourceIds: ["title-a6a6e5fbd863df33"], title: "Profitable Patterns for Stock Trading", year: 1999, blurb: "Pesavento · Gartley 222, AB=CD, butterfly; held: swing points chosen on the chart" },
     { id: "lpopp", sourceIds: ["title-0414f04cbc84d8db"], title: "The Opening Price Principle (with Peggy MacKay)", year: 2000, blurb: "Pesavento & MacKay, 2000 · the open is near the day's high or low ~70% of the time; held: used with judgement" },
     { id: "lprmc", sourceIds: ["title-bcdb3406527f189c"], title: "The Ruth Miller Method of Trading Corn", year: null, blurb: "Miller & Pesavento · Moon-Uranus aspects and Square of Nine for corn futures; needs data" },
@@ -25,6 +26,7 @@ export default {
     "confidence": "low"
   },
   sourceReview: {
+    "pesai": {"type":"book","people":["Larry Pesavento"]},
     "lppps": {"type":"book","people":["Larry Pesavento"]},
     "lpopp": {"type":"book","people":["Larry Pesavento"]},
     "lprmc": {"type":"book","people":["Larry Pesavento"]},
