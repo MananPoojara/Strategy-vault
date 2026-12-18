@@ -13,7 +13,7 @@ pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option
 pub fn family_of(_id: &str) -> Option<(&'static str, &'static str, &'static str)> { None }
 
 /// Ids of the K4 cards that run on the NIFTY / BANKNIFTY futures minute series (registered in intraday_ep::M1 by `K4`).
-pub const K4: &[&str] = &["sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1"];
+pub const K4: &[&str] = &["sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sedt_open_trend_run", "bytob_ten_oclock_bulls", "bbttw_fast_dance", "adtfl_orb5"];
 pub fn k4(id: &str) -> bool { K4.contains(&id) }
 
 /// One N-minute bar series. `day[k]` = the daily-row index (Ctx row) of bar k; `stamp[k]` = TradeStation time stamp (bucket end,
@@ -25,11 +25,12 @@ pub fn hhmm(m: u16) -> i64 { (m / 60 * 100 + m % 60) as i64 }
 
 /// N-minute bars of the futures minutes of daily rows `from..=to` (days without futures minutes are skipped). None: no futures file.
 pub fn fut_bars(x: &Ctx, from: usize, to: usize, n: u16) -> Option<Fb> {
-    let f = x.fut?;
+    // K5 (17 Dec 2026, REV-1216l): without a futures series (SPY, SPX) the context's own 1-minute bars are used, volume 0 (the held SPY / SPX minute files carry none)
+    if x.fut.is_none() && x.minutes.is_none() { return None; }
     let mut b = Fb { day: vec![], stamp: vec![], last: vec![], o: vec![], h: vec![], l: vec![], c: vec![], v: vec![], date: vec![] };
     for i in from..=to.min(x.r.len().saturating_sub(1)) {
         let r = &x.r[i];
-        let Some((m, mv)) = f.fut_day(&r.date) else { continue };
+        let Some((m, mv)) = (match x.fut { Some(f) => f.fut_day(&r.date), None => crate::intraday_w2b::day(x, i).filter(|d| !d.is_empty()).map(|d| { let z = vec![0.0; d.len()]; (d, z) }) }) else { continue };
         let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
         let bars = crate::intraday_ep::nbars(&m, open, n, close);
         let nb = bars.len();
@@ -176,6 +177,24 @@ mod tests {
             for id in K4 {
                 let tr = crate::books::run(id, &x, 0, rows.len() - 1, &Params::new()).unwrap();
                 for z in tr { writeln!(f, "{id},{t},,{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.reason).unwrap(); }
+            }
+        }
+    }
+    /// K5 (17 Dec 2026): hand-run dump of the two K5_US cards on SPY / SPX minutes
+    /// (VAULT_US=<us_data.csv> VAULT_M1_DIR=<data/intraday> K5_SPY_OUT=<file> cargo test --release k5_spy_dump -- --ignored).
+    #[test]
+    #[ignore]
+    fn k5_spy_dump() {
+        use std::io::Write;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K5_SPY_OUT").unwrap()).unwrap());
+        writeln!(f, "id,ticker,variant,dir,entry_date,entry_px,exit_date,exit_px,reason").unwrap();
+        for t in ["SPY", "SPX"] {
+            let rows = crate::load_csv(&std::env::var("VAULT_US").unwrap()).unwrap().remove(t).unwrap();
+            let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+            x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
+            let from = rows.partition_point(|r| r.date.as_str() < x.minutes.unwrap().first());
+            for id in crate::intraday_ep::K5_US {
+                for z in crate::books::run(id, &x, from, rows.len() - 1, &Params::new()).unwrap() { writeln!(f, "{id},{t},,{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.reason).unwrap(); }
             }
         }
     }

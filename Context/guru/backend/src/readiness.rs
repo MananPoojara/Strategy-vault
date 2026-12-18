@@ -293,6 +293,30 @@ mod chaikin_candidate_readiness_tests {
 }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    if matches!(def.id,"lbdt_swing_stoch") && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","Le Beau and Lucas trade 30-minute S&P futures; the card is run on the 1-minute bars of SPY resampled to 30-minute bars, and every other symbol is refused.".to_string());
+    }
+    if def.id=="migdt_explosion" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","The Migliorino price-explosion system needs the order of the entry level and the stop inside the day, which daily bars cannot give; the card is run on the 1-minute bars of SPY only and every other symbol is refused.".to_string());
+    }
+    if crate::books::lsgst::live(def.id) && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable",format!("Not published on {}. The Master Plan entries and stops use the first 5 or 30 minutes of the day; the vault has minute bars only for SPY (R4 #476), so the card runs on SPY.",ctx.r.first().map_or("this ticker",|r|r.ticker.as_str())));
+    }
+    if def.id=="mnsl_open30" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","Busby's first-30-minute bar break is run on the 1-minute bars of SPY (reference bar 9:30-9:59 New York); every other symbol is refused.".to_string());
+    }
+    if def.id=="mbpb_balance" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","Harrison's balance-point rule is run on the 1-minute bars of SPY aggregated to 5-minute bars; every other symbol is refused.".to_string());
+    }
+    if def.id=="scagf_calendar" && !crate::futures::ctx_market(ctx).is_some_and(|m|books::scagf::CAL.iter().any(|r|r.0==m.sym)) { // lane K2: the book's twelve held outrights only
+        return issue("not_testable","The ContiCommodity seasonal calendar is run on the Norgate continuous contracts of corn, oats, soybeans, soybean meal, wheat, live cattle, lean hogs, cocoa, coffee, cotton, orange juice and sugar; every other market is refused.".to_string());
+    }
+    if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
+        return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
+    }
+    if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K2 REV-1216k: SPY 1-minute bars only
+        return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
+    }
     if def.id=="schdt_official" { // lane K2: the Schannep Dow Theory card needs both Dow indices on the S&P 500 calendar; say so instead of "Strategy implementation unavailable"
         if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Schannep's Dow Theory card reads the Dow Jones Industrial Average (DJI) rows beside the S&P 500; it runs on the actual S&P 500 index context (SPX) with the DJI rows loaded. Other symbols, stocks and baskets are not tested.".to_string());}
         if books::rotation::PRELOADED.get().is_none() {return issue("needs_data","The Dow rows (DJI) the card reads are not loaded for this run.".to_string());}
@@ -649,10 +673,19 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::ecqt::PAIR { // lane P1
                     return issue("not_testable", format!("Not published on {}. Chan's GLD/GDX pair holds both ETFs and runs only in the GLD context (GDX is the second leg). Open it on GLD for the results.", row.ticker));
                 }
+                if def.id=="hmdma_pep_ko" { // lane K2: two actual stocks on the SPY calendar
+                    return issue("not_testable", format!("Not published on {}. The PEP / KO pairs trade holds two actual stocks and runs only on the SPY calendar; the index is the calendar and the benchmark, never a stand-in for the stocks.", row.ticker));
+                }
+                if def.id==books::vidpt::PAIR { // lane K5
+                    return issue("not_testable", format!("Not published on {}. The cointegration pairs rule holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
+                if def.id==books::aqfin::PAIR { // lane K5
+                    return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id==books::corlsh::PAIR { // lane K3
                     return issue("not_testable", format!("Not published on {}. The GM/Ford pairs trade holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are GM and Ford). Open it on SPY for the results.", row.ticker));
                 }
-                if def.id=="vvqmm_pairs" { // lane P1: two actual stocks on the index calendar
+                if def.id=="vvqmm_pairs" || books::polesa::is_spread(def.id) || books::palomar::is_spread(def.id) { // lane P1: two actual stocks on the index calendar
                     return issue("not_testable", format!("Not published on {}. Pairs trade of two actual stocks (pair chosen by the vault): runs only on the SPY calendar (US pairs) or the NIFTY 50 calendar (India pairs); the index is the calendar and the benchmark, the trades are the two stocks named in each trade.", row.ticker));
                 }
                 if books::rotation::is_rotation(def.id) {
