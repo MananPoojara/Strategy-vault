@@ -162,6 +162,17 @@ mod tests {
         assert!((js[5] - js[6]).abs() < 0.2);
     }
     #[test]
+    fn the_saturn_uranus_opposition_of_1965_66() {
+        // the triple Saturn-Uranus opposition of 1965-66 (about 175 to 180 degrees apart through the 61 printed ingresses of those years): near-exact passes on 29 Aug 1965, 24 Feb 1966 and 10 Nov 1966
+        for (y, m, d) in [(1965, 8, 29), (1966, 2, 24), (1966, 11, 10)] {
+            let l = longitudes(jd_of(y, m, d));
+            let s = (l[6] - l[7]).abs() % 360.0; let s = if s > 180.0 { 360.0 - s } else { s };
+            assert!((s - 180.0).abs() < 0.05, "{y}-{m}-{d}: {s}");
+        }
+        // at the printed ingresses of 23 Sep 1965 and 22 Mar 1966 the pair is within the 8 degree opposition orb
+        for jd in [ingress(1965, 180.0), ingress(1966, 0.0)] { let l = longitudes(jd); let s = (l[6] - l[7]).abs() % 360.0; let s = if s > 180.0 { 360.0 - s } else { s }; assert!((s - 180.0).abs() <= 8.0); }
+    }
+    #[test]
     fn a_positive_quarter_is_long_from_ingress_to_ingress() {
         // the ingress of 22 Sep 1964 Washington time is 23 Sep 00:09 UT (NAV +10): long from the 23 Sep close to 21 Dec 1964; the 21 Dec 1964 quarter computes -2 (printed +4), so it is flat
         let mut r: Vec<Row> = Vec::new();
