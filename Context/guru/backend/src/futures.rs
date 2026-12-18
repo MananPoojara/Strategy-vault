@@ -748,7 +748,7 @@ const CARDS_K6CB: &[(&str, &str, &str)] = &[("cbotsc_price_scalper", "&GC", CBOT
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -1280,6 +1280,10 @@ const TDEXO: &str = "DeMark on Day Trading Options (McGraw-Hill) pp.291-294, 345
 const CARDS_K5TD: &[(&str, &str, &str)] = &[("tdexo_exit_one", "&ES", TDEXO)];
 const FXMIR: &str = "The Forex Miracle (Kaplan) System 2, pdf pp.46-49 and examples pp.50-60: daily Heiken Ashi bars with a 14-day EMA, run on the Norgate continuous euro FX, British pound and Australian dollar futures standing in for EUR/USD, GBP/USD and AUD/USD of the examples (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K5FX: &[(&str, &str, &str)] = &[("fxmir_ha_ema14", "&6E", FXMIR), ("fxmir_ha_ema14", "&6B", FXMIR), ("fxmir_ha_ema14", "&6A", FXMIR)];
+const UPTAG: &str = "The Ultimate Price Action Trading Guide (Matov) Ch.4 pin bar, pdf pp.31-32: daily bars, run on the Norgate continuous Canadian dollar, euro FX, British pound and Australian dollar futures (the book chart is USDCAD daily). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
+const CARDS_K5UP: &[(&str, &str, &str)] = &[("uptag_pinbar", "&6C", UPTAG), ("uptag_pinbar", "&6E", UPTAG), ("uptag_pinbar", "&6B", UPTAG), ("uptag_pinbar", "&6A", UPTAG)];
+const FMTDSR: &str = "Forex Marvel Trader (Faulkner) Dynamic SR set-up, pdf pp.21 and 27-29: daily bars (the book example on p.28 is an EURUSD daily chart), run on the Norgate continuous Canadian dollar, euro FX, British pound and Australian dollar futures (pip = 0.0001 of the futures price). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
+const CARDS_K5FM: &[(&str, &str, &str)] = &[("fmtdsr_dynsr", "&6C", FMTDSR), ("fmtdsr_dynsr", "&6E", FMTDSR), ("fmtdsr_dynsr", "&6B", FMTDSR), ("fmtdsr_dynsr", "&6A", FMTDSR)];
 const CARDS_K5AL: &[(&str, &str, &str)] = &[
     ("hca13_6e_0104_0508", "&6E", HCA13),
     ("hca13_si_0220_0425", "&SI", HCA13),
