@@ -2,8 +2,8 @@
 //! (pdf pp.290-316), Table 1 p.264 and Table 3 p.274; catalogue row D054436, audit report authors/audit-reads/reports/D054436.md, text D054436.txt (Table 1 read from the page image). Book id `ticbt`.
 //! The rule family is a stop-and-reverse on LOG prices: short when Ln(C_t) < sum a_j Ln(C_(t-j)), otherwise long ("when the position is not short, it is long"). The simple moving average S(m)
 //! has a_j = 1/m (m = 2, 3, 5, 9, 17, 32, 61, 117 in Table 3); the typical moving average T(m) compares Ln(C_t) with (1/m) sum Ln((H L)^(1/2)) over the last m bars (m = 1, 2, 3, 5, 9, 17, 32, 61, 117).
-//! The book tests spot USD/DEM and USD/YEN on 30-minute to 8-hour bars (not held); run here, as a declared adaptation (R4 #381, #476, #501), on SPY 1-minute bars and on the NIFTY 50 near-month futures
-//! minutes (FUT1, fut1::active), resampled to session-aligned N-minute bars carried across days. Lane K6 (19 Dec 2026). Independent check authors/conv-1214/K6/ticbt_ref.py.
+//! The book tests spot USD/DEM and USD/YEN on 30-minute to 8-hour bars (not held); run here, as a declared adaptation (R4 #381, #476, #501), on SPY 1-minute bars (the NIFTY 50 futures route is not enabled: no reference run),
+//! resampled to session-aligned N-minute bars carried across days. Lane K6 (19 Dec 2026). Independent check authors/conv-1214/K6/ticbt_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::session_open;
 use super::rbtie::mk;
@@ -51,8 +51,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite()).unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let (typical, mut m, bm) = (g("kind") >= 0.5, g("m").round().max(1.) as usize, g("bar").round().max(1.) as u16);
     if !typical { m = m.max(2); }
-    // SPY, and NIFTY 50 only inside the FUT1 re-open (fut1::active): the NSE cash-index minutes are not a tradable series; no other ticker runs (R4 #476)
-    if x.r.first().map_or(true, |r| !(r.ticker == "SPY" || (r.ticker == "NIFTY 50" && crate::fut1::active()))) { return None; }
+    // SPY only (REV-1219c: the NIFTY 50 FUT1 route has no reference run, so it is not enabled); the NSE cash-index minutes are not a tradable series (R4 #476)
+    if x.r.first().map_or(true, |r| r.ticker != "SPY") { return None; }
     let mm = x.minutes?;
     let mut bars: Vec<Bar> = vec![];
     for i in 0..=to {
@@ -119,6 +119,6 @@ mod tests {
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "ticbt" && reviewed(def.id),
-    label: "The book tests the rule on spot USD/DEM and USD/YEN bars of 30 minutes to 8 hours; run on the 1-minute bars of SPY, and on the NIFTY 50 near-month futures minutes (FUT1), resampled to session-aligned N-minute bars as a declared adaptation (R4 #340, #476, #501); every other instrument is refused.",
+    label: "The book tests the rule on spot USD/DEM and USD/YEN bars of 30 minutes to 8 hours; run on the 1-minute bars of SPY resampled to session-aligned N-minute bars as a declared adaptation (R4 #340, #476, #501); every other instrument, including NIFTY, is refused.",
     basis: "Acar and Lequeux, Trading Rules Profits and the Underlying Time Series Properties (Financial Markets Tick by Tick), Table 1 p.264, Table 3 p.274; independent check authors/conv-1214/K6/ticbt_ref.py",
 };
