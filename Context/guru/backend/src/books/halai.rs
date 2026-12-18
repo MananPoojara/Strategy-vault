@@ -8,7 +8,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "halai";
 const ID: &str = "halai_range";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 4 counted unstated readings (#339/#400)] Printed (Ch.9, PDF pp.66-69; the book draws it on weekly SuperCharts of Australian shares): central cord = the 13-week line of linear regression, upper deviation = cord + 3 x the 13-week average true range, lower deviation = cord - 2.5 x the 13-week average true range (true range = the largest of high-low, high-previous close, previous close-low); four zones: Sell (below the lower deviation: mandatory sell on a weekly close there), Buy/Hold (between the lower deviation and the cord: buy if the week closed there and above the previous week's close, 'during the following week at a price between the lower deviation and the central cord'), Profit Take/Hold (between the cord and the upper deviation: hold) and Profit Take (above the upper deviation: take profits on a weekly close there). Unstated: (1) the regression value is the end of the line fitted to the last 13 weekly closes and the average true range is the simple mean of the last 13 weekly true ranges (the book's newsletter version of Appendix A uses an adaptive 13-52 week fit and a 2.618 x ATR(52) band, a different indicator that is not coded); (2) a buy is a limit order at the central cord for the following week: filled at the open if the open is at or below the cord, otherwise at the cord on the first day whose low reaches it, and not filled if that price is below the lower deviation; (3) sells and profit-takes decided at a weekly close are filled at the next week's open (the optional intraweek sells and the 10 percent a month optional profit take are not coded); (4) weeks run Monday to Sunday, and the share is traded long only, one unit, no costs, no 2 percent risk position sizing (a sizing rule the unit method does not give). The share selection by fundamentals (Chapters 7-8) is not coded: the card is run on the Nifty 50 stocks as a declared adaptation of the book's Australian shares. The book prints results of only a few chart examples (IDT, Woolworths) and no trade list, so no printed figure is compared.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 5 counted unstated readings (#339/#400)] Printed (Ch.9, PDF pp.66-69; the book draws it on weekly SuperCharts of Australian shares): central cord = the 13-week line of linear regression, upper deviation = cord + 3 x the 13-week average true range, lower deviation = cord - 2.5 x the 13-week average true range (true range = the largest of high-low, high-previous close, previous close-low); four zones: Sell (below the lower deviation: mandatory sell on a weekly close there), Buy/Hold (between the lower deviation and the cord: buy if the week closed there and above the previous week's close, 'during the following week at a price between the lower deviation and the central cord'), Profit Take/Hold (between the cord and the upper deviation: hold) and Profit Take (above the upper deviation: take profits on a weekly close there). Unstated: (1) the regression value is the end of the least-squares line fitted to the last 13 weekly closes; (2) the average true range is the simple mean of the last 13 weekly true ranges (the book's newsletter version of Appendix A, an adaptive 13-52 week fit with a 2.618 times ATR(52) band, is a different indicator and not coded); (3) the buy is a limit order at the central cord for the following week: it fills on a touch of the cord, i.e. on the first day whose low reaches the cord, at the open if the open is at or below the cord, otherwise at the cord, and it is not filled if that price is below the lower deviation; (4) sells and profit-takes decided at a weekly close are filled at the next week's open (the optional intraweek sells and the 10 percent a month optional profit take are not coded); (5) weeks run Monday to Sunday. Scope, not readings: long only, one unit, no costs, no 2 percent risk sizing (a sizing rule the unit method does not give). The share selection by fundamentals (Chapters 7-8) is not coded: the card is run on the Nifty 50 stocks as a declared adaptation of the book's Australian shares. The book prints results of only a few chart examples (IDT, Woolworths) and no trade list, so no printed figure is compared.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Hull Range Indicator: buy in the buy zone after an up week, sell below the lower deviation, take profit above the upper deviation", group: "Hull · Active Investing", session: 0,
@@ -86,6 +86,32 @@ mod tests {
         let v: Vec<f64> = (1..=13).map(|i| i as f64 * 2. + 5.).collect();
         assert!((lr_end(&v) - 31.).abs() < 1e-9); // 2 x 13 + 5
         assert!((lr_end(&[3., 3., 3., 3., 3.]) - 3.).abs() < 1e-9);
+    }
+    #[test]
+    fn halai_enters_and_holds_a_known_series() {
+        // 22 weeks of 5 daily bars (weekly closes below); expected trade from the independent python reference authors/conv-1123/K3/halai/halai_ref.py on the same series
+        // with n = 5, upper and lower deviation 1 ATR: buy 2000-02-14 at 105.0 (open at or below the cord), never sold, marked at the last close 114
+        let closes = [100., 101., 102., 103., 104., 105., 106., 107., 108., 109., 110., 111., 112., 108., 109., 110., 111., 109., 108., 112., 113., 114.];
+        let mut rows: Vec<crate::Row> = Vec::new();
+        let mut prev = 100.0f64;
+        for (w, &c) in closes.iter().enumerate() {
+            for k in 0..5usize {
+                let d0 = crate::books::sctraub::days("2000-01-03") + (7 * w + k) as i64;
+                let o = if k == 0 { prev } else { rows.last().unwrap().close };
+                let cl = if k == 4 { c } else { o + (c - o) * (k as f64 + 1.) / 5. };
+                let z = d0 + 719468; let era = z.div_euclid(146097); let doe = z - era * 146097;
+                let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365; let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); let mp = (5 * doy + 2) / 153;
+                let (dd, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 }); let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
+                rows.push(crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", y, m, dd), open: o, high: o.max(cl) + 0.5, low: o.min(cl) - 0.5, close: cl, volume: None });
+            }
+            prev = c;
+        }
+        let x = Ctx::new(&rows, &rows, &[]);
+        let mut p = Params::new(); p.insert("n".into(), 5.); p.insert("up".into(), 1.); p.insert("dn".into(), 1.);
+        let t = run(ID, &x, 0, rows.len() - 1, &p).unwrap();
+        assert_eq!(t.len(), 1);
+        assert_eq!(rows[t[0].legs[0].i].date, "2000-02-14");
+        assert!((t[0].legs[0].px - 105.0).abs() < 0.01 && t[0].open && (t[0].exit_px - 114.0).abs() < 1e-9);
     }
     #[test]
     fn halai_runs() {

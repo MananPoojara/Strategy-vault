@@ -9,7 +9,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "tgfa";
 const ID: &str = "tgfa_newmoon";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated readings (#339/#400)] Printed (Ch.8, PDF pp.134-137, Table 8.1): the New Moon (Sun conjunct Moon) coincides with the market bottom and the Full Moon 15 days later with the peak; the efficiency test on the Dow Jones 1885-2013 (1,583 cycles) gives the strongest long period from 3 days before to 14 days after the New Moon: buy 3 days before the New Moon, sell 14 days after, 17 days a month (56.7 percent of the time) in the market, 887 winners (56 percent) and 696 losers, largest winner 27.87 percent, largest loser 32.2 percent, $1,000 became $22,426 (profit $21,426) against $451,740 buy-and-hold (the book itself says buy-and-hold was better by a factor of 22). The vault holds the Dow Jones only from 1970, so the printed table is not reproduced; the rule runs on the index and ETF series we hold. Unstated: (1) the days are calendar days from the New Moon date in UT (the instant computed with the Meeus phase series, accurate to minutes), and a date that is not a trading day is taken as the first trading day on or after it, for the buy and for the sell; (2) trades are at the close of the day, as the book charts closing prices; (3) a run ends with an open trade marked at the last close if the sell date is after the data. One unit, no costs, long only. The solar and lunar cycle oscillators of Chapters 10-11 fit their own swings to the data and are not coded.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated readings (#339/#400)] Printed (Ch.8, PDF pp.134-137, Table 8.1): the New Moon (Sun conjunct Moon) coincides with the market bottom and the Full Moon 15 days later with the peak; the efficiency test on the Dow Jones 1885-2013 (1,583 cycles) gives the strongest long period from 3 days before to 14 days after the New Moon: buy 3 days before the New Moon, sell 14 days after, 17 days a month (56.7 percent of the time) in the market, 887 winners (56 percent) and 696 losers, largest winner 27.87 percent, largest loser 32.2 percent, efficiency test profit $21,426 (2,142.6 percent) against a buy-and-hold profit of $450,740 (45,074 percent) (the book itself says buy-and-hold was better by a factor of 22). The vault holds the Dow Jones only from 1970, so the printed table is not reproduced; the rule runs on the index and ETF series we hold. Unstated: (1) the days are calendar days from the New Moon date in UT (the instant computed with the Meeus phase series, accurate to minutes), and a date that is not a trading day is taken as the first trading day on or after it, for the buy and for the sell; (2) trades are at the close of the day, as the book charts closing prices; (3) a run ends with an open trade marked at the last close if the sell date is after the data. One unit, no costs, long only. The solar and lunar cycle oscillators of Chapters 10-11 fit their own swings to the data and are not coded.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Long from 3 days before to 14 days after each New Moon (Trader's Guide to Financial Astrology)", group: "Financial astrology · lunar cycle", session: 0,
@@ -55,6 +55,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn meeus_new_moons_match_the_books_printed_table() {
+        // New Moons printed in the book's Appendix A (Eastern Daylight Time converted to UT by +4 h), within 6 minutes (printed seconds, Meeus series in ephemeris time)
+        let unix = |y: i64, m: u32, d: u32, h: f64| (crate::books::sctraub::days(&format!("{:04}-{:02}-{:02}", y, m, d)) as f64) + h / 24.0 + 2440587.5;
+        for (y, m, d, h) in [(2015, 1, 20, 13. + 12. / 60. + 53. / 3600.), (2015, 2, 18, 23. + 46. / 60. + 24. / 3600.), (2015, 3, 20, 9. + 35. / 60. + 20. / 3600.), (2024, 12, 1, 6. + 20. / 60. + 21. / 3600.), (2024, 12, 30, 22. + 25. / 60. + 43. / 3600.)] {
+            let target = unix(y, m, d, h);
+            let k = ((target - 2451550.09766) / 29.530588861).round();
+            let got = phase_jde(k, false);
+            assert!((got - target).abs() * 1440. < 6.0, "{y}-{m}-{d}: {} minutes", (got - target).abs() * 1440.);
+        }
+    }
     #[test]
     fn new_moon_window_on_known_dates() {
         // new moon 2000-01-06 (18:14 UT): buy 3 Jan, sell 20 Jan; new moon 2000-02-05 (13:03 UT): buy 2 Feb, sell 19 Feb
