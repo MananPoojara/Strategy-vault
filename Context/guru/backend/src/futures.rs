@@ -42,6 +42,8 @@ pub const MARKETS: &[Market] = &[
     // lane F3 (R4 #294 (1)): Harris's COMEX silver patterns
     Market { sym: "&SI", name: "Silver", tick: 0.5, usd: &[("1978-04-27", 50.)],
         source: "COMEX silver futures: 5,000 troy ounces per contract; Norgate quotes US cents per ounce, so 1.00 (one cent) = US$50; tick 0.5 cent = US$25 per the current CME contract specification (not used by the Harris patterns)" },
+    Market { sym: "&PL", name: "Platinum", tick: 0.1, usd: &[("1978-05-15", 50.)],
+        source: "NYMEX platinum futures: 50 troy ounces per contract, quoted in US$ per ounce (US$1.00 = US$50; tick 0.10 = US$5); the Norgate file's 42,512 prices from 1978-05-15 to 2020-09-11 are all multiples of 0.1, which confirms the tick, and the 50-ounce contract is applied from the first row of the data" },
     // lane F1B (R4 #293 (3)): the rest of Chande's Table 5.1 / 5.15 markets (Beyond Technical Analysis ch.5)
     Market { sym: "&KC", name: "Coffee", tick: 0.05, usd: &[("1978-12-14", 375.)],
         source: "ICE (CSCE) Coffee \"C\" futures: 37,500 lb per contract, quoted in US cents per lb (1.00 cent = US$375; tick 0.05 cent = US$18.75)" },
@@ -1446,6 +1448,8 @@ mod tests {
             assert!(crate::books::hcta::home(id, "SPY").is_some() || crate::books::scblack::home(id, "SPY").is_some(), "{id}: other ETFs stay refused (readiness home)");
         }
     }
+    /// Release blocker 18 Dec 2026 (tpl301 listed &PL with no Market): every symbol of every CARDS_* table must have a MARKETS entry.
+    #[test] fn every_card_symbol_has_a_market() { let miss: Vec<String> = super::cards().filter(|c| !super::MARKETS.iter().any(|m| m.sym == c.1)).map(|c| format!("{} -> {}", c.0, c.1)).collect(); assert!(miss.is_empty(), "no Market for: {miss:?}"); }
     #[test] fn market_symbols_unique() { let mut v: Vec<&str> = super::MARKETS.iter().map(|m| m.sym).collect(); let n = v.len(); v.sort(); v.dedup(); assert_eq!(v.len(), n, "duplicate MARKETS symbol (lane merge)"); } // lane PF (review PF2 M4)
     use super::*;
     /// Lane PE (R4 #319): $NYA loads as its own context from Norgate's compact dates (volume 0 = none); only Holt's cards run on it.
