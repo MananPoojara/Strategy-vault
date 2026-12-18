@@ -76,6 +76,13 @@ mod tests {
     use super::*;
     use crate::Row;
     #[test]
+    fn the_box_ladder_is_geometric_in_the_current_price() {
+        // R4 #496(a): box k holds c0 x 1.01^k up to c0 x 1.01^(k+1): a 100 start, 1 percent boxes: 101.0 is box 1, 100.99 box 0, 110.46 (1.01^10) box 10, 90.5 box -10
+        let step = 1.01f64.ln();
+        let bi = |v: f64| ((v / 100.0).ln() / step).floor() as i64;
+        assert_eq!((bi(100.0), bi(100.99), bi(101.01), bi(110.47), bi(110.45), bi(90.5)), (0, 0, 1, 10, 9, -11));
+    }
+    #[test]
     fn rising_then_falling_series_reverses_once_and_always_in() {
         let mut r = vec![]; let mut v = 100.0f64;
         for i in 0..1200 { v += match (i / 100) % 4 { 0 => 0.6, 1 => -0.5, 2 => 0.9, _ => -1.0 }; r.push(Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + (i / 28) % 12, 1 + i % 28), open: v - 0.1, high: v + 0.4, low: v - 0.4, close: v, volume: None }); }
