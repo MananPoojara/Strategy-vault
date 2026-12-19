@@ -3228,6 +3228,10 @@ mod tests {
                     let run=backtest(&ctx,d.id,0,rows.len()-1,cost,&Params::new()).unwrap_or_else(|e|panic!("{}: {e}",d.id));
                     let a=run.option_account.as_ref().unwrap();
                     assert!(a.model==books::units::MODEL && run.trades.len()==a.alloc.len() && run.equity.iter().all(|v|v.is_finite()),"{}",d.id);
+                    if let Some(t)=run.trades.first() { // Q-1219a: the exported accounting of a real unit parses and carries its allocation
+                        let j=with_unit_allocation(accounting::TradeLedger::new(&ctx,t,a.alloc[0],accounting::Costs::default()).json(),Some(a.alloc[0]));
+                        assert!(summary_store::parse_json(j.as_bytes()).is_some() && j.contains("\"allocation\":"),"{}: {j}",d.id);
+                    }
                 }
                 other_path += 1;
                 continue;
