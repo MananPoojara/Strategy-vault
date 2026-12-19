@@ -323,9 +323,6 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="ticbt_ma_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K6 R4 #501
         return issue("not_testable","The Acar-Lequeux moving-average stop-and-reverse is run on the 1-minute bars of SPY resampled to N-minute bars (the book tests spot FX). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
     }
-    if def.id=="bscot_cot_ma" { // lane K2 (REV-1219u): the only COT held is the S&P 500 futures one, so the card runs on SPX alone
-        if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Briese's COT crossover reads the S&P 500 futures Commitments of Traders, the only COT held; it runs on the actual S&P 500 index (SPX). Other indices, stocks and baskets are not tested.".to_string());}
-    }
     if def.id=="schdt_official" { // lane K2: the Schannep Dow Theory card needs both Dow indices on the S&P 500 calendar; say so instead of "Strategy implementation unavailable"
         if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Schannep's Dow Theory card reads the Dow Jones Industrial Average (DJI) rows beside the S&P 500; it runs on the actual S&P 500 index context (SPX) with the DJI rows loaded. Other symbols, stocks and baskets are not tested.".to_string());}
         if books::rotation::PRELOADED.get().is_none() {return issue("needs_data","The Dow rows (DJI) the card reads are not loaded for this run.".to_string());}
