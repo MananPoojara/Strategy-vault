@@ -1,0 +1,88 @@
+//! Jenkins, "The Geometry of Stock Market Profits" (Traders Press; catalogue row D042491), Trading Tip No.2 "Buy and sell reversal bar signals" (printed pp.123-124, audit report audit-reads/reports/D042491.md).
+//! Book id `jkgmp`. Lane K2, 19 Dec 2026. Independent reference authors/conv-1123/K2/jkgmp/jkgmp_cmp.py.
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use super::rbtie::mk;
+
+pub const BOOK: &str = "jkgmp";
+const ID: &str = "jkgmp_reversal_bar";
+
+const NOTE: &str = "[Declared reading, 3 counted unstated choices (R4 #339/#400)] Printed (p.123-124): an uptrend is a series of bars each with a higher high and a higher low than the day before; the sell signal comes when a later bar \"goes lower than the low of the highest bar recorded in the move so far\" after a bar that has no higher high; then sell the longs, go short and put the stop at \"the highest reading on the high bar\" (the book also names 50% of that bar's range, and the low of the high bar); buy signals are the mirror (a higher high than the highest-low bar's high, stop at the extreme low). Counted: (1) the minimum length of the run is 5 bars (the book's example has six and speaks of \"5, 6, 7 days in a row\"); (2) a bar that makes a higher high than the highest bar without being one more up bar (an outside or reversing bar) cancels the signal; (3) of the three stops the book gives, the high (low) of the highest (lowest) bar, and the position is flat after the stop until the next signal (the book only says to reverse on the opposite signal). Engine conventions, not counted (R4 #493): the signal fills at the broken low (high), or at the open when the bar gaps through it; a stop is filled at its price or the open when gapped; a bar touching the stop on the entry bar itself stops out at once (#175 same-bar). No costs.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Jenkins reversal bar: short on the break of the low of the highest bar of an up-run, long on the break of the high of the lowest bar of a down-run", group: "Jenkins · Geometry of Stock Market Profits (Tip 2)", session: 0,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"A trend, such as a uptrend, is usually defined by each of our bars where each day the high of today's bar is higher than the preceding day's high, and the low on today's bar is higher than the preceding day's low\" (p.123)",
+            "E|\"The sell signal occurs when that bar or the subsequent bar goes lower than the low of the highest bar recorded in the move so far ... sell out your longs, go short the market\"; buy: \"when you go higher than the high on the lowest bar ... the buy signal is generated. This is when you go long the market\" (p.124)",
+            "X|stop \"at the highest reading on the high bar\" (for a buy, \"the extreme low as your stop out point\"); the opposite signal reverses (p.124)",
+        ],
+        notes: NOTE, claim: None }]
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("jkgmp", "Jenkins reversal bar", "run of higher highs and higher lows, then the break of the low of the highest bar")) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id != ID { return None; }
+    Some(vec![ParamDef { key: "run", label: "Bars in the run before the signal counts (5)", def: 5., min: 2., max: 15., step: 1. }])
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || from >= to || to >= x.r.len() { return None; }
+    let run = p.get("run").copied().unwrap_or(5.).round().max(2.) as usize;
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut out: Vec<Trade> = vec![];
+    // position: (dir, entry bar, entry px, stop, signal bar)
+    let mut pos: Option<(f64, usize, f64, f64, usize)> = None;
+    let (mut upn, mut dnn) = (0usize, 0usize);
+    let (mut ua, mut da): (Option<usize>, Option<usize>) = (None, None); // highest bar of an up-run, lowest bar of a down-run
+    for i in 1..=to {
+        // 1. the stop of the position held from an earlier bar
+        if let Some((d, e, ep, st, sg)) = pos {
+            if i > e {
+                let hit = if d < 0. { h[i] >= st } else { l[i] <= st };
+                if hit {
+                    let px = if d < 0. { o[i].max(st) } else { o[i].min(st) };
+                    out.push(mk(d, e, ep, "limit", i, px, "stop at the extreme of the signal bar", false, sg));
+                    pos = None;
+                }
+            }
+        }
+        // 2. a signal
+        let mut fired = false;
+        if i >= from {
+            if let Some(a) = ua {
+                if h[i] <= h[a] && l[i] < l[a] {
+                    let px = o[i].min(l[a]);
+                    if let Some((d, e, ep, _, sg)) = pos.take() { out.push(mk(d, e, ep, "limit", i, px, "opposite reversal-bar signal", false, sg)); }
+                    pos = Some((-1., i, px, h[a], i)); fired = true; ua = None;
+                }
+            }
+            if !fired { if let Some(a) = da {
+                if l[i] >= l[a] && h[i] > h[a] {
+                    let px = o[i].max(h[a]);
+                    if let Some((d, e, ep, _, sg)) = pos.take() { out.push(mk(d, e, ep, "limit", i, px, "opposite reversal-bar signal", false, sg)); }
+                    pos = Some((1., i, px, l[a], i)); da = None; fired = true;
+                }
+            } }
+            // the entry bar itself touching the stop (#175)
+            if fired { if let Some((d, e, ep, st, sg)) = pos {
+                if (d < 0. && h[i] >= st) || (d > 0. && l[i] <= st) {
+                    out.push(mk(d, e, ep, "limit", i, st, "stop on the entry bar", false, sg)); pos = None;
+                }
+            } }
+        }
+        // 3. the runs
+        upn = if h[i] > h[i - 1] && l[i] > l[i - 1] { upn + 1 } else { 0 };
+        dnn = if h[i] < h[i - 1] && l[i] < l[i - 1] { dnn + 1 } else { 0 };
+        if upn >= run { ua = Some(i); } else if let Some(a) = ua { if h[i] > h[a] { ua = None; } }
+        if dnn >= run { da = Some(i); } else if let Some(a) = da { if l[i] < l[a] { da = None; } }
+    }
+    let _ = c;
+    // a position still open at `to` is marked at the last close
+    if let Some((d, e, ep, _, sg)) = pos { out.push(mk(d, e, ep, "limit", to, c[to], "open", true, sg)); }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    // the signal logic is checked against the independent Python reference on real index data (authors/conv-1123/K2/jkgmp)
+    #[test] fn id_is_registered() { assert_eq!(super::catalogue()[0].id, "jkgmp_reversal_bar"); }
+}
