@@ -59,6 +59,10 @@ mod tests {
         let r = super::super::sctraub::tests::bars(3000);
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let closed = t.iter().filter(|q| !q.open).count();
+        let want = (0..r.len()).filter(|&i| r[i].date[0..4].parse::<i64>().unwrap() % 4 == 2 && &r[i].date[5..7] == "10" && (i + 1 == r.len() || &r[i + 1].date[5..7] != "10")
+            && (i..r.len()).any(|k| r[k].date[0..4].parse::<i64>().unwrap() == r[i].date[0..4].parse::<i64>().unwrap() + 3 && &r[k].date[5..7] == "01")).count();
+        assert!(want >= 2 && closed == want, "closed cycles {closed} vs {want}");
         for q in t.iter().filter(|q| !q.open) {
             let (e, xi) = (q.legs[0].i, q.exit_i);
             assert_eq!((x.r[e].date[0..4].parse::<i64>().unwrap() % 4, &x.r[e].date[5..7]), (2, "10"));
