@@ -13,7 +13,7 @@ pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option
 pub fn family_of(_id: &str) -> Option<(&'static str, &'static str, &'static str)> { None }
 
 /// Ids of the K4 cards that run on the NIFTY / BANKNIFTY futures minute series (registered in intraday_ep::M1 by `K4`).
-pub const K4: &[&str] = &["aktorb_orb5", "bk51362_m15", "bk51362_m30", "ncfta_rsi_cross", "sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sedt_open_trend_run", "bytob_ten_oclock_bulls", "bbttw_fast_dance", "adtfl_orb5"];
+pub const K4: &[&str] = &["aktorb_orb5", "bk51362_m15", "bk51362_m30", "ncfta_rsi_cross", "ptffm_hourly_macd", "sdrbk_rbreaker", "ymgap_fade", "ndt1_neural_dt1", "ndt60_neural_dt60", "kho5_sd_scalp", "dturbo_ft", "levva_value_area_80", "dmpub_epfft5", "dmpub_epfft1", "sedt_open_trend_run", "bytob_ten_oclock_bulls", "bbttw_fast_dance", "adtfl_orb5"];
 pub fn k4(id: &str) -> bool { K4.contains(&id) }
 
 /// One N-minute bar series. `day[k]` = the daily-row index (Ctx row) of bar k; `stamp[k]` = TradeStation time stamp (bucket end,

@@ -4,6 +4,7 @@ export default {
   order: 560,
   author: { id: 'pring', name: 'Martin J. Pring', tagline: 'Technical Analysis Explained author and founder of Pring Research · KST momentum, moving-average and oscillator systems, three-line break', books: [
     { id: 'mpts', sourceIds: ['source-316768836b88af49'], title: 'Trading Systems Explained', year: 2003, blurb: 'Pring, 2003 · MA crossover, MA + CMO, MA + price-oscillator and Triple Indicator systems; RS and intermarket systems need data' },
+    { id: 'pring120', sourceIds: [], readerPaths: ['/mnt/office-share/Manan Pujara/Book-to-rust/Books/Martin Pring/The Investors Guide to Active Asset Allocation.pdf'], title: "The Investor's Guide to Active Asset Allocation", year: 2006, blurb: 'Pring, 2006 \u00b7 the 120% rule: S&P above its 12-month average and the 3-month rate below its own; DTB3 stands in for commercial paper; four counted choices' },
     { id: 'mpmm', sourceIds: ['source-d8c03d48f39635a9'], title: 'Martin Pring on Market Momentum', year: 1993, blurb: 'Pring, 1993 · Colby & Meyers tests, KST, trend deviation and McClellan Summation crossovers; interpretation chapters not run' },
     { id: 'mptae', sourceIds: ['source-b3c351c69df0ddf0', 'source-32566f3901efaefd'], title: 'Technical Analysis Explained', year: 1985, blurb: 'Pring, 2nd ed. 1985 · 40-week and 10/30-week averages, Russell 13/50, 9-month MA with ROC confirmation, Coppock buy with standard exits' },
     { id: 'mpasi', sourceIds: ['source-3537c04baaf6fe4f'], title: 'The All-Season Investor', year: 1992, blurb: 'Pring, 1992 · S&P 12-month moving-average rule; the stage allocation model needs bond and commodity data' },
@@ -30,6 +31,7 @@ export default {
   },
   sourceReview: {
     "mpts": {"type":"book","people":["Martin J. Pring"]},
+    "pring120": {"type":"book","people":["Martin J. Pring"]},
     "mpmm": {"type":"book","people":["Martin J. Pring"]},
     "mptae": {"type":"book","people":["Martin J. Pring"]},
     "mpasi": {"type":"book","people":["Martin J. Pring"]},
