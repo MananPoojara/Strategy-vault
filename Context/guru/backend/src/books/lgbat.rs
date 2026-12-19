@@ -54,7 +54,7 @@ const NOTE: &str = "[HELD: stated rules, audit read D042681 rules_found (R4 #502
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Long heliocentric Mercury in Sagittarius on gold: buy at the ingress, two contracts, 5-point target, 45-degree stop, exit before Mercury leaves (HELD, 7 readings)", group: "Basic Astrotech \u{b7} Mercury in Sagittarius", dir: "Long/Short",
-        status: Status::NotTestable("Withheld (R4 #339 / #484): seven counted labelled readings, more than four; the code and the independent reference are kept, no result is published"),
+        status: Status::NotTestable("Withheld (R4 #339 / #484, lead REV-1219ad): honest count 6 to 8, more than four: KRD and 2DRD definitions, the 45 degree line (bundles three choices), rule 4A reverse-after-stop-out (not coded), Sunday ingress taken the previous day or the Monday open, the pm-ingress sell test, the UT reading; the Python reference mirrors the Rust code and is not independent, the #175 share is unmeasured; the code is kept, no result is published"),
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
             "E|\"Always BUY when Mercury enters Sagittarius. Unless on the day you are taking the trade a KRD or 2DRD forms, in which case SELL.\" (Rule 1, p.25)",
             "E|\"If Mercury enters Sagittarius on January 7 in the pm = take a trade on the OPEN on January 7. ... in the am = take a trade on the CLOSE of January 6.\" (Rule 2)",
