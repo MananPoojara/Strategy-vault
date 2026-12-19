@@ -8,7 +8,7 @@ pub const BOOK: &str = "pfwlk";
 const ID: &str = "pfwlk_ma50_break";
 pub fn reviewed(id: &str) -> bool { id == ID }
 
-const NOTE: &str = "[4 counted unstated readings, one per item] (1) the signal is the first daily close above (below) the 50-day simple average after a close that was not above (below) it; (2) the buy stop at the high of the signal day (sell stop at its low) stays in the market until an opposite signal replaces it (the soybean example waits three days and fills on the fourth, pdf p.173), and fills at the stop or at the open if it gaps beyond; (3) the initial stop is the low of the signal day and the day before (high for shorts), and from the bar after the entry bar it is moved under the latest two-day range every day and never loosened (the entry-day stop is not tested, the order of events inside the entry bar being unknown); (4) a filled opposite order reverses the position (a short signal that fills while long closes the long at that price). The astrology and cycle windows that the book uses to pick the direction are not coded and both directions are run. The book shows soybean trades on charts and no result table.";
+const NOTE: &str = "[4 counted unstated readings, one per item] (1) the signal is the first daily close above (below) the 50-day simple average after a close that was not above (below) it; (2) the buy stop at the high of the signal day (sell stop at its low) stays in the market until an opposite signal replaces it (the soybean example waits three days and fills on the fourth, pdf p.173), and fills at the stop or at the open if it gaps beyond; (3) the initial stop is the low of the signal day and the day before (high for shorts); at the close of the entry day and every day after it is moved under the latest two-day range, entry day included (pdf p.174), and never loosened; the stop is tested from the bar after the entry bar (the order of events inside the entry bar being unknown, R4 #175); (4) a filled opposite order reverses the position (a short signal that fills while long closes the long at that price). The astrology and cycle windows that the book uses to pick the direction are not coded and both directions are run. The book shows soybean trades on charts and no result table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "50-day average close-through, entry on a break of that day's high (low), stop under the last two-day range", group: "Profitable Forecasting · moving averages as an entry method",
@@ -59,9 +59,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 ord = None;
             }
         }
-        // 3. trail the stop of a position that was entered on an earlier bar, never loosening
+        // 3. trail the stop under the latest two-day range, entry day included (pdf p.174), never loosening
         if let Some((d, e, px, stop)) = pos {
-            if t > e { let ns = if d > 0. { ext(t, false) } else { ext(t, true) }; pos = Some((d, e, px, if d > 0. { stop.max(ns) } else { stop.min(ns) })); }
+            if t >= e { let ns = if d > 0. { ext(t, false) } else { ext(t, true) }; pos = Some((d, e, px, if d > 0. { stop.max(ns) } else { stop.min(ns) })); }
         }
         // 4. a new signal at the close of t (first close beyond the average)
         let (m, mp) = (sma(t), sma(t - 1));
