@@ -1,0 +1,116 @@
+//! Lane K4 (19 Dec 2026, D046734; lead assignment 01:12): Adam Khoo and Conrad Alvin Lim, "Secrets of Millionaire Investors" (2007), Chapter 5 Momentum Investing, Indicator #1 the 20-day and 50-day SMA
+//! (pdf pp.158-160: "whenever the stock's price crosses ABOVE a SMA line ... a 'buy signal' ... crosses BELOW ... a 'sell signal'") with the stop loss "10% below your purchase price" (p.166) and the trailing stop loss of 10% (pp.167-168).
+//! Book id `skmi`. Long only, daily bars on indices, ETFs and stocks. Independent reference authors/catalog-1214/k4/skmi_ref.py.
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::intraday::day_trade;
+
+pub const BOOK: &str = "skmi";
+pub const ID: &str = "skmi_sma_cross_stop";
+pub const POLICY_KIND: (&str, &[&str]) = ("index_etf_or_stock", &["index", "etf", "individual_stock"]);
+pub const POLICY_BASIS: &str = "Khoo and Lim, Secrets of Millionaire Investors ch.5 pp.158-168: momentum stocks bought on a cross over the 50-day average with a 10% stop and a 10% trailing stop; run on daily bars of stocks, index ETFs and indices (the screen is stocks; indices and ETFs are a declared application, R4 #340), UNVERIFIED";
+
+const NOTE: &str = "[4 card-specific unstated choices (R4 #339) + declared adaptation (R4 #340)] The book prints (ch.5, pdf pp.158-168): 'whenever the stock's price crosses ABOVE a SMA line, it is an indication that the stock will continue to move up. So this implies a buy signal. Similarly, whenever the stock price crosses BELOW a SMA line ... a sell signal' (the 20-day and 50-day SMA, p.158; the screen of p.168 names stocks that 'have crossed over their 50-day moving average'); 'you can place a Stop Loss 10% below your purchase price' (p.166, CRDN bought at $46, stop $41.40); 'a Trailing Stop Loss is a stop loss order that is set as a percentage below the market price of the stock ... if you place a trailing stop loss of 10%, the moment the stock price drops 10% below the last traded price, your stock is sold' (p.168). The book calls the average cross only one of five indicators and the buy needs six fundamental and chart screens (earnings growth, ratings, ownership, a base breakout on volume) that are not coded. Counted choices: (1) the average is the 50-day simple average of the close (the book names the 20-day and the 50-day on p.158; p.160's summary says a shorter 'SMA (30-day)' crossing a longer '(50 day)', which contradicts the 20-day of the text above it, so the book is inconsistent there and the cross of a shorter over a longer average is not coded; the 20-day is the 'sma' parameter); (2) a cross is the close moving from at or under the average to over it, bought at the next bar's open, and a close crossing back under it is sold at the next open; (3) the 10% stop starts 10% under the entry price and trails 10% under the highest high since entry, using the highs through the previous bar; (4) a stop fills at the stop price, or at the open when the bar opens through it (the entry bar too). Long only (the book teaches long momentum buys). Not counted (R4 #404/#240): a bar that gaps through the stop fills at its open. No book results.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: ID, name: "Khoo momentum: buy when the close crosses over the 50-day average, sell on a cross back under, 10% stop trailing 10% under the high", group: "Khoo · Secrets of Millionaire Investors",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "F|the close crosses over the 50-day simple average (a buy signal, ch.5 p.158)",
+            "E|buy at the next open after the cross",
+            "X|sell at the next open when the close crosses back under the average (p.158) or when the price falls 10% under its high since entry, the stop starting 10% under the purchase price (pp.166-168)"],
+        notes: NOTE, claim: None }]
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Khoo SMA cross with a 10% stop", "Khoo")) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == ID).then(|| vec![ParamDef { key: "sma", label: "SMA length (the book names the 20-day and the 50-day)", def: 50., min: 10., max: 200., step: 5. }, ParamDef { key: "stop", label: "Stop and trailing stop, percent (printed 10)", def: 10., min: 3., max: 25., step: 1. }])
+}
+
+fn sma(c: &[f64], i: usize, n: usize) -> f64 { if i + 1 < n { f64::NAN } else { c[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } }
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != ID || to >= x.c.len() || from > to { return None; }
+    let g = |k: &str| super::jb624::getp(id, p, k);
+    let (n, sp) = (g("sma").round() as usize, g("stop") / 100.0);
+    let mut out = vec![];
+    let mut pos: Option<(usize, f64, f64)> = None; // entry bar, entry price, highest high before the current bar
+    let mut buy_next = false;
+    let mut sell_next = false;
+    for k in from..=to {
+        if sell_next {
+            if let Some((ei, ep, _)) = pos.take() { out.push(day_trade(1.0, ei, ep, k, x.o[k], "close under the average", "open", false)); }
+            sell_next = false;
+        }
+        if buy_next && pos.is_none() { pos = Some((k, x.o[k], x.o[k])); }
+        buy_next = false;
+        if let Some((ei, ep, hh)) = pos {
+            let stop = hh.max(ep) * (1.0 - sp);
+            if x.l[k] <= stop {
+                let px = x.o[k].min(stop);
+                out.push(day_trade(1.0, ei, ep, k, px, "stop", "open", false)); pos = None;
+            } else {
+                pos = Some((ei, ep, hh.max(x.h[k])));
+            }
+        }
+        if k == to { break; }
+        if k >= n {
+            let (a, b) = (sma(&x.c, k, n), sma(&x.c, k - 1, n));
+            let crossed_up = x.c[k] > a && x.c[k - 1] <= b;
+            let crossed_dn = x.c[k] < a && x.c[k - 1] >= b;
+            if pos.is_none() && crossed_up { buy_next = true; }
+            if pos.is_some() && crossed_dn { sell_next = true; }
+        }
+    }
+    if let Some((ei, ep, _)) = pos { out.push(day_trade(1.0, ei, ep, to, x.c[to], "open at the end of the data", "open", true)); }
+    Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Row;
+    fn rows(b: &[(f64, f64, f64, f64)]) -> Vec<Row> {
+        b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 360, (i / 28) % 12 + 1, i % 28 + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn a_cross_buys_at_the_next_open_and_the_ten_percent_trailing_stop_sells() {
+        // flat 100 for 60 bars, a jump over the 50-day average on bar 60, a rise to 130, then a drop through 10% under the high
+        let mut b: Vec<(f64, f64, f64, f64)> = (0..60).map(|_| (100.0, 100.5, 99.5, 100.0)).collect();
+        for i in 60..70 { let c = 105.0 + 2.5 * (i - 60) as f64; b.push((c - 1.0, c + 0.5, c - 1.5, c)); } // closes 105 .. 127.5
+        b.push((127.0, 130.0, 126.0, 129.0)); // bar 70: high 130
+        b.push((128.0, 128.5, 110.0, 112.0)); // bar 71: low 110 < 117 (130 x 0.9)
+        for _ in 72..80 { b.push((112.0, 112.5, 111.5, 112.0)); }
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 79, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1, "{t:?}");
+        let tr = &t[0];
+        assert_eq!(tr.legs[0].i, 61); // the close crossed on bar 60, bought at the open of 61
+        assert!((tr.legs[0].px - b[61].0).abs() < 1e-9);
+        assert_eq!(tr.exit_i, 71);
+        assert!((tr.exit_px - 117.0).abs() < 1e-9, "{}", tr.exit_px); // 10% under the high of 130 (bars to 70), filled at the stop as the open 128 is above it
+        assert_eq!(tr.reason, "stop");
+        let flat = rows(&vec![(100.0, 100.5, 99.5, 100.0); 200]);
+        let xf = Ctx::new(&flat, &flat, &[]);
+        assert!(run(ID, &xf, 0, 199, &Params::new()).unwrap().is_empty());
+    }
+    /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/skmi_ref.py.
+    #[test]
+    fn dump_real() {
+        let (Ok(csv), Ok(tk), Ok(out)) = (std::env::var("K4_CSV"), std::env::var("K4_T"), std::env::var("K4_DUMP")) else { return };
+        let mut r: Vec<Row> = Vec::new();
+        for l in std::fs::read_to_string(csv).unwrap().lines().skip(1) {
+            let c: Vec<&str> = l.split(',').collect();
+            if c[0] != tk { continue; }
+            let d: Vec<&str> = c[1].split('-').collect();
+            r.push(Row { ticker: tk.clone(), date: format!("{}-{}-{}", d[2], d[1], d[0]), open: c[2].parse().unwrap(), high: c[3].parse().unwrap(), low: c[4].parse().unwrap(), close: c[5].parse().unwrap(), volume: None });
+        }
+        r.sort_by(|a, b| a.date.cmp(&b.date));
+        let x = Ctx::new(&r, &r, &[]);
+        let mut s = String::new();
+        for (tag, kv) in [("", ""), ("|sma=20", "sma=20"), ("|stop=15", "stop=15")] {
+            let mut p = Params::new();
+            if let Some((k, v)) = kv.split_once('=') { p.insert(k.into(), v.parse().unwrap()); }
+            for tr in run(ID, &x, 0, r.len() - 1, &p).unwrap() { s += &format!("{ID}{tag}\t{}\t{}\t{}\t{:.6}\t{:.6}\t{}\n", tr.dir, r[tr.legs[0].i].date, r[tr.exit_i].date, tr.legs[0].px, tr.exit_px, tr.open); }
+        }
+        std::fs::write(out, s).unwrap();
+    }
+}

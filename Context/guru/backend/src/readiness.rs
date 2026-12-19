@@ -317,6 +317,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K2 REV-1216k: SPY 1-minute bars only
         return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
     }
+    if def.id=="ticbt_ma_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K6 R4 #501
+        return issue("not_testable","The Acar-Lequeux moving-average stop-and-reverse is run on the 1-minute bars of SPY resampled to N-minute bars (the book tests spot FX). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
+    }
     if def.id=="schdt_official" { // lane K2: the Schannep Dow Theory card needs both Dow indices on the S&P 500 calendar; say so instead of "Strategy implementation unavailable"
         if ctx.r.first().map_or(true,|r|r.ticker!="SPX") {return issue("not_testable","Schannep's Dow Theory card reads the Dow Jones Industrial Average (DJI) rows beside the S&P 500; it runs on the actual S&P 500 index context (SPX) with the DJI rows loaded. Other symbols, stocks and baskets are not tested.".to_string());}
         if books::rotation::PRELOADED.get().is_none() {return issue("needs_data","The Dow rows (DJI) the card reads are not loaded for this run.".to_string());}
@@ -681,6 +684,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 }
                 if def.id==books::aqfin::PAIR { // lane K5
                     return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
+                if def.id==books::pliuqt::PAIR { // lane K6
+                    return issue("not_testable", format!("Not published on {}. The Google / Microsoft z-score pairs rule holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
                 if def.id==books::corlsh::PAIR { // lane K3
                     return issue("not_testable", format!("Not published on {}. The GM/Ford pairs trade holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are GM and Ford). Open it on SPY for the results.", row.ticker));
