@@ -2,7 +2,7 @@ import type {AuthorFile} from '../author-files';
 
 export default {
   order: 360,
-  author: { id: 'wilder', name: 'J. Welles Wilder', tagline: 'New Concepts · Volatility, Directional Movement, Trend Balance Point, Reaction Trend', books: [{ id: 'wwnc', title: 'New Concepts in Technical Trading Systems', year: 1978, blurb: 'Wilder, 1978 (Spanish edition on the drive) · the book’s worked tables reproduce exactly; RSI has no exit in the book' }] },
+  author: { id: 'wilder', name: 'J. Welles Wilder', tagline: 'New Concepts · Volatility, Directional Movement, Trend Balance Point, Reaction Trend', books: [{ id: 'wdelta', title: 'The Delta Phenomenon or the Hidden Order in All Markets', year: 1991, blurb: 'Wilder, 1991 (Delta Society) · the SLTD T-bond calendar: the printed buy and sell months 1990-1999 as a dated list, withheld because the printed claim of a profit on every trade is contradicted by the data (the Jun 1994 to Nov 1994 trip loses on every day choice)' }, { id: 'wwnc', title: 'New Concepts in Technical Trading Systems', year: 1978, blurb: 'Wilder, 1978 (Spanish edition on the drive) · the book’s worked tables reproduce exactly; RSI has no exit in the book' }] },
   identities: ["J. Welles Wilder"],
   profile: {
     "kind": "person",
@@ -25,6 +25,7 @@ export default {
     "confidence": "high"
   },
   sourceReview: {
+    "wdelta": {"type":"book","people":["J. Welles Wilder"]},
     "wwnc": {"type":"book","people":["J. Welles Wilder Jr."]},
   },
 } satisfies AuthorFile;

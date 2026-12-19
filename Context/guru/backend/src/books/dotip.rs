@@ -26,7 +26,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// the box index on the standard ladder: quarter point to $5 (20 boxes), half point to $20 (30), one point to $100 (80), two points to $200 (50), four points above
-fn level(p: f64) -> i64 {
+pub(crate) fn level(p: f64) -> i64 {
     if p < 5. { (p / 0.25 + 1e-9).floor() as i64 }
     else if p < 20. { 20 + ((p - 5.) / 0.5 + 1e-9).floor() as i64 }
     else if p < 100. { 50 + ((p - 20.) + 1e-9).floor() as i64 }
@@ -34,7 +34,7 @@ fn level(p: f64) -> i64 {
     else { 180 + ((p - 200.) / 4. + 1e-9).floor() as i64 }
 }
 /// the lower edge price of a box index
-fn price_of(k: i64) -> f64 {
+pub(crate) fn price_of(k: i64) -> f64 {
     if k < 20 { k as f64 * 0.25 } else if k < 50 { 5. + (k - 20) as f64 * 0.5 } else if k < 130 { 20. + (k - 50) as f64 } else if k < 180 { 100. + (k - 130) as f64 * 2. } else { 200. + (k - 180) as f64 * 4. }
 }
 
