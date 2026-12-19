@@ -5,44 +5,57 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jbscft";
 const ID: &str = "jbscft_oats_0213";
+const ID_CU: &str = "jbscft_copper_0123";
+/// (id, entry month-day, exit month-day, direction, printed stop %): Figures 6-3 (oats, short) and 6-4 (copper, long) of the book.
+const KEYS: &[(&str, &str, &str, f64, f64)] = &[(ID, "02-13", "03-23", -1.0, 11.0), (ID_CU, "01-23", "02-21", 1.0, 8.0)];
+pub const NOTE_CU: &str = "[Declared adaptation (R4 #340) + 1 card-specific unstated choice] The book prints (Figure 6-4, p.73, pdf p.101; the caption reads 'July Copper') a key seasonal date trade: buy at the close of 1/23, sell at the close of 2/21, 8% stop loss of the entry price (closing basis, p.74), with a table of 20 years (1966-1985; buy price, sell price, profit, running total 89.05 cents). Run on the Norgate copper continuous contract (&HG, data from 1978-04-27), the nearby contract, not the July contract the book trades: the printed prices cannot be reproduced; printed vs ours is recorded in the gate text (R4 #368). Same engine as the oats card: the stop is on a closing basis, the trade is sold at the first close after entry at or below the entry close minus 8% of the unadjusted entry close, and the entry and the 2/21 exit are at the close. A date that is not a trading day moves to the next trading day (printed on p.74 as the rule, not counted). Unstated, labelled (1): the 8% is taken on the unadjusted entry close and laid on the back-adjusted entry (engine bars are back-adjusted)";
 
 pub const NOTE: &str = "[Declared adaptation (R4 #340) + 3 card-specific unstated choices] The book prints (Figure 6-3): 'Key Seasonal Date Trade in July Oats, Selling Short on 2/13 and Covering Short on 3/23 with an 11% Stop Loss of Entry Price', with a table of 18 years (1967-1984) giving sell price, buy price, profit and a running total (88.70 cents). Run on the Norgate Oats continuous contract (data from 1978-04-26), which is the nearby contract, not the July contract the book trades: the printed prices cannot be reproduced and the printed profits are not compared. The stop is on a closing basis as printed on p.74 ('STOP LOSS IS CLOSING BASIS'): the trade is covered at the first close on or after the day after entry that is at or above the entry close plus 11%, filled at that close, and the entry and the cover on 3/23 are also at the close. Unstated, labelled (2): (1) a date that is not a trading day moves to the next trading day (the printed 1980 cover is 3/24, the Monday after the Sunday 3/23); (2) the 11% is taken on the unadjusted entry close (the engine's bars are back-adjusted) and laid on the adjusted entry";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Bernstein key seasonal date trade in oats: short 13 February, cover 23 March, 11% stop", group: "Bernstein · Seasonal Concepts in Futures Trading", session: 0,
+    let mut v = vec![StrategyDef { id: ID, name: "Bernstein key seasonal date trade in oats: short 13 February, cover 23 March, 11% stop", group: "Bernstein · Seasonal Concepts in Futures Trading", session: 0,
         dir: "Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "E|\"Key Seasonal Date Trade in July Oats, Selling Short on 2/13\" (Figure 6-3)",
             "X|\"Covering Short on 3/23 with an 11% Stop Loss of Entry Price\""],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None }];
+    v.push(StrategyDef { id: ID_CU, name: "Bernstein key seasonal date trade in copper: buy 23 January, sell 21 February, 8% stop", group: "Bernstein · Seasonal Concepts in Futures Trading", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"Key Seasonal Date Trade\u{2014}July Copper\", START DATE 1/23 (Figure 6-4, p.73): trade entered on the close of the ideal entry date (p.74 rule 1)",
+            "X|END DATE 2/21 on the close; \"STOP LOSS = 8.00%\", closing basis (p.74 rules 2-3)"],
+        notes: NOTE_CU, claim: None });
+    v
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("jbscft_oats_0213", "Bernstein oats key date", "calendar short with a percent stop")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { KEYS.iter().any(|k| k.0 == id).then_some((if id == ID { "jbscft_oats_0213" } else { "jbscft_copper_0123" }, "Bernstein key seasonal date trade", "calendar trade with a percent stop")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
+    let k = KEYS.iter().find(|k| k.0 == id)?;
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("stop", "Stop loss, % of the entry price (printed 11)", 11., 1., 30., 0.5)])
+    Some(vec![p("stop", if id == ID { "Stop loss, % of the entry price (printed 11)" } else { "Stop loss, % of the entry price (printed 8)" }, k.4, 1., 30., 0.5)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    let stop_pct = p.get("stop").copied().unwrap_or(11.0) / 100.0;
+    let k = KEYS.iter().find(|k| k.0 == id)?;
+    if from >= to || to >= x.r.len() { return None; }
+    let stop_pct = p.get("stop").copied().unwrap_or(k.4) / 100.0;
     let d = |i: usize| x.r[i].date.as_str();
     let mut out = Vec::new();
     let years: Vec<i32> = { let (a, b) = (d(from)[..4].parse::<i32>().ok()?, d(to)[..4].parse::<i32>().ok()?); (a..=b).collect() };
     for y in years {
-        let (s, e) = (format!("{y}-02-13"), format!("{y}-03-23"));
+        let (s, e) = (format!("{y}-{}", k.1), format!("{y}-{}", k.2));
         let Some(i) = (from..=to).find(|&i| d(i) >= s.as_str()) else { continue };
         let Some(j) = (from..=to).find(|&i| d(i) >= e.as_str()) else { continue };
         if i >= j || d(i)[..4] != *y.to_string() { continue; }
         let entry = x.c[i];
         // the engine's futures bars are back-adjusted (oats 559 vs 149 in 1980): the stop distance is 11% of the unadjusted entry price (RAW.Close), laid on the adjusted entry
         let raw = x.series("RAW.Close").map_or(entry, |r| r[i]);
-        let stop = entry + stop_pct * raw;
-        let mut exit = (j, x.c[j], format!("cover on {}", "3/23"));
-        for k in i + 1..=j {
-            if x.c[k] >= stop { exit = (k, x.c[k], format!("{}% stop (close)", stop_pct * 100.0)); break; }
+        let stop = entry - k.3 * stop_pct * raw; // short: above the entry, long: below
+        let end = format!("{}/{}", &k.2[..2].trim_start_matches('0'), &k.2[3..].trim_start_matches('0'));
+        let mut exit = (j, x.c[j], format!("{} on {}", if k.3 < 0.0 { "cover" } else { "sell" }, end));
+        for m in i + 1..=j {
+            if k.3 * (x.c[m] - stop) <= 0.0 { exit = (m, x.c[m], format!("{}% stop (close)", stop_pct * 100.0)); break; }
         }
-        out.push(Trade { dir: -1.0, legs: vec![Leg { i, px: entry, w: 1.0 }], exit_i: exit.0, exit_px: exit.1, reason: exit.2, entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+        out.push(Trade { dir: k.3, legs: vec![Leg { i, px: entry, w: 1.0 }], exit_i: exit.0, exit_px: exit.1, reason: exit.2, entry_kind: "close", signal_i: i, open: false, exits: vec![] });
     }
     Some(out)
 }
