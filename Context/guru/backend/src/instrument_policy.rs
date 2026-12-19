@@ -128,6 +128,10 @@ fn connors_final_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool,us:
         let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
         return (!us).then(||Issue{status:"needs_data",note:format!("The Sixth Market's Wedge Buy and Wedge Sell set their entry and stop an eighth of a point beyond the last day and their target at 3 points (pp.168-172). Dollar amounts mean what the book meant only on US prices, so the rule runs on US stocks, indices and ETFs only (user rule: $-amount rules run on US data only); {ticker} is not a US instrument.")});
     }
+    if def.book==crate::books::tagaps::BOOK {
+        let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
+        return (!us).then(||Issue{status:"needs_data",note:format!("Technical Analysis of Gaps keeps only gaps on days with at least $5,000,000 of dollar volume on the gap day and the two days before, and 100,000 shares a day (pp.45-46). Dollar amounts mean what the book meant only on US prices, so the rule runs on US stocks, indices and ETFs only (user rule: $-amount rules run on US data with the literal amount); {ticker} is not a US instrument, so no result is published and the floors are not converted to rupees.")});
+    }
     if def.book==crate::books::stwiz::BOOK {
         let us=us.unwrap_or(!native_stock && !ticker.starts_with("NIFTY"));
         return (!us).then(||Issue{status:"needs_data",note:format!("Tony Oz's swing scans keep stocks above $5 (shorts above $8) with a net change of 5/8, a 7/8 stop and a stop at even after 5/8 (Stock Trading Wizard pp.23, 127, 137-138). Dollar amounts mean what the book meant only on US prices, so the rule runs on US stocks, indices and ETFs only (user rule: $-amount rules run on US data only); {ticker} is not a US instrument.")});

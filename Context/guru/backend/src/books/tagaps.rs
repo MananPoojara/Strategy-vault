@@ -10,9 +10,9 @@ pub const BOOK: &str = "tagaps";
 const UP: &str = "tagaps_up_long";
 const DN: &str = "tagaps_down_long";
 
-const NOTE: &str = "[3 counted unstated choices (#339/#400)] Printed: a gap up is one day's low above the previous day's high, a gap down one day's high below the previous day's low (p.18); long at the open of Day 1 after a gap on Day 0, sold at the close of Day N for N of 1, 3, 5, 10 and 30 (printed pp.72-76, Table 4.1 p.75: down gaps 97,029 occurrences, average 1-day -0.0204%, 3-day 0.0198%, 5-day 0.3712%, 10-day 0.4793%, 30-day 1.3558%; up gaps 116,903 occurrences, -0.0903%, -0.1802%, -0.0229%, -0.0474%, 0.9449%); liquidity floor of $5,000,000 dollar volume on the gap day and the two days before and 100,000 shares a day, adjusted linearly for years before 2011 (pp.45-46, the adjustment is not printed). Ours: (1) the floor is held fixed at $5,000,000 and 100,000 shares for every year, because the adjustment is not printed; (2) a gap that appears while the previous gap trade is still open is skipped (one position at a time), the book averages every gap separately; (3) the default holding period is 5 days, the book gives all five. Held universe: 53 US tickers (indexes, ETFs and stocks) and the Indian stock universe, not the whole US market with delisted names, so the Table 4.1 averages are not reproduced; no costs, as in the book (p.74). The relative-price, volume and candle-colour sub-rules of Ch.5-7 need the 10, 30 and 90-day average ratios per gap and are not coded.";
+const NOTE: &str = "[2 counted unstated choices (#339/#400)] Printed: a gap up is one day's low above the previous day's high, a gap down one day's high below the previous day's low (p.18); long at the open of Day 1 after a gap on Day 0, sold at the close of Day N for N of 1, 3, 5, 10 and 30, all five given (printed pp.72-76); Table 4.1 (p.75, all US stocks that passed the liquidity floor, 1995-2011): down gaps 97,029 occurrences, average 1-day -0.0204%, 3-day 0.0198%, 5-day 0.3712%, 10-day 0.4793%, 30-day 1.3558%; up gaps 116,903 occurrences, -0.0903%, -0.1802%, -0.0229%, -0.0474%, 0.9449%. Liquidity floor: dollar volume of at least $5,000,000 on the gap day and the two days before and 100,000 shares a day, adjusted linearly for years before 2011 (pp.45-46, the adjustment is not printed). Ours: (1) the floors are held at the 2011 US-dollar level for every year, because the adjustment is not printed; (2) one position at a time, a gap that appears while the previous gap trade is open is skipped, the book averages every gap separately. The $ floors are literal US amounts, so the card runs on US instruments only; an Indian instrument is refused (needs_data) rather than run in rupees. Run so far: the 53 index and ETF series of us_data.csv (no individual stock, no stock basket run), so the book's all-stock Table 4.1 is compared, not reproduced. No costs, as in the book (p.74). The relative-price, volume and candle-colour sub-rules of Ch.5-8 need the 10, 30 and 90-day average ratios per gap and are not coded.";
 
-const R2: &str = "E|\"you can enter a long position at the open the following day\" (Day 1, printed p.72); \"the 3-day return is calculated assuming that KO is purchased at the open of Day 1 and sold at the close of Day 3\" (p.74)";
+const R2: &str = "X|\"a 3-day return is calculated assuming that KO is purchased at the open of Day 1 and sold at the close of Day 3\" (printed p.74); N-Day Return = (Close Day N - Open Day 1) / (Open Day 1), N = 1, 3, 5, 10, 30 (p.72)";
 const R3: &str = "F|Liquidity: dollar volume (closing price times shares traded) of at least $5,000,000 on the day of the gap and the two preceding days, and 100,000 shares a day (printed pp.45-46)";
 const RD: &str = "E|\"A gap down occurs when one day's high is lower than the previous day's low\" (p.18); \"if a stock gapped up or down on Day 0, a long position is entered at the open on Day 1\" (p.75)";
 const RU: &str = "E|\"A gap up occurs when one day's low is greater than the previous day's high\" (p.18); \"if a stock gapped up or down on Day 0, a long position is entered at the open on Day 1\" (p.75)";
@@ -78,11 +78,15 @@ mod tests {
         let mut s = String::new();
         for (tk, mut r) in by {
             r.sort_by(|a, b| a.date.cmp(&b.date));
-            let x = Ctx::new(&r, &r, &[]);
-            for id in [DN, UP] { for n in [1., 5., 30.] {
-                let mut p = Params::new(); p.insert("n".into(), n);
-                for tr in run(id, &x, 0, r.len() - 1, &p).unwrap() { s += &format!("{id}|n={n}\t{tk}\t{}\t{}\t{:.6}\t{:.6}\n", r[tr.legs[0].i].date, r[tr.exit_i].date, tr.legs[0].px, tr.exit_px); }
-            } }
+            for (w, lo, hi) in [("all", "0000", "9999"), ("1995-2011", "1995-01-01", "2011-12-31")] {
+                let rw: Vec<Row> = r.iter().filter(|b| b.date.as_str() >= lo && b.date.as_str() <= hi).cloned().collect();
+                if rw.len() < 10 { continue; }
+                let x = Ctx::new(&rw, &rw, &[]);
+                for id in [DN, UP] { for n in [1., 3., 5., 10., 30.] {
+                    let mut p = Params::new(); p.insert("n".into(), n);
+                    for tr in run(id, &x, 0, rw.len() - 1, &p).unwrap() { s += &format!("{id}|n={n}|{w}\t{tk}\t{}\t{}\t{:.6}\t{:.6}\n", rw[tr.legs[0].i].date, rw[tr.exit_i].date, tr.legs[0].px, tr.exit_px); }
+                } }
+            }
         }
         std::fs::write(out, s).unwrap();
     }
