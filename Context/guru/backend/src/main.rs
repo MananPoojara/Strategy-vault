@@ -66,6 +66,11 @@ pub struct Row {
     pub volume: Option<f64>,
 }
 
+/// Q-1219a (R4 #505 (f)): a multi-unit account trade lists its allocation (a multiple of the starting account value 1), so the site equity can be rebuilt from the export. Results unchanged.
+fn with_unit_allocation(mut json:String,alloc:Option<f64>)->String{
+    if let Some(a)=alloc {json.pop();let _=write!(json,",\"allocation\":{},\"allocation_basis\":\"Unit allocation of the multi-unit account (decision 211): a multiple of the starting account value 1, sized when the position's first unit filled; the unit's account P&L = allocation x ret\"}}",full_precision_trade_return(a));}
+    json
+}
 #[cfg(test)]
 mod guru_ownership_tests {
     use super::*;
@@ -1709,7 +1714,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
             t.dir, legs.join(","), ctx.r[t.legs[0].i].date, ctx.r[t.exit_i].date, t.exit_i - from, fill_number(t.exit_px),
             fill_number(t.avg_px()), num(ledger.net_ret), full_precision_trade_return(ledger.net_ret), t.exit_i - t.legs[0].i, t.open, esc(&t.reason), t.entry_kind,
             snapshot(ctx, if books::lkqts::stock_research_profile(id){t.legs[0].i.saturating_sub(1)}else{t.legs[0].i}, &diagnostics), if books::kfsc::reviewed_hv_rule(id) {hv_exit_snapshot(ctx,t)} else if books::lkqts::stock_research_profile(id)&&t.open {"null".into()}else {snapshot(ctx, t.signal_i, &diagnostics)}, ctx.r[if books::kfsc::reviewed_hv_rule(id) {t.exit_i}else{t.signal_i}].date,
-            t.exits.iter().map(|(i, px, f)| format!("[{},{},{}]", i - from, num(*px), num(*f))).collect::<Vec<_>>().join(","),ledger.json()
+            t.exits.iter().map(|(i, px, f)| format!("[{},{},{}]", i - from, num(*px), num(*f))).collect::<Vec<_>>().join(","),with_unit_allocation(ledger.json(),run.option_account.as_ref().filter(|a|a.model==books::units::MODEL).map(|a|a.alloc[i]))
         );
         if books::lkqts::stock_research_profile(id) {row.pop();let _=write!(row,",\"execution_clock\":{}}}",kestner_execution_clock(ctx,id,t,&diagnostics));}
         Some(row)
@@ -2534,6 +2539,13 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn unit_allocation_is_added_only_for_a_units_account() {
+        assert_eq!(super::with_unit_allocation("{\"a\":1}".into(),None),"{\"a\":1}");
+        let j=super::with_unit_allocation("{\"a\":1}".into(),Some(1.5));
+        assert!(j.starts_with("{\"a\":1,\"allocation\":1.5,") && j.ends_with('}'),"{j}");
+    }
+
 
     #[test]
     fn esc_escapes_quotes_backslashes_and_control_characters() { // 20 Nov 2026: newline in a card note broke the strategies JSON
@@ -3182,7 +3194,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar") {
+            if matches!(d.id,"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp") {
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
