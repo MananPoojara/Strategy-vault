@@ -11,7 +11,7 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "The book shows the 2B rule on NASDAQ and futures charts (p.78); here the printed stop-order rule runs on daily bars of actual indices, ETFs and stocks (US and NSE), long and short as printed (R4 #340).",
     basis: "Victor Sperandeo, Trader Vic II pp.76-78; independent check authors/catalog-1214/K1w/svtv2b_cmp.py.",
 };
-const NOTE_2B: &str = "[4 counted unstated readings, one per item] (1) the previous high (low) = the highest high (lowest low) of the previous 20 days (the book: short-term, intermediate or major swing, p.76; n is a parameter); (2) 'in an uptrend' (downtrend) = the close before the penetration is above (below) its 50-day average; (3) 'fail to carry through and immediately drop below' = within the next 2 days (the printed 1 to 2 days short-term window; 7 to 10 days is the intermediate one) a day trades below the previous high without any close above the penetration high; the sell stop fills at the previous high or at the open if it gaps lower; (4) the profit exit is not printed (only the buy stop at the 2B high, the highest high since the penetration day): the position is closed at the close of the 10th bar after entry (parameter). The stop is tested from the bar after the entry bar. Long and short as printed (the mirror buys on a stop above the previous low). The book shows one worked NASDAQ trade (sell 640, stop 644) and no result table.";
+const NOTE_2B: &str = "[7 counted unstated readings, one per item; more than four, so the card stays withheld (R4 #400, #403)] Page numbers are the pdf pages of the extracted file. (1) the previous high (low) = the highest high (lowest low) of the previous 20 days (the book: a short-term, intermediate or major swing, pdf p.76; n is a parameter); (2) 'in an uptrend' (downtrend) = the close before the penetration is above (below) its 50-day average; (3) 'immediately drop below' = within the next 2 days (the printed 1 to 2 days short-term window; 7 to 10 days is the intermediate one); (4) 'fail to carry through' = no close beyond the penetration extreme before the drop; (5) the sell stop fills at the previous high, or at the open if it gaps lower (buy stop above the previous low for the mirror); (6) the profit exit is not printed (only the buy stop at the 2B high, the highest high since the penetration day): the position is closed at the close of the 10th bar after entry (parameter); (7) the stop is tested from the bar after the entry bar, because the order of the entry and the stop inside the entry bar is unknown (R4 #175: the entry bar reaches the stop in 41.7 percent of the SPY and 46.1 percent of the QQQ trades). Long and short as printed. The book shows one worked NASDAQ trade (sell 640, stop 644) and no result table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, status, rules, notes| StrategyDef {
@@ -22,10 +22,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let g10 = "Ch. 10 The Technical Principles of Market Analysis Applied";
     vec![
         d("svtv2_2b_stop", "2B rule: sell on a stop below the previous high after a failed new high, buy stop at the 2B high", g10,
-          NotTestable("Withheld (R4 #175, K1 19 Dec 2026): coded and checked, but on daily bars the entry bar itself reaches the buy stop at the 2B high in 41.7 percent of the SPY trades and 46.1 percent of the QQQ trades (limit 5 percent), so the order of the entry and the stop inside the bar cannot be known; it needs minute bars to sequence. Four counted readings are on the card."),
-          &["E|\"In an uptrend, if prices penetrate the previous high, fail to carry through, and then immediately drop below the previous high, then the trend is apt to reverse\" (p.76)",
-            "E|\"the ideal way to capitalize on a 2B is to sell on a stop when prices break below the previous high\" (p.77); the short-term 2B drops back within 1-2 days (p.76); the mirror buys on a stop above the previous low",
-            "X|\"After selling, you then put in a buy stop at the 2B high\" (p.77); the worked NASDAQ example sells at 640 with the buy stop at 644 (p.78)"],
+          NotTestable("Withheld (R4 #175, K1 19 Dec 2026): coded and checked, but on daily bars the entry bar itself reaches the buy stop at the 2B high in 41.7 percent of the SPY trades and 46.1 percent of the QQQ trades (limit 5 percent), so the order of the entry and the stop inside the bar cannot be known; it needs minute bars to sequence. Seven counted readings (R4 #400, more than four) are on the card."),
+          &["E|\"In an uptrend, if prices penetrate the previous high, fail to carry through, and then immediately drop below the previous high, then the trend is apt to reverse\" (pdf p.76)",
+            "E|\"the ideal way to capitalize on a 2B is to sell on a stop when prices break below the previous high\" (pdf p.77); the short-term 2B drops back within 1-2 days (pdf p.76); the mirror buys on a stop above the previous low",
+            "X|\"After selling, you then put in a buy stop at the 2B high\" (pdf p.77); the worked NASDAQ example sells at 640 with the buy stop at 644 (pdf p.78)"],
           NOTE_2B),
         d("svtv2_line_breakout", "Trading a market that draws a line", g10,
           NotTestable("the trading range ('line') and 'heavy volume' are judged on the chart; stop only, no profit exit"),
@@ -111,4 +111,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn two_b_trades_in_order_with_a_stop_above_the_short_entry() {
+        let r = super::super::sctraub::tests::bars(1200);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID_2B, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() > 10);
+        for w in t.windows(2) { assert!(w[1].legs[0].i > w[0].exit_i); }
+        for z in &t {
+            let e = z.legs[0].i;
+            assert!(z.exit_i > e || z.open);
+            // a short sells at or below the previous 20-day high, a long buys at or above the previous 20-day low
+            if z.dir < 0. { assert!(z.legs[0].px <= x.h[e - 20..e].iter().cloned().fold(f64::MIN, f64::max) + 1e-9); }
+            else { assert!(z.legs[0].px >= x.l[e - 20..e].iter().cloned().fold(f64::MAX, f64::min) - 1e-9); }
+            if !z.open && z.reason == "buy stop at the 2B high" { assert!(if z.dir < 0. { z.exit_px >= z.legs[0].px } else { z.exit_px <= z.legs[0].px }); }
+        }
+        assert!(run("svtv2_x", &x, 0, 5, &Params::new()).is_none());
+    }
 }
