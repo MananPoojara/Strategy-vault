@@ -35,7 +35,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"you make your commitment and then immediately place a stop loss order at a certain distance ... a stop profit order at an equal distance\" (p.149-150)"],
           SRC),
         d("gcgas_plan4", "Plan No. 4, scalping against the trend: sell 1/2 cent over yesterday's high, buy 1/2 cent under its low", "Long/Short",
-          Status::NotTestable("Held: the orders are cent amounts of wheat (1/2 cent beyond the previous day's high and low, the spacing widening to 3/4, 1 and 1 1/2 cents as units accumulate; Cole's own variant 3/4 cent from the close with a 1/4 cent step, p.153-157), which have no exact conversion to an index, ETF or stock (decision #19), and wheat futures are not loaded in the engine. Cole also runs it 'only while the market is in a congestion' (p.153), judged from the graph."), &[
+          Status::NotTestable("Held (R4 #339 / #484): coded with a runner on the Norgate wheat contract (&ZW, prices in cents, the book's own market; independent reference gcgas4_ref.py written, no mismatch) but with seven counted unstated choices, so no figures are published: both daily orders are placed whatever the position; the 1/2, 3/4, 1 and 1 1/2 cent spreads (pp.155-156) apply to both orders by the number of units open at the start of the day; a limit fills at its price or at the open when the bar gaps through it; the order of two fills in one bar (the nearer to the open first); first-in first-out netting of units with no cap; Cole's judged congestion filter is not applied (p.153: the plan 'works best when the market is in a congestion', judged from the graph); the cent offsets on a back-adjusted contract. Cole's own variant (3/4 cent from the close with a 1/4 cent step, pp.153-157) is not coded."), &[
             "E|\"Before the opening of the market, regardless of whether you are OUT or LONG or SHORT, enter an order (good only for the day) to sell 5000 bushels at one-half cent above the highest price reached on the previous day, and an order to buy 5000 bushels at one-half cent below the price reached the previous day\" (p.153)"],
           SRC),
         d("gcgas_plan6", "Plan No. 6, year-around plan: May/July/September wheat and corn bought at the previous month's low", "Long",
@@ -54,7 +54,32 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     matches!(id, "gcgas_plan5" | "gcgas_plans_1_3" | "gcgas_plan4" | "gcgas_plan6").then(Vec::new)
 }
 
+/// Plan No. 4 (Ainsworth, p.153-155): every day one sell order a spread above yesterday's high and one buy order the same spread below yesterday's low, good for that day only, whatever the position;
+/// a sell closes the oldest long unit, a buy the oldest short unit, otherwise a new unit is added against the move. The spread is 1/2 cent, 3/4 after two units are open, 1 after three, 1 1/2 after four (p.155-156).
+/// Wheat prices are in cents a bushel, the spread is in the same cents (declared on the Norgate &ZW contract, the book's own market). Order of two fills in one bar: the one nearer the open first.
+fn plan4(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut units: std::collections::VecDeque<(f64, usize, f64)> = Default::default();
+    let mut out = vec![];
+    for k in from.max(1)..=to {
+        let f = match units.len() { 0 | 1 => 0.5, 2 => 0.75, 3 => 1.0, _ => 1.5 };
+        let (s, b) = (x.h[k - 1] + f, x.l[k - 1] - f);
+        let mut ev: Vec<(f64, f64, f64)> = vec![]; // (distance from the open, direction of the trade, price)
+        if x.h[k] >= s { ev.push(((s - x.o[k]).abs(), -1., s.max(x.o[k]))); }
+        if x.l[k] <= b { ev.push(((x.o[k] - b).abs(), 1., b.min(x.o[k]))); }
+        ev.sort_by(|a, c| a.0.partial_cmp(&c.0).unwrap());
+        for (_, d, px) in ev {
+            if units.front().is_some_and(|u| u.0 == -d) {
+                let (ud, ei, ep) = units.pop_front().unwrap();
+                out.push(crate::intraday::day_trade(ud, ei, ep, k, px, "the opposite daily order was filled", "limit", false));
+            } else { units.push_back((d, k, px)); }
+        }
+    }
+    for (ud, ei, ep) in units { out.push(crate::intraday::day_trade(ud, ei, ep, to, x.c[to], "open at the end of the data", "limit", true)); }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+    if id == "gcgas_plan4" { return if to < x.c.len() && from <= to { Some(plan4(x, from, to)) } else { None }; }
     if id != "gcgas_plan5" { return None; }
     let n = x.r.len();
     if n == 0 || from > to || to >= n { return Some(vec![]); }
@@ -90,6 +115,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
 mod tests {
     use super::*;
     use crate::Row;
+    /// K4_FUT=<_CCB csv> K4_DUMP=<out>: plan 4 trades, for authors/catalog-1214/k4/gcgas4_ref.py.
+    #[test]
+    fn dump_plan4() {
+        let (Ok(fut), Ok(out)) = (std::env::var("K4_FUT"), std::env::var("K4_DUMP")) else { return };
+        let mut r: Vec<Row> = std::fs::read_to_string(fut).unwrap().lines().skip(1).map(|l| { let c: Vec<String> = l.split(',').map(|v| v.trim_matches('"').to_string()).collect();
+            Row { ticker: "F".into(), date: c[0].clone(), open: c[3].parse().unwrap(), high: c[4].parse().unwrap(), low: c[5].parse().unwrap(), close: c[6].parse().unwrap(), volume: None } }).collect();
+        r.sort_by(|a, b| a.date.cmp(&b.date));
+        let x = Ctx::new(&r, &r, &[]);
+        let s: String = run("gcgas_plan4", &x, 0, r.len() - 1, &Params::new()).unwrap().iter().map(|t| format!("gcgas_plan4\t{}\t{}\t{}\t{:.6}\t{:.6}\t{}\n", t.dir, r[t.legs[0].i].date, r[t.exit_i].date, t.legs[0].px, t.exit_px, t.open)).collect();
+        std::fs::write(out, s).unwrap();
+    }
+    #[test]
+    fn plan4_sells_above_the_high_buys_below_the_low_and_nets_the_units() {
+        // bar 1 trades up to 11.6, above yesterday's high 11 + 0.5: a short unit at 11.5; bar 2 trades down through yesterday's low 11.8 - 0.5? use explicit bars
+        let bars = [(10., 11., 9., 10.), (10., 11.6, 10., 11.), (11., 11.2, 10.2, 10.5), (10.4, 10.6, 9.0, 9.5)];
+        let r: Vec<Row> = bars.iter().enumerate().map(|(k, b)| Row { ticker: "T".into(), date: format!("2020-01-{:02}", k + 1), open: b.0, high: b.1, low: b.2, close: b.3, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("gcgas_plan4", &x, 0, 3, &Params::new()).unwrap();
+        // bar 1: sell 11.5 (short unit). bar 2: yesterday's low 10 - 0.5 = 9.5 not reached, high 11.6 + 0.5 not reached: nothing. bar 3: buy at 10.2 - 0.5 = 9.7 closes the short (profit), sell 11.2 + 0.5 not reached; no second buy: the line is flat
+        assert_eq!(t.len(), 1, "{t:?}");
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (-1., 1, 11.5, 3, 9.7));
+    }
     #[test]
     fn third_close_enters_odd_closes_add_and_third_close_against_reverses() {
         // closes: 10 11 12 (3rd up close -> buy the open of bar 3) 13 14 (5th -> add at bar 5) 15 13 12 (3rd down close counting 15 -> reverse at the open of bar 8) 12 12
