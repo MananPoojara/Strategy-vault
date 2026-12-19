@@ -314,6 +314,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="awsw_20pt" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","The 20-Point Rule is run on the 1-minute bars of SPY with the Norgate Dow close as the signal; every other symbol is refused.".to_string());
     }
+    if def.id=="gurnf_chimp" && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2 19 Dec 2026 (R4 #501): the 1-minute bars of SPY only
+        return issue("not_testable","The Chimpanzee Cross is run on the 1-minute bars of SPY (the book's market is the E-mini S&P 500); the NIFTY minutes are not opened for it, so every other symbol is refused.".to_string());
+    }
     if def.id=="eichb_rsi_sar" && ctx.r.first().map_or(true,|r|r.ticker!="SPY" && !crate::fut1::applies(def.id,&r.ticker)) { // lane K2 REV-1216k: SPY 1-minute bars only
         return issue("not_testable","Eichberger's RSI stop-and-reverse is run on the 1-minute bars of SPY resampled to 10- or 20-minute bars (the book's market is the E-mini S&P 500). It also runs on NIFTY 50 on the near-month futures minutes (FUT1, tradable, #476). The NSE cash-index minutes are not a tradable series, so every other symbol is refused.".to_string());
     }
