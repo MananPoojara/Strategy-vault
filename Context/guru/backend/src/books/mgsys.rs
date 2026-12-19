@@ -1,4 +1,4 @@
-//! John Magee (new edition by W.H.C. Bassetti), "The Introduction to the Magee System of Technical Analysis" (St. Lucie Press 2001; catalogue row D055460). Book id `mgsys`. Ch.8 moving averages (pdf pp.123, 125): "The simplest way is to buy the issue when the price crosses above the moving average and to sell the issue
+//! John Magee (new edition by W.H.C. Bassetti), "The Introduction to the Magee System of Technical Analysis" (St. Lucie Press 2001; catalogue row D055460; the same rule, Ch.36 Fig.227 pdf p.557 of Edwards, Magee and Bassetti, is in D012578 and D042147 and is linked here, not recoded). Book id `mgsys`. Ch.8 moving averages (pdf pp.123, 125): "The simplest way is to buy the issue when the price crosses above the moving average and to sell the issue
 //! when the price falls below it"; "Using a 150-day moving average on the Dow-Jones Industrials from 1897 to 1986 resulted in a 7% annual advantage over a buy-and-hold strategy ... In 1986, this strategy stopped working." Lane K3 (16 Dec 2026).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::day_trade;
