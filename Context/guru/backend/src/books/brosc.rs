@@ -6,11 +6,11 @@ use super::msws::sma;
 use super::tselhs::Book;
 
 pub const ID: &str = "brosc_tss_sbs";
-const NOTE: &str = "[Declared readings, 4 card-specific unstated choices] (1) Oscillator turns: a high (low) is a daily oscillator value above (below) both neighbours; a high counts only above the Zero Line and the Crossover and after a valid low, a low only below the Crossover and after a valid high (p.189 'valid' rule, applied to every turn including the high in the Two Step Sell). The Setup is the second consecutive down day after such a high (pp.191-192: Two Step Sell = high A, low B below the Crossover, higher high C above A; Small Bump Sell = low A, high B, lower low C below A, then a lower high D). (2) Trigger (p.197): a sell stop below the previous week's low; if that low has already been taken out this week, below the low of the current week so far; the order is re-set each day and cancelled after 15 trading days (the printed 3-week cancel belongs to the optional 6-week rule). (3) Protective buy stop (p.197) just above the highest daily high from the oscillator low before the pattern's last high through the day before entry (the book says 'the highest price high before entry' without a start); gaps fill at the open. (4) The book gives no profit exit (the table measures the fall to the Primary Cycle low, 3-10 weeks after entry, a hindsight figure): the card covers at the close of the 50th trading day after entry if the stop has not been hit. The optional 8-, 6- and 14-week rules need Primary Cycle lows and are not coded. 3-10 oscillator = 3-day minus 10-day simple average of closes, Crossover = 16-term simple average of the oscillator (p.189). The book's market is gold futures 1988-89; the table prints 18 completed entries between 364 and 453.";
+const NOTE: &str = "[HELD, NotTestable: the card needs more than 4 declared readings (counted 8) and its setups were not compared with the book's printed setup list] (1) The Zero Line and Crossover validity test is applied to every oscillator high, including A of the Two Step Sell, which the book says 'can be above or below ... the Zero Line' (stricter than the book). (2) Turns alternate high and low, and a low is valid only below the Crossover after a valid high. (3) The Setup day is the second consecutive down day after the valid high. (4) Trigger (p.197): a sell stop below the previous week's low, or below the current week's low so far if that is already taken out; re-set each day. (5) The order is cancelled after 15 trading days. (6) Protective buy stop just above the highest daily high from the oscillator low before the pattern's last high through the day before entry (the book gives no start). (7) The book gives no profit exit (its table measures the fall to the Primary Cycle low, a hindsight figure): the card covers at the close of the 50th trading day after entry. (8) Same-bar entry and stop: filled at the stop. The optional 8-, 6- and 14-week rules need Primary Cycle lows and are not coded. 3-10 oscillator = 3-day minus 10-day simple average of closes, Crossover = 16-term simple average of the oscillator (p.189). The book's market is gold futures; no result figures are published here.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "3-10 oscillator Two Step Sell / Small Bump Sell, sell stop below the prior week's low, protective stop above the highest high", group: "Ch.13 3-10 oscillator", session: 0, dir: "Short",
-        status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", claim: None, notes: NOTE, rules: &[
+        status: Status::NotTestable("held: more than 4 declared readings (counted 8), setups not compared with the printed setup list"), needs_volume: false, needs_vix: false, needs_series: &[], book: "brosc", claim: None, notes: NOTE, rules: &[
             "F|3-10 oscillator = 3-day average minus 10-day average; Crossover = its 16-term average. Two Step Sell or Small Bump Sell Setup completed by a 2-day oscillator downturn (pp.191-192)",
             "E|\"The Trigger for market entry is a drop below the previous week's low, or the low of the current week\" (pp.191, 197): short on that sell stop",
             "X|\"A protective buy stop should be placed just above the high of the highest price high before entry\" (p.197); the card also covers at the close 50 trading days after entry (the table's 3-10 weeks to the cycle low)"] }]
@@ -87,11 +87,14 @@ mod tests {
         let s = setups(&osc, &cx);
         assert_eq!(s, vec![(15, 9)]);
     }
+    #[test]
+    fn small_bump_sell_and_zero_line_failure() {
+        // low A -3, high B 4, lower low C -4 (below A), lower high D 2 then two down days: SBS. Same shape with D below the Zero Line is no setup.
+        let osc = [0., 0., 0., -1., -2., -3., -1., 2., 4., 2., -1., -4., -2., 1., 2., 1., 0.];
+        let cx: Vec<f64> = osc.iter().map(|_| 0.5).collect();
+        assert_eq!(setups(&osc, &cx), vec![(16, 11)]);
+        let mut o2 = osc; o2[14] = 0.4; o2[13] = 0.2; o2[12] = -0.5; o2[15] = 0.3; o2[16] = 0.2;
+        assert!(setups(&o2, &cx).is_empty());
+    }
 }
 
-// Instrument admission: Bressert, 3-10 oscillator, 2026-12-19 (lane K6).
-pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.book == "brosc" && def.id == ID,
-    label: "Walter Bressert's 3-10 oscillator Two Step Sell and Small Bump Sell, shown on 1988-89 gold with a table of entries and falls to the cycle low (no profit exit). Runs on the Norgate gold continuous contract and is a declared application elsewhere.",
-    basis: "The Power of Oscillator/Cycle Combinations, Ch.13 pp.13-1 to 13-12 (pdf pp.189-200)",
-};
