@@ -1,7 +1,7 @@
 //! George A. Fontanills, "Getting Started in Commodities" (Wiley 2007), ch.12 'A Seasonal Play in Live Cattle' (printed pp.412-416 = pdf pp.436-439, D001220).
 //! Book id `fgcom`. The text prints two calendar rules with year counts and equity curves (Figs 12.12-12.13): long live cattle each year from July 31
 //! (the text says 'November 31', not a date: read as Nov 30), short from March 31 to 'June 31' (read as Jun 30). Entry and exit are calendar dates; no stop is printed.
-//! Independent check: authors/catalog-1214/K1/fgcom_ref.py (pandas over the Norgate &LE file, calendar logic written separately).
+//! Independent check: authors/catalog-1214/K1w/fgcom_ref.py (run by fx_cmp.py on the Norgate &LE file, calendar logic written separately).
 use super::jb624::{finish, mark_open, new_trade};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
