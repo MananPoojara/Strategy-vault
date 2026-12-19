@@ -169,7 +169,7 @@ fn gann(x: &Ctx, from: usize, to: usize, d1: i64, d2: i64) -> Vec<Trade> {
 }
 
 // ---------------------------------------------------------------- moon phases (Meeus ch.49)
-fn phase_jde(k: f64, full: bool) -> f64 {
+pub(crate) fn phase_jde(k: f64, full: bool) -> f64 {
     let t = k / 1236.85;
     let r = |d: f64| d.to_radians();
     let jde = 2451550.09766 + 29.530588861 * k + 0.00015437 * t * t - 0.00000015 * t.powi(3) + 0.00000000073 * t.powi(4);
