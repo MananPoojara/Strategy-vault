@@ -9,7 +9,7 @@ const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, seven counted
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bulkowski double bottom: buy stop a penny above the pattern top, stop a penny below its bottom, 10% target", group: "Bulkowski · Visual Guide to Chart Patterns", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::NotTestable("withheld: seven counted readings (R4 #484), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"Look for two valleys that bottom near the same price. Near means within about 5 percent.\" Short-term trend down; valleys two to seven weeks apart; minor low = valley separated by about five days from a lower low (PDF pp.30-31, 131)",
             "E|\"Place a buy stop a penny above the top trendline\" / \"the basic double bottom setup uses a buy stop a penny above the top of the chart pattern\"; \"Price must close above the highest peak between the two bottoms\" (PDF pp.133, 205, 208)",

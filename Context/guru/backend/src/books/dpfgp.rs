@@ -21,7 +21,7 @@ const NOTE: &str = "[Declared adaptation (R4 #340/#364); WITHHELD, five counted 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "du Plessis ch.7: log-scale 3-box P&F double-top buy, exit on the double-bottom sell or a trailing stop, per-stock box and stop from Table 7-4", group: "du Plessis · Point and Figure", session: 0,
-        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long", status: Status::NotTestable("withheld: five counted readings (R4 #484), no figures"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"3-box reversal charts only. Log scale charts only. Box size range from 0.5% to 5% ... Test using close only and the high/low construction methods.\" The box size, construction and stop per stock are Table 7-4 (PDF p.394, 400)",
             "E|\"Buy on first occurrence of a double-top buy signal. Ignore any subsequent double-top buys.\" (PDF p.394)",
