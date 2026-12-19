@@ -6,7 +6,7 @@ use super::rbtie::mk;
 pub const BOOK: &str = "jkgmp";
 const ID: &str = "jkgmp_reversal_bar";
 
-const NOTE: &str = "[Declared reading, 3 counted unstated choices (R4 #339/#400)] Printed (p.123-124): an uptrend is a series of bars each with a higher high and a higher low than the day before; the sell signal comes when a later bar \"goes lower than the low of the highest bar recorded in the move so far\" after a bar that has no higher high; then sell the longs, go short and put the stop at \"the highest reading on the high bar\" (the book also names 50% of that bar's range, and the low of the high bar); buy signals are the mirror (a higher high than the highest-low bar's high, stop at the extreme low). Counted: (1) the minimum length of the run is 5 bars (the book's example has six and speaks of \"5, 6, 7 days in a row\"); (2) a bar that makes a higher high than the highest bar without being one more up bar (an outside or reversing bar) cancels the signal; (3) of the three stops the book gives, the high (low) of the highest (lowest) bar, and the position is flat after the stop until the next signal (the book only says to reverse on the opposite signal). Engine conventions, not counted (R4 #493): the signal fills at the broken low (high), or at the open when the bar gaps through it; a stop is filled at its price or the open when gapped; a bar touching the stop on the entry bar itself stops out at once (#175 same-bar). No costs.";
+const NOTE: &str = "[Declared reading, 4 counted unstated choices, listed singly (R4 #339/#400)] Printed (p.123-124): an uptrend is a series of bars each with a higher high and a higher low than the day before; the sell signal comes when \"that bar or the subsequent bar\" (the bar after the highest bar, or the one after it, no later) with no higher high and a lower low than the day before \"goes lower than the low of the highest bar recorded in the move so far\"; then sell the longs, go short and put the stop at \"the highest reading on the high bar\"; buy signals are the mirror (stop at the extreme low). Counted: (1) the minimum length of the run is 5 bars (the book's example has six and speaks of \"5, 6, 7 days in a row\"); (2) a bar that makes a higher high than the highest bar without being one more up bar (an outside or reversing bar) cancels the signal; (3) the stop is the high (low) of the highest (lowest) bar, not the book's other two stops (50% of its range, its low); (4) the position is flat after the stop until the next signal (the book only says to reverse on the opposite signal). Engine conventions, not counted (R4 #493): the signal fills at the broken low (high), or at the open when the bar gaps through it; a stop is filled at its price or the open when gapped; a bar touching the stop on the entry bar itself stops out at once (#175 same-bar). No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Jenkins reversal bar: short on the break of the low of the highest bar of an up-run, long on the break of the high of the lowest bar of a down-run", group: "Jenkins · Geometry of Stock Market Profits (Tip 2)", session: 0,
@@ -49,14 +49,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut fired = false;
         if i >= from {
             if let Some(a) = ua {
-                if h[i] <= h[a] && l[i] < l[a] {
+                if h[i] <= h[a] && l[i] < l[a] && l[i] < l[i - 1] {
                     let px = o[i].min(l[a]);
                     if let Some((d, e, ep, _, sg)) = pos.take() { out.push(mk(d, e, ep, "limit", i, px, "opposite reversal-bar signal", false, sg)); }
                     pos = Some((-1., i, px, h[a], i)); fired = true; ua = None;
                 }
             }
             if !fired { if let Some(a) = da {
-                if l[i] >= l[a] && h[i] > h[a] {
+                if l[i] >= l[a] && h[i] > h[a] && h[i] > h[i - 1] {
                     let px = o[i].max(h[a]);
                     if let Some((d, e, ep, _, sg)) = pos.take() { out.push(mk(d, e, ep, "limit", i, px, "opposite reversal-bar signal", false, sg)); }
                     pos = Some((1., i, px, l[a], i)); da = None; fired = true;
@@ -72,8 +72,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // 3. the runs
         upn = if h[i] > h[i - 1] && l[i] > l[i - 1] { upn + 1 } else { 0 };
         dnn = if h[i] < h[i - 1] && l[i] < l[i - 1] { dnn + 1 } else { 0 };
-        if upn >= run { ua = Some(i); } else if let Some(a) = ua { if h[i] > h[a] { ua = None; } }
-        if dnn >= run { da = Some(i); } else if let Some(a) = da { if l[i] < l[a] { da = None; } }
+        if upn >= run { ua = Some(i); } else if let Some(a) = ua { if h[i] > h[a] || i >= a + 2 { ua = None; } } // the book's window: that bar or the subsequent bar
+        if dnn >= run { da = Some(i); } else if let Some(a) = da { if l[i] < l[a] || i >= a + 2 { da = None; } }
     }
     let _ = c;
     // a position still open at `to` is marked at the last close
@@ -84,5 +84,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     // the signal logic is checked against the independent Python reference on real index data (authors/conv-1123/K2/jkgmp)
+    // hand-built run: 5 up bars (higher high and higher low), then the break on the bar after the highest bar and one a bar later
+    fn ctx(b: &[(f64, f64, f64, f64)]) -> Vec<crate::Row> { b.iter().enumerate().map(|(i, &(o, h, l, c))| crate::Row { ticker: "SPX".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect() }
+    fn sells(b: &[(f64, f64, f64, f64)]) -> Vec<super::Trade> { let r = ctx(b); let x = super::Ctx::new(&r, &r, &[]); super::run("jkgmp_reversal_bar", &x, 0, r.len() - 1, &super::Params::default()).unwrap() }
+    const UP: [(f64, f64, f64, f64); 6] = [(10., 11., 9., 10.), (11., 12., 10., 11.), (12., 13., 11., 12.), (13., 14., 12., 13.), (14., 15., 13., 14.), (15., 16., 14., 15.)];
+    #[test] fn break_on_the_next_bar_sells_at_the_low_of_the_highest_bar() {
+        let mut b = UP.to_vec(); b.push((15., 15.5, 13.5, 14.)); b.push((14., 14.5, 13., 13.)); // bar 6 lower low than 14, no higher high: sell at 14
+        let t = sells(&b); assert_eq!(t.len(), 1); assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (-1., 6, 14.));
+    }
+    #[test] fn break_one_bar_later_still_counts_but_two_later_does_not() {
+        let mut b = UP.to_vec(); b.push((15.5, 15.9, 14.5, 15.)); b.push((15., 15.5, 13.5, 14.)); // inside bar, then the break
+        assert_eq!(sells(&b).len(), 1);
+        let mut c = UP.to_vec(); c.push((15.5, 15.9, 14.5, 15.)); c.push((15.2, 15.8, 14.2, 15.)); c.push((15., 15.5, 13.5, 14.)); // the break comes two bars late
+        assert_eq!(sells(&c).len(), 0);
+    }
     #[test] fn id_is_registered() { assert_eq!(super::catalogue()[0].id, "jkgmp_reversal_bar"); }
 }
