@@ -101,7 +101,7 @@ mod tests {
     #[test]
     fn buys_through_the_prior_year_top_and_reverses_on_the_stop() {
         // 2000: high 100 low 90. 2001-01-02 trades to 103.5 (> 100 + 3): buy at 103; stop 97. The first week's low 98.5 gives a follow-up stop of 95.5, below the initial 97 (stops only rise), so the stop stays 97; Jan 12 trades to 96.5, the stop is caught at 97 and the position reverses short there.
-        let r = rows(&[("2000-06-01", 95., 100., 90., 95.), ("2000-12-29", 95., 99., 94., 96.),
+        let r = rows(&[("2000-01-03", 95., 100., 90., 95.), ("2000-12-29", 95., 99., 94., 96.),
             ("2001-01-02", 99., 103.5, 98.5, 103.), ("2001-01-03", 103., 104., 102., 103.), ("2001-01-04", 103., 104., 101., 102.), ("2001-01-05", 102., 103., 101.5, 102.),
             ("2001-01-08", 102., 103., 101.2, 102.), ("2001-01-09", 102., 103., 101., 102.), ("2001-01-10", 102., 103., 101.5, 102.), ("2001-01-11", 102., 102.5, 101.5, 102.), ("2001-01-12", 101.5, 102., 96.5, 97.)]);
         let x = Ctx::new(&r, &r, &[]);
