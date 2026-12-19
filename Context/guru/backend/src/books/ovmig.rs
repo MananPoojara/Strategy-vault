@@ -8,7 +8,7 @@ pub const BOOK: &str = "ovmig";
 pub const ID: &str = "ovmig_vol_cycle";
 pub fn reviewed(id: &str) -> bool { id == ID }
 
-const NOTE: &str = "[Declared reading of an Italian text, unverified] Volume V. One-year cycle: A = V - SMA100(V); the cycle is up when SMA25(A) > SMA100(A). Intermediate cycle: B = V - SMA20(V); signals when SMA10(B) crosses SMA30(B). Long when SMA10(B) crosses above SMA30(B) while the one-year cycle is up; out when SMA10(B) crosses below SMA30(B) or the one-year cycle turns down; flat otherwise; signals read at a close and filled at the next open (R4 #373); first signal after 210 bars. 4 unstated choices (R4 #339): (1) 'one-year cycle up' = the 25-day average of the 100-day volume indicator above its 100-day average (the text says the crossing of the two marks the cycle highs and lows, figures 77-80); (2) the book's short side (shorts only when the one-year cycle is down) is not coded, long only; (3) all averages are simple and the 'cross' is the strict sign change between consecutive closes; (4) fills at the next open and an exit when the one-year cycle turns down at the next open. The book shows hindsight charts of the Italian Mibtel index only and prints no result; the other chapters (ROC, RSI, stochastic, directional indices, advance/decline) give indicator definitions and warnings, not complete rules.";
+const NOTE: &str = "[Declared reading of an Italian text, unverified] Volume V. One-year cycle: A = V - SMA100(V); the cycle is up when SMA25(A) > SMA100(A). Intermediate cycle: B = V - SMA20(V); signals when SMA10(B) crosses SMA30(B). Long when SMA10(B) crosses above SMA30(B) while the one-year cycle is up; out only when SMA10(B) crosses below SMA30(B); flat otherwise; the cycle state is tested at the entry only. Engine defaults, not counted (R4 #404): signals read at a close and filled at the next open (R4 #373), first signal after 210 bars. 4 unstated choices (R4 #339): (1) 'one-year cycle up' = the 25-day average of the 100-day volume indicator above its 100-day average (the text says the crossing of the two marks the cycle highs and lows, figures 77-80); (2) the book's short side (shorts only when the one-year cycle is down) is not coded, long only; (3) all averages are simple (SMA); (4) a 'cross' is the strict sign change between consecutive closes (a tie counts as not yet crossed). The cash index files SPX, NDX and DJI are not run (no instrument volume: their Volume column is an aggregate of unknown provenance), they return no trades. The book shows hindsight charts of the Italian Mibtel index only and prints no result; the other chapters (ROC, RSI, stochastic, directional indices, advance/decline) give indicator definitions and warnings, not complete rules.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Migliorino volume cycles: buy when the 10-day average of volume minus its 20-day average crosses above its 30-day average in a one-year volume uptrend, sell on the opposite cross", group: "Timing · OVM volume oscillators", session: 0, dir: "Long", status: Status::Live,
@@ -32,6 +32,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().filter(|v| v.is_finite() && *v >= 2.).unwrap_or_else(|| params(id).unwrap().iter().find(|d| d.key == k).unwrap().def) as usize;
     let (ln, mn) = (g("long_n"), g("mid_n"));
+    if matches!(x.r.first().map(|r| r.ticker.as_str()), Some("SPX" | "NDX" | "DJI")) { return Some(vec![]); }
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|v| *v > 0.).unwrap_or(f64::NAN)).collect();
     let n = vol.len();
     let ma_l = sma(&vol, ln);
@@ -46,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if i >= 210 && m10[i].is_finite() && m30[i].is_finite() && m10[i - 1].is_finite() && m30[i - 1].is_finite() && a25[i].is_finite() && a100[i].is_finite() {
             let up_cycle = a25[i] > a100[i];
             let (cu, cd) = (m10[i - 1] <= m30[i - 1] && m10[i] > m30[i], m10[i - 1] >= m30[i - 1] && m10[i] < m30[i]);
-            if long { if cd || !up_cycle { long = false; } } else if cu && up_cycle { long = true; }
+            if long { if cd { long = false; } } else if cu && up_cycle { long = true; }
         }
         tgt[i] = if long { 1 } else { 0 };
     }
