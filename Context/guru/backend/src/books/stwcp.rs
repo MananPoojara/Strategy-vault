@@ -6,7 +6,7 @@ use super::rbtie::mk;
 pub const REVIEWED: &[&str] = &["stwcp_coppock"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings] Monthly value = the average of the daily closes of the calendar month (the book: 'adding up all the values for each trading day and dividing by the number of trading days'); a month counts once a later month has started, so the last data month never counts. Curve = Stewart's simplified Coppock: the percent change of the month's average against the average 12 months before, then the ten-month weighted total (latest month x10, the one before x9 ... x1; the book's 'grand total', not divided). Buy (long only, when flat) at the close of the month whose curve is above the previous month's after that month was below zero ('first turns upwards from a position below the zero line'). Sell at the first month-end after the buy where the curve, above zero in the previous month, has turned down (the Investor's Chronicle 'downturn from a point above the zero line'), or 28 months after the buy month, whichever comes first (Ian McAvity 'sell 28 months after a buy signal'); either exit can be switched off. The book gives the buy rule as Coppock's and the two sells as other people's. Fills at the signal month's last close (option: the next trading day's open). Stewart's examples are the Dow and the FT index; other indices, ETFs and stocks are a declared application.";
+const NOTE: &str = "[Declared readings] Monthly value = the average of the daily closes of the calendar month (the book: 'adding up all the values for each trading day and dividing by the number of trading days'); a month counts once a later month has started, so the last data month never counts. Curve = Stewart's simplified Coppock: the percent change of the month's average against the average 12 months before, then the ten-month weighted total (latest month x10, the one before x9 ... x1; the book's 'grand total', not divided). Buy (long only, when flat) at the close of the month whose curve is above the previous month's after that month was below zero ('first turns upwards from a position below the zero line'). Sell at the first month-end after the buy where the curve, above zero in the previous month, has turned down (the Investor's Chronicle 'downturn from a point above the zero line'), or 28 months after the buy month, whichever comes first (Ian McAvity 'sell 28 months after a buy signal'); either exit can be switched off. The book gives the buy rule as Coppock's and the two sells as other people's. Fills at the open of the first trading day after the signal month (option: that month's last close). Counted unstated choices (R4 #339): (1) the two sells are other people's alternatives and the card takes whichever comes first; (2) the 28 months run from the buy signal's month-end; (3) a downturn is any fall of the curve from the previous month; (4) the fill at the next open. Near neighbour: ataa_coppock (Nicholson, ATAA 1995) uses the 14- and 11-month changes of month-end closes and sells on a positive turn-down only, with no 28-month sell; this card is Stewart's simplified 12-month change of monthly averages. Stewart's examples are the Dow and the FT index; other indices, ETFs and stocks are a declared application.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "stwcp_coppock", name: "Coppock System (Stewart): buy the first monthly turn-up below zero, sell on a downturn above zero or after 28 months", group: "How Charts Can Make You Money (Ch.10)",
@@ -27,7 +27,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("wma", "Weighted total over N months (10)", 10., 3., 24., 1.),
         p("down", "Sell on a downturn above zero: 1 = on, 0 = off", 1., 0., 1., 1.),
         p("months", "Sell N months after the buy (28; 0 = off)", 28., 0., 120., 1.),
-        p("open", "Fills: 0 = signal month's close (default), 1 = next trading day's open", 0., 0., 1., 1.)])
+        p("open", "Fills: 1 = next trading day's open (default), 0 = signal month's close", 1., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -96,13 +96,13 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("stwcp_coppock", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() >= 3 && t.iter().all(|z| z.dir > 0.));
-        for z in &t { assert_eq!(z.legs[0].px, x.c[z.legs[0].i]); assert!(r[z.legs[0].i + 1].date[..7] != r[z.legs[0].i].date[..7]); }
+        for z in &t { assert_eq!(z.legs[0].px, x.o[z.legs[0].i]); assert!(r[z.legs[0].i - 1].date[..7] != r[z.legs[0].i].date[..7]); } // default: the open of the next month's first day
         for w in t.windows(2) { assert!(w[1].legs[0].i > w[0].exit_i); }
         // 28-month sell only: every closed trade lasts exactly 28 month-ends (21 bars each in this series)
         let only = run("stwcp_coppock", &x, 0, r.len() - 1, &Params::from([("down".to_string(), 0.)])).unwrap();
         for z in only.iter().filter(|z| !z.open) { assert_eq!(z.exit_i - z.legs[0].i, 28 * 21); }
-        let n = run("stwcp_coppock", &x, 0, r.len() - 1, &Params::from([("open".to_string(), 1.)])).unwrap();
-        for z in &n { assert_eq!(z.legs[0].px, x.o[z.legs[0].i]); }
+        let n = run("stwcp_coppock", &x, 0, r.len() - 1, &Params::from([("open".to_string(), 0.)])).unwrap();
+        for z in &n { assert_eq!(z.legs[0].px, x.c[z.legs[0].i]); assert!(r[z.legs[0].i + 1].date[..7] != r[z.legs[0].i].date[..7]); }
         assert!(run("stwcp_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
