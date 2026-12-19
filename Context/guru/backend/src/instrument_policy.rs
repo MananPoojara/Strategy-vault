@@ -1298,6 +1298,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::hpfin::BOOK {return stock("Hilpisch, Python for Finance, Chapter 15 pp.485-488: the SMA(42) / SMA(252) crossover is shown on Apple stock; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D000739
     if def.book==crate::books::bdarv::BOOK {return stock("Burns, How I Made Money Using the Nicolas Darvas System, Chapter 9 Rules: a stock method (the 52-week and all-time high, the two-times-the-low screen and the volume test need the stock's own series), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D080666
     if def.book==crate::books::csgts::BOOK && def.id!=crate::books::csgts6::ID {return stock("Alexander, Streetsmart Guide to Timing the Stock Market, pp.92-94: OBV is a stock volume indicator (the book applies it to stocks such as General Electric), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D039296
+    if let (Some(a),"ovmig")=(admission(def),def.book) {let mut p=requirement("etf_or_stock",&["etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // REV-1219l: no cash indices, their volume column has no instrument behind it
     if let Some(a)=admission(def) {let mut p=requirement("index_etf_or_stock",&["index","etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // per-book ADMISSION table
     if let Some(p)=schaap_policy(def) {return p;} // Schaap block
     if let Some(p)=dgagne_policy(def) {return p;} // Dave Gagné block
@@ -2010,6 +2011,12 @@ mod tests {
                     let g=crate::gate::get(d.id).unwrap();
                     assert_eq!(g.allowed,Some(&["NIFTY 50","SPY"][..]));
                     continue; // the separately scoped readiness tests check each symbol and its history
+                }
+                if d.id=="ovmig_vol_cycle" { // REV-1219l: ETFs and stocks with their own volume; the cash indices SPX, NDX, DJI are refused
+                    assert_eq!(policy(d).requirement,"etf_or_stock");
+                    for t in ["SPX","NDX","DJI"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                    assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
+                    continue;
                 }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
                     assert_eq!(policy(d).requirement,"individual_stock");
