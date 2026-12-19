@@ -17,7 +17,7 @@ const NOTE: &str = "[4 counted unstated choices (#339/#400) + declared data adap
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let hik = StrategyDef { id: HIK, name: "Hikkake: inside day then a higher-high higher-low bar, stop entry through the inside-day extreme, stop beyond the next bar", group: "Alignments and divergences", session: 0,
-        dir: "Long/Short", status: Status::NotTestable("held by R4 #175: on actual stocks the entry bar reaches the stop beyond the bar after the inside day in 14.2% of trades (limit 5%), so the order of the stop entry and the stop inside the daily bar decides those trades and daily bars cannot settle it"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long/Short", status: Status::NotTestable("held by R4 #175: on actual stocks the entry bar reaches the stop beyond the bar after the inside day in more than 5% of trades (limit 5%), so the order of the stop entry and the stop inside the daily bar decides those trades and daily bars cannot settle it"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"Current low > Previous low and Current high < Previous high\" is the inside day; the bearish version needs a further bar with a higher low and higher high than the inside day (Ch.5, Hikkake)",
             "E|\"if price falls below the low on the inside day then one goes short\"; the bullish mirror buys above the inside-day high (implied)",

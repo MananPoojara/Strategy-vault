@@ -10,7 +10,7 @@ const NOTE: &str = "[Counted unstated choices, 7 (R4 #339/#373/#400; an honest c
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "3-bar pivot reversal: limit entry on the test of the pivot, stop beyond the measuring bar, target the prior swing", group: "Stewart · Laws of Charts and Men", session: 0,
-        dir: "Long/Short", status: Status::NotTestable("held by R4 #175: on the Nifty 50 and Bank Nifty daily series the entry bar reaches the stop in 18.4% of trades (limit 5%), so the order of the limit fill, the stop and the target inside a daily bar decides those trades and daily bars cannot settle it"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long/Short", status: Status::NotTestable("held by R4 #175: on the Nifty 50 and Bank Nifty daily series the entry bar reaches the stop in more than 5% of trades (limit 5%), so the order of the limit fill, the stop and the target inside a daily bar decides those trades and daily bars cannot settle it"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "E|\"Once the up swing pivot has been established (the close of the pivot bar is higher than the high of the measuring bar) you have what is called a TRADE SETUP.\" (p.12); \"BUY (LONG) ON TEST OF PIVOT (2) ... SELL (SHORT) ON TEST OF PIVOT (1) ... ONE CANCELS OTHER\" (p.16)",
             "X|\"Stop-loss is beyond the extreme range of the pivot bar you are trading off of.\" (p.6); \"EXIT (STOP LOSS) ON PRINT BELOW MEASURING BAR (B)\" (p.16); \"target ... the most recent top / most recent higher bottom\" (p.8)",
