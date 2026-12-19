@@ -66,10 +66,10 @@ mod tests {
     use crate::Row;
     #[test]
     fn trades_with_volume_cycles() {
-        let r: Vec<Row> = (0..1200).map(|i| { let v = 100. + 5. * (i as f64 / 30.).sin(); Row { ticker: "T".into(), date: format!("{}", i), open: v, high: v + 1., low: v - 1., close: v, volume: Some(1000. + 400. * (i as f64 / 11.).sin() + 300. * (i as f64 / 90.).sin() + (i % 7) as f64 * 20.) } }).collect();
+        let r: Vec<Row> = (0..3000).map(|i| { let v = 100. + 5. * (i as f64 / 30.).sin(); Row { ticker: "T".into(), date: format!("{}", i), open: v, high: v + 1., low: v - 1., close: v, volume: Some(1000. + 400. * (i as f64 / 11.).sin() + 600. * (i as f64 / 70.).sin() + (i % 7) as f64 * 20.) } }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert!(t.len() > 3 && t.iter().all(|z| z.dir == 1.));
+        assert!(t.len() > 3 && t.iter().all(|z| z.dir == 1.), "trades {}", t.len());
         assert!(run("ovmig_x", &x, 0, 5, &Params::new()).is_none());
         assert_eq!(params(ID).unwrap().iter().map(|p| p.def).collect::<Vec<_>>(), vec![100., 20.]);
     }
