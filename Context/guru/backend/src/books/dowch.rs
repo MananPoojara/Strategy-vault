@@ -8,7 +8,7 @@ pub const BOOK: &str = "dowch";
 const ID: &str = "dowch_colby";
 pub const SERIES: &[&str] = &["DJ_TRANSPORT"];
 
-const NOTE: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400)] Printed (Ch.5.1, printed p.54, quoting Colby): 1 enter long when INDU rises to a new 9-trading day high and TRAN to a new 39-trading day high; 2 close long when INDU falls to a new 22-day low and TRAN to a new 166-day low; 3 enter short on the same 22-day and 166-day lows; 4 cover when INDU rises to a new 36-day high and TRAN to a new 32-day high. The book prints no result for it (it quotes the rules 'without further comment', pdf p.100), so nothing is compared (R4 #368). Ours: (1) the test is on closes, and a new N-day high is a close above the highest of the previous N closes (a low likewise); (2) the signal is on the close and the fill is the next open (engine convention); (3) a new position is taken only when flat, but a cover day may re-enter long the same day if the long test holds, and the long exit is the short entry on the same bar; (4) one unit, run on the Norgate Dow Jones Industrial Average with the Dow Jones Transportation Average ($DJT) as TRAN, both ending 2020-09-04. An ETF or other index is run as a declared application of the industrials leg with the same transport series.";
+const NOTE: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400)] Printed (Ch.5.1, printed p.54, quoting Colby): 1 enter long when INDU rises to a new 9-trading day high and TRAN to a new 39-trading day high; 2 close long when INDU falls to a new 22-day low and TRAN to a new 166-day low; 3 enter short on the same 22-day and 166-day lows; 4 cover when INDU rises to a new 36-day high and TRAN to a new 32-day high. The book prints no result for it (it quotes the rules 'without further comment', pdf p.100), so nothing is compared (R4 #368). Ours: (1) the test is on closes, and a new N-day high is a close above the highest of the previous N closes (a low likewise); (2) the signal is on the close and the fill is the next open (engine convention); (3) after a cover the card is flat and takes a new entry only from the next bar's signal, never on the cover bar (the long exit and the short entry are one printed condition, so they happen together); (4) one unit, run on the Norgate Dow Jones Industrial Average with the Dow Jones Transportation Average ($DJT) as TRAN, both ending 2020-09-04, DJI only. The 150-day moving average rule of Ch.36 Fig.227 (pdf p.557, same text in D012578 and D042147) is the card mgsys_ma150 (D055460); it is not recoded here. Independent reference: authors/catalog-1214/k4/dowch_ref.py.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Colby Dow-Theory channel breakout: INDU 9/22 and TRAN 39/166-day highs and lows, long and short", group: "Ch.5.1 · Dow Theory (Colby algorithm)", dir: "Long/Short", status: Status::Live,
@@ -42,8 +42,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let long = brk(&x.c, i, li, true) && brk(tr, i, lt, true);
         let down = brk(&x.c, i, si, false) && brk(tr, i, st, false);
         let cover = brk(&x.c, i, ci, true) && brk(tr, i, ct, true);
-        if pos == 1 && down { pos = -1; } else if pos == -1 && cover { pos = 0; }
-        if pos == 0 { if down { pos = -1; } else if long { pos = 1; } }
+        if pos == 1 && down { pos = -1; } else if pos == -1 { if cover { pos = 0; } } else if pos == 0 { if down { pos = -1; } else if long { pos = 1; } }
         tgt[i] = pos;
     }
     Some(target_trades(x, &tgt, from, to, true, "Colby exit"))
@@ -62,5 +61,20 @@ mod tests {
         x.extra.insert("DJ_TRANSPORT".into(), path.clone());
         let t = run(ID, &x, 0, n - 1, &Params::new()).unwrap();
         assert!(t.iter().any(|t| t.dir == 1.0) && t.iter().any(|t| t.dir == -1.0), "{t:?}");
+    }
+    /// K4_DJI=<DJI csv> K4_DJT=<DJT csv> K4_DUMP=<out>: Norgate files, trades for authors/catalog-1214/k4/dowch_ref.py.
+    #[test]
+    fn dump_real() {
+        let (Ok(out), Ok(a), Ok(b)) = (std::env::var("K4_DUMP"), std::env::var("K4_DJI"), std::env::var("K4_DJT")) else { return };
+        let rd = |f: String| -> Vec<(String, f64, f64, f64, f64)> { std::fs::read_to_string(f).unwrap().lines().skip(1).map(|l| { let c: Vec<f64> = l.split(',').skip(3).take(4).map(|v| v.trim_matches('"').parse().unwrap()).collect(); let d = l.split(',').next().unwrap().trim_matches('"'); (format!("{}-{}-{}", &d[0..4], &d[4..6], &d[6..8]), c[0], c[1], c[2], c[3]) }).collect() };
+        let (ji, jt) = (rd(a), rd(b));
+        let tm: std::collections::HashMap<&str, f64> = jt.iter().map(|r| (r.0.as_str(), r.4)).collect();
+        let rows: Vec<Row> = ji.iter().filter(|r| tm.contains_key(r.0.as_str())).map(|r| Row { ticker: "DJI".into(), date: r.0.clone(), open: r.1, high: r.2, low: r.3, close: r.4, volume: None }).collect();
+        let tr: Vec<f64> = rows.iter().map(|r| tm[r.date.as_str()]).collect();
+        let mut x = Ctx::new(&rows, &rows, &[]);
+        x.extra.insert("DJ_TRANSPORT".into(), tr);
+        let mut s = String::new();
+        for t in run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap().into_iter().filter(|t| !t.open) { s += &format!("{}\t{}\t{}\t{:.6}\t{:.6}\n", t.dir, rows[t.legs[0].i].date, rows[t.exit_i].date, t.legs[0].px, t.exit_px); }
+        std::fs::write(out, s).unwrap();
     }
 }
