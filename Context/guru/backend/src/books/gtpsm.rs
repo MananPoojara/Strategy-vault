@@ -4,7 +4,6 @@
 //! were acquired when [it] crossed from below to above", orders at the closing price of the penetration day, one-half point per trade for costs. Book id `gtpsm`. Lane K2, 19 Dec 2026.
 //! Independent reference authors/conv-1123/K2/gtpsm/gtpsm_cmp.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::target_trades;
 
 pub const BOOK: &str = "gtpsm";
 const ID: &str = "gtpsm_ma_sar";
@@ -13,7 +12,7 @@ const NOTE: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Gartley 25-day moving average plotted three days ahead: stop and reverse when the close crosses it", group: "Gartley · Profits in the Stock Market (Ch.XI)", session: 0,
-        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        dir: "Long/Short", status: Status::NotTestable("HELD: the rule is coded and matches an independent reference, but the book's own Table 5 (94 and 88 trades, 677.98 points on the Dow 1919-1933) is not reproduced on the held Norgate $DJI series and the cause was not found; no result is published (R4 #484, REV-1219u)"), needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"the 25-day moving average being plotted opposite the base data of the 28th day\": the average of 25 closes plotted three days later (a lead of three days above the minimum) (p.261, Appendix III Table 5)",
             "E|\"Any penetration of the moving average by the base data ... was regarded as a buying or selling signal ... short positions were covered and long holdings were acquired when the base data line crossed from below to above the moving average line\" (p.261)",
@@ -22,13 +21,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("gtpsm", "Gartley moving average", "25-day average, three-day lead, stop and reverse")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
-    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("n", "Average length in days (25)", 25., 5., 200., 1.), p("lead", "Lead: the average is plotted this many days later (3)", 3., 0., 10., 1.)])
-}
+pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None } // held, no parameters offered
 
 /// Target position per bar: +1 when the close is above the average of the n closes ending `lead` bars earlier, -1 below, unchanged on a tie, 0 before the first average.
+#[allow(dead_code)]
 pub fn targets(c: &[f64], n: usize, lead: usize) -> Vec<i8> {
     let mut out = vec![0i8; c.len()];
     let mut st = 0i8;
@@ -42,13 +38,8 @@ pub fn targets(c: &[f64], n: usize, lead: usize) -> Vec<i8> {
     out
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
-    let n = p.get("n").copied().unwrap_or(25.).round().max(1.) as usize;
-    let lead = p.get("lead").copied().unwrap_or(3.).round().max(0.) as usize;
-    let tgt = targets(&x.c, n, lead);
-    Some(target_trades(x, &tgt, from, to, false, "close crossed the moving average"))
-}
+/// Held (REV-1219u): never runs. `targets` stays for the reference check and its test.
+pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
 
 #[cfg(test)]
 mod tests {
