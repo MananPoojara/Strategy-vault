@@ -1123,8 +1123,8 @@ fn hmrw<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) 
 }
 
 /// Metelski & Sobieraj (JRFM 2022) s.2.2: each close, rank the basket's stocks on that day's trading volume and hold the top `n` (30), equal weight.
-/// Stocks that leave the top n are sold at the next open and the entrants bought at it. `dollars` (default) ranks on volume x close; otherwise on the share count.
-fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params, unfunded: &std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> {
+/// Stocks that leave the top n are sold at the next open and the entrants bought at it with the cash that frees up, split equally. `dollars` (default) ranks on volume x close; otherwise on the share count.
+fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let top_n = pint(p, "n", 30., 1., 100.);
     let dollars = p.get("volume").copied().unwrap_or(0.) < 0.5; // 0 = dollar volume (the paper's own concentration axis, Figs 4-5), 1 = share count
@@ -1143,10 +1143,11 @@ fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params,
             plans[j].xwhy = if gone { "the stock's price file ends".into() } else { format!("out of the top {top_n} by volume at the close of {}; sold at the next open", x.r[t].date) };
         }
         held = kept;
-        for &(a, rank) in &top {
-            if held.iter().any(|h| h.0 == a) || !m.can_buy(a, t + 1) || !ok(u.o[a][t + 1]) || unfunded.contains(&(a, t + 1)) { continue; } // an unpaid buy is not a holding; it is retried the next day
+        // entrants: the day's freed cash is split equally among them (size 0 = free cash / legs), so one pass plans the account and nothing is skipped
+        let ent: Vec<(usize, usize)> = top.iter().copied().filter(|&(a, _)| !held.iter().any(|h| h.0 == a) && m.can_buy(a, t + 1) && ok(u.o[a][t + 1])).collect();
+        for &(a, rank) in &ent {
             held.push((a, plans.len()));
-            plans.push(P5 { a, dir: 1., i: t + 1, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 1. / top_n as f64, legs: 0,
+            plans.push(P5 { a, dir: 1., i: t + 1, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: ent.len(),
                 why: format!("top {top_n} by {} on {}: rank {rank} of {}; bought at the next open", if dollars { "dollar volume" } else { "share volume" }, x.r[t].date, r.len()), xwhy: String::new() });
         }
     }
@@ -1348,7 +1349,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "tortor_52wk_range" | "tortor_rs7" => (tortor(x, &m, from, to, id == "tortor_rs7"), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, hmrw(x, &m, from, to, p))?,
-            "mscvc_top30_volume" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, |u| mscvc(x, &m, from, to, p, u))?,
+            "mscvc_top30_volume" => (mscvc(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "alpha_weekly_mr" => {
                 // idle cash in SHY where the price file holds SHY (US); otherwise cash earns nothing
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
