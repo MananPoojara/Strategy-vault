@@ -455,7 +455,7 @@ pub fn invalid_bar(x: &Ctx, i: usize) -> bool {
 /// stays whole for every other card (raw_basis refuses a trade whose unadjusted entry price is not positive).
 /// Lane F1C (R4 #326): six Chande ch.5 systems on crude enter at the 2020-04-20 close (unadjusted -37.63), so on &CL their run
 /// ends 2020-04-17 (ch_bta2_adx30 does not trade there and keeps the whole series).
-const POSITIVE_RAW_ONLY: &[&str] = &["jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
+const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
     "ch_bta2_adx_rising", "ch_bta2_pullback",
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
@@ -820,7 +820,7 @@ const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_ma18_two_bar", "&HG", LWSTC1
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB].iter().flat_map(|l| l.iter().copied()).collect())
+    K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB, CARDS_K5DU].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -1335,6 +1335,8 @@ const HCA13: &str = "Hirsch & Person, Commodity Trader's Almanac 2013, dated sea
 const BMSOS: &str = "David Bromley, Seeds of Success (MODUS 2006) Studies 1-4: the DMAC double moving average crossover (60/120 days) with a 2.00 ATR protective stop on corn; the Norgate continuous contract, a labelled adaptation (lane K5, 16 Dec 2026)";
 const CARDS_K5BM: &[(&str, &str, &str)] = &[("bmsos_dmac", "&ZC", BMSOS)];
 const KDIFS: &str = "Jason Kingdon, Intelligent Systems and Financial Forecasting (Springer 1997) ch.8 p.151: GA-Rule 2 on the long gilt series (t1 = 142, t2 = 210 days, 50-step horizon), on the Norgate continuous long gilt, a labelled adaptation (lane K5, 16 Dec 2026)";
+const DUNCI: &str = "Dunsby, Eckstein, Gaspar & Mulholland, Commodity Investing (Wiley 2008) ch.20 p.235-237: the 100-day moving average trend rule (long above, short below, always in) on the book's commodities; run on the Norgate continuous contract of each printed market that is held (17 of its 23; canola, Kuala palm oil, unleaded gasoline and the three LME metals are not held), a labelled adaptation of the book's 1984-2007 continuous series (lane K5, 20 Dec 2026)";
+const CARDS_K5DU: &[(&str, &str, &str)] = &[("dunci_ma100", "&CL", DUNCI), ("dunci_ma100", "&HO", DUNCI), ("dunci_ma100", "&NG", DUNCI), ("dunci_ma100", "&ZW", DUNCI), ("dunci_ma100", "&ZC", DUNCI), ("dunci_ma100", "&ZS", DUNCI), ("dunci_ma100", "&ZM", DUNCI), ("dunci_ma100", "&ZL", DUNCI), ("dunci_ma100", "&CT", DUNCI), ("dunci_ma100", "&CC", DUNCI), ("dunci_ma100", "&KC", DUNCI), ("dunci_ma100", "&SB", DUNCI), ("dunci_ma100", "&HE", DUNCI), ("dunci_ma100", "&LE", DUNCI), ("dunci_ma100", "&HG", DUNCI), ("dunci_ma100", "&GC", DUNCI), ("dunci_ma100", "&SI", DUNCI)];
 const CARDS_K5KD: &[(&str, &str, &str)] = &[("kdifs_gar2", "&LLG", KDIFS)];
 const EYKPA: &str = "Bill Eykyn, Price Action Trading (Harriman House 2003) ch.7 p.87 and glossary p.160, the Oops trade (buy yesterday's low when the day opens below it and trades back up to it, flat at the close); the book's T-bond and FTSE 100, on the Norgate continuous contracts, a labelled adaptation (lane K5, 16 Dec 2026)";
 const CARDS_K5EY: &[(&str, &str, &str)] = &[("eykpa_oops", "&ZB", EYKPA), ("eykpa_oops", "&LFT", EYKPA)];
