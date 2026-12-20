@@ -252,6 +252,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| mahrs::option_positions(id, x, from, to, p))
         .or_else(|| spmt::option_positions(id, x, from, to, p))
         .or_else(|| rhoads::option_positions(id, x, from, to, p))
+        .or_else(|| opedge::option_positions(id, x, from, to, p)) // lane K4 (21 Dec 2026)
         .or_else(|| fotol::option_positions(id, x, from, to, p))
         .or_else(|| hfm::option_positions(id, x, from, to, p))
         .or_else(|| elm98::option_positions(id, x, from, to, p))
