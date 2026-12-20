@@ -1,6 +1,6 @@
 //! Lawrence G. McMillan, "Profit with Options" (Wiley 2002), Ch.4 System Trading, "Treasury Notes Opposite S&Ps" (pdf pp.140-143, Table 4.1 rules, Table 4.2 example);
 //! catalogue book D055167, audit report authors/catalog-1214/audit-reads/reports/D055167.md. Book id `mcmil`. Lane K2 (catalogue 1214, 21 Dec 2026).
-//! Independent check authors/catalog-1214/K2w/mcmil_ref.py. Daily rule run on the Norgate E-mini S&P 500 continuous contract (&ES) with the Norgate T-bond contract (&ZB)
+//! Independent reference authors/catalog-1214/K2w/mcmil_ref.py (no mismatch; it takes the same readings, so it checks the coding only); #175 share K2w/mcmil_bothlevels_share.txt; HELD. Daily rule on the Norgate E-mini S&P 500 continuous contract (&ES) and the big S&P (&SP) with the Norgate T-bond contract (&ZB)
 //! joined by exact date as the second series (same join as rgc_im_sp_tbond); registered in futures.rs.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::mk;
@@ -8,11 +8,11 @@ use super::rbtie::mk;
 pub const REVIEWED: &[&str] = &["mcmil_tbond_sp"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A daily bar cannot show whether the high or the low came first: the stop in force at the open of each day is tested first (a gap through it fills at the open, otherwise at the stop), and the trailing stop is raised from that day's high or lowered from that day's low only after the day's stop test; on the entry day the initial stop (open -/+ 5.00) is tested first the same way. (2) Norgate's daily open and close are used as the 'day session' open and close the book names (Table 4.1). (3) The book's text says the 10-year T-note (TY) but Table 4.1, the rule box, says the T-bond: the T-bond (&ZB) is used. (4) The six-day change compares a date with the sixth earlier S&P bar and needs a T-bond bar on both dates (exact-date join); a date without one gives no signal. Not an unstated choice: the entry rule is read on every close while flat, so a position stopped out the same day is re-entered at the next open if the two are still divergent. Book-printed results (Table 4.4, 3/20/96-1/26/98, two S&P contracts, printed drawdown) predate the E-mini series (Sep 1997) and cannot be compared.";
+const NOTE: &str = "[Held, no results published (R4 #516, REV-1221d): the stop in force and the new trailing level fall inside the same daily bar on far more than 5 percent of the trades, and the order chosen moves the result by a factor that is not small (saved share and both orders: authors/catalog-1214/K2w/mcmil_bothlevels_share.txt, #175/#494); and six card-specific unstated choices are counted, over the four allowed (R4 #339, #400).] Declared readings, numbered one per item: (1) the stop in force at the open of a day is tested first (a gap through it fills at the open, otherwise at the stop) and the trailing stop is raised from that day's extreme only after that test: the book gives no intraday order and a daily bar cannot show it; (2) Norgate's daily open and close stand for the day-session open and close of Table 4.1; (3) the text says the 10-year T-note (TY) but Table 4.1 says the T-bond: the T-bond (&ZB) is used (the T-note &ZN is held and would be a second reading); (4) the six-day change needs a T-bond bar on both dates (exact-date join); (5) a position held when the OPPOSITE divergence appears is closed at that close and reversed at the next open (the book says only exit if in agreement, hold if still opposite); (6) after a same-day stop-out the position is re-entered at the next open if the two are still divergent (the book never says to re-enter). Book-printed results, Table 4.4 (3/20/96 to 1/26/98, two S&P contracts, printed drawdown): the big S&P (&SP_CCB, 1982-2020) is held and covers that window; a private reference run there lines up on most printed dates (stop days -2,500 against the printed -2,522, which includes 20 cents slippage) with some magnitudes apart, and the printed rows do not settle the order of the stop and the trail alone; no own totals are published while the card is held. The card is registered on &ES (Sep 1997 on) and on &SP.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "mcmil_tbond_sp", name: "McMillan T-Bonds Trending Opposite S&Ps: buy/sell S&P futures at the open when the six-day changes diverge, 5-point stop then 5-point trailing stop", group: "Profit with Options (Systems Examples)",
-        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "mcmil", rules: &[
+        session: 0, dir: "Long/Short", status: Status::NotTestable("held (R4 #516, REV-1221d): the order of the stop and the trailing level inside a daily bar decides the result on far more than 5 percent of the trades (#175/#494), and six unstated choices are counted, over the four allowed; no results are published"), needs_volume: false, needs_vix: false, needs_series: &[], book: "mcmil", rules: &[
             "E|\"compare the T-bond front month futures closing prices with the closing prices six trading days ago. Make the same comparison for S&P front month futures. ... T-bonds have risen over the six days, and S&Ps have fallen, then buy S&Ps at the day session open. ... T-bonds have fallen over the six days, and S&Ps have risen, then sell S&Ps at the day session open.\" (Table 4.1, p.129)",
             "X|\"Use a 5.00-point intraday stop loss initially\", measured from the market's opening price (the theoretical entry); \"If a 5.00-point profit accrues, then change the stop to be a 5.00-point trailing stop.\" (Table 4.1; p.128)",
             "X|\"At the end of the day, if not stopped out, exit the trade if T-bonds and S&P's are in 'agreement.' Hold the position if T-bonds are still trending opposite S&Ps.\" (Table 4.1; Table 4.2 p.130 worked example)"],
@@ -95,5 +95,13 @@ mod tests {
         assert!(t[0].dir > 0. && t[0].legs[0].i == 2 && (t[0].legs[0].px - 100.).abs() < 1e-9 && t[0].exit_i == 3 && (t[0].exit_px - 101.).abs() < 1e-9, "{:?}", (t[0].dir, t[0].legs[0].px, t[0].exit_px));
         let g = go(sp(100.2, 99.), zb); // opens below the 101 stop: filled at the open
         assert!((g[0].exit_px - 100.2).abs() < 1e-9 && g[0].exit_i == 3);
+    }
+    #[test]
+    fn a_short_is_closed_at_the_close_when_the_opposite_divergence_appears_and_reversed_at_the_next_open() {
+        let zb: Vec<Row> = [105., 104., 103., 104., 105., 106.].iter().enumerate().map(|(i, &c)| bar(i, c, c, c, c)).collect();
+        let sp: Vec<Row> = [100., 101., 102., 101., 100., 99.].iter().enumerate().map(|(i, &c)| bar(i, c, c + 0.5, c - 0.5, c)).collect();
+        let t = go(sp, zb);
+        assert!(t[0].dir < 0. && t[0].legs[0].i == 2 && t[0].exit_i == 3 && (t[0].exit_px - 101.).abs() < 1e-9, "{:?}", (t[0].dir, t[0].exit_i, t[0].exit_px));
+        assert!(t[1].dir > 0. && t[1].legs[0].i == 4);
     }
 }
