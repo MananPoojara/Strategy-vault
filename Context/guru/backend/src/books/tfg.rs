@@ -1,11 +1,13 @@
 //! Teweles, Jones and Warwick, "The Futures Game" (3rd ed., McGraw-Hill 1999; book id `tfg`, catalogue row D012544), Chapter 4 "Basics of the Game" (printed p.118-119, PDF p.152-153):
-//! Alexander's x percent filter (always in the market, the same mechanics as the `acatr` Chang-Osler filter, which this module calls) and Cootner's 40-week moving-average rule (0 and 5 percent thresholds).
+//! Alexander's x percent filter (always in the market, the same mechanics as the `acatr` Chang-Osler filter, which this module calls; family acatr_filter) and Cootner's 40-week moving-average rule with the 5 percent threshold, on US stocks (the 0 percent threshold is the live `tekm_sma40w` rule and is linked there).
 //! Lane K6 (20 Dec 2026). Reference authors/conv-1214/K6/tfg_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "tfg";
-const IDS: &[&str] = &["tfg_alexander_5", "tfg_alexander_10", "tfg_alexander_20", "tfg_alexander_30", "tfg_cootner_0", "tfg_cootner_5"];
+const IDS: &[&str] = &["tfg_alexander_5", "tfg_alexander_10", "tfg_alexander_20", "tfg_alexander_30", "tfg_cootner_5"];
 pub fn reviewed(id: &str) -> bool { IDS.contains(&id) }
+/// The Alexander cards only; the Cootner card has its own stock-only policy line in instrument_policy.rs.
+pub fn alexander(id: &str) -> bool { id.starts_with("tfg_alexander_") }
 
 const AL: &[&str] = &[
     "E|\"As soon as the closing price moves up x percent from some initial point, the security is bought\" (p.118): the initial point is the first close of the test window",
@@ -17,8 +19,8 @@ const CO: &[&str] = &[
     "X|\"and sell the stock whenever the price dips below the moving average by any amount\" (p.119)",
     "E|\"sell the stock short whenever it falls below the moving average by more than the threshold amount, and cover the short sale whenever the price rises above the moving average by any amount\" (p.119)",
 ];
-const AL_NOTE: &str = "[Quoted study rule (Alexander 1961, as described by the book) + 3 counted unstated choices (#339/#400)] The book prints no number for it: Alexander tried x = 1 to 50 percent on US industrial averages 1897-1959 and found positive results for x = 5 to 30 percent, so the four cards are x = 5, 10, 20 and 30 (labelled choice 1). Closing prices, filled at that close (printed 'closing price'); the first close of the window is the initial point (2); no costs, one fixed unit (3). Same mechanics as acatr_filter_1 (Chang and Osler, FX), which this card runs. Run on index price series, the book's own test object (stock price averages); declared application.";
-const CO_NOTE: &str = "[Quoted study rule (Cootner 1962, as described by the book) + 3 counted unstated choices (#339/#400)] Cootner's weekly closes of 45 NYSE stocks 1956-60 are summarised only in words (both thresholds beat buy-and-hold gross, neither after commissions; no numbers), so there is no printed result to compare. Choices: the average is the simple mean of the last 40 weekly closes including the current week (1); the weekly close is the last trading day's close and fills there (2); at a 0 percent threshold the rule is always in the market, at 5 percent it is flat between the two bands (3). Run on index price series; declared application.";
+const AL_NOTE: &str = "[Quoted study rule (Alexander 1961, as described by the book) + 4 counted unstated choices (#339/#400)] The book prints no number for it: Alexander tried x = 1 to 50 percent on US industrial averages 1897-1959 and found positive results for x = 5 to 30 percent. Choices, one each: (1) x = 5, 10, 20 and 30 (the book prints only that range as positive); (2) the first close of the window is the initial point; (3) the first position is whichever x percent move comes first, so it can be a short where the book starts with a purchase (acatr filter code, counted not changed); (4) fills at the close (printed 'closing price'). Same rule as acatr_filter_05/1/2 (Chang and Osler, FX), other x values; this card runs that code. Run on index price series, the book's own test object (stock price averages); declared application.";
+const CO_NOTE: &str = "[Quoted study rule (Cootner 1962, as described by the book) + 2 counted unstated choices (#339/#400)] Cootner's weekly closes of 45 NYSE stocks 1956-60 are summarised only in words (both thresholds beat buy-and-hold gross, neither after commissions; no numbers), so there is no printed result to compare. Only the 5 percent threshold is on this card: the 0 percent threshold is the same rule and market as tekm_sma40w (Shrader), which cites this book as a second source. Choices: (1) the average is the simple mean of the last 40 weekly closes including the current week; (2) the weekly close is the last trading day of the week and fills there. Flat between the two bands is printed. Runs on actual US stocks, the book's own object; an index does not substitute for a stock universe.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str| StrategyDef { id, name, group: "The Futures Game · Chapter 4 filter and moving-average rules", dir: "Long/Short", status: Status::Live,
@@ -28,26 +30,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tfg_alexander_10", "Alexander filter, x = 10 percent (always in)", AL, AL_NOTE),
         d("tfg_alexander_20", "Alexander filter, x = 20 percent (always in)", AL, AL_NOTE),
         d("tfg_alexander_30", "Alexander filter, x = 30 percent (always in)", AL, AL_NOTE),
-        d("tfg_cootner_0", "Cootner 40-week moving average, 0 percent threshold (weekly)", CO, CO_NOTE),
-        d("tfg_cootner_5", "Cootner 40-week moving average, 5 percent threshold (weekly)", CO, CO_NOTE),
+        d("tfg_cootner_5", "Cootner 40-week moving average, 5 percent band (weekly, flat between)", CO, CO_NOTE),
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
-        "tfg_alexander_5" => ("tfg_alexander", "Alexander x percent filter", "x = 5%"),
-        "tfg_alexander_10" => ("tfg_alexander", "Alexander x percent filter", "x = 10%"),
-        "tfg_alexander_20" => ("tfg_alexander", "Alexander x percent filter", "x = 20%"),
-        "tfg_alexander_30" => ("tfg_alexander", "Alexander x percent filter", "x = 30%"),
-        "tfg_cootner_0" => ("tfg_cootner", "Cootner 40-week moving average", "threshold 0%"),
-        "tfg_cootner_5" => ("tfg_cootner", "Cootner 40-week moving average", "threshold 5%"),
+        "tfg_alexander_5" => ("acatr_filter", "Filter rule (Chang & Osler)", "x = 5%"),
+        "tfg_alexander_10" => ("acatr_filter", "Filter rule (Chang & Osler)", "x = 10%"),
+        "tfg_alexander_20" => ("acatr_filter", "Filter rule (Chang & Osler)", "x = 20%"),
+        "tfg_alexander_30" => ("acatr_filter", "Filter rule (Chang & Osler)", "x = 30%"),
+        "tfg_cootner_5" => ("tfg_cootner", "Cootner 40-week moving average", "5% band"),
         _ => return None,
     })
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let al = |def| Some(vec![p("x", "Filter size x (percent; the book tried 1 to 50, positive for 5 to 30)", def, 1., 50., 1.)]);
-    let co = |th| Some(vec![p("weeks", "Moving-average length in weeks (printed: 40)", 40., 5., 100., 1.), p("th", "Threshold in percent (printed: 0 and 5)", th, 0., 10., 0.5)]);
-    match id { "tfg_alexander_5" => al(5.), "tfg_alexander_10" => al(10.), "tfg_alexander_20" => al(20.), "tfg_alexander_30" => al(30.), "tfg_cootner_0" => co(0.), "tfg_cootner_5" => co(5.), _ => None }
+    let co = |th| Some(vec![p("weeks", "Moving-average length in weeks (printed: 40)", 40., 5., 100., 1.), p("th", "Band in percent (this card: 5; the 0 percent band is tekm_sma40w)", th, 0., 10., 0.5)]);
+    match id { "tfg_alexander_5" => al(5.), "tfg_alexander_10" => al(10.), "tfg_alexander_20" => al(20.), "tfg_alexander_30" => al(30.), "tfg_cootner_5" => co(5.), _ => None }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -87,7 +87,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let mut p = Params::new();
         p.insert("weeks".into(), 3.);
-        let t = run("tfg_cootner_0", &x, 0, 8, &p).unwrap();
+        p.insert("th".into(), 0.);
+        let t = run("tfg_cootner_5", &x, 0, 8, &p).unwrap();
         // 11 > mean(10,10,11): long at bar 3; 9 < mean(11,12,9): reverse to short at bar 5; 12 > mean(9,8,12): reverse to long at bar 7, open at the end
         assert_eq!(t.iter().map(|q| (q.dir, q.legs[0].i, q.exit_i)).collect::<Vec<_>>(), vec![(1., 3, 5), (-1., 5, 7), (1., 7, 8)]);
         assert!(t[2].open);
@@ -114,9 +115,9 @@ mod tests {
     }
 }
 
-// Runs on actual indices, ETFs and stocks, US and India (declared application, R4 #340/#364): the book's Alexander test object is stock price averages.
+// Alexander cards only: runs on actual indices, ETFs and stocks, US and India (declared application, R4 #340/#364): the book's Alexander test object is stock price averages. Cootner is stock-only (instrument_policy.rs).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book, "tfg") && crate::books::tfg::reviewed(def.id),
-    label: "Teweles, Jones and Warwick describe these two study rules (Alexander 1961 on US industrial averages 1897-1959; Cootner 1962 on 45 NYSE stocks 1956-60) in a futures textbook without a printed trade list; runs on indices, ETFs and stocks, US and India, are a declared application, not the authors' test.",
-    basis: "Teweles, Jones and Warwick, The Futures Game, 3rd ed. (1999), Chapter 4, printed p.118-119 (PDF p.152-153): Alexander's x percent filter rule (always in, x = 1 to 50 percent tried, positive for 5 to 30) and Cootner's 40-week moving-average rule with 0 and 5 percent thresholds. Signals and fills on the close; the weekly rule uses the last trading day of each week. No printed result to compare.",
+    reviewed: |def: &crate::connors::StrategyDef| matches!(def.book, "tfg") && crate::books::tfg::alexander(def.id),
+    label: "Teweles, Jones and Warwick describe Alexander's study rule (1961, US industrial averages 1897-1959) in a futures textbook without a printed trade list; runs on indices, ETFs and stocks, US and India, are a declared application, not the authors' test.",
+    basis: "Teweles, Jones and Warwick, The Futures Game, 3rd ed. (1999), Chapter 4, printed p.118-119 (PDF p.152-153): Alexander's x percent filter rule (always in, x = 1 to 50 percent tried, positive for 5 to 30). Signals and fills on the close. No printed result to compare.",
 };
