@@ -73,7 +73,7 @@ fn close_out(out: &mut Vec<Trade>, cur: &mut Option<Trade>, i: usize, px: f64, w
     if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why.into(); out.push(t); }
 }
 /// Desired position at each close is `want(i)`; Some(dir) changes it, None keeps it. Fills at the close.
-fn at_close(x: &Ctx, from: usize, to: usize, mut want: impl FnMut(usize) -> Option<f64>) -> Vec<Trade> {
+pub(crate) fn at_close(x: &Ctx, from: usize, to: usize, mut want: impl FnMut(usize) -> Option<f64>) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     for i in from..=to {
         let Some(d) = want(i) else { continue };
