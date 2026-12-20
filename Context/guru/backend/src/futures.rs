@@ -455,7 +455,7 @@ pub fn invalid_bar(x: &Ctx, i: usize) -> bool {
 /// stays whole for every other card (raw_basis refuses a trade whose unadjusted entry price is not positive).
 /// Lane F1C (R4 #326): six Chande ch.5 systems on crude enter at the 2020-04-20 close (unadjusted -37.63), so on &CL their run
 /// ends 2020-04-17 (ch_bta2_adx30 does not trade there and keeps the whole series).
-const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day trend rule on const POSITIVE_RAW_ONLY: &[&str] = &["jscgf_runday_bo",CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
+const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
     "ch_bta2_adx_rising", "ch_bta2_pullback",
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
