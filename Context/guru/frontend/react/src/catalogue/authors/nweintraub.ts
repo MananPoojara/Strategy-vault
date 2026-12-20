@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 3351,
   author: { id: "nweintraub", name: "Neal T. Weintraub", tagline: "Trading Chicago Style · the Test-48 breakout system on futures", books: [
-    { id: "tchic", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/Neal T.Weintraub - Trading Chicago Style/TradingChicagoStyle.pdf"], title: "Trading Chicago Style: Insights and Strategies of Today's Top Traders", year: 1999, blurb: "Weintraub · interviews with Chicago traders; the Test-48 system (48-day breakout, 12-day trailing stop) from the Ch.9 interview, run per market on nine futures" }] },
+    { id: "tchic", sourceIds: [], readerPaths: ["USB HDD 2/tRADING KNO-2/Neal T.Weintraub - Trading Chicago Style/TradingChicagoStyle.pdf"], title: "Trading Chicago Style: Insights and Strategies of Today's Top Traders", year: 1999, blurb: "Weintraub · interviews with Chicago traders; the Test-48 system (48-day breakout, 12-day trailing stop) from the Ch.9 interview, run per market on eight futures" }] },
   identities: ["Neal T. Weintraub"],
   profile: {
     "kind": "person",
