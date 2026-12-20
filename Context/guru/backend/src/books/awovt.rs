@@ -6,7 +6,7 @@ use super::rbtie::target_trades;
 pub const BOOK: &str = "awovt";
 const ID: &str = "awovt_vix5";
 
-const NOTE: &str = "[Adapted: 4 unstated details, R4 #400] Printed (Ch.15): \"whenever the VIX has been 5% or more above its 10 day ma\" the S&P 500 does better (0.49% mean over the next five trading days, 1,246 signals); CXO thinning \"no two signals fall within five trading days of each other ... default to the first signal after any five trading-day gap\" (0.25% mean, 492 signals). Unstated, one per item: (1) the 10-day moving average is the simple average of the VIX closes including today's close; (2) fill = the close of the signal day (the VIX and the index close together); (3) long only, one position (the low-VIX side is a 'do not buy' filter, not a short rule); (4) the five-day hold exits on the close of the fifth trading day after entry, and the next signal is accepted from the sixth trading day after the previous accepted signal.";
+const NOTE: &str = "[Adapted: 4 unstated details, R4 #400] Printed (Ch.15): \"whenever the VIX has been 5% or more above its 10 day ma\" the S&P 500 does better (0.49% mean over the next five trading days, 1,246 signals); CXO thinning \"no two signals fall within five trading days of each other ... default to the first signal after any five trading-day gap\" (0.25% mean, 492 signals). Unstated, one per item: (1) the 10-day moving average is a simple average; (2) it includes today's VIX close; (3) fill = the close of the signal day (the VIX and the index close together); (4) long only, one position (the low-VIX side is a 'do not buy' filter, not a short rule). As printed (not counted): the five-day hold exits on the close of the fifth trading day after entry and the next signal is accepted from the sixth trading day after the previous accepted signal. NIFTY 50 runs with India VIX in place of the VIX (R4 #340 adaptation, window from 2009-03).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "TradingMarkets 5% rule: buy the index when the VIX closes 5% or more above its 10-day SMA, hold five trading days (thinned)", group: "Ch.15 Chartin' Them Derivatives", session: 0, dir: "Long",
@@ -42,6 +42,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "Warner quotes the TradingMarkets rule on the S&P 500 cash index with the VIX; it runs on SPX and SPY with the VIX (India contexts are not built).",
+    label: "Warner quotes the TradingMarkets rule on the S&P 500 cash index with the VIX; it runs on SPX and SPY with the CBOE VIX, and on NIFTY 50 with India VIX in place of the VIX (labelled R4 #340 adaptation, window from the India VIX start 2009-03; same pattern as ststw_vix_stretch).",
     basis: "Adam Warner, Options Volatility Trading (2010), Ch.15 The TradingMarkets 5% Rule and CXO thinning",
 };
