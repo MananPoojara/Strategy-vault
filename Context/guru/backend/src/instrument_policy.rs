@@ -399,12 +399,13 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"rhoads"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"rhoads"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
         "ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
+        "opedge_atm_straddle"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared)
         "otvt_sector_options_overpriced"=>&["NIFTYBANK"], // lane I1 (R4 #303 (3)): the sector index with real option prices
         "fotol_bb_breakout"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // needs the underlying's volume (NSE index files have none): lane IN2 (R4 #340) reads the NIFTY / BANKNIFTY futures volume as a labelled adaptation; lane K29
         "fotol_adjusted_cc"=>&["QQQ"], // $0.20 / $0.40 time-premium amounts on the book's own QQQ options; lane K29
@@ -1572,6 +1573,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "fmi5" if id=="fmi5_reverse_scale_highs" => stock("Glett, The Five Minute Investor, Ch.7 pp.53-55 and Ch.9 pp.67-72: the Reverse Scale Strategy buys individual stocks on the 52-week highs list and reads the S&P 500 for the re-entry gate. Runs one US stock at a time on daily bars; ETFs and indices are not the author's market."),
         "oneils" if id=="oneils_short_50dma" => stock("O'Neil, How to Make Money Selling Stocks Short pp.161-247 shorts former leaders: a stock that rose at least 100 percent to its peak and then broke the 50-day average on volume after rallies above it. The rule is about individual stocks (R4 lane K6 REV-1216l, REVIEWED); it is not run on an index or ETF, where there is no former-leader screen or stock volume."),
         "mzwws" if id=="mzwws_prime_rate" => index("Zweig, Winning on Wall Street Ch.4 Tables 1-2 time the Zweig Unweighted Price Index and the S&P 500 with the US prime rate; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
+        "sgfun" if id=="sgfun_prime_dow" => index("Schwager, Fundamental Analysis Ch.33 pp.590-591 / Figure 33.9 times the Dow Jones Industrial Average with the US prime rate; index market-timing rule: runs on actual indices (DJIA where held, else SPX), not ETFs or stocks (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
         "mbhfe" if member(id,&["mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve"]) => index("Boucher, The Hedge Fund Edge Ch.2 p.64-73 (Spreadsheets 2.1-2.8) time the S&P 500 with US interest-rate gauges. Index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)); ETFs and single stocks are not tested by the book."),
         "mbhfe" if id=="mbhfe_sp_40wk_rates" => index("Boucher, The Hedge Fund Edge Ch.2 p.102 / Spreadsheet 2.25 times the S&P 500 with the US T-bill and T-bond yields; it runs on actual indices only (R4 #364 (2)). It reads US Treasury yields, so the India engine, which holds none, refuses it."),
         "nfgu" if id=="nfgu_pal_model" => index("Freeburg TAG XVIII p.6 / Figs 60-63: the PAL timing model is a market-timing model of the S&P 500 (and the NASDAQ Composite on the same model); it runs on actual indices only (R4 #364 (2)). It reads US Treasury yields, so the India engine, which holds none, refuses it."),
@@ -3507,7 +3509,7 @@ mod tests {
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");
