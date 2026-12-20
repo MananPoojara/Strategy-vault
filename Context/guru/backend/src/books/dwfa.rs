@@ -64,7 +64,7 @@ fn moon(jd: f64) -> f64 {
     (lp + s).rem_euclid(360.0)
 }
 /// geocentric ecliptic longitudes of date: Sun, Moon, Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune, Pluto
-fn longitudes(jd: f64) -> [f64; 10] {
+pub(crate) fn longitudes(jd: f64) -> [f64; 10] {
     let t = (jd - 2451545.0) / 36525.0;
     let prec = 1.3969713 * t + 0.0003086 * t * t;
     let (ex, ey) = helio(&EAR, jd);
