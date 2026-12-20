@@ -405,7 +405,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "mscvc_top30_volume", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1122,6 +1122,37 @@ fn hmrw<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) 
     }
 }
 
+/// Metelski & Sobieraj (JRFM 2022) s.2.2: each close, rank the basket's stocks on that day's trading volume and hold the top `n` (30), equal weight.
+/// Stocks that leave the top n are sold at the next open and the entrants bought at it. `dollars` (default) ranks on volume x close; otherwise on the share count.
+fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u, na) = (x.r.len(), &m.u, m.len());
+    let top_n = pint(p, "n", 30., 1., 100.);
+    let dollars = p.get("volume").copied().unwrap_or(0.) < 0.5; // 0 = dollar volume (the paper's own concentration axis, Figs 4-5), 1 = share count
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Vec<(usize, usize)> = vec![]; // (stock, plan)
+    for t in from.saturating_sub(1)..to.min(n - 1) {
+        // volume on day t (shares = dollar volume / close); a stock without a bar or a volume that day is not ranked
+        let mut r: Vec<(usize, f64)> = (0..na).filter(|&a| m.has(a, t) && ok(m.dv[a][t])).map(|a| (a, if dollars { m.dv[a][t] } else { m.dv[a][t] / u.c[a][t] })).collect();
+        r.sort_by(|a, b| b.1.total_cmp(&a.1).then(u.names[a.0].cmp(u.names[b.0])));
+        let top: Vec<(usize, usize)> = r.iter().take(top_n).enumerate().map(|(i, v)| (v.0, i + 1)).collect();
+        let mut kept = vec![];
+        for (a, j) in std::mem::take(&mut held) {
+            if top.iter().any(|v| v.0 == a) { kept.push((a, j)); continue; }
+            let (xi, gone) = m.exit_at(a, t + 1);
+            plans[j].x = xi; plans[j].xo = !gone && xi != usize::MAX;
+            plans[j].xwhy = if gone { "the stock's price file ends".into() } else { format!("out of the top {top_n} by volume at the close of {}; sold at the next open", x.r[t].date) };
+        }
+        held = kept;
+        for &(a, rank) in &top {
+            if held.iter().any(|h| h.0 == a) || !m.can_buy(a, t + 1) || !ok(u.o[a][t + 1]) { continue; }
+            held.push((a, plans.len()));
+            plans.push(P5 { a, dir: 1., i: t + 1, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 1. / top_n as f64, legs: 0,
+                why: format!("top {top_n} by {} on {}: rank {rank} of {}; bought at the next open", if dollars { "dollar volume" } else { "share volume" }, x.r[t].date, r.len()), xwhy: String::new() });
+        }
+    }
+    plans
+}
+
 /// `unfunded`: (stock, bar) entries the account could not pay for (no free cash); they are not bought and keep their slot open.
 fn alpha_wmr<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params) -> impl Fn(&std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> + 'a {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
@@ -1317,6 +1348,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "tortor_52wk_range" | "tortor_rs7" => (tortor(x, &m, from, to, id == "tortor_rs7"), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, hmrw(x, &m, from, to, p))?,
+            "mscvc_top30_volume" => (mscvc(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "alpha_weekly_mr" => {
                 // idle cash in SHY where the price file holds SHY (US); otherwise cash earns nothing
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
