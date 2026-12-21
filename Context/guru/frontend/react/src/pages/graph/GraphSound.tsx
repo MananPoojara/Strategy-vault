@@ -30,7 +30,7 @@ function enterCluster({ context, level }: ReturnType<typeof createPlayer>) {
   tone.frequency.exponentialRampToValueAtTime(140, now + 2);
   const envelope = context.createGain();
   envelope.gain.setValueAtTime(0, now);
-  envelope.gain.linearRampToValueAtTime(0.16, now + 1.15);
+  envelope.gain.linearRampToValueAtTime(0.04, now + 1.15);
   envelope.gain.linearRampToValueAtTime(0, now + 2);
   air.connect(tone).connect(envelope).connect(level);
   air.start(now);
@@ -58,7 +58,7 @@ export function GraphSound({ depth, reading, space }: { depth: number; reading: 
     const current = player.current;
     if (!current) return;
     const { level, context, track } = current;
-    const volume = enabled ? (reading ? 0.075 : 0.21) : 0;
+    const volume = enabled ? (reading ? 0.42 : 0.84) : 0;
     level.gain.setTargetAtTime(volume, context.currentTime, enabled ? 0.38 : 0.045);
     if (!enabled) {
       const timer = window.setTimeout(() => track.pause(), 250);
@@ -112,7 +112,7 @@ export function GraphSound({ depth, reading, space }: { depth: number; reading: 
           Adrift Among Infinite Stars
         </a>
         by Scott Buckley · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
-        <small>Crossfaded for continuous playback</small>
+        <small>Looped and volume adjusted</small>
       </div>
     </div>
   );
