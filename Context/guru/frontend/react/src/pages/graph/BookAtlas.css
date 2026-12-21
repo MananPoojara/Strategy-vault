@@ -173,6 +173,14 @@ html:has(.bv[data-full="css"]) {
   border-color: #c7e4ff;
   background: #263a51;
 }
+.bv .bv-bar select option {
+  color: #eff7ff;
+  background: #172536;
+}
+.bv .bv-bar select:has(option[value=""]:checked),
+.bv .bv-bar select option[value=""] {
+  color: #ffd38a;
+}
 .bv :is(header, .bv-bar) button:is([aria-pressed="true"], [aria-expanded="true"]) {
   background: #d6ebff;
   color: #0b2844;
