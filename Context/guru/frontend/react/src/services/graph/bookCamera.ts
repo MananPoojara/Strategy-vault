@@ -117,3 +117,16 @@ export function entryTime(distance: number, radius: number, angle: number, rate:
   }
   return hi * approachDuration;
 }
+
+// One continuous outward movement. Neighbouring layers share the same
+// crossing and spin independently of the camera's uninterrupted heading.
+export function homeLayer(progress: number, index: number, layers: number) {
+  const phase = Math.max(-1, Math.min(1, progress * layers - index));
+  const edge = Math.abs(phase);
+  const direction = (layers - index) % 2 === 0 ? -1 : 1;
+  return {
+    opacity: 1 - edge * edge * (3 - 2 * edge),
+    scale: Math.exp(-1.72 * phase),
+    rotation: direction * phase * (0.68 + 0.09 * (index % 3)),
+  };
+}

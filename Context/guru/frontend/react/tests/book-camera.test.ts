@@ -9,6 +9,7 @@ import {
   homeShot,
   obliqueTilt,
   homeProgress,
+  homeLayer,
   travel,
 } from "../src/services/graph/bookCamera";
 
@@ -143,6 +144,29 @@ it("waits for the camera to enter clusters of different sizes before revealing t
         expect(flightDuration - ms).toBeGreaterThanOrEqual(450);
         previous = ms;
       }
+    }
+  }
+});
+
+it("passes every ancestor once with continuous coverage and independent rotations", () => {
+  for (const layers of [1, 2, 4, 6]) {
+    for (let i = 0; i <= layers; i++) {
+      const center = homeLayer(i / layers, i, layers);
+      expect(center.opacity).toBe(1);
+      expect(center.scale).toBe(1);
+      expect(center.rotation).toBeCloseTo(0);
+      if (i > 0 && i < layers) {
+        const before = homeLayer((i - 0.4) / layers, i, layers);
+        const after = homeLayer((i + 0.4) / layers, i, layers);
+        expect(before.scale).toBeGreaterThan(after.scale);
+        expect(before.rotation * after.rotation).toBeLessThan(0);
+        expect(before.rotation * homeLayer((i + 0.6) / layers, i + 1, layers).rotation).toBeLessThan(0);
+      }
+    }
+    for (let frame = 0; frame <= 100; frame++) {
+      const stack = Array.from({ length: layers + 1 }, (_, i) => homeLayer(frame / 100, i, layers));
+      expect(stack.reduce((sum, l) => sum + l.opacity, 0)).toBeCloseTo(1);
+      expect(stack.filter((l) => l.opacity > 0).length).toBeLessThanOrEqual(2);
     }
   }
 });

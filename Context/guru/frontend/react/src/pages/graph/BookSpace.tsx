@@ -8,6 +8,7 @@ import {
   approachArc,
   obliqueTilt,
   homeProgress,
+  homeLayer,
   travel,
 } from "../../services/graph/bookCamera";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -25,9 +26,16 @@ export interface Body {
   kind: string;
   terminal: boolean;
 }
+export interface HomeFlight {
+  layers: number;
+  passes: Array<{
+    trail: string;
+    build: () => { bodies: Body[]; edges: number[][]; parentKey: number; parentColor: string };
+  }>;
+}
 interface Props {
   flights: Map<string, Flight>;
-  home?: { layers: number; rootKey: number };
+  home?: HomeFlight;
   onHome?: () => void;
   trail: string;
   depth: number;
@@ -618,7 +626,7 @@ function release(group: Three) {
     if (obj.isInstancedMesh) obj.dispose?.();
   });
 }
-function fade(layer: Layer, value: number) {
+function fade(layer: Pick<Layer, "opacity" | "group">, value: number) {
   layer.opacity.value = value;
   layer.group.traverse((obj: Three) => {
     if (obj.isInstancedMesh) obj.material.uniforms.visibility.value = value;
@@ -758,7 +766,7 @@ export default function BookSpace(props: Props) {
           : 1;
         let cached = reversing || home ? ancestors.get(trail) : undefined;
         ancestors.delete(trail);
-        if (home) clearAncestors();
+
         if (
           cached &&
           (cached.bodies.length !== bodies.length || bodies.some((b, i) => cached!.bodies[i].key !== b.key))
@@ -810,9 +818,25 @@ export default function BookSpace(props: Props) {
         const anchor = new T.Vector3();
         const originRay = new T.Vector3(),
           finalRay = new T.Vector3();
-        const homeCenter = home
-          ? (centers[bodies.findIndex((b) => b.key === home.rootKey)] ?? new T.Vector3())
-          : undefined;
+        const passes =
+          home?.passes.map((pass) => {
+            const stored = ancestors.get(pass.trail);
+            ancestors.delete(pass.trail);
+            if (stored) return stored;
+            const data = pass.build();
+            const group = new T.Group();
+            const layer = populate(T, group, data.bodies, model, data.edges, bearing, 1);
+            group.add(envelope(T, data.parentColor, data.parentKey, layer.elapsed, layer.opacity));
+            return { ...layer, group };
+          }) ?? [];
+        if (home) clearAncestors();
+        for (const layer of passes) scene.add(layer.group);
+        const sequence = home && outgoing ? [outgoing, ...passes, current] : [];
+        function releasePasses() {
+          for (const layer of passes) release(layer.group);
+          passes.length = 0;
+          sequence.length = 0;
+        }
         const homeScale = outgoing?.group.scale.x ?? 1;
         const homePosition = outgoing?.group.position.clone();
 
@@ -1055,14 +1079,23 @@ export default function BookSpace(props: Props) {
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
             elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001 * settings.speed);
-            outgoing.elapsed.value = elapsed.value;
-            // The departing system recedes into its original cluster on the wide shot.
-            composeArc(homeTarget, from, homeCenter, 1 - u, current, outgoing, false);
-            outgoing.group.scale.multiplyScalar(homeScale);
-            outgoing.group.position.addScaledVector(homePosition, 1 - u);
-            fade(outgoing, 1 - smooth((u - 0.18) / 0.58));
-            fade(current, smooth((u - 0.1) / 0.51));
+            // Pull through each system on the same clock. Only adjacent layers
+            // contribute to the frame, including during the brief crossovers.
+            sequence.forEach((layer, i) => {
+              const state = homeLayer(u, i, home.layers);
+              layer.group.visible = state.opacity > 0;
+              if (!layer.group.visible) return;
+              layer.elapsed.value = elapsed.value;
+              layer.group.position.set(0, 0, 0);
+              layer.group.rotation.y = state.rotation;
+              const scale = state.scale * (i === 0 ? homeScale : 1);
+              layer.group.scale.setScalar(scale);
+              if (i === 0) layer.group.position.copy(homePosition).multiplyScalar(state.scale);
+              layer.pixels.value = renderer.getPixelRatio() * h * 1.2 * Math.sqrt(scale);
+              fade(layer, state.opacity);
+            });
             if (u === 1) {
+              releasePasses();
               release(outgoing.group);
               outgoing = null;
               arriving = false;
@@ -1162,7 +1195,7 @@ export default function BookSpace(props: Props) {
           overhead(w / h, zoom / (1 + enter));
           renderer.setViewport(0, 0, w, h);
           pixels.value = renderer.getPixelRatio() * h * (top ? map.zoom / 12 : 1.2) * Math.sqrt(clusters.scale.x);
-          if (outgoing && parent && child) {
+          if (!home && outgoing && parent && child) {
             const units = renderer.getPixelRatio() * h * 1.2;
             parent.pixels.value = units * Math.min(2.4, Math.sqrt(parent.group.scale.x));
             child.pixels.value = units * Math.sqrt(child.group.scale.x);
@@ -1295,6 +1328,7 @@ export default function BookSpace(props: Props) {
         dispose = () => {
           cancelAnimationFrame(frame);
           el.parentElement?.style.removeProperty("--arrival");
+          releasePasses();
           if (outgoing) release(outgoing.group);
           stars.removeFromParent();
           clusters.removeFromParent();

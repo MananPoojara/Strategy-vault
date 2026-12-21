@@ -12,7 +12,7 @@ import {
 } from "../../services/graph/bookMap";
 import { pageLink, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
-import type { Body, Flight } from "./BookSpace";
+import type { Body, Flight, HomeFlight } from "./BookSpace";
 import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
 const views = ["3D Universe", "Whole Map", "Focus"];
@@ -369,7 +369,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   }
   const [hash, setHash] = useState(location.hash);
   // All has its own flight. Commit the root URL once it lands.
-  const [home, setHome] = useState<{ layers: number; rootKey: number }>();
+  const [home, setHome] = useState<HomeFlight>();
   useEffect(() => {
     const sync = () => {
       setStep(-1);
@@ -415,13 +415,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     }
     return result;
   }, [index, ix, trail, author]);
-  const parentColor = useMemo(() => {
+  function colorForPath(path: Item[]) {
     const parent = path.at(-1);
     if (!parent) return "";
     const siblings = index.children(path.at(-2), author);
     const position = siblings.findIndex((item) => item.key === parent.key);
     return layerColor(Math.max(0, position), path.length - 1);
-  }, [path, index, author]);
+  }
+  const parentColor = useMemo(() => colorForPath(path), [path, index, author]);
   const current = path.at(-1),
     node = current && nodes[current.key];
   useEffect(() => {
@@ -499,34 +500,56 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setList(false);
     setRelation("");
     setQuery("");
-    setHome({ layers: path.length, rootKey: path[0].key });
+    // A deep link or a search can skip levels. Supply their actual data only
+    // when the renderer does not already have a cached copy.
+    const passes = path
+      .slice(0, -1)
+      .map((item, i) => {
+        const branch = path.slice(0, i + 1);
+        return {
+          trail: encode(branch),
+          build: () => {
+            const members = index.children(item, author).slice(0, limit);
+            return {
+              bodies: mapBodies(members, branch.length, 0),
+              edges: mapEdges(members, item, ""),
+              parentColor: colorForPath(branch),
+              parentKey: item.key,
+            };
+          },
+        };
+      })
+      .reverse();
+    setHome({ layers: path.length, passes });
   }
   function jump(i: number) {
     go(index.locate(i, author));
   }
   const select = (i: number) => go([...path, items[i]]);
   const title = node?.label || map;
+  function mapBodies(items: Item[], depth: number, offset: number) {
+    return items.map(({ key, variants }, i) => {
+      const counts = new Map<string, number>();
+      for (const v of variants) {
+        const id = nodes[v].book!;
+        counts.set(id, (counts.get(id) || 0) + 1);
+      }
+      return {
+        name: nodes[key].label,
+        key,
+        weight: variants.length,
+        color: layerColor(i + offset, depth),
+        kind: kind(nodes[key]),
+        terminal:
+          nodes[key].kind === "strategy" ||
+          (nodes[key].kind === "method" && !variants.length) ||
+          (nodes[key].kind === "book" && !index.children({ key, variants }, author).length),
+        counts: [...counts.values()],
+      };
+    });
+  }
   const bodies = useMemo(
-    () =>
-      items.map(({ key, variants }, i) => {
-        const counts = new Map<string, number>();
-        for (const v of variants) {
-          const id = nodes[v].book!;
-          counts.set(id, (counts.get(id) || 0) + 1);
-        }
-        return {
-          name: nodes[key].label,
-          key,
-          weight: variants.length,
-          color: layerColor(i + page * limit, path.length),
-          kind: kind(nodes[key]),
-          terminal:
-            nodes[key].kind === "strategy" ||
-            (nodes[key].kind === "method" && !variants.length) ||
-            (nodes[key].kind === "book" && !index.children({ key, variants }, author).length),
-          counts: [...counts.values()],
-        };
-      }),
+    () => mapBodies(items, path.length, page * limit),
     [items, nodes, index, author, page, limit, path.length],
   );
   const links = useMemo(() => {
@@ -535,7 +558,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       .shared(index.locate(current!.key, true)[0], relations[0])
       .filter((k) => nodes[k].kind === "style");
   }, [author, node, current, index, nodes]);
-  const edges = useMemo(() => {
+  function mapEdges(items: Item[], current: Item | undefined, relation: string) {
     const pairs: number[][] = [];
     if (!relation && model === models[2] && view !== views[2]) {
       // Only draw filaments between groups with common authors or tags.
@@ -563,7 +586,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       for (let j = 0; j < i; j++) if ([...a].some((k) => sets[j].has(k))) pairs.push([i, j]);
     });
     return pairs;
-  }, [index, items, relation, author, model, nodes, ix, current, view]);
+  }
+  const edges = useMemo(
+    () => mapEdges(items, current, relation),
+    [index, items, relation, author, model, nodes, ix, current, view],
+  );
   const link = node && pageLink(ix, node);
   const variant = node?.kind === "strategy";
   const [detail, setDetail] = useState<string[]>([]);
