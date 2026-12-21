@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
@@ -334,6 +334,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     [reset, setReset] = useState(0),
     [list, setList] = useState(false);
   const root = useRef<HTMLElement>(null);
+  // Preserve the actual scrolled page for the reverse flight after React detaches it.
+  const departing = useRef<{ panel: HTMLElement; scroll: number } | null>(null);
+  const rememberPanel = useCallback((panel: HTMLElement | null) => {
+    if (!panel) return;
+    return () => {
+      departing.current = { panel, scroll: panel.firstElementChild?.scrollTop ?? 0 };
+    };
+  }, []);
   const flights = useRef(new Map<string, Flight>()).current;
   const search = useMemo(
     () =>
@@ -660,6 +668,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </div>
       )}
+      {variant && view === views[0] && (
+        <div className="bv-guide">
+          <strong style={{ color: parentColor }}>Variant</strong>
+          <span>{title}</span>
+        </div>
+      )}
       {!!items.length && (
         <div className="bv-guide" title={guide.text}>
           <strong style={{ color: active?.color || parentColor || "#a8d6ff" }}>
@@ -725,6 +739,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Space
               {...{ bodies, select, model, edges, reset, paused }}
               flights={flights}
+              departing={departing}
               home={home}
               onHome={home ? returnToAll : undefined}
               trail={encode(path)}
@@ -736,7 +751,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </Suspense>
         )}
         {!items.length && (
-          <article key={node?.id} className={focus ? "" : "bv-arrival"}>
+          <article
+            key={node?.id}
+            className={focus ? "" : "bv-arrival"}
+            ref={focus ? undefined : rememberPanel}
+          >
             <div className="bv-detail-content" tabIndex={0} role="region" aria-label={title}>
               <small>{node ? kind(node) : "Books"}</small>
               <h2>{title}</h2>

@@ -1,4 +1,5 @@
 import {
+  planetFrame,
   eyeDistance,
   flightBank,
   approachDuration,
@@ -36,6 +37,7 @@ export interface HomeFlight {
   }>;
 }
 interface Props {
+  departing: React.RefObject<{ panel: HTMLElement; scroll: number } | null>;
   flights: Map<string, Flight>;
   home?: HomeFlight;
   onHome?: () => void;
@@ -125,21 +127,27 @@ void main(){
 function planets(T: Three, elapsed: { value: number }) {
   return new T.ShaderMaterial({
     transparent: true,
-    uniforms: { visibility: { value: 1 }, elapsed },
+    uniforms: { visibility: { value: 1 }, elapsed, lensShift: { value: new T.Vector2() }, hiddenIndex: { value: -1 }, lightOffset: { value: new T.Vector3() } },
     vertexShader: `
+ uniform vec2 lensShift;
+ uniform int hiddenIndex;
+ uniform vec3 lightOffset;
  varying vec3 local;
  varying vec3 tint;
  varying vec3 normalEye;
  varying vec3 sunEye;
  varying vec3 toEye;
  void main(){
+   if(gl_InstanceID==hiddenIndex){ gl_Position=vec4(2.,2.,2.,1.); return; }
    local=position;
    tint=instanceColor;
    normalEye=normalize(normalMatrix*normal);
    vec3 center=instanceMatrix[3].xyz;
-   sunEye=normalize(normalMatrix*(vec3(-.95,2.3,1.)-center));
+   sunEye=normalize(normalMatrix*(vec3(-.95,2.3,1.)-center-lightOffset));
    vec4 eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
    toEye=-eye.xyz;
+   // Shift the optical axis for the off-center portrait to keep its limb circular.
+   eye.xy-=lensShift*(eye.z-modelViewMatrix[3].z);
    gl_Position=projectionMatrix*eye;
  }`,
     fragmentShader: `
@@ -672,6 +680,7 @@ interface Layer {
   parentKey?: number;
   zoom: number;
   progress: number;
+  portrait?: Three;
   model: string;
   top: boolean;
   group: Three;
@@ -866,11 +875,38 @@ export default function BookSpace(props: Props) {
           model,
           top,
         };
+        // Keep one high-resolution instance of the selected planet throughout reading.
+        if (!top && !bodies.length && parentKey !== undefined) {
+          const portrait = new T.InstancedMesh(new T.SphereGeometry(1, 96, 64), planets(T, elapsed), 1);
+          portrait.setColorAt(0, new T.Color(parentColor));
+          current.portrait = portrait;
+          clusters.add(portrait);
+        }
         activeLayer.current = current;
         const parent = reversing ? current : outgoing;
         const child = reversing ? outgoing : current;
         const targetIndex = parent?.bodies.findIndex((b) => b.key === child?.parentKey) ?? -1;
         const destination = parent?.centers[targetIndex];
+        const landing = !home && child?.portrait && parent?.bodies[targetIndex]?.terminal;
+        const field = el.parentElement!;
+        const departed = props.departing.current;
+        props.departing.current = null;
+        const returning = landing && reversing ? departed?.panel : undefined;
+        if (returning && departed) {
+          returning.inert = true;
+          el.append(returning);
+          returning.firstElementChild!.scrollTop = departed.scroll;
+        }
+        // Replace just the chosen instance during the move, leaving its siblings in orbit.
+        const source = landing ? parent?.group.children.find((o: Three) => o.isInstancedMesh) : undefined;
+        if (source && parent && child) {
+          source.material.uniforms.hiddenIndex.value = parent.bodies.slice(0, targetIndex).filter(b => b.terminal).length;
+          if (entering) child.portrait.material.uniforms.lightOffset.value.copy(destination);
+        }
+        function restorePlanet() {
+          if (source) source.material.uniforms.hiddenIndex.value = -1;
+          returning?.remove();
+        }
         let revealStart: number | undefined;
         // Keep the draw order identical in both directions, including transparent stars.
         if (outgoing) {
@@ -895,7 +931,7 @@ export default function BookSpace(props: Props) {
             child: from,
             childTime: fromTime,
             parentTime: visited.parentTime + (fromTime - visited.childTime),
-            parent: { ...visited.parent, azimuth, elevation },
+            parent: { ...visited.parent, azimuth, elevation: landing ? visited.parent.elevation : elevation },
           };
         }
         const anchor = new T.Vector3();
@@ -1131,6 +1167,47 @@ export default function BookSpace(props: Props) {
           child.group.position.copy(anchor).addScaledVector(finalRay, (extent - inner.radius) * u);
           parent.group.position.copy(anchor).addScaledVector(destination, -parent.group.scale.x);
         }
+        const eye = new T.Vector3();
+        const turn = new T.Quaternion();
+        function framePlanet(layer: Layer, t: number, outer?: Pose) {
+          const frame = planetFrame(width, height, t);
+          const { panel, approach, x, y, radius } = frame;
+          const focal = height * camera.projectionMatrix.elements[5] / 2;
+          const depth = 10;
+          const unit = depth / focal;
+          eye.set((x - width / 2) * unit, (height / 2 - y) * unit, -depth);
+          let size = (radius * depth) / Math.hypot(focal, radius);
+          if (outer && parent) {
+            orient(outer);
+            originRay.copy(destination).sub(camera.position).applyQuaternion(turn.copy(camera.quaternion).invert());
+            const initialSize = bodyRadius(parent.span, parent.bodies[targetIndex]);
+            size = initialSize + (size - initialSize) * approach;
+            eye.lerp(originRay, 1 - approach);
+            eye.y += Math.sin(Math.PI * approach) * unit * height * 0.075;
+            fade(parent, 1 - frame.sky);
+            parent.group.visible = frame.sky < 1;
+            layer.opacity.value = frame.sky;
+          }
+          orient(pose);
+          const planet = layer.portrait;
+          planet.material.uniforms.lensShift.value.set(
+            ((x - width / 2) / focal) * approach,
+            ((height / 2 - y) / focal) * approach,
+          );
+          planet.position.copy(eye).applyQuaternion(camera.quaternion).add(camera.position);
+          planet.scale.setScalar(size);
+          if (outer && parent) {
+            parent.group.scale.setScalar(1);
+            parent.group.position.copy(planet.position).sub(destination);
+          }
+          const style = field.style;
+          style.setProperty("--planet-width", frame.panelWidth + "px");
+          style.setProperty("--planet-shift", (frame.shift * panel + (x - width / 2) * (1 - panel)) + "px");
+          style.setProperty("--planet-rise", ((y - height / 2) * (1 - panel)) + "px");
+          style.setProperty("--arrival", String(panel));
+          const article = returning ?? field.querySelector("article");
+          if (article && article.inert !== (reversing || panel < 0.95)) article.inert = reversing || panel < 0.95;
+        }
         function draw(now: number) {
           frame = requestAnimationFrame(draw);
           const w = el.clientWidth,
@@ -1271,8 +1348,10 @@ export default function BookSpace(props: Props) {
             pose.radius = mix(flight.parent.radius, flight.child.radius);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
             outgoing.elapsed.value = elapsed.value;
-            composeArc(flight.parent, flight.child, destination, u, parent, child, elapsedMs);
+            if (landing) framePlanet(child, t, flight.parent);
+            else composeArc(flight.parent, flight.child, destination, u, parent, child, elapsedMs);
             if (reversing ? t === 0 : t === 1) {
+              restorePlanet();
               if (entering) {
                 outgoing.group.removeFromParent();
                 ancestors.set(outgoing.trail, outgoing);
@@ -1289,7 +1368,8 @@ export default function BookSpace(props: Props) {
             }
           } else Object.assign(pose, resting);
           current.zoom = zoom;
-          if (!bodies.length) {
+          if (current.portrait && !arriving) framePlanet(current, 1);
+          else if (!bodies.length && !landing) {
             el.parentElement?.style.setProperty(
               "--arrival",
               String(
@@ -1455,7 +1535,9 @@ export default function BookSpace(props: Props) {
         frame = requestAnimationFrame(draw);
         dispose = () => {
           cancelAnimationFrame(frame);
-          el.parentElement?.style.removeProperty("--arrival");
+          restorePlanet();
+          for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise"])
+            field.style.removeProperty(name);
           releasePasses();
           if (outgoing) release(outgoing.group);
           stars.removeFromParent();

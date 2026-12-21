@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  planetFrame,
   eyeDistance,
   bookShot,
   approachArc,
@@ -197,4 +198,20 @@ it("passes through the origin continuously on inward wheel movement", () => {
   expect(eyeDistance(12, 2)).toBe(6);
   expect(eyeDistance(12, center)).toBeCloseTo(0);
   expect(eyeDistance(12, 10)).toBeLessThan(0);
+});
+
+it("unfolds the explanation after the planet approaches and keeps it in frame", () => {
+  for (const [w, h] of [[390, 480], [1200, 640], [1920, 940]]) {
+    const halfway = planetFrame(w, h, 0.5);
+    expect(halfway.approach).toBeGreaterThan(0.4);
+    expect(halfway.panel).toBe(0);
+    const end = planetFrame(w, h, 1);
+    expect(end.panel).toBe(1);
+    expect(end.sky).toBe(1);
+    expect(end.panelWidth / 2 + end.shift).toBeLessThan(w / 2);
+    if (w >= 760) {
+      expect(end.x - end.radius).toBeGreaterThan(0);
+      expect(end.x + end.radius).toBeGreaterThan((w - end.panelWidth) / 2 + end.shift);
+    }
+  }
 });

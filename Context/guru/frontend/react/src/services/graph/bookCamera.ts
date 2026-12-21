@@ -146,3 +146,27 @@ export function homeLayer(progress: number, index: number, layers: number) {
 export function eyeDistance(fit: number, zoom: number) {
   return zoom <= 2 ? fit / zoom : fit * 0.5 * (1 - Math.log(zoom / 2));
 }
+
+// The planet reaches its reading position as the explanation unfolds from its limb.
+// Drive both motions from the same reversible flight clock, including interrupted visits.
+export function planetFrame(width: number, height: number, t: number) {
+  const ease = (phase: number) => {
+    const x = Math.max(0, Math.min(1, phase));
+    return x * x * (3 - 2 * x);
+  };
+  const compact = width < 760;
+  const panelWidth = Math.min(660, width * (compact ? 0.92 : 0.59));
+  const shift = compact ? 0 : (width - panelWidth) * 0.39;
+  const left = (width - panelWidth) / 2 + shift;
+  const radius = compact ? Math.min(width * 0.29, height * 0.31) : Math.min(left * 0.46, height * 0.36);
+  return {
+    panelWidth,
+    shift,
+    radius,
+    x: compact ? width * 0.85 : left - radius * 0.92,
+    y: compact ? height * 0.18 : height / 2,
+    approach: travel(t / 0.89, 0.6),
+    panel: ease((t - 0.57) / 0.43),
+    sky: ease((t - 0.24) / 0.47),
+  };
+}
