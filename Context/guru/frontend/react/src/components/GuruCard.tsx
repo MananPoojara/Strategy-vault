@@ -1,24 +1,46 @@
 import type { AuthorCard as Model } from "../state/store";
 
 // UI 16 Dec 2026: the author card of the user-confirmed gurus design (home-concepts/gurus.html), on live library data.
-// A portrait when the app holds one, else the engraved name plate (a guilloche rosette seeded by the name; an original drawing).
-const TINTS = ["#4A3B63", "#6A2E5E", "#2F5866", "#7B4B3A", "#3F5A3C", "#5C5F6E", "#80344A", "#2E4A72"];
+// A portrait when the app holds one, else a seeded art poster (see poster(); an original drawing, never a likeness).
 const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-function rosette(seed: number) {
-  let h = seed;
-  const r = () => (h = (h * 1103515245 + 12345) >>> 0) / 4294967296;
-  const cx = 20 + r() * 60, cy = 10 + r() * 40, rings: { d: string; o: number }[] = [];
-  for (let k = 0; k < 3; k++) {
-    const R = 34 + k * 15 + r() * 8, a = 4 + r() * 6, m = 5 + Math.floor(r() * 9), ph = r() * 6.283;
-    let d = "";
-    for (let i = 0; i <= 360; i++) { const t = (i / 360) * 6.2832, rr = R + a * Math.sin(m * t + ph); d += (i ? "L" : "M") + (cx + rr * Math.cos(t)).toFixed(1) + " " + (cy + rr * 0.86 * Math.sin(t)).toFixed(1); }
-    rings.push({ d, o: 0.13 + k * 0.05 });
-  }
+// UI 21 Dec 2026 (user: "make it look artistic"): no-photo cards get a seeded art poster: a striped sun, a colour
+// band and a faint candlestick run, with paper grain. Abstract by design: it never stands in for a person's likeness.
+const PALETTES = [
+  ["#2B2340", "#E0A458", "#C8553D", "#F2E8CF"], ["#1F3A3D", "#E9C46A", "#2A9D8F", "#F4F1DE"],
+  ["#3D2C2E", "#D98E73", "#7A9E7E", "#F3E9DC"], ["#22313F", "#F28F3B", "#588B8B", "#FFE8C2"],
+  ["#4A2C40", "#F0B67F", "#B0413E", "#FAF3E3"], ["#1E2A44", "#9FB4C7", "#E76F51", "#F1FAEE"],
+];
+function poster(seed: number) {
+  let h = seed;  // murmur3 finaliser per draw: neighbouring names must not give neighbouring posters
+  const r = () => { h = (h + 0x9e3779b9) >>> 0; let z = h; z = Math.imul(z ^ (z >>> 16), 0x85ebca6b); z = Math.imul(z ^ (z >>> 13), 0xc2b2ae35); return ((z ^ (z >>> 16)) >>> 0) / 4294967296; };
+  const [bg, sun, band, ink] = PALETTES[Math.floor(r() * PALETTES.length)], id = "pp" + seed.toString(36);
+  const cx = 12 + r() * 76, cy = 16 + r() * 62, R = 16 + r() * 22, by = 40 + r() * 50, bh = 9 + r() * 9, tilt = -12 + r() * 24;
+  let y = 84 + r() * 10;
+  const candles = [...Array(11)].map((_, i) => {
+    const o = y, c = y + (r() - 0.55) * 9, hi = Math.min(o, c) - 1 - r() * 3, lo = Math.max(o, c) + 1 + r() * 3; y = c;
+    return { x: 7 + i * 8.6, o, c, hi, lo };
+  });
   return (
     <svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      {rings.map((x, i) => <path key={i} d={x.d} fill="none" stroke="#fff" strokeOpacity={x.o} strokeWidth=".55" />)}
-      {[...Array(14)].map((_, i) => <line key={"l" + i} x1="0" x2="100" y1={96 + i * 3.2} y2={96 + i * 3.2} stroke="#fff" strokeOpacity=".07" strokeWidth=".5" />)}
+      <defs>
+        <clipPath id={id + "c"}><circle cx={cx} cy={cy} r={R} /></clipPath>
+        <linearGradient id={id + "g"} x1="0" y1="0" x2="0" y2="1"><stop offset=".5" stopColor={bg} stopOpacity="0" /><stop offset="1" stopColor={bg} stopOpacity=".92" /></linearGradient>
+        <filter id={id + "n"}><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed={seed % 97} /><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0" /></filter>
+      </defs>
+      <rect width="100" height="150" fill={bg} />
+      <circle cx={cx} cy={cy} r={R} fill={sun} />
+      <g clipPath={`url(#${id}c)`}>{[...Array(7)].map((_, i) => <rect key={i} x="0" y={cy - R + i * (R / 3.5) + R / 7} width="100" height={R / 14} fill={bg} opacity=".35" />)}</g>
+      <rect x="-20" y={by} width="140" height={bh} fill={band} opacity=".9" transform={`rotate(${tilt} 50 ${by})`} />
+      <circle cx={100 - cx * 0.6} cy={by + 26} r={6 + r() * 6} fill="none" stroke={ink} strokeOpacity=".45" strokeWidth=".8" />
+      {candles.map((k, i) => (
+        <g key={i} stroke={ink} strokeOpacity=".5" fill={k.c < k.o ? ink : "none"} fillOpacity=".5" strokeWidth=".7">
+          <line x1={k.x} x2={k.x} y1={k.hi} y2={k.lo} />
+          <rect x={k.x - 2} y={Math.min(k.o, k.c)} width="4" height={Math.max(0.8, Math.abs(k.c - k.o))} />
+        </g>
+      ))}
+      <rect width="100" height="150" fill={`url(#${id}g)`} />
+      <rect width="100" height="150" filter={`url(#${id}n)`} />
     </svg>
   );
 }
@@ -36,8 +58,8 @@ function plateNames(name: string, person: boolean) {
 export function NamePlate({ name, year, person }: { name: string; year?: number | null; person: boolean }) {
   const { head, rest } = plateNames(name, person), size = head.length > 16 ? "xs" : head.length > 10 ? "s" : "";
   return (
-    <span className="gc-ph gc-plate" style={{ "--tint": TINTS[hash(name) % 8] } as React.CSSProperties} aria-hidden="true">
-      {rosette(hash(name))}
+    <span className="gc-ph gc-plate" aria-hidden="true">
+      {poster(hash(name))}
       {year ? <span className="yr">{year}</span> : null}
       <b className={size}>{head}</b>
       {rest ? <small>{rest}</small> : null}

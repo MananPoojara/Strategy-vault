@@ -65,9 +65,9 @@
 .gc-meter u{display:block;height:100%;background:var(--gp-acc)}
 .gc-ph{position:relative;display:block;background:var(--steel);overflow:hidden}
 .gc-ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 20%}
-.gc-plate{background:var(--tint);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:10px 9px}
+.gc-plate{background:#2B2340;color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:10px 9px}
 .gc-plate svg{position:absolute;inset:0;width:100%;height:100%}
-.gc-plate b{position:relative;font:500 italic 22px/.95 Georgia,"Times New Roman",serif;letter-spacing:-.01em;word-break:break-word;hyphens:auto}
+.gc-plate b{position:relative;text-shadow:0 1px 8px #0006;font:500 italic 22px/.95 Georgia,"Times New Roman",serif;letter-spacing:-.01em;word-break:break-word;hyphens:auto}
 .gc-plate b.s{font-size:17px}.gc-plate b.xs{font-size:14px}
 .gc-plate small{position:relative;font:600 9.5px/1.25 var(--font);letter-spacing:.02em;opacity:.78;margin-top:5px}
 .gc-plate .yr{position:absolute;top:9px;left:9px;font:600 9.5px/1 var(--font);opacity:.7}
