@@ -326,6 +326,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const flying = playback && route && settled !== trail;
   const visiblePath = flying ? path.slice(0, reached) : path;
   const highlighted = visiblePath.at(-1);
+  const returnDisabled = !visiblePath.length || !!home;
   const current = path.at(-1),
     node = current && nodes[current.key];
   useEffect(() => {
@@ -656,7 +657,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       </header>
       <div className="bv-bar">
-        <button disabled={!visiblePath.length || !!home} onClick={() => go(visiblePath.slice(0, -1))}>
+        <button disabled={returnDisabled} onClick={() => go(visiblePath.slice(0, -1))}>
           ← Back
         </button>
         {(canPlay || playback) && (
@@ -675,7 +676,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </button>
         )}
         <nav>
-          <button disabled={!!home} onClick={() => returnToLevel(0)}>
+          <button disabled={returnDisabled} onClick={() => returnToLevel(0)}>
             Return to overview
           </button>
           <button
