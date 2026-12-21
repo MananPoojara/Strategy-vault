@@ -79,15 +79,22 @@ function Diagram({
     radial = index >= 2;
   const [scale, setScale] = useState(0.9);
   const box = useRef<HTMLDivElement>(null);
-  const h = radial ? Math.max(480, n * 51) : Math.max(440, Math.ceil(n / (index === 0 ? 2 : 1)) * 74 + 60);
-  const w = radial ? Math.max(940, h) : 920;
+  const h = radial ? Math.max(620, n * 85) : Math.max(440, Math.ceil(n / (index === 0 ? 2 : 1)) * 74 + 60);
+  const w = radial ? h + 146 : 920;
+  useEffect(() => {
+    const el = box.current!;
+    const fit = () => setScale(Math.min(1.08, el.clientWidth / w, el.clientHeight / h));
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [chart, w, h]);
   const cx = radial ? w / 2 : index === 0 ? 460 : 145,
     cy = h / 2;
   const points = bodies.map((_, i) => {
     const t = (i * 2 * Math.PI) / n;
     if (radial) {
-      const r = index === 2 ? 0.45 : 0.32 + 0.16 * (i % 2);
-      return [cx + (w - 180) * r * Math.cos(t), cy + (h - 60) * r * Math.sin(t)];
+      const r = index === 2 ? 0.45 : 0.35 + 0.14 * (i % 2);
+      return [cx + (h - 66) * r * Math.cos(t), cy + (h - 66) * r * Math.sin(t)];
     }
     return [index === 0 ? (i % 2 ? 750 : 170) : 685, 55 + (index === 0 ? Math.floor(i / 2) : i) * 74];
   });
@@ -159,7 +166,7 @@ function Diagram({
                 <small>
                   {bodies[i].kind} · {bodies[i].weight} variants
                 </small>
-                {bodies[i].name}
+                <span>{bodies[i].name}</span>
               </button>
             </foreignObject>
           ))}
@@ -236,17 +243,123 @@ function Compare({
     </>
   );
 }
+interface TourStop {
+  title: string;
+  text: string;
+  params: Record<string, string>;
+}
+function tourStops(index: BookIndex, nodes: UiNode[]): TourStop[] {
+  const descriptions = [
+    "Each cluster groups book strategies by trading concept. Select one to fly inside.",
+    "Spiral galaxies show the same concepts. Drag to orbit and scroll to zoom.",
+    "The filaments connect groups with shared authors. Use Relationships to explore other links.",
+    "Bright disks mark clusters. The colored dust around you follows your last selection.",
+    "Each cloud holds a group of strategies. Browse lists every item, including those without visible labels.",
+    "The central ring and branching stars show the original layout. Search jumps directly to an author or book.",
+  ];
+  const stops: TourStop[] = models.map((model, i) => ({ title: model, text: descriptions[i], params: { model } }));
+  stops.push({
+    title: "Whole Map",
+    text: "Open the small map for a circular overhead view. Drag to pan, or select a cluster to explore.",
+    params: { view: views[1] },
+  });
+  const captions = [
+    "Choose a card to open a smaller chart of its contents.",
+    "Follow the branches from left to right. Back returns to the parent.",
+    "The center is the current topic. Follow any spoke to explore that branch.",
+    "Use Fit to see the full network. Labels show how many variants each group contains.",
+  ];
+  charts.forEach((chart, i) => stops.push({ title: chart, text: captions[i], params: { view: views[2], chart } }));
+  const topic = index
+    .children(undefined, false)
+    .find((item) => nodes[item.key].label.toLowerCase() === "trend following");
+  if (topic)
+    stops.push({
+      title: nodes[topic.key].label,
+      text: "This concept brings together related authors and subtopics. Select an author to see the books behind these strategies.",
+      params: { trail: nodes[topic.key].id },
+    });
+  const authorMap = { map: maps[1] };
+  stops.push({
+    title: maps[1],
+    text: "Start with the author to explore books independently of trading concepts.",
+    params: authorMap,
+  });
+  const example = index
+    .children(undefined, true)
+    .find((a) => a.variants.length && index.authors.get(a.key)!.length > 1);
+  if (example) {
+    const trail: string[] = [];
+    let entry: Item | undefined = example;
+    const instructions = [
+      "Each cluster here is a book. Select one to discover its strategies.",
+      "Open a strategy to see the variants taken from this book.",
+      "The planets represent individual variants. Select one to read its rules.",
+      "Open in Strategy Vault takes you to the full report. Back retraces your flight.",
+    ];
+    for (const text of instructions) {
+      if (!entry) break;
+      trail.push(nodes[entry.key].id);
+      stops.push({ title: nodes[entry.key].label, text, params: { ...authorMap, trail: trail.join("|") } });
+      entry = index.children(entry, true).find((item) => item.variants.length);
+    }
+  }
+  return stops;
+}
+
+function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey ||
+    !document.startViewTransition ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+    return;
+  const hash = event.currentTarget.hash;
+  if (hash === location.hash) return;
+  event.preventDefault();
+  document.startViewTransition(
+    () =>
+      new Promise<void>((resolve) => {
+        window.addEventListener(
+          "hashchange",
+          () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          { once: true },
+        );
+        location.hash = hash;
+      }),
+  );
+}
+
 function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const { ix } = pack,
     { nodes } = ix.g;
+  const [step, setStep] = useState(-1);
+  const [hold, setHold] = useState(false);
+  const stops = useMemo(() => tourStops(index, nodes), [index, nodes]);
+  const stop = stops[step];
+  useEffect(() => {
+    if (!stop || hold) return;
+    const timer = window.setTimeout(
+      () => setStep(step === stops.length - 1 ? -1 : step + 1),
+      stop.params.trail ? 8500 : 6100,
+    );
+    return () => window.clearTimeout(timer);
+  }, [stop, step, hold, stops.length]);
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
-    const sync = () => setHash(location.hash);
+    const sync = () => {
+      setStep(-1);
+      setHash(location.hash);
+    };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const q = new URLSearchParams(hash.split("?")[1]);
+  const q = new URLSearchParams(stop?.params ?? hash.split("?")[1]);
   function change(patch: Record<string, string>) {
+    setStep(-1);
     const next = new URLSearchParams(q);
     for (const [k, v] of Object.entries(patch))
       if (v) next.set(k, v);
@@ -292,7 +405,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   useEffect(() => {
     function back(e: KeyboardEvent) {
       if (e.key !== "Escape" || document.fullscreenElement) return;
-      if (query) setQuery("");
+      if (stop) setStep(-1);
+      else if (query) setQuery("");
       else if (list) setList(false);
       else if (relation) setRelation("");
       else if (path.length) go(path.slice(0, -1));
@@ -438,6 +552,21 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           }
         />
         <Options label="Perspective" items={views} value={view} choose={(s) => change({ view: s, page: "" })} />
+        <button
+          className="bv-tour-start"
+          onClick={() => {
+            if (stop) setStep(-1);
+            else {
+              setHold(false);
+              setList(false);
+              setRelation("");
+              setQuery("");
+              setStep(0);
+            }
+          }}
+        >
+          {stop ? "Exit tour" : "▷ Play tour"}
+        </button>
         <div className="bv-find">
           <input
             type="search"
@@ -479,9 +608,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             </button>
           ))}
         </nav>
-        <button onClick={() => setList(!list)} aria-pressed={list}>
-          Browse {children.length}
-        </button>
+        {!!children.length && (
+          <button onClick={() => setList(!list)} aria-pressed={list}>
+            Browse {children.length}
+          </button>
+        )}
         {children.length > limit && (
           <>
             <button
@@ -530,6 +661,25 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </div>
       )}
+      {stop && (
+        <section className="bv-tour" aria-label="Guided tour">
+          <div role="status">
+            <strong>
+              {step + 1} / {stops.length} · {stop.title}
+            </strong>
+            <span>{stop.text}</span>
+          </div>
+          <div>
+            <button disabled={!step} onClick={() => setStep(step - 1)}>
+              Previous
+            </button>
+            <button onClick={() => setHold(!hold)}>{hold ? "Resume tour" : "Pause tour"}</button>
+            <button onClick={() => setStep(step === stops.length - 1 ? -1 : step + 1)}>
+              {step === stops.length - 1 ? "Finish" : "Next"}
+            </button>
+          </div>
+        </section>
+      )}
       <div className="bv-field" data-solar={!focus && model === models[0]}>
         {list && (
           <div className="bv-results">
@@ -540,31 +690,34 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             ))}
           </div>
         )}
-        {items.length ? (
-          focus ? (
-            <Diagram {...{ bodies, select, chart, title, edges }} />
-          ) : (
-            <Suspense fallback="Opening…">
-              <Space
-                {...{ bodies, select, model, edges, reset, paused, labels, speed, overview }}
-                flights={flights}
-                trail={encode(path)}
-                depth={path.length}
-                parentKey={current?.key}
-                parentColor={parentColor}
-                top={view === views[1]}
-              />
-            </Suspense>
-          )
+        {focus ? (
+          items.length > 0 && <Diagram {...{ bodies, select, chart, title, edges }} />
         ) : (
-          <article>
+          <Suspense fallback="Opening…">
+            <Space
+              {...{ bodies, select, model, edges, reset, paused, labels, speed, overview }}
+              flights={flights}
+              trail={encode(path)}
+              depth={path.length}
+              parentKey={current?.key}
+              parentColor={parentColor}
+              top={view === views[1]}
+            />
+          </Suspense>
+        )}
+        {!items.length && (
+          <article key={node?.id} className={focus ? "" : "bv-arrival"}>
             <small>{node ? kind(node) : "Books"}</small>
             <h2>{title}</h2>
             {detail.map((line, i) => (
               <p key={i}>{line}</p>
             ))}
             {!variant && <p>No further entries in this book map.</p>}
-            {link && <a href={link}>Open in Strategy Vault ↗</a>}
+            {link && (
+              <a href={link} onClick={openReport}>
+                Open in Strategy Vault ↗
+              </a>
+            )}
           </article>
         )}
         {relation && (
@@ -598,7 +751,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             ? kind(node) + " · " + title
             : index.authors.size + " authors · " + index.books.size + " books"}{" "}
         </span>
-        {link && <a href={link}>Open in Vault ↗</a>}
+        {link && (
+          <a href={link} onClick={openReport}>
+            Open in Vault ↗
+          </a>
+        )}
         {!focus && (
           <>
             {view === views[0] && (

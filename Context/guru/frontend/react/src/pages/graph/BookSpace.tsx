@@ -59,6 +59,8 @@ void main(){
 // Banded gas giants with a directional terminator and a thin atmosphere.
 function planets(T: Three) {
   return new T.ShaderMaterial({
+    transparent: true,
+    uniforms: { visibility: { value: 1 } },
     vertexShader: `
  varying vec3 local;
  varying vec3 tint;
@@ -70,6 +72,7 @@ function planets(T: Three) {
  gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
  }`,
     fragmentShader: `
+ uniform float visibility;
  varying vec3 local;
  varying vec3 tint;
  varying vec3 normalEye;
@@ -80,17 +83,20 @@ function planets(T: Three) {
  float cloud=.12*sin(t*56.)+.06*cos(t*100.)+.04*sin(t*156.);
  vec3 base=mix(tint,vec3(1.),.24+cloud);
  vec3 rim=tint*pow(1.-max(n.z,0.),3.)*.68;
- gl_FragColor=vec4(base*(.08+light)+rim,1.);
+ gl_FragColor=vec4(base*(.08+light)+rim,visibility);
  }`,
   });
 }
 // A distant sky and nearer dust share a single draw. Camera translation affects
 // the near shell more strongly, so dragging and flying both produce parallax.
 function starField(T: Three, clock: { value: number }) {
-  const count = 46000;
+  const background = 46000;
+  const galaxies = 48,
+    starsPerGalaxy = 620;
+  const count = background + galaxies * starsPerGalaxy;
   const positions = new Float32Array(count * 3);
   const traits = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
+  for (let i = 0; i < background; i++) {
     const longitude = tau * hash01(i, 80);
     const latitude =
       i % 4 === 0
@@ -103,6 +109,29 @@ function starField(T: Three, clock: { value: number }) {
       3 * i,
     );
     traits.set([hash01(i, 84), hash01(i, 85), hash01(i, 86)], 3 * i);
+  }
+  // Place distant galaxies on the sky sphere, each with its own inclination
+  // and spiral pitch. Negative temperature marks these decorative stars.
+  for (let j = 0; j < galaxies; j++) {
+    const angle = j * 2.399963;
+    const y = 1 - (2 * (j + 0.5)) / galaxies;
+    const flat = Math.sqrt(1 - y * y);
+    const center = new T.Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat).multiplyScalar(136);
+    const plane = new T.Euler(hash01(j, 91) * 3, hash01(j, 92) * 3, hash01(j, 93) * 3);
+    const size = 5 + hash01(j, 94) * 9;
+    const pitch = 3 + hash01(j, 95) * 4;
+    for (let i = 0; i < starsPerGalaxy; i++) {
+      const k = background + j * starsPerGalaxy + i;
+      const r = hash01(k, 96) ** 1.65;
+      const phi = (i % 2) * Math.PI + r * pitch + hash01(k, 97) * 0.75;
+      const star = new T.Vector3(r * Math.cos(phi), r * Math.sin(phi), (hash01(k, 98) - 0.5) * 0.09);
+      star
+        .multiplyScalar(size)
+        .applyEuler(plane)
+        .add(center)
+        .toArray(positions, 3 * k);
+      traits.set([r, -1 - hash01(j, 99), hash01(k, 100)], 3 * k);
+    }
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
@@ -127,8 +156,15 @@ function starField(T: Three, clock: { value: number }) {
        float bright=pow(traits.x,8.);
        flare=pow(traits.x,180.);
        float pulse=.9+.1*sin(elapsed*(.5+traits.y)+traits.z*55.);
-       vec3 tint=mix(vec3(.54,.72,1.),vec3(1.,.82,.62),smoothstep(.35,.99,traits.y));
-       light=tint*pulse*(.18+.85*bright+.6*flare);
+       vec3 tint=vec3(1.);
+       if(traits.y<0.){
+         flare=0.;
+         vec3 arm=mix(vec3(.48,.66,1.),vec3(1.,.65,.42),-traits.y-1.);
+         light=mix(vec3(1.,.88,.73),arm,smoothstep(.04,.36,traits.x))*(.12+.24*traits.z);
+         gl_PointSize=clamp(viewport.y/350.,1.45,4.);
+         return;
+       }
+       light=tint*pulse*(.29+.92*bright+.6*flare);
        gl_PointSize=max(1.3,(1.8+2.8*bright+11.*flare)*clamp(viewport.y/800.,.68,1.75));
      }`,
     fragmentShader: `
@@ -149,7 +185,7 @@ function starField(T: Three, clock: { value: number }) {
   return { stars, viewport };
 }
 
-function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: number[][], stretch: number) {
+function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: number[][]) {
   const mode = models.indexOf(model),
     count = bodies.length;
   const orbits: number[] = [];
@@ -164,18 +200,17 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
     colors.push(color.r * light, color.g * light, color.b * light);
     sizes.push(size);
   }
-  const centers = bodies.map((b, i) => {
-    const a = (tau * i) / count;
-    const radius =
-      count === 1 ? 0 : count <= 9 ? 2.9 + hash01(b.key, 11) * 1.05 : 1 + 3.45 * Math.sqrt((i + 0.5) / count);
-    const theta = count <= 9 ? a : i * 2.39996;
-    if (mode === 3 && count > 1 && count <= 10)
-      return new T.Vector3(Math.cos(a) * 3.6 * stretch, Math.sin(2 * a) * 0.55, Math.sin(a) * 3.6);
-    return new T.Vector3(
-      Math.cos(theta) * radius * stretch,
-      (hash01(b.key) - 0.5) * (mode === 2 ? 3 : 1.85),
-      Math.sin(theta) * radius,
-    );
+  // Keep the footprint circular even on wide displays. Each additional
+  // ring receives a share proportional to its circumference.
+  const rings = Math.ceil(Math.sqrt(count / 12));
+  const centers = bodies.map((body, i) => {
+    const ring = Math.ceil((Math.sqrt(1 + (4 * (i + 1) * rings * (rings + 1)) / count) - 1) / 2);
+    const boundary = (n: number) => Math.floor((count * n * (n + 1)) / (rings * (rings + 1)));
+    const first = boundary(ring - 1);
+    const angle = (tau * (i - first)) / (boundary(ring) - first) + ring * 0.19;
+    const radius = count === 1 ? 0 : rings === 1 ? 3.58 : (4.28 * ring) / rings;
+    const lift = (hash01(body.key) - 0.5) * (mode === 2 ? 2.6 : 0.86);
+    return new T.Vector3(radius * Math.cos(angle), lift, radius * Math.sin(angle));
   });
   const span = count === 1 ? 2.6 : Math.min(1.8, 4.3 / Math.sqrt(count || 1));
   function ring(c: Three, r: number, tilt: number) {
@@ -226,7 +261,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
         theta = tau * hash01(s, 1);
         d *= Math.sin(a);
       }
-      const hue = shape === 3 ? warm : k % 9 === 0 ? white : color;
+      const hue = shape === 3 ? warm : k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
       const rotation =
         shape === 3 ? (k % 4 === 0 ? 0 : 0.42 / (0.35 + d)) : shape === 1 ? 0.085 : shape === 4 ? 0.045 : 0.03;
       point(
@@ -234,7 +269,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
         c.y + r * height,
         c.z + r * d * Math.sin(theta),
         hue,
-        0.012 + hash01(s, 2) ** 8 * 0.069,
+        0.012 + hash01(s, 2) ** 8 * 0.076 + (k % 157 === 0 ? 0.1 : 0),
         0.24 + hash01(s, 4) ** 4 * 1.5,
         { x: c.x, z: c.z, w: rotation },
       );
@@ -245,7 +280,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
   if (mode === 0 && count > 1) {
     dust(origin, 5.8, 12500, new T.Color(0xa697ff), 41, 1);
   }
-  if (mode === 5) {
+  if (count && mode === 5) {
     ring(origin, 1.75, 0);
     for (let k = 0; k < 480; k++)
       point(Math.cos(k) * 1.75, 0, Math.sin(k) * 1.75, new T.Color(0x9ac4ff), 0.045, 0.7);
@@ -472,6 +507,7 @@ function release(group: Three) {
 function fade(layer: Layer, value: number) {
   layer.opacity.value = value;
   layer.group.traverse((obj: Three) => {
+    if (obj.isInstancedMesh) obj.material.uniforms.visibility.value = value;
     if (obj.isLineSegments) {
       obj.userData.baseOpacity ??= obj.material.opacity;
       obj.material.opacity = obj.userData.baseOpacity * value;
@@ -519,10 +555,10 @@ export default function BookSpace(props: Props) {
         map.position.set(0, 18, 0);
         map.up.set(0, 0, -1);
         map.lookAt(0, 0, 0);
-        const stretch = Math.max(1, Math.min((el.clientWidth / el.clientHeight) * 0.85, 1.55));
+
         const clusters = new T.Group();
         scene.add(clusters);
-        const { centers, pixels, elapsed, span, opacity } = populate(T, clusters, bodies, model, edges, stretch);
+        const { centers, pixels, elapsed, span, opacity } = populate(T, clusters, bodies, model, edges);
         const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
         let outgoing = activeLayer.current;
         const previous = outgoing;
@@ -579,6 +615,8 @@ export default function BookSpace(props: Props) {
           if (!arriving && bodies[i]) latest.current.select(i);
         };
         const buttons = Array.from(el.querySelectorAll("button[data-body]")) as HTMLButtonElement[];
+        const leaders = Array.from(el.querySelectorAll<SVGPathElement>(".bv-leaders path"));
+        const order = bodies.map((_, i) => i);
         const projected: number[][] = [];
         const variation = hash01(parentKey ?? 0, depth);
         const bearing =
@@ -618,9 +656,16 @@ export default function BookSpace(props: Props) {
           moved = 0;
           canvas.setPointerCapture(e.pointerId);
         };
+        let hover = -1;
+        canvas.onpointerleave = () => {
+          hover = -1;
+          dirty = true;
+        };
         canvas.onpointermove = (e) => {
           if (!drag) {
             const i = pick(e);
+            hover = i;
+            dirty = true;
             canvas.title = bodies[i]?.name || "";
             canvas.style.cursor = i < 0 ? "grab" : "pointer";
             return;
@@ -760,10 +805,11 @@ export default function BookSpace(props: Props) {
               elapsed.value += (fromTime - flight.childTime) * remaining;
             }
             outgoing.elapsed.value = elapsed.value;
-            const expansion = Math.exp(3.65 * smooth((t - 0.14) / 0.68));
+            const landing = child.bodies.length === 0;
+            const expansion = Math.exp((landing ? 2.45 : 3.65) * smooth((t - 0.14) / 0.68));
             parent.group.scale.setScalar(expansion);
             parent.group.position.copy(destination).multiplyScalar(-smooth(t / 0.43) * expansion);
-            fade(parent, 1 - smooth((t - 0.41) / 0.34));
+            fade(parent, 1 - smooth((t - (landing ? 0.54 : 0.41)) / 0.34));
             child.group.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
             fade(child, smooth((t - 0.4) / 0.27));
             if (reversing ? t === 0 : t === 1) {
@@ -777,6 +823,12 @@ export default function BookSpace(props: Props) {
             }
           } else Object.assign(pose, resting);
           current.zoom = zoom;
+          if (!bodies.length) {
+            el.parentElement?.style.setProperty(
+              "--arrival",
+              String(arriving ? smooth((current.progress - 0.54) / 0.45) : 1),
+            );
+          }
           camera.position.set(
             Math.sin(pose.azimuth) * Math.cos(pose.elevation) * pose.radius,
             Math.sin(pose.elevation) * pose.radius,
@@ -787,7 +839,7 @@ export default function BookSpace(props: Props) {
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
             map.right = 6 * aspect;
-            map.zoom = z * Math.min(1, aspect / stretch);
+            map.zoom = z * Math.min(1, aspect);
             map.position.x = panX;
             map.position.z = panZ;
             map.updateProjectionMatrix();
@@ -803,7 +855,15 @@ export default function BookSpace(props: Props) {
           const active = top ? map : camera;
           renderer.render(scene, active);
           const boxes: number[][] = [];
-          centers.forEach((c: Three, i: number) => {
+          const rails =
+            leaders.length > 0 &&
+            w >= 920 &&
+            w / h > 1.5 &&
+            h >= Math.ceil(bodies.length / 2) * 55 + (top ? 0 : 160);
+          el.classList.toggle("bv-rails", rails);
+          const priority = hover >= 0 ? [hover, ...order.filter((i) => i !== hover)] : order;
+          priority.forEach((i: number) => {
+            const c = centers[i];
             v.copy(c).multiply(clusters.scale).applyMatrix4(active.matrixWorldInverse);
             const pixelsPerUnit =
               (h * 0.5 * active.projectionMatrix.elements[5]) / (top ? 1 : Math.max(0.01, -v.z));
@@ -813,15 +873,35 @@ export default function BookSpace(props: Props) {
               py = ((1 - v.y) * h) / 2;
             projected[i] = Math.abs(v.z) > 1 ? [Infinity, Infinity, 0] : [px, py, Math.max(20, radius)];
             const label = buttons[i];
-            const y = py + (bodies[i].terminal ? radius + 6 : 16);
-            const size = Math.min(144, bodies[i].name.length * 7 + 13);
-            const x = Math.max(size / 2, Math.min(w - size / 2, px));
-            const above = bodies[i].terminal ? py - radius - 32 : py - 44;
-            const row = [y, above, y + 28, above - 28].find(
-              (t) =>
-                t < h - 24 &&
-                t >= 0 &&
-                !boxes.some(([a, b, s]) => Math.abs(a - x) < (size + s) / 2 + 4 && Math.abs(b - t) < 27),
+            if (rails) {
+              label.hidden =
+                arriving || !settings.labels || Math.abs(v.z) > 1 || px < 0 || px > w || py > h || py < 0;
+              return;
+            }
+            if (leaders[i]) leaders[i].setAttribute("d", "");
+            const featured = i === hover;
+            const compact = w < 600;
+            const cap = compact ? 5 : Math.max(9, Math.min(16, Math.floor((w * h) / 49000)));
+            const inset = compact ? 8 : 14;
+            const maxWidth = compact ? 144 : 210;
+            const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 7.8 + 38));
+            const labelHeight = bodies[i].name.length * 7.8 + 38 > maxWidth ? 48 : 32;
+            const x = Math.max(size / 2 + inset, Math.min(w - size / 2 - inset, px));
+            const offset = bodies[i].terminal ? radius + 9 : Math.min(radius * 0.65 + 8, 42);
+            const below = py + offset,
+              above = py - offset - labelHeight;
+            const rows = py > h * 0.72 ? [above, below] : [below, above];
+            rows.push(below + labelHeight + 8, above - labelHeight - 8);
+            const mini = w < 560 ? 110 : 164;
+            const row = rows.find(
+              (y) =>
+                y >= 4 &&
+                y + labelHeight < h - 4 &&
+                (top || x + size / 2 < w - mini || y + labelHeight < h - mini) &&
+                !boxes.some(
+                  ([a, b, s, height]) =>
+                    Math.abs(a - x) < (size + s) / 2 + 14 && y < b + height + 10 && b < y + labelHeight + 10,
+                ),
             );
             label.hidden =
               arriving ||
@@ -831,14 +911,44 @@ export default function BookSpace(props: Props) {
               px > w ||
               py > h ||
               py < 0 ||
-              row === undefined ||
-              (i > 22 && zoom < 1.6);
+              (!featured && (row === undefined || boxes.length >= cap));
             if (!label.hidden) {
-              boxes.push([x, row!, size]);
+              const y = row ?? Math.max(4, Math.min(h - labelHeight - 4, above));
+              boxes.push([x, y, size, labelHeight]);
               label.style.transform =
-                "translate(" + Math.round(x) + "px," + Math.round(row!) + "px) translateX(-50%)";
+                "translate(" + Math.round(x) + "px," + Math.round(y) + "px) translateX(-50%)";
             }
           });
+          if (rails) {
+            // Order the two columns by their anchors so the leaders stay apart.
+            const sorted = order.slice().sort((a, b) => projected[a][0] - projected[b][0]);
+            const cut = Math.ceil(sorted.length / 2);
+            const columns = [sorted.slice(0, cut), sorted.slice(cut)];
+            columns.forEach((column, side) => {
+              const freeHeight = h - (side && !top ? 156 : 0);
+              const gap = Math.min(86, freeHeight / column.length);
+              column.sort((a, b) => projected[a][1] - projected[b][1]);
+              column.forEach((i, k) => {
+                if (buttons[i].hidden) {
+                  leaders[i].setAttribute("d", "");
+                  return;
+                }
+                const [x, y] = projected[i];
+                const row = freeHeight / 2 + (k - (column.length - 1) / 2) * gap;
+                const end = side ? w - 228 : 228;
+                const bend = side ? end - 18 : end + 18;
+                buttons[i].style.transform =
+                  "translate(" +
+                  (side ? w - 18 : 18) +
+                  "px," +
+                  Math.round(row) +
+                  "px) translate(" +
+                  (side ? "-100%" : "0%") +
+                  ",-50%)";
+                leaders[i].setAttribute("d", "M" + x + " " + y + " L" + bend + " " + row + " H" + end);
+              });
+            });
+          }
           if (!top) {
             const size = w < 560 ? 90 : 140;
             overhead(1, 1);
@@ -861,19 +971,24 @@ export default function BookSpace(props: Props) {
         frame = requestAnimationFrame(draw);
         dispose = () => {
           cancelAnimationFrame(frame);
+          el.parentElement?.style.removeProperty("--arrival");
           if (outgoing) release(outgoing.group);
           release(stars);
           clusters.removeFromParent();
           canvas.onpointerdown =
             canvas.onpointermove =
             canvas.onpointerup =
+            canvas.onpointerleave =
             canvas.onpointercancel =
             canvas.onwheel =
               null;
         };
       })
       .catch(() => {
-        if (!gone) setError(true);
+        if (!gone) {
+          el.parentElement?.style.setProperty("--arrival", "1");
+          setError(true);
+        }
       });
     return () => {
       gone = true;
@@ -883,12 +998,26 @@ export default function BookSpace(props: Props) {
   return (
     <div className="bv-space" ref={host}>
       {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
+      {bodies.length <= 12 && (
+        <svg className="bv-leaders" aria-hidden="true">
+          {bodies.map((b) => (
+            <path key={b.key} stroke={b.color} />
+          ))}
+        </svg>
+      )}
       {bodies.map((b, i) => (
-        <button hidden data-body key={b.key} title={b.name} onClick={() => fly.current(i)}>
-          {b.name}
+        <button
+          hidden
+          data-body
+          key={b.key}
+          title={b.name}
+          style={{ "--tone": b.color } as React.CSSProperties}
+          onClick={() => fly.current(i)}
+        >
+          <span>{b.name}</span>
         </button>
       ))}
-      {!top && (
+      {!top && bodies.length > 0 && (
         <button className="bv-mini" onClick={props.overview}>
           Top view ↗
         </button>

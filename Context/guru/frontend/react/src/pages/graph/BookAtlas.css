@@ -129,19 +129,8 @@
   position: absolute;
   top: 0;
   left: 0;
-  max-width: 144px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 12px;
   color: white;
-  background: #060910bf;
   text-shadow: 0 1px 3px black;
-  padding: 3px 7px;
-  border: 1px solid #ffffff26;
-}
-.bv button[data-body]:hover {
-  background: #183045;
-  border-color: #92d3ff;
 }
 .bv button.bv-mini {
   position: absolute;
@@ -285,4 +274,163 @@
 }
 .bv-cross button {
   color: #91d7ff;
+}
+.bv button.bv-tour-start {
+  color: #bce7ff;
+  border-color: #36516a;
+  border-radius: 18px;
+  padding-inline: 14px;
+}
+.bv-tour {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 18px;
+  background: #101e30;
+  border-bottom: 1px solid #355173;
+}
+.bv-tour div:first-child {
+  flex: 1 1 340px;
+  min-width: 0;
+}
+.bv-tour strong,
+.bv-tour span {
+  display: block;
+}
+.bv-tour strong {
+  color: #bce7ff;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bv-tour span {
+  font-size: 13px;
+  color: #e2eaf6;
+}
+.bv-tour button:last-child {
+  background: #cee9ff;
+  color: #13243b;
+}
+.bv button[data-body] {
+  max-width: 210px;
+  padding: 6px 12px 6px 22px;
+  line-height: 17px;
+  font-size: 13px;
+  font-weight: 520;
+  border-radius: 16px;
+  background: rgba(7, 11, 20, 0.9);
+  box-shadow: 0 3px 12px #0009;
+  border: 1px solid #ffffff30;
+  white-space: normal;
+  text-align: left;
+}
+.bv button[data-body]::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 9px;
+  width: 6px;
+  height: 6px;
+  background: var(--tone);
+  border-radius: 50%;
+  box-shadow: 0 0 7px var(--tone);
+}
+.bv button[data-body] span,
+.bv-scroll button span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.bv button[data-body]:is(:hover, :focus-visible) {
+  z-index: 2;
+  border-color: var(--tone);
+  background: #101928;
+}
+.bv button[data-body]:is(:hover, :focus-visible) span {
+  -webkit-line-clamp: unset;
+}
+.bv article.bv-arrival {
+  position: relative;
+  background: linear-gradient(90deg, #060911c0, #080e18f5 12%, #080e18f5 88%, #060911c0);
+  opacity: var(--arrival, 0);
+  transform: translateY(calc((1 - var(--arrival, 0)) * 30px)) scale(calc(0.96 + var(--arrival, 0) * 0.04));
+  padding: clamp(22px, 4vw, 60px);
+  line-height: 1.6;
+}
+.bv article.bv-arrival h2 {
+  font-size: clamp(22px, 2.4vw, 32px);
+  line-height: 1.2;
+  margin: 12px 0 22px;
+}
+.bv article.bv-arrival a {
+  display: inline-block;
+  background: #c3e7ff;
+  color: #09213d;
+  margin: 15px 0;
+}
+@media (max-width: 600px) {
+  .bv button[data-body] {
+    max-width: 144px;
+    font-size: 12px;
+  }
+  .bv-tour {
+    gap: 2px;
+    padding: 6px;
+  }
+  .bv:has(.bv-tour) {
+    min-height: 810px;
+  }
+}
+
+.bv .bv-leaders {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke-width: 1;
+  opacity: 0.65;
+}
+.bv-rails button[data-body] {
+  width: 210px;
+  text-align: left;
+  border-radius: 12px;
+  padding-block: 8px;
+}
+.bv-rails button[data-body]::before {
+  top: 13px;
+}
+.bv-scroll button {
+  padding: 3px 7px;
+  font-size: 14px;
+}
+.bv-scroll button span {
+  line-height: 17px;
+}
+.bv .bv-bar nav {
+  flex-wrap: nowrap;
+}
+.bv .bv-bar nav button {
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bv-scroll svg {
+    animation: bv-open 0.38s ease-out;
+  }
+  @keyframes bv-open {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }
