@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from "react";
 import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
@@ -232,7 +232,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     } else if (root.current) setFull(await enterFull(root.current));
   }
   const [hash, setHash] = useState(location.hash);
-  // All has its own flight. Commit the root URL once it lands.
+  // Commit a multi-level return to the URL once the camera lands.
   const [home, setHome] = useState<HomeFlight>();
   useEffect(() => {
     const sync = () => {
@@ -256,7 +256,20 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const trail = home ? "" : (q.get("trail") ?? "");
+  const trail = home?.target ?? q.get("trail") ?? "";
+  const previousTrail = useRef(trail);
+  const field = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const previous = previousTrail.current;
+    previousTrail.current = trail;
+    const ascending = trail ? previous.startsWith(trail + "|") : !!previous;
+    if (ascending && view !== views[0] && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      field.current?.animate(
+        [{ opacity: 0.25, transform: "scale(1.06)" }, { opacity: 1, transform: "scale(1)" }],
+        { duration: 420, easing: "ease-out" },
+      );
+    }
+  }, [trail, view]);
   const path = useMemo(() => {
     const result: Item[] = [];
     for (const id of trail.split("|").filter(Boolean)) {
@@ -334,6 +347,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     [reset, setReset] = useState(0),
     [list, setList] = useState(false);
   const root = useRef<HTMLElement>(null);
+  // Preserve the actual scrolled page for the reverse flight after React detaches it.
+  const departing = useRef<{ panel: HTMLElement; scroll: number } | null>(null);
+  const rememberPanel = useCallback((panel: HTMLElement | null) => {
+    if (!panel) return;
+    return () => {
+      departing.current = { panel, scroll: panel.firstElementChild?.scrollTop ?? 0 };
+    };
+  }, []);
   const flights = useRef(new Map<string, Flight>()).current;
   const search = useMemo(
     () =>
@@ -354,11 +375,23 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setList(false);
     change({ trail: encode(p), page: "" });
   }
-  function returnToAll() {
-    if (!path.length || view !== views[0] || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      go([]);
-      setHash(location.hash);
-      setHome(undefined);
+  function finishReturn() {
+    go(path);
+    setHash(location.hash);
+    setHome(undefined);
+  }
+  function returnToLevel(depth: number) {
+    if (home) return;
+    const target = path.slice(0, depth);
+    const layers = path.length - depth;
+    // Adjacent breadcrumbs use the same reverse curve as Back.
+    if (
+      !layers ||
+      (depth > 0 && layers === 1) ||
+      view !== views[0] ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      go(target);
       return;
     }
     setList(false);
@@ -366,9 +399,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     // A deep link or a search can skip levels. Supply their actual data only
     // when the renderer does not already have a cached copy.
     const passes = path
-      .slice(0, -1)
+      .slice(depth, -1)
       .map((item, i) => {
-        const branch = path.slice(0, i + 1);
+        const branch = path.slice(0, depth + i + 1);
         return {
           trail: encode(branch),
           build: () => {
@@ -383,7 +416,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         };
       })
       .reverse();
-    setHome({ layers: path.length, passes });
+    setHome({ target: encode(target), layers, passes });
   }
   function jump(i: number) {
     go(index.locate(i, author));
@@ -564,18 +597,23 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       </header>
       <div className="bv-bar">
-        <button disabled={!path.length} onClick={() => go(path.slice(0, -1))}>
+        <button disabled={!path.length || !!home} onClick={() => go(path.slice(0, -1))}>
           ← Back
         </button>
         <nav>
-          <button disabled={!!home} onClick={returnToAll}>
+          <button disabled={!!home} onClick={() => returnToLevel(0)}>
             All
           </button>
           <button disabled={!!home} onClick={() => setReset((r) => r + 1)}>
             Reset
           </button>
           {path.map((p, i) => (
-            <button key={p.key} title={nodes[p.key].label} onClick={() => go(path.slice(0, i + 1))}>
+            <button
+              key={p.key}
+              title={nodes[p.key].label}
+              disabled={!!home}
+              onClick={() => returnToLevel(i + 1)}
+            >
               › {nodes[p.key].label}
             </button>
           ))}
@@ -660,6 +698,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </div>
       )}
+      {variant && view === views[0] && (
+        <div className="bv-guide">
+          <strong style={{ color: parentColor }}>Variant</strong>
+          <span>{title}</span>
+        </div>
+      )}
       {!!items.length && (
         <div className="bv-guide" title={guide.text}>
           <strong style={{ color: active?.color || parentColor || "#a8d6ff" }}>
@@ -676,6 +720,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       )}
       <div
+        ref={field}
         className="bv-field"
         onMouseOver={(e) => describe(e.target)}
         onMouseLeave={() => setPreview(undefined)}
@@ -725,8 +770,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Space
               {...{ bodies, select, model, edges, reset, paused }}
               flights={flights}
+              departing={departing}
               home={home}
-              onHome={home ? returnToAll : undefined}
+              onHome={home ? finishReturn : undefined}
               trail={encode(path)}
               depth={path.length}
               parentKey={current?.key}
@@ -736,32 +782,41 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </Suspense>
         )}
         {!items.length && (
-          <article key={node?.id} className={focus ? "" : "bv-arrival"}>
-            <small>{node ? kind(node) : "Books"}</small>
-            <h2>{title}</h2>
-            {variant && path.length > 1 && (
-              <p className="bv-source">
-                {path
-                  .slice(-3, -1)
-                  .map((x) => nodes[x.key].label)
-                  .join(" · ")}
-              </p>
-            )}
-            {!!detail.length && (
-              <div className="bv-rules">
-                {detail.map(({ kind, text }, i) => (
-                  <p key={i}>
-                    <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
-                    <span>{text.replace(/^[EXFA]\|/, "")}</span>
-                  </p>
-                ))}
-              </div>
-            )}
-            {!variant && <p>{guide.text}</p>}
+          <article
+            key={node?.id}
+            className={focus ? "" : "bv-arrival"}
+            style={{ "--planet-color": parentColor || "#a8dbff" } as React.CSSProperties}
+            ref={focus ? undefined : rememberPanel}
+          >
+            <div className="bv-detail-content" tabIndex={0} role="region" aria-label={title}>
+              <small>{node ? kind(node) : "Books"}</small>
+              <h2>{title}</h2>
+              {variant && path.length > 1 && (
+                <p className="bv-source">
+                  {path
+                    .slice(-3, -1)
+                    .map((x) => nodes[x.key].label)
+                    .join(" · ")}
+                </p>
+              )}
+              {!!detail.length && (
+                <div className="bv-rules">
+                  {detail.map(({ kind, text }, i) => (
+                    <p key={i}>
+                      <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
+                      <span>{text.replace(/^[EXFA]\|/, "")}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+              {!variant && <p>{guide.text}</p>}
+            </div>
             {link && (
-              <a href={link} onClick={openReport}>
-                Open in Strategy Vault ↗
-              </a>
+              <footer className="bv-detail-actions">
+                <a href={link} onClick={openReport}>
+                  Open in Strategy Vault ↗
+                </a>
+              </footer>
             )}
           </article>
         )}
