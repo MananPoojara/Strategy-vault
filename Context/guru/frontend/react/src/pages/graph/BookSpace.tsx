@@ -11,6 +11,7 @@ export interface Body {
   counts: number[];
   color: string;
   kind: string;
+  terminal: boolean;
 }
 interface Props {
   bodies: Body[];
@@ -159,17 +160,18 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
   }
   const centers = bodies.map((b, i) => {
     const a = (tau * i) / count;
-    const radius = count === 1 ? 0 : count <= 9 ? 3.45 : 1 + 3.45 * Math.sqrt((i + 0.5) / count);
+    const radius =
+      count === 1 ? 0 : count <= 9 ? 2.9 + hash01(b.key, 11) * 1.05 : 1 + 3.45 * Math.sqrt((i + 0.5) / count);
     const theta = count <= 9 ? a : i * 2.39996;
     if (mode === 3 && count > 1 && count <= 10)
       return new T.Vector3(Math.cos(a) * 3.6 * stretch, Math.sin(2 * a) * 0.55, Math.sin(a) * 3.6);
     return new T.Vector3(
       Math.cos(theta) * radius * stretch,
-      (hash01(b.key) - 0.5) * (mode === 2 ? 3 : 0.85),
+      (hash01(b.key) - 0.5) * (mode === 2 ? 3 : 1.85),
       Math.sin(theta) * radius,
     );
   });
-  const span = Math.min(1.5, 4.3 / Math.sqrt(count || 1));
+  const span = count === 1 ? 2.6 : Math.min(1.8, 4.3 / Math.sqrt(count || 1));
   function ring(c: Three, r: number, tilt: number) {
     for (let k = 0; k < 96; k++)
       for (const t of [k, k + 1]) {
@@ -186,10 +188,23 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       let d = f,
         theta = a,
         height = (hash01(s, 7) - 0.5) * 0.16;
-      if (shape === 1) {
+      if (shape === 0) {
+        // Star-forming knots embedded in a diffuse, tilted stellar cloud.
+        const knot = k % 7;
+        const phase = knot * 2.4 + seed;
+        const spread = k % 4 === 0 ? 0.95 : 0.29;
+        const offset = knot === 0 ? 0 : 0.25 + 0.38 * hash01(knot, seed);
+        const radial = spread * Math.cbrt(f) * Math.sin(a);
+        const azimuth = hash01(s, 11) * tau;
+        const x = offset * Math.cos(phase) + radial * Math.cos(azimuth);
+        const z = offset * Math.sin(phase) + radial * Math.sin(azimuth);
+        height = 0.38 * x + spread * 0.62 * Math.cbrt(f) * Math.cos(a);
+        d = Math.hypot(x, z);
+        theta = Math.atan2(z, x);
+      } else if (shape === 1) {
         theta = ((k % 3) * tau) / 3 + f * 5 + (hash01(s, 9) - 0.5) * (0.2 + 0.65 * f);
         d = 0.1 * f + 0.9 * f * f;
-        height *= 0.6 - 0.4 * f;
+        height *= (0.6 - 0.4 * f) * Math.sqrt(f);
       } else if (shape === 3) {
         d = 0.31 + 0.69 * f * f;
         height *= 0.24;
@@ -205,7 +220,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
         theta = tau * hash01(s, 1);
         d *= Math.sin(a);
       }
-      const hue = shape === 3 ? warm : color;
+      const hue = shape === 3 ? warm : k % 9 === 0 ? white : color;
       const rotation =
         shape === 3 ? (k % 4 === 0 ? 0 : 0.42 / (0.35 + d)) : shape === 1 ? 0.085 : shape === 4 ? 0.045 : 0.03;
       point(
@@ -219,10 +234,10 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       );
     }
   }
+  const white = new T.Color(0xfff5e8);
   const origin = new T.Vector3();
-  if (mode === 0) {
-    dust(origin, 5.8, 26000, new T.Color(0xa697ff), 41, 1);
-    point(0, 0, 0, new T.Color(0xffddb6), 2.8, 2);
+  if (mode === 0 && count > 1) {
+    dust(origin, 5.8, 12500, new T.Color(0xa697ff), 41, 1);
   }
   if (mode === 5) {
     ring(origin, 1.75, 0);
@@ -230,21 +245,26 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       point(Math.cos(k) * 1.75, 0, Math.sin(k) * 1.75, new T.Color(0x9ac4ff), 0.045, 0.7);
   }
   const amber = new T.Color(0xff9345);
-  const sphere = new T.SphereGeometry(1, 32, 24);
-  const mesh = new T.InstancedMesh(sphere, mode === 0 ? planets(T) : new T.MeshBasicMaterial(), count);
+  const leaves = bodies.filter((b) => b.terminal).length;
+  const mesh = leaves ? new T.InstancedMesh(new T.SphereGeometry(1, 48, 32), planets(T), leaves) : null;
+  let planetIndex = 0;
   const matrix = new T.Matrix4();
   centers.forEach((c: Three, i: number) => {
     const b = bodies[i],
       color = new T.Color(b.color),
       r = span * (0.68 + 0.32 * Math.min(1, Math.log2(1 + b.weight) / 7));
-    const core = r * (mode === 3 ? 0.3 : mode === 0 ? 0.2 : 0.06);
-    mesh.setMatrixAt(i, matrix.makeScale(core, core, core).setPosition(c));
-    mesh.setColorAt(
-      i,
-      mode === 3 ? new T.Color(0) : mode === 0 ? color : color.clone().lerp(new T.Color(0xffffff), 0.56),
-    );
-    if (mode !== 3) point(c.x, c.y, c.z, color, r * (mode === 0 ? 1.6 : 1.15), mode === 0 ? 0.82 : 2.4);
+    if (b.terminal) {
+      const size = span * 0.43;
+      mesh.setMatrixAt(planetIndex, matrix.makeScale(size, size, size).setPosition(c));
+      mesh.setColorAt(planetIndex++, color);
+      point(c.x, c.y, c.z, color, size * 3.4, 0.52);
+      if (i % 3 === 1) ring(c, size * 1.48, 0.35);
+      return;
+    }
+    const starsPerGroup = Math.min(11500, Math.floor(89000 / count));
+    if (mode !== 3) point(c.x, c.y, c.z, color, r * 1.25, 0.55);
     if (mode === 5) {
+      dust(c, r * 0.76, Math.floor(starsPerGroup * 0.55), color, b.key, 4);
       const burst = dandelion(b.counts, r, b.key);
       burst.book.forEach(([x, y, z], j) => {
         point(c.x + x, c.y + y, c.z + z, color, 0.18, 2);
@@ -253,21 +273,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
           lines.push(c.x + x, c.y + y, c.z + z, c.x + dx, c.y + dy, c.z + dz);
         }
       });
-    } else if (mode === 0) {
-      for (let j = 1; j <= 3; j++) ring(c, r * j * 0.29, 0.1);
-      for (let j = 1; j <= Math.min(45, b.counts.length || b.weight); j++) {
-        const t = hash01(j, b.key) * tau,
-          rad = r * (1 + (j % 3)) * 0.29;
-        point(c.x + Math.cos(t) * rad, c.y + 0.1 * Math.sin(t) * rad, c.z + Math.sin(t) * rad, color, 0.095, 1.7, {
-          x: c.x,
-          z: c.z,
-          w: 0.35 / (1 + (j % 3)),
-        });
-      }
-    } else dust(c, r, Math.min(8500, Math.floor(70000 / count)), color, b.key, mode);
-    if (mode === 3) {
-      for (const radius of [0.305, 0.317, 0.355, 0.435, 0.57]) ring(c, r * radius, 0);
-    }
+    } else dust(c, r, starsPerGroup, color, b.key, mode);
     // Sparse outer halos, asteroid belts, tidal arms and accretion streams.
     const haloCount = Math.min(2700, Math.floor(30000 / count));
     for (let j = 0; j < haloCount; j++) {
@@ -280,8 +286,8 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       let lift = scatter * 0.12;
       let spin = 0.055;
       if (mode === 0) {
-        distance = 0.65 + 0.03 * scatter + 0.05 * (j % 2);
-        lift = 0.12 * Math.sin(angle) + scatter * 0.024;
+        distance = 0.2 + f * 0.94;
+        lift = 0.31 * Math.sin(angle) + scatter * 0.4;
         spin = 0.19;
       } else if (mode === 1) {
         phi = 5.1 + f * 1.35 + ((j % 3) * tau) / 3 + scatter * 0.45;
@@ -331,7 +337,7 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
   });
   for (const [a, b] of edges)
     if (centers[a] && centers[b]) web.push(...centers[a].toArray(), ...centers[b].toArray());
-  scene.add(mesh);
+  if (mesh) scene.add(mesh);
   function segments(vertices: number[], color: number, opacity: number) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
@@ -359,11 +365,12 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       }),
     ),
   );
-  return { centers, pixels, elapsed };
+  return { centers, pixels, elapsed, span };
 }
 export default function BookSpace(props: Props) {
   const host = useRef<HTMLDivElement>(null),
     latest = useRef(props);
+  const entryAngle = useRef<number | null>(null);
   const fly = useRef<(i: number) => void>(() => {});
   latest.current = props;
   const { model, bodies, edges, reset, top } = props;
@@ -386,7 +393,11 @@ export default function BookSpace(props: Props) {
         map.up.set(0, 0, -1);
         map.lookAt(0, 0, 0);
         const stretch = Math.max(1, Math.min((el.clientWidth / el.clientHeight) * 0.85, 1.55));
-        const { centers, pixels, elapsed } = populate(T, scene, bodies, model, edges, stretch);
+        const clusters = new T.Group();
+        scene.add(clusters);
+        const { centers, pixels, elapsed, span } = populate(T, clusters, bodies, model, edges, stretch);
+        const previousAngle = entryAngle.current;
+        entryAngle.current = null;
         const { stars, viewport } = starField(T, elapsed);
         scene.add(stars);
         camera.layers.enable(1);
@@ -405,8 +416,8 @@ export default function BookSpace(props: Props) {
         };
         const buttons = Array.from(el.querySelectorAll("button[data-body]")) as HTMLButtonElement[];
         const projected: number[][] = [];
-        let theta = -0.22,
-          tilt = 0.72,
+        let theta = previousAngle ?? -0.28,
+          tilt = 0.47,
           zoom = 1,
           drag = false,
           x = 0,
@@ -418,6 +429,18 @@ export default function BookSpace(props: Props) {
         const start = performance.now(),
           reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
         let last = start;
+        function pick(e: PointerEvent) {
+          let best = Infinity,
+            index = -1;
+          projected.forEach(([x, y, radius], i) => {
+            const distance = Math.hypot(e.offsetX - x, e.offsetY - y);
+            if (distance < radius && distance < best) {
+              best = distance;
+              index = i;
+            }
+          });
+          return index;
+        }
         canvas.onpointerdown = (e) => {
           drag = true;
           x = e.clientX;
@@ -427,7 +450,7 @@ export default function BookSpace(props: Props) {
         };
         canvas.onpointermove = (e) => {
           if (!drag) {
-            const i = projected.findIndex(([a, b]) => Math.hypot(e.offsetX - a, e.offsetY - b) < 17);
+            const i = pick(e);
             canvas.title = bodies[i]?.name || "";
             canvas.style.cursor = i < 0 ? "grab" : "pointer";
             return;
@@ -452,15 +475,7 @@ export default function BookSpace(props: Props) {
         canvas.onpointerup = (e) => {
           drag = false;
           if (moved > 5) return;
-          let best = 26,
-            index = -1;
-          projected.forEach(([px, py], i) => {
-            const d = Math.hypot(e.offsetX - px, e.offsetY - py);
-            if (d < best) {
-              best = d;
-              index = i;
-            }
-          });
+          const index = pick(e);
           if (index >= 0) fly.current(index);
         };
         canvas.onwheel = (e) => {
@@ -504,28 +519,37 @@ export default function BookSpace(props: Props) {
             theta += ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
           if (!settings.paused) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
           last = now;
-          const enter = reduced ? 0 : Math.max(0, 1 - (now - start) / 1000) ** 3;
+          const enter = reduced ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
+          const unfolding = previousAngle !== null;
+          clusters.scale.setScalar(unfolding ? 1 - 0.93 * enter : 1);
           const progress = target < 0 ? 0 : Math.min(1, Math.max(0, (now - flight) / 670));
           const ease = progress * progress * (3 - 2 * progress);
           if (progress === 1) {
+            entryAngle.current = theta;
             latest.current.select(target);
             target = -1;
             return;
           }
           // Fit the long axis as it swings toward the camera.
-          const widthFactor = Math.hypot(Math.cos(theta) * stretch, Math.sin(theta));
-          const depthFactor = Math.hypot(Math.sin(theta) * stretch, Math.cos(theta));
-          const radius = (12.1 * Math.max(depthFactor * 0.96, (widthFactor * h) / w, 1) + enter * 11) / zoom;
+          const azimuth = theta - (unfolding ? 0.16 : 0.44) * enter;
+          const elevation = tilt - 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107);
+          const widthFactor = Math.hypot(Math.cos(azimuth) * stretch, Math.sin(azimuth));
+          const depthFactor = Math.hypot(Math.sin(azimuth) * stretch, Math.cos(azimuth));
+          const radius =
+            (10.55 * Math.max(depthFactor * 0.94, ((widthFactor * h) / w) * 1.13, 1) +
+              enter * (unfolding ? 0 : 4.5)) /
+            zoom;
 
           const aim = v.set(0, 0, 0);
-          if (target >= 0) aim.copy(centers[target]).multiply(scene.scale).multiplyScalar(ease);
+          if (target >= 0) aim.copy(centers[target]).multiply(clusters.scale).multiplyScalar(ease);
           camera.position.set(
-            Math.sin(theta) * Math.cos(tilt) * radius,
-            Math.sin(tilt) * radius,
-            Math.cos(theta) * Math.cos(tilt) * radius,
+            Math.sin(azimuth) * Math.cos(elevation) * radius,
+            Math.sin(elevation) * radius,
+            Math.cos(azimuth) * Math.cos(elevation) * radius,
           );
           camera.position.multiplyScalar(1 - 0.85 * ease).add(aim);
           camera.lookAt(aim);
+          camera.rotateZ(-0.095 - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081));
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
             map.right = 6 * aspect;
@@ -543,15 +567,20 @@ export default function BookSpace(props: Props) {
           renderer.render(scene, active);
           const boxes: number[][] = [];
           centers.forEach((c: Three, i: number) => {
-            v.copy(c).multiply(scene.scale).project(active);
+            v.copy(c).multiply(clusters.scale).applyMatrix4(active.matrixWorldInverse);
+            const pixelsPerUnit =
+              (h * 0.5 * active.projectionMatrix.elements[5]) / (top ? 1 : Math.max(0.01, -v.z));
+            const radius = span * clusters.scale.x * pixelsPerUnit * (bodies[i].terminal ? 0.43 : 0.59);
+            v.applyMatrix4(active.projectionMatrix);
             const px = ((1 + v.x) * w) / 2,
               py = ((1 - v.y) * h) / 2;
-            projected[i] = v.z > 1 ? [Infinity, Infinity] : [px, py];
+            projected[i] = Math.abs(v.z) > 1 ? [Infinity, Infinity, 0] : [px, py, Math.max(20, radius)];
             const label = buttons[i];
-            const y = py + (model === models[0] && bodies.length <= 10 ? 22 : 14);
+            const y = py + (bodies[i].terminal ? radius + 6 : 16);
             const size = Math.min(144, bodies[i].name.length * 7 + 13);
             const x = Math.max(size / 2, Math.min(w - size / 2, px));
-            const row = [y, py - 44, y + 28, py - 72].find(
+            const above = bodies[i].terminal ? py - radius - 32 : py - 44;
+            const row = [y, above, y + 28, above - 28].find(
               (t) =>
                 t < h - 24 &&
                 t >= 0 &&
@@ -559,6 +588,7 @@ export default function BookSpace(props: Props) {
             );
             label.hidden =
               progress > 0.1 ||
+              (unfolding && enter > 0.3) ||
               !settings.labels ||
               Math.abs(v.z) > 1 ||
               px < 0 ||

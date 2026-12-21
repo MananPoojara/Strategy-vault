@@ -346,10 +346,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           weight: variants.length,
           color: palette[i % palette.length],
           kind: kind(nodes[key]),
+          terminal:
+            nodes[key].kind === "strategy" ||
+            (nodes[key].kind === "method" && !variants.length) ||
+            (nodes[key].kind === "book" && !index.children({ key, variants }, author).length),
           counts: [...counts.values()],
         };
       }),
-    [items, nodes],
+    [items, nodes, index, author],
   );
   const links = useMemo(() => {
     if (author || node?.kind !== "guru") return [];
