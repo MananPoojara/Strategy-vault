@@ -160,8 +160,8 @@ function planets(T: Three, elapsed: { value: number }) {
 // the near shell more strongly, so dragging and flying both produce parallax.
 function starField(T: Three, clock: { value: number }) {
   const background = 46000;
-  const galaxies = 48,
-    starsPerGalaxy = 620;
+  const galaxies = 86,
+    starsPerGalaxy = 880;
   const count = background + galaxies * starsPerGalaxy;
   const positions = new Float32Array(count * 3);
   const traits = new Float32Array(count * 3);
@@ -186,8 +186,10 @@ function starField(T: Three, clock: { value: number }) {
     const y = 1 - (2 * (j + 0.5)) / galaxies;
     const flat = Math.sqrt(1 - y * y);
     const center = new T.Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat).multiplyScalar(136);
-    const plane = new T.Euler(hash01(j, 91) * 3, hash01(j, 92) * 3, hash01(j, 93) * 3);
-    const size = 5 + hash01(j, 94) * 9;
+    // Tilt relative to the line of sight so the spiral arms remain readable.
+    const plane = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), center.clone().normalize());
+    const tilt = new T.Euler(0.32 + hash01(j, 91) * 1.08, 0, hash01(j, 93) * Math.PI, "ZXY");
+    const size = 6 + hash01(j, 94) * 10;
     const pitch = 3 + hash01(j, 95) * 4;
     for (let i = 0; i < starsPerGalaxy; i++) {
       const k = background + j * starsPerGalaxy + i;
@@ -196,7 +198,8 @@ function starField(T: Three, clock: { value: number }) {
       const star = new T.Vector3(r * Math.cos(phi), r * Math.sin(phi), (hash01(k, 98) - 0.5) * 0.09);
       star
         .multiplyScalar(size)
-        .applyEuler(plane)
+        .applyEuler(tilt)
+        .applyQuaternion(plane)
         .add(center)
         .toArray(positions, 3 * k);
       traits.set([r, -1 - hash01(j, 99), hash01(k, 100)], 3 * k);
@@ -230,8 +233,8 @@ function starField(T: Three, clock: { value: number }) {
        if(traits.y<0.){
          flare=0.;
          vec3 arm=mix(vec3(.48,.66,1.),vec3(1.,.65,.42),-traits.y-1.);
-         light=mix(vec3(1.,.88,.73),arm,smoothstep(.04,.36,traits.x))*(.12+.24*traits.z);
-         gl_PointSize=clamp(viewport.y/350.,1.45,4.);
+         light=mix(vec3(1.,.88,.73),arm,smoothstep(.04,.36,traits.x))*(.17+.34*traits.z);
+         gl_PointSize=clamp(viewport.y/310.,1.7,4.8);
          return;
        }
        light=tint*pulse*(.29+.92*bright+.6*flare);

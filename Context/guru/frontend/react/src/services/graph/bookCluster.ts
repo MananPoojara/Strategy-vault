@@ -18,16 +18,16 @@ export function clusterStar(mode: number, key: number, i: number, count: number,
   return { x: x * radius, y: y * radius, z: z * radius, radius };
 }
 
-// Orient the Fibonacci sphere relative to the approach. A single cluster
-// stays centered for the next flight.
+// Compress only the distribution of centers. Individual clouds stay round,
+// and larger groups get a little more room for labels.
 export function clusterCenter(index: number, count: number, bearing: number): [number, number, number] {
   if (count === 1) return [0, 0, 0];
   const [x, y, z] = sphereDir(index, count);
   const angle = bearing + 0.27;
-  const radius = count <= 12 ? 3.97 : 4.65;
+  const radius = count <= 12 ? 3.6 : 4.3;
   return [
     radius * (x * Math.cos(angle) + z * Math.sin(angle)),
-    radius * y,
+    radius * y * 0.72,
     radius * (z * Math.cos(angle) - x * Math.sin(angle)),
   ];
 }

@@ -26,14 +26,14 @@ it("preserves the vertical extent of book spokes in the spherical view", () => {
   expect(y / Math.hypot(x, y, z)).toBeCloseTo(0.75);
 });
 
-it("arranges cluster centers above and below the equator on a sphere", () => {
+it("packs cluster centers closer vertically while retaining depth", () => {
   for (const n of [9, 96, 512]) {
     const points = Array.from({ length: n }, (_, i) => clusterCenter(i, n, 0.57));
-    const r = Math.hypot(...points[0]);
-    for (const p of points) expect(Math.hypot(...p)).toBeCloseTo(r);
+    const r = n <= 12 ? 3.6 : 4.3;
+    for (const [x, y, z] of points) expect(Math.hypot(x, y / 0.72, z)).toBeCloseTo(r);
     for (const axis of [0, 1, 2]) {
-      expect(Math.max(...points.map((p) => p[axis]))).toBeGreaterThan(r * 0.65);
-      expect(Math.min(...points.map((p) => p[axis]))).toBeLessThan(-r * 0.65);
+      expect(Math.max(...points.map((p) => p[axis]))).toBeGreaterThan(r * 0.62);
+      expect(Math.min(...points.map((p) => p[axis]))).toBeLessThan(-r * 0.62);
     }
   }
   expect(clusterCenter(0, 1, 0)).toEqual([0, 0, 0]);
