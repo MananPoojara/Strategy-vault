@@ -9,6 +9,7 @@ import {
   type BookIndex,
   type Item,
 } from "../../services/graph/bookMap";
+import { focusLayout } from "../../services/graph/bookFocus";
 import { countLabel, definitions, layerGuide } from "../../services/graph/bookGuide";
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
@@ -72,116 +73,98 @@ function Diagram({
   title,
   select,
   chart,
+  zoom,
   edges,
 }: {
   bodies: Body[];
   title: string;
   select: (i: number) => void;
   chart: string;
+  zoom: number;
   edges: number[][];
 }) {
-  const index = charts.indexOf(chart),
-    n = bodies.length,
-    radial = index >= 2;
-  const [scale, setScale] = useState(0.9);
   const box = useRef<HTMLDivElement>(null);
-  const h = radial ? Math.max(620, n * 85) : Math.max(440, Math.ceil(n / (index === 0 ? 2 : 1)) * 74 + 60);
-  const w = radial ? h + 146 : 920;
+  const [{ width, height }, resize] = useState({ width: 960, height: 560 });
   useEffect(() => {
     const el = box.current!;
-    const fit = () => setScale(Math.min(1.08, el.clientWidth / w, el.clientHeight / h));
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth > 24 && el.clientHeight > 24)
+        resize({ width: el.clientWidth, height: el.clientHeight });
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [chart, w, h]);
-  const cx = radial ? w / 2 : index === 0 ? 460 : 145,
-    cy = h / 2;
-  const points = bodies.map((_, i) => {
-    const t = (i * 2 * Math.PI) / n;
-    if (radial) {
-      const r = index === 2 ? 0.45 : 0.35 + 0.14 * (i % 2);
-      return [cx + (h - 66) * r * Math.cos(t), cy + (h - 66) * r * Math.sin(t)];
-    }
-    return [index === 0 ? (i % 2 ? 750 : 170) : 685, 55 + (index === 0 ? Math.floor(i / 2) : i) * 74];
-  });
+  }, []);
+  const { points, paths, cardW, cardH, midX, midY, fit, compact } = useMemo(
+    () => focusLayout(chart, bodies.length, width, height),
+    [chart, bodies.length, width, height],
+  );
+  const w = width / fit,
+    h = height / fit;
   useEffect(() => {
     const el = box.current!;
     el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
     el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-  }, [chart, bodies, scale]);
+  }, [chart, bodies, zoom, width, height]);
   return (
-    <>
-      <div className="bv-zoom">
-        <button onClick={() => setScale(Math.max(0.35, scale - 0.15))}>−</button>
-        <button onClick={() => setScale(Math.min(2, scale + 0.15))}>+</button>
-        <button
-          onClick={() => setScale(Math.min(box.current!.clientWidth / w, box.current!.clientHeight / h))}
-        >
-          Fit
-        </button>
-      </div>
-      <div className="bv-scroll" ref={box}>
-        <svg width={w * scale} height={h * scale} viewBox={"0 0 " + w + " " + h}>
-          {points.map(([x, y], i) => (
-            <path
-              key={i}
-              fill="none"
-              stroke={bodies[i].color}
-              opacity=".55"
-              d={
-                radial
-                  ? "M" + cx + " " + cy + "L" + x + " " + y
-                  : "M" +
-                    cx +
-                    " " +
-                    cy +
-                    " C" +
-                    (cx + x) / 2 +
-                    " " +
-                    cy +
-                    " " +
-                    (cx + x) / 2 +
-                    " " +
-                    y +
-                    " " +
-                    x +
-                    " " +
-                    y
+    <div className="bv-scroll" ref={box}>
+      <svg
+        width={Math.round(width * zoom)}
+        height={Math.round(height * zoom)}
+        viewBox={`${midX - w / 2} ${midY - h / 2} ${w} ${h}`}
+      >
+        {points.map(([x, y], i) => (
+          <path
+            key={i}
+            fill="none"
+            stroke={bodies[i].color}
+            opacity=".55"
+            d={
+              paths[i] ??
+              (charts.indexOf(chart) >= 2
+                ? `M0 0 L${x} ${y}`
+                : width < height || compact
+                  ? `M0 0 C0 ${y / 2} ${x} ${y / 2} ${x} ${y}`
+                  : `M0 0 C${x / 2} 0 ${x / 2} ${y} ${x} ${y}`)
+            }
+          />
+        ))}
+        {edges.map(([a, b]) => (
+          <line
+            key={a + "-" + b}
+            x1={points[a][0]}
+            y1={points[a][1]}
+            x2={points[b][0]}
+            y2={points[b][1]}
+            stroke="#7dccff"
+            strokeDasharray="4 4"
+          />
+        ))}
+        <foreignObject key={title} x={-cardW / 2} y={-cardH / 2} width={cardW} height={cardH}>
+          <strong title={title}>
+            <span>{title}</span>
+          </strong>
+        </foreignObject>
+        {points.map(([x, y], i) => (
+          <foreignObject key={bodies[i].key} x={x - cardW / 2} y={y - cardH / 2} width={cardW} height={cardH}>
+            <button
+              style={{ borderColor: bodies[i].color, borderRadius: chart === charts[3] ? cardH / 2 : 10 }}
+              onClick={() => select(i)}
+              data-entry={i}
+              title={
+                compact ? bodies[i].name + " · " + countLabel(bodies[i].weight, "variant") : bodies[i].name
               }
-            />
-          ))}
-          {edges.map(([a, b]) => (
-            <line
-              key={a + "-" + b}
-              x1={points[a][0]}
-              y1={points[a][1]}
-              x2={points[b][0]}
-              y2={points[b][1]}
-              stroke="#7dccff"
-              strokeDasharray="4 4"
-            />
-          ))}
-          <foreignObject key={title} x={cx - 100} y={cy - 30} width="200" height="60">
-            <strong>{title}</strong>
-          </foreignObject>
-          {points.map(([x, y], i) => (
-            <foreignObject key={bodies[i].key} x={x - 94} y={y - 29} width="188" height="58">
-              <button
-                style={{ borderColor: bodies[i].color, borderRadius: index === 3 ? 30 : 10 }}
-                onClick={() => select(i)}
-                data-entry={i}
-                title={bodies[i].name}
-              >
+            >
+              {!compact && (
                 <small>
                   {bodies[i].kind} · {countLabel(bodies[i].weight, "variant")}
                 </small>
-                <span>{bodies[i].name}</span>
-              </button>
-            </foreignObject>
-          ))}
-        </svg>
-      </div>
-    </>
+              )}
+              <span>{bodies[i].name}</span>
+            </button>
+          </foreignObject>
+        ))}
+      </svg>
+    </div>
   );
 }
 function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -265,7 +248,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     const ascending = trail ? previous.startsWith(trail + "|") : !!previous;
     if (ascending && view !== views[0] && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       field.current?.animate(
-        [{ opacity: 0.25, transform: "scale(1.06)" }, { opacity: 1, transform: "scale(1)" }],
+        [
+          { opacity: 0.25, transform: "scale(1.06)" },
+          { opacity: 1, transform: "scale(1)" },
+        ],
         { duration: 420, easing: "ease-out" },
       );
     }
@@ -518,6 +504,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     };
   }, [variant, node, pack]);
   const focus = view === views[2];
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => setZoom(1), [chart, view, map, trail, page, reset]);
   return (
     <section className="bv" data-full={full} ref={root}>
       <header>
@@ -717,6 +705,25 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
                   : countLabel(active.weight, "variant") + " in this branch. Select to explore.")
               : guide.text}
           </span>
+          {focus && (
+            <div className="bv-zoom" role="group" aria-label="Chart zoom">
+              <button
+                aria-label="Zoom out"
+                disabled={zoom <= 0.5}
+                onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}
+              >
+                −
+              </button>
+              <button
+                aria-label="Zoom in"
+                disabled={zoom >= 3}
+                onClick={() => setZoom(Math.min(3, zoom + 0.25))}
+              >
+                +
+              </button>
+              <button onClick={() => setZoom(1)}>Fit</button>
+            </div>
+          )}
         </div>
       )}
       <div
@@ -764,7 +771,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </div>
         )}
         {focus ? (
-          items.length > 0 && <Diagram key={reset} {...{ bodies, select, chart, title, edges }} />
+          items.length > 0 && <Diagram key={reset} {...{ bodies, select, chart, title, edges, zoom }} />
         ) : (
           <Suspense fallback="Opening…">
             <Space
@@ -784,7 +791,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         {!items.length && (
           <article
             key={node?.id}
-            className={focus ? "" : "bv-arrival"}
+            className={focus ? "bv-arrival bv-focus-detail" : "bv-arrival"}
             style={{ "--planet-color": parentColor || "#a8dbff" } as React.CSSProperties}
             ref={focus ? undefined : rememberPanel}
           >
