@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bookShot, obliqueTilt, travel } from "../src/services/graph/bookCamera";
+import { bookShot, obliqueTilt, rewindDistance, rewindPhase, travel } from "../src/services/graph/bookCamera";
 
 it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   const shots = Array.from({ length: 32 }, (_, i) => bookShot(i, 2, true, 0.7));
@@ -58,5 +58,28 @@ it("varies the curve and alternates turn direction through nested layers", () =>
     expect(next.sweep * prior.sweep).toBeLessThan(0);
     expect(next.bend).not.toBe(prior.bend);
     prior = next;
+  }
+});
+
+it("accelerates through layer boundaries without resetting its clock", () => {
+  const layers = 4;
+  let last = 0,
+    speed = 0;
+  for (let ms = 50; ms <= 5250; ms += 50) {
+    const distance = rewindDistance(ms, layers);
+    expect(distance - last).toBeGreaterThan(speed);
+    speed = distance - last;
+    last = distance;
+  }
+  expect(last).toBe(layers);
+  expect(rewindDistance(9999, layers)).toBe(layers);
+  expect(rewindDistance(-1, layers)).toBe(0);
+});
+it("starts a continuous return from the current frame and ends at the parent", () => {
+  for (const start of [0.31, 0.8, 1]) {
+    expect(rewindPhase(0, start)).toBeCloseTo(start);
+    expect(rewindPhase(0.5, start)).toBeLessThan(start);
+    expect(rewindPhase(1, start)).toBe(0);
+    expect(rewindPhase(1.01, start)).toBe(0);
   }
 });

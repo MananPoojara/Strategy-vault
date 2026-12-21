@@ -46,3 +46,18 @@ export function obliqueTilt(angle: number) {
   const limit = (42 * Math.PI) / 180;
   return Math.max(-limit, Math.min(limit, angle));
 }
+
+// Measure the entire return in layers. Keep velocity continuous at every boundary.
+export function rewindDistance(elapsedMs: number, layers: number) {
+  const duration = 1050 + 1050 * layers;
+  const fraction = Math.min(1, Math.max(0, elapsedMs / duration));
+  const initial = duration / 2750;
+  return fraction * (initial + (layers - initial) * fraction);
+}
+
+// The recorded forward flight accelerates. Undo its easing on a multi-layer
+// return so it doesn't brake to a crawl at the end of every segment.
+export function rewindPhase(distance: number, initialProgress: number) {
+  const remaining = 1 - Math.max(0, Math.min(1, distance));
+  return Math.log1p(remaining * Math.expm1(1.65 * initialProgress)) / 1.65;
+}
