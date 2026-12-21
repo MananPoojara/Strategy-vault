@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { centeredLabel, clusterStar, clusterCenter, galaxyDistance, motionRatio, renderRatio } from "../src/services/graph/bookCluster";
+import {
+  clusterDensity,
+  centeredLabel,
+  clusterStar,
+  clusterCenter,
+  galaxyDistance,
+  motionRatio,
+  renderRatio,
+} from "../src/services/graph/bookCluster";
 import { models } from "../src/services/graph/bookMap";
 import { dandelion } from "../src/services/graph/cosmos";
 
@@ -67,7 +75,10 @@ it("anchors a single name below its limb despite camera rounding and extreme zoo
 });
 
 it("reduces the motion pixel budget progressively without changing paused resolution", () => {
-  for (const [w, h] of [[1200, 850], [3840, 2160]]) {
+  for (const [w, h] of [
+    [1200, 850],
+    [3840, 2160],
+  ]) {
     let last = renderRatio(w, h, 2);
     for (const level of [0, 1, 2, 3, 4]) {
       const ratio = motionRatio(w, h, 2, level);
@@ -76,4 +87,11 @@ it("reduces the motion pixel budget progressively without changing paused resolu
       last = ratio;
     }
   }
+});
+it("mixes grains with bright giants and varies density predictably across clusters", () => {
+  const sample = () => Array.from({ length: 1000 }, (_, i) => clusterStar(models[0], 71, i, 1000).size);
+  const sizes = sample();
+  expect(sizes).toEqual(sample());
+  expect(Math.max(...sizes)).toBeGreaterThan(10 * Math.min(...sizes));
+  expect(clusterDensity(71)).not.toEqual(clusterDensity(72));
 });

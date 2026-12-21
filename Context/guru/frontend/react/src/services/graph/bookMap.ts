@@ -16,12 +16,23 @@ export interface Item {
   variants: number[];
 }
 export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[]) {
-  const { nodes } = ix.g;
+  const unassigned = ix.g.nodes.length;
+  const nodes: typeof ix.g.nodes = [
+    ...ix.g.nodes,
+    {
+      id: "concept:unassigned",
+      kind: "concept",
+      label: "No subconcept assigned",
+      p2: [0, 0],
+      p3: [0, 0, 0],
+    },
+  ];
   const titles = new Set(
     records
       .filter(
         (r) =>
-          r.cb && !/\b(webinar|magazine|seminar|newsletter|articles?|working paper|video course)\b/i.test(r.t),
+          r.cb &&
+          !/\b(webinar|magazine|seminar|newsletter|articles?|working paper|video course)\b/i.test(r.t),
       )
       .map((r) => "book:" + r.cb),
   );
@@ -88,10 +99,12 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
   });
   const all = [...books].flatMap((b) => ix.strategiesOf.get(b) || []);
   const search = new Set([...authors.keys(), ...books, ...Array.from(methods.values()).flat(), ...all]);
-  for (const v of all) for (const j of ix.adj[v]) if (["style", "concept"].includes(nodes[j].kind)) search.add(j);
+  for (const v of all)
+    for (const j of ix.adj[v]) if (["style", "concept"].includes(nodes[j].kind)) search.add(j);
   function group(variants: number[], kinds: string[]) {
     const groups = new Map<number, number[]>();
-    for (const v of variants) for (const j of ix.adj[v]) if (kinds.includes(nodes[j].kind)) append(groups, j, v);
+    for (const v of variants)
+      for (const j of ix.adj[v]) if (kinds.includes(nodes[j].kind)) append(groups, j, v);
     return groups;
   }
   function children(parent: Item | undefined, byAuthor: boolean): Item[] {
@@ -105,8 +118,13 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
     }
     if (kind === "root" && !byAuthor) {
       for (const [key, variants] of group(pool, ["style"])) items.push({ key, variants });
-    } else if (kind === "root" || kind === "style" || kind === "concept") {
-      if (kind === "style") for (const [key, variants] of group(pool, ["concept"])) items.push({ key, variants });
+    } else if (kind === "style") {
+      const concepts = group(pool, ["concept"]);
+      for (const [key, variants] of concepts) items.push({ key, variants });
+      const tagged = new Set([...concepts.values()].flat());
+      const variants = pool.filter((v) => !tagged.has(v));
+      if (variants.length) items.push({ key: unassigned, variants });
+    } else if (kind === "root" || kind === "concept") {
       for (const [key, ids] of authors)
         add(
           key,
@@ -121,7 +139,7 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
     }
     return items.sort(
       (a, b) =>
-        Number(nodes[b.key].kind === "concept") - Number(nodes[a.key].kind === "concept") ||
+        Number(a.key === unassigned) - Number(b.key === unassigned) ||
         b.variants.length - a.variants.length ||
         nodes[a.key].label.localeCompare(nodes[b.key].label),
     );
@@ -168,7 +186,7 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
       ).keys(),
     ];
   }
-  return { authors, books, bylines, all, children, search, locate, shared };
+  return { nodes, unassigned, authors, books, bylines, all, children, search, locate, shared };
 }
 export type BookIndex = ReturnType<typeof bookIndex>;
 export function compareDetails(a: Detail, b: Detail, rules: boolean) {

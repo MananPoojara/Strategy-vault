@@ -35,7 +35,7 @@ it("describes the actual branches and keeps author-only guidance separate", () =
   const book = { id: "book:test", kind: "book" } as UiNode;
   expect(layerGuide(undefined, true, ["guru"]).heading).toBe("1 author");
   expect(layerGuide(undefined, false, Array(9).fill("style")).heading).toBe("9 categories");
-  expect(layerGuide(style, false, ["concept", "guru", "guru"]).heading).toBe("1 subconcept · 2 authors");
+  expect(layerGuide(style, false, ["concept", "concept"]).heading).toBe("2 subconcepts");
   expect(layerGuide(book, true, ["method", "method"]).heading).toBe("2 strategies");
   expect(layerGuide(book, false, []).heading).toBe("End of branch");
 });

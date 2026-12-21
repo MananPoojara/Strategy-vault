@@ -1,4 +1,5 @@
 import {
+  eyeDistance,
   flightBank,
   approachDuration,
   flightDuration,
@@ -16,7 +17,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
-import { centeredLabel, clusterCenter, clusterStar, galaxyDistance, motionRatio, renderRatio } from "../../services/graph/bookCluster";
+import { centeredLabel, clusterCenter, clusterDensity, clusterStar, galaxyDistance, motionRatio, renderRatio } from "../../services/graph/bookCluster";
 
 export interface Body {
   key: number;
@@ -90,7 +91,7 @@ void main(){
    light=(.44+.78*smoothstep(-.32,.34,front))*(.63+1.24*key)+edge*(.2+.52*key);
    diameter*=.82+.25*smoothstep(-.35,.65,front);
  }
- gl_PointSize=clamp(diameter,1.7,mass>.25 ? 108. : 42.);
+ gl_PointSize=clamp(diameter,1.25,mass>.25 ? 108. : 42.);
  sharpness=mass>.25 ? -1. : smoothstep(2.,9.,diameter);
  // Glints belong to rare luminous stars, never to the broad diffuse halos.
  float phase=dot(position,vec3(83.1,31.7,42.9));
@@ -410,17 +411,18 @@ function populate(
       }
   }
   function dust(c: Three, r: number, n: number, color: Three, seed: number) {
+    n = Math.ceil(n * clusterDensity(seed));
     const warm = new T.Color(0xffc58a);
     for (let k = 0; k < n; k++) {
       const s = k + seed * 100003;
-      const { x, y, z } = clusterStar(model, seed, k, n);
+      const { x, y, z, size } = clusterStar(model, seed, k, n);
       const hue = k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
       point(
         c.x + r * x,
         c.y + r * y,
         c.z + r * z,
         hue,
-        0.011 + hash01(s, 2) ** 8 * 0.066 + (k % 157 === 0 ? 0.09 : 0),
+        size,
         0.24 + hash01(s, 4) ** 4 * 1.5,
         { x: c.x, y: c.y, z: c.z, w: 0.03 },
       );
@@ -527,14 +529,14 @@ function populate(
     } else dust(c, r, starsPerGroup, color, b.key);
     // Faint stars just beyond the edge keep the boundary soft in every projection.
     for (let j = 0; j < haloCount; j++) {
-      const { x, y, z, radius } = clusterStar(model, b.key, j, haloCount, true);
+      const { x, y, z, radius, size } = clusterStar(model, b.key, j, haloCount, true);
       const spin = model === "Solar Galaxy" ? 0.19 : 0.055;
       point(
         c.x + r * x,
         c.y + r * y,
         c.z + r * z,
         color,
-        0.022 + 0.04 * hash01(b.key * 3023 + j, 75) ** 5,
+        size,
         (0.67 * (1.08 - radius)) / 0.12,
         { x: c.x, y: c.y, z: c.z, w: spin },
       );
@@ -1021,7 +1023,7 @@ export default function BookSpace(props: Props) {
           dirty = true;
           e.preventDefault();
           if (arriving) return;
-          targetZoom = Math.min(8, Math.max(0.45, targetZoom * Math.exp(-e.deltaY * 0.001)));
+          targetZoom = Math.min(top ? 8 : 14, Math.max(0.45, targetZoom * Math.exp(-e.deltaY * 0.001)));
           if (reduced || top) zoom = targetZoom;
         };
         let width = 0,
@@ -1073,11 +1075,12 @@ export default function BookSpace(props: Props) {
         let dirty = true;
         function orient(view: Pose) {
           camera.position.set(
-            Math.sin(view.azimuth) * Math.cos(view.elevation) * view.radius,
-            Math.sin(view.elevation) * view.radius,
-            Math.cos(view.azimuth) * Math.cos(view.elevation) * view.radius,
+            Math.sin(view.azimuth) * Math.cos(view.elevation),
+            Math.sin(view.elevation),
+            Math.cos(view.azimuth) * Math.cos(view.elevation),
           );
           camera.lookAt(0, 0, 0);
+          camera.position.multiplyScalar(view.radius);
           camera.rotateZ(view.bank);
         }
         function composeArc(
@@ -1096,7 +1099,7 @@ export default function BookSpace(props: Props) {
           const distance = originRay.length();
           originRay.normalize();
           orient(inner);
-          finalRay.copy(camera.position).normalize();
+          finalRay.set(0, 0, 1).applyQuaternion(camera.quaternion);
           const angle = originRay.angleTo(finalRay);
           const arc = approachArc(u, angle);
           let expansion = u;
@@ -1112,7 +1115,9 @@ export default function BookSpace(props: Props) {
             fade(child, smooth(expansion / 0.62));
             fade(parent, 1 - smooth(expansion / 0.82));
           }
-          const range = distance + (inner.radius - distance) * u;
+          // Keep scale positive even when returning from beyond the child's center.
+          const extent = Math.max(1, inner.radius);
+          const range = distance + (extent - distance) * u;
           anchor
             .copy(originRay)
             .multiplyScalar(arc.start)
@@ -1122,8 +1127,8 @@ export default function BookSpace(props: Props) {
           orient(pose);
           anchor.add(camera.position);
           parent.group.scale.setScalar(range / Math.max(0.01, nearLimit, distance * arc.distance));
-          child.group.scale.setScalar((range / inner.radius) * (0.018 + 0.982 * expansion));
-          child.group.position.copy(anchor);
+          child.group.scale.setScalar((range / extent) * (0.018 + 0.982 * expansion));
+          child.group.position.copy(anchor).addScaledVector(finalRay, (extent - inner.radius) * u);
           parent.group.position.copy(anchor).addScaledVector(destination, -parent.group.scale.x);
         }
         function draw(now: number) {
@@ -1192,7 +1197,7 @@ export default function BookSpace(props: Props) {
             tilt - Math.sign(tilt) * 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107),
           );
           const frameBank = bank - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081);
-          const radius = (distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5) / zoom;
+          const radius = eyeDistance(distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5, zoom);
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
           if (home && outgoing && from) {
             const u = homeProgress(now - start, home.layers);
@@ -1247,7 +1252,7 @@ export default function BookSpace(props: Props) {
             }
             if (visited && revealStart === undefined && flight.parent.azimuth !== visited.parent.azimuth) {
               const outer = flight.parent;
-              outer.radius = distanceToFit(outer.azimuth, outer.elevation, outer.bank, w / h) / flight.parentZoom;
+              outer.radius = eyeDistance(distanceToFit(outer.azimuth, outer.elevation, outer.bank, w / h), flight.parentZoom);
             }
             const step = Math.max(0, now - start) / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
