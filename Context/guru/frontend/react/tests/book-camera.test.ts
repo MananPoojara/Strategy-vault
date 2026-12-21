@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  playbackFrame,
   planetFrame,
   eyeDistance,
   bookShot,
@@ -142,7 +143,8 @@ it("waits for the camera to enter clusters of different sizes before revealing t
       let previous = 0;
       for (const radius of [2.6, 1, 0.14]) {
         const ms = entryTime(distance, radius, angle, 1.05);
-        const at = (time: number) => distance * approachArc(travel(time / approachDuration, 1.05), angle).distance;
+        const at = (time: number) =>
+          distance * approachArc(travel(time / approachDuration, 1.05), angle).distance;
         expect(ms).toBeGreaterThan(previous);
         expect(at(ms)).toBeLessThanOrEqual(radius * 0.7);
         expect(at(ms - 1)).toBeGreaterThan(radius * 0.7);
@@ -201,7 +203,11 @@ it("passes through the origin continuously on inward wheel movement", () => {
 });
 
 it("unfolds the explanation after the planet approaches and keeps it in frame", () => {
-  for (const [w, h] of [[390, 480], [1200, 640], [1920, 940]]) {
+  for (const [w, h] of [
+    [390, 480],
+    [1200, 640],
+    [1920, 940],
+  ]) {
     const halfway = planetFrame(w, h, 0.5, 1);
     expect(halfway.approach).toBeGreaterThan(0.4);
     expect(halfway.panel).toBe(0);
@@ -235,4 +241,19 @@ it("crossfades the other planets and explanation on the same clock in both direc
     expect(panel + siblings).toBeCloseTo(1);
     if (t === 0.785) expect(siblings).toBeCloseTo(0.5);
   }
+});
+
+it.each([5, 6])("crosses %i playback layers without intermediate camera stops", (layers) => {
+  const seen = new Set<number>();
+  let previous = playbackFrame(0, layers);
+  for (let ms = 0; ms <= 9000; ms += 16) {
+    const frame = playbackFrame(ms, layers);
+    seen.add(frame.reached);
+    if (ms && previous.progress < 1) expect(frame.progress).toBeGreaterThan(previous.progress);
+    if (ms && previous.passage < 1) expect(frame.passage).toBeGreaterThan(previous.passage);
+    if (frame.planet > 0) expect(frame.passage).toBe(1);
+    previous = frame;
+  }
+  expect([...seen]).toEqual(Array.from({ length: layers + 1 }, (_, i) => i));
+  expect(previous).toEqual({ progress: 1, passage: 1, planet: 1, reached: layers });
 });

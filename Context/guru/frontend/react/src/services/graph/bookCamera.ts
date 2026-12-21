@@ -111,6 +111,21 @@ export function homeProgress(ms: number, layers: number) {
   return travel(ms / duration, 1.15, 0);
 }
 
+// Reserve the last part of one continuous sweep for the planet and its panel.
+// The layer clock has no per-level easing or dwell.
+export function playbackFrame(ms: number, layers: number) {
+  const duration = homeDuration(layers) + 2400;
+  const progress = travel(ms / duration, 0.38, 0);
+  const phase = progress * (layers + 1);
+  const systems = layers - 1;
+  return {
+    progress,
+    passage: systems > 0 ? Math.min(1, phase / systems) : 1,
+    planet: Math.max(0, (phase - systems) / 2),
+    reached: Math.min(layers, Math.floor(phase + 0.5)),
+  };
+}
+
 export const approachDuration = 2750;
 export const flightDuration = approachDuration + 450;
 
