@@ -1,3 +1,4 @@
+import { bookShot, travel } from "../../services/graph/bookCamera";
 import { useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
@@ -627,10 +628,11 @@ export default function BookSpace(props: Props) {
           release(outgoing.group);
           outgoing = null;
         }
-        const variation = hash01(parentKey ?? 0, depth);
-        const bearing =
-          depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + 1.13 + variation * 0.81;
         const crowded = !top && (depth === 1 || depth === 2) && bodies.length >= 10;
+        const shot = bookShot(parentKey ?? 0, depth, crowded, entering ? previous.pose.elevation : undefined);
+        const bearing = depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep;
+        // Rewind with the expanded item's timing even as the parent is being rebuilt.
+        const path = reversing ? bookShot(previous.parentKey ?? 0, depth + 1, false) : shot;
         const layoutAngle = reversing ? (flights.get(model + "|" + trail)?.child.azimuth ?? bearing) : bearing;
         const spread = crowded
           ? 1 +
@@ -695,11 +697,9 @@ export default function BookSpace(props: Props) {
         // Sample across rings before filling gaps, keeping hover priority intact.
         if (crowded && bodies.length > 16) order.sort((a, b) => hash01(a, 91) - hash01(b, 91));
         const projected: number[][] = [];
-        let bank = [-0.095, 0.14, -0.18, 0.09, -0.12, 0.16][depth % 6];
+        let bank = depth ? shot.bank : -0.095;
         let theta = bearing,
-          tilt =
-            [0.47, 0.91, crowded ? 0.66 : -0.38, 0.62, -0.76, 0.3][depth % 6] +
-            (depth ? (variation - 0.5) * 0.18 : 0),
+          tilt = depth ? shot.tilt : 0.47,
           zoom = 1,
           drag = false,
           x = 0,
@@ -873,12 +873,11 @@ export default function BookSpace(props: Props) {
             const step = Math.max(0, age - align) / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
-            const arc = Math.expm1(2.2 * t) / Math.expm1(2.2);
-            const mix = (a: number, b: number) => a + (b - a) * arc;
-            pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth);
-            pose.elevation = mix(flight.parent.elevation, flight.child.elevation);
-            pose.bank = mix(flight.parent.bank, flight.child.bank);
-            pose.radius = mix(flight.parent.radius, flight.child.radius);
+            const mix = (a: number, b: number, acceleration: number) => a + (b - a) * travel(t, acceleration);
+            pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth, path.turn);
+            pose.elevation = mix(flight.parent.elevation, flight.child.elevation, path.lift);
+            pose.bank = mix(flight.parent.bank, flight.child.bank, path.turn);
+            pose.radius = mix(flight.parent.radius, flight.child.radius, path.lift);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
             if (age < align) {
               const remaining = 1 - smooth(age / align);
@@ -894,7 +893,7 @@ export default function BookSpace(props: Props) {
             parent.group.scale.setScalar(expansion);
             orient(flight.parent);
 
-            const approach = Math.expm1(1.65 * Math.min(1, t / 0.55)) / Math.expm1(1.65);
+            const approach = travel(Math.min(1, t / 0.55), 1.65);
             anchor
               .copy(destination)
               .applyQuaternion(camera.quaternion.invert())
