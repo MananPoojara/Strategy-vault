@@ -43,10 +43,10 @@ interface Props {
   flights: Map<string, Flight>;
   home?: HomeFlight;
   inward?: HomeFlight;
-  hold: boolean;
-  onReach: (level: number) => void;
+  hold?: boolean;
+  onReach?: (level: number) => void;
   onHome?: () => void;
-  onSettled: (trail: string) => void;
+  onSettled?: (trail: string) => void;
   trail: string;
   depth: number;
   parentKey?: number;
@@ -1416,7 +1416,7 @@ export default function BookSpace(props: Props) {
             }
             if (play && play.reached !== reached) {
               reached = play.reached;
-              settings.onReach(depth - home.layers + reached);
+              settings.onReach?.(depth - home.layers + reached);
             }
             // Interpolate one camera pose for the whole trip, including the planet approach.
             homeTarget ??= {
@@ -1573,7 +1573,7 @@ export default function BookSpace(props: Props) {
           }
           if (!arriving && !settled && settings.trail === trail) {
             settled = true;
-            settings.onSettled(trail);
+            settings.onSettled?.(trail);
           }
           // No picking or label layout is needed in the middle of a flight.
           if (arriving) {
@@ -1727,7 +1727,7 @@ export default function BookSpace(props: Props) {
           el.parentElement?.style.setProperty("--arrival", "1");
           setError(true);
           latest.current.onHome?.();
-          latest.current.onSettled(trail);
+          latest.current.onSettled?.(trail);
         }
       });
     return () => {

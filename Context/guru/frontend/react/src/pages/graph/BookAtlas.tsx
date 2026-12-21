@@ -3,7 +3,6 @@ import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
   bookIndex,
-  trendExample,
   charts,
   models,
   relations,
@@ -232,17 +231,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [hash, setHash] = useState(location.hash);
   // Commit a multi-level return to the URL once the camera lands.
   const [home, setHome] = useState<HomeFlight>();
-  // Intermediate playback steps stay out of browser history. Stop commits the current layer.
-  const [playback, setPlayback] = useState<string[]>();
-  const [route, setRoute] = useState<HomeFlight>();
-  const [reached, setReached] = useState(0);
-  const [hold, setHold] = useState(false);
-  const [settled, setSettled] = useState<string>();
-  const example = useMemo(() => trendExample(index), [index]);
   useEffect(() => {
     const sync = () => {
-      setPlayback(undefined);
-      setRoute(undefined);
       setHome(undefined);
       setHash(location.hash);
     };
@@ -252,16 +242,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const q = new URLSearchParams(hash.split("?")[1]);
   function change(patch: Record<string, string>) {
     const next = new URLSearchParams(q);
-    if (playback) {
-      next.set("trail", encode(visiblePath));
-      setPlayback(undefined);
-      setRoute(undefined);
-    }
     for (const [k, v] of Object.entries(patch))
       if (v) next.set(k, v);
       else next.delete(k);
     location.hash = "/graph?" + next;
-    if (playback) setHash(location.hash);
   }
   const option = (key: string, items: string[]) => items.find((s) => s === q.get(key)) || items[0];
   const map = option("map", maps),
@@ -269,7 +253,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const trail = home?.target ?? playback?.[0] ?? q.get("trail") ?? "";
+  const trail = home?.target ?? q.get("trail") ?? "";
   const previousTrail = useRef(trail);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -323,10 +307,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     return layerColor(Math.max(0, position), path.length - 1);
   }
   const parentColor = useMemo(() => colorForPath(path), [path, index, author]);
-  const showingChapters = playback && route;
-  const visiblePath = showingChapters && settled !== trail ? path.slice(0, reached) : path;
-  const highlighted = visiblePath.at(-1);
-  const returnDisabled = !visiblePath.length || !!home;
+  const returnDisabled = !path.length || !!home;
   const current = path.at(-1),
     node = current && nodes[current.key];
   useEffect(() => {
@@ -348,8 +329,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         setFull("");
         return;
       }
-      if (playback) stopPlayback();
-      else if (query) setQuery("");
+      if (query) setQuery("");
       else if (list) setList(false);
       else if (path.length) go(path.slice(0, -1));
     }
@@ -437,8 +417,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     // A deep link or a search can skip levels. Supply their actual data only
     // when the renderer does not already have a cached copy.
     const passes = buildPasses(path, depth).reverse();
-    setPlayback(undefined);
-    setRoute(undefined);
     setHome({ target: encode(target), layers, passes });
   }
   function jump(i: number) {
@@ -483,7 +461,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [preview, setPreview] = useState<Body>();
   const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
   function toggleDirectory() {
-    stopPlayback();
     setList(!list);
   }
   function describe(target: EventTarget | null) {
@@ -542,39 +519,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     };
   }, [variant, node, pack]);
   const focus = view === views[2];
-  const canPlay =
-    !author && !!example.length && (!path.length || (path.length === 1 && current?.key === example[0].key));
-  function startPlayback() {
-    setList(false);
-    setQuery("");
-    setHold(false);
-    const continuous = view === views[0] && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (continuous) {
-      const target = encode(example);
-      setSettled(undefined);
-      setReached(path.length);
-      setRoute({ target, layers: example.length - path.length, passes: buildPasses(example, path.length) });
-      setPlayback([target]);
-    } else {
-      setRoute(undefined);
-      setPlayback(example.map((_, i) => encode(example.slice(0, i + 1))));
-    }
-  }
-  function stopPlayback() {
-    if (playback) go(visiblePath);
-  }
-  const ready = (focus || settled === trail) && (!variant || detail !== undefined);
-  useEffect(() => {
-    if (!playback || hold || !ready) return;
-    const timer = window.setTimeout(
-      () => {
-        if (playback.length === 1) returnToLevel(0);
-        else setPlayback(playback.slice(1));
-      },
-      variant ? 8500 : focus || view === views[1] ? 2800 : 2200,
-    );
-    return () => window.clearTimeout(timer);
-  }, [playback, hold, ready, variant, focus, view]);
   const [zoom, setZoom] = useState(1);
   useEffect(() => setZoom(1), [chart, view, map, trail, page, reset]);
   return (
@@ -638,7 +582,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             aria-keyshortcuts="ArrowDown"
             aria-controls={query ? "bv-search-results" : undefined}
             value={query}
-            onFocus={stopPlayback}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing && search.length) jump(search[0]);
@@ -657,24 +600,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       </header>
       <div className="bv-bar">
-        <button disabled={returnDisabled} onClick={() => go(visiblePath.slice(0, -1))}>
+        <button disabled={returnDisabled} onClick={() => go(path.slice(0, -1))}>
           ← Back
         </button>
-        {(canPlay || playback) && (
-          <button
-            className="bv-play"
-            disabled={!!home || (!playback && view === views[0] && settled !== trail)}
-            title={
-              playback
-                ? "Stay at the current layer"
-                : "Explore Trend Following through a book strategy, then return to the overview"
-            }
-            onClick={playback ? stopPlayback : startPlayback}
-          >
-            <span aria-hidden="true">{playback ? "■" : "▶"}</span>{" "}
-            {playback ? "Stop playback" : "Play Trend Following"}
-          </button>
-        )}
         <nav>
           <button disabled={returnDisabled} onClick={() => returnToLevel(0)}>
             Return to overview
@@ -682,13 +610,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           <button
             disabled={!!home}
             onClick={() => {
-              stopPlayback();
               setReset((r) => r + 1);
             }}
           >
             Reset
           </button>
-          {visiblePath.map((p, i) => (
+          {path.map((p, i) => (
             <button
               key={p.key}
               title={nodes[p.key].label}
@@ -748,16 +675,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             Open in Vault ↗
           </a>
         )}
-        {playback ? (
-          <button title="Pause or resume playback" onClick={() => setHold(!hold)}>
-            {hold ? "Resume" : "Pause"}
+        {view === views[0] && (
+          <button title="Toggle automatic rotation" onClick={() => setPaused(!paused)}>
+            {paused ? "Resume" : "Pause"}
           </button>
-        ) : (
-          view === views[0] && (
-            <button title="Toggle automatic rotation" onClick={() => setPaused(!paused)}>
-              {paused ? "Resume" : "Pause"}
-            </button>
-          )
         )}
         <button
           className="bv-fullscreen"
@@ -788,28 +709,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       )}
       {variant && view === views[0] && (
-        <div className={showingChapters ? "bv-guide bv-chapter" : "bv-guide"}>
-          {showingChapters ? (
-            <>
-              <strong>
-                {String(visiblePath.length).padStart(2, "0")} / {String(path.length).padStart(2, "0")}
-              </strong>
-              <span key={highlighted?.key} className="bv-chapter-name">
-                <b>{highlighted ? kind(nodes[highlighted.key]) : "Overview"}</b>
-                {highlighted ? nodes[highlighted.key].label : "Concept Universe"}
-              </span>
-              <div className="bv-trajectory" aria-hidden="true">
-                {path.map((item, i) => (
-                  <i key={item.key} className={i < visiblePath.length ? "is-lit" : ""} />
-                ))}
-              </div>
-            </>
-          ) : (
-            <>
-              <strong style={{ color: parentColor }}>Variant</strong>
-              <span>{title}</span>
-            </>
-          )}
+        <div className="bv-guide">
+          <strong style={{ color: parentColor }}>Variant</strong>
+          <span>{title}</span>
         </div>
       )}
       {!!items.length && (
@@ -899,11 +801,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               flights={flights}
               departing={departing}
               home={home}
-              inward={playback ? route : undefined}
-              hold={!!playback && hold}
-              onReach={setReached}
               onHome={home ? finishReturn : undefined}
-              onSettled={setSettled}
               trail={encode(path)}
               depth={path.length}
               parentKey={current?.key}
