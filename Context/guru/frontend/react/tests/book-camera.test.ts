@@ -2,6 +2,9 @@ import { expect, it } from "vitest";
 import {
   bookShot,
   approachArc,
+  entryTime,
+  approachDuration,
+  flightDuration,
   flightBank,
   homeShot,
   obliqueTilt,
@@ -123,6 +126,23 @@ it("leans into each turn and settles level with the recorded pose", () => {
     expect(Math.sign(flightBank(0, 0, 0.5, sweep))).toBe(Math.sign(sweep));
     for (let i = 0; i <= 100; i++) {
       expect(Math.abs(flightBank(0.08, -0.06, i / 100, sweep))).toBeLessThan(0.15);
+    }
+  }
+});
+
+it("waits for the camera to enter clusters of different sizes before revealing their contents", () => {
+  for (const angle of [0, 0.8, 1.4, 1.8]) {
+    for (const distance of [4, 10, 28]) {
+      let previous = 0;
+      for (const radius of [2.6, 1, 0.14]) {
+        const ms = entryTime(distance, radius, angle, 1.05);
+        const at = (time: number) => distance * approachArc(travel(time / approachDuration, 1.05), angle).distance;
+        expect(ms).toBeGreaterThan(previous);
+        expect(at(ms)).toBeLessThanOrEqual(radius * 0.7);
+        expect(at(ms - 1)).toBeGreaterThan(radius * 0.7);
+        expect(flightDuration - ms).toBeGreaterThanOrEqual(450);
+        previous = ms;
+      }
     }
   }
 });

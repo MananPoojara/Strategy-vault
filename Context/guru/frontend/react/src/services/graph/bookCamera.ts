@@ -100,3 +100,20 @@ export function homeProgress(ms: number, layers: number) {
   const duration = 2200 + Math.min(layers, 6) * 250;
   return travel(Math.min(1, Math.max(0, ms / duration)), 1.15);
 }
+
+export const approachDuration = 2750;
+export const flightDuration = approachDuration + 450;
+
+// Find the instant the eye crosses into the dense part of this particular
+// cluster. Solve on the recorded arc so Back uses the identical threshold.
+export function entryTime(distance: number, radius: number, angle: number, rate: number) {
+  let lo = 0,
+    hi = 1;
+  for (let i = 0; i < 16; i++) {
+    const mid = (lo + hi) / 2;
+    const remaining = distance * approachArc(travel(mid, rate), angle).distance;
+    if (remaining > radius * 0.7) lo = mid;
+    else hi = mid;
+  }
+  return hi * approachDuration;
+}

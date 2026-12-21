@@ -1,5 +1,8 @@
 import {
   flightBank,
+  approachDuration,
+  flightDuration,
+  entryTime,
   homeShot,
   bookShot,
   approachArc,
@@ -230,6 +233,10 @@ function starField(T: Three, clock: { value: number }) {
   return { stars, viewport };
 }
 
+function bodyRadius(span: number, body: Body) {
+  return body.terminal ? span * 0.43 : span * (0.68 + 0.32 * Math.min(1, Math.log2(1 + body.weight) / 7));
+}
+
 function populate(
   T: Three,
   scene: Three,
@@ -398,9 +405,9 @@ function populate(
   centers.forEach((c: Three, i: number) => {
     const b = bodies[i],
       color = new T.Color(b.color),
-      r = span * (0.68 + 0.32 * Math.min(1, Math.log2(1 + b.weight) / 7));
+      r = bodyRadius(span, b);
     if (b.terminal) {
-      const size = span * 0.43;
+      const size = r;
       mesh.setMatrixAt(planetIndex, matrix.makeScale(size, size, size).setPosition(c));
       mesh.setColorAt(planetIndex++, color);
       point(c.x, c.y, c.z, color, size * 3.4, 0.52);
@@ -579,7 +586,7 @@ interface Pose {
   bank: number;
   radius: number;
 }
-const flightDuration = 2750;
+
 export interface Flight {
   parent: Pose;
   child: Pose;
@@ -785,7 +792,9 @@ export default function BookSpace(props: Props) {
         activeLayer.current = current;
         const parent = reversing ? current : outgoing;
         const child = reversing ? outgoing : current;
-        const destination = parent?.centers[parent.bodies.findIndex((b) => b.key === child?.parentKey)];
+        const targetIndex = parent?.bodies.findIndex((b) => b.key === child?.parentKey) ?? -1;
+        const destination = parent?.centers[targetIndex];
+        let revealStart: number | undefined;
         // Keep the draw order identical in both directions, including transparent stars.
         if (outgoing) {
           if (reversing) scene.remove(clusters);
@@ -949,6 +958,7 @@ export default function BookSpace(props: Props) {
           parent: Layer,
           child: Layer,
           aligning: boolean,
+          elapsedMs?: number,
         ) {
           // Fly one world-space curve from the eye into the selected cluster.
           // Rescale around the target as we enter to keep its interior in camera range.
@@ -958,7 +968,20 @@ export default function BookSpace(props: Props) {
           originRay.normalize();
           orient(inner);
           finalRay.copy(camera.position).normalize();
-          const arc = approachArc(u, originRay.angleTo(finalRay));
+          const angle = originRay.angleTo(finalRay);
+          const arc = approachArc(u, angle);
+          let expansion = u;
+          let nearLimit = 0.025 * distance;
+          if (elapsedMs !== undefined) {
+            const radius = bodyRadius(parent.span, parent.bodies[targetIndex]);
+            // The magnification limit must still let the eye enter tiny, distant clusters.
+            nearLimit = Math.min(nearLimit, radius * 0.45);
+            revealStart ??= entryTime(distance, radius, angle, path.rate);
+            expansion = smooth((elapsedMs - revealStart) / (flightDuration - revealStart));
+            child.group.visible = expansion > 0;
+            fade(child, smooth(expansion / 0.62));
+            fade(parent, 1 - smooth(expansion / 0.82));
+          }
           const range = distance + (inner.radius - distance) * u;
           anchor
             .copy(originRay)
@@ -969,8 +992,8 @@ export default function BookSpace(props: Props) {
           orient(pose);
           anchor.add(camera.position);
           if (aligning) anchor.set(0, 0, 0);
-          parent.group.scale.setScalar(range / Math.max(0.01, distance * Math.max(0.025, arc.distance)));
-          child.group.scale.setScalar((range / inner.radius) * (0.018 + 0.982 * u));
+          parent.group.scale.setScalar(range / Math.max(0.01, nearLimit, distance * arc.distance));
+          child.group.scale.setScalar((range / inner.radius) * (0.018 + 0.982 * expansion));
           child.group.position.copy(anchor);
           parent.group.position.copy(anchor).addScaledVector(destination, -parent.group.scale.x);
         }
@@ -1078,7 +1101,8 @@ export default function BookSpace(props: Props) {
             const step = Math.max(0, age - align) / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
-            const u = travel(t, path.rate);
+            const elapsedMs = t * flightDuration;
+            const u = travel(elapsedMs / approachDuration, path.rate);
             const mix = (a: number, b: number) => a + (b - a) * u;
             pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth);
             pose.elevation = mix(flight.parent.elevation, flight.child.elevation);
@@ -1099,10 +1123,7 @@ export default function BookSpace(props: Props) {
               elapsed.value += (fromTime - flight.childTime) * remaining;
             }
             outgoing.elapsed.value = elapsed.value;
-            const landing = child.bodies.length === 0;
-            composeArc(flight.parent, flight.child, destination, u, parent, child, age < align);
-            fade(parent, 1 - smooth((u - (landing ? 0.48 : 0.29)) / 0.44));
-            fade(child, smooth((u - 0.17) / 0.35));
+            composeArc(flight.parent, flight.child, destination, u, parent, child, age < align, elapsedMs);
             if (reversing ? t === 0 : t === 1) {
               if (entering) {
                 outgoing.group.removeFromParent();
@@ -1122,7 +1143,11 @@ export default function BookSpace(props: Props) {
           if (!bodies.length) {
             el.parentElement?.style.setProperty(
               "--arrival",
-              String(arriving ? smooth((current.progress - 0.54) / 0.45) : 1),
+              String(
+                arriving && revealStart !== undefined
+                  ? smooth((current.progress * flightDuration - revealStart) / (flightDuration - revealStart))
+                  : 1,
+              ),
             );
           }
           orient(pose);
