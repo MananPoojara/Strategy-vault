@@ -15,11 +15,11 @@ it("routes the landing page, the gurus library and old library links",async()=>{
  const landing=customPages.find(p=>p.path==="/");
  expect(landing?.needsVault).toBe(true);expect(landing?.showInNavigation).toBeFalsy();
 });
-it("draws the gurus card from live fields: portrait or name plate, years, covers, counts and the review notice",()=>{
+it("draws the gurus card from live fields: portrait or name plate, years, no cover strip, counts and the review notice",()=>{
  const base={curated:true,id:"x",name:"Mark Boucher",href:"#/guru/x",photo:"",initials:"MB",tagline:"Science of Trading workbook",preview:"",entries:2,catalogue:2,reading:0,families:62,available:17,status:"available",statusTitle:"Backtested",statusText:"Available computed backtests. Book rules and declared adaptations remain labelled separately.",sharpe:null,years:"1995 to 1999",firstYear:1995,person:true,covers:[{id:"a",title:"The Science of Trading",src:""},{id:"b",title:"Hedge Fund",src:"data/covers/b.jpg"}]};
  const html=renderToStaticMarkup(<GuruCard author={base}/>);
  expect(html).toContain("gc-plate");expect(html).toContain("Boucher");expect(html).toContain("1995 to 1999");
- expect(html).toContain('src="data/covers/b.jpg"');expect(html).toContain(">62<");expect(html).toContain(">17<");
+ expect(html).not.toContain('gc-cv');expect(html).toContain(">62<");expect(html).toContain(">17<");
  expect(html).toContain("About this author");expect(html).toContain("Book rules and declared adaptations remain labelled separately");
  expect(html).toContain('width:27.4%');
  const photo=renderToStaticMarkup(<GuruCard author={{...base,photo:"img/gurus/x.jpg",person:false}}/>);

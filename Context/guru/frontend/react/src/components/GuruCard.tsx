@@ -44,11 +44,6 @@ export function NamePlate({ name, year, person }: { name: string; year?: number 
     </span>
   );
 }
-function Cover({ c }: { c: { title: string; src: string } }) {
-  return c.src
-    ? <span className="gc-cv"><img src={c.src} alt="" loading="lazy" /></span>
-    : <span className="gc-cv t" style={{ background: TINTS[hash(c.title) % 8] }}>{c.title}</span>;
-}
 
 export function GuruCard({ author }: { author: Model }) {
   const pct = author.families ? Math.min(100, (100 * author.available) / author.families) : 0;
@@ -77,7 +72,6 @@ export function GuruCard({ author }: { author: Model }) {
         <p className="gc-ctx" data-backtest-context={author.id}>Results on {author.availableContext}</p>
       ) : null}
       <div className="gc-low">
-        <div className="gc-covs">{(author.covers || []).map((c) => <Cover key={c.id} c={c} />)}</div>
         <div className="gc-nums">
           <span title={`${author.catalogue} catalogue titles and ${author.reading} additional indexed sources. Editions, courses and articles stay labelled; source identities remain under review.`}>
             <b data-library-entry-count={author.id}>{author.entries}</b><span>books</span>
