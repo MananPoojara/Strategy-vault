@@ -11,7 +11,7 @@ import {
   type Item,
 } from "../../services/graph/bookMap";
 import { pageLink, type UiNode } from "../../services/graph/model";
-import type { Body } from "./BookSpace";
+import type { Body, Flight } from "./BookSpace";
 import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
 const views = ["3D Universe", "Whole Map", "Focus"];
@@ -315,6 +315,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     [relation, setRelation] = useState(""),
     [list, setList] = useState(false);
   const root = useRef<HTMLElement>(null);
+  const flights = useRef(new Map<string, Flight>()).current;
   const search = useMemo(
     () =>
       query.trim()
@@ -546,6 +547,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Suspense fallback="Opening…">
               <Space
                 {...{ bodies, select, model, edges, reset, paused, labels, speed, overview }}
+                flights={flights}
                 trail={encode(path)}
                 depth={path.length}
                 parentKey={current?.key}
