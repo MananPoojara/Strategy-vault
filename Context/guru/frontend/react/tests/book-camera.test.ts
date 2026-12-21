@@ -1,5 +1,13 @@
 import { expect, it } from "vitest";
-import { bookShot, approachArc, obliqueTilt, homeProgress, travel } from "../src/services/graph/bookCamera";
+import {
+  bookShot,
+  approachArc,
+  flightBank,
+  homeShot,
+  obliqueTilt,
+  homeProgress,
+  travel,
+} from "../src/services/graph/bookCamera";
 
 it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   const shots = Array.from({ length: 32 }, (_, i) => bookShot(i, 2, true, 0.7));
@@ -14,7 +22,7 @@ it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   }
 });
 
-it("accelerates along each axis with no overshoot or reversal", () => {
+it("accelerates into each arc and settles without overshoot or reversal", () => {
   for (let key = 0; key < 16; key++) {
     const shot = bookShot(key, 1, false);
     const k = shot.rate;
@@ -24,9 +32,13 @@ it("accelerates along each axis with no overshoot or reversal", () => {
     let speed = 0;
     for (let i = 1; i < samples.length; i++) {
       const next = samples[i] - samples[i - 1];
-      expect(next).toBeGreaterThan(speed);
+      expect(next).toBeGreaterThan(0);
+      if (i <= 7) expect(next).toBeGreaterThan(speed);
+      if (i >= 9) expect(next).toBeLessThan(speed);
       speed = next;
     }
+    expect(travel(0.001, k)).toBeLessThan(0.000001);
+    expect(1 - travel(0.999, k)).toBeLessThan(0.000001);
   }
 });
 
@@ -75,17 +87,42 @@ it("approaches the entity on one arc with a continuous tangent", () => {
     expect(distance).toBe(0);
   }
 });
-it("pulls back directly to All at increasing speed for any depth", () => {
+it("pulls back to All in a single direction before easing into orbit at any depth", () => {
   for (const layers of [1, 2, 4, 6]) {
     let prev = 0,
       velocity = 0;
     for (let i = 1; i <= 100; i++) {
       const p = homeProgress(((2200 + layers * 250) * i) / 100, layers);
-      expect(p - prev).toBeGreaterThan(velocity);
+      expect(p - prev).toBeGreaterThan(0);
+      if (i <= 71) expect(p - prev).toBeGreaterThan(velocity);
+      if (i >= 84) expect(p - prev).toBeLessThan(velocity);
       velocity = p - prev;
       prev = p;
     }
     expect(prev).toBe(1);
     expect(homeProgress(9999, layers)).toBe(1);
+  }
+});
+
+it("keeps the establishing shot on the same side of the disk and advances around the orbit", () => {
+  for (const layers of [1, 2, 5, 12]) {
+    for (const elevation of [-0.69, -0.36, 0.25, 0.7]) {
+      const shot = homeShot(6.2, elevation, layers);
+      expect(shot.azimuth).toBeGreaterThan(6.2);
+      expect(shot.azimuth - 6.2).toBeLessThan(Math.PI / 2);
+      expect(Math.sign(shot.tilt)).toBe(Math.sign(elevation));
+      expect(Math.abs(shot.tilt)).toBeLessThan(0.64);
+      expect(Math.abs(shot.tilt - elevation)).toBeGreaterThan(0.1);
+    }
+  }
+});
+it("leans into each turn and settles level with the recorded pose", () => {
+  for (const sweep of [-1.2, 0.83]) {
+    expect(flightBank(0.08, -0.06, 0, sweep)).toBe(0.08);
+    expect(flightBank(0.08, -0.06, 1, sweep)).toBe(-0.06);
+    expect(Math.sign(flightBank(0, 0, 0.5, sweep))).toBe(Math.sign(sweep));
+    for (let i = 0; i <= 100; i++) {
+      expect(Math.abs(flightBank(0.08, -0.06, i / 100, sweep))).toBeLessThan(0.15);
+    }
   }
 });

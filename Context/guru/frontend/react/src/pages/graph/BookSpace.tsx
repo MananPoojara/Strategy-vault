@@ -1,4 +1,12 @@
-import { bookShot, approachArc, obliqueTilt, homeProgress, travel } from "../../services/graph/bookCamera";
+import {
+  flightBank,
+  homeShot,
+  bookShot,
+  approachArc,
+  obliqueTilt,
+  homeProgress,
+  travel,
+} from "../../services/graph/bookCamera";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
@@ -16,7 +24,7 @@ export interface Body {
 }
 interface Props {
   flights: Map<string, Flight>;
-  home?: { layers: number };
+  home?: { layers: number; rootKey: number };
   onHome?: () => void;
   trail: string;
   depth: number;
@@ -40,6 +48,7 @@ attribute vec3 orbit;
 uniform float elapsed;
 attribute vec3 tint;
 varying vec3 v;
+varying float glint;
 uniform float pixels;
 void main(){
  float angle=elapsed*orbit.z;
@@ -47,45 +56,78 @@ void main(){
  p.xz=orbit.xy+mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(p.xz-orbit.xy);
  vec4 eye=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*eye;
- gl_PointSize=clamp(mass*pixels/max(0.4,gl_Position.w),1.,120.);
- v=tint;
+ float diameter=mass*pixels/max(.4,gl_Position.w);
+ gl_PointSize=clamp(diameter,1.,120.);
+ // Glints belong to rare luminous stars, never to the broad diffuse halos.
+ float phase=dot(position,vec3(83.1,31.7,42.9));
+ glint=smoothstep(.08,.13,mass)*(1.-smoothstep(.18,.25,mass))*smoothstep(5.,11.,diameter);
+ float pulse=.94+.06*sin(phase+elapsed*(.6+mass*4.));
+ v=tint*pulse;
 }`;
 const fragmentShader = `
 varying vec3 v;
+varying float glint;
 uniform float opacity;
 void main(){
- float r=length(gl_PointCoord-.5)*2.;
+ vec2 p=abs(gl_PointCoord*2.-1.);
+ float r=dot(p,p);
  if(r>1.)discard;
- gl_FragColor=vec4(v*.76,opacity*(exp(-r*r*6.)+.15*(1.-r)));
+ float core=exp(-r*6.);
+ float halo=.14*(1.-sqrt(r));
+ float spike=glint*exp(-min(p.x,p.y)*32.-r*2.);
+ vec3 radiance=v*(core+halo+.28*spike)+glint*.34*core*core;
+ gl_FragColor=vec4(radiance*.76,opacity);
 }`;
-// Banded gas giants with a directional terminator and a thin atmosphere.
-function planets(T: Three) {
+// Planetary light is tied to the stellar core. Axial rotation and latitude
+// dependent winds both use the flight clock so reversing time retraces them.
+function planets(T: Three, elapsed: { value: number }) {
   return new T.ShaderMaterial({
     transparent: true,
-    uniforms: { visibility: { value: 1 } },
+    uniforms: { visibility: { value: 1 }, elapsed },
     vertexShader: `
  varying vec3 local;
  varying vec3 tint;
  varying vec3 normalEye;
+ varying vec3 sunEye;
+ varying vec3 toEye;
  void main(){
- local=position;
- tint=instanceColor;
- normalEye=normalize(normalMatrix*normal);
- gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+   local=position;
+   tint=instanceColor;
+   normalEye=normalize(normalMatrix*normal);
+   vec3 center=instanceMatrix[3].xyz;
+   sunEye=normalize(normalMatrix*(vec3(-.95,2.3,1.)-center));
+   vec4 eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
+   toEye=-eye.xyz;
+   gl_Position=projectionMatrix*eye;
  }`,
     fragmentShader: `
  uniform float visibility;
+ uniform float elapsed;
  varying vec3 local;
  varying vec3 tint;
  varying vec3 normalEye;
+ varying vec3 sunEye;
+ varying vec3 toEye;
  void main(){
- vec3 n=normalize(normalEye);
- float light=max(0.,dot(n,normalize(vec3(-.85,.48,.48))));
- float t=local.y+.02*sin(8.*local.x+local.z)+.01*sin(20.*local.z);
- float cloud=.12*sin(t*56.)+.06*cos(t*100.)+.04*sin(t*156.);
- vec3 base=mix(tint,vec3(1.),.24+cloud);
- vec3 rim=tint*pow(1.-max(n.z,0.),3.)*.68;
- gl_FragColor=vec4(base*(.08+light)+rim,visibility);
+   vec3 n=normalize(normalEye);
+   float cosine=dot(n,sunEye);
+   float light=smoothstep(-.13,.18,cosine)*sqrt(max(0.,.08+.92*cosine));
+   float limb=1.-clamp(dot(n,normalize(toEye)),0.,1.);
+   // Advect the fine cloud bands around a sphere without a longitude seam.
+   vec3 p=normalize(local);
+   float spin=dot(tint,vec3(3.,5.,7.))+elapsed*(.11+.027*cos(p.y*22.));
+   p.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*p.xz;
+   float eddy=sin(13.*p.x+3.*sin(p.z*7.+4.*p.y))+sin(p.z*18.+p.x*16.);
+   float lat=p.y+.009*eddy+.004*sin(35.*p.x+13.*p.z+eddy);
+   float grain=1.;
+   #if __VERSION__ >= 300
+     grain=1.-smoothstep(.013,.048,fwidth(lat));
+   #endif
+   float cloud=.15*sin(lat*29.)+grain*(.09*cos(lat*75.)+.052*sin(lat*138.+eddy));
+   vec3 base=mix(tint,vec3(1.,.96,.86),.29+cloud);
+   vec3 haze=mix(tint,vec3(.57,.81,1.),.52);
+   vec3 rim=haze*pow(limb,3.)*(.23+.64*smoothstep(-.42,.5,cosine));
+   gl_FragColor=vec4(base*(.07+.92*light)*(1.-.21*limb)+rim,visibility);
  }`,
   });
 }
@@ -158,7 +200,8 @@ function starField(T: Three, clock: { value: number }) {
        float bright=pow(traits.x,8.);
        flare=pow(traits.x,180.);
        float pulse=.9+.1*sin(elapsed*(.5+traits.y)+traits.z*55.);
-       vec3 tint=vec3(1.);
+       vec3 tint=mix(vec3(.71,.84,1.),vec3(1.,.81,.62),traits.y);
+       tint=mix(vec3(1.),tint,smoothstep(.58,1.,traits.z));
        if(traits.y<0.){
          flare=0.;
          vec3 arm=mix(vec3(.48,.66,1.),vec3(1.,.65,.42),-traits.y-1.);
@@ -326,6 +369,9 @@ function populate(
         (branch ? 0.08 + f * 0.52 : 0) +
         scatter * (i % 5 === 0 ? 1.5 : 0.14 + 0.18 * (1 - f));
       const knot = Math.sin(36 * f + (i % 4)) ** 8;
+      // Narrow, ragged dust lanes at the inner edge of each spiral arm.
+      const lane = (scatter + 0.2 + 0.09 * Math.sin(39 * f + (i % 4))) * 6;
+      const transmission = 1 - 0.78 * Math.exp(-lane * lane);
       const hue = f < 0.18 ? gold : i % 9 === 0 ? rose : i % 3 === 0 ? pearl : ice;
       point(
         r * Math.cos(a),
@@ -333,7 +379,7 @@ function populate(
         r * Math.sin(a),
         hue,
         0.024 + 0.075 * hash01(i, 56) ** 6 + (i % 19 === 0 ? 0.22 * knot : 0),
-        (0.23 + 0.25 * knot + hash01(i, 57) ** 9) * (1 - f * f) * (branch ? 0.58 : 1),
+        transmission * (0.23 + 0.25 * knot + hash01(i, 57) ** 9) * (1 - f * f) * (branch ? 0.58 : 1),
         spin,
       );
     }
@@ -344,8 +390,9 @@ function populate(
       point(Math.cos(k) * 1.75, 0, Math.sin(k) * 1.75, new T.Color(0x9ac4ff), 0.045, 0.7);
   }
   const amber = new T.Color(0xff9345);
+  const elapsed = { value: 0 };
   const leaves = bodies.filter((b) => b.terminal).length;
-  const mesh = leaves ? new T.InstancedMesh(new T.SphereGeometry(1, 48, 32), planets(T), leaves) : null;
+  const mesh = leaves ? new T.InstancedMesh(new T.SphereGeometry(1, 48, 32), planets(T, elapsed), leaves) : null;
   let planetIndex = 0;
   const matrix = new T.Matrix4();
   centers.forEach((c: Three, i: number) => {
@@ -450,8 +497,7 @@ function populate(
   geometry.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
   geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 3));
   const opacity = { value: 1 },
-    pixels = { value: 1 },
-    elapsed = { value: 0 };
+    pixels = { value: 1 };
   scene.add(
     new T.Points(
       geometry,
@@ -500,14 +546,16 @@ function envelope(T: Three, color: string, seed: number, time: { value: number }
  varying float brightness;
  void main(){
  vec3 p=position;
- float a=.009*time;
+ float a=(.006+.006*strength)*time;
  p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
  vec4 eye=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*eye;
- float depth=max(.1,-eye.z);
+ // Keep points tied to their local layer during the scale transition.
+ float depth=max(.1,-eye.z/max(.01,length(modelMatrix[0].xyz)));
+ float defocus=1.-smoothstep(1.,7.,depth);
  float shine=pow(strength,9.);
- gl_PointSize=clamp((24.+115.*shine)/depth,1.3,46.);
- brightness=(.36+.64*strength)*smoothstep(.2,1.8,depth);
+ gl_PointSize=clamp((21.+103.*shine)/depth+8.*defocus,1.3,52.);
+ brightness=(.36+.64*strength)*smoothstep(.5,2.6,depth)*(1.-.78*defocus);
  }`,
     fragmentShader: `
  uniform vec3 tint;
@@ -576,6 +624,14 @@ function fade(layer: Layer, value: number) {
 function smooth(t: number) {
   const x = Math.max(0, Math.min(1, t));
   return x * x * (3 - 2 * x);
+}
+
+// Start a connector at the illuminated limb so the line never crosses a planet.
+function connector(x: number, y: number, endX: number, endY: number, radius: number) {
+  const dx = endX - x,
+    dy = endY - y;
+  const fraction = Math.min(1, radius / Math.max(1, Math.hypot(dx, dy)));
+  return `M${x + dx * fraction} ${y + dy * fraction} L${endX} ${endY}`;
 }
 
 // Project labels radially outwards. Try nearby angles if neighbours collide.
@@ -681,12 +737,10 @@ export default function BookSpace(props: Props) {
           entering ? previous.pose.elevation : undefined,
           prior ? prior.child.azimuth - prior.parent.azimuth : undefined,
         );
+        const wide =
+          home && previous ? homeShot(previous.pose.azimuth, previous.pose.elevation, home.layers) : undefined;
         const bearing =
-          home && previous
-            ? previous.pose.azimuth + 1.12
-            : depth === 0
-              ? -0.28
-              : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep;
+          wide?.azimuth ?? (depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep);
         // Rewind with the expanded item's timing even as the parent is being rebuilt.
         const path = reversing ? bookShot(previous.parentKey ?? 0, depth + 1, false) : shot;
         const layoutAngle = reversing ? (flights.get(model + "|" + trail)?.child.azimuth ?? bearing) : bearing;
@@ -747,6 +801,9 @@ export default function BookSpace(props: Props) {
         const anchor = new T.Vector3();
         const originRay = new T.Vector3(),
           finalRay = new T.Vector3();
+        const homeCenter = home
+          ? (centers[bodies.findIndex((b) => b.key === home.rootKey)] ?? new T.Vector3())
+          : undefined;
         const homeScale = outgoing?.group.scale.x ?? 1;
         const homePosition = outgoing?.group.position.clone();
 
@@ -774,9 +831,10 @@ export default function BookSpace(props: Props) {
         if (crowded && bodies.length > 16) order.sort((a, b) => hash01(a, 91) - hash01(b, 91));
         const projected: number[][] = [];
         const solar = model === models[0];
-        let bank = depth ? shot.bank : -0.095;
+        let settledAt = -Infinity;
+        let bank = wide?.bank ?? (depth ? shot.bank : -0.095);
         let theta = bearing,
-          tilt = depth ? shot.tilt : 0.47,
+          tilt = wide?.tilt ?? (depth ? shot.tilt : 0.47),
           zoom = 1,
           drag = false,
           x = 0,
@@ -883,6 +941,39 @@ export default function BookSpace(props: Props) {
           camera.lookAt(0, 0, 0);
           camera.rotateZ(view.bank);
         }
+        function composeArc(
+          outer: Pose,
+          inner: Pose,
+          destination: Three,
+          u: number,
+          parent: Layer,
+          child: Layer,
+          aligning: boolean,
+        ) {
+          // Fly one world-space curve from the eye into the selected cluster.
+          // Rescale around the target as we enter to keep its interior in camera range.
+          orient(outer);
+          originRay.copy(camera.position).sub(destination);
+          const distance = originRay.length();
+          originRay.normalize();
+          orient(inner);
+          finalRay.copy(camera.position).normalize();
+          const arc = approachArc(u, originRay.angleTo(finalRay));
+          const range = distance + (inner.radius - distance) * u;
+          anchor
+            .copy(originRay)
+            .multiplyScalar(arc.start)
+            .addScaledVector(finalRay, arc.end)
+            .normalize()
+            .multiplyScalar(-range);
+          orient(pose);
+          anchor.add(camera.position);
+          if (aligning) anchor.set(0, 0, 0);
+          parent.group.scale.setScalar(range / Math.max(0.01, distance * Math.max(0.025, arc.distance)));
+          child.group.scale.setScalar((range / inner.radius) * (0.018 + 0.982 * u));
+          child.group.position.copy(anchor);
+          parent.group.position.copy(anchor).addScaledVector(destination, -parent.group.scale.x);
+        }
         function draw(now: number) {
           frame = requestAnimationFrame(draw);
           const w = el.clientWidth,
@@ -912,7 +1003,11 @@ export default function BookSpace(props: Props) {
           previousSettings = settings;
           dirty = false;
           if (!drag && !settings.paused && !top && !arriving)
-            theta += orbitDirection * ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
+            theta +=
+              smooth((now - settledAt) / 300) *
+              orbitDirection *
+              ((Math.min(120, now - last) * tau) / 82000) *
+              settings.speed;
           if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
           last = now;
           const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
@@ -926,24 +1021,29 @@ export default function BookSpace(props: Props) {
           if (home && outgoing && from) {
             const u = homeProgress(now - start, home.layers);
             // Widen the view in one direction with no ancestor turns or alignment stops.
-            homeTarget ??= resting;
+            homeTarget ??= {
+              azimuth: bearing,
+              elevation: tilt,
+              bank,
+              radius: distanceToFit(bearing, tilt, bank, w / h),
+            };
             pose.azimuth = from.azimuth + (homeTarget.azimuth - from.azimuth) * u;
             pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
-            pose.bank = from.bank + (homeTarget.bank - from.bank) * u;
+            pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
             elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001 * settings.speed);
             outgoing.elapsed.value = elapsed.value;
-            const pullback = Math.exp(-2.3 * u);
-            outgoing.group.scale.setScalar(homeScale * pullback);
-            outgoing.group.position.copy(homePosition).multiplyScalar(pullback);
-            clusters.position.set(0, 0, 0);
-            clusters.scale.setScalar(Math.exp(1.25 * (1 - u)));
-            fade(outgoing, 1 - smooth((u - 0.12) / 0.54));
-            fade(current, smooth((u - 0.16) / 0.55));
+            // The departing system recedes into its original cluster on the wide shot.
+            composeArc(homeTarget, from, homeCenter, 1 - u, current, outgoing, false);
+            outgoing.group.scale.multiplyScalar(homeScale);
+            outgoing.group.position.addScaledVector(homePosition, 1 - u);
+            fade(outgoing, 1 - smooth((u - 0.18) / 0.58));
+            fade(current, smooth((u - 0.1) / 0.51));
             if (u === 1) {
               release(outgoing.group);
               outgoing = null;
               arriving = false;
+              settledAt = now;
               theta = pose.azimuth;
               tilt = pose.elevation - 0.095 * Math.sin(elapsed.value * 0.107);
               bank = pose.bank - 0.045 * Math.sin(elapsed.value * 0.081);
@@ -982,7 +1082,12 @@ export default function BookSpace(props: Props) {
             const mix = (a: number, b: number) => a + (b - a) * u;
             pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth);
             pose.elevation = mix(flight.parent.elevation, flight.child.elevation);
-            pose.bank = mix(flight.parent.bank, flight.child.bank);
+            pose.bank = flightBank(
+              flight.parent.bank,
+              flight.child.bank,
+              u,
+              flight.child.azimuth - flight.parent.azimuth,
+            );
             pose.radius = mix(flight.parent.radius, flight.child.radius);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
             if (age < align) {
@@ -995,27 +1100,7 @@ export default function BookSpace(props: Props) {
             }
             outgoing.elapsed.value = elapsed.value;
             const landing = child.bodies.length === 0;
-            // Fly one world-space curve from the eye into the selected cluster.
-            // Rescale around the target as we enter to keep its interior in camera range.
-            orient(flight.parent);
-            originRay.copy(camera.position).sub(destination);
-            const distance = originRay.length();
-            originRay.normalize();
-            orient(flight.child);
-            finalRay.copy(camera.position).normalize();
-            const arc = approachArc(u, originRay.angleTo(finalRay));
-            const range = mix(distance, flight.child.radius);
-            anchor
-              .copy(originRay)
-              .multiplyScalar(arc.start)
-              .addScaledVector(finalRay, arc.end)
-              .normalize()
-              .multiplyScalar(-range);
-            orient(pose);
-            anchor.add(camera.position);
-            if (age < align) anchor.set(0, 0, 0);
-            parent.group.scale.setScalar(range / Math.max(0.01, distance * Math.max(0.025, arc.distance)));
-            child.group.scale.setScalar((range / flight.child.radius) * (0.018 + 0.982 * u));
+            composeArc(flight.parent, flight.child, destination, u, parent, child, age < align);
             fade(parent, 1 - smooth((u - (landing ? 0.48 : 0.29)) / 0.44));
             fade(child, smooth((u - 0.17) / 0.35));
             if (reversing ? t === 0 : t === 1) {
@@ -1025,6 +1110,7 @@ export default function BookSpace(props: Props) {
               } else release(outgoing.group);
               outgoing = null;
               arriving = false;
+              settledAt = now;
               current.group.position.set(0, 0, 0);
               theta = pose.azimuth;
               tilt = pose.elevation - 0.095 * Math.sin(elapsed.value * 0.107);
@@ -1040,12 +1126,6 @@ export default function BookSpace(props: Props) {
             );
           }
           orient(pose);
-          if (outgoing && parent && child && flight) {
-            // The new layer and the expanding target share one moving origin,
-            // including the overlap before the selected cluster reaches screen center.
-            child.group.position.copy(anchor);
-            parent.group.position.copy(child.group.position).addScaledVector(destination, -parent.group.scale.x);
-          }
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
             map.right = 6 * aspect;
@@ -1116,7 +1196,9 @@ export default function BookSpace(props: Props) {
               if (leaders[i])
                 leaders[i].setAttribute(
                   "d",
-                  place ? `M${px} ${py} L${place[0]} ${place[1] + labelHeight / 2}` : "",
+                  place
+                    ? connector(px, py, place[0], place[1] + labelHeight / 2, bodies[i].terminal ? radius + 2 : 0)
+                    : "",
                 );
               return;
             }
@@ -1176,7 +1258,10 @@ export default function BookSpace(props: Props) {
                   "px) translate(" +
                   (side ? "-100%" : "0%") +
                   ",-50%)";
-                leaders[i].setAttribute("d", "M" + x + " " + y + " L" + bend + " " + row + " H" + end);
+                leaders[i].setAttribute(
+                  "d",
+                  connector(x, y, bend, row, bodies[i].terminal ? projected[i][2] + 2 : 0) + " H" + end,
+                );
               });
             });
           }

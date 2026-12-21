@@ -2,10 +2,11 @@ import { hash01 } from "./universe";
 
 // Use a single rate per shot so pitch and heading never run ahead of the approach.
 const shots = [
-  { sweep: 0.65, tilt: 0.6, bank: -0.08, rate: 1.3 },
-  { sweep: 1.04, tilt: 0.44, bank: 0.14, rate: 1.1 },
-  { sweep: 0.82, tilt: -0.5, bank: -0.12, rate: 1.5 },
-  { sweep: 0.94, tilt: 0.32, bank: 0.1, rate: 1.2 },
+  // Crane up through the plane, wide orbit, descending approach, low tracking pass.
+  { sweep: 0.55, tilt: 0.63, bank: -0.044, rate: 1.05 },
+  { sweep: 1.11, tilt: 0.47, bank: 0.055, rate: 0.87 },
+  { sweep: 0.78, tilt: -0.52, bank: -0.068, rate: 1.26 },
+  { sweep: 0.96, tilt: 0.31, bank: 0.038, rate: 1.14 },
 ];
 
 export function bookShot(
@@ -22,7 +23,9 @@ export function bookShot(
   let inclination = Math.max(low, Math.abs(shot.tilt) + variation * 0.1);
   // Vary the pitch without crossing the disk while the new layer unfolds.
   if (previousTilt !== undefined && Math.abs(inclination - Math.abs(previousTilt)) < 0.21) {
-    inclination = Math.abs(previousTilt) < (low + 0.66) / 2 ? 0.66 : low;
+    // Keep sibling framings distinct even when changing pitch from a similar shot.
+    const margin = (variation + 0.5) * 0.045;
+    inclination = Math.abs(previousTilt) < (low + 0.66) / 2 ? 0.66 - margin : low + margin;
   }
   const tilt = Math.sign(previousTilt || shot.tilt) * inclination;
   const direction = previousSweep ? -Math.sign(previousSweep) : hash01(key, depth + 73) < 0.5 ? -1 : 1;
@@ -30,12 +33,47 @@ export function bookShot(
     ...shot,
     tilt,
     sweep: direction * (shot.sweep + variation * 0.42),
-    bank: direction * (shot.bank + variation * 0.14),
+    bank: direction * (shot.bank + variation * 0.055),
   };
 }
 
+// Integrate a smoothstep velocity ramp. The middle keeps the exponential
+// acceleration, but velocity and acceleration reach zero at both endpoints.
+function ramp(t: number) {
+  return t * t * t * (1 - 0.5 * t);
+}
+
 export function travel(t: number, acceleration: number) {
-  return Math.expm1(acceleration * t) / Math.expm1(acceleration);
+  if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
+  const launch = 0.11;
+  const settle = 0.29;
+  const length = 1 - (launch + settle) / 2;
+  let distance = t - launch / 2;
+  if (t < launch) distance = launch * ramp(t / launch);
+  if (t > 1 - settle) distance = length - settle * ramp((1 - t) / settle);
+  const phase = distance / length;
+  return acceleration === 0 ? phase : Math.expm1(acceleration * phase) / Math.expm1(acceleration);
+}
+
+// Roll a few degrees into the turn and level out for the reveal. The same
+// function evaluated backwards gives exactly the same bank on the return.
+export function flightBank(from: number, to: number, progress: number, sweep: number) {
+  if (progress <= 0) return from;
+  if (progress >= 1) return to;
+  const weight = progress * progress * (3 - 2 * progress);
+  const lean = 16 * progress * progress * (1 - progress) * (1 - progress);
+  return from + (to - from) * weight + 0.069 * Math.sin(sweep) * lean;
+}
+
+// Leave the current plane in a broad continuous turn. Low shots rise for
+// the establishing view, and higher shots glide down to a low horizon.
+export function homeShot(azimuth: number, elevation: number, layers: number) {
+  const depth = Math.min(6, Math.max(1, layers));
+  return {
+    azimuth: azimuth + 0.68 + 0.094 * depth,
+    tilt: (elevation < 0 ? -1 : 1) * (Math.abs(elevation) < 0.49 ? 0.612 : 0.346),
+    bank: -0.03,
+  };
 }
 
 // Keep the 3D camera within 42 degrees of the disk, including orbit drift.

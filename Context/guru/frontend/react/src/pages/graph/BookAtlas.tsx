@@ -369,7 +369,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   }
   const [hash, setHash] = useState(location.hash);
   // All has its own flight. Commit the root URL once it lands.
-  const [home, setHome] = useState<{ layers: number }>();
+  const [home, setHome] = useState<{ layers: number; rootKey: number }>();
   useEffect(() => {
     const sync = () => {
       setStep(-1);
@@ -499,7 +499,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setList(false);
     setRelation("");
     setQuery("");
-    setHome({ layers: path.length });
+    setHome({ layers: path.length, rootKey: path[0].key });
   }
   function jump(i: number) {
     go(index.locate(i, author));
