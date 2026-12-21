@@ -368,7 +368,8 @@ html:has(.bv[data-full="css"]) {
 }
 .bv-scroll small {
   display: block;
-  font-size: 12px;
+  line-height: 1.2;
+  white-space: nowrap;
   color: #afc8e0;
 }
 .bv-scroll strong {
@@ -542,8 +543,8 @@ html:has(.bv[data-full="css"]) {
   top: 13px;
 }
 .bv-scroll button {
-  padding: 3px 10px;
-  font-size: 15px;
+  padding: 3px 8px;
+  gap: 2px;
 }
 .bv-scroll :is(button, strong) span {
   line-height: 18px;
@@ -765,4 +766,7 @@ html:has(.bv[data-full="css"]) {
 .bv-scroll[data-packed="true"] :is(button, strong) span {
   line-height: 16px;
   font-weight: 600;
+}
+.bv-scroll button[data-entry] span {
+  line-height: 1.1;
 }

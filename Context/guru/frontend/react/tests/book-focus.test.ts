@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { focusLayout } from "../src/services/graph/bookFocus";
+import { focusLayout, focusType } from "../src/services/graph/bookFocus";
 import { charts } from "../src/services/graph/bookMap";
 
 it.each(charts)("centers %s with small branches and keeps cards separate", (chart) => {
@@ -60,4 +60,17 @@ it.each(charts)("fits complete large layers in %s, with no hidden or overlapping
       ).toBe(true);
     }
   }
+});
+
+it("enlarges small groups and tapers to the existing subcard sizes", () => {
+  const size = (count: number) => focusType(count, 260, 98, false);
+  expect(size(1)).toEqual(size(8));
+  expect(size(8)).toEqual({ name: 22, caption: 15 });
+  for (let count = 9; count <= 48; count++) {
+    expect(size(count).name).toBeLessThan(size(count - 1).name);
+    expect(size(count).caption).toBeLessThan(size(count - 1).caption);
+  }
+  expect(size(155)).toEqual({ name: 15, caption: 12 });
+  expect(focusType(155, 136, 40, true).name).toBe(14);
+  expect(focusType(8, 150, 46, true).name).toBeGreaterThan(15);
 });

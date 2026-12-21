@@ -9,7 +9,7 @@ import {
   type BookIndex,
   type Item,
 } from "../../services/graph/bookMap";
-import { focusLayout } from "../../services/graph/bookFocus";
+import { focusLayout, focusType } from "../../services/graph/bookFocus";
 import { countLabel, definitions, layerGuide } from "../../services/graph/bookGuide";
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
@@ -100,6 +100,7 @@ function Diagram({
   );
   // Shrink around each branch endpoint without changing the hub or the diagram fit.
   const cardScale = compact ? 0.9 : 0.82;
+  const type = focusType(bodies.length, cardW, cardH, compact);
   const w = width / fit,
     h = height / fit;
   useEffect(() => {
@@ -156,7 +157,11 @@ function Diagram({
             height={cardH}
           >
             <button
-              style={{ borderColor: bodies[i].color, borderRadius: chart === charts[3] ? cardH / 2 : 10 }}
+              style={{
+                borderColor: bodies[i].color,
+                borderRadius: chart === charts[3] ? cardH / 2 : 10,
+                fontSize: type.name,
+              }}
               onClick={() => select(i)}
               data-entry={i}
               title={
@@ -164,7 +169,7 @@ function Diagram({
               }
             >
               {!compact && (
-                <small>
+                <small style={{ fontSize: type.caption }}>
                   {bodies[i].kind} · {countLabel(bodies[i].weight, "variant")}
                 </small>
               )}

@@ -176,3 +176,15 @@ function packedLayout(mode: number, count: number, width: number, height: number
   });
   return { points, paths, cardW, cardH, midX: 0, midY, fit, compact };
 }
+
+// Font sizes use the same local coordinates as the cards. Reserve two name
+// lines and (on roomy cards) a separate line for the kind and variant count.
+export function focusType(count: number, width: number, height: number, compact: boolean) {
+  const packed = compact && count > 10;
+  const floor = packed ? 14 : 15;
+  const emphasis = Math.max(0, Math.min(1, (48 - count) / 40));
+  const caption = 12 + Math.min(3, Math.max(0, (width - 180) / 20)) * emphasis;
+  const available = height - (packed ? 6 : 8) - (compact ? 0 : 2 + caption * 1.2);
+  const ceiling = Math.min(22, width / 10 + 0.5, available / 2.2);
+  return { name: floor + Math.max(0, ceiling - floor) * emphasis, caption };
+}
