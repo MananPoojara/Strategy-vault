@@ -770,3 +770,17 @@ html:has(.bv[data-full="css"]) {
 .bv-scroll button[data-entry] span {
   line-height: 1.1;
 }
+.bv .bv-bar .bv-play {
+  color: #dcfff2;
+  border-color: #79d9ba;
+  background: #123a36;
+}
+.bv .bv-bar .bv-play span {
+  color: #94f3cf;
+  margin-right: 3px;
+}
+@media (max-width: 660px) {
+  .bv .bv-bar:has(.bv-play) nav {
+    flex-basis: 100%;
+  }
+}

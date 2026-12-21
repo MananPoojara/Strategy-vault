@@ -1,5 +1,5 @@
 import { it, expect } from "vitest";
-import { bookIndex, compareDetails } from "../src/services/graph/bookMap";
+import { bookIndex, compareDetails, trendExample } from "../src/services/graph/bookMap";
 import { indexGraph, type UiNode, type Detail } from "../src/services/graph/model";
 
 it("keeps one author across styles and restricts drill-down to catalogue books and the selected variants", () => {
@@ -10,12 +10,12 @@ it("keeps one author across styles and restricts drill-down to catalogue books a
     "method:m",
     "strategy:v",
     "strategy:w",
-    "style:x",
+    "style:trend_following",
     "style:y",
     "primitive:i",
     "concept:k",
     "strategy:q",
-    "concept:other",
+    "concept:trailing_stop",
   ].map((id, i) => ({
     id,
     label: id,
@@ -45,6 +45,8 @@ it("keeps one author across styles and restricts drill-down to catalogue books a
     ],
   });
   const index = bookIndex(ix, [{ cb: "b", a: "Author", t: "Book" }]);
+  expect(trendExample(index).map((item) => item.key)).toEqual([6, 11, 0, 1, 3, 4]);
+  expect(trendExample(bookIndex(ix, []))).toEqual([]);
   expect(index.all).toEqual([4, 5]);
   expect(index.search.has(8)).toBe(false);
   expect(index.search.has(2)).toBe(false);

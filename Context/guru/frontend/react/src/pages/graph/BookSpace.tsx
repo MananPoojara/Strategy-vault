@@ -42,6 +42,7 @@ interface Props {
   flights: Map<string, Flight>;
   home?: HomeFlight;
   onHome?: () => void;
+  onSettled: (trail: string) => void;
   trail: string;
   depth: number;
   parentKey?: number;
@@ -1018,6 +1019,7 @@ export default function BookSpace(props: Props) {
         if (top) map.layers.enable(1);
         let arriving = entering || reversing || !!home;
         let notified = false;
+        let settled = false;
         let homeTarget: Pose | undefined;
         const arrival = flights.get(model + "|" + trail);
         const orbitDirection = entering
@@ -1470,6 +1472,10 @@ export default function BookSpace(props: Props) {
             }
             return;
           }
+          if (!arriving && !settled && settings.trail === trail) {
+            settled = true;
+            settings.onSettled(trail);
+          }
           // No picking or label layout is needed in the middle of a flight.
           if (arriving) {
             for (const button of buttons) if (!button.hidden) button.hidden = true;
@@ -1621,6 +1627,7 @@ export default function BookSpace(props: Props) {
           el.parentElement?.style.setProperty("--arrival", "1");
           setError(true);
           latest.current.onHome?.();
+          latest.current.onSettled(trail);
         }
       });
     return () => {
