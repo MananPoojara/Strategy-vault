@@ -1114,7 +1114,7 @@ fn jowws(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     plans
 }
 
-/// Kotok, Sciarretta et al., Invest in Europe Now! (2009) ch.6 p.115, 123: at 31 December 1998 and every third year after, buy the 10 stocks with
+/// Kotok, Sciarretta et al., Invest in Europe Now! (2009) ch.6 pdf pp.115, 123 (printed pp.91, 99): at 31 December 1998 and every third year after, buy the 10 stocks with
 /// the highest this-year-end / last-year-end price ratio, equal weight, held to the next three-yearly 31 December (the book's last interval, 2007-08, is
 /// one year because the test ends; here the last portfolio is held to the next rebalance date or the end of the data). Needs 10 ranked stocks. Ties: ticker.
 fn kotok(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
