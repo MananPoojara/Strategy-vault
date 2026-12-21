@@ -112,7 +112,7 @@ export function GraphSound({ depth, reading, space }: { depth: number; reading: 
           Adrift Among Infinite Stars
         </a>
         by Scott Buckley · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>
-        <small>Crossfaded for continuous playback</small>
+        <small>Looped and volume adjusted</small>
       </div>
     </div>
   );
