@@ -30,6 +30,7 @@ export interface Body {
   terminal: boolean;
 }
 export interface HomeFlight {
+  target: string;
   layers: number;
   passes: Array<{
     trail: string;
@@ -124,10 +125,19 @@ void main(){
 }`;
 // Planetary light is tied to the stellar core. Axial rotation and latitude
 // dependent winds both use the flight clock so reversing time retraces them.
-function planets(T: Three, elapsed: { value: number }) {
+function planets(T: Three, elapsed: { value: number }, halo = false) {
   return new T.ShaderMaterial({
     transparent: true,
-    uniforms: { visibility: { value: 1 }, elapsed, lensShift: { value: new T.Vector2() }, hiddenIndex: { value: -1 }, lightOffset: { value: new T.Vector3() } },
+    defines: halo ? { RIM_LIGHT: 1 } : {},
+    depthWrite: !halo,
+    blending: halo ? T.AdditiveBlending : T.NormalBlending,
+    uniforms: {
+      visibility: { value: 1 },
+      elapsed,
+      lensShift: { value: new T.Vector2() },
+      hiddenIndex: { value: -1 },
+      lightOffset: { value: new T.Vector3() },
+    },
     vertexShader: `
  uniform vec2 lensShift;
  uniform int hiddenIndex;
@@ -146,11 +156,31 @@ function planets(T: Three, elapsed: { value: number }) {
    sunEye=normalize(normalMatrix*(vec3(-.95,2.3,1.)-center-lightOffset));
    vec4 eye=modelViewMatrix*instanceMatrix*vec4(position,1.);
    toEye=-eye.xyz;
+   #ifdef RIM_LIGHT
+     toEye.xy-=lensShift*modelViewMatrix[3].z;
+     if(isOrthographic) toEye=vec3(0.,0.,1.);
+   #endif
    // Shift the optical axis for the off-center portrait to keep its limb circular.
    eye.xy-=lensShift*(eye.z-modelViewMatrix[3].z);
    gl_Position=projectionMatrix*eye;
  }`,
-    fragmentShader: `
+    fragmentShader: halo ? `
+ uniform float visibility;
+ varying vec3 tint;
+ varying vec3 normalEye;
+ varying vec3 sunEye;
+ varying vec3 toEye;
+ void main(){
+   vec3 n=normalize(normalEye);
+   float facing=abs(dot(n,normalize(toEye)));
+   // The shell extends 16% past the body. Its light peaks at the visible limb,
+   // falling away softly into space and into the volume of the star cloud.
+   float d=facing-.51;
+   float shine=max(0.,dot(n,normalize(sunEye)));
+   float glow=exp(-d*d*22.)*.12+exp(-d*d*165.)*.16;
+   vec3 color=mix(tint,vec3(1.),.12+.33*shine);
+   gl_FragColor=vec4(color*glow*(.32+1.32*shine*shine),visibility);
+ }` : `
  uniform float visibility;
  uniform float elapsed;
  uniform mat3 normalMatrix;
@@ -204,6 +234,19 @@ function planets(T: Three, elapsed: { value: number }) {
  }`,
   });
 }
+// Share the planet transforms, light source and selection mask with the outer glow.
+function rimLights(T: Three, count: number, elapsed: { value: number }, surface?: Three) {
+  const material = planets(T, elapsed, true);
+  const rim = new T.InstancedMesh(new T.SphereGeometry(1.16, 32, 20), material, count);
+  if (surface) {
+    rim.instanceMatrix = surface.instanceMatrix;
+    rim.instanceColor = surface.instanceColor;
+    material.uniforms = surface.material.uniforms;
+    surface.add(rim);
+  }
+  return rim;
+}
+
 // A distant sky and nearer dust share a single draw. Camera translation affects
 // the near shell more strongly, so dragging and flying both produce parallax.
 function starField(T: Three, clock: { value: number }) {
@@ -509,6 +552,8 @@ function populate(
   const elapsed = { value: 0 };
   const leaves = bodies.filter((b) => b.terminal).length;
   const mesh = leaves ? new T.InstancedMesh(new T.SphereGeometry(1, 48, 32), planets(T, elapsed), leaves) : null;
+  const cloudRims = groups ? rimLights(T, groups, elapsed) : null;
+  let cloudIndex = 0;
   let planetIndex = 0;
   const matrix = new T.Matrix4();
   centers.forEach((c: Three, i: number) => {
@@ -523,6 +568,8 @@ function populate(
       if (i % 3 === 1) ring(c, size * 1.48, 0.35);
       return;
     }
+    cloudRims.setMatrixAt(cloudIndex, matrix.makeScale(r, r, r).setPosition(c));
+    cloudRims.setColorAt(cloudIndex++, color);
     point(c.x, c.y, c.z, color, r * 1.25, 0.55);
     if (model === "Original Universe") {
       dust(c, r, Math.floor(starsPerGroup * 0.55), color, b.key);
@@ -570,7 +617,11 @@ function populate(
   });
   for (const [a, b] of edges)
     if (centers[a] && centers[b]) web.push(...centers[a].toArray(), ...centers[b].toArray());
-  if (mesh) scene.add(mesh);
+  if (mesh) {
+    rimLights(T, leaves, elapsed, mesh);
+    scene.add(mesh);
+  }
+  if (cloudRims) scene.add(cloudRims);
   function segments(vertices: number[], color: number, opacity: number) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
@@ -815,7 +866,7 @@ export default function BookSpace(props: Props) {
         const parentTrail = (path: string) => path.split("|").slice(0, -1).join("|");
         const entering =
           !!canFly && previous.trail === parentTrail(trail) && previous.bodies.some((b) => b.key === parentKey);
-        const home = canFly && !trail ? latest.current.home : undefined;
+        const home = canFly && latest.current.home?.target === trail ? latest.current.home : undefined;
         const reversing =
           !!canFly &&
           !home &&
@@ -879,6 +930,7 @@ export default function BookSpace(props: Props) {
         if (!top && !bodies.length && parentKey !== undefined) {
           const portrait = new T.InstancedMesh(new T.SphereGeometry(1, 96, 64), planets(T, elapsed), 1);
           portrait.setColorAt(0, new T.Color(parentColor));
+          rimLights(T, 1, elapsed, portrait);
           current.portrait = portrait;
           clusters.add(portrait);
         }
@@ -891,7 +943,7 @@ export default function BookSpace(props: Props) {
         const field = el.parentElement!;
         const departed = props.departing.current;
         props.departing.current = null;
-        const returning = landing && reversing ? departed?.panel : undefined;
+        const returning = (landing && reversing) || (home && outgoing?.portrait) ? departed?.panel : undefined;
         if (returning && departed) {
           returning.inert = true;
           el.append(returning);
@@ -948,7 +1000,7 @@ export default function BookSpace(props: Props) {
             group.add(envelope(T, data.parentColor, data.parentKey, layer.elapsed, layer.opacity));
             return { ...layer, group };
           }) ?? [];
-        if (home) clearAncestors();
+        if (home && !trail) clearAncestors();
         for (const layer of passes) scene.add(layer.group);
         const sequence = home && outgoing ? [outgoing, ...passes, current] : [];
         function releasePasses() {
@@ -1201,6 +1253,10 @@ export default function BookSpace(props: Props) {
             // Keep the system framed while the selected planet moves out of its orbit.
             parent.group.position.set(0, 0, 0);
           }
+          framePanel(frame);
+        }
+        function framePanel(frame: ReturnType<typeof planetFrame>) {
+          const { panel, x, y } = frame;
           const style = field.style;
           style.setProperty("--planet-width", frame.panelWidth + "px");
           style.setProperty("--planet-shift", (frame.shift * panel + (x - width / 2) * (1 - panel)) + "px");
@@ -1209,7 +1265,8 @@ export default function BookSpace(props: Props) {
           style.setProperty("--planet-yaw", frame.yaw + "deg");
           style.setProperty("--arrival", String(panel));
           const article = returning ?? field.querySelector("article");
-          if (article && article.inert !== (reversing || panel < 0.95)) article.inert = reversing || panel < 0.95;
+          const inert = !!returning || panel < 0.95;
+          if (article && article.inert !== inert) article.inert = inert;
         }
         function draw(now: number) {
           frame = requestAnimationFrame(draw);
@@ -1293,6 +1350,11 @@ export default function BookSpace(props: Props) {
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
             elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001);
+            if (returning && outgoing.parentKey !== undefined) {
+              const remaining = Math.min(outgoing.progress, 1 - 0.43 * u * home.layers);
+              if (remaining > 0.57) framePanel(planetFrame(w, h, remaining, outgoing.parentKey));
+              else returning.remove();
+            }
             // Pull through each system on the same clock. Only adjacent layers
             // contribute to the frame, including during the brief crossovers.
             sequence.forEach((layer, i) => {
