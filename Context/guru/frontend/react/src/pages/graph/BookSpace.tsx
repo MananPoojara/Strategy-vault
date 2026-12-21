@@ -144,6 +144,7 @@ function planets(T: Three, elapsed: { value: number }) {
     fragmentShader: `
  uniform float visibility;
  uniform float elapsed;
+ uniform mat3 normalMatrix;
  varying vec3 local;
  varying vec3 tint;
  varying vec3 normalEye;
@@ -151,24 +152,46 @@ function planets(T: Three, elapsed: { value: number }) {
  varying vec3 toEye;
  void main(){
    vec3 n=normalize(normalEye);
-   float cosine=dot(n,sunEye);
-   float light=smoothstep(-.13,.18,cosine)*sqrt(max(0.,.08+.92*cosine));
-   float limb=1.-clamp(dot(n,normalize(toEye)),0.,1.);
-   // Advect the fine cloud bands around a sphere without a longitude seam.
+   vec3 eye=normalize(toEye);
+   vec3 sun=normalize(sunEye);
+   float facing=clamp(dot(n,eye),0.,1.);
+   float fresnel=pow(1.-facing,4.);
+   // Flow fine mineral striations around the axis. Filter the fine detail
+   // by pixel footprint so it fades out on the smallest or distant planets.
    vec3 p=normalize(local);
-   float spin=dot(tint,vec3(3.,5.,7.))+elapsed*(.11+.027*cos(p.y*22.));
+   float seed=dot(tint,vec3(3.,5.,7.));
+   float spin=seed+elapsed*(.11+.027*cos(p.y*22.));
    p.xz=mat2(cos(spin),sin(spin),-sin(spin),cos(spin))*p.xz;
    float eddy=sin(13.*p.x+3.*sin(p.z*7.+4.*p.y))+sin(p.z*18.+p.x*16.);
-   float lat=p.y+.009*eddy+.004*sin(35.*p.x+13.*p.z+eddy);
-   float grain=1.;
+   float lat=p.y+.014*eddy+.006*sin(35.*p.x+13.*p.z+eddy);
+   float footprint=.01;
    #if __VERSION__ >= 300
-     grain=1.-smoothstep(.013,.048,fwidth(lat));
+     footprint=fwidth(lat);
    #endif
-   float cloud=.15*sin(lat*29.)+grain*(.09*cos(lat*75.)+.062*sin(lat*138.+eddy)+.03*cos(lat*245.+eddy));
-   vec3 base=mix(tint,vec3(1.,.96,.86),.29+cloud);
-   vec3 haze=mix(tint,vec3(.57,.81,1.),.52);
-   vec3 rim=haze*pow(limb,3.)*(.23+.64*smoothstep(-.42,.5,cosine));
-   gl_FragColor=vec4(base*(.07+.92*light)*(1.-.21*limb)+rim,visibility);
+   float grain=1.-smoothstep(.006,.026,footprint);
+   float bands=sin(lat*(28.+8.*sin(seed))+eddy*.2+seed)+.52*cos(lat*61.+seed);
+   float flecks=sin(108.*p.x+eddy)*sin(125.*p.z+3.*eddy);
+   float veins=grain*(.45*cos(lat*147.+eddy)+.25*sin(lat*311.));
+   vec3 metal=mix(tint,vec3(.89,.93,1.),.19+.08*bands);
+   float relief=.038*bands+.04*veins+.013*grain*flecks;
+   vec3 axis=normalize(normalMatrix[1]);
+   vec3 brushed=normalize(n+(axis-n*dot(n,axis))*relief);
+   float cosine=dot(brushed,sun);
+   float light=smoothstep(-.13,.2,cosine)*sqrt(max(0.,.08+.92*cosine));
+   // Reflect a cool overhead sky and a narrow band of warm galactic light.
+   // The reflected direction changes with the camera even on the night side.
+   vec3 ray=reflect(-eye,brushed);
+   float horizon=dot(ray,axis)+.13*sin(ray.x*4.+ray.z*2.);
+   float ribbon=exp(-horizon*horizon*65.);
+   float glint=max(dot(ray,sun),0.);
+   vec3 sky=vec3(.42,.64,1.)*(.05+.34*smoothstep(.15,.96,ray.y));
+   sky+=vec3(1.,.85,.66)*ribbon*(.16+.28*max(0.,ray.x));
+   vec3 reflection=sky*mix(metal,vec3(1.),.32+fresnel*.68);
+   vec3 specular=mix(metal,vec3(1.,.95,.86),.72)*
+     (.46*pow(glint,12.)+1.05*pow(glint,110.));
+   vec3 rim=mix(metal,vec3(.75,.87,1.),.58)*fresnel*(.46+.44*light);
+   vec3 surface=metal*(.1+.57*light)*(.95+.16*bands+.13*veins+.06*grain*flecks);
+   gl_FragColor=vec4(surface+reflection+specular+rim,visibility);
  }`,
   });
 }
@@ -765,7 +788,7 @@ export default function BookSpace(props: Props) {
         if (gone) return;
         const renderer = (surface.current ??= new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }));
         const canvas: HTMLCanvasElement = renderer.domElement;
-        canvas.setAttribute("aria-label", "Drag to orbit or pan. Scroll to zoom. Use Browse for the full list.");
+        canvas.setAttribute("aria-label", "Drag to orbit or pan. Scroll to zoom. Use the layer list to find every entry.");
         if (!canvas.isConnected) el.prepend(canvas);
         const scene = new T.Scene(),
           camera = new T.PerspectiveCamera(45, 1, 0.02, 200),

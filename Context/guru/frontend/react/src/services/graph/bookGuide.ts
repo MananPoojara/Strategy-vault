@@ -45,7 +45,7 @@ export function layerGuide(node: UiNode | undefined, author: boolean, kinds: str
         }
       : {
           heading: countLabel(total, "category"),
-          text: "Choose a category to see its subconcepts and authors. Browse explains each category.",
+          text: "Choose a category to see its subconcepts and authors. Open the category list for definitions.",
         };
   }
   if (!total) return { heading: "End of branch", text: "No further entries in this book map." };

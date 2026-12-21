@@ -6,7 +6,6 @@ import {
   charts,
   models,
   relations,
-  compareDetails,
   type BookIndex,
   type Item,
 } from "../../services/graph/bookMap";
@@ -18,15 +17,6 @@ import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
 const views = ["3D Universe", "Whole Map", "Focus"];
 const maps = ["Concept Universe", "Author Universe"];
-const relationHelp: Record<string, string> = {
-  "Shared concepts": "Lines connect entries that share a trading style or subconcept.",
-  "Shared indicators": "Lines connect entries whose rules use the same indicator.",
-  "Shared books & co-authors":
-    "Lines connect entries linked to the same book, including authors who share a book credit.",
-  "Similar rules": "Compare two variants by the percentage of distinct words their rules have in common.",
-  "Backtest correlation":
-    "Compare annualized growth rates across at least three matching zero-cost backtests. This does not compare daily returns.",
-};
 const palette = [
   "#ffd18c",
   "#83c6ff",
@@ -194,69 +184,6 @@ function Diagram({
     </>
   );
 }
-function Compare({
-  pack,
-  index,
-  current,
-  mode,
-  open,
-}: {
-  pack: LoadedPack;
-  index: BookIndex;
-  current: Item;
-  mode: string;
-  open: (k: number) => void;
-}) {
-  const { nodes } = pack.ix.g;
-  const [other, setOther] = useState(-1),
-    [score, setScore] = useState("");
-  const rules = mode === relations[3];
-  useEffect(() => {
-    let active = true;
-    if (other < 0) return;
-    setScore("Comparing…");
-    Promise.all([current.key, other].map((k) => loadDetail(pack.base, nodes[k].id)))
-      .then(([a, b]) => {
-        if (!active) return;
-        const value = a && b ? compareDetails(a, b, rules) : null;
-        setScore(
-          value === null
-            ? "Insufficient matching data"
-            : rules
-              ? Math.round(100 * value) + "% rule vocabulary overlap"
-              : "Pearson r = " + value.toFixed(3),
-        );
-      })
-      .catch(() => {
-        if (active) setScore("Details unavailable");
-      });
-    return () => {
-      active = false;
-    };
-  }, [other, current, pack, rules, nodes]);
-  if (nodes[current.key].kind !== "strategy")
-    return <p>Open a variant to compare it with another variant.</p>;
-  return (
-    <>
-      <select aria-label="Compare variant" value={other} onChange={(e) => setOther(Number(e.target.value))}>
-        <option value="-1">Choose a variant</option>
-        {index.all
-          .filter((i) => i !== current.key)
-          .map((i) => (
-            <option key={i} value={i}>
-              {nodes[i].label}
-            </option>
-          ))}
-      </select>
-      {other >= 0 && (
-        <>
-          <p>{score}</p>
-          <button onClick={() => open(other)}>Go to variant →</button>
-        </>
-      )}
-    </>
-  );
-}
 function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
   if (
     event.metaKey ||
@@ -381,7 +308,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       }
       if (query) setQuery("");
       else if (list) setList(false);
-      else if (relation) setRelation("");
       else if (path.length) go(path.slice(0, -1));
     }
     window.addEventListener("keydown", back);
@@ -397,7 +323,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [query, setQuery] = useState(""),
     [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches),
     [reset, setReset] = useState(0),
-    [relation, setRelation] = useState(""),
     [list, setList] = useState(false);
   const root = useRef<HTMLElement>(null);
   const flights = useRef(new Map<string, Flight>()).current;
@@ -418,7 +343,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   function go(p: Item[]) {
     setQuery("");
     setList(false);
-    setRelation("");
     change({ trail: encode(p), page: "" });
   }
   function returnToAll() {
@@ -429,7 +353,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       return;
     }
     setList(false);
-    setRelation("");
     setQuery("");
     // A deep link or a search can skip levels. Supply their actual data only
     // when the renderer does not already have a cached copy.
@@ -443,7 +366,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             const members = index.children(item, author).slice(0, limit);
             return {
               bodies: mapBodies(members, branch.length, 0),
-              edges: mapEdges(members, item, ""),
+              edges: mapEdges(members, item),
               parentColor: colorForPath(branch),
               parentKey: item.key,
             };
@@ -494,8 +417,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   );
   const [preview, setPreview] = useState<Body>();
   const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
+  const directoryLabel = guide.heading.includes("·") ? children.length + " entries" : guide.heading;
   function toggleDirectory() {
-    setRelation("");
     setList(!list);
   }
   function describe(target: EventTarget | null) {
@@ -508,9 +431,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       .shared(index.locate(current!.key, true)[0], relations[0])
       .filter((k) => nodes[k].kind === "style");
   }, [author, node, current, index, nodes]);
-  function mapEdges(items: Item[], current: Item | undefined, relation: string) {
+  function mapEdges(items: Item[], current: Item | undefined) {
     const pairs: number[][] = [];
-    if (!relation && model === "Cosmic Web" && view !== views[2]) {
+    if (model === "Cosmic Web" && view !== views[2]) {
       // Only draw filaments between groups with common authors or tags.
       const tags = items.map(
         (item) =>
@@ -528,18 +451,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             n++;
           }
       });
-      return pairs;
     }
-    if (!relations.slice(0, 3).includes(relation)) return pairs;
-    const sets = items.map((x) => new Set(index.shared(x, relation)));
-    sets.forEach((a, i) => {
-      for (let j = 0; j < i; j++) if ([...a].some((k) => sets[j].has(k))) pairs.push([i, j]);
-    });
     return pairs;
   }
   const edges = useMemo(
-    () => mapEdges(items, current, relation),
-    [index, items, relation, author, model, nodes, ix, current, view],
+    () => mapEdges(items, current),
+    [index, items, author, model, nodes, ix, current, view],
   );
   const link = node && pageLink(ix, node);
   const variant = node?.kind === "strategy";
@@ -593,19 +510,41 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           />
           <a href="#/graph?tab=cosmos">Classic Graph ↗</a>
         </div>
-        <div className="bv-find">
+        <div
+          className="bv-find"
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || !search.length) return;
+            const input = e.currentTarget.querySelector("input")!;
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              input.focus();
+              setQuery("");
+              return;
+            }
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            const results = Array.from(e.currentTarget.querySelectorAll("button"));
+            const i = results.indexOf(e.target as HTMLButtonElement);
+            e.preventDefault();
+            if (e.key === "ArrowDown") results[Math.min(i + 1, results.length - 1)]?.focus();
+            else if (i > 0) results[i - 1].focus();
+            else input.focus();
+          }}
+        >
           <input
             type="search"
             placeholder="Search books, authors, strategies"
             aria-label="Search book maps"
+            aria-keyshortcuts="ArrowDown"
+            aria-controls={query ? "bv-search-results" : undefined}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && search.length) jump(search[0]);
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && search.length) jump(search[0]);
             }}
           />
           {query && (
-            <div className="bv-results">
+            <div className="bv-results" id="bv-search-results">
               {search.map((i) => (
                 <button key={i} onClick={() => jump(i)}>
                   <small>{kind(nodes[i])}</small> {nodes[i].label}
@@ -635,12 +574,27 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </nav>
         {!!children.length && (
           <button
+            className="bv-explore"
             onClick={toggleDirectory}
             aria-expanded={list}
             aria-controls="bv-directory"
             title="List every entry in this layer and read its meaning"
           >
-            Browse {children.length}
+            <svg
+              aria-hidden="true"
+              width="16"
+              height="16"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            >
+              <path d="M2 4h1m3 0h8M2 8h1m3 0h8M2 12h1m3 0h8" />
+            </svg>
+            {children.length === 1 ? "View " : "Explore all "}
+            {directoryLabel}
+            <span aria-hidden="true">{list ? "▴" : "▾"}</span>
           </button>
         )}
         {children.length > limit && (
@@ -662,20 +616,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             </button>
           </>
         )}
-        <select
-          value={relation}
-          title="Connect visible entries or compare two strategy variants"
-          aria-label="Relationships"
-          onChange={(e) => {
-            setList(false);
-            setRelation(e.target.value);
-          }}
-        >
-          <option value="">Relationships</option>
-          {relations.map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
         {link && items.length > 0 && (
           <a href={link} onClick={openReport}>
             Open in Vault ↗
@@ -739,11 +679,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             className="bv-results bv-directory"
             id="bv-directory"
             role="region"
-            aria-label="Browse this layer"
+            aria-label="Explore this layer"
           >
             <div className="bv-directory-heading">
               <strong>{title}</strong>
-              <button aria-label="Close Browse" onClick={() => setList(false)}>
+              <button aria-label="Close list" onClick={() => setList(false)}>
                 ×
               </button>
             </div>
@@ -807,34 +747,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               </a>
             )}
           </article>
-        )}
-        {relation && (
-          <aside>
-            <button aria-label="Close relationships" onClick={() => setRelation("")}>
-              ×
-            </button>
-            <b>{relation}</b>
-            <p>{relationHelp[relation]}</p>
-            {relations.indexOf(relation) < 3 ? (
-              <>
-                <p>{countLabel(edges.length, "linked pair")} in this view</p>
-                {current &&
-                  index.shared(current, relation).map((k) => (
-                    <div key={k}>
-                      {nodes[k].label}
-                      {index.bylines.has(k) && <small> · {index.bylines.get(k)!.join(", ")}</small>}
-                    </div>
-                  ))}
-              </>
-            ) : current ? (
-              <Compare
-                key={current.key + relation}
-                {...{ current, index, pack, mode: relation, open: jump }}
-              />
-            ) : (
-              <p>Select a strategy variant to compare.</p>
-            )}
-          </aside>
         )}
       </div>
     </section>
