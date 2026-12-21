@@ -98,6 +98,8 @@ function Diagram({
     () => focusLayout(chart, bodies.length, width, height),
     [chart, bodies.length, width, height],
   );
+  // Shrink around each branch endpoint without changing the hub or the diagram fit.
+  const cardScale = compact ? 0.9 : 0.82;
   const w = width / fit,
     h = height / fit;
   useEffect(() => {
@@ -145,7 +147,14 @@ function Diagram({
           </strong>
         </foreignObject>
         {points.map(([x, y], i) => (
-          <foreignObject key={bodies[i].key} x={x - cardW / 2} y={y - cardH / 2} width={cardW} height={cardH}>
+          <foreignObject
+            key={bodies[i].key}
+            transform={`translate(${x} ${y}) scale(${cardScale})`}
+            x={-cardW / 2}
+            y={-cardH / 2}
+            width={cardW}
+            height={cardH}
+          >
             <button
               style={{ borderColor: bodies[i].color, borderRadius: chart === charts[3] ? cardH / 2 : 10 }}
               onClick={() => select(i)}
