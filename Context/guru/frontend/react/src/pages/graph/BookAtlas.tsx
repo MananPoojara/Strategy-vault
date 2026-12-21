@@ -14,6 +14,7 @@ import { countLabel, definitions, layerGuide } from "../../services/graph/bookGu
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight, HomeFlight } from "./BookSpace";
+import { GraphSound } from "./GraphSound";
 import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
 const views = ["3D Universe", "Whole Map", "Focus"];
@@ -680,6 +681,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             {paused ? "Resume" : "Pause"}
           </button>
         )}
+        <GraphSound depth={path.length} reading={variant} space={view === views[0]} />
         <button
           className="bv-fullscreen"
           title="Toggle fullscreen (F)"

@@ -770,3 +770,47 @@ html:has(.bv[data-full="css"]) {
 .bv-scroll button[data-entry] span {
   line-height: 1.1;
 }
+
+.bv-sound {
+  position: relative;
+}
+.bv .bv-sound button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 7px;
+}
+.bv-sound #bv-music-credit {
+  display: none;
+  position: absolute;
+  z-index: 40;
+  right: 0;
+  top: 100%;
+  width: 232px;
+  padding: 12px 14px;
+  border: 1px solid #536c84;
+  border-radius: 10px;
+  background: #0e1b29;
+  box-shadow: 0 8px 22px #0007;
+  color: #ccdbed;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.bv-sound:is(:hover, :has(:focus-visible)) #bv-music-credit {
+  display: block;
+}
+#bv-music-credit :is(strong, small, a:first-of-type) {
+  display: block;
+}
+#bv-music-credit a {
+  border: none;
+  padding: 0;
+  color: #a3e7ff;
+  text-decoration: underline;
+  background: transparent;
+}
+@media (max-width: 600px) {
+  .bv-sound #bv-music-credit {
+    right: -56px;
+  }
+}
