@@ -9,7 +9,7 @@ use crate::options::{week_of, ymd};
 pub const REVIEWED: &[&str] = &["mwcp_ursa"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared adaptation (R4 #518)] The book trades the Rydex Ursa fund (RYURX, a daily -1x S&P 500 fund) and reads its own chart; the fund is not held, so it is built from the closes of the instrument the card runs on: u(t) = u(t-1) x (1 - (c(t)/c(t-1) - 1)), start 100 (a daily-reset -1x series, as kpss.rs treats the inverse funds), and each held day is one short day trade close to close. Rule (Steps 7-8, once each week): Q1 = Ursa above its 20-day simple average; Q2 = MACD(12,26) above its 9-day EMA ('MACD EMA (9)'); both yes and not holding: buy the Ursa; both no and holding: sell it all; one yes and one no: no action (hold, or stay out). [Unstated choices, 4, counted singly (R4 #339/#518)] (1) the Ursa series is synthetic from the instrument's closes, no fund fees or tracking error; (2) the weekly look is the last trading close of each calendar week and the fill is at that same close (the book looks on a weekend, so the Friday close is the last price it can see); (3) EMAs are seeded with the simple average of their first values and the MACD EMA(9) starts once 9 MACD values exist, charting-site conventions are not stated; (4) a buy puts the whole account in the Ursa (the book says 'funds you can afford to risk', no size). Engine convention, not counted: a window starts flat. Not coded: the 'Rally mode' note (pp.68-69), a discretionary sell-half instruction. The book prints no result for this procedure.";
+const NOTE: &str = "[Declared adaptation (R4 #518)] The book trades the Rydex Ursa fund (RYURX, a daily -1x S&P 500 fund) and reads its own chart; the fund is not held, so it is built from the closes of the instrument the card runs on: u(t) = u(t-1) x (1 - (c(t)/c(t-1) - 1)), start 100 (a daily-reset -1x series, as kpss.rs treats the inverse funds), and each held day is one short day trade close to close. Rule (Steps 7-8, once each week): Q1 = Ursa above its 20-day simple average; Q2 = MACD(12,26) above its 9-day EMA ('MACD EMA (9)'); both yes and not holding: buy the Ursa; both no and holding: sell it all; one yes and one no: no action (hold, or stay out). [Unstated choices, 4, counted singly (R4 #339/#518)] (1) the Ursa series is synthetic from the instrument's closes, no fund fees or tracking error; (2) the weekly look is the last trading close of each calendar week, and the order is filled at the NEXT trading day's close (the book looks on a weekend and a mutual fund trades at the next net asset value, R4 #520); (3) EMAs are seeded with the simple average of their first values and the MACD EMA(9) starts once 9 MACD values exist, charting-site conventions are not stated; (4) a buy puts the whole account in the Ursa (the book says 'funds you can afford to risk', no size). Engine convention, not counted: a window starts flat. Not coded: the 'Rally mode' note (pp.68-69), a discretionary sell-half instruction. The book prints no result for this procedure.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "mwcp_ursa", name: "Weiss Crash Profits: buy the inverse (Ursa) fund when it is above its 20-day average and MACD above its signal, sell when both are below, checked weekly",
@@ -26,7 +26,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
 
-/// Held flag per bar: true if the synthetic Ursa is held from the close of bar i to the close of bar i+1 (decision at the last close of each week).
+/// Held flag per bar: true if the synthetic Ursa is held from the close of bar i to the close of bar i+1 (decision at the last close of each week, effective from the next bar).
 pub fn held_after(dates: &[u32], c: &[f64], from: usize) -> Vec<bool> {
     let n = c.len();
     let mut u = vec![100.0f64; n];
@@ -37,11 +37,11 @@ pub fn held_after(dates: &[u32], c: &[f64], from: usize) -> Vec<bool> {
     let sig = ema(&macd, 9);
     let (mut held, mut out) = (false, vec![false; n]);
     for i in 0..n {
+        out[i] = held; // R4 #520: a week-end decision is filled at the next trading day's close (mutual-fund NAV), so it holds from bar i+1
         if i >= from && i + 1 < n && week_of(dates[i]) != week_of(dates[i + 1]) && avg[i].is_finite() && sig[i].is_finite() {
             let (q1, q2) = (u[i] > avg[i], macd[i] > sig[i]);
             if q1 && q2 { held = true } else if !q1 && !q2 { held = false }
         }
-        out[i] = held;
     }
     out
 }
@@ -80,7 +80,7 @@ mod tests {
         assert_eq!(t.len(), (0..299).filter(|&i| h[i]).count());
         for z in &t { assert!(z.dir < 0. && z.exit_i == z.legs[0].i + 1 && h[z.legs[0].i]); }
         // decisions only on the last bar of a week (a Friday here)
-        for i in 1..299 { if h[i] != h[i - 1] { assert!(week_of(dates[i]) != week_of(dates[i + 1])); } }
+        for i in 1..299 { if h[i] != h[i - 1] { assert!(week_of(dates[i - 1]) != week_of(dates[i])); } }
         assert!(run("mwcp_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
