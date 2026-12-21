@@ -13,7 +13,7 @@ const BAND: &[&str] = &[
     "E|\"Whenever the Dow closed at least 1 percent above its 200-day moving average, stocks were purchased at these closing prices.\" (p.290)",
     "X|\"Whenever the Dow closed by at least 1 percent below its 200-day moving average, stocks were sold. The portfolio was then invested in Treasury bills and earned interest income.\" (p.290)",
     "F|\"a 200-day moving average is the average of the past 200 days' closing prices\" (p.289, simple average incl. today). \"an investor buys or sells stocks at the closing price\" (p.290).",
-    "F|Book returns include dividends and T-bill interest (p.290); the vault runs price-only with cash at 0%.",
+    "F|Book returns include dividends and T-bill interest (p.290); the vault runs price-only with cash at 0%.",    "A|[Second source, text only, lane K2 22 Dec 2026] The Dow version of this rule (buy when the DJIA closes at least 1 percent above its 200-day average, sell when it closes at least 1 percent below; Siegel, Stocks for the Long Run) is restated in Burton, Investment Titans (McGraw-Hill 2001), Siegel chapter pp.67-68 (pdf p.92-93), with no figures of its own beyond Siegel's remark that it avoided the October 1929 crash and re-entered in June 1988 after the 1987 crash. Same rule, same market: no new card, no reproduction claim.",
 ];
 
 pub fn catalogue() -> Vec<StrategyDef> {
