@@ -419,19 +419,53 @@ details.otop { margin-top: 26px; } details.otop summary { cursor: pointer; font-
 @media (max-width: 900px) { .cc-two { grid-template-columns: 1fr; } }
 /* ---- period toggle */
 .ptog .join-item small { color: inherit; opacity: .7; margin-left: 4px; font-size: 11px; } .ptog .join-item.off { opacity: .45; pointer-events: none; }
-/* ---- book-flip loader */
+/* ---- vault loader (UI 21 Dec 2026): rules write themselves on a page, the page turns, a backtest sweeps the next one.
+   Base styles are the finished frame (shown under reduced motion); the 4.4 s loop animates transform/opacity only. */
+.vl { position: relative; width: 136px; height: 90px; perspective: 640px; --vl-t: 4.4s; }
+.vl-wrap { filter: drop-shadow(0 10px 14px rgb(30 27 36 / .16)); }
+.vl-cv { position: absolute; inset: 0; border-radius: 5px 7px 7px 5px; background: linear-gradient(90deg, var(--blue) 0 49.6%, color-mix(in srgb, var(--blue) 70%, #000) 49.6% 50.4%, var(--blue) 50.4%); }
+.vl-pg { position: absolute; top: 5px; width: 62px; height: 80px; background: var(--card, #fff); overflow: hidden; }
+.vl-l { left: 6px; border-radius: 3px 0 0 3px; background: linear-gradient(270deg, rgb(0 0 0 / .1), transparent 16%), var(--card, #fff); }
+.vl-r { left: 68px; border-radius: 0 3px 3px 0; background: linear-gradient(90deg, rgb(0 0 0 / .1), transparent 16%), var(--card, #fff); }
+.vl-l i, .vl-turn i { position: absolute; left: 9px; height: 2.4px; border-radius: 2px; background: color-mix(in srgb, var(--ink3, #8e899a) 55%, transparent); transform-origin: left center; }
+.vl-l i:nth-child(2) { top: 14px; width: 30px; height: 3.4px; background: var(--ink2, #575264); }
+.vl-l i:nth-child(3) { top: 25px; width: 42px; } .vl-l i:nth-child(4) { top: 32px; width: 38px; background: var(--blue); }
+.vl-l i:nth-child(5) { top: 39px; width: 28px; background: var(--blue); } .vl-l i:nth-child(6) { top: 50px; width: 40px; }
+.vl-l i:nth-child(7) { top: 57px; width: 34px; }
+.vl-l .vl-hl { top: 28.5px; left: 6px; width: 47px; height: 15px; border-radius: 2px; background: color-mix(in srgb, #E0A458 30%, transparent); }
+.vl-turn { left: 68px; border-radius: 0 3px 3px 0; transform-origin: left center; opacity: 0; background: linear-gradient(90deg, rgb(0 0 0 / .08), transparent 20%), var(--card, #fff); }
+.vl-turn i:nth-child(1) { top: 14px; width: 34px; } .vl-turn i:nth-child(2) { top: 22px; width: 42px; } .vl-turn i:nth-child(3) { top: 30px; width: 30px; }
+.vl-turn i:nth-child(4) { top: 41px; width: 40px; } .vl-turn i:nth-child(5) { top: 49px; width: 26px; }
+.vl-r svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.vl-ax { stroke: var(--rule, #dedae4); stroke-width: 1; }
+.vl-tx { stroke: color-mix(in srgb, var(--ink3, #8e899a) 55%, transparent); stroke-width: 2.4; stroke-linecap: round; }
+.vl-r .up { color: var(--green, #2e7d4f); } .vl-r .dn { color: var(--red, #c43c3c); }
+.vl-r :is(.up, .dn) { opacity: .72; } .vl-r :is(.up, .dn) path { stroke: currentColor; stroke-width: 1; } .vl-r :is(.up, .dn) rect { fill: currentColor; }
+.vl-eq { fill: none; stroke: var(--blue); stroke-width: 2.1; stroke-linecap: round; stroke-linejoin: round; }
+.vl-dot { fill: #E0A458; stroke: var(--card, #fff); stroke-width: 1.2; transform-box: fill-box; transform-origin: center; }
+.vl-wipe { transform-box: fill-box; transform: translateX(106%); }
+.vl-wipe rect { fill: var(--card, #fff); } .vl-wipe path { stroke: var(--blue); stroke-width: 1; opacity: .55; }
+.vl-l i { animation: vl-write var(--vl-t) cubic-bezier(.3, .7, .3, 1) infinite both; }
+.vl-l i:nth-child(3) { animation-delay: .1s; } .vl-l i:nth-child(4) { animation-delay: .2s; } .vl-l i:nth-child(5) { animation-delay: .3s; }
+.vl-l i:nth-child(6) { animation-delay: .4s; } .vl-l i:nth-child(7) { animation-delay: .5s; }
+.vl-l .vl-hl { animation-name: vl-mark; animation-delay: 0s; }
+.vl-turn { animation: vl-turn var(--vl-t) cubic-bezier(.55, .05, .35, 1) infinite both; }
+.vl-wipe { animation: vl-sweep var(--vl-t) cubic-bezier(.45, 0, .55, 1) infinite both; }
+.vl-dot { animation: vl-dot var(--vl-t) ease-out infinite both; }
+@keyframes vl-write { 0% { transform: scaleX(0); } 12%, 88% { transform: scaleX(1); opacity: 1; } 95%, 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes vl-mark { 0%, 20% { transform: scaleX(0); } 30%, 88% { transform: scaleX(1); opacity: 1; } 95%, 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes vl-turn { 0%, 32% { transform: rotateY(0); opacity: 1; } 54% { transform: rotateY(-180deg); opacity: 1; } 60%, 90% { transform: rotateY(-180deg); opacity: 0; } 90.1% { transform: rotateY(0); opacity: 0; } 100% { transform: rotateY(0); opacity: 1; } }
+@keyframes vl-sweep { 0%, 52% { transform: translateX(0); } 80%, 100% { transform: translateX(106%); } }
+@keyframes vl-dot { 0%, 79% { opacity: 0; transform: scale(0); } 84% { opacity: 1; transform: scale(1.6); } 90%, 100% { opacity: 1; transform: scale(1); } }
 .bload { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 10px; color: var(--ink2); font-size: 13px; } .bload p { margin: 0; }
-.bflip { position: relative; width: 92px; height: 60px; perspective: 520px; }
-.bflip .bcv { position: absolute; top: 0; width: 46px; height: 60px; background: var(--blue); border-radius: 3px; box-shadow: 0 6px 14px rgb(0 0 0 / .16); }
-.bflip .bcv.l { left: 0; border-radius: 4px 1px 1px 4px; } .bflip .bcv.r { right: 0; border-radius: 1px 4px 4px 1px; }
-.bflip .bpg { position: absolute; top: 3px; left: 46px; width: 42px; height: 54px; background: linear-gradient(90deg, #e9edf0, #fff 30%); border: 1px solid var(--rule); border-left: 0; transform-origin: left center; animation: bflip 1.5s cubic-bezier(.45, .05, .35, 1) infinite; }
-.bflip .bpg:nth-child(4) { animation-delay: .25s; } .bflip .bpg:nth-child(5) { animation-delay: .5s; }
-@keyframes bflip { 0% { transform: rotateY(0); } 55%, 100% { transform: rotateY(-180deg); } }
-.bflip .bpg::before { content: ""; position: absolute; inset: 9px 7px; background: repeating-linear-gradient(180deg, var(--rule) 0 1.5px, transparent 1.5px 7px); }
 .flipov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(2px); animation: fadein .18s ease; }
-.flipov .bload { background: var(--panel); border: 1px solid var(--steel); padding: 26px 42px; box-shadow: 0 18px 50px rgb(0 0 0 / .12); }
+/* 21 Dec 2026 (user): loaders use the new design palette (.dz), not the account theme: the boot loader fills the page
+   below the top bar on the design's page tone, the route overlay is a white card. */
+main > .bload { position: fixed; inset: 56px 0 0; z-index: 5; justify-content: center; padding-bottom: 12vh; background: var(--dz-page); color: var(--dz-ink2); }
+.flipov { background: color-mix(in srgb, #F2F1F5 70%, transparent) !important; }
+.flipov .bload { background: var(--dz-white); border: 1px solid var(--dz-line); border-radius: 18px; padding: 28px 46px; box-shadow: 0 26px 60px -24px rgb(43 21 48 / .35); color: var(--dz-ink2); }
 @keyframes fadein { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bflip .bpg { animation-duration: 3s; } .flipov { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .vl *, .vl-l i, .vl-turn, .vl-wipe, .vl-dot { animation: none !important; } .flipov { animation: none; } }
 
 /* ---- bolder type and stronger colour (user: fonts too thin, colours too dull) */
 :root { --green: #1f8a4c; --red: #d62f2f; }

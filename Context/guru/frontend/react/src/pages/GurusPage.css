@@ -95,3 +95,42 @@
 .gp .gp-status.library-result-count{margin:14px 2px 0;min-height:0}
 .gp .library-backtest-note.gp-note{margin:12px 2px 16px}
 @media (min-width:1181px){.gp-head{padding-bottom:30px}}
+/* UI 21 Dec 2026 (user: Books view "like Kindle or a good book site"): a shelf of 2:3 covers, each the hero of its
+   tile, with status, title, author, topics, review note and summary set compactly underneath (nothing removed). */
+.gp .library-book-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(178px,1fr));gap:44px 30px;border:0;padding:8px 2px 36px}
+.gp .lb{min-height:0;padding:0;gap:0;border:0;background:none;min-width:0}
+.lb-cover{position:relative;display:block;aspect-ratio:2/3;border-radius:3px 7px 7px 3px;background:var(--steel);overflow:hidden;
+  box-shadow:0 1px 1px rgb(30 27 36 / .08),0 10px 18px -10px rgb(30 27 36 / .45),0 22px 34px -24px rgb(30 27 36 / .5);
+  transition:transform .45s cubic-bezier(.2,.75,.25,1),box-shadow .45s cubic-bezier(.2,.75,.25,1)}
+/* the spine: a crease and a highlight along the bound edge, and a faint page-edge sheen at the fore edge */
+.lb-cover::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(90deg,rgb(0 0 0 / .26) 0,rgb(255 255 255 / .2) 2.2%,rgb(0 0 0 / .08) 4.5%,transparent 8%,transparent 94%,rgb(255 255 255 / .1) 100%);
+  box-shadow:inset 0 0 0 1px rgb(0 0 0 / .08)}
+.lb-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.lb:hover .lb-cover,.lb:focus-within .lb-cover{transform:translateY(-6px);
+  box-shadow:0 1px 1px rgb(30 27 36 / .08),0 18px 26px -12px rgb(30 27 36 / .5),0 34px 44px -28px rgb(30 27 36 / .55)}
+.lb-made{position:absolute;inset:0;display:flex;flex-direction:column;padding:13% 11% 10% 15%;color:#fff;
+  background:radial-gradient(130% 75% at 20% 0%,color-mix(in srgb,var(--tint) 88%,#fff) 0%,var(--tint) 50%,color-mix(in srgb,var(--tint) 82%,#000) 100%)}
+.lb-made::before{content:"";position:absolute;inset:7px 7px 7px 11px;border:1px solid rgb(255 255 255 / .12);border-radius:2px;pointer-events:none}
+.lb-made small{font:600 9.5px/1.35 var(--font);letter-spacing:.14em;text-transform:uppercase;opacity:.78;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lb-made i{display:block;width:24px;height:3px;border-radius:2px;background:var(--acc);margin:auto 0 12px;flex:none}
+.lb-made b{font:700 22px/1.08 var(--font-heading);letter-spacing:-.015em;overflow-wrap:break-word;hyphens:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden}
+.lb-made b.s{font-size:18px}.lb-made b.xs{font-size:16px;-webkit-line-clamp:9}
+.lb-made .yr{margin-top:14px;min-height:10px;font:600 10px/1 var(--font-num);letter-spacing:.06em;color:var(--acc);opacity:.9}
+.lb-body{display:flex;flex-direction:column;gap:6px;padding-top:14px;min-width:0}
+.lb-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;font-size:11px;color:var(--ink3)}
+.lb .book-progress{display:inline-flex;align-items:center;gap:5px;padding:2px 8px 2px 7px;border-radius:999px;font-size:9.5px;letter-spacing:.05em;cursor:help}
+.lb .book-progress::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.85}
+.lb-year{font-variant-numeric:tabular-nums;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .book-progress{flex:none}
+.gp .lb h3{margin:2px 0 0;font:700 15px/1.25 var(--font-heading);letter-spacing:-.01em;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.gp .lb h3 a{color:var(--ink)}.gp .lb h3 a:hover{color:var(--blue)}
+.lb .library-book-author{font-size:12.5px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lb .book-types{gap:4px}.lb .book-types span{font-size:9.5px;padding:2px 6px}
+.lb .book-progress-reason,.lb .library-book-summary{font-size:11px;line-height:1.45;color:var(--ink3);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.lb .library-book-summary{color:var(--ink2)}
+.lb .library-book-foot{margin-top:4px;padding-top:9px;flex-direction:column;align-items:flex-start;gap:3px;font-size:11px}
+.lb .library-book-kind{font-size:9px}
+@media (max-width:700px){.gp .library-book-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 18px}.lb-made b{font-size:18px}.lb-made b.s{font-size:15px}.lb-made b.xs{font-size:13px}
+  .lb-made{padding:13% 10% 10% 14%}.lb-made i{margin-bottom:9px}.lb-made .yr{margin-top:10px}}
+@media (prefers-reduced-motion:reduce){.lb-cover{transition:none}.lb:hover .lb-cover,.lb:focus-within .lb-cover{transform:none}}
