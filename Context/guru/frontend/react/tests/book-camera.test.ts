@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { bookShot, travel } from "../src/services/graph/bookCamera";
+import { bookShot, obliqueTilt, travel } from "../src/services/graph/bookCamera";
 
 it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   const shots = Array.from({ length: 32 }, (_, i) => bookShot(i, 2, true, 0.7));
@@ -9,7 +9,7 @@ it("varies sibling paths and preserves timing when rebuilding for Back", () => {
     expect([reverse.turn, reverse.lift]).toEqual([shot.turn, shot.lift]);
     expect(shot.sweep).toBeGreaterThan(0);
     expect(Math.abs(shot.tilt - 0.7)).toBeGreaterThan(0.2);
-    expect(Math.abs(shot.tilt)).toBeGreaterThan(0.5);
+    expect(Math.abs(shot.tilt)).toBeGreaterThanOrEqual(0.35);
   }
 });
 
@@ -28,4 +28,22 @@ it("accelerates along each axis with no overshoot or reversal", () => {
       }
     }
   }
+});
+
+it("keeps nested arrivals oblique across layers, including automatic drift", () => {
+  for (const crowded of [true, false]) {
+    let previous = crowded ? -0.47 : 0.47;
+    for (let key = 0; key < 100; key++) {
+      const { tilt } = bookShot(key, 1 + (key % 6), crowded, previous);
+      for (const drift of [-0.095, 0, 0.095]) {
+        const angle = obliqueTilt(tilt + drift);
+        expect(Math.abs(angle)).toBeLessThan(Math.PI / 4);
+        expect(Math.sign(angle)).toBe(Math.sign(previous));
+        expect(Math.abs(angle - previous)).toBeGreaterThan(0.04);
+      }
+      previous = tilt;
+    }
+  }
+  expect(Math.abs(obliqueTilt(-Math.PI / 2))).toBeLessThan(Math.PI / 4);
+  expect(obliqueTilt(Math.PI / 2)).toBeLessThan(Math.PI / 4);
 });

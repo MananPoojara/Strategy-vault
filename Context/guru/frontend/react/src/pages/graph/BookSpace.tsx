@@ -1,4 +1,4 @@
-import { bookShot, travel } from "../../services/graph/bookCamera";
+import { bookShot, obliqueTilt, travel } from "../../services/graph/bookCamera";
 import { useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
@@ -754,7 +754,7 @@ export default function BookSpace(props: Props) {
             panZ -= (dy * 12) / (zoom * el.clientHeight);
           } else {
             theta -= dx * 0.006;
-            tilt = Math.max(-1.5, Math.min(1.55, tilt + dy * 0.006));
+            tilt = obliqueTilt(tilt + dy * 0.006);
           }
           x = e.clientX;
           y = e.clientY;
@@ -839,7 +839,9 @@ export default function BookSpace(props: Props) {
           last = now;
           const enter = reduced || entering || reversing ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
           const frameAngle = theta - 0.44 * enter;
-          const frameTilt = tilt - 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107);
+          const frameTilt = obliqueTilt(
+            tilt - Math.sign(tilt) * 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107),
+          );
           const frameBank = bank - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081);
           const radius = (distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5) / zoom;
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
@@ -921,11 +923,10 @@ export default function BookSpace(props: Props) {
           }
           orient(pose);
           if (outgoing && parent && child && flight) {
-            // Keep the selected center on its original screen ray as the scene turns and grows.
-            parent.group.position
-              .copy(anchor)
-              .applyQuaternion(camera.quaternion)
-              .addScaledVector(destination, -parent.group.scale.x);
+            // The new layer and the expanding target share one moving origin,
+            // including the overlap before the selected cluster reaches screen center.
+            child.group.position.copy(anchor).applyQuaternion(camera.quaternion);
+            parent.group.position.copy(child.group.position).addScaledVector(destination, -parent.group.scale.x);
           }
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
