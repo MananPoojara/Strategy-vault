@@ -18,18 +18,15 @@ export function clusterStar(mode: number, key: number, i: number, count: number,
   return { x: x * radius, y: y * radius, z: z * radius, radius };
 }
 
-// Compress only the distribution of centers. Individual clouds stay round,
-// and larger groups get a little more room for labels.
+// Keep a clear central opening and a slight rise and fall around the orbit.
+// Larger groups fill an annulus in equal-area increments along a golden spiral.
 export function clusterCenter(index: number, count: number, bearing: number): [number, number, number] {
   if (count === 1) return [0, 0, 0];
-  const [x, y, z] = sphereDir(index, count);
-  const angle = bearing + 0.27;
-  const radius = count <= 12 ? 3.6 : 4.3;
-  return [
-    radius * (x * Math.cos(angle) + z * Math.sin(angle)),
-    radius * y * 0.72,
-    radius * (z * Math.cos(angle) - x * Math.sin(angle)),
-  ];
+  const ring = count <= 10;
+  const angle = bearing + index * (ring ? (2 * Math.PI) / count : Math.PI * (3 - Math.sqrt(5)));
+  const radius = ring ? 4.08 : Math.sqrt(2.45 ** 2 + ((4.95 ** 2 - 2.45 ** 2) * index) / (count - 1));
+  const height = 0.24 * Math.sin(index * 2.4 + 0.8);
+  return [radius * Math.sin(angle), height, radius * Math.cos(angle)];
 }
 
 // Stagger distances across the sky and keep them stable during camera flights.

@@ -26,15 +26,15 @@ it("preserves the vertical extent of book spokes in the spherical view", () => {
   expect(y / Math.hypot(x, y, z)).toBeCloseTo(0.75);
 });
 
-it("packs cluster centers closer vertically while retaining depth", () => {
-  for (const n of [9, 96, 512]) {
+it("keeps round systems near a shared plane with an open center", () => {
+  for (const n of [2, 9, 11, 96, 512]) {
     const points = Array.from({ length: n }, (_, i) => clusterCenter(i, n, 0.57));
-    const r = n <= 12 ? 3.6 : 4.3;
-    for (const [x, y, z] of points) expect(Math.hypot(x, y / 0.72, z)).toBeCloseTo(r);
-    for (const axis of [0, 1, 2]) {
-      expect(Math.max(...points.map((p) => p[axis]))).toBeGreaterThan(r * 0.62);
-      expect(Math.min(...points.map((p) => p[axis]))).toBeLessThan(-r * 0.62);
+    for (const [x, y, z] of points) {
+      expect(Math.hypot(x, z)).toBeGreaterThan(2.44);
+      expect(Math.hypot(x, z)).toBeLessThan(4.96);
+      expect(Math.abs(y)).toBeLessThanOrEqual(0.24);
     }
+    expect(new Set(points.map((p) => p[1])).size).toBeGreaterThan(1);
   }
   expect(clusterCenter(0, 1, 0)).toEqual([0, 0, 0]);
 });

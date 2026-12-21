@@ -162,7 +162,10 @@ function starField(T: Three, clock: { value: number }) {
   const background = 46000;
   const galaxies = 86,
     starsPerGalaxy = 880;
-  const count = background + galaxies * starsPerGalaxy;
+  const nebulaStart = background + galaxies * starsPerGalaxy;
+  const clouds = 14;
+  const knots = 640;
+  const count = nebulaStart + clouds * knots;
   const positions = new Float32Array(count * 3);
   const traits = new Float32Array(count * 3);
   for (let i = 0; i < background; i++) {
@@ -207,6 +210,26 @@ function starField(T: Three, clock: { value: number }) {
       traits.set([r, -1 - hash01(j, 99), hash01(k, 100)], 3 * k);
     }
   }
+  // Short, tapered strands of gas share the star draw. Leave dark gaps
+  // between them, with a second set above the equator for low camera angles.
+  for (let j = 0; j < clouds; j++) {
+    const longitude = -0.25 + (j * tau) / 7 + (j % 2) * 0.22 + (j >= 7 ? 0.4 : 0);
+    const latitude = (j >= 7 ? 1 : -1) * (j % 2 ? 0.69 : 0.19);
+    for (let i = 0; i < knots; i++) {
+      const k = nebulaStart + j * knots + i;
+      const t = hash01(k, 110) * 2 - 1;
+      const filament = i % 5;
+      const wave = Math.sin(t * 4 + j) * 0.04 + 0.014 * Math.sin(t * 11 + filament + j);
+      const width = 0.013 + 0.045 * hash01(k, 111);
+      const lat =
+        latitude + t * (j % 3 ? 0.17 : -0.14) + wave +
+        (filament - 2) * 0.019 + width * (hash01(k, 112) + hash01(k, 113) - 1);
+      const lon = longitude + t * 0.44;
+      const r = 180 * Math.cos(lat);
+      positions.set([r * Math.sin(lon), 180 * Math.sin(lat), -r * Math.cos(lon)], 3 * k);
+      traits.set([width, -3 - (j % 2), (1 - t * t) ** 2], 3 * k);
+    }
+  }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
   geometry.setAttribute("traits", new T.BufferAttribute(traits, 3));
@@ -227,6 +250,13 @@ function starField(T: Three, clock: { value: number }) {
        vec3 ray=mat3(viewMatrix)*(position-cameraPosition*.35);
        float aspect=viewport.x/viewport.y;
        gl_Position=vec4(ray.x*2.414/aspect,ray.y*2.414,0.,-ray.z);
+       if(traits.y<=-3.){
+         flare=-1.;
+         vec3 gas=mix(vec3(.18,1.,.71),vec3(.67,.32,1.),-traits.y-3.);
+         light=gas*traits.z*.033;
+         gl_PointSize=viewport.y*(.022+traits.x);
+         return;
+       }
        float bright=pow(traits.x,8.);
        flare=pow(traits.x,180.);
        float pulse=.9+.1*sin(elapsed*(.5+traits.y)+traits.z*55.);
@@ -252,6 +282,10 @@ function starField(T: Three, clock: { value: number }) {
      void main(){
        vec2 p=abs(gl_PointCoord*2.-1.);
        float d=dot(p,p);
+       if(flare<0.){
+         gl_FragColor=vec4(light,exp(-d*4.)*(1.-smoothstep(.5,1.,d)));
+         return;
+       }
        float core=exp(-d*(4.55+42.*flare));
        float rays=exp(-min(p.x,p.y)*25.-d*3.);
        gl_FragColor=vec4(light*.96,core+flare*(.19*exp(-d*3.)+.44*rays));
