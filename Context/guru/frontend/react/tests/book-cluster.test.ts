@@ -47,6 +47,8 @@ it("gives deeper galaxies progressively less parallax during camera travel", () 
 });
 
 it("supports a native UHD buffer at normal and high display density", () => {
+  expect(renderRatio(1200, 850, 1)).toBe(2);
+  expect(renderRatio(1920, 1080, 1.25)).toBe(2);
   expect(renderRatio(3840, 2160, 1)).toBe(1);
   expect(renderRatio(1920, 1080, 2)).toBe(2);
   expect(renderRatio(1920, 1080, 3)).toBe(2);

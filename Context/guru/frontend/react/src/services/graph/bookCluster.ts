@@ -35,7 +35,7 @@ export function galaxyDistance(index: number) {
 }
 
 // Allow high-density displays to use their native resolution up to a UHD
-// frame. Sample slightly above CSS resolution on ordinary desktop screens.
+// frame. Use two samples per axis on standard displays to resolve small stars.
 export function renderRatio(width: number, height: number, dpr: number) {
-  return Math.min(Math.max(1.25, dpr), 3, Math.sqrt((3840 * 2160) / (width * height)));
+  return Math.min(Math.max(2, dpr), 3, Math.sqrt((3840 * 2160) / (width * height)));
 }

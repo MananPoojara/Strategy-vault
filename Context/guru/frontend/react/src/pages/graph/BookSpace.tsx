@@ -80,8 +80,8 @@ void main(){
    light=(.44+.78*smoothstep(-.32,.34,front))*(.63+1.24*key)+edge*(.2+.52*key);
    diameter*=.82+.25*smoothstep(-.35,.65,front);
  }
- gl_PointSize=clamp(diameter,1.3,120.);
- sharpness=mass>.25 ? 0. : smoothstep(2.,8.,diameter);
+ gl_PointSize=clamp(diameter,2.2,160.);
+ sharpness=mass>.25 ? -1. : smoothstep(2.,9.,diameter);
  // Glints belong to rare luminous stars, never to the broad diffuse halos.
  float phase=dot(position,vec3(83.1,31.7,42.9));
  glint=smoothstep(.08,.13,mass)*(1.-smoothstep(.18,.25,mass))*smoothstep(5.,11.,diameter);
@@ -97,8 +97,14 @@ void main(){
  vec2 p=abs(gl_PointCoord*2.-1.);
  float r=dot(p,p);
  if(r>1.)discard;
- float core=exp(-r*mix(6.,19.,sharpness))*(1.+.68*sharpness);
- float halo=mix(.14,.075,sharpness)*(1.-sqrt(r));
+ // Keep diffuse cloud centers soft, but give individual stars a defined disc.
+ float d=sqrt(r);
+ float s=max(0.,sharpness);
+ float radius=mix(.34,.19,s);
+ float edge=mix(.27,.045,s);
+ float core=(1.-smoothstep(radius-edge,radius+edge,d))*(1.+.6*s);
+ if(sharpness<0.)core=exp(-r*7.);
+ float halo=mix(.055,.025,s)*(1.-d);
  float spike=glint*exp(-min(p.x,p.y)*32.-r*2.);
  vec3 radiance=v*(core+halo+.28*spike)+glint*.34*core*core;
  gl_FragColor=vec4(radiance*.76,opacity);
@@ -148,7 +154,7 @@ function planets(T: Three, elapsed: { value: number }) {
    #if __VERSION__ >= 300
      grain=1.-smoothstep(.013,.048,fwidth(lat));
    #endif
-   float cloud=.15*sin(lat*29.)+grain*(.09*cos(lat*75.)+.052*sin(lat*138.+eddy));
+   float cloud=.15*sin(lat*29.)+grain*(.09*cos(lat*75.)+.062*sin(lat*138.+eddy)+.03*cos(lat*245.+eddy));
    vec3 base=mix(tint,vec3(1.,.96,.86),.29+cloud);
    vec3 haze=mix(tint,vec3(.57,.81,1.),.52);
    vec3 rim=haze*pow(limb,3.)*(.23+.64*smoothstep(-.42,.5,cosine));
@@ -274,7 +280,7 @@ function starField(T: Three, clock: { value: number }) {
          return;
        }
        light=tint*pulse*(.29+.92*bright+.6*flare);
-       gl_PointSize=max(1.3,(1.8+2.8*bright+11.*flare)*clamp(viewport.y/800.,.68,1.75));
+       gl_PointSize=max(2.,(1.8+2.8*bright+11.*flare)*clamp(viewport.y/800.,.68,1.75));
      }`,
     fragmentShader: `
      varying vec3 light;
@@ -286,7 +292,7 @@ function starField(T: Three, clock: { value: number }) {
          gl_FragColor=vec4(light,exp(-d*4.)*(1.-smoothstep(.5,1.,d)));
          return;
        }
-       float core=exp(-d*(4.55+42.*flare));
+       float core=mix(1.-smoothstep(.045,.34,d),exp(-d*54.),flare);
        float rays=exp(-min(p.x,p.y)*25.-d*3.);
        gl_FragColor=vec4(light*.96,core+flare*(.19*exp(-d*3.)+.44*rays));
      }`,
@@ -382,7 +388,7 @@ function populate(
         0.67 * r * Math.sin(a),
         r < 0.58 ? pearl : gold,
         0.039 + 0.092 * hash01(i, 45) ** 4,
-        0.38,
+        0.26,
         spin,
       );
     }
@@ -565,8 +571,8 @@ function envelope(T: Three, color: string, seed: number, time: { value: number }
  void main(){
  vec2 p=gl_PointCoord*2.-1.;
  float r=dot(p,p);
- float center=exp(-r*18.);
- gl_FragColor=vec4(.76*(tint+.28*center),opacity*brightness*(center+.12*exp(-r*3.)));
+ float center=1.-smoothstep(.016,.094,r);
+ gl_FragColor=vec4(.76*(tint+.28*center),opacity*brightness*(center+.065*exp(-r*3.)));
  }`,
   });
   const stars = new T.Points(geometry, material);
@@ -660,7 +666,7 @@ function solarLabel(
     )
       continue;
     if (!featured && Math.abs(px - x) < width / 2 + 5 && Math.abs(py - y - height / 2) < height / 2 + 5) continue;
-    return [x, y];
+    return [Math.round(x), Math.round(y)];
   }
 }
 
@@ -1215,8 +1221,8 @@ export default function BookSpace(props: Props) {
             const cap = compact ? 5 : Math.max(9, Math.min(16, Math.floor((w * h) / 49000)));
             const inset = compact ? 8 : 14;
             const maxWidth = compact ? 144 : 210;
-            const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 7.8 + 38));
-            const labelHeight = bodies[i].name.length * 7.8 + 38 > maxWidth ? 48 : 32;
+            const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 8.3 + 38));
+            const labelHeight = bodies[i].name.length * 8.3 + 38 > maxWidth ? 48 : 32;
             if (solar) {
               const visible = !arriving && Math.abs(v.z) <= 1 && px >= 0 && px <= w && py >= 0 && py <= h;
               const place =
