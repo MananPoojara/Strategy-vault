@@ -46,10 +46,11 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
             const t = model.counts, ok = !!(t && model.progressCurrent);
             const f = (v: number | undefined) => v !== undefined ? v.toLocaleString("en-US") : "Checking";
             const n = (v: number | undefined) => ok ? f(v) : "Checking";
-            /* 14 Dec 2026 (user): short labels, no definition lines under the tiles. */
+            /* 14 Dec 2026 (user): short labels, no definition lines under the tiles. 21 Dec: Articles as its own tile. */
             const tiles: [string, string, string, string][] = [
-              ["Resources", f(cat?.source.books), cat ? `books in ${cat.groups.length} categories · Book Record catalogue` : "", "shareResources"],
-              ["Authors", f(share?.authors.distinct_author_names), "distinct author names", "shareAuthors"],
+              ["Resources", f(cat?.source.books), "", "shareResources"],
+              ["Articles", f(share?.by_type.find(([x]) => x === "Article")?.[1]), "", "shareArticles"],
+              ["Authors", f(share?.authors.distinct_author_names), "", "shareAuthors"],
               ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "strategies"],
               ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "backtested"],
             ];
