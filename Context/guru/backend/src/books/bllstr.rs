@@ -53,6 +53,10 @@ const VMA_RULES: &[&str] = &[
     "E|\"the trader buys when the short moving average penetrates the long from below and stays in the market until the short moving average penetrates the long moving average from above. After this signal the trader moves out of the market or sells short\" (p.1738); position taken at the signal day's close (eq. A6-A8; fn 21 p.1755)",
     "X|Exit (and reverse) at the close of the first day the classification changes; inside the band the day is neither buy nor sell (flat)",
 ];
+const VMA_200_0_RULES: &[&str] = &[
+    VMA_RULES[0], VMA_RULES[1], VMA_RULES[2], VMA_RULES[3],
+    "A|[Second sources, text only, lane K2 22 Dec 2026] The same price-versus-200-day-average rule (buy when the market price breaks through its 200-day (or 53-week) moving average from below, sell when it falls below) is stated in two textbooks that quote Brock, Lakonishok and LeBaron (1992) and report no results of their own: Bodie, Kane and Marcus, Essentials of Investments 5th ed. (McGraw-Hill 2003; book p.671 = pdf p.668 in catalogue record D053741, pdf p.665 in record D001494, two copies of the same textbook). 'Quoted from Brock et al.': stock returns after buy signals are higher and less volatile than after sell signals; Ready (1997) is cited against it after costs. The textbook leaves unstated the length (200-day vs 53-week), SMA, close-based cross, fill bar and long-only vs reverse; this card is the 200-day, zero-band, close-based VMA. No reproduction claim.",
+];
 const FMA_RULES: &[&str] = &[
     "F|Same short/long moving averages and band as VMA (p.1736); buy day t: P_t > MA_t,L and P_t-1 < MA_t-1,L (eq. A6, p.1759)",
     "E|\"a buy (sell) signal is generated when the short moving average cuts the long moving average from below (above)\" (p.1736); buy at the signal day's close (eq. A8)",
@@ -90,6 +94,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         };
         let rules = match id {
             "bllstr_vma_1_50_0" => REVIEWED_VMA_RULES,
+            "bllstr_vma_1_200_0" => VMA_200_0_RULES,
             "bllstr_fma_1_50_0" => REVIEWED_FMA_RULES,
             _ => rules,
         };

@@ -24,7 +24,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Exit only by the opposite signal (always in the market after the first signal)"],
           "TradeStation code printed in Gasser's 'Send Average Trade to file' listing, applied to Swiss franc IMM futures 1980-2000 (Figs 15.6-15.7, charts only, no numbers). Highest/Lowest of the prior 45 closes (the [1] offset excludes today). Run on the index instead of CHF futures."),
         d("acatr_filter_05", "Filter rule 0.5% (Chang & Osler)", "Ch.9 Filter rules", "Long/Short", Status::Live, FILTER, FNOTE),
-        d("acatr_filter_1", "Filter rule 1% (Chang & Osler)", "Ch.9 Filter rules", "Long/Short", Status::Live, FILTER, FNOTE),
+        d("acatr_filter_1", "Filter rule 1% (Chang & Osler)", "Ch.9 Filter rules", "Long/Short", Status::Live, FILTER_1_RULES, FNOTE),
         d("acatr_filter_2", "Filter rule 2% (Chang & Osler)", "Ch.9 Filter rules", "Long/Short", Status::Live, FILTER, FNOTE),
         d("acatr_hs", "Head-and-shoulders zigzag rule (Chang & Osler)", "Ch.9 Head-and-shoulders", "Long/Short", Status::NotTestable("zigzag cutoffs are multiples of 'one standard deviation of daily exchange rate changes' without a defined estimation window (full-sample = look-ahead), and the handling of repeated patterns across the 10 cutoffs is not specified (p.267, fn 3/5)"),
           &["E|Zigzag peaks/troughs at 10 cutoffs (1, 1.25 ... 4.5 x std of daily changes); 5 geometric criteria (p.267-268); enter on neckline cross",
@@ -42,6 +42,10 @@ const FILTER: &[&str] = &[
     "E|\"the trader begins with no position at all, and keeps track of both the maximum and a minimum price observed over time. (On day one, the maximum and minimum are both set to that day's price.)\" (p.269)",
     "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\" (p.269)",
     "X|\"as soon as a trader enters a long position, he or she begins to keep track of the maximum price attained since entry ... As soon as the price has dropped x per cent from that maximum, the long position is closed and a short position entered\" and the mirror for shorts (p.265-266)",
+];
+const FILTER_1_RULES: &[&str] = &[
+    FILTER[0], FILTER[1], FILTER[2],
+    "A|[Second source, text only, lane K2 22 Dec 2026] The same 1% filter is printed in Bodie, Kane and Marcus, Essentials of Investments 5th ed. (2003) p.269: 'Buy a security if its price increased by 1%, and hold it until its price falls by more than 1% from the subsequent high', quoted from Alexander (1964) and Fama and Blume (1966), who found that such filter rules generally could not generate trading profits (quoted from those studies, not book results). The textbook states the long side only and leaves the base for the 1% rise (prior trough), fill bar and instrument unstated; this card is the Chang and Osler running-extremum long/short version. No reproduction claim.",
 ];
 const FNOTE: &str = "Filter sizes 0.5%, 1% and 2% are the three the chapter tests (Tables 9.1-9.3) on six USD exchange rates; results are daily average returns on FX only, so nothing to reproduce on indices. Price = daily close; fills at that close. 'Day one' = the first bar of the selected test window. Run on the index instead of the exchange rate. Same family as the long-only filter of Damodaran, Investment Valuation (D059170, Ch.6 Table 6.4, printed pp.21-22: X from 0.5% to 20%, 12,514 trades at 0.5%); that variant sits out instead of going short, so it is linked here, not coded.";
 
