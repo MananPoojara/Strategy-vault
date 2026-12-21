@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "fkpp_permanent"]; // + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "fkpp_permanent", "mwusmg_401k_rotation"]; // + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -157,6 +157,44 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k: f, open: true, hold: if acwi { if r > tb12 { vec![(0, 0.5), (1, 0.5)] } else { vec![(2, 1.)] } } else { vec![(hold, 1.)] }, why: format!("{} held ({}: 12-month {} vs bills {}; decided at the month-end close, filled at the open of the second trading day of the next month)", if acwi && r > tb12 { "SPY + EFA (ACWI stand-in)" } else { name(hold) }, if acwi { "S&P 500".to_string() } else { format!("better of {}", if gem { "SPY and EFA" } else { "SPY" }) }, pct(r), pct(tb12)) });
             }
             (ev, true)
+        }
+        "mwusmg_401k_rotation" => {
+            // Weiss, Ultimate Safe Money Guide Approach 3 (pp.99-101). u = [SPY, QQQ, IWM, EFA, AGG, TBILL]. Beta vs SPY over 756 bars at the last close of the previous year (kept when <= 1.5);
+            // each week's last close: keep funds above their 50-day SMA, rank by the 21-bar return, hold 100% in the best; sell when the held fund is not in the top 2 of that list or its close is >5% under
+            // the purchase (next-open) price, then buy the new #1 at the next open (a fund sold on the 5% rule that is still #1 is bought again).
+            const BETA: usize = 756;
+            let beta_ok = |j: usize| -> Option<Vec<bool>> {
+                if j < BETA || !u.all(&(j - BETA..=j).collect::<Vec<_>>()) { return None; }
+                let r = |a: usize| (j + 1 - BETA..=j).map(|t| u.c[a][t] / u.c[a][t - 1] - 1.).collect::<Vec<f64>>();
+                let (m, mb) = (r(0), r(0).iter().sum::<f64>() / BETA as f64);
+                let var: f64 = m.iter().map(|v| (v - mb).powi(2)).sum();
+                Some((0..u.names.len()).map(|a| { let (ra, ma) = (r(a), r(a).iter().sum::<f64>() / BETA as f64); ra.iter().zip(&m).map(|(x, y)| (x - ma) * (y - mb)).sum::<f64>() / var <= 1.5 }).collect())
+            };
+            let (mut held, mut year, mut elig) = (None::<(usize, f64)>, "", None::<Vec<bool>>);
+            for k in from..=to {
+                if year != &x.r[k].date[..4] { year = &x.r[k].date[..4]; elig = (0..k).rev().find(|&j| &x.r[j].date[..4] != year).and_then(beta_ok); }
+                let Some(el) = &elig else { continue };
+                if !week_end(x, k) || k < 49 || !u.all(&(k - 49..=k).collect::<Vec<_>>()) || !u.o.iter().all(|o| ok(o[k + 1])) { continue; }
+                let s: Vec<f64> = u.c.iter().map(|c| ret(c, k, 21)).collect();
+                let mut list = u.rank(&s);
+                list.retain(|&a| el[a] && u.c[a][k] > u.c[a][k - 49..=k].iter().sum::<f64>() / 50.);
+                let sell = match held {
+                    None => Some(String::new()),
+                    Some((h, bp)) => {
+                        let place = list.iter().position(|&a| a == h);
+                        if u.c[h][k] / bp - 1. < -0.05 { Some(format!("{} is {} under its purchase price at the Friday close (more than 5% loss); ", name(h), pct(u.c[h][k] / bp - 1.))) }
+                        else if place.map_or(true, |q| q >= 2) { Some(format!("{} {}; ", name(h), place.map_or("is out of the list (beta above 1.5 or below its 50-day average)".to_string(), |q| format!("fell to number {}", q + 1)))) }
+                        else { None }
+                    }
+                };
+                let Some(sell) = sell else { continue };
+                if held.is_none() && list.is_empty() { continue; }
+                let hold = list.first().map(|&t| vec![(t, 1.)]).unwrap_or_default();
+                let why = match list.first() { Some(&t) => format!("week ending {}: {sell}bought number 1 of {} funds, {} with a 1-month return of {}", x.r[k].date, list.len(), name(t), pct(s[t])), None => format!("week ending {}: {sell}no fund passes the filters", x.r[k].date) };
+                held = list.first().map(|&t| (t, u.o[t][k + 1]));
+                ev.push(Ev { k: k + 1, open: true, hold, why });
+            }
+            (ev, false)
         }
         "fkpp_permanent" => {
             // Harry Browne's Permanent Portfolio (Bauman, Forbidden Knowledge pp.268-271). u = [SPY, TLT, GLD, TBILL]: 25% each at the first bar all four exist (close fill); at each calendar year's last
@@ -418,6 +456,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_rel_acwi" => vec!["SPY", "EFA"],
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
             "fkpp_permanent" => vec!["SPY", "TLT", "GLD", BILLS],
+            "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
             "gadm_abs_sp500" => vec!["SPY", "AGG"],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
             "alpha_rising_assets" => RISING.to_vec(),
@@ -1443,6 +1482,26 @@ mod tests {
         let w = jowws(&x, &m, 0, n - 1, &[("worst".to_string(), 1.)].into_iter().collect());
         assert!(w.iter().all(|p| m.u.names[p.a] < "S50") && w.len() == 50);
         assert!(crate::gate::get("jowws_rs50").is_some_and(|g| g.allowed == Some(&["SPY"][..])));
+    }
+    #[test]
+    fn weiss_401k_rotation_drops_beta_above_1_5_and_holds_the_best_fund_above_its_50_day_average() {
+        // lane K2: 48 months of 28 bars; SPY waves around 100; QQQ has the strongest trend but moves w times SPY's wave, IWM moves with it (beta 1)
+        let n = 48 * 28;
+        let spy = rows("SPY", &(0..n).map(|k| 100. + 5. * (k as f64 / 9.).sin()).collect::<Vec<_>>());
+        let x = Ctx::new(&spy, &spy, &[]);
+        let fund = |w: f64, drift: f64| (0..n).map(|k| 50. * (1. + drift * k as f64) * (1. + w * (spy[k].close / 100. - 1.))).collect::<Vec<f64>>();
+        let run = |qqq_w: f64| {
+            let c = vec![spy.iter().map(|r| r.close).collect::<Vec<_>>(), fund(qqq_w, 0.003), fund(1., 0.0005), fund(0.2, 0.0001), fund(0.2, 0.0001), vec![100.; n]];
+            events("mwusmg_401k_rotation", &x, &U { names: vec!["SPY", "QQQ", "IWM", "EFA", "AGG", "TBILL"], o: c.clone(), c }, 0, n - 1, &Params::new()).0
+        };
+        let (ev, control) = (run(3.), run(1.));
+        // no beta before the first full 756-bar window ends (year 3's last bar 1007): the first decision is a week end of year 4, filled at the next open
+        let bought = |v: &[Ev]| v.iter().flat_map(|e| e.hold.iter().map(|h| h.0)).collect::<Vec<usize>>();
+        // an empty hold = no fund above its 50-day average (flat bills never are): sold, nothing bought
+        assert!(ev[0].k > 1008 && ev.iter().all(|e| e.open && e.hold.len() <= 1 && e.hold.iter().all(|h| h.1 == 1.)));
+        assert!(!bought(&ev).contains(&1) && bought(&ev).contains(&2));
+        assert!(bought(&control).contains(&1), "with beta 1 the strongest trend (QQQ) is bought");
+        assert!(crate::gate::get("mwusmg_401k_rotation").is_some_and(|g| g.verdict == "unverified" && g.allowed == Some(&["SPY"][..])));
     }
     #[test]
     fn sell_in_may_switches_at_april_and_october_closes_and_values_each_etf_at_its_own_close() {
