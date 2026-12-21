@@ -427,3 +427,92 @@ html:has(.bv[data-full="css"]) {
     flex: 1 0 120px;
   }
 }
+
+.bv button.bv-guide {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  height: 34px;
+  flex: none;
+  border-radius: 0;
+  background: #0d141e;
+  color: #cedaea;
+  font-size: 13px;
+}
+.bv-guide small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.bv button.bv-guide:hover {
+  background: #142030;
+}
+.bv-guide strong,
+.bv-guide span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bv-guide strong {
+  flex: none;
+  max-width: 42%;
+}
+.bv .bv-directory {
+  background: #0d131c;
+  width: min(420px, calc(100% - 20px));
+  padding: 0 12px 10px;
+  max-height: calc(100% - 20px);
+  overscroll-behavior: contain;
+}
+.bv-directory-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #0d131c;
+  position: sticky;
+  top: 0;
+  padding-block: 6px;
+}
+.bv .bv-directory-heading button {
+  width: auto;
+  font-size: 18px;
+}
+.bv-directory p {
+  margin: 0 4px 10px;
+  color: #bccde1;
+  font-size: 13px;
+}
+.bv .bv-entry {
+  border-top: 1px solid #ffffff14;
+  padding: 9px;
+}
+.bv-entry :is(small, b, span) {
+  display: block;
+}
+.bv-entry b {
+  color: #f2f6ff;
+  margin-block: 2px;
+  font-size: 14px;
+}
+.bv-entry span {
+  color: #bfccdc;
+  line-height: 1.45;
+}
+@media (max-width: 850px) {
+  .bv button.bv-guide {
+    font-size: 12px;
+    gap: 6px;
+    padding-inline: 8px;
+  }
+}
+
+@media (max-width: 600px) {
+  .bv-guide strong {
+    max-width: none;
+    flex: 1;
+    text-align: left;
+  }
+  .bv-guide span {
+    display: none;
+  }
+}

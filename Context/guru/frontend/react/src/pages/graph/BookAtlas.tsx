@@ -10,6 +10,7 @@ import {
   type BookIndex,
   type Item,
 } from "../../services/graph/bookMap";
+import { countLabel, definitions, layerGuide } from "../../services/graph/bookGuide";
 import { pageLink, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight, HomeFlight } from "./BookSpace";
@@ -109,7 +110,9 @@ function Diagram({
       <div className="bv-zoom">
         <button onClick={() => setScale(Math.max(0.35, scale - 0.15))}>−</button>
         <button onClick={() => setScale(Math.min(2, scale + 0.15))}>+</button>
-        <button onClick={() => setScale(Math.min(box.current!.clientWidth / w, box.current!.clientHeight / h))}>
+        <button
+          onClick={() => setScale(Math.min(box.current!.clientWidth / w, box.current!.clientHeight / h))}
+        >
           Fit
         </button>
       </div>
@@ -162,10 +165,11 @@ function Diagram({
               <button
                 style={{ borderColor: bodies[i].color, borderRadius: index === 3 ? 30 : 10 }}
                 onClick={() => select(i)}
+                data-entry={i}
                 title={bodies[i].name}
               >
                 <small>
-                  {bodies[i].kind} · {bodies[i].weight} variants
+                  {bodies[i].kind} · {countLabel(bodies[i].weight, "variant")}
                 </small>
                 <span>{bodies[i].name}</span>
               </button>
@@ -216,7 +220,8 @@ function Compare({
       active = false;
     };
   }, [other, current, pack, rules, nodes]);
-  if (nodes[current.key].kind !== "strategy") return <p>Open a variant to compare it with another variant.</p>;
+  if (nodes[current.key].kind !== "strategy")
+    return <p>Open a variant to compare it with another variant.</p>;
   return (
     <>
       {!rules && (
@@ -470,6 +475,25 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     () => mapBodies(items, path.length, page * limit),
     [items, nodes, index, author, page, limit, path.length],
   );
+  const guide = useMemo(
+    () =>
+      layerGuide(
+        node,
+        author,
+        children.map((p) => nodes[p.key].kind),
+      ),
+    [node, author, children, nodes],
+  );
+  const [preview, setPreview] = useState<Body>();
+  const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
+  function toggleDirectory() {
+    setRelation("");
+    setList(!list);
+  }
+  function describe(target: EventTarget | null) {
+    const id = target instanceof Element ? target.closest("[data-entry]")?.getAttribute("data-entry") : null;
+    setPreview(id == null ? undefined : bodies[Number(id)]);
+  }
   const links = useMemo(() => {
     if (author || node?.kind !== "guru") return [];
     return index
@@ -546,7 +570,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             })
           }
         />
-        <Options label="Perspective" items={views} value={view} choose={(s) => change({ view: s, page: "" })} />
+        <Options
+          label="Perspective"
+          items={views}
+          value={view}
+          choose={(s) => change({ view: s, page: "" })}
+        />
         <div className="bv-find">
           <input
             type="search"
@@ -597,7 +626,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </nav>
         {!!children.length && (
-          <button onClick={() => setList(!list)} aria-pressed={list}>
+          <button
+            onClick={toggleDirectory}
+            aria-expanded={list}
+            aria-controls="bv-directory"
+            title="List every entry in this layer and read its meaning"
+          >
             Browse {children.length}
           </button>
         )}
@@ -624,7 +658,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           value={relation}
           title="Relationships between visible entries"
           aria-label="Relationships"
-          onChange={(e) => setRelation(e.target.value)}
+          onChange={(e) => {
+            setList(false);
+            setRelation(e.target.value);
+          }}
         >
           <option value="">Relationships</option>
           {relations.map((r) => (
@@ -636,7 +673,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             Open in Vault ↗
           </a>
         )}
-        {view === views[0] && <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>}
+        {view === views[0] && (
+          <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>
+        )}
         <button
           className="bv-fullscreen"
           title="Toggle fullscreen (F)"
@@ -664,14 +703,63 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </div>
       )}
-      <div className="bv-field">
+      {!!items.length && (
+        <button className="bv-guide" aria-expanded={list} onClick={toggleDirectory} title={guide.text}>
+          <strong style={{ color: active?.color || parentColor || "#a8d6ff" }}>
+            {active ? active.kind + " · " + active.name : guide.heading}
+          </strong>
+          <span>
+            {active
+              ? definitions[nodes[active.key].id] ||
+                (active.terminal
+                  ? "Open this entry to see its details."
+                  : countLabel(active.weight, "variant") + " in this branch. Select to explore.")
+              : guide.text}
+          </span>
+          <small>{list ? "Close" : "Guide"}</small>
+        </button>
+      )}
+      <div
+        className="bv-field"
+        onMouseOver={(e) => describe(e.target)}
+        onMouseLeave={() => setPreview(undefined)}
+        onFocus={(e) => describe(e.target)}
+        onBlur={() => setPreview(undefined)}
+      >
         {list && (
-          <div className="bv-results">
-            {children.map((p) => (
-              <button key={p.key} onClick={() => go([...path, p])}>
-                <small>{kind(nodes[p.key])}</small> {nodes[p.key].label}
+          <div
+            className="bv-results bv-directory"
+            id="bv-directory"
+            role="region"
+            aria-label="Browse this layer"
+          >
+            <div className="bv-directory-heading">
+              <strong>{title}</strong>
+              <button aria-label="Close Browse" onClick={() => setList(false)}>
+                ×
               </button>
-            ))}
+            </div>
+            {(node || author) && <p>{guide.text}</p>}
+            {!focus && <p>Star clusters open another layer. Planets open the last entry in a branch.</p>}
+            {!node && !author && (
+              <p>A variant is one version of a strategy. It can match more than one trading style.</p>
+            )}
+            {node?.kind === "style" && (
+              <p>Choose a subconcept to narrow the selection, or an author to go straight to their books.</p>
+            )}
+            {children.map((p, i) => {
+              const entry = nodes[p.key];
+              return (
+                <button className="bv-entry" key={p.key} onClick={() => go([...path, p])}>
+                  <small style={{ color: layerColor(i, path.length) }}>
+                    {kind(entry)}
+                    {entry.kind !== "strategy" && " · " + countLabel(p.variants.length, "variant")}
+                  </small>
+                  <b>{entry.label}</b>
+                  {definitions[entry.id] && <span>{definitions[entry.id]}</span>}
+                </button>
+              );
+            })}
           </div>
         )}
         {focus ? (
@@ -695,10 +783,16 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           <article key={node?.id} className={focus ? "" : "bv-arrival"}>
             <small>{node ? kind(node) : "Books"}</small>
             <h2>{title}</h2>
+            {variant && (
+              <p>
+                This variant is one specific version of the strategy.
+                {link && " Open it in Strategy Vault for the full report."}
+              </p>
+            )}
             {detail.map((line, i) => (
               <p key={i}>{line}</p>
             ))}
-            {!variant && <p>No further entries in this book map.</p>}
+            {!variant && <p>{guide.text}</p>}
             {link && (
               <a href={link} onClick={openReport}>
                 Open in Strategy Vault ↗
@@ -724,7 +818,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
                   ))}
               </>
             ) : current ? (
-              <Compare key={current.key + relation} {...{ current, index, pack, mode: relation, open: jump }} />
+              <Compare
+                key={current.key + relation}
+                {...{ current, index, pack, mode: relation, open: jump }}
+              />
             ) : (
               <p>Select a strategy variant to compare.</p>
             )}

@@ -1479,6 +1479,7 @@ export default function BookSpace(props: Props) {
           <button
             hidden
             data-body
+            data-entry={i}
             key={b.key}
             style={{ "--tone": b.color } as React.CSSProperties}
             onClick={() => fly.current(i)}
