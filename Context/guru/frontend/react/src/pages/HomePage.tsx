@@ -8,6 +8,7 @@ import { activeFilters, CLEAR_ALL } from "../services/author-filters";
 import "./GurusPage.css";
 import "./design-palette.css";
 import { useEffect, useState } from "react";
+import { loadCatalogue, type Catalogue } from "../services/research-catalogue";
 
 type ShareCount = { resources_total: number; by_type: [string, number][]; authors: { distinct_author_names: number } };
 // User 2 Dec 2026: the Guru page shows four numbers, starting from the research share (data/research-share-count.json,
@@ -20,6 +21,9 @@ function useShareCount() {
 export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
   const model = snapshot.home;
   const share = useShareCount();
+  /* 21 Dec 2026 (user): Resources shows the confirmed Book Record catalogue count, not the raw share file count. */
+  const [cat, setCat] = useState<Catalogue | null>(null);
+  useEffect(() => { let live = true; loadCatalogue().then(c => live && setCat(c), () => {}); return () => { live = false; }; }, []);
   useEffect(() => { document.title = "Gurus · Strategy Vault"; }, []);
   if (!model) return null;
   const books = model.view === "books", active = activeFilters(snapshot.state, model.view);
@@ -42,10 +46,9 @@ export function HomePage({ snapshot }: { snapshot: ViewSnapshot }) {
             const t = model.counts, ok = !!(t && model.progressCurrent);
             const f = (v: number | undefined) => v !== undefined ? v.toLocaleString("en-US") : "Checking";
             const n = (v: number | undefined) => ok ? f(v) : "Checking";
-            const type = (k: string) => share?.by_type.find(([x]) => x === k)?.[1];
             /* 14 Dec 2026 (user): short labels, no definition lines under the tiles. */
             const tiles: [string, string, string, string][] = [
-              ["Resources", f(share?.resources_total), share ? `${f(type("Book"))} books · ${f(type("Article"))} articles · ${f(type("Code file"))} code files · ${f(type("Other convertible document"))} other` : "", "shareResources"],
+              ["Resources", f(cat?.source.books), cat ? `books in ${cat.groups.length} categories · Book Record catalogue` : "", "shareResources"],
               ["Authors", f(share?.authors.distinct_author_names), "distinct author names", "shareAuthors"],
               ["Strategies coded", n(t?.strategies), `${n(t?.variants)} variants`, "strategies"],
               ["Strategies backtested", n(t?.strategiesBacktested), `${n(t?.variantsWithResult)} variants with a result`, "backtested"],
