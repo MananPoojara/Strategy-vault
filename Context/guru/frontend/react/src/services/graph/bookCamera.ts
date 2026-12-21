@@ -149,7 +149,7 @@ export function eyeDistance(fit: number, zoom: number) {
 
 // The planet reaches its reading position as the explanation unfolds from its limb.
 // Drive both motions from the same reversible flight clock, including interrupted visits.
-export function planetFrame(width: number, height: number, t: number) {
+export function planetFrame(width: number, height: number, t: number, key: number) {
   const ease = (phase: number) => {
     const x = Math.max(0, Math.min(1, phase));
     return x * x * (3 - 2 * x);
@@ -159,14 +159,23 @@ export function planetFrame(width: number, height: number, t: number) {
   const shift = compact ? 0 : (width - panelWidth) * 0.39;
   const left = (width - panelWidth) / 2 + shift;
   const radius = compact ? Math.min(width * 0.29, height * 0.31) : Math.min(left * 0.46, height * 0.36);
+  // Keep the arc tied to this variant so Back retraces it even halfway through.
+  const arc = [-1, 0.38, 1][key % 3];
+  const panel = ease((t - 0.57) / 0.43);
+  const bend = 4 * panel * (1 - panel);
+  const gap = Math.min(32, left * 0.04);
   return {
     panelWidth,
     shift,
     radius,
-    x: compact ? width * 0.85 : left - radius * 0.92,
+    x: compact ? width * 0.81 : left - radius - gap,
     y: compact ? height * 0.18 : height / 2,
     approach: travel(t / 0.89, 0.6),
-    panel: ease((t - 0.57) / 0.43),
+    panel,
+    lift: arc * bend * Math.min(84, height * 0.13),
+    tilt: arc * bend * 5,
+    yaw: (1 - panel) * (22 + 18 * hash01(key, 32)),
+    content: ease((panel - 0.16) / 0.58),
     sky: ease((t - 0.24) / 0.47),
   };
 }

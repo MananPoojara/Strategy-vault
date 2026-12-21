@@ -1170,7 +1170,7 @@ export default function BookSpace(props: Props) {
         const eye = new T.Vector3();
         const turn = new T.Quaternion();
         function framePlanet(layer: Layer, t: number, outer?: Pose) {
-          const frame = planetFrame(width, height, t);
+          const frame = planetFrame(width, height, t, layer.parentKey!);
           const { panel, approach, x, y, radius } = frame;
           const focal = height * camera.projectionMatrix.elements[5] / 2;
           const depth = 10;
@@ -1203,7 +1203,10 @@ export default function BookSpace(props: Props) {
           const style = field.style;
           style.setProperty("--planet-width", frame.panelWidth + "px");
           style.setProperty("--planet-shift", (frame.shift * panel + (x - width / 2) * (1 - panel)) + "px");
-          style.setProperty("--planet-rise", ((y - height / 2) * (1 - panel)) + "px");
+          style.setProperty("--planet-rise", ((y - height / 2) * (1 - panel) + frame.lift) + "px");
+          style.setProperty("--planet-tilt", frame.tilt + "deg");
+          style.setProperty("--planet-yaw", frame.yaw + "deg");
+          style.setProperty("--planet-content", String(frame.content));
           style.setProperty("--arrival", String(panel));
           const article = returning ?? field.querySelector("article");
           if (article && article.inert !== (reversing || panel < 0.95)) article.inert = reversing || panel < 0.95;
@@ -1536,7 +1539,7 @@ export default function BookSpace(props: Props) {
         dispose = () => {
           cancelAnimationFrame(frame);
           restorePlanet();
-          for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise"])
+          for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise", "--planet-tilt", "--planet-yaw", "--planet-content"])
             field.style.removeProperty(name);
           releasePasses();
           if (outgoing) release(outgoing.group);

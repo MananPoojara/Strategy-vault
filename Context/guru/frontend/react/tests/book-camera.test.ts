@@ -202,16 +202,30 @@ it("passes through the origin continuously on inward wheel movement", () => {
 
 it("unfolds the explanation after the planet approaches and keeps it in frame", () => {
   for (const [w, h] of [[390, 480], [1200, 640], [1920, 940]]) {
-    const halfway = planetFrame(w, h, 0.5);
+    const halfway = planetFrame(w, h, 0.5, 1);
     expect(halfway.approach).toBeGreaterThan(0.4);
     expect(halfway.panel).toBe(0);
-    const end = planetFrame(w, h, 1);
+    const end = planetFrame(w, h, 1, 1);
     expect(end.panel).toBe(1);
     expect(end.sky).toBe(1);
     expect(end.panelWidth / 2 + end.shift).toBeLessThan(w / 2);
     if (w >= 760) {
       expect(end.x - end.radius).toBeGreaterThan(0);
-      expect(end.x + end.radius).toBeGreaterThan((w - end.panelWidth) / 2 + end.shift);
+      expect(end.x + end.radius).toBeLessThan((w - end.panelWidth) / 2 + end.shift);
     }
+  }
+});
+
+it("varies the panel arc by planet and settles at the same reading position", () => {
+  const frame = (key: number, t: number) => planetFrame(1200, 640, t, key);
+  expect(frame(3, 0.78).lift).toBeLessThan(0);
+  expect(frame(5, 0.78).lift).toBeGreaterThan(0);
+  for (const key of [3, 4, 5]) {
+    const end = frame(key, 1);
+    expect(end.shift).toBeCloseTo(210.6);
+    expect(end.lift).toBeCloseTo(0);
+    expect(end.tilt).toBeCloseTo(0);
+    expect(end.yaw).toBeCloseTo(0);
+    expect(end.content).toBe(1);
   }
 });
