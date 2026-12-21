@@ -1,5 +1,6 @@
 import {
   planetFrame,
+  playbackFrame,
   eyeDistance,
   flightBank,
   approachDuration,
@@ -41,6 +42,9 @@ interface Props {
   departing: React.RefObject<{ panel: HTMLElement; scroll: number } | null>;
   flights: Map<string, Flight>;
   home?: HomeFlight;
+  inward?: HomeFlight;
+  hold: boolean;
+  onReach: (level: number) => void;
   onHome?: () => void;
   onSettled: (trail: string) => void;
   trail: string;
@@ -250,6 +254,50 @@ function rimLights(T: Three, count: number, elapsed: { value: number }, surface?
 
 // A distant sky and nearer dust share a single draw. Camera translation affects
 // the near shell more strongly, so dragging and flying both produce parallax.
+// A shallow field of ice-blue and amber motes. Project each at its own depth
+// so the near ones glide past the lens faster than the distant star field.
+function passageDust(T: Three, viewport: { value: Three }) {
+  const seeds = new Float32Array(840 * 3);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = hash01(i, 521);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(seeds, 3));
+  const dust = new T.Points(geometry, new T.ShaderMaterial({
+    uniforms: { viewport, distanceAlong: { value: 0 }, intensity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      uniform vec2 viewport;
+      uniform float distanceAlong, intensity;
+      varying vec3 light;
+      void main() {
+        float depth = fract(position.z - distanceAlong * (.28 + .15 * position.y));
+        vec2 ray = position.xy * 2. - 1.;
+        ray.x *= 1.65;
+        vec2 screen = ray / (.24 + depth);
+        screen.x *= viewport.y / viewport.x;
+        gl_Position = vec4(screen, 0., 1.);
+        float nearEye = 1. - depth;
+        float fade = smoothstep(0., .20, depth) * smoothstep(0., .22, nearEye);
+        float size = nearEye * nearEye;
+        gl_PointSize = clamp(viewport.y / 810., .8, 2.) * (2. + 7. * size);
+        vec3 tint = mix(vec3(.54,.81,1.), vec3(1.,.8,.56), pow(position.z, 4.));
+        light = tint * intensity * fade * (.24 + .66 * size);
+      }`,
+    fragmentShader: `
+      varying vec3 light;
+      void main() {
+        vec2 p = gl_PointCoord * 2. - 1.;
+        float r = dot(p,p);
+        gl_FragColor = vec4(light, exp(-12.*r) + .12*exp(-3.*r));
+      }`,
+  }));
+  dust.frustumCulled = false;
+  dust.renderOrder = 20;
+  return dust;
+}
+
 function starField(T: Three, clock: { value: number }) {
   const background = 46000;
   const galaxies = 86,
@@ -867,7 +915,8 @@ export default function BookSpace(props: Props) {
         const parentTrail = (path: string) => path.split("|").slice(0, -1).join("|");
         const entering =
           !!canFly && previous.trail === parentTrail(trail) && previous.bodies.some((b) => b.key === parentKey);
-        const home = canFly && latest.current.home?.target === trail ? latest.current.home : undefined;
+        const inward = canFly && latest.current.inward?.target === trail ? latest.current.inward : undefined;
+        const home = inward ?? (canFly && latest.current.home?.target === trail ? latest.current.home : undefined);
         const reversing =
           !!canFly &&
           !home &&
@@ -936,11 +985,22 @@ export default function BookSpace(props: Props) {
           clusters.add(portrait);
         }
         activeLayer.current = current;
-        const parent = reversing ? current : outgoing;
+        const passes =
+          home?.passes.map((pass) => {
+            const stored = ancestors.get(pass.trail);
+            ancestors.delete(pass.trail);
+            if (stored) return stored;
+            const data = pass.build();
+            const group = new T.Group();
+            const layer = populate(T, group, data.bodies, model, data.edges, bearing, false);
+            group.add(envelope(T, data.parentColor, data.parentKey, layer.elapsed, layer.opacity));
+            return { ...current, ...data, ...layer, group, trail: pass.trail, portrait: undefined };
+          }) ?? [];
+        const parent = inward ? passes.at(-1)! : reversing ? current : outgoing;
         const child = reversing ? outgoing : current;
         const targetIndex = parent?.bodies.findIndex((b) => b.key === child?.parentKey) ?? -1;
         const destination = parent?.centers[targetIndex];
-        const landing = !home && child?.portrait && parent?.bodies[targetIndex]?.terminal;
+        const landing = (!home || inward) && child?.portrait && parent?.bodies[targetIndex]?.terminal;
         const field = el.parentElement!;
         const departed = props.departing.current;
         props.departing.current = null;
@@ -952,10 +1012,12 @@ export default function BookSpace(props: Props) {
         }
         // Replace just the chosen instance during the move, leaving its siblings in orbit.
         const source = landing ? parent?.group.children.find((o: Three) => o.isInstancedMesh) : undefined;
-        if (source && parent && child) {
+        function selectPlanet() {
+          if (!source || !parent || !child) return;
           source.material.uniforms.hiddenIndex.value = parent.bodies.slice(0, targetIndex).filter(b => b.terminal).length;
-          if (entering) child.portrait.material.uniforms.lightOffset.value.copy(destination);
+          if (entering || inward) child.portrait.material.uniforms.lightOffset.value.copy(destination);
         }
+        if (!inward) selectPlanet();
         function restorePlanet() {
           if (source) source.material.uniforms.hiddenIndex.value = -1;
           returning?.remove();
@@ -990,20 +1052,18 @@ export default function BookSpace(props: Props) {
         const anchor = new T.Vector3();
         const originRay = new T.Vector3(),
           finalRay = new T.Vector3();
-        const passes =
-          home?.passes.map((pass) => {
-            const stored = ancestors.get(pass.trail);
-            ancestors.delete(pass.trail);
-            if (stored) return stored;
-            const data = pass.build();
-            const group = new T.Group();
-            const layer = populate(T, group, data.bodies, model, data.edges, bearing, false);
-            group.add(envelope(T, data.parentColor, data.parentKey, layer.elapsed, layer.opacity));
-            return { ...layer, group };
-          }) ?? [];
         if (home && !trail) clearAncestors();
         for (const layer of passes) scene.add(layer.group);
-        const sequence = home && outgoing ? [outgoing, ...passes, current] : [];
+        const sequence = home && outgoing ? [outgoing, ...passes] : [];
+        if (home && !inward) sequence.push(current);
+        let flightMs = 0;
+        let reached = -1;
+        if (inward) {
+          clusters.visible = false;
+          current.progress = 0;
+          const panel = field.querySelector("article");
+          if (panel) panel.inert = true;
+        }
         function releasePasses() {
           for (const layer of passes) release(layer.group);
           passes.length = 0;
@@ -1015,6 +1075,8 @@ export default function BookSpace(props: Props) {
         const { stars, viewport } = (sky.current ??= starField(T, elapsed));
         stars.material.uniforms.elapsed = elapsed;
         scene.add(stars);
+        const dust = home && passageDust(T, viewport);
+        if (dust) scene.add(dust);
         camera.layers.enable(1);
         if (top) map.layers.enable(1);
         let arriving = entering || reversing || !!home;
@@ -1050,6 +1112,7 @@ export default function BookSpace(props: Props) {
           frame = 0,
           panX = 0,
           panZ = 0;
+        const openingMs = top ? 1450 : 2450;
         const start = performance.now();
         let last = start;
         function pick(e: PointerEvent) {
@@ -1313,7 +1376,7 @@ export default function BookSpace(props: Props) {
           if (notified && settings.home) return;
           if (
             settings.paused &&
-            now - start > 1450 &&
+            now - start > openingMs &&
             previousSettings === settings &&
             !dirty &&
             !drag &&
@@ -1321,16 +1384,19 @@ export default function BookSpace(props: Props) {
           )
             return;
           previousSettings = settings;
+          // Skip time spent in background tabs or stalled in shader compilation.
+          if (arriving && !(inward && settings.hold) && !document.hidden)
+            flightMs += Math.min(180, Math.max(0, now - last));
           const dt = Math.min(64, Math.max(0, now - last));
           if (!arriving) zoom += (targetZoom - zoom) * -Math.expm1(-dt / 92);
           dirty = !arriving && Math.abs(targetZoom - zoom) > 0.0001;
           if (!dirty && !arriving) zoom = targetZoom;
           if (!drag && !settings.paused && !top && !arriving)
             theta +=
-              smooth((now - settledAt) / 300) * orbitDirection * ((dt * tau) / 82000);
+              smooth((now - settledAt) / 750) * orbitDirection * ((dt * tau) / 118000);
           if (!settings.paused && !arriving) elapsed.value += dt * 0.001;
           last = now;
-          const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
+          const enter = reduced || entering || reversing || home ? 0 : 1 - smooth((now - start) / openingMs);
           const frameAngle = theta - 0.44 * enter;
           const frameTilt = obliqueTilt(
             tilt - Math.sign(tilt) * 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107),
@@ -1339,8 +1405,20 @@ export default function BookSpace(props: Props) {
           const radius = eyeDistance(distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5, zoom);
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
           if (home && outgoing && from) {
-            const u = homeProgress(now - start, home.layers);
-            // Widen the view in one direction with no ancestor turns or alignment stops.
+            const play = inward && playbackFrame(flightMs, inward.layers);
+            const u = play?.progress ?? homeProgress(flightMs, home.layers);
+            if (dust) {
+              const passage = play?.passage ?? u;
+              const uniforms = dust.material.uniforms;
+              uniforms.distanceAlong.value = (play ? passage : 1 - passage) * home.layers;
+              uniforms.intensity.value = smooth(passage * 7) * smooth((1 - passage) * 7);
+              dust.visible = uniforms.intensity.value > 0;
+            }
+            if (play && play.reached !== reached) {
+              reached = play.reached;
+              settings.onReach(depth - home.layers + reached);
+            }
+            // Interpolate one camera pose for the whole trip, including the planet approach.
             homeTarget ??= {
               azimuth: bearing,
               elevation: tilt,
@@ -1351,7 +1429,7 @@ export default function BookSpace(props: Props) {
             pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
-            elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001);
+            elapsed.value = fromTime + (settings.paused ? 0 : flightMs * 0.001);
             if (returning && outgoing.parentKey !== undefined) {
               const remaining = Math.min(outgoing.progress, 1 - 0.43 * u * home.layers);
               if (remaining > 0.57) framePanel(planetFrame(w, h, remaining, outgoing.parentKey));
@@ -1360,7 +1438,9 @@ export default function BookSpace(props: Props) {
             // Pull through each system on the same clock. Only adjacent layers
             // contribute to the frame, including during the brief crossovers.
             sequence.forEach((layer, i) => {
-              const state = homeLayer(u, i, home.layers);
+              const state = play
+                ? homeLayer(1 - play.passage, sequence.length - 1 - i, sequence.length - 1)
+                : homeLayer(u, i, home.layers);
               layer.group.visible = state.opacity > 0;
               if (!layer.group.visible) return;
               layer.elapsed.value = elapsed.value;
@@ -1372,9 +1452,28 @@ export default function BookSpace(props: Props) {
               layer.pixels.value = renderer.getPixelRatio() * h * 1.2 * Math.sqrt(scale);
               fade(layer, state.opacity);
             });
+            if (play && play.passage === 1) {
+              if (!clusters.visible) selectPlanet();
+              clusters.visible = true;
+              current.progress = play.planet;
+              framePlanet(current, play.planet, pose);
+            }
             if (u === 1) {
-              releasePasses();
-              release(outgoing.group);
+              if (play) {
+                restorePlanet();
+                // Reuse these exact systems for the return flight.
+                for (const layer of sequence) {
+                  layer.group.removeFromParent();
+                  layer.group.rotation.y = 0;
+                  layer.group.scale.setScalar(1);
+                  ancestors.set(layer.trail, layer);
+                }
+                passes.length = 0;
+                sequence.length = 0;
+              } else {
+                releasePasses();
+                release(outgoing.group);
+              }
               outgoing = null;
               arriving = false;
               settledAt = now;
@@ -1398,7 +1497,7 @@ export default function BookSpace(props: Props) {
               const outer = flight.parent;
               outer.radius = eyeDistance(distanceToFit(outer.azimuth, outer.elevation, outer.bank, w / h), flight.parentZoom);
             }
-            const step = Math.max(0, now - start) / flightDuration;
+            const step = flightMs / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
             const elapsedMs = t * flightDuration;
@@ -1436,7 +1535,7 @@ export default function BookSpace(props: Props) {
           } else Object.assign(pose, resting);
           current.zoom = zoom;
           if (current.portrait && !arriving) framePlanet(current, 1);
-          else if (!bodies.length && !landing) {
+          else if (!bodies.length && !landing && !inward) {
             el.parentElement?.style.setProperty(
               "--arrival",
               String(
@@ -1611,6 +1710,7 @@ export default function BookSpace(props: Props) {
             field.style.removeProperty(name);
           releasePasses();
           if (outgoing) release(outgoing.group);
+          if (dust) release(dust);
           stars.removeFromParent();
           clusters.removeFromParent();
           canvas.onpointerdown =

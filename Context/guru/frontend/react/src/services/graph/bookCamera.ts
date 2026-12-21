@@ -102,17 +102,37 @@ export function returnBearing(parent: number, child: number, live: number) {
 
 // A separate, uninterrupted pullback. Depth affects duration, never direction.
 export function homeDuration(layers: number) {
-  return 3100 + Math.min(layers, 6) * 470;
+  return 3850 + Math.min(layers, 6) * 900;
 }
 
 export function homeProgress(ms: number, layers: number) {
   const duration = homeDuration(layers);
   // Begin withdrawing on the first frame while retaining the slow final ease.
-  return travel(ms / duration, 1.15, 0);
+  return travel(ms / duration, 0.66, 0);
 }
 
-export const approachDuration = 2750;
-export const flightDuration = approachDuration + 450;
+// Allow time to read each chapter while the camera keeps moving.
+export function playbackDuration(layers: number) {
+  return 4200 + layers * 2300;
+}
+
+// Reserve the last part of one continuous sweep for the planet and its panel.
+// The layer clock has no per-level easing or dwell.
+export function playbackFrame(ms: number, layers: number) {
+  const duration = playbackDuration(layers);
+  const progress = travel(ms / duration, 0.15, 0.095);
+  const phase = progress * (layers + 1);
+  const systems = layers - 1;
+  return {
+    progress,
+    passage: systems > 0 ? Math.min(1, phase / systems) : 1,
+    planet: Math.max(0, (phase - systems) / 2),
+    reached: Math.min(layers, Math.floor(phase + 0.5)),
+  };
+}
+
+export const approachDuration = 3350;
+export const flightDuration = approachDuration + 700;
 
 // Find the instant the eye crosses into the dense part of this particular
 // cluster. Solve on the recorded arc so Back uses the identical threshold.

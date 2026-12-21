@@ -234,12 +234,15 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [home, setHome] = useState<HomeFlight>();
   // Intermediate playback steps stay out of browser history. Stop commits the current layer.
   const [playback, setPlayback] = useState<string[]>();
+  const [route, setRoute] = useState<HomeFlight>();
+  const [reached, setReached] = useState(0);
   const [hold, setHold] = useState(false);
   const [settled, setSettled] = useState<string>();
   const example = useMemo(() => trendExample(index), [index]);
   useEffect(() => {
     const sync = () => {
       setPlayback(undefined);
+      setRoute(undefined);
       setHome(undefined);
       setHash(location.hash);
     };
@@ -250,8 +253,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   function change(patch: Record<string, string>) {
     const next = new URLSearchParams(q);
     if (playback) {
-      next.set("trail", playback[0]);
+      next.set("trail", encode(visiblePath));
       setPlayback(undefined);
+      setRoute(undefined);
     }
     for (const [k, v] of Object.entries(patch))
       if (v) next.set(k, v);
@@ -319,6 +323,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     return layerColor(Math.max(0, position), path.length - 1);
   }
   const parentColor = useMemo(() => colorForPath(path), [path, index, author]);
+  const showingChapters = playback && route;
+  const visiblePath = showingChapters && settled !== trail ? path.slice(0, reached) : path;
+  const highlighted = visiblePath.at(-1);
+  const returnDisabled = !visiblePath.length || !!home;
   const current = path.at(-1),
     node = current && nodes[current.key];
   useEffect(() => {
@@ -340,7 +348,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         setFull("");
         return;
       }
-      if (playback) go(path);
+      if (playback) stopPlayback();
       else if (query) setQuery("");
       else if (list) setList(false);
       else if (path.length) go(path.slice(0, -1));
@@ -393,6 +401,23 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setHash(location.hash);
     setHome(undefined);
   }
+  function buildPasses(branchPath: Item[], depth: number) {
+    return branchPath.slice(depth, -1).map((item, i) => {
+      const branch = branchPath.slice(0, depth + i + 1);
+      return {
+        trail: encode(branch),
+        build: () => {
+          const members = index.children(item, author).slice(0, limit);
+          return {
+            bodies: mapBodies(members, branch.length, 0),
+            edges: mapEdges(members, item),
+            parentColor: colorForPath(branch),
+            parentKey: item.key,
+          };
+        },
+      };
+    });
+  }
   function returnToLevel(depth: number) {
     if (home) return;
     const target = path.slice(0, depth);
@@ -411,25 +436,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setQuery("");
     // A deep link or a search can skip levels. Supply their actual data only
     // when the renderer does not already have a cached copy.
-    const passes = path
-      .slice(depth, -1)
-      .map((item, i) => {
-        const branch = path.slice(0, depth + i + 1);
-        return {
-          trail: encode(branch),
-          build: () => {
-            const members = index.children(item, author).slice(0, limit);
-            return {
-              bodies: mapBodies(members, branch.length, 0),
-              edges: mapEdges(members, item),
-              parentColor: colorForPath(branch),
-              parentKey: item.key,
-            };
-          },
-        };
-      })
-      .reverse();
+    const passes = buildPasses(path, depth).reverse();
     setPlayback(undefined);
+    setRoute(undefined);
     setHome({ target: encode(target), layers, passes });
   }
   function jump(i: number) {
@@ -539,10 +548,20 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setList(false);
     setQuery("");
     setHold(false);
-    setPlayback(example.map((_, i) => encode(example.slice(0, i + 1))));
+    const continuous = view === views[0] && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (continuous) {
+      const target = encode(example);
+      setSettled(undefined);
+      setReached(path.length);
+      setRoute({ target, layers: example.length - path.length, passes: buildPasses(example, path.length) });
+      setPlayback([target]);
+    } else {
+      setRoute(undefined);
+      setPlayback(example.map((_, i) => encode(example.slice(0, i + 1))));
+    }
   }
   function stopPlayback() {
-    if (playback) go(path);
+    if (playback) go(visiblePath);
   }
   const ready = (focus || settled === trail) && (!variant || detail !== undefined);
   useEffect(() => {
@@ -552,7 +571,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         if (playback.length === 1) returnToLevel(0);
         else setPlayback(playback.slice(1));
       },
-      variant ? 5000 : focus || view === views[1] ? 1800 : 1200,
+      variant ? 8500 : focus || view === views[1] ? 2800 : 2200,
     );
     return () => window.clearTimeout(timer);
   }, [playback, hold, ready, variant, focus, view]);
@@ -638,13 +657,13 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       </header>
       <div className="bv-bar">
-        <button disabled={!path.length || !!home} onClick={() => go(path.slice(0, -1))}>
+        <button disabled={returnDisabled} onClick={() => go(visiblePath.slice(0, -1))}>
           ← Back
         </button>
         {(canPlay || playback) && (
           <button
             className="bv-play"
-            disabled={!!home}
+            disabled={!!home || (!playback && view === views[0] && settled !== trail)}
             title={
               playback
                 ? "Stay at the current layer"
@@ -657,7 +676,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </button>
         )}
         <nav>
-          <button disabled={!!home} onClick={() => returnToLevel(0)}>
+          <button disabled={returnDisabled} onClick={() => returnToLevel(0)}>
             Return to overview
           </button>
           <button
@@ -669,7 +688,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           >
             Reset
           </button>
-          {path.map((p, i) => (
+          {visiblePath.map((p, i) => (
             <button
               key={p.key}
               title={nodes[p.key].label}
@@ -730,7 +749,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </a>
         )}
         {playback ? (
-          <button title="Pause or resume the sequence at this layer" onClick={() => setHold(!hold)}>
+          <button title="Pause or resume playback" onClick={() => setHold(!hold)}>
             {hold ? "Resume" : "Pause"}
           </button>
         ) : (
@@ -769,9 +788,28 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       )}
       {variant && view === views[0] && (
-        <div className="bv-guide">
-          <strong style={{ color: parentColor }}>Variant</strong>
-          <span>{title}</span>
+        <div className={showingChapters ? "bv-guide bv-chapter" : "bv-guide"}>
+          {showingChapters ? (
+            <>
+              <strong>
+                {String(visiblePath.length).padStart(2, "0")} / {String(path.length).padStart(2, "0")}
+              </strong>
+              <span key={highlighted?.key} className="bv-chapter-name">
+                <b>{highlighted ? kind(nodes[highlighted.key]) : "Overview"}</b>
+                {highlighted ? nodes[highlighted.key].label : "Concept Universe"}
+              </span>
+              <div className="bv-trajectory" aria-hidden="true">
+                {path.map((item, i) => (
+                  <i key={item.key} className={i < visiblePath.length ? "is-lit" : ""} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <strong style={{ color: parentColor }}>Variant</strong>
+              <span>{title}</span>
+            </>
+          )}
         </div>
       )}
       {!!items.length && (
@@ -861,6 +899,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               flights={flights}
               departing={departing}
               home={home}
+              inward={playback ? route : undefined}
+              hold={!!playback && hold}
+              onReach={setReached}
               onHome={home ? finishReturn : undefined}
               onSettled={setSettled}
               trail={encode(path)}
