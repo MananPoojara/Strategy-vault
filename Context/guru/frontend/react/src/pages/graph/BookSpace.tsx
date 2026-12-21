@@ -15,7 +15,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
-import { clusterCenter, clusterStar, renderRatio } from "../../services/graph/bookCluster";
+import { clusterCenter, clusterStar, galaxyDistance, renderRatio } from "../../services/graph/bookCluster";
 import { models } from "../../services/graph/bookMap";
 
 export interface Body {
@@ -179,17 +179,19 @@ function starField(T: Three, clock: { value: number }) {
     );
     traits.set([hash01(i, 84), hash01(i, 85), hash01(i, 86)], 3 * i);
   }
-  // Place distant galaxies on the sky sphere, each with its own inclination
+  // Distribute galaxies across three depths, each with its own inclination
   // and spiral pitch. Negative temperature marks these decorative stars.
   for (let j = 0; j < galaxies; j++) {
     const angle = j * 2.399963;
     const y = 1 - (2 * (j + 0.5)) / galaxies;
     const flat = Math.sqrt(1 - y * y);
-    const center = new T.Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat).multiplyScalar(136);
+    const center = new T.Vector3(Math.cos(angle) * flat, y, Math.sin(angle) * flat).multiplyScalar(
+      galaxyDistance(j),
+    );
     // Tilt relative to the line of sight so the spiral arms remain readable.
     const plane = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), center.clone().normalize());
     const tilt = new T.Euler(0.32 + hash01(j, 91) * 1.08, 0, hash01(j, 93) * Math.PI, "ZXY");
-    const size = 6 + hash01(j, 94) * 10;
+    const size = 10 + hash01(j, 94) * 5;
     const pitch = 3 + hash01(j, 95) * 4;
     for (let i = 0; i < starsPerGalaxy; i++) {
       const k = background + j * starsPerGalaxy + i;
@@ -234,7 +236,11 @@ function starField(T: Three, clock: { value: number }) {
          flare=0.;
          vec3 arm=mix(vec3(.48,.66,1.),vec3(1.,.65,.42),-traits.y-1.);
          light=mix(vec3(1.,.88,.73),arm,smoothstep(.04,.36,traits.x))*(.17+.34*traits.z);
-         gl_PointSize=clamp(viewport.y/310.,1.7,4.8);
+         // Distant spirals cover fewer pixels. Dim their stars to avoid
+         // additive blending turning their concentrated cores solid white.
+         float proximity=clamp(128./length(ray),.28,1.08);
+         light*=proximity;
+         gl_PointSize=clamp(viewport.y/310.,1.7,4.8)*mix(.66,1.,proximity);
          return;
        }
        light=tint*pulse*(.29+.92*bright+.6*flare);

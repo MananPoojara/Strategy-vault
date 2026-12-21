@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clusterStar, clusterCenter, renderRatio } from "../src/services/graph/bookCluster";
+import { clusterStar, clusterCenter, galaxyDistance, renderRatio } from "../src/services/graph/bookCluster";
 import { models } from "../src/services/graph/bookMap";
 import { dandelion } from "../src/services/graph/cosmos";
 
@@ -38,6 +38,14 @@ it("packs cluster centers closer vertically while retaining depth", () => {
   }
   expect(clusterCenter(0, 1, 0)).toEqual([0, 0, 0]);
 });
+it("gives deeper galaxies progressively less parallax during camera travel", () => {
+  const shift = (i: number) => Math.atan2(3.5, galaxyDistance(i));
+  for (let i = 1; i < 84; i += 3) {
+    expect(shift(i)).toBeGreaterThan(shift(i + 1));
+    expect(shift(i + 1)).toBeGreaterThan(shift(i + 2));
+  }
+});
+
 it("supports a native UHD buffer at normal and high display density", () => {
   expect(renderRatio(3840, 2160, 1)).toBe(1);
   expect(renderRatio(1920, 1080, 2)).toBe(2);

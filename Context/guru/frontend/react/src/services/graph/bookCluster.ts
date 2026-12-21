@@ -32,6 +32,11 @@ export function clusterCenter(index: number, count: number, bearing: number): [n
   ];
 }
 
+// Stagger distances across the sky and keep them stable during camera flights.
+export function galaxyDistance(index: number) {
+  return (108 + 25 * hash01(index, 90)) * 1.8 ** ((index + 2) % 3);
+}
+
 // Allow high-density displays to use their native resolution up to a UHD
 // frame. Sample slightly above CSS resolution on ordinary desktop screens.
 export function renderRatio(width: number, height: number, dpr: number) {
