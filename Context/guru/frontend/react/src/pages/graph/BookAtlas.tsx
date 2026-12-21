@@ -18,6 +18,15 @@ import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
 const views = ["3D Universe", "Whole Map", "Focus"];
 const maps = ["Concept Universe", "Author Universe"];
+const relationHelp: Record<string, string> = {
+  "Shared concepts": "Lines connect entries that share a trading style or subconcept.",
+  "Shared indicators": "Lines connect entries whose rules use the same indicator.",
+  "Shared books & co-authors":
+    "Lines connect entries linked to the same book, including authors who share a book credit.",
+  "Similar rules": "Compare two variants by the percentage of distinct words their rules have in common.",
+  "Backtest correlation":
+    "Compare annualized growth rates across at least three matching zero-cost backtests. This does not compare daily returns.",
+};
 const palette = [
   "#ffd18c",
   "#83c6ff",
@@ -55,6 +64,11 @@ function Options({
 }) {
   return (
     <div className="bv-options" role="group" aria-label={label}>
+      <select aria-label={label} value={value} onChange={(e) => choose(e.target.value)}>
+        {items.map((s) => (
+          <option key={s}>{s}</option>
+        ))}
+      </select>
       {items.map((s) => (
         <button key={s} aria-pressed={value === s} onClick={() => choose(s)}>
           {s}
@@ -224,12 +238,6 @@ function Compare({
     return <p>Open a variant to compare it with another variant.</p>;
   return (
     <>
-      {!rules && (
-        <p>
-          Cross-sectional CAGR correlation across at least three shared zero-cost captures. Historical return
-          series are unavailable here.
-        </p>
-      )}
       <select aria-label="Compare variant" value={other} onChange={(e) => setOther(Number(e.target.value))}>
         <option value="-1">Choose a variant</option>
         {index.all
@@ -502,7 +510,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   }, [author, node, current, index, nodes]);
   function mapEdges(items: Item[], current: Item | undefined, relation: string) {
     const pairs: number[][] = [];
-    if (!relation && model === models[2] && view !== views[2]) {
+    if (!relation && model === "Cosmic Web" && view !== views[2]) {
       // Only draw filaments between groups with common authors or tags.
       const tags = items.map(
         (item) =>
@@ -576,6 +584,15 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           value={view}
           choose={(s) => change({ view: s, page: "" })}
         />
+        <div className="bv-variants">
+          <Options
+            label="Variations"
+            items={focus ? charts : models}
+            value={focus ? chart : model}
+            choose={(v) => change(focus ? { chart: v } : { model: v })}
+          />
+          <a href="#/graph?tab=cosmos">Classic Graph ↗</a>
+        </div>
         <div className="bv-find">
           <input
             type="search"
@@ -599,15 +616,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           )}
         </div>
       </header>
-      <div className="bv-variants">
-        <Options
-          label="Variations"
-          items={focus ? charts : models}
-          value={focus ? chart : model}
-          choose={(v) => change(focus ? { chart: v } : { model: v })}
-        />
-        <a href="#/graph?tab=cosmos">Classic Graph ↗</a>
-      </div>
       <div className="bv-bar">
         <button disabled={!path.length} onClick={() => go(path.slice(0, -1))}>
           ← Back
@@ -656,7 +664,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         )}
         <select
           value={relation}
-          title="Relationships between visible entries"
+          title="Connect visible entries or compare two strategy variants"
           aria-label="Relationships"
           onChange={(e) => {
             setList(false);
@@ -806,9 +814,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               ×
             </button>
             <b>{relation}</b>
+            <p>{relationHelp[relation]}</p>
             {relations.indexOf(relation) < 3 ? (
               <>
-                <p>{edges.length} linked pairs in this view</p>
+                <p>{countLabel(edges.length, "linked pair")} in this view</p>
                 {current &&
                   index.shared(current, relation).map((k) => (
                     <div key={k}>

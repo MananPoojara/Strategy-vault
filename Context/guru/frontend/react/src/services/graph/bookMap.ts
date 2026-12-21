@@ -2,14 +2,7 @@ import type { CatBook } from "../research-catalogue";
 import type { Indexed, Detail } from "./model";
 import { jaccard } from "./cosmos";
 
-export const models = [
-  "Solar Galaxy",
-  "Multiverse",
-  "Cosmic Web",
-  "Black Hole",
-  "Stellar Clusters",
-  "Original Universe",
-];
+export const models = ["Solar Galaxy", "Cosmic Web", "Original Universe"];
 export const charts = ["Focus cards", "Tree map", "Radial hierarchy", "Constellation"];
 export const relations = [
   "Shared concepts",

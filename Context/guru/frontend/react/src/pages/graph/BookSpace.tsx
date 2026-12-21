@@ -16,7 +16,6 @@ import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
 import { centeredLabel, clusterCenter, clusterStar, galaxyDistance, motionRatio, renderRatio } from "../../services/graph/bookCluster";
-import { models } from "../../services/graph/bookMap";
 
 export interface Body {
   key: number;
@@ -327,14 +326,13 @@ function populate(
   bearing: number,
   top: boolean,
 ) {
-  const mode = models.indexOf(model),
-    count = bodies.length;
+  const count = bodies.length;
   // Fill GPU-ready buffers directly to avoid copying several growing arrays
   // on the click that starts a flight. Web and book spokes can exceed the estimate.
   const groups = bodies.filter((b) => !b.terminal).length;
   const starsPerGroup = Math.min(11500, Math.floor(79000 / Math.max(count, 1)));
   const haloCount = Math.min(2700, Math.floor(30000 / Math.max(count, 1)));
-  const diskPoints = mode === 0 && count > 1 ? 38002 : 0;
+  const diskPoints = model === "Solar Galaxy" && count > 1 ? 38002 : 0;
   const capacity = Math.max(512, diskPoints + groups * (starsPerGroup + haloCount) + count);
   let orbits = new Float32Array(4 * capacity),
     pos = new Float32Array(3 * capacity),
@@ -391,9 +389,8 @@ function populate(
     const warm = new T.Color(0xffc58a);
     for (let k = 0; k < n; k++) {
       const s = k + seed * 100003;
-      const { x, y, z, radius } = clusterStar(mode, seed, k, n);
-      const hue = mode === 3 ? warm : k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
-      const rotation = mode === 3 ? 0.42 / (0.35 + radius) : mode === 1 ? 0.085 : mode === 4 ? 0.045 : 0.03;
+      const { x, y, z } = clusterStar(model, seed, k, n);
+      const hue = k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
       point(
         c.x + r * x,
         c.y + r * y,
@@ -401,13 +398,13 @@ function populate(
         hue,
         0.011 + hash01(s, 2) ** 8 * 0.066 + (k % 157 === 0 ? 0.09 : 0),
         0.24 + hash01(s, 4) ** 4 * 1.5,
-        { x: c.x, y: c.y, z: c.z, w: rotation },
+        { x: c.x, y: c.y, z: c.z, w: 0.03 },
       );
     }
   }
   const white = new T.Color(0xfff5e8);
   const origin = new T.Vector3();
-  if (mode === 0 && count > 1) {
+  if (model === "Solar Galaxy" && count > 1) {
     // A rotating stellar bar, white bulge and four branching spiral arms.
     const spin = { x: 0, y: top ? 100 : 200, z: 0, w: 0.044 };
     const ice = new T.Color(0x93bdff),
@@ -470,12 +467,11 @@ function populate(
       );
     }
   }
-  if (count && mode === 5) {
+  if (count && model === "Original Universe") {
     ring(origin, 1.75, 0);
     for (let k = 0; k < 480; k++)
       point(Math.cos(k) * 1.75, 0, Math.sin(k) * 1.75, new T.Color(0x9ac4ff), 0.045, 0.7);
   }
-  const amber = new T.Color(0xff9345);
   const elapsed = { value: 0 };
   const leaves = bodies.filter((b) => b.terminal).length;
   const mesh = leaves ? new T.InstancedMesh(new T.SphereGeometry(1, 48, 32), planets(T, elapsed), leaves) : null;
@@ -493,8 +489,8 @@ function populate(
       if (i % 3 === 1) ring(c, size * 1.48, 0.35);
       return;
     }
-    if (mode !== 3) point(c.x, c.y, c.z, color, r * 1.25, 0.55);
-    if (mode === 5) {
+    point(c.x, c.y, c.z, color, r * 1.25, 0.55);
+    if (model === "Original Universe") {
       dust(c, r, Math.floor(starsPerGroup * 0.55), color, b.key);
       const burst = dandelion(b.counts, r, b.key, 1);
       burst.book.forEach(([x, y, z], j) => {
@@ -507,19 +503,19 @@ function populate(
     } else dust(c, r, starsPerGroup, color, b.key);
     // Faint stars just beyond the edge keep the boundary soft in every projection.
     for (let j = 0; j < haloCount; j++) {
-      const { x, y, z, radius } = clusterStar(mode, b.key, j, haloCount, true);
-      const spin = mode === 3 ? 0.54 / (0.35 + radius) : mode === 0 ? 0.19 : 0.055;
+      const { x, y, z, radius } = clusterStar(model, b.key, j, haloCount, true);
+      const spin = model === "Solar Galaxy" ? 0.19 : 0.055;
       point(
         c.x + r * x,
         c.y + r * y,
         c.z + r * z,
-        mode === 3 ? amber : color,
+        color,
         0.022 + 0.04 * hash01(b.key * 3023 + j, 75) ** 5,
-        ((mode === 3 ? 0.8 : 0.67) * (1.08 - radius)) / 0.12,
+        (0.67 * (1.08 - radius)) / 0.12,
         { x: c.x, y: c.y, z: c.z, w: spin },
       );
     }
-    if (mode === 2) {
+    if (model === "Cosmic Web") {
       for (const [, j] of edges.filter(([a]) => a === i)) {
         const other = centers[j];
         for (let k = 0; k < Math.min(550, 32000 / edges.length); k++) {
@@ -546,7 +542,7 @@ function populate(
     g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
     scene.add(new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: true, opacity })));
   }
-  segments(lines, mode === 3 ? 0xffb970 : 0xa1b2dd, 0.35);
+  segments(lines, 0xa1b2dd, 0.35);
   segments(web, 0x77ddf9, 0.56);
   const geometry = new T.BufferGeometry();
   geometry.setAttribute("position", new T.BufferAttribute(pos.subarray(0, used * 3), 3));
@@ -910,7 +906,7 @@ export default function BookSpace(props: Props) {
         // Sample across rings before filling gaps, keeping hover priority intact.
         if (crowded && bodies.length > 16) order.sort((a, b) => hash01(a, 91) - hash01(b, 91));
         const projected: number[][] = [];
-        const solar = model === models[0];
+        const solar = model === "Solar Galaxy";
         let settledAt = -Infinity;
         let bank = wide?.bank ?? (depth ? shot.bank : -0.095);
         let theta = bearing,
@@ -1468,7 +1464,7 @@ export default function BookSpace(props: Props) {
     <div className="bv-space" ref={host}>
       {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
       <Fragment key={JSON.stringify([model, top, trail])}>
-        {(bodies.length <= 12 || model === models[0]) && (
+        {(bodies.length <= 12 || model === "Solar Galaxy") && (
           <svg className="bv-leaders" aria-hidden="true">
             {bodies.map((b) => (
               <path key={b.key} stroke={b.color} />

@@ -3,13 +3,17 @@ import { centeredLabel, clusterStar, clusterCenter, galaxyDistance, motionRatio,
 import { models } from "../src/services/graph/bookMap";
 import { dandelion } from "../src/services/graph/cosmos";
 
+it("offers only the three active universe models", () => {
+  expect(models).toEqual(["Solar Galaxy", "Cosmic Web", "Original Universe"]);
+});
+
 it.each(models)("keeps %s spherical through the core and halo", (model) => {
   for (const halo of [false, true]) {
     const count = 3000;
     const variance = [0, 0, 0];
     let outer = 0;
     for (let i = 0; i < count; i++) {
-      const { x, y, z, radius } = clusterStar(models.indexOf(model), 347, i, count, halo);
+      const { x, y, z, radius } = clusterStar(model, 347, i, count, halo);
       outer = Math.max(outer, radius);
       variance[0] += x * x;
       variance[1] += y * y;
