@@ -1,0 +1,288 @@
+.bv {
+  display: flex;
+  flex-direction: column;
+  background: #06080c;
+  color: #dbe5f3;
+  border-radius: 14px;
+  overflow: hidden;
+  height: calc(100dvh - 104px);
+  min-height: 570px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  isolation: isolate;
+}
+.bv:fullscreen {
+  height: 100dvh;
+  border-radius: 0;
+}
+.bv :is(header, footer, .bv-bar, .bv-options, nav) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.bv :is(header, footer, .bv-bar),
+.bv > .bv-options {
+  padding: 8px 14px;
+  border-bottom: 1px solid #ffffff16;
+}
+.bv header {
+  justify-content: space-between;
+  background: #0d1119;
+  gap: 12px;
+}
+.bv :is(button, select, input, a) {
+  background: transparent;
+  color: #bfcad8;
+  border: 1px solid transparent;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font:
+    500 13px/1.35 system-ui,
+    sans-serif;
+  cursor: pointer;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.bv :is(select, input) {
+  background: #121924;
+  border-color: #283240;
+  max-width: 100%;
+}
+.bv input[type="range"] {
+  width: 82px;
+  accent-color: #92d3ff;
+}
+.bv input[type="search"] {
+  width: 260px;
+  cursor: text;
+}
+.bv :is(button, a):hover {
+  color: white;
+  background: #1d2836;
+}
+.bv button[aria-pressed="true"] {
+  background: #20334a;
+  color: #c7e9ff;
+  border-color: #385370;
+}
+.bv header button[aria-pressed="true"] {
+  background: #d2eaff;
+  color: #10253c;
+}
+.bv button:disabled {
+  opacity: 0.45;
+}
+.bv :focus-visible {
+  outline: 2px solid #ffe2a3;
+}
+.bv nav {
+  flex: 1;
+  flex-wrap: nowrap;
+  overflow: auto;
+}
+.bv nav button,
+.bv footer span {
+  max-width: 220px;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.bv footer {
+  border-top: 1px solid #232835;
+}
+.bv footer span {
+  margin-right: auto;
+}
+.bv a {
+  color: #8ecdfb;
+}
+.bv-field {
+  background: black;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.bv-field[data-solar="true"] {
+  background:
+    radial-gradient(ellipse at 65% 75%, #140a26, transparent 50%),
+    radial-gradient(ellipse at 36% 16%, #0d1833, transparent 60%), #010106;
+}
+.bv-space,
+.bv-space canvas,
+.bv-scroll {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bv-space canvas {
+  touch-action: none;
+  cursor: grab;
+}
+.bv-space canvas:active {
+  cursor: grabbing;
+}
+.bv button[data-body] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: 144px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: white;
+  background: #060910bf;
+  text-shadow: 0 1px 3px black;
+  padding: 3px 7px;
+  border: 1px solid #ffffff26;
+}
+.bv button[data-body]:hover {
+  background: #183045;
+  border-color: #92d3ff;
+}
+.bv button.bv-mini {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  width: 140px;
+  height: 140px;
+  border: 1px solid #445062;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  color: white;
+  font-size: 11px;
+}
+.bv button.bv-mini:hover {
+  background: #89caff18;
+}
+.bv-find {
+  position: relative;
+}
+.bv-results,
+.bv aside,
+.bv-zoom {
+  position: absolute;
+  z-index: 4;
+  right: 10px;
+  top: 10px;
+  border-radius: 10px;
+  border: 1px solid #354459;
+  padding: 10px;
+  background: #0d131cf5;
+  max-height: 90%;
+  overflow: auto;
+  max-width: 96%;
+}
+.bv-results {
+  left: 10px;
+  right: auto;
+  width: 340px;
+}
+.bv-find .bv-results {
+  top: 100%;
+  left: auto;
+  right: 0;
+  max-height: 40vh;
+  z-index: 8;
+}
+.bv-results button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+.bv small {
+  color: #92c7ec;
+  font-size: 11px;
+}
+.bv aside {
+  width: 290px;
+}
+.bv aside button:first-child {
+  float: right;
+}
+.bv aside p {
+  color: #b3c8dc;
+}
+.bv article {
+  padding: 28px;
+  max-width: 700px;
+  height: 100%;
+  overflow: auto;
+  margin: auto;
+}
+.bv article h2 {
+  color: white;
+}
+.bv-scroll {
+  overflow: auto;
+  background:
+    radial-gradient(#202733 0.8px, transparent 1px) 0 0/21px 21px,
+    #080b10;
+}
+.bv-scroll svg {
+  display: block;
+  margin: auto;
+  max-width: none;
+}
+.bv-scroll :is(button, strong) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #101826;
+  white-space: normal;
+  overflow: hidden;
+  text-align: center;
+}
+.bv-scroll small {
+  display: block;
+}
+.bv-scroll strong {
+  background: #19445c;
+  border-radius: 10px;
+  padding: 9px;
+}
+@media (max-width: 800px) {
+  .bv {
+    height: calc(100dvh - 78px);
+    min-height: 650px;
+  }
+  .bv :is(header, footer, .bv-bar),
+  .bv > .bv-options {
+    padding: 4px;
+    gap: 2px;
+  }
+  .bv .bv-options {
+    flex-wrap: nowrap;
+    overflow: auto;
+    max-width: 100%;
+  }
+  .bv :is(button, input, select, a) {
+    font-size: 12px;
+    padding: 5px;
+  }
+  .bv nav {
+    flex-basis: 60%;
+  }
+  .bv button.bv-mini {
+    width: 90px;
+    height: 90px;
+  }
+}
+.bv-cross {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: auto;
+  padding: 4px 14px;
+}
+.bv-cross small {
+  white-space: nowrap;
+}
+.bv-cross button {
+  color: #91d7ff;
+}

@@ -45,7 +45,7 @@ function readState(): GraphState {
 }
 function writeState(s: GraphState, push: boolean) {
   const q = new URLSearchParams();
-  if (s.tab !== "cosmos") q.set("tab", s.tab);
+  q.set("tab", s.tab);
   if (s.g !== "guru") q.set("g", s.g);
   if (s.ind) q.set("ind", "1");
   if (s.c) q.set("c", s.c);

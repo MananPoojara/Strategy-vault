@@ -1,0 +1,624 @@
+import { useEffect, useRef, useState } from "react";
+import { loadThree, type Three } from "./three";
+import { hash01 } from "../../services/graph/universe";
+import { dandelion } from "../../services/graph/cosmos";
+import { models } from "../../services/graph/bookMap";
+
+export interface Body {
+  key: number;
+  name: string;
+  weight: number;
+  counts: number[];
+  color: string;
+  kind: string;
+}
+interface Props {
+  bodies: Body[];
+  model: string;
+  top: boolean;
+  paused: boolean;
+  labels: boolean;
+  speed: number;
+  reset: number;
+  select: (i: number) => void;
+  overview: () => void;
+  edges: number[][];
+}
+const tau = Math.PI * 2;
+// Stars use one point buffer. The radial falloff leaves empty space completely black.
+const vertexShader = `
+attribute float mass;
+attribute vec3 orbit;
+uniform float elapsed;
+attribute vec3 tint;
+varying vec3 v;
+uniform float pixels;
+void main(){
+ float angle=elapsed*orbit.z;
+ vec3 p=position;
+ p.xz=orbit.xy+mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(p.xz-orbit.xy);
+ vec4 eye=modelViewMatrix*vec4(p,1.);
+ gl_Position=projectionMatrix*eye;
+ gl_PointSize=clamp(mass*pixels/max(0.4,gl_Position.w),1.,120.);
+ v=tint;
+}`;
+const fragmentShader = `
+varying vec3 v;
+void main(){
+ float r=length(gl_PointCoord-.5)*2.;
+ if(r>1.)discard;
+ gl_FragColor=vec4(v,exp(-r*r*6.)+.15*(1.-r));
+}`;
+// Banded gas giants with a directional terminator and a thin atmosphere.
+function planets(T: Three) {
+  return new T.ShaderMaterial({
+    vertexShader: `
+ varying vec3 local;
+ varying vec3 tint;
+ varying vec3 normalEye;
+ void main(){
+ local=position;
+ tint=instanceColor;
+ normalEye=normalize(normalMatrix*normal);
+ gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+ }`,
+    fragmentShader: `
+ varying vec3 local;
+ varying vec3 tint;
+ varying vec3 normalEye;
+ void main(){
+ vec3 n=normalize(normalEye);
+ float light=max(0.,dot(n,normalize(vec3(-.85,.48,.48))));
+ float t=local.y+.02*sin(8.*local.x+local.z)+.01*sin(20.*local.z);
+ float cloud=.12*sin(t*56.)+.06*cos(t*100.)+.04*sin(t*156.);
+ vec3 base=mix(tint,vec3(1.),.24+cloud);
+ vec3 rim=tint*pow(1.-max(n.z,0.),3.)*.68;
+ gl_FragColor=vec4(base*(.08+light)+rim,1.);
+ }`,
+  });
+}
+// A distant sky and nearer dust share a single draw. Camera translation affects
+// the near shell more strongly, so dragging and flying both produce parallax.
+function starField(T: Three, clock: { value: number }) {
+  const count = 46000;
+  const positions = new Float32Array(count * 3);
+  const traits = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    const longitude = tau * hash01(i, 80);
+    const latitude =
+      i % 4 === 0
+        ? 0.46 * Math.sin(longitude + 0.5) + (hash01(i, 81) + hash01(i, 82) - 1) * 0.24
+        : Math.asin(2 * hash01(i, 81) - 1);
+    const distance = 36 + 112 * hash01(i, 83);
+    const radius = distance * Math.cos(latitude);
+    positions.set(
+      [radius * Math.cos(longitude), distance * Math.sin(latitude), radius * Math.sin(longitude)],
+      3 * i,
+    );
+    traits.set([hash01(i, 84), hash01(i, 85), hash01(i, 86)], 3 * i);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(positions, 3));
+  geometry.setAttribute("traits", new T.BufferAttribute(traits, 3));
+  const viewport = { value: new T.Vector2() };
+  const material = new T.ShaderMaterial({
+    depthWrite: false,
+    depthTest: false,
+    transparent: true,
+    blending: T.AdditiveBlending,
+    uniforms: { elapsed: clock, viewport },
+    vertexShader: `
+     attribute vec3 traits;
+     uniform float elapsed;
+     uniform vec2 viewport;
+     varying vec3 light;
+     varying float flare;
+     void main(){
+       vec3 ray=mat3(viewMatrix)*(position-cameraPosition*.35);
+       float aspect=viewport.x/viewport.y;
+       gl_Position=vec4(ray.x*2.414/aspect,ray.y*2.414,0.,-ray.z);
+       float bright=pow(traits.x,8.);
+       flare=pow(traits.x,180.);
+       float pulse=.9+.1*sin(elapsed*(.5+traits.y)+traits.z*55.);
+       vec3 tint=mix(vec3(.54,.72,1.),vec3(1.,.82,.62),smoothstep(.35,.99,traits.y));
+       light=tint*pulse*(.18+.85*bright+.6*flare);
+       gl_PointSize=max(1.3,(1.8+2.8*bright+11.*flare)*clamp(viewport.y/800.,.68,1.75));
+     }`,
+    fragmentShader: `
+     varying vec3 light;
+     varying float flare;
+     void main(){
+       vec2 p=abs(gl_PointCoord*2.-1.);
+       float d=dot(p,p);
+       float core=exp(-d*(3.5+35.*flare));
+       float rays=exp(-min(p.x,p.y)*25.-d*3.);
+       gl_FragColor=vec4(light,core+flare*(.19*exp(-d*3.)+.44*rays));
+     }`,
+  });
+  const stars = new T.Points(geometry, material);
+  stars.renderOrder = -20;
+  stars.frustumCulled = false;
+  stars.layers.set(1);
+  return { stars, viewport };
+}
+
+function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: number[][], stretch: number) {
+  const mode = models.indexOf(model),
+    count = bodies.length;
+  const orbits: number[] = [];
+  const pos: number[] = [],
+    colors: number[] = [],
+    sizes: number[] = [],
+    lines: number[] = [],
+    web: number[] = [];
+  function point(x: number, y: number, z: number, color: Three, size: number, light: number, orbit?: Three) {
+    orbits.push(orbit?.x ?? 0, orbit?.z ?? 0, orbit?.w ?? 0);
+    pos.push(x, y, z);
+    colors.push(color.r * light, color.g * light, color.b * light);
+    sizes.push(size);
+  }
+  const centers = bodies.map((b, i) => {
+    const a = (tau * i) / count;
+    const radius = count === 1 ? 0 : count <= 9 ? 3.45 : 1 + 3.45 * Math.sqrt((i + 0.5) / count);
+    const theta = count <= 9 ? a : i * 2.39996;
+    if (mode === 3 && count > 1 && count <= 10)
+      return new T.Vector3(Math.cos(a) * 3.6 * stretch, Math.sin(2 * a) * 0.55, Math.sin(a) * 3.6);
+    return new T.Vector3(
+      Math.cos(theta) * radius * stretch,
+      (hash01(b.key) - 0.5) * (mode === 2 ? 3 : 0.85),
+      Math.sin(theta) * radius,
+    );
+  });
+  const span = Math.min(1.5, 4.3 / Math.sqrt(count || 1));
+  function ring(c: Three, r: number, tilt: number) {
+    for (let k = 0; k < 96; k++)
+      for (const t of [k, k + 1]) {
+        const a = (t * tau) / 96;
+        lines.push(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * tilt, c.z + Math.sin(a) * r);
+      }
+  }
+  function dust(c: Three, r: number, n: number, color: Three, seed: number, shape: number) {
+    const warm = new T.Color(0xffc58a);
+    for (let k = 0; k < n; k++) {
+      const s = k + seed * 100003,
+        f = hash01(s, 3),
+        a = hash01(s, 5) * tau;
+      let d = f,
+        theta = a,
+        height = (hash01(s, 7) - 0.5) * 0.16;
+      if (shape === 1) {
+        theta = ((k % 3) * tau) / 3 + f * 5 + (hash01(s, 9) - 0.5) * (0.2 + 0.65 * f);
+        d = 0.1 * f + 0.9 * f * f;
+        height *= 0.6 - 0.4 * f;
+      } else if (shape === 3) {
+        d = 0.31 + 0.69 * f * f;
+        height *= 0.24;
+        if (k % 4 === 0) {
+          d = 0.32;
+          height = 0.32 * Math.sin(a);
+          theta = Math.cos(a) > 0 ? 0 : Math.PI;
+          d *= Math.abs(Math.cos(a));
+        }
+      } else if (shape === 4 || shape === 2) {
+        d = f * f;
+        height = Math.cos(a) * d;
+        theta = tau * hash01(s, 1);
+        d *= Math.sin(a);
+      }
+      const hue = shape === 3 ? warm : color;
+      const rotation =
+        shape === 3 ? (k % 4 === 0 ? 0 : 0.42 / (0.35 + d)) : shape === 1 ? 0.085 : shape === 4 ? 0.045 : 0.03;
+      point(
+        c.x + r * d * Math.cos(theta),
+        c.y + r * height,
+        c.z + r * d * Math.sin(theta),
+        hue,
+        0.012 + hash01(s, 2) ** 8 * 0.069,
+        0.24 + hash01(s, 4) ** 4 * 1.5,
+        { x: c.x, z: c.z, w: rotation },
+      );
+    }
+  }
+  const origin = new T.Vector3();
+  if (mode === 0) {
+    dust(origin, 5.8, 26000, new T.Color(0xa697ff), 41, 1);
+    point(0, 0, 0, new T.Color(0xffddb6), 2.8, 2);
+  }
+  if (mode === 5) {
+    ring(origin, 1.75, 0);
+    for (let k = 0; k < 480; k++)
+      point(Math.cos(k) * 1.75, 0, Math.sin(k) * 1.75, new T.Color(0x9ac4ff), 0.045, 0.7);
+  }
+  const amber = new T.Color(0xff9345);
+  const sphere = new T.SphereGeometry(1, 32, 24);
+  const mesh = new T.InstancedMesh(sphere, mode === 0 ? planets(T) : new T.MeshBasicMaterial(), count);
+  const matrix = new T.Matrix4();
+  centers.forEach((c: Three, i: number) => {
+    const b = bodies[i],
+      color = new T.Color(b.color),
+      r = span * (0.68 + 0.32 * Math.min(1, Math.log2(1 + b.weight) / 7));
+    const core = r * (mode === 3 ? 0.3 : mode === 0 ? 0.2 : 0.06);
+    mesh.setMatrixAt(i, matrix.makeScale(core, core, core).setPosition(c));
+    mesh.setColorAt(
+      i,
+      mode === 3 ? new T.Color(0) : mode === 0 ? color : color.clone().lerp(new T.Color(0xffffff), 0.56),
+    );
+    if (mode !== 3) point(c.x, c.y, c.z, color, r * (mode === 0 ? 1.6 : 1.15), mode === 0 ? 0.82 : 2.4);
+    if (mode === 5) {
+      const burst = dandelion(b.counts, r, b.key);
+      burst.book.forEach(([x, y, z], j) => {
+        point(c.x + x, c.y + y, c.z + z, color, 0.18, 2);
+        for (const [dx, dy, dz] of burst.leaf[j]) {
+          point(c.x + dx, c.y + dy, c.z + dz, color, 0.09, 2);
+          lines.push(c.x + x, c.y + y, c.z + z, c.x + dx, c.y + dy, c.z + dz);
+        }
+      });
+    } else if (mode === 0) {
+      for (let j = 1; j <= 3; j++) ring(c, r * j * 0.29, 0.1);
+      for (let j = 1; j <= Math.min(45, b.counts.length || b.weight); j++) {
+        const t = hash01(j, b.key) * tau,
+          rad = r * (1 + (j % 3)) * 0.29;
+        point(c.x + Math.cos(t) * rad, c.y + 0.1 * Math.sin(t) * rad, c.z + Math.sin(t) * rad, color, 0.095, 1.7, {
+          x: c.x,
+          z: c.z,
+          w: 0.35 / (1 + (j % 3)),
+        });
+      }
+    } else dust(c, r, Math.min(8500, Math.floor(70000 / count)), color, b.key, mode);
+    if (mode === 3) {
+      for (const radius of [0.305, 0.317, 0.355, 0.435, 0.57]) ring(c, r * radius, 0);
+    }
+    // Sparse outer halos, asteroid belts, tidal arms and accretion streams.
+    const haloCount = Math.min(2700, Math.floor(30000 / count));
+    for (let j = 0; j < haloCount; j++) {
+      const seed = b.key * 3023 + j;
+      const f = hash01(seed, 71);
+      const angle = hash01(seed, 72) * tau;
+      const scatter = hash01(seed, 73) - 0.5;
+      let distance = 0.75 + f * 0.64;
+      let phi = angle;
+      let lift = scatter * 0.12;
+      let spin = 0.055;
+      if (mode === 0) {
+        distance = 0.65 + 0.03 * scatter + 0.05 * (j % 2);
+        lift = 0.12 * Math.sin(angle) + scatter * 0.024;
+        spin = 0.19;
+      } else if (mode === 1) {
+        phi = 5.1 + f * 1.35 + ((j % 3) * tau) / 3 + scatter * 0.45;
+        lift *= 0.65;
+        spin = 0.085;
+      } else if (mode === 3) {
+        distance = 0.34 + 0.53 * f * f;
+        lift = scatter * 0.014;
+        spin = 0.54 / (0.35 + distance);
+      } else if (mode === 4 || mode === 2) {
+        lift = Math.sin(angle) * distance;
+        distance *= Math.cos(angle);
+        phi = hash01(seed, 74) * tau;
+      } else {
+        distance = 0.65 + 0.37 * f;
+        lift = 0.28 * Math.sin(angle * 2);
+      }
+      const tint = mode === 3 ? amber : color;
+      point(
+        c.x + r * distance * Math.cos(phi),
+        c.y + r * lift,
+        c.z + r * distance * Math.sin(phi),
+        tint,
+        0.013 + 0.04 * hash01(seed, 75) ** 5,
+        mode === 3 ? 0.85 : 0.18 + 0.54 * f,
+        { x: c.x, z: c.z, w: spin },
+      );
+    }
+    if (mode === 2) {
+      for (const [, j] of edges.filter(([a]) => a === i)) {
+        const other = centers[j];
+        for (let k = 0; k < Math.min(550, 32000 / edges.length); k++) {
+          const f = hash01(k, i),
+            offset = Math.sin(f * Math.PI);
+          const p = c.clone().lerp(other, f);
+          point(
+            p.x + (hash01(k, 1) - 0.5) * offset * 0.15,
+            p.y + offset * 0.3,
+            p.z + offset * 0.1,
+            color,
+            0.045,
+            0.5,
+          );
+        }
+      }
+    }
+  });
+  for (const [a, b] of edges)
+    if (centers[a] && centers[b]) web.push(...centers[a].toArray(), ...centers[b].toArray());
+  scene.add(mesh);
+  function segments(vertices: number[], color: number, opacity: number) {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+    scene.add(new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: true, opacity })));
+  }
+  segments(lines, mode === 3 ? 0xffb970 : 0xa1b2dd, 0.35);
+  segments(web, 0x77ddf9, 0.56);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("mass", new T.Float32BufferAttribute(sizes, 1));
+  geometry.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
+  geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 3));
+  const pixels = { value: 1 },
+    elapsed = { value: 0 };
+  scene.add(
+    new T.Points(
+      geometry,
+      new T.ShaderMaterial({
+        uniforms: { pixels, elapsed },
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    ),
+  );
+  return { centers, pixels, elapsed };
+}
+export default function BookSpace(props: Props) {
+  const host = useRef<HTMLDivElement>(null),
+    latest = useRef(props);
+  const fly = useRef<(i: number) => void>(() => {});
+  latest.current = props;
+  const { model, bodies, edges, reset, top } = props;
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const el = host.current!;
+    let gone = false,
+      dispose = () => {};
+    loadThree()
+      .then((T) => {
+        if (gone) return;
+        const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+        const canvas: HTMLCanvasElement = renderer.domElement;
+        canvas.setAttribute("aria-label", "Drag to orbit or pan. Scroll to zoom. Use Browse for the full list.");
+        el.prepend(canvas);
+        const scene = new T.Scene(),
+          camera = new T.PerspectiveCamera(45, 1, 0.02, 200),
+          map = new T.OrthographicCamera(-6, 6, 6, -6, 0.1, 100);
+        map.position.set(0, 18, 0);
+        map.up.set(0, 0, -1);
+        map.lookAt(0, 0, 0);
+        const stretch = Math.max(1, Math.min((el.clientWidth / el.clientHeight) * 0.85, 1.55));
+        const { centers, pixels, elapsed } = populate(T, scene, bodies, model, edges, stretch);
+        const { stars, viewport } = starField(T, elapsed);
+        scene.add(stars);
+        camera.layers.enable(1);
+        if (top) map.layers.enable(1);
+        let flight = 0,
+          target = -1;
+        fly.current = (i) => {
+          if (reduced) {
+            latest.current.select(i);
+            return;
+          }
+          if (target < 0) {
+            flight = performance.now();
+            target = i;
+          }
+        };
+        const buttons = Array.from(el.querySelectorAll("button[data-body]")) as HTMLButtonElement[];
+        const projected: number[][] = [];
+        let theta = -0.22,
+          tilt = 0.72,
+          zoom = 1,
+          drag = false,
+          x = 0,
+          y = 0,
+          moved = 0,
+          frame = 0,
+          panX = 0,
+          panZ = 0;
+        const start = performance.now(),
+          reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let last = start;
+        canvas.onpointerdown = (e) => {
+          drag = true;
+          x = e.clientX;
+          y = e.clientY;
+          moved = 0;
+          canvas.setPointerCapture(e.pointerId);
+        };
+        canvas.onpointermove = (e) => {
+          if (!drag) {
+            const i = projected.findIndex(([a, b]) => Math.hypot(e.offsetX - a, e.offsetY - b) < 17);
+            canvas.title = bodies[i]?.name || "";
+            canvas.style.cursor = i < 0 ? "grab" : "pointer";
+            return;
+          }
+          const dx = e.clientX - x,
+            dy = e.clientY - y;
+          moved += Math.abs(dx) + Math.abs(dy);
+          dirty = true;
+          if (top) {
+            panX -= (dx * 12) / (zoom * el.clientHeight);
+            panZ -= (dy * 12) / (zoom * el.clientHeight);
+          } else {
+            theta -= dx * 0.006;
+            tilt = Math.max(-1.5, Math.min(1.55, tilt + dy * 0.006));
+          }
+          x = e.clientX;
+          y = e.clientY;
+        };
+        canvas.onpointercancel = () => {
+          drag = false;
+        };
+        canvas.onpointerup = (e) => {
+          drag = false;
+          if (moved > 5) return;
+          let best = 26,
+            index = -1;
+          projected.forEach(([px, py], i) => {
+            const d = Math.hypot(e.offsetX - px, e.offsetY - py);
+            if (d < best) {
+              best = d;
+              index = i;
+            }
+          });
+          if (index >= 0) fly.current(index);
+        };
+        canvas.onwheel = (e) => {
+          dirty = true;
+          e.preventDefault();
+          zoom = Math.min(8, Math.max(0.45, zoom * Math.exp(-e.deltaY * 0.001)));
+        };
+        let width = 0,
+          height = 0;
+        const v = new T.Vector3();
+        let previousSettings: Props | undefined;
+        let dirty = true;
+        function draw(now: number) {
+          frame = requestAnimationFrame(draw);
+          const w = el.clientWidth,
+            h = el.clientHeight;
+          if (!w || !h) return;
+          if (width !== w || height !== h) {
+            dirty = true;
+            width = w;
+            height = h;
+            renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
+            renderer.setSize(w, h, false);
+            renderer.getDrawingBufferSize(viewport.value);
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+          }
+          const settings = latest.current;
+          if (
+            settings.paused &&
+            now - start > 1200 &&
+            previousSettings === settings &&
+            !dirty &&
+            !drag &&
+            target < 0
+          )
+            return;
+          previousSettings = settings;
+          dirty = false;
+          if (!drag && !settings.paused && !top && target < 0)
+            theta += ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
+          if (!settings.paused) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
+          last = now;
+          const enter = reduced ? 0 : Math.max(0, 1 - (now - start) / 1000) ** 3;
+          const progress = target < 0 ? 0 : Math.min(1, Math.max(0, (now - flight) / 670));
+          const ease = progress * progress * (3 - 2 * progress);
+          if (progress === 1) {
+            latest.current.select(target);
+            target = -1;
+            return;
+          }
+          // Fit the long axis as it swings toward the camera.
+          const widthFactor = Math.hypot(Math.cos(theta) * stretch, Math.sin(theta));
+          const depthFactor = Math.hypot(Math.sin(theta) * stretch, Math.cos(theta));
+          const radius = (12.1 * Math.max(depthFactor * 0.96, (widthFactor * h) / w, 1) + enter * 11) / zoom;
+
+          const aim = v.set(0, 0, 0);
+          if (target >= 0) aim.copy(centers[target]).multiply(scene.scale).multiplyScalar(ease);
+          camera.position.set(
+            Math.sin(theta) * Math.cos(tilt) * radius,
+            Math.sin(tilt) * radius,
+            Math.cos(theta) * Math.cos(tilt) * radius,
+          );
+          camera.position.multiplyScalar(1 - 0.85 * ease).add(aim);
+          camera.lookAt(aim);
+          function overhead(aspect: number, z: number) {
+            map.left = -6 * aspect;
+            map.right = 6 * aspect;
+            map.zoom = z * Math.min(1, aspect / stretch);
+            map.position.x = panX;
+            map.position.z = panZ;
+            map.updateProjectionMatrix();
+          }
+          overhead(w / h, (zoom * (1 + 4 * ease)) / (1 + enter));
+          map.position.x += aim.x;
+          map.position.z += aim.z;
+          renderer.setViewport(0, 0, w, h);
+          pixels.value = renderer.getPixelRatio() * h * (top ? map.zoom / 12 : 1.2);
+          const active = top ? map : camera;
+          renderer.render(scene, active);
+          const boxes: number[][] = [];
+          centers.forEach((c: Three, i: number) => {
+            v.copy(c).multiply(scene.scale).project(active);
+            const px = ((1 + v.x) * w) / 2,
+              py = ((1 - v.y) * h) / 2;
+            projected[i] = v.z > 1 ? [Infinity, Infinity] : [px, py];
+            const label = buttons[i];
+            const y = py + (model === models[0] && bodies.length <= 10 ? 22 : 14);
+            const size = Math.min(144, bodies[i].name.length * 7 + 13);
+            const x = Math.max(size / 2, Math.min(w - size / 2, px));
+            const row = [y, py - 44, y + 28, py - 72].find(
+              (t) =>
+                t < h - 24 &&
+                t >= 0 &&
+                !boxes.some(([a, b, s]) => Math.abs(a - x) < (size + s) / 2 + 4 && Math.abs(b - t) < 27),
+            );
+            label.hidden =
+              progress > 0.1 ||
+              !settings.labels ||
+              Math.abs(v.z) > 1 ||
+              px < 0 ||
+              px > w ||
+              py > h ||
+              py < 0 ||
+              row === undefined ||
+              (i > 22 && zoom < 1.6);
+            if (!label.hidden) {
+              boxes.push([x, row!, size]);
+              label.style.transform =
+                "translate(" + Math.round(x) + "px," + Math.round(row!) + "px) translateX(-50%)";
+            }
+          });
+          if (!top) {
+            const size = w < 560 ? 90 : 140;
+            overhead(1, 1);
+            pixels.value = size / 13;
+            renderer.setViewport(w - size - 14, 14, size, size);
+            renderer.setScissor(w - size - 14, 14, size, size);
+            renderer.setScissorTest(true);
+            renderer.setClearColor(0x020508, 1);
+            renderer.render(scene, map);
+            renderer.setClearColor(0, 0);
+            renderer.setScissorTest(false);
+          }
+        }
+        frame = requestAnimationFrame(draw);
+        dispose = () => {
+          cancelAnimationFrame(frame);
+          scene.traverse((obj: Three) => {
+            obj.geometry?.dispose();
+            obj.material?.dispose();
+            if (obj.isInstancedMesh) obj.dispose?.();
+          });
+          renderer.dispose();
+          canvas.remove();
+        };
+      })
+      .catch(() => {
+        if (!gone) setError(true);
+      });
+    return () => {
+      gone = true;
+      dispose();
+    };
+  }, [bodies, edges, model, reset, top]);
+  return (
+    <div className="bv-space" ref={host}>
+      {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
+      {bodies.map((b, i) => (
+        <button data-body key={b.key} title={b.name} onClick={() => fly.current(i)}>
+          {b.name}
+        </button>
+      ))}
+      {!top && (
+        <button className="bv-mini" onClick={props.overview}>
+          Top view ↗
+        </button>
+      )}
+    </div>
+  );
+}
