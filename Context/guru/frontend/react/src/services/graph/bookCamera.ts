@@ -175,7 +175,6 @@ export function planetFrame(width: number, height: number, t: number, key: numbe
     lift: arc * bend * Math.min(84, height * 0.13),
     tilt: arc * bend * 5,
     yaw: (1 - panel) * (22 + 18 * hash01(key, 32)),
-    content: ease((panel - 0.16) / 0.58),
-    sky: ease((t - 0.24) / 0.47),
+    siblings: 1 - panel,
   };
 }

@@ -449,9 +449,6 @@ html:has(.bv[data-full="css"]) {
     scale(calc(0.12 + var(--arrival, 0) * 0.88));
   line-height: 1.6;
 }
-.bv article.bv-arrival > * {
-  opacity: var(--planet-content, 1);
-}
 .bv article.bv-arrival small {
   color: #a8dbff;
   letter-spacing: .16em;

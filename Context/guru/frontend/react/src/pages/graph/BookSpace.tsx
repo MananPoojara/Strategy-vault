@@ -1184,9 +1184,9 @@ export default function BookSpace(props: Props) {
             size = initialSize + (size - initialSize) * approach;
             eye.lerp(originRay, 1 - approach);
             eye.y += Math.sin(Math.PI * approach) * unit * height * 0.075;
-            fade(parent, 1 - frame.sky);
-            parent.group.visible = frame.sky < 1;
-            layer.opacity.value = frame.sky;
+            fade(parent, frame.siblings);
+            parent.group.visible = frame.siblings > 0;
+            layer.opacity.value = panel;
           }
           orient(pose);
           const planet = layer.portrait;
@@ -1198,7 +1198,8 @@ export default function BookSpace(props: Props) {
           planet.scale.setScalar(size);
           if (outer && parent) {
             parent.group.scale.setScalar(1);
-            parent.group.position.copy(planet.position).sub(destination);
+            // Keep the system framed while the selected planet moves out of its orbit.
+            parent.group.position.set(0, 0, 0);
           }
           const style = field.style;
           style.setProperty("--planet-width", frame.panelWidth + "px");
@@ -1206,7 +1207,6 @@ export default function BookSpace(props: Props) {
           style.setProperty("--planet-rise", ((y - height / 2) * (1 - panel) + frame.lift) + "px");
           style.setProperty("--planet-tilt", frame.tilt + "deg");
           style.setProperty("--planet-yaw", frame.yaw + "deg");
-          style.setProperty("--planet-content", String(frame.content));
           style.setProperty("--arrival", String(panel));
           const article = returning ?? field.querySelector("article");
           if (article && article.inert !== (reversing || panel < 0.95)) article.inert = reversing || panel < 0.95;
@@ -1539,7 +1539,7 @@ export default function BookSpace(props: Props) {
         dispose = () => {
           cancelAnimationFrame(frame);
           restorePlanet();
-          for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise", "--planet-tilt", "--planet-yaw", "--planet-content"])
+          for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise", "--planet-tilt", "--planet-yaw"])
             field.style.removeProperty(name);
           releasePasses();
           if (outgoing) release(outgoing.group);

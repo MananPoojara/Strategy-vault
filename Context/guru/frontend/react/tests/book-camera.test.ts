@@ -207,7 +207,7 @@ it("unfolds the explanation after the planet approaches and keeps it in frame", 
     expect(halfway.panel).toBe(0);
     const end = planetFrame(w, h, 1, 1);
     expect(end.panel).toBe(1);
-    expect(end.sky).toBe(1);
+    expect(end.siblings).toBe(0);
     expect(end.panelWidth / 2 + end.shift).toBeLessThan(w / 2);
     if (w >= 760) {
       expect(end.x - end.radius).toBeGreaterThan(0);
@@ -226,6 +226,13 @@ it("varies the panel arc by planet and settles at the same reading position", ()
     expect(end.lift).toBeCloseTo(0);
     expect(end.tilt).toBeCloseTo(0);
     expect(end.yaw).toBeCloseTo(0);
-    expect(end.content).toBe(1);
+  }
+});
+
+it("crossfades the other planets and explanation on the same clock in both directions", () => {
+  for (const t of [0, 0.57, 0.65, 0.785, 0.94, 1, 0.94, 0.785, 0.65, 0.57, 0]) {
+    const { panel, siblings } = planetFrame(1200, 640, t, 4);
+    expect(panel + siblings).toBeCloseTo(1);
+    if (t === 0.785) expect(siblings).toBeCloseTo(0.5);
   }
 });
