@@ -14,7 +14,7 @@ use std::sync::OnceLock;
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500"]; // + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "fkpp_permanent"]; // + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -34,12 +34,28 @@ struct U { names: Vec<&'static str>, o: Vec<Vec<f64>>, c: Vec<Vec<f64>> }
 fn universe(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, names: &[&'static str]) -> Result<U, String> {
     let (mut o, mut c) = (vec![], vec![]);
     for n in names {
+        if *n == BILLS { let b = bills(x).ok_or("needs_data: the bill leg needs the FRED DTB3 series, which is not loaded")?; o.push(b.clone()); c.push(b); continue; }
         let rows = data.get(*n).ok_or_else(|| format!("needs_data: the rotation universe needs {n}, which is not in the loaded price file"))?;
         let m: BTreeMap<&str, &Row> = rows.iter().map(|r| (r.date.as_str(), r)).collect();
         o.push(x.r.iter().map(|r| m.get(r.date.as_str()).map_or(f64::NAN, |v| v.open)).collect());
         c.push(x.r.iter().map(|r| m.get(r.date.as_str()).map_or(f64::NAN, |v| v.close)).collect());
     }
     Ok(U { names: names.to_vec(), o, c })
+}
+/// Synthetic 3-month bill index (declared adaptation, D016257): 100 on the first bar, then each bar compounds the DTB3 print known before the previous close,
+/// simple annual rate on actual/360 over the calendar days between the two bars. NaN until a print exists. Open = close (cash has no open).
+const BILLS: &str = "TBILL";
+fn bills(x: &Ctx) -> Option<Vec<f64>> {
+    let tb = x.extra.get("DTB3")?;
+    let mut v = vec![f64::NAN; x.r.len()];
+    if v.is_empty() { return Some(v); }
+    v[0] = 100.;
+    for k in 1..x.r.len() {
+        let r = (k.saturating_sub(9)..k - 1).rev().map(|i| tb[i]).find(|r| r.is_finite());
+        // no print yet (the first bars of the file): the index stays flat
+        v[k] = v[k - 1] * (1. + r.unwrap_or(0.) / 100. * (crate::day_number(&x.r[k].date) - crate::day_number(&x.r[k - 1].date)) as f64 / 360.);
+    }
+    Some(v)
 }
 fn ok(v: f64) -> bool { v.is_finite() && v > 0. }
 impl U {
@@ -141,6 +157,25 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k: f, open: true, hold: if acwi { if r > tb12 { vec![(0, 0.5), (1, 0.5)] } else { vec![(2, 1.)] } } else { vec![(hold, 1.)] }, why: format!("{} held ({}: 12-month {} vs bills {}; decided at the month-end close, filled at the open of the second trading day of the next month)", if acwi && r > tb12 { "SPY + EFA (ACWI stand-in)" } else { name(hold) }, if acwi { "S&P 500".to_string() } else { format!("better of {}", if gem { "SPY and EFA" } else { "SPY" }) }, pct(r), pct(tb12)) });
             }
             (ev, true)
+        }
+        "fkpp_permanent" => {
+            // Harry Browne's Permanent Portfolio (Bauman, Forbidden Knowledge pp.268-271). u = [SPY, TLT, GLD, TBILL]: 25% each at the first bar all four exist (close fill); at each calendar year's last
+            // close, if any holding is >= 35% or <= 15% of the portfolio, every holding is brought back to 25% (all four closed and reopened at that close), otherwise nothing is done.
+            let Some(s) = (from..n).find(|&k| u.all(&[k])) else { return (ev, false) };
+            let q = |w: &[f64]| (0..4).map(|a| (a, w[a])).collect::<Vec<_>>();
+            ev.push(Ev { k: s, open: false, hold: q(&[0.25; 4]), why: "25% of the portfolio in each of stocks, long bonds, gold and bills (start)".into() });
+            let mut b = s;
+            for k in s + 1..n {
+                if !year_end(x, k) || !u.all(&[k]) { continue; }
+                let v: Vec<f64> = (0..4).map(|a| u.c[a][k] / u.c[a][b]).collect();
+                let w: Vec<f64> = v.iter().map(|y| y / v.iter().sum::<f64>()).collect();
+                if w.iter().any(|&y| y >= 0.35 || y <= 0.15) {
+                    let t = |a: usize| format!("{} {:.1}%", name(a), w[a] * 100.);
+                    ev.push(Ev { k, open: false, hold: q(&[0.25; 4]), why: format!("year-end check: {}, {}, {}, {} - a holding is at 35% or more or 15% or less, back to 25% each", t(0), t(1), t(2), t(3)) });
+                    b = k;
+                }
+            }
+            (ev, false)
         }
         "gadm_rel_acwi" => {
             // Antonacci Table 8.3 (p.98): relative momentum applied to ACWI = the stronger of its two components (S&P 500, ACWI ex-U.S.) over the preceding 12 months, re-evaluated monthly. u = [SPY, EFA] (EFA stands for ACWI ex-U.S.)
@@ -382,6 +417,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_gem" | "gadm_abs_acwi" => vec!["SPY", "EFA", "AGG"],
             "gadm_rel_acwi" => vec!["SPY", "EFA"],
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
+            "fkpp_permanent" => vec!["SPY", "TLT", "GLD", BILLS],
             "gadm_abs_sp500" => vec!["SPY", "AGG"],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
             "alpha_rising_assets" => RISING.to_vec(),

@@ -1,0 +1,8 @@
+/* User 16 Dec 2026: the home (#/), Gurus (#/gurus) and guru (#/guru/:id) pages use the home-concepts design's own
+   colours (reader/home.template.html, gurus.html, guru.html :root) whatever account theme is selected. The palette is
+   scoped to .dz so the rest of the app (and the top bar) keeps its themes; shared controls inside read these values. */
+.dz{--dz-page:#F2F1F5;--dz-paper:#FBFAFC;--dz-white:#FFFFFF;--dz-ink:#1E1B24;--dz-ink2:#575264;--dz-ink3:#8E899A;--dz-plum:#6A2E5E;--dz-plum-d:#2B1530;--dz-plum-l:#F1E6EE;--dz-line:#DEDAE4;--dz-soft:#F7F5F9;
+  --bg:var(--dz-page);--panel:var(--dz-soft);--card:var(--dz-white);--ink:var(--dz-ink);--ink2:var(--dz-ink2);--ink3:var(--dz-ink3);--steel:var(--dz-line);--rule:var(--dz-line);
+  --blue:var(--dz-plum);--blue-soft:var(--dz-plum-l);--hover:var(--dz-soft);--thead:var(--dz-soft);--guil:rgb(30 27 36 / .07);--ring:0 0 0 2px #fff,0 0 0 4px var(--dz-plum);
+  color-scheme:light;color:var(--dz-ink)}
+html:has(.dz) body{background:#F2F1F5}

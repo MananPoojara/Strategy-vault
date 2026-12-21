@@ -10,8 +10,8 @@ it("uses plain counter labels without changing supplied counts; no share-file no
  expect(renderToStaticMarkup(<HomePage snapshot={{...snapshot,home:{...home,symbol:"NIFTY 50",resultsPending:true}}}/>)).toContain("Backtest details for NIFTY 50 are still calculating");
  // User 2 Dec 2026: exactly four tiles, share first (share counts load from data/research-share-count.json after mount).
  expect(html).not.toContain("estimate");expect(html).not.toContain("Total Strategies");
- expect((html.match(/data-tile=/g)||[]).length).toBe(4);
- expect(html).toContain("<dt>Resources</dt>");expect(html).toContain("<dt>Authors</dt>");expect(html).not.toContain("count-def");expect(html).not.toContain("on the research share");expect(html).toContain("<dt>Strategies coded</dt>");expect(html).toContain("<dt>Strategies backtested</dt>");
+ expect((html.match(/data-tile=/g)||[]).length).toBe(5);
+ expect(html).toContain("<dt>Resources</dt>");expect(html).toContain("<dt>Authors</dt>");expect(html).toContain("<dt>Articles</dt>");expect(html).not.toContain("count-def");expect(html).not.toContain("on the research share");expect(html).toContain("<dt>Strategies coded</dt>");expect(html).toContain("<dt>Strategies backtested</dt>");
  expect(html).toContain("150 variants");expect(html).toContain("90 variants with a result");expect(html).toContain("Counts as of int-1202f 2 Dec 2026, 10:26 IST");
  expect(html).not.toContain('data-count="77"');expect(html).toContain('data-count="109"');expect(html).toContain('data-count="58"');
  expect(html).not.toContain("Book entries");expect(html).not.toContain("Author profiles");expect(html).not.toContain('data-count="929"');

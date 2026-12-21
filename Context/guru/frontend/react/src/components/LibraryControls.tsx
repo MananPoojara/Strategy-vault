@@ -78,7 +78,8 @@ function FilterSearch({ query }: { query: string }) {
 const AUTHOR_SORTS: Item[] = [["default", "Backtests first"], ["strategies", "Most strategies"], ["books", "Most books"], ["name", "A–Z"]];
 const BOOK_SORTS: Item[] = [["default", "Catalogue order"], ["name", "Title A–Z"], ["name-desc", "Title Z–A"], ["author", "Author A–Z"], ["newest", "Newest edition"]];
 
-export function LibraryControls({ model, state }: { model: HomeModel; state: Record<string, string> }) {
+/** chips=false: the gurus page lists the active filters in its status line (with Clear filters) instead of a chip row. */
+export function LibraryControls({ model, state, chips: showChips = true }: { model: HomeModel; state: Record<string, string>; chips?: boolean }) {
   const books = model.view === "books", counts = model.filterCounts || {};
   const region = state.region === "us" ? "us" : "in";
   const choices = model.marketChoices || { in: region === "in" ? model.indices : [], us: region === "us" ? model.indices : [] };
@@ -102,8 +103,13 @@ export function LibraryControls({ model, state }: { model: HomeModel; state: Rec
   return (
     <section className="fbar library-fbar" aria-label="Library filters">
       <div className="fbar-in">
-        <Dropdown name="Browse" current={books ? "books" : "authors"} items={[["authors", "Authors"], ["books", "Books & reading"]]}
-          onPick={(value) => patch({ library_view: value, library_sort: "default" })} />
+        {/* UI 16 Dec 2026 (gurus design): Browse is a two-button switch. */}
+        <div className="gp-seg" role="group" aria-label="Browse">
+          {([["authors", "Authors"], ["books", "Books"]] as const).map(([value, text]) => (
+            <button type="button" key={value} aria-pressed={(books ? "books" : "authors") === value}
+              onClick={() => { if ((books ? "books" : "authors") !== value) patch({ library_view: value, library_sort: "default" }); }}>{text}</button>
+          ))}
+        </div>
         {/* Market filter removed from the library bar (user 20 Nov 2026): counts follow the default instrument. */}
         {!books && state.basket && <Dropdown name="Stock" items={model.symbols.map((item): Item => [item.ticker, item.name])} current={state.tk}
           onPick={(value) => patch({ tk: value, from: "", to: "" })} />}
@@ -122,7 +128,7 @@ export function LibraryControls({ model, state }: { model: HomeModel; state: Rec
           onPick={(value) => patch({ library_scope: value })} />
         <FilterSearch query={model.query} />
       </div>
-      {chips.length > 0 && (
+      {showChips && chips.length > 0 && (
         <div className="chips">
           {chips.map((chip) => (
             <span className="chip" key={chip.key}>

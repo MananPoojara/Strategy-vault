@@ -35,7 +35,7 @@ export function ReadingPage({ model }: { model: ReadingModel }) {
   return (
     <>
       <nav className="crumbs">
-        <a href="#/">Guru’s</a>
+        <a href="#/gurus">Gurus</a>
         <span>/</span>
         <a href={model.authorHref}>{model.authorName}</a>
         <span>/</span>

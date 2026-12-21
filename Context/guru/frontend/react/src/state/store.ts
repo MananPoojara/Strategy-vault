@@ -30,6 +30,9 @@ export interface PageInfo {
   total: number;
   key: string;
   label: string;
+  /** Cards on screen and the requested limit ("Show 24 more"). */
+  shown?: number;
+  limit?: number;
 }
 export interface BookCard {
   scope?: string;
@@ -42,6 +45,8 @@ export interface BookCard {
   categories: string[];
   href: string;
   live: boolean;
+  /** Official cover image (data/covers), or "" when none: the card then sets a typographic cover. */
+  cover?: string;
   progressStatus?: string;
   progressLabel?: string;
   progressReason?: string;
@@ -67,6 +72,20 @@ export interface AuthorCard {
   statusTitle: string;
   statusText: string;
   sharpe: string | null;
+  /** Year span of the author's catalogue books, e.g. "1995 to 2020". */
+  years?: string;
+  firstYear?: number | null;
+  /** Same reading as the Type filter: a person, else a research house / collection. */
+  person?: boolean;
+  /** Up to three books with the most strategies; src is empty when no cover image is held. */
+  covers?: { id: string; title: string; src: string }[];
+}
+export interface LandingBook { id: string; title: string; author: string; guru: string; year: number | null; strategies: number; backtested: number; cover: string; href: string }
+export interface LandingModel {
+  reader: LandingBook[];
+  faces: { id: string; name: string; photo: string; href: string; strategies: number }[];
+  covers: LandingBook[];
+  asOf: string;
 }
 export interface HomeModel {
   /** Per filter option, how many authors (or books in the Books view) choosing it would show. */
