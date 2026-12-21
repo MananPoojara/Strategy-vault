@@ -1,0 +1,10 @@
+import { lazy, Suspense } from "react";
+/** Only this stub is in the main bundle; the landing page (and its figure, a separate chunk) load when #/ opens. */
+const LandingPage = lazy(() => import("./LandingPage"));
+export function LandingRoute() {
+  return (
+    <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}>
+      <LandingPage />
+    </Suspense>
+  );
+}

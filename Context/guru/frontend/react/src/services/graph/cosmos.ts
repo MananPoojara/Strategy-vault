@@ -122,18 +122,18 @@ export function sphereDir(k: number, n: number, salt = 0): [number, number, numb
 export const BURST_FLAT = 0.74;
 /** A radial burst of radius r: books near the hub, each book's variants spread outward around the book's own direction, so
  *  every book → variant link is a spoke. `perBook[j]` is book j's number of variants. Offsets from the hub. */
-export function dandelion(perBook: number[], r: number, salt: number): {book: [number, number, number][]; leaf: [number, number, number][][]} {
+export function dandelion(perBook: number[], r: number, salt: number, heightScale = BURST_FLAT): {book: [number, number, number][]; leaf: [number, number, number][][]} {
   const B = perBook.length, book: [number, number, number][] = [], leaf: [number, number, number][][] = [];
   // a lone book takes the whole sphere; with more books each covers its own cone
   const spread = B <= 1 ? 8 : 0.3 + 1.5 / Math.sqrt(B);
   perBook.forEach((V, j) => {
     const d = sphereDir(j, B, salt), rb = B <= 1 ? 0 : r * (0.16 + 0.2 * hash01(j, salt + 1));
-    book.push([d[0] * rb, d[1] * rb * BURST_FLAT, d[2] * rb]);
+    book.push([d[0] * rb, d[1] * rb * heightScale, d[2] * rb]);
     const out: [number, number, number][] = [];
     for (let k = 0; k < V; k++) {
       const u = sphereDir(k, V, salt + j + 3), q = [d[0] + u[0] * spread, d[1] + u[1] * spread, d[2] + u[2] * spread];
       const l = Math.hypot(q[0], q[1], q[2]) || 1, rr = r * (0.5 + 0.5 * Math.sqrt(hash01(k * 31 + j, salt + 7)));
-      out.push([(q[0] / l) * rr, (q[1] / l) * rr * BURST_FLAT, (q[2] / l) * rr]);
+      out.push([(q[0] / l) * rr, (q[1] / l) * rr * heightScale, (q[2] / l) * rr]);
     }
     leaf.push(out);
   });

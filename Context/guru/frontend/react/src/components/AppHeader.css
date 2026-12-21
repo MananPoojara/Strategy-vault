@@ -1,0 +1,61 @@
+/* App header (user 16 Dec 2026: minimal option m2). No bar colour of its own (the page background), no shadows, a
+   hairline only after scrolling, 52px, aligned to the page content edges; nav right after the wordmark. */
+:root{--hdr-h:52px}
+.topbar.hdr{position:sticky;top:0;z-index:40;display:block;height:auto;min-height:0;padding:0;gap:0;flex-wrap:nowrap;
+  background:var(--top-grad,var(--bg));backdrop-filter:none;border-bottom:1px solid transparent;transition:border-color .2s;font-family:var(--font)}
+html:has(.dz) .topbar.hdr{background:#F2F1F5}
+.topbar.hdr.hdr-scrolled,.topbar.hdr.hdr-open{border-bottom-color:#DEDAE4}
+.hdr-in{display:flex;align-items:center;height:52px;padding:0 32px}
+.hdr .wordmark{font:500 15px/1 var(--font);font-stretch:normal;letter-spacing:.01em;color:#1E1B24;text-decoration:none;white-space:nowrap}
+.hdr .topnav{display:flex;align-items:center;gap:28px;height:auto;font-size:13.5px}
+.hdr .topnav a,.hd-panel nav a{position:relative;color:#6B6577;font-weight:400;text-decoration:none;white-space:nowrap;border:0;padding:0;transition:color .15s}
+.hdr .topnav a:hover,.hd-panel nav a:hover{color:#1E1B24}
+.hdr .topnav a.on,.hd-panel nav a.on{color:#1E1B24;font-weight:400}
+.hdr a.off,.hdr a.off:hover{color:#A9A3B3;cursor:default}
+.hdr a em{font-style:normal;font-size:11px;margin-left:5px;padding:0;border:0;border-radius:0;color:#A9A3B3}
+.hdr .cnt{margin-left:5px;font-size:11.5px;color:#8E899A}
+.hdr .cnt[hidden]{display:none}
+.hdr .status{display:none}
+.hd-right{display:flex;align-items:center;gap:8px}
+.hd-acct{position:relative}
+.hd-avatar{width:28px;height:28px;border-radius:50%;border:1px solid #D6D1DD;background:transparent;color:#575264;font:500 11px/1 var(--font);letter-spacing:.02em;cursor:pointer;display:grid;place-items:center;padding:0;transition:border-color .15s,color .15s}
+.hd-avatar:hover,.hd-avatar[aria-expanded=true]{border-color:#8E899A;color:#1E1B24}
+.hd-pop{position:absolute;right:0;top:calc(100% + 10px);min-width:200px;background:#fff;border:1px solid #DEDAE4;border-radius:8px;padding:4px;z-index:50}
+.hd-pop[hidden],.hd-panel[hidden]{display:none}
+.hd-who{display:flex;flex-direction:column;gap:2px;padding:9px 10px 10px;border-bottom:1px solid #EEEBF1;margin-bottom:4px}
+.hd-name{font-size:13.5px;color:#1E1B24}
+.hd-role{font-size:12px;color:#8E899A;text-transform:capitalize}
+.hd-item{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:6px;border:0;background:none;color:#575264;font:400 13.5px var(--font);text-decoration:none;cursor:pointer}
+.hd-item:hover{background:#F5F3F7;color:#1E1B24}
+.hd-item:disabled{opacity:.5;cursor:default}
+.hdr :focus-visible{outline:1.5px solid #6A2E5E;outline-offset:3px;border-radius:3px}
+.hd-avatar:focus-visible{border-radius:50%}
+.hd-burger{display:none;width:32px;height:32px;margin-right:-6px;border:0;background:none;color:#1E1B24;cursor:pointer;padding:6px;place-items:center}
+.hd-burger svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round}
+
+/* nav right after the wordmark; a small plum dot under the current page */
+.hdr .topnav{margin-left:44px}
+.hdr .hd-right{margin-left:auto}
+.hdr .topnav a.on::after{content:"";position:absolute;left:50%;bottom:-9px;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#6A2E5E}
+
+/* phone and narrow windows: wordmark + a two-line menu icon; the panel is a plain list under the bar */
+.hd-panel{border-top:1px solid #DEDAE4;padding:6px 32px 14px}
+.hd-panel nav{display:flex;flex-direction:column}
+.hd-panel nav a{display:block;padding:11px 0;font-size:15px;border-bottom:1px solid #EEEBF1}
+.hd-panel nav a.on{color:#1E1B24}
+.hd-panel nav a.on::before{content:"";position:absolute;left:-12px;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:#6A2E5E}
+.hd-panel-acct{padding-top:8px}
+.hd-panel-acct .hd-who{border:0;margin:0;padding:8px 0 4px}
+.hd-panel-acct .hd-item{padding:9px 0;font-size:15px}
+.hd-panel-acct .hd-item:hover{background:none}
+@media (max-width:1000px){.hdr-in,.hd-panel{padding-left:16px;padding-right:16px}}
+@media (max-width:860px){
+  .hdr .topnav,.hd-acct{display:none}
+  .hd-burger{display:grid}
+}
+@media (min-width:861px){.hd-panel{display:none}}
+@media (max-width:700px){.hdr-in,.hd-panel{padding-left:14px;padding-right:14px}.hd-panel nav a.on::before{left:-9px}}
+/* styles.css forces the old bar's padding with !important below 850px; this header sets its own. */
+@media (max-width:850px){.topbar.hdr{padding:0!important;gap:0!important}}
+@media (prefers-reduced-motion:reduce){.topbar.hdr,.hdr .topnav a{transition:none}}
+@media print{.hd-right{display:none}}

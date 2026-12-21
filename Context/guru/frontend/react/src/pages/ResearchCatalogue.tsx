@@ -13,6 +13,28 @@ const TONE: Record<string, string> = {
 };
 const PER = 50;
 
+/* Copies the full share path (\\192.168.4.50\...) for pasting into File Explorer. The site is plain http on the LAN,
+   where navigator.clipboard is missing, so it falls back to a hidden textarea and execCommand("copy"). */
+async function copyText(text: string): Promise<boolean> {
+  try { if (window.isSecureContext && navigator.clipboard) { await navigator.clipboard.writeText(text); return true; } } catch { /* fall back */ }
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try { return document.execCommand("copy"); } catch { return false; } finally { ta.remove(); }
+}
+
+export function CopyPath({ path }: { path: string }) {
+  const [state, setState] = useState<"" | "ok" | "fail">("");
+  const copy = async () => { setState(await copyText(path) ? "ok" : "fail"); setTimeout(() => setState(""), 1600); };
+  const tip = state === "ok" ? "Copied" : state === "fail" ? "Copy failed: select the path and press Ctrl+C" : "Copy share path";
+  return (
+    <button type="button" className={`rc-copy ${state}`} onClick={copy} title={tip} aria-label={tip}>
+      {state === "ok" ? "✓" : <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" fill="none" stroke="currentColor" strokeWidth="1.4" /></svg>}
+      <span className="rc-copy-msg" aria-live="polite">{state === "ok" ? "Copied" : state === "fail" ? "Copy failed" : ""}</span>
+    </button>
+  );
+}
+
 export default function ResearchCatalogue() {
   const [d, setD] = useState<Catalogue | null>(null), [err, setErr] = useState("");
   const [pick, setPick] = useState("");
@@ -141,7 +163,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
                 <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}</div></td>
                 <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
                 <td className="rp-small">{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}</td>
-                <td className="rc-path"><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code></td>
+                <td className="rc-path"><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></td>
               </tr>
             ))}
             {!shown.length && <tr><td colSpan={4} className="rp-muted">No book matches these filters.</td></tr>}

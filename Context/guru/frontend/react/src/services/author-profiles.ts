@@ -18,3 +18,8 @@ export function authorProfileHtml(id: string): string {
     + (links.length ? `<p class="gbook gsrc">Sources: ${links.join(' · ')}</p>` : '')
     + `</div>`;
 }
+
+/** The author's profile record (topics, kind), or undefined; the author page uses it for "More gurus on the same topics". */
+export function authorProfile(id: string): AuthorProfile | undefined {
+  return (AUTHOR_PROFILE_DATA as Record<string, AuthorProfile>)[id];
+}
