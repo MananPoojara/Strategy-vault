@@ -184,7 +184,15 @@ function starField(T: Three, clock: { value: number }) {
   return { stars, viewport };
 }
 
-function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: number[][]) {
+function populate(
+  T: Three,
+  scene: Three,
+  bodies: Body[],
+  model: string,
+  edges: number[][],
+  bearing: number,
+  spread: number,
+) {
   const mode = models.indexOf(model),
     count = bodies.length;
   const orbits: number[] = [];
@@ -209,7 +217,13 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
     const angle = (tau * (i - first)) / (boundary(ring) - first) + ring * 0.19;
     const radius = count === 1 ? 0 : rings === 1 ? 3.58 : (4.28 * ring) / rings;
     const lift = (hash01(body.key) - 0.5) * (mode === 2 ? 2.6 : 0.86);
-    return new T.Vector3(radius * Math.cos(angle), lift, radius * Math.sin(angle));
+    // Widen only the distribution of centers along the arrival camera's horizontal axis.
+    const extra = radius * (spread - 1) * Math.cos(angle + bearing);
+    return new T.Vector3(
+      radius * Math.cos(angle) + extra * Math.cos(bearing),
+      lift,
+      radius * Math.sin(angle) - extra * Math.sin(bearing),
+    );
   });
   const span = count === 1 ? 2.6 : Math.min(1.8, 4.3 / Math.sqrt(count || 1));
   function ring(c: Three, r: number, tilt: number) {
@@ -277,7 +291,49 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
   const white = new T.Color(0xfff5e8);
   const origin = new T.Vector3();
   if (mode === 0 && count > 1) {
-    dust(origin, 5.8, 12500, new T.Color(0xa697ff), 41, 1);
+    // A rotating stellar bar, white bulge and four branching spiral arms.
+    const spin = { x: 0, z: 0, w: 0.056 };
+    const ice = new T.Color(0x93bdff),
+      rose = new T.Color(0xff91bd),
+      pearl = new T.Color(0xffffff);
+    const gold = new T.Color(0xffdbaf);
+    point(0, 0, 0, pearl, 1.9, 0.64, spin);
+    point(0, 0, 0, pearl, 0.96, 1.3, spin);
+    for (let i = 0; i < 6800; i++) {
+      const a = tau * hash01(i, 41),
+        r = hash01(i, 42) ** 1.6;
+      point(
+        1.28 * r * Math.cos(a),
+        (hash01(i, 43) + hash01(i, 44) - 1) * 0.48 * Math.sqrt(r),
+        0.67 * r * Math.sin(a),
+        r < 0.58 ? pearl : gold,
+        0.039 + 0.092 * hash01(i, 45) ** 4,
+        0.38,
+        spin,
+      );
+    }
+    for (let i = 0; i < 26000; i++) {
+      const f = hash01(i, 51),
+        r = 0.56 + 5.45 * f;
+      const scatter = hash01(i, 52) + hash01(i, 53) - 1;
+      const branch = i % 7 < 2;
+      const a =
+        ((i % 4) * tau) / 4 +
+        2.84 * Math.log(0.48 + r) +
+        (branch ? 0.08 + f * 0.52 : 0) +
+        scatter * (i % 5 === 0 ? 1.5 : 0.14 + 0.18 * (1 - f));
+      const knot = Math.sin(36 * f + (i % 4)) ** 8;
+      const hue = f < 0.18 ? gold : i % 9 === 0 ? rose : i % 3 === 0 ? pearl : ice;
+      point(
+        r * Math.cos(a),
+        (hash01(i, 54) + hash01(i, 55) - 1) * (0.25 - 0.14 * f),
+        r * Math.sin(a),
+        hue,
+        0.024 + 0.075 * hash01(i, 56) ** 6 + (i % 19 === 0 ? 0.22 * knot : 0),
+        (0.23 + 0.25 * knot + hash01(i, 57) ** 9) * (1 - f * f) * (branch ? 0.58 : 1),
+        spin,
+      );
+    }
   }
   if (count && mode === 5) {
     ring(origin, 1.75, 0);
@@ -557,7 +613,7 @@ export default function BookSpace(props: Props) {
 
         const clusters = new T.Group();
         scene.add(clusters);
-        const { centers, pixels, elapsed, span, opacity } = populate(T, clusters, bodies, model, edges);
+
         const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
         let outgoing = activeLayer.current;
         const previous = outgoing;
@@ -571,6 +627,25 @@ export default function BookSpace(props: Props) {
           release(outgoing.group);
           outgoing = null;
         }
+        const variation = hash01(parentKey ?? 0, depth);
+        const bearing =
+          depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + 1.13 + variation * 0.81;
+        const crowded = !top && (depth === 1 || depth === 2) && bodies.length >= 10;
+        const layoutAngle = reversing ? (flights.get(model + "|" + trail)?.child.azimuth ?? bearing) : bearing;
+        const spread = crowded
+          ? 1 +
+            Math.min(0.82, Math.max(0, el.clientWidth / Math.max(1, el.clientHeight) - 1.1)) *
+              Math.min(1, (bodies.length - 8) / 8)
+          : 1;
+        const { centers, pixels, elapsed, span, opacity } = populate(
+          T,
+          clusters,
+          bodies,
+          model,
+          edges,
+          layoutAngle,
+          spread,
+        );
         if (parentKey !== undefined) clusters.add(envelope(T, parentColor, parentKey, elapsed, opacity));
         const pose = { azimuth: 0, elevation: 0, bank: 0, radius: 10 };
         const current: Layer = {
@@ -604,7 +679,8 @@ export default function BookSpace(props: Props) {
         const from = outgoing ? { ...outgoing.pose } : undefined;
         const fromTime = elapsed.value;
         const initialProgress = reversing ? outgoing!.progress : 0;
-        const startPose = entering ? from : undefined;
+        const anchor = new T.Vector3();
+
         const { stars, viewport } = starField(T, elapsed);
         scene.add(stars);
         camera.layers.enable(1);
@@ -616,15 +692,14 @@ export default function BookSpace(props: Props) {
         const buttons = Array.from(el.querySelectorAll("button[data-body]")) as HTMLButtonElement[];
         const leaders = Array.from(el.querySelectorAll<SVGPathElement>(".bv-leaders path"));
         const order = bodies.map((_, i) => i);
+        // Sample across rings before filling gaps, keeping hover priority intact.
+        if (crowded && bodies.length > 16) order.sort((a, b) => hash01(a, 91) - hash01(b, 91));
         const projected: number[][] = [];
-        const variation = hash01(parentKey ?? 0, depth);
-        const bearing =
-          depth === 0
-            ? -0.28
-            : (startPose?.azimuth ?? depth * 1.67) + (depth % 2 ? 1 : -1) * (1.13 + variation * 0.81);
         let bank = [-0.095, 0.14, -0.18, 0.09, -0.12, 0.16][depth % 6];
         let theta = bearing,
-          tilt = [0.47, 0.91, -0.38, 0.62, -0.76, 0.3][depth % 6] + (depth ? (variation - 0.5) * 0.18 : 0),
+          tilt =
+            [0.47, 0.91, crowded ? 0.66 : -0.38, 0.62, -0.76, 0.3][depth % 6] +
+            (depth ? (variation - 0.5) * 0.18 : 0),
           zoom = 1,
           drag = false,
           x = 0,
@@ -671,6 +746,7 @@ export default function BookSpace(props: Props) {
           }
           const dx = e.clientX - x,
             dy = e.clientY - y;
+          if (moved === 0 && Math.hypot(dx, dy) <= 5) return;
           moved += Math.abs(dx) + Math.abs(dy);
           dirty = true;
           if (top) {
@@ -709,7 +785,7 @@ export default function BookSpace(props: Props) {
           sightline.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
           right.set(Math.cos(angle), 0, -Math.sin(angle)).applyAxisAngle(sightline, bank);
           up.crossVectors(sightline, right);
-          let distance = 9.8;
+          let distance = crowded ? 7.6 : 9.8;
           const focal = 1 / Math.tan((camera.fov * Math.PI) / 360);
           centers.forEach((c: Three, i: number) => {
             const margin = span * (bodies[i].terminal ? 0.5 : 0.39);
@@ -721,6 +797,15 @@ export default function BookSpace(props: Props) {
         }
         let previousSettings: Props | undefined;
         let dirty = true;
+        function orient(view: Pose) {
+          camera.position.set(
+            Math.sin(view.azimuth) * Math.cos(view.elevation) * view.radius,
+            Math.sin(view.elevation) * view.radius,
+            Math.cos(view.azimuth) * Math.cos(view.elevation) * view.radius,
+          );
+          camera.lookAt(0, 0, 0);
+          camera.rotateZ(view.bank);
+        }
         function draw(now: number) {
           frame = requestAnimationFrame(draw);
           const w = el.clientWidth,
@@ -788,12 +873,12 @@ export default function BookSpace(props: Props) {
             const step = Math.max(0, age - align) / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
-            const arc = smooth((t - 0.16) / 0.84);
+            const arc = Math.expm1(2.2 * t) / Math.expm1(2.2);
             const mix = (a: number, b: number) => a + (b - a) * arc;
             pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth);
-            pose.elevation = mix(flight.parent.elevation, flight.child.elevation) + 0.21 * Math.sin(arc * Math.PI);
-            pose.bank = mix(flight.parent.bank, flight.child.bank) + 0.12 * Math.sin(arc * tau);
-            pose.radius = mix(flight.parent.radius, flight.child.radius) * (1 - 0.18 * Math.sin(t * Math.PI));
+            pose.elevation = mix(flight.parent.elevation, flight.child.elevation);
+            pose.bank = mix(flight.parent.bank, flight.child.bank);
+            pose.radius = mix(flight.parent.radius, flight.child.radius);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
             if (age < align) {
               const remaining = 1 - smooth(age / align);
@@ -807,7 +892,13 @@ export default function BookSpace(props: Props) {
             const landing = child.bodies.length === 0;
             const expansion = Math.exp((landing ? 2.45 : 3.65) * smooth((t - 0.14) / 0.68));
             parent.group.scale.setScalar(expansion);
-            parent.group.position.copy(destination).multiplyScalar(-smooth(t / 0.43) * expansion);
+            orient(flight.parent);
+
+            const approach = Math.expm1(1.65 * Math.min(1, t / 0.55)) / Math.expm1(1.65);
+            anchor
+              .copy(destination)
+              .applyQuaternion(camera.quaternion.invert())
+              .multiplyScalar(((1 - approach) * pose.radius) / flight.parent.radius);
             fade(parent, 1 - smooth((t - (landing ? 0.54 : 0.41)) / 0.34));
             child.group.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
             fade(child, smooth((t - 0.4) / 0.27));
@@ -815,6 +906,7 @@ export default function BookSpace(props: Props) {
               release(outgoing.group);
               outgoing = null;
               arriving = false;
+              current.group.position.set(0, 0, 0);
               theta = pose.azimuth;
               tilt = pose.elevation - 0.095 * Math.sin(elapsed.value * 0.107);
               bank = pose.bank - 0.045 * Math.sin(elapsed.value * 0.081);
@@ -828,13 +920,14 @@ export default function BookSpace(props: Props) {
               String(arriving ? smooth((current.progress - 0.54) / 0.45) : 1),
             );
           }
-          camera.position.set(
-            Math.sin(pose.azimuth) * Math.cos(pose.elevation) * pose.radius,
-            Math.sin(pose.elevation) * pose.radius,
-            Math.cos(pose.azimuth) * Math.cos(pose.elevation) * pose.radius,
-          );
-          camera.lookAt(0, 0, 0);
-          camera.rotateZ(pose.bank);
+          orient(pose);
+          if (outgoing && parent && child && flight) {
+            // Keep the selected center on its original screen ray as the scene turns and grows.
+            parent.group.position
+              .copy(anchor)
+              .applyQuaternion(camera.quaternion)
+              .addScaledVector(destination, -parent.group.scale.x);
+          }
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
             map.right = 6 * aspect;
