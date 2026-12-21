@@ -3,7 +3,7 @@ import {vaultStore} from '../state/store';
 import {resolveRoute} from '../app/routes';
 import {customPages} from '../app/custom-pages';
 import {LIB} from './catalogue.js';
-import {authorProfileHtml} from '../services/author-profiles';
+import {authorProfileHtml,authorProfile} from '../services/author-profiles';
 import {stripDeclaredReadings} from '../services/strip-declared-readings';
 import {loadOwnerRows,failureRecord,retryDue} from '../services/summary-loader';
 import {engineCalls} from '../services/engine-calls';
@@ -1542,8 +1542,10 @@ let R = { name: 'home' };
 
 // ---------------------------------------------------------------- routing (state after "?", so Back/Forward work)
 function readRoute() {
-  const [path, q = ''] = (location.hash.slice(1) || '/').split('?'), p = path.split('/').filter(Boolean);
-  R = p[0] === 'source' && p[1] ? {name:'source',id:decodeURIComponent(p[1]),path:path} : p[0] === 'saved' ? { name: 'saved', path: '/saved' } : p[0] === 'strategies' ? { name: 'all', path: '/strategies' } : p[0] === 'guru' && GURU[p[1]] ? { name: 'guru', id: p[1], path: '/guru/' + p[1] }
+  let [path, q = ''] = (location.hash.slice(1) || '/').split('?'), p = path.split('/').filter(Boolean);
+  // UI 16 Dec 2026: the library moved from #/ to #/gurus (#/ is the landing page); an old #/?filters link opens the library with its filters.
+  if (!p.length && q) { path = '/gurus'; p = ['gurus']; history.replaceState(null, '', location.pathname + location.search + '#/gurus?' + q); }
+  R = p[0] === 'gurus' ? { name: 'home', path: '/gurus' } : p[0] === 'source' && p[1] ? {name:'source',id:decodeURIComponent(p[1]),path:path} : p[0] === 'saved' ? { name: 'saved', path: '/saved' } : p[0] === 'strategies' ? { name: 'all', path: '/strategies' } : p[0] === 'guru' && GURU[p[1]] ? { name: 'guru', id: p[1], path: '/guru/' + p[1] }
     : ['s','o'].includes(p[0]) && p[1] ? { name: 'strategy', optim: p[0] === 'o', id: decodeURIComponent(p[1]), path: path } : { name: 'home', path: '/' };
   S = { ...DEF }; for (const [k, v] of new URLSearchParams(q)) if (k in DEF) S[k] = v;
   S.report_mode=S.report_mode==='compound'?'compound':'fixed';
@@ -1596,7 +1598,7 @@ function readRoute() {
 let ALLCAT = [];
 const foreignTo = (v, us) => (v.needs_series || []).some(n => us ? /^NSE_/.test(n) : /^NYSE_/.test(n));
 const marketCat = () => libraryMarketVariants(ALLCAT,libraryMarket(S,R.name));
-const href = (path, st = {}) => { const q = new URLSearchParams();if(S.research_mode&&!('research_mode' in st))q.set('research_mode',S.research_mode);const catalogue=path==='/'||path==='/strategies'||path.startsWith('/guru/')||path.startsWith('/source/'); if (S.region !== 'in' && !('region' in st)) q.set('region', S.region); if(catalogue&&S.library_market&&!('library_market' in st))q.set('library_market',S.library_market); for (const k in st) if (st[k] !== DEF[k] && st[k] != null && !(path.startsWith('/guru/') && k === 'guru') && (k!=='library_market'||catalogue)) q.set(k, st[k]); const s = q.toString(); return '#' + path + (s ? '?' + s : ''); };
+const href = (path, st = {}) => { const q = new URLSearchParams();if(S.research_mode&&!('research_mode' in st))q.set('research_mode',S.research_mode);const catalogue=path==='/'||path==='/gurus'||path==='/strategies'||path.startsWith('/guru/')||path.startsWith('/source/'); if (S.region !== 'in' && !('region' in st)) q.set('region', S.region); if(catalogue&&S.library_market&&!('library_market' in st))q.set('library_market',S.library_market); for (const k in st) if (st[k] !== DEF[k] && st[k] != null && !(path.startsWith('/guru/') && k === 'guru') && (k!=='library_market'||catalogue)) q.set(k, st[k]); const s = q.toString(); return '#' + path + (s ? '?' + s : ''); };
 const go = (path, st) => { location.hash = href(path, st).slice(1); };
 const setState = patch => { const st = { ...S, ...patch }; if (!('list_page' in patch)) st.list_page = '1'; // a new sort or filter starts over at the top of the ranking
  if ('guru' in patch && !('book' in patch) && st.book && BOOK[st.book]?.guru.id !== st.guru) st.book = ''; go(R.path, st); };
@@ -1609,7 +1611,7 @@ const stratLink = (id, tk, region) => href('/s/' + encodeURIComponent(id), { ...
 const GUILL = (() => { const paths = [[80, 23, 60, 23], [74, 19, 48, 19], [66, 29, 40, 29]].map(([R_, r, d, turns]) => { let p = ''; for (let k = 0; k <= 2400; k++) { const t = k / 2400 * Math.PI * 2 * turns, x = (R_ - r) * Math.cos(t) + d * Math.cos((R_ - r) / r * t), y = (R_ - r) * Math.sin(t) - d * Math.sin((R_ - r) / r * t); p += `${k ? 'L' : 'M'}${(100 + x * .7).toFixed(2)},${(100 + y * .7).toFixed(2)}`; } return `<path d="${p}"/>`; }); return `<svg viewBox="0 0 200 200">${paths.join('')}</svg>`; })();
 // Card image: the author's portrait in black and white (img/gurus/<id>.jpg, sources in img/gurus/SOURCES.md);
 // authors without a clearly identified public photo get a monogram tile, never a stand-in picture.
-const PORTRAITS = new Set(['appel','bandy','bernstein','bollinger','bwilliams','chande','clayburg','cooper','covel','crabel','demark','elder','guppy','kaufman','landry','lebeau','livermore','lwilliams','minervini','momentum','oneil','primo','quant','radge','raschke','ruggiero','seasonal','schwager','sperandeo','swingstk','tharp','timers','weissman','wilder']);
+const PORTRAITS = new Set(['appel','bandy','bernstein','bollinger','bwilliams','chande','clayburg','cooper','covel','crabel','demark','elder','hirsch','katz','kestner','guppy','kaufman','landry','lebeau','livermore','lwilliams','minervini','momentum','oneil','primo','quant','radge','raschke','ruggiero','seasonal','schwager','scart','sperandeo','swingstk','tharp','timers','weissman','wilder']);
 const initials = n => n.replace(/\(.*?\)/g, '').split(/[\s&,]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join('');
 const photoOf = g => g.photo || (PORTRAITS.has(g.id) ? `img/gurus/${g.id}.jpg` : '');
 const pframe = g => { const ph = photoOf(g);
@@ -1674,7 +1676,7 @@ function libraryBookLink(record){
   return href('/guru/'+owner,{view:'grid',book:record.id,region,library_market:region,tk:row.instrument,basket,...measuredWindow(row),cost:row.execution?.cost||'0',slippage:row.execution?.slippage||'0',rollover:row.execution?.rollover||'0',research_mode:row.execution?.research_mode||'',run_scope:'single'});
 }
 function libraryBookCard(record){const b=record.book||record.source||record,link=libraryBookLink(record),isRule=record.categories.includes('rule-based'),progress=recordProgress(record);return `<article class="library-book" data-library-book="${esc(record.id)}"><span class="library-book-kind">${record.kind==='catalogue'?'Catalogue book entry':esc(b.entry_kind_label||'Reading source · identity review')}</span><span class="book-progress progress-${progress.status}" title="${esc(progress.reason)}">${progress.label}</span><p class="library-book-author">${esc(record.kind==='source'&&record.source?.author_metadata&&record.source.author_metadata!=='?'?record.source.author_metadata+' · '+record.authorName:record.authorName)}</p><h3><a href="${link}">${esc(record.title||'Title not recorded')}</a></h3>${categoryTags(b,record.kind)}<p class="book-progress-reason">${esc(progress.reason)}</p>${record.kind==='catalogue'?`<dl class="bc-stats"><div><dt>Strategies</dt><dd>${progress.strategies}</dd></div><div><dt>Backtested</dt><dd>${progress.backtested}</dd></div></dl>`:''}<p class="library-book-summary">${esc(record.kind==='catalogue'?readingSummary(record.author||GURU[record.authorId],b):b.summary||'Original reading material indexed from the source vault. Content and objective rules still need review.')}</p><div class="library-book-foot"><span>${record.year||'Edition year unconfirmed'}</span><a href="${link}">${isRule&&b.live?'Open book & rules':'Open reading page'} <span aria-hidden="true">↗</span></a></div></article>`;}
-function readingBookPage(g,b,source=null){if(!g||!b)return '<div class="empty"><b>Reading entry unavailable</b>This source is not in the current index.</div>';const title=b.title||'Reading source',sources=source?[source]:bookSources(g,b),links=sourcePdfLinks(sources),credit=b.author_credit||source?.source_identity?.credit||source?.author_metadata||(source?(b.source_author&&b.source_author!=='?'?`Recorded source author: ${b.source_author}`:'Individual author unconfirmed'):g.name);return `<nav class="crumbs"><a href="#/">Guru’s</a><span>/</span>${GURU[g.id]?`<a href="${guruLink(g.id)}">${esc(g.name)}</a>`:`<span>${esc(g.name)}</span>`}<span>/</span><span>${esc(title)}</span></nav><section class="box reading-page" data-reading-page="${esc(b.id)}"><div class="reading-book-cover" aria-hidden="true"><span>${esc(credit)}</span><strong>${esc(title)}</strong><small>${source?(source.source_identity?.year||'Source edition unconfirmed'):bookYear(b)}</small></div><div class="reading-book-copy"><span class="olabel">Reading library</span><h1>${esc(title)}</h1><p class="reading-credit">${esc(credit)} · ${source?(source.source_identity?.year||'Edition year unconfirmed'):bookYear(b)}</p>${categoryTags(b,source?'source':'catalogue')}<p class="lede">${esc(source?b.summary||'This reading source is indexed from the vault. A detailed content summary and mechanical rule review are still pending.':readingSummary(g,b))}</p><div class="reading-status"><strong>Read the source</strong><p>${g.id==='pristine'?(b.id==='p_tpm1'&&pristineReviewedSource()?esc(pristineSourceNote):'This Pristine reading source has no separately admitted complete trading protocol. Selected TPM1 branches do not certify other sources.'):'This page is for reading and source review. Topic classification does not establish a backtested trading system.'} No performance figures are attributed to this reading entry.</p></div>${b.publisher_source?`<p><a class="olink" href="${esc(b.publisher_source)}" target="_blank" rel="noopener">Publisher’s book record</a></p>`:''}${links||'<p class="rnote">Data missing: a verified local reading copy is not available for this entry.</p>'}</div></section>${readingReviewHTML(source||bookSources(g,b).find(x=>x.review))}${source?`<section class="box"><div class="box-h">Source record</div><p>${esc(source.count_basis||'An indexed source-title candidate, not a certified count of distinct authored books.')}</p><ul>${(source.files||[]).map(f=>`<li>${esc(f.filename)}</li>`).join('')}</ul></section>`:''}`;}
+function readingBookPage(g,b,source=null){if(!g||!b)return '<div class="empty"><b>Reading entry unavailable</b>This source is not in the current index.</div>';const title=b.title||'Reading source',sources=source?[source]:bookSources(g,b),links=sourcePdfLinks(sources),credit=b.author_credit||source?.source_identity?.credit||source?.author_metadata||(source?(b.source_author&&b.source_author!=='?'?`Recorded source author: ${b.source_author}`:'Individual author unconfirmed'):g.name);return `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span>${GURU[g.id]?`<a href="${guruLink(g.id)}">${esc(g.name)}</a>`:`<span>${esc(g.name)}</span>`}<span>/</span><span>${esc(title)}</span></nav><section class="box reading-page" data-reading-page="${esc(b.id)}"><div class="reading-book-cover" aria-hidden="true"><span>${esc(credit)}</span><strong>${esc(title)}</strong><small>${source?(source.source_identity?.year||'Source edition unconfirmed'):bookYear(b)}</small></div><div class="reading-book-copy"><span class="olabel">Reading library</span><h1>${esc(title)}</h1><p class="reading-credit">${esc(credit)} · ${source?(source.source_identity?.year||'Edition year unconfirmed'):bookYear(b)}</p>${categoryTags(b,source?'source':'catalogue')}<p class="lede">${esc(source?b.summary||'This reading source is indexed from the vault. A detailed content summary and mechanical rule review are still pending.':readingSummary(g,b))}</p><div class="reading-status"><strong>Read the source</strong><p>${g.id==='pristine'?(b.id==='p_tpm1'&&pristineReviewedSource()?esc(pristineSourceNote):'This Pristine reading source has no separately admitted complete trading protocol. Selected TPM1 branches do not certify other sources.'):'This page is for reading and source review. Topic classification does not establish a backtested trading system.'} No performance figures are attributed to this reading entry.</p></div>${b.publisher_source?`<p><a class="olink" href="${esc(b.publisher_source)}" target="_blank" rel="noopener">Publisher’s book record</a></p>`:''}${links||'<p class="rnote">Data missing: a verified local reading copy is not available for this entry.</p>'}</div></section>${readingReviewHTML(source||bookSources(g,b).find(x=>x.review))}${source?`<section class="box"><div class="box-h">Source record</div><p>${esc(source.count_basis||'An indexed source-title candidate, not a certified count of distinct authored books.')}</p><ul>${(source.files||[]).map(f=>`<li>${esc(f.filename)}</li>`).join('')}</ul></section>`:''}`;}
 function sourceReadingPage(){const record=libraryRecords().find(r=>r.kind==='source'&&r.id===R.id),indexed=SOURCE_ROW_BY_ID.get(R.id);return record?readingBookPage(record.author||{id:record.authorId,name:record.authorName},record.source,record.source):indexed?readingBookPage(indexed.author,indexed.source,indexed.source):'<div class="empty"><b>Reading source unavailable</b>This source is not in the current index.</div>';}
 
 // ---------------------------------------------------------------- 1. landing
@@ -1778,17 +1780,18 @@ async function viewList() {
   // Author shelves use their book statistics, never the ranked strategy rows.
   const rs = R.name==='guru'&&!S.book ? [] : await rows();
   let head;
-  if (R.name === 'guru') {
+  if (R.name === 'guru' && !S.book) head = authorBand(GURU[R.id]);
+  else if (R.name === 'guru') {
     const g = GURU[R.id], api = GURUS_API.find(a => a.id === g.id), b = S.book && BOOK[S.book];
-    head = `<nav class="crumbs"><a href="#/">Guru's</a><span>/</span>${b ? `<a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><span>${esc(b.title)}</span>` : `<span>${esc(g.name)}</span>`}${graphLink(b ? 'book:' + b.id : 'guru:' + g.id)}</nav>
+    head = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span>${b ? `<a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><span>${esc(b.title)}</span>` : `<span>${esc(g.name)}</span>`}${graphLink(b ? 'book:' + b.id : 'guru:' + g.id)}</nav>
       <section class="ghero${b?' ghero-book':''}"><div class="guilloche" aria-hidden="true">${GUILL}</div><div class="ghero-copy"><h1>${esc(b ? b.title : g.name)}</h1><p class="lede">${esc(b ? `${g.name} · ${bookYear(b)}` : api?.tagline || g.tagline || 'Reading library · objective strategy review pending')}</p>${b ? '' : authorProfileHtml(g.id)}</div><figure class="guru-portrait"><div class="portrait ${g.id==='ross'?'portrait-ross':''}">${pframe(g)}</div>${g.photoSource?`<figcaption class="photo-credit">Photo: <a href="${esc(g.photoSource)}" target="_blank" rel="noopener noreferrer">Trading Educators</a></figcaption>`:''}</figure></section>
       <dl class="lstrip library-summary" data-author-counts><div><dt>Books</dt><dd>${b?1:libraryEntryCounts(g.id).total}</dd></div><div><dt>Strategies</dt><dd>${currentLibraryProgress().counts(b?[b.id]:g.books.map(x=>x.id)).strategies}</dd></div><div><dt>Backtested</dt><dd>${currentLibraryProgress().counts(b?[b.id]:g.books.map(x=>x.id)).backtested}</dd></div></dl>${b?`<p class="library-count-note" data-book-result-context>Backtested counts strategies with a result on any instrument, India and US together (same as the book card). All counts are strategies, never variants.</p>`:''}`;
-  } else head = `<nav class="crumbs"><a href="#/">Guru's</a><span>/</span><span>All strategies</span></nav><section class="ahero"><h1>All strategies</h1><p class="lede">Explore the catalogued book rules on the selected India or US instrument. Available backtests and unavailable strategies are listed separately; book figures are reference claims.</p></section>`;
+  } else head = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span><span>All strategies</span></nav><section class="ahero"><h1>All strategies</h1><p class="lede">Explore the catalogued book rules on the selected India or US instrument. Available backtests and unavailable strategies are listed separately; book figures are reference claims.</p></section>`;
   if(S.from||S.to)head+=`<p class="rnote" data-list-period><b>Selected results period:</b> ${esc(S.from||'First available bar')} to ${esc(S.to||'Latest available bar')}. Top Sharpe results and linked backtests use this window.</p>`;
   if(R.name==='guru' && R.id==='chande' && S.book) head+=experimentNotice({guru:'chande'},null);
   if(R.name==='guru' && S.book) head+=readingReviewHTML(bookSources(GURU[R.id],BOOK[S.book]).find(x=>x.review));
   if(R.name==='guru'&&S.book&&!BOOK[S.book]?.live)return readingBookPage(GURU[R.id],BOOK[S.book]);
-  if (R.name === 'guru' && !S.book) return `${head}${summaryNoticeHTML(listSummaryIssues())}${R.id==='ross'?rossResearchNotice():R.id==='chande'?experimentNotice({guru:'chande'},null):''}${await bookShelf(GURU[R.id])}`;
+  if (R.name === 'guru' && !S.book) return `<div class="dz gpg">${head}${summaryNoticeHTML(listSummaryIssues())}${R.id==='ross'?rossResearchNotice():R.id==='chande'?experimentNotice({guru:'chande'},null):''}${await bookShelf(GURU[R.id])}</div>`; // design colours (user 16 Dec)
   const missing=await unavailableForSelectedBook();
   return `${head}${await filterBar()}${summaryNoticeHTML(listSummaryIssues())}${resultsBar(rs)}${pendingNote(rs)}<div id="results">${resultsHtml(rs,missing)}</div>`;
 }
@@ -1827,14 +1830,82 @@ function shelfFilters(g){
   return `<div class="shelf-filters" role="group" aria-label="Filter books"><form class="shelf-search" id="library-search-form" role="search"><label class="sr-only" for="library-query">Search this author's books</label><input id="library-query" type="search" value="${esc(S.library_q)}" placeholder="Search books…" autocomplete="off"></form>
     <div class="join sm">${pill('book_progress','','All',inCat.length)}${statuses.map(([k,t])=>pill('book_progress',k,t,status[k])).join('')}</div>
     ${cats.length>1?`<div class="join sm">${pill('book_category','','All categories')}${cats.map(([k,t,n])=>pill('book_category',k,t,n)).join('')}</div>`:''}
-    <label class="library-sort">Sort <select id="library-sort"><option value="default" ${S.library_sort==='default'?'selected':''}>Catalogue order</option><option value="newest" ${S.library_sort==='newest'?'selected':''}>Newest edition</option><option value="name" ${S.library_sort==='name'?'selected':''}>Title A–Z</option></select></label></div>`;
+    <label class="library-sort">Sort <select id="library-sort"><option value="default" ${S.library_sort==='default'?'selected':''}>Catalogue order</option><option value="strategies" ${S.library_sort==='strategies'?'selected':''}>Most strategies</option><option value="newest" ${S.library_sort==='newest'?'selected':''}>Newest edition</option><option value="backtested" ${S.library_sort==='backtested'?'selected':''}>Most backtested</option><option value="name" ${S.library_sort==='name'?'selected':''}>Title A–Z</option></select></label></div>`;
 }
 async function bookShelf(g) {
   const records=VaultLibraryBrowser.search(authorLibraryRecords(g.id),{category:S.book_category,query:S.library_q,sort:S.library_sort});
-  const filtered=records.filter(record=>!S.book_progress||recordProgress(record).status===S.book_progress);
-  const page=Math.max(1,Math.min(Math.ceil(filtered.length/25)||1,+S.source_page||1)),start=(page-1)*25; // 5 per row
-  return `<div class="shelfbar"><h2 class="section-h">Books</h2><a class="olink" href="${href('/strategies',{guru:g.id})}">Browse strategies</a></div>${shelfFilters(g)}
-    ${filtered.length?`<div class="shelf book-grid">${filtered.slice(start,start+25).map((r,i)=>authorBookCard(r,i)).join('')}</div>${libraryPagination(filtered.length,page,'source_page','books',25)}`:'<div class="empty"><b>No books in this status</b>Choose All books to see the full collection.</div>'}`;
+  let filtered=records.filter(record=>!S.book_progress||recordProgress(record).status===S.book_progress);
+  // Design sort chips (16 Dec): most strategies / most backtested; ties keep catalogue order.
+  const metric=S.library_sort==='strategies'?'strategies':S.library_sort==='backtested'?'backtested':'';
+  if(metric)filtered=filtered.map((r,i)=>({r,i,n:r.kind==='catalogue'?recordProgress(r)[metric]||0:-1})).sort((a,b)=>b.n-a.n||a.i-b.i).map(x=>x.r);
+  const page=Math.max(1,Math.min(Math.ceil(filtered.length/24)||1,+S.source_page||1)),start=(page-1)*24; // 4 per row
+  const reset={library_limit:'24',library_page:'1',source_page:'1'};
+  const chip=(v,label)=>`<button type="button" aria-pressed="${S.library_sort===v}" data-library-set="${ds({library_sort:v,...reset})}">${label}</button>`;
+  return `<section class="gpg-sec" aria-labelledby="gpg-books-h"><div class="gpg-sec-h"><div><h2 id="gpg-books-h">Books</h2><p>Each book with the strategies we took from it.</p></div>
+    <div class="gpg-sec-r"><div class="gpg-sorts" role="group" aria-label="Order books by">${chip('strategies','Most strategies')}${chip('newest','Newest')}${chip('backtested','Most backtested')}</div><a class="olink" href="${href('/strategies',{guru:g.id})}">Browse strategies</a></div></div>${shelfFilters(g)}
+    ${filtered.length?`<div class="gpg-books">${filtered.slice(start,start+24).map((r,i)=>authorBookTile(r,i)).join('')}</div>${libraryPagination(filtered.length,page,'source_page','books',24)}`:'<div class="empty"><b>No books in this status</b>Choose All books to see the full collection.</div>'}</section>${relatedGurus(g)}`;
+}
+// ---- author page: header band, book tiles and related gurus (design guru.html, ported 16 Dec 2026)
+const GP_TINTS=['#4A3B63','#6A2E5E','#2F5866','#7B4B3A','#3F5A3C','#5C5F6E','#80344A','#2E4A72'];
+const gpHash=s=>[...String(s)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7);
+function gpRosette(seed){let h=seed;const r=()=>((h=(h*1103515245+12345)>>>0)/4294967296);const cx=20+r()*60,cy=10+r()*40,out=[];
+  for(let k=0;k<3;k++){const R_=34+k*15+r()*8,a=4+r()*6,m=5+Math.floor(r()*9),ph=r()*6.283;let d='';
+    for(let i=0;i<=180;i++){const t=i/180*6.2832,rr=R_+a*Math.sin(m*t+ph);d+=(i?'L':'M')+(cx+rr*Math.cos(t)).toFixed(1)+' '+(cy+rr*.86*Math.sin(t)).toFixed(1);}
+    out.push(`<path d="${d}" fill="none" stroke="#fff" stroke-opacity="${.13+k*.05}" stroke-width=".55"/>`);}
+  return `<svg viewBox="0 0 100 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${out.join('')}</svg>`;}
+function gpPlateText(name,person){
+  const clean=String(name).replace(/\(.*?\)/g,'').trim();
+  if(!person)return {head:clean.split(/\s+/).slice(0,3).join(' ').replace(/[,&]+$/,''),rest:''};
+  const people=clean.split(/\s*(?:,|&| and )\s*/).filter(Boolean),sur=w=>w.split(/\s+/).filter(x=>!/^(jr\.?|sr\.?|iii|ii)$/i.test(x)).pop()||w;
+  const main=people.map(sur);return {head:main.length>2?main.slice(0,2).join(' & '):main.join(' & '),rest:people.length>1?(main.length>2?`and ${main.length-2} more`:''):(people[0]||'').split(/\s+/).slice(0,-1).join(' ')};}
+function gpPortrait(g,cls,shelf){const ph=photoOf(g);
+  if(ph)return `<span class="${cls}"><img src="${esc(ph)}" alt="${esc(g.name)}" loading="lazy"></span>`;
+  const {head,rest}=gpPlateText(g.name,shelf.person);
+  return `<span class="${cls} gpg-plate" style="--tint:${GP_TINTS[gpHash(g.name)%8]}" role="img" aria-label="${esc(g.name)}, no portrait on file">${gpRosette(gpHash(g.name))}${shelf.firstYear?`<span class="yr">${shelf.firstYear}</span>`:''}<b>${esc(head)}</b>${rest?`<small>${esc(rest)}</small>`:''}</span>`;}
+const authorSaveKey=id=>'guru|'+id;
+const authorSaved=id=>VaultUI.savedList().some(x=>x.key===authorSaveKey(id));
+function authorBand(g){
+  const progress=currentLibraryProgress(),shelf=authorShelf(g,progress),api=GURUS_API.find(a=>a.id===g.id),entries=libraryEntryCounts(g.id).total;
+  const n=progress.counts(g.books.map(x=>x.id)),pct=n.strategies?Math.round(100*n.backtested/n.strategies):0,saved=authorSaved(g.id);
+  const collection=authorProfile(g.id)?.kind==='collection';
+  const bg=shelf.covers.find(c=>c.src)?.src||photoOf(g)||'';
+  const arrow='<svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  return `<section class="gpg-band">${bg?`<div class="gpg-bg" aria-hidden="true" style="background-image:url('${esc(bg)}')"></div>`:''}<div class="gpg-in">
+    <nav class="crumbs gpg-crumbs"><a href="#/gurus"><svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M19 12H5m6-6-6 6 6 6"/></svg>All gurus</a><span>/</span><span>${esc(g.name)}</span>${graphLink('guru:'+g.id)}</nav>
+    <div class="gpg-hero"><figure class="gpg-fig">${gpPortrait(g,'gpg-port',shelf)}${g.photoSource?`<figcaption class="photo-credit">Photo: <a href="${esc(g.photoSource)}" target="_blank" rel="noopener noreferrer">Trading Educators</a></figcaption>`:''}</figure><div class="gpg-copy">
+      ${collection?'<span class="gpg-kind">Research house</span>':''}
+      <h1>${esc(g.name)}</h1><div class="gpg-yrs">${esc(shelf.years||'Undated')} · ${entries} book${entries===1?'':'s'} in the library</div>
+      <p class="lede">${esc(api?.tagline||g.tagline||'Reading library · objective strategy review pending')}</p>
+      ${authorProfileHtml(g.id)}
+      <dl class="gpg-stats library-summary" data-author-counts><div><dt>Books</dt><dd>${entries}</dd></div><div><dt>Strategies found</dt><dd>${n.strategies}</dd></div><div class="t"><dt>Backtested</dt><dd>${n.backtested}</dd></div>
+        <div class="gpg-bar"><i role="img" aria-label="${n.backtested} of ${n.strategies} strategies backtested"><u style="width:${pct}%"></u></i><span>${n.strategies?`${pct}% of the strategies have a backtest`:'No strategies catalogued yet'}</span></div></dl>
+      <div class="gpg-cta">${n.strategies?`<a class="gpg-btn p" href="${href('/strategies',{guru:g.id})}">Open all ${n.strategies} strategies ${arrow}</a>`:''}<button type="button" class="gpg-btn" data-save-author="${esc(g.id)}" aria-pressed="${saved}" title="Stored in this browser, listed under Saved">${saved?'Saved':'Save author'}</button></div>
+    </div></div></div></section>`;
+}
+function authorBookTile(record,index=0){
+  const b=record.book||record.source||record,link=libraryBookLink(record),progress=recordProgress(record),title=record.title||'Title not recorded';
+  const catalogued=record.kind==='catalogue',total=catalogued?progress.strategies||0:0,backtested=catalogued?progress.backtested||0:0,pct=total?Math.round(100*backtested/total):0; // India and US together, as on the book card
+  const year=record.year||'Edition unconfirmed',cloth=b.c||CLOTH[gpHash(title)%CLOTH.length],cover=BOOK_COVERS[record.id],summary=BOOK_SUMMARIES[record.id]?.summary;
+  const tags=(record.categories||[]).map(c=>CATEGORY_LABELS[c]).filter(Boolean);
+  const arrow='<svg viewBox="0 0 24 24" class="ic ic-line" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>';
+  const art=cover?`<img class="bk-img" src="data/${esc(cover.file)}" alt="Cover of ${esc(title)}" loading="lazy">`
+    :`<div class="bk-made"><span class="bk-made-author">${esc(record.authorName)}</span><span class="bk-made-title">${esc(title)}</span><span class="bk-made-year">${esc(String(year))}</span></div>`;
+  return `<article class="gpg-book bk" data-library-book="${esc(record.id)}" style="--c:${esc(cloth)};--i:${index%24}">
+    <a class="bk-stage gpg-stage" href="${link}" aria-label="Open ${esc(title)}" tabindex="-1"><span class="bk-book">${art}</span></a>
+    <div class="gpg-book-body"><h3><a href="${link}">${esc(title)}</a></h3><span class="gpg-book-yr">${esc(String(year))}</span>${summary?`<p class="gpg-book-sum" title="${esc(summary)}">${esc(summary)}</p>`:''}${tags.length?`<div class="gpg-tags">${tags.map(t=>`<i>${esc(t)}</i>`).join('')}</div>`:''}</div>
+    <div class="gpg-book-foot">${catalogued?`<div class="gpg-n"><span><b>${total}</b> strategies</span><span class="t"><b>${backtested}</b> backtested</span></div><div class="gpg-m"><i role="img" aria-label="${backtested} of ${total} strategies backtested"><u style="width:${pct}%"></u></i><span>${backtested} of ${total} tested</span></div><a class="gpg-open" href="${link}">Open this book's strategies ${arrow}</a>`
+      :`<p class="gpg-src">Reading source; no strategies catalogued from it yet.</p><a class="gpg-open" href="${link}">Open this source ${arrow}</a>`}</div></article>`;
+}
+// Authors whose researched profiles share a topic with this one (same kind), most shared topics first.
+function relatedGurus(g){
+  const own=authorProfile(g.id);if(!own?.mastery?.length)return '';
+  const topics=new Set(own.mastery.map(t=>t.toLowerCase())),progress=currentLibraryProgress();
+  const list=LIB.filter(x=>x.id!==g.id&&x.books?.length).map(x=>{const p=authorProfile(x.id);return {x,shared:p&&p.kind===own.kind?p.mastery.filter(t=>topics.has(t.toLowerCase())).length:0};})
+    .filter(r=>r.shared).map(r=>({...r,n:progress.counts(r.x.books.map(b=>b.id))})).filter(r=>r.n.strategies>0)
+    .sort((a,b)=>b.shared-a.shared||b.n.strategies-a.n.strategies).slice(0,6);
+  if(!list.length)return '';
+  return `<section class="gpg-sec gpg-more" aria-labelledby="gpg-more-h"><div class="gpg-sec-h"><h2 id="gpg-more-h">More gurus on the same topics</h2><a class="olink" href="#/gurus">All gurus</a></div>
+    <div class="gpg-more-grid">${list.map(({x,n})=>`<a class="gpg-mg" href="${guruLink(x.id)}">${gpPortrait(x,'gpg-ph',authorShelf(x,progress))}<div><b>${esc(x.name)}</b><span>${n.strategies} strategies · ${n.backtested} backtested</span></div></a>`).join('')}</div></section>`;
 }
 
 const BOOK_BLURB = { stc9: 'TradingMarkets Swing Trading College IX (2010) · 14 sessions: the 4 Keys, R3, TPS, 5x5x5, H10 and the market-timing rules (RSI, DMI, %b, VIX, end of month).' };
@@ -1996,9 +2067,9 @@ async function viewStrategy() {
   if (!v) { const other = ALLCAT.find(x => x.id === R.id), sib = other && CAT.find(x => x.family === other.family && x.status === other.status) || other && CAT.find(x => x.family === other.family);
     if (sib) { setTimeout(() => go('/s/' + encodeURIComponent(sib.id), S), 0); return bookLoader(`Switching to the ${S.region === 'us' ? 'NYSE' : 'NSE'} version…`); } } // same rule, this market's data
   if (v) bookCtx(v.book);
-  if (!v) return `<nav class="crumbs"><a href="#/">Guru's</a></nav><div class="empty"><b>This strategy is not in the vault</b>The link may be old.</div>`;
+  if (!v) return `<nav class="crumbs"><a href="#/gurus">Gurus</a></nav><div class="empty"><b>This strategy is not in the vault</b>The link may be old.</div>`;
   const g = GURU[v.guru], b = BOOK[v.book], fam = CAT.filter(x => x.family === v.family), tk = S.tk === 'ALL'&&!pristineMethod(v.id,v.book) ? TICKERS[0].ticker : S.tk;
-  const crumbs = `<nav class="crumbs"><a href="#/">Guru's</a><span>/</span><a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><a href="${href('/guru/' + g.id, {view:'grid',book:b.id,tk:S.tk,basket:S.basket,from:S.from,to:S.to})}">${esc(b.title)}</a><span>/</span><span>${esc(familyDisplayName(v))}</span><span class="crumb-tools">${graphLink('strategy:'+v.id)}${modeToggle()}<a class="back" href="${LIST_HASH || guruLink(g.id)}">Back to strategies</a></span></nav>`;
+  const crumbs = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span><a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><a href="${href('/guru/' + g.id, {view:'grid',book:b.id,tk:S.tk,basket:S.basket,from:S.from,to:S.to})}">${esc(b.title)}</a><span>/</span><span>${esc(familyDisplayName(v))}</span><span class="crumb-tools">${graphLink('strategy:'+v.id)}${modeToggle()}<a class="back" href="${LIST_HASH || guruLink(g.id)}">Back to strategies</a></span></nav>`;
   if(pristineMethod(v.id,v.book))return viewPristineStrategy(v,tk,crumbs,selection,runApi,generation,optimization);
   const switches = marketControls(v,tk);
   const selectedBasket=BASKETS.find(b=>b.id===S.basket);
@@ -2260,11 +2331,14 @@ addEventListener('afterprint',()=>{document.body.classList.remove('report-print'
 let busy = 0, lastName = '', LIST_HASH = ''; // the list (with its filters) the user last looked at
 function viewSaved() {
   const list = VaultUI.savedList(), I = VaultUI.ICON;
-  const rows = list.map(x => { const v = ALLCAT.find(c => c.id === x.id); return `<div class="saved-row">${I.saved}<div><a class="t" href="${esc(x.hash)}">${esc(x.name)}</a><small>${esc(v ? BOOK[v.book]?.title || '' : '')}${v ? ' · ' : ''}${esc(LABEL[x.tk] || x.tk.split(':').at(-1))} · saved ${esc(x.at)}</small></div><button type="button" class="ibtn" data-unsave="${esc(x.key)}" title="Remove from Saved" aria-label="Remove from Saved">${I.save}</button></div>`; }).join('');
+  const rows = list.map(x => { const v = ALLCAT.find(c => c.id === x.id); return `<div class="saved-row">${I.saved}<div><a class="t" href="${esc(x.hash)}">${esc(x.name)}</a><small>${esc(v ? BOOK[v.book]?.title || '' : '')}${v ? ' · ' : ''}${esc(x.kind === 'author' ? 'Author' : LABEL[x.tk] || String(x.tk || '').split(':').at(-1))} · saved ${esc(x.at)}</small></div><button type="button" class="ibtn" data-unsave="${esc(x.key)}" title="Remove from Saved" aria-label="Remove from Saved">${I.save}</button></div>`; }).join('');
   return `<section class="box"><div class="box-h">Saved strategies <small>${list.length} saved · stored in this browser</small></div>${list.length ? `<div class="saved-list">${rows}</div>` : '<p class="rnote">Nothing saved yet. Open a strategy and press Save to keep it here, with its index and settings.</p>'}</section>`;
 }
 function savedCount() { const n = VaultUI.savedList().length, el = $('#saved-count'); if (el) { el.textContent = n; el.hidden = !n; } }
 document.addEventListener('vault-saved', () => { savedCount(); if (R.name === 'saved') render(); });
+document.addEventListener('click', e => { const a = e.target.closest('[data-save-author]'); if (!a) return; const g = GURU[a.dataset.saveAuthor]; if (!g) return; const key = authorSaveKey(g.id), list = VaultUI.savedList(), on = !list.some(x => x.key === key);
+  VaultUI.writeSaved(on ? [{ key, kind: 'author', id: '', guru: g.id, tk: '', name: g.name, hash: guruLink(g.id), at: new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) }, ...list] : list.filter(x => x.key !== key));
+  a.setAttribute('aria-pressed', String(on)); a.textContent = on ? 'Saved' : 'Save author'; });
 document.addEventListener('click', e => { const b = e.target.closest('[data-unsave]'); if (b) VaultUI.writeSaved(VaultUI.savedList().filter(x => x.key !== b.dataset.unsave)); });
 // Everything that decides which calculation a page asks for. A sort, a view or a theme change leaves calls running.
 let ENGINE_PAGE='';
@@ -2280,7 +2354,7 @@ async function render() {
   const my=++busy,ticket=vaultStore.begin(R.path),route=resolveRoute(location.hash),custom=customPages.find(page=>page.path===route.path),paints=!custom&&['home','guru','all'].includes(R.name);
   if(paints)ENGINE_PAGE='';
   else if(enginePage()!==ENGINE_PAGE){ENGINE.keepOnly(new Set());ENGINE_PAGE=enginePage();}
-  if(R.name==='guru'||R.name==='all')LIST_HASH=location.hash||'#/';
+  if(R.name==='guru'||R.name==='all')LIST_HASH=location.hash||'#/gurus';
   STRAT=null;RULE_VISUAL=null;if(R.name!=='strategy')bookCtx(S.book||'stc9');
   try {
     let home=null,reading=null,html='',pending=null;
@@ -2316,7 +2390,7 @@ function commitReactPage(){
   VaultUI.init();
   const focus=pendingFocus;pendingFocus=null;
   if(focus?.id){const element=document.getElementById(focus.id);if(element){element.focus();try{element.setSelectionRange(focus.pos,focus.pos);}catch{}}}
-  const key=R.name+(R.id||'')+(R.optim?'/optimization':'');
+  const key=R.name+(R.id||'')+(R.optim?'/optimization':'')+(R.name==='home'?R.path:''); // landing #/ and library #/gurus are both 'home'
   if(key!==lastName)scrollTo(0,0);
   else if(S.list_page!==lastListPage){const results=$('#results');if(results)scrollTo(0,Math.max(0,results.getBoundingClientRect().top+scrollY-LIST_TOP_GAP));}
   lastName=key;lastListPage=S.list_page;
@@ -2387,7 +2461,8 @@ const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   finalizeReadingIndex();DATA_READY.add('library');
 })());
 async function showRoute(){
-  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path),isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK),isGuru:id=>!!GURU[id]});
+  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&!page.needsVault), // the landing page (needsVault) reads the library: counts, covers
+ isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK),isGuru:id=>!!GURU[id]});
   if((need.us&&!DATA_READY.has('us'))||(need.library&&!DATA_READY.has('library'))){
     vaultStore.begin(at);
     await Promise.all([need.us?usData():null,need.library?libraryData():null]);
@@ -2397,7 +2472,7 @@ async function showRoute(){
 }
 async function initializeRuntime(account) {
   try {
-    setTheme(account.settings.theme||'aqua', false);
+    setTheme('plum', false); // one theme for everyone (user 16 Dec 2026); account.settings.theme is kept but not applied
     const get = async u => { const response = await fetch(API + u); if (!response.ok) throw new Error(await response.text()); return response.json(); };
     const [connorsCat, rossCat, chandeCat, tk, gurus, baskets] = await Promise.all([get('/guru/connors/strategies'), get('/guru/ross/strategies'), get('/guru/chande/strategies'), get('/tickers'), get('/gurus'), dataFile('baskets.json')]);
     const pristineCat=gurus.some(owner=>owner.id==='pristine')?await get('/guru/pristine/strategies'):[];
@@ -2450,28 +2525,47 @@ async function homeModel(){
  const list=orderAuthors(authors,{sort:S.library_sort,strategies:Object.fromEntries(authors.map(g=>[g.id,progress.counts(g.books.map(b=>b.id)).strategies])),counts:Object.fromEntries([...scopeCounts].map(([id,c])=>[id,c.total])),availability:Object.fromEntries(Object.entries(contexts).map(([id,c])=>[id,{...c.availability,availableFamilies:progress.counts(GURU[id].books.map(b=>b.id)).backtested}])),positions:Object.fromEntries(LIB.map((g,i)=>[g.id,i]))});
  const searched=S.library_view==='books'?bookSearch(allRecords,S.book_category):[],books=searched.filter(r=>!S.book_progress||recordProgress(r).status===S.book_progress);
  if(S.library_view==='books')filterCounts.book_progress=searched.reduce((c,r)=>{const k=recordProgress(r).status;c[k]=(c[k]||0)+1;return c;},{});
- const total=S.library_view==='books'?books.length:list.length,pages=Math.max(1,Math.ceil(total/24)),page=Math.max(1,Math.min(pages,+S.library_page||1)),offset=(page-1)*24;
- const authorCards=list.slice(offset,offset+24).map(g=>{
+ const total=S.library_view==='books'?books.length:list.length,pages=Math.max(1,Math.ceil(total/24)),limit=Math.max(24,Math.min(480,Math.floor((+S.library_limit||24)/24)*24)),page=limit>24?1:Math.max(1,Math.min(pages,+S.library_page||1)),offset=(page-1)*24,end=offset+limit;
+ const authorCards=list.slice(offset,end).map(g=>{
   const counts=scopeCounts.get(g.id)||{total:0,catalogue:0,reading:0},result=contexts[g.id],state=result.availability,context=result.context,changed=context!==selected,matching=VaultLibraryBrowser.search(scopedRecords.get(g.id)||[],{query:S.library_q,category:S.book_category});
   const preview=matching.length?matching.slice(0,2):(g.books.some(b=>b.live)?g.books.filter(b=>b.live):g.books).slice(0,2);
   const availableIDs=new Set(state.variantReasons.filter(v=>v.status==='available').map(v=>v.id));
   const best=CAT.filter(v=>v.guru===g.id&&availableIDs.has(v.id)).map(v=>({v,s:result.summary[v.id]?.stats})).filter(row=>TRUST.hasResult(result.summary[row.v.id])&&row.s.trades>=20&&Number.isFinite(row.s.sharpe)).sort((a,b)=>b.s.sharpe-a.s.sharpe)[0];
   const link=href('/guru/'+g.id,{view:'grid',book:'',book_category:S.book_category,region:context.region,tk:context.tk,basket:context.basket,from:context.from,to:context.to,tab:'sharpe'});
   scoped[g.id]={...scoped[g.id],tk:context.tk,tested:state.availableFamilies,booksTested:new Set(state.variantReasons.filter(v=>v.status==='available').map(v=>v.book)).size,best,href:link};
-  return {id:g.id,curated:CURATED_AUTHOR_IDS.has(g.id),name:['?','unknown','anonymous'].includes(g.name?.trim().toLowerCase())?'Source credit awaiting review':g.name,href:link,photo:photoOf(g),initials:initials(g.name),tagline:gTag(g),preview:preview.map(b=>b.title).join(' · ')+(matching.length>2?` · +${matching.length-2} more`:''),entries:libraryEntryCounts(g.id).total,catalogue:libraryEntryCounts(g.id).catalogue,reading:libraryEntryCounts(g.id).reading,families:progress.counts(g.books.map(b=>b.id)).strategies,available:progress.counts(g.books.map(b=>b.id)).backtested,availableContext:state.availableFamilies?`${context.label} · ${context.kind} · ${context.region==='us'?'US':'India'}${context.from||context.to?' · '+(context.from||'First available bar')+' to '+(context.to||'Latest available bar'):''}`:undefined,contextChanged:changed,openLabel:changed?`Open ${context.kind} backtests`:'Open the vault',status:state.status,statusTitle:progress.counts(g.books.map(b=>b.id)).backtested?'Backtested':'In progress',statusText:progress.counts(g.books.map(b=>b.id)).backtested?'Available computed backtests. Book rules and declared adaptations remain labelled separately.':'Books remain available for reading. Open this author to see In progress and Not Backtested entries with their reasons.',sharpe:best?fx(best.s.sharpe):null};
+  return {id:g.id,curated:CURATED_AUTHOR_IDS.has(g.id),name:['?','unknown','anonymous'].includes(g.name?.trim().toLowerCase())?'Source credit awaiting review':g.name,href:link,photo:photoOf(g),initials:initials(g.name),tagline:gTag(g),preview:preview.map(b=>b.title).join(' · ')+(matching.length>2?` · +${matching.length-2} more`:''),entries:libraryEntryCounts(g.id).total,catalogue:libraryEntryCounts(g.id).catalogue,reading:libraryEntryCounts(g.id).reading,families:progress.counts(g.books.map(b=>b.id)).strategies,available:progress.counts(g.books.map(b=>b.id)).backtested,availableContext:state.availableFamilies?`${context.label} · ${context.kind} · ${context.region==='us'?'US':'India'}${context.from||context.to?' · '+(context.from||'First available bar')+' to '+(context.to||'Latest available bar'):''}`:undefined,contextChanged:changed,openLabel:changed?`Open ${context.kind} backtests`:'Open the vault',status:state.status,statusTitle:progress.counts(g.books.map(b=>b.id)).backtested?'Backtested':'In progress',statusText:progress.counts(g.books.map(b=>b.id)).backtested?'Available computed backtests. Book rules and declared adaptations remain labelled separately.':'Books remain available for reading. Open this author to see In progress and Not Backtested entries with their reasons.',sharpe:best?fx(best.s.sharpe):null,...authorShelf(g,progress)};
  });
- const bookCards=books.slice(offset,offset+24).map(record=>{const b=record.book||record.source||record;return {id:record.id,kind:record.kind,title:record.title,author:record.kind==='source'&&record.source?.author_metadata&&record.source.author_metadata!=='?'?record.source.author_metadata+' · '+record.authorName:record.authorName,summary:record.kind==='catalogue'?readingSummary(record.author||GURU[record.authorId],b):b.summary||'Original reading material indexed from the source vault. Content and objective rules still need review.',year:String(record.year||'Edition year unconfirmed'),scope:libraryScope(record,CURATED_AUTHOR_IDS),categories:libraryScope(record,CURATED_AUTHOR_IDS)==='trading'?record.categories:[],href:libraryBookLink(record),live:!!b.live,progressStatus:recordProgress(record).status,progressLabel:recordProgress(record).label,progressReason:recordProgress(record).reason};});
+ const bookCards=books.slice(offset,end).map(record=>{const b=record.book||record.source||record;return {id:record.id,kind:record.kind,title:record.title,author:record.kind==='source'&&record.source?.author_metadata&&record.source.author_metadata!=='?'?record.source.author_metadata+' · '+record.authorName:record.authorName,summary:record.kind==='catalogue'?readingSummary(record.author||GURU[record.authorId],b):b.summary||'Original reading material indexed from the source vault. Content and objective rules still need review.',year:String(record.year||'Edition year unconfirmed'),scope:libraryScope(record,CURATED_AUTHOR_IDS),categories:libraryScope(record,CURATED_AUTHOR_IDS)==='trading'?record.categories:[],href:libraryBookLink(record),live:!!b.live,progressStatus:recordProgress(record).status,progressLabel:recordProgress(record).label,progressReason:recordProgress(record).reason};});
  const searchAuthors=VaultLibraryBrowser.matchingAuthors(scopeAuthors,allRecords,'',S.book_category).map(g=>({id:g.id,curated:CURATED_AUTHOR_IDS.has(g.id),name:['?','unknown','anonymous'].includes(g.name?.trim().toLowerCase())?'Source credit awaiting review':g.name,photo:photoOf(g),initials:initials(g.name),href:guruLink(g.id)}));
  const indices=S.region==='us'?TICK_US:TICK_IN;
  const enabled=ALLCAT.filter(variant=>variant.status==='live');
- return {filterCounts,totals:{people:scopeAuthors.filter(g=>g.person).length,collections:scopeAuthors.filter(g=>!g.person).length,books:allRecords.length},marketChoices:{in:TICK_IN.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),us:usOffered()?(TICK_US||US_INDICES.map(ticker=>({ticker}))).map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})):[]},listedPeople:list.filter(g=>g.person).length,identifiedAuthors:identifiedAuthorCount,libraryTotals:libraryTotals(LIB.flatMap(g=>g.books.map(b=>b.id))),counts:progress.totals,strategiesFound:progress.strategiesFound,backtestedStrategies:progress.backtestedStrategies,progressCurrent:progress.current,summaryIssues:summaryIssues(h.tk,S.from||'',S.to||''),resultsPending:PAINT.waiting(),authorStats:scoped,market:libraryMarket(S),implementedMethods:new Set(enabled.map(variant=>variant.book+':'+variant.family)).size,enabledVariants:enabled.length,implementedBooks:new Set(enabled.map(variant=>variant.book)).size,authors:scopeAuthors.length,curatedAuthors:CURATED_AUTHOR_IDS.size,scope:S.library_scope,inventoryGroups:LIB.length,inventoryEntries:inventoryRecords.length,entries:allRecords.length,families:h.tested,symbol:LABEL[h.tk]||h.tk,symbolCount:TICKERS.length,basket:!!S.basket,authorCards,searchAuthors,bookCards,page:{page,pages,total,key:'library_page',label:S.library_view==='books'?'books':'authors'},query:S.library_q,category:S.book_category,view:S.library_view,etfs:etfs.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),indices:(indices||[]).map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),baskets:BASKETS.map(b=>({id:b.id,name:b.name,symbols:b.symbols||[]})),symbols:TICKERS.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),usAvailable:usOffered(),guilloche:GUILL,connorsLink:guruLink('connors'),strategiesLink:href('/strategies',{tk:S.tk,basket:S.basket})};
+ return {filterCounts,totals:{people:scopeAuthors.filter(g=>g.person).length,collections:scopeAuthors.filter(g=>!g.person).length,books:allRecords.length},marketChoices:{in:TICK_IN.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),us:usOffered()?(TICK_US||US_INDICES.map(ticker=>({ticker}))).map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})):[]},listedPeople:list.filter(g=>g.person).length,identifiedAuthors:identifiedAuthorCount,libraryTotals:libraryTotals(LIB.flatMap(g=>g.books.map(b=>b.id))),counts:progress.totals,strategiesFound:progress.strategiesFound,backtestedStrategies:progress.backtestedStrategies,progressCurrent:progress.current,summaryIssues:summaryIssues(h.tk,S.from||'',S.to||''),resultsPending:PAINT.waiting(),authorStats:scoped,market:libraryMarket(S),implementedMethods:new Set(enabled.map(variant=>variant.book+':'+variant.family)).size,enabledVariants:enabled.length,implementedBooks:new Set(enabled.map(variant=>variant.book)).size,authors:scopeAuthors.length,curatedAuthors:CURATED_AUTHOR_IDS.size,scope:S.library_scope,inventoryGroups:LIB.length,inventoryEntries:inventoryRecords.length,entries:allRecords.length,families:h.tested,symbol:LABEL[h.tk]||h.tk,symbolCount:TICKERS.length,basket:!!S.basket,authorCards,searchAuthors,bookCards,page:{page,pages,total,key:'library_page',label:S.library_view==='books'?'books':'authors',shown:Math.min(total,end)-offset,limit},query:S.library_q,category:S.book_category,view:S.library_view,etfs:etfs.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),indices:(indices||[]).map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),baskets:BASKETS.map(b=>({id:b.id,name:b.name,symbols:b.symbols||[]})),symbols:TICKERS.map(t=>({ticker:t.ticker,name:LABEL[t.ticker]||t.ticker})),usAvailable:usOffered(),guilloche:GUILL,connorsLink:guruLink('connors'),strategiesLink:href('/strategies',{tk:S.tk,basket:S.basket})};
+}
+// UI 16 Dec 2026 (gurus + landing designs): years, covers and per-book counts, all from the loaded catalogue and library progress.
+const coverOf=id=>BOOK_COVERS[id]?.file?'data/'+BOOK_COVERS[id].file:'';
+function authorShelf(g,progress){
+ const years=g.books.map(b=>+b.year).filter(y=>y>1800&&y<3000),books=g.books.map(b=>({b,n:progress.counts([b.id])})).filter(x=>x.n.strategies>0).sort((x,y)=>y.n.strategies-x.n.strategies);
+ const pick=[...books.slice(0,3)].sort((x,y)=>(!!coverOf(y.b.id))-(!!coverOf(x.b.id)));
+ return {person:!!g.person,years:years.length?(Math.min(...years)===Math.max(...years)?String(years[0]):`${Math.min(...years)} to ${Math.max(...years)}`):'',firstYear:years.length?Math.min(...years):null,
+  covers:pick.map(({b})=>({id:b.id,title:b.title,src:coverOf(b.id)}))};
+}
+function landingModel(){
+ if(!LIB.length)return null;
+ const progress=currentLibraryProgress(),label=g=>['?','unknown','anonymous'].includes(g.name?.trim().toLowerCase())?'Source credit awaiting review':g.name;
+ const authors=LIB.filter(g=>CURATED_AUTHOR_IDS.has(g.id)).map(g=>({g,n:progress.counts(g.books.map(b=>b.id))})).filter(x=>x.n.strategies>0).sort((x,y)=>y.n.strategies-x.n.strategies);
+ const faces=authors.filter(x=>photoOf(x.g)).map(({g,n})=>({id:g.id,name:label(g),photo:photoOf(g),href:guruLink(g.id),strategies:n.strategies}));
+ const books=authors.flatMap(({g})=>g.books.map(b=>({g,b,n:progress.counts([b.id])}))).filter(x=>x.n.strategies>0).sort((x,y)=>y.n.strategies-x.n.strategies);
+ const card=({g,b,n})=>({id:b.id,title:b.title,author:label(g),guru:g.id,year:+b.year>1800?+b.year:null,strategies:n.strategies,backtested:n.backtested,cover:coverOf(b.id),href:href('/guru/'+g.id,{view:'grid',book:b.id})});
+ const seen=new Set(),reader=books.filter(x=>x.n.backtested>0&&photoOf(x.g)&&!seen.has(x.g.id)&&seen.add(x.g.id)).slice(0,8).map(card);
+ return {reader,faces:faces.slice(0,24),covers:books.filter(x=>coverOf(x.b.id)).slice(0,48).map(card),totals:progress.totals,asOf:progress.totals?.asOf?.text||''};
 }
 let startup;
 window.VaultRuntime={
+ landing:landingModel,
  bootstrap:account=>startup||(startup=initializeRuntime(account)),commit:commitReactPage,cleanup:cleanupCharts,patch:setState,changeTheme:theme=>setTheme(theme,true),
  activateReportTab:resizeVisibleReportCharts,pristineCurrent,exportPristine:(data,view,kind)=>VaultUI.pristineExport(data,view,kind),
  openAuthor:(id,event)=>window.openGuru(id,event),closeAuthor:()=>window.closeGuru(),actions:()=>VaultUI.actions(),themes:THEMES,
- saved:()=>VaultUI.savedList().map(item=>({...item,book:BOOK[ALLCAT.find(v=>v.id===item.id)?.book]?.title||'',symbol:LABEL[item.tk]||item.tk.split(':').at(-1)})),removeSaved:key=>VaultUI.writeSaved(VaultUI.savedList().filter(item=>item.key!==key))
+ saved:()=>VaultUI.savedList().map(item=>({...item,book:BOOK[ALLCAT.find(v=>v.id===item.id)?.book]?.title||'',symbol:item.kind==='author'?'Author':LABEL[item.tk]||String(item.tk||'').split(':').at(-1)})),removeSaved:key=>VaultUI.writeSaved(VaultUI.savedList().filter(item=>item.key!==key))
 };
 
 function readingModel(){

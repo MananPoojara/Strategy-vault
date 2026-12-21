@@ -25,6 +25,7 @@ import {
 import { ReadingPage } from "../pages/ReadingPage";
 import { resolveRoute } from "./routes";
 import { customPages } from "./custom-pages";
+import { APP_THEME } from "./theme";
 import "../compat/runtime.js";
 let initialization: Promise<Account> | undefined;
 function initialize() {
@@ -66,7 +67,7 @@ function ResearchRoute({ snapshot }: { snapshot: ViewSnapshot }) {
       ) : (
         <div className="empty">
           <b>Page not found</b>
-          <a href="#/">Return to the library</a>
+          <a href="#/gurus">Return to the library</a>
         </div>
       )}
     </div>
@@ -86,7 +87,7 @@ export function App() {
       .then(async (account) => {
         if (!mounted) return;
         setAccount(account);
-        window.VaultRuntime.changeTheme?.(account.settings.theme || "aqua");
+        window.VaultRuntime.changeTheme?.(APP_THEME); // one theme for everyone (user 16 Dec); the saved account setting is ignored
       })
       .catch((error) => {
         if (!mounted) return;
@@ -122,13 +123,14 @@ export function App() {
       clearTimeout(timer);
     };
   }, [account]);
-  const Custom = customPages.find(
+  const customPage = customPages.find(
     (page) => page.path === resolveRoute(hash).path,
-  )?.component;
+  );
+  const Custom = customPage?.component, needsVault = !!customPage?.needsVault;
   // A custom page brings its own data: the catalogues and library wait for the first page that reads them.
   useEffect(() => {
-    if (account && !Custom) void window.VaultRuntime.bootstrap(account);
-  }, [account, Custom]);
+    if (account && (!Custom || needsVault)) void window.VaultRuntime.bootstrap(account);
+  }, [account, Custom, needsVault]);
   return (
     <>
       <AppHeader

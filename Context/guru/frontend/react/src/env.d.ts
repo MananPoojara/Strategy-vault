@@ -1,8 +1,11 @@
 import type {PristineView} from './services/pristine-report';
 /// <reference types="vite/client" />
 import type { Account } from "./services/api";
+import type { LandingModel } from "./state/store";
 export interface VaultRuntimeContract {
   bootstrap(account: Account): Promise<void>;
+  /** Landing page data (books, portraits, covers with live counts); null until the vault has loaded. */
+  landing?(): LandingModel | null;
   commit(): void;
   cleanup(): void;
   activateReportTab?(): void;
