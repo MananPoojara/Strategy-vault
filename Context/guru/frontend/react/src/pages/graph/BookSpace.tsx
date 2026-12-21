@@ -1,5 +1,5 @@
 import { bookShot, obliqueTilt, travel } from "../../services/graph/bookCamera";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
@@ -54,7 +54,7 @@ uniform float opacity;
 void main(){
  float r=length(gl_PointCoord-.5)*2.;
  if(r>1.)discard;
- gl_FragColor=vec4(v,opacity*(exp(-r*r*6.)+.15*(1.-r)));
+ gl_FragColor=vec4(v*.76,opacity*(exp(-r*r*6.)+.15*(1.-r)));
 }`;
 // Banded gas giants with a directional terminator and a thin atmosphere.
 function planets(T: Three) {
@@ -175,7 +175,7 @@ function starField(T: Three, clock: { value: number }) {
        float d=dot(p,p);
        float core=exp(-d*(3.5+35.*flare));
        float rays=exp(-min(p.x,p.y)*25.-d*3.);
-       gl_FragColor=vec4(light,core+flare*(.19*exp(-d*3.)+.44*rays));
+       gl_FragColor=vec4(light*.83,core+flare*(.19*exp(-d*3.)+.44*rays));
      }`,
   });
   const stars = new T.Points(geometry, material);
@@ -216,7 +216,7 @@ function populate(
     const boundary = (n: number) => Math.floor((count * n * (n + 1)) / (rings * (rings + 1)));
     const first = boundary(ring - 1);
     const angle = (tau * (i - first)) / (boundary(ring) - first) + ring * 0.19;
-    const radius = count === 1 ? 0 : rings === 1 ? 3.58 : (4.28 * ring) / rings;
+    const radius = count === 1 ? 0 : rings === 1 ? 3.97 : (4.65 * ring) / rings;
     const lift = (hash01(body.key) - 0.5) * (mode === 2 ? 2.6 : 0.86);
     // Widen only the distribution of centers along the arrival camera's horizontal axis.
     const extra = radius * (spread - 1) * Math.cos(angle + bearing);
@@ -226,7 +226,7 @@ function populate(
       radius * Math.sin(angle) - extra * Math.sin(bearing),
     );
   });
-  const span = count === 1 ? 2.6 : Math.min(1.8, 4.3 / Math.sqrt(count || 1));
+  const span = count === 1 ? 2.6 : Math.min(1.65, 3.94 / Math.sqrt(count || 1));
   function ring(c: Three, r: number, tilt: number) {
     for (let k = 0; k < 96; k++)
       for (const t of [k, k + 1]) {
@@ -358,7 +358,7 @@ function populate(
       if (i % 3 === 1) ring(c, size * 1.48, 0.35);
       return;
     }
-    const starsPerGroup = Math.min(11500, Math.floor(89000 / count));
+    const starsPerGroup = Math.min(11500, Math.floor(79000 / count));
     if (mode !== 3) point(c.x, c.y, c.z, color, r * 1.25, 0.55);
     if (mode === 5) {
       dust(c, r * 0.76, Math.floor(starsPerGroup * 0.55), color, b.key, 4);
@@ -515,7 +515,7 @@ function envelope(T: Three, color: string, seed: number, time: { value: number }
  vec2 p=gl_PointCoord*2.-1.;
  float r=dot(p,p);
  float center=exp(-r*12.);
- gl_FragColor=vec4(tint+.28*center,opacity*brightness*(center+.24*exp(-r*3.)));
+ gl_FragColor=vec4(.76*(tint+.28*center),opacity*brightness*(center+.24*exp(-r*3.)));
  }`,
   });
   const stars = new T.Points(geometry, material);
@@ -740,7 +740,7 @@ export default function BookSpace(props: Props) {
             const i = pick(e);
             hover = i;
             dirty = true;
-            canvas.title = bodies[i]?.name || "";
+            canvas.title = latest.current.labels ? "" : bodies[i]?.name || "";
             canvas.style.cursor = i < 0 ? "grab" : "pointer";
             return;
           }
@@ -1065,25 +1065,26 @@ export default function BookSpace(props: Props) {
   return (
     <div className="bv-space" ref={host}>
       {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
-      {bodies.length <= 12 && (
-        <svg className="bv-leaders" aria-hidden="true">
-          {bodies.map((b) => (
-            <path key={b.key} stroke={b.color} />
-          ))}
-        </svg>
-      )}
-      {bodies.map((b, i) => (
-        <button
-          hidden
-          data-body
-          key={b.key}
-          title={b.name}
-          style={{ "--tone": b.color } as React.CSSProperties}
-          onClick={() => fly.current(i)}
-        >
-          <span>{b.name}</span>
-        </button>
-      ))}
+      <Fragment key={JSON.stringify([model, top, trail])}>
+        {bodies.length <= 12 && (
+          <svg className="bv-leaders" aria-hidden="true">
+            {bodies.map((b) => (
+              <path key={b.key} stroke={b.color} />
+            ))}
+          </svg>
+        )}
+        {bodies.map((b, i) => (
+          <button
+            hidden
+            data-body
+            key={b.key}
+            style={{ "--tone": b.color } as React.CSSProperties}
+            onClick={() => fly.current(i)}
+          >
+            <span>{b.name}</span>
+          </button>
+        ))}
+      </Fragment>
     </div>
   );
 }

@@ -154,11 +154,11 @@ function Diagram({
               strokeDasharray="4 4"
             />
           ))}
-          <foreignObject x={cx - 100} y={cy - 30} width="200" height="60">
+          <foreignObject key={title} x={cx - 100} y={cy - 30} width="200" height="60">
             <strong>{title}</strong>
           </foreignObject>
           {points.map(([x, y], i) => (
-            <foreignObject key={i} x={x - 94} y={y - 29} width="188" height="58">
+            <foreignObject key={bodies[i].key} x={x - 94} y={y - 29} width="188" height="58">
               <button
                 style={{ borderColor: bodies[i].color, borderRadius: index === 3 ? 30 : 10 }}
                 onClick={() => select(i)}
