@@ -269,8 +269,13 @@ html:has(.bv[data-full="css"]) {
 .bv-find {
   position: relative;
 }
-.bv-results,
 .bv-zoom {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin-left: auto;
+}
+.bv-results {
   position: absolute;
   z-index: 4;
   right: 10px;
@@ -336,18 +341,24 @@ html:has(.bv[data-full="css"]) {
   color: white;
 }
 .bv-scroll {
+  display: flex;
   overflow: auto;
   background:
     radial-gradient(#202733 0.8px, transparent 1px) 0 0/21px 21px,
     #080b10;
 }
 .bv-scroll svg {
+  flex: none;
   display: block;
   margin: auto;
   max-width: none;
 }
 .bv-scroll :is(button, strong) {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   width: 100%;
   height: 100%;
   background: #101826;
@@ -357,11 +368,15 @@ html:has(.bv[data-full="css"]) {
 }
 .bv-scroll small {
   display: block;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #afc8e0;
 }
 .bv-scroll strong {
   background: #19445c;
   border-radius: 10px;
-  padding: 9px;
+  padding: 3px 8px;
+  font-size: 16px;
 }
 .bv-cross {
   display: flex;
@@ -417,7 +432,7 @@ html:has(.bv[data-full="css"]) {
   box-shadow: 0 0 3px var(--tone);
 }
 .bv button[data-body] span,
-.bv-scroll button span {
+.bv-scroll :is(button, strong) span {
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -450,6 +465,12 @@ html:has(.bv[data-full="css"]) {
     perspective(1200px) rotateY(var(--planet-yaw, 0deg)) rotateZ(var(--planet-tilt, 0deg))
     scale(calc(0.12 + var(--arrival, 0) * 0.88));
   line-height: 1.6;
+}
+.bv article.bv-focus-detail {
+  --arrival: 1;
+  height: fit-content;
+  max-height: calc(100% - 24px);
+  width: min(90%, 880px);
 }
 .bv article.bv-arrival small {
   color: var(--planet-color);
@@ -522,11 +543,12 @@ html:has(.bv[data-full="css"]) {
   top: 13px;
 }
 .bv-scroll button {
-  padding: 3px 7px;
-  font-size: 14px;
+  padding: 3px 8px;
+  gap: 2px;
 }
-.bv-scroll button span {
-  line-height: 17px;
+.bv-scroll :is(button, strong) span {
+  line-height: 18px;
+  font-weight: 650;
 }
 .bv .bv-bar nav {
   flex-wrap: nowrap;
@@ -735,5 +757,30 @@ html:has(.bv[data-full="css"]) {
 @media (max-width: 759px) {
   .bv article.bv-arrival {
     background-color: #03061173;
+  }
+}
+.bv-scroll[data-packed="true"] :is(button, strong) {
+  padding: 2px 5px;
+  font-size: 14px;
+}
+.bv-scroll[data-packed="true"] :is(button, strong) span {
+  line-height: 16px;
+  font-weight: 600;
+}
+.bv-scroll button[data-entry] span {
+  line-height: 1.1;
+}
+.bv .bv-bar .bv-play {
+  color: #dcfff2;
+  border-color: #79d9ba;
+  background: #123a36;
+}
+.bv .bv-bar .bv-play span {
+  color: #94f3cf;
+  margin-right: 3px;
+}
+@media (max-width: 660px) {
+  .bv .bv-bar:has(.bv-play) nav {
+    flex-basis: 100%;
   }
 }

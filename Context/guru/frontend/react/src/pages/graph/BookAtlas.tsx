@@ -3,12 +3,14 @@ import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
   bookIndex,
+  trendExample,
   charts,
   models,
   relations,
   type BookIndex,
   type Item,
 } from "../../services/graph/bookMap";
+import { focusLayout, focusType } from "../../services/graph/bookFocus";
 import { countLabel, definitions, layerGuide } from "../../services/graph/bookGuide";
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
@@ -72,116 +74,112 @@ function Diagram({
   title,
   select,
   chart,
+  zoom,
   edges,
 }: {
   bodies: Body[];
   title: string;
   select: (i: number) => void;
   chart: string;
+  zoom: number;
   edges: number[][];
 }) {
-  const index = charts.indexOf(chart),
-    n = bodies.length,
-    radial = index >= 2;
-  const [scale, setScale] = useState(0.9);
   const box = useRef<HTMLDivElement>(null);
-  const h = radial ? Math.max(620, n * 85) : Math.max(440, Math.ceil(n / (index === 0 ? 2 : 1)) * 74 + 60);
-  const w = radial ? h + 146 : 920;
+  const [{ width, height }, resize] = useState({ width: 960, height: 560 });
   useEffect(() => {
     const el = box.current!;
-    const fit = () => setScale(Math.min(1.08, el.clientWidth / w, el.clientHeight / h));
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => {
+      if (el.clientWidth > 24 && el.clientHeight > 24)
+        resize({ width: el.clientWidth, height: el.clientHeight });
+    });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [chart, w, h]);
-  const cx = radial ? w / 2 : index === 0 ? 460 : 145,
-    cy = h / 2;
-  const points = bodies.map((_, i) => {
-    const t = (i * 2 * Math.PI) / n;
-    if (radial) {
-      const r = index === 2 ? 0.45 : 0.35 + 0.14 * (i % 2);
-      return [cx + (h - 66) * r * Math.cos(t), cy + (h - 66) * r * Math.sin(t)];
-    }
-    return [index === 0 ? (i % 2 ? 750 : 170) : 685, 55 + (index === 0 ? Math.floor(i / 2) : i) * 74];
-  });
+  }, []);
+  const { points, paths, cardW, cardH, midX, midY, fit, compact } = useMemo(
+    () => focusLayout(chart, bodies.length, width, height),
+    [chart, bodies.length, width, height],
+  );
+  // Shrink around each branch endpoint without changing the hub or the diagram fit.
+  const cardScale = compact ? 0.9 : 0.82;
+  const type = focusType(bodies.length, cardW, cardH, compact);
+  const w = width / fit,
+    h = height / fit;
   useEffect(() => {
     const el = box.current!;
     el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
     el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
-  }, [chart, bodies, scale]);
+  }, [chart, bodies, zoom, width, height]);
   return (
-    <>
-      <div className="bv-zoom">
-        <button onClick={() => setScale(Math.max(0.35, scale - 0.15))}>−</button>
-        <button onClick={() => setScale(Math.min(2, scale + 0.15))}>+</button>
-        <button
-          onClick={() => setScale(Math.min(box.current!.clientWidth / w, box.current!.clientHeight / h))}
-        >
-          Fit
-        </button>
-      </div>
-      <div className="bv-scroll" ref={box}>
-        <svg width={w * scale} height={h * scale} viewBox={"0 0 " + w + " " + h}>
-          {points.map(([x, y], i) => (
-            <path
-              key={i}
-              fill="none"
-              stroke={bodies[i].color}
-              opacity=".55"
-              d={
-                radial
-                  ? "M" + cx + " " + cy + "L" + x + " " + y
-                  : "M" +
-                    cx +
-                    " " +
-                    cy +
-                    " C" +
-                    (cx + x) / 2 +
-                    " " +
-                    cy +
-                    " " +
-                    (cx + x) / 2 +
-                    " " +
-                    y +
-                    " " +
-                    x +
-                    " " +
-                    y
+    <div className="bv-scroll" data-packed={bodies.length > 10 && compact} ref={box}>
+      <svg
+        width={Math.round(width * zoom)}
+        height={Math.round(height * zoom)}
+        viewBox={`${midX - w / 2} ${midY - h / 2} ${w} ${h}`}
+      >
+        {points.map(([x, y], i) => (
+          <path
+            key={i}
+            fill="none"
+            stroke={bodies[i].color}
+            opacity={bodies.length > 10 ? 0.22 : 0.55}
+            d={
+              paths[i] ??
+              (charts.indexOf(chart) >= 2
+                ? `M0 0 L${x} ${y}`
+                : width < height || compact
+                  ? `M0 0 C0 ${y / 2} ${x} ${y / 2} ${x} ${y}`
+                  : `M0 0 C${x / 2} 0 ${x / 2} ${y} ${x} ${y}`)
+            }
+          />
+        ))}
+        {edges.map(([a, b]) => (
+          <line
+            key={a + "-" + b}
+            x1={points[a][0]}
+            y1={points[a][1]}
+            x2={points[b][0]}
+            y2={points[b][1]}
+            stroke="#7dccff"
+            strokeDasharray="4 4"
+          />
+        ))}
+        <foreignObject key={title} x={-cardW / 2} y={-cardH / 2} width={cardW} height={cardH}>
+          <strong title={title}>
+            <span>{title}</span>
+          </strong>
+        </foreignObject>
+        {points.map(([x, y], i) => (
+          <foreignObject
+            key={bodies[i].key}
+            transform={`translate(${x} ${y}) scale(${cardScale})`}
+            x={-cardW / 2}
+            y={-cardH / 2}
+            width={cardW}
+            height={cardH}
+          >
+            <button
+              style={{
+                borderColor: bodies[i].color,
+                borderRadius: chart === charts[3] ? cardH / 2 : 10,
+                fontSize: type.name,
+              }}
+              onClick={() => select(i)}
+              data-entry={i}
+              title={
+                compact ? bodies[i].name + " · " + countLabel(bodies[i].weight, "variant") : bodies[i].name
               }
-            />
-          ))}
-          {edges.map(([a, b]) => (
-            <line
-              key={a + "-" + b}
-              x1={points[a][0]}
-              y1={points[a][1]}
-              x2={points[b][0]}
-              y2={points[b][1]}
-              stroke="#7dccff"
-              strokeDasharray="4 4"
-            />
-          ))}
-          <foreignObject key={title} x={cx - 100} y={cy - 30} width="200" height="60">
-            <strong>{title}</strong>
-          </foreignObject>
-          {points.map(([x, y], i) => (
-            <foreignObject key={bodies[i].key} x={x - 94} y={y - 29} width="188" height="58">
-              <button
-                style={{ borderColor: bodies[i].color, borderRadius: index === 3 ? 30 : 10 }}
-                onClick={() => select(i)}
-                data-entry={i}
-                title={bodies[i].name}
-              >
-                <small>
+            >
+              {!compact && (
+                <small style={{ fontSize: type.caption }}>
                   {bodies[i].kind} · {countLabel(bodies[i].weight, "variant")}
                 </small>
-                <span>{bodies[i].name}</span>
-              </button>
-            </foreignObject>
-          ))}
-        </svg>
-      </div>
-    </>
+              )}
+              <span>{bodies[i].name}</span>
+            </button>
+          </foreignObject>
+        ))}
+      </svg>
+    </div>
   );
 }
 function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
@@ -234,8 +232,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [hash, setHash] = useState(location.hash);
   // Commit a multi-level return to the URL once the camera lands.
   const [home, setHome] = useState<HomeFlight>();
+  // Intermediate playback steps stay out of browser history. Stop commits the current layer.
+  const [playback, setPlayback] = useState<string[]>();
+  const [hold, setHold] = useState(false);
+  const [settled, setSettled] = useState<string>();
+  const example = useMemo(() => trendExample(index), [index]);
   useEffect(() => {
     const sync = () => {
+      setPlayback(undefined);
       setHome(undefined);
       setHash(location.hash);
     };
@@ -245,10 +249,15 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const q = new URLSearchParams(hash.split("?")[1]);
   function change(patch: Record<string, string>) {
     const next = new URLSearchParams(q);
+    if (playback) {
+      next.set("trail", playback[0]);
+      setPlayback(undefined);
+    }
     for (const [k, v] of Object.entries(patch))
       if (v) next.set(k, v);
       else next.delete(k);
     location.hash = "/graph?" + next;
+    if (playback) setHash(location.hash);
   }
   const option = (key: string, items: string[]) => items.find((s) => s === q.get(key)) || items[0];
   const map = option("map", maps),
@@ -256,7 +265,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const trail = home?.target ?? q.get("trail") ?? "";
+  const trail = home?.target ?? playback?.[0] ?? q.get("trail") ?? "";
   const previousTrail = useRef(trail);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -265,7 +274,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     const ascending = trail ? previous.startsWith(trail + "|") : !!previous;
     if (ascending && view !== views[0] && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
       field.current?.animate(
-        [{ opacity: 0.25, transform: "scale(1.06)" }, { opacity: 1, transform: "scale(1)" }],
+        [
+          { opacity: 0.25, transform: "scale(1.06)" },
+          { opacity: 1, transform: "scale(1)" },
+        ],
         { duration: 420, easing: "ease-out" },
       );
     }
@@ -328,7 +340,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         setFull("");
         return;
       }
-      if (query) setQuery("");
+      if (playback) go(path);
+      else if (query) setQuery("");
       else if (list) setList(false);
       else if (path.length) go(path.slice(0, -1));
     }
@@ -336,7 +349,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     return () => window.removeEventListener("keydown", back);
   });
   const children = useMemo(() => index.children(current, author), [index, current, author]);
-  const limit = view === views[2] ? 10 : 512;
+  const limit = view === views[2] ? Math.max(1, children.length) : 512;
   const page = Math.min(
     Math.max(0, Number(q.get("page")) | 0),
     Math.max(0, Math.ceil(children.length / limit) - 1),
@@ -416,6 +429,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         };
       })
       .reverse();
+    setPlayback(undefined);
     setHome({ target: encode(target), layers, passes });
   }
   function jump(i: number) {
@@ -460,6 +474,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [preview, setPreview] = useState<Body>();
   const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
   function toggleDirectory() {
+    stopPlayback();
     setList(!list);
   }
   function describe(target: EventTarget | null) {
@@ -501,10 +516,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   );
   const link = node && pageLink(ix, node);
   const variant = node?.kind === "strategy";
-  const [detail, setDetail] = useState<Detail["rules"]>([]);
+  const [detail, setDetail] = useState<Detail["rules"]>();
   useEffect(() => {
     let live = true;
-    setDetail([]);
+    setDetail(undefined);
     if (variant)
       loadDetail(pack.base, node.id)
         .then((d) => {
@@ -518,6 +533,31 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     };
   }, [variant, node, pack]);
   const focus = view === views[2];
+  const canPlay =
+    !author && !!example.length && (!path.length || (path.length === 1 && current?.key === example[0].key));
+  function startPlayback() {
+    setList(false);
+    setQuery("");
+    setHold(false);
+    setPlayback(example.map((_, i) => encode(example.slice(0, i + 1))));
+  }
+  function stopPlayback() {
+    if (playback) go(path);
+  }
+  const ready = (focus || settled === trail) && (!variant || detail !== undefined);
+  useEffect(() => {
+    if (!playback || hold || !ready) return;
+    const timer = window.setTimeout(
+      () => {
+        if (playback.length === 1) returnToLevel(0);
+        else setPlayback(playback.slice(1));
+      },
+      variant ? 5000 : focus || view === views[1] ? 1800 : 1200,
+    );
+    return () => window.clearTimeout(timer);
+  }, [playback, hold, ready, variant, focus, view]);
+  const [zoom, setZoom] = useState(1);
+  useEffect(() => setZoom(1), [chart, view, map, trail, page, reset]);
   return (
     <section className="bv" data-full={full} ref={root}>
       <header>
@@ -579,6 +619,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             aria-keyshortcuts="ArrowDown"
             aria-controls={query ? "bv-search-results" : undefined}
             value={query}
+            onFocus={stopPlayback}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.nativeEvent.isComposing && search.length) jump(search[0]);
@@ -600,11 +641,32 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         <button disabled={!path.length || !!home} onClick={() => go(path.slice(0, -1))}>
           ← Back
         </button>
+        {(canPlay || playback) && (
+          <button
+            className="bv-play"
+            disabled={!!home}
+            title={
+              playback
+                ? "Stay at the current layer"
+                : "Explore Trend Following through a book strategy, then return to the overview"
+            }
+            onClick={playback ? stopPlayback : startPlayback}
+          >
+            <span aria-hidden="true">{playback ? "■" : "▶"}</span>{" "}
+            {playback ? "Stop playback" : "Play Trend Following"}
+          </button>
+        )}
         <nav>
           <button disabled={!!home} onClick={() => returnToLevel(0)}>
-            All
+            Return to overview
           </button>
-          <button disabled={!!home} onClick={() => setReset((r) => r + 1)}>
+          <button
+            disabled={!!home}
+            onClick={() => {
+              stopPlayback();
+              setReset((r) => r + 1);
+            }}
+          >
             Reset
           </button>
           {path.map((p, i) => (
@@ -667,8 +729,16 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             Open in Vault ↗
           </a>
         )}
-        {view === views[0] && (
-          <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>
+        {playback ? (
+          <button title="Pause or resume the sequence at this layer" onClick={() => setHold(!hold)}>
+            {hold ? "Resume" : "Pause"}
+          </button>
+        ) : (
+          view === views[0] && (
+            <button title="Toggle automatic rotation" onClick={() => setPaused(!paused)}>
+              {paused ? "Resume" : "Pause"}
+            </button>
+          )
         )}
         <button
           className="bv-fullscreen"
@@ -717,6 +787,25 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
                   : countLabel(active.weight, "variant") + " in this branch. Select to explore.")
               : guide.text}
           </span>
+          {focus && (
+            <div className="bv-zoom" role="group" aria-label="Chart zoom">
+              <button
+                aria-label="Zoom out"
+                disabled={zoom <= 0.5}
+                onClick={() => setZoom(Math.max(0.5, zoom - (zoom > 2 ? 0.5 : 0.25)))}
+              >
+                −
+              </button>
+              <button
+                aria-label="Zoom in"
+                disabled={zoom >= 6}
+                onClick={() => setZoom(Math.min(6, zoom + (zoom >= 2 ? 0.5 : 0.25)))}
+              >
+                +
+              </button>
+              <button onClick={() => setZoom(1)}>Fit</button>
+            </div>
+          )}
         </div>
       )}
       <div
@@ -764,7 +853,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </div>
         )}
         {focus ? (
-          items.length > 0 && <Diagram key={reset} {...{ bodies, select, chart, title, edges }} />
+          items.length > 0 && <Diagram key={reset} {...{ bodies, select, chart, title, edges, zoom }} />
         ) : (
           <Suspense fallback="Opening…">
             <Space
@@ -773,6 +862,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               departing={departing}
               home={home}
               onHome={home ? finishReturn : undefined}
+              onSettled={setSettled}
               trail={encode(path)}
               depth={path.length}
               parentKey={current?.key}
@@ -784,7 +874,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         {!items.length && (
           <article
             key={node?.id}
-            className={focus ? "" : "bv-arrival"}
+            className={focus ? "bv-arrival bv-focus-detail" : "bv-arrival"}
             style={{ "--planet-color": parentColor || "#a8dbff" } as React.CSSProperties}
             ref={focus ? undefined : rememberPanel}
           >
@@ -799,7 +889,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
                     .join(" · ")}
                 </p>
               )}
-              {!!detail.length && (
+              {!!detail?.length && (
                 <div className="bv-rules">
                   {detail.map(({ kind, text }, i) => (
                     <p key={i}>

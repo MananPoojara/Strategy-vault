@@ -189,6 +189,28 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
   return { nodes, unassigned, authors, books, bylines, all, children, search, locate, shared };
 }
 export type BookIndex = ReturnType<typeof bookIndex>;
+// Follow real filtered branches. Prefer the trailing-stop example, but keep
+// playback usable if the catalogue changes or a book has no mapped methods.
+export function trendExample(index: BookIndex): Item[] {
+  const root = index
+    .children(undefined, false)
+    .find((item) => index.nodes[item.key].id === "style:trend_following");
+  function descend(item: Item): Item[] {
+    const kind = index.nodes[item.key].kind;
+    if (kind === "strategy") return [item];
+    const choices = index.children(item, false);
+    if (kind === "style") {
+      const preferred = choices.findIndex((c) => index.nodes[c.key].id === "concept:trailing_stop");
+      if (preferred > 0) choices.unshift(...choices.splice(preferred, 1));
+    }
+    for (const next of choices) {
+      const rest = descend(next);
+      if (rest.length) return [item, ...rest];
+    }
+    return [];
+  }
+  return root ? descend(root) : [];
+}
 export function compareDetails(a: Detail, b: Detail, rules: boolean) {
   if (rules) {
     if (!a.rules.length || !b.rules.length) return null;
