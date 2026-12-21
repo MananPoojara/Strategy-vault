@@ -140,3 +140,9 @@ export function homeLayer(progress: number, index: number, layers: number) {
     rotation: direction * phase * (0.68 + 0.09 * (index % 3)),
   };
 }
+
+// Continue inward at a constant distance per wheel tick past 2x.
+// The two curves share a slope at the join and keep the same viewing direction.
+export function eyeDistance(fit: number, zoom: number) {
+  return zoom <= 2 ? fit / zoom : fit * 0.5 * (1 - Math.log(zoom / 2));
+}

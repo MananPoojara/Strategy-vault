@@ -10,7 +10,7 @@ import {
   type Item,
 } from "../../services/graph/bookMap";
 import { countLabel, definitions, layerGuide } from "../../services/graph/bookGuide";
-import { pageLink, type UiNode } from "../../services/graph/model";
+import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight, HomeFlight } from "./BookSpace";
 import css from "./BookAtlas.css?inline";
@@ -212,7 +212,7 @@ function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
 
 function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const { ix } = pack,
-    { nodes } = ix.g;
+    { nodes } = index;
   const [full, setFull] = useState<FullMode>("");
   useEffect(() => {
     const sync = () => {
@@ -260,10 +260,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const path = useMemo(() => {
     const result: Item[] = [];
     for (const id of trail.split("|").filter(Boolean)) {
-      const key = ix.byId.get(id);
+      const key = id === nodes[index.unassigned].id && result.length ? index.unassigned : ix.byId.get(id);
       if (
         key === undefined ||
-        !index.search.has(key) ||
+        (key !== index.unassigned && !index.search.has(key)) ||
         (author && ["style", "concept"].includes(nodes[key].kind))
       )
         break;
@@ -271,7 +271,16 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         result.push(index.locate(key, author).at(-1)!);
         continue;
       }
-      const next = index.children(result.at(-1), author).find((x) => x.key === key);
+      const parent = result.at(-1)!;
+      // Bookmarks made before the subconcept layer went directly to an author.
+      if (nodes[parent.key].kind === "style" && nodes[key].kind === "guru") {
+        const credits = new Set(index.locate(key, false)[0].variants);
+        const variants = parent.variants.filter((v) => credits.has(v));
+        if (!variants.length) break;
+        result.push({ key, variants });
+        continue;
+      }
+      const next = index.children(parent, author).find((x) => x.key === key);
       if (!next) break;
       result.push(next);
     }
@@ -417,7 +426,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   );
   const [preview, setPreview] = useState<Body>();
   const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
-  const directoryLabel = guide.heading.includes("·") ? children.length + " entries" : guide.heading;
   function toggleDirectory() {
     setList(!list);
   }
@@ -460,17 +468,17 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   );
   const link = node && pageLink(ix, node);
   const variant = node?.kind === "strategy";
-  const [detail, setDetail] = useState<string[]>([]);
+  const [detail, setDetail] = useState<Detail["rules"]>([]);
   useEffect(() => {
     let live = true;
     setDetail([]);
     if (variant)
       loadDetail(pack.base, node.id)
         .then((d) => {
-          if (live) setDetail(d?.rules.map((r) => r.text) || []);
+          if (live) setDetail(d?.rules || []);
         })
         .catch(() => {
-          if (live) setDetail(["Rules unavailable"]);
+          if (live) setDetail([{ index: 0, kind: "unprefixed", text: "Rules unavailable" }]);
         });
     return () => {
       live = false;
@@ -593,7 +601,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               <path d="M2 4h1m3 0h8M2 8h1m3 0h8M2 12h1m3 0h8" />
             </svg>
             {children.length === 1 ? "View " : "Explore all "}
-            {directoryLabel}
+            {guide.heading}
             <span aria-hidden="true">{list ? "▴" : "▾"}</span>
           </button>
         )}
@@ -642,8 +650,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               key={k}
               onClick={() => {
                 const style = index.locate(k, false)[0];
-                const person = index.children(style, false).find((x) => x.key === current!.key);
-                if (person) go([style, person]);
+                const concept = index.children(style, false).find((x) => x.key === path.at(-2)?.key);
+                const person = concept && index.children(concept, false).find((x) => x.key === current!.key);
+                go(concept && person ? [style, concept, person] : [style]);
               }}
             >
               {nodes[k].label}
@@ -652,7 +661,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       )}
       {!!items.length && (
-        <button className="bv-guide" aria-expanded={list} onClick={toggleDirectory} title={guide.text}>
+        <div className="bv-guide" title={guide.text}>
           <strong style={{ color: active?.color || parentColor || "#a8d6ff" }}>
             {active ? active.kind + " · " + active.name : guide.heading}
           </strong>
@@ -664,8 +673,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
                   : countLabel(active.weight, "variant") + " in this branch. Select to explore.")
               : guide.text}
           </span>
-          <small>{list ? "Close" : "Guide"}</small>
-        </button>
+        </div>
       )}
       <div
         className="bv-field"
@@ -693,7 +701,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               <p>A variant is one version of a strategy. It can match more than one trading style.</p>
             )}
             {node?.kind === "style" && (
-              <p>Choose a subconcept to narrow the selection, or an author to go straight to their books.</p>
+              <p>Choose a subconcept to see its authors. An author can appear under several subconcepts.</p>
             )}
             {children.map((p, i) => {
               const entry = nodes[p.key];
@@ -731,15 +739,24 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           <article key={node?.id} className={focus ? "" : "bv-arrival"}>
             <small>{node ? kind(node) : "Books"}</small>
             <h2>{title}</h2>
-            {variant && (
-              <p>
-                This variant is one specific version of the strategy.
-                {link && " Open it in Strategy Vault for the full report."}
+            {variant && path.length > 1 && (
+              <p className="bv-source">
+                {path
+                  .slice(-3, -1)
+                  .map((x) => nodes[x.key].label)
+                  .join(" · ")}
               </p>
             )}
-            {detail.map((line, i) => (
-              <p key={i}>{line}</p>
-            ))}
+            {!!detail.length && (
+              <div className="bv-rules">
+                {detail.map(({ kind, text }, i) => (
+                  <p key={i}>
+                    <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
+                    <span>{text.replace(/^[EXFA]\|/, "")}</span>
+                  </p>
+                ))}
+              </div>
+            )}
             {!variant && <p>{guide.text}</p>}
             {link && (
               <a href={link} onClick={openReport}>

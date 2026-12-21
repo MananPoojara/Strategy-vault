@@ -16,6 +16,7 @@ export const definitions: Record<string, string> = {
   "style:breadth_intermarket":
     "These rules track how many stocks participate in a move or compare markets, such as stocks and bonds.",
   "style:volatility": "These rules use the size of price swings or a volatility measure such as the VIX.",
+  "concept:unassigned": "These variants have no recorded subconcept. Choose an author to explore them.",
   "concept:limit_entry":
     "A limit order sets the highest buy price or lowest sell price that the rule accepts.",
   "concept:post_pub_decay": "This examines whether a strategy’s results weaken after its publication.",
@@ -45,7 +46,7 @@ export function layerGuide(node: UiNode | undefined, author: boolean, kinds: str
         }
       : {
           heading: countLabel(total, "category"),
-          text: "Choose a category to see its subconcepts and authors. Open the category list for definitions.",
+          text: "Choose a category, then a subconcept to see its authors. Open the category list for definitions.",
         };
   }
   if (!total) return { heading: "End of branch", text: "No further entries in this book map." };

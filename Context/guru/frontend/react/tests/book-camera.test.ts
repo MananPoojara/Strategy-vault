@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import {
+  eyeDistance,
   bookShot,
   approachArc,
   entryTime,
@@ -188,4 +189,12 @@ it("starts the All pullback on the first frame even at maximum depth", () => {
     expect(homeProgress(0, layers)).toBe(0);
     expect(homeProgress(16, layers)).toBeGreaterThan(0.001);
   }
+});
+
+it("passes through the origin continuously on inward wheel movement", () => {
+  const center = 2 * Math.E;
+  expect(eyeDistance(12, 1)).toBe(12);
+  expect(eyeDistance(12, 2)).toBe(6);
+  expect(eyeDistance(12, center)).toBeCloseTo(0);
+  expect(eyeDistance(12, 10)).toBeLessThan(0);
 });

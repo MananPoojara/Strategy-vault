@@ -1,8 +1,11 @@
 import { sphereDir } from "./cosmos";
 import { hash01 } from "./universe";
 
-// Use the same spherical envelope in every view. The radial density changes
-// by model, independently of the direction, so rotation preserves the silhouette.
+export function clusterDensity(key: number) {
+  return 0.62 + 0.38 * hash01(key, 42);
+}
+
+// Keep a round envelope while gathering some stars into loose local knots.
 export function clusterStar(model: string, key: number, i: number, count: number, halo = false) {
   const seed = key * 100003 + i;
   const f = hash01(seed, halo ? 71 : 3);
@@ -12,7 +15,20 @@ export function clusterStar(model: string, key: number, i: number, count: number
   else if (model === "Cosmic Web") radius = Math.sqrt(f);
   else radius = i % 4 === 0 ? f : Math.cbrt(f);
   const [x, y, z] = sphereDir(i, count, key + (halo ? 1 : 0) + 0.17 * hash01(seed, 9));
-  return { x: x * radius, y: y * radius, z: z * radius, radius };
+  const grain = hash01(seed, 2);
+  const scale = 0.8 + 0.45 * hash01(key, 33);
+  const size = scale * (grain > 0.991 ? 0.105 + 0.06 * f : 0.009 + 0.083 * grain ** 6);
+  if (!halo && i % 5 !== 0 && hash01(seed, 47) < 0.23) {
+    const knot = Math.floor(hash01(seed, 41) * 13);
+    const [a, b, c] = sphereDir(knot, 13, key);
+    const offset = 0.22 + 0.52 * hash01(key, knot);
+    const spread = 0.035 + 0.21 * f;
+    const px = a * offset + x * spread,
+      py = b * offset + y * spread,
+      pz = c * offset + z * spread;
+    return { x: px, y: py, z: pz, radius: Math.hypot(px, py, pz), size };
+  }
+  return { x: x * radius, y: y * radius, z: z * radius, radius, size };
 }
 
 // Keep a clear central opening and a slight rise and fall around the orbit.
