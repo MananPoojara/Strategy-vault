@@ -15,6 +15,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
+import { clusterStar } from "../../services/graph/bookCluster";
 import { models } from "../../services/graph/bookMap";
 
 export interface Body {
@@ -242,7 +243,7 @@ function starField(T: Three, clock: { value: number }) {
 }
 
 function bodyRadius(span: number, body: Body) {
-  return body.terminal ? span * 0.43 : span * (0.68 + 0.32 * Math.min(1, Math.log2(1 + body.weight) / 7));
+  return body.terminal ? span * 0.43 : span * 0.76 * (0.68 + 0.32 * Math.min(1, Math.log2(1 + body.weight) / 7));
 }
 
 function populate(
@@ -294,56 +295,19 @@ function populate(
         lines.push(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r * tilt, c.z + Math.sin(a) * r);
       }
   }
-  function dust(c: Three, r: number, n: number, color: Three, seed: number, shape: number) {
+  function dust(c: Three, r: number, n: number, color: Three, seed: number) {
     const warm = new T.Color(0xffc58a);
     for (let k = 0; k < n; k++) {
-      const s = k + seed * 100003,
-        f = hash01(s, 3),
-        a = hash01(s, 5) * tau;
-      let d = f,
-        theta = a,
-        height = (hash01(s, 7) - 0.5) * 0.16;
-      if (shape === 0) {
-        // Star-forming knots embedded in a diffuse, tilted stellar cloud.
-        const knot = k % 7;
-        const phase = knot * 2.4 + seed;
-        const spread = k % 4 === 0 ? 0.95 : 0.29;
-        const offset = knot === 0 ? 0 : 0.25 + 0.38 * hash01(knot, seed);
-        const radial = spread * Math.cbrt(f) * Math.sin(a);
-        const azimuth = hash01(s, 11) * tau;
-        const x = offset * Math.cos(phase) + radial * Math.cos(azimuth);
-        const z = offset * Math.sin(phase) + radial * Math.sin(azimuth);
-        height = 0.38 * x + spread * 0.62 * Math.cbrt(f) * Math.cos(a);
-        d = Math.hypot(x, z);
-        theta = Math.atan2(z, x);
-      } else if (shape === 1) {
-        theta = ((k % 3) * tau) / 3 + f * 5 + (hash01(s, 9) - 0.5) * (0.2 + 0.65 * f);
-        d = 0.1 * f + 0.9 * f * f;
-        height *= (0.6 - 0.4 * f) * Math.sqrt(f);
-      } else if (shape === 3) {
-        d = 0.31 + 0.69 * f * f;
-        height *= 0.24;
-        if (k % 4 === 0) {
-          d = 0.32;
-          height = 0.32 * Math.sin(a);
-          theta = Math.cos(a) > 0 ? 0 : Math.PI;
-          d *= Math.abs(Math.cos(a));
-        }
-      } else if (shape === 4 || shape === 2) {
-        d = f * f;
-        height = Math.cos(a) * d;
-        theta = tau * hash01(s, 1);
-        d *= Math.sin(a);
-      }
-      const hue = shape === 3 ? warm : k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
-      const rotation =
-        shape === 3 ? (k % 4 === 0 ? 0 : 0.42 / (0.35 + d)) : shape === 1 ? 0.085 : shape === 4 ? 0.045 : 0.03;
+      const s = k + seed * 100003;
+      const { x, y, z, radius } = clusterStar(mode, seed, k, n);
+      const hue = mode === 3 ? warm : k % 11 === 0 ? warm : k % 5 === 0 ? white : color;
+      const rotation = mode === 3 ? 0.42 / (0.35 + radius) : mode === 1 ? 0.085 : mode === 4 ? 0.045 : 0.03;
       point(
-        c.x + r * d * Math.cos(theta),
-        c.y + r * height,
-        c.z + r * d * Math.sin(theta),
+        c.x + r * x,
+        c.y + r * y,
+        c.z + r * z,
         hue,
-        0.012 + hash01(s, 2) ** 8 * 0.076 + (k % 157 === 0 ? 0.1 : 0),
+        0.011 + hash01(s, 2) ** 8 * 0.066 + (k % 157 === 0 ? 0.09 : 0),
         0.24 + hash01(s, 4) ** 4 * 1.5,
         { x: c.x, z: c.z, w: rotation },
       );
@@ -425,55 +389,28 @@ function populate(
     const starsPerGroup = Math.min(11500, Math.floor(79000 / count));
     if (mode !== 3) point(c.x, c.y, c.z, color, r * 1.25, 0.55);
     if (mode === 5) {
-      dust(c, r * 0.76, Math.floor(starsPerGroup * 0.55), color, b.key, 4);
-      const burst = dandelion(b.counts, r, b.key);
+      dust(c, r, Math.floor(starsPerGroup * 0.55), color, b.key);
+      const burst = dandelion(b.counts, r, b.key, 1);
       burst.book.forEach(([x, y, z], j) => {
         point(c.x + x, c.y + y, c.z + z, color, 0.18, 2);
         for (const [dx, dy, dz] of burst.leaf[j]) {
-          point(c.x + dx, c.y + dy, c.z + dz, color, 0.09, 2);
+          point(c.x + dx, c.y + dy, c.z + dz, color, 0.072, 1.6);
           lines.push(c.x + x, c.y + y, c.z + z, c.x + dx, c.y + dy, c.z + dz);
         }
       });
-    } else dust(c, r, starsPerGroup, color, b.key, mode);
-    // Sparse outer halos, asteroid belts, tidal arms and accretion streams.
+    } else dust(c, r, starsPerGroup, color, b.key);
+    // Faint stars just beyond the edge keep the boundary soft in every projection.
     const haloCount = Math.min(2700, Math.floor(30000 / count));
     for (let j = 0; j < haloCount; j++) {
-      const seed = b.key * 3023 + j;
-      const f = hash01(seed, 71);
-      const angle = hash01(seed, 72) * tau;
-      const scatter = hash01(seed, 73) - 0.5;
-      let distance = 0.75 + f * 0.64;
-      let phi = angle;
-      let lift = scatter * 0.12;
-      let spin = 0.055;
-      if (mode === 0) {
-        distance = 0.2 + f * 0.94;
-        lift = 0.31 * Math.sin(angle) + scatter * 0.4;
-        spin = 0.19;
-      } else if (mode === 1) {
-        phi = 5.1 + f * 1.35 + ((j % 3) * tau) / 3 + scatter * 0.45;
-        lift *= 0.65;
-        spin = 0.085;
-      } else if (mode === 3) {
-        distance = 0.34 + 0.53 * f * f;
-        lift = scatter * 0.014;
-        spin = 0.54 / (0.35 + distance);
-      } else if (mode === 4 || mode === 2) {
-        lift = Math.sin(angle) * distance;
-        distance *= Math.cos(angle);
-        phi = hash01(seed, 74) * tau;
-      } else {
-        distance = 0.65 + 0.37 * f;
-        lift = 0.28 * Math.sin(angle * 2);
-      }
-      const tint = mode === 3 ? amber : color;
+      const { x, y, z, radius } = clusterStar(mode, b.key, j, haloCount, true);
+      const spin = mode === 3 ? 0.54 / (0.35 + radius) : mode === 0 ? 0.19 : 0.055;
       point(
-        c.x + r * distance * Math.cos(phi),
-        c.y + r * lift,
-        c.z + r * distance * Math.sin(phi),
-        tint,
-        0.013 + 0.04 * hash01(seed, 75) ** 5,
-        mode === 3 ? 0.85 : 0.18 + 0.54 * f,
+        c.x + r * x,
+        c.y + r * y,
+        c.z + r * z,
+        mode === 3 ? amber : color,
+        0.013 + 0.04 * hash01(b.key * 3023 + j, 75) ** 5,
+        ((mode === 3 ? 0.72 : 0.48) * (1.12 - radius)) / 0.21,
         { x: c.x, z: c.z, w: spin },
       );
     }
