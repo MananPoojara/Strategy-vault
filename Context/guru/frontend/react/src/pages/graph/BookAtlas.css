@@ -758,3 +758,11 @@ html:has(.bv[data-full="css"]) {
     background-color: #03061173;
   }
 }
+.bv-scroll[data-packed="true"] :is(button, strong) {
+  padding: 2px 5px;
+  font-size: 14px;
+}
+.bv-scroll[data-packed="true"] :is(button, strong) span {
+  line-height: 16px;
+  font-weight: 600;
+}

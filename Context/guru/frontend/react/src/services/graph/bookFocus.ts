@@ -6,6 +6,7 @@ type Point = [number, number];
 // cards, including the parent, so an incomplete last row never shifts the view.
 export function focusLayout(chart: string, count: number, width: number, height: number) {
   const mode = charts.indexOf(chart);
+  if (count > 10) return packedLayout(mode, count, width, height);
   const portrait = width < height || width < 460;
   const compact = height < 340 && count > 4;
   const radial = mode >= 2;
@@ -49,8 +50,7 @@ export function focusLayout(chart: string, count: number, width: number, height:
       paths.push(`M0 0 V${dy / 2} H${spine} V${y} H${x}`);
     }
   } else if (radial && !portrait) {
-    // Find an orientation that fits the ellipse without touching cards. Only
-    // ten children can be visible at once, so check every pair including the hub.
+    // Try rotations of a single ring for small layers.
     let best = Infinity;
     for (let rotation = 0; rotation < 12; rotation++) {
       const candidate: Point[] = [[0, 0]];
@@ -102,4 +102,77 @@ export function focusLayout(chart: string, count: number, width: number, height:
   const padding = tree ? 36 : 24;
   const fit = Math.min(1.35, (width - padding) / w, (height - 24) / h);
   return { points, paths, cardW, cardH, midX, midY, fit, compact };
+}
+
+// Fit a complete large layer at once. Try nearby row counts and choose the
+// arrangement that gives the text the most room in this viewport.
+function packedLayout(mode: number, count: number, width: number, height: number) {
+  const tree = mode === 1;
+  const areaW = width - 16,
+    areaH = height - 16;
+  const compact = (areaW * areaH) / count < 19000;
+  const minW = compact ? 136 : 184,
+    minH = compact ? 40 : 68;
+  const gapX = tree ? 16 : 9,
+    gapY = tree ? 10 : 6;
+  const target = Math.min(count, Math.sqrt((count * areaH * (minW + gapX)) / (areaW * (minH + gapY))));
+  let best = 0;
+  let lengths: number[] = [];
+  const maxRows = Math.min(count, Math.ceil(target) + 6);
+  // Three rows also give a valid fallback for extremely tall, narrow frames.
+  const candidates = new Set<number>([3]);
+  for (let n = Math.max(2, Math.floor(target) - 6); n <= maxRows; n++) candidates.add(n);
+  for (const rows of candidates) {
+    if (!tree && rows % 2 === 0) continue;
+    const middle = Math.floor(rows / 2);
+    const weights = Array.from({ length: rows }, (_, i) => {
+      if (mode === 2) return Math.sqrt(1 - ((2 * i + 1) / rows - 1) ** 2);
+      if (mode === 3) return i % 2 ? 0.84 : 1;
+      return 1;
+    });
+    const total = weights.reduce((a, b) => a + b, 0);
+    let sum = 0,
+      used = 0;
+    const sizes = weights.map((weight) => {
+      sum += weight;
+      const end = Math.round((sum / total) * (tree ? count : count + 1));
+      const size = end - used;
+      used = end;
+      return size;
+    });
+    // Reserve the exact middle cell for the parent, keeping all rows centered.
+    if (!tree && sizes[middle] % 2 === 0) {
+      const neighbor = sizes[0] <= sizes[rows - 1] ? 0 : rows - 1;
+      sizes[middle]--;
+      sizes[neighbor]++;
+    }
+    if (sizes.some((size) => size < 1)) continue;
+    const cols = Math.max(...sizes);
+    const fit = Math.min(areaW / (cols * (minW + gapX)), areaH / ((rows + Number(tree)) * (minH + gapY)));
+    if (fit > best) {
+      best = fit;
+      lengths = sizes;
+    }
+  }
+  const fit = Math.min(best, 1.18);
+  const cols = Math.max(...lengths);
+  const dx = areaW / (cols * fit),
+    dy = areaH / ((lengths.length + Number(tree)) * fit);
+  const cardW = Math.min(dx - gapX, minW * 1.48);
+  const cardH = Math.min(dy - gapY, minH * 1.42);
+  const points: Point[] = [],
+    paths: string[] = [];
+  const midY = tree ? (lengths.length * dy) / 2 : 0;
+  lengths.forEach((size, r) => {
+    const y = tree ? (r + 1) * dy : (r - (lengths.length - 1) / 2) * dy;
+    for (let c = 0; c < size; c++) {
+      const x = (c - (size - 1) / 2) * dx;
+      if (!x && !y) continue;
+      points.push([x, y]);
+      if (tree) paths.push(`M0 0 V${dy / 2} H${x - dx / 2} V${y} H${x}`);
+      else if (mode === 0) paths.push(`M0 0 V${y} H${x}`);
+      else paths.push(`M0 0 L${x} ${y}`);
+    }
+  });
+  return { points, paths, cardW, cardH, midX: 0, midY, fit, compact };
 }

@@ -2,7 +2,7 @@ import { it, expect } from "vitest";
 import { focusLayout } from "../src/services/graph/bookFocus";
 import { charts } from "../src/services/graph/bookMap";
 
-it.each(charts)("centers %s with every page size and keeps cards separate", (chart) => {
+it.each(charts)("centers %s with small branches and keeps cards separate", (chart) => {
   for (const [width, height] of [
     [320, 270],
     [390, 550],
@@ -28,6 +28,36 @@ it.each(charts)("centers %s with every page size and keeps cards separate", (cha
           expect(Math.abs(a - x) > cardW || Math.abs(b - y) > cardH).toBe(true);
         }
       }
+    }
+  }
+});
+
+it.each(charts)("fits complete large layers in %s, with no hidden or overlapping cards", (chart) => {
+  for (const [w, h] of [
+    [1366, 560],
+    [390, 540],
+    [320, 270],
+    [844, 180],
+    [100, 1400],
+  ]) {
+    for (const count of [11, 12, 17, 25, 48, 70, 109, 155, 513]) {
+      const { points, cardW, cardH, midX, midY, fit } = focusLayout(chart, count, w, h);
+      expect(points).toHaveLength(count);
+      expect(fit).toBeGreaterThan(0);
+      const all = [[0, 0], ...points];
+      expect(
+        all.every(
+          ([x, y]) =>
+            (Math.abs(x - midX) + cardW / 2) * fit < w / 2 && (Math.abs(y - midY) + cardH / 2) * fit < h / 2,
+        ),
+      ).toBe(true);
+      const sorted = all.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+      expect(
+        sorted.every(
+          ([x, y], i) =>
+            !i || y - sorted[i - 1][1] > cardH || (y === sorted[i - 1][1] && x - sorted[i - 1][0] > cardW),
+        ),
+      ).toBe(true);
     }
   }
 });

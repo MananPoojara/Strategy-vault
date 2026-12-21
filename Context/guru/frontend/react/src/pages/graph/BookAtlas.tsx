@@ -106,7 +106,7 @@ function Diagram({
     el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
   }, [chart, bodies, zoom, width, height]);
   return (
-    <div className="bv-scroll" ref={box}>
+    <div className="bv-scroll" data-packed={bodies.length > 10 && compact} ref={box}>
       <svg
         width={Math.round(width * zoom)}
         height={Math.round(height * zoom)}
@@ -117,7 +117,7 @@ function Diagram({
             key={i}
             fill="none"
             stroke={bodies[i].color}
-            opacity=".55"
+            opacity={bodies.length > 10 ? 0.22 : 0.55}
             d={
               paths[i] ??
               (charts.indexOf(chart) >= 2
@@ -322,7 +322,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     return () => window.removeEventListener("keydown", back);
   });
   const children = useMemo(() => index.children(current, author), [index, current, author]);
-  const limit = view === views[2] ? 10 : 512;
+  const limit = view === views[2] ? Math.max(1, children.length) : 512;
   const page = Math.min(
     Math.max(0, Number(q.get("page")) | 0),
     Math.max(0, Math.ceil(children.length / limit) - 1),
@@ -710,14 +710,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               <button
                 aria-label="Zoom out"
                 disabled={zoom <= 0.5}
-                onClick={() => setZoom(Math.max(0.5, zoom - 0.25))}
+                onClick={() => setZoom(Math.max(0.5, zoom - (zoom > 2 ? 0.5 : 0.25)))}
               >
                 −
               </button>
               <button
                 aria-label="Zoom in"
-                disabled={zoom >= 3}
-                onClick={() => setZoom(Math.min(3, zoom + 0.25))}
+                disabled={zoom >= 6}
+                onClick={() => setZoom(Math.min(6, zoom + (zoom >= 2 ? 0.5 : 0.25)))}
               >
                 +
               </button>
