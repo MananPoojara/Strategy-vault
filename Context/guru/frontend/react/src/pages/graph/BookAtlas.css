@@ -74,10 +74,6 @@ html:has(.bv[data-full="css"]) {
   border-color: #283240;
   max-width: 100%;
 }
-.bv input[type="range"] {
-  width: 82px;
-  accent-color: #92d3ff;
-}
 .bv input[type="search"] {
   width: 260px;
   cursor: text;
@@ -274,45 +270,6 @@ html:has(.bv[data-full="css"]) {
 .bv-cross button {
   color: #91d7ff;
 }
-.bv button.bv-tour-start {
-  color: #bce7ff;
-  border-color: #36516a;
-  border-radius: 18px;
-  padding-inline: 14px;
-}
-.bv-tour {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 10px 18px;
-  background: #101e30;
-  border-bottom: 1px solid #355173;
-}
-.bv-tour div:first-child {
-  flex: 1 1 340px;
-  min-width: 0;
-}
-.bv-tour strong,
-.bv-tour span {
-  display: block;
-}
-.bv-tour strong {
-  color: #bce7ff;
-  font-size: 14px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.bv-tour span {
-  font-size: 13px;
-  color: #e2eaf6;
-}
-.bv-tour button:last-child {
-  background: #cee9ff;
-  color: #13243b;
-}
 .bv button[data-body] {
   max-width: 210px;
   padding: 6px 12px 6px 22px;
@@ -392,13 +349,6 @@ html:has(.bv[data-full="css"]) {
   .bv button[data-body] {
     max-width: 144px;
     font-size: 12px;
-  }
-  .bv-tour {
-    gap: 2px;
-    padding: 6px;
-  }
-  .bv:has(.bv-tour) {
-    min-height: 810px;
   }
 }
 

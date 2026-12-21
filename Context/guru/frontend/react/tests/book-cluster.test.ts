@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clusterStar } from "../src/services/graph/bookCluster";
+import { clusterStar, clusterCenter, renderRatio } from "../src/services/graph/bookCluster";
 import { models } from "../src/services/graph/bookMap";
 import { dandelion } from "../src/services/graph/cosmos";
 
@@ -24,4 +24,23 @@ it("preserves the vertical extent of book spokes in the spherical view", () => {
   const { book } = dandelion([3, 4, 5, 6], 1, 42, 1);
   const [x, y, z] = book[0];
   expect(y / Math.hypot(x, y, z)).toBeCloseTo(0.75);
+});
+
+it("arranges cluster centers above and below the equator on a sphere", () => {
+  for (const n of [9, 96, 512]) {
+    const points = Array.from({ length: n }, (_, i) => clusterCenter(i, n, 0.57));
+    const r = Math.hypot(...points[0]);
+    for (const p of points) expect(Math.hypot(...p)).toBeCloseTo(r);
+    for (const axis of [0, 1, 2]) {
+      expect(Math.max(...points.map((p) => p[axis]))).toBeGreaterThan(r * 0.65);
+      expect(Math.min(...points.map((p) => p[axis]))).toBeLessThan(-r * 0.65);
+    }
+  }
+  expect(clusterCenter(0, 1, 0)).toEqual([0, 0, 0]);
+});
+it("supports a native UHD buffer at normal and high display density", () => {
+  expect(renderRatio(3840, 2160, 1)).toBe(1);
+  expect(renderRatio(1920, 1080, 2)).toBe(2);
+  expect(renderRatio(1920, 1080, 3)).toBe(2);
+  expect(renderRatio(390, 810, 3)).toBe(3);
 });

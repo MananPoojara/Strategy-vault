@@ -15,7 +15,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
-import { clusterStar } from "../../services/graph/bookCluster";
+import { clusterCenter, clusterStar, renderRatio } from "../../services/graph/bookCluster";
 import { models } from "../../services/graph/bookMap";
 
 export interface Body {
@@ -46,8 +46,6 @@ interface Props {
   model: string;
   top: boolean;
   paused: boolean;
-  labels: boolean;
-  speed: number;
   reset: number;
   select: (i: number) => void;
   edges: number[][];
@@ -56,11 +54,12 @@ const tau = Math.PI * 2;
 // Stars use one point buffer. The radial falloff leaves empty space completely black.
 const vertexShader = `
 attribute float mass;
-attribute vec3 orbit;
+attribute vec4 orbit;
 uniform float elapsed;
 attribute vec3 tint;
 varying vec3 v;
 varying float glint;
+varying float sharpness;
 uniform float pixels;
 void main(){
  float angle=elapsed*orbit.z;
@@ -69,23 +68,37 @@ void main(){
  vec4 eye=modelViewMatrix*vec4(p,1.);
  gl_Position=projectionMatrix*eye;
  float diameter=mass*pixels/max(.4,gl_Position.w);
- gl_PointSize=clamp(diameter,1.,120.);
+ bool cluster = orbit.w < 50.;
+ float light=1.;
+ if(cluster){
+   // Light the near hemisphere and attenuate stars behind the center.
+   vec3 offset=p-vec3(orbit.x,orbit.w,orbit.y);
+   vec3 n=normalize(normalMatrix*offset);
+   float front=dot(n,normalize(-eye.xyz));
+   float key=max(0.,dot(n,normalize(vec3(-.58,.72,.42))));
+   float edge=1.-smoothstep(.02,.30,abs(front));
+   light=(.44+.78*smoothstep(-.32,.34,front))*(.63+1.24*key)+edge*(.2+.52*key);
+   diameter*=.82+.25*smoothstep(-.35,.65,front);
+ }
+ gl_PointSize=clamp(diameter,1.3,120.);
+ sharpness=mass>.25 ? 0. : smoothstep(2.,8.,diameter);
  // Glints belong to rare luminous stars, never to the broad diffuse halos.
  float phase=dot(position,vec3(83.1,31.7,42.9));
  glint=smoothstep(.08,.13,mass)*(1.-smoothstep(.18,.25,mass))*smoothstep(5.,11.,diameter);
  float pulse=.94+.06*sin(phase+elapsed*(.6+mass*4.));
- v=tint*pulse;
+ v=tint*pulse*light;
 }`;
 const fragmentShader = `
 varying vec3 v;
 varying float glint;
+varying float sharpness;
 uniform float opacity;
 void main(){
  vec2 p=abs(gl_PointCoord*2.-1.);
  float r=dot(p,p);
  if(r>1.)discard;
- float core=exp(-r*6.);
- float halo=.14*(1.-sqrt(r));
+ float core=exp(-r*mix(6.,19.,sharpness))*(1.+.68*sharpness);
+ float halo=mix(.14,.075,sharpness)*(1.-sqrt(r));
  float spike=glint*exp(-min(p.x,p.y)*32.-r*2.);
  vec3 radiance=v*(core+halo+.28*spike)+glint*.34*core*core;
  gl_FragColor=vec4(radiance*.76,opacity);
@@ -230,9 +243,9 @@ function starField(T: Three, clock: { value: number }) {
      void main(){
        vec2 p=abs(gl_PointCoord*2.-1.);
        float d=dot(p,p);
-       float core=exp(-d*(3.5+35.*flare));
+       float core=exp(-d*(4.55+42.*flare));
        float rays=exp(-min(p.x,p.y)*25.-d*3.);
-       gl_FragColor=vec4(light*.83,core+flare*(.19*exp(-d*3.)+.44*rays));
+       gl_FragColor=vec4(light*.96,core+flare*(.19*exp(-d*3.)+.44*rays));
      }`,
   });
   const stars = new T.Points(geometry, material);
@@ -253,7 +266,7 @@ function populate(
   model: string,
   edges: number[][],
   bearing: number,
-  spread: number,
+  top: boolean,
 ) {
   const mode = models.indexOf(model),
     count = bodies.length;
@@ -264,28 +277,21 @@ function populate(
     lines: number[] = [],
     web: number[] = [];
   function point(x: number, y: number, z: number, color: Three, size: number, light: number, orbit?: Three) {
-    orbits.push(orbit?.x ?? 0, orbit?.z ?? 0, orbit?.w ?? 0);
+    orbits.push(orbit?.x ?? 0, orbit?.z ?? 0, orbit?.w ?? 0, orbit?.y ?? 100);
     pos.push(x, y, z);
     colors.push(color.r * light, color.g * light, color.b * light);
     sizes.push(size);
   }
-  // Keep the footprint circular even on wide displays. Each additional
-  // ring receives a share proportional to its circumference.
+  // Whole Map uses concentric rings. The 3D view distributes systems in depth.
   const rings = Math.ceil(Math.sqrt(count / 12));
-  const centers = bodies.map((body, i) => {
+  const centers = bodies.map((_, i) => {
+    if (!top) return new T.Vector3(...clusterCenter(i, count, bearing));
     const ring = Math.ceil((Math.sqrt(1 + (4 * (i + 1) * rings * (rings + 1)) / count) - 1) / 2);
     const boundary = (n: number) => Math.floor((count * n * (n + 1)) / (rings * (rings + 1)));
     const first = boundary(ring - 1);
     const angle = (tau * (i - first)) / (boundary(ring) - first) + ring * 0.19;
     const radius = count === 1 ? 0 : rings === 1 ? 3.97 : (4.65 * ring) / rings;
-    const lift = (hash01(body.key) - 0.5) * (mode === 2 ? 2.6 : 0.86);
-    // Widen only the distribution of centers along the arrival camera's horizontal axis.
-    const extra = radius * (spread - 1) * Math.cos(angle + bearing);
-    return new T.Vector3(
-      radius * Math.cos(angle) + extra * Math.cos(bearing),
-      lift,
-      radius * Math.sin(angle) - extra * Math.sin(bearing),
-    );
+    return new T.Vector3(radius * Math.cos(angle), 0, radius * Math.sin(angle));
   });
   const span = count === 1 ? 2.6 : Math.min(1.65, 3.94 / Math.sqrt(count || 1));
   function ring(c: Three, r: number, tilt: number) {
@@ -309,7 +315,7 @@ function populate(
         hue,
         0.011 + hash01(s, 2) ** 8 * 0.066 + (k % 157 === 0 ? 0.09 : 0),
         0.24 + hash01(s, 4) ** 4 * 1.5,
-        { x: c.x, z: c.z, w: rotation },
+        { x: c.x, y: c.y, z: c.z, w: rotation },
       );
     }
   }
@@ -409,9 +415,9 @@ function populate(
         c.y + r * y,
         c.z + r * z,
         mode === 3 ? amber : color,
-        0.013 + 0.04 * hash01(b.key * 3023 + j, 75) ** 5,
-        ((mode === 3 ? 0.72 : 0.48) * (1.12 - radius)) / 0.21,
-        { x: c.x, z: c.z, w: spin },
+        0.022 + 0.04 * hash01(b.key * 3023 + j, 75) ** 5,
+        ((mode === 3 ? 0.8 : 0.67) * (1.08 - radius)) / 0.12,
+        { x: c.x, y: c.y, z: c.z, w: spin },
       );
     }
     if (mode === 2) {
@@ -447,7 +453,7 @@ function populate(
   geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   geometry.setAttribute("mass", new T.Float32BufferAttribute(sizes, 1));
   geometry.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 3));
+  geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 4));
   const opacity = { value: 1 },
     pixels = { value: 1 };
   scene.add(
@@ -506,7 +512,7 @@ function envelope(T: Three, color: string, seed: number, time: { value: number }
  float depth=max(.1,-eye.z/max(.01,length(modelMatrix[0].xyz)));
  float defocus=1.-smoothstep(1.,7.,depth);
  float shine=pow(strength,9.);
- gl_PointSize=clamp((21.+103.*shine)/depth+8.*defocus,1.3,52.);
+ gl_PointSize=clamp((18.+82.*shine)/depth+3.*defocus,1.3,34.);
  brightness=(.36+.64*strength)*smoothstep(.5,2.6,depth)*(1.-.78*defocus);
  }`,
     fragmentShader: `
@@ -516,8 +522,8 @@ function envelope(T: Three, color: string, seed: number, time: { value: number }
  void main(){
  vec2 p=gl_PointCoord*2.-1.;
  float r=dot(p,p);
- float center=exp(-r*12.);
- gl_FragColor=vec4(.76*(tint+.28*center),opacity*brightness*(center+.24*exp(-r*3.)));
+ float center=exp(-r*18.);
+ gl_FragColor=vec4(.76*(tint+.28*center),opacity*brightness*(center+.12*exp(-r*3.)));
  }`,
   });
   const stars = new T.Points(geometry, material);
@@ -696,11 +702,6 @@ export default function BookSpace(props: Props) {
         // Rewind with the expanded item's timing even as the parent is being rebuilt.
         const path = reversing ? bookShot(previous.parentKey ?? 0, depth + 1, false) : shot;
         const layoutAngle = reversing ? (flights.get(model + "|" + trail)?.child.azimuth ?? bearing) : bearing;
-        const spread = crowded
-          ? 1 +
-            Math.min(0.82, Math.max(0, el.clientWidth / Math.max(1, el.clientHeight) - 1.1)) *
-              Math.min(1, (bodies.length - 8) / 8)
-          : 1;
         let cached = reversing || home ? ancestors.get(trail) : undefined;
         ancestors.delete(trail);
 
@@ -714,7 +715,7 @@ export default function BookSpace(props: Props) {
         const clusters = cached?.group ?? new T.Group();
         scene.add(clusters);
         const { centers, pixels, elapsed, span, opacity } =
-          cached ?? populate(T, clusters, bodies, model, edges, layoutAngle, spread);
+          cached ?? populate(T, clusters, bodies, model, edges, layoutAngle, top);
         if (!cached && parentKey !== undefined)
           clusters.add(envelope(T, parentColor, parentKey, elapsed, opacity));
         const pose = { azimuth: 0, elevation: 0, bank: 0, radius: 10 };
@@ -762,7 +763,7 @@ export default function BookSpace(props: Props) {
             if (stored) return stored;
             const data = pass.build();
             const group = new T.Group();
-            const layer = populate(T, group, data.bodies, model, data.edges, bearing, 1);
+            const layer = populate(T, group, data.bodies, model, data.edges, bearing, false);
             group.add(envelope(T, data.parentColor, data.parentKey, layer.elapsed, layer.opacity));
             return { ...layer, group };
           }) ?? [];
@@ -845,7 +846,6 @@ export default function BookSpace(props: Props) {
             const i = pick(e);
             hover = i;
             dirty = true;
-            canvas.title = latest.current.labels ? "" : bodies[i]?.name || "";
             canvas.style.cursor = i < 0 ? "grab" : "pointer";
             return;
           }
@@ -893,13 +893,14 @@ export default function BookSpace(props: Props) {
           let distance = crowded ? 7.6 : 9.8;
           const focal = 1 / Math.tan((camera.fov * Math.PI) / 360);
           centers.forEach((c: Three, i: number) => {
-            const margin = span * (bodies[i].terminal ? 0.5 : 0.39);
+            const margin = bodyRadius(span, bodies[i]) * 1.1;
             const horizontal = (Math.abs(c.dot(right)) + margin) / aspect;
             const vertical = Math.abs(c.dot(up)) + margin;
             distance = Math.max(distance, c.dot(sightline) + focal * Math.max(horizontal, vertical) * 1.08);
           });
           return distance;
         }
+        let pixelRatio = 0;
         let previousSettings: Props | undefined;
         let dirty = true;
         function orient(view: Pose) {
@@ -963,11 +964,13 @@ export default function BookSpace(props: Props) {
           const w = el.clientWidth,
             h = el.clientHeight;
           if (!w || !h) return;
-          if (width !== w || height !== h) {
+          const ratio = renderRatio(w, h, devicePixelRatio);
+          if (width !== w || height !== h || ratio !== pixelRatio) {
             dirty = true;
             width = w;
             height = h;
-            renderer.setPixelRatio(Math.min(1.75, devicePixelRatio));
+            pixelRatio = ratio;
+            renderer.setPixelRatio(pixelRatio);
             renderer.setSize(w, h, false);
             renderer.getDrawingBufferSize(viewport.value);
             camera.aspect = w / h;
@@ -988,11 +991,8 @@ export default function BookSpace(props: Props) {
           dirty = false;
           if (!drag && !settings.paused && !top && !arriving)
             theta +=
-              smooth((now - settledAt) / 300) *
-              orbitDirection *
-              ((Math.min(120, now - last) * tau) / 82000) *
-              settings.speed;
-          if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
+              smooth((now - settledAt) / 300) * orbitDirection * ((Math.min(120, now - last) * tau) / 82000);
+          if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001;
           last = now;
           const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
           const frameAngle = theta - 0.44 * enter;
@@ -1015,7 +1015,7 @@ export default function BookSpace(props: Props) {
             pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
-            elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001 * settings.speed);
+            elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001);
             // Pull through each system on the same clock. Only adjacent layers
             // contribute to the frame, including during the brief crossovers.
             sequence.forEach((layer, i) => {
@@ -1047,7 +1047,7 @@ export default function BookSpace(props: Props) {
                 parent: reversing ? resting : from,
                 child: reversing ? from : resting,
                 parentTime: fromTime,
-                childTime: fromTime + (reversing || settings.paused ? 0 : flightDuration * 0.001 * settings.speed),
+                childTime: fromTime + (reversing || settings.paused ? 0 : flightDuration * 0.001),
                 parentZoom: parent.zoom,
               };
               flights.set(flightKey, flight);
@@ -1163,8 +1163,7 @@ export default function BookSpace(props: Props) {
             projected[i] = Math.abs(v.z) > 1 ? [Infinity, Infinity, 0] : [px, py, Math.max(20, radius)];
             const label = buttons[i];
             if (rails) {
-              label.hidden =
-                arriving || !settings.labels || Math.abs(v.z) > 1 || px < 0 || px > w || py > h || py < 0;
+              label.hidden = arriving || Math.abs(v.z) > 1 || px < 0 || px > w || py > h || py < 0;
               return;
             }
             if (!solar && leaders[i]) leaders[i].setAttribute("d", "");
@@ -1176,8 +1175,7 @@ export default function BookSpace(props: Props) {
             const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 7.8 + 38));
             const labelHeight = bodies[i].name.length * 7.8 + 38 > maxWidth ? 48 : 32;
             if (solar) {
-              const visible =
-                !arriving && settings.labels && Math.abs(v.z) <= 1 && px >= 0 && px <= w && py >= 0 && py <= h;
+              const visible = !arriving && Math.abs(v.z) <= 1 && px >= 0 && px <= w && py >= 0 && py <= h;
               const place =
                 visible && (featured || boxes.length < cap)
                   ? solarLabel(px, py, radius, size, labelHeight, w, h, boxes, featured)
@@ -1214,7 +1212,6 @@ export default function BookSpace(props: Props) {
             );
             label.hidden =
               arriving ||
-              !settings.labels ||
               Math.abs(v.z) > 1 ||
               px < 0 ||
               px > w ||

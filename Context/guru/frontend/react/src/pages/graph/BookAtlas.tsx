@@ -244,70 +244,6 @@ function Compare({
     </>
   );
 }
-interface TourStop {
-  title: string;
-  text: string;
-  params: Record<string, string>;
-}
-function tourStops(index: BookIndex, nodes: UiNode[]): TourStop[] {
-  const descriptions = [
-    "Each cluster groups book strategies by trading concept. Select one to fly inside.",
-    "Spiral galaxies show the same concepts. Drag to orbit and scroll to zoom.",
-    "The filaments connect groups with shared authors. Use Relationships to explore other links.",
-    "Bright disks mark clusters. The colored dust around you follows your last selection.",
-    "Each cloud holds a group of strategies. Browse lists every item, including those without visible labels.",
-    "The central ring and branching stars show the original layout. Search jumps directly to an author or book.",
-  ];
-  const stops: TourStop[] = models.map((model, i) => ({ title: model, text: descriptions[i], params: { model } }));
-  stops.push({
-    title: "Whole Map",
-    text: "Choose Whole Map for a circular overhead view. Drag to pan, or select a cluster to explore.",
-    params: { view: views[1] },
-  });
-  const captions = [
-    "Choose a card to open a smaller chart of its contents.",
-    "Follow the branches from left to right. Back returns to the parent.",
-    "The center is the current topic. Follow any spoke to explore that branch.",
-    "Use Fit to see the full network. Labels show how many variants each group contains.",
-  ];
-  charts.forEach((chart, i) => stops.push({ title: chart, text: captions[i], params: { view: views[2], chart } }));
-  const topic = index
-    .children(undefined, false)
-    .find((item) => nodes[item.key].label.toLowerCase() === "trend following");
-  if (topic)
-    stops.push({
-      title: nodes[topic.key].label,
-      text: "This concept brings together related authors and subtopics. Select an author to see the books behind these strategies.",
-      params: { trail: nodes[topic.key].id },
-    });
-  const authorMap = { map: maps[1] };
-  stops.push({
-    title: maps[1],
-    text: "Start with the author to explore books independently of trading concepts.",
-    params: authorMap,
-  });
-  const example = index
-    .children(undefined, true)
-    .find((a) => a.variants.length && index.authors.get(a.key)!.length > 1);
-  if (example) {
-    const trail: string[] = [];
-    let entry: Item | undefined = example;
-    const instructions = [
-      "Each cluster here is a book. Select one to discover its strategies.",
-      "Open a strategy to see the variants taken from this book.",
-      "The planets represent individual variants. Select one to read its rules.",
-      "Open in Strategy Vault takes you to the full report. Back retraces your flight.",
-    ];
-    for (const text of instructions) {
-      if (!entry) break;
-      trail.push(nodes[entry.key].id);
-      stops.push({ title: nodes[entry.key].label, text, params: { ...authorMap, trail: trail.join("|") } });
-      entry = index.children(entry, true).find((item) => item.variants.length);
-    }
-  }
-  return stops;
-}
-
 function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
   if (
     event.metaKey ||
@@ -337,18 +273,6 @@ function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
 function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const { ix } = pack,
     { nodes } = ix.g;
-  const [step, setStep] = useState(-1);
-  const [hold, setHold] = useState(false);
-  const stops = useMemo(() => tourStops(index, nodes), [index, nodes]);
-  const stop = stops[step];
-  useEffect(() => {
-    if (!stop || hold) return;
-    const timer = window.setTimeout(
-      () => setStep(step === stops.length - 1 ? -1 : step + 1),
-      stop.params.trail ? 8500 : 6100,
-    );
-    return () => window.clearTimeout(timer);
-  }, [stop, step, hold, stops.length]);
   const [full, setFull] = useState<FullMode>("");
   useEffect(() => {
     const sync = () => {
@@ -372,16 +296,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const [home, setHome] = useState<HomeFlight>();
   useEffect(() => {
     const sync = () => {
-      setStep(-1);
       setHome(undefined);
       setHash(location.hash);
     };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
-  const q = new URLSearchParams(stop?.params ?? hash.split("?")[1]);
+  const q = new URLSearchParams(hash.split("?")[1]);
   function change(patch: Record<string, string>) {
-    setStep(-1);
     const next = new URLSearchParams(q);
     for (const [k, v] of Object.entries(patch))
       if (v) next.set(k, v);
@@ -444,8 +366,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         setFull("");
         return;
       }
-      if (stop) setStep(-1);
-      else if (query) setQuery("");
+      if (query) setQuery("");
       else if (list) setList(false);
       else if (relation) setRelation("");
       else if (path.length) go(path.slice(0, -1));
@@ -462,8 +383,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   const items = useMemo(() => children.slice(page * limit, (page + 1) * limit), [children, page, limit]);
   const [query, setQuery] = useState(""),
     [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches),
-    [labels, setLabels] = useState(true),
-    [speed, setSpeed] = useState(1),
     [reset, setReset] = useState(0),
     [relation, setRelation] = useState(""),
     [list, setList] = useState(false);
@@ -496,7 +415,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       setHome(undefined);
       return;
     }
-    if (stop) setHold(true);
     setList(false);
     setRelation("");
     setQuery("");
@@ -629,21 +547,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           }
         />
         <Options label="Perspective" items={views} value={view} choose={(s) => change({ view: s, page: "" })} />
-        <button
-          className="bv-tour-start"
-          onClick={() => {
-            if (stop) setStep(-1);
-            else {
-              setHold(false);
-              setList(false);
-              setRelation("");
-              setQuery("");
-              setStep(0);
-            }
-          }}
-        >
-          {stop ? "Exit tour" : "▷ Play tour"}
-        </button>
         <div className="bv-find">
           <input
             type="search"
@@ -680,6 +583,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         <nav>
           <button disabled={!!home} onClick={returnToAll}>
             All
+          </button>
+          <button disabled={!!home} onClick={() => setReset((r) => r + 1)}>
+            Reset
           </button>
           {path.map((p, i) => (
             <button key={p.key} title={nodes[p.key].label} onClick={() => go(path.slice(0, i + 1))}>
@@ -749,25 +655,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ))}
         </div>
       )}
-      {stop && (
-        <section className="bv-tour" aria-label="Guided tour">
-          <div role="status">
-            <strong>
-              {step + 1} / {stops.length} · {stop.title}
-            </strong>
-            <span>{stop.text}</span>
-          </div>
-          <div>
-            <button disabled={!step} onClick={() => setStep(step - 1)}>
-              Previous
-            </button>
-            <button onClick={() => setHold(!hold)}>{hold ? "Resume tour" : "Pause tour"}</button>
-            <button onClick={() => setStep(step === stops.length - 1 ? -1 : step + 1)}>
-              {step === stops.length - 1 ? "Finish" : "Next"}
-            </button>
-          </div>
-        </section>
-      )}
       <div className="bv-field">
         {list && (
           <div className="bv-results">
@@ -779,11 +666,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </div>
         )}
         {focus ? (
-          items.length > 0 && <Diagram {...{ bodies, select, chart, title, edges }} />
+          items.length > 0 && <Diagram key={reset} {...{ bodies, select, chart, title, edges }} />
         ) : (
           <Suspense fallback="Opening…">
             <Space
-              {...{ bodies, select, model, edges, reset, paused, labels, speed }}
+              {...{ bodies, select, model, edges, reset, paused }}
               flights={flights}
               home={home}
               onHome={home ? returnToAll : undefined}
@@ -846,28 +733,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             Open in Vault ↗
           </a>
         )}
-        {!focus && (
-          <>
-            {view === views[0] && (
-              <>
-                <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>
-                <input
-                  aria-label="Orbit speed"
-                  type="range"
-                  min=".2"
-                  max="4"
-                  step=".2"
-                  value={speed}
-                  onChange={(e) => setSpeed(+e.target.value)}
-                />
-              </>
-            )}
-            <button aria-pressed={labels} onClick={() => setLabels(!labels)}>
-              Labels
-            </button>
-            <button onClick={() => setReset((r) => r + 1)}>Reset</button>
-          </>
-        )}
+        {view === views[0] && <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>}
         <a href="#/graph?tab=cosmos">Classic graph ↗</a>
       </footer>
     </section>
