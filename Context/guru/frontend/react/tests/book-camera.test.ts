@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   playbackFrame,
+  playbackDuration,
   planetFrame,
   eyeDistance,
   bookShot,
@@ -246,8 +247,15 @@ it("crossfades the other planets and explanation on the same clock in both direc
 it.each([5, 6])("crosses %i playback layers without intermediate camera stops", (layers) => {
   const seen = new Set<number>();
   let previous = playbackFrame(0, layers);
-  for (let ms = 0; ms <= 9000; ms += 16) {
+  const duration = playbackDuration(layers);
+  expect(duration).toBeGreaterThanOrEqual(15000);
+  let lastChapter = 0;
+  for (let ms = 0; ms < duration + 16; ms += 16) {
     const frame = playbackFrame(ms, layers);
+    if (frame.reached !== previous.reached) {
+      expect(ms - lastChapter).toBeGreaterThan(1600);
+      lastChapter = ms;
+    }
     seen.add(frame.reached);
     if (ms && previous.progress < 1) expect(frame.progress).toBeGreaterThan(previous.progress);
     if (ms && previous.passage < 1) expect(frame.passage).toBeGreaterThan(previous.passage);

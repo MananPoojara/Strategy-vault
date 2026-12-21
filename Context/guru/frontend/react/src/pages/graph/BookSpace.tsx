@@ -254,6 +254,50 @@ function rimLights(T: Three, count: number, elapsed: { value: number }, surface?
 
 // A distant sky and nearer dust share a single draw. Camera translation affects
 // the near shell more strongly, so dragging and flying both produce parallax.
+// A shallow field of ice-blue and amber motes. Project each at its own depth
+// so the near ones glide past the lens faster than the distant star field.
+function passageDust(T: Three, viewport: { value: Three }) {
+  const seeds = new Float32Array(840 * 3);
+  for (let i = 0; i < seeds.length; i++) seeds[i] = hash01(i, 521);
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(seeds, 3));
+  const dust = new T.Points(geometry, new T.ShaderMaterial({
+    uniforms: { viewport, distanceAlong: { value: 0 }, intensity: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+      uniform vec2 viewport;
+      uniform float distanceAlong, intensity;
+      varying vec3 light;
+      void main() {
+        float depth = fract(position.z - distanceAlong * (.28 + .15 * position.y));
+        vec2 ray = position.xy * 2. - 1.;
+        ray.x *= 1.65;
+        vec2 screen = ray / (.24 + depth);
+        screen.x *= viewport.y / viewport.x;
+        gl_Position = vec4(screen, 0., 1.);
+        float nearEye = 1. - depth;
+        float fade = smoothstep(0., .20, depth) * smoothstep(0., .22, nearEye);
+        float size = nearEye * nearEye;
+        gl_PointSize = clamp(viewport.y / 810., .8, 2.) * (2. + 7. * size);
+        vec3 tint = mix(vec3(.54,.81,1.), vec3(1.,.8,.56), pow(position.z, 4.));
+        light = tint * intensity * fade * (.24 + .66 * size);
+      }`,
+    fragmentShader: `
+      varying vec3 light;
+      void main() {
+        vec2 p = gl_PointCoord * 2. - 1.;
+        float r = dot(p,p);
+        gl_FragColor = vec4(light, exp(-12.*r) + .12*exp(-3.*r));
+      }`,
+  }));
+  dust.frustumCulled = false;
+  dust.renderOrder = 20;
+  return dust;
+}
+
 function starField(T: Three, clock: { value: number }) {
   const background = 46000;
   const galaxies = 86,
@@ -1012,7 +1056,7 @@ export default function BookSpace(props: Props) {
         for (const layer of passes) scene.add(layer.group);
         const sequence = home && outgoing ? [outgoing, ...passes] : [];
         if (home && !inward) sequence.push(current);
-        let playbackMs = 0;
+        let flightMs = 0;
         let reached = -1;
         if (inward) {
           clusters.visible = false;
@@ -1031,6 +1075,8 @@ export default function BookSpace(props: Props) {
         const { stars, viewport } = (sky.current ??= starField(T, elapsed));
         stars.material.uniforms.elapsed = elapsed;
         scene.add(stars);
+        const dust = home && passageDust(T, viewport);
+        if (dust) scene.add(dust);
         camera.layers.enable(1);
         if (top) map.layers.enable(1);
         let arriving = entering || reversing || !!home;
@@ -1066,6 +1112,7 @@ export default function BookSpace(props: Props) {
           frame = 0,
           panX = 0,
           panZ = 0;
+        const openingMs = top ? 1450 : 2450;
         const start = performance.now();
         let last = start;
         function pick(e: PointerEvent) {
@@ -1329,7 +1376,7 @@ export default function BookSpace(props: Props) {
           if (notified && settings.home) return;
           if (
             settings.paused &&
-            now - start > 1450 &&
+            now - start > openingMs &&
             previousSettings === settings &&
             !dirty &&
             !drag &&
@@ -1337,17 +1384,19 @@ export default function BookSpace(props: Props) {
           )
             return;
           previousSettings = settings;
-          if (inward && arriving && !settings.hold) playbackMs += Math.max(0, now - last);
+          // Skip time spent in background tabs or stalled in shader compilation.
+          if (arriving && !(inward && settings.hold) && !document.hidden)
+            flightMs += Math.min(180, Math.max(0, now - last));
           const dt = Math.min(64, Math.max(0, now - last));
           if (!arriving) zoom += (targetZoom - zoom) * -Math.expm1(-dt / 92);
           dirty = !arriving && Math.abs(targetZoom - zoom) > 0.0001;
           if (!dirty && !arriving) zoom = targetZoom;
           if (!drag && !settings.paused && !top && !arriving)
             theta +=
-              smooth((now - settledAt) / 300) * orbitDirection * ((dt * tau) / 82000);
+              smooth((now - settledAt) / 750) * orbitDirection * ((dt * tau) / 118000);
           if (!settings.paused && !arriving) elapsed.value += dt * 0.001;
           last = now;
-          const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
+          const enter = reduced || entering || reversing || home ? 0 : 1 - smooth((now - start) / openingMs);
           const frameAngle = theta - 0.44 * enter;
           const frameTilt = obliqueTilt(
             tilt - Math.sign(tilt) * 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107),
@@ -1356,8 +1405,15 @@ export default function BookSpace(props: Props) {
           const radius = eyeDistance(distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5, zoom);
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
           if (home && outgoing && from) {
-            const play = inward && playbackFrame(playbackMs, inward.layers);
-            const u = play?.progress ?? homeProgress(now - start, home.layers);
+            const play = inward && playbackFrame(flightMs, inward.layers);
+            const u = play?.progress ?? homeProgress(flightMs, home.layers);
+            if (dust) {
+              const passage = play?.passage ?? u;
+              const uniforms = dust.material.uniforms;
+              uniforms.distanceAlong.value = (play ? passage : 1 - passage) * home.layers;
+              uniforms.intensity.value = smooth(passage * 7) * smooth((1 - passage) * 7);
+              dust.visible = uniforms.intensity.value > 0;
+            }
             if (play && play.reached !== reached) {
               reached = play.reached;
               settings.onReach(depth - home.layers + reached);
@@ -1373,7 +1429,7 @@ export default function BookSpace(props: Props) {
             pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
-            elapsed.value = fromTime + (settings.paused ? 0 : (play ? playbackMs : Math.max(0, now - start)) * 0.001);
+            elapsed.value = fromTime + (settings.paused ? 0 : flightMs * 0.001);
             if (returning && outgoing.parentKey !== undefined) {
               const remaining = Math.min(outgoing.progress, 1 - 0.43 * u * home.layers);
               if (remaining > 0.57) framePanel(planetFrame(w, h, remaining, outgoing.parentKey));
@@ -1441,7 +1497,7 @@ export default function BookSpace(props: Props) {
               const outer = flight.parent;
               outer.radius = eyeDistance(distanceToFit(outer.azimuth, outer.elevation, outer.bank, w / h), flight.parentZoom);
             }
-            const step = Math.max(0, now - start) / flightDuration;
+            const step = flightMs / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
             const elapsedMs = t * flightDuration;
@@ -1654,6 +1710,7 @@ export default function BookSpace(props: Props) {
             field.style.removeProperty(name);
           releasePasses();
           if (outgoing) release(outgoing.group);
+          if (dust) release(dust);
           stars.removeFromParent();
           clusters.removeFromParent();
           canvas.onpointerdown =

@@ -323,8 +323,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     return layerColor(Math.max(0, position), path.length - 1);
   }
   const parentColor = useMemo(() => colorForPath(path), [path, index, author]);
-  const flying = playback && route && settled !== trail;
-  const visiblePath = flying ? path.slice(0, reached) : path;
+  const showingChapters = playback && route;
+  const visiblePath = showingChapters && settled !== trail ? path.slice(0, reached) : path;
   const highlighted = visiblePath.at(-1);
   const returnDisabled = !visiblePath.length || !!home;
   const current = path.at(-1),
@@ -571,7 +571,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         if (playback.length === 1) returnToLevel(0);
         else setPlayback(playback.slice(1));
       },
-      variant ? 5000 : focus || view === views[1] ? 1800 : 1200,
+      variant ? 8500 : focus || view === views[1] ? 2800 : 2200,
     );
     return () => window.clearTimeout(timer);
   }, [playback, hold, ready, variant, focus, view]);
@@ -788,9 +788,28 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         </div>
       )}
       {variant && view === views[0] && (
-        <div className="bv-guide">
-          <strong style={{ color: parentColor }}>{flying ? "Trend Following" : "Variant"}</strong>
-          <span>{flying ? (highlighted ? nodes[highlighted.key].label : "Concept Universe") : title}</span>
+        <div className={showingChapters ? "bv-guide bv-chapter" : "bv-guide"}>
+          {showingChapters ? (
+            <>
+              <strong>
+                {String(visiblePath.length).padStart(2, "0")} / {String(path.length).padStart(2, "0")}
+              </strong>
+              <span key={highlighted?.key} className="bv-chapter-name">
+                <b>{highlighted ? kind(nodes[highlighted.key]) : "Overview"}</b>
+                {highlighted ? nodes[highlighted.key].label : "Concept Universe"}
+              </span>
+              <div className="bv-trajectory" aria-hidden="true">
+                {path.map((item, i) => (
+                  <i key={item.key} className={i < visiblePath.length ? "is-lit" : ""} />
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <strong style={{ color: parentColor }}>Variant</strong>
+              <span>{title}</span>
+            </>
+          )}
         </div>
       )}
       {!!items.length && (
