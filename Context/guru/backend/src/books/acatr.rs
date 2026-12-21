@@ -43,7 +43,7 @@ const FILTER: &[&str] = &[
     "E|\"As soon as the price is either at least x per cent above the minimum or at least x per cent below the maximum, the trader enters a long or short position respectively\" (p.269)",
     "X|\"as soon as a trader enters a long position, he or she begins to keep track of the maximum price attained since entry ... As soon as the price has dropped x per cent from that maximum, the long position is closed and a short position entered\" and the mirror for shorts (p.265-266)",
 ];
-const FNOTE: &str = "Filter sizes 0.5%, 1% and 2% are the three the chapter tests (Tables 9.1-9.3) on six USD exchange rates; results are daily average returns on FX only, so nothing to reproduce on indices. Price = daily close; fills at that close. 'Day one' = the first bar of the selected test window. Run on the index instead of the exchange rate.";
+const FNOTE: &str = "Filter sizes 0.5%, 1% and 2% are the three the chapter tests (Tables 9.1-9.3) on six USD exchange rates; results are daily average returns on FX only, so nothing to reproduce on indices. Price = daily close; fills at that close. 'Day one' = the first bar of the selected test window. Run on the index instead of the exchange rate. Same family as the long-only filter of Damodaran, Investment Valuation (D059170, Ch.6 Table 6.4, printed pp.21-22: X from 0.5% to 20%, 12,514 trades at 0.5%); that variant sits out instead of going short, so it is linked here, not coded.";
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
