@@ -1,3 +1,16 @@
+/* The app header can wrap. Let it take its natural height and give the
+   remaining viewport to the map without changing other Vault pages. */
+#root:has(> main.page > .bv) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+#root > main.page:has(> .bv) {
+  flex: 1 1 0;
+  min-height: 0;
+  width: 100%;
+  padding-bottom: 0;
+}
 .bv {
   display: flex;
   flex-direction: column;
@@ -5,8 +18,7 @@
   color: #dbe5f3;
   border-radius: 14px;
   overflow: hidden;
-  height: calc(100dvh - 104px);
-  min-height: 570px;
+  height: 100%;
   font:
     14px/1.4 system-ui,
     sans-serif;
@@ -36,7 +48,6 @@ html:has(.bv[data-full="css"]) {
   width: 100%;
   max-width: none;
   min-height: 0;
-  overflow: auto;
   height: 100dvh;
   border-radius: 0;
 }
@@ -237,10 +248,6 @@ html:has(.bv[data-full="css"]) {
   padding: 9px;
 }
 @media (max-width: 800px) {
-  .bv {
-    height: calc(100dvh - 78px);
-    min-height: 650px;
-  }
   .bv :is(header, .bv-bar, .bv-variants) {
     padding: 4px;
     gap: 2px;
@@ -401,6 +408,21 @@ html:has(.bv[data-full="css"]) {
   }
 }
 
-.bv[data-full]:not([data-full=""]) .bv-field {
-  min-height: 180px;
+@media (max-height: 500px) {
+  .bv :is(header, .bv-bar, .bv-variants) {
+    padding: 2px 4px;
+    gap: 2px;
+  }
+  .bv :is(button, input, select, a) {
+    padding: 3px 5px;
+    font-size: 12px;
+  }
+  .bv .bv-variants,
+  .bv .bv-bar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .bv nav {
+    flex: 1 0 120px;
+  }
 }
