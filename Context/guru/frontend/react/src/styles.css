@@ -459,7 +459,11 @@ details.otop { margin-top: 26px; } details.otop summary { cursor: pointer; font-
 @keyframes vl-dot { 0%, 79% { opacity: 0; transform: scale(0); } 84% { opacity: 1; transform: scale(1.6); } 90%, 100% { opacity: 1; transform: scale(1); } }
 .bload { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 34px 10px; color: var(--ink2); font-size: 13px; } .bload p { margin: 0; }
 .flipov { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 62%, transparent); backdrop-filter: blur(2px); animation: fadein .18s ease; }
-.flipov .bload { background: var(--panel); border: 1px solid var(--steel); padding: 26px 42px; box-shadow: 0 18px 50px rgb(0 0 0 / .12); }
+/* 21 Dec 2026 (user): loaders use the new design palette (.dz), not the account theme: the boot loader fills the page
+   below the top bar on the design's page tone, the route overlay is a white card. */
+main > .bload { position: fixed; inset: 56px 0 0; z-index: 5; justify-content: center; padding-bottom: 12vh; background: var(--dz-page); color: var(--dz-ink2); }
+.flipov { background: color-mix(in srgb, #F2F1F5 70%, transparent) !important; }
+.flipov .bload { background: var(--dz-white); border: 1px solid var(--dz-line); border-radius: 18px; padding: 28px 46px; box-shadow: 0 26px 60px -24px rgb(43 21 48 / .35); color: var(--dz-ink2); }
 @keyframes fadein { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .vl *, .vl-l i, .vl-turn, .vl-wipe, .vl-dot { animation: none !important; } .flipov { animation: none; } }
 
