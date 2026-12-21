@@ -27,6 +27,7 @@ const palette = [
   "#e7e79a",
   "#9ef1cd",
 ];
+const layerColor = (position: number, depth: number) => palette[(position + depth * 2) % palette.length];
 const kind = (n: UiNode) =>
   (
     ({
@@ -279,6 +280,13 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     }
     return result;
   }, [index, ix, trail, author]);
+  const parentColor = useMemo(() => {
+    const parent = path.at(-1);
+    if (!parent) return "";
+    const siblings = index.children(path.at(-2), author);
+    const position = siblings.findIndex((item) => item.key === parent.key);
+    return layerColor(Math.max(0, position), path.length - 1);
+  }, [path, index, author]);
   const current = path.at(-1),
     node = current && nodes[current.key];
   useEffect(() => {
@@ -344,7 +352,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           name: nodes[key].label,
           key,
           weight: variants.length,
-          color: palette[i % palette.length],
+          color: layerColor(i + page * limit, path.length),
           kind: kind(nodes[key]),
           terminal:
             nodes[key].kind === "strategy" ||
@@ -353,7 +361,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           counts: [...counts.values()],
         };
       }),
-    [items, nodes, index, author],
+    [items, nodes, index, author, page, limit, path.length],
   );
   const links = useMemo(() => {
     if (author || node?.kind !== "guru") return [];
@@ -538,6 +546,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Suspense fallback="Opening…">
               <Space
                 {...{ bodies, select, model, edges, reset, paused, labels, speed, overview }}
+                trail={encode(path)}
+                depth={path.length}
+                parentKey={current?.key}
+                parentColor={parentColor}
                 top={view === views[1]}
               />
             </Suspense>

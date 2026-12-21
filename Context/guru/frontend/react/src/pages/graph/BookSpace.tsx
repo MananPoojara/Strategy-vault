@@ -14,6 +14,10 @@ export interface Body {
   terminal: boolean;
 }
 interface Props {
+  trail: string;
+  depth: number;
+  parentKey?: number;
+  parentColor: string;
   bodies: Body[];
   model: string;
   top: boolean;
@@ -45,10 +49,11 @@ void main(){
 }`;
 const fragmentShader = `
 varying vec3 v;
+uniform float opacity;
 void main(){
  float r=length(gl_PointCoord-.5)*2.;
  if(r>1.)discard;
- gl_FragColor=vec4(v,exp(-r*r*6.)+.15*(1.-r));
+ gl_FragColor=vec4(v,opacity*(exp(-r*r*6.)+.15*(1.-r)));
 }`;
 // Banded gas giants with a directional terminator and a thin atmosphere.
 function planets(T: Three) {
@@ -350,13 +355,14 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
   geometry.setAttribute("mass", new T.Float32BufferAttribute(sizes, 1));
   geometry.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
   geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 3));
-  const pixels = { value: 1 },
+  const opacity = { value: 1 },
+    pixels = { value: 1 },
     elapsed = { value: 0 };
   scene.add(
     new T.Points(
       geometry,
       new T.ShaderMaterial({
-        uniforms: { pixels, elapsed },
+        uniforms: { pixels, elapsed, opacity },
         vertexShader,
         fragmentShader,
         transparent: true,
@@ -365,15 +371,122 @@ function populate(T: Three, scene: Three, bodies: Body[], model: string, edges: 
       }),
     ),
   );
-  return { centers, pixels, elapsed, span };
+  return { centers, pixels, elapsed, span, opacity };
 }
+// Loose stellar streams surround the observer. They never participate in picking.
+function envelope(T: Three, color: string, seed: number, time: { value: number }, opacity: { value: number }) {
+  const total = 15500;
+  const xyz = new Float32Array(total * 3);
+  const sizes = new Float32Array(total);
+  for (let i = 0; i < total; i++) {
+    const a = tau * hash01(i, seed + 1);
+    const scatter = hash01(i, seed + 2) + hash01(i, seed + 3) - 1;
+    const lat =
+      i % 3 === 0
+        ? Math.asin(hash01(i, seed + 4) * 2 - 1)
+        : 0.53 * Math.sin(a * 2 + seed) + 0.38 * Math.cos(3 * a) + scatter * 0.52;
+    const radius = 7 + hash01(i, seed + 5) * 17;
+    xyz.set(
+      [radius * Math.cos(a) * Math.cos(lat), radius * Math.sin(lat), radius * Math.sin(a) * Math.cos(lat)],
+      i * 3,
+    );
+    sizes[i] = hash01(i, seed + 6);
+  }
+  const geometry = new T.BufferGeometry();
+  geometry.setAttribute("position", new T.BufferAttribute(xyz, 3));
+  geometry.setAttribute("strength", new T.BufferAttribute(sizes, 1));
+  const material = new T.ShaderMaterial({
+    uniforms: { tint: { value: new T.Color(color) }, time, opacity },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+ attribute float strength;
+ uniform float time;
+ varying float brightness;
+ void main(){
+ vec3 p=position;
+ float a=.009*time;
+ p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
+ vec4 eye=modelViewMatrix*vec4(p,1.);
+ gl_Position=projectionMatrix*eye;
+ float depth=max(.1,-eye.z);
+ float shine=pow(strength,9.);
+ gl_PointSize=clamp((24.+115.*shine)/depth,1.3,46.);
+ brightness=(.36+.64*strength)*smoothstep(.2,1.8,depth);
+ }`,
+    fragmentShader: `
+ uniform vec3 tint;
+ uniform float opacity;
+ varying float brightness;
+ void main(){
+ vec2 p=gl_PointCoord*2.-1.;
+ float r=dot(p,p);
+ float center=exp(-r*12.);
+ gl_FragColor=vec4(tint+.28*center,opacity*brightness*(center+.24*exp(-r*3.)));
+ }`,
+  });
+  const stars = new T.Points(geometry, material);
+  stars.layers.set(1);
+  return stars;
+}
+
+interface Pose {
+  azimuth: number;
+  elevation: number;
+  bank: number;
+  radius: number;
+}
+interface Layer {
+  group: Three;
+  centers: Three[];
+  bodies: Body[];
+  pose: Pose;
+  trail: string;
+  pixels: { value: number };
+  elapsed: { value: number };
+  opacity: { value: number };
+}
+function release(group: Three) {
+  group.removeFromParent();
+  group.traverse((obj: Three) => {
+    obj.geometry?.dispose();
+    obj.material?.dispose();
+    if (obj.isInstancedMesh) obj.dispose?.();
+  });
+}
+function fade(layer: Layer, value: number) {
+  layer.opacity.value = value;
+  layer.group.traverse((obj: Three) => {
+    if (obj.isLineSegments) {
+      obj.userData.baseOpacity ??= obj.material.opacity;
+      obj.material.opacity = obj.userData.baseOpacity * value;
+    }
+  });
+}
+function smooth(t: number) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
 export default function BookSpace(props: Props) {
   const host = useRef<HTMLDivElement>(null),
     latest = useRef(props);
-  const entryAngle = useRef<number | null>(null);
+  const surface = useRef<Three>(null);
+  const activeLayer = useRef<Layer | null>(null);
+  useEffect(
+    () => () => {
+      if (activeLayer.current) release(activeLayer.current.group);
+      activeLayer.current = null;
+      surface.current?.dispose();
+      surface.current?.domElement.remove();
+      surface.current = null;
+    },
+    [],
+  );
   const fly = useRef<(i: number) => void>(() => {});
   latest.current = props;
-  const { model, bodies, edges, reset, top } = props;
+  const { model, bodies, edges, reset, top, trail, depth, parentKey, parentColor } = props;
   const [error, setError] = useState(false);
   useEffect(() => {
     const el = host.current!;
@@ -382,10 +495,10 @@ export default function BookSpace(props: Props) {
     loadThree()
       .then((T) => {
         if (gone) return;
-        const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+        const renderer = (surface.current ??= new T.WebGLRenderer({ antialias: true, alpha: true }));
         const canvas: HTMLCanvasElement = renderer.domElement;
         canvas.setAttribute("aria-label", "Drag to orbit or pan. Scroll to zoom. Use Browse for the full list.");
-        el.prepend(canvas);
+        if (!canvas.isConnected) el.prepend(canvas);
         const scene = new T.Scene(),
           camera = new T.PerspectiveCamera(45, 1, 0.02, 200),
           map = new T.OrthographicCamera(-6, 6, 6, -6, 0.1, 100);
@@ -395,29 +508,47 @@ export default function BookSpace(props: Props) {
         const stretch = Math.max(1, Math.min((el.clientWidth / el.clientHeight) * 0.85, 1.55));
         const clusters = new T.Group();
         scene.add(clusters);
-        const { centers, pixels, elapsed, span } = populate(T, clusters, bodies, model, edges, stretch);
-        const previousAngle = entryAngle.current;
-        entryAngle.current = null;
+        const { centers, pixels, elapsed, span, opacity } = populate(T, clusters, bodies, model, edges, stretch);
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let outgoing = activeLayer.current;
+        const parentIndex = outgoing?.bodies.findIndex((b) => b.key === parentKey) ?? -1;
+        const entering =
+          !!outgoing &&
+          parentIndex >= 0 &&
+          !top &&
+          !reduced &&
+          outgoing.trail === trail.split("|").slice(0, -1).join("|");
+        if (outgoing && !entering) {
+          release(outgoing.group);
+          outgoing = null;
+        }
+        const startPose = outgoing?.pose;
+        const destination = outgoing?.centers[parentIndex];
+        if (outgoing) {
+          scene.add(outgoing.group);
+          elapsed.value = outgoing.elapsed.value;
+        }
+        if (parentKey !== undefined) clusters.add(envelope(T, parentColor, parentKey, elapsed, opacity));
+        const pose = { azimuth: 0, elevation: 0, bank: 0, radius: 10 };
+        activeLayer.current = { group: clusters, centers, bodies, pose, trail, pixels, elapsed, opacity };
         const { stars, viewport } = starField(T, elapsed);
         scene.add(stars);
         camera.layers.enable(1);
         if (top) map.layers.enable(1);
-        let flight = 0,
-          target = -1;
+        let arriving = entering;
         fly.current = (i) => {
-          if (reduced) {
-            latest.current.select(i);
-            return;
-          }
-          if (target < 0) {
-            flight = performance.now();
-            target = i;
-          }
+          if (!arriving && bodies[i]) latest.current.select(i);
         };
         const buttons = Array.from(el.querySelectorAll("button[data-body]")) as HTMLButtonElement[];
         const projected: number[][] = [];
-        let theta = previousAngle ?? -0.28,
-          tilt = 0.47,
+        const variation = hash01(parentKey ?? 0, depth);
+        const bearing =
+          depth === 0
+            ? -0.28
+            : (startPose?.azimuth ?? depth * 1.67) + (depth % 2 ? 1 : -1) * (1.13 + variation * 0.81);
+        const bank = [-0.095, 0.14, -0.18, 0.09, -0.12, 0.16][depth % 6];
+        let theta = bearing,
+          tilt = [0.47, 0.91, -0.38, 0.62, -0.76, 0.3][depth % 6] + (depth ? (variation - 0.5) * 0.18 : 0),
           zoom = 1,
           drag = false,
           x = 0,
@@ -426,8 +557,7 @@ export default function BookSpace(props: Props) {
           frame = 0,
           panX = 0,
           panZ = 0;
-        const start = performance.now(),
-          reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        const start = performance.now();
         let last = start;
         function pick(e: PointerEvent) {
           let best = Infinity,
@@ -442,6 +572,7 @@ export default function BookSpace(props: Props) {
           return index;
         }
         canvas.onpointerdown = (e) => {
+          if (arriving) return;
           drag = true;
           x = e.clientX;
           y = e.clientY;
@@ -474,18 +605,37 @@ export default function BookSpace(props: Props) {
         };
         canvas.onpointerup = (e) => {
           drag = false;
-          if (moved > 5) return;
+          if (arriving || moved > 5) return;
           const index = pick(e);
           if (index >= 0) fly.current(index);
         };
         canvas.onwheel = (e) => {
           dirty = true;
           e.preventDefault();
+          if (arriving) return;
           zoom = Math.min(8, Math.max(0.45, zoom * Math.exp(-e.deltaY * 0.001)));
         };
         let width = 0,
           height = 0;
         const v = new T.Vector3();
+        const sightline = new T.Vector3(),
+          right = new T.Vector3(),
+          up = new T.Vector3();
+        // Fit the depth of each cluster as well as its projected horizontal and vertical extent.
+        function distanceToFit(angle: number, tilt: number, bank: number, aspect: number) {
+          sightline.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
+          right.set(Math.cos(angle), 0, -Math.sin(angle)).applyAxisAngle(sightline, bank);
+          up.crossVectors(sightline, right);
+          let distance = 9.8;
+          const focal = 1 / Math.tan((camera.fov * Math.PI) / 360);
+          centers.forEach((c: Three, i: number) => {
+            const margin = span * (bodies[i].terminal ? 0.5 : 0.39);
+            const horizontal = (Math.abs(c.dot(right)) + margin) / aspect;
+            const vertical = Math.abs(c.dot(up)) + margin;
+            distance = Math.max(distance, c.dot(sightline) + focal * Math.max(horizontal, vertical) * 1.08);
+          });
+          return distance;
+        }
         let previousSettings: Props | undefined;
         let dirty = true;
         function draw(now: number) {
@@ -506,50 +656,57 @@ export default function BookSpace(props: Props) {
           const settings = latest.current;
           if (
             settings.paused &&
-            now - start > 1200 &&
+            now - start > 1450 &&
             previousSettings === settings &&
             !dirty &&
             !drag &&
-            target < 0
+            !arriving
           )
             return;
           previousSettings = settings;
           dirty = false;
-          if (!drag && !settings.paused && !top && target < 0)
+          if (!drag && !settings.paused && !top && !arriving)
             theta += ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
           if (!settings.paused) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
           last = now;
-          const enter = reduced ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
-          const unfolding = previousAngle !== null;
-          clusters.scale.setScalar(unfolding ? 1 - 0.93 * enter : 1);
-          const progress = target < 0 ? 0 : Math.min(1, Math.max(0, (now - flight) / 670));
-          const ease = progress * progress * (3 - 2 * progress);
-          if (progress === 1) {
-            entryAngle.current = theta;
-            latest.current.select(target);
-            target = -1;
-            return;
+          // Start in the outgoing layer's coordinate system. Move the selected
+          // cluster to the optical axis before magnifying its interior around us.
+          const t = entering ? Math.min(1, Math.max(0, (now - start) / 2750)) : 1;
+          const enter = reduced || entering ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
+          const arc = smooth((t - 0.16) / 0.84);
+          const frameAngle = theta - 0.44 * enter;
+          const frameTilt = tilt - 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107);
+          const frameBank = bank - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081);
+          const radius = (distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5) / zoom;
+          const blend = (from: number | undefined, to: number) =>
+            from === undefined ? to : from + (to - from) * arc;
+          pose.azimuth = blend(startPose?.azimuth, frameAngle);
+          pose.elevation = blend(startPose?.elevation, frameTilt) + 0.21 * Math.sin(arc * Math.PI);
+          pose.bank = blend(startPose?.bank, frameBank) + 0.12 * Math.sin(arc * tau);
+          pose.radius = blend(startPose?.radius, radius) * (1 - 0.18 * Math.sin(t * Math.PI));
+          if (outgoing) {
+            const center = smooth(t / 0.43);
+            const expansion = Math.exp(3.65 * smooth((t - 0.14) / 0.68));
+            outgoing.group.scale.setScalar(expansion);
+            outgoing.group.position.copy(destination).multiplyScalar(-center * expansion);
+            outgoing.pixels.value = renderer.getPixelRatio() * h * 1.2 * Math.min(2.4, Math.sqrt(expansion));
+            outgoing.elapsed.value = elapsed.value;
+            fade(outgoing, 1 - smooth((t - 0.41) / 0.34));
+            clusters.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
+            fade(activeLayer.current!, smooth((t - 0.4) / 0.27));
+            if (t >= 1) {
+              release(outgoing.group);
+              outgoing = null;
+              arriving = false;
+            }
           }
-          // Fit the long axis as it swings toward the camera.
-          const azimuth = theta - (unfolding ? 0.16 : 0.44) * enter;
-          const elevation = tilt - 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107);
-          const widthFactor = Math.hypot(Math.cos(azimuth) * stretch, Math.sin(azimuth));
-          const depthFactor = Math.hypot(Math.sin(azimuth) * stretch, Math.cos(azimuth));
-          const radius =
-            (10.55 * Math.max(depthFactor * 0.94, ((widthFactor * h) / w) * 1.13, 1) +
-              enter * (unfolding ? 0 : 4.5)) /
-            zoom;
-
-          const aim = v.set(0, 0, 0);
-          if (target >= 0) aim.copy(centers[target]).multiply(clusters.scale).multiplyScalar(ease);
           camera.position.set(
-            Math.sin(azimuth) * Math.cos(elevation) * radius,
-            Math.sin(elevation) * radius,
-            Math.cos(azimuth) * Math.cos(elevation) * radius,
+            Math.sin(pose.azimuth) * Math.cos(pose.elevation) * pose.radius,
+            Math.sin(pose.elevation) * pose.radius,
+            Math.cos(pose.azimuth) * Math.cos(pose.elevation) * pose.radius,
           );
-          camera.position.multiplyScalar(1 - 0.85 * ease).add(aim);
-          camera.lookAt(aim);
-          camera.rotateZ(-0.095 - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081));
+          camera.lookAt(0, 0, 0);
+          camera.rotateZ(pose.bank);
           function overhead(aspect: number, z: number) {
             map.left = -6 * aspect;
             map.right = 6 * aspect;
@@ -558,11 +715,9 @@ export default function BookSpace(props: Props) {
             map.position.z = panZ;
             map.updateProjectionMatrix();
           }
-          overhead(w / h, (zoom * (1 + 4 * ease)) / (1 + enter));
-          map.position.x += aim.x;
-          map.position.z += aim.z;
+          overhead(w / h, zoom / (1 + enter));
           renderer.setViewport(0, 0, w, h);
-          pixels.value = renderer.getPixelRatio() * h * (top ? map.zoom / 12 : 1.2);
+          pixels.value = renderer.getPixelRatio() * h * (top ? map.zoom / 12 : 1.2) * Math.sqrt(clusters.scale.x);
           const active = top ? map : camera;
           renderer.render(scene, active);
           const boxes: number[][] = [];
@@ -587,8 +742,7 @@ export default function BookSpace(props: Props) {
                 !boxes.some(([a, b, s]) => Math.abs(a - x) < (size + s) / 2 + 4 && Math.abs(b - t) < 27),
             );
             label.hidden =
-              progress > 0.1 ||
-              (unfolding && enter > 0.3) ||
+              t < 0.84 ||
               !settings.labels ||
               Math.abs(v.z) > 1 ||
               px < 0 ||
@@ -606,7 +760,10 @@ export default function BookSpace(props: Props) {
           if (!top) {
             const size = w < 560 ? 90 : 140;
             overhead(1, 1);
-            pixels.value = size / 13;
+            // Each layer has its own point-size uniform. Use minimap units for both
+            // while they overlap, or the outgoing stars cover the entire inset.
+            pixels.value = (size / 13) * clusters.scale.x;
+            if (outgoing) outgoing.pixels.value = size / 13;
             renderer.setViewport(w - size - 14, 14, size, size);
             renderer.setScissor(w - size - 14, 14, size, size);
             renderer.setScissorTest(true);
@@ -619,13 +776,15 @@ export default function BookSpace(props: Props) {
         frame = requestAnimationFrame(draw);
         dispose = () => {
           cancelAnimationFrame(frame);
-          scene.traverse((obj: Three) => {
-            obj.geometry?.dispose();
-            obj.material?.dispose();
-            if (obj.isInstancedMesh) obj.dispose?.();
-          });
-          renderer.dispose();
-          canvas.remove();
+          if (outgoing) release(outgoing.group);
+          release(stars);
+          clusters.removeFromParent();
+          canvas.onpointerdown =
+            canvas.onpointermove =
+            canvas.onpointerup =
+            canvas.onpointercancel =
+            canvas.onwheel =
+              null;
         };
       })
       .catch(() => {
@@ -635,12 +794,12 @@ export default function BookSpace(props: Props) {
       gone = true;
       dispose();
     };
-  }, [bodies, edges, model, reset, top]);
+  }, [bodies, edges, model, reset, top, trail, depth, parentKey, parentColor]);
   return (
     <div className="bv-space" ref={host}>
       {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
       {bodies.map((b, i) => (
-        <button data-body key={b.key} title={b.name} onClick={() => fly.current(i)}>
+        <button hidden data-body key={b.key} title={b.name} onClick={() => fly.current(i)}>
           {b.name}
         </button>
       ))}
