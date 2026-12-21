@@ -11,6 +11,7 @@ import {
   type Item,
 } from "../../services/graph/bookMap";
 import { pageLink, type UiNode } from "../../services/graph/model";
+import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight } from "./BookSpace";
 import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
@@ -260,7 +261,7 @@ function tourStops(index: BookIndex, nodes: UiNode[]): TourStop[] {
   const stops: TourStop[] = models.map((model, i) => ({ title: model, text: descriptions[i], params: { model } }));
   stops.push({
     title: "Whole Map",
-    text: "Open the small map for a circular overhead view. Drag to pan, or select a cluster to explore.",
+    text: "Choose Whole Map for a circular overhead view. Drag to pan, or select a cluster to explore.",
     params: { view: views[1] },
   });
   const captions = [
@@ -348,6 +349,24 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     );
     return () => window.clearTimeout(timer);
   }, [stop, step, hold, stops.length]);
+  const [full, setFull] = useState<FullMode>("");
+  useEffect(() => {
+    const sync = () => {
+      if (!fullscreenElement()) setFull((mode) => (mode === "api" ? "" : mode));
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
+  async function toggleFull() {
+    if (full) {
+      await exitFull(full);
+      setFull("");
+    } else if (root.current) setFull(await enterFull(root.current));
+  }
   const [hash, setHash] = useState(location.hash);
   useEffect(() => {
     const sync = () => {
@@ -404,7 +423,23 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     node = current && nodes[current.key];
   useEffect(() => {
     function back(e: KeyboardEvent) {
-      if (e.key !== "Escape" || document.fullscreenElement) return;
+      if (
+        e.key.toLowerCase() === "f" &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        !(e.target as HTMLElement)?.closest?.("input,textarea,select,[contenteditable]")
+      ) {
+        e.preventDefault();
+        void toggleFull();
+        return;
+      }
+      if (e.key !== "Escape" || fullscreenElement()) return;
+      if (full === "css") {
+        setFull("");
+        return;
+      }
       if (stop) setStep(-1);
       else if (query) setQuery("");
       else if (list) setList(false);
@@ -531,10 +566,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       live = false;
     };
   }, [variant, node, pack]);
-  const overview = () => change({ view: views[1] });
   const focus = view === views[2];
   return (
-    <section className="bv" ref={root}>
+    <section className="bv" data-full={full} ref={root}>
       <header>
         <Options
           label="Book maps"
@@ -643,6 +677,15 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <option key={r}>{r}</option>
           ))}
         </select>
+        <button
+          className="bv-fullscreen"
+          title="Toggle fullscreen (F)"
+          aria-keyshortcuts="F"
+          aria-pressed={!!full}
+          onClick={toggleFull}
+        >
+          <span aria-hidden="true">{full ? "↙" : "⛶"}</span> {full ? "Exit fullscreen" : "Fullscreen"}
+        </button>
       </div>
       {links.length > 0 && (
         <div className="bv-cross">
@@ -695,7 +738,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         ) : (
           <Suspense fallback="Opening…">
             <Space
-              {...{ bodies, select, model, edges, reset, paused, labels, speed, overview }}
+              {...{ bodies, select, model, edges, reset, paused, labels, speed }}
               flights={flights}
               trail={encode(path)}
               depth={path.length}
@@ -778,13 +821,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <button onClick={() => setReset((r) => r + 1)}>Reset</button>
           </>
         )}
-        <button
-          onClick={() =>
-            document.fullscreenElement ? document.exitFullscreen() : root.current?.requestFullscreen?.()
-          }
-        >
-          Fullscreen
-        </button>
         <a href="#/graph?tab=cosmos">Classic graph ↗</a>
       </footer>
     </section>

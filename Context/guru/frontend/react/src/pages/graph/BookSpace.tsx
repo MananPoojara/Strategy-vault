@@ -27,7 +27,6 @@ interface Props {
   speed: number;
   reset: number;
   select: (i: number) => void;
-  overview: () => void;
   edges: number[][];
 }
 const tau = Math.PI * 2;
@@ -855,11 +854,7 @@ export default function BookSpace(props: Props) {
           const active = top ? map : camera;
           renderer.render(scene, active);
           const boxes: number[][] = [];
-          const rails =
-            leaders.length > 0 &&
-            w >= 920 &&
-            w / h > 1.5 &&
-            h >= Math.ceil(bodies.length / 2) * 55 + (top ? 0 : 160);
+          const rails = leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
           el.classList.toggle("bv-rails", rails);
           const priority = hover >= 0 ? [hover, ...order.filter((i) => i !== hover)] : order;
           priority.forEach((i: number) => {
@@ -892,12 +887,10 @@ export default function BookSpace(props: Props) {
               above = py - offset - labelHeight;
             const rows = py > h * 0.72 ? [above, below] : [below, above];
             rows.push(below + labelHeight + 8, above - labelHeight - 8);
-            const mini = w < 560 ? 110 : 164;
             const row = rows.find(
               (y) =>
                 y >= 4 &&
                 y + labelHeight < h - 4 &&
-                (top || x + size / 2 < w - mini || y + labelHeight < h - mini) &&
                 !boxes.some(
                   ([a, b, s, height]) =>
                     Math.abs(a - x) < (size + s) / 2 + 14 && y < b + height + 10 && b < y + labelHeight + 10,
@@ -925,8 +918,7 @@ export default function BookSpace(props: Props) {
             const cut = Math.ceil(sorted.length / 2);
             const columns = [sorted.slice(0, cut), sorted.slice(cut)];
             columns.forEach((column, side) => {
-              const freeHeight = h - (side && !top ? 156 : 0);
-              const gap = Math.min(86, freeHeight / column.length);
+              const gap = Math.min(86, h / column.length);
               column.sort((a, b) => projected[a][1] - projected[b][1]);
               column.forEach((i, k) => {
                 if (buttons[i].hidden) {
@@ -934,7 +926,7 @@ export default function BookSpace(props: Props) {
                   return;
                 }
                 const [x, y] = projected[i];
-                const row = freeHeight / 2 + (k - (column.length - 1) / 2) * gap;
+                const row = h / 2 + (k - (column.length - 1) / 2) * gap;
                 const end = side ? w - 228 : 228;
                 const bend = side ? end - 18 : end + 18;
                 buttons[i].style.transform =
@@ -948,24 +940,6 @@ export default function BookSpace(props: Props) {
                 leaders[i].setAttribute("d", "M" + x + " " + y + " L" + bend + " " + row + " H" + end);
               });
             });
-          }
-          if (!top) {
-            const size = w < 560 ? 90 : 140;
-            overhead(1, 1);
-            // Each layer has its own point-size uniform. Use minimap units for both
-            // while they overlap, or the outgoing stars cover the entire inset.
-            pixels.value = (size / 13) * clusters.scale.x;
-            if (outgoing && parent && child) {
-              parent.pixels.value = size / 13;
-              child.pixels.value = (size / 13) * child.group.scale.x;
-            }
-            renderer.setViewport(w - size - 14, 14, size, size);
-            renderer.setScissor(w - size - 14, 14, size, size);
-            renderer.setScissorTest(true);
-            renderer.setClearColor(0x020508, 1);
-            renderer.render(scene, map);
-            renderer.setClearColor(0, 0);
-            renderer.setScissorTest(false);
           }
         }
         frame = requestAnimationFrame(draw);
@@ -1017,11 +991,6 @@ export default function BookSpace(props: Props) {
           <span>{b.name}</span>
         </button>
       ))}
-      {!top && bodies.length > 0 && (
-        <button className="bv-mini" onClick={props.overview}>
-          Top view ↗
-        </button>
-      )}
     </div>
   );
 }
