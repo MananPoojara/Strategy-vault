@@ -1,0 +1,191 @@
+import { expect, it } from "vitest";
+import {
+  bookShot,
+  approachArc,
+  entryTime,
+  approachDuration,
+  flightDuration,
+  flightBank,
+  homeShot,
+  obliqueTilt,
+  homeProgress,
+  returnBearing,
+  homeDuration,
+  homeLayer,
+  travel,
+} from "../src/services/graph/bookCamera";
+
+it("varies sibling paths and preserves timing when rebuilding for Back", () => {
+  const shots = Array.from({ length: 32 }, (_, i) => bookShot(i, 2, true, 0.7));
+  expect(new Set(shots.map((s) => s.rate)).size).toBe(4);
+  for (const [i, shot] of shots.entries()) {
+    const reverse = bookShot(i, 2, false);
+    expect(reverse.rate).toBe(shot.rate);
+    expect(Math.abs(shot.sweep)).toBeGreaterThan(0);
+
+    expect(Math.abs(shot.tilt - 0.7)).toBeGreaterThan(0.2);
+    expect(Math.abs(shot.tilt)).toBeGreaterThanOrEqual(0.35);
+  }
+});
+
+it("accelerates into each arc and settles without overshoot or reversal", () => {
+  for (let key = 0; key < 16; key++) {
+    const shot = bookShot(key, 1, false);
+    const k = shot.rate;
+    const samples = Array.from({ length: 11 }, (_, i) => travel(i / 10, k));
+    expect(samples[0]).toBe(0);
+    expect(samples[10]).toBe(1);
+    let speed = 0;
+    for (let i = 1; i < samples.length; i++) {
+      const next = samples[i] - samples[i - 1];
+      expect(next).toBeGreaterThan(0);
+      if (i <= 7) expect(next).toBeGreaterThan(speed);
+      if (i >= 9) expect(next).toBeLessThan(speed);
+      speed = next;
+    }
+    expect(travel(0.001, k)).toBeLessThan(0.000001);
+    expect(1 - travel(0.999, k)).toBeLessThan(0.000001);
+  }
+});
+
+it("keeps nested arrivals oblique across layers, including automatic drift", () => {
+  for (const crowded of [true, false]) {
+    let previous = crowded ? -0.47 : 0.47;
+    for (let key = 0; key < 100; key++) {
+      const { tilt } = bookShot(key, 1 + (key % 6), crowded, previous);
+      for (const drift of [-0.095, 0, 0.095]) {
+        const angle = obliqueTilt(tilt + drift);
+        expect(Math.abs(angle)).toBeLessThan(Math.PI / 4);
+        expect(Math.sign(angle)).toBe(Math.sign(previous));
+        expect(Math.abs(angle - previous)).toBeGreaterThan(0.04);
+      }
+      previous = tilt;
+    }
+  }
+  expect(Math.abs(obliqueTilt(-Math.PI / 2))).toBeLessThan(Math.PI / 4);
+  expect(obliqueTilt(Math.PI / 2)).toBeLessThan(Math.PI / 4);
+});
+
+it("varies the curve and alternates turn direction through nested layers", () => {
+  const roots = Array.from({ length: 32 }, (_, key) => bookShot(key, 1, true));
+  expect(new Set(roots.map((s) => Math.sign(s.sweep))).size).toBe(2);
+  let prior = roots[0];
+  for (let depth = 2; depth <= 12; depth++) {
+    const next = bookShot(depth * 7, depth, false, prior.tilt, prior.sweep);
+    expect(next.sweep * prior.sweep).toBeLessThan(0);
+    expect(Math.abs(next.sweep)).not.toBe(Math.abs(prior.sweep));
+    prior = next;
+  }
+});
+
+it("approaches the entity on one arc with a continuous tangent", () => {
+  for (const angle of [0, 0.3, 0.86, 1.34, 1.8]) {
+    let distance = 1;
+    for (let i = 1; i <= 100; i++) {
+      const u = i / 100;
+      const arc = approachArc(u, angle);
+      const x = arc.start + arc.end * Math.cos(angle);
+      const y = arc.end * Math.sin(angle);
+      expect(Math.atan2(y, x)).toBeCloseTo(u * angle);
+      expect(arc.distance).toBeLessThan(distance);
+      distance = arc.distance;
+    }
+    expect(distance).toBe(0);
+  }
+});
+it("pulls back to All in a single direction before easing into orbit at any depth", () => {
+  for (const layers of [1, 2, 4, 6]) {
+    let prev = 0,
+      velocity = 0;
+    for (let i = 1; i <= 100; i++) {
+      const p = homeProgress((homeDuration(layers) * i) / 100, layers);
+      expect(p - prev).toBeGreaterThan(0);
+      if (i <= 71) expect(p - prev).toBeGreaterThan(velocity);
+      if (i >= 84) expect(p - prev).toBeLessThan(velocity);
+      velocity = p - prev;
+      prev = p;
+    }
+    expect(prev).toBe(1);
+    expect(homeProgress(2200 + layers * 250, layers)).toBeLessThan(1);
+    expect(homeProgress(9999, layers)).toBe(1);
+  }
+});
+
+it("keeps the establishing shot on the same side of the disk and advances around the orbit", () => {
+  for (const layers of [1, 2, 5, 12]) {
+    for (const elevation of [-0.69, -0.36, 0.25, 0.7]) {
+      const shot = homeShot(6.2, elevation, layers);
+      expect(shot.azimuth).toBeGreaterThan(6.2);
+      expect(shot.azimuth - 6.2).toBeLessThan(Math.PI / 2);
+      expect(Math.sign(shot.tilt)).toBe(Math.sign(elevation));
+      expect(Math.abs(shot.tilt)).toBeLessThan(0.64);
+      expect(Math.abs(shot.tilt - elevation)).toBeGreaterThan(0.1);
+    }
+  }
+});
+it("leans into each turn and settles level with the recorded pose", () => {
+  for (const sweep of [-1.2, 0.83]) {
+    expect(flightBank(0.08, -0.06, 0, sweep)).toBe(0.08);
+    expect(flightBank(0.08, -0.06, 1, sweep)).toBe(-0.06);
+    expect(Math.sign(flightBank(0, 0, 0.5, sweep))).toBe(Math.sign(sweep));
+    for (let i = 0; i <= 100; i++) {
+      expect(Math.abs(flightBank(0.08, -0.06, i / 100, sweep))).toBeLessThan(0.15);
+    }
+  }
+});
+
+it("waits for the camera to enter clusters of different sizes before revealing their contents", () => {
+  for (const angle of [0, 0.8, 1.4, 1.8]) {
+    for (const distance of [4, 10, 28]) {
+      let previous = 0;
+      for (const radius of [2.6, 1, 0.14]) {
+        const ms = entryTime(distance, radius, angle, 1.05);
+        const at = (time: number) => distance * approachArc(travel(time / approachDuration, 1.05), angle).distance;
+        expect(ms).toBeGreaterThan(previous);
+        expect(at(ms)).toBeLessThanOrEqual(radius * 0.7);
+        expect(at(ms - 1)).toBeGreaterThan(radius * 0.7);
+        expect(flightDuration - ms).toBeGreaterThanOrEqual(450);
+        previous = ms;
+      }
+    }
+  }
+});
+
+it("passes every ancestor once with continuous coverage and independent rotations", () => {
+  for (const layers of [1, 2, 4, 6]) {
+    for (let i = 0; i <= layers; i++) {
+      const center = homeLayer(i / layers, i, layers);
+      expect(center.opacity).toBe(1);
+      expect(center.scale).toBe(1);
+      expect(center.rotation).toBeCloseTo(0);
+      if (i > 0 && i < layers) {
+        const before = homeLayer((i - 0.4) / layers, i, layers);
+        const after = homeLayer((i + 0.4) / layers, i, layers);
+        expect(before.scale).toBeGreaterThan(after.scale);
+        expect(before.rotation * after.rotation).toBeLessThan(0);
+        expect(before.rotation * homeLayer((i + 0.6) / layers, i + 1, layers).rotation).toBeLessThan(0);
+      }
+    }
+    for (let frame = 0; frame <= 100; frame++) {
+      const stack = Array.from({ length: layers + 1 }, (_, i) => homeLayer(frame / 100, i, layers));
+      expect(stack.reduce((sum, l) => sum + l.opacity, 0)).toBeCloseTo(1);
+      expect(stack.filter((l) => l.opacity > 0).length).toBeLessThanOrEqual(2);
+    }
+  }
+});
+
+it("carries the current viewing angle through Back without unwinding the orbit", () => {
+  for (const offset of [0, -1.7, Math.PI, 8 * Math.PI + 0.9, -12 * Math.PI]) {
+    const live = 1.4 + offset;
+    const outer = returnBearing(0.2, 1.4, live);
+    expect(outer).toBeCloseTo(0.2 + offset);
+    expect(live - outer).toBeCloseTo(1.2);
+  }
+});
+
+it("starts the All pullback on the first frame even at maximum depth", () => {
+  for (const layers of [1, 3, 6]) {
+    expect(homeProgress(0, layers)).toBe(0);
+    expect(homeProgress(16, layers)).toBeGreaterThan(0.001);
+  }
+});
