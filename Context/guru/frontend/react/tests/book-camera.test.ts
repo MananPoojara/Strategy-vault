@@ -7,7 +7,8 @@ it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   for (const [i, shot] of shots.entries()) {
     const reverse = bookShot(i, 2, false);
     expect([reverse.turn, reverse.lift]).toEqual([shot.turn, shot.lift]);
-    expect(shot.sweep).toBeGreaterThan(0);
+    expect(Math.abs(shot.sweep)).toBeGreaterThan(0);
+    expect(reverse.bend).toBe(shot.bend);
     expect(Math.abs(shot.tilt - 0.7)).toBeGreaterThan(0.2);
     expect(Math.abs(shot.tilt)).toBeGreaterThanOrEqual(0.35);
   }
@@ -46,4 +47,16 @@ it("keeps nested arrivals oblique across layers, including automatic drift", () 
   }
   expect(Math.abs(obliqueTilt(-Math.PI / 2))).toBeLessThan(Math.PI / 4);
   expect(obliqueTilt(Math.PI / 2)).toBeLessThan(Math.PI / 4);
+});
+
+it("varies the curve and alternates turn direction through nested layers", () => {
+  const roots = Array.from({ length: 32 }, (_, key) => bookShot(key, 1, true));
+  expect(new Set(roots.map((s) => Math.sign(s.sweep))).size).toBe(2);
+  let prior = roots[0];
+  for (let depth = 2; depth <= 12; depth++) {
+    const next = bookShot(depth * 7, depth, false, prior.tilt, prior.sweep);
+    expect(next.sweep * prior.sweep).toBeLessThan(0);
+    expect(next.bend).not.toBe(prior.bend);
+    prior = next;
+  }
 });

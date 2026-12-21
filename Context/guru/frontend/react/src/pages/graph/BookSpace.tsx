@@ -16,6 +16,7 @@ export interface Body {
 }
 interface Props {
   flights: Map<string, Flight>;
+  onRewound?: () => void;
   trail: string;
   depth: number;
   parentKey?: number;
@@ -629,7 +630,14 @@ export default function BookSpace(props: Props) {
           outgoing = null;
         }
         const crowded = !top && (depth === 1 || depth === 2) && bodies.length >= 10;
-        const shot = bookShot(parentKey ?? 0, depth, crowded, entering ? previous.pose.elevation : undefined);
+        const prior = entering ? flights.get(model + "|" + previous.trail) : undefined;
+        const shot = bookShot(
+          parentKey ?? 0,
+          depth,
+          crowded,
+          entering ? previous.pose.elevation : undefined,
+          prior ? prior.child.azimuth - prior.parent.azimuth : undefined,
+        );
         const bearing = depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep;
         // Rewind with the expanded item's timing even as the parent is being rebuilt.
         const path = reversing ? bookShot(previous.parentKey ?? 0, depth + 1, false) : shot;
@@ -688,6 +696,13 @@ export default function BookSpace(props: Props) {
         camera.layers.enable(1);
         if (top) map.layers.enable(1);
         let arriving = entering || reversing;
+        let notified = false;
+        const arrival = flights.get(model + "|" + trail);
+        const orbitDirection = entering
+          ? Math.sign(shot.sweep)
+          : arrival && arrival.child.azimuth < arrival.parent.azimuth
+            ? -1
+            : 1;
         fly.current = (i) => {
           if (!arriving && bodies[i]) latest.current.select(i);
         };
@@ -834,7 +849,7 @@ export default function BookSpace(props: Props) {
           previousSettings = settings;
           dirty = false;
           if (!drag && !settings.paused && !top && !arriving)
-            theta += ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
+            theta += orbitDirection * ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
           if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
           last = now;
           const enter = reduced || entering || reversing ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
@@ -900,6 +915,9 @@ export default function BookSpace(props: Props) {
               .copy(destination)
               .applyQuaternion(camera.quaternion.invert())
               .multiplyScalar(((1 - approach) * pose.radius) / flight.parent.radius);
+            // Curve in eye space so both layers stay attached throughout the turn.
+            const bend = Math.sign(flight.child.azimuth - flight.parent.azimuth) * path.bend * approach;
+            anchor.set(anchor.x - bend * anchor.y, anchor.y + bend * anchor.x, anchor.z);
             fade(parent, 1 - smooth((t - (landing ? 0.54 : 0.41)) / 0.34));
             child.group.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
             fade(child, smooth((t - 0.4) / 0.27));
@@ -946,6 +964,13 @@ export default function BookSpace(props: Props) {
           }
           const active = top ? map : camera;
           renderer.render(scene, active);
+          if (settings.onRewound && settings.trail === trail) {
+            if (!arriving && !notified) {
+              notified = true;
+              settings.onRewound();
+            }
+            return;
+          }
           const boxes: number[][] = [];
           const rails = leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
           el.classList.toggle("bv-rails", rails);
@@ -1055,6 +1080,7 @@ export default function BookSpace(props: Props) {
         if (!gone) {
           el.parentElement?.style.setProperty("--arrival", "1");
           setError(true);
+          latest.current.onRewound?.();
         }
       });
     return () => {

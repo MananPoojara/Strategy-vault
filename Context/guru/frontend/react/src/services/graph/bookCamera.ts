@@ -10,7 +10,13 @@ const shots = [
   { sweep: 1.56, tilt: 0.32, bank: 0.12, turn: 1.65, lift: 3.1 },
 ];
 
-export function bookShot(key: number, depth: number, crowded: boolean, previousTilt?: number) {
+export function bookShot(
+  key: number,
+  depth: number,
+  crowded: boolean,
+  previousTilt?: number,
+  previousSweep?: number,
+) {
   const index = Math.floor(hash01(key, depth + 31) * shots.length);
   const shot = shots[index];
   const variation = hash01(key, depth + 53) - 0.5;
@@ -21,7 +27,14 @@ export function bookShot(key: number, depth: number, crowded: boolean, previousT
     inclination = Math.abs(previousTilt) < (low + 0.66) / 2 ? 0.66 : low;
   }
   const tilt = Math.sign(previousTilt || shot.tilt) * inclination;
-  return { ...shot, tilt, sweep: shot.sweep + variation * 0.42, bank: shot.bank + variation * 0.14 };
+  const direction = previousSweep ? -Math.sign(previousSweep) : hash01(key, depth + 73) < 0.5 ? -1 : 1;
+  return {
+    ...shot,
+    tilt,
+    sweep: direction * (shot.sweep + variation * 0.42),
+    bank: direction * (shot.bank + variation * 0.14),
+    bend: 0.44 + 0.52 * hash01(key, depth + 85),
+  };
 }
 
 export function travel(t: number, acceleration: number) {
