@@ -1,13 +1,11 @@
 import { hash01 } from "./universe";
 
-// A small exponent moves that axis earlier. Staggering the axes bends the
-// orbit without reversing any component of the camera motion.
+// Use a single rate per shot so pitch and heading never run ahead of the approach.
 const shots = [
-  // Rising approach, wide orbit, below the disk, low tracking pass.
-  { sweep: 0.72, tilt: 0.6, bank: -0.08, turn: 3.1, lift: 1.1 },
-  { sweep: 1.94, tilt: 0.44, bank: 0.21, turn: 1.4, lift: 3.4 },
-  { sweep: 1.24, tilt: -0.5, bank: -0.16, turn: 2.9, lift: 1.35 },
-  { sweep: 1.56, tilt: 0.32, bank: 0.12, turn: 1.65, lift: 3.1 },
+  { sweep: 0.65, tilt: 0.6, bank: -0.08, rate: 1.3 },
+  { sweep: 1.04, tilt: 0.44, bank: 0.14, rate: 1.1 },
+  { sweep: 0.82, tilt: -0.5, bank: -0.12, rate: 1.5 },
+  { sweep: 0.94, tilt: 0.32, bank: 0.1, rate: 1.2 },
 ];
 
 export function bookShot(
@@ -33,7 +31,6 @@ export function bookShot(
     tilt,
     sweep: direction * (shot.sweep + variation * 0.42),
     bank: direction * (shot.bank + variation * 0.14),
-    bend: 0.58 + 0.44 * hash01(key, depth + 85),
   };
 }
 
@@ -47,28 +44,21 @@ export function obliqueTilt(angle: number) {
   return Math.max(-limit, Math.min(limit, angle));
 }
 
-// Measure the entire return in layers. Keep velocity continuous at every boundary.
-export function rewindDistance(elapsedMs: number, layers: number) {
-  const duration = 1050 + 1050 * layers;
-  const fraction = Math.min(1, Math.max(0, elapsedMs / duration));
-  const initial = duration / 2750;
-  return fraction * (initial + (layers - initial) * fraction);
-}
-
-// The recorded forward flight accelerates. Undo its easing on a multi-layer
-// return so it doesn't brake to a crawl at the end of every segment.
-export function rewindPhase(distance: number, initialProgress: number) {
-  const remaining = 1 - Math.max(0, Math.min(1, distance));
-  return Math.log1p(remaining * Math.expm1(1.65 * initialProgress)) / 1.65;
-}
-
-// Traverse a circular arc from the selected point to screen center. The
-// tangent already turns at departure, while distance to center only shrinks.
-export function entryArc(progress: number, bend: number, direction: number) {
-  const phase = (1 - 2 * progress) * bend;
-  const diameter = 1 / Math.sin(bend);
+// A single circular approach in the plane through the initial sightline
+// and the arrival tangent. Distance is measured in units of the initial chord.
+export function approachArc(progress: number, angle: number) {
+  const sine = Math.sin(angle);
+  if (sine < 1e-5) return { start: 1 - progress, end: progress, distance: 1 - progress };
+  const start = Math.sin((1 - progress) * angle) / sine;
   return {
-    along: (1 + Math.sin(phase) * diameter) / 2,
-    across: (direction * (Math.cos(phase) - Math.cos(bend)) * diameter) / 2,
+    start,
+    end: Math.sin(progress * angle) / sine,
+    distance: angle < Math.PI / 2 ? start : 1 - progress,
   };
+}
+
+// A separate, uninterrupted pullback. Depth affects duration, never direction.
+export function homeProgress(ms: number, layers: number) {
+  const duration = 2200 + Math.min(layers, 6) * 250;
+  return travel(Math.min(1, Math.max(0, ms / duration)), 1.15);
 }

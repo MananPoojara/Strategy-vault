@@ -1,11 +1,4 @@
-import {
-  bookShot,
-  entryArc,
-  obliqueTilt,
-  rewindDistance,
-  rewindPhase,
-  travel,
-} from "../../services/graph/bookCamera";
+import { bookShot, approachArc, obliqueTilt, homeProgress, travel } from "../../services/graph/bookCamera";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
@@ -23,8 +16,8 @@ export interface Body {
 }
 interface Props {
   flights: Map<string, Flight>;
-  rewind?: { start: number; layers: number };
-  onRewound?: () => void;
+  home?: { layers: number };
+  onHome?: () => void;
   trail: string;
   depth: number;
   parentKey?: number;
@@ -668,9 +661,13 @@ export default function BookSpace(props: Props) {
         const parentTrail = (path: string) => path.split("|").slice(0, -1).join("|");
         const entering =
           !!canFly && previous.trail === parentTrail(trail) && previous.bodies.some((b) => b.key === parentKey);
+        const home = canFly && !trail ? latest.current.home : undefined;
         const reversing =
-          !!canFly && trail === parentTrail(previous.trail) && bodies.some((b) => b.key === previous.parentKey);
-        if (outgoing && !entering && !reversing) {
+          !!canFly &&
+          !home &&
+          trail === parentTrail(previous.trail) &&
+          bodies.some((b) => b.key === previous.parentKey);
+        if (outgoing && !entering && !reversing && !home) {
           release(outgoing.group);
           clearAncestors();
           outgoing = null;
@@ -684,7 +681,12 @@ export default function BookSpace(props: Props) {
           entering ? previous.pose.elevation : undefined,
           prior ? prior.child.azimuth - prior.parent.azimuth : undefined,
         );
-        const bearing = depth === 0 ? -0.28 : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep;
+        const bearing =
+          home && previous
+            ? previous.pose.azimuth + 1.12
+            : depth === 0
+              ? -0.28
+              : (entering ? previous.pose.azimuth : depth * 1.67) + shot.sweep;
         // Rewind with the expanded item's timing even as the parent is being rebuilt.
         const path = reversing ? bookShot(previous.parentKey ?? 0, depth + 1, false) : shot;
         const layoutAngle = reversing ? (flights.get(model + "|" + trail)?.child.azimuth ?? bearing) : bearing;
@@ -693,8 +695,9 @@ export default function BookSpace(props: Props) {
             Math.min(0.82, Math.max(0, el.clientWidth / Math.max(1, el.clientHeight) - 1.1)) *
               Math.min(1, (bodies.length - 8) / 8)
           : 1;
-        let cached = reversing ? ancestors.get(trail) : undefined;
+        let cached = reversing || home ? ancestors.get(trail) : undefined;
         ancestors.delete(trail);
+        if (home) clearAncestors();
         if (
           cached &&
           (cached.bodies.length !== bodies.length || bodies.some((b, i) => cached!.bodies[i].key !== b.key))
@@ -742,14 +745,19 @@ export default function BookSpace(props: Props) {
         const fromTime = elapsed.value;
         const initialProgress = reversing ? outgoing!.progress : 0;
         const anchor = new T.Vector3();
+        const originRay = new T.Vector3(),
+          finalRay = new T.Vector3();
+        const homeScale = outgoing?.group.scale.x ?? 1;
+        const homePosition = outgoing?.group.position.clone();
 
         const { stars, viewport } = (sky.current ??= starField(T, elapsed));
         stars.material.uniforms.elapsed = elapsed;
         scene.add(stars);
         camera.layers.enable(1);
         if (top) map.layers.enable(1);
-        let arriving = entering || reversing;
+        let arriving = entering || reversing || !!home;
         let notified = false;
+        let homeTarget: Pose | undefined;
         const arrival = flights.get(model + "|" + trail);
         const orbitDirection = entering
           ? Math.sign(shot.sweep)
@@ -891,7 +899,7 @@ export default function BookSpace(props: Props) {
             camera.updateProjectionMatrix();
           }
           const settings = latest.current;
-          if (notified && settings.rewind) return;
+          if (notified && settings.home) return;
           if (
             settings.paused &&
             now - start > 1450 &&
@@ -907,7 +915,7 @@ export default function BookSpace(props: Props) {
             theta += orbitDirection * ((Math.min(120, now - last) * tau) / 82000) * settings.speed;
           if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001 * settings.speed;
           last = now;
-          const enter = reduced || entering || reversing ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
+          const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
           const frameAngle = theta - 0.44 * enter;
           const frameTilt = obliqueTilt(
             tilt - Math.sign(tilt) * 0.21 * enter + 0.095 * Math.sin(elapsed.value * 0.107),
@@ -915,7 +923,32 @@ export default function BookSpace(props: Props) {
           const frameBank = bank - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081);
           const radius = (distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5) / zoom;
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
-          if (outgoing && parent && child && from) {
+          if (home && outgoing && from) {
+            const u = homeProgress(now - start, home.layers);
+            // Widen the view in one direction with no ancestor turns or alignment stops.
+            homeTarget ??= resting;
+            pose.azimuth = from.azimuth + (homeTarget.azimuth - from.azimuth) * u;
+            pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
+            pose.bank = from.bank + (homeTarget.bank - from.bank) * u;
+            pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
+            elapsed.value = fromTime + (settings.paused ? 0 : Math.max(0, now - start) * 0.001 * settings.speed);
+            outgoing.elapsed.value = elapsed.value;
+            const pullback = Math.exp(-2.3 * u);
+            outgoing.group.scale.setScalar(homeScale * pullback);
+            outgoing.group.position.copy(homePosition).multiplyScalar(pullback);
+            clusters.position.set(0, 0, 0);
+            clusters.scale.setScalar(Math.exp(1.25 * (1 - u)));
+            fade(outgoing, 1 - smooth((u - 0.12) / 0.54));
+            fade(current, smooth((u - 0.16) / 0.55));
+            if (u === 1) {
+              release(outgoing.group);
+              outgoing = null;
+              arriving = false;
+              theta = pose.azimuth;
+              tilt = pose.elevation - 0.095 * Math.sin(elapsed.value * 0.107);
+              bank = pose.bank - 0.045 * Math.sin(elapsed.value * 0.081);
+            }
+          } else if (outgoing && parent && child && from) {
             if (!flight) {
               flight = {
                 parent: reversing ? resting : from,
@@ -932,9 +965,7 @@ export default function BookSpace(props: Props) {
               Math.sin(from.azimuth - flight.child.azimuth),
               Math.cos(from.azimuth - flight.child.azimuth),
             );
-            const rewind = reversing ? settings.rewind : undefined;
             const align =
-              !rewind &&
               reversing &&
               initialProgress === 1 &&
               (Math.abs(angleDelta) > 0.001 ||
@@ -945,24 +976,17 @@ export default function BookSpace(props: Props) {
                 : 0;
             const age = Math.max(0, now - start);
             const step = Math.max(0, age - align) / flightDuration;
-            const segment = rewind
-              ? rewindDistance(now - rewind.start, rewind.layers) - (rewind.layers - depth - 1)
-              : 0;
-            const t = rewind
-              ? rewindPhase(segment, initialProgress)
-              : reversing
-                ? Math.max(0, initialProgress - step)
-                : Math.min(1, step);
+            const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
-            const mix = (a: number, b: number, acceleration: number) => a + (b - a) * travel(t, acceleration);
-            pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth, path.turn);
-            pose.elevation = mix(flight.parent.elevation, flight.child.elevation, path.lift);
-            pose.bank = mix(flight.parent.bank, flight.child.bank, path.turn);
-            pose.radius = mix(flight.parent.radius, flight.child.radius, path.lift);
+            const u = travel(t, path.rate);
+            const mix = (a: number, b: number) => a + (b - a) * u;
+            pose.azimuth = mix(flight.parent.azimuth, flight.child.azimuth);
+            pose.elevation = mix(flight.parent.elevation, flight.child.elevation);
+            pose.bank = mix(flight.parent.bank, flight.child.bank);
+            pose.radius = mix(flight.parent.radius, flight.child.radius);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
-            if (age < align || (rewind && initialProgress === 1)) {
-              // Fold any orbit since landing into the moving return instead of stopping to align.
-              const remaining = rewind ? 1 - smooth(segment / 0.6) : 1 - smooth(age / align);
+            if (age < align) {
+              const remaining = 1 - smooth(age / align);
               pose.azimuth += angleDelta * remaining;
               pose.elevation += (from.elevation - flight.child.elevation) * remaining;
               pose.bank += (from.bank - flight.child.bank) * remaining;
@@ -971,28 +995,29 @@ export default function BookSpace(props: Props) {
             }
             outgoing.elapsed.value = elapsed.value;
             const landing = child.bodies.length === 0;
-            const expansion = Math.exp((landing ? 2.45 : 3.65) * smooth((t - 0.14) / 0.68));
-            parent.group.scale.setScalar(expansion);
+            // Fly one world-space curve from the eye into the selected cluster.
+            // Rescale around the target as we enter to keep its interior in camera range.
             orient(flight.parent);
-
-            const approach = travel(Math.min(1, t / 0.58), 1.3);
-            const { along, across } = entryArc(
-              approach,
-              path.bend,
-              Math.sign(flight.child.azimuth - flight.parent.azimuth),
-            );
-            anchor.copy(destination).applyQuaternion(camera.quaternion.invert());
-            // Compensate for perspective so near and far clusters follow the same screen arc.
-            const z = (anchor.z * (1 - approach) * pose.radius) / flight.parent.radius;
-            const scale = (pose.radius - z) / Math.max(0.01, flight.parent.radius - anchor.z);
-            anchor.set(
-              (anchor.x * along - anchor.y * across) * scale,
-              (anchor.y * along + anchor.x * across) * scale,
-              z,
-            );
-            fade(parent, 1 - smooth((t - (landing ? 0.54 : 0.41)) / 0.34));
-            child.group.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
-            fade(child, smooth((t - 0.4) / 0.27));
+            originRay.copy(camera.position).sub(destination);
+            const distance = originRay.length();
+            originRay.normalize();
+            orient(flight.child);
+            finalRay.copy(camera.position).normalize();
+            const arc = approachArc(u, originRay.angleTo(finalRay));
+            const range = mix(distance, flight.child.radius);
+            anchor
+              .copy(originRay)
+              .multiplyScalar(arc.start)
+              .addScaledVector(finalRay, arc.end)
+              .normalize()
+              .multiplyScalar(-range);
+            orient(pose);
+            anchor.add(camera.position);
+            if (age < align) anchor.set(0, 0, 0);
+            parent.group.scale.setScalar(range / Math.max(0.01, distance * Math.max(0.025, arc.distance)));
+            child.group.scale.setScalar((range / flight.child.radius) * (0.018 + 0.982 * u));
+            fade(parent, 1 - smooth((u - (landing ? 0.48 : 0.29)) / 0.44));
+            fade(child, smooth((u - 0.17) / 0.35));
             if (reversing ? t === 0 : t === 1) {
               if (entering) {
                 outgoing.group.removeFromParent();
@@ -1018,7 +1043,7 @@ export default function BookSpace(props: Props) {
           if (outgoing && parent && child && flight) {
             // The new layer and the expanding target share one moving origin,
             // including the overlap before the selected cluster reaches screen center.
-            child.group.position.copy(anchor).applyQuaternion(camera.quaternion);
+            child.group.position.copy(anchor);
             parent.group.position.copy(child.group.position).addScaledVector(destination, -parent.group.scale.x);
           }
           function overhead(aspect: number, z: number) {
@@ -1039,10 +1064,10 @@ export default function BookSpace(props: Props) {
           }
           const active = top ? map : camera;
           renderer.render(scene, active);
-          if (settings.onRewound && settings.trail === trail) {
+          if (settings.onHome && settings.trail === trail) {
             if (!arriving && !notified) {
               notified = true;
-              settings.onRewound();
+              settings.onHome();
             }
             return;
           }
@@ -1176,7 +1201,7 @@ export default function BookSpace(props: Props) {
         if (!gone) {
           el.parentElement?.style.setProperty("--arrival", "1");
           setError(true);
-          latest.current.onRewound?.();
+          latest.current.onHome?.();
         }
       });
     return () => {

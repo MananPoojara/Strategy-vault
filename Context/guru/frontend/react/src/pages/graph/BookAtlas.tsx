@@ -368,12 +368,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     } else if (root.current) setFull(await enterFull(root.current));
   }
   const [hash, setHash] = useState(location.hash);
-  // Intermediate return flights are visual steps, not browser history entries.
-  const [rewind, setRewind] = useState<{ trail: string; start: number; layers: number }>();
+  // All has its own flight. Commit the root URL once it lands.
+  const [home, setHome] = useState<{ layers: number }>();
   useEffect(() => {
     const sync = () => {
       setStep(-1);
-      setRewind(undefined);
+      setHome(undefined);
       setHash(location.hash);
     };
     window.addEventListener("hashchange", sync);
@@ -394,7 +394,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const trail = rewind?.trail ?? q.get("trail") ?? "";
+  const trail = home ? "" : (q.get("trail") ?? "");
   const path = useMemo(() => {
     const result: Item[] = [];
     for (const id of trail.split("|").filter(Boolean)) {
@@ -492,18 +492,14 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     if (!path.length || view !== views[0] || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       go([]);
       setHash(location.hash);
-      setRewind(undefined);
+      setHome(undefined);
       return;
     }
     if (stop) setHold(true);
     setList(false);
     setRelation("");
     setQuery("");
-    setRewind({
-      trail: encode(path.slice(0, -1)),
-      start: rewind?.start ?? performance.now(),
-      layers: rewind?.layers ?? path.length,
-    });
+    setHome({ layers: path.length });
   }
   function jump(i: number) {
     go(index.locate(i, author));
@@ -655,7 +651,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           ← Back
         </button>
         <nav>
-          <button disabled={!!rewind} onClick={returnToAll}>
+          <button disabled={!!home} onClick={returnToAll}>
             All
           </button>
           {path.map((p, i) => (
@@ -762,8 +758,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Space
               {...{ bodies, select, model, edges, reset, paused, labels, speed }}
               flights={flights}
-              rewind={rewind}
-              onRewound={rewind ? returnToAll : undefined}
+              home={home}
+              onHome={home ? returnToAll : undefined}
               trail={encode(path)}
               depth={path.length}
               parentKey={current?.key}
