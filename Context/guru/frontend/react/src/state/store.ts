@@ -45,6 +45,8 @@ export interface BookCard {
   categories: string[];
   href: string;
   live: boolean;
+  /** Official cover image (data/covers), or "" when none: the card then sets a typographic cover. */
+  cover?: string;
   progressStatus?: string;
   progressLabel?: string;
   progressReason?: string;

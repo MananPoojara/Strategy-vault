@@ -2,11 +2,11 @@ import type { AuthorCard as Model } from "../state/store";
 
 // UI 16 Dec 2026: the author card of the user-confirmed gurus design (home-concepts/gurus.html), on live library data.
 // A portrait when the app holds one, else the name plate: the name in bold on a plain tone (never a likeness).
-const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+export const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 // UI 21 Dec 2026 (user: "minimal, the name in bold"): no identity image, so the name is the picture: a deep tone and
 // an accent rule picked by the name, the name set large and bold.
-const TONES = [["#2B2340", "#E0A458"], ["#1F3A3D", "#E9C46A"], ["#3D2C2E", "#D98E73"], ["#22313F", "#F28F3B"], ["#4A2C40", "#F0B67F"], ["#1E2A44", "#9FB4C7"]];
+export const TONES = [["#2B2340", "#E0A458"], ["#1F3A3D", "#E9C46A"], ["#3D2C2E", "#D98E73"], ["#22313F", "#F28F3B"], ["#4A2C40", "#F0B67F"], ["#1E2A44", "#9FB4C7"]];
 function plateNames(name: string, person: boolean) {
   const clean = name.replace(/\(.*?\)/g, "").trim();
   if (!person) return { head: clean.split(/\s+/).slice(0, 3).join(" ").replace(/[,&]+$/, ""), rest: "" };
