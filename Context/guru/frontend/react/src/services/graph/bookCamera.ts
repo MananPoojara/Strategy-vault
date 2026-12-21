@@ -96,8 +96,12 @@ export function approachArc(progress: number, angle: number) {
 }
 
 // A separate, uninterrupted pullback. Depth affects duration, never direction.
+export function homeDuration(layers: number) {
+  return 3100 + Math.min(layers, 6) * 470;
+}
+
 export function homeProgress(ms: number, layers: number) {
-  const duration = 2200 + Math.min(layers, 6) * 250;
+  const duration = homeDuration(layers);
   return travel(Math.min(1, Math.max(0, ms / duration)), 1.15);
 }
 

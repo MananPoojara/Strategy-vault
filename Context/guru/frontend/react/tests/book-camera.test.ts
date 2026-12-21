@@ -9,6 +9,7 @@ import {
   homeShot,
   obliqueTilt,
   homeProgress,
+  homeDuration,
   homeLayer,
   travel,
 } from "../src/services/graph/bookCamera";
@@ -96,7 +97,7 @@ it("pulls back to All in a single direction before easing into orbit at any dept
     let prev = 0,
       velocity = 0;
     for (let i = 1; i <= 100; i++) {
-      const p = homeProgress(((2200 + layers * 250) * i) / 100, layers);
+      const p = homeProgress((homeDuration(layers) * i) / 100, layers);
       expect(p - prev).toBeGreaterThan(0);
       if (i <= 71) expect(p - prev).toBeGreaterThan(velocity);
       if (i >= 84) expect(p - prev).toBeLessThan(velocity);
@@ -104,6 +105,7 @@ it("pulls back to All in a single direction before easing into orbit at any dept
       prev = p;
     }
     expect(prev).toBe(1);
+    expect(homeProgress(2200 + layers * 250, layers)).toBeLessThan(1);
     expect(homeProgress(9999, layers)).toBe(1);
   }
 });

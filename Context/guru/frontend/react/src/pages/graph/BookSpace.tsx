@@ -15,7 +15,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
 import { dandelion } from "../../services/graph/cosmos";
-import { clusterCenter, clusterStar, galaxyDistance, renderRatio } from "../../services/graph/bookCluster";
+import { centeredLabel, clusterCenter, clusterStar, galaxyDistance, motionRatio, renderRatio } from "../../services/graph/bookCluster";
 import { models } from "../../services/graph/bookMap";
 
 export interface Body {
@@ -66,6 +66,16 @@ void main(){
  vec3 p=position;
  p.xz=orbit.xy+mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*(p.xz-orbit.xy);
  vec4 eye=modelViewMatrix*vec4(p,1.);
+ // Bend only the distant side of the decorative disk. Work in eye space
+ // so the arc changes with inclination and never moves a selectable body.
+ if(orbit.w>150.){
+   vec3 origin=modelViewMatrix[3].xyz;
+   float unit=length(modelViewMatrix[0].xyz);
+   vec3 offset=(eye.xyz-origin)/max(unit,.001);
+   float behind=smoothstep(.06,1.3,-offset.z);
+   float bend=.48*behind*exp(-dot(offset.xy,offset.xy)*.64);
+   eye.xy+=offset.xy*unit*bend/(.28+length(offset.xy));
+ }
  gl_Position=projectionMatrix*eye;
  float diameter=mass*pixels/max(.4,gl_Position.w);
  bool cluster = orbit.w < 50.;
@@ -80,7 +90,7 @@ void main(){
    light=(.44+.78*smoothstep(-.32,.34,front))*(.63+1.24*key)+edge*(.2+.52*key);
    diameter*=.82+.25*smoothstep(-.35,.65,front);
  }
- gl_PointSize=clamp(diameter,2.2,160.);
+ gl_PointSize=clamp(diameter,1.7,mass>.25 ? 108. : 42.);
  sharpness=mass>.25 ? -1. : smoothstep(2.,9.,diameter);
  // Glints belong to rare luminous stars, never to the broad diffuse halos.
  float phase=dot(position,vec3(83.1,31.7,42.9));
@@ -319,17 +329,44 @@ function populate(
 ) {
   const mode = models.indexOf(model),
     count = bodies.length;
-  const orbits: number[] = [];
-  const pos: number[] = [],
-    colors: number[] = [],
-    sizes: number[] = [],
-    lines: number[] = [],
+  // Fill GPU-ready buffers directly to avoid copying several growing arrays
+  // on the click that starts a flight. Web and book spokes can exceed the estimate.
+  const groups = bodies.filter((b) => !b.terminal).length;
+  const starsPerGroup = Math.min(11500, Math.floor(79000 / Math.max(count, 1)));
+  const haloCount = Math.min(2700, Math.floor(30000 / Math.max(count, 1)));
+  const diskPoints = mode === 0 && count > 1 ? 38002 : 0;
+  const capacity = Math.max(512, diskPoints + groups * (starsPerGroup + haloCount) + count);
+  let orbits = new Float32Array(4 * capacity),
+    pos = new Float32Array(3 * capacity),
+    colors = new Float32Array(3 * capacity),
+    sizes = new Float32Array(capacity),
+    used = 0;
+  const lines: number[] = [],
     web: number[] = [];
+  function grow(data: Float32Array) {
+    const buffer = new Float32Array(data.length * 2);
+    buffer.set(data);
+    return buffer;
+  }
   function point(x: number, y: number, z: number, color: Three, size: number, light: number, orbit?: Three) {
-    orbits.push(orbit?.x ?? 0, orbit?.z ?? 0, orbit?.w ?? 0, orbit?.y ?? 100);
-    pos.push(x, y, z);
-    colors.push(color.r * light, color.g * light, color.b * light);
-    sizes.push(size);
+    if (used === sizes.length) {
+      orbits = grow(orbits);
+      pos = grow(pos);
+      colors = grow(colors);
+      sizes = grow(sizes);
+    }
+    const i = used++;
+    orbits[i * 4] = orbit?.x ?? 0;
+    orbits[i * 4 + 1] = orbit?.z ?? 0;
+    orbits[i * 4 + 2] = orbit?.w ?? 0;
+    orbits[i * 4 + 3] = orbit?.y ?? 100;
+    pos[i * 3] = x;
+    pos[i * 3 + 1] = y;
+    pos[i * 3 + 2] = z;
+    colors[i * 3] = color.r * light;
+    colors[i * 3 + 1] = color.g * light;
+    colors[i * 3 + 2] = color.b * light;
+    sizes[i] = size;
   }
   // Whole Map uses concentric rings. The 3D view distributes systems in depth.
   const rings = Math.ceil(Math.sqrt(count / 12));
@@ -372,7 +409,7 @@ function populate(
   const origin = new T.Vector3();
   if (mode === 0 && count > 1) {
     // A rotating stellar bar, white bulge and four branching spiral arms.
-    const spin = { x: 0, z: 0, w: 0.056 };
+    const spin = { x: 0, y: top ? 100 : 200, z: 0, w: 0.044 };
     const ice = new T.Color(0x93bdff),
       rose = new T.Color(0xff91bd),
       pearl = new T.Color(0xffffff);
@@ -392,6 +429,9 @@ function populate(
         spin,
       );
     }
+    // Cool outer arms and warm inner bar. Soft gas knots follow the
+    // same orbital clock as the sharp stars, including on a reverse flight.
+    const gas = new T.Color(0x91b5fa);
     for (let i = 0; i < 26000; i++) {
       const f = hash01(i, 51),
         r = 0.56 + 5.45 * f;
@@ -399,21 +439,33 @@ function populate(
       const branch = i % 7 < 2;
       const a =
         ((i % 4) * tau) / 4 +
-        2.84 * Math.log(0.48 + r) +
+        2.42 * Math.log(0.38 + r * 0.66) +
         (branch ? 0.08 + f * 0.52 : 0) +
         scatter * (i % 5 === 0 ? 1.5 : 0.14 + 0.18 * (1 - f));
       const knot = Math.sin(36 * f + (i % 4)) ** 8;
       // Narrow, ragged dust lanes at the inner edge of each spiral arm.
       const lane = (scatter + 0.2 + 0.09 * Math.sin(39 * f + (i % 4))) * 6;
-      const transmission = 1 - 0.78 * Math.exp(-lane * lane);
+      const transmission = 1 - 0.94 * Math.exp(-lane * lane);
+      const strength = (1 - f * f) * (branch ? 0.58 : 1) * (i % 2 ? 0.56 : 1);
+      const x = r * Math.cos(a);
+      const z = r * Math.sin(a);
+      const warp = 0.32 * f * f * Math.sin(a + 0.64);
+      const y = (hash01(i, 54) + hash01(i, 55) - 1) * (0.25 - 0.14 * f) + warp;
+      if (i % 5 === 1) {
+        const shade = f < 0.2 ? gold : knot > 0.74 ? rose : gas;
+        point(
+          x, y * 0.65, z, shade, 0.26 + 0.4 * hash01(i, 59),
+          transmission * strength * (0.019 + 0.033 * knot), spin,
+        );
+      }
       const hue = f < 0.18 ? gold : i % 9 === 0 ? rose : i % 3 === 0 ? pearl : ice;
       point(
-        r * Math.cos(a),
-        (hash01(i, 54) + hash01(i, 55) - 1) * (0.25 - 0.14 * f),
-        r * Math.sin(a),
+        x,
+        y,
+        z,
         hue,
         0.024 + 0.075 * hash01(i, 56) ** 6 + (i % 19 === 0 ? 0.22 * knot : 0),
-        transmission * (0.23 + 0.25 * knot + hash01(i, 57) ** 9) * (1 - f * f) * (branch ? 0.58 : 1),
+        transmission * (0.34 + 0.37 * knot + hash01(i, 57) ** 9) * strength,
         spin,
       );
     }
@@ -441,7 +493,6 @@ function populate(
       if (i % 3 === 1) ring(c, size * 1.48, 0.35);
       return;
     }
-    const starsPerGroup = Math.min(11500, Math.floor(79000 / count));
     if (mode !== 3) point(c.x, c.y, c.z, color, r * 1.25, 0.55);
     if (mode === 5) {
       dust(c, r, Math.floor(starsPerGroup * 0.55), color, b.key);
@@ -455,7 +506,6 @@ function populate(
       });
     } else dust(c, r, starsPerGroup, color, b.key);
     // Faint stars just beyond the edge keep the boundary soft in every projection.
-    const haloCount = Math.min(2700, Math.floor(30000 / count));
     for (let j = 0; j < haloCount; j++) {
       const { x, y, z, radius } = clusterStar(mode, b.key, j, haloCount, true);
       const spin = mode === 3 ? 0.54 / (0.35 + radius) : mode === 0 ? 0.19 : 0.055;
@@ -499,10 +549,10 @@ function populate(
   segments(lines, mode === 3 ? 0xffb970 : 0xa1b2dd, 0.35);
   segments(web, 0x77ddf9, 0.56);
   const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  geometry.setAttribute("mass", new T.Float32BufferAttribute(sizes, 1));
-  geometry.setAttribute("tint", new T.Float32BufferAttribute(colors, 3));
-  geometry.setAttribute("orbit", new T.Float32BufferAttribute(orbits, 4));
+  geometry.setAttribute("position", new T.BufferAttribute(pos.subarray(0, used * 3), 3));
+  geometry.setAttribute("mass", new T.BufferAttribute(sizes.subarray(0, used), 1));
+  geometry.setAttribute("tint", new T.BufferAttribute(colors.subarray(0, used * 3), 3));
+  geometry.setAttribute("orbit", new T.BufferAttribute(orbits.subarray(0, used * 4), 4));
   const opacity = { value: 1 },
     pixels = { value: 1 };
   scene.add(
@@ -593,6 +643,7 @@ export interface Flight {
   parentTime: number;
   childTime: number;
   parentZoom: number;
+  motionLevel: number;
 }
 interface Layer {
   span: number;
@@ -654,18 +705,26 @@ function solarLabel(
   featured: boolean,
 ) {
   const angle = Math.atan2((py - h / 2) * Math.min(2, w / h), px - w / 2);
-  const gap = Math.min(62, radius * 0.82 + 12);
+  const gap = radius + 10;
   for (const turn of [0, 0.42, -0.42, 0.86, -0.86, 1.5, -1.5, Math.PI]) {
     const dx = Math.cos(angle + turn),
       dy = Math.sin(angle + turn);
-    const x = Math.max(width / 2 + 8, Math.min(w - width / 2 - 8, px + dx * (gap + width / 2)));
-    const y = Math.max(6, Math.min(h - height - 6, py + dy * (gap + height / 2) - height / 2));
+    // Offset a label by its support along the radial direction so even
+    // the inner corner clears a planet when the label runs diagonally.
+    const reach = gap + (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
+    const x = Math.max(width / 2 + 8, Math.min(w - width / 2 - 8, px + dx * reach));
+    const y = Math.max(6, Math.min(h - height - 6, py + dy * reach - height / 2));
     if (
       !featured &&
       boxes.some(([a, b, s, t]) => Math.abs(a - x) < (width + s) / 2 + 8 && y < b + t + 6 && b < y + height + 6)
     )
       continue;
-    if (!featured && Math.abs(px - x) < width / 2 + 5 && Math.abs(py - y - height / 2) < height / 2 + 5) continue;
+    const clearance = Math.hypot(
+      Math.max(0, Math.abs(px - x) - width / 2),
+      Math.max(0, Math.abs(py - y - height / 2) - height / 2),
+    );
+    if (clearance < Math.min(6, radius)) continue;
+    if (!featured && clearance < radius * 0.8 && turn !== Math.PI) continue;
     return [Math.round(x), Math.round(y)];
   }
 }
@@ -674,6 +733,7 @@ export default function BookSpace(props: Props) {
   const host = useRef<HTMLDivElement>(null),
     latest = useRef(props);
   const surface = useRef<Three>(null);
+  const motionLevel = useRef(0);
   const sky = useRef<ReturnType<typeof starField> | null>(null);
   const activeLayer = useRef<Layer | null>(null);
   // Retain only the active branch so rewinding can reuse uploaded particle buffers.
@@ -706,7 +766,7 @@ export default function BookSpace(props: Props) {
     loadThree()
       .then((T) => {
         if (gone) return;
-        const renderer = (surface.current ??= new T.WebGLRenderer({ antialias: true, alpha: true }));
+        const renderer = (surface.current ??= new T.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }));
         const canvas: HTMLCanvasElement = renderer.domElement;
         canvas.setAttribute("aria-label", "Drag to orbit or pan. Scroll to zoom. Use Browse for the full list.");
         if (!canvas.isConnected) el.prepend(canvas);
@@ -856,6 +916,7 @@ export default function BookSpace(props: Props) {
         let theta = bearing,
           tilt = wide?.tilt ?? (depth ? shot.tilt : 0.47),
           zoom = 1,
+          targetZoom = 1,
           drag = false,
           x = 0,
           y = 0,
@@ -926,7 +987,8 @@ export default function BookSpace(props: Props) {
           dirty = true;
           e.preventDefault();
           if (arriving) return;
-          zoom = Math.min(8, Math.max(0.45, zoom * Math.exp(-e.deltaY * 0.001)));
+          targetZoom = Math.min(8, Math.max(0.45, targetZoom * Math.exp(-e.deltaY * 0.001)));
+          if (reduced || top) zoom = targetZoom;
         };
         let width = 0,
           height = 0;
@@ -939,17 +1001,40 @@ export default function BookSpace(props: Props) {
           sightline.set(Math.sin(angle) * Math.cos(tilt), Math.sin(tilt), Math.cos(angle) * Math.cos(tilt));
           right.set(Math.cos(angle), 0, -Math.sin(angle)).applyAxisAngle(sightline, bank);
           up.crossVectors(sightline, right);
+          // Smooth the handoff between the bodies setting the frame bounds.
+          const softMax = (a: number, b: number) => {
+            const blend = Math.max(0, 0.48 - Math.abs(a - b));
+            return Math.max(a, b) + (blend * blend) / 1.92;
+          };
           let distance = crowded ? 7.6 : 9.8;
           const focal = 1 / Math.tan((camera.fov * Math.PI) / 360);
           centers.forEach((c: Three, i: number) => {
             const margin = bodyRadius(span, bodies[i]) * 1.1;
             const horizontal = (Math.abs(c.dot(right)) + margin) / aspect;
             const vertical = Math.abs(c.dot(up)) + margin;
-            distance = Math.max(distance, c.dot(sightline) + focal * Math.max(horizontal, vertical) * 1.08);
+            distance = softMax(distance, c.dot(sightline) + focal * softMax(horizontal, vertical) * 1.08);
           });
           return distance;
         }
         let pixelRatio = 0;
+        let slowFrames = 0,
+          fastFrames = 0,
+          appliedLevel = -1;
+        // Hold a quality level across layer changes. Isolated long frames
+        // (shader compilation, background tabs) should not trigger resizing.
+        function motionQuality(delta: number) {
+          if (delta <= 0 || delta >= 1200 || document.hidden) return;
+          const threshold = motionLevel.current >= 3 ? 36 : 24;
+          slowFrames = delta > threshold ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+          fastFrames = delta < 18 ? fastFrames + 1 : 0;
+          if (slowFrames >= 6 || (slowFrames >= 3 && delta > 90)) {
+            motionLevel.current = Math.min(4, motionLevel.current + (delta > 90 ? 2 : 1));
+            slowFrames = 0;
+          } else if (fastFrames >= 240 && !arriving) {
+            motionLevel.current = Math.max(0, motionLevel.current - 1);
+            fastFrames = 0;
+          }
+        }
         let previousSettings: Props | undefined;
         let dirty = true;
         function orient(view: Pose) {
@@ -990,6 +1075,7 @@ export default function BookSpace(props: Props) {
             revealStart ??= entryTime(distance, radius, angle, path.rate);
             expansion = smooth((elapsedMs - revealStart) / (flightDuration - revealStart));
             child.group.visible = expansion > 0;
+            parent.group.visible = expansion < 0.82;
             fade(child, smooth(expansion / 0.62));
             fade(parent, 1 - smooth(expansion / 0.82));
           }
@@ -1013,19 +1099,41 @@ export default function BookSpace(props: Props) {
           const w = el.clientWidth,
             h = el.clientHeight;
           if (!w || !h) return;
-          const ratio = renderRatio(w, h, devicePixelRatio);
+          const settings = latest.current;
+          const moving = !top && (arriving || !settings.paused || drag || targetZoom !== zoom);
+          // Avoid reallocating a canvas mid-flight. Back uses the same
+          // density and sample set that was used on the way in.
+          if (moving && !arriving && !reduced && previousSettings === settings) motionQuality(now - last);
+          const level = moving ? (arriving && flight ? flight.motionLevel : motionLevel.current) : 0;
+          const ratio = moving ? motionRatio(w, h, devicePixelRatio, level) : renderRatio(w, h, devicePixelRatio);
+          if (level !== appliedLevel) {
+            appliedLevel = level;
+            scene.traverse((object: Three) => {
+              if (!object.isPoints) return;
+              const geometry = object.geometry;
+              const count = geometry.attributes.position.count;
+              if (!geometry.index && level >= 2) {
+                // Interleave samples throughout every cloud instead of dropping entire systems.
+                const indices = new Uint32Array(count);
+                let k = 0;
+                for (const offset of [0, 4, 2, 6, 1, 5, 3])
+                  for (let j = offset; j < count; j += 7) indices[k++] = j;
+                geometry.setIndex(new T.BufferAttribute(indices, 1));
+              }
+              const samples = [7, 7, 5, 3, 2][level];
+              geometry.setDrawRange(0, Math.ceil((count * samples) / 7));
+            });
+          }
           if (width !== w || height !== h || ratio !== pixelRatio) {
             dirty = true;
             width = w;
             height = h;
             pixelRatio = ratio;
-            renderer.setPixelRatio(pixelRatio);
-            renderer.setSize(w, h, false);
+            renderer.setDrawingBufferSize(w, h, pixelRatio);
             renderer.getDrawingBufferSize(viewport.value);
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
           }
-          const settings = latest.current;
           if (notified && settings.home) return;
           if (
             settings.paused &&
@@ -1037,11 +1145,14 @@ export default function BookSpace(props: Props) {
           )
             return;
           previousSettings = settings;
-          dirty = false;
+          const dt = Math.min(64, Math.max(0, now - last));
+          if (!arriving) zoom += (targetZoom - zoom) * -Math.expm1(-dt / 92);
+          dirty = !arriving && Math.abs(targetZoom - zoom) > 0.0001;
+          if (!dirty && !arriving) zoom = targetZoom;
           if (!drag && !settings.paused && !top && !arriving)
             theta +=
-              smooth((now - settledAt) / 300) * orbitDirection * ((Math.min(120, now - last) * tau) / 82000);
-          if (!settings.paused && !arriving) elapsed.value += Math.min(120, now - last) * 0.001;
+              smooth((now - settledAt) / 300) * orbitDirection * ((dt * tau) / 82000);
+          if (!settings.paused && !arriving) elapsed.value += dt * 0.001;
           last = now;
           const enter = reduced || entering || reversing || home ? 0 : Math.max(0, 1 - (now - start) / 1450) ** 3;
           const frameAngle = theta - 0.44 * enter;
@@ -1098,6 +1209,7 @@ export default function BookSpace(props: Props) {
                 parentTime: fromTime,
                 childTime: fromTime + (reversing || settings.paused ? 0 : flightDuration * 0.001),
                 parentZoom: parent.zoom,
+                motionLevel: level,
               };
               flights.set(flightKey, flight);
             }
@@ -1151,11 +1263,12 @@ export default function BookSpace(props: Props) {
               outgoing = null;
               arriving = false;
               settledAt = now;
+              current.group.visible = true;
               current.group.position.set(0, 0, 0);
               theta = pose.azimuth;
               tilt = pose.elevation - 0.095 * Math.sin(elapsed.value * 0.107);
               bank = pose.bank - 0.045 * Math.sin(elapsed.value * 0.081);
-              zoom = reversing ? flight.parentZoom : 1;
+              targetZoom = zoom = reversing ? flight.parentZoom : 1;
             }
           } else Object.assign(pose, resting);
           current.zoom = zoom;
@@ -1178,7 +1291,7 @@ export default function BookSpace(props: Props) {
             map.position.z = panZ;
             map.updateProjectionMatrix();
           }
-          overhead(w / h, zoom / (1 + enter));
+          if (top) overhead(w / h, zoom / (1 + enter));
           renderer.setViewport(0, 0, w, h);
           pixels.value = renderer.getPixelRatio() * h * (top ? map.zoom / 12 : 1.2) * Math.sqrt(clusters.scale.x);
           if (!home && outgoing && parent && child) {
@@ -1195,9 +1308,15 @@ export default function BookSpace(props: Props) {
             }
             return;
           }
+          // No picking or label layout is needed in the middle of a flight.
+          if (arriving) {
+            for (const button of buttons) if (!button.hidden) button.hidden = true;
+            for (const leader of leaders) if (leader.hasAttribute("d")) leader.removeAttribute("d");
+            return;
+          }
           const boxes: number[][] = [];
           const rails =
-            !solar && leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
+            !solar && bodies.length > 1 && leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
           el.classList.toggle("bv-rails", rails);
           const priority = hover >= 0 ? [hover, ...order.filter((i) => i !== hover)] : order;
           priority.forEach((i: number) => {
@@ -1223,11 +1342,20 @@ export default function BookSpace(props: Props) {
             const maxWidth = compact ? 144 : 210;
             const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 8.3 + 38));
             const labelHeight = bodies[i].name.length * 8.3 + 38 > maxWidth ? 48 : 32;
+            if (bodies.length === 1 && !top) {
+              const limb = bodyRadius(span, bodies[i]) * pixelsPerUnit;
+              const [x, y] = centeredLabel(px, py, limb, labelHeight, h);
+              label.hidden = Math.abs(v.z) > 1;
+              label.style.transform = `translate(${x}px,${y}px) translateX(-50%)`;
+              leaders[i]?.setAttribute("d", y > py + limb ? connector(px, py, x, y, limb) : "");
+              return;
+            }
             if (solar) {
+              const labelRadius = Math.min(radius, bodies[i].terminal ? 140 : 64);
               const visible = !arriving && Math.abs(v.z) <= 1 && px >= 0 && px <= w && py >= 0 && py <= h;
               const place =
                 visible && (featured || boxes.length < cap)
-                  ? solarLabel(px, py, radius, size, labelHeight, w, h, boxes, featured)
+                  ? solarLabel(px, py, labelRadius, size, labelHeight, w, h, boxes, featured)
                   : undefined;
               label.hidden = !place;
               if (place) {

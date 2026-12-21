@@ -39,3 +39,16 @@ export function galaxyDistance(index: number) {
 export function renderRatio(width: number, height: number, dpr: number) {
   return Math.min(Math.max(2, dpr), 3, Math.sqrt((3840 * 2160) / (width * height)));
 }
+
+// At the optical center the radial direction is undefined. Anchor the name
+// below the visible limb instead of following floating-point camera jitter.
+export function centeredLabel(px: number, py: number, radius: number, height: number, h: number) {
+  return [Math.round(px), Math.round(Math.max(4, Math.min(py + radius + 12, h - height - 6)))];
+}
+
+// Reduce fill cost in motion, while retaining full resolution for still frames.
+export function motionRatio(w: number, h: number, dpr: number, level: number) {
+  const ceiling = [1.65, 1.3, 1, 0.92, 0.85][level];
+  const budget = [3500000, 2400000, 1800000, 1500000, 1200000][level];
+  return Math.min(renderRatio(w, h, dpr), ceiling, Math.sqrt(budget / (w * h)));
+}

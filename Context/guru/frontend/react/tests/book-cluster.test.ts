@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { clusterStar, clusterCenter, galaxyDistance, renderRatio } from "../src/services/graph/bookCluster";
+import { centeredLabel, clusterStar, clusterCenter, galaxyDistance, motionRatio, renderRatio } from "../src/services/graph/bookCluster";
 import { models } from "../src/services/graph/bookMap";
 import { dandelion } from "../src/services/graph/cosmos";
 
@@ -53,4 +53,23 @@ it("supports a native UHD buffer at normal and high display density", () => {
   expect(renderRatio(1920, 1080, 2)).toBe(2);
   expect(renderRatio(1920, 1080, 3)).toBe(2);
   expect(renderRatio(390, 810, 3)).toBe(3);
+});
+
+it("anchors a single name below its limb despite camera rounding and extreme zoom", () => {
+  for (const delta of [-1e-8, 0, 1e-8]) {
+    expect(centeredLabel(300 + delta, 200 - delta, 110, 32, 400)).toEqual([300, 322]);
+    expect(centeredLabel(300 + delta, 200 - delta, 500, 48, 400)).toEqual([300, 346]);
+  }
+});
+
+it("reduces the motion pixel budget progressively without changing paused resolution", () => {
+  for (const [w, h] of [[1200, 850], [3840, 2160]]) {
+    let last = renderRatio(w, h, 2);
+    for (const level of [0, 1, 2, 3, 4]) {
+      const ratio = motionRatio(w, h, 2, level);
+      expect(ratio).toBeLessThan(last);
+      expect(w * h * ratio ** 2).toBeLessThanOrEqual(3500001);
+      last = ratio;
+    }
+  }
 });
