@@ -43,9 +43,8 @@ function ramp(t: number) {
   return t * t * t * (1 - 0.5 * t);
 }
 
-export function travel(t: number, acceleration: number) {
+export function travel(t: number, acceleration: number, launch = 0.11) {
   if (t <= 0 || t >= 1) return t <= 0 ? 0 : 1;
-  const launch = 0.11;
   const settle = 0.29;
   const length = 1 - (launch + settle) / 2;
   let distance = t - launch / 2;
@@ -95,6 +94,12 @@ export function approachArc(progress: number, angle: number) {
   };
 }
 
+// Carry the orbit offset into the parent frame. Keeping angles unwrapped
+// prevents a return from replaying rotations made while reading a layer.
+export function returnBearing(parent: number, child: number, live: number) {
+  return parent + (live - child);
+}
+
 // A separate, uninterrupted pullback. Depth affects duration, never direction.
 export function homeDuration(layers: number) {
   return 3100 + Math.min(layers, 6) * 470;
@@ -102,7 +107,8 @@ export function homeDuration(layers: number) {
 
 export function homeProgress(ms: number, layers: number) {
   const duration = homeDuration(layers);
-  return travel(Math.min(1, Math.max(0, ms / duration)), 1.15);
+  // Begin withdrawing on the first frame while retaining the slow final ease.
+  return travel(ms / duration, 1.15, 0);
 }
 
 export const approachDuration = 2750;

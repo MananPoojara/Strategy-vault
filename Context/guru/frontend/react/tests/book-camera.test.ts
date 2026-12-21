@@ -9,6 +9,7 @@ import {
   homeShot,
   obliqueTilt,
   homeProgress,
+  returnBearing,
   homeDuration,
   homeLayer,
   travel,
@@ -170,5 +171,21 @@ it("passes every ancestor once with continuous coverage and independent rotation
       expect(stack.reduce((sum, l) => sum + l.opacity, 0)).toBeCloseTo(1);
       expect(stack.filter((l) => l.opacity > 0).length).toBeLessThanOrEqual(2);
     }
+  }
+});
+
+it("carries the current viewing angle through Back without unwinding the orbit", () => {
+  for (const offset of [0, -1.7, Math.PI, 8 * Math.PI + 0.9, -12 * Math.PI]) {
+    const live = 1.4 + offset;
+    const outer = returnBearing(0.2, 1.4, live);
+    expect(outer).toBeCloseTo(0.2 + offset);
+    expect(live - outer).toBeCloseTo(1.2);
+  }
+});
+
+it("starts the All pullback on the first frame even at maximum depth", () => {
+  for (const layers of [1, 3, 6]) {
+    expect(homeProgress(0, layers)).toBe(0);
+    expect(homeProgress(16, layers)).toBeGreaterThan(0.001);
   }
 });

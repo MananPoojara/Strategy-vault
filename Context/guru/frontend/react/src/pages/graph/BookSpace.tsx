@@ -8,6 +8,7 @@ import {
   approachArc,
   obliqueTilt,
   homeProgress,
+  returnBearing,
   homeLayer,
   travel,
 } from "../../services/graph/bookCamera";
@@ -858,6 +859,20 @@ export default function BookSpace(props: Props) {
         const from = outgoing ? { ...outgoing.pose } : undefined;
         const fromTime = elapsed.value;
         const initialProgress = reversing ? outgoing!.progress : 0;
+        // A completed visit can have a new orbit, zoom and sky time. A reversal
+        // during entry must instead reuse the original curve at its current t.
+        const visited = initialProgress === 1 ? flight : undefined;
+        if (visited && from) {
+          const azimuth = returnBearing(visited.parent.azimuth, visited.child.azimuth, from.azimuth);
+          const elevation = Math.sign(from.elevation || visited.parent.elevation) * Math.abs(visited.parent.elevation);
+          flight = {
+            ...visited,
+            child: from,
+            childTime: fromTime,
+            parentTime: visited.parentTime + (fromTime - visited.childTime),
+            parent: { ...visited.parent, azimuth, elevation },
+          };
+        }
         const anchor = new T.Vector3();
         const originRay = new T.Vector3(),
           finalRay = new T.Vector3();
@@ -1049,7 +1064,6 @@ export default function BookSpace(props: Props) {
           u: number,
           parent: Layer,
           child: Layer,
-          aligning: boolean,
           elapsedMs?: number,
         ) {
           // Fly one world-space curve from the eye into the selected cluster.
@@ -1084,7 +1098,6 @@ export default function BookSpace(props: Props) {
             .multiplyScalar(-range);
           orient(pose);
           anchor.add(camera.position);
-          if (aligning) anchor.set(0, 0, 0);
           parent.group.scale.setScalar(range / Math.max(0.01, nearLimit, distance * arc.distance));
           child.group.scale.setScalar((range / inner.radius) * (0.018 + 0.982 * expansion));
           child.group.position.copy(anchor);
@@ -1209,23 +1222,11 @@ export default function BookSpace(props: Props) {
               };
               flights.set(flightKey, flight);
             }
-            // If the user orbited after landing, ease back to the recorded endpoint
-            // before rewinding. A mid-flight reversal resumes at the exact frame.
-            const angleDelta = Math.atan2(
-              Math.sin(from.azimuth - flight.child.azimuth),
-              Math.cos(from.azimuth - flight.child.azimuth),
-            );
-            const align =
-              reversing &&
-              initialProgress === 1 &&
-              (Math.abs(angleDelta) > 0.001 ||
-                Math.abs(from.elevation - flight.child.elevation) > 0.001 ||
-                Math.abs(from.radius - flight.child.radius) > 0.01 ||
-                Math.abs(fromTime - flight.childTime) > 0.01)
-                ? Math.min(850, 260 + Math.abs(angleDelta) * 220)
-                : 0;
-            const age = Math.max(0, now - start);
-            const step = Math.max(0, age - align) / flightDuration;
+            if (visited && revealStart === undefined && flight.parent.azimuth !== visited.parent.azimuth) {
+              const outer = flight.parent;
+              outer.radius = distanceToFit(outer.azimuth, outer.elevation, outer.bank, w / h) / flight.parentZoom;
+            }
+            const step = Math.max(0, now - start) / flightDuration;
             const t = reversing ? Math.max(0, initialProgress - step) : Math.min(1, step);
             child.progress = t;
             const elapsedMs = t * flightDuration;
@@ -1241,16 +1242,8 @@ export default function BookSpace(props: Props) {
             );
             pose.radius = mix(flight.parent.radius, flight.child.radius);
             elapsed.value = flight.parentTime + (flight.childTime - flight.parentTime) * t;
-            if (age < align) {
-              const remaining = 1 - smooth(age / align);
-              pose.azimuth += angleDelta * remaining;
-              pose.elevation += (from.elevation - flight.child.elevation) * remaining;
-              pose.bank += (from.bank - flight.child.bank) * remaining;
-              pose.radius += (from.radius - flight.child.radius) * remaining;
-              elapsed.value += (fromTime - flight.childTime) * remaining;
-            }
             outgoing.elapsed.value = elapsed.value;
-            composeArc(flight.parent, flight.child, destination, u, parent, child, age < align, elapsedMs);
+            composeArc(flight.parent, flight.child, destination, u, parent, child, elapsedMs);
             if (reversing ? t === 0 : t === 1) {
               if (entering) {
                 outgoing.group.removeFromParent();
