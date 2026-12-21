@@ -737,31 +737,35 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         )}
         {!items.length && (
           <article key={node?.id} className={focus ? "" : "bv-arrival"}>
-            <small>{node ? kind(node) : "Books"}</small>
-            <h2>{title}</h2>
-            {variant && path.length > 1 && (
-              <p className="bv-source">
-                {path
-                  .slice(-3, -1)
-                  .map((x) => nodes[x.key].label)
-                  .join(" · ")}
-              </p>
-            )}
-            {!!detail.length && (
-              <div className="bv-rules">
-                {detail.map(({ kind, text }, i) => (
-                  <p key={i}>
-                    <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
-                    <span>{text.replace(/^[EXFA]\|/, "")}</span>
-                  </p>
-                ))}
-              </div>
-            )}
-            {!variant && <p>{guide.text}</p>}
+            <div className="bv-detail-content" tabIndex={0} role="region" aria-label={title}>
+              <small>{node ? kind(node) : "Books"}</small>
+              <h2>{title}</h2>
+              {variant && path.length > 1 && (
+                <p className="bv-source">
+                  {path
+                    .slice(-3, -1)
+                    .map((x) => nodes[x.key].label)
+                    .join(" · ")}
+                </p>
+              )}
+              {!!detail.length && (
+                <div className="bv-rules">
+                  {detail.map(({ kind, text }, i) => (
+                    <p key={i}>
+                      <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
+                      <span>{text.replace(/^[EXFA]\|/, "")}</span>
+                    </p>
+                  ))}
+                </div>
+              )}
+              {!variant && <p>{guide.text}</p>}
+            </div>
             {link && (
-              <a href={link} onClick={openReport}>
-                Open in Strategy Vault ↗
-              </a>
+              <footer className="bv-detail-actions">
+                <a href={link} onClick={openReport}>
+                  Open in Strategy Vault ↗
+                </a>
+              </footer>
             )}
           </article>
         )}
