@@ -745,7 +745,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </div>
         </section>
       )}
-      <div className="bv-field" data-solar={!focus && model === models[0]}>
+      <div className="bv-field">
         {list && (
           <div className="bv-results">
             {children.map((p) => (

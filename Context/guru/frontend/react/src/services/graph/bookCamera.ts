@@ -33,7 +33,7 @@ export function bookShot(
     tilt,
     sweep: direction * (shot.sweep + variation * 0.42),
     bank: direction * (shot.bank + variation * 0.14),
-    bend: 0.44 + 0.52 * hash01(key, depth + 85),
+    bend: 0.58 + 0.44 * hash01(key, depth + 85),
   };
 }
 
@@ -60,4 +60,15 @@ export function rewindDistance(elapsedMs: number, layers: number) {
 export function rewindPhase(distance: number, initialProgress: number) {
   const remaining = 1 - Math.max(0, Math.min(1, distance));
   return Math.log1p(remaining * Math.expm1(1.65 * initialProgress)) / 1.65;
+}
+
+// Traverse a circular arc from the selected point to screen center. The
+// tangent already turns at departure, while distance to center only shrinks.
+export function entryArc(progress: number, bend: number, direction: number) {
+  const phase = (1 - 2 * progress) * bend;
+  const diameter = 1 / Math.sin(bend);
+  return {
+    along: (1 + Math.sin(phase) * diameter) / 2,
+    across: (direction * (Math.cos(phase) - Math.cos(bend)) * diameter) / 2,
+  };
 }

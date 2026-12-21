@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { bookShot, obliqueTilt, rewindDistance, rewindPhase, travel } from "../src/services/graph/bookCamera";
+import {
+  bookShot,
+  entryArc,
+  obliqueTilt,
+  rewindDistance,
+  rewindPhase,
+  travel,
+} from "../src/services/graph/bookCamera";
 
 it("varies sibling paths and preserves timing when rebuilding for Back", () => {
   const shots = Array.from({ length: 32 }, (_, i) => bookShot(i, 2, true, 0.7));
@@ -81,5 +88,21 @@ it("starts a continuous return from the current frame and ends at the parent", (
     expect(rewindPhase(0.5, start)).toBeLessThan(start);
     expect(rewindPhase(1, start)).toBe(0);
     expect(rewindPhase(1.01, start)).toBe(0);
+  }
+});
+
+it("turns immediately and stays on a consistent arc all the way inward", () => {
+  for (const direction of [-1, 1]) {
+    for (const bend of [0.58, 0.8, 1.02]) {
+      let distance = 1;
+      for (let i = 1; i <= 100; i++) {
+        const { along, across } = entryArc(i / 100, bend, direction);
+        const next = Math.hypot(along, across);
+        expect(next).toBeLessThan(distance);
+        if (i < 100) expect(across * direction).toBeGreaterThan(0);
+        distance = next;
+      }
+      expect(distance).toBeCloseTo(0);
+    }
   }
 });

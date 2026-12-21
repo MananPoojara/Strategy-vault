@@ -129,11 +129,6 @@ html:has(.bv[data-full="css"]) {
   position: relative;
   overflow: hidden;
 }
-.bv-field[data-solar="true"] {
-  background:
-    radial-gradient(ellipse at 65% 75%, #140a26, transparent 50%),
-    radial-gradient(ellipse at 36% 16%, #0d1833, transparent 60%), #010106;
-}
 .bv-space,
 .bv-space canvas,
 .bv-scroll {

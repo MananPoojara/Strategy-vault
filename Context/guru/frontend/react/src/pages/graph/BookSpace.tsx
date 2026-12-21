@@ -1,4 +1,11 @@
-import { bookShot, obliqueTilt, rewindDistance, rewindPhase, travel } from "../../services/graph/bookCamera";
+import {
+  bookShot,
+  entryArc,
+  obliqueTilt,
+  rewindDistance,
+  rewindPhase,
+  travel,
+} from "../../services/graph/bookCamera";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { loadThree, type Three } from "./three";
 import { hash01 } from "../../services/graph/universe";
@@ -578,6 +585,35 @@ function smooth(t: number) {
   return x * x * (3 - 2 * x);
 }
 
+// Project labels radially outwards. Try nearby angles if neighbours collide.
+function solarLabel(
+  px: number,
+  py: number,
+  radius: number,
+  width: number,
+  height: number,
+  w: number,
+  h: number,
+  boxes: number[][],
+  featured: boolean,
+) {
+  const angle = Math.atan2((py - h / 2) * Math.min(2, w / h), px - w / 2);
+  const gap = Math.min(62, radius * 0.82 + 12);
+  for (const turn of [0, 0.42, -0.42, 0.86, -0.86, 1.5, -1.5, Math.PI]) {
+    const dx = Math.cos(angle + turn),
+      dy = Math.sin(angle + turn);
+    const x = Math.max(width / 2 + 8, Math.min(w - width / 2 - 8, px + dx * (gap + width / 2)));
+    const y = Math.max(6, Math.min(h - height - 6, py + dy * (gap + height / 2) - height / 2));
+    if (
+      !featured &&
+      boxes.some(([a, b, s, t]) => Math.abs(a - x) < (width + s) / 2 + 8 && y < b + t + 6 && b < y + height + 6)
+    )
+      continue;
+    if (!featured && Math.abs(px - x) < width / 2 + 5 && Math.abs(py - y - height / 2) < height / 2 + 5) continue;
+    return [x, y];
+  }
+}
+
 export default function BookSpace(props: Props) {
   const host = useRef<HTMLDivElement>(null),
     latest = useRef(props);
@@ -729,6 +765,7 @@ export default function BookSpace(props: Props) {
         // Sample across rings before filling gaps, keeping hover priority intact.
         if (crowded && bodies.length > 16) order.sort((a, b) => hash01(a, 91) - hash01(b, 91));
         const projected: number[][] = [];
+        const solar = model === models[0];
         let bank = depth ? shot.bank : -0.095;
         let theta = bearing,
           tilt = depth ? shot.tilt : 0.47,
@@ -938,14 +975,21 @@ export default function BookSpace(props: Props) {
             parent.group.scale.setScalar(expansion);
             orient(flight.parent);
 
-            const approach = travel(Math.min(1, t / 0.55), 1.65);
-            anchor
-              .copy(destination)
-              .applyQuaternion(camera.quaternion.invert())
-              .multiplyScalar(((1 - approach) * pose.radius) / flight.parent.radius);
-            // Curve in eye space so both layers stay attached throughout the turn.
-            const bend = Math.sign(flight.child.azimuth - flight.parent.azimuth) * path.bend * approach;
-            anchor.set(anchor.x - bend * anchor.y, anchor.y + bend * anchor.x, anchor.z);
+            const approach = travel(Math.min(1, t / 0.58), 1.3);
+            const { along, across } = entryArc(
+              approach,
+              path.bend,
+              Math.sign(flight.child.azimuth - flight.parent.azimuth),
+            );
+            anchor.copy(destination).applyQuaternion(camera.quaternion.invert());
+            // Compensate for perspective so near and far clusters follow the same screen arc.
+            const z = (anchor.z * (1 - approach) * pose.radius) / flight.parent.radius;
+            const scale = (pose.radius - z) / Math.max(0.01, flight.parent.radius - anchor.z);
+            anchor.set(
+              (anchor.x * along - anchor.y * across) * scale,
+              (anchor.y * along + anchor.x * across) * scale,
+              z,
+            );
             fade(parent, 1 - smooth((t - (landing ? 0.54 : 0.41)) / 0.34));
             child.group.scale.setScalar(0.018 + 0.982 * smooth((t - 0.35) / 0.65));
             fade(child, smooth((t - 0.4) / 0.27));
@@ -1003,7 +1047,8 @@ export default function BookSpace(props: Props) {
             return;
           }
           const boxes: number[][] = [];
-          const rails = leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
+          const rails =
+            !solar && leaders.length > 0 && w >= 920 && w / h > 1.5 && h >= Math.ceil(bodies.length / 2) * 55;
           el.classList.toggle("bv-rails", rails);
           const priority = hover >= 0 ? [hover, ...order.filter((i) => i !== hover)] : order;
           priority.forEach((i: number) => {
@@ -1022,7 +1067,7 @@ export default function BookSpace(props: Props) {
                 arriving || !settings.labels || Math.abs(v.z) > 1 || px < 0 || px > w || py > h || py < 0;
               return;
             }
-            if (leaders[i]) leaders[i].setAttribute("d", "");
+            if (!solar && leaders[i]) leaders[i].setAttribute("d", "");
             const featured = i === hover;
             const compact = w < 600;
             const cap = compact ? 5 : Math.max(9, Math.min(16, Math.floor((w * h) / 49000)));
@@ -1030,6 +1075,26 @@ export default function BookSpace(props: Props) {
             const maxWidth = compact ? 144 : 210;
             const size = Math.min(maxWidth, Math.ceil(bodies[i].name.length * 7.8 + 38));
             const labelHeight = bodies[i].name.length * 7.8 + 38 > maxWidth ? 48 : 32;
+            if (solar) {
+              const visible =
+                !arriving && settings.labels && Math.abs(v.z) <= 1 && px >= 0 && px <= w && py >= 0 && py <= h;
+              const place =
+                visible && (featured || boxes.length < cap)
+                  ? solarLabel(px, py, radius, size, labelHeight, w, h, boxes, featured)
+                  : undefined;
+              label.hidden = !place;
+              if (place) {
+                const [x, y] = place;
+                boxes.push([x, y, size, labelHeight]);
+                label.style.transform = `translate(${x}px,${y}px) translateX(-50%)`;
+              }
+              if (leaders[i])
+                leaders[i].setAttribute(
+                  "d",
+                  place ? `M${px} ${py} L${place[0]} ${place[1] + labelHeight / 2}` : "",
+                );
+              return;
+            }
             const x = Math.max(size / 2 + inset, Math.min(w - size / 2 - inset, px));
             const offset = bodies[i].terminal ? radius + 9 : Math.min(radius * 0.65 + 8, 42);
             const below = py + offset,
@@ -1123,7 +1188,7 @@ export default function BookSpace(props: Props) {
     <div className="bv-space" ref={host}>
       {error && <p role="alert">WebGL unavailable. Choose Focus to explore the books.</p>}
       <Fragment key={JSON.stringify([model, top, trail])}>
-        {bodies.length <= 12 && (
+        {(bodies.length <= 12 || model === models[0]) && (
           <svg className="bv-leaders" aria-hidden="true">
             {bodies.map((b) => (
               <path key={b.key} stroke={b.color} />
