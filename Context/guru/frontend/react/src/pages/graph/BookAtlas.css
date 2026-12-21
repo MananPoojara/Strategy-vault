@@ -40,14 +40,13 @@ html:has(.bv[data-full="css"]) {
   height: 100dvh;
   border-radius: 0;
 }
-.bv :is(header, footer, .bv-bar, .bv-options, nav) {
+.bv :is(header, .bv-bar, .bv-variants, .bv-options, nav) {
   display: flex;
   align-items: center;
   gap: 5px;
   flex-wrap: wrap;
 }
-.bv :is(header, footer, .bv-bar),
-.bv > .bv-options {
+.bv :is(header, .bv-bar, .bv-variants) {
   padding: 8px 14px;
   border-bottom: 1px solid #ffffff16;
 }
@@ -102,18 +101,21 @@ html:has(.bv[data-full="css"]) {
   flex-wrap: nowrap;
   overflow: auto;
 }
-.bv nav button,
-.bv footer span {
+.bv nav button {
   max-width: 220px;
   text-overflow: ellipsis;
   overflow: hidden;
   white-space: nowrap;
 }
-.bv footer {
-  border-top: 1px solid #232835;
+.bv .bv-variants {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  flex-shrink: 0;
 }
-.bv footer span {
-  margin-right: auto;
+.bv .bv-variants .bv-options {
+  flex: none;
+  flex-wrap: nowrap;
+  max-width: none;
 }
 .bv a {
   color: #8ecdfb;
@@ -239,8 +241,7 @@ html:has(.bv[data-full="css"]) {
     height: calc(100dvh - 78px);
     min-height: 650px;
   }
-  .bv :is(header, footer, .bv-bar),
-  .bv > .bv-options {
+  .bv :is(header, .bv-bar, .bv-variants) {
     padding: 4px;
     gap: 2px;
   }

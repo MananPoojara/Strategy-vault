@@ -570,12 +570,15 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           )}
         </div>
       </header>
-      <Options
-        label="Variations"
-        items={focus ? charts : models}
-        value={focus ? chart : model}
-        choose={(v) => change(focus ? { chart: v } : { model: v })}
-      />
+      <div className="bv-variants">
+        <Options
+          label="Variations"
+          items={focus ? charts : models}
+          value={focus ? chart : model}
+          choose={(v) => change(focus ? { chart: v } : { model: v })}
+        />
+        <a href="#/graph?tab=cosmos">Classic Graph ↗</a>
+      </div>
       <div className="bv-bar">
         <button disabled={!path.length} onClick={() => go(path.slice(0, -1))}>
           ← Back
@@ -628,6 +631,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <option key={r}>{r}</option>
           ))}
         </select>
+        {link && items.length > 0 && (
+          <a href={link} onClick={openReport}>
+            Open in Vault ↗
+          </a>
+        )}
+        {view === views[0] && <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>}
         <button
           className="bv-fullscreen"
           title="Toggle fullscreen (F)"
@@ -722,20 +731,6 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </aside>
         )}
       </div>
-      <footer>
-        <span>
-          {node
-            ? kind(node) + " · " + title
-            : index.authors.size + " authors · " + index.books.size + " books"}{" "}
-        </span>
-        {link && (
-          <a href={link} onClick={openReport}>
-            Open in Vault ↗
-          </a>
-        )}
-        {view === views[0] && <button onClick={() => setPaused(!paused)}>{paused ? "Resume" : "Pause"}</button>}
-        <a href="#/graph?tab=cosmos">Classic graph ↗</a>
-      </footer>
     </section>
   );
 }
