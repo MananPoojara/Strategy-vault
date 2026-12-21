@@ -17,7 +17,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[IWM], book: BOOK, rules: &[
             "F|a small-cap index leg (Value Line) against the S&P 500 leg, one contract of each (pdf p.120)",
             "E|\"The positions are opened on December 15\": buy the Value Line, sell the S&P (pdf p.120)",
-            "X|\"and closed on January 15 of each year\": reverse both trades (pdf pp.120-121)"],
+            "X|\"and closed on January 15 of each year\": reverse both trades (pdf pp.120-121)",
+            "A|[Second source, text only, lane K2 22 Dec 2026] The same Clark-Ziemba trade is printed in Ziemba, Scenarios for Risk Management and Global Investment Strategies (D044223), pdf pp.36-41: 'The VL/S&P spread is long in small stocks and short in big stocks at the end of the year ... entered in mid December', closed January 15 (Tables 2.4-2.6 columns Dec 15 to Jan 15; a December 15 to 31 variant is also tabulated, Russell 2000 vs S&P 500 futures in Table 2.6, 1993/94-2004/05). Book-reported, quoted from Clark and Ziemba (1987) and the author's own tables: the 1976/77-1986/87 spread averaged 2.85 points ($1342.50 per spread after commissions). Not reproduced here: futures spreads, the Value Line is discontinued, and the ETF stand-in IWM/SPY has no futures roll or $500-per-point sizing."],
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "January spread", "Clark-Ziemba")) }
