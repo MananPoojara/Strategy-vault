@@ -490,7 +490,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1218,6 +1218,54 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
     plans
 }
 
+/// Elton, Gruber, Brown, Goetzmann, Modern Portfolio Theory and Investment Analysis (6th ed.) ch.17 pdf p.216, Levy's relative strength rule: RS = price / the average
+/// price of the last 27 weeks; buy the top X% (5) by RS in equal dollars; when a held stock's RS falls below the RS of K% (70) of the stocks, sell it and put the
+/// proceeds into the top X%. Weekly bars (last close of each week); the average is of the last 27 week-end closes including this one; X% = floor(X x ranked), at
+/// least 1; a held stock stays while its RS rank is within the top (100 - K)% (ceil); freed cash buys the best-ranked stocks not held, in equal parts. Ties: ticker.
+fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let (tp, kp) = (pint(p, "top", 5., 1., 20.), pint(p, "k", 70., 50., 95.)); // whole percents: counts by integer arithmetic, no float rounding
+    let we: Vec<usize> = (0..n).filter(|&k| week_end(x, k)).collect();
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Vec<(usize, usize)> = vec![]; // (stock, index into plans)
+    for q in 26..we.len() {
+        let s = we[q];
+        if s < from || s > to { continue; }
+        let wk = &we[q - 26..=q];
+        let mut sc = vec![f64::NAN; m.len()];
+        for a in 0..m.len() {
+            if !m.can_buy(a, s) || !wk.iter().all(|&k| m.has(a, k)) { continue; }
+            sc[a] = u.c[a][s] / (wk.iter().map(|&k| u.c[a][k]).sum::<f64>() / 27.);
+        }
+        let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        if elig.is_empty() { continue; }
+        let cnt = elig.len();
+        let nsel = (cnt * tp / 100).max(1);
+        let stay = (cnt * (100 - kp) + 99) / 100;
+        let rank = |a: usize| elig.iter().position(|&v| v == a);
+        let mut still = vec![];
+        for (a, j) in std::mem::take(&mut held) {
+            match rank(a) {
+                Some(r) if r < stay => still.push((a, j)),
+                other => {
+                    let (xi, gone) = m.exit_at(a, s);
+                    plans[j].x = xi;
+                    plans[j].xwhy = match other { Some(r) => format!("sold: RS rank {} of {} fell below the {}th percentile at {}", r + 1, elig.len(), kp, x.r[s].date), None => if gone { "the stock's price file ends".into() } else { "sold: no RS (missing weekly closes)".into() } };
+                }
+            }
+        }
+        held = still;
+        let fresh: Vec<usize> = elig.iter().copied().filter(|a| !held.iter().any(|h| h.0 == *a)).take(nsel.saturating_sub(held.len())).collect();
+        for &a in &fresh {
+            plans.push(P5 { a, dir: 1., i: s, io: false, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: fresh.len(),
+                why: format!("bought: RS rank {} of {} (price / 27-week average {:.3}) at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
+                xwhy: "still held at the end of the data".into() });
+            held.push((a, plans.len() - 1));
+        }
+    }
+    plans
+}
+
 /// Daragan, Short-Term Trading Analysis ch.2-6: least-squares trend T and deviation D over the last N closes, i = 1..N.
 fn daragan_td(c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
     let (mut t, mut d) = (vec![f64::NAN; c.len()], vec![f64::NAN; c.len()]);
@@ -1527,6 +1575,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
@@ -1603,6 +1652,20 @@ mod tests {
         assert!(pl.len() % 10 == 0 && !pl.is_empty() && years.iter().all(|y| (y - 1998) % 3 == 0));
         assert!(pl.iter().all(|p| p.legs == 10 && m.u.names[p.a] >= "S20"));
         assert!(crate::gate::get("kotok_rs10").is_some_and(|g| g.allowed == Some(&["SPY"][..])));
+    }
+    #[test]
+    fn levy_buys_the_top_5_percent_by_27_week_relative_strength_and_sells_below_the_70th_percentile() {
+        // 80 weeks of 5-bar weeks from Jan 2001; 40 stocks: stock i grows (i + 1) / 20000 a bar, stock 39 turns down after week 40
+        let n = 80 * 5;
+        let spy = rows("SPY", &vec![100.; n]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let mem: Vec<(String, Vec<Row>)> = (0..40).map(|i| { let t = format!("S{i:02}"); let r = rows(&t, &(0..n).map(|k| { let g = (i as f64 + 1.) / 20000.; if i == 39 && k > 200 { 10. * (1. + g).powi(200) * (1. - 0.002f64).powi(k as i32 - 200) } else { 10. * (1. + g).powi(k as i32) } }).collect::<Vec<_>>()); (t, r) }).collect();
+        let m = Members::new(&x, mem);
+        let pl = levy(&x, &m, 0, n - 1, &Params::new());
+        assert!(!pl.is_empty() && pl[0].legs == 2 && pl.iter().filter(|p| p.i == pl[0].i).all(|p| m.u.names[p.a] >= "S38")); // floor(5% of 40) = 2 best at the first week end
+        let dropped = pl.iter().find(|p| m.u.names[p.a] == "S39" && p.x != usize::MAX); // the faller is sold, and replaced by the best not held (S38 is held)
+        assert!(dropped.is_some() && pl.iter().any(|p| p.i == dropped.unwrap().x && p.legs == 1 && m.u.names[p.a] == "S37"));
+        assert!(crate::gate::get("elgr_levy_rs27").is_some_and(|g| g.allowed == Some(&["SPY"][..])));
     }
     #[test]
     fn rothbb_buys_the_five_worst_one_year_performers_at_each_year_end() {
