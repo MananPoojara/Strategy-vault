@@ -172,3 +172,4 @@ body[data-la-page] header.topbar{background:#F6F4F9!important}
   .ch-stack{gap:24px}.ch-card{position:relative;top:auto;transform:none;min-height:0}
   .ix-frame img{clip-path:none;opacity:0}.ix-frame img.ix-on{opacity:1}
 }
+@media (max-width:700px){.wl-hero{grid-template-columns:minmax(0,1fr)}.wl-copy{padding-inline:16px}.wl-copy .la-kicker{font-size:10px;letter-spacing:.1em;padding:8px 12px}.la-search form{max-width:100%}}
