@@ -3,12 +3,11 @@ import { lazy, Suspense } from "react";
 const LandingPage = lazy(() => import("./LandingPage"));
 const LandingAlt = lazy(() => import("./LandingAlt"));
 export function LandingRoute() {
-  // 22 Dec 2026: whole-page alternatives for the user to compare: /?home=wall#/ (no param = the confirmed page).
-  const home = new URLSearchParams(location.search).get("home");
-  if (home === "wall") return <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}><LandingAlt which={home} /></Suspense>;
+  // 22 Dec 2026 (user): the cover-wall page is the default. The previous page stays at /?home=old#/ (and its looks at ?look=a|b|c).
+  const q = new URLSearchParams(location.search), old = q.get("home") === "old" || q.has("look");
   return (
     <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}>
-      <LandingPage />
+      {old ? <LandingPage /> : <LandingAlt which="wall" />}
     </Suspense>
   );
 }

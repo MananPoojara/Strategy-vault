@@ -1,4 +1,4 @@
-/* 22 Dec 2026: new landing page /?home=wall: light theme, cover-wall hero, cinematic scroll-driven sections.
+/* 22 Dec 2026: default landing page: light theme, cover-wall hero, cinematic scroll-driven sections.
    The confirmed landing page is untouched. */
 .la{display:block;--la-bg:#F6F4F9;--la-ink:#1E1B24;--la-ink2:#575264;--la-ink3:#8E899A;--la-line:#E2DEE8;--la-acc:#6A2E5E;--la-card:#FFFFFF;--hdr:56px;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
@@ -24,10 +24,6 @@ body[data-la-page] header.topbar{background:#F6F4F9!important}
 .la-btn.s{background:#fff;border:1px solid var(--la-line)}
 .la-btn.s:hover{border-color:var(--la-ink)}
 .la-btn:hover{transform:translateY(-2px)}.la-btn:active{transform:scale(.97)}
-.la-switch{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:30;display:flex;gap:4px;align-items:center;padding:6px;border-radius:999px;background:#1E1B24ee;color:#fff;backdrop-filter:blur(12px);box-shadow:0 14px 34px -12px #0008;font-size:13px;max-width:calc(100vw - 20px);white-space:nowrap}
-.la-switch span{padding:0 10px 0 12px;color:#ffffff99}
-.la-switch a{padding:8px 13px;border-radius:999px;font-weight:600;color:#ffffffcc}
-.la-switch a[aria-current]{background:#fff;color:#1E1B24}
 
 /* headline words rise out of a mask */
 .la-wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.12em;margin-bottom:-.12em}

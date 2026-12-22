@@ -8,7 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "../design-palette.css";
 import "./landing-alt.css";
 
-/* 22 Dec 2026: the new landing page, /?home=wall. User: keep the cover-wall hero; everything else minimal and professional.
+/* 22 Dec 2026: the default landing page. User: keep the cover-wall hero; everything else minimal and professional.
    Hero (covers loop) -> one slim strip of numbers -> a closing section with moving content:
    aurora background, floating covers that follow the cursor (GSAP), a ticker of markets. All shown is real library data. */
 gsap.registerPlugin(ScrollTrigger);
@@ -235,7 +235,6 @@ export default function LandingAlt({ which }: { which: "wall" }) {
       <HowBook model={model} />
       <Finale model={model} />
       <Footer model={model} />
-      <nav className="la-switch" aria-label="Compare landing pages"><span>Preview</span><a href="?home=wall#/" aria-current="true">New page</a><a href={`${location.pathname}#/`}>Current page</a></nav>
     </div>
   );
 }
