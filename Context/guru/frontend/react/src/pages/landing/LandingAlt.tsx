@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, useState } from "react";
 import { vaultStore } from "../../state/store";
 import type { LandingModel } from "../../state/store";
 import { useProof } from "./LandingPage";
@@ -33,32 +33,16 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
     };
     const out = (e: PointerEvent) => { const m = (e.target as Element).closest<HTMLElement>(".la-btn,.la-search button"); if (m && !m.contains(e.relatedTarget as Node)) { m.style.removeProperty("--tx"); m.style.removeProperty("--ty"); } };
     addEventListener("pointermove", magnet, { passive: true }); addEventListener("pointerout", out);
-    const cleanups: (() => void)[] = [];
     const build = () => {
       const hero = { trigger: ".wl-hero", start: "top top", end: "bottom top", scrub: 0.8 };
       gsap.fromTo(".wl-wall", { scale: 1 }, { scale: 1.22, ease: "none", scrollTrigger: hero });
       gsap.to(".wl-copy", { y: -90, opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "70% top" } });
       gsap.to(".wl-down", { opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "20% top" } });
       gsap.from(".st dl>div", { opacity: 0, y: 26, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".st", start: "top 90%" } });
-      // closing: aurora drifts on a loop, covers float on a loop and follow the cursor at their own depth
+      // closing: aurora drifts on a loop (its covers: useFloaters)
       gsap.utils.toArray<HTMLElement>(".fn-bg i:not(.fn-spot)").forEach((b, i) => gsap.to(b, { x: () => gsap.utils.random(-140, 140), y: () => gsap.utils.random(-90, 90), scale: gsap.utils.random(0.85, 1.25), duration: 9 + i * 3, ease: "sine.inOut", yoyo: true, repeat: -1 }));
-      gsap.utils.toArray<HTMLElement>(".fn-cv img").forEach((im, i) => gsap.to(im, { y: gsap.utils.random(-22, 22), rotate: `+=${gsap.utils.random(-4, 4)}`, duration: gsap.utils.random(4, 7), ease: "sine.inOut", yoyo: true, repeat: -1, delay: -i * 0.7 }));
-      gsap.from(".fn-cv", { opacity: 0, scale: 0.85, y: 40, duration: 1.4, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 75%" } });
       gsap.fromTo(".fn-w", { opacity: 0.16 }, { opacity: 1, ease: "none", stagger: 0.12, scrollTrigger: { trigger: ".fn-say", start: "top 78%", end: "bottom 48%", scrub: 0.6 } });
       gsap.from(".fn-copy>*:not(.fn-say)", { opacity: 0, y: 30, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 65%" } });
-      const fn = el.querySelector<HTMLElement>(".fn");
-      if (fn && matchMedia("(hover:hover)").matches) {
-        const cv = gsap.utils.toArray<HTMLElement>(".fn-cv").map((c) => ({ d: Number(c.dataset.d) || 0.5, x: gsap.quickTo(c, "x", { duration: 1, ease: "power3.out" }), y: gsap.quickTo(c, "y", { duration: 1, ease: "power3.out" }) }));
-        const sx = gsap.quickTo(".fn-spot", "x", { duration: 0.6, ease: "power3.out" }), sy = gsap.quickTo(".fn-spot", "y", { duration: 0.6, ease: "power3.out" });
-        const mv = (e: PointerEvent) => {
-          const r = fn.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
-          cv.forEach((c) => { c.x(-nx * c.d * 90); c.y(-ny * c.d * 60); });
-          sx(e.clientX - r.left); sy(e.clientY - r.top);
-        };
-        const enter = () => gsap.to(".fn-spot", { opacity: 1, duration: 0.6 }), leave = () => { gsap.to(".fn-spot", { opacity: 0, duration: 0.8 }); gsap.utils.toArray<HTMLElement>(".fn-cv").forEach((c) => { gsap.to(c, { x: 0, y: 0, duration: 1.2, ease: "power3.out", overwrite: "auto" }); }); };
-        fn.addEventListener("pointermove", mv, { passive: true }); fn.addEventListener("pointerenter", enter); fn.addEventListener("pointerleave", leave);
-        cleanups.push(() => { fn.removeEventListener("pointermove", mv); fn.removeEventListener("pointerenter", enter); fn.removeEventListener("pointerleave", leave); });
-      }
     };
     let ctx: gsap.Context | undefined;
     // the cover and portrait images arrive after the data: build once the wall exists
@@ -72,8 +56,36 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
       const need = imgs.filter(onScreen);
       if (need.every((i) => i.complete) || seen > 2200) { clearInterval(wait); ctx = gsap.context(build, el); requestAnimationFrame(() => ScrollTrigger.refresh()); }
     }, 80);
-    return () => { clearInterval(wait); cleanups.forEach((f) => f()); ctx?.revert(); removeEventListener("pointermove", magnet); removeEventListener("pointerout", out); };
+    return () => { clearInterval(wait); ctx?.revert(); removeEventListener("pointermove", magnet); removeEventListener("pointerout", out); };
   }, [root]);
+}
+
+/* The closing section's covers come with the library data, later than the hero, so their motion starts when they do:
+   they float on a loop and follow the cursor at their own depth. */
+function useFloaters(root: React.RefObject<HTMLDivElement | null>, ready: boolean) {
+  useLayoutEffect(() => {
+    const el = root.current;
+    if (!el || !ready || still()) return;
+    let cleanup = () => {};
+    const ctx = gsap.context(() => {
+      gsap.utils.toArray<HTMLElement>(".fn-cv img").forEach((im, i) => gsap.to(im, { y: gsap.utils.random(-22, 22), rotate: `+=${gsap.utils.random(-4, 4)}`, duration: gsap.utils.random(4, 7), ease: "sine.inOut", yoyo: true, repeat: -1, delay: -i * 0.7 }));
+      gsap.from(".fn-cv", { opacity: 0, scale: 0.85, y: 40, duration: 1.4, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 75%" } });
+      const fn = el.querySelector<HTMLElement>(".fn");
+      if (fn && matchMedia("(hover:hover)").matches) {
+        const cv = gsap.utils.toArray<HTMLElement>(".fn-cv").map((c) => ({ d: Number(c.dataset.d) || 0.5, x: gsap.quickTo(c, "x", { duration: 1, ease: "power3.out" }), y: gsap.quickTo(c, "y", { duration: 1, ease: "power3.out" }) }));
+        const sx = gsap.quickTo(".fn-spot", "x", { duration: 0.6, ease: "power3.out" }), sy = gsap.quickTo(".fn-spot", "y", { duration: 0.6, ease: "power3.out" });
+        const mv = (e: PointerEvent) => {
+          const r = fn.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - 0.5, ny = (e.clientY - r.top) / r.height - 0.5;
+          cv.forEach((c) => { c.x(-nx * c.d * 90); c.y(-ny * c.d * 60); });
+          sx(e.clientX - r.left); sy(e.clientY - r.top);
+        };
+        const enter = () => gsap.to(".fn-spot", { opacity: 1, duration: 0.6 }), leave = () => { gsap.to(".fn-spot", { opacity: 0, duration: 0.8 }); gsap.utils.toArray<HTMLElement>(".fn-cv").forEach((c) => { gsap.to(c, { x: 0, y: 0, duration: 1.2, ease: "power3.out", overwrite: "auto" }); }); };
+        fn.addEventListener("pointermove", mv, { passive: true }); fn.addEventListener("pointerenter", enter); fn.addEventListener("pointerleave", leave);
+        cleanup = () => { fn.removeEventListener("pointermove", mv); fn.removeEventListener("pointerenter", enter); fn.removeEventListener("pointerleave", leave); };
+      }
+    }, el);
+    return () => { cleanup(); ctx.revert(); };
+  }, [root, ready]);
 }
 
 function Search({ model }: { model: LandingModel | null }) {
@@ -222,6 +234,7 @@ export default function LandingAlt({ which }: { which: "wall" }) {
   const model = useMemo<LandingModel | null>(() => (snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [snap.revision]);
   const root = useRef<HTMLDivElement>(null);
   useFilm(root);
+  useFloaters(root, !!model?.covers.length);
   useNavPill();
   useEffect(() => { document.title = "Strategy Vault"; document.body.dataset.laPage = which; return () => { delete document.body.dataset.laPage; }; }, [which]);
   return (
