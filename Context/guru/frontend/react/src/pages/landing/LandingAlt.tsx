@@ -8,7 +8,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "../design-palette.css";
 import "./landing-alt.css";
 
-/* 22 Dec 2026: the new landing page, /?home=wall. User: keep the cover-wall hero; everything else minimal and professional.
+/* 22 Dec 2026: the default landing page. User: keep the cover-wall hero; everything else minimal and professional.
    Hero (covers loop) -> one slim strip of numbers -> a closing section with moving content:
    aurora background, floating covers that follow the cursor (GSAP), a ticker of markets. All shown is real library data. */
 gsap.registerPlugin(ScrollTrigger);
@@ -36,7 +36,6 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
     const cleanups: (() => void)[] = [];
     const build = () => {
       gsap.timeline({ defaults: { ease: "expo.out" } })
-        .from(".wl-col img", { opacity: 0, y: 40, scale: 0.96, duration: 0.9, stagger: { amount: 0.8, from: "random" } }, 0)
         .from(".la-kicker", { opacity: 0, y: 18, duration: 1 }, 0.55)
         .from(".la-search form", { opacity: 0, y: 34, duration: 1.2 }, 1.05)
         .from(".la-try", { opacity: 0, duration: 1 }, 1.4);
@@ -105,18 +104,27 @@ function useCols() {
   return n;
 }
 // The wall's cover list is kept from the last visit, so a returning visitor sees real covers at once while the library loads
-// (the real list replaces it as soon as it arrives). First visit: placeholder tiles.
+// (the fresh list is saved for the next visit; the wall on screen never swaps). First visit: the small covers index, not the full library.
 type WallCover = { id: string; cover: string };
 const WALL_KEY = "sv-landing-wall";
 const readWall = (): WallCover[] => { try { const v = JSON.parse(localStorage.getItem(WALL_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.id === "string" && /^data\/covers\//.test(x.cover)) : []; } catch { return []; } };
 function Hero({ model }: { model: LandingModel | null }) {
-  const [kept] = useState(readWall);
-  const covers: WallCover[] = model?.covers.length ? model.covers : kept, cols = useCols();
+  const [kept, setKept] = useState(readWall), [ready] = useState(() => model?.covers.length ? model.covers : null);
+  const covers: WallCover[] = ready ?? (kept.length ? kept : model?.covers ?? []), cols = useCols();
+  useEffect(() => {
+    if (covers.length) return;
+    let off = false;
+    fetch("data/covers/covers.json").then((r) => (r.ok ? r.json() : null)).then((j: { books?: Record<string, { file?: string }> } | null) => {
+      const list = Object.entries(j?.books ?? {}).filter(([, b]) => /^covers\//.test(b?.file ?? "")).slice(0, 48).map(([id, b]) => ({ id, cover: `data/${b.file}` }));
+      if (!off && list.length) setKept((k) => (k.length ? k : list));
+    }).catch(() => { /* the wall falls back to the library's own list */ });
+    return () => { off = true; };
+  }, []);
   useEffect(() => { if (model?.covers.length) try { localStorage.setItem(WALL_KEY, JSON.stringify(model.covers.map((b) => ({ id: b.id, cover: b.cover })))); } catch { /* storage full or blocked: the wall just loads normally */ } }, [model]);
   return (
     <section className="wl-hero" aria-labelledby="la-h1">
       <div className="wl-wall" aria-hidden="true">
-        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" decoding="async" loading={s === 0 ? "eager" : "lazy"} fetchPriority={s === 0 && k < 4 ? "high" : "auto"} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />)}</div>)}</div>; })}</div>
+        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" style={{ "--k": (c * 3 + k * 5) % 9 } as React.CSSProperties} decoding="async" loading={s === 0 ? "eager" : "lazy"} fetchPriority={s === 0 && k < 4 ? "high" : "auto"} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />)}</div>)}</div>; })}</div>
       </div>
       <div className="wl-copy">
         <p className="la-kicker">The research library for Indian and US markets</p>
@@ -128,6 +136,8 @@ function Hero({ model }: { model: LandingModel | null }) {
   );
 }
 
+// the date only: the release id in front of it is for the team, not visitors
+const when = (asOf: string) => asOf.replace(/^int-\S+ /, "");
 const MARKETS = ["Nifty 50", "Bank Nifty", "Nifty Midcap 100", "Nifty 50 stocks", "SPY", "QQQ", "S&P 500 stocks", "IWM", "Dow"];
 
 /* A number that counts up the first time it scrolls into view. */
@@ -159,7 +169,7 @@ function Strip({ model }: { model: LandingModel | null }) {
           </div>
         ))}
       </dl>
-      {model?.asOf ? <p className="st-note">Counts as of {model.asOf}</p> : null}
+      {model?.asOf ? <p className="st-note">Counts as of {when(model.asOf)}</p> : null}
     </section>
   );
 }
@@ -188,7 +198,7 @@ function Finale({ model }: { model: LandingModel | null }) {
 }
 
 function Footer({ model }: { model: LandingModel | null }) {
-  return <footer className="la-foot"><span>Strategy Vault, a research library for Indian and US markets. Results are simulated on today's data.</span><span>{model?.asOf ? `Counts as of ${model.asOf}. ` : ""}Covers and author photos from the research library.</span></footer>;
+  return <footer className="la-foot"><span>Strategy Vault, a research library for Indian and US markets. Results are simulated on today's data.</span><span>{model?.asOf ? `Counts as of ${when(model.asOf)}. ` : ""}Covers and author photos from the research library.</span></footer>;
 }
 
 /** Header nav on this page only: a plum pill glides to the hovered link (user picked idea 2, 22 Dec 2026). */
@@ -225,7 +235,6 @@ export default function LandingAlt({ which }: { which: "wall" }) {
       <HowBook model={model} />
       <Finale model={model} />
       <Footer model={model} />
-      <nav className="la-switch" aria-label="Compare landing pages"><span>Preview</span><a href="?home=wall#/" aria-current="true">New page</a><a href={`${location.pathname}#/`}>Current page</a></nav>
     </div>
   );
 }
