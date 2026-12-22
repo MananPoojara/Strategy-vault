@@ -45,7 +45,7 @@ fn universe(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, names: &[&'static str]) 
 /// Synthetic 3-month bill index (declared adaptation, D016257): 100 on the first bar, then each bar compounds the DTB3 print known before the previous close,
 /// simple annual rate on actual/360 over the calendar days between the two bars. NaN until a print exists. Open = close (cash has no open).
 const BILLS: &str = "TBILL";
-fn bills(x: &Ctx) -> Option<Vec<f64>> {
+pub(crate) fn bills(x: &Ctx) -> Option<Vec<f64>> {
     let tb = x.extra.get("DTB3")?;
     let mut v = vec![f64::NAN; x.r.len()];
     if v.is_empty() { return Some(v); }
