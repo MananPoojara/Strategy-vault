@@ -35,10 +35,6 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
     addEventListener("pointermove", magnet, { passive: true }); addEventListener("pointerout", out);
     const cleanups: (() => void)[] = [];
     const build = () => {
-      gsap.timeline({ defaults: { ease: "expo.out" } })
-        .from(".la-kicker", { opacity: 0, y: 18, duration: 1 }, 0.55)
-        .from(".la-search form", { opacity: 0, y: 34, duration: 1.2 }, 1.05)
-        .from(".la-try", { opacity: 0, duration: 1 }, 1.4);
       const hero = { trigger: ".wl-hero", start: "top top", end: "bottom top", scrub: 0.8 };
       gsap.fromTo(".wl-wall", { scale: 1 }, { scale: 1.22, ease: "none", scrollTrigger: hero });
       gsap.to(".wl-copy", { y: -90, opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "70% top" } });
