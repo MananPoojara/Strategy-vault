@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./ResearchCatalogue.css";
+import { dataNeeded, NeedsSummary, VERIFY, VerifyBox } from "./CatalogueVerify";
+import { getAccount } from "../services/api";
 import { fmtDate } from "../services/research";
 import { checkGroup, doneKeys, filterBooks, loadCatalogue, openKeys, pct, sumOf, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
 
@@ -99,6 +101,8 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
   const [q, setQ] = useState(""), [status, setStatus] = useState(""), [sub, setSub] = useState(""), [page, setPage] = useState(1);
   const rows = useMemo(() => filterBooks(chk.books, d.buckets, q, status, sub), [chk, d.buckets, q, status, sub]);
   useEffect(() => setPage(1), [q, status, sub]);
+  const [me, setMe] = useState<{ name: string; canWrite: boolean } | null>(null);
+  useEffect(() => { let live = true; getAccount().then(a => live && setMe({ name: a.user.name, canWrite: a.user.role !== "viewer" }), () => {}); return () => { live = false; }; }, []);
   const done = sumOf(chk.recount, doneKeys(d.buckets)), open = sumOf(chk.recount, openKeys(d.buckets));
   const label = (k: string) => d.buckets.find(b => b.key === k)?.label ?? k;
   const pages = Math.max(1, Math.ceil(rows.length / PER)), shown = rows.slice((page - 1) * PER, page * PER);
@@ -154,6 +158,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
         </select>
         <span className="rp-muted rp-small" data-rc-shown>{num(rows.length)} of {num(chk.books.length)} books</span>
       </div>
+      {status === "rules_need_data" && <NeedsSummary books={chk.books} />}
       <div className="rp-scroll">
         <table className="rp-table rc-books">
           <thead><tr><th>Book</th><th>Status</th><th>Why</th><th>On the share</th></tr></thead>
@@ -162,7 +167,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
               <tr key={b.id} data-book={b.id}>
                 <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}</div></td>
                 <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
-                <td className="rp-small">{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}</td>
+                <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{VERIFY.has(b.b) && <VerifyBox id={b.id} status={b.b} me={me} />}</td>
                 <td className="rc-path"><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></td>
               </tr>
             ))}
