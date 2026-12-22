@@ -36,7 +36,7 @@ function useLook(): keyof typeof LOOKS | null {
   const v = new URLSearchParams(location.search).get("look");
   return v === "a" || v === "b" || v === "c" ? v : null;
 }
-function useProof() {
+export function useProof() {
   const [d, setD] = useState<{ books?: number; authors?: number; coded?: number; tested?: number }>({});
   useEffect(() => {
     let live = true;
@@ -48,7 +48,7 @@ function useProof() {
   }, []);
   return d;
 }
-function Proof({ asOf }: { asOf?: string }) {
+export function Proof({ asOf }: { asOf?: string }) {
   const d = useProof(), f = (v?: number) => (v === undefined ? "…" : v.toLocaleString("en-US"));
   const tiles: [string, string, string][] = [
     ["Resources read", f(d.books), "books and courses in the catalogue"],
