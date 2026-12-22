@@ -124,3 +124,12 @@ body[data-la-page] .hdr .topnav a.hi,body[data-la-page] .hdr .topnav a.hi:hover{
 /* placeholder tiles while the library loads: same size and drift as the covers, so the wall is never empty */
 .wl-ph{display:block;width:100%;aspect-ratio:2/3;flex:none;border-radius:3px 6px 6px 3px;background:linear-gradient(160deg,hsl(calc(270 + var(--k) * 9) 30% 90%),hsl(calc(290 + var(--k) * 7) 26% 80%));box-shadow:0 18px 24px -14px #2B153044;animation:wl-ph 2.4s ease-in-out infinite;animation-delay:calc(var(--k) * -.35s)}
 @keyframes wl-ph{50%{filter:brightness(1.06) saturate(1.15)}}
+
+/* Hero, "words straight on the wall" (user 22 Dec 2026): no panel and no blur; a soft dark glow sits only behind the words. */
+.wl-copy::before{content:"";position:absolute;z-index:-1;inset:-34% -36%;pointer-events:none;background:radial-gradient(ellipse closest-side,#1E1B24b0,#1E1B2484 52%,#1E1B2400 100%)}
+.wl-copy{background:none;border:0;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-radius:0;width:min(100% - 32px,760px)}
+.wl-copy .la-kicker{color:#EBD3E5}
+.wl-copy h1{color:#fff;font-size:clamp(30px,3.9vw,54px);margin-bottom:26px;text-shadow:0 4px 28px #000a}
+.wl-copy .la-try{color:#ffffffd9}.wl-copy .la-try a{color:#fff}
+.wl-down{border-color:#ffffffaa}.wl-down i{background:#fff}
+@media (max-width:700px){.wl-copy h1{font-size:clamp(28px,8.4vw,42px)}}
