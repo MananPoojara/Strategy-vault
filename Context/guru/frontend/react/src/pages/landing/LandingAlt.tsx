@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useSyncExternalStore, useState } from "reac
 import { vaultStore } from "../../state/store";
 import type { LandingModel } from "../../state/store";
 import { useProof } from "./LandingPage";
+import HowBook from "./HowBook";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import "../design-palette.css";
@@ -177,6 +178,7 @@ export default function LandingAlt({ which }: { which: "wall" }) {
     <div className="la dz" ref={root} data-landing data-home={which}>
       <Hero model={model} />
       <Strip model={model} />
+      <HowBook model={model} />
       <Finale model={model} />
       <Footer model={model} />
       <nav className="la-switch" aria-label="Compare landing pages"><span>Preview</span><a href="?home=wall#/" aria-current="true">New page</a><a href={`${location.pathname}#/`}>Current page</a></nav>
