@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore, useS
 import { vaultStore } from "../../state/store";
 import type { LandingModel } from "../../state/store";
 import { useProof } from "./LandingPage";
+import { landingData, type LandingData } from "../../services/landing-data";
 import HowBook from "./HowBook";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -113,26 +114,27 @@ function useCols() {
 }
 // The wall's cover list is kept from the last visit, so a returning visitor sees real covers at once while the library loads
 // (the fresh list is saved for the next visit; the wall on screen never swaps). First visit: the small covers index, not the full library.
+type Light = LandingData | null | undefined; // undefined: still loading; null: no landing file, so the full library is used
 type WallCover = { id: string; cover: string };
 const WALL_KEY = "sv-landing-wall";
 const readWall = (): WallCover[] => { try { const v = JSON.parse(localStorage.getItem(WALL_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.id === "string" && /^data\/covers\//.test(x.cover)) : []; } catch { return []; } };
-function Hero({ model }: { model: LandingModel | null }) {
+function Hero({ model, light }: { model: LandingModel | null; light: Light }) {
   const [kept, setKept] = useState(readWall), [ready] = useState(() => model?.covers.length ? model.covers : null);
   const covers: WallCover[] = ready ?? (kept.length ? kept : model?.covers ?? []), cols = useCols();
   useEffect(() => {
-    if (covers.length) return;
+    if (light !== null || covers.length) return; // only when the page has no landing file
     let off = false;
     fetch("data/covers/covers.json").then((r) => (r.ok ? r.json() : null)).then((j: { books?: Record<string, { file?: string }> } | null) => {
       const list = Object.entries(j?.books ?? {}).filter(([, b]) => /^covers\//.test(b?.file ?? "")).slice(0, 48).map(([id, b]) => ({ id, cover: `data/${b.file}` }));
       if (!off && list.length) setKept((k) => (k.length ? k : list));
     }).catch(() => { /* the wall falls back to the library's own list */ });
     return () => { off = true; };
-  }, []);
+  }, [light]);
   useEffect(() => { if (model?.covers.length) try { localStorage.setItem(WALL_KEY, JSON.stringify(model.covers.map((b) => ({ id: b.id, cover: b.cover })))); } catch { /* storage full or blocked: the wall just loads normally */ } }, [model]);
   return (
     <section className="wl-hero" aria-labelledby="la-h1">
       <div className="wl-wall" aria-hidden="true">
-        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" style={{ "--k": (c * 3 + k * 5) % 9 } as React.CSSProperties} decoding="async" loading={s === 0 ? "eager" : "lazy"} fetchPriority={s === 0 && k < 4 ? "high" : "auto"} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />)}</div>)}</div>; })}</div>
+        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: Math.ceil((48 - c) / cols) }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" style={{ "--k": (c * 3 + k * 5) % 9 } as React.CSSProperties} decoding="async" loading={s === 0 ? "eager" : "lazy"} fetchPriority={s === 0 && k < 4 ? "high" : "auto"} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />)}</div>)}</div>; })}</div>
       </div>
       <div className="wl-copy">
         <p className="la-kicker">The research library for Indian and US markets</p>
@@ -162,8 +164,8 @@ function Num({ to }: { to?: number }) {
 }
 
 /* One slim band of numbers. The authors are a small face-pile in it, not a section of their own. */
-function Strip({ model }: { model: LandingModel | null }) {
-  const d = useProof();
+function Strip({ model, light }: { model: LandingModel | null; light: Light }) {
+  const full = useProof(light === null), d = light?.proof ?? full;
   const items: [string, number | undefined, string][] = [["Resources read", d.books, "books and courses"], ["Authors", d.authors, "across the library"], ["Strategies coded", d.coded, "complete rules"], ["Backtested", d.tested, "Indian and US markets"]];
   return (
     <section className="st" aria-label="The library in numbers">
@@ -205,8 +207,29 @@ function Finale({ model }: { model: LandingModel | null }) {
   );
 }
 
+const LINKS = [["Gurus", "#/gurus"], ["All strategies", "#/strategies"], ["Saved", "#/saved"], ["Research", "#/research"], ["Graph", "#/graph"]];
 function Footer({ model }: { model: LandingModel | null }) {
-  return <footer className="la-foot"><span>Strategy Vault, a research library for Indian and US markets. Results are simulated on today's data.</span><span>{model?.asOf ? `Counts as of ${when(model.asOf)}. ` : ""}Covers and author photos from the research library.</span></footer>;
+  const asOf = model && /^int-/.test(model.asOf) ? when(model.asOf) : ""; // no release recorded: no date line
+  return (
+    <footer className="ft">
+      <div className="ft-top">
+        <div className="ft-brand"><b>Strategy Vault</b><p>A research library for Indian and US markets.</p></div>
+        <nav aria-label="Footer"><h2>Explore</h2><ul>{LINKS.map(([t, h]) => <li key={h}><a href={h}>{t}</a></li>)}</ul></nav>
+        <div><h2>India</h2><ul>{MARKETS.slice(0, 4).map((m) => <li key={m}>{m}</li>)}</ul></div>
+        <div><h2>United States</h2><ul>{MARKETS.slice(4).map((m) => <li key={m}>{m}</li>)}</ul></div>
+      </div>
+      <div className="ft-end"><span>Results are simulated on today's data. Covers and author photos from the research library.</span>{asOf ? <span>Counts as of {asOf}</span> : null}</div>
+    </footer>
+  );
+}
+
+/* Loops stop while their section is off screen: the cover wall, and the closing section's ticker. */
+function usePause(root: React.RefObject<HTMLDivElement | null>) {
+  useEffect(() => {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle("la-off", !e.isIntersecting)));
+    root.current?.querySelectorAll(".wl-hero,.fn").forEach((s) => io.observe(s));
+    return () => io.disconnect();
+  }, [root]);
 }
 
 /** Header nav on this page only: a plum pill glides to the hovered link (user picked idea 2, 22 Dec 2026). */
@@ -231,16 +254,20 @@ function useNavPill() {
 
 export default function LandingAlt({ which }: { which: "wall" }) {
   const snap = useSyncExternalStore(vaultStore.subscribe, vaultStore.getSnapshot);
-  const model = useMemo<LandingModel | null>(() => (snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [snap.revision]);
+  const [light, setLight] = useState<Light>();
+  useEffect(() => { let on = true; void landingData().then((d) => { if (on) setLight(d); }); return () => { on = false; }; }, []);
+  const library = useMemo<LandingModel | null>(() => (light === null && snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [light, snap.revision]);
+  const model = light ?? library;
   const root = useRef<HTMLDivElement>(null);
   useFilm(root);
   useFloaters(root, !!model?.covers.length);
   useNavPill();
+  usePause(root);
   useEffect(() => { document.title = "Strategy Vault"; document.body.dataset.laPage = which; return () => { delete document.body.dataset.laPage; }; }, [which]);
   return (
     <div className="la dz" ref={root} data-landing data-home={which}>
-      <Hero model={model} />
-      <Strip model={model} />
+      <Hero model={model} light={light} />
+      <Strip model={model} light={light} />
       <HowBook model={model} />
       <Finale model={model} />
       <Footer model={model} />

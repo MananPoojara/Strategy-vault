@@ -1,4 +1,5 @@
 // Preserved, tested research presenters and widget integration. React owns the app and page DOM.
+import {landingIsLight} from '../services/landing-data';
 import {vaultStore} from '../state/store';
 import {resolveRoute} from '../app/routes';
 import {customPages} from '../app/custom-pages';
@@ -2462,7 +2463,7 @@ const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   finalizeReadingIndex();DATA_READY.add('library');
 })());
 async function showRoute(){
-  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&!page.needsVault), // the landing page (needsVault) reads the library: counts, covers
+  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
  isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK),isGuru:id=>!!GURU[id]});
   if((need.us&&!DATA_READY.has('us'))||(need.library&&!DATA_READY.has('library'))){
     vaultStore.begin(at);

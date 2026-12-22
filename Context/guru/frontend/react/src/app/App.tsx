@@ -24,6 +24,7 @@ import {
 } from "../pages/ResearchPages";
 import { ReadingPage } from "../pages/ReadingPage";
 import { resolveRoute } from "./routes";
+import { landingData, oldLanding } from "../services/landing-data";
 import { customPages } from "./custom-pages";
 import { APP_THEME } from "./theme";
 import "../compat/runtime.js";
@@ -129,8 +130,12 @@ export function App() {
   const Custom = customPage?.component, needsVault = !!customPage?.needsVault;
   // A custom page brings its own data: the catalogues and library wait for the first page that reads them.
   useEffect(() => {
-    if (account && (!Custom || needsVault)) void window.VaultRuntime.bootstrap(account);
-  }, [account, Custom, needsVault]);
+    if (!account || (Custom && !needsVault)) return;
+    if (customPage?.path !== "/" || oldLanding()) { void window.VaultRuntime.bootstrap(account); return; }
+    let left = false; // the landing page has its own small file; the library loads only if that file is missing
+    void landingData().then((d) => { if (!d && !left) void window.VaultRuntime.bootstrap(account); });
+    return () => { left = true; };
+  }, [account, Custom, needsVault, customPage]);
   return (
     <>
       <AppHeader

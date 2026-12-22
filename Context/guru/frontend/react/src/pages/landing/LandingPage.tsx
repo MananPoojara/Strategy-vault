@@ -36,16 +36,17 @@ function useLook(): keyof typeof LOOKS | null {
   const v = new URLSearchParams(location.search).get("look");
   return v === "a" || v === "b" || v === "c" ? v : null;
 }
-export function useProof() {
+export function useProof(on = true) {
   const [d, setD] = useState<{ books?: number; authors?: number; coded?: number; tested?: number }>({});
   useEffect(() => {
+    if (!on) return;
     let live = true;
     const get = (u: string) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     Promise.all([loadCatalogue().catch(() => null), get("data/research-share-count.json"), get("data/research-progress.json")]).then(([c, sh, pr]) => {
       if (live) setD({ books: c?.source.books, authors: sh?.authors?.distinct_author_names, coded: pr?.totals?.strategies, tested: pr?.totals?.verified });
     });
     return () => { live = false; };
-  }, []);
+  }, [on]);
   return d;
 }
 export function Proof({ asOf }: { asOf?: string }) {
