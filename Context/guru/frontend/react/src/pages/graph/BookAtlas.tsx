@@ -3,6 +3,7 @@ import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
   bookIndex,
+  trendExample,
   charts,
   models,
   relations,
@@ -14,6 +15,7 @@ import { countLabel, definitions, layerGuide } from "../../services/graph/bookGu
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight, HomeFlight } from "./BookSpace";
+import GraphFilm, { filmSource, type Screening } from "./GraphFilm";
 import { GraphSound } from "./GraphSound";
 import css from "./BookAtlas.css?inline";
 const Space = lazy(() => import("./BookSpace"));
@@ -231,9 +233,13 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   }
   const [hash, setHash] = useState(location.hash);
   // Commit a multi-level return to the URL once the camera lands.
+  const [film, setFilm] = useState<Screening>();
+  const [filmError, setFilmError] = useState(false);
+  const playButton = useRef<HTMLButtonElement>(null);
   const [home, setHome] = useState<HomeFlight>();
   useEffect(() => {
     const sync = () => {
+      setFilm(undefined);
       setHome(undefined);
       setHash(location.hash);
     };
@@ -254,7 +260,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const trail = home?.target ?? q.get("trail") ?? "";
+  const example = useMemo(() => filmSource && !author && view === views[0] ? trendExample(index) : [], [index, author, view]);
+  const trail = film?.act === "inbound" ? encode(example) : home?.target ?? q.get("trail") ?? "";
   const previousTrail = useRef(trail);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -313,6 +320,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     node = current && nodes[current.key];
   useEffect(() => {
     function back(e: KeyboardEvent) {
+      if (film) return;
       if (
         e.key.toLowerCase() === "f" &&
         !e.repeat &&
@@ -371,7 +379,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         : [],
     [query, index, nodes, author],
   );
-  const encode = (p: Item[]) => p.map((it) => nodes[it.key].id).join("|");
+  function encode(p: Item[]) { return p.map(it => nodes[it.key].id).join("|"); }
   function go(p: Item[]) {
     setQuery("");
     setList(false);
@@ -520,10 +528,33 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     };
   }, [variant, node, pack]);
   const focus = view === views[2];
+  function endFilm(failed = false) {
+    setFilm(undefined);
+    setFilmError(failed);
+    if (film && !film.audio.ended) setReset(n => n + 1);
+    requestAnimationFrame(() => playButton.current?.focus({ preventScroll: true }));
+  }
+  function playFilm() {
+    const audio = new Audio(filmSource);
+    setFilmError(false);
+    setQuery("");
+    setList(false);
+    setPreview(undefined);
+    setFilm({ audio, act: "opening", paused: false });
+    void audio.play().catch(() => {
+      if (audio.error || !audio.paused) endFilm(true);
+      else setFilm(active => active?.audio === audio ? { ...active, paused: true } : active);
+    });
+  }
+  const filmRoute = film && film.act !== "opening" ? {
+    target: trail,
+    layers: example.length,
+    passes: film.act === "inbound" ? buildPasses(example, 0) : buildPasses(example, 0).reverse(),
+  } : undefined;
   const [zoom, setZoom] = useState(1);
   useEffect(() => setZoom(1), [chart, view, map, trail, page, reset]);
   return (
-    <section className="bv" data-full={full} ref={root}>
+    <section className="bv" data-screening={film ? "" : undefined} data-full={full} ref={root}>
       <header>
         <Options
           label="Book maps"
@@ -681,7 +712,13 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             {paused ? "Resume" : "Pause"}
           </button>
         )}
-        <GraphSound depth={path.length} reading={variant} space={view === views[0]} />
+        {!path.length && example.length === 6 && nodes[example[1].key].id === "concept:trailing_stop" && (
+          <button className="bv-screen" ref={playButton} disabled={!!home}
+            title="A narrated journey through Trend Following · 56 seconds · plays with sound" onClick={playFilm}>
+            <span aria-hidden="true">▶</span> {filmError ? "Retry film" : "Play film"}
+          </button>
+        )}
+        <GraphSound depth={film ? 0 : path.length} reading={variant} space={view === views[0]} suspended={!!film} />
         <button
           className="bv-fullscreen"
           title="Toggle fullscreen (F)"
@@ -753,6 +790,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
       <div
         ref={field}
         className="bv-field"
+        inert={!!film}
         onMouseOver={(e) => describe(e.target)}
         onMouseLeave={() => setPreview(undefined)}
         onFocus={(e) => describe(e.target)}
@@ -799,10 +837,13 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         ) : (
           <Suspense fallback="Opening…">
             <Space
-              {...{ bodies, select, model, edges, reset, paused }}
+              {...{ bodies, select, model, edges, reset }}
+              paused={film ? film.paused : paused}
+              filmAudio={film?.audio}
+              inward={film?.act === "inbound" ? filmRoute : undefined}
               flights={flights}
               departing={departing}
-              home={home}
+              home={film?.act === "return" ? filmRoute : home}
               onHome={home ? finishReturn : undefined}
               trail={encode(path)}
               depth={path.length}
@@ -833,7 +874,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               {!!detail?.length && (
                 <div className="bv-rules">
                   {detail.map(({ kind, text }, i) => (
-                    <p key={i}>
+                    <p key={i} data-rule={kind.toLowerCase()}>
                       <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
                       <span>{text.replace(/^[EXFA]\|/, "")}</span>
                     </p>
@@ -852,6 +893,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
           </article>
         )}
       </div>
+      {film && (
+        <GraphFilm film={film} chapters={example.map(({ key }) => ({ label: nodes[key].label, kind: kind(nodes[key]) }))}
+          onAct={act => setFilm(f => f && { ...f, act })}
+          onPause={paused => setFilm(f => f && { ...f, paused })}
+          onEnd={endFilm} />
+      )}
     </section>
   );
 }

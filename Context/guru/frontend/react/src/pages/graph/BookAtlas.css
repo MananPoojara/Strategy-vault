@@ -814,3 +814,206 @@ html:has(.bv[data-full="css"]) {
     right: -56px;
   }
 }
+
+.bv .bv-bar button.bv-screen {
+  background: linear-gradient(115deg,#f6e7c3,#edc381);
+  border-color: #ffe7b9;
+  color: #221a13;
+  font-weight: 750;
+  box-shadow: inset 0 1px #fff8;
+}
+.bv .bv-bar button.bv-screen:hover { color:#15110c; background:#fff2d9 }
+.bv-screen span { font-size: .83em; margin-right: 3px }
+.bv[data-screening] {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  z-index: 2147483647;
+  padding: 0;
+  background: black;
+}
+.bv[data-screening] > :not(.bv-field,.bv-film),
+.bv[data-screening] .bv-space :is(button,svg) { display: none }
+.bv[data-screening] .bv-field { margin: clamp(32px,6vh,72px) 0 clamp(52px,8vh,88px) }
+.bv[data-screening] article.bv-arrival { height: min(71vh, 80%); }
+.bv-film {
+  position:absolute;
+  inset:0;
+  z-index:100;
+  outline:none;
+  color:#fff8e9;
+  background: radial-gradient(ellipse at center,transparent 41%,#02060a55 84%,#000c),
+    linear-gradient(#0009,transparent 24%,transparent 66%,#000b 96%);
+  font: 500 14px/1.3 system-ui,sans-serif;
+  isolation:isolate;
+}
+.bv-aperture,.bv-question {
+  display:grid;
+  text-align:center;
+  place-items:center;
+  position:absolute;
+  inset:0;
+  align-content:center;
+  background: radial-gradient(ellipse at center,#03080ee6, #02050991 49%,transparent 84%);
+}
+.bv-aperture svg {
+  position:absolute;
+  width:min(94vw,81vh);
+  color:#ffe5b3;
+  stroke:currentColor;
+  stroke-width:.38;
+  fill:none;
+  opacity:.54;
+}
+.bv-marquee,.bv-question,.bv-lower {
+  font: normal clamp(21px,5.1vw,94px)/1.2 Georgia, "Times New Roman",serif;
+  text-shadow:0 2px 20px #000,0 1px 6px #000;
+  text-wrap:balance;
+}
+.bv-marquee {
+  position:relative;
+  padding-left:.16em;
+  background:linear-gradient(174deg,#fffef6 38%,#f4deb1 66%,#b59469);
+  background-clip:text;
+  color:transparent;
+  text-shadow:none;
+  filter:drop-shadow(0 2px 12px #000);
+}
+.bv-marquee i {
+  display:block;
+  margin:.42em auto 0;
+  width:55%;
+  height:1px;
+  background:linear-gradient(90deg,transparent,#e1af63,#fff,#e1af63,transparent);
+  box-shadow:0 0 15px #efb25488;
+}
+.bv-marquee i::after {
+  content:"";
+  display:block;
+  margin:auto;
+  transform:translateY(-50%) rotate(45deg);
+  width:6px;
+  height:6px;
+  background:white;
+  box-shadow:0 0 11px 3px #ffba68;
+}
+.bv-film small {
+  display:block;
+  color:#f4d193;
+  font:600 clamp(10px,1.05vw,17px)/1.4 system-ui,sans-serif;
+  letter-spacing:.32em;
+  text-transform:uppercase;
+  margin-bottom:1.2em;
+}
+.bv-lower {
+  position:absolute;
+  inset:auto 8% 22% 7%;
+  font-size:clamp(23px,3.55vw,66px);
+  max-width:25em;
+  line-height:1.08;
+  filter:drop-shadow(0 0 22px #000);
+  animation:bv-chapter .58s ease-out both;
+}
+.bv-lower small { display:flex; align-items:center; gap:1em; margin-bottom:.65em }
+.bv-lower i { width:4em; height:1px; background:currentColor }
+@keyframes bv-chapter { from { transform:translateY(12px); filter:blur(5px); opacity:0 } }
+.bv-film-info,.bv-transport {
+  display:flex;
+  position:absolute;
+  left:4%;
+  right:4%;
+  align-items:center;
+  gap:14px;
+}
+.bv-film-info {
+  top:0;
+  height:clamp(32px,6vh,72px);
+  color:#c2c9cf;
+  font-size:clamp(10px,.86vw,14px);
+  justify-content:space-between;
+}
+.bv-film-info span:first-child { color:#f6daa9; letter-spacing:.25em; font-size:11px }
+.bv .bv-film-info a { color:inherit; text-decoration:underline; padding:0; font:inherit }
+.bv-transport { bottom:0; height:clamp(52px,8vh,88px); gap:clamp(4px,1vw,16px) }
+.bv-transport progress {
+  position:absolute;
+  top:0;
+  width:100%;
+  height:2px;
+  border:0;
+  appearance:none;
+  background:#393a3b;
+  accent-color:#f4ce92;
+}
+.bv-transport progress::-webkit-progress-bar { background:#393a3b }
+.bv-transport progress::-webkit-progress-value { background:#f4ce92 }
+.bv-transport time { margin-right:auto; color:#c0c7cc; font:12px ui-monospace,monospace }
+.bv .bv-transport button {
+  padding:6px 10px;
+  border:1px solid #ffffff50;
+  border-radius:6px;
+  color:#fff8eb;
+  background:#11151c;
+  font-size:13px;
+}
+.bv .bv-transport button[aria-pressed=true] { color:#ffdc9d; border-color:currentColor }
+.bv-subtitle {
+  position:absolute;
+  bottom:max(13%,66px);
+  left:6%;
+  right:6%;
+  text-align:center;
+  font-size:clamp(15px,1.6vw,24px);
+  line-height:1.6;
+}
+.bv-subtitle span { background:#000e; padding:3px 8px; box-decoration-break:clone }
+@media(max-width:720px){
+  .bv-film-info span:first-child { display:none }
+  .bv-film-info { letter-spacing:0; text-align:center; justify-content:center; line-height:1.1 }
+  .bv-transport time { display:none }
+  .bv-transport button:first-of-type { margin-right:auto }
+  .bv .bv-transport button { font-size:12px; padding:7px }
+  .bv-lower { bottom:26% }
+}
+@media(prefers-reduced-motion:reduce){
+  .bv-lower { animation:none }
+  .bv-aperture svg { transform:none!important }
+}
+.bv-trail {
+  position:absolute;
+  width:clamp(234px,29vw,460px);
+  bottom:20%;
+  right:6%;
+  filter:drop-shadow(0 1px 3px #000) drop-shadow(0 0 16px #000);
+  background:radial-gradient(ellipse,#020714c9,transparent 70%);
+}
+.bv[data-screening] .bv-detail-actions { display:none }
+.bv[data-screening] .bv-rules p {
+  transition:background-color .52s, box-shadow .52s;
+  padding-inline:10px;
+}
+.bv[data-screening] .bv-rules p.bv-lit {
+  box-shadow:inset 2px 0 #f4d193;
+  background-color:#ffcd7d20;
+}
+.bv[data-screening] .bv-lit strong { color:#ffe2a7 }
+@media (max-width:680px) {
+  .bv-trail { bottom:auto; top:13%; right:8% }
+  .bv[data-screening] article.bv-arrival { height:60%; margin-top:18vh }
+}
+.bv-flare {
+  position:absolute;
+  top:calc(100% - 1px);
+  transform:translate(-50%,-50%);
+  width:40%;
+  height:1.5em;
+  background:radial-gradient(ellipse closest-side,#fff,#ffc37660 25%,transparent 90%) center/100% 7% no-repeat,
+    radial-gradient(circle closest-side,#fff 1%,#ffd39955 8%,#e98c3018 44%,transparent);
+  mix-blend-mode:screen;
+}
+.bv-film[data-paused] .bv-lower { animation-play-state:paused }
+@media(prefers-reduced-motion:reduce){
+  .bv-flare { display:none }
+  .bv-marquee { letter-spacing:.1em!important }
+}

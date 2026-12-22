@@ -1,3 +1,4 @@
+import { filmFlight } from "../../services/graph/film";
 import {
   planetFrame,
   playbackFrame,
@@ -43,7 +44,7 @@ interface Props {
   flights: Map<string, Flight>;
   home?: HomeFlight;
   inward?: HomeFlight;
-  hold?: boolean;
+  filmAudio?: HTMLAudioElement;
   onReach?: (level: number) => void;
   onHome?: () => void;
   onSettled?: (trail: string) => void;
@@ -911,7 +912,7 @@ export default function BookSpace(props: Props) {
         const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
         let outgoing = activeLayer.current;
         const previous = outgoing;
-        const canFly = previous && previous.model === model && !previous.top && !top && !reduced;
+        const canFly = previous && previous.model === model && !previous.top && !top && (!reduced || !!latest.current.filmAudio);
         const parentTrail = (path: string) => path.split("|").slice(0, -1).join("|");
         const entering =
           !!canFly && previous.trail === parentTrail(trail) && previous.bodies.some((b) => b.key === parentKey);
@@ -1385,16 +1386,18 @@ export default function BookSpace(props: Props) {
             return;
           previousSettings = settings;
           // Skip time spent in background tabs or stalled in shader compilation.
-          if (arriving && !(inward && settings.hold) && !document.hidden)
+          if (arriving && settings.filmAudio && home)
+            flightMs = filmFlight(settings.filmAudio.currentTime, home.layers, !!inward);
+          else if (arriving && !document.hidden)
             flightMs += Math.min(180, Math.max(0, now - last));
           const dt = Math.min(64, Math.max(0, now - last));
           if (!arriving) zoom += (targetZoom - zoom) * -Math.expm1(-dt / 92);
           dirty = !arriving && Math.abs(targetZoom - zoom) > 0.0001;
           if (!dirty && !arriving) zoom = targetZoom;
-          if (!drag && !settings.paused && !top && !arriving)
+          if (!drag && !settings.paused && !(settings.filmAudio && reduced) && !top && !arriving)
             theta +=
               smooth((now - settledAt) / 750) * orbitDirection * ((dt * tau) / 118000);
-          if (!settings.paused && !arriving) elapsed.value += dt * 0.001;
+          if (!settings.paused && !(settings.filmAudio && reduced) && !arriving) elapsed.value += dt * 0.001;
           last = now;
           const enter = reduced || entering || reversing || home ? 0 : 1 - smooth((now - start) / openingMs);
           const frameAngle = theta - 0.44 * enter;
@@ -1404,15 +1407,31 @@ export default function BookSpace(props: Props) {
           const frameBank = bank - 0.09 * enter + 0.045 * Math.sin(elapsed.value * 0.081);
           const radius = eyeDistance(distanceToFit(frameAngle, frameTilt, frameBank, w / h) + enter * 4.5, zoom);
           const resting = { azimuth: frameAngle, elevation: frameTilt, bank: frameBank, radius };
+          if (settings.filmAudio && !home && !reduced && !depth) {
+            // Crane down through the opening title, then drift into the first pass.
+            const push = smooth(settings.filmAudio.currentTime / 11);
+            resting.radius *= 1.25 - .35 * push;
+            resting.elevation = obliqueTilt(frameTilt - .18 * push);
+            resting.bank -= .055 * Math.sin(push * Math.PI);
+            resting.azimuth += .34 * push;
+          }
           if (home && outgoing && from) {
             const play = inward && playbackFrame(flightMs, inward.layers);
-            const u = play?.progress ?? homeProgress(flightMs, home.layers);
+            let u = play?.progress ?? homeProgress(flightMs, home.layers);
+            if (settings.filmAudio && reduced) {
+              // Keep still views in sync with each chapter without a moving camera.
+              if (play) {
+                play.passage = Math.min(1, play.reached / (home.layers - 1));
+                play.planet = play.reached === home.layers ? 1 : 0;
+              }
+              u = u === 1 ? 1 : play ? play.reached / (home.layers + 1) : Math.floor(u * home.layers) / home.layers;
+            }
             if (dust) {
               const passage = play?.passage ?? u;
               const uniforms = dust.material.uniforms;
               uniforms.distanceAlong.value = (play ? passage : 1 - passage) * home.layers;
               uniforms.intensity.value = smooth(passage * 7) * smooth((1 - passage) * 7);
-              dust.visible = uniforms.intensity.value > 0;
+              dust.visible = !reduced && uniforms.intensity.value > 0;
             }
             if (play && play.reached !== reached) {
               reached = play.reached;
@@ -1429,7 +1448,15 @@ export default function BookSpace(props: Props) {
             pose.elevation = from.elevation + (homeTarget.elevation - from.elevation) * u;
             pose.bank = flightBank(from.bank, homeTarget.bank, u, homeTarget.azimuth - from.azimuth);
             pose.radius = from.radius + (homeTarget.radius - from.radius) * u;
-            elapsed.value = fromTime + (settings.paused ? 0 : flightMs * 0.001);
+            if (play && !reduced) {
+              // A low pass on the approach and a slow rise to frame the planet.
+              // Both the offset and its velocity vanish at the cuts.
+              const arc = Math.sin(Math.PI * u) ** 2;
+              pose.radius *= 1 - .13 * arc;
+              pose.elevation = obliqueTilt(pose.elevation - .12 * arc);
+              pose.bank += .055 * arc * Math.sin(2 * Math.PI * u);
+            }
+            elapsed.value = fromTime + (settings.filmAudio ? (reduced ? 0 : flightMs * 0.001) : settings.paused ? 0 : flightMs * 0.001);
             if (returning && outgoing.parentKey !== undefined) {
               const remaining = Math.min(outgoing.progress, 1 - 0.43 * u * home.layers);
               if (remaining > 0.57) framePanel(planetFrame(w, h, remaining, outgoing.parentKey));
@@ -1576,7 +1603,7 @@ export default function BookSpace(props: Props) {
             settings.onSettled?.(trail);
           }
           // No picking or label layout is needed in the middle of a flight.
-          if (arriving) {
+          if (arriving || settings.filmAudio) {
             for (const button of buttons) if (!button.hidden) button.hidden = true;
             for (const leader of leaders) if (leader.hasAttribute("d")) leader.removeAttribute("d");
             return;
