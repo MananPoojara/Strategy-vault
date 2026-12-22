@@ -136,6 +136,7 @@ export default function HowBook({ model }: { model: LandingModel | null }) {
         <p className="la-kicker">How we work</p>
         <h2 id="hb-h">A book is where it starts.</h2>
         <p className="hb-p">We read it and find each <strong>condition</strong> the author actually states. We write it as <strong>code</strong>, <strong>check</strong> the result against the book&rsquo;s own figures, and only then does it go on the <strong>website</strong>.</p>
+        <p className="hb-p2">Every rule comes from a page you can point to, so you can read the original yourself. Results are simulated on today&rsquo;s data, and where they match the figures printed in the book, its page says so.</p>
         <p className="hb-s">If a rule is vague, we leave it out.</p>
       </div>
       <div className="hb-stage" data-p={phase} role="img" aria-label="A book opens and a condition is found. It is written as code, checked against the book, and then appears on the website.">
