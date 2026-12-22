@@ -72,3 +72,33 @@
 .rc-pages { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
 .rc-subs-plain { margin: 0; padding-left: 18px; columns: 2; font-size: 14px; }
 .rc-dialog h3:focus { outline: none; }
+
+/* verifier checks and data needed (user 21 Dec 2026) */
+.rc-need { margin-bottom: 4px; padding: 4px 8px; border-radius: 6px; background: color-mix(in srgb, #E0A458 16%, var(--rp-surface)); color: var(--ink); }
+.rc-needs { margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--rp-line); border-radius: 12px; background: var(--rp-surface); }
+.rc-needs ul { list-style: none; margin: 8px 0 6px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 18px; }
+.rc-needs li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; border-bottom: 1px dashed var(--rp-line); padding: 3px 0; }
+.rc-verify { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--rp-line); }
+.rc-vdone { margin: 0; font-size: 12.5px; color: var(--ink2); }
+.rc-vdone.agree b { color: #2f8f5b; } .rc-vdone.disagree b { color: #c0392b; } .rc-vdone.unsure b { color: #b7791f; }
+.rc-vnote { display: block; margin-top: 2px; color: var(--ink2); }
+.rc-vnone { margin: 0; }
+.rc-vbtn, .rc-vsave, .rc-vcancel { font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 7px; padding: 4px 11px; cursor: pointer; margin-top: 5px; }
+.rc-vbtn { color: var(--ink); background: var(--rp-surface); border: 1px solid var(--rp-line); }
+.rc-vbtn:hover { border-color: var(--ink2); }
+.rc-vsave { color: #fff; background: #6A2E5E; border: 1px solid #6A2E5E; }
+.rc-vsave:disabled { opacity: .6; cursor: default; }
+.rc-vcancel { color: var(--ink2); background: none; border: 0; }
+.rc-vform { margin: 6px 0 0; padding: 10px 12px; border: 1px solid var(--rp-line); border-radius: 10px; background: var(--rp-surface); }
+.rc-vform legend { font-weight: 600; font-size: 13px; padding: 0 4px; }
+.rc-vopts { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+.rc-vopts label { display: inline-flex; gap: 5px; align-items: center; }
+.rc-vfield { display: grid; gap: 3px; margin-bottom: 8px; font-size: 12.5px; color: var(--ink2); }
+.rc-vfield input, .rc-vfield textarea { font: inherit; font-size: 13px; color: var(--ink); background: var(--card, #fff); border: 1px solid var(--rp-line); border-radius: 7px; padding: 6px 8px; }
+.rc-vact { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.rc-vmsg { color: #c0392b; font-size: 12.5px; }
+.rc-books .rc-vopts label { flex-direction: row; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.rc-books .rc-vopts input[type="radio"] { width: auto; min-width: 0; height: auto; margin: 0; padding: 0; accent-color: #6A2E5E; flex: none; }
+.rc-books .rc-vsave { color: #fff; background: #6A2E5E; border-color: #6A2E5E; }
+.rc-books .rc-vsave:hover { background: #2B1530; }
+.rc-books .rc-vcancel { background: none; border: 0; box-shadow: none; }

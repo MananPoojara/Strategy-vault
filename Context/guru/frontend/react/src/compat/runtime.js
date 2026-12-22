@@ -1,4 +1,6 @@
 // Preserved, tested research presenters and widget integration. React owns the app and page DOM.
+import {portraitOf} from '../services/portraits';
+import {landingIsLight} from '../services/landing-data';
 import {vaultStore} from '../state/store';
 import {resolveRoute} from '../app/routes';
 import {customPages} from '../app/custom-pages';
@@ -1612,9 +1614,8 @@ const stratLink = (id, tk, region) => href('/s/' + encodeURIComponent(id), { ...
 const GUILL = (() => { const paths = [[80, 23, 60, 23], [74, 19, 48, 19], [66, 29, 40, 29]].map(([R_, r, d, turns]) => { let p = ''; for (let k = 0; k <= 2400; k++) { const t = k / 2400 * Math.PI * 2 * turns, x = (R_ - r) * Math.cos(t) + d * Math.cos((R_ - r) / r * t), y = (R_ - r) * Math.sin(t) - d * Math.sin((R_ - r) / r * t); p += `${k ? 'L' : 'M'}${(100 + x * .7).toFixed(2)},${(100 + y * .7).toFixed(2)}`; } return `<path d="${p}"/>`; }); return `<svg viewBox="0 0 200 200">${paths.join('')}</svg>`; })();
 // Card image: the author's portrait in black and white (img/gurus/<id>.jpg, sources in img/gurus/SOURCES.md);
 // authors without a clearly identified public photo get a monogram tile, never a stand-in picture.
-const PORTRAITS = new Set(['appel','bandy','bernstein','bollinger','bwilliams','chande','clayburg','cooper','covel','crabel','demark','elder','hirsch','katz','kestner','guppy','kaufman','landry','lebeau','livermore','lwilliams','minervini','momentum','oneil','primo','quant','radge','raschke','ruggiero','seasonal','schwager','scart','sperandeo','swingstk','tharp','timers','weissman','wilder']);
 const initials = n => n.replace(/\(.*?\)/g, '').split(/[\s&,]+/).filter(w => /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join('');
-const photoOf = g => g.photo || (PORTRAITS.has(g.id) ? `img/gurus/${g.id}.jpg` : '');
+const photoOf = g => g.photo || portraitOf(g.id);
 const pframe = g => { const ph = photoOf(g);
   return ph ? `<div class="pframe portrait"><img src="${ph}" alt="${esc(g.name)}" loading="lazy"><span>${initials(g.name)}</span></div>`
             : `<div class="pframe mono"><span>${initials(g.name)}</span></div>`; };
@@ -2462,7 +2463,7 @@ const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   finalizeReadingIndex();DATA_READY.add('library');
 })());
 async function showRoute(){
-  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&!page.needsVault), // the landing page (needsVault) reads the library: counts, covers
+  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
  isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK),isGuru:id=>!!GURU[id]});
   if((need.us&&!DATA_READY.has('us'))||(need.library&&!DATA_READY.has('library'))){
     vaultStore.begin(at);
