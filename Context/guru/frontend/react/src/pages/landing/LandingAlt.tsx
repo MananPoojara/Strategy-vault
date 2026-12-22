@@ -88,12 +88,19 @@ function Search({ model }: { model: LandingModel | null }) {
   );
 }
 
+/* more, smaller covers at once: 10 columns on a wide screen, 7 on a tablet, 4 on a phone */
+function useCols() {
+  const f = () => (innerWidth < 700 ? 4 : innerWidth < 1200 ? 7 : 10);
+  const [n, setN] = useState(f);
+  useEffect(() => { const r = () => setN(f()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
+  return n;
+}
 function Hero({ model }: { model: LandingModel | null }) {
-  const covers = model?.covers ?? [];
+  const covers = model?.covers ?? [], cols = useCols();
   return (
     <section className="wl-hero" aria-labelledby="la-h1">
       <div className="wl-wall" aria-hidden="true">
-        <div className="wl-plane">{[0, 1, 2, 3, 4, 5].map((c) => { const col = covers.filter((_, i) => i % 6 === c); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1].map((s) => <div className="wl-set" key={s}>{col.map((b) => <img key={b.id} src={b.cover} alt="" loading="lazy" />)}</div>)}</div>; })}</div>
+        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.filter((_, i) => i % cols === c); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b) => <img key={b.id} src={b.cover} alt="" loading="lazy" />)}</div>)}</div>; })}</div>
       </div>
       <div className="wl-copy">
         <p className="la-kicker">The research library for Indian and US markets</p>
