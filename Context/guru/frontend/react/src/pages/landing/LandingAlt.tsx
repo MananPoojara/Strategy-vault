@@ -8,7 +8,7 @@ import "../design-palette.css";
 import "./landing-alt.css";
 
 /* 22 Dec 2026: the new landing page, /?home=wall. User: keep the cover-wall hero; everything else minimal and professional.
-   Hero (covers loop) -> one slim strip of numbers -> three quiet steps -> a closing section with moving content:
+   Hero (covers loop) -> one slim strip of numbers -> a closing section with moving content:
    aurora background, floating covers that follow the cursor (GSAP), a ticker of markets. All shown is real library data. */
 gsap.registerPlugin(ScrollTrigger);
 const Arrow = () => <svg className="la-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>;
@@ -44,12 +44,6 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
       gsap.to(".wl-copy", { y: -90, opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "70% top" } });
       gsap.to(".wl-down", { opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "20% top" } });
       gsap.from(".st dl>div", { opacity: 0, y: 26, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".st", start: "top 90%" } });
-      gsap.from(".hw-head>*", { opacity: 0, y: 28, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".hw-head", start: "top 85%" } });
-      gsap.from(".hw-col", { opacity: 0, y: 44, duration: 1.1, stagger: 0.14, ease: "expo.out", scrollTrigger: { trigger: ".hw-cols", start: "top 82%" } });
-      gsap.from(".hw-covers img", { y: 40, rotate: 0, x: 0, opacity: 0, duration: 1.2, stagger: 0.12, ease: "expo.out", scrollTrigger: { trigger: ".hw-covers", start: "top 82%" } });
-      gsap.from(".hw-folio i", { scaleX: 0, transformOrigin: "0 50%", duration: 1, stagger: 0.12, ease: "expo.out", scrollTrigger: { trigger: ".hw-folio", start: "top 82%" } });
-      gsap.from(".hw-folio em", { opacity: 0, scale: 1.6, duration: 0.5, stagger: 0.3, delay: 0.8, ease: "back.out(1.4)", scrollTrigger: { trigger: ".hw-folio", start: "top 82%" } });
-      gsap.from(".hw-run span,.hw-run b", { opacity: 0, y: 14, scale: 0.92, duration: 0.7, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".hw-run", start: "top 82%" } });
       // closing: aurora drifts on a loop, covers float on a loop and follow the cursor at their own depth
       gsap.utils.toArray<HTMLElement>(".fn-bg i:not(.fn-spot)").forEach((b, i) => gsap.to(b, { x: () => gsap.utils.random(-140, 140), y: () => gsap.utils.random(-90, 90), scale: gsap.utils.random(0.85, 1.25), duration: 9 + i * 3, ease: "sine.inOut", yoyo: true, repeat: -1 }));
       gsap.utils.toArray<HTMLElement>(".fn-cv img").forEach((im, i) => gsap.to(im, { y: gsap.utils.random(-22, 22), rotate: `+=${gsap.utils.random(-4, 4)}`, duration: gsap.utils.random(4, 7), ease: "sine.inOut", yoyo: true, repeat: -1, delay: -i * 0.7 }));
@@ -145,30 +139,6 @@ function Strip({ model }: { model: LandingModel | null }) {
   );
 }
 
-/* Three quiet steps. */
-function How({ model }: { model: LandingModel | null }) {
-  const cv = model?.covers.slice(0, 3) ?? [], d = useProof();
-  return (
-    <section className="hw" id="how" aria-labelledby="hw-h">
-      <div className="hw-head"><p className="la-kicker">How it works</p><h2 id="hw-h">From a book to a tested rule.</h2></div>
-      <div className="hw-cols">
-        <article className="hw-col">
-          <div className="hw-vis hw-covers" aria-hidden="true">{cv.map((b, i) => <img key={b.id} src={b.cover} alt="" loading="lazy" style={{ "--i": i } as React.CSSProperties} />)}</div>
-          <p className="hw-no">01</p><h3>Read</h3><p>Every page and table, noting each rule the author actually states and where on the page it is.</p>
-        </article>
-        <article className="hw-col">
-          <div className="hw-vis hw-folio" aria-hidden="true"><i style={{ "--w": "88%" } as React.CSSProperties} /><i style={{ "--w": "72%" } as React.CSSProperties} /><i style={{ "--w": "94%" } as React.CSSProperties} /><i className="v" style={{ "--w": "58%" } as React.CSSProperties} /><em className="ok">Complete rule</em><em className="no">Left out</em></div>
-          <p className="hw-no">02</p><h3>Write</h3><p>The rule is written down only when it is complete. If it is vague, we say so and leave it out.</p>
-        </article>
-        <article className="hw-col">
-          <div className="hw-vis hw-run" aria-hidden="true">{MARKETS.slice(0, 6).map((m) => <span key={m}>{m}</span>)}<b>{d.tested !== undefined ? fmt(d.tested) : "…"} <small>backtested</small></b></div>
-          <p className="hw-no">03</p><h3>Run</h3><p>Tested on the markets you trade. Where a result matches the figures printed in the book, its page says so.</p>
-        </article>
-      </div>
-    </section>
-  );
-}
-
 /* Closing section: aurora background, covers floating on a loop that also follow the cursor, a ticker of markets. */
 const FLOAT: [number, number, number, number, number][] = [[3, 8, 118, -9, 1], [14, 40, 90, 7, 0.5], [2, 62, 140, 5, 0.8], [16, 84, 98, -6, 0.4], [84, 6, 126, 8, 0.9], [74, 38, 94, -7, 0.45], [88, 58, 138, -6, 0.85], [76, 82, 104, 7, 0.5], [34, -3, 84, 5, 0.3], [60, 90, 84, -5, 0.3]];
 function Finale({ model }: { model: LandingModel | null }) {
@@ -205,7 +175,6 @@ export default function LandingAlt({ which }: { which: "wall" }) {
     <div className="la dz" ref={root} data-landing data-home={which}>
       <Hero model={model} />
       <Strip model={model} />
-      <How model={model} />
       <Finale model={model} />
       <Footer model={model} />
       <nav className="la-switch" aria-label="Compare landing pages"><span>Preview</span><a href="?home=wall#/" aria-current="true">New page</a><a href={`${location.pathname}#/`}>Current page</a></nav>
