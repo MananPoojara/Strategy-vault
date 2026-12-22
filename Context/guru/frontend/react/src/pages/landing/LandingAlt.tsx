@@ -36,7 +36,7 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
     const cleanups: (() => void)[] = [];
     const build = () => {
       gsap.timeline({ defaults: { ease: "expo.out" } })
-        .from(".wl-col img", { opacity: 0, y: 60, scale: 0.94, duration: 1.6, stagger: { amount: 1.6, from: "random" } }, 0)
+        .from(".wl-col img", { opacity: 0, y: 40, scale: 0.96, duration: 0.9, stagger: { amount: 0.8, from: "random" } }, 0)
         .from(".la-kicker", { opacity: 0, y: 18, duration: 1 }, 0.55)
         .from(".la-search form", { opacity: 0, y: 34, duration: 1.2 }, 1.05)
         .from(".la-try", { opacity: 0, duration: 1 }, 1.4);
@@ -104,12 +104,19 @@ function useCols() {
   useEffect(() => { const r = () => setN(f()); addEventListener("resize", r); return () => removeEventListener("resize", r); }, []);
   return n;
 }
+// The wall's cover list is kept from the last visit, so a returning visitor sees real covers at once while the library loads
+// (the real list replaces it as soon as it arrives). First visit: placeholder tiles.
+type WallCover = { id: string; cover: string };
+const WALL_KEY = "sv-landing-wall";
+const readWall = (): WallCover[] => { try { const v = JSON.parse(localStorage.getItem(WALL_KEY) || "[]"); return Array.isArray(v) ? v.filter((x) => x && typeof x.id === "string" && /^data\/covers\//.test(x.cover)) : []; } catch { return []; } };
 function Hero({ model }: { model: LandingModel | null }) {
-  const covers = model?.covers ?? [], cols = useCols();
+  const [kept] = useState(readWall);
+  const covers: WallCover[] = model?.covers.length ? model.covers : kept, cols = useCols();
+  useEffect(() => { if (model?.covers.length) try { localStorage.setItem(WALL_KEY, JSON.stringify(model.covers.map((b) => ({ id: b.id, cover: b.cover })))); } catch { /* storage full or blocked: the wall just loads normally */ } }, [model]);
   return (
     <section className="wl-hero" aria-labelledby="la-h1">
       <div className="wl-wall" aria-hidden="true">
-        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" decoding="async" loading={s === 0 && k < 4 ? "eager" : "lazy"} />)}</div>)}</div>; })}</div>
+        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" decoding="async" loading={s === 0 ? "eager" : "lazy"} fetchPriority={s === 0 && k < 4 ? "high" : "auto"} onError={(e) => { e.currentTarget.style.visibility = "hidden"; }} />)}</div>)}</div>; })}</div>
       </div>
       <div className="wl-copy">
         <p className="la-kicker">The research library for Indian and US markets</p>
