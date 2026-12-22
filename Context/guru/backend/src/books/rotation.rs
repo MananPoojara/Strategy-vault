@@ -490,7 +490,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -509,7 +509,7 @@ pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
     let today = p.get("members").copied().unwrap_or(0.) >= 0.5;
     match (id, anchor) {
         ("atm04_mtpg", ANCHOR) => Some("us_sp500_past"),
-        ("ggth_momentum", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
+        ("ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
         (_, ANCHOR) => Some(if today { "us_sp500" } else { "us_sp500_past" }),
         _ => None,
     }
@@ -1192,6 +1192,32 @@ fn kotok(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
     plans
 }
 
+/// Rothchild, The Bear Book (1998) pp.183-184 (pdf), the O'Higgins "5 Stock" rule: at each year end buy the five worst price performers of the Dow Industrials over
+/// the year just ended, equal weight, hold the following year, then re-rank. Universe: the Dow basket (default: every stock the vault holds that was ever in the Dow,
+/// undated). Needs 5 ranked stocks. Ties: ticker.
+fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
+    const N: usize = 5;
+    let (n, u) = (x.r.len(), &m.u);
+    let ye: Vec<usize> = (0..n).filter(|&k| year_end(x, k)).collect();
+    let mut plans = vec![];
+    for q in 1..ye.len() {
+        let (s, b) = (ye[q], ye[q - 1]);
+        if s < from || s > to { continue; }
+        let sc: Vec<f64> = (0..m.len()).map(|a| if m.has(a, s) && m.has(a, b) { u.c[a][s] / u.c[a][b] - 1. } else { f64::NAN }).collect();
+        let mut elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
+        if elig.len() < N { continue; }
+        elig.reverse(); // rank() is best first: the five worst are the last five, worst first
+        let e = ye.get(q + 1).copied().unwrap_or(n);
+        for (r, &a) in elig[..N].iter().enumerate() {
+            let (xi, gone) = m.exit_at(a, e);
+            plans.push(P5 { a, dir: 1., i: s, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: N,
+                why: format!("bought: worst {} of {} by the 1-year price change {} at {}", r + 1, elig.len(), pct(sc[a]), x.r[s].date),
+                xwhy: if gone { "the stock's price file ends".into() } else { "one-year holding period ended, re-ranked".into() } });
+        }
+    }
+    plans
+}
+
 /// Daragan, Short-Term Trading Analysis ch.2-6: least-squares trend T and deviation D over the last N closes, i = 1..N.
 fn daragan_td(c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
     let (mut t, mut d) = (vec![f64::NAN; c.len()], vec![f64::NAN; c.len()]);
@@ -1501,6 +1527,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "ckbtm_rs_triggers" => (ckbtm_ps(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
@@ -1576,6 +1603,20 @@ mod tests {
         assert!(pl.len() % 10 == 0 && !pl.is_empty() && years.iter().all(|y| (y - 1998) % 3 == 0));
         assert!(pl.iter().all(|p| p.legs == 10 && m.u.names[p.a] >= "S20"));
         assert!(crate::gate::get("kotok_rs10").is_some_and(|g| g.allowed == Some(&["SPY"][..])));
+    }
+    #[test]
+    fn rothbb_buys_the_five_worst_one_year_performers_at_each_year_end() {
+        // 6 years of 28-bar months from Jan 2001 (year ends 2001-2005, ranked from Dec 2002); stock i moves (i - 14.5) / 10000 a bar, so S00..S04 are the worst every year
+        let n = 72 * 28;
+        let spy = rows("SPY", &vec![100.; n]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let mem: Vec<(String, Vec<Row>)> = (0..30).map(|i| { let t = format!("S{i:02}"); let r = rows(&t, &(0..n).map(|k| 10. * (1. + (i as f64 - 14.5) / 10000.).powi(k as i32)).collect::<Vec<_>>()); (t, r) }).collect();
+        let m = Members::new(&x, mem);
+        let pl = rothbb(&x, &m, 0, n - 1);
+        let years: std::collections::BTreeSet<i32> = pl.iter().map(|p| x.r[p.i].date[..4].parse().unwrap()).collect();
+        assert!(years.len() >= 3 && pl.len() == 5 * years.len() && pl.iter().all(|p| p.legs == 5 && m.u.names[p.a] < "S05"));
+        assert!(pl.iter().filter(|p| p.i == pl[0].i).all(|p| p.x == pl.iter().find(|q| q.i > pl[0].i).unwrap().i)); // held exactly to the next year end
+        assert!(crate::gate::get("rothbb_dow_losers5").is_some_and(|g| g.allowed == Some(&["SPY"][..])));
     }
     #[test]
     fn falkfa_goes_long_the_100_lowest_beta_and_short_the_100_highest_with_zero_net_beta_legs() {
