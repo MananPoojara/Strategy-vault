@@ -67,7 +67,16 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
     };
     let ctx: gsap.Context | undefined;
     // the cover and portrait images arrive after the data: build once the wall exists
-    const wait = setInterval(() => { if (el.querySelector(".wl-col img")) { clearInterval(wait); ctx = gsap.context(build, el); requestAnimationFrame(() => ScrollTrigger.refresh()); } }, 80);
+    // Start the intro once the covers on screen have arrived (or after 2.2 s), so the wall drops in whole instead of popping in piece by piece.
+    let seen = 0;
+    const onScreen = (i: HTMLImageElement) => { const r = i.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+    const wait = setInterval(() => {
+      const imgs = [...el.querySelectorAll<HTMLImageElement>(".wl-col img")];
+      if (!imgs.length) return;
+      seen += 80;
+      const need = imgs.filter(onScreen);
+      if (need.every((i) => i.complete) || seen > 2200) { clearInterval(wait); ctx = gsap.context(build, el); requestAnimationFrame(() => ScrollTrigger.refresh()); }
+    }, 80);
     return () => { clearInterval(wait); cleanups.forEach((f) => f()); ctx?.revert(); removeEventListener("pointermove", magnet); removeEventListener("pointerout", out); };
   }, [root]);
 }
@@ -100,7 +109,7 @@ function Hero({ model }: { model: LandingModel | null }) {
   return (
     <section className="wl-hero" aria-labelledby="la-h1">
       <div className="wl-wall" aria-hidden="true">
-        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.filter((_, i) => i % cols === c); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b) => <img key={b.id} src={b.cover} alt="" loading="lazy" />)}</div>)}</div>; })}</div>
+        <div className="wl-plane">{Array.from({ length: cols }, (_, c) => { const col = covers.length ? covers.filter((_, i) => i % cols === c) : Array.from({ length: 5 }, (_, k) => ({ id: `ph${k}`, cover: "" })); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1, 2].map((s) => <div className="wl-set" key={s}>{col.map((b, k) => !b.cover ? <i key={b.id} className="wl-ph" style={{ "--k": (c * 3 + k) % 7 } as React.CSSProperties} /> : <img key={b.id} src={b.cover} alt="" decoding="async" loading={s === 0 && k < 4 ? "eager" : "lazy"} />)}</div>)}</div>; })}</div>
       </div>
       <div className="wl-copy">
         <p className="la-kicker">The research library for Indian and US markets</p>
