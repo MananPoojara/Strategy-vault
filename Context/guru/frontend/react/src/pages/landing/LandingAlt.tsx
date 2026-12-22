@@ -1,37 +1,23 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { vaultStore } from "../../state/store";
 import type { LandingModel } from "../../state/store";
-import { Proof, useProof } from "./LandingPage";
+import { Proof } from "./LandingPage";
 import "../design-palette.css";
 import "./landing-alt.css";
 
 /* 22 Dec 2026 (user: "I don't like the hero section ... give me whole new landing pages"). Three complete pages on the real
    library: covers, portraits, per-book and per-guru strategy counts and the headline numbers. Nothing here is invented.
-   /?home=wall (search-first cover wall) · ledger (numbers-first ticker) · portraits (people-first mosaic). */
-type Which = "wall" | "ledger" | "portraits";
+   /?home=wall (search-first cover wall) · portraits (people-first mosaic). */
+type Which = "wall" | "portraits";
 const Arrow = () => <svg className="la-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15m-6-6 6 6-6 6" /></svg>;
 const short = (n: string) => n.replace(/\s*\(.*\)/, "").split(/ & |,/)[0];
 const still = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const fmt = (n: number) => n.toLocaleString("en-US");
-const NAMES: Record<Which, string> = { wall: "Cover wall", ledger: "Ledger", portraits: "Portraits" };
+const NAMES: Record<Which, string> = { wall: "Cover wall", portraits: "Portraits" };
 
 /* Headline words rise out of a mask: on load (h1) or when scrolled into view (rv). */
 function Split({ text, rv }: { text: string; rv?: boolean }) {
   return <>{text.split(" ").flatMap((w, i) => [i ? " " : null, <span className="la-wm" key={i}><span className={`la-w${rv ? " rv" : ""}`} style={{ "--i": i } as React.CSSProperties}>{w}</span></span>])}</>;
-}
-
-/* The big number rolls in digit by digit, like an odometer. */
-function Odo({ value }: { value?: number }) {
-  const [go, setGo] = useState(false);
-  useEffect(() => { if (value === undefined) return; const t = setTimeout(() => setGo(true), 300); return () => clearTimeout(t); }, [value]);
-  let k = 0;
-  return (
-    <span className={`la-od-wrap${go || still() ? " rolled" : ""}`} aria-hidden="true">
-      {[...(value === undefined ? "0,000" : fmt(value))].map((ch, i) => /\d/.test(ch)
-        ? <span className="la-od" key={i} style={{ "--d": +ch, "--k": k++ } as React.CSSProperties}><span className="la-od-col">{[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <span key={n}>{n}</span>)}</span></span>
-        : <span className="la-od-sep" key={i}>{ch}</span>)}
-    </span>
-  );
 }
 
 /* Interaction layer, shared by the three pages: cursor spotlight + parallax variables, scroll-in reveals, 3D tilt with glare
@@ -123,7 +109,7 @@ function Wall({ model }: { model: LandingModel | null }) {
   return (
     <>
       <section className="wl-hero" aria-labelledby="la-h1">
-        <div className="wl-wall" aria-hidden="true"><div className="wl-plane">{[0, 1, 2, 3, 4, 5].map((c) => { const col = covers.filter((_, i) => i % 6 === c); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[...col, ...col].map((b, i) => <img key={`${b.id}-${i}`} src={b.cover} alt="" loading="lazy" />)}</div>; })}</div></div>
+        <div className="wl-wall" aria-hidden="true"><div className="wl-plane">{[0, 1, 2, 3, 4, 5].map((c) => { const col = covers.filter((_, i) => i % 6 === c); return <div className="wl-col" key={c} style={{ "--c": c } as React.CSSProperties}>{[0, 1].map((s) => <div className="wl-set" key={s}>{col.map((b) => <img key={b.id} src={b.cover} alt="" loading="lazy" />)}</div>)}</div>; })}</div></div>
         <div className="wl-copy">
           <p className="la-kicker">The research library for Indian and US markets</p>
           <h1 id="la-h1" aria-label="Every rule in the trading classics, put to the test."><span aria-hidden="true"><Split text="Every rule in the trading classics, put to the test." /></span></h1>
@@ -134,40 +120,6 @@ function Wall({ model }: { model: LandingModel | null }) {
       <section className="wl-gurus" aria-labelledby="wl-g">
         <div className="la-head"><h2 id="wl-g" aria-label="Start with a guru"><span aria-hidden="true"><Split rv text="Start with a guru" /></span></h2><a href="#/gurus">All gurus <Arrow /></a></div>
         <div className="wl-faces">{model?.faces.map((f) => <a key={f.id} href={f.href}><img src={f.photo} alt="" loading="lazy" /><b>{short(f.name)}</b><span>{fmt(f.strategies)} strategies</span></a>)}</div>
-      </section>
-    </>
-  );
-}
-
-/* 2 · Ledger: the numbers are the hero, a ticker of real books runs under them. */
-function Ledger({ model }: { model: LandingModel | null }) {
-  const d = useProof();
-  const covers = model?.covers ?? [];
-  const top = useMemo(() => [...(model?.faces ?? [])].sort((a, b) => b.strategies - a.strategies).slice(0, 8), [model]);
-  const max = top[0]?.strategies || 1;
-  const tape = covers.map((b) => <span key={b.id}><i>{short(b.author)}</i> {b.title.replace(/\s*\(.*\)/, "")} <b>{b.strategies}</b> rules <b>{b.backtested}</b> tested</span>);
-  return (
-    <>
-      <section className="lg-hero" aria-labelledby="la-h1">
-        <p className="la-kicker">Strategy Vault · ledger</p>
-        <h1 id="la-h1" aria-label={`${d.tested !== undefined ? fmt(d.tested) : ""} strategies backtested from the trading classics`}>
-          <span className="lg-big" aria-hidden="true"><Odo value={d.tested} /></span>
-          <span className="lg-cap" aria-hidden="true"><Split text="strategies from the trading classics, backtested on Indian and US markets." /></span>
-        </h1>
-        <dl className="lg-sub">
-          <div><dt>Coded</dt><dd>{d.coded !== undefined ? fmt(d.coded) : "…"}</dd></div>
-          <div><dt>Resources read</dt><dd>{d.books !== undefined ? fmt(d.books) : "…"}</dd></div>
-          <div><dt>Authors</dt><dd>{d.authors !== undefined ? fmt(d.authors) : "…"}</dd></div>
-        </dl>
-        <div className="la-ctas"><a className="la-btn p" href="#/gurus">Meet the gurus <Arrow /></a><a className="la-btn s" href="#/strategies">Browse strategies</a></div>
-      </section>
-      <div className="lg-tape" aria-label="Books in the library with their rule and backtest counts"><div className="lg-tape-in">{tape}{tape}</div></div>
-      <section className="lg-board" aria-labelledby="lg-b">
-        <div className="la-head"><h2 id="lg-b" aria-label="Where the rules came from"><span aria-hidden="true"><Split rv text="Where the rules came from" /></span></h2><a href="#/gurus">All gurus <Arrow /></a></div>
-        <ol>{top.map((f, i) => (
-          <li key={f.id} style={{ "--r": i } as React.CSSProperties}><a href={f.href}><span className="r">{String(i + 1).padStart(2, "0")}</span><img src={f.photo} alt="" loading="lazy" /><b>{short(f.name)}</b><span className="bar"><i style={{ width: `${(f.strategies / max) * 100}%` }} /></span><span className="n">{fmt(f.strategies)}</span></a></li>
-        ))}</ol>
-        <p className="la-note">Strategies coded per author, from the library.</p>
       </section>
     </>
   );
@@ -212,7 +164,7 @@ export default function LandingAlt({ which }: { which: Which }) {
   return (
     <div className={`la dz la-${which}`} ref={root} data-landing data-home={which}>
       <div className="la-spot" aria-hidden="true" /><div className="la-grain" aria-hidden="true" />
-      {which === "wall" ? <Wall model={model} /> : which === "ledger" ? <Ledger model={model} /> : <Portraits model={model} />}
+      {which === "wall" ? <Wall model={model} /> : <Portraits model={model} />}
       <Closing model={model} />
       <nav className="la-switch" aria-label="Compare landing pages"><span>Page</span>
         {(Object.keys(NAMES) as Which[]).map((k) => <a key={k} href={`?home=${k}#/`} aria-current={which === k ? "true" : undefined}>{NAMES[k]}</a>)}
