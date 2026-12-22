@@ -55,7 +55,6 @@ function drawTitle(c: CanvasRenderingContext2D, b: Book) {
   c.textAlign = "left";
 }
 
-const LABEL = ["", "Condition found", "Written as code", "Checked against the book", "Published"];
 const BARS = [86, 70, 92, 64, 80, 58];
 const TOKS: [string, number][][] = [[["k", 40], ["n", 90]], [["k", 56], ["v", 60], ["o", 20]], [["n", 70], ["o", 24], ["v", 50]], [["k", 38], ["n", 110]], [["n", 60], ["o", 24], ["v", 76]], [["k", 44]]];
 
@@ -104,19 +103,18 @@ export default function HowBook({ model }: { model: LandingModel | null }) {
         const t = gsap.timeline({ onComplete: () => { setBook((idx + 1) % books.length); build(); } });
         t.to(P, { enter: 1, duration: 1.3, ease: "expo.out" }, 0).to(P, { open: 1, duration: 1.2, ease: "power3.inOut" }, 1.0)
           .to(P, { hl: 3, duration: 2, ease: "none" }, 2.4)
-          .call(() => setPhase(1), undefined, 4.3).call(() => setPhase(2), undefined, 6.3).call(() => setPhase(3), undefined, 8.5).call(() => setPhase(4), undefined, 10.7)
-          .to(P, { open: 0, duration: 1.1, ease: "power3.inOut" }, 12.2).to(P, { exit: 1, duration: 1, ease: "power2.in" }, 13.0);
-        t.duration(14.2); tl = t; if (!vis) t.pause();
+          .call(() => setPhase(1), undefined, 5.0).call(() => setPhase(2), undefined, 7.6).call(() => setPhase(3), undefined, 10.2).call(() => setPhase(4), undefined, 12.8);
+        t.to({}, { duration: 3.4 }, 12.8); tl = t; if (!vis) t.pause();
       };
       const size = () => { const w = el.clientWidth, h = el.clientHeight; r.setSize(w, h, false); r.domElement.style.cssText = "width:100%;height:100%;display:block"; aspect = w / h; cam.aspect = aspect; cam.updateProjectionMatrix(); };
       const frame = (ms: number) => {
         raf = 0;
-        const o = P.open, e = P.enter, x = P.exit, sway = Math.sin(ms / 1500) * 0.03;
-        root.position.x = -W / 2 * (1 - o) + (1 - e) * 3.2 - x * 4.4;
+        const o = P.open, e = P.enter, sway = Math.sin(ms / 1500) * 0.03;
+        root.position.x = -W / 2 * (1 - o) + (1 - e) * 3.2;
         root.position.y = Math.sin(ms / 1300) * 0.05;
-        root.rotation.y = (1 - o) * -0.55 + o * -0.14 + (1 - e) * 0.9 - x * 0.7 + sway;
+        root.rotation.y = (1 - o) * -0.55 + o * -0.14 + (1 - e) * 0.9 + sway;
         root.rotation.x = 0.06; root.scale.setScalar(0.82 + 0.18 * e);
-        const z = Math.max(8.5, 5.0 / (0.4985 * aspect)); cam.position.set(0, 0.1, z - o * 0.5); cam.lookAt(0, 0, 0);
+        const z = Math.max(9, 5 / (0.4985 * aspect)); cam.position.set(0, 0.1, z - o * 0.5); cam.lookAt(0, 0, 0);
         pivot.rotation.y = -o * Math.PI * 0.985;
         const k = `${P.hl.toFixed(3)}|${idx}`;
         if (k !== last) { last = k; drawRules(rctx, P as unknown as Parameters<typeof drawRules>[1]); rt.needsUpdate = true; }
@@ -131,31 +129,33 @@ export default function HowBook({ model }: { model: LandingModel | null }) {
     }).catch(() => setFlat(true));
     return () => { dead = true; near.disconnect(); off(); };
   }, [books, flat]);
-  const b = books[bi], mk = (n: number, w: string) => <mark className={phase === n ? "on" : phase > n ? "done" : ""}>{w}</mark>;
+  const b = books[bi], cls = (n: number) => `hb-slide s${n} ${phase === n ? "is-on" : phase > n ? "is-past" : "is-next"}`;
   return (
     <section className="hb" aria-labelledby="hb-h">
       <div className="hb-left">
         <p className="la-kicker">How we work</p>
         <h2 id="hb-h">A book is where it starts.</h2>
-        <p className="hb-p">We read it and find each {mk(1, "condition")} the author actually states. We write it as {mk(2, "code")}, {mk(3, "check")} the result against the book&rsquo;s own figures, and only then does it go on the {mk(4, "website")}.</p>
+        <p className="hb-p">We read it and find each <strong>condition</strong> the author actually states. We write it as <strong>code</strong>, <strong>check</strong> the result against the book&rsquo;s own figures, and only then does it go on the <strong>website</strong>.</p>
         <p className="hb-s">If a rule is vague, we leave it out.</p>
       </div>
       <div className="hb-stage" data-p={phase} role="img" aria-label="A book opens and a condition is found. It is written as code, checked against the book, and then appears on the website.">
-        <div className="hb-book" ref={host}>{flat && b ? <img className="hb-flat" src={b.cover} alt="" /> : null}</div>
-        <i className="hb-link l1" aria-hidden="true" />
-        <div className="hb-bench" aria-hidden="true">
-          <span className="hb-chip" key={phase}>{LABEL[Math.min(phase, 3) || 1]}</span>
-          <div className="hb-layer l1">{BARS.map((w, i) => <i key={i} className={[1, 2, 4].includes(i) ? "hl" : ""} style={{ "--w": `${w}%`, "--i": i } as React.CSSProperties} />)}<b className="t1">R1</b><b className="t2">R2</b><b className="t3">R3</b></div>
-          <div className="hb-layer l2">{TOKS.map((row, i) => <div key={i} className="row" style={{ "--i": i, paddingLeft: [0, 14, 28, 14, 28, 0][i] } as React.CSSProperties}>{row.map(([c, w], j) => <i key={j} className={`tk ${c}`} style={{ "--w": `${w}px` } as React.CSSProperties} />)}</div>)}</div>
-          <div className="hb-layer l3">{[0, 1, 2, 3].map((i) => <div key={i} className="vr" style={{ "--i": i } as React.CSSProperties}><i className="a" /><s /><i className="b" /><em /></div>)}</div>
+        <div className={cls(0)}><div className="hb-book" ref={host}>{flat && b ? <img className="hb-flat" src={b.cover} alt="" /> : null}</div></div>
+        <div className={cls(1)} aria-hidden="true"><div className="hb-card"><span className="hb-chip">1 · Condition found</span>
+          <div className="hb-layer l1">{BARS.map((w, i) => <i key={i} className={[1, 2, 4].includes(i) ? "hl" : ""} style={{ "--w": `${w}%`, "--i": i } as React.CSSProperties} />)}<b className="t1">R1</b><b className="t2">R2</b><b className="t3">R3</b></div></div></div>
+        <div className={cls(2)} aria-hidden="true"><div className="hb-card"><span className="hb-chip">2 · Written as code</span>
+          <div className="hb-layer l2">{TOKS.map((row, i) => <div key={i} className="row" style={{ "--i": i, paddingLeft: [0, 14, 28, 14, 28, 0][i] } as React.CSSProperties}>{row.map(([c, w], j) => <i key={j} className={`tk ${c}`} style={{ "--w": `${w}px` } as React.CSSProperties} />)}</div>)}</div></div></div>
+        <div className={cls(3)} aria-hidden="true"><div className="hb-card"><span className="hb-chip">3 · Checked against the book</span>
+          <div className="hb-layer l3"><p className="vh"><span>The book</span><span>Our run</span></p>{[0, 1, 2, 3].map((i) => <div key={i} className="vr" style={{ "--i": i } as React.CSSProperties}><i className="a" /><s /><i className="b" /><em /></div>)}</div></div></div>
+        <div className={cls(4)} aria-hidden="true">
+          <div className="hb-site">
+            <div className="hb-sbar"><i /><i /><i /><span>Strategy Vault</span></div>
+            <div className="hb-rows"><i />
+              {b ? <div className="hb-entry" key={bi}><img src={b.cover} alt="" /><div><b>{clean(b.title)}</b><span>{b.author}</span><em>{fmt(b.backtested)} of {fmt(b.strategies)} rules backtested</em></div><u>Live</u></div> : null}
+              <i /><i /></div>
+          </div>
+          <p className="hb-cap">4 · On the website</p>
         </div>
-        <i className="hb-link l2" aria-hidden="true" />
-        <div className="hb-site" aria-hidden="true">
-          <div className="hb-sbar"><i /><i /><i /><span>Strategy Vault</span></div>
-          <div className="hb-rows"><i /><i />
-            {b ? <div className="hb-entry" key={bi}><img src={b.cover} alt="" /><div><b>{clean(b.title)}</b><span>{b.author}</span><em>{fmt(b.backtested)} of {fmt(b.strategies)} rules backtested</em></div><u>Live</u></div> : null}
-            <i /></div>
-        </div>
+        <div className="hb-dots" aria-hidden="true">{["Find", "Code", "Check", "Publish"].map((d, i) => <span key={d} className={[phase <= 1, phase === 2, phase === 3, phase === 4][i] ? "on" : ""}>{d}</span>)}</div>
       </div>
     </section>
   );
