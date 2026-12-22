@@ -3,7 +3,6 @@ import { loadCatalogue } from "../../services/research-catalogue";
 import { loadDetail, loadPack, type LoadedPack } from "../../services/graph/data";
 import {
   bookIndex,
-  trendExample,
   charts,
   models,
   relations,
@@ -15,6 +14,7 @@ import { countLabel, definitions, layerGuide } from "../../services/graph/bookGu
 import { pageLink, type Detail, type UiNode } from "../../services/graph/model";
 import { enterFull, exitFull, fullscreenElement, type FullMode } from "../../services/graph/stage";
 import type { Body, Flight, HomeFlight } from "./BookSpace";
+import { filmData } from "../../services/graph/film";
 import GraphFilm, { filmSource, type Screening } from "./GraphFilm";
 import { GraphSound } from "./GraphSound";
 import css from "./BookAtlas.css?inline";
@@ -210,7 +210,7 @@ function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
   );
 }
 
-function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
+function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex; catalogue: number }) {
   const { ix } = pack,
     { nodes } = index;
   const [full, setFull] = useState<FullMode>("");
@@ -260,8 +260,8 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const example = useMemo(() => filmSource && !author && view === views[0] ? trendExample(index) : [], [index, author, view]);
-  const trail = film?.act === "inbound" ? encode(example) : home?.target ?? q.get("trail") ?? "";
+  const archive = useMemo(() => filmSource ? filmData(index, ix, catalogue) : undefined, [index, ix, catalogue]);
+  const trail = home?.target ?? q.get("trail") ?? "";
   const previousTrail = useRef(trail);
   const field = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -531,7 +531,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   function endFilm(failed = false) {
     setFilm(undefined);
     setFilmError(failed);
-    if (film && !film.audio.ended) setReset(n => n + 1);
+
     requestAnimationFrame(() => playButton.current?.focus({ preventScroll: true }));
   }
   function playFilm() {
@@ -540,17 +540,12 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
     setQuery("");
     setList(false);
     setPreview(undefined);
-    setFilm({ audio, act: "opening", paused: false });
+    if (archive) setFilm({ audio, archive, paused: false });
     void audio.play().catch(() => {
       if (audio.error || !audio.paused) endFilm(true);
       else setFilm(active => active?.audio === audio ? { ...active, paused: true } : active);
     });
   }
-  const filmRoute = film && film.act !== "opening" ? {
-    target: trail,
-    layers: example.length,
-    passes: film.act === "inbound" ? buildPasses(example, 0) : buildPasses(example, 0).reverse(),
-  } : undefined;
   const [zoom, setZoom] = useState(1);
   useEffect(() => setZoom(1), [chart, view, map, trail, page, reset]);
   return (
@@ -712,9 +707,9 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             {paused ? "Resume" : "Pause"}
           </button>
         )}
-        {!path.length && example.length === 6 && nodes[example[1].key].id === "concept:trailing_stop" && (
+        {!path.length && archive && view === views[0] && (
           <button className="bv-screen" ref={playButton} disabled={!!home}
-            title="A narrated journey through Trend Following · 56 seconds · plays with sound" onClick={playFilm}>
+            title="Inside the collection · 69 seconds · plays with sound" onClick={playFilm}>
             <span aria-hidden="true">▶</span> {filmError ? "Retry film" : "Play film"}
           </button>
         )}
@@ -839,11 +834,10 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
             <Space
               {...{ bodies, select, model, edges, reset }}
               paused={film ? film.paused : paused}
-              filmAudio={film?.audio}
-              inward={film?.act === "inbound" ? filmRoute : undefined}
+              screening={film}
               flights={flights}
               departing={departing}
-              home={film?.act === "return" ? filmRoute : home}
+              home={home}
               onHome={home ? finishReturn : undefined}
               trail={encode(path)}
               depth={path.length}
@@ -874,7 +868,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
               {!!detail?.length && (
                 <div className="bv-rules">
                   {detail.map(({ kind, text }, i) => (
-                    <p key={i} data-rule={kind.toLowerCase()}>
+                    <p key={i}>
                       <strong>{kind === "unprefixed" ? "Rule" : kind}</strong>
                       <span>{text.replace(/^[EXFA]\|/, "")}</span>
                     </p>
@@ -894,8 +888,7 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
         )}
       </div>
       {film && (
-        <GraphFilm film={film} chapters={example.map(({ key }) => ({ label: nodes[key].label, kind: kind(nodes[key]) }))}
-          onAct={act => setFilm(f => f && { ...f, act })}
+        <GraphFilm film={film}
           onPause={paused => setFilm(f => f && { ...f, paused })}
           onEnd={endFilm} />
       )}
@@ -903,11 +896,11 @@ function Atlas({ pack, index }: { pack: LoadedPack; index: BookIndex }) {
   );
 }
 export default function BookAtlas() {
-  const [data, setData] = useState<{ pack: LoadedPack; index: BookIndex }>();
+  const [data, setData] = useState<{ pack: LoadedPack; index: BookIndex; catalogue: number }>();
   const [error, setError] = useState("");
   useEffect(() => {
     Promise.all([loadPack(), loadCatalogue()])
-      .then(([pack, cat]) => setData({ pack, index: bookIndex(pack.ix, cat.books) }))
+      .then(([pack, cat]) => setData({ pack, index: bookIndex(pack.ix, cat.books), catalogue: cat.books.length }))
       .catch((e) => setError(e.message));
   }, []);
   return (
