@@ -44,11 +44,6 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
       gsap.to(".wl-copy", { y: -90, opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "70% top" } });
       gsap.to(".wl-down", { opacity: 0, ease: "none", scrollTrigger: { ...hero, end: "20% top" } });
       gsap.from(".st dl>div", { opacity: 0, y: 26, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".st", start: "top 90%" } });
-      gsap.from(".uz-head>*", { opacity: 0, y: 28, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".uz-head", start: "top 85%" } });
-      gsap.utils.toArray<HTMLElement>(".uz-item").forEach((it) => {
-        gsap.from(it.querySelectorAll(".uz-cap>*"), { opacity: 0, y: 30, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: it, start: "top 78%" } });
-        gsap.from(it.querySelector(".uz-frame"), { opacity: 0, y: 70, scale: 0.96, duration: 1.3, ease: "expo.out", scrollTrigger: { trigger: it, start: "top 80%" } });
-      });
       // closing: aurora drifts on a loop, covers float on a loop and follow the cursor at their own depth
       gsap.utils.toArray<HTMLElement>(".fn-bg i:not(.fn-spot)").forEach((b, i) => gsap.to(b, { x: () => gsap.utils.random(-140, 140), y: () => gsap.utils.random(-90, 90), scale: gsap.utils.random(0.85, 1.25), duration: 9 + i * 3, ease: "sine.inOut", yoyo: true, repeat: -1 }));
       gsap.utils.toArray<HTMLElement>(".fn-cv img").forEach((im, i) => gsap.to(im, { y: gsap.utils.random(-22, 22), rotate: `+=${gsap.utils.random(-4, 4)}`, duration: gsap.utils.random(4, 7), ease: "sine.inOut", yoyo: true, repeat: -1, delay: -i * 0.7 }));
@@ -144,44 +139,6 @@ function Strip({ model }: { model: LandingModel | null }) {
   );
 }
 
-/* "What you can do here": real screen recordings of the live app (img/landing/*.mp4), five ways to present it for the user to choose from. */
-function Clip({ name, label }: { name: string; label: string }) {
-  const v = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const el = v.current;
-    if (!el || still()) return;
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) el.play().catch(() => {}); else el.pause(); }, { threshold: 0.35 });
-    io.observe(el);
-    // restart with a soft fade so the loop does not jump
-    const end = () => { gsap.to(el, { opacity: 0, duration: 0.45, onComplete: () => { el.currentTime = 0; el.play().catch(() => {}); gsap.to(el, { opacity: 1, duration: 0.6 }); } }); };
-    el.addEventListener("ended", end);
-    return () => { io.disconnect(); el.removeEventListener("ended", end); gsap.killTweensOf(el); };
-  }, []);
-  return <video ref={v} poster={`/img/landing/${name}.jpg`} muted playsInline preload="none" aria-label={label}><source src={`/img/landing/${name}.webm`} type="video/webm" /><source src={`/img/landing/${name}.mp4`} type="video/mp4" /></video>;
-}
-const IDEAS: { name: string; tag: string; title: string; text: string; label: string }[] = [
-  { name: "find", tag: "Find", title: "Start with a guru.", text: "Search any author or book. Open their page to see every strategy taken from their books, and how many of them have been tested.", label: "Searching for Larry Connors and opening his page" },
-  { name: "market", tag: "Test", title: "Run it on your market.", text: "Switch between India and the US and the same rule is tested on that market. Net result, trades, win rate and drawdown update.", label: "Switching the R3 Strategy from India to the US and back" },
-  { name: "save", tag: "Keep", title: "Save what you like.", text: "One click keeps a strategy, with its market and settings, in your Saved list in this browser.", label: "Saving a strategy and opening the Saved list" },
-  { name: "graph", tag: "Explore", title: "See how it all connects.", text: "The graph maps every guru, book and strategy. Search a name and see everything linked to it.", label: "Searching the graph for Larry Connors and opening his node" },
-  { name: "tour", tag: "Four ways in", title: "Come in through any door.", text: "Gurus, all strategies, research and the graph. Start wherever suits you.", label: "Moving between Gurus, All strategies, Research and Graph" },
-];
-function Uses() {
-  return (
-    <section className="uz" aria-labelledby="uz-h">
-      <div className="uz-head"><p className="la-kicker">What you can do here</p><h2 id="uz-h">Find an idea, test it on your market, keep it.</h2><p className="uz-pre">Preview: five ways to show this. Each plays a real recording of the live site. Tell me which to keep.</p></div>
-      {IDEAS.map((d, i) => (
-        <article className="uz-item" key={d.name}>
-          <div className="uz-cap"><p className="uz-tag"><b>Idea {i + 1}</b> {d.tag}</p><h3>{d.title}</h3><p>{d.text}</p>
-            {d.name === "tour" ? <p className="uz-links"><a href="#/gurus">Gurus</a><a href="#/strategies">All strategies</a><a href="#/research">Research</a><a href="#/graph">Graph</a></p> : null}</div>
-          <figure className="uz-frame"><div className="uz-bar" aria-hidden="true"><i /><i /><i /><span>Strategy Vault</span></div><Clip name={d.name} label={d.label} /></figure>
-        </article>
-      ))}
-      <p className="uz-note">Recordings of the live site. Results shown are simulated on historical data.</p>
-    </section>
-  );
-}
-
 /* Closing section: aurora background, covers floating on a loop that also follow the cursor, a ticker of markets. */
 const FLOAT: [number, number, number, number, number][] = [[3, 8, 118, -9, 1], [14, 40, 90, 7, 0.5], [2, 62, 140, 5, 0.8], [16, 84, 98, -6, 0.4], [84, 6, 126, 8, 0.9], [74, 38, 94, -7, 0.45], [88, 58, 138, -6, 0.85], [76, 82, 104, 7, 0.5], [34, -3, 84, 5, 0.3], [60, 90, 84, -5, 0.3]];
 function Finale({ model }: { model: LandingModel | null }) {
@@ -218,7 +175,6 @@ export default function LandingAlt({ which }: { which: "wall" }) {
     <div className="la dz" ref={root} data-landing data-home={which}>
       <Hero model={model} />
       <Strip model={model} />
-      <Uses />
       <Finale model={model} />
       <Footer model={model} />
       <nav className="la-switch" aria-label="Compare landing pages"><span>Preview</span><a href="?home=wall#/" aria-current="true">New page</a><a href={`${location.pathname}#/`}>Current page</a></nav>
