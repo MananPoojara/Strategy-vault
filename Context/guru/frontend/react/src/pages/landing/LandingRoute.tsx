@@ -3,9 +3,9 @@ import { lazy, Suspense } from "react";
 const LandingPage = lazy(() => import("./LandingPage"));
 const LandingAlt = lazy(() => import("./LandingAlt"));
 export function LandingRoute() {
-  // 22 Dec 2026: whole-page alternatives for the user to compare: /?home=wall|portraits#/ (no param = the confirmed page).
+  // 22 Dec 2026: whole-page alternatives for the user to compare: /?home=wall#/ (no param = the confirmed page).
   const home = new URLSearchParams(location.search).get("home");
-  if (home === "wall" || home === "portraits") return <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}><LandingAlt which={home} /></Suspense>;
+  if (home === "wall") return <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}><LandingAlt which={home} /></Suspense>;
   return (
     <Suspense fallback={<div className="lp-wait" role="status" aria-label="Loading" />}>
       <LandingPage />
