@@ -120,3 +120,7 @@ body[data-la-page] .hdr .hdr-pill{position:absolute;top:50%;height:32px;margin-t
 body[data-la-page] .hdr .hdr-pill.on{opacity:1}
 body[data-la-page] .hdr .topnav a.hi,body[data-la-page] .hdr .topnav a.hi:hover{color:#fff}
 @media (prefers-reduced-motion:reduce){body[data-la-page] .hdr .hdr-pill{transition:opacity .01s}}
+
+/* placeholder tiles while the library loads: same size and drift as the covers, so the wall is never empty */
+.wl-ph{display:block;width:100%;aspect-ratio:2/3;flex:none;border-radius:3px 6px 6px 3px;background:linear-gradient(160deg,hsl(calc(270 + var(--k) * 9) 30% 90%),hsl(calc(290 + var(--k) * 7) 26% 80%));box-shadow:0 18px 24px -14px #2B153044;animation:wl-ph 2.4s ease-in-out infinite;animation-delay:calc(var(--k) * -.35s)}
+@keyframes wl-ph{50%{filter:brightness(1.06) saturate(1.15)}}
