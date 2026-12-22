@@ -1,3 +1,4 @@
+import { authorCatalogue, type Credit } from "./authorCatalogue";
 import type { CatBook } from "../research-catalogue";
 import type { Indexed, Detail } from "./model";
 import { jaccard } from "./cosmos";
@@ -15,7 +16,7 @@ export interface Item {
   key: number;
   variants: number[];
 }
-export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[]) {
+export function bookIndex(ix: Indexed, input: Pick<CatBook, "cb" | "t" | "a">[] | { catalogue: Credit[] }) {
   const unassigned = ix.g.nodes.length;
   const nodes: typeof ix.g.nodes = [
     ...ix.g.nodes,
@@ -27,77 +28,87 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
       p3: [0, 0, 0],
     },
   ];
-  const titles = new Set(
-    records
-      .filter(
-        (r) =>
-          r.cb &&
-          !/\b(webinar|magazine|seminar|newsletter|articles?|working paper|video course)\b/i.test(r.t),
-      )
-      .map((r) => "book:" + r.cb),
-  );
-  const bylines = new Map<number, string[]>();
-
-  const normalize = (name: string) =>
-    name
-      .normalize("NFD")
-      .replace(/\p{M}/gu, "")
-      .toLowerCase()
-      .replace(/[^a-z0-9]/g, "");
-  const ids = new Map<number, string[]>();
-  for (const record of records) {
-    const b = ix.byId.get("book:" + record.cb);
-    if (b === undefined || !record.a) continue;
-    const list = record.a
-      .split(";")
-      .map((a) => a.trim())
-      .filter((a) => a && a !== "?");
-    if (list.length > (ids.get(b)?.length || 0)) ids.set(b, list);
-  }
-  const authors = new Map<number, number[]>(),
-    methods = new Map<number, number[]>(),
-    books = new Set<number>();
   function append(map: Map<number, number[]>, key: number, value: number) {
     const a = map.get(key);
     if (a) a.push(value);
     else map.set(key, [value]);
   }
-  nodes.forEach((n, i) => {
-    if (
-      n.kind !== "book" ||
-      !titles.has(n.id) ||
-      /\b(S&C|TASC|seminar|webinar|handout|articles?|magazine|newsletter|formula pack|video course|working paper|workshop|journals?|papers?|archive of metastock formulas|traders secret code course)\b/i.test(
-        n.label,
-      )
-    )
-      return;
-    const owners = ix.adj[i].filter((j) => nodes[j].kind === "guru");
-    if (!owners.length) return;
-    books.add(i);
-    const byline = ids.get(i) || [];
-    if (byline.length > 1) bylines.set(i, byline);
+  function mappedBooks(records: Pick<CatBook, "cb" | "t" | "a">[]) {
+    const titles = new Set(
+      records
+        .filter(
+          (r) =>
+            r.cb &&
+            !/\b(webinar|magazine|seminar|newsletter|articles?|working paper|video course)\b/i.test(r.t),
+        )
+        .map((r) => "book:" + r.cb),
+    );
+    const bylines = new Map<number, string[]>();
 
-    for (const owner of owners) append(authors, owner, i);
-  });
-  // Resolve additional credits only to an existing, unambiguous author profile.
-  const profiles = new Map<string, number[]>();
-  for (const owner of authors.keys()) {
-    const name = normalize(nodes[owner].label);
-    profiles.set(name, [...(profiles.get(name) || []), owner]);
-  }
-  for (const [b, credits] of bylines) {
-    for (const credit of credits) {
-      const matches = profiles.get(normalize(credit));
-      if (matches?.length === 1 && !authors.get(matches[0])!.includes(b)) authors.get(matches[0])!.push(b);
+    const normalize = (name: string) =>
+      name
+        .normalize("NFD")
+        .replace(/\p{M}/gu, "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
+    const ids = new Map<number, string[]>();
+    for (const record of records) {
+      const b = ix.byId.get("book:" + record.cb);
+      if (b === undefined || !record.a) continue;
+      const list = record.a
+        .split(";")
+        .map((a) => a.trim())
+        .filter((a) => a && a !== "?");
+      if (list.length > (ids.get(b)?.length || 0)) ids.set(b, list);
     }
+    const authors = new Map<number, number[]>(),
+      books = new Set<number>();
+    nodes.forEach((n, i) => {
+      if (
+        n.kind !== "book" ||
+        !titles.has(n.id) ||
+        /\b(S&C|TASC|seminar|webinar|handout|articles?|magazine|newsletter|formula pack|video course|working paper|workshop|journals?|papers?|archive of metastock formulas|traders secret code course)\b/i.test(
+          n.label,
+        )
+      )
+        return;
+      const owners = ix.adj[i].filter((j) => nodes[j].kind === "guru");
+      if (!owners.length) return;
+      books.add(i);
+      const byline = ids.get(i) || [];
+      if (byline.length > 1) bylines.set(i, byline);
+
+      for (const owner of owners) append(authors, owner, i);
+    });
+    // Resolve additional credits only to an existing, unambiguous author profile.
+    const profiles = new Map<string, number[]>();
+    for (const owner of authors.keys()) {
+      const name = normalize(nodes[owner].label);
+      profiles.set(name, [...(profiles.get(name) || []), owner]);
+    }
+    for (const [b, credits] of bylines) {
+      for (const credit of credits) {
+        const matches = profiles.get(normalize(credit));
+        if (matches?.length === 1 && !authors.get(matches[0])!.includes(b)) authors.get(matches[0])!.push(b);
+      }
+    }
+    return { authors, books, bylines };
   }
+  const library = Array.isArray(input) ? undefined : authorCatalogue(ix, nodes, input.catalogue);
+  const { authors, books, bylines } = library ?? mappedBooks(Array.isArray(input) ? input : []);
+  const methods = new Map<number, number[]>();
+  const variantsOf = (book: number) => library
+    ? [...new Set([...(library.sources.get(book) ?? [])].flatMap(b => ix.strategiesOf.get(b) ?? []))]
+    : ix.strategiesOf.get(book) ?? [];
   nodes.forEach((n, i) => {
     if (n.kind === "method" && n.book) {
       const b = ix.byId.get(n.book);
-      if (b !== undefined && books.has(b)) append(methods, b, i);
+      if (b !== undefined) for (const book of library?.editions.get(b) ?? [b])
+        if (books.has(book)) append(methods, book, i);
     }
   });
-  const all = [...books].flatMap((b) => ix.strategiesOf.get(b) || []);
+  const combined = (ids: number[]) => [...new Set(ids.flatMap(variantsOf))];
+  const all = combined([...books]);
   const search = new Set([...authors.keys(), ...books, ...Array.from(methods.values()).flat(), ...all]);
   for (const v of all)
     for (const j of ix.adj[v]) if (["style", "concept"].includes(nodes[j].kind)) search.add(j);
@@ -126,17 +137,18 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
       if (variants.length) items.push({ key: unassigned, variants });
     } else if (kind === "root" || kind === "concept") {
       for (const [key, ids] of authors)
-        add(
-          key,
-          ids.flatMap((b) => ix.strategiesOf.get(b) || []),
-          byAuthor,
-        );
+        add(key, combined(ids), byAuthor);
     } else if (parent) {
       if (kind === "guru")
-        for (const b of authors.get(parent.key) || []) add(b, ix.strategiesOf.get(b) || [], byAuthor);
+        for (const b of authors.get(parent.key) || []) add(b, variantsOf(b), byAuthor);
       if (kind === "book") for (const m of methods.get(parent.key) || []) add(m, ix.adj[m]);
       if (kind === "method") for (const v of pool) items.push({ key: v, variants: [v] });
     }
+    if (byAuthor && kind === "root") return items.sort((a, b) =>
+      Number(a.key === library?.unknown) - Number(b.key === library?.unknown) ||
+      authors.get(b.key)!.length - authors.get(a.key)!.length ||
+      nodes[a.key].label.localeCompare(nodes[b.key].label)
+    );
     return items.sort(
       (a, b) =>
         Number(a.key === unassigned) - Number(b.key === unassigned) ||
@@ -155,16 +167,11 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
         ),
       ];
     if (node.kind === "guru")
-      return [
-        item(
-          key,
-          (authors.get(key) || []).flatMap((b) => ix.strategiesOf.get(b) || []),
-        ),
-      ];
-    const b = node.kind === "book" ? key : ix.byId.get(node.book!)!;
-    const owner = ix.adj[b].find((i) => authors.has(i))!;
+      return [item(key, combined(authors.get(key) || []))];
+    const b = node.kind === "book" ? key : (library?.byId ?? ix.byId).get(node.book!)!;
+    const owner = library?.owners.get(b) ?? ix.adj[b].find((i) => authors.has(i))!;
     const path = locate(owner, byAuthor);
-    path.push(item(b, ix.strategiesOf.get(b) || []));
+    path.push(item(b, variantsOf(b)));
     if (node.kind === "book") return path;
     const m = node.kind === "method" ? key : ix.adj[key].find((i) => nodes[i].kind === "method");
     if (m !== undefined)
@@ -186,7 +193,7 @@ export function bookIndex(ix: Indexed, records: Pick<CatBook, "cb" | "t" | "a">[
       ).keys(),
     ];
   }
-  return { nodes, unassigned, authors, books, bylines, all, children, search, locate, shared };
+  return { library, nodes, unassigned, authors, books, bylines, all, children, search, locate, shared };
 }
 export type BookIndex = ReturnType<typeof bookIndex>;
 // Follow real filtered branches. Prefer the trailing-stop example, but keep

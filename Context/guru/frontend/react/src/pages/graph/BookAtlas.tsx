@@ -32,6 +32,7 @@ const palette = [
   "#e7e79a",
   "#9ef1cd",
 ];
+const authorPageSize = 12;
 const layerColor = (position: number, depth: number) => palette[(position + depth * 2) % palette.length];
 const kind = (n: UiNode) =>
   (
@@ -168,12 +169,12 @@ function Diagram({
               onClick={() => select(i)}
               data-entry={i}
               title={
-                compact ? bodies[i].name + " · " + countLabel(bodies[i].weight, "variant") : bodies[i].name
+                compact ? bodies[i].name + " · " + countLabel(bodies[i].weight, bodies[i].unit ?? "variant") : bodies[i].name
               }
             >
               {!compact && (
                 <small style={{ fontSize: type.caption }}>
-                  {bodies[i].kind} · {countLabel(bodies[i].weight, "variant")}
+                  {bodies[i].kind} · {countLabel(bodies[i].weight, bodies[i].unit ?? "variant")}
                 </small>
               )}
               <span>{bodies[i].name}</span>
@@ -210,9 +211,8 @@ function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
   );
 }
 
-function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex; catalogue: number }) {
-  const { ix } = pack,
-    { nodes } = index;
+function Atlas({ pack, mapped, library, catalogue }: { pack: LoadedPack; mapped: BookIndex; library: BookIndex; catalogue: number }) {
+  const { ix } = pack;
   const [full, setFull] = useState<FullMode>("");
   useEffect(() => {
     const sync = () => {
@@ -260,7 +260,9 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
     view = option("view", views),
     chart = option("chart", charts),
     model = option("model", models);
-  const archive = useMemo(() => filmSource ? filmData(index, ix, catalogue) : undefined, [index, ix, catalogue]);
+  const index = author ? library : mapped;
+  const { nodes } = index;
+  const archive = useMemo(() => filmSource ? filmData(mapped, ix, catalogue) : undefined, [mapped, ix, catalogue]);
   const trail = home?.target ?? q.get("trail") ?? "";
   const previousTrail = useRef(trail);
   const field = useRef<HTMLDivElement>(null);
@@ -281,7 +283,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
   const path = useMemo(() => {
     const result: Item[] = [];
     for (const id of trail.split("|").filter(Boolean)) {
-      const key = id === nodes[index.unassigned].id && result.length ? index.unassigned : ix.byId.get(id);
+      const key = id === nodes[index.unassigned].id && result.length ? index.unassigned : (index.library?.byId ?? ix.byId).get(id);
       if (
         key === undefined ||
         (key !== index.unassigned && !index.search.has(key)) ||
@@ -346,7 +348,8 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
     return () => window.removeEventListener("keydown", back);
   });
   const children = useMemo(() => index.children(current, author), [index, current, author]);
-  const limit = view === views[2] ? Math.max(1, children.length) : 512;
+  const ranking = author && !current;
+  const limit = ranking ? authorPageSize : view === views[2] ? Math.max(1, children.length) : 512;
   const page = Math.min(
     Math.max(0, Number(q.get("page")) | 0),
     Math.max(0, Math.ceil(children.length / limit) - 1),
@@ -355,7 +358,10 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
   const [query, setQuery] = useState(""),
     [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches),
     [reset, setReset] = useState(0),
-    [list, setList] = useState(false);
+    [directory, setDirectory] = useState(false),
+    [rankedList, setRankedList] = useState(() => matchMedia("(min-width: 1050px)").matches);
+  const list = ranking ? rankedList && !film && !home : directory;
+  const setList = ranking ? setRankedList : setDirectory;
   const root = useRef<HTMLElement>(null);
   // Preserve the actual scrolled page for the reverse flight after React detaches it.
   const departing = useRef<{ panel: HTMLElement; scroll: number } | null>(null);
@@ -382,8 +388,11 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
   function encode(p: Item[]) { return p.map(it => nodes[it.key].id).join("|"); }
   function go(p: Item[]) {
     setQuery("");
-    setList(false);
-    change({ trail: encode(p), page: "" });
+    setDirectory(false);
+    const rank = author && !p.length && path.length === 1
+      ? index.children(undefined, true).findIndex(item => item.key === path[0].key)
+      : -1;
+    change({ trail: encode(p), page: rank >= authorPageSize ? String(Math.floor(rank / authorPageSize)) : "" });
   }
   function finishReturn() {
     go(path);
@@ -421,7 +430,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
       go(target);
       return;
     }
-    setList(false);
+    setDirectory(false);
     setQuery("");
     // A deep link or a search can skip levels. Supply their actual data only
     // when the renderer does not already have a cached copy.
@@ -433,7 +442,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
   }
   const select = (i: number) => go([...path, items[i]]);
   const title = node?.label || map;
-  function mapBodies(items: Item[], depth: number, offset: number) {
+  function mapBodies(items: Item[], depth: number, offset: number): Body[] {
     return items.map(({ key, variants }, i) => {
       const counts = new Map<string, number>();
       for (const v of variants) {
@@ -443,7 +452,8 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
       return {
         name: nodes[key].label,
         key,
-        weight: variants.length,
+        weight: author && !depth ? index.authors.get(key)!.length : variants.length,
+        unit: author && !depth ? "book" : "variant",
         color: layerColor(i + offset, depth),
         kind: kind(nodes[key]),
         terminal:
@@ -458,7 +468,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
     () => mapBodies(items, path.length, page * limit),
     [items, nodes, index, author, page, limit, path.length],
   );
-  const guide = useMemo(
+  const layer = useMemo(
     () =>
       layerGuide(
         node,
@@ -467,14 +477,26 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
       ),
     [node, author, children, nodes],
   );
+  const guide = ranking
+    ? { ...layer, heading: countLabel(children.length - Number(index.library?.unknown !== undefined), "author") }
+    : author && node?.kind === "guru"
+      ? { ...layer, text: "Select a book for its catalogue details or mapped strategies." }
+      : layer;
+  const rankedRows = useMemo(() => ranking && list && children.map((p, i) => (
+    <button className="bv-entry bv-rank" key={p.key} onClick={() => go([p])}>
+      <span>{index.library?.unknown === p.key ? "–" : i + 1}</span>
+      <b>{nodes[p.key].label}</b>
+      <small>{countLabel(index.authors.get(p.key)!.length, "book")}</small>
+    </button>
+  )), [ranking, list, children, index, hash]);
   const [preview, setPreview] = useState<Body>();
-  const active = preview && bodies.includes(preview) && !list && !home ? preview : undefined;
+  const active = preview && bodies.includes(preview) && (!list || ranking) && !home ? preview : undefined;
   function toggleDirectory() {
     setList(!list);
   }
   function describe(target: EventTarget | null) {
     const id = target instanceof Element ? target.closest("[data-entry]")?.getAttribute("data-entry") : null;
-    setPreview(id == null ? undefined : bodies[Number(id)]);
+    if (!list || ranking) setPreview(id == null ? undefined : bodies[Number(id)]);
   }
   const links = useMemo(() => {
     if (author || node?.kind !== "guru") return [];
@@ -509,7 +531,16 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
     () => mapEdges(items, current),
     [index, items, author, model, nodes, ix, current, view],
   );
-  const link = node && pageLink(ix, node);
+  const record = current && index.library?.records.get(current.key);
+  const link = node && ix.byId.has(node.id) ? pageLink(ix, node) : null;
+  function switchTrail(toAuthor: boolean) {
+    if (!current || !node || ["style", "concept"].includes(node.kind)) return "";
+    const target = toAuthor ? library : mapped;
+    const source = index.library?.sources.get(current.key)?.values().next().value;
+    const key = source ?? (target.library?.byId ?? ix.byId).get(node.id);
+    if (key === undefined || !target.search.has(key)) return "";
+    return target.locate(key, toAuthor).map(it => target.nodes[it.key].id).join("|");
+  }
   const variant = node?.kind === "strategy";
   const [detail, setDetail] = useState<Detail["rules"]>();
   useEffect(() => {
@@ -538,7 +569,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
     const audio = new Audio(filmSource);
     setFilmError(false);
     setQuery("");
-    setList(false);
+    setDirectory(false);
     setPreview(undefined);
     if (archive) setFilm({ audio, archive, paused: false });
     void audio.play().catch(() => {
@@ -558,10 +589,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
           choose={(m) =>
             change({
               map: m,
-              trail:
-                current && !["style", "concept"].includes(node!.kind)
-                  ? encode(index.locate(current.key, m === maps[1]))
-                  : "",
+              trail: switchTrail(m === maps[1]),
               page: "",
             })
           }
@@ -758,8 +786,11 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
               ? definitions[nodes[active.key].id] ||
                 (active.terminal
                   ? "Open this entry to see its details."
-                  : countLabel(active.weight, "variant") + " in this branch. Select to explore.")
-              : guide.text}
+                  : countLabel(active.weight, active.unit ?? "variant") + " in this branch. Select to explore.")
+              : ranking
+                ? index.books.size.toLocaleString() + " catalogue books · Most books first · Showing " +
+                  (page * limit + 1) + "–" + (page * limit + items.length)
+                : guide.text}
           </span>
           {focus && (
             <div className="bv-zoom" role="group" aria-label="Chart zoom">
@@ -784,7 +815,7 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
       )}
       <div
         ref={field}
-        className="bv-field"
+        className={ranking && list ? "bv-field bv-ranked" : "bv-field"}
         inert={!!film}
         onMouseOver={(e) => describe(e.target)}
         onMouseLeave={() => setPreview(undefined)}
@@ -799,20 +830,20 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
             aria-label="Explore this layer"
           >
             <div className="bv-directory-heading">
-              <strong>{title}</strong>
+              <strong>{ranking ? "Authors by book count" : title}</strong>
               <button aria-label="Close list" onClick={() => setList(false)}>
                 ×
               </button>
             </div>
-            {(node || author) && <p>{guide.text}</p>}
-            {!focus && <p>Star clusters open another layer. Planets open the last entry in a branch.</p>}
+            {node && <p>{guide.text}</p>}
+            {!ranking && !focus && <p>Star clusters open another layer. Planets open the last entry in a branch.</p>}
             {!node && !author && (
               <p>A variant is one version of a strategy. It can match more than one trading style.</p>
             )}
             {node?.kind === "style" && (
               <p>Choose a subconcept to see its authors. An author can appear under several subconcepts.</p>
             )}
-            {children.map((p, i) => {
+            {ranking ? rankedRows : children.map((p, i) => {
               const entry = nodes[p.key];
               return (
                 <button className="bv-entry" key={p.key} onClick={() => go([...path, p])}>
@@ -875,7 +906,12 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
                   ))}
                 </div>
               )}
-              {!variant && <p>{guide.text}</p>}
+              {record ? (
+                <>
+                  <p>{index.bylines.get(current!.key)?.join(" · ")} {record.y}</p>
+                  <p>Catalogue record {record.id} · No strategies mapped to this book.</p>
+                </>
+              ) : !variant && <p>{guide.text}</p>}
             </div>
             {link && (
               <footer className="bv-detail-actions">
@@ -896,11 +932,11 @@ function Atlas({ pack, index, catalogue }: { pack: LoadedPack; index: BookIndex;
   );
 }
 export default function BookAtlas() {
-  const [data, setData] = useState<{ pack: LoadedPack; index: BookIndex; catalogue: number }>();
+  const [data, setData] = useState<{ pack: LoadedPack; mapped: BookIndex; library: BookIndex; catalogue: number }>();
   const [error, setError] = useState("");
   useEffect(() => {
     Promise.all([loadPack(), loadCatalogue()])
-      .then(([pack, cat]) => setData({ pack, index: bookIndex(pack.ix, cat.books), catalogue: cat.books.length }))
+      .then(([pack, cat]) => setData({ pack, mapped: bookIndex(pack.ix, cat.books), library: bookIndex(pack.ix, { catalogue: cat.books }), catalogue: cat.books.length }))
       .catch((e) => setError(e.message));
   }, []);
   return (

@@ -957,3 +957,19 @@ html:has(.bv[data-full="css"]) {
   background:radial-gradient(ellipse,#000c,transparent 68%);
 }
 .bv-ledger {isolation:isolate}
+
+.bv .bv-rank {
+  display: grid;
+  grid-template-columns: 3ch 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 44px;
+}
+.bv-rank small { color: #a8d6ff; white-space: nowrap }
+.bv-rank span { text-align: right; font-size: 12px }
+@media (min-width: 1050px) {
+  .bv-ranked > :is(.bv-space, .bv-scroll) { width: calc(100% - 336px) }
+  .bv .bv-ranked .bv-directory { width: 316px; height: calc(100% - 20px) }
+}

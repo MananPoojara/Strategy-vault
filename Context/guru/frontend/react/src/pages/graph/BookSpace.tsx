@@ -27,6 +27,7 @@ export interface Body {
   key: number;
   name: string;
   weight: number;
+  unit?: string;
   counts: number[];
   color: string;
   kind: string;
@@ -1772,7 +1773,7 @@ export default function BookSpace(props: Props) {
             style={{ "--tone": b.color } as React.CSSProperties}
             onClick={() => fly.current(i)}
           >
-            <span>{b.name}</span>
+            <span>{b.name}{b.unit === "book" && " · " + b.weight + (b.weight === 1 ? " book" : " books")}</span>
           </button>
         ))}
       </Fragment>
