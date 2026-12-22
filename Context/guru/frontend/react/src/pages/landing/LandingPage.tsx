@@ -4,6 +4,8 @@ import type { LandingBook, LandingModel } from "../../state/store";
 import { ReaderFigure } from "./ReaderFigure";
 import "../design-palette.css";
 import "./landing.css";
+import "./landing-looks.css";
+import { loadCatalogue } from "../../services/research-catalogue";
 
 // UI 16 Dec 2026: the user-confirmed home design (home-concepts/reader/home.html) on live data. Books, portraits, covers
 // and counts come from the loaded catalogue + library progress (VaultRuntime.landing). (The Nifty background line was removed at the user's request, 16 Dec.)
@@ -25,10 +27,49 @@ function Cover({ b }: { b: LandingBook }) {
   );
 }
 
+
+/* 22 Dec 2026 (user: make the landing page more attractive, with variants): ?look=a|b|c (before the #) picks a look; with none, the
+   confirmed design is unchanged. The numbers band reads the same files as the Gurus page (no new figures). */
+const LOOKS = { a: "Editorial", b: "Dark glass", c: "Bold light" } as const;
+function useLook(): keyof typeof LOOKS | null {
+  // Read from the address bar's query (?look=a#/): the hash router owns "#/?…" for library filters.
+  const v = new URLSearchParams(location.search).get("look");
+  return v === "a" || v === "b" || v === "c" ? v : null;
+}
+export function useProof() {
+  const [d, setD] = useState<{ books?: number; authors?: number; coded?: number; tested?: number }>({});
+  useEffect(() => {
+    let live = true;
+    const get = (u: string) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    Promise.all([loadCatalogue().catch(() => null), get("data/research-share-count.json"), get("data/research-progress.json")]).then(([c, sh, pr]) => {
+      if (live) setD({ books: c?.source.books, authors: sh?.authors?.distinct_author_names, coded: pr?.totals?.strategies, tested: pr?.totals?.verified });
+    });
+    return () => { live = false; };
+  }, []);
+  return d;
+}
+export function Proof({ asOf }: { asOf?: string }) {
+  const d = useProof(), f = (v?: number) => (v === undefined ? "…" : v.toLocaleString("en-US"));
+  const tiles: [string, string, string][] = [
+    ["Resources read", f(d.books), "books and courses in the catalogue"],
+    ["Authors", f(d.authors), "names across the library"],
+    ["Strategies coded", f(d.coded), "complete rules written down"],
+    ["Backtested", f(d.tested), "run on Indian and US markets"],
+  ];
+  return (
+    <section className="lp-proof" aria-label="The library in numbers">
+      <dl>{tiles.map(([k, v, s], i) => <div key={k}><dt><i>{String(i + 1).padStart(2, "0")}</i>{k}</dt><dd>{v}</dd><small>{s}</small></div>)}</dl>
+      {asOf ? <p className="lp-proof-as">Counts as of {asOf}</p> : null}
+    </section>
+  );
+}
+
 export default function LandingPage() {
   const snap = useSyncExternalStore(vaultStore.subscribe, vaultStore.getSnapshot);
   const model = useMemo<LandingModel | null>(() => (snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [snap.revision]);
   useEffect(() => { document.title = "Strategy Vault"; }, []);
+  const look = useLook();
+  useEffect(() => { if (!look) return; document.body.dataset.lpLook = look; return () => { delete document.body.dataset.lpLook; }; }, [look]);
   const page = useRef<HTMLDivElement>(null);
   const rows = model ? [model.covers.filter((_, i) => i % 2 === 0), model.covers.filter((_, i) => i % 2 === 1)] : [[], []];
 
@@ -76,7 +117,7 @@ export default function LandingPage() {
 
   const statement: [string, boolean][] = [["We read the book. We write the rule down.", false], ["If it is vague, we say so and leave it out.", true], ["Then we run it on the markets you trade.", false]];
   return (
-    <div className="lp dz" ref={page} data-landing>
+    <div className="lp dz" ref={page} data-landing data-look={look ?? undefined}>
       <section className="lp-hero" aria-labelledby="lp-h1">
         <div>
           <h1 id="lp-h1" aria-label="Every rule in the trading classics, put to the test." className="lp-intro">
@@ -92,6 +133,8 @@ export default function LandingPage() {
           <ReaderFigure books={model?.reader || []} />
         </div>
       </section>
+
+      {look ? <Proof asOf={model?.asOf} /> : null}
 
       <section className="lp-shelf lp-bleed" aria-labelledby="lp-sh">
         <div className="lp-shelf-in">
@@ -133,6 +176,7 @@ export default function LandingPage() {
           <a className="lp-btn p" href="#/gurus">Meet the gurus <Arrow /></a>
         </div>
       </section>
+      {look ? <nav className="lp-looks" aria-label="Compare looks"><span>Look</span>{(Object.keys(LOOKS) as (keyof typeof LOOKS)[]).map((k) => <a key={k} href={`?look=${k}#/`} aria-current={look === k ? "true" : undefined}>{k.toUpperCase()} · {LOOKS[k]}</a>)}<a href={`${location.pathname}#/`}>Current</a></nav> : null}
       <footer className="lp-foot">
         <span>Strategy Vault, a research library for Indian and US markets.</span>
         <span>{model?.asOf ? `Counts as of ${model.asOf}. ` : ""}Covers and author photos from the research library.</span>
