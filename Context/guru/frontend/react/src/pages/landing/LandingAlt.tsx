@@ -48,7 +48,8 @@ function useFilm(root: React.RefObject<HTMLDivElement | null>) {
       gsap.utils.toArray<HTMLElement>(".fn-bg i:not(.fn-spot)").forEach((b, i) => gsap.to(b, { x: () => gsap.utils.random(-140, 140), y: () => gsap.utils.random(-90, 90), scale: gsap.utils.random(0.85, 1.25), duration: 9 + i * 3, ease: "sine.inOut", yoyo: true, repeat: -1 }));
       gsap.utils.toArray<HTMLElement>(".fn-cv img").forEach((im, i) => gsap.to(im, { y: gsap.utils.random(-22, 22), rotate: `+=${gsap.utils.random(-4, 4)}`, duration: gsap.utils.random(4, 7), ease: "sine.inOut", yoyo: true, repeat: -1, delay: -i * 0.7 }));
       gsap.from(".fn-cv", { opacity: 0, scale: 0.85, y: 40, duration: 1.4, stagger: 0.08, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 75%" } });
-      gsap.from(".fn-copy>*", { opacity: 0, y: 30, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 65%" } });
+      gsap.fromTo(".fn-w", { opacity: 0.16 }, { opacity: 1, ease: "none", stagger: 0.12, scrollTrigger: { trigger: ".fn-say", start: "top 78%", end: "bottom 48%", scrub: 0.6 } });
+      gsap.from(".fn-copy>*:not(.fn-say)", { opacity: 0, y: 30, duration: 1, stagger: 0.1, ease: "expo.out", scrollTrigger: { trigger: ".fn", start: "top 65%" } });
       const fn = el.querySelector<HTMLElement>(".fn");
       if (fn && matchMedia("(hover:hover)").matches) {
         const cv = gsap.utils.toArray<HTMLElement>(".fn-cv").map((c) => ({ d: Number(c.dataset.d) || 0.5, x: gsap.quickTo(c, "x", { duration: 1, ease: "power3.out" }), y: gsap.quickTo(c, "y", { duration: 1, ease: "power3.out" }) }));
@@ -140,6 +141,7 @@ function Strip({ model }: { model: LandingModel | null }) {
 }
 
 /* Closing section: aurora background, covers floating on a loop that also follow the cursor, a ticker of markets. */
+const SAY = "We read the trading classics, write each rule down, and test it on Indian and US markets.";
 const FLOAT: [number, number, number, number, number][] = [[3, 8, 118, -9, 1], [14, 40, 90, 7, 0.5], [2, 62, 140, 5, 0.8], [16, 84, 98, -6, 0.4], [84, 6, 126, 8, 0.9], [74, 38, 94, -7, 0.45], [88, 58, 138, -6, 0.85], [76, 82, 104, 7, 0.5], [34, -3, 84, 5, 0.3], [60, 90, 84, -5, 0.3]];
 function Finale({ model }: { model: LandingModel | null }) {
   const cvs = model?.covers.slice(12, 22) ?? [];
@@ -150,11 +152,11 @@ function Finale({ model }: { model: LandingModel | null }) {
         {cvs.map((b, i) => { const [x, y, w, r, d] = FLOAT[i % FLOAT.length]; return <span className="fn-cv" key={b.id} data-d={d} style={{ left: `${x}%`, top: `${y}%`, "--w": `${w}px`, "--r": `${r}deg` } as React.CSSProperties}><img src={b.cover} alt="" loading="lazy" /></span>; })}
       </div>
       <div className="fn-copy">
-        <p className="la-kicker">Start reading</p>
-        <h2 id="fn-h">Your next trading idea is already on the shelf.</h2>
-        <p className="fn-sub">Search the library by book, author or strategy. Every rule is traced to the page it came from.</p>
+        <p className="la-kicker">What we do</p>
+        <h2 id="fn-h" className="fn-say" aria-label={SAY}>{SAY.split(" ").map((w, i) => <span key={i} aria-hidden="true"><span className="fn-w">{w}</span> </span>)}</h2>
+        <p className="fn-sub">Where a result matches the figures printed in the book, its page says so. Where it does not, we say that too.</p>
         <div className="la-ctas"><a className="la-btn p" href="#/gurus">Meet the gurus <Arrow /></a><a className="la-btn s" href="#/strategies">Browse strategies</a></div>
-        <ul className="fn-pts"><li>Rules traced to their book page</li><li>Indian and US markets side by side</li><li>Simulated results, clearly labelled</li></ul>
+        <ul className="fn-pts"><li>Every rule traced to a book page</li><li>India and US markets side by side</li><li>Simulated results, honestly labelled</li></ul>
       </div>
       <div className="fn-tick" aria-hidden="true"><div>{[0, 1].map((k) => <span key={k}>{MARKETS.map((m) => <b key={m}>{m}</b>)}</span>)}</div></div>
     </section>
