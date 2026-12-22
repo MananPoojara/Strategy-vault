@@ -175,11 +175,32 @@ function Footer({ model }: { model: LandingModel | null }) {
   return <footer className="la-foot"><span>Strategy Vault, a research library for Indian and US markets. Results are simulated on today's data.</span><span>{model?.asOf ? `Counts as of ${model.asOf}. ` : ""}Covers and author photos from the research library.</span></footer>;
 }
 
+/** Header nav on this page only: a plum pill glides to the hovered link (user picked idea 2, 22 Dec 2026). */
+function useNavPill() {
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".hdr .topnav");
+    if (!nav) return;
+    const pill = document.createElement("i");
+    pill.className = "hdr-pill"; pill.setAttribute("aria-hidden", "true");
+    nav.prepend(pill);
+    const move = (a: HTMLElement | null) => {
+      if (!a) { pill.classList.remove("on"); return; }
+      pill.style.left = `${a.offsetLeft - 13}px`; pill.style.width = `${a.offsetWidth + 26}px`; pill.classList.add("on");
+      nav.querySelectorAll("a.hi").forEach((x) => x.classList.remove("hi")); a.classList.add("hi");
+    };
+    const over = (e: Event) => { const a = (e.target as HTMLElement).closest<HTMLElement>("a:not(.off)"); if (a && nav.contains(a)) move(a); };
+    const out = () => { pill.classList.remove("on"); nav.querySelectorAll("a.hi").forEach((x) => x.classList.remove("hi")); };
+    nav.addEventListener("mouseover", over); nav.addEventListener("focusin", over); nav.addEventListener("mouseleave", out); nav.addEventListener("focusout", out);
+    return () => { nav.removeEventListener("mouseover", over); nav.removeEventListener("focusin", over); nav.removeEventListener("mouseleave", out); nav.removeEventListener("focusout", out); pill.remove(); };
+  }, []);
+}
+
 export default function LandingAlt({ which }: { which: "wall" }) {
   const snap = useSyncExternalStore(vaultStore.subscribe, vaultStore.getSnapshot);
   const model = useMemo<LandingModel | null>(() => (snap.revision ? window.VaultRuntime.landing?.() ?? null : null), [snap.revision]);
   const root = useRef<HTMLDivElement>(null);
   useFilm(root);
+  useNavPill();
   useEffect(() => { document.title = "Strategy Vault"; document.body.dataset.laPage = which; return () => { delete document.body.dataset.laPage; }; }, [which]);
   return (
     <div className="la dz" ref={root} data-landing data-home={which}>
