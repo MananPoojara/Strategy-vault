@@ -62,7 +62,7 @@ Abb.stddev = sample stdev with the previous value kept when the sum of squares <
 Readme: 'a system for DAILY data only', 'worked on SPX, NDX and INDU cash indexes'; runs on ETFs and stocks are a declared application. The .05 is an entry offset in price units, as printed (cash-index points). \
 The stop entries sit relative to the next bar's own open, so they become live after that open and fill at their level. A division by zero in MarketEnergy (flat closes) gives no value and no MarketEnergy-filtered entry. No published results. Independent check authors/titles-1030/K47w/k47_ref.py."),
         def("tscom_double_play", "Double Play (ZProbability of data2 highs/lows, close limit)", "Double Play (Open Code.txt)",
-            Status::NeedsData("intraday bars of the traded market plus a data2 series: entries only after 'Sess1StartTime + 100', day-trade exit 15 minutes before the session end"), &[
+            Status::NotTestable("vendor code with no published result, and the data2 series it reads is not named"), &[
             "E|\"if ProbHigh < HighTrigger and Time > (Sess1StartTime + 100) ... then Buy Next Bar at close limit\" (ProbHigh = ZProbability(High of Data2, 52), HighTrigger .02)",
             "X|\"If DayTrade = \"Y\" and MarketPosition = 1 and Time >= (Sess1EndTime - 15) then Sell this Bar Close\""], ""),
     ]

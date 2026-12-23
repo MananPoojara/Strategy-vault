@@ -383,6 +383,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K75_SPY.contains(&def.id) { // lane K75 (R4 #279 (5))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's $1.75 stop loss and floor are literal US-dollar amounts per share (the article's $350 on 200 SPY shares), and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split; {ticker} would need an invented conversion, so no result is published.")});
     }
+    if crate::intraday_ep::K1_SPY.contains(&def.id) {
+        return Some(Issue{status:"needs_data",note:format!("This day-trade system was written for S&P futures on a US clock; it runs on SPY 5-minute bars only (its point stop scaled to a percent); {ticker} would need invented times, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
