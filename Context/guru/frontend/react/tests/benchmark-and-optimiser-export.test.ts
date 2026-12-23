@@ -93,7 +93,7 @@ it('ohlc(): the engine series first (daily, and weekly aggregation), the static 
 });
 
 it('unit-exposure benchmark column is labelled with the traded instrument and the run dates (R4 #446)', () => {
-  const fn = part(' function benchmarkHTML(', '\n');
+  const fn = part(' function benchmarkHTML(', '// Tradelist columns');
   expect(fn).toContain("unitTk=d.unit_exposure_report&&d.ticker?d.ticker:null");
-  expect(fn).toContain("Buy &amp; Hold${unitTk&&b?`, ${escText(b.from)}-${escText(b.to)}`:''}");
+  expect(fn).toContain("range:unitTk&&b?`${b.from} to ${b.to}`:");
 });

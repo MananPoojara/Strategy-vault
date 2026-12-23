@@ -25,13 +25,16 @@ export function barsInMarket(dates: string[] = [], trades: Trade[] = []): number
 }
 
 /** Strategy Metrics rows: [label, gross, net, kind]; a single-basis figure fills both cells. */
-export function strategyMetricRows(d: DeskRun): Array<[string, number | string | null, number | string | null, Kind]> {
+export interface MetricMoney {net: number | null; gross?: number | null; started: string; ended: string | null}
+export function strategyMetricRows(d: DeskRun, money: MetricMoney | null = null): Array<[string, number | string | null, number | string | null, Kind]> {
   const g = d.gross_stats || {}, n = d.stats || {}, both = (k: string) => [num(g[k]), num(n[k])] as const;
   const mae = maeFigures(d.trades), bars = barsInMarket(d.dates, d.trades);
   const gainPain = (s: Stats) => ratio(num(s.net_profit), mae.total == null ? null : Math.abs(mae.total));
   const row = (label: string, k: string, kind: Kind): [string, number | null, number | null, Kind] => [label, ...both(k), kind];
+  const time = bars == null ? null : `${bars.toLocaleString("en-IN")} Days (${(bars / 252).toFixed(1)} Years)`;
   return [
-    row("Total Return %", "net_profit", "percent"),
+    ...(money ? [["Started With", null, money.started, "text"], ["Ended With", null, money.ended, "text"]] as Array<[string, null, string | null, Kind]> : []),
+    money ? ["Total Return %", money.gross === undefined ? num(g.net_profit) : money.gross, money.net, "percent"] : row("Total Return %", "net_profit", "percent"),
     [ "Avg. Return %", num(g.avg_trade), num(n.avg_net_pnl ?? n.avg_trade), "percent"],
     row("Avg. Days Held", "avg_hold_days", "days"),
     row("Total Trades", "trades", "count"),
@@ -50,7 +53,7 @@ export function strategyMetricRows(d: DeskRun): Array<[string, number | string |
     ["Average Adverse Move", mae.avg, mae.avg, "percent"],
     ["Worst Adverse Move", mae.worst, mae.worst, "percent"],
     ["Total Adverse Move", mae.total, mae.total, "percent"],
-    ["Time In Market", bars == null ? null : `${bars} bars (${(bars / 252).toFixed(1)} years)`, bars == null ? null : `${bars} bars (${(bars / 252).toFixed(1)} years)`, "text"],
+    ["Time In Market", time, time, "text"],
   ];
 }
 
@@ -120,20 +123,4 @@ export function worstDrawdowns(dates: string[] = [], equity: number[] = [], n = 
   }
   if (trough >= 0) close(null);
   return out.sort((a, b) => a.drawdown - b.drawdown).slice(0, n);
-}
-
-/** Compare Strategies rows, Return % to CAR/MDD: [label, strategy, buy & hold, kind]; trade statistics have no hold value. */
-export function compareRows(s: Stats, b: Stats | null): Array<[string, number | null, number | null, Kind]> {
-  const bh = (k: string) => b ? num(b[k]) : null;
-  return [
-    ["Return %", num(s.total_return), bh("total_return"), "percent"],
-    ["CAGR", num(s.cagr), bh("cagr"), "percent"],
-    ["Trades", num(s.trades), null, "count"],
-    ["Win Rate", num(s.win_rate), null, "percent"],
-    ["Expectancy", num(s.expectancy_ratio), null, "ratio"],
-    ["Monthly Thickness", num(s.monthly_thickness), null, "percent"],
-    ["Risk Reward", num(s.payoff), null, "ratio"],
-    ["Max DD", num(s.max_dd), bh("max_dd"), "percent"],
-    ["CAR/MDD", num(s.car_mdd ?? s.mar), bh("mar"), "ratio"],
-  ];
 }

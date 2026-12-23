@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vitest";
-import {barsInMarket, compareRows, extendedRisk, maeFigures, monthlyReturns, strategyMetricRows, worstDrawdowns} from "../src/services/desk-stats";
+import {barsInMarket, extendedRisk, maeFigures, monthlyReturns, strategyMetricRows, worstDrawdowns} from "../src/services/desk-stats";
 
 describe("desk stats", () => {
   const dates = ["2020-01-01", "2020-01-02", "2020-02-03", "2020-02-04", "2020-03-02", "2020-03-03", "2020-04-01"];
@@ -32,8 +32,8 @@ describe("desk stats", () => {
     const rows = strategyMetricRows({stats: {net_profit: 3, trades: 10, car_mdd: 0.2}, gross_stats: {net_profit: 3.5}, trades: [], dates, equity});
     expect(rows.map(r => r[0])).toContain("Monthly Thickness %");
     expect(rows.find(r => r[0] === "Total Return %")!.slice(1, 3)).toEqual([3.5, 3]);
-    expect(compareRows({total_return: 2, mar: 0.3, trades: 5}, {total_return: 1, mar: 0.1}).map(r => r[0])[0]).toBe("Return %");
-    expect(compareRows({total_return: 2}, null)[0][2]).toBeNull();
+    const money = strategyMetricRows({stats: {net_profit: 3}, gross_stats: {net_profit: 3.5}, trades: [], dates, equity}, {net: 2, started: "₹10", ended: "₹30"});
+    expect(money.slice(0, 3)).toEqual([["Started With", null, "₹10", "text"], ["Ended With", null, "₹30", "text"], ["Total Return %", 3.5, 2, "percent"]]);
     expect(extendedRisk({stats: {profit_factor: 2, win_rate: 0.5, payoff: 2}, dates, equity}).find(c => c.label === "CPC Index")!.value).toBe(2);
   });
 });

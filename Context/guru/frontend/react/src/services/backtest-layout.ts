@@ -1,0 +1,86 @@
+// Page figures of the full backtest page (user's sheet "Full Backtest Page Changes", 23 Dec 2026). Display only: everything is
+// read from the engine's own trades, dates and equity; nothing here changes a rule, a fill or a statistic.
+import {monthlyReturns, type Kind} from "./desk-stats";
+
+type Mode = "fixed" | "compound";
+interface Trade {open?: boolean; entry?: string; exit?: string; ret?: number; ret_full_precision?: number; accounting?: {gross_ret?: unknown; mae_ret_observed?: unknown}}
+interface Run {dates?: string[]; equity?: number[]; trades?: Trade[]; trades_page?: unknown}
+const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const netOf = (t: Trade) => Object.hasOwn(t, "ret_full_precision") ? t.ret_full_precision : t.ret;
+
+export interface RuleColumn {title: "Setup" | "Entry" | "Exit" | "Filter"; items: string[]}
+const FILTER = /\b(historical volatility|HV ?\(?\d*|liquid\w*|average (daily )?volume|volume filter|penny|minimum price|price (is )?(above|over|at least) \$|ADX|filter)\b/i;
+/** Hides page/slide numbers and AmiBroker code; the recorded wording is kept in the Rules (i) window. */
+export const plainRule = (rule: string) => {
+  const text = rule.replace(/\s*\((?:AFL|AmiBroker)\b[^()]*(?:\([^()]*\)[^()]*)*\)/gi, "")
+    .replace(/\s*\((?:[A-Z][\w ]{0,20} )?(?:pp?\.? ?\d[^()]{0,24}|slides? ?\d[^()]{0,24}|s\d{1,3}(?:, ?s\d{1,3})*|pdf pp?\.? ?\d[^()]{0,24})\)/g, "")
+    .replace(/(?:\s*=)?\s*"[^"]*(?:\b(?:Ref|HHV|LLV|StDev|ExRem) ?\(|\b(?:BuyPrice|SellPrice|SellSignal) ?=)[^"]*",?/g, "")
+    .replace(/(["”'.;])\s+pp?\. ?\d+(?:\s?[-–,]\s?\d+)*(?=$|[\s;,.])/g, "$1").replace(/[;,]\s*=\s+/g, "; ").replace(/^[\s=;,]+|[\s;,]+$/g, "").replace(/\s{2,}/g, " ").trim();
+  return text || rule;
+};
+export function ruleColumns(rules: string[] = []): RuleColumn[] {
+  const out: Record<RuleColumn["title"], string[]> = {Setup: [], Entry: [], Exit: [], Filter: []};
+  for (const raw of rules) {
+    const cut = raw.indexOf("|"), tag = raw.slice(0, cut), text = raw.slice(cut + 1);
+    if (tag === "F") out[FILTER.test(text) ? "Filter" : "Setup"].push(text);
+    else if (tag === "X") out.Exit.push(text);
+    else out.Entry.push(tag === "A" ? `Scale-in: ${text}` : text);
+  }
+  return (["Setup", "Entry", "Exit", "Filter"] as const).map(title => ({title, items: out[title]}));
+}
+/** One or two lines from the recorded first entry and exit rules. */
+export function ruleSummary(rules: string[] = []): string {
+  const clip = (s: string) => s.length > 150 ? s.slice(0, 147).replace(/\s+\S*$/, "") + "…" : s, [, entry, exit] = ruleColumns(rules);
+  return [["Entry", entry.items[0]], ["Exit", exit.items[0]]].filter(([, x]) => x).map(([k, x]) => `${k}: ${clip(plainRule(x!).replace(/^["“'](.*?)["”']\.?$/, "$1"))}`).join(" · ");
+}
+
+/** Closed-trade return before costs, on the same sizing as the Net P&L tile; null when a trade has no gross return. */
+export function grossClosedReturn(trades: Trade[] = [], mode: Mode, weight: number): number | null {
+  let v = mode === "compound" ? 1 : 0;
+  for (const t of trades) if (!t.open) { const r = t.accounting?.gross_ret; if (!fin(r)) return null; v = mode === "compound" ? v * (1 + weight * r) : v + weight * r; }
+  return mode === "compound" ? v - 1 : v;
+}
+
+export type UnderwaterMode = "daily" | "mae" | "booked";
+/** Booked account value (1 = start) on every run date: a trade counts from its exit date, so the last point equals the Net P&L tile. */
+export function bookedAccount(d: Run, mode: Mode, weight: number): number[] | null {
+  if (!d.dates?.length || !d.trades || d.trades_page) return null;
+  const closed = d.trades.filter(t => !t.open), at = new Map<string, number[]>(), days = new Set(d.dates);
+  for (const t of closed) { const r = netOf(t); if (!fin(r) || !t.exit || !days.has(t.exit)) return null; at.set(t.exit, [...(at.get(t.exit) || []), r]); }
+  let v = 1;
+  return d.dates.map(day => { for (const r of at.get(day) || []) v = mode === "compound" ? v * (1 + weight * r) : v + weight * r; return v; });
+}
+export function underwater(d: Run, view: UnderwaterMode, mode: Mode, weight: number): number[] | null {
+  const base = view === "daily" ? d.equity || null : bookedAccount(d, mode, weight);
+  if (!base?.length) return null;
+  let peak = 1;
+  const dd = base.map(v => { peak = Math.max(peak, v); return v / peak - 1; });
+  if (view !== "mae") return dd;
+  // Booked value at entry, less the worst adverse move the trade lived through, on every day it was held.
+  const index = new Map(d.dates!.map((x, i) => [x, i])), out = [...dd];
+  for (const t of d.trades!) {
+    const mae = t.accounting?.mae_ret_observed, a = index.get(t.entry || ""), b = index.get(t.exit || "") ?? (t.open ? d.dates!.length - 1 : undefined);
+    if (!fin(mae) || a === undefined || b === undefined) return null;
+    const start = a ? base[a - 1] : 1, top = Math.max(1, ...base.slice(0, a)), low = (mode === "compound" ? start * (1 + weight * Math.min(0, mae)) : start + weight * Math.min(0, mae)) / top - 1;
+    for (let i = a; i <= b; i++) out[i] = Math.min(out[i], low);
+  }
+  return out;
+}
+export function monthExtremes(d: Run): {best: number | null; worst: number | null} {
+  const m = monthlyReturns(d.dates, d.equity);
+  return m.length ? {best: Math.max(...m), worst: Math.min(...m)} : {best: null, worst: null};
+}
+/** Losses in brackets, a month without a position blank. */
+export const bracketPct = (v: number | null | undefined) => v == null || !Number.isFinite(v) || v === 0 ? "" : v < 0 ? `(${(-v * 100).toFixed(2)}%)` : `${(v * 100).toFixed(2)}%`;
+
+export interface CompareColumn {name: string; active?: boolean; range?: string; note?: string; stats?: Record<string, unknown>; value?: number | null; hold?: {total: unknown; cagr: unknown; dd: unknown}}
+/** Compare Strategies: one column per index. Return % is the Net P&L tile's figure, so the two always agree. */
+export function compareTable(cols: CompareColumn[], equity: number | null): Array<[string, (number | null)[], Kind | "money"]> {
+  const n = (v: unknown) => fin(v) ? v : null, s = (k: string) => cols.map(c => n(c.stats?.[k])), h = (k: "total" | "cagr" | "dd") => cols.map(c => n(c.hold?.[k]));
+  const div = (a: number | null, b: number | null) => a == null || !b ? null : a / Math.abs(b);
+  const hc = h("cagr"), hd = h("dd"), value = cols.map(c => n(c.value));
+  return [["Return %", value, "percent"], ["Ending Capital", value.map(v => v == null || equity == null ? null : equity * (1 + v)), "money"], ["CAGR", s("cagr"), "percent"], ["Trades", s("trades"), "count"],
+    ["Win Rate", s("win_rate"), "percent"], ["Expectancy", s("expectancy_ratio"), "ratio"], ["Monthly Thickness", s("monthly_thickness"), "percent"], ["Risk Reward", s("payoff"), "ratio"],
+    ["Exposure", s("exposure"), "percent"], ["Max DD", s("max_dd"), "percent"], ["CAR/MDD", cols.map(c => n(c.stats?.car_mdd ?? c.stats?.mar)), "ratio"],
+    ["B&H Return %", h("total"), "percent"], ["B&H CAGR", hc, "percent"], ["B&H DD", hd, "percent"], ["B&H CAR/MDD", hc.map((v, i) => div(v, hd[i])), "ratio"]];
+}

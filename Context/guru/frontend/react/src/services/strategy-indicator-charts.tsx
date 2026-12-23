@@ -5,7 +5,7 @@ import type { IndicatorPoint, StrategyIndicator, StrategyIndicators } from "./st
 export function indicatorControlsHTML(result: StrategyIndicators, collapsible = false): string {
   const controls = <StrategyIndicatorControls result={result} />;
   return renderToStaticMarkup(collapsible && result.status === "ready" ? (
-    <details className="indicator-disclosure" data-indicator-disclosure>
+    <details className="indicator-disclosure" data-indicator-disclosure open>
       <summary>
         <strong>Indicators</strong>
         <span>{result.series.map(series => series.label).join(" · ")}</span>
