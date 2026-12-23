@@ -117,6 +117,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     if let Some((_,last))=crate::futures::window(def.id,ticker) {ends.push((upto(last),format!("the published window ({})",crate::futures::window_why(def.id,ticker))));} // lane F1C; lane PF (R4 #334)
     // lane K56 (EP5): a basket ranking rule ends where its basket's stock price files end
     if let Some(end)=books::rotation::basket_end(def.id,ctx,p) {ends.push((Some(end),format!("the {} basket's stock prices",books::rotation::basket_for(def.id,&ctx.r[0].ticker,p).unwrap_or("stock"))));}
+    if let Some(end)=books::rotation::futures_end(def.id,ctx) {ends.push((Some(end),"the futures prices".into()));}
     let Some((end,what))=ends.into_iter().filter_map(|(e,w)|Some((e?,w))).filter(|(e,_)|*e<to).min_by_key(|(e,_)|*e) else {return (to,None)};
     if end<=from {return (to,None);} // nothing covered after the start: check refuses with the full message
     (end,Some(format!("Ended {}: {what} end then. The requested end {} is later; no prices are filled or estimated.",ctx.r[end].date,ctx.r[to].date)))
