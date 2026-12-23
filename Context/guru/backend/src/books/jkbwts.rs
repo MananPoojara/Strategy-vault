@@ -52,7 +52,7 @@ pub(crate) fn avg(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 #[derive(Clone)]
-struct St<'a> { x: &'a Ctx<'a>, pos: Option<Pos>, out: Vec<Trade>, stop: f64, ids: u64, entries_on_bar: usize, od: crate::intraday_ep6::Day } // od: EP6 (#243, lane K63) mark of the open position
+struct St<'a> { x: &'a Ctx<'a>, pos: Option<Pos>, out: Vec<Trade>, stop: f64, ids: u64, entries_on_bar: usize, close_leg: bool, od: crate::intraday_ep6::Day } // od: EP6 (#243, lane K63) mark of the open position
 impl St<'_> {
     fn close(&mut self, i: usize, px: f64, reason: &str, sig: usize) {
         if let Some(p) = self.pos.take() {
@@ -135,10 +135,11 @@ impl St<'_> {
     }
     /// 2. walk the path of one bar (or one minute: intraday wave 2b); at the open itself a stop/limit already through fills at the open
     fn walk(&mut self, i: usize, o: f64, h: f64, l: f64, live: &mut Vec<Ord>) {
-        let path = if o - l <= h - o { [o, l, h] } else { [o, h, l] };
+        let c = if self.close_leg { self.x.c[i] } else { f64::NAN };
+        let path = if o - l <= h - o { [o, l, h, c] } else { [o, h, l, c] };
         let mut at = o;
         let mut first = true;
-        for &to in &path[1..] {
+        for &to in path[1..].iter().filter(|v| v.is_finite()) {
             loop {
                 let up = to > at;
                 // candidates: (price, index in live or usize::MAX for the MM stop)
@@ -194,9 +195,22 @@ pub(crate) fn sim_path(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, mi
 /// walked on its real 1-minute path where minutes exist (intraday_ep6::resolve); the market orders at the open come first.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sim_ep6(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool, on: bool,
+                  rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
+    sim_core(x, from, to, stop, eod, minutes, on, false, rule)
+}
+
+/// `sim` with the path's last leg to the close walked too, so a money stop armed by an intrabar entry can still fill that day.
+/// shortcut: the other callers stop at the second extreme (published figures); switch them when the lead rules on it.
+pub(crate) fn sim_to_close(x: &Ctx, from: usize, to: usize, stop: f64,
+                  rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
+    sim_core(x, from, to, stop, false, false, false, true, rule)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool, on: bool, close_leg: bool,
                   mut rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
     use crate::intraday_ep6::{remark, resolve_conv, Seg};
-    let mut st = St { x, pos: None, out: vec![], stop, ids: 0, entries_on_bar: 0, od: crate::intraday_ep6::Day::Plain };
+    let mut st = St { x, pos: None, out: vec![], stop, ids: 0, entries_on_bar: 0, close_leg, od: crate::intraday_ep6::Day::Plain };
     let mut pending: Vec<Ord> = vec![];
     for i in from..=to {
         if i > from && on && !minutes {
