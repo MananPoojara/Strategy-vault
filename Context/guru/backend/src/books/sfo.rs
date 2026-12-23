@@ -26,6 +26,8 @@ const FUT: [(&str, &str, (f64, u32, u32, u32, u32), &str, &str); 7] = [
 pub fn futures_market(id: &str) -> Option<&'static str> { FUT.iter().find(|r| r.0 == id).map(|r| r.1) }
 pub fn futures_cards() -> impl Iterator<Item = (&'static str, &'static str)> { FUT.iter().map(|r| (r.0, r.1)) }
 
+macro_rules! fut_note { () => { "The article names a delivery month; this runs on the Norgate back-adjusted continuous contract, a labelled adaptation (#340). The dollar figures are not comparable. UNVERIFIED." } }
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes, claim| StrategyDef { id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim };
     let c = crate::connors::claim;
@@ -62,8 +64,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           c("DIA 55, MDY 44, SPY 48, QQQ 43", "DIA 31%, MDY 23%, SPY 33%, QQQ 23%", "DIA -8.90, MDY -13.15, SPY -25.85, QQQ -21.25 points (total)", "", "3/2001-4/2003")),
         d("sfo_needs_data", "SFO seasonal / intraday systems needing data the vault lacks", "V2#6, V2#10, V2#11, V3#3, V3#4", "Long/Short",
           NeedsData("NYMEX unleaded gasoline before 2005 (Toepke V3#3 p.128; the held RBOB series starts 2005), TSX/TSE 300 index (Vialoux V3#4 p.73-75), sector indices XNG, MSH, XTC, BTK, XAL, FPP, XOI, UT, CYC, CMR, DRG, BKX, XAU, XBD, XCI, COMP, PSE (Brown Table 2), 5-minute YM bars (Carter V2#11 p.36-40)"),
-          &["E|Toepke: Buy Sep T-note 5/21-8/02 (14/1, $2,458); 5/29-7/16 ($1,640); Dec 8/22-9/15 ($1,329); Dec 8/22-11/12 ($2,110)",
-            "E|Toepke energy: Buy July unleaded 3/01-5/09 (14/1, $2,059); June unleaded 3/20-5/14 ($1,885), 4/08-5/09 ($1,456), 4/12-4/29 ($1,095)",
+          &["E|Toepke energy: Buy July unleaded 3/01-5/09 (14/1, $2,059); June unleaded 3/20-5/14 ($1,885), 4/08-5/09 ($1,456), 4/12-4/29 ($1,095)",
             "E|Vialoux: buy the TSX at the end of November, sell at the end of March (1982-93 6.4% vs 6.1%)",
             "E|Carter mini-Dow: 5-minute SMA(9)/SMA(18) stop-and-reverse, no new entries 12-2 pm ET, 50-point stop, flat at the close"],
           "Same engines as sfo_toepke_sp / sfo_sec_* once the instrument exists.", None),
@@ -79,7 +80,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Buy at the close of the entry date (next session if it is not one). The table says the market \"closed higher on about\" the exit date than on about the entry date; filling at those closes is the reading used",
             "X|Sell at the close of the exit date (the session before if it is not one: MRCI \"shortens the trade window\")"]));
         v.push(d(r.0, r.3, "V2#6 p.64 · V3#3 PDF p.128 · MRCI seasonal tables", "Long", Live, row,
-            "The article names a delivery month; this runs on the Norgate back-adjusted continuous contract, a labelled adaptation (#340). The dollar figures are not comparable. UNVERIFIED.", None));
+            match r.0 {
+                "sfo_toepke_ng1" => concat!(fut_note!(), " It misses the printed win count: ours 11 of 13 years won, the article 13 of 13."),
+                "sfo_toepke_ng2" => concat!(fut_note!(), " It misses the printed win count: ours 10 of 13 years won, the article 12 of 13."),
+                _ => fut_note!(),
+            }, None));
     }
     v
 }
