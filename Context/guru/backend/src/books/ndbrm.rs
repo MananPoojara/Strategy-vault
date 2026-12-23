@@ -65,7 +65,7 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
             "E|\"When the model is +2 or higher, we should buy bonds. When the model is -2 or lower, we should sell bonds\" (p.108)"], "Bond market, not an equity index.", None),
         // ---- not testable
         d("ndbrm_ma_slope", "Major indices vs NDR moving averages (slope indicators)", "Ch 3 · Internal indicators", "Long", NotTestable(
-            "notation 'SMA 23 - SL 0,0' / 'FMA 45 - SL 1.5,0' is not defined in the book and no signal results are printed (chart 3-6)"), &[], &[
+            "the chart codes (SMA 23 - SL 0,0 / FMA 45 - SL 1.5,0) are not fully defined and no signal results are printed (chart 3-6)"), &[], &[
             "F|\"When the moving average rises by a specified amount from a low (say, 5%), it indicates that an uptrend is in place\" (p.77)"], "", None),
         d("ndbrm_thrust", "Deviation-from-trend thrust indicator (Value Line, 2-day/16-day smoothing)", "Ch 3 · Momentum", "Long", NotTestable(
             "'smoothing' type (simple or exponential) is not stated for this indicator, and the Value Line Geometric index is not in the vault"), &[], &[

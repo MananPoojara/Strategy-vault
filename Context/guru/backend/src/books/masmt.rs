@@ -269,7 +269,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|p.106 states Harding's research used \"the next-to-last trading day of October\" for the entry: p.entry_ntl=1 selects it (not the default)."],
             "Near-duplicate of apta_six_best (exit on/before May 4). No printed result for the calendar-only version.", None),
         d("masmt_harding_sts", "Harding Seasonal Timing Strategy (MACD)", "Ch 7 · Sy Harding's Street Smart Report", "Long",
-            NotTestable("MACD settings and the signal definition for the STS are not given (\"his newly revised methodology for the MACD-based signals\", p.116); Conclusions p.115 only says 'look for a MACD crossover signal' in a two-month window"),
+            NotTestable("the reported results (Table 7-3) come from Harding's revised MACD method, which is not given; MACD 12,25,9 is only chart advice (p.115)"),
             &["E|\"buys on the first MACD buy signal that takes place (or is already in place) on or after October 16\" (p.108)",
               "X|\"the first MACD sell signal that takes place (or is already in place) on or after April 20\" (p.108)",
               "F|Conclusions #3: MACD (12,25,9); \"In the April-June time frame look for a MACD crossover signal to the downside (below its '0' line)\" (p.115) - which line crosses what is not stated."],

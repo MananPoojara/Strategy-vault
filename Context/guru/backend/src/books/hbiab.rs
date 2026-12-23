@@ -64,8 +64,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Source sizes 25% of current equity per position (SetPositionSize(25, spsPercentOfEquity)); cash and paid costs retained in the reviewed normalized fractional account. EMA12/26 and signal9 use explicitly declared full SMA seeds; native AmiBroker binary parity is not claimed. No book result printed."),
         def!("hbiab_rotational", "ExampleRotational.afl: buy the 4 worst 252-day performers", G5, NeedsData("a stock universe ranked daily by -ROC(C,252) with 4 positions held (rotational backtest)"),
             &["E|PositionScore = 10000 - ROC(C,252); MaxPositions 4, WorstRankHeld 6, next-day open (p.225-226)"], ""),
-        def!("hbiab_sector_portfolio", "Example 7A / BacktestExample: MA crossover on a watch-list portfolio", G10, NeedsData("the book's watch lists (Basic Materials stocks; the nine Select Sector SPDR ETFs) traded as a 2-3 position portfolio"),
-            &["E|MA 5/20 crossover with MaxOpenPositions 2 or 3 and PositionSize = -100/PosQty (p.87-90, 497-501)"], ""),
+        def!("hbiab_sector_portfolio", "Example 7A / BacktestExample: 5/20 crossover on the nine sector ETFs, 3 positions", G10, Live,
+            &["E|Buy a sector ETF (XLB XLE XLF XLI XLK XLP XLU XLV XLY) when its SMA5 crosses above its SMA20; a third of account equity each, at most 3 held (p.498-499)", "X|Sell when its SMA20 crosses above its SMA5 (p.497-499)", "E|A buy with no free slot or not enough cash is passed (p.498)"],
+            "Result printed p.500 for 1 Jan 2000 to 1 Jan 2007: net profit 1.68%, exposure 53.50%, max drawdown -30.43%. Choices the book does not state: fill at the signal bar's close; several buys on one day take slots in ticker order; a buy is skipped when free cash is below a third of equity; sells are processed before buys. Fractional shares, price-only data without dividends. All returns are totals, not per year: ours for the same days is -1.70% (exposure 52.49%, max drawdown -31.10%); with simultaneous buys in reverse ticker order it is +2.38% (-24.35%), so the gap to the book cannot be assigned to data or to order. Run on SPY's calendar (SPY is the benchmark)."),
         def!("hbiab_simple_ma25", "SimpleSystem.afl: above MA25, exit five bars since latest raw Buy", G10, Live,
             &["E|MA25 = MA(C,25); Buy = Close > MA25 (p.528)", "X|Sell = BarsSince(Buy) >= 5 (p.528)"],
             "Printed527-528 teaches interpretation/commentary on actual SPY; no performance study is printed. Every raw Buy resets the five-observed-bar clock, including while long; equality is false. Daily finalized same-close fills and 100% fractional current-equity cash sizing are declared research conventions. Full prior signal history, flat selected account start and terminal open positions; no native AmiBroker parity or book-performance claim. See docs/hbiab-simple-system-review.md."),
@@ -95,6 +96,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
         "hbiab_ma5_20" => vec![p("fast", "FastMA length", 5., 5., 5., 1.), p("slow", "SlowMA length", 20., 20., 20., 1.)],
+        "hbiab_sector_portfolio" => vec![], // fixed book rule on the rotation account (rotation.rs slots())
         "hbiab_ma7_4" => vec![p("fast", "FastMA length", 7., 7., 7., 1.), p("slow", "SlowMA length", 4., 4., 4., 1.)],
         "hbiab_macd_example" => vec![p("fast", "MACD fast EMA", 12., 12., 12., 1.), p("slow", "MACD slow EMA", 26., 26., 26., 1.), p("sig", "Signal EMA", 9., 9., 9., 1.)],
         "hbiab_simple_ma25" => vec![p("ma", "MA length", 25., 25., 25., 1.), p("hold", "Bars since latest raw Buy", 5., 5., 5., 1.)],

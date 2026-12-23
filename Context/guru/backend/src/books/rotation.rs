@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 /// Every row of the engine's own price file (us_data.csv / idx_data.csv), set once at start-up.
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -28,6 +28,7 @@ pub const GEI: &[&str] = &["DIA", "EWJ", "EWG"];
 
 pub const MODEL: &str = "rotation_multi_etf_v1";
 pub const BASIS: &str = "Rotation account (lane K28). The rule ranks or weights several actual ETFs from the vault's US price file (price-only daily closes and opens, no dividends). SPY supplies only the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the ETF named in its reason. Positions are valued every day at their own ETF's close; no price is filled in or carried. Rules that keep a holding until it leaves the selection pass a sold holding's proceeds to its replacement; rules that set weights at every rebalance close each position and reopen it at the new weight, so a continuing holding is one trade per rebalance period. Costs: the vault fee and slippage setting is charged per side on each position (0 by default). No rotation is run before every ETF of the universe has the history the ranking needs.";
+pub const SLOTS_BASIS: &str = "Slot account (lane K1). Each actual ETF from the vault's US price file (price-only daily closes, no dividends) is bought and sold on its own signal; at most 3 are held, each funded with a third of equity, and a buy is passed when there is no free slot or not enough cash. SPY supplies only the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the ETF named in its reason. Positions are valued every day at their own ETF's close; no price is filled in or carried. Costs: the vault fee and slippage setting is charged per side on each position (0 by default). An ETF gives no signal before it has 21 closes.";
 
 /// Closes and opens of the universe aligned to the anchor's dates (NaN where the ETF has no bar that day).
 struct U { names: Vec<&'static str>, o: Vec<Vec<f64>>, c: Vec<Vec<f64>> }
@@ -478,6 +479,50 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost:
     Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq))
 }
 
+/// Bandy, Introduction to AmiBroker pp.497-501 (BacktestExample): each ETF's SMA5/SMA20 cross, at most 3 holdings, each a third of
+/// account equity, all at the signal bar's close. Sells first; several buys take slots in ticker order; a buy is skipped when the
+/// free cash is below a third of equity (p.498 "sufficient funds").
+fn slots(x: &Ctx, u: &U, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
+    let sma = |a: usize, k: usize, n: usize| u.c[a][k + 1 - n..=k].iter().sum::<f64>() / n as f64;
+    // +1 buy cross, -1 sell cross, 0 none (also 0 until 21 closes of this ETF exist)
+    let cross = |a: usize, k: usize| {
+        if k < 20 || !u.c[a][k - 20..=k].iter().all(|&v| ok(v)) { return 0; }
+        let (f0, s0, f1, s1) = (sma(a, k - 1, 5), sma(a, k - 1, 20), sma(a, k, 5), sma(a, k, 20));
+        if f1 > s1 && f0 <= s0 { 1 } else if s1 > f1 && s0 <= f0 { -1 } else { 0 }
+    };
+    let gap = |a: usize, k: usize| format!("needs_data: {} has no price on {} while held; no price is carried or filled in", u.names[a], x.r[k].date);
+    let (mut cash, mut pos, mut trades, mut alloc, mut eq) = (1.0f64, Vec::<Pos>::new(), vec![], vec![], vec![]);
+    let close = |p: &Pos, k: usize, open: bool, why: &str, trades: &mut Vec<Trade>, alloc: &mut Vec<f64>| {
+        let px = u.c[p.a][k];
+        trades.push(Trade { dir: 1., legs: vec![Leg { i: p.i, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: format!("{}: {}; {}", u.names[p.a], p.why, why),
+            entry_kind: "close", signal_i: k, open, exits: vec![] });
+        alloc.push(p.alloc);
+        p.alloc * (px / p.px - 2. * cost)
+    };
+    let value = |cash: f64, pos: &[Pos], k: usize| pos.iter().try_fold(cash, |v, p| if ok(u.c[p.a][k]) { Ok(v + p.alloc * (u.c[p.a][k] / p.px - cost)) } else { Err(gap(p.a, k)) });
+    for k in from..=to {
+        for j in (0..pos.len()).rev() {
+            if cross(pos[j].a, k) < 0 {
+                if !ok(u.c[pos[j].a][k]) { return Err(gap(pos[j].a, k)); }
+                let p = pos.remove(j);
+                cash += close(&p, k, false, "5-day average crossed below the 20-day", &mut trades, &mut alloc);
+            }
+        }
+        for a in 0..u.names.len() {
+            if pos.len() >= 3 || cross(a, k) <= 0 || pos.iter().any(|p| p.a == a) { continue; }
+            let amount = value(cash, &pos, k)? / 3.;
+            if amount > cash + 1e-12 { continue; }
+            cash -= amount;
+            pos.push(Pos { a, i: k, px: u.c[a][k], alloc: amount, open_fill: false, why: "5-day average crossed above the 20-day".into() });
+        }
+        eq.push(value(cash, &pos, k)?);
+    }
+    for p in &pos { close(p, to, true, "still held at the last bar (marked at its close)", &mut trades, &mut alloc); }
+    let mut order: Vec<usize> = (0..trades.len()).collect();
+    order.sort_by_key(|&j| (trades[j].legs[0].i, trades[j].exit_i, trades[j].reason.clone()));
+    Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq))
+}
+
 /// The rotation account (None = not a rotation rule; Err = refused or a data gap).
 pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params, data: Option<&BTreeMap<String, Vec<Row>>>) -> Option<Result<crate::options::Account, String>> {
     if !is_rotation(id) { return None; }
@@ -507,10 +552,13 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
-        let (ev, keep) = events(id, x, &u, from, to, p);
-        let (trades, alloc, equity) = simulate(x, &u, &ev, keep, from, to, cost)?;
-        let (_, _, gross) = simulate(x, &u, &ev, keep, from, to, 0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: BASIS })
+        let sim = |cost: f64| if id == "hbiab_sector_portfolio" { slots(x, &u, from, to, cost) } else {
+            let (ev, keep) = events(id, x, &u, from, to, p);
+            simulate(x, &u, &ev, keep, from, to, cost)
+        };
+        let (trades, alloc, equity) = sim(cost)?;
+        let (_, _, gross) = sim(0.)?;
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: if id == "hbiab_sector_portfolio" { SLOTS_BASIS } else { BASIS } })
     })())
 }
 
@@ -1835,6 +1883,18 @@ mod tests {
         let k = 363 + 28; // after one month the equity is the mean of the three growth factors
         let g = |i: i32| (1. + (i + 1) as f64 / 1000.).powi(28);
         assert!((b.equity[k] - (g(8) + g(7) + g(6)) / 3.).abs() < 1e-9);
+    }
+    #[test]
+    fn slots_holds_three_in_ticker_order_and_sells_on_the_cross_down() {
+        // flat 100, all nine cross up on bar 25 (XLB, XLE, XLF take the slots); XLB halves on bar 30 and is sold, nobody re-crosses
+        let spy = rows("SPY", &vec![100.; 40]);
+        let mut data = BTreeMap::from([("SPY".to_string(), spy.clone())]);
+        for s in SECTORS { data.insert(s.to_string(), rows(s, &(0..40).map(|k| if k < 25 { 100. } else if k >= 30 && *s == "XLB" { 50. } else { 110. }).collect::<Vec<_>>())); }
+        let x = Ctx::new(&spy, &spy, &[]);
+        let a = account("hbiab_sector_portfolio", &x, 0, 39, 0., &Params::new(), Some(&data)).unwrap().unwrap();
+        let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.open)).collect();
+        assert_eq!(got, vec![("XLB", 25, 30, false), ("XLE", 25, 39, true), ("XLF", 25, 39, true)]);
+        assert!((a.equity[39] - (2. / 3. + 50. / 330.)).abs() < 1e-12 && a.basis == SLOTS_BASIS);
     }
     // ---------------------------------------------------------------- EP5 (lane K56)
     fn basket(n: usize, px: impl Fn(usize, usize) -> f64, k: usize) -> (Vec<Row>, Vec<(String, Vec<Row>)>) {

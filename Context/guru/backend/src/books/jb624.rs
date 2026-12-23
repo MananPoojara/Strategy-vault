@@ -128,7 +128,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"When the COT Commercials net positions rises above the zero level begin monitoring the weekly MAC\"; \"When the MAC gives a buy signal on the weekly chart you can be a buyer\" (p.92)",
               "E|Dual MA: \"Plot a 19 period simple moving average of the Commercials COT. Plot a 9 period simple moving average of the 19 period moving average ... When the shorter MA drops below the longer MA a buy is triggered\" (p.95-96)"],
             "Also judgement: \"you can also attempt to buy if and when prices decline to MAC support\" (p.92)."),
-        def!("jb624_mom_ma", "MOM/MA system (Australian dollar futures)", "Trading System II · Momentum/Moving Average", "Long/Short", NeedsData("Australian dollar futures; the Genesis exit inputs (Profit Floor, Profit Risk Percent) are not defined in the text"),
+        def!("jb624_mom_ma", "MOM/MA system (Australian dollar futures)", "Trading System II · Momentum/Moving Average", "Long/Short", NeedsData("the entry trigger is not stated, and the Genesis exit inputs (Profit Floor, Profit Risk Percent, AvgMethod, CrossLength) are not defined; Australian dollar futures are held"),
             &["E|\"In its simplest form we use a 28 period momentum and 28 period moving average of the momentum\" (p.132)",
               "F|Australian dollar inputs (p.137): long MomLength 39, MAvgLength 39; short MomLength 65, MAvgLength 77; stop loss $2,350 / $1,650; profit floor $1,000 / $1,750 with profit risk percent 72 / 78",
               "X|\"a dollar risk management stop, an initial profit target, and a trailing stop\" (p.135)"],
