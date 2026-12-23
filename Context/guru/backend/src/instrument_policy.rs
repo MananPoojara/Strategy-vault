@@ -3113,7 +3113,7 @@ mod tests {
     #[test]
     fn hirsld_labor_week_runs_on_us_indices_only() {
         let d=crate::books::hirsld::catalogue().remove(0);
-        for t in ["SPY","SPX",crate::futures::DOW_TICKER,crate::futures::SPX_TICKER] {assert!(check(&d,t,false).is_none(),"{t}");}
+        for t in ["SPX","DJI",crate::futures::DOW_TICKER,crate::futures::SPX_TICKER] {assert!(check(&d,t,false).is_none(),"{t}");}
         for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(&d,t,false).is_some_and(|i|i.note.contains("Labor Day")),"{t}");}
     }
     #[test]
