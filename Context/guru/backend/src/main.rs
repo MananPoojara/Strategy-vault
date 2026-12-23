@@ -702,6 +702,9 @@ fn experiment_json(id:&str)->String {
     if !id.starts_with("ch_"){return "null".into();}
     format!("{{\"kind\":\"market_adaptation\",\"source_study_reproduced\":false,\"source_edition\":1997,\"source_partial\":true,\"basis\":\"{}\"}}",esc(books::chande::BASIS))
 }
+fn opens_on_futures(listed: bool, gated: Option<&gate::G>) -> bool {
+    listed && gated.is_some_and(|g| g.verdict != "withheld")
+}
 fn catalogue_json(guru: &str) -> String {
     let items: Vec<String> = guru_catalogue(guru)
         .iter()
@@ -710,8 +713,8 @@ fn catalogue_json(guru: &str) -> String {
             let (status, why) = match d.status {
                 Status::Live if gated.is_some_and(|g| g.verdict == "withheld") && !instrument_policy::reviewed_cash_rule(d) && !gate::india_reopened(d.id) => ("not_testable", gated.map_or("", |g| g.reason)),
                 // a held rule's plain-language card reason (instrument_policy::held_reason) replaces the generic review note
-                // R4 #588: that text is about index/ETF/stock runs; a card listed on its own futures contracts stays open there unless the gate withholds it
-                Status::Live if instrument_policy::held_reason(d.id).is_some() && (futures::card_markets(d.id).is_empty() || gated.is_some_and(|g| g.verdict == "withheld")) => ("not_testable", instrument_policy::held_reason(d.id).unwrap_or("")),
+                // R4 #588: that text is about index/ETF/stock runs; a card listed on its own futures contracts stays open there unless the gate withholds it or has no row
+                Status::Live if instrument_policy::held_reason(d.id).is_some() && !opens_on_futures(!futures::card_markets(d.id).is_empty(), gated) => ("not_testable", instrument_policy::held_reason(d.id).unwrap_or("")),
                 Status::Live if instrument_policy::policy(d).requirement=="source_review_required" => ("not_testable", "Source-specific rules and required instrument have not completed admission review; no backtest is published."),
                 Status::Live => ("live", ""),
                 Status::NeedsData(w) => ("needs_data", w),
@@ -2699,6 +2702,8 @@ mod tests {
         for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
         let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};
         for id in &changed {assert_eq!(status(id),"live","{id}");}
+        let row=gate::get("ch_bta2_adx30");
+        assert!(opens_on_futures(true,row) && !opens_on_futures(false,row) && !opens_on_futures(true,None));
         let held=connors::catalogue().into_iter().find(|d|d.status==connors::Status::Live && instrument_policy::held_reason(d.id).is_some() && futures::card_markets(d.id).is_empty()).unwrap();
         assert_eq!(status(held.id),"not_testable","{}",held.id);
     }

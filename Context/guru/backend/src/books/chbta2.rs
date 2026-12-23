@@ -269,10 +269,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"6. Initial money management stop = $2,000 per contract.\" = 4 S&P points (p.134)"],
             "Printed pp.132-140, Table 4.20 (S&P futures with rollover): X=4,Y=3 9/82-2/88 18 trades 44% won; 2/88-7/95 46 trades 39%; X=1,Y=0 9/82-2/88 57 trades 45%; 2/88-7/95 93 trades 35%. Reading: the 20-day lowest low lies on today or one of the 4 previous bars; 20th day = 20 bars after the entry bar. On NIFTY the S&P point thresholds are used literally (instrument swap only)."),
         d("ch_bta2_bottom_fish_case2", "S&P bottom-fishing, trailing exit (case 2)", "Ch 4 · S&P bottom-fishing", "Long", Live, &[
-            "E|The bottom-fishing pattern with X = 4 and Y = 3, bought on the next day's close (p.134)",
+            "F|\"1. A 20-day low has formed within the last 5 days. 2. Today's high-low range > X\" with X = 4. \"3. Today's closing-opening range > Y\" with Y = 3; points are full S&P index points of $500 (p.134)",
+            "E|\"If rules 1, 2, and 3 are true, then buy tomorrow on the close.\" (p.134)",
             "X|\"Instead of an exit on the close of the twentieth day (case 1), use a trailing stop on the 5-day low after a $1,000 profit on the trade (case 2)\" (p.137) = 2 S&P points at $500 a point",
             "X|$2,000 initial stop per contract (p.137) = 4 S&P points",
-            "A|Unstated in the book: the $1,000 profit is read on the daily close; the 5-day low includes the current day and is the next day's stop; the stop follows that low up or down, never below the initial stop [vault reading]"],
+            "A|Four readings the book does not state: (1) the $1,000 profit is read on the daily close; (2) the 5-day low includes the current day and is the next day's stop; (3) the trailing stop follows that low down as well as up (the $2,000 stop stays in force); (4) a 20-day low 'within the last 5 days' means today or one of the four bars before [vault readings]",
+            "A|A pattern on the day a trade is stopped out is bought at the next close (once, 3 Dec 1991). Without that trade the 2/88-7/95 result is 40 trades, 37.5% won, $47,775."],
             "Printed p.137, Case 2, 2/12/88-7/10/95: $59,025 after $100 costs a trade, 44 trades, 45% won, drawdown -$7,625."),
         d("ch_bta2_bottom_fish_generic", "Generic bottom-fishing pattern", "Ch 4 · S&P bottom-fishing", "Long", Live, &[
             "F|Same pattern with \"X= 0.1 and Y = 0\" (p.137)",
