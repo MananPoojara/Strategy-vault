@@ -222,7 +222,7 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
         for (k, r) in use_rows.iter().enumerate() { o[map[k]] = r.open; c[map[k]] = r.close; of[map[k]] = off[k]; }
         for i in 1..n { if c[i].is_nan() { c[i] = c[i - 1]; } }
         SCALE.with(|s| *s.borrow_mut() = Some(UnitsScale { o, c, off: of }));
-        return r.map(|t| crate::books::sprfs::remap(t, &map));
+        return r.map(|t| reindex(x, t.clone(), t, &map));
     }
     // runtime guard (also in release builds, R4 #419): a multi-leg or scale-out trade would need its own entry-bar offset per leg; the cards in REOPEN open one
     // position per trade, so anything else is refused, never priced on one offset.
@@ -231,7 +231,14 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
         return Some(vec![]);
     }
     // prices on the contract held at entry: adjusted price - the entry bar's offset (single-leg trades only, guarded above)
-    r.map(|mut t| { for z in &mut t { let o = off[z.legs[0].i]; for l in &mut z.legs { l.px -= o; } z.exit_px -= o; } crate::books::sprfs::remap(t, &map) })
+    r.map(|mut t| { let found = t.clone(); for z in &mut t { let o = off[z.legs[0].i]; for l in &mut z.legs { l.px -= o; } z.exit_px -= o; } reindex(x, found, t, &map) })
+}
+
+/// sprfs::remap back to the index rows, keeping the fill minutes the card registered on its futures bars.
+fn reindex(x: &Ctx, found: Vec<Trade>, priced: Vec<Trade>, map: &[usize]) -> Vec<Trade> {
+    let out = crate::books::sprfs::remap(priced, map);
+    for (a, b) in found.iter().zip(&out) { crate::intraday::move_fill(&x.r[0].ticker, a, b); }
+    out
 }
 
 #[cfg(test)]

@@ -111,15 +111,16 @@ fn run_onyx_intraday(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     let (mut ph, mut pl) = (f64::NAN, f64::NAN);
     for i in from..=to {
-        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
+        let Some((_, _, m, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
         let (first, last) = (b[0], b[b.len() - 1]);
         if let Some((d, _, ep, _)) = bk.pos {
-            if (d > 0.0 && first.o < ep) || (d < 0.0 && first.o > ep) { bk.exit(i, first.c, "LX/SX: open beyond the entry price"); }
+            if (d > 0.0 && first.o < ep) || (d < 0.0 && first.o > ep) { bk.at(&x.r[i].ticker, m[first.b - 1].m, crate::intraday_ep::Fill::Close); bk.exit(i, first.c, "LX/SX: open beyond the entry price"); }
         }
         let hi = b.iter().fold(f64::MIN, |m, z| m.max(z.h));
         let lo = b.iter().fold(f64::MAX, |m, z| m.min(z.l));
         let mid = (hi + lo) / 2.0;
         if ph.is_finite() {
+            bk.at(&x.r[i].ticker, m[last.b - 1].m, crate::intraday_ep::Fill::Close); 
             if first.o < pl && last.c > first.o && last.c > mid { bk.enter(1.0, i, last.c, "close", "Buy2"); }
             if first.o > ph && last.c < first.o && last.c < mid { bk.enter(-1.0, i, last.c, "close", "Sell2"); }
         }

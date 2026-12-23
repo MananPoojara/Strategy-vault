@@ -88,8 +88,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(1.0, |d| d.def)).max(1.0).round() as usize;
     // (daily row, open, high, low, close) of every 60-minute bar, in time order
     let mut b: Vec<(usize, f64, f64, f64, f64)> = vec![];
+    let mut om: Vec<u16> = vec![]; // each bar's first minute
     for i in from..=to {
-        if let Some((_, _, _, v)) = crate::intraday_ep::day_bars(x, i, 60) { b.extend(v.iter().map(|z| (i, z.o, z.h, z.l, z.c))); }
+        if let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, 60) { om.extend(v.iter().map(|z| m[z.a].m)); b.extend(v.iter().map(|z| (i, z.o, z.h, z.l, z.c))); }
     }
     let Some(&(li, _, _, _, lc)) = b.last() else { return Some(vec![]) };
     let c: Vec<f64> = b.iter().map(|z| z.4).collect();
@@ -127,6 +128,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pend = (0.0, "");
     for k in 0..b.len() {
         let (i, o) = (b[k].0, b[k].1);
+        bk.at(&x.r[i].ticker, om[k], crate::intraday_ep::Fill::Open); 
         match pend.0 { 2.0 => bk.exit(i, o, pend.1), 0.0 => {}, d => bk.enter(d, i, o, "open", pend.1) }
         pend = if k >= MIN_BARS { sig(k, bk.dir()) } else { (0.0, "") };
     }

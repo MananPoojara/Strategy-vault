@@ -101,7 +101,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if hit { let gap = if d < 0. { o[i] <= lv } else { o[i] >= lv }; fill = Some((d, if gap { o[i] } else { lv }, sw)); }
                 }
             }
-            if fill.is_none() { if let Some((d, lv, sw)) = cont_entry { fill = Some((d, lv, sw)); } }
+            // #562: the outside third day fills only if it reached the level (at the open when already beyond it)
+            if fill.is_none() { fill = cont_entry.filter(|&(d, lv, _)| if d < 0. { l[i] <= lv } else { h[i] >= lv }).map(|(d, lv, sw)| (d, if d < 0. { o[i].min(lv) } else { o[i].max(lv) }, sw)); }
             if let Some((d, ep, sw)) = fill {
                 let stop = if d < 0. { sw * (1. + b) } else { sw * (1. - b) };
                 pos = Some(Pos { d, e: i, ep, stop, tgt: ep * (1. + d * tp), be: ep * (1. + d * bep), arm: false, cot: false });
@@ -130,6 +131,25 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
+    }
+    #[test]
+    fn every_entry_is_a_price_the_day_traded() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        for t in run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap() {
+            let (i, px) = (t.legs[0].i, t.legs[0].px);
+            assert!(px >= x.l[i] && px <= x.h[i], "entry {px} outside the day {i}: {}..{}", x.l[i], x.h[i]);
+        }
+    }
+    #[test]
+    fn an_outside_third_day_short_of_the_level_does_not_fill() {
+        // three up days, a down day, the change of trend to long (stopped out next day, the second down day), then an outside third day whose high stops short of 104 + 0.5%
+        let hl = [(100., 99.), (101., 100.), (102., 101.), (103., 102.), (102.5, 101.5), (110., 103.), (104., 100.), (104.3, 97.)];
+        let mut r = super::super::sctraub::tests::bars(hl.len());
+        for (b, (h, l)) in r.iter_mut().zip(hl) { (b.open, b.high, b.low, b.close) = ((h + l) / 2., h, l, (h + l) / 2.); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), [5], "{t:?}");
     }
     #[test]
     fn catalogue_is_live_and_owned() {

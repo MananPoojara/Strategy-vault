@@ -88,12 +88,22 @@ fn defs() -> Vec<S> {
                      "E|Buy on the Monday after Thanksgiving (as ftm2_rg_santa)", "X|Hold until the second trading day of February"],
             notes: "Reading of 'up from Jan. 1 to Thanksgiving': the close of the last trading day before Thanksgiving is above the close of the last trading day of the previous year (the price on Jan. 1). Fills as ftm2_rg_santa.",
             claim: claim("28 qualifying years", "21 of 28 up", "401.52 S&P points in total", "14.35% of the time in the market", "S&P 500 cash index 1962-2001; outperforms buy-and-hold by more than 2.5-to-1") },
-        S { id: "ftm2_rg_seasonal_fut", name: "Corn and T-note seasonal trades (incl. corn seasonal window breakout)", group: G_RGS, dir: "Long/Short",
-            status: NeedsData("needs corn and 10-year T-note futures (daily, back-adjusted) and their contract point values"),
-            rules: &["E|Corn: short \"around June 20\" exit \"the last trading day of November\"; long \"Feb. 26\" exit \"June 20\" (200202 PDF 51, p.52)",
-                     "E|Corn window: \"buy on a breakout after Feb. 7 but before the end of the month. We will sell between June 15 and June 30. We will enter on a 10-day breakout\" (p.52)",
-                     "E|T-notes: \"selling on Feb. 2 and exiting the short position on April 26\"; \"go long T-notes on April 26 and exit that long position on the open of Oct. 2\" (PDF 53, p.54)"],
-            notes: "Published: corn short avg $675/yr (~65%), long avg $518/yr; window trade 37 trades 70% $1,054.89 DD -$4,100; T-note short 18 trades 72% $1,177.78; long 19 trades 79% $2,907.89 (1983-2001).", claim: None },
+        S { id: "ftm2_rg_corn_seas", name: "Corn seasonal: long Feb 26 to June 20, short June 20 to end of November", group: G_RGS, dir: "Long/Short", status: Live,
+            rules: &["E|\"buying on Feb. 26 and exiting on June 20\" (200202 PDF 52, p.52)",
+                     "E|Short: \"Entering around June 20 and exiting the last trading day of November\" (p.52)",
+                     "X|Long: sell on June 20. Short: cover on the last trading day of November."],
+            notes: "Unstated details (4): (1) fills at the close; (2) a date with no session moves to the next session; (3) 'around June 20' is read as June 20; (4) the short side of the June 20 trade is read from the context, the sentence does not say short. The author picked the dates by a search over the same data. Option fill=1 uses the open. Printed: short $675 and long $518 a contract per year over 32 years. Run on the Norgate corn continuous contract (back-adjusted), which starts in 1978, so 8 of the 32 years are not tested; no costs. Nearest live card: rgc_corn_counterseasonal (same author, other dates and fills).",
+            claim: claim("1 short and 1 long a year", "short about 65%, long a little over 50%", "$675 short, $518 long per contract per year", "", "the 32 years before Feb 2002") },
+        S { id: "ftm2_rg_tnote_seas", name: "10-year T-note seasonal: short Feb 2 to April 26, long April 26 to Oct 2", group: G_RGS, dir: "Long/Short", status: Live,
+            rules: &["E|\"selling on Feb. 2 and exiting the short position on April 26\" (200202 PDF 54, p.54)",
+                     "E|\"go long T-notes on April 26 and exit that long position on the open of Oct. 2\" (p.54)",
+                     "X|Short: cover on April 26. Long: sell at the open on Oct 2."],
+            notes: "Unstated details (2): (1) fills at the close except the printed open exit on Oct 2; (2) a date with no session moves to the next session. The author picked the dates by a search over the same data. Option fill=1 uses the open for all. Printed 1983-2001: short 18 trades, 72%, $1,177.78 a trade; long 19 trades, 79%, $2,907.89. The article's own list of five losing short years (1985, 1986, 1993, 1995, 2000) is ours without 1983; our 1983 short (-$3,438) is the extra trade. Without it: 18 trades, 72.2%, $890 a trade (net $16,016; about $989 at the 1998 price scale) against $1,177.78. Part of the dollar gap is the vendor's lower note prices (about 0.90 in 1998); the rest is not explained. Norgate's T-note prices before 2000 are lower than the prices printed then. Run on the Norgate continuous contract (back-adjusted), from 1983; no costs.",
+            claim: claim("18 short, 19 long", "72% short, 79% long", "$1,177.78 short, $2,907.89 long per trade", "", "1983 to 2001") },
+        S { id: "ftm2_rg_seasonal_fut", name: "Corn seasonal window breakout (10-day breakout)", group: G_RGS, dir: "Long/Short",
+            status: NotTestable("the article dates only the long side (10-day breakout after Feb. 7, before the end of the month; sell June 15-30); it reports 23 short trades of the 37 but prints no entry window or exit date for them"),
+            rules: &["E|\"We will buy on a breakout after Feb. 7 but before the end of the month. We will sell between June 15 and June 30. We will enter on a 10-day breakout\" (200202 PDF 52, p.52)", "X|Sell between June 15 and June 30"],
+            notes: "Published: 37 trades (14 long, 23 short), 70% winners, $39,031 net, $1,054.89 a trade, drawdown -$4,100.", claim: None },
         S { id: "ftm2_rg_adaptive_cbo", name: "Adaptive channel breakout (n = Hilbert dominant cycle)", group: G_RGG, dir: "Long/Short",
             status: NotTestable("n is 'the length of the current dominant cycle' from Ehlers' Hilbert transform; the article gives no formula (it refers to Rocket Science for Traders) and the code calls an unprinted function hilbertcycle((H+L)/2); taking the formula from another book is not allowed"),
             rules: &["E|\"we are defining n as the length of the current dominant cycle\"; \"Buy at highest(high,value1) + 1 point stop; Sell at lowest(low,value1) - 1 point stop\" (200111 PDF 63, p.61; 200112 PDF 56, p.56)"],
@@ -192,7 +202,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ftm2_zg_walkforward" => ("ftm2_zg", "Zamansky & Goldcamp N-day breakout", "Walk-forward · data missing"),
         "ftm2_rg_santa" => ("ftm2_rg_seas", "Ruggiero seasonals", "Santa Claus rally"),
         "ftm2_rg_santa_up" => ("ftm2_rg_seas", "Ruggiero seasonals", "Santa · up years only"),
-        "ftm2_rg_seasonal_fut" => ("ftm2_rg_seas", "Ruggiero seasonals", "Corn / T-notes · data missing"),
+        "ftm2_rg_corn_seas" => ("ftm2_rg_seas", "Ruggiero seasonals", "Corn"),
+        "ftm2_rg_tnote_seas" => ("ftm2_rg_seas", "Ruggiero seasonals", "10-year T-note"),
+        "ftm2_rg_seasonal_fut" => ("ftm2_rg_seas", "Ruggiero seasonals", "Corn window breakout"),
         "ftm2_rg_yen_tbill" => ("ftm2_rg_yen_tbill", "Ruggiero yen / T-bill intermarket rule", "4-day yen / 20-day Data2 (Norgate &GE)"),
         "ftm2_rg_adaptive_cbo" | "ftm2_rg_game_model" => ("ftm2_rg_game", "Ruggiero game-theory robot", ""),
         "ftm2_dm_skew" => ("ftm2_dm", "McNicholl moving skewness", ""),
@@ -213,7 +225,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
                        p("conf", "Entry: close of day N after the crossing", 3., 1., 10., 1.), p("target", "Profit target % (book 3 or 5)", 3., 0.5, 20., 0.5)];
     Some(match id {
         "ftm2_zg_nday" => vec![p("n", "Breakout look-back N (exit uses N/2)", 50., 10., 100., 10.)],
-        "ftm2_rg_santa" | "ftm2_rg_santa_up" => vec![p("fill", "Fill: 0 = closes (default), 1 = opens", 0., 0., 1., 1.)],
+        "ftm2_rg_santa" | "ftm2_rg_santa_up" | "ftm2_rg_corn_seas" | "ftm2_rg_tnote_seas" => vec![p("fill", "Fill: 0 = closes (default), 1 = opens", 0., 0., 1., 1.)],
         "ftm2_dm_skew" => vec![p("alpha", "Moving-mean smoothing α", 0.1, 0.01, 0.5, 0.01), p("beta", "Moving-SD smoothing β", 0.05, 0.01, 0.5, 0.01),
                                p("gamma", "Skewness smoothing Υ", 0.333, 0.05, 0.9, 0.01), p("sl", "Pulse selection level SL", 4.4, 1., 10., 0.1),
                                p("k", "STD = k x MD", 1.25, 1., 2., 0.05), p("startup", "Start-up bars without signals", 60., 0., 250., 10.)],
@@ -237,6 +249,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ftm2_zg_nday" => nday(x, from, to, u("n").max(2)),
         "ftm2_rg_santa" => santa(x, from, to, g("fill") >= 0.5, false),
         "ftm2_rg_santa_up" => santa(x, from, to, g("fill") >= 0.5, true),
+        "ftm2_rg_corn_seas" => seasonal(x, from, to, g("fill") >= 0.5, &[(1., (2, 26), Some((6, 20)), false), (-1., (6, 20), None, false)]),
+        "ftm2_rg_tnote_seas" => seasonal(x, from, to, g("fill") >= 0.5, &[(-1., (2, 2), Some((4, 26)), false), (1., (4, 26), Some((10, 2)), true)]),
         "ftm2_dm_skew" => skew(x, from, to, g("alpha"), g("beta"), g("gamma"), g("sl"), g("k"), u("startup")),
         "ftm2_mm_macd_r1" => macd_r(x, from, to, u("fast").max(1), u("slow").max(2), u("sig").max(1), u("conf").max(1), g("target"), None),
         "ftm2_mm_macd_r2" => macd_r(x, from, to, u("fast").max(1), u("slow").max(2), u("sig").max(1), u("conf").max(1), g("target"), Some(g("level"))),
@@ -293,6 +307,32 @@ fn nday(x: &Ctx, from: usize, to: usize, n: usize) -> Vec<Trade> {
         }
     }
     mark_open(&mut out, cur, x, to);
+    out
+}
+
+/// Fixed calendar-date legs: (dir, entry (month, day), exit date or None = last session of November, exit at the printed open).
+/// A date with no session moves to the next session of the same year.
+type SeasonLeg = (f64, (i64, i64), Option<(i64, i64)>, bool);
+fn seasonal(x: &Ctx, from: usize, to: usize, open_fill: bool, legs: &[SeasonLeg]) -> Vec<Trade> {
+    let n = x.r.len();
+    let d: Vec<_> = x.r.iter().map(|r| ymd(&r.date)).collect();
+    let on = |y, (m, dd): (i64, i64)| (0..n).find(|&i| d[i].0 == y && (d[i].1, d[i].2) >= (m, dd));
+    let mut out = vec![];
+    for y in d[0].0..=d[n - 1].0 {
+        for &(dir, ent, exit, at_open) in legs {
+            // the entry month must be held: a series starting late in the year must not enter months after the date
+            let Some(e) = on(y, ent).filter(|&e| d[e].1 == ent.0 && e > 0 && e >= from && e <= to) else { continue };
+            let t = mk(dir, e, if open_fill { x.o[e] } else { x.c[e] }, e, if open_fill { "open" } else { "close" });
+            let xi = match exit {
+                Some(md) => on(y, md),
+                None => (e + 1..n).filter(|&i| d[i].0 == y && d[i].1 == 11).last().filter(|&i| i + 1 < n),
+            };
+            match xi {
+                Some(i) if i <= to => out.push(fin(t, i, if open_fill || at_open { x.o[i] } else { x.c[i] }, i, "printed exit date")),
+                _ => mark_open(&mut out, Some(t), x, to),
+            }
+        }
+    }
     out
 }
 
@@ -415,6 +455,15 @@ fn vote(x: &Ctx, from: usize, to: usize, a: usize, b: usize, ma: usize, ext: usi
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn seasonal_moves_a_missing_date_on_and_exits_on_the_last_november_session() {
+        let day = |date: &str| Row { ticker: "T".into(), date: date.into(), open: 100., high: 101., low: 99., close: 100., volume: None };
+        let r: Vec<Row> = ["2000-02-25", "2000-02-28", "2000-06-21", "2000-11-29", "2000-12-01"].iter().map(|d| day(d)).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = seasonal(&x, 0, 4, false, &[(1., (2, 26), Some((6, 20)), false), (-1., (6, 20), None, false)]);
+        let got: Vec<_> = t.iter().map(|t| (t.legs[0].i, t.exit_i, t.open)).collect();
+        assert_eq!(got, vec![(1, 2, false), (2, 3, false)]);
+    }
     use crate::Row;
     fn rows(n: usize) -> Vec<Row> {
         (0..n).map(|i| Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 300, 1 + (i / 25) % 12, 1 + i % 25), open: 100., high: 101., low: 99., close: 100., volume: None }).collect()

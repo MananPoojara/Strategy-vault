@@ -154,6 +154,7 @@ fn ctod(x: &Ctx, from: usize, to: usize, win: u16) -> Vec<Trade> {
         let (mut lo, mut hi) = (vec![f64::INFINITY; 8], vec![f64::NEG_INFINITY; 8]); // each hour's lowest / highest close
         let (mut used_l, mut used_s, mut stop, mut pend_exit, mut pend) = (false, false, f64::NAN, false, 0.0);
         for z in day {
+            bk.at(&x.r[z.i].ticker, z.m[0].m, crate::intraday_ep::Fill::Open);
             if pend_exit { bk.exit(z.i, z.o, "closing stop"); pend_exit = false; }
             if pend != 0.0 { bk.enter(pend, z.i, z.o, "open", "breakout"); stop = if pend > 0.0 { l2 } else { h2 }; pend = 0.0; }
             let hr = ((z.s - 1 - open) / 60) as usize;
@@ -163,7 +164,7 @@ fn ctod(x: &Ctx, from: usize, to: usize, win: u16) -> Vec<Trade> {
                 if prev.is_finite() { stop = if d > 0.0 { stop.max(prev) } else { stop.min(prev) }; }
             }
             if hr < 8 { lo[hr] = lo[hr].min(z.c); hi[hr] = hi[hr].max(z.c); }
-            if z.last { bk.exit(z.i, z.c, "end of day"); break; }
+            if z.last { bk.at(&x.r[z.i].ticker, z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close); bk.exit(z.i, z.c, "end of day"); break; }
             if z.s <= open + win { continue; }
             if (d > 0.0 && z.c < stop) || (d < 0.0 && z.c > stop) { pend_exit = true; }
             if z.c > h2 && !used_l && d <= 0.0 { pend = 1.0; used_l = true; } else if z.c < l2 && !used_s && d >= 0.0 { pend = -1.0; used_s = true; }
@@ -188,9 +189,10 @@ fn pop(x: &Ctx, from: usize, to: usize, n: u16, len: usize, up: f64, lo: f64) ->
     let (mut pend_exit, mut pend) = (false, 0.0);
     for k in 0..b.len() {
         let z = &b[k];
+        bk.at(&x.r[z.i].ticker, z.m[0].m, crate::intraday_ep::Fill::Open);
         if pend_exit { bk.exit(z.i, z.o, "%K/%D cross"); pend_exit = false; }
         if pend != 0.0 { bk.enter(pend, z.i, z.o, "open", "reverse"); pend = 0.0; }
-        if z.last { bk.exit(z.i, z.c, "end of day"); continue; }
+        if z.last { bk.at(&x.r[z.i].ticker, z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close); bk.exit(z.i, z.c, "end of day"); continue; }
         if k == 0 || !sd[k - 1].is_finite() { continue; }
         let mut d = bk.dir();
         if d != 0.0 && (sk[k] > sd[k]) != (sk[k - 1] > sd[k - 1]) { pend_exit = true; d = 0.0; }
@@ -214,10 +216,11 @@ fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<T
     let (mut bias, mut up_run, mut dn_run, mut pend_exit, mut lim) = (0.0, 0usize, 0usize, false, None::<(f64, f64)>);
     for k in 0..b.len() {
         let z = &b[k];
+        bk.at(&x.r[z.i].ticker, z.m[0].m, crate::intraday_ep::Fill::Open);
         if pend_exit { bk.exit(z.i, z.o, "MAC reversing signal"); pend_exit = false; }
         if let Some((d, lv)) = lim.take() {
             // a buy limit is reached from above (touched when the low reaches it), a sell limit from below
-            if let Touch::Hit { px, .. } = first_touch(&z.m, 0, &[Level { up: d < 0.0, px: lv }]) { bk.enter(d, z.i, px, "limit", "reverse"); }
+            if let Touch::Hit { px, bar, .. } = first_touch(&z.m, 0, &[Level { up: d < 0.0, px: lv }]) { bk.at_touch(&x.r[z.i].ticker, &z.m[bar], px); bk.enter(d, z.i, px, "limit", "reverse"); }
         }
         // strictly outside the channel (jb624::mac's definition; a tie within float noise touches the line)
         let above = z.l - mah[k] > 1e-9 * mah[k].abs();
@@ -225,7 +228,7 @@ fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<T
         up_run = if above { up_run + 1 } else { 0 };
         dn_run = if below { dn_run + 1 } else { 0 };
         if up_run >= 2 && bias != 1.0 { bias = 1.0; } else if dn_run >= 2 && bias != -1.0 { bias = -1.0; }
-        if z.last { bk.exit(z.i, z.c, "end of day"); } else if bk.dir() != 0.0 && bk.dir() != bias { pend_exit = true; }
+        if z.last { bk.at(&x.r[z.i].ticker, z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close); bk.exit(z.i, z.c, "end of day"); } else if bk.dir() != 0.0 && bk.dir() != bias { pend_exit = true; }
         if bias != 0.0 && mah[k].is_finite() && mal[k].is_finite() && (bk.dir() == 0.0 || pend_exit) {
             lim = Some((bias, if bias > 0.0 { mal[k] + lvl * (mah[k] - mal[k]) } else { mah[k] - lvl * (mah[k] - mal[k]) }));
         }

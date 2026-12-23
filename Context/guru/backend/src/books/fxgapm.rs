@@ -96,7 +96,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let mut pieces = vec![(l1.0, l1.1, 0.5), (l2.0, l2.1, 0.5)];
                     pieces.sort_by_key(|z| z.0);
                     let fin = if l2.0 >= l1.0 { l2 } else { l1 };
-                    out.push(Trade { dir, legs: vec![Leg { i: a, px: ep, w: 1. }], exit_i: fin.0, exit_px: 0.5 * l1.1 + 0.5 * l2.1, reason: fin.2.into(), entry_kind: "open", signal_i: a - 1, open: false, exits: pieces });
+                    out.push(Trade { dir, legs: vec![Leg { i: a, px: ep, w: 1. }], exit_i: fin.0, exit_px: 0.5 * l1.1 + 0.5 * l2.1, reason: fin.2.into(), entry_kind: "open", signal_i: if fin.2 == "end of the week" { fin.0 } else { a - 1 }, open: false, exits: pieces });
                 }
             }
         }

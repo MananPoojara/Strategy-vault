@@ -322,6 +322,7 @@ fn selected_backtest_costs(selected:&SelectedContext,st:&State,q:&BTreeMap<Strin
 }
 
 fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) -> Result<Run,String> {
+    intraday::clear_fills(); // account paths (options, spreads, rotation) never enter connors::run
     if books::hbqts::reviewed::is_dema_index(id) {return Err("QTS DEMA canonical unit reporting requires separate fee/slippage components through backtest_costs".into());}
     // options phase 2: option rules run on their own account (overlapping positions valued at the held contracts' prices)
     if let Some(pos)=options::positions(id,ctx,from,to,p) {return option_run(ctx,pos?,from,to,cost);}
@@ -876,6 +877,9 @@ fn chart_ohlc_json(st:&State,q:&BTreeMap<String,String>)->Result<String,String>{
 /// rule needs begins later moves to the first fully covered date, with a plain note (see readiness::auto_start).
 /// Returns (start, end, notes): the end moves earlier only when a required input ends first (see readiness::auto_end).
 fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
+    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date);(s,e,a)})
+}
+fn admit_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
     // a native stock's admitted history starts at ctx.r[0]; an earlier requested start begins there
     let early=q.get("from").filter(|f|selected.evidence().is_some()&&!f.is_empty()&&f.as_str()<ctx.r[0].date.as_str());
     let requested=early.map_or(ctx.r[from].date.as_str(),|f|f.as_str());
@@ -886,7 +890,7 @@ fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected
         Err(issue)=>return longest_span(ctx,d,from,to,p,requested,&refuse).map(|(s,e,mut a)|{if a.end.is_none(){a.end=ended.clone();}(s,e,a)}).ok_or(issue),
     };
     let note=note.or_else(||early.map(|f|format!("Started {}: this stock's data in the vault begins then. The requested start {f} is earlier; no prices are filled or estimated.",ctx.r[0].date)));
-    Ok((start,to,Auto{start:note,end:ended}))
+    Ok((start,to,Auto{start:note,end:ended,scale:None}))
 }
 /// Longest gap-free span (user request 2026-10-26): when a series the rule reads is missing on days inside the window
 /// (e.g. NYSE breadth on 1999-11-26, 2002-06-20, 2019-08-20) and moving the start alone leaves too short a run, the run
@@ -912,15 +916,15 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     let start=format!("Ran {} to {}: the longest stretch with no missing {name} data. {name} (or another series this rule reads) is missing on {} day(s) in the requested period {requested} to {} ({}{more}). No missing values are filled or estimated.{}",
         ctx.r[s].date,ctx.r[e].date,gaps.len(),ctx.r[to].date,days.join(", "),inner.map_or(String::new(),|n|format!(" {n}")));
     let end=(e<to).then(||format!("Ended {}: {name} is missing on {}, the next day. The requested end {} is later; no data is filled or estimated.",ctx.r[e].date,ctx.r[e+1].date,ctx.r[to].date));
-    Some((s,e,Auto{start:Some(start),end}))
+    Some((s,e,Auto{start:Some(start),end,scale:None}))
 }
 /// Plain notes for a run whose start or end moved to the data's coverage (API fields auto_start / auto_end).
 #[derive(Clone,Default)]
-struct Auto{start:Option<String>,end:Option<String>}
+struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>}
 impl Auto{
-    fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()}
+    fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()||self.scale.is_some()}
     fn text(&self)->String{[&self.start,&self.end].into_iter().flatten().map(|n|format!("{n} ")).collect()}
-    fn json(&self)->String{[("auto_start",&self.start),("auto_end",&self.end)].into_iter().filter_map(|(k,n)|n.as_ref().map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
+    fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale)].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
 }
 fn native_admission(ctx:&Ctx,def:&connors::StrategyDef,from:usize,to:usize,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Option<readiness::Issue>{
     let Some(evidence)=selected.evidence() else {return instrument_policy::check(def,&ctx.r[0].ticker,false)};
@@ -2698,7 +2702,7 @@ mod tests {
             (!m.is_empty() && v!="withheld").then(||{eprintln!("{}\t{v}\t{}",d.id,m.join(" "));d.id.to_string()})
         }).collect();
         changed.sort();
-        assert_eq!(changed,/* #588 list + case2 wired after it */["ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","jkbwts_gettess30","lg3k_tb_rev"]);
+        assert_eq!(changed,/* #588 list + case2 wired after it */["ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","ftm2_rg_corn_seas","ftm2_rg_tnote_seas","jkbwts_gettess30","lg3k_tb_rev"]);
         let all:String=["connors","ross","chande"].iter().map(|g|catalogue_json(g)).collect();
         for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
         let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};

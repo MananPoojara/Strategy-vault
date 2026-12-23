@@ -44,7 +44,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if wd(f) != 4 || wd(m) != 0 || days(&x.r[m].date) - days(&x.r[f].date) != 3 { continue; }
         let month: f64 = x.r[t].date[5..7].parse().unwrap_or(1.);
         let dir = if month >= bs && month <= be { 1. } else { -1. };
-        out.push(day_trade(dir, f, x.o[f], m, x.o[m], "monday open", "open", false));
+        out.push(crate::connors::Trade { signal_i: m - 1, ..day_trade(dir, f, x.o[f], m, x.o[m], "monday open", "open", false) }); // decided on the prior close (#561)
     }
     Some(out)
 }
@@ -59,5 +59,13 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|t| t.dir == 1. || t.dir == -1.));
+    }
+    #[test]
+    fn a_next_open_exit_signals_on_the_bar_before() {
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        let done: Vec<_> = t.iter().filter(|t| !t.open).collect();
+        assert!(!done.is_empty() && done.iter().all(|t| t.signal_i + 1 == t.exit_i), "{done:?}");
     }
 }

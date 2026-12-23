@@ -51,12 +51,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if tf {
             // trend zone flip closes a position against it
             let up = track[i] > tma[i];
-            if let Some((d, eb, ep)) = pos { if (d > 0. && !up) || (d < 0. && up) { out.push(day_trade(d, eb, ep, ei, x.o[ei], "trend zone flip", "open", false)); pos = None; } }
+            if let Some((d, eb, ep)) = pos { if (d > 0. && !up) || (d < 0. && up) { out.push(crate::connors::Trade { signal_i: ei - 1, ..day_trade(d, eb, ep, ei, x.o[ei], "trend zone flip", "open", false) }); pos = None; } }
         }
         if sig == 0. || sig == side { continue; }
         side = sig;
         if tf { let up = track[i] > tma[i]; if (sig > 0. && !up) || (sig < 0. && up) { continue; } }
-        if let Some((d, eb, ep)) = pos.take() { out.push(day_trade(d, eb, ep, ei, x.o[ei], "opposite band contact", "open", false)); }
+        if let Some((d, eb, ep)) = pos.take() { out.push(crate::connors::Trade { signal_i: ei - 1, ..day_trade(d, eb, ep, ei, x.o[ei], "opposite band contact", "open", false) }); }
         pos = Some((sig, ei, x.o[ei]));
     }
     if let Some((d, eb, ep)) = pos { out.push(day_trade(d, eb, ep, to, x.c[to], "open", "open", true)); }
@@ -75,5 +75,13 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|t| t.dir == 1. || t.dir == -1.));
+    }
+    #[test]
+    fn a_next_open_exit_signals_on_the_bar_before() {
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        let done: Vec<_> = t.iter().filter(|t| !t.open).collect();
+        assert!(!done.is_empty() && done.iter().all(|t| t.signal_i + 1 == t.exit_i), "{done:?}");
     }
 }
