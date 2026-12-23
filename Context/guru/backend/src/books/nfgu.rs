@@ -72,7 +72,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Book: Heine cash 3/1/57-10/3/96 CAR 12.5% vs DJ20 bonds 8.0%, DD 3.2%, exposure 50% (p.43)."),
         d("nfgu_vl_swing", "Value Line Percent Swing System", "Value Line Percent Swing", "Long", NotTestable("Only the table labels 'Buy on N-Percent Rally / Sell on N-Percent Pullback' (Figs 2-3): no reference point, frequency or price basis; needs the Value Line Geometric index."),
           &["E|Buy on an N-percent rally, sell on an N-percent pullback (Fig. 2)"], "Book: 2% swing model 8/9/63-9/30/96 CAR 18.5% vs NASDAQ B&H 11.5%, DD 19.6%, exposure 63% (Fig. 4)."),
-        d("nfgu_results_only", "Momentum, Kestner Hi/Lo MA, dual WMA T-Bond and range-breakout bond systems", "Bond systems filtered by Heine", "Long/Short", NotTestable("Result tables only (pp.44-46); rules not printed; also need T-Bond futures."),
+        d("nfgu_results_only", "Momentum, Kestner Hi/Lo MA, dual WMA T-Bond and range-breakout bond systems", "Bond systems filtered by Heine", "Long/Short", NotTestable("Result tables only (pp.44-46); rules not printed."),
           &["E|No rules printed"], "Dual WMA T-Bond 9/77-10/96: 122 trades 41%."),
     ]
 }
