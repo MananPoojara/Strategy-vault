@@ -101,7 +101,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if hit { let gap = if d < 0. { o[i] <= lv } else { o[i] >= lv }; fill = Some((d, if gap { o[i] } else { lv }, sw)); }
                 }
             }
-            if fill.is_none() { if let Some((d, lv, sw)) = cont_entry { fill = Some((d, lv, sw)); } }
+            // #562: the outside third day fills only if it reached the level (at the open when already beyond it)
+            if fill.is_none() { fill = cont_entry.filter(|&(d, lv, _)| if d < 0. { l[i] <= lv } else { h[i] >= lv }).map(|(d, lv, sw)| (d, if d < 0. { o[i].min(lv) } else { o[i].max(lv) }, sw)); }
             if let Some((d, ep, sw)) = fill {
                 let stop = if d < 0. { sw * (1. + b) } else { sw * (1. - b) };
                 pos = Some(Pos { d, e: i, ep, stop, tgt: ep * (1. + d * tp), be: ep * (1. + d * bep), arm: false, cot: false });
@@ -130,6 +131,15 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
+    }
+    #[test]
+    fn every_entry_is_a_price_the_day_traded() {
+        let r = super::super::sctraub::tests::bars(3000);
+        let x = Ctx::new(&r, &r, &[]);
+        for t in run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap() {
+            let (i, px) = (t.legs[0].i, t.legs[0].px);
+            assert!(px >= x.l[i] && px <= x.h[i], "entry {px} outside the day {i}: {}..{}", x.l[i], x.h[i]);
+        }
     }
     #[test]
     fn catalogue_is_live_and_owned() {
