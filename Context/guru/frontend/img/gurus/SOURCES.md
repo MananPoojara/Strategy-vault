@@ -965,3 +965,53 @@ Iftekhar Hasan portrait (p-iftekhar-hasan.jpg): Wikipedia / Wikimedia Commons, r
 Image: https://upload.wikimedia.org/wikipedia/commons/4/4a/Iftekhar.webp
 Source page: https://en.wikipedia.org/wiki/Iftekhar_Hasan
 Licence: see the file page on Wikimedia Commons
+
+James DePorre portrait (deporre.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://ptgmedia.pearsoncmg.com/authors/d/deporre_james_revshark/deporre_james_revshark_c.jpg
+Source page: https://www.informit.com/authors/bio/28f5be63-544c-47a4-a59b-1a66b9df43dd
+Licence: not stated; credited to source
+
+Prashant Shah portrait (pshah.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/Prashant-Shah-9.26.2019.png
+Source page: https://cmtassociation.org/presenter/prashant-shah/
+Licence: not stated; credited to source
+
+Thom Hartle portrait (hartle.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://news.cqg.com/sites/default/files/inline-images/ThomHartle%20Automated%20Trader%20Magazine.jpg
+Source page: https://news.cqg.com/events/2014/06/webinar-access-the-power-of-cqgs-rtd-integration.html
+Licence: not stated; credited to source
+
+Douglas S. Roberts portrait (roberts.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.channelcapitalresearch.com/_next/image?url=%2Fimages%2Fdoug_head_shot.jpg&w=384&q=75&dpl=dpl_7K8vX8nTRgjPTGgpXo8SgowSsMmd
+Source page: https://www.channelcapitalresearch.com/book
+Licence: not stated; credited to source
+
+Joe Corona portrait (jcorona.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://matrixexecutions.com/wp-content/uploads/2024/02/matrix-executions-joe-corona-bw.jpg
+Source page: https://matrixexecutions.com/team/
+Licence: not stated; credited to source
+
+Giorgos Siligardos portrait (siligardos.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cdn.prod.website-files.com/5f1163742cd36deb64edd086/5fd2005a77eb772212ad74f9_Intalcon-Giorgos%20Siligardos-810x1200.jpg
+Source page: https://www.intalcon.com/author/dr-giorgos-siligardos
+Licence: not stated; credited to source
+
+Michael R. Bryant portrait (mbryant.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.adaptrade.com/images/mrb_20201015.jpg
+Source page: https://www.adaptrade.com/aboutus.htm
+Licence: not stated; credited to source
+
+Scott Andrews portrait (andrews.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.wealth365.com/images/Scott_Andrews458_X600_e9813ada83.jpg
+Source page: https://www.wealth365.com/speakers/scott-andrews/
+Licence: not stated; credited to source
+
+Mark B. Fisher  portrait (fishermark.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.rebellionresearch.com/wp-content/uploads/2021/03/download-15.jpg
+Source page: https://www.rebellionresearch.com/mark-fisher-trader
+Licence: not stated; credited to source
+
+James Dicks portrait (jdicks.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://whoisjamesdicks.com/509_head_shot.jpg
+Source page: https://whoisjamesdicks.com/about
+Licence: not stated; credited to source
