@@ -11,7 +11,7 @@ pub mod reviewed;
 
 pub const BOOK: &str = "hbqts";
 /// Admitted ids (authors/bandy/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50"];
+pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50", "hbqts_fvx"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ AFL functions
@@ -168,6 +168,38 @@ fn ami(x: &Ctx, from: usize, to: usize, s: &Sig, px: &Px, side: u8, loss: Option
 }
 fn at_close<'a>(x: &'a Ctx<'a>) -> impl Fn(usize) -> f64 + 'a { move |i| x.c[i] }
 
+/// The 5-year yield on the traded bars: holes take the last print (AmiBroker Foreign() default), then shifted `lag` bars.
+fn yield_on_bars(raw: &[f64], n: usize, lag: usize) -> Vec<f64> {
+    let mut last = f64::NAN;
+    let filled: Vec<f64> = raw[..n].iter().map(|&v| { if v.is_finite() { last = v; } last }).collect();
+    (0..n).map(|i| if i >= lag { filled[i - lag] } else { f64::NAN }).collect()
+}
+
+/// Fig 17.1 / 17.3: (Cross(S, DEMA(S,sm)), the opposite cross) with S = EMA(stochastic(24) of RSIa(15), 3). `v` may start with NaN.
+fn stoch_rsi_cross(v: &[f64], sm: usize) -> (Vec<bool>, Vec<bool>) {
+    let start = v.iter().position(|a| a.is_finite()).unwrap_or(v.len());
+    let mut r = vec![f64::NAN; start];
+    r.extend(rsi(&v[start..], 15));
+    let (hr, lr) = (hhv(&r, 24), llv(&r, 24));
+    let pir: Vec<f64> = (0..v.len()).map(|i| 100.0 * (r[i] - lr[i]) / (hr[i] - lr[i])).map(|a| if a.is_finite() { a } else { f64::NAN }).collect();
+    let s = ema(&pir, 3);
+    let t = dema(&s, sm);
+    (cross(&s, &t), cross(&t, &s))
+}
+
+/// Fig 17.3 filter: (Permit, Block) from the yield's 30-bar stochastic of MACD(12,26) around 95, with AFL Flip.
+fn macd_permit(y: &[f64]) -> (Vec<bool>, Vec<bool>) {
+    let m: Vec<f64> = ema(y, 12).iter().zip(ema(y, 26)).map(|(a, b)| a - b).collect();
+    let (hm, lm) = (hhv(&m, 30), llv(&m, 30));
+    let k: Vec<f64> = (0..y.len()).map(|i| 100.0 * (m[i] - lm[i]) / (hm[i] - lm[i])).map(|a| if a.is_finite() { a } else { f64::NAN }).collect();
+    let level = vec![95.0; y.len()];
+    let (up, down) = (cross(&k, &level), cross(&level, &k));
+    let flip = |set: &[bool], reset: &[bool]| { let mut on = false; set.iter().zip(reset).map(|(&s, &r)| { if s { on = true; } else if r { on = false; } on }).collect::<Vec<bool>>() };
+    let permit = flip(&down, &up);
+    let block = flip(&up, &permit);
+    (permit, block)
+}
+
 // ------------------------------------------------------------------ catalogue
 
 const STK: &str = "The book ran this on individual US stocks (LPX, AAPL, TXN, AA, ...) 1995-2007 and reports dollars on a $10,000 account or counts of profitable stocks; no index result is printed, so there is nothing to reproduce on SPX/NIFTY. Vault: same AFL rules on the selected index, trades at the close.";
@@ -289,8 +321,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Same rules as Fig 16.10/16.14/22.20 (those add multi-position portfolio sizing / risk sizing only)."),
         def!("hbqts_portfolio_rank", "MA 8/7 portfolio with PositionScore ranking (Fig 16.10, 16.14)", G14, "Long", NeedsData("a multi-issue portfolio (the book's stock watch list) - two simultaneous positions ranked by -ROC(C,5)"),
             &["E|MA 8/7 crossover on every issue, MaxOpenPositions = 2, PositionScore = -ROC(C,5) (p.209-214)"], ""),
-        def!("hbqts_fvx", "Intermarket: stochastic RSI of the 5-year note yield (Fig 17.1, 17.3)", G14, "Long", NeedsData("5-year Treasury yield ^FVX daily (Yahoo) - not in the vault"),
-            &["E|Buy = Cross(StochRSI(^FVX), DEMA(StochRSI,3)) (Fig 17.1); Fig 17.3 adds a MACD-stochastic permission filter from ^FVX (p.219-224)"], ""),
+        StrategyDef { needs_series: &["DGS5"], ..def!("hbqts_fvx", "Intermarket: stochastic RSI of the 5-year note yield (Fig 17.1, 17.3)", G14, "Long", Live,
+            &["F|Y = 5-year Treasury yield; R = RSIa(Y,15); S = EMA(100*(R - LLV(R,24))/(HHV(R,24) - LLV(R,24)), 3); T = DEMA(S, Sm), Sm = 3 (Fig 17.1, p.219)",
+              "E|Buy = Cross(S, T) on the yield, filled at the traded symbol's close (p.219)", "X|Sell = Cross(T, S) on the yield, at the close (p.219)",
+              "E|filter = 1 (Fig 17.3, p.221-222): the same stochastic RSI rule on the symbol's own close, bought only while permitted; permit starts when the yield's 30-day stochastic of MACD(12,26) falls through 95",
+              "X|filter = 1: sell on the symbol's own down cross, or when the yield's stochastic MACD rises through 95"],
+            "[R4 #340 declared adaptation] FRED DGS5 (5-year constant maturity) stands in for the book's Yahoo ^FVX market index. [R4 #372] A day's yield is used from the next day's close (lag = 1); lag = 0 is the book's same-day timing and is look-ahead on this series. Book (p.220): VNO long only 1/1995-1/2005, 394 trades, about 4 days held, about 0.4% per trade, slightly over 50% winners; no figures printed for Fig 17.3. Ours, VNO (Norgate, adjusted), entries 1/1995-1/2005: same-day yield (lag 0, the book's timing) 401 trades, 3.17 bars between entry and exit, +0.330% per trade, 53.4% winners; default next-day yield (lag 1) 401 trades, 3.17 bars, +0.267%, 51.4% winners. Fig 17.3 filter (no printed figures): lag 1 300 trades, +0.468%, 44.0% winners. [Unstated choices, count 2] (1) indicator warm-up / seeding (RSIa, EMA, DEMA, MACD); (2) position size and costs.") },
         def!("hbqts_weekly_pir", "Weekly and daily position-in-range (Fig 17.5)", G14, "Long", Live,
             &["F|PIRDaily = (C - LLV(C,20)) / (HHV(C,20) - LLV(C,20)); PIRWeekly the same over 5 weekly closes, TimeFrameExpand (p.225)",
               "E|Buy = PIRWeekly <= 0.10 AND Ref(PIRDaily,-1) <= 0.15 AND PIRDaily > Ref(PIRDaily,-1), at the close (p.225)", "X|Sell = BarsSince(Buy) >= 3 (p.225)"],
@@ -409,6 +445,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "hbqts_pattern33" | "hbqts_pattern15" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), side(0.)],
         "hbqts_pattern111" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), p("cutoff", "Cutoff %", 33., 5., 45., 1.)],
         "hbqts_common_signal" => vec![p("fast", "MA1 length", 7., 1., 50., 1.), p("slow", "MA2 length", 3., 1., 50., 1.), p("hold", "Hold days", 3., 1., 20., 1.)],
+        "hbqts_fvx" => vec![p("lag", "Yield lag in bars: 1 = previous day's print (R4 #372); 0 = book timing, look-ahead", 1., 0., 1., 1.),
+            p("filter", "0 = Fig 17.1, 1 = Fig 17.3 MACD-stochastic filter", 0., 0., 1., 1.), p("sm", "Trigger DEMA (Sm)", 3., 1., 100., 1.)],
         "hbqts_weekly_pir" => vec![p("dlb", "Daily lookback", 20., 5., 60., 1.), p("wlb", "Weekly lookback", 5., 2., 20., 1.), p("wl", "Weekly level", 0.10, 0.0, 0.5, 0.05),
             p("dl", "Daily level", 0.15, 0.0, 0.5, 0.05), p("hold", "Hold days", 3., 1., 20., 1.)],
         "hbqts_macd_daily" => vec![p("p", "EMA P", 5., 3., 36., 2.), p("q", "EMA Q", 37., 3., 52., 2.), p("r", "Smoothing R", 7., 3., 15., 1.)],
@@ -730,6 +768,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (sell, cover) = (hold(&buy, 1), hold(&short, 1));
             ami(x, from, to, &Sig { buy, sell, short, cover }, &pc, if id == "hbqts_pattern111" { 1 } else { side }, None, None)
         }
+        "hbqts_fvx" => {
+            let y = yield_on_bars(x.series("DGS5")?, n, g("lag").round() as usize);
+            let (yb, ys) = stoch_rsi_cross(&y, u("sm"));
+            if g("filter") < 0.5 { return Some(run_long(Sig { buy: yb, sell: ys, ..Default::default() })); }
+            let (permit, block) = macd_permit(&y);
+            let (cb, cs) = stoch_rsi_cross(c, u("sm"));
+            run_long(Sig { buy: (0..n).map(|i| permit[i] && cb[i]).collect(), sell: (0..n).map(|i| block[i] || cs[i]).collect(), ..Default::default() })
+        }
         "hbqts_weekly_pir" => {
             let dlb = u("dlb");
             let (hc, lc) = (hhv(c, dlb), llv(c, dlb));
@@ -819,6 +865,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fvx_yield_is_filled_then_lagged_and_filter_states_are_exclusive() {
+        let raw = [f64::NAN, 4.0, f64::NAN, 5.0];
+        let y = yield_on_bars(&raw, 4, 1);
+        assert!(y[0].is_nan() && y[1].is_nan());
+        assert_eq!(&y[2..], &[4.0, 4.0]);
+        let w: Vec<f64> = (0..400).map(|i| 4.0 + (i as f64 / 9.0).sin() + (i as f64 / 37.0).sin()).collect();
+        let (buy, sell) = stoch_rsi_cross(&w, 3);
+        assert!(buy.iter().any(|&b| b) && sell.iter().any(|&b| b));
+        let (permit, block) = macd_permit(&w);
+        assert!(permit.iter().any(|&b| b) && block.iter().any(|&b| b));
+        assert!(permit.iter().zip(&block).all(|(&p, &b)| !(p && b)));
+    }
     use crate::Row;
     #[test]
     fn moon_phase_matches_the_books_calibration() {
