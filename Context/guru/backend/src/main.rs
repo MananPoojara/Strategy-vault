@@ -2452,6 +2452,7 @@ fn main() {
     if data.contains_key("NIFTY 50") {
         for (k, v) in load_extra(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/nse-fo-bhavcopy-20261113").to_string_lossy()) { extra.entry(k).or_insert(v); }
     }
+    let _ = books::rotation::RAW_CLOSE.set(futures_raw.iter().filter(|((_, k), _)| k == "RAW.Close").map(|((t, _), v)| (t.clone(), v.clone())).collect()); // lane K1: ggth_futures_mom
     extra.extend(futures_raw); // lane F1: the unadjusted futures series (RAW.*), per futures ticker
     // lane F3 (R4 #294 (2)): Norgate US indices / Nasdaq breadth next to the US price file; an extra_data file of the same name wins
     if data.contains_key("SPX") { for (k, v) in futures::load_indices(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-us-indices-20200908")) { extra.entry(k).or_insert(v); } }

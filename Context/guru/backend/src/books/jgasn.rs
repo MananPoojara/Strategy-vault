@@ -516,7 +516,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Dates that are not trading days use the close of the last trading day before them, at most 5 calendar days back (R1: Table 1.1 prints exactly those closes); a window that begins and ends on the same close is no trade, and one position at a time (R2). "),
           claim("36", "75% (27 of 36)", "", "16 days", "1984-1997, DJIA (Tables 7.3-7.4, p.37, 40)")),
         d("jgasn_venus_line", "Venus-line: four or more RED (GREEN) weeks in a row = DJIA up (down)", "Ch.4 · Venus-stats", "Long/Short",
-          Status::NotTestable("Held: the weekly R/G grid (Tables 4.1-4.5, p.12-15) gives no week numbering or entry price: the worked 'week 10 to week 18' trades start and end on different weekdays (5 Mar - 4 May 1979, 4 Mar - 6 May 1987, p.11), and the text ties the 100% pattern to Venus at 0 Aquarius - 14 Aries without dates, so which runs of 'four or more consecutive weekly patterns' are traded, and from which close, is not stated."), &[
+          Status::NotTestable("the printed 70-100% success is a general range and the 100% claim is for the Venus-degree window, not for the four-week table rule, so there is no result for an exact rule (p.18-19)"), &[
             "E|\"The Venus-line means having four or more consecutive weekly patterns, and if the pattern is RED we know the trend is up, and if the pattern is GREEN we know the trend is down\" (p.11)"],
           SRC, None),
         d("jgasn_mars_cardinal", "Mars to the cardinal full moon: DJIA from one cardinal point to the next", "Ch.5 · Mars-stats", "Long/Short",
