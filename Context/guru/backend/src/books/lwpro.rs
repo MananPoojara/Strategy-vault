@@ -13,6 +13,9 @@ use crate::books::lwicw::{getter, sim, Cfg, Ord};
 use crate::connors::{claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "lwpro";
+/// Second market of the bond card (futures::LEG2 pair (&SP, &ZB)).
+const TB_CLOSE: &str = "&ZB.Close";
+const TB_OPEN: &str = "&ZB.Open";
 
 /// Larry Williams block: rules admitted after the 23 Oct 2026 reading and independent ledgers
 /// (authors/lwilliams/admission/SOURCE-CONTRACT.md). SPX_POINTS = dollar stops kept as S&P points: actual SPX only.
@@ -30,7 +33,7 @@ const X: &str = "X|\"exiting on the first profitable opening or a $4,500 stop (t
 const N: &str = "p.57, S&P futures \"since 1982\" (the workbook's printouts end 12/09/2002). Book figures are totals and averages per trade in dollars.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    use Status::{Live, NeedsData, NotTestable};
+    use Status::{Live, NotTestable};
     vec![
         sd!("lwpro_after_up", "Buy the open after an up close", "S&P short-term set-ups", "Long", Live,
             &["F|\"If today closes higher in the SP\" (p.57)", "E|\"we buy on the next bar opening\"", X], N, claim("1,049", "77.5%", "$42.65 ($44,735)", "", "1982-2002")),
@@ -42,11 +45,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("lwpro_open_down", "Buy the open when it is below the prior close", "S&P short-term set-ups", "Long", Live,
             &["F|\"If we limit our buying to just days the SP opens lower\" (p.57) [Unstated choices, honest count 3 (R4 #400/#408)] (1) 'opens lower' is read as an open below the prior close (not flagged as a reading); (2) the first profitable opening is measured against the entry price; (3) the stop is armed from the day after entry.", "E|Buy that open", X], N,
             claim("1,073", "77%", "$104.53 ($112,165)", "", "1982-2002")),
-        sd!("lwpro_bond_opens", "S&P buys by S&P and bond opening direction; Protege S&P patterns; Protege program", "S&P · Bond relationships", "Long/Short",
-            NeedsData("Needs daily T-Bond futures opens and closes (and CRB for one rule); the vault has neither."),
-            &["F|\"if you buy when bonds have opened lower and the Sp higher you now fumble away -$105,695 on 591 trades\"; SP down, bonds up: 617 trades, $150,610 (p.57-58)",
-              "E|Protege SP patterns 'two ups', 'RS %R hidden oohs!', 'x days ago sell', 'MDC Day Trader Sell O>H', 'goofy gapper-1', 'MDC SP500 21-IB2' (p.58-59)"],
-            "Protege program printout p.60-61: 351 trades, 93.2%, $1,401.83, 08/18/1982-12/09/2002 (needs bonds).", None),
+        StrategyDef { needs_series: &[TB_CLOSE, TB_OPEN], ..sd!("lwpro_bond_opens", "Buy the S&P open when it opens lower and T-bonds open higher", "S&P · Bond relationships", "Long", Live,
+            &["F|\"buying when the SP have opened down and Bonds have opened higher\" ... \"this is the best set up to be a buyer\" (p.57-58); Read: opened down / higher = today's open below / above the prior close",
+              "E|Buy the S&P open of that day", X],
+            "p.57-58, S&P futures with T-bond futures \"since 1982\" (this book's test: 1982-2002); unverified. 4 unstated choices: (1) both opens are read against the prior close; (2) 'profitable' is measured against the entry price; (3) the stop works from the day after entry; (4) a new entry is allowed at the same open as a profitable exit. A tie is no signal ('higher' / 'lower' read literally). The $4,500 stop is 9 points at $500 a point, the S&P contract's size throughout 1982-1995 (the $250 size came later). The S&P open is both signal and fill, so the bond open has to be known first; the book does not address this. Published 1982-04-21..1995-07-31 only, on the Norgate back-adjusted S&P 500 and T-bond continuous contracts: 368 trades, one of them still open at the end. The result leans on late 1987. No signal on a day when the bond contract has no bar that day or the day before. The page prints the other combinations too (both open lower: -$6,868 on 754 trades; S&P higher with bonds lower: -$105,695 on 591; both higher: +$37,743 on 724): they are not separate cards. The named patterns of p.58-59 are not in this card.",
+            claim("617", "-", "$244 ($150,610)", "", "1982-2002")) },
         sd!("lwpro_pct_r", "%R with the 50-day average trend; R 'n R system", "Systems", "Long/Short",
             NotTestable("%R zones are only 'usually' (\"greater than 75% tops are usually near and when less than 20% bottoms usually form\", p.53), the exit is 'use the sell signals to exit' without numbers (p.54), and the R 'n R system lists a dollar stop of no stated size and four exits (p.55)."),
             &[], "", None),
@@ -60,7 +63,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "lwpro_after_down" => f("lwpro_close_open", "Close and open direction", "After a down close"),
         "lwpro_open_up" => f("lwpro_close_open", "Close and open direction", "Opens higher"),
         "lwpro_open_down" => f("lwpro_close_open", "Close and open direction", "Opens lower"),
-        "lwpro_bond_opens" => f("lwpro_close_open", "Close and open direction", "With bonds (needs data)"),
+        "lwpro_bond_opens" => f("lwpro_close_open", "Close and open direction", "With bonds"),
         "lwpro_pct_r" => f("lwpro_other", "Other", "Not testable"),
         _ => None,
     }
@@ -69,7 +72,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "lwpro_after_up" | "lwpro_after_down" | "lwpro_open_up" | "lwpro_open_down" => Some(vec![
+        "lwpro_after_up" | "lwpro_after_down" | "lwpro_open_up" | "lwpro_open_down" | "lwpro_bond_opens" => Some(vec![
             p("stop_usd", "Dollar stop (book $)", 4500.0, 0.0, 9000.0, 250.0),
             p("stop_day0", "Stop armed on the entry day (1) or from the next day (0, the book's code)", 0.0, 0.0, 1.0, 1.0),
             p("pt_usd", "Dollars per index point (book: S&P $250)", 250.0, 50.0, 2500.0, 50.0),
@@ -86,11 +89,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     cfg.day0 = g("stop_day0") == 1.0;
     cfg.bail = Some(0);
     let (o, c) = (&x.o, &x.c);
+    let bonds = if id == "lwpro_bond_opens" { Some((x.series(TB_OPEN)?, x.series(TB_CLOSE)?)) } else { None };
     Some(sim(x, from, to, &cfg, |i| {
         let ok = i >= 2 && match id {
             "lwpro_after_up" => c[i - 1] > c[i - 2],
             "lwpro_after_down" => c[i - 1] < c[i - 2],
             "lwpro_open_up" => o[i] > c[i - 1],
+            // NaN (no bond bar that day or the day before) compares false: no signal
+            "lwpro_bond_opens" => bonds.is_some_and(|(zo, zc)| o[i] < c[i - 1] && zo[i] > zc[i - 1]),
             _ => o[i] < c[i - 1],
         };
         if ok { vec![(1.0, Ord::Open)] } else { vec![] }
