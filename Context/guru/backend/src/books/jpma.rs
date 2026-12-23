@@ -47,7 +47,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let o = x.o[k + 1];
         match pos {
             Some((d, ei, ep)) if d != want => {
-                out.push(day_trade(d, ei, ep, k + 1, o, "opposite signal", "open", false));
+                out.push(crate::connors::Trade { signal_i: k, ..day_trade(d, ei, ep, k + 1, o, "opposite signal", "open", false) }); // decided on the close of k (#561)
                 pos = Some((want, k + 1, o));
             }
             None => pos = Some((want, k + 1, o)),
@@ -80,6 +80,7 @@ mod tests {
         assert!(t[0].dir > 0.0 && t[0].legs[0].i == 32 && (t[0].legs[0].px - 110.0).abs() < 1e-9, "{:?}", t[0]);
         assert!(t[0].exit_i == 35 && (t[0].exit_px - 90.0).abs() < 1e-9, "the first long must close at the open after the second bar entirely under: {:?}", t[0]);
         assert!(t[1].dir < 0.0 && t[1].legs[0].i == 35, "{:?}", t[1]);
+        assert_eq!(t[0].signal_i, 34, "an open exit carries the bar it was decided on (#561)");
         let flat = rows(&vec![(100.0, 100.5, 99.5, 100.0); 100]);
         let xf = Ctx::new(&flat, &flat, &[]);
         assert!(run(ID, &xf, 0, 99, &Params::new()).unwrap().is_empty());

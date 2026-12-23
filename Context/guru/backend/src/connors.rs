@@ -1116,7 +1116,73 @@ pub fn params(id: &str) -> Vec<ParamDef> {
     v
 }
 
+// R4 #561: these (reason, cards) exit at the close of the exit bar. The MAE/MFE path reads that only when signal_i is the exit bar,
+// but the cards pass the entry bar (or the bar before). Found by a run-time check over every card's trades.
+const CLOSE_EXITS: &[(&str, &[&str])] = &[
+    ("%K crossed back through %D", &["fxcm_sf1"]),
+    ("++ · close", &["tcdt_cc_pattern"]),
+    ("-day ROC above", &["cmtl2_roc_woodshedder"]),
+    ("ADX turned down after trending", &["agdmi_daily"]),
+    ("Bar NR ORB", &["tcdt_2bnr_m160_h1", "tcdt_2bnr_m80_h1", "tcdt_2bnr_p180_h1", "tcdt_2bnr_p80_h1", "tcdt_3bnr_m160_h1", "tcdt_3bnr_m80_h1", "tcdt_3bnr_p160_h1", "tcdt_3bnr_p80_h1"]),
+    ("MACD sell signal", &["ukalm_six_macd"]),
+    ("Short Sale Day close", &["gdtay_three_day"]),
+    ("Tuesday close", &["ukalm_tue_reverses_mon"]),
+    ("after the first three days of the month", &["cataldo_merrill_tom"]),
+    ("back inside the Containment Zone", &["whqcci_quad"]),
+    ("back to previous decision point", &["fmirs_reverse_scale"]),
+    ("calendar day 2 of the next month", &["dhankar_india_tom"]),
+    ("close", &["ukalm_day_of_week"]),
+    ("close below the lowest close", &["kbttm_donchian32"]),
+    ("close beyond the .618 level", &["drepo_double_repo"]),
+    ("close beyond the mean", &["whqcci_quad"]),
+    ("close inside the bands", &["msftp_plan2_idrb_bollinger"]),
+    ("close is the highest", &["gunnreg_turtle"]),
+    ("close is the lowest", &["gunnreg_turtle"]),
+    ("close two days later", &["pspec_drop3", "pspec_drop5"]),
+    ("closed below the 10-day average", &["ntrt_ma10_trend"]),
+    ("daily-reset inverse fund day · close", &["mwcp_ursa"]),
+    ("exit after eight days", &["stda_obv_ma6"]),
+    ("exit rule", &["tfmae_bb75", "tfmae_cross50_75", "tfmae_hh75_ll25", "tfmae_sma75"]),
+    ("expiration day close", &["itcwb_dia_expiry"]),
+    ("gap open then a close beyond mid-range", &["trmom_alert"]),
+    ("moving-average rule closed the position", &["ks151_three_ma", "ks151_two_ma"]),
+    ("next bar's close", &["mslib_1234", "mslib_180", "mslib_alligator_charlis", "mslib_alligator_eiv", "mslib_bb_rsi", "mslib_bns", "mslib_bns2", "mslib_bns_robert", "mslib_boomer", "mslib_carayo2", "mslib_carayo3", "mslib_carayo4", "mslib_carayooo", "mslib_cci_ma", "mslib_cml", "mslib_combi", "mslib_cruce_dorado", "mslib_demark_seq", "mslib_ema_opt", "mslib_expansion", "mslib_fierrando", "mslib_fierro", "mslib_forman", "mslib_gilligan", "mslib_gumbert", "mslib_kowalsky", "mslib_lizard", "mslib_macd_adx", "mslib_manda_carayo", "mslib_mo_ros", "mslib_mome5", "mslib_pivot", "mslib_ponte_mp", "mslib_presario", "mslib_psar", "mslib_rt2", "mslib_rt3", "mslib_rt4", "mslib_vila"]),
+    ("one-day hold", &["chmt_tree"]),
+    ("opposite Slingshot signal", &["rwsl_n5", "rwsl_n7"]),
+    ("opposite line", &["krtep_close_past"]),
+    ("opposite penetration", &["lwsss_ma_penetration"]),
+    ("price closed back through the SMA 21", &["mwpm_daily"]),
+    ("price crossed the EMA", &["aqmt_ema50"]),
+    ("price crossed the exit average", &["lhqi_ma30_5"]),
+    ("second yellow alert: another close beyond mid-range", &["trmom_alert"]),
+    ("sell cross", &["mabta_macd", "mabta_sma1050"]),
+    ("sold 14 days after the New Moon", &["tgfa_newmoon"]),
+    ("sold at the Moon of the book rule", &["bbmm_sun_moon"]),
+    ("summed MACD changed sign", &["dlqt_macd3"]),
+    ("three days", &["lrmb_ad_buster"]),
+    ("time exit", &["stwiz_swing"]),
+    ("trailing stop sell", &["lotso_1_10", "lotso_20_10"]),
+    ("upthrust · close", &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"]),
+];
+fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
+    // R4 #578: bought at the open and sold at the close of the same day = open all day. Mid-day entries stay as they are.
+    for x in t.iter_mut() {
+        let d = x.exit_i;
+        let off = crate::futures::trade_offset(ctx, x);
+        if x.entry_kind == "open" && x.reason.contains("close") && x.legs.iter().all(|l| l.i == d) && x.legs[0].px == ctx.o[d] + off && x.exit_px == ctx.c[d] + off { x.signal_i = d; }
+    }
+    for (why, _) in CLOSE_EXITS.iter().filter(|(_, ids)| ids.contains(&id)) {
+        for x in t.iter_mut().filter(|x| x.open || x.reason.contains(why)) { x.signal_i = x.exit_i; }
+    }
+}
+
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut t = run_card(id, ctx, from, to, p)?;
+    mark_close_exits(id, ctx, &mut t);
+    Some(t)
+}
+
+fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if let Some(r) = crate::fut1::reopen(id, ctx, from, to, p) { return Some(r); } // R4 #416: India FUT1 re-opening
     let _norgate_offsets = crate::fut1::norgate_scope(id, ctx); // R4 #423: opt-in raw-price offsets for percent-rule cards on a Norgate futures context (cleared when this run ends)
     let x = ctx;
@@ -1522,5 +1588,25 @@ mod sma_gap_tests {
         assert_eq!(super::ratio_f64(-7, 2), -3.5);
         // a halfway point with a long terminating expansion (Codex review): ties-to-even, not truncated at 60 digits
         assert_eq!(super::ratio_f64(274_877_906_944_000_091_552_734_375, 70_368_744_177_664_000_000_000_000_000), ((1u64 << 52) + 2) as f64 / 2f64.powi(60));
+    }
+}
+
+#[cfg(test)]
+mod close_exit_tests {
+    use super::*;
+    #[test]
+    fn close_exits_signal_on_the_exit_bar() {
+        let r = crate::books::sctraub::tests::bars(600);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("aqmt_ema50", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() > 1 && t.iter().all(|t| t.signal_i == t.exit_i));
+    }
+    #[test]
+    fn a_same_day_open_to_close_trade_signals_that_day() {
+        let r = crate::books::sctraub::tests::bars(1500);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kdta_crabel_inside", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let same: Vec<_> = t.iter().filter(|t| t.legs[0].i == t.exit_i && t.reason.contains("close")).collect();
+        assert!(!same.is_empty() && same.iter().all(|t| t.signal_i == t.exit_i));
     }
 }

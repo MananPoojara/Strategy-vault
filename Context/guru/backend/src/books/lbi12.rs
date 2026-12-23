@@ -545,9 +545,9 @@ pub fn adaptive(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, opt: &Opt)
             (Some(mut c), Some(k)) if c.dir == k.dir => { c.exit_i = k.exit_i; c.exit_px = k.exit_px; c.reason = k.reason.clone(); c.open = k.open; c.signal_i = k.signal_i; hold = Some(c); }
             (Some(mut c), k) => {
                 c.exit_i = yb; c.exit_px = x.o[yb]; c.signal_i = yb.saturating_sub(1); c.reason = format!("re-optimisation {label}: position differs"); c.open = false; out.push(c);
-                if let Some(k) = k { let mut t = open_t(k.dir, yb, x.o[yb], "open"); t.signal_i = yb.saturating_sub(1); t.exit_i = k.exit_i; t.exit_px = k.exit_px; t.reason = k.reason.clone(); t.open = k.open; hold = Some(t); }
+                if let Some(k) = k { let mut t = open_t(k.dir, yb, x.o[yb], "open"); t.signal_i = k.signal_i; t.exit_i = k.exit_i; t.exit_px = k.exit_px; t.reason = k.reason.clone(); t.open = k.open; hold = Some(t); }
             }
-            (None, Some(k)) if !first => { let mut t = open_t(k.dir, yb, x.o[yb], "open"); t.signal_i = yb.saturating_sub(1); t.exit_i = k.exit_i; t.exit_px = k.exit_px; t.reason = k.reason.clone(); t.open = k.open; hold = Some(t); }
+            (None, Some(k)) if !first => { let mut t = open_t(k.dir, yb, x.o[yb], "open"); t.signal_i = k.signal_i; t.exit_i = k.exit_i; t.exit_px = k.exit_px; t.reason = k.reason.clone(); t.open = k.open; hold = Some(t); }
             _ => {}
         }
         first = false;
@@ -559,7 +559,7 @@ pub fn adaptive(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, opt: &Opt)
         if let Some(t) = hold { push(t, &mut cur); }
         for t in ts.into_iter().filter(|t| t.legs[0].i >= yb) { push(t, &mut cur); }
     }
-    if let Some(mut t) = cur { t.open = true; t.exit_i = to; t.exit_px = x.c[to]; t.reason = "open".into(); out.push(t); }
+    if let Some(mut t) = cur { t.open = true; t.exit_i = to; t.signal_i = to; t.exit_px = x.c[to]; t.reason = "open".into(); out.push(t); }
     out
 }
 

@@ -47,8 +47,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut tgt = f64::NAN;
         let mut pending_exit: Option<usize> = None; // close above the previous high at bar j: exit at open of j + 1
         let mut done = false;
-        // the stop is hit first if both levels trade on the entry bar
-        if h[e] >= a { out.push(mk(e, ep, e, if o[e] >= a { o[e] } else { a }, "stop above the rally high", false, e, kind)); i = e + 1; continue; }
+        // the stop is hit first if both levels trade on the entry bar; booked at the stop, never at an open that came before the entry (#563)
+        if h[e] >= a { out.push(mk(e, ep, e, a, "stop above the rally high", false, e, kind)); i = e + 1; continue; }
         while j <= to && !done {
             if j > e {
                 // stop and target during bar j (stop first)
@@ -87,5 +87,15 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|t| t.exit_i >= t.legs[0].i && t.dir < 0.));
+    }
+    #[test]
+    fn an_entry_bar_stop_is_booked_at_the_stop_not_at_an_earlier_open() {
+        let mut r = super::super::sctraub::tests::bars(30);
+        for (i, b) in r.iter_mut().enumerate() { let c = 100.0 - i as f64; (b.open, b.high, b.low, b.close) = (c, c + 0.5, c - 0.5, c); }
+        (r[28].high, r[28].low) = (90.0, 71.5); // setup: falling average, close under it, high at or above it
+        (r[29].open, r[29].high, r[29].low) = (92.0, 93.0, 70.0); // opens above the stop, then trades down to the sell stop
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].px, t[0].exit_px), (1, 71.5, 90.0), "{t:?}");
     }
 }
