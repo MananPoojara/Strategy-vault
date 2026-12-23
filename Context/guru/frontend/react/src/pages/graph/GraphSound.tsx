@@ -36,7 +36,7 @@ function enterCluster({ context, level }: ReturnType<typeof createPlayer>) {
   air.start(now);
 }
 
-export function GraphSound({ depth, reading, space }: { depth: number; reading: boolean; space: boolean }) {
+export function GraphSound({ depth, reading, space, suspended }: { suspended: boolean; depth: number; reading: boolean; space: boolean }) {
   const player = useRef<ReturnType<typeof createPlayer> | null>(null);
   const previous = useRef(depth);
   const [enabled, setEnabled] = useState(false);
@@ -58,13 +58,14 @@ export function GraphSound({ depth, reading, space }: { depth: number; reading: 
     const current = player.current;
     if (!current) return;
     const { level, context, track } = current;
-    const volume = enabled ? (reading ? 0.42 : 0.84) : 0;
+    const volume = enabled && !suspended ? (reading ? 0.42 : 0.84) : 0;
     level.gain.setTargetAtTime(volume, context.currentTime, enabled ? 0.38 : 0.045);
-    if (!enabled) {
+    if (!enabled || suspended) {
       const timer = window.setTimeout(() => track.pause(), 250);
       return () => window.clearTimeout(timer);
     }
-  }, [enabled, reading]);
+    if (track.paused) void track.play().catch(() => setEnabled(false));
+  }, [enabled, reading, suspended]);
 
   useEffect(() => {
     if (enabled && space && !reading && depth > previous.current && player.current)

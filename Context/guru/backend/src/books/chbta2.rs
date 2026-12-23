@@ -366,9 +366,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Table 5.14. Same signals as ch_bta2_pullback; only sizing differs."),
         d("ch_bta2_adx_burst", "ADX burst trend-seeking system", "Ch 4 · ADX burst", "Long/Short", Live, &[
             "E|\"If the 3-day SMA is greater than the 12-day SMA, then the trend is up, and vice versa\": enter in that direction when the 18-day ADX rises by more than 1 in a day, the \"burst\" (p.112-113)",
-            "A|Not stated: (1) the entry order: the next day's open, as the book enters its other chapter 4 systems; (2) \"a simple 20-day exit strategy\" (p.113): read as exit on the close of the 20th day in the trade, not a 20-day high/low stop; (3) a burst in the opposite direction reverses the position, a burst in the same direction is ignored.",
+            "A|Not stated: (1) the entry order: the next day's open, as the book enters its other chapter 4 systems; (2) \"a simple 20-day exit strategy\" (p.113): read as exit on the close 20 bars after the entry bar (the entry day is day 0), as the book's exit on the close of the n-th day (p.106-107), not a 20-day high/low stop. Counting the entry day as day 1 changes results materially (book window, closed trades after $100: British Pound 73 trades $11,175 against 75 trades $7,875; Heating Oil $47,112 against $62,961); (3) a burst in the opposite direction reverses the position, a burst in the same direction is ignored.",
             "X|$5,000 initial stop (Table 4.12) [on each market's futures contract: $5,000 / the contract's $ per point; stop_pts overrides; $1,500 is Table 4.13]"],
-            "Printed pp.111-116, Tables 4.12-4.13 (17 markets 1/75-7/95, $100 costs; S&P 500 loses $28,650, average of the markets $39,093). Runs on the Norgate continuous contracts of the tested markets only (no Deutsche mark series): signals and points on the back-adjusted series, % per trade on the unadjusted entry price, no costs. Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
+            "Printed pp.111-116, Tables 4.12-4.13 (17 markets 1/75-7/95, $100 costs; S&P 500 loses $28,650, average of the markets $39,093). Runs on the Norgate continuous contracts of the tested markets only (no Deutsche mark series): signals and points on the back-adjusted series, % per trade on the unadjusted entry price, no costs. Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor. The book's live hogs run on the Norgate lean hogs contract (&HE), $400 per point; the live-hog contract of the book's years is not held (R4 #340). ADX as defined by Wilder, New Concepts in Technical Trading Systems (1978), Sec IV, held as the Spanish edition (D038999)."),
         d("ch_bta2_65sma_volstop", "65sma-3cc with volatility-based stop", "Ch 4 · 65sma-3cc system", "Long/Short", NotTestable(
             "The book tests multiples 0.25-3.0 of the 15-day SMA of true range on bond/hogs/sugar charts and names no single multiple or the bar the stop is measured on."), &[
             "X|\"an initial money management stop as a multiple of the 15-day SMA of the daily true range\" (p.91)"], "Printed pp.91-93, Figures 4.13-4.15 only."),
@@ -953,6 +953,28 @@ pub const ADMISSION_NSE: crate::instrument_policy::Admission = crate::instrument
 #[cfg(test)]
 mod nse_dump {
     use super::*;
+    /// engine trades for the independent reference: K4_FUT=<norgate dir> K4_OUT=<file> cargo test --release chbta2_burst_dump -- --ignored
+    #[test]
+    #[ignore]
+    fn chbta2_burst_dump() {
+        use std::io::Write;
+        let mut data = std::collections::BTreeMap::new();
+        let extra = crate::futures::load(std::path::Path::new(&std::env::var("K4_FUT").unwrap()), &mut data);
+        let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K4_OUT").unwrap()).unwrap());
+        for sym in ["6B", "6C", "KC", "HG", "ZC", "CT", "CL", "GC", "HO", "6J", "HE", "OJ", "ZS", "SP", "6S", "ZB"] {
+            let m = crate::futures::MARKETS.iter().find(|m| m.sym == format!("&{sym}")).unwrap();
+            let t = crate::futures::ticker(m);
+            let r = &data[&t];
+            let mut x = Ctx::new(r, r, &[]);
+            for k in ["Open", "High", "Low", "Close"] { let c = &extra[&(t.clone(), format!("RAW.{k}"))]; x.extra.insert(format!("RAW.{k}"), r.iter().map(|b| c[&b.date]).collect()); }
+            let from = (0..r.len()).find(|&i| crate::futures::usd_points(&x, i, 1500.).is_some()).unwrap();
+            let to = if sym == "SP" { (0..r.len()).rev().find(|&i| r[i].date.as_str() <= "1995-07-31").unwrap() } else { r.len() - 1 };
+            writeln!(f, "#{sym}\t{}\t{}", r[from].date, r[to].date).unwrap();
+            for z in run("ch_bta2_adx_burst", &x, from, to, &Params::new()).unwrap() {
+                writeln!(f, "{sym}\t{}\t{}\t{}\t{}\t{}\t{}", z.dir, r[z.legs[0].i].date, z.legs[0].px, r[z.exit_i].date, z.exit_px, z.open as u8).unwrap();
+            }
+        }
+    }
     /// hand-run dump for the pandas reference: CHX14_CSV=<idx_data.csv> CHX14_OUT=<file> cargo test --release chx14_nse_dump -- --ignored
     #[test]
     #[ignore]
