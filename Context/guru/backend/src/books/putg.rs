@@ -63,14 +63,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|Option easier = 1: Table 9.15 Test A, 50% off the open both sides; easier = 2: Table 9.16 Test B, 100% both sides (p.195-196)"],
             "\"Popularized by Larry Williams\" (p.192). Table 9.14 (p.194): 22 futures, net $588,204, max DD $84,129, 26-38 trades/yr per market; Test A (9.15) $541,105; Test B (9.16) $397,126. No stock-index row.",
             claim("26-38/yr per market (22 futures)", "35.9%-43.9%", "$588,204 net", "", "1/1/83-8/31/99")),
-        off!("putg_sp_daytrade", "System #4 · S&P day trade", CH9, "Long/Short",
-            NeedsData("5-minute intraday S&P bars (data1) plus daily bars (data2): entries between 9:00 and 14:40 CT, failed-breakout entries, exit on the close"),
-            &["F|atr = avgTrueRange(10) of data2; canTrade = 0 if average |open-close| (10 days) / atr < 0.5 (p.288)",
-              "F|keyPrice = (high + low + close of data2)/3; buyDay if close of data2 > keyPrice, sellDay if < (p.288-289)",
-              "E|buyDay: stb = open + .30*atr, sts = open - .60*atr; sellDay: .60 / .30; buy(\"buyBreakout\") at stb stop, sell(\"sellBreakout\") at sts stop, one long and one short per day (p.289-290)",
-              "E|bco (low <= keyPrice - .75*range of data2) -> buy(\"bco buy\") at keyPrice - .25*range stop; sco mirrored (p.289-290)",
-              "X|exitlong at entryprice - 3.00 stop; exitshort at entryprice + 3.00 stop; out on the close (p.290, p.201)"],
-            "Table 9.17 (p.200): S&P 1/1/90-2/29/00, 1,269 trades, 40.80%, avg trade $71, $100 comm/slip."),
+        live!("putg_sp_daytrade", "System #4 · S&P day trade", CH9, "Long/Short",
+            &["F|Data 1 = 5-minute bars, data 2 = the previous day's daily bar; atr = avgTrueRange(10), otcRange = 10-day average |open-close|; no trade if otcRange/atr < 0.5 (listing p.288-290)",
+              "F|key = (H+L+C)/3 of the previous day; buy day if its close > key, sell day if < (else as before)",
+              "E|From the first bar: buy day: buy stop open + .30*atr, sell stop open - .60*atr; sell day: +.60 / -.30; open = the first 5-minute bar's open",
+              "E|Failed breakout: after the day trades at or below key - .75*range, buy stop at key - .25*range; mirrored for shorts",
+              "E|Orders 10:00 to 15:40 New York (9:00 to 14:40 Central); most days one trade: 1,346 days with 1, 277 with 2, 4 with 3; on 5 days the same side trades twice",
+              "X|Stop 3.00 S&P points from the entry (run as 0.25%); out at the day's close (from the prose; the listing has no day-end exit)"],
+            "Table 9.17 (p.200): S&P futures 1/1/90-2/29/00, $100 a trade: 1,269 trades, 40.80% winners, net $90,075. [Declared adaptation, R4 #340 / #476: SPY 1-minute bars aggregated to 5 minutes, not S&P futures; unverified] Unstated choices: (1) the book's 3.00-point stop is run as 0.25% of the entry price (3 points at an S&P level of 1200, about 1999); (2) the day-end exit is taken from the prose, the listing has none; (3) an entry order queued before the day's permission is switched off can fill again after a stop-out (5 days with a repeated side; what TradeStation does there is not verified). Also different from the book: the SPY day ends 16:00 New York, the S&P futures day 16:15; results are before the book's $100 a trade. The prose says a 300-point stop, a high-low range and no trades after 3:30 pm; the listing (3.00 points, average true range, orders to 3:40 pm) is followed. Order inside a bar: 71 of 1,912 trades (3.7%) differ when the same orders are walked over 1-minute bars instead of the 5-minute bar model; limit 5%.",
+            claim("about 125/yr (S&P futures)", "40.80%", "$90,075 net", "day trade", "1/1/90-2/29/00")),
         live!("putg_pattern_vbo", "System #5 · Volatility breakout with pattern recognition", CH9, "Long/Short",
             &["F|atr = avgtruerange(30); canTrade = 1 if highest(close,4) - lowest(close,4) < atr (p.290)",
               "E|stb = open of tomorrow + .62*truerange; sts = open of tomorrow - .62*truerange (today's true range) (p.290)",
@@ -184,6 +185,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("step", "Look-back decrement", 2., 1., 5., 1.), p("min_lb", "Minimum look-back", 6., 2., 20., 1.)],
         "putg_ma_cross" => vec![p("fast", "Fast average", 13., 5., 30., 1.), p("slow", "Slow average", 39., 20., 80., 1.), p("mom", "Close vs close[n]", 39., 10., 80., 1.),
             p("atr_len", "ATR length", 20., 10., 40., 5.), p("mult", "ATR multiple", 5., 2., 8., 0.5), p("reset", "Reset trailing on position change only (labelled reading)", 0., 0., 1., 1.)],
+        "putg_sp_daytrade" => vec![p("stop", "Stop, percent of entry (0.25 = 3 S&P points at 1200)", 0.25, 0.05, 2., 0.05)],
         "putg_stvorbo" => vec![p("vol_len", "High-low range days", 3., 2., 10., 1.), p("near", "Easier side fraction", 0.5, 0.25, 1., 0.05), p("far", "Harder side fraction", 1., 0.5, 2., 0.05),
             p("atr_len", "ATR length", 10., 5., 30., 1.), p("mult", "ATR multiple", 3., 1., 5., 0.5), p("easier", "0 = buy/sell easier, 1 = Test A 50/50, 2 = Test B 100/100", 0., 0., 2., 1.)],
         "putg_pattern_vbo" => vec![p("atr_len", "ATR length", 30., 10., 60., 5.), p("closes", "Closes in pattern", 4., 2., 10., 1.), p("pct", "True-range fraction", 0.62, 0.3, 1.5, 0.02),
@@ -203,6 +205,51 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     })
 }
 
+/// System #4 (Appendix listing, pdf pp.298-300): 5-minute data1 over the previous day's daily bar (data2). Times are the listing's Central times + 1 h.
+fn sp_daytrade(x: &Ctx, from: usize, to: usize, stop: f64) -> Option<Vec<Trade>> {
+    use crate::books::k4x::{fut_bars, hhmm, o as ord, run_fb, A, P};
+    if x.r.first().map_or(true, |r| r.ticker != "SPY") { return None; }
+    let fb = fut_bars(x, from.max(1), to, 5)?;
+    let atr = ts_avg_tr(x, 10);
+    let otc = sma(&x.r.iter().map(|r| (r.open - r.close).abs()).collect::<Vec<_>>(), 10);
+    let mut side = vec![0i8; x.r.len()];
+    for i in 0..x.r.len() {
+        let key = (x.h[i] + x.l[i] + x.c[i]) / 3.;
+        side[i] = if x.c[i] > key { 1 } else if x.c[i] < key { -1 } else if i > 0 { side[i - 1] } else { 0 };
+    }
+    let (mut hday, mut lday, mut sco, mut bco, mut can_buy, mut can_sell, mut stb, mut sts) = (0., 999999., false, false, true, true, 0., 0.);
+    Some(run_fb(&fb, |k, st, at_close, next| {
+        let i = fb.day[k];
+        let p = i - 1;
+        let new_day = k == 0 || fb.day[k - 1] != i;
+        if new_day {
+            (hday, lday, sco, bco, can_buy, can_sell) = (0., 999999., false, false, true, true);
+            let (t1, t2) = (atr[p] * 0.30, atr[p] * 0.60);
+            let op = fb.o[k];
+            (stb, sts) = if side[p] >= 0 { (op + t1, op - t2) } else { (op + t2, op - t1) };
+        }
+        let (key, range) = ((x.h[p] + x.l[p] + x.c[p]) / 3., x.h[p] - x.l[p]);
+        if fb.h[k] > hday { hday = fb.h[k]; if hday >= key + 0.75 * range { sco = true; } }
+        if fb.l[k] < lday { lday = fb.l[k]; if lday <= key - 0.75 * range { bco = true; } }
+        if fb.last[k] {
+            if st.pos != 0 { at_close.push(ord(if st.pos > 0 { A::Xl } else { A::Xs }, P::Mkt, "day end")); }
+            return;
+        }
+        if st.pos > 0 { next.push(ord(A::Xl, P::Stop(st.ep * (1. - stop)), "stop")); }
+        if st.pos < 0 { next.push(ord(A::Xs, P::Stop(st.ep * (1. + stop)), "stop")); }
+        let trade = atr[p] > 0. && otc[p] / atr[p] >= 0.5 && side[p] != 0;
+        let t = hhmm(fb.stamp[k]);
+        if trade && t >= 1000 && t <= 1540 {
+            if bco && can_buy { next.push(ord(A::Buy, P::Stop(key - 0.25 * range), "bco buy")); lday = 0.; }
+            if sco && can_sell { next.push(ord(A::Sell, P::Stop(key + 0.25 * range), "sco sell")); hday = 999999.; }
+            if st.pos > 0 { can_buy = false; }
+            if st.pos < 0 { can_sell = false; }
+            if can_buy { next.push(ord(A::Buy, P::Stop(stb), "buyBreakout")); }
+            if can_sell { next.push(ord(A::Sell, P::Stop(sts), "sellBreakout")); }
+        }
+    }))
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
@@ -210,6 +257,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let on = crate::intraday_ep6::on(id, p); // EP6 (#243, lane K63)
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let u = |k: &str| { let v = g(k).round(); if v.is_finite() && v >= 1.0 { v as usize } else { 1 } };
+    if id == "putg_sp_daytrade" { return sp_daytrade(x, from, to, g("stop") / 100.); }
     let n = x.r.len();
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let rng: Vec<f64> = (0..n).map(|i| h[i] - l[i]).collect();
@@ -499,6 +547,7 @@ mod tests {
             assert_eq!(live, params(d.id).is_some(), "{}", d.id);
             assert!(family_of(d.id).is_some());
             if !live { continue; }
+            if d.id == "putg_sp_daytrade" { assert!(run(d.id, &x, 60, 499, &Params::new()).is_none()); continue; } // SPY minutes only
             let t = run(d.id, &x, 60, 499, &Params::new()).unwrap();
             for tr in &t {
                 let (e, k) = (tr.legs[0].i, tr.exit_i);
