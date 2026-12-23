@@ -99,9 +99,9 @@ pub const K5_US: &[&str] = &["sedt_open_trend_run", "bbttw_fast_dance"];
 /// K5 (18 Dec 2026): same contexts (SPY, NIFTY futures, SPX never run) but no SPX comparison was made, so the SPX #177a test of K5_US does not apply.
 pub const K5_US_NOCMP: &[&str] = &["ksis_es_sma20", "aktorb_orb5", "bk51362_m15", "bk51362_m30", "ncfta_rsi_cross", "ptffm_hourly_macd"];
 pub fn k5_us(id: &str) -> bool { K5_US.contains(&id) || K5_US_NOCMP.contains(&id) }
-pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K80.contains(&id) || K1_RUD.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
+pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) || K80.contains(&id) || K1_RUD.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
 pub fn us_id(id: &str) -> bool { US.contains(&id) || CV4_US.contains(&id) }
-pub fn book(b: &str) -> bool { matches!(b, "lbrpt" | "tdzit" /* K4 */ | "rudorb" /* K1 */ | "nasspiv" | "gsorb" | "baat" | "gutgap" | "anglss" | "brooks" | "opprice" | "cal5" | "pifh" | "pipt" | "lgap" | "mbios" | "brooksh2" | "haddt" | "bellpb" | "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd" | "sedt" | "bytob" | "aktorb" | "ksis" | "bk51362" | "ncfta" | "ptffm" | "bbttw" | "adtfl") }
+pub fn book(b: &str) -> bool { matches!(b, "lbrpt" | "lwmdc" /* K4 23 Dec */ | "tdzit" /* K4 */ | "rudorb" /* K1 */ | "nasspiv" | "gsorb" | "baat" | "gutgap" | "anglss" | "brooks" | "opprice" | "cal5" | "pifh" | "pipt" | "lgap" | "mbios" | "brooksh2" | "haddt" | "bellpb" | "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd" | "sedt" | "bytob" | "aktorb" | "ksis" | "bk51362" | "ncfta" | "ptffm" | "bbttw" | "adtfl") }
 // ---- lane K42 block (4 Nov 2026, decision #211; authors/titles-1030/K42.tsv)
 /// No fixed amount: all four minute tickers. Ford's three NinjaTrader systems on 60-minute bars (EP2) and the STAD Vol 3
 /// inside-day breakout failure on 30-minute bars with a daily Data2 (EP1).
@@ -153,7 +153,9 @@ pub const K53: &[&str] = &["jb30d_or30", "stad7_idbo", "stad7_fibret", "mlhpt_ma
 /// Cooper's Lizards: the 1-point risk and 1/8 offset are literal dollars, run on SPY only, an ETF that has never split
 /// (decision #229 (1), as #205(2)).
 pub const K53_SPY: &[&str] = &["jchr1_lizard_long", "jchr1_lizard_short"];
-pub fn spy_only(id: &str) -> bool { K53_SPY.contains(&id) || K75_SPY.contains(&id) }
+pub fn spy_only(id: &str) -> bool { K53_SPY.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) }
+/// K4 (23 Dec 2026): Larry Williams's S&P future day trades. SPY only: the SPX cash-index minutes flatter all three (comparison only).
+pub const K4_SPY: &[&str] = &["lwmdc_30min_brk", "lwmdc_3steps", "lwmdc_noon"];
 // ---- end lane K53 block
 // ---- lane K57 block (5 Nov 2026, decision #236; authors/titles-1030/K57.tsv; books/lebcafm.rs)
 // lebcafm_dt_5_25 and lebcafm_dt_kane (LeBeau & Lucas Ch.4, S&P points, SPX only) are coded on the minute bars but held:
@@ -330,7 +332,7 @@ mod tests {
     fn ep_admission_and_tickers() {
         use crate::instrument_policy as ip;
         let cat = crate::connors::catalogue();
-        for id in IDS.iter().chain(US).chain(K42).chain(K42_SPX).chain(K44_SPX).chain(K45_SPX).chain(K46).chain(K46_SPX).chain(K48).chain(K48_SPX).chain(K55).chain(K53).chain(K53_SPY).chain(K70).chain(K75).chain(K75_SPY).chain(PA1).chain(PA1_SPX) {
+        for id in IDS.iter().chain(US).chain(K42).chain(K42_SPX).chain(K44_SPX).chain(K45_SPX).chain(K46).chain(K46_SPX).chain(K48).chain(K48_SPX).chain(K55).chain(K53).chain(K53_SPY).chain(K70).chain(K75).chain(K75_SPY).chain(K4_SPY).chain(PA1).chain(PA1_SPX) {
             let d = cat.iter().find(|d| d.id == *id).unwrap_or_else(|| panic!("{id}"));
             assert!(d.status == crate::connors::Status::Live && ip::intraday_p1(d) && ip::reviewed_cash_rule(d) && ip::held_reason(id).is_none(), "{id}");
             assert_eq!(ip::policy(d).requirement, "declared_index_timing", "{id}");
@@ -338,7 +340,7 @@ mod tests {
             for t in ip::INTRADAY_P1_TICKERS { assert_eq!(ip::check(d, t, false).is_none(), (want.contains(t) && !crate::intraday_w3::india_held(id, t)) || crate::fut1::applies(id, t), "{id} {t}"); } // #231/#234: India pairs withdrawn
             assert!(ip::check(d, "QQQ", false).is_some() && ip::check(d, "AAPL", true).is_some(), "{id}");
             let g = crate::gate::get(id).unwrap_or_else(|| panic!("gate {id}"));
-            assert!((matches!(g.verdict, "unverified" | "verified") || (crate::intraday_w3::spx_held(id) && g.verdict == "withheld")) && (g.reason.contains("K39") || g.reason.contains("K42") || g.reason.contains("K44") || g.reason.contains("K45") || g.reason.contains("K46") || g.reason.contains("K48") || g.reason.contains("K55") || g.reason.contains("K53") || g.reason.contains("K70") || g.reason.contains("K75") || g.reason.contains("PA1") || g.reason.contains("Q15")) && (g.reason.contains("p.") || g.reason.contains(".txt")), "{id}");
+            assert!((matches!(g.verdict, "unverified" | "verified") || (crate::intraday_w3::spx_held(id) && g.verdict == "withheld")) && (g.reason.contains("K39") || g.reason.contains("K42") || g.reason.contains("K44") || g.reason.contains("K45") || g.reason.contains("K46") || g.reason.contains("K48") || g.reason.contains("K55") || g.reason.contains("K53") || g.reason.contains("K70") || g.reason.contains("K75") || g.reason.contains("PA1") || g.reason.contains("Q15") || g.reason.contains("Lane K4 ")) && (g.reason.contains("p.") || g.reason.contains(".txt")), "{id}");
         }
         assert!(ip::check(cat.iter().find(|d| d.id == "jmls_ls_model").unwrap(), "NIFTY 50", false).unwrap().note.contains("US Eastern clock time"));
     }
