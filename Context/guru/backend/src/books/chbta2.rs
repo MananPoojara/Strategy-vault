@@ -268,6 +268,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"5. Exit on the close of the twentieth day in the trade.\" (p.134)",
             "X|\"6. Initial money management stop = $2,000 per contract.\" = 4 S&P points (p.134)"],
             "Printed pp.132-140, Table 4.20 (S&P futures with rollover): X=4,Y=3 9/82-2/88 18 trades 44% won; 2/88-7/95 46 trades 39%; X=1,Y=0 9/82-2/88 57 trades 45%; 2/88-7/95 93 trades 35%. Reading: the 20-day lowest low lies on today or one of the 4 previous bars; 20th day = 20 bars after the entry bar. On NIFTY the S&P point thresholds are used literally (instrument swap only)."),
+        d("ch_bta2_bottom_fish_case2", "S&P bottom-fishing, trailing exit (case 2)", "Ch 4 · S&P bottom-fishing", "Long", Live, &[
+            "E|The bottom-fishing pattern with X = 4 and Y = 3, bought on the next day's close (p.134)",
+            "X|\"Instead of an exit on the close of the twentieth day (case 1), use a trailing stop on the 5-day low after a $1,000 profit on the trade (case 2)\" (p.137) = 2 S&P points at $500 a point",
+            "X|$2,000 initial stop per contract (p.137) = 4 S&P points",
+            "A|Unstated in the book: the $1,000 profit is read on the daily close; the 5-day low includes the current day and is the next day's stop; the stop follows that low up or down, never below the initial stop [vault reading]"],
+            "Printed p.137, Case 2, 2/12/88-7/10/95: $59,025 after $100 costs a trade, 44 trades, 45% won, drawdown -$7,625."),
         d("ch_bta2_bottom_fish_generic", "Generic bottom-fishing pattern", "Ch 4 · S&P bottom-fishing", "Long", Live, &[
             "F|Same pattern with \"X= 0.1 and Y = 0\" (p.137)",
             "E|\"The entry is switched to above the high of the signal day, instead of buying at the next day's close\" (p.137) = buy stop next day",
@@ -372,9 +378,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ch_bta2_65sma_volstop", "65sma-3cc with volatility-based stop", "Ch 4 · 65sma-3cc system", "Long/Short", NotTestable(
             "The book tests multiples 0.25-3.0 of the 15-day SMA of true range on bond/hogs/sugar charts and names no single multiple or the bar the stop is measured on."), &[
             "X|\"an initial money management stop as a multiple of the 15-day SMA of the daily true range\" (p.91)"], "Printed pp.91-93, Figures 4.13-4.15 only."),
-        d("ch_bta2_bottom_fish_case2", "Bottom-fishing, case 2 exit", "Ch 4 · S&P bottom-fishing", "Long", NotTestable(
-            "\"a trailing stop on the 5-day low after a $1,000 profit\" does not say whether the profit is measured on the close or intraday, nor whether the 5-day low includes today."), &[
-            "X|\"use a trailing stop on the 5-day low after a $1,000 profit on the trade (case 2)\" (p.137)"], "Printed p.137: X=4,Y=3, 2/12/88-7/10/95: $59,025, 44 trades, 45% won."),
         d("ch_bta2_cbo_dmi50", "20-day channel breakout with DMI > 50 filter", "Ch 6 · Equity curve", "Long/Short", NotTestable(
             "\"the 14-day DMI be greater than ... 50\" does not say which DMI line (DX, +DI, -DI or ADX); entries/exits of the CHBO system in this test are not restated."), &[
             "F|\"The filter merely stipulates that the 14-day DMI be greater than an arbitrarily chosen level such as 50.\" (p.201)"], "Printed pp.200-204, Table 6.1 (DM only)."),
@@ -397,7 +400,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ch_bta2_ma1011_anti" => ("ch_sp1011", "S&P 10/11-day SMA crossover", "Anti-trend"),
         "ch_bta2_bottom_fish" => ("ch_bottom", "Bottom-fishing pattern", "S&P, close entry"),
         "ch_bta2_bottom_fish_generic" => ("ch_bottom", "Bottom-fishing pattern", "Generic, stop entry"),
-        "ch_bta2_bottom_fish_case2" => ("ch_bottom", "Bottom-fishing pattern", "Case 2 · Not testable"),
+        "ch_bta2_bottom_fish_case2" => ("ch_bottom", "Bottom-fishing pattern", "S&P, 5-day trailing exit"),
         "ch_bta2_xopp" => ("ch_xopp", "Extraordinary opportunity", "3% band, 20th-day exit"),
         "ch_bta2_xopp_trail" => ("ch_xopp", "Extraordinary opportunity", "1% band, 20-day trail"),
         "ch_bta2_cbo_trail5" => ("ch_cbo", "20-day channel breakout on close", "5-day trailing exit"),
@@ -440,6 +443,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ch_bta2_ma1011_trend" | "ch_bta2_ma1011_anti" => vec![p("fast", "Short SMA", 10., 5., 20., 1.), p("slow", "Long SMA", 11., 6., 30., 1.), stop(4.)],
         "ch_bta2_bottom_fish" => vec![p("x", "Range > X points", 4., 0., 10., 0.5), p("y", "Close - open > Y points", 3., 0., 10., 0.5),
             p("low_n", "N-day low", 20., 10., 40., 5.), p("within", "Low formed within days", 5., 1., 10., 1.), p("hold", "Exit on close of day N", 20., 5., 40., 5.), stop(4.)],
+        "ch_bta2_bottom_fish_case2" => vec![p("x", "Range > X points", 4., 0., 10., 0.5), p("y", "Close - open > Y points", 3., 0., 10., 0.5),
+            p("low_n", "N-day low", 20., 10., 40., 5.), p("within", "Low formed within days", 5., 1., 10., 1.), p("arm_pts", "Profit that starts the trailing stop (points)", 2., 0., 10., 0.5), p("trail_n", "Trailing stop at N-day low", 5., 2., 20., 1.), stop(4.)],
         "ch_bta2_bottom_fish_generic" => vec![p("x", "Range > X points", 0.1, 0., 10., 0.1), p("y", "Close - open > Y points", 0., 0., 10., 0.5),
             p("low_n", "N-day low", 20., 10., 40., 5.), p("within", "Low formed within days", 5., 1., 10., 1.), p("exit_n", "Exit at N-day low", 20., 5., 40., 5.), tick(), stop(4.), path()],
         "ch_bta2_xopp" => vec![p("band", "Band around 50-day SMA (%)", 3., 0.5, 5., 0.5), p("slow", "Slow SMA", 50., 20., 100., 10.), p("fast", "Fast SMA", 7., 3., 15., 1.),
@@ -611,7 +616,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             };
             sys!(&entry, &none_exit, &none_exit, &no_trail, false)
         }
-        "ch_bta2_bottom_fish" | "ch_bta2_bottom_fish_generic" => {
+        "ch_bta2_bottom_fish" | "ch_bta2_bottom_fish_generic" | "ch_bta2_bottom_fish_case2" => {
             let (xx, yy, ln, w) = (g("x"), g("y"), u("low_n"), u("within"));
             let generic = id.ends_with("generic");
             let entry = |i: usize, _: f64| {
@@ -624,6 +629,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if generic {
                 let m = u("exit_n");
                 let tr = |i: usize, _: &Pos| ll(x, i, m);
+                sys!(&entry, &none_exit, &none_exit, &tr, false)
+            } else if id.ends_with("case2") {
+                // p.137 case 2: no time exit; once a close is arm_pts above the entry, sell stop at the trail_n-day low
+                let (arm, m) = (g("arm_pts"), u("trail_n"));
+                let tr = |i: usize, q: &Pos| if (q.i..=i).any(|k| x.c[k] - q.px >= arm) { ll(x, i, m) } else { nan };
                 sys!(&entry, &none_exit, &none_exit, &tr, false)
             } else {
                 let he = hold_exit(u("hold"));
@@ -972,6 +982,24 @@ mod nse_dump {
             writeln!(f, "#{sym}\t{}\t{}", r[from].date, r[to].date).unwrap();
             for z in run("ch_bta2_adx_burst", &x, from, to, &Params::new()).unwrap() {
                 writeln!(f, "{sym}\t{}\t{}\t{}\t{}\t{}\t{}", z.dir, r[z.legs[0].i].date, z.legs[0].px, r[z.exit_i].date, z.exit_px, z.open as u8).unwrap();
+            }
+        }
+    }
+    /// hand-run &SP trade list, cases 1 and 2 (p.137), for the independent reference: K4_FUT=<futures dir> K4_OUT=<tsv> cargo test --release chbta2_fish_dump -- --ignored
+    #[test]
+    #[ignore]
+    fn chbta2_fish_dump() {
+        use std::io::Write;
+        let mut data = std::collections::BTreeMap::new();
+        crate::futures::load(std::path::Path::new(&std::env::var("K4_FUT").unwrap()), &mut data);
+        let t = crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == "&SP").unwrap());
+        let r = &data[&t];
+        let x = Ctx::new(r, r, &[]);
+        let to = r.partition_point(|b| b.date.as_str() <= "1995-07-31") - 1;
+        let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K4_OUT").unwrap()).unwrap());
+        for id in ["ch_bta2_bottom_fish", "ch_bta2_bottom_fish_case2"] {
+            for z in run(id, &x, 0, to, &Params::new()).unwrap() {
+                writeln!(f, "{id}\t{}\t{}\t{}\t{}\t{}", r[z.legs[0].i].date, z.legs[0].px, r[z.exit_i].date, z.exit_px, z.open as u8).unwrap();
             }
         }
     }
