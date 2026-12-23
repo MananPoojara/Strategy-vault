@@ -354,8 +354,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Sell = BBPctDaily <= 0.10; Cover = BBPctDaily >= 0.90 (p.229)"], "[Unstated choices, honest count 2 (R4 #400/#408)] (1) weekly bars expanded to daily alignment; (2) fill at close."),
         StrategyDef { needs_series: &["SP500CUR_AD.Advances", "SP500CUR_AD.Declines", "SP500CUR_AD.Count"], ..def!("hbqts_diffusion", "Advance-decline diffusion index of the S&P 500 members (Fig 17.11)", G14, "Long", Live,
             &["F|ADO = (advancing - declining)/members processed, over the S&P 500 member stocks; advancing = close above the previous close (Fig 17.9, 17.11, p.231-234)",
-              "F|S = DEMA(ADO, 24); Trigger = DEMA(S, 3)", "E|Buy = Cross(S, Trigger), at the traded symbol's close (p.234)", "X|Sell = Cross(Trigger, S), at the close (p.234)"],
-            "[Declared adaptation] The members are the 505 S&P 500 stocks of the 8 September 2020 list in the held Norgate files (the book used the list current when it was written); members without a bar on a day are not counted. Data ends 11 September 2020. Book (p.234-235): median risk-adjusted return over the 500 stocks about 35% in sample; about 16% for the 100 best of them in 1/2005-1/2007. [Unstated choices, count 2] (1) indicator seeding; (2) position size and costs.") },
+              "F|S = DEMA(ADO, 24); Trigger = DEMA(S, 3)", "E|Buy = Cross(S, Trigger), at the traded symbol's close (p.234). Signal and fill both use the close of day t (book: SetTradeDelays(0,0,0,0)); the counts need every member's close, so the trade can only be placed at or just after the close", "X|Sell = Cross(Trigger, S), at the close (p.234)"],
+            "[Declared adaptation] The 505 stocks of the 8 September 2020 S&P 500 list in the held Norgate files, not the list the book used. Every one of them survived to 2020, so 1995-2005 results favour winners (only 325 of the 505 had a bar in January 1995, 61 in 1950); the book's own table lists stocks that are not on this list. Members without a bar on a day are not counted. Data ends 11 September 2020. Book (p.234-235): median risk-adjusted return over the 500 stocks about 35% in sample (1/1995-1/2005); about 16% for the 100 best of them in 1/2005-1/2007. [Unstated choices, count 4] (1) indicator seeding; (2) position size and costs; (3) closes are the Norgate split-adjusted files, spin-offs are not adjusted, and unchanged days and a member's first bar count in the divisor only; (4) whether the printed 35% used LookBack 24 or an optimised value (ours: 24).") },
         def!("hbqts_zscore_diffusion", "Z-score diffusion index of energy stocks (Fig 17.13, 17.15)", G14, "Long", NeedsData("the component stocks of XLE and the book's ExampleZScore plug-in composite"),
             &["E|Buy = Cross(DEMA(avg z-score,20), DEMA(...,3)) (p.237-240)"], ""),
         def!("hbqts_cmo", "CMO oscillator crossover with 6-day exit (Fig 20.2)", G20, "Long", Live,
@@ -889,10 +889,10 @@ mod tests {
 
     #[test]
     fn fvx_yield_is_filled_then_lagged_and_filter_states_are_exclusive() {
-        let raw = [f64::NAN, 4.0, f64::NAN, 5.0];
+        let raw = [f64::NAN, 4.0, f64::NAN, 5.0]; // one print before the bar's own; holes keep the value
         let y = yield_on_bars(&raw, 4, 1);
-        assert!(y[0].is_nan() && y[1].is_nan());
-        assert_eq!(&y[2..], &[4.0, 4.0]);
+        assert!(y[..3].iter().all(|v| v.is_nan()));
+        assert_eq!(y[3], 4.0);
         let w: Vec<f64> = (0..400).map(|i| 4.0 + (i as f64 / 9.0).sin() + (i as f64 / 37.0).sin()).collect();
         let (buy, sell) = stoch_rsi_cross(&w, 3);
         assert!(buy.iter().any(|&b| b) && sell.iter().any(|&b| b));

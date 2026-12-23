@@ -750,6 +750,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     }
     // lane K3 (lead 20:57 blocker): US published series (FRED DGS10/DTB3, held NYSE breadth) have no Indian counterpart, so an Indian context is refused by the instrument policy, never reported as missing data
     if matches!(def.id,"cgscy_yield_curve"|"apbtm_weekly_breadth"|"hbqts_fvx"|"hbqts_diffusion") && india(ctx) {
+        if def.id=="hbqts_diffusion" { return issue("not_testable","This rule reads the advance-decline counts of the current S&P 500 stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy)."); }
         return issue("not_testable","This rule reads US published series (FRED Treasury yields, or the NYSE advance-decline counts); there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy).");
     }
     let required=india_vxo_close(def,ctx,required_series(def,p,minute_path));
