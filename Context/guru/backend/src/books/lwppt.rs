@@ -20,7 +20,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NotTestable("The buy/sell zones are set by eye per market (\"I simply look back over the last three or four years to see which levels have been the best\", p.37); a proxy crossing \"does not mean to buy right now\" (p.60); no exit."),
             &["F|COT proxy = MA(open - close, 8 or 9) / MA(range, same) x 50 + 50 (p.37)", "F|Large trader proxy = MovingAvgMod(close - close 8 ago, n) / MA(true range, n) x 50 + 50; n = 8 weekly, 40 daily (p.44, 47)"], ""),
         d("lwppt_valuation_seasonals", "WillVal valuation, seasonals, Williams POIV A/D", "Sections 3-5",
-            NeedsData("Needs commodity, gold, T-Bond and dollar futures and open interest; seasonals are a \"tie breaker\" (p.75); POIV needs open interest and is used for divergences only (p.103)."),
+            NeedsData("set-up and divergence studies with no complete entry and exit"),
             &["F|Valuation = commodity/gold x 100, 2 vs 22 period averages, 3-year %R; highs ~75-85, lows ~15 (p.66-67)", "F|POIV = CumulativeSum(OI x (C - C1) / (true high - true low)) + OBV (p.100)"], ""),
         d("lwppt_blastoff_entries_exits", "Blast Off!, WillTrend, universal entry (Williams true trend reversal), qualified trend line, dollar stop, WillStop, target shooter", "Sections 6-8",
             NotTestable("Blast Off! is an indicator with no signal level or trade (p.105); WillTrend is shown on charts only (crossing rule and order not stated, p.112); trend reversals, trend lines and targets are drawn by eye; WillStop is used only in a \"Rock and Roll\" market (p.130)."),

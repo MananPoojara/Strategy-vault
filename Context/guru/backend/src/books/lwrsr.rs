@@ -31,7 +31,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NotTestable("Road maps ('years ending in twos and threes', 'the fall of any year ending in seven', 'about the eighth week of the eight year') without exact entry/exit days; Tables 2.1-2.2 use Shiller's monthly-average S&P prices, which are not tradable fills."),
             &[], "", None),
         sd!("lwrsr_value_fed_sentiment", "Dow yield above 6%, Fed discount rate, bond volatility stop, gold, odd-lot / adviser sentiment, mutual-fund cash", "Ch 4 · Bottoms", "Long",
-            NeedsData("Needs Dow dividend yield history, Federal Reserve rates, weekly T-Bond futures, gold and sentiment series; none are in the vault."), &[], "", None),
+            NeedsData("Dow yield, fund cash, sentiment and forward earnings data are not held, and the bond volatility signal has no exit"), &[], "", None),
         sd!("lwrsr_stock_selection", "Dow stock and utility portfolios (price-to-sales, price-to-book, working capital, forward P/E, profit margin, high yield), rolling Dow/Utilities programme", "Ch 8-11 · Selection", "Long",
             NeedsData("Needs the Dow 30 and Dow Utilities constituents with fundamentals (sales, book value, earnings estimates, yields); the entry day ('the last week of October') is also not exact."), &[], "", None),
         sd!("lwrsr_fund_timing", "Fabian formula and Freeburg's variant (39-week averages; 2% / 4% / 8% Dow, Transports, Utilities rule)", "Ch 11 · Fund timing", "Long",

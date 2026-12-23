@@ -48,7 +48,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"When not invested in stocks, all three strategies are in U.S. aggregate bonds\" (p.122)"],
             ROT_NOTE_MA10),
         nd!("gadm_abs_r1000", "Russell 1000 absolute momentum (Table 9.2)", "Ch. 9 · Relative momentum revisited", Status::NeedsData(
-            "Needs Russell 1000 total returns, 90-day T-bills and the Barclays US Aggregate index (investment-grade fixed income) (1980-2013); not in the vault."),
+            "Russell 1000 and US Aggregate total returns are not held (T-bill rates are)"),
             &["E|\"12-month absolute momentum (with aggregate bonds as a safe harbor) applied to the Russell 1000 Index\" (p.124)"], ""),
         nd!("gadm_gbm", "Global Balanced Momentum (GBM)", "Ch. 9 · Global Balanced Momentum", Status::NotTestable(
             "proprietary model: the dual-momentum selection among the four fixed-income alternatives (how many are held, how T-bills compare) is not specified; also needs fixed-income index data that is not in the vault"),
