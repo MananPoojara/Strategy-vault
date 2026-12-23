@@ -64,7 +64,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// Q575 (7 Dec 2026): mzwws_prime_rate and stad5_im2 compare each DPRIME print with the last one seen, so a bond-market holiday carries no information.
 // K1 (23 Dec 2026): rubpi_floor0 reads the last published DTB3 print (rotation.rs bills()), so a bond-market holiday carries no information.
 // K2 (23 Dec 2026): javivol_skew_trade reads the last DTB3 print within ten bars before the day, so a bond-market holiday carries no information.
-const GAP_FIXED_WINDOW:&[&str]=&["javivol_skew_trade","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+// K2 (24 Dec 2026): lwpro_bond_opens gives no signal on a day when &ZB has no bar that day or the day before, so a bond-market holiday carries no information.
+const GAP_FIXED_WINDOW:&[&str]=&["javivol_skew_trade","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -234,8 +235,8 @@ mod gap_fixed_window_tests {
             }
             if !required_series(def,&Params::new(),false).is_empty() {
                 assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 10 trading day")),"{id} trailing gap inside the window refuses");
-                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests
-                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(*id=="stad5_im2" && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
+                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; lwpro_bond_opens runs only on &SP; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests
+                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(matches!(*id,"stad5_im2"|"lwpro_bond_opens") && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
             }
         }
     }
