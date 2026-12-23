@@ -11,7 +11,7 @@ pub fn reviewed(id: &str) -> bool { id == ID || id == WF }
 const BPV: f64 = 125_000.; // Euro FX: US$ per 1.00 of price
 const WF_BPV: f64 = 50.; // E-mini S&P: US$ per index point
 
-const WF_NOTE: &str = "[Printed code; unverified] Chapter 13 walk-forward example (pp.117-119), E-mini S&P daily bars: sell short at the next open after the close is the highest close of the last X bars, buy at the next open after it is the lowest close of the last Y bars, stop and reverse, stop of Z dollars per contract. X, Y, Z follow the printed yearly schedule 2005 to 2013; the last values (9, 5, $700) carry on after 2013, as the program's variables do. The schedule was chosen by optimising the five years before each year, so later years run a frozen setting. Printed results are walk-forward out-of-sample net profit by calendar year (Table 13.1, p.118: 2005 -$3,138, 2006 -$2,325, 2007 +$5,963, 2008 -$19,113, 2009 +$8,675, with $25 a round trip). Ours with the same $25, on the back-adjusted Norgate &ES: -$3,162, -$2,750, +$1,712, -$19,438, +$8,762; close in four years, not in 2007, so no match is claimed. The book presents this as a teaching example and calls the walk-forward results not very good (p.119). No costs here. 3 unstated choices (R4 #339): (1) the sides follow the p.119 program and the p.117 wording (short on a high close); the p.117 code listing has buy and sellshort the other way round; (2) trading starts 1 January 2005, the first walk-forward year; (3) the stop works from the entry bar and a worse open fills at the open. Near twin: Connors Double 7s (N-day low close buy, N-day high close exit), which is long only with a 200-day filter and no stop.";
+const WF_NOTE: &str = "[Printed code; unverified] Chapter 13 walk-forward example (pp.117-119), E-mini S&P daily bars: sell short at the next open after the close is the highest close of the last X bars, buy at the next open after it is the lowest close of the last Y bars, stop and reverse, stop of Z dollars per contract. X, Y, Z follow the printed yearly schedule 2005 to 2013; the last values (9, 5, $700) carry on after 2013, as the program's variables do. The schedule was chosen by optimising the five years before each year, so later years run a frozen setting. Printed results are walk-forward out-of-sample net profit by calendar year (Table 13.1, p.118: 2005 -$3,138, 2006 -$2,325, 2007 +$5,963, 2008 -$19,113, 2009 +$8,675, with $25 a round trip). Ours with the same $25, on the back-adjusted Norgate &ES: -$3,162, -$2,750, +$1,712, -$19,438, +$8,762, that is ours minus book -$24, -$425, -$4,251, -$325, +$87. 2007: cause not found; the same rules give +$1,712 back-adjusted, +$9,325 unadjusted and +$7,338 with signals on unadjusted and money on back-adjusted prices, against +$5,963 printed. No match is claimed. The book presents this as a teaching example and calls the walk-forward results not very good (p.119). The trade list carries no costs; the $25 a round trip is applied only in the yearly comparison. 4 unstated choices (R4 #339): (1) the sides follow the p.119 program and the p.117 wording (short on a high close), the p.117 code listing has the two sides swapped against both; (2) trading starts 1 January 2005, the first walk-forward year; (3) the stop works from the entry bar and a worse open fills at the open; (4) the stop dollars of a bar come from the previous bar's date. Book-stated, not counted: the combined program (pp.118-119) runs as one program, so a position carried over a year end takes the next year's stop (the printed table is probably from separate yearly runs); the 2010-2013 values are in the program only, not in Table 13.1. Engine conventions, not counted: back-adjusted prices; closes before 2005 serve as look-back; a trade is counted in its exit year.";
 
 /// The printed schedule (p.118-119): (X, Y, Z dollars) by date.
 fn wf(date: &str) -> (usize, usize, f64) {
@@ -138,11 +138,19 @@ mod tests {
     }
 
     #[test]
-    fn walk_forward_fades_a_high_close_and_stops_in_dollars() {
-        let rows: Vec<Row> = (0..28).map(|i| { let v = 100. + i as f64; Row { ticker: "T".into(), date: format!("2005-02-{:02}", i + 1), open: v, high: v, low: v, close: v, volume: None } }).collect();
+    fn walk_forward_stops_gap_fills_and_reverses() {
+        // 2005: X=7, Y=17, stop $600 = 12 points
+        let mut rows: Vec<Row> = (0..25).map(|i| { let v = 100. + i as f64; Row { ticker: "T".into(), date: format!("2005-02-{:02}", i + 1), open: v, high: v, low: v, close: v, volume: None } }).collect();
+        let mut set = |i: usize, o: f64, h: f64, l: f64, c: f64| { let r = &mut rows[i]; r.open = o; r.high = h; r.low = l; r.close = c; };
+        set(18, 118., 130., 118., 118.);
+        set(20, 140., 140., 140., 140.);
+        set(21, 140., 140., 140., 140.);
+        set(22, 140., 140., 50., 50.);
+        set(23, 60., 60., 60., 60.);
+        set(24, 60., 60., 60., 60.);
         let x = Ctx::new(&rows, &rows, &[]);
-        let t = run(WF, &x, 0, 27, &Params::new()).unwrap();
-        // 2005: X=7, Y=17, so the first signal is at bar 16; the $600 stop is 12 points above the bar-17 open
-        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (-1., 17, 27.min(29), 127.));
+        let t: Vec<_> = run(WF, &x, 0, 24, &Params::new()).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px, t.reason.to_string())).collect();
+        let want = [(-1., 17, 18, 129., "stop"), (-1., 19, 20, 140., "stop"), (-1., 21, 23, 60., "reversal"), (1., 23, 24, 60., "open")];
+        assert_eq!(t, want.map(|w| (w.0, w.1, w.2, w.3, w.4.to_string())));
     }
 }
