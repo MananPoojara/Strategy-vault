@@ -3,6 +3,8 @@ import {afterEach, expect, it, vi} from "vitest";
 import {act} from "react";
 import {createRoot, type Root} from "react-dom/client";
 import {StrategyPage} from "../src/pages/ResearchPages";
+import {compareTable} from "../src/services/backtest-layout";
+import {strategyMetricRows} from "../src/services/desk-stats";
 import {sourceAccount, sourceAccountView} from "../src/services/source-account";
 import {simpleAccountFixture, simpleAdmissionFixture} from "./helpers/bandy-simple-account-fixture";
 import type {ViewSnapshot} from "../src/state/store";
@@ -39,4 +41,18 @@ it("the reviewed-account notice keeps its own wording", async () => {
   await mount('<div data-react-slot="source-account-notice"></div>', {strategyAccount: sourceAccountView(account)});
   const notice = host.querySelector("[data-source-account-notice]")!;
   expect(notice.textContent).toContain("100%"); expect(notice.textContent).toContain("not five bars from entry"); expect(notice.textContent).not.toMatch(/2%|6%|SafeZone|₹/);
+});
+const fnBody = (from: string, to: string) => {const a = runtime.indexOf(from), b = runtime.indexOf(to, a); expect(a).toBeGreaterThan(-1); expect(b).toBeGreaterThan(a); return runtime.slice(a, b);};
+it("the Compare box downloads the table shown on the page", () => {
+  const compareSheet = new Function("compareTable", `${fnBody(" function compareSheet(", " const REPORT_KINDS=")};return compareSheet;`)(compareTable);
+  const cols = [{name: "NIFTY 50", active: true, range: "2010 to 2020", stats: {cagr: 0.1}, value: 0.5}, {name: "BANK", note: "Not available on this index"}];
+  const [, rows, types] = compareSheet({cols, equity: 100});
+  expect(rows.slice(0, 5)).toEqual([["Metric", "NIFTY 50 (Active)", "BANK"], ["Period", "2010 to 2020", "Not available on this index"], ["Return %", 0.5, null], ["Ending Capital", 150, null], ["CAGR", 0.1, null]]);
+  expect(types).toHaveLength(rows.length);
+  expect(runtime).toContain("if(kind==='benchmark'&&currentCompare)");
+});
+it("gross return is withheld when only an unsized engine total exists for a sized run", () => {
+  const metricMoney = new Function("sizingOf", "grossClosedReturn", "moneyOf", `${fnBody("function metricMoney(", "function equityBox(")};return metricMoney;`)(() => ({weight: 0.25}), () => null, String);
+  const d = {stats: {net_profit: 0.4}, gross_stats: {net_profit: 0.5}, trades: []}, total = (net: number) => strategyMetricRows(d, metricMoney(d, {value: net}, {}, false)).find(r => r[0] === "Total Return %")!.slice(1, 3);
+  expect(total(0.1)).toEqual([null, 0.1]); expect(total(0.4)).toEqual([0.5, 0.4]);
 });

@@ -25,7 +25,7 @@ export function barsInMarket(dates: string[] = [], trades: Trade[] = []): number
 }
 
 /** Strategy Metrics rows: [label, gross, net, kind]; a single-basis figure fills both cells. */
-export interface MetricMoney {net: number | null; gross?: number; started: string; ended: string | null}
+export interface MetricMoney {net: number | null; gross?: number | null; started: string; ended: string | null}
 export function strategyMetricRows(d: DeskRun, money: MetricMoney | null = null): Array<[string, number | string | null, number | string | null, Kind]> {
   const g = d.gross_stats || {}, n = d.stats || {}, both = (k: string) => [num(g[k]), num(n[k])] as const;
   const mae = maeFigures(d.trades), bars = barsInMarket(d.dates, d.trades);
@@ -34,7 +34,7 @@ export function strategyMetricRows(d: DeskRun, money: MetricMoney | null = null)
   const time = bars == null ? null : `${bars.toLocaleString("en-IN")} Days (${(bars / 252).toFixed(1)} Years)`;
   return [
     ...(money ? [["Started With", null, money.started, "text"], ["Ended With", null, money.ended, "text"]] as Array<[string, null, string | null, Kind]> : []),
-    money ? ["Total Return %", money.gross ?? num(g.net_profit), money.net, "percent"] : row("Total Return %", "net_profit", "percent"),
+    money ? ["Total Return %", money.gross === undefined ? num(g.net_profit) : money.gross, money.net, "percent"] : row("Total Return %", "net_profit", "percent"),
     [ "Avg. Return %", num(g.avg_trade), num(n.avg_net_pnl ?? n.avg_trade), "percent"],
     row("Avg. Days Held", "avg_hold_days", "days"),
     row("Total Trades", "trades", "count"),
