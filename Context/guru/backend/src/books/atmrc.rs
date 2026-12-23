@@ -30,7 +30,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "As the stop version; the trailing stop is 1.6% under the highest high since the setup bar (including the entry bar and later bars, updated at each close). Book: 30 largest Nasdaq-100 stocks; expected average profit about 0.45% per trade.",
           c("n/a", "n/a", "~+0.45%", "<= 9 days", "30 Nasdaq-100 stocks, ~1992-2002: about 0.45% average profit per trade (surface charts)")),
         d("atmrc_meander_shirley", "Dan Shirley's Meander version (QQQ) · fade 2-SD open-to-high/low moves against the 45-day MA slope", "Keeping track of the odds, Sep 2002 (binder p.11-12)", "Long/Short",
-          NeedsData("intraday QQQ bars: the printed rule is complete and daily QQQ is held, but its $0.50-per-share stop and same-day limit exit make the result depend on the order of prices inside the day (about 11% of trades differ between the two orders, limit 5%)"),
+          NeedsData("intraday QQQ bars: the printed rule is complete and daily QQQ is held, but its $0.50-per-share stop and same-day limit exit make the result depend on the order of prices inside the day (when the stop and the limit both lie inside one day's range, daily bars cannot say which was hit first)"),
           &["E|\"If (AverageFC(Close,MaLength) - AverageFC(Close[1],MaLength)) > 0 then Buy next bar at open of next bar - (Value2*Mlt) limit\", Value2 = Stddev((open - Low),5), Mlt = 2, MaLength = 45; short mirrored with Value1 = Stddev((High-open),5)",
             "X|\"If Marketposition = 1 then Sell next bar at open of next bar + (Value1*Mlt) limit\" (short mirrored); \"{Run with Stop loss at 250, shares = 500 and fees and slippage of .0225/share}\""],
           "Book: 360 days of QQQ to 5/31/2002 (Table 1).", None),
