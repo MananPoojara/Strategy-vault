@@ -345,7 +345,32 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); }
+thread_local! { static FUT_FILLS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
+/// R4 #605: `filled` for a trade whose prices come from the futures series (`fut`): path_points then reads Ctx::fut.
+pub fn filled_on(fut: bool, ticker: &str, t: crate::connors::Trade, e: At, x: At) -> crate::connors::Trade {
+    if fut { FUT_FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); }
+    filled(ticker, t, e, x)
+}
+/// A futures trade filled inside the minutes `em` (`ec` = at their last close) and left inside `xm` (`xc`), registered.
+pub fn emit_on(ticker: &str, t: crate::connors::Trade, em: &[Bar1], ec: bool, xm: &[Bar1], xc: bool) -> crate::connors::Trade {
+    let e = bar_at(em, t.legs[0].px, ec);
+    // an exit in the entry bar is looked for from the entry minute on
+    let from = if std::ptr::eq(em.as_ptr(), xm.as_ptr()) { xm.iter().position(|z| z.m >= e.0).unwrap_or(0) } else { 0 };
+    let x = bar_at(&xm[from..], t.exits.last().map_or(t.exit_px, |p| p.1), xc);
+    filled_on(true, ticker, t, e, x)
+}
+pub fn on_fut(ticker: &str, t: &crate::connors::Trade) -> bool { FUT_FILLS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
+/// Where a fill at `px` sits inside the minutes `m` of the bar (or day) it was made on; `close` = at the close of the last one.
+/// shortcut: a level fill takes the first minute that reaches px; pass `m` from the entry minute on for an exit in the entry bar.
+pub fn bar_at(m: &[Bar1], px: f64, close: bool) -> At {
+    use crate::intraday_ep::Fill;
+    let (Some(first), Some(last)) = (m.first(), m.last()) else { return (0, Fill::Open) };
+    if close { return (last.m, Fill::Close); }
+    if px == first.o { return (first.m, Fill::Open); }
+    if let Some(z) = m.iter().find(|z| z.l <= px && px <= z.h) { return (z.m, Fill::level(z, px)); }
+    m.windows(2).find(|w| (w[0].c - px) * (w[1].o - px) < 0.).map_or((last.m, Fill::Touch), |w| (w[1].m, Fill::Open))
+}
 fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_string(), t.legs[0].i, t.legs[0].px.to_bits(), t.exit_i, t.exit_px.to_bits(), t.dir as i8) }
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
     FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), v));

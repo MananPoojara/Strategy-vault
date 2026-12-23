@@ -217,6 +217,21 @@ pub(crate) fn fut_daily_rows(x: &Ctx, from: usize, to: usize) -> (Vec<crate::Row
     (rows, map)
 }
 
+/// R4 #605: registers the fill minutes of daily-rule trades filled on the futures series (indices already on `x.r`).
+pub(crate) fn fut_fills(x: &Ctx, t: Vec<Trade>) -> Vec<Trade> {
+    let Some(f) = x.fut else { return t };
+    let day = |i: usize| f.fut_day(&x.r[i].date).map_or(vec![], |d| d.0);
+    t.into_iter().map(|t| {
+        let (i, xi) = (t.legs[0].i, t.exit_i);
+        let xp = t.exits.last().map_or(t.exit_px, |p| p.1);
+        let (em, other) = (day(i), if xi == i { None } else { Some(day(xi)) });
+        let xm = other.as_ref().unwrap_or(&em);
+        let ec = t.entry_kind == "close" && em.last().map_or(false, |z| z.c == t.legs[0].px);
+        let xc = t.open || xm.last().map_or(false, |z| z.c == xp);
+        crate::intraday::emit_on(&x.r[i].ticker, t, &em, ec, xm, xc)
+    }).collect()
+}
+
 /// Maps a trade found on futures-daily bars back to indices of the index rows.
 pub(crate) fn remap(t: Vec<Trade>, map: &[usize]) -> Vec<Trade> {
     t.into_iter().map(|mut t| {
@@ -239,7 +254,7 @@ fn fut_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -
         let ib = id == "sprfs_fut_hvr_nr4ib";
         nr4_trades_ep6(&y, 0, rows.len() - 1, tick, hold, &|s| nr4(&y, s) && (!ib || inside(&y, s)) && l[s] > 0.0 && (a[s] / l[s] < r || b[s] / l[s] < r), false)
     };
-    remap(tr, &map)
+    fut_fills(x, remap(tr, &map))
 }
 
 #[cfg(test)]

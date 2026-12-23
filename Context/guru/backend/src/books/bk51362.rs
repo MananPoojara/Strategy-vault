@@ -71,7 +71,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if hit { xi = k; xp = if d > 0.0 { fb.o[k].min(stop) } else { fb.o[k].max(stop) }; open = false; break; }
             best = if d > 0.0 { best.max(fb.h[k]) } else { best.min(fb.l[k]) };
         }
-        out.push(crate::intraday::day_trade(d, fb.day[j], fill, fb.day[xi], xp, if open { "open" } else { "stop" }, "open", open));
+        out.push(fb.emit(crate::intraday::day_trade(d, fb.day[j], fill, fb.day[xi], xp, if open { "open" } else { "stop" }, "open", open), j, false, xi, open));
         i = xi.max(j) + 1;
         if open { break; }
     }

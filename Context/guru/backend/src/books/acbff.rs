@@ -757,7 +757,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         FUT_MIN.with(|f| f.set(fm));
         let r = run(&format!("acbff_{base}"), &y, 0, rows.len() - 1, p);
         FUT_MIN.with(|f| f.set(false));
-        return Some(crate::books::sprfs::remap(r?, &map));
+        return Some(crate::books::sprfs::fut_fills(x, crate::books::sprfs::remap(r?, &map)));
     }
     if id == "acbff_mega_1min" { return Some(mega_minutes(x, from, to)); } // lane K38: real 1-minute bars
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)

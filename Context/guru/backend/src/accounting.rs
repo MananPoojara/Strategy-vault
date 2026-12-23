@@ -57,7 +57,10 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
     // back-adjusted bars on the same footing. off = 0 on every other context, so nothing else changes.
     let off=crate::futures::trade_offset(ctx,t);
     let o=|k:usize|ctx.o[k]+off; let h=|k:usize|ctx.h[k]+off; let l=|k:usize|ctx.l[k]+off; let c=|k:usize|ctx.c[k]+off;
+    // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
+    let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
+        if let Some(f)=fm {return f.fut_day(&ctx.r[k].date).map(|d|d.0);}
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
         // Q561 (R4 #460): FUT1 ledger view: day k's raw futures minutes on the contract held at the trade's entry
         if let Some(of)=ctx.extra.get(crate::fut1::VIEW_OFF) {let d=of[k]-of[e];for b in &mut m {b.o+=d;b.h+=d;b.l+=d;b.c+=d;}}
@@ -78,6 +81,8 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
                     for b in m.iter().filter(|b|(k!=e||b.m>em)&&(k!=x||if xc {b.m<=xm} else {b.m<xm})) {p.push((k,b.l));p.push((k,b.h));}
                     if k==x {p.push((k,xpx));}
                 }
+                // R4 #605 (2): no futures minutes on a day = the fill prices only, never index prices
+                None if fm.is_some()=>{if k==e {p.push((k,epx));} if k==x {p.push((k,xpx));}}
                 None if k!=e&&k!=x=>{p.push((k,l(k)));p.push((k,h(k)));}
                 None=>{ok=false;break;}
             }

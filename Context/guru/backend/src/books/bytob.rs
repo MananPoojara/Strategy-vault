@@ -51,8 +51,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let swing = (a + 1..j.saturating_sub(1)).rev().find(|&k| fb.l[k] < fb.l[k - 1] && fb.l[k] < fb.l[k + 1]).map(|k| fb.l[k]);
         let stop = swing.map_or(orl, |v| v.max(orl));
         let (mut xp, mut why) = (fb.c[e], "end of day");
-        for k in j + 1..=e { if fb.l[k] <= stop { xp = fb.o[k].min(stop); why = "stop"; break; } }
-        out.push(crate::intraday::day_trade(1.0, fb.day[a], fill, fb.day[a], xp, why, "stop", false));
+        let mut xk = e;
+        for k in j + 1..=e { if fb.l[k] <= stop { xp = fb.o[k].min(stop); why = "stop"; xk = k; break; } }
+        out.push(fb.emit(crate::intraday::day_trade(1.0, fb.day[a], fill, fb.day[a], xp, why, "stop", false), j, false, xk, why == "end of day"));
     }
     Some(out)
 }

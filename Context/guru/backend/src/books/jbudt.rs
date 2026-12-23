@@ -369,19 +369,20 @@ fn volspike(x: &Ctx, from: usize, to: usize, n: u16, mult: f64, win: usize) -> V
         let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
         let b = crate::intraday_ep::nbars(&m, open, n, close);
         let vol: Vec<f64> = b.iter().map(|z| mv[z.a..z.b].iter().sum()).collect();
-        let (mut armed, mut pos) = (None::<(f64, f64)>, None::<(f64, f64, f64)>); // (high, low) | (dir, entry, stop)
+        let (mut armed, mut pos) = (None::<(f64, f64)>, None::<(f64, f64, f64, usize)>); // (high, low) | (dir, entry, stop, entry bar)
         for k in 0..b.len() {
             let z = &b[k];
-            if let Some((d, ep, st)) = pos {
+            if let Some((d, ep, st, j)) = pos {
+                let (em, xm) = (&m[b[j].a..b[j].b], &m[z.a..z.b]);
                 match first_touch(&m[z.a..z.b], 0, &[Level { up: d < 0.0, px: st }]) {
-                    Touch::Hit { px, .. } => { out.push(crate::intraday::day_trade(d, i, ep, i, px, "stop at the opposite side of the spike bar", "close", false)); pos = None; }
-                    _ if k + 1 == b.len() => { out.push(crate::intraday::day_trade(d, i, ep, i, z.c, "end of session", "close", false)); pos = None; }
+                    Touch::Hit { px, .. } => { out.push(crate::intraday::emit_on(&r.ticker, crate::intraday::day_trade(d, i, ep, i, px, "stop at the opposite side of the spike bar", "close", false), em, true, xm, false)); pos = None; }
+                    _ if k + 1 == b.len() => { out.push(crate::intraday::emit_on(&r.ticker, crate::intraday::day_trade(d, i, ep, i, z.c, "end of session", "close", false), em, true, xm, true)); pos = None; }
                     _ => continue,
                 }
             } else if let Some((h, l)) = armed {
                 if k + 1 < b.len() && (z.c > h || z.c < l) {
                     let d = if z.c > h { 1.0 } else { -1.0 };
-                    pos = Some((d, z.c, if d > 0.0 { l } else { h }));
+                    pos = Some((d, z.c, if d > 0.0 { l } else { h }, k));
                     armed = None;
                     continue;
                 }
