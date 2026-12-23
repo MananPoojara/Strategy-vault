@@ -68,3 +68,7 @@ a.vbtn:hover {border-color:var(--blue);color:var(--blue);}
 .px-trade {margin:0 0 10px;padding:8px 12px;border-left:3px solid #2563eb;border-radius:6px;background:color-mix(in srgb,#2563eb 8%,var(--card));font-size:13px;} .px-trade[hidden] {display:none;}
 .variant-row .vgroup {display:inline-flex;flex-wrap:wrap;gap:3px;border:1px solid var(--steel);border-radius:10px;padding:3px;background:var(--card);} .variant-row .vgroup .vbtn {border-color:transparent;}
 [data-price-box] .mk.up {border-bottom-color:var(--green)!important;} [data-price-box] .mk.ex {border-top-color:var(--red)!important;}
+.trade-nav {display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:12px;font-size:12.5px;font-weight:600;color:var(--ink2);} .trade-nav[hidden] {display:none;} .trade-nav button {min-width:36px;font-size:15px;} .trade-nav button:disabled {opacity:.4;cursor:not-allowed;}
+[data-tradesheet-table] tr[hidden] {display:none;}
+body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:table-row;} body:is(.pdf-capture,.report-print) .trade-nav {display:none;}
+@media print {[data-tradesheet-table] tr[hidden] {display:table-row;} .trade-nav {display:none!important;}}

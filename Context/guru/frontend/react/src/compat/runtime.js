@@ -147,7 +147,7 @@ window.VaultUI=(()=>{
  function tradePager(d){const p=d.trades_page;if(!p)return '';const n=d.trades.length,newer=p.offset+n<p.total,older=p.offset>0;
   return `${n?`<button type="button" class="dbtn sm" data-trade-page="${Math.min(p.offset+TRADE_PAGE,Math.max(0,p.total-TRADE_PAGE))}" ${newer?'':'disabled'}>Newer</button><button type="button" class="dbtn sm" data-trade-page="${Math.max(0,p.offset-TRADE_PAGE)}" ${older?'':'disabled'}>Older</button>`:''}`;}
  function tradePageNote(d){const p=d.trades_page;return p?`<p class="rnote" data-trade-page-note>This run has ${p.total.toLocaleString('en-US')} trades, more than the ${p.cap.toLocaleString('en-US')} one response carries, so the trade list loads ${TRADE_PAGE.toLocaleString('en-US')} at a time. Statistics, equity, drawdown and calendar returns use every trade; this table and its Excel/CSV downloads cover only the loaded page, and the price chart draws no trade markers.</p>`:'';}
- function tradeHTML(d,title='Spot Tradesheet',toggle=''){const p=d.trades_page,n=(d.trades||[]).length;return `<section class="box" data-tradesheet><div class="box-h"><span>${escText(title)}</span> <span class="legend">${toggle}<small>${p?`${p.total} trades · ${n?`showing ${p.offset+1}–${p.offset+n}`:'loading the newest page'}`:`${n} trades`} · newest first</small>${tradePager(d)}<button class="dbtn sm" id="trades-xlsx">Download Excel</button>${d.source_account?'<button class="dbtn sm" data-report-export="account-audit">Account audit Excel</button>':d.unit_exposure_report?'<button class="dbtn sm" data-report-export="unit-audit">Unit audit Excel</button><button class="dbtn sm" data-report-export="unit-daily">Daily audit Excel</button>':''}</span></div>${tradePageNote(d)}<div class="tlog" data-tradesheet-table></div></section>`;}
+ function tradeHTML(d,title='Spot Tradesheet',toggle=''){const p=d.trades_page,n=(d.trades||[]).length;return `<section class="box" data-tradesheet><div class="box-h"><span>${escText(title)}</span> <span class="legend">${toggle}<small>${p?`${p.total} trades · ${n?`showing ${p.offset+1}–${p.offset+n}`:'loading the newest page'}`:`${n} trades`} · newest first</small>${tradePager(d)}<button class="dbtn sm" id="trades-xlsx">Download Excel</button>${d.source_account?'<button class="dbtn sm" data-report-export="account-audit">Account audit Excel</button>':d.unit_exposure_report?'<button class="dbtn sm" data-report-export="unit-audit">Unit audit Excel</button><button class="dbtn sm" data-report-export="unit-daily">Daily audit Excel</button>':''}</span></div>${tradePageNote(d)}<div class="tlog" data-tradesheet-table></div><nav class="trade-nav" data-trade-nav aria-label="Tradesheet pages" hidden></nav></section>`;}
  // The rows are built when the Tradelist tab opens, or for a PDF or print. Exports read the run data, never this table.
  function tradeTableHTML(d,tk){const rows=tradeRowsFor(d,tk),us=typeof isUS==='function'&&isUS(),fin=v=>typeof v==='number'&&Number.isFinite(v);
   // Columns as the desk's tradesheet (user 20 Nov 2026): money columns only when
@@ -2326,11 +2326,21 @@ async function drawSignals(tf) {
   const model=buildStrategyIndicators({id:STRAT.v.id,book:STRAT.v.book,ticker:STRAT.tk,prices:STRAT.px,fullHistory:STRAT.px?.full_history===true,parameters:STRAT.indicatorParameters,displayDates:px.d,sourceReport:STRAT.d,rules:STRAT.state.p?[]:STRAT.v.rules});
   INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
 }
+const ROWS_PER_PAGE = 10;
+/** Ten trades per page, as on Signals. Every row stays in the table, so print and PDF still carry all trades. */
+function showTradeRows(page) {
+  const rows = [...document.querySelectorAll('[data-tradesheet-table] tbody tr')], nav = $('[data-trade-nav]'), last = Math.max(1, Math.ceil(rows.length / ROWS_PER_PAGE)); if (!nav) return;
+  page = Math.max(1, Math.min(last, page));
+  rows.forEach((r, i) => { r.hidden = Math.floor(i / ROWS_PER_PAGE) + 1 !== page; });
+  const b = (to, sign, name, off) => `<button type="button" class="dbtn sm" data-rows-page="${to}" aria-label="${name}" title="${name}" ${off ? 'disabled' : ''}>${sign}</button>`;
+  nav.hidden = last === 1;
+  nav.innerHTML = `${b(1, '«', 'First page', page === 1)}${b(page - 1, '‹', 'Previous page', page === 1)}<span role="status">Page ${page} of ${last}${STRAT?.d.trades_page ? ' of the loaded trades' : ''}</span>${b(page + 1, '›', 'Next page', page === last)}${b(last, '»', 'Last page', page === last)}`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-rows-page]'); if (!b || b.disabled) return; const name = b.getAttribute('aria-label'); showTradeRows(+b.dataset.rowsPage); [...document.querySelectorAll('[data-rows-page]')].find(x => x.getAttribute('aria-label') === name && !x.disabled)?.focus({ preventScroll: true }); });
 function selectTrade(i, { move = true, scroll = false } = {}) {
   if (!STRAT?.showTrade) return; STRAT.selected = i;
   document.querySelectorAll('[data-trade]').forEach(r => { const on = +r.dataset.trade === i; r.classList.toggle('picked', on); r.setAttribute('aria-selected', on); });
-  const row = document.querySelector('[data-trade].picked'), log = row?.closest('.tlog');
-  if (!scroll && log) log.scrollTop = row.offsetTop - log.clientHeight / 2; // chart picked it: bring the row into the list, not the page
+  const at = [...document.querySelectorAll('[data-tradesheet-table] tbody tr')].findIndex(r => r.classList.contains('picked')); if (at >= 0) showTradeRows(Math.floor(at / ROWS_PER_PAGE) + 1);
   STRAT.showTrade(i, move);
   if (scroll) $('[data-price-box]')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -2362,7 +2372,7 @@ async function loadTradePage(offset){
   try{const at=offset??Math.max(0,p.total-VaultUI.TRADE_PAGE),r=await fetch(st.d._run_url+'&'+new URLSearchParams({trades_offset:at,trades_limit:VaultUI.TRADE_PAGE}),{signal:AbortSignal.timeout(180000)});
    if(!r.ok)throw Error(await r.text());const j=await r.json();if(STRAT!==st)return;
    st.d={...st.d,trades:j.trades,trades_page:j.trades_page};st.selected=null;
-   const sec=$('[data-tradesheet]');if(sec){sec.outerHTML=VaultUI.tradeHTML(st.d,sec.querySelector('.box-h > span')?.textContent,futureSpot(st.v,st.tk));VaultUI.iconize();const el=$('[data-tradesheet-table]');if(el)el.innerHTML=VaultUI.tradeTableHTML(st.d,st.tk);}
+   const sec=$('[data-tradesheet]');if(sec){sec.outerHTML=VaultUI.tradeHTML(st.d,sec.querySelector('.box-h > span')?.textContent,futureSpot(st.v,st.tk));VaultUI.iconize();const el=$('[data-tradesheet-table]');if(el){el.innerHTML=VaultUI.tradeTableHTML(st.d,st.tk);showTradeRows(1);}}
   }catch(e){const el=$('[data-tradesheet-table]');if(el)el.textContent='The trades could not be loaded: '+(e?.message||e);}
   finally{st.loadingTrades=false;}
 }
@@ -2397,7 +2407,7 @@ async function fillCompare(st){
 }
 async function drawVisibleReportCharts(){
   if(!STRAT||STRAT.pristine||R.optim)return;const {d}=STRAT;
-  safe('tradesheet',()=>{const el=$('[data-tradesheet-table]');if(el&&!el.firstChild){if(STRAT.d.trades_page&&!STRAT.d.trades.length&&STRAT.d.trades_page.total)return void loadTradePage(null);el.innerHTML=VaultUI.tradeTableHTML(STRAT.d,STRAT.tk);}});
+  safe('tradesheet',()=>{const el=$('[data-tradesheet-table]');if(el&&!el.firstChild){if(STRAT.d.trades_page&&!STRAT.d.trades.length&&STRAT.d.trades_page.total)return void loadTradePage(null);el.innerHTML=VaultUI.tradeTableHTML(STRAT.d,STRAT.tk);showTradeRows(1);}});
   // Each widget is initialized only after its existing container is visible.
   // Keeping it mounted preserves range, series toggles and indicator choices.
   safe('equity', () => { const el = $('#c-eq'); if (el && window.LightweightCharts) {
