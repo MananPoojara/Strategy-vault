@@ -17,7 +17,7 @@ export interface Star { id: string; kind: GNode["kind"]; name: string; sub: stri
  *  the same building blocks, rules, data or placement; drawn from the explicit edges, never added to the graph. */
 export interface Link { from: string; to: string; color: Rgb; arc: boolean; kind?: "sib"; shared?: string[] }
 /** `count` is the stars in the cluster; `atCentre` the category's building blocks drawn at the centre instead (total = both). */
-export interface Galaxy { id: string; name: string; count: number; atCentre?: number; center: Vec; radius: number; color: Rgb; out: Vec }
+export interface Galaxy { id: string; name: string; count: number; atCentre?: number; center: Vec; radius: number; color: Rgb; out: Vec; orbit: { arm: number; axis: Vec; rate: number } }
 /** What the panel reads from the theme's CSS tokens (--blue, --card, --ink, --bg). */
 export interface ThemeInput { mode: SkyMode; accent?: Rgb; paper?: Rgb; ink?: Rgb; night?: Rgb }
 /** sky: the background; accent: arcs and the core; glow: core halo; plain: an own-rule star in Colour · Rule; grid: chart lines. */
@@ -47,27 +47,24 @@ function hsl(h: number, s: number, l: number): Rgb {
 }
 export const css = (c: Rgb) => `rgb(${Math.round(c[0] * 255)} ${Math.round(c[1] * 255)} ${Math.round(c[2] * 255)})`;
 const GLACIER: Required<Omit<ThemeInput, "mode">> = { accent: [0.106, 0.498, 0.537], paper: [1, 1, 1], ink: [0.071, 0.204, 0.231], night: [0.051, 0.09, 0.153] };
-/** The sky's colours. Light: the theme's own paper and ink, its accent as is. Dark: the theme's night (its --bg when the theme
- *  is dark, else its hue at night), the accent lifted so it glows. */
+/** Light uses a porcelain atlas palette; dark retains the luminous night sky. */
 export function skyTheme(t: ThemeInput = { mode: "light" }): SkyTheme {
   const accent = t.accent ?? GLACIER.accent, [hue, s] = hueSat(accent), sat = Math.min(0.75, Math.max(0.3, s));
   if (t.mode === "light") {
-    let paper = t.paper ?? GLACIER.paper, ink = t.ink ?? GLACIER.ink;
-    // a dark theme shown light: its light ink becomes the paper and its night the ink
-    if (luminance(paper) < 0.2) [paper, ink] = [luminance(ink) > 0.5 ? ink : [0.97, 0.98, 0.99], t.night ?? GLACIER.night];
-    return { mode: "light", sky: paper, accent: hsl(hue, sat, 0.4), glow: hsl(hue, sat, 0.55), plain: ink, grid: ink, muted: mix(ink, paper, 0.6), hue, sat };
+    const paper: Rgb = [0.98, 0.975, 0.96], ink: Rgb = [0.16, 0.14, 0.24];
+    return { mode: "light", sky: paper, accent: [0.58, 0.33, 0.12], glow: [0.78, 0.57, 0.29], plain: ink, grid: ink, muted: mix(ink, paper, 0.36), hue: 28, sat: 0.65 };
   }
-  const night = t.night && luminance(t.night) < 0.05 ? t.night : hsl(hue, Math.min(0.42, s), 0.07);
-  return { mode: "dark", sky: night, accent: hsl(hue, sat, 0.62), glow: hsl(hue, sat, 0.8), plain: hsl(hue, 0.25, 0.92), grid: [1, 1, 1], muted: [0.55, 0.6, 0.65], hue, sat };
+  // dark is the universe (user 16-12-2026): deep space with a warm gold core and its threads, whatever the theme's hue
+  return { mode: "dark", sky: [0.019, 0.027, 0.059], accent: [0.93, 0.74, 0.42], glow: [1, 0.88, 0.64], plain: [0.95, 0.93, 0.88], grid: [1, 1, 1], muted: [0.5, 0.5, 0.55], hue, sat };
 }
-/** Hue steps round the accent: mostly neighbours (analogous), a few further out for contrast, so the sky stays in the theme. */
-const STEPS = [0, 32, -32, 64, -64, 16, -16, 48, -48, 96, -96, 160, -160, 128];
+/** Distinct hues keep neighboring clusters legible. */
 /** Group colours by size (largest first): the biggest group wears the accent's hue; the second round of hues is a shade apart. */
 function palette(groups: { id: string; count: number }[], th: SkyTheme): Map<string, Rgb> {
   const order = [...groups].sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
   // light: clear, bright inks; dark: luminous pastels
-  const s = th.mode === "light" ? Math.max(0.55, th.sat * 0.9) : Math.max(0.42, th.sat * 0.85), [l0, l1] = th.mode === "light" ? [0.47, 0.58] : [0.66, 0.78];
-  return new Map(order.map((g, i) => [g.id, hsl((th.hue + STEPS[i % STEPS.length] + 360) % 360, s, Math.floor(i / STEPS.length) % 2 ? l1 : l0)]));
+  // the universe: each cluster its own hue round the whole wheel (golden-angle steps), soft and luminous like a nebula
+  if (th.mode === "dark") return new Map(order.map((g, i) => [g.id, hsl((14 + i * 137.508) % 360, 0.38, i % 2 ? 0.66 : 0.6)]));
+  return new Map(order.map((g, i) => [g.id, hsl((28 + i * 137.508) % 360, 0.64, i % 2 ? 0.33 : 0.38)]));
 }
 
 /** FNV-1a: a stable 32-bit hash for jitter (not security). */
@@ -85,22 +82,31 @@ function fib(k: number, n: number): Vec {
 const add = (a: Vec, b: Vec, s = 1): Vec => [a[0] + b[0] * s, a[1] + b[1] * s, a[2] + b[2] * s];
 
 interface Group { id: string; name: string; members: GNode[] }
-/** Galaxies on a ring, big and small alternating, each taking ring length in proportion to its size, heights varied. */
+export const SPIRAL_ORIGIN = 86, SPIRAL_PITCH = 2.2, SPIRAL_TILT = 0.09, SPIRAL_RATE = 0.10;
+/** One galaxy, with constellations spaced along its logarithmic spiral arms. */
 function ring(groups: Group[], colours: Map<string, Rgb>): Galaxy[] {
   const sorted = [...groups].sort((a, b) => b.members.length - a.members.length || a.id.localeCompare(b.id));
-  const order: Group[] = [];
-  for (let i = 0, j = sorted.length - 1; i <= j; i++, j--) { order.push(sorted[i]); if (i !== j) order.push(sorted[j]); }
+  const armCount = Math.min(3, Math.max(1, sorted.length)), arms: Group[][] = Array.from({ length: armCount }, () => []);
+  sorted.forEach((g, k) => arms[k % armCount].push(g));
   const radius = (g: Group) => 9 + 4.4 * Math.cbrt(g.members.length);
-  const total = order.reduce((s, g) => s + radius(g) * 2.2, 0), R = Math.max(70, total / (2 * Math.PI));
-  let at = 0;
-  return order.map((g, i) => {
-    const r = radius(g), a = (2 * Math.PI * (at + r * 1.1)) / total;
-    at += r * 2.2;
-    const out: Vec = [Math.cos(a), 0, Math.sin(a)];
-    return { id: g.id, name: g.name, count: g.members.length, center: [out[0] * R, R * 0.2 * Math.sin(i * 2.1), out[2] * R], radius: r, color: colours.get(g.id)!, out };
-  });
+  const axis: Vec = [0, Math.cos(SPIRAL_TILT), -Math.sin(SPIRAL_TILT)];
+  const result: Galaxy[] = [];
+  for (const [arm, members] of arms.entries()) {
+    let R = SPIRAL_ORIGIN + arm * 8, previous = 0;
+    for (const g of members.slice().reverse()) {
+      const r = radius(g);
+      if (previous) R += (previous + r + 18) / Math.hypot(1, SPIRAL_PITCH);
+      const angle = arm * 2 * Math.PI / armCount + SPIRAL_PITCH * Math.log(R / SPIRAL_ORIGIN);
+      const x = Math.cos(angle), z = Math.sin(angle);
+      result.push({ id: g.id, name: g.name, count: g.members.length,
+        center: [R*x, R*z*Math.sin(SPIRAL_TILT), R*z*Math.cos(SPIRAL_TILT)], radius: r,
+        color: colours.get(g.id)!, out: [x, 0, z], orbit: { arm, axis, rate: SPIRAL_RATE } });
+      previous = r;
+    }
+  }
+  return result;
 }
-/** Mean distance of the galaxies from the centre (the chart rings are drawn from it). */
+/** Mean distance of the constellations from the galactic core. */
 const ringOf = (gs: Galaxy[]) => gs.reduce((s, g) => s + Math.hypot(g.center[0], g.center[2]), 0) / Math.max(1, gs.length);
 /** A cluster as a constellation. Two members are related when they share features (building blocks, how their rules enter and
  *  exit, level, data needs, placement; weighted), strongest first: a maximum spanning forest keeps each family in one piece, then

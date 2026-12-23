@@ -139,7 +139,6 @@ mod tests {
             assert!(!crate::lab::sources::names(d.id).0.is_empty(), "{}: sources row", d.id);
             assert_eq!(d.first.len(), d.outputs.len());
         }
-        for id in ["rob_booker_knoxville", "rob_booker_missed_pivots", "rob_booker_intraday_pivots"] { assert!(get(id).unwrap().compute.is_none(), "{id}"); }
     }
     #[test] fn ghost_pivots_are_the_developing_period_hlc3() {
         // d1: 2024-01-01 (Monday) .. 01-08; bar 7 opens week 2

@@ -232,7 +232,8 @@ pub fn series_json(st: &State, q: &Query) -> Result<String, LabError> {
     let ctx: &Ctx = &held;
     let (_, instrument) = instrument(&selected, &ctx.r[0].ticker);
     let (others, foreign_json) = others_for(st, &ctx.r[0].ticker, &[("series".into(), foreign)], false, false)?;
-    let fr = Frames::new(Bars::from_ctx(ctx));
+    let mut fr = Frames::new(Bars::from_ctx(ctx));
+    super::dyn_breadth::pick(&mut fr, q.get("breadth").map(String::as_str))?;
     let outputs: Vec<&str> = catalogue::get(id).map_or(vec![id.as_str()], |d| d.outputs.to_vec());
     let mut cache = Cache::new();
     let mut values = Vec::new();
@@ -455,17 +456,23 @@ fn gross_run(ctx: &Ctx, run: &crate::Run, booked: Option<&ledger::Booked>, money
             equity: crate::equity_curve(&ctx.c, &run.trades, run.from, run.to, 0.), bh: run.bh.clone(), source_account: None, bandy_account: None, fut_marks: None, unit_exposure_report: None, option_account: None },
     }
 }
-fn result_stats(ctx: &Ctx, run: &crate::Run, costs: accounting::Costs, booked: Option<&ledger::Booked>, money: Option<&ledger::Money>) -> BTreeMap<&'static str, f64> {
-    if money.is_none() { return lab_stats(ctx, run, costs); }
-    let mut stats = gross_stats(ctx, run);
-    let gross = gross_stats(ctx, &gross_run(ctx, run, booked, money));
-    for (key, source) in [("gross_total_return", "total_return"), ("gross_avg_trade", "avg_trade"), ("gross_win_rate", "win_rate"), ("gross_sharpe", "sharpe"), ("gross_max_dd", "max_dd")] { stats.insert(key, gross[source]); }
-    stats.insert("avg_net_pnl", stats["avg_trade"]);
-    if let (Some(booked), Some(money)) = (booked, money) {
-        let slip: f64 = booked.rows.iter().flat_map(|r| r.entries.iter().chain(&r.exits)).map(|f| f.slippage).sum();
-        stats.insert("ledger_gross_return", gross["total_return"]);
-        stats.insert("fee_return", (booked.costs_total - slip) / money.capital);
-        stats.insert("slippage_return", slip / money.capital);
+fn result_stats(ctx: &Ctx, run: &crate::Run, costs: accounting::Costs, booked: Option<&ledger::Booked>, money: Option<&ledger::Money>, tf: Tf) -> BTreeMap<&'static str, f64> {
+    let mut stats = if money.is_none() { lab_stats(ctx, run, costs) } else { gross_stats(ctx, run) };
+    if money.is_some() {
+        let gross = gross_stats(ctx, &gross_run(ctx, run, booked, money));
+        for (key, source) in [("gross_total_return", "total_return"), ("gross_avg_trade", "avg_trade"), ("gross_win_rate", "win_rate"), ("gross_sharpe", "sharpe"), ("gross_max_dd", "max_dd")] { stats.insert(key, gross[source]); }
+        stats.insert("avg_net_pnl", stats["avg_trade"]);
+        if let (Some(booked), Some(money)) = (booked, money) {
+            let slip: f64 = booked.rows.iter().flat_map(|r| r.entries.iter().chain(&r.exits)).map(|f| f.slippage).sum();
+            stats.insert("ledger_gross_return", gross["total_return"]);
+            stats.insert("fee_return", (booked.costs_total - slip) / money.capital);
+            stats.insert("slippage_return", slip / money.capital);
+        }
+    }
+    let daily_bpy = markets::bars_per_year(&ctx.r[0].ticker);
+    if let Some(bpy) = period_bars_per_year(tf, daily_bpy) {
+        let f = (bpy / daily_bpy).sqrt();
+        for k in ["vol", "sharpe", "sortino", "gross_sharpe"] { if let Some(v) = stats.get_mut(k) { *v *= f; } }
     }
     stats
 }
@@ -530,7 +537,8 @@ pub(super) fn run_spec(st: &State, q: &Query, spec: Spec) -> Result<String, LabE
     let costs = accounting::Costs::parse(q)?;
     costs.ensure_rollover()?;
     let cost = costs.side_rate();
-    let fr = Frames::new(Bars::from_ctx(ctx));
+    let mut fr = Frames::new(Bars::from_ctx(ctx));
+    super::dyn_breadth::pick(&mut fr, spec.exec.breadth.as_deref())?;
     let mut compiled = series::compile_with(&spec, &fr, &others, &mut Cache::new())?;
     compiled.cost = cost;
     let (run, mut events, booked) = backtest(ctx, &compiled, &fr.d, from, to, cost, money.as_ref())?;
@@ -553,12 +561,7 @@ pub(super) fn run_spec(st: &State, q: &Query, spec: Spec) -> Result<String, LabE
         (Some(b), Some(m)) => format!(",\"money\":{},\"ledger\":{}", money_json(b, m, market_of(&selected, &ctx.r[0].ticker).map(|c| if c == "in" { "INR" } else { "USD" })), ledger_json(b, ctx)),
         _ => String::new(),
     };
-    let mut stats = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref());
-    let daily_bpy = markets::bars_per_year(&ctx.r[0].ticker);
-    if let Some(bpy) = period_bars_per_year(tf, daily_bpy) {
-        let f = (bpy / daily_bpy).sqrt(); // the ratios above are annualised for daily bars
-        for k in ["vol", "sharpe", "sortino", "gross_sharpe"] { if let Some(v) = stats.get_mut(k) { *v *= f; } }
-    }
+    let stats = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref(), tf);
     let tf_json = if tf == Tf::D { String::new() } else { format!(",\"tf\":\"{}\"", tf.name()) };
     let report = report::report_json(&ctx.r, &run.equity, &report_trades, report::car(&run.equity, years), exposure,
         run.equity.len() as f64 / years, &run.bh, report::car(&run.bh, years), spec.report.unwrap_or(report::DEFAULT_RATES));
@@ -604,6 +607,8 @@ pub(super) fn optimize_since(st: &State, q: &Query, t0: std::time::Instant) -> R
 }
 fn optimize_spec(st: &State, q: &Query, spec: Spec, t0: std::time::Instant) -> Result<String, LabError> {
     if spec.portfolio.is_some() { return portfolio_optimize_json(st,q,&spec,markets::engine_market().as_deref()==Some("gl"),t0); }
+    let tf = period_tf(q)?;
+    if matches!(tf, Tf::Days(_)) && !spec.foreign_locations().is_empty() { return Err(LabError::Unsupported("a 2-day, 3-day, ... backtest reads the traded symbol only; rules that read another symbol run on daily, weekly or monthly bars".into())); }
     futures_refusal(&spec,q)?;
     if spec.optimize.is_empty() { return Err(LabError::Invalid("optimize lists no parameter ranges".into())); }
     let origin = origin_of(&spec)?;
@@ -613,9 +618,14 @@ fn optimize_spec(st: &State, q: &Query, spec: Spec, t0: std::time::Instant) -> R
     let pad = padded(st, &spec, &selected, &held)?;
     let pad_ctx = pad.as_ref().map(|(rows, src, _)| padded_ctx(&held, rows, src));
     let ctx: &Ctx = pad_ctx.as_ref().unwrap_or(&*held);
+    let cut = ctx.r.last().map(|r| r.date.clone()).unwrap_or_default();
+    let period = (tf != Tf::D).then(|| period_rows(ctx.r, tf));
+    let period_ctx = period.as_ref().map(|(rows, src)| padded_ctx(ctx, rows, src));
+    let ctx = period_ctx.as_ref().unwrap_or(ctx);
     let (kind, instrument) = instrument(&selected, &ctx.r[0].ticker);
     known_type(kind, &ctx.r[0].ticker)?;
     let (others, foreign_json) = others_for(st, &ctx.r[0].ticker, &spec.foreign_locations(), close_fills(&spec), false)?;
+    let others = others.on_period(tf, &cut);
     origin_admits(origin.as_ref(), kind, &ctx.r[0].ticker)?;
     let (label, origin) = labelled(origin.as_ref(), spec.origin.as_ref().map_or(0, |o| o.version));
     let (from, to, start) = window(ctx, q)?;
@@ -631,29 +641,35 @@ fn optimize_spec(st: &State, q: &Query, spec: Spec, t0: std::time::Instant) -> R
         Some(s) => Some(Some(dates.partition_point(|d| *d < s.as_str())).filter(|&k| k > from + 20 && k + 20 < to)
             .ok_or_else(|| LabError::Invalid("split must leave more than 20 bars on each side of the range".into()))?),
     };
-    let fr = Frames::new(Bars::from_ctx(ctx));
+    let mut fr = Frames::new(Bars::from_ctx(ctx));
+    super::dyn_breadth::pick(&mut fr, spec.exec.breadth.as_deref())?;
     let dims = &spec.optimize;
     let combos: usize = dims.iter().map(|d| d.values.len()).product();
     let sheet = q.get("sheet").is_some_and(|v| v == "1");
-    let sheet_n = if sheet { report::SHEET_COLS.len() } else { 0 };
+    let sheet_cols: Vec<_> = report::SHEET_COLS.into_iter()
+        .chain(report::SHEET_DAY_COLS.into_iter().filter(|_| tf != Tf::D))
+        .collect();
+    let sheet_n = if sheet { sheet_cols.len() } else { 0 };
     let metrics = |cache: &mut Cache, s: &Spec| -> Result<Vec<f64>, LabError> {
         rules::validate_applied(s)?;
         let mut c = series::compile_with(s, &fr, &others, cache)?;
         c.cost = cost;
         let money = money_of(s, q, market_of(&selected, &ctx.r[0].ticker))?;
         let (run, _, booked) = backtest(ctx, &c, &fr.d, from, to, cost, money.as_ref())?;
-        let stats = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref());
+        let stats = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref(), tf);
         let mut out: Vec<f64> = crate::FULL_COLS.iter().map(|k| stats[k]).collect();
         // sheet=1: the AmiBroker result-list values of this same run, as the Report tab; split off again after the grid
         let sheet_vals = if sheet {
             let shown = booked.as_ref().map_or_else(|| run.trades.clone(), ledger::Booked::fills);
             let (rt, years, exposure) = report_inputs(ctx, &run, &shown, booked.as_ref(), money.as_ref(), cost, c.exec.stops_immediately, from, to);
-            report::sheet_row(&ctx.r, &run.equity, &rt, report::car(&run.equity, years), exposure, run.equity.len() as f64 / years, s.report.unwrap_or(report::DEFAULT_RATES), money.as_ref().map(|m| m.capital))
+            let mut row = report::sheet_row(&ctx.r, &run.equity, &rt, report::car(&run.equity, years), exposure, run.equity.len() as f64 / years, s.report.unwrap_or(report::DEFAULT_RATES), money.as_ref().map(|m| m.capital));
+            if tf != Tf::D { row.extend(report::sheet_holding_days(&ctx.r, &rt)); }
+            row
         } else { Vec::new() };
         let mut ins = Vec::new();
         for (n, (a, b)) in split.map(|s| [(from, s - 1), (s, to)]).into_iter().flatten().enumerate() {
             let (run, _, booked) = backtest(ctx, &c, &fr.d, a, b, cost, money.as_ref())?;
-            let part = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref());
+            let part = result_stats(ctx, &run, costs, booked.as_ref(), money.as_ref(), tf);
             out.extend(crate::PART_COLS.iter().map(|k| part[k]));
             if n == 0 { ins = crate::FULL_COLS.iter().map(|k| part[k]).collect(); }
         }
@@ -714,7 +730,7 @@ fn optimize_spec(st: &State, q: &Query, spec: Spec, t0: std::time::Instant) -> R
     })?;
     let mut rows_v = rows_v;
     let sheet_v: Vec<Vec<f64>> = rows_v.iter_mut().map(|r| { let tail = r.split_off(r.len() - sheet_n); [&r[..dims.len()], &tail[..]].concat() }).collect();
-    let sheet_json = if sheet { format!(",\"sheet_cols\":{},\"sheet\":[{}]", quoted(report::SHEET_COLS.iter().copied()), sheet_v.iter().map(|r| arr(r.iter().map(|v| crate::num(*v)))).collect::<Vec<_>>().join(",")) } else { String::new() };
+    let sheet_json = if sheet { format!(",\"sheet_cols\":{},\"sheet\":[{}]", quoted(sheet_cols.into_iter()), sheet_v.iter().map(|r| arr(r.iter().map(|v| crate::num(*v)))).collect::<Vec<_>>().join(",")) } else { String::new() };
     // Ranking exactly as the book optimizer (main.rs optimize(): trade-rate floor, outcome columns, conclude_rank).
     let nd = dims.len();
     let ndisp = crate::FULL_COLS.len() + split.map_or(0, |_| 2 * crate::PART_COLS.len() + extra_rank_cols().len());
@@ -745,8 +761,9 @@ fn optimize_spec(st: &State, q: &Query, spec: Spec, t0: std::time::Instant) -> R
     let mut warnings = start_warning(&start);
     if pool.is_empty() { warnings.push(format!("no combination is eligible: each needs at least {min_trades} trades")); }
     let info = info_json(t0.elapsed().as_millis(), combos, threads, &warnings);
+    let tf_json = if tf == Tf::D { String::new() } else { format!(",\"tf\":\"{}\"", tf.name()) };
     Ok(format!(
-        "{{\"label\":\"{}\",\"kind\":\"lab_optimization\",\"origin\":{origin}{money_block},\"instrument\":{instrument}{foreign_json},\"execution_model\":{},\"from\":\"{}\",\"to\":\"{}\",\"start\":{start},\"split\":{},\"combos\":{combos},\"threads\":{threads},\"ms\":{},\"dims\":{dims_json},\"cols\":{},\"base\":{},\"ranked_on\":\"{}\",\"rank\":{rank_json},\"picked\":{{{picked}}},\"rows\":[{rows}]{table}{sheet_json}{info},\"costs\":{},\"provenance\":{}{}}}",
+        "{{\"label\":\"{}\",\"kind\":\"lab_optimization\"{tf_json},\"origin\":{origin}{money_block},\"instrument\":{instrument}{foreign_json},\"execution_model\":{},\"from\":\"{}\",\"to\":\"{}\",\"start\":{start},\"split\":{},\"combos\":{combos},\"threads\":{threads},\"ms\":{},\"dims\":{dims_json},\"cols\":{},\"base\":{},\"ranked_on\":\"{}\",\"rank\":{rank_json},\"picked\":{{{picked}}},\"rows\":[{rows}]{table}{sheet_json}{info},\"costs\":{},\"provenance\":{}{}}}",
         esc(&label), model.json(None), dates[from], dates[to], split.map_or("null".into(), |s| format!("\"{}\"", dates[s])), t0.elapsed().as_millis(),
         quoted(cols.iter().map(String::as_str)), arr(base.iter().map(|v| crate::num(*v))), if split.is_some() { "in_sample" } else { "full" }, cost_json, crate::source_provenance(st, q), adaptations(rules::series_ids(&spec).iter().map(String::as_str))))
 }
@@ -817,7 +834,7 @@ fn portfolio_resources(prepared:&PreparedPortfolio,spec:&Spec)->Result<(usize,us
 }
 
 const PORTFOLIO_SECONDS:u64=90;
-const PORTFOLIO_MAX_WORK:usize=12_000;
+const PORTFOLIO_MAX_WORK:usize=30_000;
 const PCOLS:&[&str]=&["total_return","cagr","sharpe","sortino","max_dd","mar","trades","win_rate","profit_factor","avg_trade","exposure","t_stat","avg_bars","expectancy_ratio","monthly_thickness","avg_hold_days","avg_exposure","max_positions"];
 struct PreparedPortfolio {loaded:super::universe::Loaded,from:usize,to:usize,others:series::Others,foreign_json:String,tf:Tf,period:Option<(Vec<crate::Row>,Vec<Option<usize>>)>}
 /// AmiBroker Periodicity on a portfolio (tf W/M/Q/Y): every member becomes period bars, the last one ending at `to` as AmiBroker's
@@ -910,7 +927,9 @@ fn membership_json(loaded:&super::universe::Loaded)->String{format!("{{\"kind\":
 fn portfolio_meta(spec:&Spec,prepared:&PreparedPortfolio,admitted:usize,refused:&[(String,String)])->String{
     let p=spec.portfolio.as_ref().unwrap();format!("{{\"mode\":\"{}\",\"backtest_mode\":\"{}\",\"max_open\":{},\"worst_rank_held\":{},\"rebalance\":{},\"rank\":\"{}\",\"universe\":{{\"basket\":{},\"members\":{},\"admitted\":{admitted},\"refused\":{}}}}}",if p.mode==rules::Mode::Rotation{"rotation"}else{"signals"},if p.regular{"regular"}else{"regular_raw"},p.max_open,p.worst_rank_held(),p.rebalance.map_or("null".into(),|v|format!("\"{}\"",["","W","M","Q","Y"][v])),if p.lowest{"lowest"}else{"highest"},prepared.loaded.basket.as_ref().map_or("null".into(),|s|format!("\"{}\"",esc(s))),prepared.loaded.members.len()+prepared.loaded.refused.len(),arr(refused.iter().map(|(t,r)|format!("{{\"ticker\":\"{}\",\"reason\":\"{}\"}}",esc(t),esc(r)))))
 }
-fn portfolio_model(events:Option<&[String]>)->String{format!("{{\"kind\":\"cash\",\"mode\":\"money\",\"executable\":true,\"notes\":[\"User-declared costs; not a verified statutory schedule. Quantities use admitted prices whose corporate-action adjustment is not established; not verified as-traded quantities. Terminal member coverage can cause data_end liquidation; this is a historical coverage adaptation, not live-causal delisting knowledge. Gross revalues the same booked fills and quantities before declared costs.\"],\"events\":{}}}",events.map_or("null".into(),|v|quoted(v.iter().map(String::as_str))))}
+fn portfolio_model(events:Option<&[String]>,costs:&rules::MoneyCosts)->String{
+    let valuation=if costs.per_order>0.||costs.per_unit>0.||costs.pct>0. {"Open holdings are marked after estimated exit brokerage, which also counts in their marked profit and total costs; cash reflects paid costs. "} else {""};
+    format!("{{\"kind\":\"cash\",\"mode\":\"money\",\"executable\":true,\"notes\":[\"User-declared costs; not a verified statutory schedule. Quantities use admitted prices whose corporate-action adjustment is not established; not verified as-traded quantities. Terminal member coverage can cause data_end liquidation; this is a historical coverage adaptation, not live-causal delisting knowledge. {valuation}Gross revalues the same booked fills and quantities before declared costs.\"],\"events\":{}}}",events.map_or("null".into(),|v|quoted(v.iter().map(String::as_str))))}
 fn portfolio_run_json(st:&State,q:&Query,spec:&Spec,gl:bool)->Result<String,LabError>{
     let deadline=std::time::Instant::now()+std::time::Duration::from_secs(PORTFOLIO_SECONDS);portfolio_request(q,spec,gl,false)?;
     let prepared=prepare_portfolio(st,q,spec,deadline)?;let mut caches:Vec<_>=(0..prepared.loaded.members.len()).map(|_|Cache::new()).collect();let (lanes,refused)=portfolio_lanes(&prepared,spec,&mut caches,deadline,None)?;let book=portfolio_book(spec)?;
@@ -940,13 +959,13 @@ fn portfolio_run_json(st:&State,q:&Query,spec:&Spec,gl:bool)->Result<String,LabE
     let trades=arr(led.trades.iter().zip(&rts).map(|(t,rt)|{let (mae,mfe)=report::excursion(&trows,rt);format!("{{\"ticker\":\"{}\",\"entry\":\"{}\",\"exit\":\"{}\",\"entry_i\":{},\"exit_i\":{},\"entry_px\":{},\"exit_px\":{},\"qty\":{},\"notional\":{},\"costs\":{},\"ret\":{},\"bars\":{},\"open\":{},\"signal\":\"{}\",\"entry_signal\":\"{}\",\"reason\":\"{}\",\"rank\":{},\"score\":{},\"dir\":1,\"entry_kind\":\"{}\",\"mae\":{},\"mfe\":{}}}",esc(&lanes[t.lane].m.ticker),dates[t.entry_i],dates[t.exit_i],t.entry_i-from,t.exit_i-from,full(t.entry_px),full(t.exit_px),full(t.qty),full(t.entry_px*t.qty),full(t.entry_cost+t.exit_cost),full(t.pnl()/t.equity_at_signal),t.exit_i-t.entry_i,t.open,dates[t.exit_signal_i],dates[t.signal_i],esc(&t.reason),t.rank,full(t.score),t.kind,full(mae),full(mfe))}));
     let provenance=arr(lanes.iter().map(|l|crate::source_provenance(st,&Query::from([("ticker".into(),l.m.ticker.clone())]))));
     let costs=portfolio_costs_json(spec);
-    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_simulation\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"execution_model\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"from\":\"{}\",\"to\":\"{}\",\"dates\":{},\"equity\":{},\"gross_equity\":{},\"cash\":{},\"exposure\":{},\"positions\":{},\"bh\":{},\"trades\":{trades},\"skipped\":{{\"no_slot\":{},\"no_cash\":{},\"no_bar\":{},\"data_end\":{},\"final_bar\":{},\"limits\":{}}},\"stats\":{},\"gross_stats\":{},\"report\":{report},\"money\":{{\"capital\":{},\"final_equity\":{},\"costs_total\":{},\"currency\":\"{}\"}},\"costs\":{costs},\"provenance\":{provenance},\"log\":{}{}}}",portfolio_meta(spec,&prepared,lanes.len(),&refused),membership_json(&prepared.loaded),portfolio_model(Some(&led.events)),esc(&prepared.loaded.reference),prepared.foreign_json,dates[from],dates[to],quoted(dates[from..=to].iter().map(String::as_str)),arr(led.equity.iter().map(|v|full(v/book.capital))),arr(led.gross_equity.iter().map(|v|full(v/book.capital))),arr(led.cash.iter().map(|v|full(*v))),arr(led.invested.iter().map(|v|full(*v))),arr(led.positions.iter().map(|v|v.to_string())),arr((from..=to).map(|i|full(ctx.c[i]/ctx.c[from]))),led.skipped.no_slot,led.skipped.no_cash,led.skipped.no_bar,led.skipped.data_end,led.skipped.final_bar,led.skipped.limits,crate::stats_json(&stats),crate::stats_json(&gross),full(book.capital),full(*led.equity.last().unwrap()),full(led.costs_total),if symbol_market(st,&prepared.loaded.reference)==Some("in"){"INR"}else{"USD"},arr(led.log.iter().map(|(i,lines)|format!("{{\"date\":{},\"lines\":{}}}",dates.get(*i).map_or("null".into(),|d|format!("\"{d}\"")),quoted(lines.iter().map(String::as_str))))),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
+    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_simulation\",\"tf\":\"{}\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"execution_model\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"from\":\"{}\",\"to\":\"{}\",\"dates\":{},\"equity\":{},\"gross_equity\":{},\"cash\":{},\"exposure\":{},\"positions\":{},\"bh\":{},\"trades\":{trades},\"skipped\":{{\"no_slot\":{},\"no_cash\":{},\"no_bar\":{},\"data_end\":{},\"final_bar\":{},\"limits\":{}}},\"stats\":{},\"gross_stats\":{},\"report\":{report},\"money\":{{\"capital\":{},\"final_equity\":{},\"costs_total\":{},\"currency\":\"{}\"}},\"costs\":{costs},\"provenance\":{provenance},\"log\":{}{}}}",prepared.tf.name(),portfolio_meta(spec,&prepared,lanes.len(),&refused),membership_json(&prepared.loaded),portfolio_model(Some(&led.events),&spec.exec.costs),esc(&prepared.loaded.reference),prepared.foreign_json,dates[from],dates[to],quoted(dates[from..=to].iter().map(String::as_str)),arr(led.equity.iter().map(|v|full(v/book.capital))),arr(led.gross_equity.iter().map(|v|full(v/book.capital))),arr(led.cash.iter().map(|v|full(*v))),arr(led.invested.iter().map(|v|full(*v))),arr(led.positions.iter().map(|v|v.to_string())),arr((from..=to).map(|i|full(ctx.c[i]/ctx.c[from]))),led.skipped.no_slot,led.skipped.no_cash,led.skipped.no_bar,led.skipped.data_end,led.skipped.final_bar,led.skipped.limits,crate::stats_json(&stats),crate::stats_json(&gross),full(book.capital),full(*led.equity.last().unwrap()),full(led.costs_total),if symbol_market(st,&prepared.loaded.reference)==Some("in"){"INR"}else{"USD"},arr(led.log.iter().map(|(i,lines)|format!("{{\"date\":{},\"lines\":{}}}",dates.get(*i).map_or("null".into(),|d|format!("\"{d}\"")),quoted(lines.iter().map(String::as_str))))),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
     finish_portfolio(body,deadline,false)
 }
 fn portfolio_work(members:usize,combos:usize)->Result<(),LabError>{
     if combos==0||combos>rules::MAX_PORTFOLIO_COMBOS{return Err(LabError::Invalid("portfolio optimize allows at most 200 combinations".into()));}
-    let work=members.checked_mul(combos).ok_or_else(||LabError::Invalid("members × combinations overflows the 12000 work limit".into()))?;
-    if work>PORTFOLIO_MAX_WORK{return Err(LabError::Invalid(format!("members × combinations is {work}; the limit is 12000 — use fewer members or a smaller grid")));}Ok(())
+    let work=members.checked_mul(combos).ok_or_else(||LabError::Invalid(format!("members × combinations overflows the {PORTFOLIO_MAX_WORK} work limit")))?;
+    if work>PORTFOLIO_MAX_WORK{return Err(LabError::Invalid(format!("members × combinations is {work}; the limit is {PORTFOLIO_MAX_WORK} — use fewer members or a smaller grid")));}Ok(())
 }
 fn portfolio_optimize_json(st:&State,q:&Query,spec:&Spec,gl:bool,t0:std::time::Instant)->Result<String,LabError>{
     portfolio_request(q,spec,gl,true)?;if spec.optimize.is_empty(){return Err(LabError::Invalid("optimize lists no parameter ranges".into()));}
@@ -976,7 +995,7 @@ fn portfolio_optimize_json(st:&State,q:&Query,spec:&Spec,gl:bool,t0:std::time::I
     let nd=dims.len();let col=|name:&str|nd+PCOLS.iter().position(|k|*k==name).unwrap();let years=crate::years(ctx,prepared.from,prepared.to);let min_trades=lab_min_trades(rows.iter().map(|r|r[col("trades")]));let per_year=min_trades/years;let defs:Vec<_>=dims.iter().map(|d|rules::current(spec,&d.target)).collect();let (rank,pool)=crate::conclude_rank_with_outcomes(&rows,col("trades"),&crate::RANK_STATS.map(|(k,_)|col(k)),min_trades,per_year,&defs,None);
     let slim=q.get("slim").is_some_and(|v|v=="1");let row=|r:&Vec<f64>|arr(r.iter().map(|v|full(*v)));let picked=if slim{pool.iter().map(|i|format!("\"{i}\":{}",row(&rows[*i]))).collect::<Vec<_>>().join(",")}else{String::new()};let shown=if slim{String::new()}else{rows.iter().map(row).collect::<Vec<_>>().join(",")};let cols=dims.iter().map(|d|d.path.as_str()).chain(PCOLS.iter().copied());
     let costs=portfolio_costs_json(spec);let table=table_json(q,&rows,nd,PCOLS,full);
-    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_optimization\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"execution_model\":{},\"money\":{{\"capital\":{}}},\"from\":\"{}\",\"to\":\"{}\",\"split\":null,\"combos\":{combos},\"threads\":{threads},\"ms\":{},\"dims\":{},\"cols\":{},\"base\":{},\"ranked_on\":\"full\",\"rank\":{rank},\"picked\":{{{picked}}},\"rows\":[{shown}]{table}{},\"costs\":{costs},\"provenance\":{provenance}{}}}",portfolio_meta(spec,&prepared,cohort.len(),&refused),membership_json(&prepared.loaded),esc(&prepared.loaded.reference),prepared.foreign_json,portfolio_model(None),full(base_book.capital),prepared.loaded.dates[prepared.from],prepared.loaded.dates[prepared.to],t0.elapsed().as_millis(),arr(dims.iter().map(|d|format!("{{\"path\":\"{}\",\"values\":{}}}",esc(&d.path),arr(d.values.iter().map(|v|full(*v)))))),quoted(cols),arr(base.iter().map(|v|full(*v))),info_json(t0.elapsed().as_millis(),combos,threads,&refused.iter().map(|(t,r)|format!("{t} skipped: {r}")).chain(pool.is_empty().then(||format!("no combination is eligible: each needs at least {min_trades} trades"))).collect::<Vec<_>>()),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
+    let body=format!("{{\"label\":\"{LABEL}\",\"kind\":\"lab_portfolio_optimization\",\"tf\":\"{}\",\"origin\":null,\"portfolio\":{},\"membership\":{},\"reference\":{{\"ticker\":\"{}\",\"type\":\"index\"}}{},\"execution_model\":{},\"money\":{{\"capital\":{}}},\"from\":\"{}\",\"to\":\"{}\",\"split\":null,\"combos\":{combos},\"threads\":{threads},\"ms\":{},\"dims\":{},\"cols\":{},\"base\":{},\"ranked_on\":\"full\",\"rank\":{rank},\"picked\":{{{picked}}},\"rows\":[{shown}]{table}{},\"costs\":{costs},\"provenance\":{provenance}{}}}",prepared.tf.name(),portfolio_meta(spec,&prepared,cohort.len(),&refused),membership_json(&prepared.loaded),esc(&prepared.loaded.reference),prepared.foreign_json,portfolio_model(None,&spec.exec.costs),full(base_book.capital),prepared.loaded.dates[prepared.from],prepared.loaded.dates[prepared.to],t0.elapsed().as_millis(),arr(dims.iter().map(|d|format!("{{\"path\":\"{}\",\"values\":{}}}",esc(&d.path),arr(d.values.iter().map(|v|full(*v)))))),quoted(cols),arr(base.iter().map(|v|full(*v))),info_json(t0.elapsed().as_millis(),combos,threads,&refused.iter().map(|(t,r)|format!("{t} skipped: {r}")).chain(pool.is_empty().then(||format!("no combination is eligible: each needs at least {min_trades} trades"))).collect::<Vec<_>>()),adaptations(rules::series_ids(spec).iter().map(String::as_str)));
     finish_portfolio(body,deadline,true)
 }
 
@@ -1194,6 +1213,45 @@ mod tests {
         let mut q: Query = [("ticker", "SPX"), ("spec", SPEC), ("cost", "5")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
         for (k, v) in extra { q.insert(k.to_string(), v.to_string()); }
         q
+    }
+
+    #[test] fn optimizer_periodicity_matches_the_backtest_and_sheet() {
+        use crate::lab::json::{parse, Json};
+        fn array(value: &Json) -> &[Json] {
+            let Json::Arr(values) = value else { panic!("expected array") };
+            values
+        }
+        let st = state(1800, "SPX", false);
+        let compare = |tf: &str| {
+            let query = q(&[("tf", tf), ("sheet", "1")]);
+            let opt = parse(&optimize_json(&st, &query).unwrap()).unwrap();
+            let run = parse(&run_json(&st, &query).unwrap()).unwrap();
+            assert_eq!(opt.get("tf"), run.get("tf"));
+            let dims = array(opt.get("dims").unwrap()).len();
+            let cols = array(opt.get("cols").unwrap());
+            let rows = array(opt.get("rows").unwrap());
+            let base_combo = array(&rows[4]); // SMA 5, exit after 3 bars
+            let base = array(opt.get("base").unwrap());
+            let stats = run.get("stats").unwrap();
+            for key in ["trades", "avg_bars", "total_return", "sharpe", "monthly_thickness"] {
+                let col = cols.iter().position(|c| c.as_str() == Some(key)).unwrap();
+                assert_eq!(&base_combo[col], stats.get(key).unwrap(), "{tf} {key}");
+                assert_eq!(&base[col - dims], &base_combo[col], "{tf} base {key}");
+            }
+            let sheet_cols = array(opt.get("sheet_cols").unwrap());
+            let sheet_trades = sheet_cols.iter().position(|c| c.as_str() == Some("# Trades")).unwrap();
+            let report_trades = run.get("report").unwrap().get("all").unwrap().get("trades").unwrap();
+            assert_eq!(&array(&array(opt.get("sheet").unwrap())[4])[dims + sheet_trades], report_trades);
+            if tf == "M" {
+                let hold_col = sheet_cols.iter().position(|c| c.as_str() == Some("Avg Days Held")).unwrap();
+                assert!(array(&array(opt.get("sheet").unwrap())[4])[dims + hold_col].as_f64().unwrap() >= 28.);
+            }
+            stats.get("trades").unwrap().as_f64().unwrap()
+        };
+        let monthly = compare("M");
+        assert!(monthly > 0.);
+        assert_ne!(monthly, compare("D"));
+        assert!(optimize_json(&st, &q(&[("tf", "invalid")])).is_err());
     }
 
     #[test] fn shared_frames_loader_preserves_identity_coverage_and_volatility_source() {
@@ -2117,7 +2175,7 @@ mod portfolio_api_tests {
         let (_d,st)=super::super::universe::tests::india("api-opt");let s=grid();let j=parse(&optimize_json(&st,&pq(&s)).unwrap()).unwrap();assert_eq!(num(&j,"combos"),4.);assert_eq!(j.get("kind").and_then(Json::as_str),Some("lab_portfolio_optimization"));assert_eq!(j.get("ranked_on").and_then(Json::as_str),Some("full"));assert_eq!(j.get("split"),Some(&Json::Null));assert_eq!(array(j.get("rows").unwrap()).len(),4);
         let k=parse(&optimize_json(&st,&pq(&s)).unwrap()).unwrap();for field in ["base","rows","rank","cols","portfolio","membership"]{assert_eq!(j.get(field),k.get(field),"{field}");}
         let mut q=pq(&s);q.insert("split".into(),"2024-02-01".into());assert!(optimize_json(&st,&q).unwrap_err().message().contains("split is not available"));
-        assert!(portfolio_work(61,200).unwrap_err().message().contains("12000"));assert!(portfolio_work(2,201).unwrap_err().message().contains("200"));assert!(portfolio_work(usize::MAX,200).is_err());
+        assert!(portfolio_work(142,125).is_ok());assert!(portfolio_work(142,200).is_ok());assert!(portfolio_work(151,200).unwrap_err().message().contains("30000"));assert!(portfolio_work(2,201).unwrap_err().message().contains("200"));assert!(portfolio_work(usize::MAX,200).is_err());
     }
     #[test] fn individual_optimize_runs_each_symbol_alone_and_bounds_the_work() {
         let (_d,st)=super::super::universe::tests::india("api-individual");
@@ -2141,7 +2199,7 @@ mod portfolio_api_tests {
             assert_eq!(r.get("best"),top.map_or(Some(&Json::Null),|k|o.get("picked").unwrap().get(&k.to_string())),"{t}");
         }
         // bounds and refusals
-        assert!(individual_work(60,200).is_ok());assert!(individual_work(61,200).unwrap_err().message().contains("61 symbols × 200 combinations = 12200 backtests; the limit is 12000"));assert!(individual_work(usize::MAX,2).is_err());
+        assert!(individual_work(142,125).is_ok());assert!(individual_work(150,200).is_ok());assert!(individual_work(151,200).unwrap_err().message().contains("151 symbols × 200 combinations = 30200 backtests; the limit is 30000"));assert!(individual_work(usize::MAX,2).is_err());
         let mut port=pq(&grid());port.insert("mode".into(),"individual".into());
         assert!(optimize_json(&st,&port).unwrap_err().message().contains("portfolio.max_open is a portfolio setting"));
         let mut rot=pq(&s.replace(r#""max_open":2}"#,r#""max_open":2,"mode":"rotation"}"#));rot.insert("mode".into(),"individual".into());

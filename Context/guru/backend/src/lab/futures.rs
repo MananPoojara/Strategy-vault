@@ -143,7 +143,8 @@ pub fn run(chain:&[Contract],spec:&Spec,capital:f64)->Result<FuturesRun,LabError
 fn expiry(b:&Bars,_:&Params)->Output {
     let (Some(exp),Some(sessions))=(&b.expiry,&b.expiry_sessions) else {return Err("needs contract data".into())};
     if exp.len()!=b.len()||sessions.len()!=b.len(){return Err("needs contract data".into());}
-    Ok(vec![sessions.clone(),b.date.iter().zip(exp).map(|(d,e)|if super::resample::period_key(d,1)==super::resample::period_key(e,1){1.}else{0.}).collect(),b.date.iter().zip(exp).map(|(d,e)|if d==e{1.}else{0.}).collect()])
+    // an empty expiry (a day without F&O data) is no value, not a date
+    Ok(vec![sessions.clone(),b.date.iter().zip(exp).map(|(d,e)|if e.is_empty(){f64::NAN}else if super::resample::period_key(d,1)==super::resample::period_key(e,1){1.}else{0.}).collect(),b.date.iter().zip(exp).map(|(d,e)|if e.is_empty(){f64::NAN}else if d==e{1.}else{0.}).collect()])
 }
 pub const DEFS:&[IndicatorDef]=&[IndicatorDef{id:"expiry",name:"Futures Expiry",category:"Periods & calendar",params:&[],outputs:&["days_to_expiry","expiry_week","expiry_day"],placement:Placement::Pane,needs:Needs{derivatives:true,..Needs::NONE},definition:"Scheduled exchange sessions remaining until the held contract expiry, expiry week and expiry day; contract metadata required",first:&[0,0,0],sparse:false,compute:Some(expiry),note:""}];
 

@@ -45,7 +45,7 @@ it("Download all: each combination is run again; separate files come as one ZIP 
   expect(text(saved[1].bytes)).toContain('<sheet name="03 Exit 1 on · Exit 2 on"');
 });
 
-it("one combination's Excel button saves its own file; a portfolio result is refused with a message", async () => {
+it("one combination's Excel button saves its own file; an unexpected result kind is refused with a message", async () => {
   const host = await mount(<TradesheetButton dims={dims} values={[1, 0]} ranSpec={ran} label={label} onRun={async () => runFixture} ticker="NIFTY 50" />);
   await act(async () => host.querySelector("button")!.click());
   expect(saved[0].name).toBe("tradesheet NIFTY 50 Exit 1 off · Exit 2 on.xlsx");

@@ -19,6 +19,7 @@ import { foreignDescription, foreignAdvertised, isPair } from "./foreign-model";
 import type { InstrumentOption } from "./instruments";
 import { ChartPaneDivider } from "./ChartPaneDivider";
 import { ChartPopup } from "./ChartPopup";
+import { ChartDateNavigation, type DateBar } from "./ChartDateNavigation";
 import { ChartIndicatorLabel } from "./ChartIndicatorLabel";
 import "./workbench.css";
 
@@ -76,7 +77,8 @@ export interface WorkbenchProps {
   market: SavedMarket; ticker: string; tf: string; range: ChartRange; catalogue: Catalogue; chips: Chip[];
   trades?: Trade[];
   /** `formula`/`name` are set for a "My indicators" chip. */
-  loadSeries(q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string }): Promise<SeriesResponse>;
+  /** `ticker` set: another instrument's series (Compare); absent: the chart's own. */
+  loadSeries(q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string; ticker?: string }): Promise<SeriesResponse>;
   onChipChange(key: string, params: Record<string, number>): void;
   onChipRemove(key: string): void;
   onChipLook?(key: string, looks: Record<string, Look> | undefined): void;
@@ -100,6 +102,14 @@ const RIGHT_MARGIN = 10;
 /** Pivots legend as TradingView names it: "Pivots Traditional Auto". */
 const PIVOT_TYPES = ["Traditional", "Fibonacci", "Woodie", "Classic", "DM", "Camarilla"], PIVOT_PERIODS: Record<number, string> = { 1: "Weekly", 2: "Monthly", 3: "Quarterly", 4: "Yearly" };
 type Marker = { time: string; position: string; shape: string; color: string; text?: string; size?: number };
+/** TradingView's price-scale modes (Lightweight Charts PriceScaleMode: 0 normal, 1 log, 2 percent, 3 indexed to 100). */
+export const SCALE_MODES: [number, string][] = [[0, "Regular"], [1, "Logarithmic"], [2, "Percent"], [3, "Indexed to 100"]];
+/** TradingView's Compare: up to 5 other instruments as lines on the price chart, read as % change. */
+export const MAX_COMPARE = 5;
+const COMPARE_COLORS = ["#FF9800", "#9C27B0", "#00BCD4", "#E91E63", "#795548"];
+/** Bar replay speeds, TradingView's 1×…10× as the pause between bars. */
+const REPLAY_SPEEDS: [number, string][] = [[1000, "1×"], [500, "2×"], [250, "4×"], [100, "10×"]];
+const readPref = <T,>(key: string, fallback: T): T => { try { const v = localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; } };
 type Disposable = NonNullable<ReturnType<typeof createLabChart>>;
 
 export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chips, trades, loadSeries, onChipChange, onChipRemove, onChipLook, instrumentLabel, comparisonOptions = [], onChipVsChange, onChipTfChange, onChipLevels, library, side, toolbar, onRange }: WorkbenchProps) {
@@ -114,6 +124,21 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
   const [drawings, setDrawings] = useState<Drawing[]>(() => loadDrawings(drawKey));
   useEffect(() => setDrawings(loadDrawings(drawKey)), [drawKey]);
   const saveDrawings = (next: Drawing[]) => { setDrawings(next); try { localStorage.setItem(drawKey, JSON.stringify(next)); } catch { /* kept for this visit */ } };
+  // Redo: the drawings Undo took off, newest last; any new drawing clears them (TradingView)
+  const [undone, setUndone] = useState<Drawing[]>([]);
+  useEffect(() => setUndone([]), [drawKey]);
+  const undo = () => { if (!drawings.length) return; setUndone([...undone, drawings[drawings.length - 1]]); saveDrawings(drawings.slice(0, -1)); };
+  const redo = () => { if (!undone.length) return; saveDrawings([...drawings, undone[undone.length - 1]]); setUndone(undone.slice(0, -1)); };
+  const drawn = (next: Drawing[]) => { setUndone([]); saveDrawings(next); };
+  // price scale (per browser), Compare (per browser), Bar replay (this visit)
+  const [scale, setScaleState] = useState<{ mode: number; invert: boolean }>(() => readPref("sv.lab.chart.scale", { mode: 0, invert: false }));
+  const setScale = (next: { mode: number; invert: boolean }) => { setScaleState(next); try { localStorage.setItem("sv.lab.chart.scale", JSON.stringify(next)); } catch { /* this visit */ } };
+  const [compare, setCompareState] = useState<string[]>(() => readPref("sv.lab.chart.compare", []));
+  const setCompare = (next: string[]) => { setCompareState(next); try { localStorage.setItem("sv.lab.chart.compare", JSON.stringify(next)); } catch { /* this visit */ } };
+  const [compareErrors, setCompareErrors] = useState<Record<string, unknown>>({});
+  const [replay, setReplay] = useState<{ picking: boolean; at: string | null; playing: boolean; speed: number }>({ picking: false, at: null, playing: false, speed: 1000 });
+  const allDates = useRef<string[]>([]); // every bar's date before replay cuts them, for stepping
+  const chartsRef = useRef<{ chart: LabChartApi }[]>([]); // the price chart and its panes, top to bottom, for Snapshot
   const [tool, setTool] = useState<DrawTool | null>(null);
   const [prefs, setPrefs] = useDrawPrefs();
   const [zooms, setZooms] = useState<{ from: number; to: number }[]>([]); // the views before each Zoom in, for Zoom out
@@ -170,16 +195,20 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
   const [typeParams, setTypeParams] = useState<Partial<Record<ChartType, Record<string, number>>>>({});
   const [typeOpen, setTypeOpen] = useState(false);
   const [shown, setShown] = useState<{ slots: number; total: number } | null>(null);
+  const [dateNav, setDateNav] = useState<{ bars: DateBar[]; charts: LabChartApi[]; margin: number } | null>(null);
+  const [gotoOpen, setGotoOpen] = useState(false);
+  const [customView, setCustomView] = useState(false);
   const timeless = chartType !== "candles";
   const typeKey = JSON.stringify([chartType, typeParams[chartType]]);
+  useEffect(() => { setCustomView(false); setGotoOpen(false); }, [market, ticker, tf, range, typeKey]);
   // Prices depend only on market+ticker, so chip edits reuse the in-flight or finished OHLC requests.
   const ohlcCache = useRef<{ key: string; p: Promise<PromiseSettledResult<SeriesResponse>[]>; vol: Promise<SeriesResponse | null> } | null>(null);
   // Indicator series by query: a look change or a value seen before redraws without a request (failed requests are not kept).
   const seriesCache = useRef<{ key: string; map: Map<string, Promise<SeriesResponse>> }>({ key: "", map: new Map() });
-  const cachedSeries = (q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string }) => {
+  const cachedSeries = (q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string; ticker?: string }) => {
     const scope = `${market}|${ticker}`;
     if (seriesCache.current.key !== scope) seriesCache.current = { key: scope, map: new Map() };
-    const map = seriesCache.current.map, k = JSON.stringify([q.id, q.formula, q.name, q.tf, q.vs, Object.entries(q.p ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
+    const map = seriesCache.current.map, k = JSON.stringify([q.ticker, q.id, q.formula, q.name, q.tf, q.vs, Object.entries(q.p ?? {}).sort(([a], [b]) => a.localeCompare(b))]);
     let hit = map.get(k);
     if (!hit) { hit = loadSeries(q); map.set(k, hit); hit.catch(() => map.get(k) === hit && map.delete(k)); }
     return hit;
@@ -195,10 +224,12 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
 
   useEffect(() => {
     let live = true;
+    setDateNav(null);
     const disposers: Disposable[] = [];
     let unsync: (() => void) | undefined;
     // a rebuild for an indicator or its settings keeps the user's zoom and scroll; a new instrument, timeframe, chart type or range preset starts fresh
     const viewKey = `${market}|${ticker}|${tf}|${range}|${chartType}`;
+    const compareNow = ticker ? compare.filter((t) => t !== ticker) : [];
     // the old chart is removed here: the zoom is read first, then nothing (the » latest button included) may call it again
     const cleanup = () => {
       const shown = priceApi.current?.chart.timeScale().getVisibleLogicalRange?.(); // bar positions keep the right margin
@@ -220,6 +251,7 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
         if (!view) return;
         disposers.push(view);
         toLatest.current = view.toLatest;
+        if (view.slots.length) setDateNav({ bars: view.slots, charts: [view.chart], margin: 2 });
         setShown({ slots: view.slots.length, total: view.total });
       }, (e) => live && setOhlcError(e));
       return cleanup;
@@ -238,22 +270,30 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
     }
     const ohlcLoad = ohlcCache.current.p, volLoad = ohlcCache.current.vol;
     void (async () => {
-      const [ohlcParts, chipParts, volRes] = await Promise.all([
+      const [ohlcParts, chipParts, volRes, compareParts] = await Promise.all([
         ohlcLoad,
         Promise.allSettled(drawn.map(({ chip, ind }) => cachedSeries({ id: chip.id, tf: PERIOD_LEVELS[chip.id] ? "D" : chip.tf ?? tf, p: chip.params, vs: chip.vs, ...formulaQuery(ind) }))),
         volLoad,
+        Promise.allSettled(compareNow.map((t) => cachedSeries({ id: "close", tf: "D", ticker: t }))),
       ]);
       if (!live) return;
       const failedOhlc = ohlcParts.find((r) => r.status === "rejected");
       setOhlcError(failedOhlc ? (failedOhlc as PromiseRejectedResult).reason : null);
       setProvisionalNote(ohlcParts.flatMap((r) => (r.status === "fulfilled" ? [r.value.provisional_note] : []))[0]);
       setChipErrors(Object.fromEntries(chipParts.flatMap((r, i) => (r.status === "rejected" ? [[drawn[i].chip.key, r.reason]] : []))));
+      setCompareErrors(Object.fromEntries(compareParts.flatMap((r, i) => (r.status === "rejected" ? [[compareNow[i], r.reason]] : []))));
       setForeignNotes([...new Set([...ohlcParts,...chipParts].flatMap(r=>r.status==="fulfilled"?r.value.foreign?.map(foreignDescription)??[]:[]))]);
       setAdaptations([...new Set([...ohlcParts, ...chipParts].flatMap((r) => r.status === "fulfilled" ? r.value.adaptations ?? [] : []))]);
       if (failedOhlc || !priceRef.current || !panesRef.current) return;
       const [o, h, l, c] = ohlcParts.map((r) => (r as PromiseFulfilledResult<SeriesResponse>).value);
-      const daily = ohlcFromSeries({ open: o, high: h, low: l, close: c });
-      const px = aggregate(daily, tf);
+      const allDaily = ohlcFromSeries({ open: o, high: h, low: l, close: c });
+      const allPx = aggregate(allDaily, tf);
+      allDates.current = allPx.d;
+      // Bar replay: the chart, its indicators, volume and trades end at the replay bar (an indicator that looks ahead still
+      // shows its own values: those are display-only in the library)
+      const upTo = (x: typeof allPx, n: number) => n >= x.d.length ? x : { d: x.d.slice(0, n), o: x.o.slice(0, n), h: x.h.slice(0, n), l: x.l.slice(0, n), c: x.c.slice(0, n) };
+      const px = replay.at ? upTo(allPx, allPx.d.filter((d) => d <= replay.at!).length) : allPx;
+      const daily = replay.at ? upTo(allDaily, allDaily.d.filter((d) => d <= (px.d[px.d.length - 1] ?? "")).length) : allDaily;
       const keep = tf === "D" ? undefined : new Set(px.d);
       const gridColor = themeColors(priceRef.current).rule;
       const grid = { vertLines: { visible: true, color: gridColor }, horzLines: { color: gridColor } };
@@ -293,12 +333,21 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
         chart.priceScale?.("vol").applyOptions({ scaleMargins: { top: 0.8, bottom: 0 }, visible: false });
         vol?.setData(px.d.map((time, i) => (volume[i] === null ? { time } : { time, value: volume[i]!, color: tint(px.c[i] >= px.o[i] ? colors.green : colors.red, 0.5) })));
       }
+      // Compare: each instrument's close on this chart's bars, on the same price scale (read as % change, as TradingView switches it)
+      const compareReadouts: { key: string; out: string; box: HTMLElement | null; label: string; color: string; values: Map<string, number | null> }[] = [];
+      compareParts.forEach((r, k) => {
+        if (r.status !== "fulfilled") return;
+        const res = r.value, closes = res.series[res.outputs[0]] ?? [], at = new Map(res.dates.map((d, j) => [d, closes[j]]));
+        const color = COMPARE_COLORS[k % COMPARE_COLORS.length];
+        chart.addLineSeries({ color, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, title: compareNow[k] }).setData(linePoints(px.d, px.d.map((d) => at.get(d) ?? null)));
+        compareReadouts.push({ key: `compare:${compareNow[k]}`, out: "close", box: legendRef.current, label: compareNow[k], color, values: new Map(px.d.map((d) => [d, at.get(d) ?? null])) });
+      });
       priceApi.current = { chart, series: priceSeries }; barTimes.current = px.d; barData.current = { o: px.o, h: px.h, l: px.l, c: px.c, v: volume };
       setChartVersion((v) => v + 1);
       const markers: Marker[] = [];
       const markerGroups = new Map<string, Marker[]>();
       const seriesViews: { key: string; series: LabSeriesApi; visible: boolean }[] = [];
-      const readouts: { key: string; out: string; box: HTMLElement | null; label: string; color: string; values: Map<string, number | null> }[] = [];
+      const readouts: { key: string; out: string; box: HTMLElement | null; label: string; color: string; values: Map<string, number | null> }[] = [...compareReadouts];
       const charts: SyncedPane[] = [{ chart, el: priceRef.current, series: priceSeries }];
       // Every line carries exactly the price bars (blank where it has no value), so the panes line up bar for bar.
       const onBars = (dates: string[], values: (number | null)[]) => {
@@ -466,7 +515,9 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       // a chart built on a hidden tab has no width yet: the window's width (less the drawing rail and price axis) stands in
       const plotWidth = (priceRef.current.clientWidth || window.innerWidth - 80) - 80;
       const auto = range === "Auto" ? Math.max(0, px.d.length - 1 - Math.round(plotWidth / 6) + RIGHT_MARGIN) : null;
-      const kept = keptView.current?.key === viewKey ? keptView.current.range : null;
+      const keptRange = keptView.current?.key === viewKey ? keptView.current.range : null;
+      // in replay the view keeps its width and follows the newest bar (TradingView)
+      const kept = keptRange && replay.at ? { from: keptRange.from + (px.d.length - 1 + RIGHT_MARGIN - keptRange.to), to: px.d.length - 1 + RIGHT_MARGIN } : keptRange;
       for (const { chart: ch } of charts) {
         if (kept) ch.timeScale().setVisibleLogicalRange?.(kept);
         else if (auto !== null) ch.timeScale().setVisibleLogicalRange?.({ from: auto, to: px.d.length - 1 + RIGHT_MARGIN });
@@ -482,6 +533,14 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       // One date axis, under the bottom chart (AmiBroker / TradingView stacked panes).
       charts.forEach(({ chart: ch }, i) => ch.applyOptions({ timeScale: { visible: i === charts.length - 1 } }));
       unsync = syncPanes(charts);
+      chartsRef.current = charts;
+      const dateBars = px.d.map((date) => ({ from: date, to: date }));
+      // Higher timeframes have last-trading-day labels; a selected date can lie inside the bar.
+      daily.d.forEach((date, k) => {
+        const bar = dateBars[barOf[k]];
+        if (bar && date < bar.from) bar.from = date;
+      });
+      if (dateBars.length) setDateNav({ bars: dateBars, charts: charts.map(({ chart: ch }) => ch), margin: RIGHT_MARGIN });
       // Same price-axis width on every pane, else "27200.00" vs "80.00" shifts each pane's bars sideways.
       // shortcut: measured once after the first paint; a much longer price label after zooming can still differ.
       requestAnimationFrame(() => {
@@ -542,7 +601,75 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
     })();
     return cleanup;
     // loadSeries and find are read fresh per run; chips are tracked by their canonical key.
-  }, [market, ticker, tf, range, chipsKey, trades, themeKey, catalogue, comparisonsKey, typeKey, priceStyle]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [market, ticker, tf, range, chipsKey, trades, themeKey, catalogue, comparisonsKey, typeKey, priceStyle, replay.at, JSON.stringify(compare)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // the price scale: its mode (Compare reads in percent unless indexed to 100 is chosen) and Invert
+  const compareOn = compare.some((t) => t !== ticker);
+  useEffect(() => {
+    const mode = compareOn && scale.mode < 2 ? 2 : scale.mode;
+    try { priceApi.current?.chart.applyOptions({ rightPriceScale: { mode, invertScale: scale.invert, autoScale: true } }); } catch { /* rebuilt */ }
+  }, [scale, compareOn, chartVersion]);
+  // Bar replay: a click on the chart picks the first bar; Play steps a bar per tick; the last bar ends it
+  useEffect(() => {
+    const chart = priceApi.current?.chart;
+    if (!replay.picking || !chart?.subscribeClick) return;
+    const pick = (p: { time?: string }) => { if (p.time) setReplay((r) => ({ ...r, picking: false, at: p.time!, playing: false })); };
+    chart.subscribeClick(pick);
+    return () => { try { chart.unsubscribeClick?.(pick); } catch { /* rebuilt */ } };
+  }, [replay.picking, chartVersion]);
+  const step = (by: number) => setReplay((r) => {
+    if (!r.at) return r;
+    const d = allDates.current, i = d.filter((x) => x <= r.at!).length - 1, j = Math.max(0, Math.min(d.length - 1, i + by));
+    return j === d.length - 1 ? { ...r, at: null, playing: false } : { ...r, at: d[j] }; // past the last bar: back to the live chart
+  });
+  useEffect(() => {
+    if (!replay.playing || !replay.at) return;
+    const t = setInterval(() => step(1), replay.speed);
+    return () => clearInterval(t);
+  }, [replay.playing, replay.speed, replay.at !== null]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) undo and redo drawings while the chart is on screen; Esc leaves replay's bar picking
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (!workspaceRef.current?.offsetParent || t?.closest?.("input,textarea,select,[contenteditable=true]")) return;
+      if (e.key === "Escape" && replay.picking) { setReplay((r) => ({ ...r, picking: false })); return; }
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyI" && !timeless) { e.preventDefault(); setScale({ ...scale, invert: !scale.invert }); return; }
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(); } else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(); }
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  // Snapshot: the price chart and its panes (axes, indicators, drawings and the legend's first line) as one PNG download
+  const snapshot = async () => {
+    const shots = chartsRef.current.flatMap(({ chart }) => { try { const s = chart.takeScreenshot?.(); return s ? [s] : []; } catch { return []; } });
+    if (!shots.length || !priceRef.current) return;
+    const out = document.createElement("canvas"), dpr = shots[0].width / Math.max(1, priceRef.current.clientWidth);
+    out.width = Math.max(...shots.map((s) => s.width)); out.height = shots.reduce((h, s) => h + s.height, 0);
+    const g = out.getContext("2d");
+    if (!g) return;
+    g.fillStyle = themeColors(priceRef.current).panel ?? "#fff"; g.fillRect(0, 0, out.width, out.height);
+    let y = 0;
+    for (const s of shots) { g.drawImage(s, 0, y); y += s.height; }
+    const svg = priceRef.current.parentElement?.querySelector<SVGSVGElement>("svg.lab-draw-layer");
+    if (svg && drawings.length && !prefs.hide.drawings) {
+      const copy = svg.cloneNode(true) as SVGSVGElement, box = svg.getBoundingClientRect();
+      copy.setAttribute("width", String(box.width)); copy.setAttribute("height", String(box.height));
+      // the layer's lines take their colour from the page's styles: write the computed colours into the copy
+      const src = [...svg.querySelectorAll<SVGElement>("*")], dst = [...copy.querySelectorAll<SVGElement>("*")];
+      src.forEach((el, k) => { const cs = getComputedStyle(el); for (const p of ["stroke", "fill", "stroke-width", "stroke-dasharray", "opacity", "font-size", "font-family"]) dst[k]?.style.setProperty(p, cs.getPropertyValue(p)); });
+      const img = new Image();
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(new XMLSerializer().serializeToString(copy))}`;
+      try { await img.decode(); g.drawImage(img, 0, 0, box.width * dpr, box.height * dpr); } catch { /* drawings left out */ }
+    }
+    const head = legendRef.current?.firstElementChild?.textContent?.trim();
+    if (head) { g.font = `${12 * dpr}px system-ui, sans-serif`; g.fillStyle = themeColors(priceRef.current).ink ?? "#111"; g.fillText(head, 8 * dpr, 16 * dpr); }
+    const a = document.createElement("a");
+    a.download = `${ticker} ${TF_NAMES[tf] ?? tf} ${new Date().toISOString().slice(0, 10)}.png`;
+    a.href = out.toDataURL("image/png");
+    a.click();
+  };
 
   const panes = timeless ? [] : chips.filter((c) => find(c.id)?.placement === "pane" && !pairProblem(c));
   // TradingView: the price chart fills the screen below the toolbar (its panes included) until its height is dragged;
@@ -627,6 +754,20 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
     </>}
   </>;
   const panelOpen = libraryOpen || !!(typeInd && typeOpen) || chips.some((c) => c.key === openKey);
+  useEffect(() => { if (panelOpen) setGotoOpen(false); }, [panelOpen]);
+  const applyDateView = (next: { from: number; to: number }) => {
+    for (const chart of dateNav?.charts ?? []) chart.timeScale().setVisibleLogicalRange?.(next);
+  };
+  const selectPreset = (value: ChartRange) => {
+    if (dateNav && value === range && customView) {
+      const dates = dateNav.bars.map((bar) => bar.to);
+      const start = rangeStart(dates, value);
+      applyDateView({ from: start ? dates.indexOf(start) : 0, to: dates.length - 1 + dateNav.margin });
+    }
+    setCustomView(false);
+    setGotoOpen(false);
+    onRange?.(value);
+  };
   const labelFor = (chip: Chip, index: number) => {
     const ind = find(chip.id);
     if (!ind?.computed || pairProblem(chip)) return null;
@@ -666,7 +807,38 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       {typeInd && <button type="button" className="dbtn sm" data-lab-type-params aria-expanded={typeOpen} onClick={() => { setLibraryOpen(false); setTypeOpen(true); }}>{typeName} settings</button>}
       {library && <button type="button" className="dbtn sm lab-add-indicator" title="Add or edit indicators" aria-expanded={libraryOpen} onClick={() => { if (!libraryOpen) { closePanel(); setOpenKey(null); setTypeOpen(false); } setLibraryOpen(!libraryOpen); }}><svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M2 17h16M4 15V9m5 6V5m5 10v-4M2 7l5-5 5 4 6-5" /></svg>Indicators</button>}
     </div>
-    <div className="lab-tool-group lab-tool-group-view" role="group" aria-label="View">{fullButton}</div>
+    {!timeless && <div className="lab-tool-group" role="group" aria-label="Scale, compare and replay">
+      <label className="lab-chart-type-control" data-lab-scale><span className="lab-control-name">Scale</span><select aria-label="Price scale" value={compareOn && scale.mode < 2 ? 2 : scale.mode}
+        title={compareOn ? "Compare reads in percent (or indexed to 100)" : undefined} onChange={(e) => setScale({ ...scale, mode: Number(e.target.value) })}>
+        {SCALE_MODES.map(([v, label]) => <option key={v} value={v} disabled={compareOn && v < 2}>{label}</option>)}
+      </select></label>
+      <label className="lab-check" title="Invert the price scale (Alt+I)"><input type="checkbox" data-lab-invert checked={scale.invert} onChange={(e) => setScale({ ...scale, invert: e.target.checked })} />Invert</label>
+      <label className="lab-chart-type-control" data-lab-compare><span className="lab-control-name">Compare</span><select aria-label="Compare with" value=""
+        disabled={compare.length >= MAX_COMPARE} onChange={(e) => { if (e.target.value) setCompare([...compare.filter((t) => t !== e.target.value), e.target.value]); }}>
+        <option value="">{compare.length >= MAX_COMPARE ? `${MAX_COMPARE} at most` : "Add symbol…"}</option>
+        {comparisonOptions.filter((o) => !o.disabled && o.ticker !== ticker && !compare.includes(o.ticker)).map((o) => <option key={o.ticker} value={o.ticker}>{o.label || o.ticker}</option>)}
+      </select></label>
+      {compare.filter((t) => t !== ticker).map((t, k) => <span key={t} className="lab-compare-chip" data-lab-compare-chip style={{ borderColor: COMPARE_COLORS[k % COMPARE_COLORS.length] }}>
+        <span style={{ color: COMPARE_COLORS[k % COMPARE_COLORS.length] }}>{t}</span>{compareErrors[t] ? <span className="cap" title={String((compareErrors[t] as Error)?.message ?? compareErrors[t])}> · no data</span> : null}
+        <button type="button" className="dbtn sm ghost" aria-label={`Remove ${t} from compare`} onClick={() => setCompare(compare.filter((x) => x !== t))}>×</button></span>)}
+      {replay.at === null
+        ? <button type="button" className="dbtn sm" data-lab-replay aria-pressed={replay.picking} title="Bar replay: click a bar to start from it (Esc cancels)"
+            onClick={() => { setTool(null); setReplay((r) => ({ ...r, picking: !r.picking })); }}>{replay.picking ? "Click a bar…" : "Replay"}</button>
+        : <span className="lab-replay" role="group" aria-label="Bar replay" data-lab-replay-bar>
+            <span className="cap">Replay {replay.at.replace(/^(\d{4})-(\d{2})-(\d{2})/, "$3-$2-$1")}</span>
+            <button type="button" className="dbtn sm ghost" aria-label="Back one bar" title="Back one bar" onClick={() => step(-1)}>‹</button>
+            <button type="button" className="dbtn sm" aria-label={replay.playing ? "Pause" : "Play"} onClick={() => setReplay((r) => ({ ...r, playing: !r.playing }))}>{replay.playing ? "Pause" : "Play"}</button>
+            <button type="button" className="dbtn sm ghost" aria-label="Forward one bar" title="Forward one bar" onClick={() => step(1)}>›</button>
+            <select aria-label="Replay speed" value={replay.speed} onChange={(e) => setReplay((r) => ({ ...r, speed: Number(e.target.value) }))}>
+              {REPLAY_SPEEDS.map(([ms, label]) => <option key={ms} value={ms}>{label}</option>)}</select>
+            <button type="button" className="dbtn sm ghost" aria-label="Pick another start bar" onClick={() => setReplay((r) => ({ ...r, picking: true, at: null, playing: false }))}>Restart</button>
+            <button type="button" className="dbtn sm ghost" aria-label="Exit replay" onClick={() => setReplay((r) => ({ ...r, at: null, playing: false, picking: false }))}>Exit</button>
+          </span>}
+    </div>}
+    <div className="lab-tool-group lab-tool-group-view" role="group" aria-label="View">
+      {!timeless && <button type="button" className="dbtn sm ghost" data-lab-snapshot title="Snapshot: download the chart as a PNG" aria-label="Take a snapshot" onClick={() => void snapshot()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg></button>}
+      {fullButton}</div>
   </div>;
   return (
     <section ref={workspaceRef} className="box lab-workbench" data-indicator-display={timeless ? "chips" : "on-chart"}>
@@ -685,23 +857,26 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
       <div className="lab-chart-body">
       <DrawRail hidden={ohlcError !== null || timeless} tool={tool} setTool={setTool} prefs={prefs} setPrefs={setPrefs} drawings={drawings.length} indicators={chips.length}
         zoomed={zooms.length > 0} onZoomOut={() => { priceApi.current?.chart.timeScale().setVisibleLogicalRange?.(zooms[zooms.length - 1]); setZooms(zooms.slice(0, -1)); }}
-        onUndo={() => saveDrawings(drawings.slice(0, -1))} onRemoveDrawings={() => saveDrawings([])} onRemoveIndicators={() => chips.forEach((c) => onChipRemove(c.key))} />
+        onUndo={undo} onRedo={redo} redoable={undone.length} onRemoveDrawings={() => drawn([])} onRemoveIndicators={() => chips.forEach((c) => onChipRemove(c.key))} />
         {side}
         <div hidden={ohlcError !== null}>
           <div className={`lab-price${tool ? " lab-drawing" : ""} lab-cursor-${prefs.cursor}`}>
-            <div className="lwc px" ref={priceRef} style={{ height: paneHeights.price ?? fit }} data-lab-chart role="img" aria-label={timeless ? `${ticker} ${typeName} chart` : `${ticker} price chart`} />
+            <div className="lwc px" ref={priceRef} style={{ height: fit }} data-lab-chart role="img" aria-label={timeless ? `${ticker} ${typeName} chart` : `${ticker} price chart`} />
             {!timeless && priceApi.current && priceRef.current && <DrawingLayer key={chartVersion} chart={priceApi.current.chart} series={priceApi.current.series}
-              times={barTimes.current} bars={barData.current} drawings={drawings} tool={tool} color={themeColors(priceRef.current).blue} height={paneHeights.price ?? fit}
+              times={barTimes.current} bars={barData.current} drawings={drawings} tool={tool} color={themeColors(priceRef.current).blue} height={fit}
               magnet={prefs.magnet} stay={prefs.stay} locked={prefs.lock} hidden={prefs.hide.drawings} eraser={prefs.cursor === "eraser" && !tool}
-              onChange={saveDrawings} onDone={() => setTool(null)} onZoom={(before) => before && setZooms((z) => [...z, before])} />}
+              onChange={drawn} onDone={() => setTool(null)} onZoom={(before) => before && setZooms((z) => [...z, before])} />}
             <div className="lab-legend-tv" ref={legendRef} aria-hidden="true" />
             {!timeless && <div className="lab-chart-indicators">{chips.map((chip, index) => find(chip.id)?.placement !== "pane" ? labelFor(chip, index) : null)}</div>}
             {tool && <p className="cap lab-drawing-hint" data-lab-draw-hint>{drawHint(tool)} · Esc cancels</p>}
             {behind && <button type="button" className="lab-latest" data-lab-latest title="Scroll to the latest bar" aria-label="Scroll to the latest bar" onClick={() => toLatest.current?.()}>»</button>}
           </div>
-          <ChartPaneDivider label="Price pane height" height={paneHeights.price ?? fit} defaultHeight={fit} onChange={(height) => setPaneHeights((all) => ({ ...all, price: height }))} />
+          {/* TradingView-style: a divider moves only the line between the two panes it separates (one grows as the other shrinks);
+              the price pane always fills the rest, so the chart never shrinks and leaves empty page below (user, 16-12-2026) */}
+          {panes.length > 0 && <ChartPaneDivider label="Price pane height" height={fit} defaultHeight={fit} max={fit + (paneHeights[panes[0].key] ?? 150) - 80}
+            onChange={(height) => setPaneHeights((all) => ({ ...all, [panes[0].key]: Math.max(80, (all[panes[0].key] ?? 150) - (height - fit)) }))} />}
           <div ref={panesRef}>
-            {panes.map((c) => (
+            {panes.map((c, k) => (
               <div key={c.key} className="lab-pane-box">
                 <button type="button" className="lab-pane-settings" aria-label={`Settings for ${find(c.id)?.name ?? c.id}`} title="Indicator settings" onClick={() => { setLibraryOpen(false); setTypeOpen(false); setOpenKey(c.key); }}>
                   <svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14M7 2v6M13 7v6M8 12v6" /></svg>
@@ -709,14 +884,26 @@ export function Workbench({ quietKeys, market, ticker, tf, range, catalogue, chi
                 <div className="lab-pane" style={{ height: paneHeights[c.key] ?? 150 }} data-lab-pane={c.key} role="img" aria-label={`${find(c.id)?.name ?? c.id} chart`} />
                 <div className="lab-legend-tv" aria-hidden="true" />
                 <div className="lab-chart-indicators">{labelFor(c, chips.findIndex((chip) => chip.key === c.key))}</div>
-                <ChartPaneDivider label={`${find(c.id)?.name ?? c.id} pane height`} height={paneHeights[c.key] ?? 150} defaultHeight={150} onChange={(height) => setPaneHeights((all) => ({ ...all, [c.key]: height }))} />
+                {k + 1 < panes.length && <ChartPaneDivider label={`${find(c.id)?.name ?? c.id} pane height`} height={paneHeights[c.key] ?? 150} defaultHeight={150}
+                  max={(paneHeights[c.key] ?? 150) + (paneHeights[panes[k + 1].key] ?? 150) - 80}
+                  onChange={(height) => setPaneHeights((all) => { const next = panes[k + 1].key, mine = all[c.key] ?? 150; return { ...all, [c.key]: height, [next]: Math.max(80, (all[next] ?? 150) - (height - mine)) }; })} />}
               </div>
             ))}
           </div>
         </div>
 
       </div>
-      {onRange && <div className="lab-chart-footer" role="group" aria-label="Chart range">{RANGE_BUTTONS.map((value) => <button key={value} type="button" aria-pressed={range === value} onClick={() => onRange(value)}>{value}</button>)}</div>}
+      {onRange && <div className="lab-chart-footer" role="group" aria-label="Chart range">
+        {RANGE_BUTTONS.map((value) => <button key={value} type="button" aria-pressed={!customView && range === value} onClick={() => selectPreset(value)}>{value}</button>)}
+        <button type="button" className="lab-go-to-date" title="Go to a date or custom date range" aria-label="Go to date" aria-haspopup="dialog" aria-expanded={gotoOpen}
+          disabled={!dateNav} onClick={() => { closePanel(); setGotoOpen((open) => !open); }}>
+          <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2.5" y="4.5" width="15" height="13" rx="2" /><path d="M6 2.5v4m8-4v4M2.5 8.5h15m-8 2 3 3-3 3m-4-3h7" />
+          </svg>Go to
+        </button>
+      </div>}
+      {gotoOpen && dateNav && !panelOpen && <ChartDateNavigation bars={dateNav.bars} chart={dateNav.charts[0]} plotWidth={priceRef.current?.clientWidth ?? 600}
+        onNavigate={(next) => { applyDateView(next); setCustomView(true); }} onClose={() => setGotoOpen(false)} />}
       {panelOpen && <ChartPopup key={libraryOpen ? "library" : openKey ?? chartType} wide={libraryOpen} title={libraryOpen ? "Indicators" : "Indicator settings"} onClose={closePanel}>{panel}</ChartPopup>}
       {timeless && <p className="cap" data-lab-timeless-note>
         {`${typeName} ${chartType === "range" ? "built here from the daily open, high, low and close (each day walks open → low → high → close, or the reverse on a down day; a bar spans the same price range)" : "from the engine's outputs on daily bars (the values the rules use)"}, without a date axis: hover a ${nounOf(chartType)} for its dates; the last ${nounOf(chartType)} can still change. Indicator chips, drawings and candle size apply to Candles only.`}

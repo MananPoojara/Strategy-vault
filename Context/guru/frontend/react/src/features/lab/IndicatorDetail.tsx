@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { COPY } from "./labels";
-import { ORDER_FLOW_NOTE } from "./catalogue";
+import { orderFlowNote, INTRADAY_NOTE } from "./catalogue";
+import { breadthCounted } from "./BreadthBasket";
 import { firstRule, ownExit } from "./defaults";
 import { words } from "./PlainRules";
 import type { Catalogue, Indicator, Needs, RuleNode } from "./types";
@@ -11,8 +12,10 @@ const NEEDS: Record<keyof Needs, string> = {
   fundamentals: "fundamentals", derivatives: "derivatives data", onchain: "on-chain data", order_flow: "order-flow data (trades at bid/ask)", order_book: "order-book (depth) data",
 };
 
-export function IndicatorDetail({ indicator: ind, catalogue, onClose, onUse }: {
+export function IndicatorDetail({ indicator: ind, catalogue, indiaTicker, onClose, onUse }: {
   indicator: Indicator; catalogue: Catalogue; onClose(): void;
+  /** The Indian instrument on the chart, to name the stocks a breadth indicator counts. */
+  indiaTicker?: string;
   /** Make this indicator's default rules the strategy (its buy rule, and its own exit or the default exit). */
   onUse?(entry: RuleNode, exit?: RuleNode): void;
 }) {
@@ -57,7 +60,7 @@ export function IndicatorDetail({ indicator: ind, catalogue, onClose, onUse }: {
       {ind.computed ? (<>
         <p>
           Compare any output with a number, a price ({catalogue.price_sources.join(", ")}) or another indicator,
-          on {catalogue.timeframes.join(", ")} bars. {COPY.wmRule} {ind.needs.order_flow && ORDER_FLOW_NOTE}
+          on {catalogue.timeframes.join(", ")} bars. {COPY.wmRule} {ind.needs.order_flow && orderFlowNote(ind)}{ind.needs.intraday && INTRADAY_NOTE}{ind.needs.breadth && indiaTicker && `On ${indiaTicker.split(":").pop()} it counts ${breadthCounted(catalogue, indiaTicker)}, unless you choose another list; a portfolio counts its own stocks. Values stop where the member stocks' prices stop.`}
         </p>
         <DefaultRules ind={ind} catalogue={catalogue} onUse={onUse} />
       </>) : (

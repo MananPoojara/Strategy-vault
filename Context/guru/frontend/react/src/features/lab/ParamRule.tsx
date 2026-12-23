@@ -3,7 +3,7 @@ import { IndicatorSearch, NumField, TimeframeField } from "./OperandEditor";
 import { OPERAND_KIND_LABELS, paramLabel } from "./labels";
 import { OPERATOR_LABELS, isSeries, isValue, followTf } from "./spec-model";
 import { CALENDAR_IDS, convertOperand, nodeKind, operandKind, withOp } from "./rule-tree";
-import { amibrokerChoices, isChoice, variantChoices } from "./ParamsDialog";
+import { amibrokerChoices, isChoice, NamedSelect, namedValues, variantChoices } from "./ParamsDialog";
 import { Segmented } from "./ui";
 import { useForeignScope } from "./ForeignFields";
 import { PARAM_NAMES, PICK_AGO, PICK_DEFAULTS } from "./catalogue";
@@ -123,8 +123,9 @@ export function ParamRule({ node, catalogue: cat, label, onChange, onLhs, onOff,
         ...ind.params.filter((p) => !isChoice(p) || extra || choiceUsed).map((p) => isChoice(p) ? row(PARAM_NAMES[ind.id]?.[p.key] ?? "Calculation",
           <select aria-label={named("calculation")} value={s.p?.[p.key] ?? p.default} onChange={(e) => put({ ...s, p: { ...s.p, [p.key]: Number(e.target.value) } })}>
             {variantChoices(p, s.p?.[p.key] ?? p.default).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-          </select>, `${who}-${p.key}`) : row(PARAM_NAMES[ind.id]?.[p.key] ?? paramLabel(p.label),
-          <NumField hideLabel label={named(paramLabel(p.label))} value={s.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}
+          </select>, `${who}-${p.key}`) : row(PARAM_NAMES[ind.id]?.[p.key] ?? namedValues(p)?.title ?? paramLabel(p.label), namedValues(p)
+          ? <NamedSelect label={named(namedValues(p)!.title)} options={namedValues(p)!.options} value={s.p?.[p.key] ?? p.default} onChange={(n) => put({ ...s, p: { ...s.p, [p.key]: n } })} />
+          : <NumField hideLabel label={named(paramLabel(p.label))} value={s.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}
             onChange={(n) => n !== undefined && n >= p.min && n <= p.max && put({ ...s, p: { ...s.p, [p.key]: n } })} />, `${who}-${p.key}`)),
         ind.outputs.length > 1 && row(isBand(ind) ? "Band" : "Line", <select aria-label={named("line")} value={s.out ?? ind.outputs[0]} onChange={(e) => {
           const { offset: o0, ...plain } = s, ago = PICK_AGO[s.s], state = notPriceLine({ ...s, out: e.target.value }, cat);

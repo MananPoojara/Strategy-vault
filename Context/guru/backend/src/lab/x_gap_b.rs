@@ -224,13 +224,6 @@ pub const DEFS: &[IndicatorDef] = &[
         &[64], false, vbm),
     def("williams_progo", "Williams ProGo", M, PG, &["pro", "public"], PN, NO, "Larry Williams' ProGo: professional line = sma(close − open, length), the change from today's open to today's close; public line = sma(open − previous close, length), the change from yesterday's close to today's open; default 14; pro from bar length − 1, public from bar length. Williams' own text was not reachable; this is the construction both community ports describe. Sources: TradingView open-source William's ProGo indicator (https://www.tradingview.com/script/ISkKvK49-William-s-ProGo-indicator/); useThinkScript, Larry Williams \"Pro-Go\" Indicator (https://usethinkscript.com/threads/larry-williams-pro-go-indicator-for-thinkorswim.4377/).",
         &[13, 14], false, williams_progo),
-    listed("divergence_index", "Divergence Index (Storz)", UNPUB, NO, "Storz, Quantifying Divergence with the Divergence Index (S&C V14:1, January 1996): a volatility-adjusted difference of a fast and a slow moving average; listed only",
-        "not available yet — formula not published (Storz's article not reachable; Optuma gives only 10/40 averages and a standard deviation of changes, a GPL R port uses (ema 5 − ema 20)/stdev(1-bar momentum, 10)²; the two disagree)"),
-    listed("mobility_oscillator", "Mobility Oscillator (Widner)", UNPUB, NO, "Widner (S&C February 1996): compares the prior close with the peak of a price distribution of the bars' high-low ranges over m bins of the period's range; listed only",
-        "not available yet — formula not published (Widner's article not reachable; MotiveWave's condensed code is internally inconsistent: it reads close[period − 1] as the prior close and mixes the loop's low with the bar's low)"),
-    listed("gain_loss_count", "Gain Loss Count", UNPUB, NO, "a count of gaining and losing bars; no primary text defines it; listed only", "not available yet — formula not published (no primary source found)"),
-    listed("swami_stochastics", "Swami Stochastics (Ehlers & Way)", "Drawings & display", NO, "Ehlers & Way SwamiCharts: a heatmap of stochastics for every length 12..47 (MotiveWave code: num = (close − lowest low + num[1])/2, denom = (highest high − lowest low + denom[1])/2, stoch = 0.2·num/denom + 0.8·stoch[1], coloured red..green); one colour cell per length, not one series; listed only",
-        "chart drawing/display — not a bar-by-bar series; not usable in rules"),
 ];
 /// (id, platform name, AmiBroker name), one per entry.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -251,10 +244,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("tfs_mbo", "MotiveWave: TFS MOB Indicator", ""),
     ("vbm", "TradingView (community): Volatility-Based Momentum (VBM)", ""),
     ("williams_progo", "TradingView (community): William's ProGo indicator", ""),
-    ("divergence_index", "Optuma: Divergence Index", ""),
-    ("mobility_oscillator", "MotiveWave: Mobility Oscillator", ""),
-    ("gain_loss_count", "census: Gain Loss Count", ""),
-    ("swami_stochastics", "MotiveWave: Swami Stochastics", ""),
 ];
 
 #[cfg(test)]

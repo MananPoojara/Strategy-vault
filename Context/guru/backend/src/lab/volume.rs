@@ -106,8 +106,6 @@ pub const DEFS: &[IndicatorDef] = &[
     def("eom", "Ease of Movement", EOM, &["eom"], Placement::Pane, "sma(divisor*change(hl2)*(high-low)/volume,n); zero volume -> NaN; variant 1 (AmiBroker 'EOM - Ease Of Movement.afl'): ema(MidPointMove/BoxRatio, n) with BoxRatio = (volume/divisor)/(8·(high − low)), i.e. ema(8·divisor·change(hl2)·(high − low)/volume, n) (zero volume → NaN; zero range → 0, where AmiBroker divides by 0)", &[14], eom),
     def("nvi", "Negative Volume Index", EMA255, &["nvi", "signal"], Placement::Pane, "starts at 1000 like TradingView's chart built-in (= 1000 × ta.nvi); volume<prev volume -> prev*(1+dClose/close[1]) else prev; signal=ema(nvi)", &[0, 254], nvi),
     def("pvi", "Positive Volume Index", EMA255, &["pvi", "signal"], Placement::Pane, "starts at 1000 like TradingView's chart built-in (= 1000 × ta.pvi); volume>prev volume -> prev*(1+dClose/close[1]) else prev; signal=ema(pvi)", &[0, 254], pvi),
-    listed("vwap", "VWAP", &[], &["vwap"], Needs { volume: true, intraday: true, ..Needs::NONE }, "session-anchored sum(hlc3*v)/sum(v); needs intraday bars (listed only)", &[usize::MAX], "not available yet — needs intraday bars, which are not admitted"),
-    listed("opening_range", "Opening Range", &[ParamSpec { min: 1., max: 120., ..len("minutes", "Minutes", 15.) }], &["high", "low"], Needs { intraday: true, ..Needs::NONE }, "high/low of the first N minutes of the session; needs intraday bars (listed only)", &[usize::MAX, usize::MAX], "not available yet — needs intraday bars, which are not admitted"),
 ];
 
 #[cfg(test)]
@@ -123,6 +121,7 @@ mod tests {
         let d = get("opening_range").unwrap();
         let pm = |m: f64| -> Params { [("minutes".to_string(), m)].into_iter().collect() };
         assert!(resolve_params(&d, &pm(120.)).is_ok());
+        assert!(resolve_params(&d, &pm(4.)).is_err());
         assert!(resolve_params(&d, &pm(121.)).unwrap_err().contains("minutes"));
     }
     #[test] fn obv_starts_at_bar1() {

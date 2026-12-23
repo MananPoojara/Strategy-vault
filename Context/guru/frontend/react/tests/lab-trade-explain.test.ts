@@ -39,6 +39,9 @@ it("the Rules sheet is a title, then Item | Value under Strategy, Entry and Exit
   expect(text).toContain("Exit rule 1 (off) | RSI(14) crosses above 70");
   expect(text).toContain("N candle | after 10 days");
   expect(text).toContain("Fees | 5 bps per side");
+  expect(text).toContain("Aux1 | Off");
+  expect(text).toContain("Aux2 | Off");
+  expect(text).toContain("Dead stock backtest | No");
   expect(text).toContain("Filter | Without filter");
   expect(text.some((t) => /^(Buy and sell at|Slippage|Results in) \|/.test(t))).toBe(false);
   // with a date filter and an indicator filter: one Filter row names both; the filter row is not repeated under Entry

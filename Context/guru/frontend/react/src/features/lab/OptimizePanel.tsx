@@ -11,9 +11,9 @@ import { WalkForward } from "./WalkForward";
 import { WalkForwardTab } from "./settings/WalkForwardTab";
 import { TradesheetButton, TradesheetDownloads } from "./TradesheetDownloads";
 import { optimizationList, optimizationWorkbook, sheetFileName, withoutAtrOutOfOrder } from "./optimize-sheet";
-import { saveBytes, xlsx, XLSX_TYPE } from "./xlsx";
+import { saveBytes, xlsx, XLSX_TYPE, type Sheet } from "./xlsx";
 import type { Catalogue, RuleNode, IndividualOptimizeResult, OptimizeDim, LabOptimizeResult, LabRunResult, Role, SavedMarket, Spec, WalkforwardOptions, WalkforwardResult } from "./types";
-import { ruleLines, ruleText, type RunContext } from "./trade-explain";
+import { ruleLines, ruleText, rulesSheet, type RunContext } from "./trade-explain";
 import "./optimize.css";
 
 type TsContext = Omit<RunContext, "spec" | "own" | "catalogue">;
@@ -68,7 +68,7 @@ export function OptimizePanel(props: {
   const [individual, setIndividual] = useState(false);
   const each = individual && !!spec.portfolio && !!onIndividual; // portfolio settings do not apply to a symbol run alone
   const { infos } = useFormulaScope();
-  const settings = optimizablePaths(spec, catalogue, infos).filter((s) => !each || !s.path.startsWith("portfolio."));
+  const settings = optimizablePaths(spec, catalogue, infos).filter((s) => !s.path.startsWith("execution.sizing.") && s.path !== "portfolio.max_open" && (!each || !s.path.startsWith("portfolio.")));
   const [sel, setSel] = useState<Record<string, OptimizeDim>>({});
   const heldBack = 0; // no Held back choice: the optimizer always ranks the full period
   const [running, setRunning] = useState<number | null>(null); // start time
@@ -77,7 +77,7 @@ export function OptimizePanel(props: {
   const [error, setError] = useState<unknown>(null);
   const [retryUntil, setRetryUntil] = useState(0); // 429 deadline; the main button waits for it too
   const [walking, setWalking] = useState(false); // a walk-forward holds the shared optimizer slot
-  const last = useRef<{ spec: Spec; go(): Promise<LabOptimizeResult | IndividualOptimizeResult> } | null>(null);
+  const last = useRef<{ spec: Spec; go(): Promise<LabOptimizeResult | IndividualOptimizeResult>; onRun?: typeof onRun; ticker?: string; ts?: TsContext } | null>(null);
   const runId = useRef(0);
 
   const pathsKey = settings.map((s) => s.path).join("|");
@@ -103,10 +103,10 @@ export function OptimizePanel(props: {
   const combos = comboCount(dims);
   const comboCap=spec.portfolio?catalogue.portfolio?.max_combos??200:catalogue.max_combos;
   const portfolioIssues=portfolioGridProblems(withOptimize(spec,dims),catalogue);
-  const tooBig = dims.some((d) => valuesCount(d) > MAX_VALUES) || combos > comboCap || portfolioIssues.length>0;
+  const tooBig = dims.some((d) => valuesCount(d) > MAX_VALUES) || combos > comboCap;
   const split = !spec.portfolio && heldBack ? splitDate(dates, heldBack) : null;
   const tooLong = dims.length > 0 && specTooLong(withOptimize(spec, dims));
-  const disabled = tooLong || running !== null || walking || retryUntil > 0 || combos === 0 || tooBig || (!spec.portfolio && heldBack > 0 && split === null);
+  const disabled = tooLong || running !== null || walking || retryUntil > 0 || combos === 0 || tooBig || portfolioIssues.length > 0 || (!spec.portfolio && heldBack > 0 && split === null);
 
   const toggle = (s: OptimizableSetting, on: boolean) => setSel((cur) => {
     const next = { ...cur };
@@ -172,7 +172,7 @@ export function OptimizePanel(props: {
         <span className="cap">{dims.length ? `${combos.toLocaleString("en-US")} combinations` : COPY.tickOne}</span>
         {spec.portfolio && onIndividual && <label className="lab-check"><input type="checkbox" checked={individual} onChange={(e) => setIndividual(e.target.checked)} />Individual optimize</label>}
         <button type="button" className="dbtn primary" data-lab-action="optimize" disabled={disabled}
-          onClick={() => { const s = withOptimize(spec, dims); run({ spec: s, go: () => (each ? onIndividual!(s) : onOptimize(s, split)) }); }}>Run optimization</button>
+          onClick={() => { const s = withOptimize(spec, dims); run({ spec: s, go: () => (each ? onIndividual!(s) : onOptimize(s, split)), onRun, ticker, ts }); }}>Run optimization</button>
         <span className="cap">Variants tried this session: {tried.toLocaleString("en-US")}</span>
       </div>
       {portfolioIssues.map(p=><p className="rnote" key={p}>{p}</p>)}
@@ -181,7 +181,7 @@ export function OptimizePanel(props: {
       {error !== null && <ErrorNotice error={error} market={market} instrumentLabel={instrumentLabel}
         onRetry={() => last.current && run(last.current)} />}
       {result && (result.kind === "lab_individual_optimization" ? <IndividualResults result={result} label={(p) => settings.find((s) => s.path === p)?.label ?? p} />
-        : <LabOptimizeResultView result={result} spec={spec} ranSpec={last.current?.spec ?? spec} catalogue={catalogue} settings={settings} market={market} instrumentLabel={instrumentLabel} onApply={onApply} onRun={onRun} ticker={ticker} ts={ts} />)}
+        : <LabOptimizeResultView result={result} spec={spec} ranSpec={last.current?.spec ?? spec} catalogue={catalogue} settings={settings} market={market} instrumentLabel={instrumentLabel} onApply={onApply} onRun={last.current?.onRun} ticker={last.current?.ticker} ts={last.current?.ts} />)}
       {/* kept but out of the way: closed until opened, with its options inside */}
       {onWalkforward && !spec.portfolio && <details className="lab-wf-fold" data-lab-wf-fold><summary>Walk-forward{" "}
         {/* hover / focus shows the help; a click on it does not open or close the section */}
@@ -207,8 +207,7 @@ function LabOptimizeResultView({ result: raw, spec, ranSpec, catalogue, settings
   const setting = (path: string) => settings.find((s) => s.path === path);
   const ranSettings = optimizablePaths(ranSpec, catalogue, useFormulaScope().infos); // "Now" = the spec that was optimized
   const label = (p: string) => setting(p)?.label ?? ranSettings.find((s) => s.path === p)?.label ?? p;
-  // tradesheets: single-instrument runs of the optimized spec (a portfolio has no one tradesheet per combination)
-  const sheets = onRun && !ranSpec.portfolio ? { dims, ranSpec, label, onRun, ticker, ts: ts && { ...ts, catalogue } } : null;
+  const sheets = onRun ? { dims, ranSpec, label, onRun, ticker: ranSpec.portfolio?.universe.basket ?? ticker, ts: ts && { ...ts, catalogue } } : null;
   // the team's sheet layout (screen columns); with a held-back split the top rows keep their ranking / held-back columns
   const list = result.kind === "lab_optimization" && result.sheet ? optimizationList(result, ranSpec, label) : null;
   // With a split the backend ranks on the in-sample window and returns those values as is_*.
@@ -273,12 +272,18 @@ function LabOptimizeResultView({ result: raw, spec, ranSpec, catalogue, settings
       {sheets && result.table && <TradesheetDownloads {...sheets} table={result.table} />}
       {result.kind === "lab_optimization" && result.sheet && result.sheet_cols && <div className="lab-row">
         <button type="button" className="dbtn sm" data-lab-action="optimize-sheet" title="AmiBroker-style optimization workbook: Rules and every combination, sorted on CAR/MDD"
-          onClick={() => { const ctx = { ranSpec, label, group: (p: string) => setting(p)?.group ?? ranSettings.find((s) => s.path === p)?.group, instrumentLabel, rule: ruleOf(ranSpec, catalogue), rules: ruleLines(ranSpec, catalogue) };
+          onClick={() => { const ctx = { ranSpec, label, group: (p: string) => setting(p)?.group ?? ranSettings.find((s) => s.path === p)?.group, instrumentLabel, rule: ruleOf(ranSpec, catalogue), rules: ruleLines(ranSpec, catalogue, result.tf) };
             const book = optimizationWorkbook(result, ctx); if (book) saveBytes(xlsx(book), sheetFileName(result, ctx), XLSX_TYPE); }}>Download optimization sheet</button>
       </div>}
       {list ? <SheetList list={list} nd={dims.length}
         excel={sheets ? (vals) => <TradesheetButton {...sheets} values={vals} /> : undefined} />
-        : <AllResults result={result} label={(p) => setting(p)?.label ?? p}
+        : <AllResults result={result} label={label}
+          downloadName={result.kind === "lab_portfolio_optimization" ? `portfolio-optimization-${result.from}-${result.to}.xlsx` : undefined}
+          downloadRules={result.kind === "lab_portfolio_optimization" ? { name: "Rules", layout: "form", rows: [
+            ...rulesSheet({ ...ts, tf: result.tf ?? "D", spec: ranSpec, own: ranSpec, catalogue }, { instrument: { ticker: result.portfolio.universe.basket ?? "Custom list" }, from: result.from, to: result.to }),
+            [], ["Portfolio"], ["Initial equity", result.money.capital], ["Maximum open positions", result.portfolio.max_open],
+            [], ["Optimization ranges"], ...dims.map((d) => [label(d.path), d.values.join(", ")]),
+          ] } : undefined}
           excel={sheets ? (row) => <TradesheetButton {...sheets} values={row.slice(0, dims.length) as number[]} /> : undefined} />}
     </div>
   );
@@ -380,22 +385,24 @@ function SheetList({ list, nd, excel }: { list: ReturnType<typeof optimizationLi
   );
 }
 
-function AllResults({ result, label, title = "All results", total, excel }: {
+function AllResults({ result, label, title = "All results", total, excel, downloadName, downloadRules }: {
   result: Pick<LabOptimizeResult, "dims" | "table" | "table_cols" | "split"> & { money?: { capital: number } }; label(path: string): string; title?: string;
   /** Rows the server had before capping the list (Individual optimize). */
   total?: number;
   /** A last column per row, e.g. its tradesheet download. */
   excel?(row: (number | null)[]): ReactNode;
+  downloadName?: string;
+  downloadRules?: Sheet;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(!!downloadName);
   const [all, setAll] = useState(false);
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 }>({ col: 0, dir: 1 });
   const { table, table_cols: names } = result;
   if (!table || !names) return null;
   const nd = result.dims.length, capital = result.money?.capital, ti = names.indexOf("total_return");
-  type Col = { label: string; get(r: (number | null)[], i: number): number | null; show(v: number | null): string; signed: boolean };
+  type Col = { label: string; get(r: (number | null)[], i: number): number | null; show(v: number | null): string; signed: boolean; percent?: boolean };
   const metric = (k: string, j: number): Col => ({ label: TABLE_LABELS[k] ?? k, get: (r) => r[nd + j], signed: !UNSIGNED.has(k),
-    show: (v) => tableShow(k, v) });
+    show: (v) => tableShow(k, v), percent: TABLE_PCT.has(k) });
   const cols: Col[] = [
     { label: "No.", get: (_, i) => i + 1, show: int, signed: false },
     // AmiBroker's Net Profit is money: ending minus initial capital = capital × Net %.
@@ -412,6 +419,13 @@ function AllResults({ result, label, title = "All results", total, excel }: {
   const by = (i: number) => setSort((s) => (s.col === i ? { col: i, dir: s.dir === 1 ? -1 : 1 } : { col: i, dir: i === 0 ? 1 : -1 }));
   return (
     <div className="lab-opt-all" data-lab-optimize-all>
+      {downloadName && <div className="lab-row"><button type="button" className="dbtn sm" data-lab-action="optimize-sheet" onClick={() => {
+        const rows = order.map((i) => cols.map((col) => {
+          const v = col.get(table[i], i);
+          return col.percent && v !== null ? v * 100 : v;
+        }));
+        saveBytes(xlsx([...(downloadRules ? [downloadRules] : []), { name: "Optimization", rows: [cols.map((col) => col.label), ...rows], autoFilter: true }]), downloadName, XLSX_TYPE);
+      }}>Download optimization sheet</button></div>}
       <button type="button" className="dbtn sm" aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? "▾" : "▸"} {title} · {table.length.toLocaleString("en-US")}{total && total > table.length ? ` of ${total.toLocaleString("en-US")}` : ""} combinations
       </button>

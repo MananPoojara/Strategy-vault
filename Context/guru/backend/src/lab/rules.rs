@@ -64,14 +64,15 @@ impl Portfolio { pub fn worst_rank_held(&self) -> usize { self.worst_rank_held.u
 #[derive(Clone, Debug, PartialEq)]
 pub enum Operand { Series(SeriesRef), Value(f64), BarsHeld, Expr(Box<Expr>), SinceEntry(Box<SinceEntry>) }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SinceKind { Highest, Lowest, Count, EntryPrice }
-pub const SINCE_KINDS: &[&str] = &["highest", "lowest", "count", "entry_price"];
+pub enum SinceKind { Highest, Lowest, Count, EntryPrice, MonthHold }
+pub const SINCE_KINDS: &[&str] = &["highest", "lowest", "count", "entry_price", "month_hold"];
 impl SinceKind { pub fn key(self) -> &'static str { SINCE_KINDS[self as usize] } }
 /// A value of the open position (top-level exit comparisons only, like bars_held), then × mul + add: the highest or lowest
 /// of `of` from the entry (fill) bar through this bar, the number of bars after the entry bar on which `when` held, or the
-/// entry fill price (the first leg's).
+/// entry fill price (the first leg's); month_hold: the month ends after the entry bar, not counting the entry month's own when the
+/// entry date's day of month is after `days` (so >= 1 exits at that month's end, else at the next month's end).
 #[derive(Clone, Debug, PartialEq)]
-pub struct SinceEntry { pub kind: SinceKind, pub of: Option<Operand>, pub when: Option<Node>, pub mul: f64, pub add: f64 }
+pub struct SinceEntry { pub kind: SinceKind, pub of: Option<Operand>, pub when: Option<Node>, pub mul: f64, pub add: f64, pub days: f64 }
 /// One band of the Dual ATR exit: price source ± mult × the simple average of the true range over `period` bars.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AtrBand { pub period: usize, pub mult: f64, pub price: String }
@@ -296,6 +297,9 @@ pub struct Exec {
     /// `execution.skip_entry_on_circuit`: no entry signal on a bar locked at the entry-side extreme (long: high = close above the
     /// previous close, an upper circuit; short: low = close below it), the team's AFLs' `UC` (Hero Candle Follow-up).
     pub skip_entry_on_circuit: bool,
+    /// `execution.circuit`: "afl" (default) keeps the team AFLs' test above; "real" also needs the move to match an NSE price
+    /// band (circuit_close), so an ordinary fall that closes at the day's low is not held (Mahek BR01 P7; user, 16-12-2026).
+    pub circuit_real: bool,
     /// AmiBroker AFL "BACKTEST PARAMETER" panel (RSI_Setup_Entry_Verification_Exploration.afl), all off by default:
     /// `dead_stock` (DEAD STOCK BACKTEST YES): a position still open on the symbol's last bar sells at its close;
     /// `penny_price` (> 0): an entry signal needs close > it; `turnover_filter`: volume × close above the AFL's year floor;
@@ -309,6 +313,9 @@ pub struct Exec {
     pub turnover_floor: Option<Vec<(i32, f64)>>,
     /// execution.foreign_filter (None: off): the AFL's ST For Foreign Filter, gating both sides' entries (and exits with `exit`).
     pub foreign_filter: Option<ForeignFilter>,
+    /// execution.breadth: the C&P list whose members by date the breadth rules count (None: the instrument's own index, NIFTY 50 for
+    /// a stock); lets an index test read Midcap 100 or NSE 500 breadth (Mahek BR01-05 P1).
+    pub breadth: Option<String>,
     /// execution.shadow (None: off).
     pub shadow: Option<Shadow>,
     /// Indices of entry.all rules marked `"filter": true` (with execution.shadow they gate only the real trades).
@@ -321,8 +328,8 @@ impl Default for Exec {
                trail_activate: None, breakeven: None, take_profits: vec![], min_bars: 0, ohlc_path: false, scale_in: None, sizing: Sizing::Full,
                cooldown: None, max_trades: None, risk: Risk::default(), capital: None, costs: MoneyCosts::default(), futures: None, limits: None, market: None, reentry: None,
                exit_at_stop: [1; 4], stops_immediately: true, nbar_first: false, same_bar: true,
-               tick_size: 0., pad_align: false, pad_ref: None, held_from_signal: false, dual_atr: None, dual_line: None, filter_exits: vec![], reenter_on_exit_bar: false, fresh_reentry_exits: false, restart_virtual_on_signal: false, defer_exit_on_circuit: false, skip_entry_on_circuit: false,
-               dead_stock: false, hold_delisted: false, penny_price: 0., turnover_filter: false, turnover_floor: None, foreign_filter: None, aux: [false; 2], shadow: None, filter_rows: vec![] }
+               tick_size: 0., pad_align: false, pad_ref: None, held_from_signal: false, dual_atr: None, dual_line: None, filter_exits: vec![], reenter_on_exit_bar: false, fresh_reentry_exits: false, restart_virtual_on_signal: false, defer_exit_on_circuit: false, skip_entry_on_circuit: false, circuit_real: false,
+               dead_stock: false, hold_delisted: false, penny_price: 0., turnover_filter: false, turnover_floor: None, foreign_filter: None, breadth: None, aux: [false; 2], shadow: None, filter_rows: vec![] }
     }
 }
 impl Exec {
@@ -378,6 +385,16 @@ impl DateFilter {
 /// the window's exit bar while the strategy's own trade lasts, Fresh waits for a new entry.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Blackout { pub name: String, pub windows: Vec<(String, String)>, pub running: bool }
+/// A circuit close: the team AFLs' `LC = L==C AND C<Ref(C,-1)` (`extreme` = low, `up` false) or `UC = H==C AND C>Ref(C,-1)`.
+/// With `real` the move must also be an NSE price band (2, 5, 10 or 20 %) to within one 0.05 tick (or 0.05 %), the band price
+/// being rounded to the tick: SBIN closing at its low on a -0.54 % day is not a circuit; a -5 % close at the low is.
+pub fn circuit_close(prev: f64, close: f64, extreme: f64, up: bool, real: bool) -> bool {
+    let at = extreme == close && if up { close > prev } else { close < prev };
+    if !at || !real { return at; }
+    let pct = (close - prev).abs() / prev * 100.;
+    let tol = (0.05 / prev * 100.).max(0.05) + 1e-9;
+    [2., 5., 10., 20.].iter().any(|band| (pct - band).abs() <= tol)
+}
 pub const MAX_DATE_WINDOWS: usize = 200;
 pub const MAX_BLACKOUTS: usize = 4;
 /// The short side of a `direction: both` spec: its own rule lists and price orders (exec.short = true).
@@ -425,7 +442,7 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
     };
     let mut cost_bps = None;
     if let Some(ex) = root.get("execution") {
-        fields(ex, "execution", &["fill", "exit_fill", "cost_bps", "opposite", "delay_bars", "entry_on", "intrabar", "sizing", "cooldown", "max_trades", "risk", "capital", "costs", "instrument", "prices", "delays", "reentry", "limits", "exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "report", "tick_size", "pad_align", "bars_held_from", "reenter_on_exit_bar", "fresh_reentry_exits", "restart_virtual_on_signal", "defer_exit_on_circuit", "skip_entry_on_circuit", "shadow", "dead_stock", "hold_delisted", "penny_price", "turnover_filter", "turnover_floor", "foreign_filter", "aux1", "aux2"], &["limit", "stop"])?;
+        fields(ex, "execution", &["fill", "exit_fill", "cost_bps", "opposite", "delay_bars", "entry_on", "intrabar", "sizing", "cooldown", "max_trades", "risk", "capital", "costs", "instrument", "prices", "delays", "reentry", "limits", "exit_at_stop", "activate_stops_immediately", "nbar_has_priority", "allow_same_bar_exit", "report", "tick_size", "pad_align", "bars_held_from", "reenter_on_exit_bar", "fresh_reentry_exits", "restart_virtual_on_signal", "defer_exit_on_circuit", "skip_entry_on_circuit", "circuit", "shadow", "dead_stock", "hold_delisted", "penny_price", "turnover_filter", "turnover_floor", "foreign_filter", "aux1", "aux2", "breadth"], &["limit", "stop"])?;
         if let Some(v) = ex.get("instrument") { exec.futures = instrument(v)?; }
         if let Some(c) = ex.get("capital") {
             exec.capital = Some(c.as_f64().filter(|c| c.is_finite() && *c > 0. && *c <= MAX_CAPITAL).ok_or_else(|| inv(format!("execution.capital must be a number above 0 and at most {MAX_CAPITAL}")))?);
@@ -543,6 +560,11 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
         exec.restart_virtual_on_signal = flag("restart_virtual_on_signal", false)?;
         exec.defer_exit_on_circuit = flag("defer_exit_on_circuit", false)?;
         exec.skip_entry_on_circuit = flag("skip_entry_on_circuit", false)?;
+        exec.circuit_real = match ex.get("circuit").map(Json::as_str) {
+            None | Some(Some("afl")) => false,
+            Some(Some("real")) => true,
+            _ => return Err(inv("execution.circuit must be \"afl\" or \"real\"")),
+        };
         (exec.dead_stock, exec.turnover_filter, exec.aux) = (flag("dead_stock", false)?, flag("turnover_filter", false)?, [flag("aux1", false)?, flag("aux2", false)?]);
         exec.hold_delisted = flag("hold_delisted", false)?;
         if exec.hold_delisted && exec.dead_stock { return Err(inv("execution.hold_delisted is AmiBroker's DEAD STOCK BACKTEST OFF; it cannot be combined with dead_stock (ON)")); }
@@ -560,6 +582,7 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
             exec.turnover_floor = Some(table);
         }
         if let Some(v) = ex.get("foreign_filter") { exec.foreign_filter = Some(foreign_filter(v)?); }
+        if let Some(v) = ex.get("breadth") { exec.breadth = Some(v.as_str().filter(|s| (1..=64).contains(&s.len())).ok_or_else(|| inv("execution.breadth must be a C&P list id"))?.to_string()); }
         if let Some(v) = ex.get("penny_price") {
             exec.penny_price = v.as_f64().filter(|p| (0. ..=1e6).contains(p)).ok_or_else(|| inv("execution.penny_price must be a number from 0 (off) to 1e6"))?;
         }
@@ -594,6 +617,7 @@ pub fn parse_spec(text: &str) -> Result<Spec, LabError> {
         (s.exec.exit_at_stop, s.exec.stops_immediately, s.exec.nbar_first, s.exec.same_bar, s.exec.reenter_on_exit_bar) = (exec.exit_at_stop, exec.stops_immediately, exec.nbar_first, exec.same_bar, exec.reenter_on_exit_bar);
         s.exec.defer_exit_on_circuit = exec.defer_exit_on_circuit;
         s.exec.skip_entry_on_circuit = exec.skip_entry_on_circuit;
+        s.exec.circuit_real = exec.circuit_real;
     }
     // An exitless side relies on the opposite entry to reverse its position.
     let exitless = |x: &Exec, e: &[Node]| e.is_empty() && x.stop_loss.is_none() && x.target.is_none() && x.trailing.is_none() && x.breakeven.is_none() && x.dual_atr.is_none() && x.dual_line.is_none() && !x.foreign_filter.as_ref().is_some_and(|f| f.exit) && !dated;
@@ -764,10 +788,10 @@ fn dual_atr(v: &Json, at: &str) -> Result<DualAtr, LabError> {
 fn since_entry(v: &Json, at: &str, held: bool, b: &mut Budget) -> Result<Operand, LabError> {
     if !held { return Err(inv(format!("{at}: since_entry is only available as a plain comparison at the top level of the exit list (not inside a group, range, trend or expression)"))); }
     let kind = match v.get("since_entry").and_then(Json::as_str) {
-        Some("highest") => SinceKind::Highest, Some("lowest") => SinceKind::Lowest, Some("count") => SinceKind::Count, Some("entry_price") => SinceKind::EntryPrice,
+        Some("highest") => SinceKind::Highest, Some("lowest") => SinceKind::Lowest, Some("count") => SinceKind::Count, Some("entry_price") => SinceKind::EntryPrice, Some("month_hold") => SinceKind::MonthHold,
         _ => return Err(inv(format!("{at}.since_entry must be one of {}", SINCE_KINDS.join(", ")))),
     };
-    let inner = match kind { SinceKind::Highest | SinceKind::Lowest => Some("of"), SinceKind::Count => Some("when"), SinceKind::EntryPrice => None };
+    let inner = match kind { SinceKind::Highest | SinceKind::Lowest => Some("of"), SinceKind::Count => Some("when"), SinceKind::MonthHold => Some("days"), SinceKind::EntryPrice => None };
     let allowed: Vec<&str> = ["since_entry", "mul", "add"].into_iter().chain(inner).collect();
     fields(v, at, &allowed, &[])?;
     let of = if inner == Some("of") {
@@ -779,7 +803,14 @@ fn since_entry(v: &Json, at: &str, held: bool, b: &mut Budget) -> Result<Operand
     let num = |k: &str, d: f64| v.get(k).map_or(Ok(d), |x| x.as_f64().filter(|x| x.is_finite()).ok_or_else(|| inv(format!("{at}.{k} must be a number"))));
     let (mul, add) = (num("mul", 1.)?, num("add", 0.)?);
     if mul == 0. { return Err(inv(format!("{at}.mul must not be 0"))); }
-    Ok(Operand::SinceEntry(Box::new(SinceEntry { kind, of, when, mul, add })))
+    let (days, when) = if kind == SinceKind::MonthHold {
+        let d = v.get("days").and_then(Json::as_f64).filter(|d| d.fract() == 0. && (1. ..=31.).contains(d))
+            .ok_or_else(|| inv(format!("{at}.days must be a whole number of days from 1 to 31")))?;
+        // the month ends are counted as the N candle monthly exit counts them (period_end m)
+        let pe = json::parse(r#"{"lhs":{"s":"period_end","out":"m"},"op":">","rhs":{"value":0}}"#).map_err(inv)?;
+        (d, Some(node(&pe, &format!("{at}.days"), false, b)?))
+    } else { (0., when) };
+    Ok(Operand::SinceEntry(Box::new(SinceEntry { kind, of, when, mul, add, days })))
 }
 /// `dated`: the spec's date filter exits on a window change, so an empty exit list still exits.
 fn side(entry: Option<&Json>, exit: Option<&Json>, pre: &str, both: bool, rotation: bool, dated: bool, exec: &mut Exec, b: &mut Budget) -> Result<(Vec<Node>, Vec<Node>), LabError> {
@@ -787,7 +818,7 @@ fn side(entry: Option<&Json>, exit: Option<&Json>, pre: &str, both: bool, rotati
     fields(entry_obj, &format!("{pre}entry"), &["all", "limit", "stop", "valid_bars", "scale_in"], &[])?;
     if let Some(v) = entry_obj.get("scale_in") { exec.scale_in = Some(scale_in(v, &format!("{pre}entry.scale_in"))?); }
     let exit_obj = exit.ok_or_else(|| inv(format!("{pre}exit is required")))?;
-    fields(exit_obj, &format!("{pre}exit"), &["any", "stop_loss", "target", "trailing", "breakeven", "take_profits", "min_bars", "dual_atr", "dual_line"], &[])?;
+    fields(exit_obj, &format!("{pre}exit"), &["any", "stop_loss", "target", "trailing", "breakeven", "take_profits", "min_bars", "dual_atr", "dual_line", "month_hold"], &[])?;
     if let Some(v) = exit_obj.get("dual_atr") { exec.dual_atr = Some(dual_atr(v, &format!("{pre}exit.dual_atr"))?); }
     if let Some(v) = exit_obj.get("dual_line") {
         let at = format!("{pre}exit.dual_line");
@@ -862,7 +893,17 @@ fn side(entry: Option<&Json>, exit: Option<&Json>, pre: &str, both: bool, rotati
     }
     let entry = conds(all.as_ref(), &format!("{pre}entry.all"), false, rotation, b)?;
     let filter_exit = exec.filter_exits.iter().any(|&k| !matches!(entry[k], Node::Off(_)));
-    let exit = conds(exit_obj.get("any"), &format!("{pre}exit.any"), true, price_exit || both || rotation || dated || filter_exit, b)?;
+    // exit.month_hold {days}: one more sell rule, month_hold >= 1 (the entry month's last session up to that day of month, else the next month's)
+    let mut any = exit_obj.get("any").cloned();
+    if let Some(v) = exit_obj.get("month_hold") {
+        let at = format!("{pre}exit.month_hold");
+        fields(v, &at, &["days"], &[])?;
+        let days = v.get("days").and_then(Json::as_f64).filter(|d| d.fract() == 0. && (1. ..=31.).contains(d))
+            .ok_or_else(|| inv(format!("{at}.days must be a whole number of days from 1 to 31")))?;
+        let row = json::parse(&format!(r#"{{"lhs":{{"since_entry":"month_hold","days":{days}}},"op":">=","rhs":{{"value":1}}}}"#)).map_err(inv)?;
+        match any.get_or_insert(Json::Arr(Vec::new())) { Json::Arr(rows) => rows.push(row), _ => return Err(inv(format!("{pre}exit.any must be a list"))) }
+    }
+    let exit = conds(any.as_ref(), &format!("{pre}exit.any"), true, price_exit || both || rotation || dated || filter_exit, b)?;
     if entry.len() + exit.len() > MAX_CONDITIONS {
         return Err(inv(format!("{}{} conditions; the limit is {MAX_CONDITIONS}", if pre.is_empty() { "" } else { "short_side: " }, entry.len() + exit.len())));
     }
@@ -1483,7 +1524,6 @@ pub fn series_ref(at: &str, id: &str, given: &Params, tf: Tf, out: Option<&str>,
         return Ok(SeriesRef { id: id.into(), params: Params::new(), tf, out: 0, offset, foreign, formula: None });
     }
     let def = catalogue::get(id).ok_or_else(|| inv(format!("{at}.s: unknown series '{id}'")))?;
-    if def.needs.intraday { return Err(LabError::NeedsData(format!("{at}: {}: {}", def.name, def.note))); }
     if def.compute.is_none() {
         let msg = format!("{at}: {}: {}", def.name, def.note);
         return Err(if def.needs.any_data() { LabError::NeedsData(msg) } else { LabError::Unsupported(msg) });
@@ -1669,6 +1709,7 @@ fn walk_operand(o: &mut Operand, at: &str, f: &mut dyn FnMut(String, Knob)) {
             if let Some(n) = s.when.as_mut() { walk_node(n, &format!("{at}.when"), f); }
             f(format!("{at}.mul"), Knob::Value(&mut s.mul));
             f(format!("{at}.add"), Knob::Value(&mut s.add));
+            if s.kind == SinceKind::MonthHold { f(format!("{at}.days"), Knob::Value(&mut s.days)); }
         }
         Operand::Expr(e) => match &mut **e {
             Expr::Bin(op, l, r) => { walk_operand(l, &format!("{at}.{}[0]", op.key()), f); walk_operand(r, &format!("{at}.{}[1]", op.key()), f); }
@@ -1754,6 +1795,7 @@ pub fn parse_operands(text: &str, at: &str) -> Result<Vec<Operand>, LabError> {
 fn consistent_operand(o: &Operand) -> Result<(), String> {
     if let Operand::SinceEntry(s) = o {
         if s.mul == 0. { return Err("since_entry mul must not be 0".into()); }
+        if s.kind == SinceKind::MonthHold && !(1. ..=31.).contains(&s.days) { return Err("since_entry month_hold days must be from 1 to 31".into()); }
         if let Some(of) = &s.of { consistent_operand(of)?; }
         return s.when.as_ref().map_or(Ok(()), consistent);
     }
@@ -2044,7 +2086,7 @@ mod tests {
         assert!(err(&text.replace(r#""from":2,"to":8"#, r#""from":50,"to":120"#)).message().contains("out of range"));
     }
     #[test] fn intraday_and_condition_limits() {
-        let e = err(&with(r#""s":"sma""#, r#""s":"vwap""#));
+        let e = err(&with(r#""s":"sma""#, r#""s":"tick_bars""#));
         assert_eq!(e.status(), "needs_data");
         let cond = r#"{ "lhs": {"s":"close"}, "op":">", "rhs": {"value":1} }"#;
         let many = format!(r#"{{"v":1,"entry":{{"all":[{}]}},"exit":{{"any":[{}]}}}}"#, vec![cond; 7].join(","), vec![cond; 6].join(","));
@@ -2944,6 +2986,18 @@ mod optimize_switch_dual_tests {
 
 #[cfg(test)]
 mod date_filter_tests {
+    #[test] fn a_real_circuit_must_match_an_nse_band_while_the_afl_test_takes_any_close_at_the_low() {
+        // Mahek BR01 P7: SBIN 30-09-2026 closed at its low 959.50, -0.54 % (previous close 964.71)
+        assert!(circuit_close(964.71, 959.50, 959.50, false, false), "AFL: low = close on a down day is LC");
+        assert!(!circuit_close(964.71, 959.50, 959.50, false, true), "real: -0.54 % is no band");
+        assert!(circuit_close(200., 190., 190., false, true) && circuit_close(100., 120., 120., true, true), "-5 % LC and +20 % UC bands");
+        assert!(circuit_close(20.05, 19.05, 19.05, false, true), "band price rounded to the tick: -4.99 %");
+        assert!(!circuit_close(200., 190., 189., false, true), "not at the low: never a circuit");
+        let spec = |c: &str| parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"close"}},"op":">","rhs":{{"value":1}}}}]}},"exit":{{"any":[{{"lhs":{{"s":"bars_held"}},"op":">=","rhs":{{"value":5}}}}]}},"execution":{{"defer_exit_on_circuit":true{c}}}}}"#));
+        assert!(!spec("").unwrap().exec.circuit_real && spec(r#","circuit":"real""#).unwrap().exec.circuit_real);
+        assert!(spec(r#","circuit":"band""#).is_err());
+    }
+
     use super::*;
     fn spec(df: &str, exit: &str) -> Result<Spec, LabError> { parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"close"}},"op":">","rhs":{{"value":1}}}}]}},"exit":{exit},"date_filter":{df}}}"#)) }
     const W: &str = r#""windows":[["2008-01-01","2008-01-31"],["2008-11-21","2010-12-31"]]"#;

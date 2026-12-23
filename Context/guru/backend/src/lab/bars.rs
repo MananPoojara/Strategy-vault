@@ -14,6 +14,10 @@ pub struct Bars {
     pub breadth: Option<Breadth>,
     /// Pair indicator vs close aligned to these daily bars; absent outside pair computation.
     pub second: Option<Vec<f64>>,
+    /// The second instrument's high and low, on the same bars as `second`.
+    pub second_hl: Option<[Vec<f64>; 2]>,
+    /// Candles inside each day (minutes.rs), set by catalogue::run for the indicators that need them.
+    pub minutes: Option<std::sync::Arc<super::minutes::Minutes>>,
     /// Published contract metadata, aligned daily; absent for cash bars.
     pub expiry: Option<Vec<String>>, pub expiry_sessions: Option<Vec<f64>>,
     /// Volume missing only on the first bars (NIFTY 50 before 2000): (first bar with volume, volume from that bar).
@@ -24,9 +28,17 @@ pub struct Bars {
     pub footprint: Option<super::footprint::Footprint>,
     /// The footprint file this ticker would read (named in needs_data notes); empty outside daily ticker bars.
     pub footprint_file: String,
+    /// Each daily row's volume, NaN where the data has none (`volume` is dropped whole when one day is missing).
+    pub day_volume: Vec<f64>,
+    /// Estimated buying and selling per bar (delta_est.rs), set by catalogue::run for the order-flow ids an estimate can serve.
+    pub delta: Option<Vec<Option<super::delta_est::Session>>>,
     /// AmiBroker Aux1 / Aux2 of a ticker (extra_data `<TICKER>__Aux1.csv` / `__Aux2.csv`, aligned daily, NaN = no value);
     /// None when the data has no such column (execution.aux1 / aux2 then answer needs_data).
     pub aux: [Option<Vec<f64>>; 2],
+    /// Ticker whose futures/options file fo::attach reads when an F&O indicator runs on these bars; empty = none.
+    pub fo_ticker: String,
+    /// That file's columns on these bars, set by fo::attach only.
+    pub fo: std::collections::BTreeMap<String, Vec<f64>>,
 }
 
 /// Market breadth of the instrument's market, aligned to its daily bars (NaN = no value that day).
@@ -38,7 +50,20 @@ pub struct Breadth {
     /// The A/D ratio must come from the index's members: NSE counts span the whole exchange, not one index.
     pub members_required: bool,
     /// Counted over member stocks when an indicator reads it (dyn_breadth::of): a portfolio's universe, or one Indian instrument's index members.
-    pub counts: Option<super::dyn_breadth::Lazy>,
+    pub counts: Option<super::dyn_breadth::Lazy>,    /// New 52-week highs/lows and members above their moving averages: only when counted over member stocks (None for the NYSE file).
+    pub members: Option<Box<Members>>,
+}
+/// Per-bar counts over member stocks (dyn_breadth): new 52-week highs and lows with their volumes, the members with a bar, and per
+/// MA_LENGTHS entry the members closing above that simple moving average and the members that have it; per SPANS entry the
+/// members making a new n-bar high and low; the members on a point & figure buy signal and those with a signal; the members whose
+/// daily KST is in winter and in spring, and those with a KST.
+#[derive(Clone, Debug, Default)]
+pub struct Members {
+    pub new_high: Vec<f64>, pub new_low: Vec<f64>, pub new_high_vol: Vec<f64>, pub new_low_vol: Vec<f64>, pub issues: Vec<f64>,
+    pub above: Vec<Vec<f64>>, pub with_ma: Vec<Vec<f64>>,
+    pub span_high: Vec<Vec<f64>>, pub span_low: Vec<Vec<f64>>,
+    pub pnf_buy: Vec<f64>, pub pnf_with: Vec<f64>,
+    pub kst_winter: Vec<f64>, pub kst_spring: Vec<f64>, pub kst_with: Vec<f64>,
 }
 
 impl Bars {
@@ -60,7 +85,7 @@ impl Bars {
             close: rows.iter().map(|r| r.close).collect(),
             volume,
             end: (0..rows.len()).collect(),
-            breadth: None, second: None, expiry: None, expiry_sessions: None, late_volume, footprint: None, footprint_file: String::new(), aux: [None, None],
+            breadth: None, second: None, second_hl: None, minutes: None, expiry: None, expiry_sessions: None, late_volume, footprint: None, footprint_file: String::new(), delta: None, day_volume: rows.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect(), aux: [None, None], fo_ticker: rows.first().map(|r| r.ticker.clone()).unwrap_or_default(), fo: Default::default(),
         }
     }
     /// Volume on every bar, or the late volume with the bars before it empty (NaN).
@@ -87,14 +112,15 @@ impl Bars {
         let key = |c: &str| ctx.extra.keys().find(|k| k.ends_with(&format!("_ADV_DEC.{c}"))).cloned();
         let col = |c: &str| key(c).map(|k| ctx.extra[&k].clone());
         // gl/crypto ids are "EXCHANGE:SYMBOL"; a wildcard extra file must not hand them an India/US market's breadth.
-        let gl = ctx.r.first().is_some_and(|r| r.ticker.contains(':'));
+        // "ami:<db>:<ticker>" is an Indian stock from an AmiBroker database.
+        let gl = ctx.r.first().is_some_and(|r| r.ticker.contains(':') && !r.ticker.starts_with("ami:"));
         if let (false, Some(adv), Some(dec)) = (gl, col("Advances"), col("Declines")) {
             let nan = || vec![f64::NAN; adv.len()];
             b.breadth = Some(Breadth { unch: col("Unchanged").unwrap_or_else(nan), adv_vol: col("AdvVolume").unwrap_or_else(nan),
                 dec_vol: col("DecVolume").unwrap_or_else(nan), unch_vol: col("UnchVolume").unwrap_or_else(nan), adv, dec,
                 members_ratio: ctx.extra.get("MEMBERS_AD_RATIO").cloned(), members_required: key("Advances").is_some_and(|k| k.starts_with("NSE_")),
                 // India counts its own index's members by date (NIFTY 50 for a stock); the NSE file stays the fallback
-                counts: None });
+                counts: None, members: None });
             let india = b.breadth.as_ref().is_some_and(|x| x.members_required);
             if let (true, Some(list)) = (india, ctx.r.first().and_then(|r| super::dyn_breadth::list_for(&r.ticker))) {
                 b.breadth.as_mut().unwrap().counts = Some(super::dyn_breadth::Lazy { source: super::dyn_breadth::Source::Index(list), frame: 0, tf: super::resample::Tf::D });

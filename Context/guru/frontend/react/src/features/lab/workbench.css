@@ -271,3 +271,24 @@
   .lab-chart-topbar .lab-build-cta { margin: 4px 0 0; flex-basis: 100%; }
 }
 @media (pointer: coarse) { :root .lab-page[data-lab-page] .lab-tabs [role=tab], .lab-chart-topbar .lab-build-cta { min-height: 40px; } }
+
+/* Compare chips and the Bar replay strip (16-12-2026): inline in the chart toolbar, one row */
+.lab-compare-chip { display: inline-flex; align-items: center; gap: 2px; padding: 0 2px 0 6px; border: 1px solid var(--rule); border-left-width: 3px; border-radius: 4px; font-size: 12px; white-space: nowrap; }
+.lab-compare-chip .dbtn { min-width: 0; padding: 0 4px; }
+.lab-replay { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.lab-replay select { height: 26px; }
+.lab-chart-actions .lab-check { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
+
+/* Go to date uses the chart's existing draggable window. */
+.lab-workbench .lab-chart-footer .lab-go-to-date { display: inline-flex; align-items: center; gap: 5px; margin-left: 5px; border-left: 1px solid var(--rule); }
+.lab-workbench .lab-chart-footer .lab-go-to-date:disabled { opacity: .45; cursor: default; }
+.lab-date-navigation { padding: 16px; display: grid; gap: 16px; }
+.lab-date-navigation-tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--rule); }
+.lab-date-navigation-tabs button { padding: 7px 2px 9px; color: var(--ink2); font: 600 13px var(--font); border: 0; border-bottom: 2px solid transparent; background: transparent; cursor: pointer; }
+.lab-date-navigation-tabs button[aria-pressed="true"] { color: var(--blue); border-bottom-color: var(--blue); }
+.lab-date-navigation-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.lab-date-navigation-fields > div { display: grid; gap: 6px; font: 600 12px var(--font); color: var(--ink2); }
+.lab-date-navigation-fields .lab-datefield input:not(.lab-datefield-native) { box-sizing: border-box; min-width: 0; width: 100%; padding: 8px 30px 8px 10px; font: 500 14px var(--font); color: var(--ink); background: var(--card); border: 1px solid var(--steel); border-radius: var(--r-field); }
+.lab-date-navigation .cap { margin: 0; }
+.lab-date-navigation-error { margin: 0; color: var(--red); }
+.lab-date-navigation-actions { display: flex; justify-content: flex-end; gap: 8px; }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { screen, type ScreenResult } from "./client";
 import { shortName } from "./catalogue";
 import { DateField, dayFirst } from "./DateField";
-import { ResultTable, text, type Cell, type Fmt } from "./Explore";
+import { ResultTable, date, text, type Cell, type Fmt } from "./Explore";
 import { DASH, int, num } from "./format";
 import { NodeEditor } from "./NodeEditor";
 import { OperandEditor } from "./OperandEditor";
@@ -38,6 +38,11 @@ export const COLUMN_SETS: Record<SetId, Column[]> = {
 const SET_LABELS: { value: SetId; label: string }[] = [{ value: "overview", label: "Overview" }, { value: "performance", label: "Performance" }, { value: "technicals", label: "Technicals" }];
 const cond = (lhs: Operand, op: string, rhs: Operand): RuleNode => ({ lhs, op, rhs });
 const v = (value: number): Operand => ({ value });
+const OPEN = S("open"), HIGH = S("high"), LOW = S("low"), VOLUME = S("volume");
+const ago = (o: Operand, bars = 1): Operand => ({ ref: o, bars }), times = (o: Operand, k: number): Operand => ({ mul: [o, v(k)] });
+const RANGE: Operand = { sub: [HIGH, LOW] };
+/** "at least n of the last `bars` bars" (Chartink's Count / Countstreak when n = bars) */
+const count = (node: RuleNode, bars: number, n: number) => cond({ count: node, bars }, ">=", v(n));
 /** Ready-made screens: technical only (prices and volume; no fundamentals are in the data). */
 export const SCREENS: { id: string; label: string; filters: RuleNode[] }[] = [
   { id: "all", label: "All stocks", filters: [] },
@@ -49,6 +54,21 @@ export const SCREENS: { id: string; label: string; filters: RuleNode[] }[] = [
   { id: "volume", label: "Volume spike", filters: [cond(S("rvol", { length: 20, variant: 0 }), ">", v(2))] },
   { id: "golden", label: "Golden cross", filters: [cond(S("sma", { length: 50 }), "crosses_above", S("sma", { length: 200 }))] },
   { id: "strong", label: "Strong buy rating", filters: [cond(S("tech_ratings", undefined, "all"), ">", v(0.5))] },
+  // Chartink's most-used scans (16-12-2026), on daily bars
+  { id: "gapup", label: "Gap up 3%", filters: [cond(OPEN, ">", times(ago(CLOSE), 1.03))] },
+  { id: "gapdown", label: "Gap down 3%", filters: [cond(OPEN, "<", times(ago(CLOSE), 0.97))] },
+  { id: "nr7", label: "NR7", filters: [cond(RANGE, "<=", { lowest: RANGE, bars: 7 })] },
+  { id: "inside", label: "Inside bar", filters: [cond(HIGH, "<", ago(HIGH)), cond(LOW, ">", ago(LOW))] },
+  { id: "stup", label: "Supertrend turns up", filters: [cond(S("supertrend", { atr_length: 10, factor: 3 }, "direction"), "crosses_below", v(0))] },
+  { id: "ema520", label: "EMA 5 crosses EMA 20", filters: [cond(S("ema", { length: 5 }), "crosses_above", S("ema", { length: 20 }))] },
+  { id: "vol30", label: "Highest volume in 30 days", filters: [cond(VOLUME, ">=", { highest: VOLUME, bars: 30 })] },
+  { id: "off20", label: "20% below 52-week high", filters: [cond(CLOSE, "<=", times(S("highest", { length: 252 }), 0.8))] },
+  { id: "rsi30", label: "RSI crosses above 30", filters: [cond(RSI, "crosses_above", v(30))] },
+  { id: "rsi70", label: "RSI crosses below 70", filters: [cond(RSI, "crosses_below", v(70))] },
+  { id: "engulf", label: "Bullish engulfing", filters: [cond(S("cdl_engulfing_bull"), ">", v(0))] },
+  { id: "doji", label: "Doji", filters: [cond(S("cdl_doji"), ">", v(0))] },
+  { id: "up3", label: "3 up days on rising volume", filters: [count(cond(CLOSE, ">", ago(CLOSE)), 3, 3), count(cond(VOLUME, ">", ago(VOLUME)), 3, 3)] },
+  { id: "bbtwice", label: "Above upper Bollinger 2× in 50 days", filters: [count(cond(CLOSE, ">", S("bb", { length: 20, mult: 2 }, "upper")), 50, 2)] },
 ];
 const NEW_FILTER = cond(RSI, "<", v(30)), NEW_COLUMN: Operand = S("sma", { length: 20 });
 
@@ -58,8 +78,8 @@ const rating: Fmt = (x) => (typeof x === "number" ? `${num(x, 2)} ${ratingWord(x
 const value: Fmt = (x) => num(x, 2), whole: Fmt = (x) => int(x);
 /** Colour for direction: a change or momentum below / above 0, a rating's Buy / Sell side (TradingView's ±0.1 neutral band). */
 const SIGNED = new Set(["roc", "change", "mom"]);
-const toneOf = (columns: Column[]) => (v: Cell, col: number): "up" | "down" | undefined => {
-  const s = col > 0 ? (columns[col - 1]?.o as SeriesOperand).s : undefined;
+const toneOf = (columns: Column[], lead: number) => (v: Cell, col: number): "up" | "down" | undefined => {
+  const s = col >= lead ? (columns[col - lead]?.o as SeriesOperand).s : undefined;
   if (typeof v !== "number" || !s) return undefined;
   const band = s === "tech_ratings" ? 0.1 : SIGNED.has(s) ? 0 : null;
   return band === null ? undefined : v > band ? "up" : v < -band ? "down" : undefined;
@@ -85,7 +105,7 @@ export function chartTickerOf(options: readonly InstrumentOption[], symbol: stri
   return (copies.find((o) => o.ticker.startsWith("basket:nse500:")) ?? copies.find((o) => o.ticker.startsWith("basket:nifty50:")) ?? copies[0])?.ticker;
 }
 
-type Saved = { universe: string; to: string; set: SetId; extra: Operand[]; filters: RuleNode[]; screen: string };
+type Saved = { universe: string; to: string; from?: string; set: SetId; extra: Operand[]; filters: RuleNode[]; screen: string };
 const KEY = "sv.lab.screener.v1";
 function restore(): Partial<Saved> { try { return JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Saved>; } catch { return {}; } }
 
@@ -104,6 +124,7 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
   const first = useRef(restore()).current;
   const [universe, setUniverse] = useState(() => lists.some((b) => b.id === first.universe) ? first.universe! : (lists.find((b) => b.id === "nifty50_cp") ?? lists[0])?.id ?? "");
   const [to, setTo] = useState(first.to ?? "");
+  const [from, setFrom] = useState(first.from ?? ""); // set: scan history from that day to the screen date
   const [set, setSet] = useState<SetId>(first.set && first.set in COLUMN_SETS ? first.set : "overview");
   const [extra, setExtra] = useState<Operand[]>(first.extra ?? []);
   const [filters, setFilters] = useState<RuleNode[]>(first.filters ?? []);
@@ -113,8 +134,8 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const columns = useMemo(() => [...COLUMN_SETS[set], ...extra.map((o) => ({ o }))].map((c) => ({ ...c, o: withDefaults(c.o, cat) })), [set, extra, cat]);
-  const key = JSON.stringify([universe, to, columns.map((c) => c.o), filters]);
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ universe, to, set, extra, filters, screen: screenId } satisfies Saved)); } catch { /* per-viewer convenience only */ } }, [universe, to, set, extra, filters, screenId]);
+  const key = JSON.stringify([universe, to, from, columns.map((c) => c.o), filters]);
+  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify({ universe, to, from, set, extra, filters, screen: screenId } satisfies Saved)); } catch { /* per-viewer convenience only */ } }, [universe, to, from, set, extra, filters, screenId]);
 
   // re-screen on every change, as TradingView does; a later answer replaces an earlier one, never the reverse
   const ask = useRef(0);
@@ -122,7 +143,7 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
     if (!universe) return;
     const n = ++ask.current, cols = columns;
     setBusy(true); setError(null);
-    screen(market, { universe, columns: cols.map((c) => c.o), filters, to: to || undefined })
+    screen(market, { universe, columns: cols.map((c) => c.o), filters, to: to || undefined, from: from || undefined })
       .then((r) => { if (n === ask.current) setResult({ r, columns: cols }); }, (e) => { if (n === ask.current) setError(e); })
       .finally(() => { if (n === ask.current) setBusy(false); });
   };
@@ -135,9 +156,10 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
   const addColumn = () => { setExtra([...extra, NEW_COLUMN]); setEditing({ kind: "column", i: extra.length }); };
   const dropColumn = (i: number) => { setExtra(extra.filter((_, k) => k !== i)); setEditing(null); };
   const picked = lists.find((b) => b.id === universe), listName = picked?.label ?? picked?.id ?? universe;
+  const history = !!result?.r.from;
   const table = useMemo(() => result && {
-    header: ["Symbol", ...result.columns.map((c) => columnName(c, cat))],
-    fmt: [text, ...result.columns.map((c) => fmtOf(c.o))],
+    header: [...(result.r.from ? ["Date"] : []), "Symbol", ...result.columns.map((c) => columnName(c, cat))],
+    fmt: [...(result.r.from ? [date] : []), text, ...result.columns.map((c) => fmtOf(c.o))],
     rows: result.r.rows as Cell[][],
   }, [result, cat]);
   const caps = { leaves: false, nodes: false, top: false };
@@ -152,7 +174,8 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
               {groups.map(([g, bs]) => <optgroup key={g} label={g}>{bs.map((b) => <option key={b.id} value={b.id}>{b.label ?? b.id} ({int(b.members)})</option>)}</optgroup>)}
             </select>
           </label>
-          <DateField label="As of" value={to} onChange={setTo} title="The screen date; blank is each list's latest quote" />
+          <label className="dfield">As of<DateField label="As of" value={to} onChange={setTo} title="The screen date; blank is each list's latest quote" /></label>
+          <label className="dfield">History from<DateField label="History from" value={from} onChange={setFrom} title="Scan history: list every day from this date to the screen date on which a stock matched; blank screens one day" /></label>
           <button type="button" className="dbtn" data-lab-screen-refresh disabled={busy} onClick={run}>{busy ? "Screening…" : "Refresh"}</button>
         </div>
         <div className="lab-screen-presets" role="group" aria-label="Screens">
@@ -188,12 +211,12 @@ export function ScreenerPanel({ catalogue: cat, market, chartTicker, onOpen }: S
         {error ? <ErrorNotice error={error} market={market} onRetry={run} /> : null}
         {result && table && <>
           <p className="cap lab-screen-summary" data-lab-screen-summary>
-            <b>{listName}</b> · {dayFirst(result.r.date)} · {int(result.r.symbols)} screened · <b className="lab-screen-match">{int(result.r.rows.length)} match</b>{busy ? " · updating…" : ""}
+            <b>{listName}</b> · {history ? `${dayFirst(result.r.from!)} to ${dayFirst(result.r.date)} · ${int(result.r.days ?? 0)} sessions` : dayFirst(result.r.date)} · {int(result.r.symbols)} screened · <b className="lab-screen-match">{int(result.r.rows.length)} {history ? "matches" : "match"}</b>{busy ? " · updating…" : ""}
             <span className="lab-screen-note">{result.r.membership.note}</span>
           </p>
           {!!result.r.missing.length && <p className="cap" data-lab-screen-missing>No quote on {dayFirst(result.r.date)}: {result.r.missing.slice(0, 12).join(", ")}{result.r.missing.length > 12 ? ` and ${result.r.missing.length - 12} more` : ""}.</p>}
           {!!result.r.refused.length && <p className="cap" data-lab-screen-refused>Not screened: {result.r.refused.slice(0, 8).map((r) => `${r.ticker} (${r.reason})`).join("; ")}{result.r.refused.length > 8 ? ` and ${result.r.refused.length - 8} more` : ""}.</p>}
-          <ResultTable name="screen" {...table} sheet="Screener" file={`Screener ${listName} ${dayFirst(result.r.date)}.xlsx`} count={false} tone={toneOf(result.columns)}
+          <ResultTable name="screen" {...table} sheet="Screener" file={`Screener ${listName} ${history ? `${dayFirst(result.r.from!)} to ` : ""}${dayFirst(result.r.date)}.xlsx`} count={false} tone={toneOf(result.columns, history ? 2 : 1)} linkCol={history ? 1 : 0}
             symbolLink={onOpen && chartTicker ? (s) => { const t = chartTicker(s); return t ? () => onOpen(t) : undefined; } : undefined} />
           <p className="cap" role="note">{result.r.notes.join(" ")}</p>
         </>}

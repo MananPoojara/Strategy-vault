@@ -82,8 +82,9 @@ services:
       VAULT_AMI_DB_DIR: /ami-db
       # NSE industries for the Sectors tab (ind_nifty500list.csv from niftyindices.com); absent: the tab says so
       VAULT_SECTOR_DIR: /sector-data
-      # AmiBroker's weekly bars: a weekend session (Budget Saturday, Muhurat Sunday) opens the next week (lab/resample.rs)
-      VAULT_AMIBROKER_WEEKS: '1'
+      # Weekly bars are Monday-Sunday like AmiBroker: a Budget Saturday / Muhurat Sunday stays in its own week (Ritik's
+      # Book1 AmiBroker trade list, weekly RSI 50 Dual ATR 2/2: 40 of 40). '1' = the older "weekend opens next week" rule.
+      VAULT_AMIBROKER_WEEKS: '0'
       VAULT_PORTFOLIO_MEMORY_MB: '2048'
     volumes:
       - '${VAULT_RUNTIME_ROOT}/data:/data:ro'

@@ -76,9 +76,8 @@ fn arms_candlevolume(b: &Bars, prm: &Params) -> Output { Ok(vec![body(b), height
 const BAVR: &[ParamSpec] = &[len("length", "Length", 10.), int("ma_type", "Moving average (0 EMA, 1 SMA)", 0., 0., 1.)];
 /// Sierra Chart Bid Ask Volume Ratio from the daily footprint: per bar 100·(ask − bid)/(ask + bid), then its moving average.
 fn bid_ask_volume_ratio(b: &Bars, prm: &Params) -> Output {
-    let f = b.footprint.as_ref().expect("catalogue::run checks needs.order_flow");
-    let vr: Vec<f64> = (0..b.len()).map(|i| match f.day(i) {
-        Some(d) => { let (a, s): (f64, f64) = (d.a.iter().sum(), d.b.iter().sum()); if a + s > 0. { 100. * (a - s) / (a + s) } else { 0. } }
+    let vr: Vec<f64> = (0..b.len()).map(|i| match super::x_orderflow::sides(b, i) {
+        Some((a, s)) => { if a + s > 0. { 100. * (a - s) / (a + s) } else { 0. } }
         None => NA,
     }).collect();
     let k = n(prm, "length");
@@ -224,7 +223,7 @@ pub const DEFS: &[IndicatorDef] = &[
     def("arms_candlevolume", "Arms CandleVolume (bar-aligned)", PF, BOX, &["body", "height", "width"], PN, VOL,
         "Arms CandleVolume (StockCharts chart type): a CandleVolume candle drawn inside its EquiVolume box. body = close − open, height = high − low, width = volume/sma(volume, length) (1 = average volume). Default length 14. body and height from bar 0, width from bar length − 1; zero average volume → NaN. Adaptation: StockCharts states that the true width of a box is only shown when the chart ends on that date (widths are relative to the visible volume); here the width is relative to the trailing length-bar average, so it is causal. Sources: StockCharts ChartSchool, Arms CandleVolume (https://chartschool.stockcharts.com/table-of-contents/chart-analysis/chart-types/arms-candlevolume); StockCharts, Chip Anderson, Introducing the Arms CandleVolume charts (https://stockcharts.com/articles/chipanderson/2013/10/introducing-the-arms-candlevolume-charts.html).",
         &[0, 0, 13], false, arms_candlevolume),
-    def("bid_ask_volume_ratio", "Bid Ask Volume Ratio", "Order flow", BAVR, &["ratio_avg", "ratio"], PN, OF,
+    def("bid_ask_volume_ratio", "Bid Ask Volume Ratio (estimated)", "Order flow", BAVR, &["ratio_avg", "ratio"], PN, OF,
         "Sierra Chart Bid Ask Volume Ratio, Difference Calculation Method = Ask Volume − Bid Volume, from the lab's daily footprint (volume at the ask and at the bid per price level). ratio = 100·(ask − bid)/(ask + bid) for the bar, 0 when ask + bid ≤ 0 (Sierra Chart), NaN on a bar without footprint rows. ratio_avg = its moving average over length (ma_type 0 EMA, Sierra Chart's documented type; 1 SMA); bars without footprint are skipped by the average. Defaults: length 10 (Sierra Chart's page gives no default), EMA. ratio_avg from the length-th bar with footprint. Adaptation: the lab's EMA is seeded with the SMA of the first length values; Sierra Chart starts from VR_0. The Bid − Ask method is the negative of this ratio. The unsmoothed ratio equals delta_percent (basis 0) except that a bar with no volume is 0 here. Source: Sierra Chart, Bid Ask Volume Ratio (https://www.sierrachart.com/index.php?page=doc/StudiesReference.php&ID=230).",
         &[9, 0], false, bid_ask_volume_ratio),
     def("fve", "Finite Volume Elements (Katsanos)", V, FVE, &["fve", "ma"], PN, VOL,
@@ -263,12 +262,6 @@ pub const DEFS: &[IndicatorDef] = &[
     listed("ergodic_tvi", "Ergodic Tick Volume Indicator (Blau)", "Intraday & order flow", TICK,
         "William Blau's Tick Volume Indicator (Momentum, Direction, and Divergence, 1995), per the secondary sources: tvi = 100·ema(ema(upticks − downticks, r), s)/ema(ema(upticks + downticks, r), s), where upticks/downticks are the counts of trades on an uptick/downtick in each bar; the ergodic form adds a signal line (a TradingView port cites periods 32, 5, 1 and signal 5). It needs uptick and downtick trade counts, which daily bars and the lab's footprint (volume at bid/ask per price level, no trade counts) do not hold; bid/ask volume is not a substitute for tick counts. Sources: backtrader blau_tvi (https://backtrader.readthedocs.io/en/latest/_modules/backtrader/indicators/contrib/blau_tvi.html); MultiCharts, Ergotic TVI (https://www.multicharts.com/support/base/miscellaneous-gt-ergotic-tvi-tick-volume-indicator/).",
         "not available yet — needs uptick and downtick trade counts (tick data)"),
-    listed("triple_brick", "Triple Brick", "Unpublished formulas", NO,
-        "Triple Brick: a time-independent (brick) chart type named in one platform survey listing. No help page, source code or construction rule was found (searched 2026-11-02). For the lab's brick chart see renko; for three-line reversals see line_break.",
-        "not available yet — formula not published (no help page or construction rule found for this name)"),
-    listed("triple_xo", "Triple XO", "Unpublished formulas", NO,
-        "Triple XO: a time-independent X/O (point-and-figure style) chart type named in one platform survey listing. No help page, source code or construction rule was found (searched 2026-11-02). For point-and-figure columns and triple tops/bottoms see pnf and pnf_patterns.",
-        "not available yet — formula not published (no help page or construction rule found for this name)"),
 ];
 /// (id, platform names, AmiBroker names): one row per id in DEFS.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -289,8 +282,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("volume_rsi", "Wickra: VolumeRsi", ""),
     ("time_and_sales", "Sierra Chart: Time and Sales; MotiveWave: Time and Sales", ""),
     ("ergodic_tvi", "MultiCharts: Ergotic TVI (Tick Volume Indicator)", ""),
-    ("triple_brick", "Platform survey listing: Triple Brick (platform help not found)", ""),
-    ("triple_xo", "Platform survey listing: Triple XO (platform help not found)", ""),
 ];
 
 #[cfg(test)]

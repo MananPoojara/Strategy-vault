@@ -32,3 +32,13 @@ it("formats only full ISO dates", () => {
   expect(dayFirst("2008-11-21")).toBe("21-11-2008");
   expect(dayFirst("")).toBe("");
 });
+
+it("keeps a typed date within optional history limits", async () => {
+  const onChange = vi.fn();
+  await mount(<DateField label="Date" value="2009-05-18" min="2000-01-03" max="2026-10-30" required onChange={onChange} />);
+  await type(box("Date"), "31-10-2026");
+  expect(onChange).not.toHaveBeenCalled();
+  expect(box("Date").getAttribute("aria-invalid")).toBe("true");
+  await type(box("Date"), "18-06-2009");
+  expect(onChange).toHaveBeenLastCalledWith("2009-06-18");
+});

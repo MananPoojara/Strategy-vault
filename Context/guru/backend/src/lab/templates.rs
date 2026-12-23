@@ -364,7 +364,8 @@ mod tests {
                 let to = rows.len() - 1;
                 let book = connors::run(t.method, &ctx, 0, to, &Params::new()).unwrap();
                 let fr = Frames::new(Bars::from_rows(rows));
-                let lab = simulate(&compile(&spec, &fr, &mut Cache::new()).unwrap(), &fr.d, 0, to);
+                // the book engine never buys on the final bar; the lab keeps a close-fill buy there open (16-12-2026 last-bar buy)
+                let lab: Vec<_> = simulate(&compile(&spec, &fr, &mut Cache::new()).unwrap(), &fr.d, 0, to).into_iter().filter(|t| !(t.open && t.legs[0].i == to)).collect();
                 let c = compare(&book, &lab);
                 trades += book.len();
                 if !c.diffs.is_empty() {

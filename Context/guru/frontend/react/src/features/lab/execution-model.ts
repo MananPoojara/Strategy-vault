@@ -203,7 +203,7 @@ const SIZING_DEFAULT: Record<Exclude<SizingKind, "full">, Sizing> = { pct_equity
 export const withSizingKind = (s: Spec, k: SizingKind) => setExecution(s, { sizing: k === "full" ? undefined : {
   ...omit(s.execution?.sizing ?? {}, "pct_equity", "risk_pct", "units", "value"), ...SIZING_DEFAULT[k],
 } });
-export interface InstrumentContext { kind: string; market: Market; hasVolume?: boolean }
+export interface InstrumentContext { kind: string; market: Market; hasVolume?: boolean; ticker?: string }
 /** in/us rows without a native asset type are indices (instruments.ts); gl rows carry their kind (index | cfd | crypto). */
 export const instrumentContext = (market: Market, option?: InstrumentOption): InstrumentContext => ({ market, kind: option?.type ?? (market === "gl" ? "unknown" : "index"), hasVolume: option?.hasVolume });
 export function moneyBlocked(ctx: InstrumentContext, spec: Spec): string | null {
@@ -290,6 +290,7 @@ export function executionProblems(spec: Spec, cat: Catalogue, ctx: InstrumentCon
       if (!bounded(side.entry.valid_bars, 1, maxValid, true)) out.push(`${prefix}Order duration must be a whole number of bars from 1 to ${maxValid}.`);
     }
     if (side.exit.min_bars !== undefined && !bounded(side.exit.min_bars, 0, 1000, true)) out.push(`${prefix}Minimum bars must be a whole number from 0 to 1000.`);
+    if (side.exit.month_hold !== undefined && !bounded(side.exit.month_hold.days, 1, 31, true)) out.push(`${prefix}One-month hold: the day must be a whole number from 1 to 31.`);
     const si = side.entry.scale_in;
     if (si) {
       const max = caps?.max_legs ?? 5;

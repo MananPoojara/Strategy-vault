@@ -135,6 +135,43 @@ it("the chart is its own tab; Strategy & backtest opens on Your idea, with Your 
   expect(host.querySelector<HTMLElement>("#lab-panel-chart")!.hidden).toBe(false);
 });
 
+it("shows the chosen dates and rules above Settings and preserves the actual run's reminder above Results", async () => {
+  catalogueAnswer = catalogue7Fixture;
+  const { host } = await go("#/indicators?tk=NIFTY%2050");
+  const changeDate = async (label: string, value: string) => {
+    const input = host.querySelector<HTMLInputElement>(`[data-lab-period] input[aria-label="${label}"]`)!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  };
+  await changeDate("From", "01-01-2015");
+  await changeDate("To", "31-12-2025");
+  const selected = host.querySelector('[data-lab-run-summary][aria-label="Selected strategy"]')!;
+  expect(selected.textContent).toContain("From 01-01-2015");
+  expect(selected.textContent).toContain("To 31-12-2025");
+  expect(selected.textContent).toContain("RSI(14) crosses above 30");
+  expect(selected.textContent).toMatch(/Exit rulesDual ATR.*Initial 5 × 2.*Favour 5 × 4/);
+  expect(selected.textContent).not.toContain("UC: skip entry on an upper-circuit close");
+  await run(host);
+  const tested = host.querySelector('[data-lab-results-tabs] [aria-label="Strategy tested"]')!;
+  expect(tested.textContent).toContain("From 01-01-2015");
+  expect(tested.textContent).toContain("To 31-12-2025");
+  expect(tested.textContent).toContain("Dual ATR");
+  expect(tested.textContent).toContain("Tested");
+  expect(tested.textContent).not.toContain("Use previous bar equity");
+  await changeDate("From", "01-01-2020");
+  const threshold = host.querySelector<HTMLInputElement>('input[aria-label="Entry 1 compare with threshold"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(threshold, "40");
+    threshold.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  expect(selected.textContent).toContain("From 01-01-2020");
+  expect(selected.textContent).toContain("RSI(14) crosses above 40");
+  expect(tested.textContent).toContain("From 01-01-2015");
+  expect(tested.textContent).toContain("RSI(14) crosses above 30");
+});
+
 it("a failed run clears the previous result", async () => {
   const { host } = await go("#/indicators?tk=NIFTY%2050");
   await run(host);
@@ -235,6 +272,64 @@ it("a run answer that arrives after the instrument changed is dropped", async ()
   await flush();
   expect(host.querySelector("[data-lab-result]")).toBeNull();
   expect(host.querySelector<HTMLButtonElement>('[data-lab-action="run"]')!.textContent).toBe("Run backtest");
+});
+
+it("exit defaults follow the backtest bars while an explicit ATR timeframe stays selected", async () => {
+  catalogueAnswer = catalogue7Fixture;
+  runAnswer = () => jsonResponse({ ...runFixture, tf: "W" });
+  const { host, f } = await go("#/indicators?tk=NIFTY%2050");
+  await act(async () => host.querySelector<HTMLButtonElement>("#lab-tab-strategy")!.click());
+  const card = host.querySelector('[data-lab-list="exit.any"]')!;
+  for (const kind of ["atr", "ncandle", "supertrend"]) {
+    const toggle = card.querySelector<HTMLButtonElement>(`[data-lab-exit="${kind}"]`)!;
+    if (toggle.getAttribute("aria-pressed") === "false") await act(async () => toggle.click());
+  }
+  const timeframe = (label: string) => card.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const label = (select: HTMLSelectElement) => select.selectedOptions[0]?.textContent;
+  const atr = timeframe("ATR: timeframe");
+  const chooseBars = (name: string) => act(async () =>
+    host.querySelector<HTMLButtonElement>(`[data-lab-idea-market] button[aria-label="${name}"]`)!.click());
+  const chooseAtr = (value: "M" | "D") => act(async () => {
+    atr.value = value;
+    atr.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  expect(label(atr)).toBe("Daily");
+  await chooseBars("Monthly");
+  expect(label(atr)).toBe("Backtest (Monthly)");
+  expect(label(timeframe("N candle: timeframe"))).toBe("Backtest (Monthly)");
+  expect(label(timeframe("Supertrend: timeframe"))).toBe("Backtest (Monthly)");
+  expect(host.querySelector("[data-lab-words-sell]")!.textContent).toContain("ATR (5, 2) (5, 4) monthly");
+  await chooseAtr("M");
+  await chooseBars("Weekly");
+  expect(label(atr)).toBe("Monthly");
+  expect(host.querySelector("[data-lab-words-sell]")!.textContent).toContain("ATR (5, 2) (5, 4) monthly");
+  await chooseAtr("D");
+  expect(label(atr)).toBe("Backtest (Weekly)");
+  expect(host.querySelector("[data-lab-words-sell]")!.textContent).toContain("ATR (5, 2) (5, 4) weekly");
+  await run(host);
+  const request = new URL(f.calls.find((c) => c.url.includes("/lab/run?"))!.url, "http://x").searchParams;
+  expect(request.get("tf")).toBe("W");
+  expect(JSON.parse(request.get("spec")!).exit.dual_atr.tf).toBeUndefined();
+  expect(host.querySelector('[aria-label="Strategy tested"]')!.textContent).toContain("weekly");
+});
+
+it("optimizes and downloads a tradesheet on the selected backtest bars", async () => {
+  runAnswer = () => jsonResponse({ ...runFixture, tf: "M" });
+  const { host, f } = await go("#/indicators?tk=NIFTY%2050&tf=M");
+  await act(async () => host.querySelector<HTMLButtonElement>("#lab-tab-strategy")!.click());
+  const exit = host.querySelector<HTMLButtonElement>('[data-lab-exit="ncandle"]');
+  if (exit?.getAttribute("aria-pressed") === "false") await act(async () => exit.click());
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-open-optimize]")!.click());
+  expect(host.querySelector<HTMLElement>("#lab-panel-optimization")!.hidden).toBe(false);
+  await act(async () => host.querySelector<HTMLInputElement>("[data-lab-dim] input[type=checkbox]")!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-lab-action="optimize"]')!.click());
+  await flush();
+  const fetchTf = (path: string) => f.calls.filter((c) => c.url.includes(path)).map((c) => new URL(c.url, "http://x").searchParams.get("tf"));
+  expect(fetchTf("/lab/optimize?")).toEqual(["M"]);
+  await act(async () => host.querySelector<HTMLButtonElement>('button[aria-label^="Tradesheet:"]')!.click());
+  expect(fetchTf("/lab/run?")).toEqual(["M"]);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-lab-market-row] button[aria-label="Daily"]')!.click());
+  expect(host.querySelector("[data-lab-optimize-result]")).toBeNull();
 });
 
 it("changing the instrument clears the optimization result", async () => {
@@ -423,6 +518,9 @@ it("runs a shared-money portfolio while leaving the chart instrument as referenc
  expect(host.querySelector<HTMLButtonElement>('[data-lab-action="run"]')!.disabled).toBe(false);await run(host);
  const call=f.calls.find(c=>c.url.includes("/lab/run"))!;const q=new URL(call.url,"http://x").searchParams;expect(q.has("ticker")).toBe(false);expect(q.has("cost")).toBe(false);
  expect(host.querySelector('[data-lab-portfolio-result]')).not.toBeNull();expect(host.querySelector('[data-lab-result]')).toBeNull();expect(host.textContent).toContain("ACTUAL");
+ const summary=host.querySelector('[data-lab-results-tabs] [aria-label="Strategy tested"]')!;
+ expect(summary.textContent).toContain("Entry rules");expect(summary.textContent).toContain("Exit rules");expect(summary.textContent).toContain("Date range");
+ expect(summary.textContent).toContain("DatabaseVault lists");expect(summary.textContent).toContain("Watchlistnifty50 · 50 names");expect(summary.textContent).not.toContain("Circuits");
  // AmiBroker's "Result list shows" (Advance › Report) is the view a portfolio run opens on, one value both ways
  const resultTab=(n:string)=>[...host.querySelectorAll<HTMLButtonElement>('[aria-label="Backtest results"] [role=tab]')].find(t=>t.textContent!.includes(n))!;
  expect(resultTab("Tradesheet").getAttribute("aria-selected")).toBe("true");

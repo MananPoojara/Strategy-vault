@@ -58,7 +58,11 @@ pub fn assert_series(got: &[f64], want: &[f64]) {
 pub fn with_breadth(mut b: Bars) -> Bars {
     let n = b.len();
     let f = |k: usize, m: f64| -> Vec<f64> { (0..n).map(|i| 400. + ((i * k) % 97) as f64 * m).collect() };
-    b.breadth = Some(Breadth { adv: f(37, 5.), dec: f(53, 4.), unch: vec![50.; n], adv_vol: f(41, 1e4), dec_vol: f(59, 1e4), unch_vol: vec![1e3; n], ..Default::default() });
+    let g = |k: usize, m: f64| -> Vec<f64> { (0..n).map(|i| (1 + (i * k) % 13) as f64 * m).collect() };
+    let members = crate::lab::bars::Members { new_high: g(7, 1.), new_low: g(11, 1.), new_high_vol: g(7, 1e4), new_low_vol: g(11, 1e4), issues: vec![60.; n],
+        above: vec![g(5, 4.); 6], with_ma: vec![vec![50.; n]; 6], span_high: vec![g(3, 1.); 3], span_low: vec![g(17, 1.); 3],
+        pnf_buy: g(19, 3.), pnf_with: vec![50.; n], kst_winter: g(23, 1.), kst_spring: g(29, 1.), kst_with: vec![50.; n] };
+    b.breadth = Some(Breadth { adv: f(37, 5.), dec: f(53, 4.), unch: vec![50.; n], adv_vol: f(41, 1e4), dec_vol: f(59, 1e4), unch_vol: vec![1e3; n], members: Some(Box::new(members)), ..Default::default() });
     b
 }
 /// The first `n` bars (all columns, breadth included).
@@ -68,5 +72,9 @@ pub fn cut(b: &Bars, n: usize) -> Bars {
     p.date.truncate(n); p.end.truncate(n);
     if let Some(v) = p.volume.as_mut() { v.truncate(n); }
     if let Some(r) = p.breadth.as_mut() { for v in [&mut r.adv, &mut r.dec, &mut r.unch, &mut r.adv_vol, &mut r.dec_vol, &mut r.unch_vol] { v.truncate(n); } }
+    if let Some(m) = p.breadth.as_mut().and_then(|r| r.members.as_mut()) {
+        for v in [&mut m.new_high, &mut m.new_low, &mut m.new_high_vol, &mut m.new_low_vol, &mut m.issues, &mut m.pnf_buy, &mut m.pnf_with, &mut m.kst_winter, &mut m.kst_spring, &mut m.kst_with]
+            .into_iter().chain(m.above.iter_mut()).chain(m.with_ma.iter_mut()).chain(m.span_high.iter_mut()).chain(m.span_low.iter_mut()) { v.truncate(n); }
+    }
     p
 }

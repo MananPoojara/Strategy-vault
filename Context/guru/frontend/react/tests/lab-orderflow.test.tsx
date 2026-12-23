@@ -1,5 +1,5 @@
 import { afterEach, expect, it } from "vitest";
-import { availability, ORDER_FLOW_NOTE } from "../src/features/lab/catalogue";
+import { availability, ESTIMATED_NOTE, FO_NOTE, ORDER_FLOW_NOTE } from "../src/features/lab/catalogue";
 import { LibraryRail } from "../src/features/lab/LibraryRail";
 import { IndicatorDetail } from "../src/features/lab/IndicatorDetail";
 import { ErrorNotice } from "../src/features/lab/ui";
@@ -19,6 +19,7 @@ const ctx = { market: "in" as const, hasVolume: false, tf: "D" };
 
 it("availability: footprint indicators stay addable on daily bars with a visible note; order book and tick-ordered ones are listed", () => {
   expect(availability(cvd, ctx)).toEqual({ ok: true, reason: ORDER_FLOW_NOTE });
+  expect(availability({ ...cvd, name: "Cumulative Volume Delta (estimated)" }, ctx)).toEqual({ ok: true, reason: ESTIMATED_NOTE });
   expect(ORDER_FLOW_NOTE).toMatch(/^Needs order-flow data \(trades at bid\/ask\)/);
   expect(availability(cvd, { ...ctx, tf: "W" })).toEqual({ ok: false, reason: "Order-flow indicators use daily (D) bars only." });
   expect(availability(footprint, ctx)).toEqual({ ok: false, reason: footprint.note });
@@ -59,4 +60,12 @@ it("floating indicator picker preserves the data note for enabled order-flow ind
   expect(item.disabled).toBe(false);
   expect(item.textContent).toContain(ORDER_FLOW_NOTE);
   expect(item.title).toBe(ORDER_FLOW_NOTE);
+});
+
+it("availability: computed F&O indicators are addable on India tickers only; listed ones stay greyed", () => {
+  const pcr = of({ id: "pcr", name: "Put-Call Ratio", category: "Derivatives market data", needs: { ...none, derivatives: true } });
+  expect(availability(pcr, ctx)).toEqual({ ok: true, reason: FO_NOTE });
+  expect(availability(pcr, { ...ctx, tf: "W" }).ok).toBe(true);
+  expect(availability(pcr, { ...ctx, market: "us" }).ok).toBe(false);
+  expect(availability({ ...pcr, computed: false, note: "Needs contract data." }, ctx)).toEqual({ ok: false, reason: "Needs contract data." });
 });

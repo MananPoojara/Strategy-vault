@@ -123,6 +123,8 @@ export const CALENDAR_OUTPUTS: { id: string; out: string; label: string }[] = [
   { id: "calendar", out: "days_left", label: "Calendar days left in the month" },
 ];
 export const TF_LABELS: Record<string, string> = { D: "Daily", W: "Weekly", M: "Monthly", Q: "Quarterly", Y: "Yearly" };
+export const backtestTimeframeLabel = (tf: string) => tf === "D" ? TF_LABELS.D : `Backtest (${TF_LABELS[tf] ?? tf})`;
+export const ruleTimeframe = (tf: string | undefined, base = "D") => tf && tf !== "D" ? tf : base;
 export const ENTRY_KIND_LABELS: Record<string, string> = {
   next_open: "Next open", close: "Close", limit: "Limit", stop: "Stop", stop_limit: "Stop-limit", reverse: "Reversal", roll: "Contract roll",
   high: "Bar high", low: "Bar low", average: "Bar average",

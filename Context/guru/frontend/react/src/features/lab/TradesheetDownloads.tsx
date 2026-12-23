@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { withCombination } from "./spec-model";
 import { kpiItems, tradeTable } from "./RunResults";
+import { portfolioWorkbook } from "./PortfolioResults";
 import { saveBytes, xlsx, zip, XLSX_TYPE, type Sheet } from "./xlsx";
 import { saveTs } from "./TsDownload";
 import type { RunContext } from "./trade-explain";
-import type { LabRunResult, RunResult, Spec } from "./types";
+import type { LabRunResult, Spec } from "./types";
 /** A grid dimension: only its spec path matters here. */
 type Dim = { path: string };
 
@@ -18,16 +19,19 @@ export function comboName(dims: Dim[], values: number[], label: (path: string) =
 }
 export const comboSpec = (ranSpec: Spec, dims: Dim[], values: number[]): Spec => withCombination(ranSpec, dims, values);
 const fileSafe = (s: string) => s.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 90);
-const summaryRow = (no: number, name: string, r: RunResult) => [no, name, ...kpiItems(r.stats).map((k) => k.value)];
-const summaryHead = (r: RunResult) => ["No.", "Combination", ...kpiItems(r.stats).map((k) => k.label)];
-const sheetOf = (name: string, r: RunResult): Sheet => ({ name, rows: tradeTable(r).csv });
-const single = (r: LabRunResult): RunResult => {
-  if (r.kind !== "lab_simulation") throw new Error("Tradesheet downloads are for one instrument, not a portfolio.");
+const summaryRow = (no: number, name: string, r: LabRunResult) => [no, name, ...kpiItems(r.stats).map((k) => k.value)];
+const summaryHead = (r: LabRunResult) => ["No.", "Combination", ...kpiItems(r.stats).map((k) => k.label)];
+const sheetsOf = (r: LabRunResult, ctx?: RunContext): Sheet[] => r.kind === "lab_portfolio_simulation"
+  ? portfolioWorkbook(r, ctx) : [{ name: "Tradesheet", rows: tradeTable(r).csv }];
+const checkedRun = async (spec: Spec, onRun: Run) => {
+  const r = await onRun(spec);
+  if (spec.portfolio ? r.kind !== "lab_portfolio_simulation" : r.kind !== "lab_simulation")
+    throw new Error(`Expected a ${spec.portfolio ? "portfolio" : "one instrument"} backtest for this combination.`);
   return r;
 };
 
-export function TradesheetDownloads({ table, dims, ranSpec, label, onRun, ticker }: {
-  table: (number | null)[][]; dims: Dim[]; ranSpec: Spec; label(path: string): string; onRun: Run; ticker: string;
+export function TradesheetDownloads({ table, dims, ranSpec, label, onRun, ticker, ts }: {
+  table: (number | null)[][]; dims: Dim[]; ranSpec: Spec; label(path: string): string; onRun: Run; ticker: string; ts?: Omit<RunContext, "spec" | "own">;
 }) {
   const [format, setFormat] = useState<"files" | "book">("files");
   const [busy, setBusy] = useState<string | null>(null);
@@ -38,18 +42,26 @@ export function TradesheetDownloads({ table, dims, ranSpec, label, onRun, ticker
   const all = async () => {
     setError(null);
     try {
-      const done: { name: string; r: RunResult }[] = [];
+      const done: { name: string; sheets: Sheet[]; summary: ReturnType<typeof summaryRow> }[] = [];
+      let head: string[] = [];
       for (const [i, values] of combos.entries()) {
         if (!alive.current) return;
         setBusy(`Running ${i + 1} of ${combos.length}…`);
-        done.push({ name: comboName(dims, values, label), r: single(await onRun(comboSpec(ranSpec, dims, values))) });
+        const spec = comboSpec(ranSpec, dims, values), r = await checkedRun(spec, onRun);
+        const name = comboName(dims, values, label);
+        head = summaryHead(r);
+        done.push({ name, sheets: sheetsOf(r, ts && { ...ts, tf: r.tf ?? "D", spec, own: spec }), summary: summaryRow(i + 1, name, r) });
       }
       if (!alive.current) return;
-      const summary: Sheet = { name: "Summary", rows: [summaryHead(done[0].r), ...done.map((d, i) => summaryRow(i + 1, d.name, d.r))] };
+      const summary: Sheet = { name: "Summary", rows: [head, ...done.map((d) => d.summary)] };
       const no = (i: number) => String(i + 1).padStart(2, "0");
-      if (format === "book") saveBytes(xlsx([summary, ...done.map((d, i) => sheetOf(`${no(i)} ${d.name}`, d.r))]), `tradesheets ${fileSafe(ticker)}.xlsx`, XLSX_TYPE);
+      if (format === "book") {
+        const rules: Sheet[] = ranSpec.portfolio ? [{ name: "Rules", autoFilter: true, rows: [["Combination", "Rule or setting", "Value"],
+          ...done.flatMap((d, i) => d.sheets[0].rows.filter((row) => row[0]).map((row) => [`${no(i)} ${d.name}`, row[0], row[1] ?? null]))] }] : [];
+        saveBytes(xlsx([summary, ...rules, ...done.map((d, i) => ({ ...d.sheets[d.sheets.length - 1], name: `${no(i)} ${d.name}` }))]), `tradesheets ${fileSafe(ticker)}.xlsx`, XLSX_TYPE);
+      }
       else saveBytes(zip([{ name: "00 Summary.xlsx", data: xlsx([summary]) },
-        ...done.map((d, i) => ({ name: `${no(i)} ${fileSafe(d.name)}.xlsx`, data: xlsx([sheetOf("Tradesheet", d.r)]) }))]), `tradesheets ${fileSafe(ticker)}.zip`, "application/zip");
+        ...done.map((d, i) => ({ name: `${no(i)} ${fileSafe(d.name)}.xlsx`, data: xlsx(d.sheets) }))]), `tradesheets ${fileSafe(ticker)}.zip`, "application/zip");
     } catch (e) {
       if (alive.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -79,9 +91,9 @@ export function TradesheetButton({ dims, values, ranSpec, label, onRun, ticker, 
   const go = async () => {
     setBusy(true); setError(null);
     try {
-      const spec = comboSpec(ranSpec, dims, values), r = single(await onRun(spec));
-      if (ts) await saveTs(r, { ...ts, spec, own: spec });
-      else saveBytes(xlsx([sheetOf("Tradesheet", r), { name: "Summary", rows: [summaryHead(r), summaryRow(1, name, r)] }]), `tradesheet ${fileSafe(ticker)} ${fileSafe(name)}.xlsx`, XLSX_TYPE);
+      const spec = comboSpec(ranSpec, dims, values), r = await checkedRun(spec, onRun);
+      if (ts && r.kind === "lab_simulation") await saveTs(r, { ...ts, tf: r.tf ?? "D", spec, own: spec });
+      else saveBytes(xlsx([...sheetsOf(r, ts && { ...ts, tf: r.tf ?? "D", spec, own: spec }), { name: "Summary", rows: [summaryHead(r), summaryRow(1, name, r)] }]), `tradesheet ${fileSafe(ticker)} ${fileSafe(name)}.xlsx`, XLSX_TYPE);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally { setBusy(false); }

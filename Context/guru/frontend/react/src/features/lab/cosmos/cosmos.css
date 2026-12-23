@@ -209,3 +209,584 @@
 .lab-page[data-lab-page] .lab-cosmos .cos-groups-list summary { font-size: 13px !important; font-weight: 500 !important; line-height: 1.45 !important; }
 .lab-page[data-lab-page] .lab-cosmos .cos-chips-in button { font-size: 12.5px !important; font-weight: 500 !important; }
 .lab-page[data-lab-page] .lab-cosmos :is(.cos-groups small, .cos-sum) { font-size: 12px !important; line-height: 1.35 !important; }
+
+/* The universe (dark sky, 16-12-2026): cluster names large and centred over each nebula with the count beneath, the panel's
+   cards (a cluster, a star) with a large title and their links as rows that open each star. */
+.lab-cosmos[data-sky=dark] .cos-stage { background: radial-gradient(120% 90% at 50% 45%, #0c0c12 0%, #060608 60%, #030304 100%); }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack { flex-direction: column; align-items: center; gap: 1px; padding: 0; border-left: 0; background: none; }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack .t { font-size: 15px !important; font-weight: 500 !important; letter-spacing: .02em; text-transform: none; color: #ece6da; text-shadow: 0 0 12px rgba(0,0,0,.9); }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack .s { font-size: 9.5px !important; letter-spacing: .16em; text-transform: uppercase; color: #9c968c; opacity: 1; }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack .s::after { content: " indicators"; }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack::after { content: ""; width: 22px; height: 1px; margin-top: 3px; background: var(--pk); opacity: .8; }
+.lab-cosmos[data-sky=dark] .cos-lab.is-pack.on:hover .t { color: #fff; }
+.lab-cosmos[data-sky=dark] .cos-lab.is-core .t { color: #f0c987; }
+.lab-cosmos .cos-big { font-size: 22px !important; line-height: 1.2; margin: 2px 0 0; }
+.lab-cosmos .cos-swatch { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.lab-cosmos .cos-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; margin: 8px 0 10px; }
+.lab-cosmos .cos-facts dt { font-size: 11px !important; color: var(--ink3); }
+.lab-cosmos .cos-facts dd { margin: 0; font-weight: 600 !important; font-variant-numeric: tabular-nums; }
+.lab-cosmos .cos-rows { list-style: none; margin: 4px 0 0; padding: 0; }
+.lab-cosmos .cos-rows li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-top: 1px solid var(--rule); }
+.lab-cosmos .cos-rows li > div { display: flex; flex-direction: column; min-width: 0; }
+.lab-cosmos .cos-rows b { font-weight: 600 !important; font-size: 13px !important; }
+.lab-cosmos .cos-rows span { font-size: 11.5px !important; color: var(--ink3); overflow: hidden; text-overflow: ellipsis; }
+.lab-cosmos .cos-rows .dbtn { flex: none; }
+.lab-cosmos .cos-twins .cos-rows li { border-left: 0; padding: 5px 0; }
+.lab-cosmos .cos-twins .cos-rows .dbtn { padding: 2px 8px; border: 1px solid var(--rule); border-radius: 4px; color: var(--ink); text-decoration: none; }
+.lab-cosmos .cos-twins .cos-rows .dbtn:hover { border-color: var(--blue); color: var(--blue); }
+
+/* ── The universe layout (user 16-12-2026: "exactly same way of representation"): one black field from title to panel ───────── */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] {
+  --u-bg: #080b17; --u-panel: #0e1423; --u-line: rgba(180, 193, 228, .14); --u-ink: #f1eee8; --u-ink2: #c0c5d5; --u-ink3: #9299b0; --u-gold: #f3c57d;
+  --u-serif: "Newsreader", "Instrument Serif", Georgia, serif;
+  gap: 0; padding: 14px 16px 0; background: var(--u-bg); color: var(--u-ink); border-radius: 12px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head { align-items: flex-end; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-kicker { margin: 0 0 2px; font-size: 10.5px !important; letter-spacing: .2em; text-transform: uppercase; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head .box-h { --lab-font: var(--u-serif); font-size: 30px !important; font-weight: 500 !important; line-height: 1.1; color: var(--u-ink); letter-spacing: .005em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head .box-h em { font-size: 21px !important; color: var(--u-gold); font-style: italic; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools :is(.dbtn, button) { background: transparent; border: 1px solid var(--u-line); color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools :is(.dbtn, button):hover { color: var(--u-ink); border-color: rgba(236, 226, 205, .25); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools :is(button[aria-pressed=true], .dbtn[aria-pressed=true], [aria-checked=true]) { background: rgba(226, 181, 108, .12); border-color: rgba(226, 181, 108, .45); color: var(--u-gold); }
+/* the category bar: pills in one rounded track, scrolling sideways when they do not fit */
+.lab-page[data-lab-page] .lab-cosmos .cos-pills { display: flex; gap: 2px; margin: 10px 0; padding: 4px; overflow-x: auto; scrollbar-width: none; border: 1px solid var(--u-line); border-radius: 999px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-pills button { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border: 1px solid transparent; border-radius: 999px; background: none;
+  color: var(--u-ink2); font-size: 12.5px !important; cursor: pointer; white-space: nowrap; }
+.lab-page[data-lab-page] .lab-cosmos .cos-pills button i { width: 6px; height: 6px; border-radius: 50%; }
+.lab-page[data-lab-page] .lab-cosmos .cos-pills button:hover { color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos .cos-pills button[aria-pressed=true] { border-color: rgba(226, 181, 108, .55); background: rgba(226, 181, 108, .12); color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-frame { margin: 0 -16px; border: 0; border-top: 1px solid var(--u-line); border-radius: 0 0 12px 12px; background: var(--u-bg); grid-template-columns: minmax(0, 1fr) 480px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-stage { background: radial-gradient(120% 90% at 50% 45%, #0e0d0b 0%, #070706 62%, #040404 100%); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-hint { background: rgba(11, 10, 9, .7); border-color: var(--u-line); color: var(--u-ink3); }
+/* cluster names: serif, centred over each nebula, the count beneath in spaced capitals */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .t { --lab-font: var(--u-serif); font-size: 21px !important; font-weight: 500 !important; color: var(--u-ink); letter-spacing: .01em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack.minor .t { font-size: 16px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .s { font-size: 9px !important; letter-spacing: .2em; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-core { display: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-hub { display: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel { background: none; padding: 0 0 0 10px; border-left: 1px solid var(--pk, var(--u-gold)); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel .t { --lab-font: var(--u-serif); font-size: 20px !important; color: #fff; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel .s { font-size: 9px !important; letter-spacing: .18em; text-transform: uppercase; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-nb .t, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-mem .t { color: var(--u-ink); font-size: 11.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-tip { position: absolute; z-index: 4; display: grid; pointer-events: none; padding: 0 0 0 8px; border-left: 1px solid var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos .cos-tip b { --lab-font: var(--u-serif); font-size: 17px !important; font-weight: 500 !important; color: #fff; }
+.lab-page[data-lab-page] .lab-cosmos .cos-tip span { font-size: 9px !important; letter-spacing: .18em; text-transform: uppercase; color: var(--u-gold); }
+/* the View bar, bottom left */
+.lab-page[data-lab-page] .lab-cosmos .cos-viewbar { position: absolute; z-index: 3; left: 14px; bottom: 14px; display: flex; align-items: center; gap: 12px; padding: 6px 10px;
+  border: 1px solid var(--u-line); border-radius: 4px; background: rgba(11, 10, 9, .82); color: var(--u-ink3); font-size: 11.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-viewbar b { color: var(--u-ink); font-weight: 600 !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-viewbar .cos-k { letter-spacing: .16em; text-transform: uppercase; font-size: 10px !important; margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos .cos-viewbar :is(button) { background: transparent; border: 1px solid var(--u-line); color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos .cos-viewbar :is(button[aria-pressed=true], [aria-checked=true]) { background: rgba(226, 181, 108, .12); border-color: rgba(226, 181, 108, .45); color: var(--u-gold); }
+/* the side panel: dark paper, serif titles, small spaced section heads, numbers right-aligned */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side { background: var(--u-panel); border-left: 1px solid var(--u-line); color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(input, select) { background: transparent; border-color: var(--u-line); color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side select option { background: var(--u-panel); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-title, .cos-big) { --lab-font: var(--u-serif); font-weight: 500 !important; color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-big { font-size: 26px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-h { margin: 14px 0 6px; font-size: 10.5px !important; font-weight: 500 !important; letter-spacing: .16em; text-transform: uppercase; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-bullets { --lab-font: var(--u-serif); font-size: 15px !important; line-height: 1.45; color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-bullets li::marker { color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-bullets b { color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] kbd { border-color: var(--u-line); background: transparent; color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos .cos-stats { margin: 16px 0 4px; display: grid; }
+.lab-page[data-lab-page] .lab-cosmos .cos-stats > div { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-stats dt { color: var(--u-ink3, var(--ink3)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-stats dd { margin: 0; color: var(--u-ink, var(--ink)); font-variant-numeric: tabular-nums; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups button { color: var(--u-ink); --lab-font: var(--u-serif); font-size: 15px !important; background: none; padding: 8px 6px; border-radius: 4px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups button span { --lab-font: "IBM Plex Mono", ui-monospace, monospace; font-size: 11.5px !important; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups button small { color: var(--u-ink3);  }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups button:hover { background: rgba(236, 226, 205, .04); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups button[aria-pressed=true] { background: rgba(226, 181, 108, .08); outline: 1px solid rgba(226, 181, 108, .4); color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-sum, .cos-how, .cos-sub, .cos-def, .cos-ref, .cos-note, .cos-kind) { color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-k { color: var(--u-ink3); letter-spacing: .14em; text-transform: uppercase; font-size: 10.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-rows li { border-top-color: var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-rows b { --lab-font: var(--u-serif); font-size: 15px !important; font-weight: 500 !important; color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-twins .cos-rows .dbtn { border-color: var(--u-line); color: var(--u-ink2); background: transparent; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-twins .cos-rows .dbtn:hover { border-color: rgba(226, 181, 108, .5); color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-chips button, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-acts .dbtn { background: transparent; border: 1px solid var(--u-line); color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-acts .dbtn.primary { border-color: rgba(226, 181, 108, .55); color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-facts dt { color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-facts dd { color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-card-h .dbtn { background: transparent; border: 1px solid var(--u-line); color: var(--u-ink2); }
+/* controls on the black field: quiet outlines, the chosen one in gold (beats the lab's filled .join-item.active) */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .join { background: transparent; border: 1px solid var(--u-line); border-radius: 4px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .join .join-item { background: transparent !important; border: 0 !important; color: var(--u-ink3) !important; opacity: 1; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .join .join-item:hover { color: var(--u-ink) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .join .join-item.active { background: rgba(226, 181, 108, .14) !important; color: var(--u-gold) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools > .dbtn { background: transparent; border: 1px solid var(--u-line); color: var(--u-ink2); border-radius: 4px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools > .dbtn[aria-pressed=true] { background: rgba(226, 181, 108, .14); border-color: rgba(226, 181, 108, .45); color: var(--u-gold); }
+/* polish (16-12-2026): crisp light serif names with a soft shadow, a bare hover tag, dark controls, small clusters named on hover */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab { text-shadow: 0 1px 8px rgba(0, 0, 0, .95); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .t { font-size: 19px !important; font-weight: 400 !important; letter-spacing: .005em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .s { font-size: 8.5px !important; font-weight: 500 !important; letter-spacing: .22em; color: #8a847a; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack.minor:not(:hover) { opacity: 0 !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack.minor.on { pointer-events: auto; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip { background: none; border: 0; border-left: 1px solid var(--u-gold); border-radius: 0; box-shadow: none; padding: 0 0 0 8px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip b { font-size: 17px !important; font-weight: 400 !important; text-shadow: 0 1px 8px #000; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip span { font-size: 9px !important; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head .join-item, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewbar .join-item { background: transparent !important; color: var(--u-ink3) !important; border-color: transparent !important; box-shadow: none !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head .join-item.active, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewbar .join-item.active { background: rgba(226, 181, 108, .14) !important; color: var(--u-gold) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-head .join, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewbar .join { background: transparent !important; border: 1px solid var(--u-line) !important; box-shadow: none !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools > .dbtn { background: transparent !important; border: 1px solid var(--u-line) !important; color: var(--u-ink2) !important; box-shadow: none !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tools > .dbtn[aria-pressed=true] { background: rgba(226, 181, 108, .14) !important; border-color: rgba(226, 181, 108, .45) !important; color: var(--u-gold) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-kicker { padding-top: 2px; }
+/* the star card on the black sky (16-12-2026): one quiet column; serif title, gold kickers, no light boxes */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side { --ink: var(--u-ink); --ink2: var(--u-ink2); --ink3: var(--u-ink3); --rule: var(--u-line); --panel: transparent; --card: transparent; --blue: var(--u-gold); --accent: var(--u-gold); color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-title { --lab-font: var(--u-serif); font-size: 28px !important; font-weight: 400 !important; line-height: 1.15 !important; color: #fff; margin: 4px 0 2px; letter-spacing: -.005em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-kind { font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-sub { font-size: 12px !important; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-def { --lab-font: var(--u-serif); background: none; border: 0; border-left: 1px solid rgba(226, 181, 108, .5); border-radius: 0; padding: 2px 0 2px 12px; margin: 14px 0 6px; font-size: 15px !important; line-height: 1.55 !important; font-style: italic; color: var(--u-ink2); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(.cos-rule, .cos-twins, .cos-chips, .cos-groups-list, .cos-acts) { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-k { font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: var(--u-gold); margin-bottom: 6px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-k small { font-size: 10px !important; letter-spacing: .08em; color: var(--u-ink3); text-transform: none; margin-left: 6px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-rule p:not(.cos-k):not(.cos-ref) { --lab-font: var(--u-serif); font-size: 15px !important; color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(code, kbd, .tok, [class*=chip-], a) { background: rgba(255, 255, 255, .06) !important; color: var(--u-ink) !important; border-color: var(--u-line) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-ref { font-size: 11px !important; color: #6f6a62; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-rows li { padding: 9px 0; border-bottom: 1px solid var(--u-line); align-items: center; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-rows b { --lab-font: var(--u-serif); font-size: 16px !important; font-weight: 400 !important; color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-rows span { font-size: 11.5px !important; color: var(--u-ink3) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .dbtn { background: transparent !important; color: var(--u-ink2) !important; border: 1px solid var(--u-line) !important; box-shadow: none !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .dbtn:hover { color: var(--u-gold) !important; border-color: rgba(226, 181, 108, .5) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .dbtn.primary { background: rgba(226, 181, 108, .14) !important; color: var(--u-gold) !important; border-color: rgba(226, 181, 108, .45) !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .dbtn.ghost { border-color: transparent !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(input, select) { background: rgba(255, 255, 255, .03) !important; color: var(--u-ink) !important; border-color: var(--u-line) !important; }
+.lab-cosmos:not([data-sky=dark]) .cos-filters-fold > summary { display: none; }
+
+/* closer to the reference (16-12-2026): full-bleed sky, roomy serif panel, quiet top controls */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] { margin-inline: calc(50% - 50vw); width: 100vw; border-radius: 0 !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-frame { margin: 0; border-radius: 0; height: calc(100vh - 170px); min-height: 560px; grid-template-columns: minmax(0, 1fr) clamp(380px, 30vw, 520px); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-pills { justify-content: center; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side { border-left: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-find { padding: 14px 22px 10px; border-bottom: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-find input[type=search] { width: 100%; height: 36px; padding: 0 12px; border-radius: 6px; font-size: 14px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-filters-fold > summary { margin-top: 8px; cursor: pointer; font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: var(--u-ink3); list-style: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-filters-fold > summary::before { content: "＋ "; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-filters-fold[open] > summary::before { content: "－ "; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-filters-fold .cos-filters { margin-top: 8px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-hits { background: #14120f !important; border: 1px solid var(--u-line) !important; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-hits button { color: var(--u-ink) !important; background: transparent !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side-body { padding: 22px 22px 40px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side-body > h3, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-guide-h { --lab-font: var(--u-serif); font-size: 26px !important; font-weight: 400 !important; color: #fff; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(.cos-bullets li, .cos-how li) { --lab-font: var(--u-serif); font-size: 15.5px !important; line-height: 1.55 !important; color: var(--u-ink2); margin-bottom: 8px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(.cos-bullets, .cos-how) b { color: #fff; font-weight: 600 !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side :is(h4, .cos-guide h4, .cos-k) { font-size: 11px !important; letter-spacing: .18em; text-transform: uppercase; color: var(--u-gold); margin: 18px 0 8px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-stats { margin: 20px 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-stats > div { padding: 5px 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-stats :is(dt, dd) { font-size: 13.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-groups button { --lab-font: var(--u-serif); font-size: 16px !important; padding: 8px 6px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-groups span { --lab-font: "IBM Plex Mono", ui-monospace, monospace; font-size: 12px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewbar { gap: 14px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side h3.cos-h { --lab-font: "IBM Plex Sans", system-ui, sans-serif; font-size: 11px !important; font-weight: 500 !important; letter-spacing: .18em !important; text-transform: uppercase; color: var(--u-gold); margin: 22px 0 10px; line-height: 1.3 !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-pills { justify-content: safe center; }
+/* cluster names as in the reference: larger, airy serif, widely spaced caps beneath */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .t { font-size: 24px !important; letter-spacing: .03em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .s { font-size: 9px !important; letter-spacing: .3em; margin-top: 4px; }
+/* hover as in the reference: a thin ring round the point, the name beside it in serif, kind and category in spaced caps */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip { border: 0; padding: 0 0 0 4px; background: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip::before { content: ""; position: absolute; left: -20px; top: 2px; width: 16px; height: 16px; border: 1px solid rgba(236, 230, 218, .7); border-radius: 50%; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip b { --lab-font: var(--u-serif); font-size: 17px !important; font-weight: 400 !important; color: #fff; text-shadow: 0 1px 8px #000; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-tip span { font-size: 9px !important; letter-spacing: .22em; text-transform: uppercase; color: var(--u-ink3); margin-top: 2px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-lab.is-mem, .cos-lab.is-nb) .t { font-size: 13.5px !important; color: var(--u-ink); }
+
+/* ── reference parity (16-12-2026): selection names at their stars, ring, faint context, View menu, panel head, drawer ── */
+.lab-cosmos .cos-frame.is-collapsed { grid-template-columns: minmax(0, 1fr) 0 !important; }
+.lab-cosmos .cos-frame.is-collapsed > .cos-side { display: none; }
+.lab-cosmos .cos-reopen { position: absolute; right: 0; top: 50%; z-index: 6; width: 26px; height: 56px; border: 1px solid var(--u-line, var(--rule)); border-right: 0; border-radius: 6px 0 0 6px; background: rgba(20, 18, 15, .85); color: var(--u-ink2, var(--ink2)); cursor: pointer; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side { position: relative; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side-top { display: flex; align-items: center; gap: 6px; padding: 10px 14px 10px 22px; border-bottom: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side-top span { flex: 1; font-size: 10px !important; letter-spacing: .24em; text-transform: uppercase; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side-top .dbtn { border: 1px solid var(--u-line) !important; min-width: 28px; }
+
+/* the selected star: a thin ring round it, its name beside the ring */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel { overflow: visible; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel::before { content: ""; position: absolute; left: -54px; top: calc(50% - 24px); width: 48px; height: 48px; border: 1px solid rgba(236, 210, 160, .75); border-radius: 50%; box-shadow: 0 0 18px rgba(226, 181, 108, .25); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel .t { --lab-font: var(--u-serif); font-size: 22px !important; font-weight: 400 !important; color: #fff; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel .s { font-size: 9px !important; letter-spacing: .24em; text-transform: uppercase; color: var(--u-gold); border-left: 1px solid var(--u-gold); padding-left: 6px; }
+/* linked stars: a small dot beside the name; nearby unlinked ones named faintly */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-nb { flex-direction: row; align-items: center; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-nb::before { content: ""; width: 5px; height: 5px; margin-right: 6px; border-radius: 50%; background: var(--pk, var(--u-ink)); flex: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-nb .t { font-size: 13px !important; color: #f3eee4; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-faint .t { font-size: 11.5px !important; color: #7d776d; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-faint.on { opacity: .8; }
+
+/* the View menu, above the bottom bar */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-menu-btn { height: 28px; padding: 0 10px; border: 1px solid var(--u-line); border-radius: 6px; background: transparent; color: var(--u-ink2); cursor: pointer; font-size: 12.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-menu-btn.on { border-color: rgba(226, 181, 108, .5); color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu { position: absolute; left: 16px; bottom: 62px; z-index: 6; display: grid; gap: 10px; max-width: min(760px, calc(100% - 32px)); padding: 14px 16px; border: 1px solid var(--u-line); border-radius: 10px; background: rgba(16, 15, 13, .94); box-shadow: 0 18px 40px rgba(0, 0, 0, .6); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .row .cos-k { width: 82px; margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .row.lines { padding-top: 10px; border-top: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu button { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border: 1px solid var(--u-line); border-radius: 5px; background: transparent; color: var(--u-ink2); cursor: pointer; font-size: 12px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu button small { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 10.5px !important; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu button[aria-pressed=true] { border-color: rgba(226, 181, 108, .55); background: rgba(226, 181, 108, .12); color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .row.lines button[aria-pressed=false] { opacity: .5; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .ln { width: 14px; height: 0; border-top: 1px solid var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .ln-relatives { border-top-color: #8fb3d9; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .ln-arches { height: 6px; border: 1px solid #e9e1d0; border-bottom: 0; border-radius: 8px 8px 0 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-viewmenu .cos-shown-n { margin: 0; font-size: 11px !important; color: var(--u-ink3); }
+
+/* the star panel: actions first, a very large title, the other-categories card, a fact list */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-acts-top { margin: 0 0 18px; padding: 0; border: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-title.cos-huge { font-size: 40px !important; line-height: 1.05 !important; margin: 8px 0 4px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-elsewhere { margin: 18px 0; padding: 12px 14px; border: 1px solid rgba(226, 181, 108, .3); border-left: 2px solid var(--u-gold); border-radius: 8px; background: rgba(226, 181, 108, .04); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-elsewhere .cos-k { margin-top: 0; display: flex; justify-content: space-between; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-pill-gold { display: inline-block; margin: 2px 0 8px; padding: 4px 10px; border: 1px solid rgba(226, 181, 108, .45); border-radius: 4px; color: var(--u-gold); font-size: 12px !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-tag { margin-right: 8px; font-size: 9px !important; letter-spacing: .18em; text-transform: uppercase; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-rows b em { font-style: normal; font-size: 12px !important; color: var(--u-ink3); --lab-font: "IBM Plex Sans", system-ui, sans-serif; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-factlist { display: grid; gap: 6px; margin: 16px 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-factlist > div { display: grid; grid-template-columns: 120px 1fr; gap: 10px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-factlist dt { font-size: 12.5px !important; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-factlist dd { margin: 0; font-size: 12.5px !important; color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-factlist code { padding: 1px 6px; border: 1px solid rgba(226, 181, 108, .4); border-radius: 3px; color: var(--u-gold); background: none !important; }
+
+/* the source drawer: slides in over the panel from the right */
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer { position: absolute; top: 0; right: 0; bottom: 0; z-index: 8; width: min(460px, 92%); overflow: auto; padding: 0 22px 30px; border-left: 1px solid var(--u-line, var(--rule)); background: #12110f; color: var(--u-ink2, var(--ink2)); box-shadow: -20px 0 40px rgba(0, 0, 0, .5); animation: cos-slide .28s cubic-bezier(.2, .7, .2, 1); }
+@keyframes cos-slide { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer-h { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 0 10px; background: #12110f; border-bottom: 1px solid var(--u-line, var(--rule)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-k { font-size: 10px !important; letter-spacing: .2em; text-transform: uppercase; color: var(--u-gold, var(--blue)); margin: 18px 0 6px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer-h .cos-k { margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer-id { margin: 14px 0 0; font-size: 12px !important; color: var(--u-ink3, var(--ink3)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer-id code { padding: 1px 6px; border: 1px solid rgba(226, 181, 108, .4); border-radius: 3px; color: var(--u-gold, var(--blue)); background: none; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-title { --lab-font: var(--u-serif, inherit); font-size: 30px !important; font-weight: 400 !important; color: #fff; margin: 6px 0 4px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-formula { --lab-font: "IBM Plex Mono", ui-monospace, monospace; font-size: 12.5px !important; line-height: 1.6 !important; color: #e9e2d3; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-notefull { --lab-font: var(--u-serif, inherit); font-size: 15px !important; line-height: 1.6 !important; overflow-wrap: anywhere; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-notefull a { color: var(--u-gold, var(--blue)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-src-rule .txt { --lab-font: var(--u-serif, inherit); font-size: 16px !important; color: #fff; margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer blockquote { margin: 8px 0; padding-left: 10px; border-left: 1px solid rgba(226, 181, 108, .5); font-style: italic; font-size: 13px !important; color: var(--u-ink2, var(--ink2)); overflow-wrap: anywhere; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-named { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-named em { margin-right: 6px; font-style: normal; font-size: 12px !important; color: var(--u-ink3, var(--ink3)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-named button { padding: 2px 9px; border: 1px solid var(--u-line, var(--rule)); border-radius: 12px; background: transparent; color: var(--u-ink, var(--ink)); cursor: pointer; font-size: 12.5px !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-named button:hover { border-color: rgba(226, 181, 108, .6); color: var(--u-gold, var(--blue)); }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-factlist > div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-drawer .cos-factlist dd { margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-lab.is-nb, .cos-lab.is-faint, .cos-lab.is-sel) { padding: 0; border: 0; background: none; box-shadow: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-faint .t { color: #a39b8d; }
+/* the new star-panel parts in the light (paper) sky */
+.lab-cosmos .cos-side .cos-acts-top { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; padding: 0; border: 0; }
+.lab-cosmos .cos-side .cos-elsewhere { margin: 12px 0; padding: 10px 12px; border: 1px solid var(--rule); border-left: 2px solid var(--blue); border-radius: 6px; }
+.lab-cosmos .cos-side .cos-elsewhere .cos-k { display: flex; justify-content: space-between; gap: 8px; margin-top: 0; }
+.lab-cosmos .cos-side .cos-elsewhere .cos-k small { font-weight: 400; color: var(--ink3); }
+.lab-cosmos .cos-side .cos-pill-gold { display: inline-block; margin: 2px 0 6px; padding: 3px 8px; border: 1px solid var(--rule); border-radius: 4px; font-size: 11.5px; color: var(--ink2); }
+.lab-cosmos .cos-side .cos-tag { display: block; margin-bottom: 1px; font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); }
+.lab-cosmos .cos-side .cos-rows b em { margin-left: 4px; font-style: normal; font-weight: 400; color: var(--ink3); }
+.lab-cosmos .cos-side .cos-factlist { display: grid; gap: 4px; margin: 10px 0; }
+.lab-cosmos .cos-side .cos-factlist > div { display: grid; grid-template-columns: 100px 1fr; gap: 8px; font-size: 12px; }
+.lab-cosmos .cos-side .cos-factlist dt { color: var(--ink3); }
+.lab-cosmos .cos-side .cos-factlist dd { margin: 0; }
+.lab-cosmos:not([data-sky=dark]) .cos-drawer { background: var(--paper, #fff); color: var(--ink2); box-shadow: -12px 0 30px rgba(0, 0, 0, .12); }
+.lab-cosmos:not([data-sky=dark]) .cos-drawer-h { background: var(--paper, #fff); }
+.lab-cosmos:not([data-sky=dark]) .cos-drawer .cos-title, .lab-cosmos:not([data-sky=dark]) .cos-drawer .cos-src-rule .txt, .lab-cosmos:not([data-sky=dark]) .cos-drawer .cos-formula { color: var(--ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-side .cos-tag { display: inline; }
+/* hover in the universe: gold, never the dark sky colour (the paper map fills the selected tag; the universe does not) */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.pick.on:hover .t, .lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel.pick.on:hover .t { color: var(--u-gold) !important; text-decoration: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.pick.on { padding: 3px 4px; margin: -3px -4px; } /* a larger target */
+/* "Used by" bars on the black field: a thin gold bar under readable names */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups-list details { border-bottom-color: var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups-list summary { color: var(--u-ink) !important; background: linear-gradient(90deg, rgba(226, 181, 108, .16) var(--w, 0%), transparent var(--w, 0%)); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups-list summary:hover { color: #fff !important; background: linear-gradient(90deg, rgba(226, 181, 108, .28) var(--w, 0%), rgba(255, 255, 255, .03) var(--w, 0%)); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups-list summary b { color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-groups-list summary::before { color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-chips, .cos-chips-in) button { background: transparent; border-color: var(--u-line); color: var(--u-ink); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] :is(.cos-chips, .cos-chips-in) button:hover { background: rgba(226, 181, 108, .12); border-color: rgba(226, 181, 108, .55); color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-chips span { color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-sel { text-shadow: 0 0 3px #000, 0 0 8px #000, 0 0 16px rgba(0, 0, 0, .9); }
+
+/* Daylight atlas: coloured inks on the site's paper, with one continuous map and index. */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] {
+  color-scheme: light;
+  --bg: #f1ede8; --panel: #f1ece8; --card: #faf8f4;
+  --ink: #29243d; --ink2: #4b4057; --ink3: #64576e; --steel: #c7bdc9; --rule: #ded5df;
+  --blue: #594065; --blue-soft: #eee6ee; --accent: #94541f; --red: #a52339; --green: #236247;
+  --hover: #eee6ee; --thead: #eee8ec;
+  --atlas-serif: "Newsreader", "Instrument Serif", Georgia, serif;
+  --atlas-line: color-mix(in srgb, var(--cz-ink) 14%, var(--cz-sky));
+  --atlas-wash: color-mix(in srgb, var(--cz-accent) 5%, var(--cz-sky));
+  --atlas-muted: color-mix(in srgb, var(--cz-ink) 71%, var(--cz-sky));
+  gap: 0;
+  overflow: hidden;
+  border: 1px solid var(--atlas-line);
+  border-radius: 14px;
+  background: var(--cz-sky);
+  color: var(--cz-ink);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-head {
+  align-items: center;
+  padding: 17px 20px 15px;
+  background: linear-gradient(112deg, #eee6ee, var(--cz-sky) 70%);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-head .box-h {
+  --lab-font: var(--atlas-serif);
+  color: var(--cz-ink);
+  font-size: clamp(29px, 3.1vw, 44px) !important;
+  font-weight: 500 !important;
+  letter-spacing: -.035em;
+  line-height: 1.02 !important;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-head .cap { margin-top: 6px; color: var(--atlas-muted); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-tools { gap: 7px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-tools > .dbtn[aria-pressed=true] { background: #594065 !important; border-color: #594065 !important; color: #fff !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .join .join-item.active { background: #594065 !important; border-color: #594065 !important; color: #fff !important; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-pills {
+  margin: 0;
+  padding: 8px 16px;
+  gap: 3px;
+  border: 0;
+  border-block: 1px solid var(--atlas-line);
+  border-radius: 0;
+  background: var(--cz-sky);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-pills button { color: var(--atlas-muted); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-pills button:is(:hover, [aria-pressed=true]) {
+  background: var(--atlas-wash);
+  border-color: var(--atlas-line);
+  color: var(--cz-ink);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-nums:not([hidden]) {
+  justify-content: flex-start;
+  margin: 0;
+  padding: 9px 22px;
+  gap: 7px 22px;
+  border: 0;
+  border-radius: 0;
+  background: var(--atlas-wash);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-nums dt { color: var(--atlas-muted); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-nums dd { color: var(--cz-accent); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-frame {
+  grid-template-columns: minmax(0, 1fr) clamp(288px, 22vw, 382px);
+  border: 0;
+  border-top: 1px solid var(--atlas-line);
+  border-radius: 0;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-stage {
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--cz-ink) 9%, transparent) 1px, transparent 1.3px) 0 0 / 23px 23px,
+    radial-gradient(ellipse at 50% 42%, #fffefb 8%, #f3edf1 65%, #e7e1eb 100%);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side { background: var(--cz-sky); color: var(--cz-ink); border-color: var(--atlas-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] :is(.cos-find, .cos-side-body) { padding-inline: 18px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-find { padding-block: 14px; border-color: var(--atlas-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-find input {
+  height: 38px;
+  padding-inline: 12px;
+  border-color: var(--atlas-line);
+  background: var(--atlas-wash);
+  color: var(--cz-ink);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side-body > .cos-h:first-child {
+  --lab-font: var(--atlas-serif);
+  color: var(--cz-ink);
+  font-size: 23px !important;
+  font-weight: 500 !important;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] :is(.cos-legend, .cos-hint) {
+  color: var(--atlas-muted);
+  border: 1px solid var(--atlas-line);
+  background: color-mix(in srgb, var(--cz-sky) 92%, transparent);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-legend { padding: 6px 10px; border-radius: 6px; right: auto; max-width: calc(100% - 24px); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] :is(.cos-lab.is-pack, .cos-lab.is-core) {
+  gap: 7px;
+  padding: 3px 8px;
+  border: 1px solid var(--atlas-line);
+  border-left: 2px solid var(--pk, var(--cz-accent));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--cz-sky) 94%, var(--pk, var(--cz-accent)));
+  box-shadow: 0 2px 5px color-mix(in srgb, var(--cz-ink) 8%, transparent);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] :is(.cos-lab.is-pack, .cos-lab.is-core) .t {
+  --lab-font: var(--atlas-serif);
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] :is(.cos-lab.is-pack, .cos-lab.is-core) .s { color: var(--atlas-muted); opacity: 1; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-pack.on:hover { border-color: var(--pk, var(--cz-accent)); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-ticker { top: 0; border-color: var(--atlas-line); }
+@media (max-width: 900px) {
+  .lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-frame { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(340px, 62dvh) auto; }
+  .lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-head { padding: 14px; }
+  .lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-pills { padding-inline: 10px; }
+}
+
+/* Celestial family names retain the category colour without competing with the orbit itself. */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .t {
+  color: color-mix(in srgb, #f4f5ff 74%, var(--pk, #f3c57d));
+  text-shadow: 0 1px 6px #080b17, 0 0 12px #080b17;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .s {
+  color: color-mix(in srgb, #9aa5bf 76%, var(--pk, #f3c57d));
+  letter-spacing: .14em;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-mem .t,
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-nb .t {
+  color: #f4f6ff; font-size: 13px !important; text-shadow: 0 1px 4px #080b17, 0 0 8px #080b17;
+}
+
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack.far.on:not(.dim) { opacity: .82; }
+
+/* The light sky owns its panel colors even when the outer application is in a dark theme. */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side .cos-title {
+  color: var(--ink); font-size: 22px !important; font-weight: 600 !important;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side :is(.cos-kind, .cos-sub, .cos-ref, .cos-k, dt, small) {
+  color: var(--ink3);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side :is(.cos-def, .cos-formula, .cos-facts dd) {
+  color: var(--ink);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side .cos-note { color: var(--red); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side :is(.dbtn, select, input) {
+  color: var(--ink); background: var(--card); border-color: var(--steel);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side .dbtn:hover { color: var(--blue); background: var(--blue-soft); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side input::placeholder { color: var(--ink3); opacity: 1; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side .cos-find input { background: var(--atlas-wash); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-pack.far.on:not(.dim) { opacity: .88; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-pack.dim.on { opacity: .68; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-nb .t,
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-mem .t {
+  color: var(--ink); font-weight: 600 !important; text-shadow: 0 0 3px #faf8f4, 0 0 5px #faf8f4;
+}
+
+
+/* The galaxy presentation view fills the screen with the map and its essential controls. */
+.lab-page[data-lab-page] .lab-cosmos.is-present {
+  position: fixed; inset: 0; z-index: 10000; width: 100vw; height: 100dvh;
+  display: flex; flex-direction: column; margin: 0 !important; padding: 14px 18px 0;
+  border: 0; border-radius: 0 !important; overflow: hidden;
+}
+.lab-page[data-lab-page] .lab-cosmos.is-present .cos-head { flex: 0 0 auto; padding-bottom: 13px; align-items: center; }
+.lab-page[data-lab-page] .lab-cosmos.is-present .cos-frame { flex: 1 1 0; min-height: 0; height: auto; margin: 0; border-radius: 0; }
+.lab-page[data-lab-page] .lab-cosmos.is-present :is(.cos-pills, .cos-nums, .cos-hint, .cos-ticker) { display: none; }
+.lab-page[data-lab-page] .lab-cosmos .cos-present-btn {
+  color: var(--cz-accent); border-color: color-mix(in srgb, var(--cz-accent) 45%, transparent);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .t {
+  font-size: clamp(16px,1.25vw,21px) !important;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-pack .s {
+  font-size: 10px !important; letter-spacing: .11em;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-present-btn:where(:not([aria-pressed=true])) {
+  background: rgba(240,196,120,.09) !important;
+  border-color: rgba(243,197,125,.45) !important;
+  color: var(--u-gold) !important;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-how a { color: var(--cz-accent); }
+
+
+/* Compact catalogue figures establish the purpose of the observatory before its guidance. */
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: 14px 0 20px;
+  border-block: 1px solid var(--u-line);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats > div { padding: 10px 0; min-width: 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats > div:first-child {
+  grid-column: 1 / -1; padding: 13px 0 11px; border-bottom: 1px solid var(--u-line);
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats > div + div + div { padding-left: 16px; border-left: 1px solid var(--u-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats dd {
+  --lab-font: var(--u-serif); margin: 0; color: var(--u-ink); font-size: 27px !important; line-height: 1.1; font-variant-numeric: tabular-nums;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats > div:first-child dd { font-size: 44px !important; color: var(--u-gold); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-stats dt { font-size: 11px !important; letter-spacing: .05em; color: var(--u-ink3); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-atlas-details { padding: 7px 0; border-bottom: 1px solid var(--u-line); }
+
+/* A persistent path through the catalogue, with a single quiet row above each scene. */
+.lab-page[data-lab-page] .lab-cosmos .cos-trail {
+  display: flex; align-items: center; gap: 14px; min-width: 0; flex: 0 0 auto;
+  margin: 10px 0 6px; padding: 7px 0; border-block: 1px solid color-mix(in srgb, var(--cz-ink) 13%, transparent);
+  color: var(--cz-ink);
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-trail button {
+  font: inherit; font-size: 12px !important; font-weight: 600 !important; color: var(--cz-ink);
+  border: 0; background: transparent; cursor: pointer; padding: 5px 7px; white-space: nowrap;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-trail .cos-return {
+  display: inline-flex; align-items: center; gap: 7px; flex: none; padding: 6px 13px;
+  border: 1px solid color-mix(in srgb, var(--cz-accent) 45%, transparent);
+  border-radius: 5px; color: var(--cz-accent); background: color-mix(in srgb, var(--cz-accent) 9%, transparent);
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-trail .cos-return span { font-size: 16px !important; line-height: 1; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail button:disabled { cursor: default; opacity: .46; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail button:not(:disabled):hover { color: var(--cz-accent); background: color-mix(in srgb, var(--cz-accent) 12%, transparent); border-radius: 5px; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail ol {
+  display: flex; align-items: center; flex: 1 1 auto; min-width: 0; gap: 5px; padding: 0; margin: 0;
+  list-style: none; overflow-x: auto; scrollbar-width: thin;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-trail li { display: flex; align-items: center; gap: 5px; flex: none; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail-sep { color: var(--cz-muted); font-size: 13px !important; opacity: .65; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail button[aria-current] { color: var(--cz-accent); cursor: default; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail-count {
+  flex: none; color: var(--cz-muted); font-size: 11px !important; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-pills[hidden] { display: none; }
+.lab-page[data-lab-page] .lab-cosmos .cos-trail + .cos-pills:not([hidden]) { margin-top: 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-frame { height: calc(100vh - 222px); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-frame { height: clamp(500px, calc(100vh - 282px), 850px); }
+.lab-page[data-lab-page] .lab-cosmos.is-present .cos-frame { height: auto; min-height: 0; }
+@media(max-width: 650px) {
+  .lab-page[data-lab-page] .lab-cosmos .cos-trail { gap: 6px; }
+  .lab-page[data-lab-page] .lab-cosmos .cos-trail-count { display: none; }
+  .lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-frame { height: auto; }
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-trail { padding-inline: 18px; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-nums[hidden] { display: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-core {
+  display: flex; flex-direction: column; gap: 3px; align-items: center; padding: 0; border: 0; background: transparent;
+  color: var(--u-gold); text-shadow: 0 1px 8px #080b17;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-core .t { --lab-font: var(--u-serif); font-size: 17px !important; font-weight: 400 !important; text-transform: none; letter-spacing: 0; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-lab.is-core .s { font-size: 10px !important; letter-spacing: .1em; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light][data-level=indicator] .cos-lab.is-nb {
+  padding: 3px 7px; border: 1px solid color-mix(in srgb, var(--pk) 35%, #faf8f4);
+  border-radius: 4px; background: #faf8f4; box-shadow: 0 2px 6px #29243d10;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-side .cos-factlist dd { min-width: 0; overflow-wrap: anywhere; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-cluster-tip { background: #faf8f4; border-color: var(--atlas-line); }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-cluster-tip {
+  padding: 8px 12px; border: 1px solid var(--u-line); border-radius: 6px; background: #101624ee;
+}
+.lab-page[data-lab-page] .lab-cosmos[data-sky=dark] .cos-cluster-tip::before { display: none; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-sel { overflow: visible; }
+.lab-page[data-lab-page] .lab-cosmos[data-sky=light] .cos-lab.is-sel::before {
+  content: ""; position: absolute; left: -26px; top: calc(50% - 11px); width: 22px; height: 22px;
+  border: 1px solid var(--cz-accent); border-radius: 50%; box-shadow: 0 0 9px color-mix(in srgb, var(--cz-accent) 26%, transparent);
+}
+
+/* Keep the entire atlas inside the available viewport beneath the application navigation. */
+@media (min-width: 901px) {
+  .lab-page[data-lab-page] .lab-cosmos:not(.is-present) .cos-frame {
+    height: var(--cos-available-height, calc(100dvh - 300px));
+    min-height: 420px;
+  }
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory-btn {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 12px; color: var(--cz-accent); border: 1px solid color-mix(in srgb, var(--cz-accent) 35%, transparent);
+  background: color-mix(in srgb, var(--cz-accent) 7%, transparent); border-radius: 5px; text-align: left;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory-btn:hover {
+  color: var(--cz-ink); border-color: var(--cz-accent);
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory details {
+  border-bottom: 1px solid color-mix(in srgb, var(--cz-ink) 15%, transparent);
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory summary {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 10px; cursor: pointer;
+  padding: 11px 2px; color: var(--cz-ink); font-weight: 600 !important;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory summary span { margin-left: auto; color: var(--cz-accent); font-variant-numeric: tabular-nums; }
+.lab-page[data-lab-page] .lab-cosmos .cos-directory ul { list-style: none; padding: 0 0 6px 8px; margin: 0; }
+.lab-page[data-lab-page] .lab-cosmos .cos-directory li button {
+  display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px;
+  border: 0; border-radius: 3px; background: transparent; color: var(--cz-ink); text-align: left; padding: 7px 5px; cursor: pointer;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory li button:hover { background: color-mix(in srgb, var(--cz-accent) 10%, transparent); }
+.lab-page[data-lab-page] .lab-cosmos .cos-directory li small { flex: none; color: var(--cz-muted); font-size: 10px !important; }
+.lab-page[data-lab-page] .lab-cosmos .cos-directory summary::before {
+  content: "›"; color: var(--cz-accent); font-size: 16px !important; line-height: 1;
+}
+.lab-page[data-lab-page] .lab-cosmos .cos-directory details[open] summary::before { transform: rotate(90deg); }

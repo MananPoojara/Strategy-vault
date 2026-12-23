@@ -128,6 +128,18 @@ pub fn sheet_row(rows: &[Row], equity: &[f64], trades: &[ReportTrade], cagr: f64
     out
 }
 
+pub const SHEET_DAY_COLS: [&str; 3] = ["Avg Days Held", "W. Avg. Days Held", "L. Avg. Days Held"];
+
+/// Calendar days for the workbook's duration-based costs when an optimizer bar is longer than a session.
+pub fn sheet_holding_days(rows: &[Row], trades: &[ReportTrade]) -> [f64; 3] {
+    let all: Vec<_> = trades.iter().collect();
+    let (wins, losses) = wins_losses(&all);
+    let avg = |group: &[&ReportTrade]| group.iter().map(|t| {
+        (super::resample::day_number(&rows[t.exit_i].date) - super::resample::day_number(&rows[t.entry_i].date)) as f64
+    }).sum::<f64>() / group.len() as f64;
+    [avg(&all), avg(&wins), avg(&losses)]
+}
+
 /// Least-squares fit of `y` on the bar number: (slope per bar, standard error of the fit, Σ(x - x̄)²).
 fn regression(y: &[f64]) -> (f64, f64, f64) {
     let n = y.len() as f64;

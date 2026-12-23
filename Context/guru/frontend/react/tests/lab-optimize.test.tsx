@@ -5,6 +5,7 @@ import { num, pct } from "../src/features/lab/format";
 import { defaultSpec, setAt } from "../src/features/lab/spec-model";
 import type { OptimizeResult, Spec } from "../src/features/lab/types";
 import { catalogueFixture as cat, flush, mount, optimizeFixture, unmount } from "./fixtures/lab";
+import { portfolioCatalogueFixture } from "./fixtures/portfolio";
 
 afterEach(async () => { await unmount(); vi.useRealTimers(); });
 const dates = Array.from({ length: 300 }, (_, i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10));
@@ -41,6 +42,29 @@ it("the Values column is never empty: fixed when unticked, the value count when 
   expect(row.contains(host.querySelector('[data-lab-action="optimize"]'))).toBe(true);
   expect(row.textContent).not.toContain("Held back");
   expect(row.textContent).toContain("Variants tried this session: 0");
+});
+
+it("keeps sizing and maximum positions fixed while accepting a 125-combination Dual ATR portfolio grid", async () => {
+  const spec: Spec = { ...defaultSpec(), portfolio: { universe: { basket: "nifty50" }, max_open: 10 },
+    execution: { capital: 1e7, sizing: { pct_equity: 10 } }, exit: { any: [], dual_atr: { initial: { period: 5, mult: 2 }, favour: { period: 5, mult: 4 } } } };
+  const catalogue = { ...portfolioCatalogueFixture, portfolio: { ...portfolioCatalogueFixture.portfolio, max_work: 30000,
+    baskets: [{ ...portfolioCatalogueFixture.portfolio.baskets[0], members: 142 }] } };
+  const onOptimize = vi.fn().mockResolvedValue(optimizeFixture);
+  const host = await mount(<OptimizePanel {...base} spec={spec} catalogue={catalogue} onOptimize={onOptimize} />);
+  expect(host.querySelector('[data-lab-dim="execution.sizing.pct_equity"]')).toBeNull();
+  expect(host.querySelector('[data-lab-dim="portfolio.max_open"]')).toBeNull();
+  await tick(host, "exit.dual_atr.initial.mult");
+  await tick(host, "exit.dual_atr.favour.period");
+  await tick(host, "exit.dual_atr.favour.mult");
+  expect(host.textContent).toContain("125 combinations");
+  const run = host.querySelector<HTMLButtonElement>('[data-lab-action="optimize"]')!;
+  expect(run.disabled).toBe(false);
+  await act(async () => run.click());
+  await flush();
+  const sent: Spec = onOptimize.mock.calls[0][0];
+  expect(sent.execution?.sizing).toEqual({ pct_equity: 10 });
+  expect(sent.portfolio?.max_open).toBe(10);
+  expect(sent.optimize).toHaveLength(3);
 });
 
 it("onTried fires once per finished optimization", async () => {
@@ -250,7 +274,7 @@ it("a changed portfolio cohort invalidates pending results and their Apply actio
  const {portfolioCatalogueFixture}=await import("./fixtures/portfolio");let release!:(r:OptimizeResult)=>void;const onOptimize=vi.fn(()=>new Promise<OptimizeResult>(resolve=>{release=resolve;}));
  const start:Spec={...defaultSpec(),execution:{capital:1000},portfolio:{universe:{basket:"nifty50"},mode:"signals",max_open:2}};
  function Harness(){const[spec,setSpec]=useState(start);return <><button onClick={()=>setSpec({...spec,portfolio:{...spec.portfolio!,universe:{tickers:["A","B"]}}})}>Change cohort</button><OptimizePanel {...base} catalogue={portfolioCatalogueFixture} spec={spec} onOptimize={onOptimize}/></>;}
- const host=await mount(<Harness/>);await tick(host,"portfolio.max_open");
+ const host=await mount(<Harness/>);await tick(host,"entry.all[0].rhs.p.length");
  await act(async()=>host.querySelector<HTMLButtonElement>('[data-lab-action="optimize"]')!.click());expect(onOptimize).toHaveBeenCalledTimes(1);
  await act(async()=>[...host.querySelectorAll<HTMLButtonElement>("button")].find(b=>b.textContent==="Change cohort")!.click());
  await act(async()=>release(optimizeFixture));await flush();expect(host.querySelector('[data-lab-optimize-result]')).toBeNull();expect(host.querySelector('[aria-label="Stats #1"]')).toBeNull();

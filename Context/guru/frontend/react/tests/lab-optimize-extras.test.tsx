@@ -49,7 +49,7 @@ it("Individual optimize: portfolio settings drop out, each symbol's best row, sk
   const spec: Spec = { ...defaultSpec(), execution: { capital: 1000 }, portfolio: { universe: { basket: "nifty50" }, mode: "signals", max_open: 2 } };
   const onIndividual = vi.fn().mockResolvedValue(individual), onOptimize = vi.fn(), onTried = vi.fn();
   const host = await mount(<OptimizePanel {...base} onTried={onTried} catalogue={portfolioCatalogueFixture} spec={spec} onOptimize={onOptimize} onIndividual={onIndividual} />);
-  expect(host.querySelector('[data-lab-dim="portfolio.max_open"]')).not.toBeNull();
+  expect(host.querySelector('[data-lab-dim="portfolio.max_open"]')).toBeNull();
   const box = [...host.querySelectorAll<HTMLLabelElement>("label.lab-check")].find((l) => l.textContent === "Individual optimize")!;
   await act(async () => box.querySelector("input")!.click());
   expect(host.querySelector('[data-lab-dim="portfolio.max_open"]')).toBeNull();

@@ -154,8 +154,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("onchain_transfer_rate", "Transfer rate", ""),
     ("onchain_us_spot_crypto_etf_balances", "US spot crypto ETF balances", ""),
     ("onchain_us_spot_crypto_etf_flows", "US spot crypto ETF flows", ""),
-    ("auto_key_levels", "Auto key levels", ""),
-    ("auto_trendlines", "Auto trendlines", ""),
     ("bollinger_bars", "Bollinger Bars", ""),
     ("linreg_channel", "Linear Regression (channel)", ""),
     ("visible_avg_price", "Visible Average Price", ""),
@@ -164,7 +162,7 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("trough", "", "Trough"),
     ("peak_bars", "", "PeakBars"),
     ("trough_bars", "", "TroughBars"),
-    ("rob_booker_knoxville", "Rob Booker - Knoxville Divergence", ""),
+    ("rob_booker_knoxville", "TradingView (Lij_MC): Knoxville Divergence", ""),
     ("rob_booker_missed_pivots", "Rob Booker Missed Pivot Points", ""),
     ("fir", "", "FIR"),
     ("iir", "", "IIR"),
@@ -173,6 +171,17 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("ad_ratio", "Advance/Decline Ratio", ""),
     ("cvi", "Cumulative Volume Index (CVI)", ""),
     ("trin", "", "Trin"),
+    ("high_low_index", "StockCharts: High-Low Index", ""),
+    ("record_high_percent", "StockCharts: Record High Percent", ""),
+    ("high_low_percent", "StockCharts: High-Low Percent", ""),
+    ("net_new_highs", "StockCharts: Net New 52-Week Highs", ""),
+    ("new_highs_lows_volume", "New Highs-New Lows Volume", ""),
+    ("percent_above_ma", "StockCharts: Percent Above Moving Average", ""),
+    ("pring_diffusion", "StockCharts: Pring's Diffusion Indicators", ""),
+    ("pring_net_new_highs", "StockCharts: Pring's Net New High Indicators", ""),
+    ("hindenburg_omen", "Tom McClellan: Hindenburg Omen", ""),
+    ("bullish_percent_index", "StockCharts: Bullish Percent Index", ""),
+    ("pring_bottom_fisher", "StockCharts: Pring's Bottom Fisher", ""),
     ("envelope", "Envelope (ENV); Envelopes", ""),
     ("ma_channel", "Moving Average Channel", ""),
     ("apz", "", "Adaptive Price Zone / DblSmoothEMA (Bandy QTS book code)"),
@@ -274,6 +283,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
 ];
 /// (TradingView names, AmiBroker names) of an id; empty strings when the id has no row.
 /// Rows of the 2026-10-19 cross-platform families (the middle column names the platforms that ship the indicator).
-const EXTRA: &[&[(&str, &str, &str)]] = &[super::x_ma::SOURCES, super::x_momentum::SOURCES, super::x_momentum2::SOURCES, super::x_trend::SOURCES, super::x_volatility::SOURCES, super::x_volume::SOURCES, super::x_candles::SOURCES, super::x_cycles::SOURCES, super::x_derived::SOURCES, super::x_atlas::SOURCES, super::x_timeless::SOURCES, super::x_census_trend::SOURCES, super::x_census_momentum::SOURCES, super::x_census_candles::SOURCES, super::x_census_stats::SOURCES, super::x_census_misc::SOURCES, super::x_census_patterns::SOURCES, super::x_census_harmonic::SOURCES, super::x_census2_a::SOURCES, super::x_census2_b::SOURCES, super::x_census2_c::SOURCES, super::x_census2_d::SOURCES, super::x_orderflow::SOURCES, super::x_smc::SOURCES, super::x_tv_auto::SOURCES, super::x_tv_misc::SOURCES, super::x_tv_booker::SOURCES, super::x_tv_listed::SOURCES, super::x_gap_f::SOURCES, super::x_gap_c::SOURCES, super::x_gap_e::SOURCES, super::x_gap_b::SOURCES, super::x_gap_a::SOURCES, super::x_gap_d::SOURCES, super::x_gap_g::SOURCES];
+const EXTRA: &[&[(&str, &str, &str)]] = &[super::x_tvc::SOURCES, super::x_tvd::SOURCES, super::x_intra::SOURCES, super::x_found::SOURCES, super::x_comm_a::SOURCES, super::x_comm_b::SOURCES, super::x_comm_c::SOURCES, super::x_comm_d::SOURCES, super::x_ma::SOURCES, super::x_momentum::SOURCES, super::x_momentum2::SOURCES, super::x_trend::SOURCES, super::x_volatility::SOURCES, super::x_volume::SOURCES, super::x_candles::SOURCES, super::x_cycles::SOURCES, super::x_derived::SOURCES, super::x_atlas::SOURCES, super::x_timeless::SOURCES, super::x_census_trend::SOURCES, super::x_census_momentum::SOURCES, super::x_census_candles::SOURCES, super::x_census_stats::SOURCES, super::x_census_misc::SOURCES, super::x_census_patterns::SOURCES, super::x_census_harmonic::SOURCES, super::x_census2_a::SOURCES, super::x_census2_b::SOURCES, super::x_census2_c::SOURCES, super::x_census2_d::SOURCES, super::x_orderflow::SOURCES, super::x_smc::SOURCES, super::x_tv_auto::SOURCES, super::x_tv_misc::SOURCES, super::x_tv_booker::SOURCES, super::x_tv_listed::SOURCES, super::x_gap_f::SOURCES, super::x_gap_c::SOURCES, super::x_gap_e::SOURCES, super::x_gap_b::SOURCES, super::x_gap_a::SOURCES, super::x_gap_d::SOURCES, super::x_gap_g::SOURCES];
 pub fn rows() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { SOURCES.iter().chain(EXTRA.iter().flat_map(|s| s.iter())) }
 pub fn names(id: &str) -> (&'static str, &'static str) { rows().find(|r| r.0 == id).map_or(("", ""), |r| (r.1, r.2)) }

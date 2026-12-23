@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { NumField } from "./OperandEditor";
+import { useContext, useState } from "react";
+import { BacktestBarsContext, NumField } from "./OperandEditor";
 import { multiCompare } from "./ParamRule";
 import { isSupertrendExit, nCandleOf } from "./ExitChoice";
 import { describeNode } from "./rule-tree";
@@ -48,6 +48,7 @@ const join = (xs: string[], word: string) => xs.length < 2 ? xs.join("") : `${xs
 export function StrategyInWords({ spec, catalogue, period, onChange }: {
   spec: Spec; catalogue: Catalogue; period?: { from?: string; to?: string; latest?: string }; onChange(spec: Spec): void;
 }) {
+  const backtestTf = useContext(BacktestBarsContext);
   const both = spec.direction === "both" && !!spec.short_side;
   const sides = [{ s: spec, short: spec.direction === "short", other: false, title: both ? "Long" : "" },
     ...(both ? [{ s: spec.short_side!, short: true, other: true, title: "Short" }] : [])];
@@ -61,7 +62,7 @@ export function StrategyInWords({ spec, catalogue, period, onChange }: {
       const only = s.entry.all.filter((n) => isOn(n) && isFilter(n)).map((n) => words(n, catalogue).text);
       const sells = s.exit.any.filter(isOn).map((n) => words(n, catalogue)).map((w) => w.when ? `when ${w.text}` : w.text);
       // the N-bar stop is a sell row ("after N days"), already among the sells
-      const priced = stopsOn(s.exit as unknown as Obj, undefined).map((w) => `at the ${w}`);
+      const priced = stopsOn(s.exit as unknown as Obj, undefined, backtestTf).map((w) => `at the ${w}`);
       const fallback = usesDefaultExit(spec, other);
       const [open, close] = short ? ["Sell short", "Cover"] : ["Buy", "Sell"];
       return <div key={title || "main"} className="lab-words-side" data-lab-words-side={title || "main"}>

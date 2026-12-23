@@ -32,6 +32,37 @@ const PR: Placement = Placement::Price;
 const PN: Placement = Placement::Pane;
 
 fn fp(b: &Bars) -> &Footprint { b.footprint.as_ref().expect("catalogue::run checks needs.order_flow") }
+/// (buying, selling) volume of bar i: the footprint's, else the estimate (delta_est.rs).
+pub(super) fn sides(b: &Bars, i: usize) -> Option<(f64, f64)> {
+    match &b.footprint { Some(f) => f.day(i).map(sums), None => b.delta.as_ref()?.get(i)?.as_ref().map(|s| (s.buy, s.sell)) }
+}
+fn per_side(b: &Bars, outs: usize, f: impl Fn(usize, f64, f64) -> Vec<f64>) -> Output {
+    let mut o = vec![vec![NA; b.len()]; outs];
+    for i in 0..b.len() { if let Some((a, s)) = sides(b, i) { for (k, v) in f(i, a, s).into_iter().enumerate() { o[k][i] = v; } } }
+    Ok(o)
+}
+/// What 1-minute candles add to the estimate; empty on bars estimated from the daily candle.
+fn per_inside(b: &Bars, outs: usize, f: impl Fn(&super::delta_est::Inside) -> Vec<f64>) -> Output {
+    let mut o = vec![vec![NA; b.len()]; outs];
+    for (i, s) in b.delta.iter().flatten().enumerate() {
+        if let Some(x) = s.as_ref().and_then(|s| s.inside.as_ref()) { for (k, v) in f(x).into_iter().enumerate() { o[k][i] = v; } }
+    }
+    Ok(o)
+}
+fn delta_min_max(b: &Bars, _: &Params) -> Output { per_inside(b, 2, |x| vec![x.min, x.max]) }
+fn delta_since_high_low(b: &Bars, _: &Params) -> Output { per_inside(b, 2, |x| vec![x.since_high, x.since_low]) }
+const EXTREME: &[ParamSpec] = &[len("length", "Compared with the bars before (count)", 20.), real("mult", "Standard deviations", 2., 0.1, 10., 0.1)];
+fn extreme_delta(b: &Bars, prm: &Params) -> Output {
+    let (k, m) = (n(prm, "length"), p(prm, "mult"));
+    let d = per_side(b, 1, |_, a, s| vec![100. * div(a - s, a + s)])?.remove(0);
+    Ok(vec![(0..d.len()).map(|i| {
+        if i < k || !d[i].is_finite() || d[i - k..i].iter().any(|x| !x.is_finite()) { return NA; }
+        let w = &d[i - k..i];
+        let mean = w.iter().sum::<f64>() / k as f64;
+        let sd = (w.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / k as f64).sqrt();
+        if d[i] > mean + m * sd { 1. } else if d[i] < mean - m * sd { -1. } else { 0. }
+    }).collect()])
+}
 fn sums(d: &Day) -> (f64, f64) { (d.a.iter().sum(), d.b.iter().sum()) }
 /// Dense rows lo..=hi between the lowest and highest rows with volume (missing rows are zero): (lo, bid, ask).
 fn dense(d: &Day) -> Option<(i64, Vec<f64>, Vec<f64>)> {
@@ -51,14 +82,14 @@ fn div(a: f64, b: f64) -> f64 { if b == 0. { NA } else { a / b } }
 
 /// Point of control: the row with the most volume; ties go to the row closest to the profile middle, then the lower
 /// (Sierra Chart). Rows are relative to `v[0]`.
-fn poc(v: &[f64]) -> Option<usize> {
+pub(super) fn poc(v: &[f64]) -> Option<usize> {
     let max = v.iter().copied().fold(f64::NEG_INFINITY, f64::max);
     if !(max > 0.) { return None; }
     let mid2 = (v.len() - 1) as i64; // 2 × middle row
     (0..v.len()).filter(|&r| v[r] == max).min_by_key(|&r| ((2 * r as i64 - mid2).abs(), r))
 }
 /// Value area (rows lo..=hi relative to v[0]) around the POC; method 0 TradingView, 1 Sierra Chart, 2 two rows at a time.
-fn value_area(v: &[f64], pc: usize, pct: f64, method: f64) -> (usize, usize) {
+pub(super) fn value_area(v: &[f64], pc: usize, pct: f64, method: f64) -> (usize, usize) {
     let target = pct / 100. * v.iter().sum::<f64>();
     let (mut acc, mut lo, mut hi) = (v[pc], pc, pc);
     let up = |hi: usize, n: usize| (hi + 1..(hi + 1 + n).min(v.len())).map(|r| v[r]).sum::<f64>();
@@ -100,21 +131,21 @@ fn profile(f: &Footprint, lo: i64, v: &[f64], pct: f64, method: f64) -> [f64; 3]
 }
 fn total(b: &[f64], a: &[f64]) -> Vec<f64> { b.iter().zip(a).map(|(x, y)| x + y).collect() }
 
-fn volume_delta(b: &Bars, _: &Params) -> Output { per_day(b, 1, |_, d| { let (a, s) = sums(d); vec![a - s] }) }
+fn volume_delta(b: &Bars, _: &Params) -> Output { per_side(b, 1, |_, a, s| vec![a - s]) }
 fn cvd(b: &Bars, prm: &Params) -> Output {
-    let (f, anchor) = (fp(b), p(prm, "anchor"));
+    let anchor = p(prm, "anchor");
     let tf = [None, Some(Tf::W), Some(Tf::M), Some(Tf::Y)][anchor as usize];
     let (mut out, mut sum) = (vec![NA; b.len()], 0.);
     for i in 0..b.len() {
         if let (Some(t), true) = (tf, i > 0) { if key(&b.date[i], t) != key(&b.date[i - 1], t) { sum = 0.; } }
-        if let Some(d) = f.day(i) { let (a, s) = sums(d); sum += a - s; out[i] = sum; }
+        if let Some((a, s)) = sides(b, i) { sum += a - s; out[i] = sum; }
     }
     Ok(vec![out])
 }
-fn up_down_volume(b: &Bars, _: &Params) -> Output { per_day(b, 3, |_, d| { let (a, s) = sums(d); vec![a, -s, a - s] }) }
+fn up_down_volume(b: &Bars, _: &Params) -> Output { per_side(b, 3, |_, a, s| vec![a, -s, a - s]) }
 fn delta_percent(b: &Bars, prm: &Params) -> Output {
     let basis = p(prm, "basis");
-    per_day(b, 1, |_, d| { let (a, s) = sums(d); vec![100. * div(if basis == 0. { a - s } else { a.max(s) }, a + s)] })
+    per_side(b, 1, |_, a, s| vec![100. * div(if basis == 0. { a - s } else { a.max(s) }, a + s)])
 }
 const VA: &[ParamSpec] = &[real("value_area_pct", "Value area %", 70., 1., 100., 1.),
     int("method", "Value area method (0 TradingView, 1 Sierra Chart, 2 Market Profile two rows)", 0., 0., 2.)];
@@ -196,8 +227,9 @@ fn unfinished_auction(b: &Bars, prm: &Params) -> Output {
     })
 }
 fn delta_divergence(b: &Bars, _: &Params) -> Output {
-    per_day(b, 1, |i, d| {
-        let (a, s) = sums(d);
+    per_side(b, 1, |i, a, s| {
+        // an estimate from the daily candle takes its sign from the candle, so it cannot diverge from it
+        if b.footprint.is_none() && b.delta.as_ref().is_some_and(|x| x[i].as_ref().is_some_and(|x| x.inside.is_none())) { return vec![NA]; }
         let (o, c, dl) = (b.open[i], b.close[i], a - s);
         vec![if c > o && dl < 0. { 1. } else if c < o && dl > 0. { -1. } else { 0. }]
     })
@@ -217,7 +249,7 @@ fn level_delta_extremes(b: &Bars, _: &Params) -> Output {
     })
 }
 fn buy_sell_vwap(b: &Bars, _: &Params) -> Output {
-    let f = fp(b);
+    let Some(f) = &b.footprint else { return per_inside(b, 3, |x| x.vwap.to_vec()) };
     per_day(b, 3, |_, d| {
         let w = |vol: &dyn Fn(usize) -> f64| { let (mut pv, mut v) = (0., 0.); for j in 0..d.k.len() { pv += f.price(d.k[j]) * vol(j); v += vol(j); } div(pv, v) };
         vec![w(&|j| d.a[j] + d.b[j]), w(&|j| d.a[j]), w(&|j| d.b[j])]
@@ -249,10 +281,11 @@ fn volume_nodes(b: &Bars, prm: &Params) -> Output {
 const EXH: &[ParamSpec] = &[int("rule", "Rule (0 across bars: a new high/low on less volume and delta, the guide; 1 inside the bar: volume falls row by row into the high/low, ATAS)", 0., 0., 1.),
     int("levels", "Rows into the extreme (rule 1; ATAS 5)", 5., 2., 50.), int("column", "Rule 1 volume (0 ask at the high, bid at the low; 1 total)", 0., 0., 1.)];
 fn exhaustion(b: &Bars, prm: &Params) -> Output {
-    let (f, rule, levels, column) = (fp(b), p(prm, "rule"), n(prm, "levels"), p(prm, "column"));
+    let (rule, levels, column) = (p(prm, "rule"), n(prm, "levels"), p(prm, "column"));
+    if rule == 1. && b.footprint.is_none() { return Err(format!("needs order-flow data|{}", b.footprint_file)); }
     let flag = |x: bool| if x { 1. } else { 0. };
     if rule == 0. {
-        let vd = |i: usize| f.day(i).map(|d| { let (a, s) = sums(d); (a + s, a - s) });
+        let vd = |i: usize| sides(b, i).map(|(a, s)| (a + s, a - s));
         let mut o = vec![vec![NA; b.len()]; 2];
         for i in 1..b.len() {
             let (Some((v, dl)), Some((v0, dl0))) = (vd(i), vd(i - 1)) else { continue };
@@ -322,17 +355,17 @@ fn trapped_traders(b: &Bars, prm: &Params) -> Output {
 }
 
 pub const DEFS: &[IndicatorDef] = &[
-    def("volume_delta", "Volume Delta", &[], &["delta"], PN,
-        "Volume Delta: Σ ask volume − Σ bid volume of the session footprint (buy − sell aggressor volume; NinjaTrader 8 bar Delta, GoCharting orderflow.delta). It matches TradingView's Volume Delta close in its 1-tick bid/ask mode, not its candle-direction fallback. NaN on a bar without footprint rows.",
+    def("volume_delta", "Volume Delta (estimated)", &[], &["delta"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Volume Delta: Σ ask volume − Σ bid volume of the session footprint (buy − sell aggressor volume; NinjaTrader 8 bar Delta, GoCharting orderflow.delta). It matches TradingView's Volume Delta close in its 1-tick bid/ask mode, not its candle-direction fallback. NaN on a bar without footprint rows.",
         &[0], false, volume_delta),
-    def("cvd", "Cumulative Volume Delta", &[int("anchor", "Reset (0 never, 1 week, 2 month, 3 year)", 0., 0., 3.)], &["cvd"], PN,
-        "Cumulative Volume Delta: running sum of each session's delta (ask − bid volume), reset to 0 on the first bar of each anchor period (TradingView \"Anchor period\": week, month, year; 0 never resets, like Bookmap CVD; the default is a lab choice, TradingView's default is not published). A bar without footprint is NaN and the total carries forward unchanged (GoCharting); a period boundary still resets it. GoCharting orderflow.cvd() resets every session, which on daily bars equals Volume Delta.",
+    def("cvd", "Cumulative Volume Delta (estimated)", &[int("anchor", "Reset (0 never, 1 week, 2 month, 3 year)", 0., 0., 3.)], &["cvd"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Cumulative Volume Delta: running sum of each session's delta (ask − bid volume), reset to 0 on the first bar of each anchor period (TradingView \"Anchor period\": week, month, year; 0 never resets, like Bookmap CVD; the default is a lab choice, TradingView's default is not published). A bar without footprint is NaN and the total carries forward unchanged (GoCharting); a period boundary still resets it. GoCharting orderflow.cvd() resets every session, which on daily bars equals Volume Delta.",
         &[0], false, cvd),
-    def("up_down_volume", "Up/Down Volume", &[], &["up", "down", "delta"], PN,
-        "Up/Down Volume (TradingView ta.requestUpAndDownVolume read on the footprint): up = Σ ask volume (buy volume), down = −Σ bid volume (sell volume, negative), delta = up + down. The footprint total can differ from the daily bar's volume (different feed, off-book trades) and is not reconciled.",
+    def("up_down_volume", "Up/Down Volume (estimated)", &[], &["up", "down", "delta"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Up/Down Volume (TradingView ta.requestUpAndDownVolume read on the footprint): up = Σ ask volume (buy volume), down = −Σ bid volume (sell volume, negative), delta = up + down. The footprint total can differ from the daily bar's volume (different feed, off-book trades) and is not reconciled.",
         &[0, 0, 0], false, up_down_volume),
-    def("delta_percent", "Delta %", &[int("basis", "Basis (0 delta ÷ volume, NinjaTrader / Quantower / GoCharting bar statistics; 1 prominent side ÷ volume, GoCharting cluster)", 0., 0., 1.)], &["pct"], PN,
-        "Delta %: basis 0 = 100 × (ask − bid) ÷ (ask + bid) (NinjaTrader 8, Quantower, GoCharting Bar Statistics; −100..100); basis 1 = 100 × max(ask, bid) ÷ volume (GoCharting Cluster page; 50..100). NaN when the session has no volume.",
+    def("delta_percent", "Delta % (estimated)", &[int("basis", "Basis (0 delta ÷ volume, NinjaTrader / Quantower / GoCharting bar statistics; 1 prominent side ÷ volume, GoCharting cluster)", 0., 0., 1.)], &["pct"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Delta %: basis 0 = 100 × (ask − bid) ÷ (ask + bid) (NinjaTrader 8, Quantower, GoCharting Bar Statistics; −100..100); basis 1 = 100 × max(ask, bid) ÷ volume (GoCharting Cluster page; 50..100). NaN when the session has no volume.",
         &[0], false, delta_percent),
     def("volume_profile", "Volume Profile (session POC/VAH/VAL)", VA, &["poc", "vah", "val"], PR,
         "Session volume profile from the footprint (volume per price row). POC = the row with the most volume; ties go to the row closest to the middle of the profile, then the lower (Sierra Chart). Value area around the POC up to Value area % of the session volume (70 = TradingView, Sierra Chart, GoCharting; NinjaTrader uses 68): method 0 TradingView adds the larger next row above or below (equal: the closer to the POC, then above) while it does not exceed the target; method 1 Sierra Chart adds the larger row (both when equal) until the target is reached or passed; method 2 Market Profile compares the next two rows above with the next two below (equal pairs: both, a declared reading). Rows missing between the session's lowest and highest rows count as zero. NaN when the session has no volume.",
@@ -352,20 +385,20 @@ pub const DEFS: &[IndicatorDef] = &[
     def("unfinished_auction", "Unfinished auction (session high/low)", UA, &["high", "low"], PN,
         "Unfinished auction at the session's highest and lowest rows with volume: rule 0 (LuxAlgo, MarketDelta) = both ask and bid volume above Minimum volume at that row; rule 1 (ATAS) = bid volume at the high, ask volume at the low. 1 / 0 events; NaN when the session has no volume.",
         &[0, 0], true, unfinished_auction),
-    def("delta_divergence", "Delta divergence (bar vs delta)", &[], &["div"], PN,
-        "Delta divergence (Orderflows Trader on GoCharting): +1 when the bar closes up (close > open) with a negative session delta, −1 when it closes down with a positive delta, else 0. Swing CVD-versus-price divergence has no published pivot rule and is not offered.",
+    def("delta_divergence", "Delta divergence (bar vs delta) (estimated)", &[], &["div"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Delta divergence (Orderflows Trader on GoCharting): +1 when the bar closes up (close > open) with a negative session delta, −1 when it closes down with a positive delta, else 0. Swing CVD-versus-price divergence has no published pivot rule and is not offered.",
         &[0], true, delta_divergence),
     def("level_delta_extremes", "Max / min level delta", &[], &["max_delta", "min_delta", "max_price", "min_price"], PN,
         "Largest and smallest per-row delta (ask − bid) in the session footprint and their prices (NinjaTrader 8 'Show maximum' in Delta style; Sierra Chart Numbers Bars per-row difference). Ties: closest to the profile middle, then the lower. Not the intrabar running min/max delta (listed: Min / Max Delta).",
         &[0, 0, 0, 0], false, level_delta_extremes),
-    def("buy_sell_vwap", "Session VWAP, Buy VWAP, Sell VWAP", &[], &["vwap", "buy_vwap", "sell_vwap"], PR,
-        "End-of-session VWAP from the footprint (GoCharting VWAP, BVWAP, SVWAP): Σ price × volume ÷ Σ volume over all, ask-only and bid-only volume. Prices are the footprint rows, so it can differ from a trade-by-trade VWAP by up to half a row. NaN when the volume is zero.",
+    def("buy_sell_vwap", "Session VWAP, Buy VWAP, Sell VWAP (estimated)", &[], &["vwap", "buy_vwap", "sell_vwap"], PR,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). End-of-session VWAP from the footprint (GoCharting VWAP, BVWAP, SVWAP): Σ price × volume ÷ Σ volume over all, ask-only and bid-only volume. Prices are the footprint rows, so it can differ from a trade-by-trade VWAP by up to half a row. NaN when the volume is zero.",
         &[0, 0, 0], false, buy_sell_vwap),
     def("volume_nodes", "Busy and thin prices (high / low volume nodes)", NODES, &["busy", "thin", "close_node"], PN,
         "Busy and thin prices (Footprint & Order Flow Guide; TradingView footprint shading steps): each row of the session footprint (rows missing between its lowest and highest rows count as zero) is scaled (volume − smallest row) ÷ (largest row − smallest row); at least Busy (0.75) = busy, a high-volume node; below Thin (0.25) = thin, a low-volume node. busy and thin = the number of such rows; close_node = the row nearest the close: 1 busy, −1 thin, 0 neither (equidistant: the lower row; NaN when the close is outside the session's rows). All rows equal (or one row): none is busy or thin. Nodes depend on the footprint's row size. NaN when the session has no volume.",
         &[0, 0, 0], true, volume_nodes),
-    def("exhaustion", "Exhaustion (buying / selling)", EXH, &["buying", "selling"], PN,
-        "Exhaustion, 1 / 0 events. Rule 0 (Footprint & Order Flow Guide, across bars): buying = a higher high than the bar before on less footprint volume (ask + bid) and a smaller delta (ask − bid); selling = a lower low on less volume and a larger (less negative) delta; NaN when this or the previous bar has no footprint. Rule 1 (inside the bar, the ATAS Exhaustion reading: ATAS publishes the settings, 5 price levels and bid/ask or total volume, not the code): buying = the ask volume falls strictly on each of the top Rows rows into the session high; selling = the bid volume falls strictly on each of the bottom Rows rows into the session low (column 1: total volume on both); 0 when the session has fewer rows. Highs and lows in rule 0 are the daily bar's.",
+    def("exhaustion", "Exhaustion (buying / selling) (estimated)", EXH, &["buying", "selling"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Exhaustion, 1 / 0 events. Rule 0 (Footprint & Order Flow Guide, across bars): buying = a higher high than the bar before on less footprint volume (ask + bid) and a smaller delta (ask − bid); selling = a lower low on less volume and a larger (less negative) delta; NaN when this or the previous bar has no footprint. Rule 1 (inside the bar, the ATAS Exhaustion reading: ATAS publishes the settings, 5 price levels and bid/ask or total volume, not the code): buying = the ask volume falls strictly on each of the top Rows rows into the session high; selling = the bid volume falls strictly on each of the bottom Rows rows into the session low (column 1: total volume on both); 0 when the session has fewer rows. Highs and lows in rule 0 are the daily bar's.",
         &[0, 0], true, exhaustion),
     def("absorption", "Absorption (lab definition)", ABS, &["selling", "buying"], PN,
         "Absorption, the Footprint & Order Flow Guide's rule (lab definition: no platform publishes a formula), 1 / 0 events. selling = heavy selling absorbed: session delta (ask − bid) at most −One-way delta % of the session's footprint volume, that volume at least the average footprint volume of the last Length bars (this bar included; bars without footprint left out), and the bar closes up (close > open); buying = the mirror (delta at least +%, bar closes down). Guide thresholds: 30 %; 'the episode average' is read as the Length-bar average. NaN on a bar without footprint and before Length bars.",
@@ -373,12 +406,16 @@ pub const DEFS: &[IndicatorDef] = &[
     def("trapped_traders", "Trapped traders (lab definition)", TRAP, &["sellers", "buyers"], PN,
         "Trapped traders, the Footprint & Order Flow Guide's rule (lab definition: no vendor formula; the thresholds are research choices). A trapped-seller zone forms on a bar whose lowest Zone rows rows of the session footprint carry a one-way selling delta (bid − ask) of at least One-way delta % of their volume and whose close is above the middle of the bar's range (closes away from the low); the zone runs from the session's lowest row up to the top zone row. Trapped buyers mirror it at the highest rows with a close below the middle. 'Later bars never return' is read causally, like the naked POC: sellers / buyers = the number of zones not yet revisited as of this bar's close (a later bar's low at or below a seller zone's top, or high at or above a buyer zone's bottom, removes it; the zone's own bar does not), optionally only zones from the last Look back bars. A session with fewer rows uses all of them. NaN only before the first footprint session.",
         &[0, 0], true, trapped_traders),
-    listed("delta_min_max", "Min / Max Delta (delta bars high/low)", OF_TIME, TIME_NOTE),
-    listed("delta_since_high_low", "Delta since high / low", OF_TIME, TIME_NOTE),
-    listed("extreme_delta", "Extreme delta (Orderflows Trader)", OF_TIME, TIME_NOTE),
+    def("delta_min_max", "Min / Max Delta (estimated)", &[], &["min", "max"], PN,
+        "Lowest and highest running delta of the session (TradingView Volume Delta low/high; NinjaTrader and GoCharting min/max delta), starting at 0 and read at the end of each 1-minute near-month futures candle (a rising minute counts as buying, a falling one as selling), scaled to this bar's volume. Empty before mid-2023 and on instruments without 1-minute futures.",
+        &[usize::MAX, usize::MAX], false, delta_min_max),
+    def("delta_since_high_low", "Delta since high / low (estimated)", &[], &["since_high", "since_low"], PN,
+        "Delta of the 1-minute near-month futures candles after the last minute that touched the session high, and after the last one that touched the session low (NinjaTrader 8 Delta SH / SL, which counts trades), scaled to this bar's volume. The touching minute itself is left out: its own order is unknown. Empty before mid-2023 and on instruments without 1-minute futures.",
+        &[usize::MAX, usize::MAX], false, delta_since_high_low),
+    def("extreme_delta", "Extreme delta (estimated)", EXTREME, &["extreme"], PN,
+        "Estimated unless this instrument has a footprint file: 1-minute near-month futures candles from mid-2023 (a rising minute counts as buying, a falling one as selling, TradingView's rule), before that 0.16 × volume × (close − open) ÷ (high − low). Lab definition (Orderflows Trader publishes no rule): +1 when Delta % is above the average of the bars before it by the chosen number of standard deviations, -1 when below by as much, else 0.",
+        &[20], true, extreme_delta),
     listed("big_trades", "Big / Power trades", OF_TIME, TIME_NOTE),
-    listed("market_profile_tpo", "Market Profile (TPO)", OF_TIME, TIME_NOTE),
-    listed("developing_value_area", "Developing POC / VAH / VAL", OF_TIME, TIME_NOTE),
     listed("order_book_imbalance", "Order-book (depth) imbalance", BOOK, BOOK_NOTE),
     listed("liquidity_heatmap", "Liquidity heatmap", BOOK, BOOK_NOTE),
     listed("dom_pulling_stacking", "DOM pulling / stacking", BOOK, BOOK_NOTE),
@@ -407,8 +444,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("delta_since_high_low", "NinjaTrader 8: Delta SH/SL", ""),
     ("extreme_delta", "Orderflows Trader (GoCharting): Extreme Delta", ""),
     ("big_trades", "GoCharting Power Trades; Bookmap Large Lot Tracker", ""),
-    ("market_profile_tpo", "Sierra Chart / GoCharting: Market Profile (TPO)", ""),
-    ("developing_value_area", "Session Volume Profile: Developing POC/VA", ""),
     ("order_book_imbalance", "GoCharting / Bookmap: order book (DOM)", ""),
     ("liquidity_heatmap", "Bookmap / GoCharting: liquidity heatmap", ""),
     ("dom_pulling_stacking", "Jigsaw: Depth & Sales pulling / stacking", ""),
@@ -575,8 +610,8 @@ mod tests {
         assert!(same(&out("footprint_imbalance", &b, &[])[0], &[0., NA]));
         // no footprint → the catalogue refuses with the file name; W bars never carry one
         let mut plain = b.clone(); plain.footprint = None; plain.footprint_file = "NIFTY_50__FOOTPRINT.csv".into();
-        let e = run(&get("cvd").unwrap(), &plain, &Params::new()).unwrap_err();
-        let msg = crate::lab::series::catalogue_error(&get("cvd").unwrap(), e);
+        let e = run(&get("footprint_imbalance").unwrap(), &plain, &Params::new()).unwrap_err();
+        let msg = crate::lab::series::catalogue_error(&get("footprint_imbalance").unwrap(), e);
         assert!(matches!(&msg, crate::lab::rules::LabError::NeedsData(m) if m.contains("NIFTY_50__FOOTPRINT.csv") && m.contains("order-flow")), "{msg:?}");
         let w = crate::lab::resample::resample(&b, Tf::W);
         assert!(w.footprint.is_none());
@@ -590,7 +625,8 @@ mod tests {
         }
         let ds: Vec<&str> = dates.iter().map(String::as_str).collect();
         let oc: Vec<(f64, f64)> = (0..60).map(|i| (100. + (i % 5) as f64, 101. + (i % 3) as f64)).collect();
-        let b = bars(&ds, &oc, &rows);
+        let mut b = bars(&ds, &oc, &rows);
+        b.footprint_file = "T__FOOTPRINT.csv".into(); // a daily ticker, so the ids that read 1-minute estimates run too
         for d in DEFS.iter().filter(|d| d.compute.is_some()) {
             let full = run(d, &b, &Params::new()).unwrap();
             for cut in 5..60 {

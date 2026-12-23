@@ -172,16 +172,10 @@ pub const DEFS: &[IndicatorDef] = &[
         &[0, 0], false, round_numbers),
     listed("fib_arcs", "Fibonacci Arcs", DD, NO,
         "Fibonacci Arcs (StockCharts ChartSchool): half circles centred on the end of a user-drawn Base Line (trough to peak after an advance, peak to trough after a decline) with radii 0.382, 0.5 and 0.618 of the Base Line's length. The radius is measured on the chart's screen, so where an arc crosses a bar depends on the chart's price/time scaling. Source: https://chartschool.stockcharts.com/table-of-contents/chart-analysis/chart-annotation-tools/fibonacci-arcs",
-        "chart drawing/display — needs user-placed anchor points, and the arcs' radii depend on the chart's price/time scaling; not a bar-by-bar series; not usable in rules"),
+        "chart drawing/display — needs user-placed anchor points, and the arcs' radii depend on the chart's price/time scaling; not a bar-by-bar series; not usable in rules; draw it with the chart's drawing tool: Fib speed resistance arcs"),
     listed("gann_angles", "Gann Angles", DD, NO,
         "W. D. Gann's angles: lines drawn from a chosen high or low at fixed price-per-time ratios (1x1 = one price unit per time unit, plus 1x2, 2x1, 1x4, 4x1, 1x8, 8x1 …). The price unit per bar is a scale the analyst picks for each market (Gann's square chart); the sources give no default. Sources: https://en.wikipedia.org/wiki/William_Delbert_Gann; StockCharts Help, Line Studies (https://help.stockcharts.com/charts-and-tools/sharpcharts/chartnotes/line-studies)",
-        "chart drawing/display — needs a user-placed anchor point and a user-chosen price-per-bar scale (the 1x1 unit); not a bar-by-bar series; not usable in rules"),
-    listed("ermanometry", "Ermanometry", DD, NO,
-        "Ermanometry: a ratio-projection drawing tool listed by one platform in the survey; no primary rule text or vendor help page was found (Sierra Chart's studies reference and drawing-tool pages do not describe it).",
-        "not available yet — formula not published (no primary rule text found; a drawing tool on user-placed swing points)"),
-    listed("contract_high_low", "Contract High/Low", "Derivatives market data", Needs { derivatives: true, ..Needs::NONE },
-        "Contract Hi Low (Omega Research 1995; MotiveWave): the highest high and lowest low of the futures contract since it started trading. A continuous (rolled) series joins several contracts, so its all-data high/low is not any one contract's high/low. Source: MotiveWave studies C–D, Contract Hi Low (https://docs.motivewave.com/studies/c-d)",
-        "not available yet — needs each futures contract's own price history since listing (a rolled continuous series mixes contracts)"),
+        "chart drawing/display — needs a user-placed anchor point and a user-chosen price-per-bar scale (the 1x1 unit); not a bar-by-bar series; not usable in rules; draw it with the chart's drawing tool: Gann fan"),
 ];
 /// (id, source, licence/notes), one per entry.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -196,7 +190,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("round_numbers", "Quantower / LuxAlgo: Round Numbers", ""),
     ("fib_arcs", "StockCharts: Fibonacci Arcs (drawing)", ""),
     ("gann_angles", "Gann Angles (drawing)", ""),
-    ("ermanometry", "Ermanometry (drawing; no primary source found)", ""),
     ("contract_high_low", "MotiveWave: Contract Hi Low", ""),
 ];
 
@@ -298,7 +291,7 @@ mod tests {
             assert!(!d.note.is_empty(), "{}", d.id);
             if d.needs.any_data() { assert!(d.note.starts_with("not available yet — needs "), "{}", d.id); }
         }
-        assert_eq!(SOURCES.len(), DEFS.len());
-        assert_eq!(DEFS.iter().filter(|d| d.compute.is_none()).count(), 4);
+        assert_eq!(SOURCES.len(), DEFS.len() + 1); // contract_high_low: computed in fo.rs (2026-12-22), its source row stays here
+        assert_eq!(DEFS.iter().filter(|d| d.compute.is_none()).count(), 2); // 2026-12-23: one more computed in x_found.rs
     }
 }

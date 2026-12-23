@@ -2,11 +2,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { COPY } from "../src/features/lab/labels";
-import { defaultSpec, setAt, setExecution } from "../src/features/lab/spec-model";
-import { DEFAULT_SHORT_SIDE, withDirection, withEntryOrder, withTakeProfits } from "../src/features/lab/execution-model";
+import { defaultSpec, setAt, setExecution, specProblems } from "../src/features/lab/spec-model";
+import { DEFAULT_SHORT_SIDE, executionProblems, withDirection, withEntryOrder, withTakeProfits } from "../src/features/lab/execution-model";
 import type { Catalogue, Spec } from "../src/features/lab/types";
 import { catalogue7Fixture, catalogueFixture } from "./fixtures/lab";
 import { OrdersPanel } from "../src/features/lab/OrdersPanel";
+import { stopsOn, usesDefaultExit } from "../src/features/lab/defaults";
 
 const active: { root: Root; host: HTMLElement }[] = [];
 afterEach(async () => { for (const { root, host } of active) { await act(async () => root.unmount()); host.remove(); } active.length = 0; });
@@ -102,7 +103,7 @@ it("each stop carries its own re-entry delay when asked", async () => {
 it("exits: add menu lists only unset extra exits; trailing activation; breakeven; take-profits in % of the position; min bars", async () => {
   const { host, last, rerender } = await orders(defaultSpec());
   const add = () => host.querySelector<HTMLSelectElement>('select[aria-label="Add exit (long)"]')!;
-  expect([...add().options].map((o) => o.value)).toEqual(["", "breakeven", "take_profits", "min_bars", "dual_atr", "dual_line"]);
+  expect([...add().options].map((o) => o.value)).toEqual(["", "breakeven", "take_profits", "min_bars", "month_hold", "dual_atr", "dual_line"]);
   await choose(host.querySelector('[data-lab-exit="trailing"] select[aria-label="Trailing stop unit"]')!, "pct");
   await rerender(last());
   await choose(host.querySelector('[data-lab-exit="trailing"] select[aria-label="Trailing activation unit"]')!, "pct");
@@ -121,6 +122,28 @@ it("exits: add menu lists only unset extra exits; trailing activation; breakeven
   expect(host.textContent).toContain(COPY.minBarsHint);
   await click(host.querySelector('[data-lab-exit="min_bars"] button[aria-label="Remove Minimum holding period (sell rules wait N candles; stops still work)"]')!);
   expect(last().exit).not.toHaveProperty("min_bars");
+});
+
+it("one-month hold: added from More exits with day 10, the day is editable 1–31, worded in plain words", async () => {
+  const { host, last, rerender } = await orders(defaultSpec());
+  await choose(host.querySelector('select[aria-label="Add exit (long)"]')!, "month_hold");
+  expect(last().exit.month_hold).toEqual({ days: 10 });
+  await rerender(last());
+  const day = () => host.querySelector<HTMLInputElement>('[data-lab-exit="month_hold"] input[aria-label="Bought by day"]')!;
+  expect(day().value).toBe("10");
+  expect(host.querySelector('[data-lab-exit="month_hold"]')!.textContent).toContain("Bought on day 1–10 of a month: sells at that month's last session");
+  await type(day(), "15");
+  expect(last().exit.month_hold).toEqual({ days: 15 });
+  const before = last();
+  await type(day(), "40"); // out of range: not stored
+  expect(last()).toBe(before);
+  expect(stopsOn({ month_hold: { days: 15 } }, undefined)).toEqual(["month end (this month if bought by day 15, else next month)"]);
+  expect(executionProblems(setAt(defaultSpec(), "exit.month_hold", { days: 0 }), catalogueFixture, { kind: "etf", market: "us" })).toContain("One-month hold: the day must be a whole number from 1 to 31.");
+  // on its own it is a complete exit: the run is not blocked, and the default exit is not added beside it
+  const only = setAt(setAt(defaultSpec(), "exit.any", []), "exit.month_hold", { days: 10 });
+  expect(specProblems(only, catalogueFixture).filter((m) => /exit/i.test(m))).toEqual([]);
+  expect(usesDefaultExit(only)).toBe(false);
+  expect(usesDefaultExit(setAt(defaultSpec(), "exit.any", []))).toBe(true);
 });
 
 it("the short side writes to short_side paths and labels itself", async () => {
@@ -198,7 +221,7 @@ it("Simple view: More exits leaves out the AmiBroker-parity two ATR stops and tw
   const root = createRoot(host); active.push({ root, host });
   await act(async () => root.render(<OrdersPanel spec={defaultSpec()} catalogue={catalogue7Fixture} onChange={vi.fn()} part="exits" brief />));
   const keys = [...host.querySelectorAll<HTMLOptionElement>('select[aria-label="Add exit (long)"] option')].map((o) => o.value);
-  expect(keys).toEqual(["", "breakeven", "take_profits", "min_bars"]);
+  expect(keys).toEqual(["", "breakeven", "take_profits", "min_bars", "month_hold"]);
 });
 it("Dual ATR exit: added from More exits, bands, timeframe and the period-end test; not in a portfolio", async () => {
   const { host, last, rerender } = await orders(defaultSpec());

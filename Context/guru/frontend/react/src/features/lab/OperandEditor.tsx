@@ -1,5 +1,5 @@
 import { createContext, Fragment, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { CALENDAR_OUTPUTS, COPY, EXPAND_FIRST_REFUSED, OPERAND_KIND_LABELS, TF_LABELS, paramLabel } from "./labels";
+import { CALENDAR_OUTPUTS, COPY, EXPAND_FIRST_REFUSED, OPERAND_KIND_LABELS, TF_LABELS, backtestTimeframeLabel, paramLabel } from "./labels";
 import { isSeries, isValue, type Side } from "./spec-model";
 import { ARITH, CALENDAR_IDS, MAX_NTH, MAX_WHOLE, SINCE_ENTRY_KINDS, WINDOWS, convertOperand, describeNode, exprKey, firstAllowed, innerOperand, operandKind, sinceEntry, type OperandKind, type SinceEntryKind } from "./rule-tree";
 import type { Catalogue, FormulaOperand, Indicator, Operand, RuleNode, SavedIndicator, SeriesOperand } from "./types";
@@ -7,7 +7,7 @@ import { ForeignFields } from "./ForeignFields";
 import { infoOf, useFormulaScope, wholeParam } from "./formula";
 import { DetailContext, POPULAR, SHORT, useSimple } from "./simple";
 import { AB_DEFAULTS } from "./catalogue";
-import { amibrokerChoices, isChoice, variantChoices } from "./ParamsDialog";
+import { amibrokerChoices, isChoice, NamedSelect, namedValues, variantChoices } from "./ParamsDialog";
 import "./rules.css";
 import "./operand.css";
 
@@ -188,7 +188,7 @@ export function TimeframeField({ operand, catalogue, onChange, compress = false,
     </select>;
   }
   const choices = [...new Set([...(compress ? [] : ["D"]), ...catalogue.timeframes.filter((t) => (!compress || t !== "D") && t !== "D" && above(t)), ...(!custom && tf !== "D" ? [tf] : [])])];
-  const label = (t: string) => t === "D" && !compress && base !== "D" ? `Backtest (${TF_LABELS[base] ?? base})` : TF_LABELS[t] ?? t;
+  const label = (t: string) => t === "D" && !compress ? backtestTimeframeLabel(base) : TF_LABELS[t] ?? t;
   return <>
     <select aria-label={compress ? "Aggregate timeframe" : "Timeframe"} value={custom ? "nD" : tf}
       onChange={(e) => onChange(updatedTiming(operand, { tf: e.target.value === "nD" ? "5D" : e.target.value }, compress))}>
@@ -312,6 +312,10 @@ function IndicatorFields({ operand, ind, computed, groups, set, replace, brief }
           <select aria-label={p.label} title={p.label} value={operand.p?.[p.key] ?? p.default} onChange={(e) => set({ p: { ...operand.p, [p.key]: Number(e.target.value) } })}>
             {variantChoices(p, operand.p?.[p.key] ?? p.default).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
           </select>
+        </label>
+      ) : namedValues(p) ? (
+        <label key={p.key} className="dfield">{namedValues(p)!.title}
+          <NamedSelect label={p.label} options={namedValues(p)!.options} value={operand.p?.[p.key] ?? p.default} onChange={(n) => set({ p: { ...operand.p, [p.key]: n } })} />
         </label>
       ) : (
         <NumField key={p.key} label={paramLabel(p.label)} value={operand.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}

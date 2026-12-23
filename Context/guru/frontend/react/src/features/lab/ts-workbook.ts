@@ -26,7 +26,7 @@ export interface TsInput {
   trades: { dir: 1 | -1; entry: string; exit: string; entry_px: number; exit_px: number; open?: boolean }[];
   ohlc: { date: string; open: number; high: number; low: number; close: number }[];
   costs: { impact: number; rollLong: number; rollShort: number };
-  rules: { timeframe: string; index: string; period: string; strategy: string; position: string; filter: string; setup: string; entry: string[]; exit: string[] };
+  rules: { timeframe: string; index: string; period: string; strategy: string; position: string; filter: string; setup: string; entry: string[]; exit: string[]; settings?: [string, string][] };
   /** Several trade sheets in one book (same entry, one sheet per exit variant), in this order; replaces sheetName/trades. */
   sheets?: { sheetName: string; trades: TsInput["trades"]; exitLabel?: string }[];
   /** The date filter traded in ("Base 2 Bull"), named in the file name; none without a date filter. */
@@ -92,7 +92,9 @@ export function buildTsWorkbook(XLSX: any, input: TsInput): any {
   const exStyles = ["A2", "B2", "C2", "D2", "E2", "F2"].map((ref) => styleAt(fmt.explore, ref));
   input.ohlc.forEach((b, i) => [input.symbol, serial(b.date), b.open, b.high, b.low, b.close].forEach((v, c) => ex.put(i + 2, c + 1, v, exStyles[c])));
 
-  const rules = book.add(RULES, fmt.rules), label = styleAt(fmt.rules, "B2"), valueStyle = styleAt(fmt.rules, "C2"), r = input.rules;
+  const r = input.rules;
+  const ruleSpec = r.settings?.length ? { ...fmt.rules, cols: fmt.rules.cols.map((w, i) => i === 1 ? Math.max(w ?? 0, 48) : w) } : fmt.rules;
+  const rules = book.add(RULES, ruleSpec), label = styleAt(fmt.rules, "B2"), valueStyle = styleAt(fmt.rules, "C2");
   let row = 2;
   for (const [l, vals] of [["Timeframe:", [r.timeframe]], ["Index:", [r.index]], ["Period:", [r.period]], ["AFL Path:", []], ["Done By:", []], ["Verified By:", []],
     ["", []], ["Strategy:", [r.strategy]], ["Position:", [r.position]], ["Filter:", [r.filter]], ["Setup:", [r.setup]], ["Entry:", r.entry],
@@ -100,6 +102,14 @@ export function buildTsWorkbook(XLSX: any, input: TsInput): any {
     rules.put(row, 2, l || null, label);
     (vals.length ? vals : [null]).forEach((v, i) => rules.put(row + i, 3, v, valueStyle));
     row += Math.max(1, vals.length);
+  }
+  if (r.settings?.length) {
+    row++;
+    rules.put(row++, 2, "Backtest parameters", label);
+    for (const [key, value] of r.settings) {
+      rules.put(row, 2, key, label);
+      rules.put(row++, 3, value, valueStyle);
+    }
   }
 
   // Summary: one row block per sheet (2 rows in 2008, 3 in 2000). Block 1 is the template's; blocks 2..n repeat its block 2

@@ -17,6 +17,13 @@ export const NOT_PRICE_LINES: Record<string, readonly string[]> = {
   smc_swings: ["bull", "bear"], order_block: ["bull", "bear", "bull_mitigated", "bear_mitigated"], ifvg: ["bull", "bear"],
   breaker_block: ["bull", "bear"], smc_strong_weak: ["bias"], zigzag: ["direction", "bars_since", "new_high", "new_low", "moved"],
   rob_booker_adx_breakout: ["adx", "consolidation", "box_width", "buy", "sell"],
+  // 2026-12-23, measured on NIFTY 50 and RELIANCE; the cycle lengths of hurst_cycles are bar counts
+  trading_sessions: ["range"], range_bars: ["bars"], reversal_bars: ["bars"], momentum_bars: ["bars"], kase_bars: ["bars"],
+  flex_renko: ["bars"], flex_renko_inverse: ["bars"], volume_bars: ["bars"], delta_bars: ["bars"], rob_booker_missed_pivots: ["count"],
+  d_momentum_pullback: ["long", "short"], hurst_cycles: ["trough_bars", "next_from", "next", "next_to"], chart_rounding_bottom: ["signal"],
+  auto_trendlines: ["long_break", "short_break"], supply_demand_zones: ["new_zone", "supply_delta", "demand_delta"], order_blocks: ["signal"], countback_line: ["side"],
+  linreg_channel: ["slope"],
+  narrow_sideways_channel: ["new", "breakout"], hart_swing_chart: ["initial", "mid", "final"], gap_and_reverse: ["signal", "extension"], persons_pivots: ["market"],
 };
 /** A trend-state name on an indicator added after the measurement is not a price either. */
 const STATE_NAMES = new Set(["direction", "trend", "bias"]);

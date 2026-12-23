@@ -694,7 +694,7 @@ impl Cx<'_> {
     fn indicator(&mut self, p: Pos, def: IndicatorDef, args: &[Arg], out: Option<&(String, Pos)>) -> Result<V, LabError> {
         if super::periods::USES_SESSION_DATES.contains(&def.id) { return Err(LabError::Unsupported(at(p, format!("{}: reads future session dates and is not available in formulas", def.name)))); }
         if def.needs.second_symbol { return Err(LabError::Unsupported(at(p, format!("{}: compares two instruments and is not available in formulas", def.name)))); }
-        if def.needs.intraday || def.compute.is_none() {
+        if def.compute.is_none() {
             let m = at(p, format!("{}: {}", def.name, def.note));
             return Err(if def.needs.any_data() { LabError::NeedsData(m) } else { LabError::Unsupported(m) });
         }
@@ -895,7 +895,7 @@ mod tests {
         assert!(err("Plot(rsi(C), \"R\")").contains("must be a number or a Param, not a series"));
         assert!(err("Plot(macd().nope, \"R\")").contains("macd has outputs macd, signal, hist"));
         assert!(err("Plot(EMA(C, 9).x, \"R\")").contains(".output applies to catalogue indicators"));
-        assert!(err("Plot(vwap(), \"R\")").starts_with("line 1, col 6: "));
+        assert!(err("Plot(tick_bars(), \"R\")").starts_with("line 1, col 6: "));
         assert!(err("Plot(sessions_left(), \"R\")").contains("future session dates"));
         assert!(err("Plot(correlation(), \"R\")").contains("two instruments"));
         let e = run_err("Plot(obv(), \"R\")", &b);

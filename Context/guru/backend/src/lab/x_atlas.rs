@@ -33,8 +33,6 @@ pub const DEFS: &[IndicatorDef] = &[
         &["level_0", "level_236", "level_382", "level_500", "level_618", "level_786", "level_100", "direction"], Placement::Price, Needs::NONE,
         "Fibonacci retracement of the rolling length-bar range H = highest high, L = lowest low: if H's bar is more recent than L's (direction +1) level_x = H − x·(H − L), else (direction −1) level_x = L + x·(H − L), x = 0, 0.236, 0.382, 0.5, 0.618, 0.786, 1; causal rolling-range version, not TradingView's pivot-based Auto Fib Retracement (which redraws)",
         &[99, 99, 99, 99, 99, 99, 99, 99], fib_retracement),
-    listed("pcr", "Put-Call Ratio", "Derivatives market data", DERIVATIVES, "not available yet — needs options open-interest data (put and call open interest by strike and expiry)"),
-    listed("rollover", "Rollover %", "Derivatives market data", DERIVATIVES, "not available yet — needs futures open interest by expiry (current and next contracts)"),
 ];
 /// (id, platform names, AmiBroker names): one row per id in DEFS.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -215,11 +213,12 @@ mod tests {
         assert!(close_eq(o[4][3], 13. - 0.618 * 6.) && o[0][3] == 13. && o[6][3] == 7. && o[7][3] == 1.);
         assert!(o.iter().all(|s| s[1].is_nan()));
     }
-    #[test] fn listed_derivatives_entries_are_never_computed() {
+    #[test] fn derivatives_entries_need_the_fo_series() {
+        // 2026-12-22: computed in fo.rs from the NSE F&O bhavcopy series; without it they answer needs contract data
         for id in ["pcr", "rollover"] {
             let d = get(id).unwrap();
-            assert!(d.compute.is_none() && d.needs.derivatives);
-            assert_eq!(run(&d, &walk(10, 1, false), &Default::default()).unwrap_err(), d.note);
+            assert!(d.compute.is_some() && d.needs.derivatives);
+            assert_eq!(run(&d, &walk(10, 1, false), &Default::default()).unwrap_err(), "needs contract data");
         }
     }
 }

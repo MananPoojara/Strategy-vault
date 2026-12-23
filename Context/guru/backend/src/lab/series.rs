@@ -96,9 +96,11 @@ pub fn catalogue_error(def: &catalogue::IndicatorDef, e: String) -> LabError {
         "needs a second instrument" => LabError::NeedsData(format!("{}: needs a second instrument", def.name)),
         "needs volume" => LabError::NeedsData(format!("{}: needs volume, which is missing on some admitted bars of this instrument", def.name)),
         "needs breadth" => LabError::NeedsData(format!("{}: needs market breadth (advances/declines) on daily bars; this market or timeframe has none", def.name)),
+        "needs member breadth" => LabError::NeedsData(format!("{}: counts member stocks (an Indian index's members or a portfolio's universe); this market's breadth file has no member data", def.name)),
         "needs index member breadth" => LabError::NeedsData(format!("{}: counts only this index's own member stocks, and that data is loaded for NIFTY 50 only", def.name)),
         "needs contract data" => LabError::NeedsData(format!("{}: needs admitted futures contract metadata",def.name)),
         "needs intraday data" => LabError::NeedsData(format!("{}: needs intraday data", def.name)),
+        "needs daily bars" => LabError::NeedsData(format!("{}: an estimate from daily and 1-minute data, so it works on daily (D) bars only", def.name)),
         s if s.starts_with("needs order-flow data|") => LabError::NeedsData(format!("{}: needs order-flow data (trades at bid/ask) — supply {} in the order-flow folder (VAULT_ORDERFLOW_DIR); daily bars only",
             def.name, if s.len() > 22 { &s[22..] } else { "<TICKER>__FOOTPRINT.csv" })),
         _ => LabError::Invalid(format!("{}: {e}", def.id)),
@@ -140,10 +142,12 @@ fn series_mode_in(fr: &Frames, others: &Others, cache: &mut Cache, s: &SeriesRef
             let second = if vs == base_name { base } else { others.get(vs, fr)? };
             let policy = foreign::alignment(base_name, vs, others.close_fills);
             let mut d = base.d.clone();
-            d.second = Some(match others.period {
-                Some(tf) => align_period(&base.d.date, &second.d.date, &second.d.close, tf, false),
-                None => foreign::align(&base.d.date, &second.d.date, &second.d.close, policy, false)?,
-            });
+            let on = |x: &[f64]| match others.period {
+                Some(tf) => Ok(align_period(&base.d.date, &second.d.date, x, tf, false)),
+                None => foreign::align(&base.d.date, &second.d.date, x, policy, false),
+            };
+            d.second = Some(on(&second.d.close)?);
+            d.second_hl = Some([on(&second.d.high)?, on(&second.d.low)?]);
             // Pair indicators are daily-only. Preserve all native data and resamples; identity makes repeated pair operands reuse raw outputs.
             let mut paired = Frames::new(d);
             paired.cache_identity = format!("pair:{}:{}:{}", base.cache_identity, second.cache_identity, policy.name());
@@ -186,7 +190,7 @@ impl At {
 }
 /// A compiled since_entry value: a range table over `of` (highest / lowest), the running count of `when` (count) or nothing
 /// (entry price); then × mul + add.
-pub struct SinceVal { pub kind: SinceKind, range: Option<Rmq>, count: Vec<u32>, pub mul: f64, pub add: f64 }
+pub struct SinceVal { pub kind: SinceKind, range: Option<Rmq>, count: Vec<u32>, day: Vec<u8>, days: f64, pub mul: f64, pub add: f64 }
 impl SinceVal {
     fn at(&self, i: usize, p: At) -> f64 {
         if i < p.entry { return f64::NAN; }
@@ -195,6 +199,12 @@ impl SinceVal {
             // bars after the entry bar on which the condition held
             SinceKind::Count => f64::from(self.count[i] - self.count[p.entry]),
             SinceKind::EntryPrice => p.px,
+            // month ends after the entry bar; an entry after `days` of its month skips that month's end (when it is still ahead)
+            SinceKind::MonthHold => {
+                let (e, total) = (p.entry, self.count[i] - self.count[p.entry]);
+                let entry_on_month_end = self.count[e] > if e > 0 { self.count[e - 1] } else { 0 };
+                f64::from(total - u32::from(total > 0 && !entry_on_month_end && f64::from(self.day[e]) > self.days))
+            }
         };
         v * self.mul + self.add
     }
@@ -393,14 +403,15 @@ fn val(o: &Operand, fr: &Frames, others: &Others, cache: &mut Cache) -> Result<V
                     let of = s.of.as_ref().ok_or_else(|| LabError::Invalid("since_entry highest/lowest needs `of`".into()))?;
                     range = Some(Rmq::new(&arr_in(of, fr, others, cache)?, s.kind == SinceKind::Highest));
                 }
-                SinceKind::Count => {
+                SinceKind::Count | SinceKind::MonthHold => {
                     let when = s.when.as_ref().ok_or_else(|| LabError::Invalid("since_entry count needs `when`".into()))?;
                     let mut n = 0u32;
                     count = mask_in(when, fr, others, cache)?.iter().map(|&m| { if m > 0.5 { n += 1; } n }).collect();
                 }
                 SinceKind::EntryPrice => {}
             }
-            Val::Since(Box::new(SinceVal { kind: s.kind, range, count, mul: s.mul, add: s.add }))
+            let day = if s.kind == SinceKind::MonthHold { fr.d.date.iter().map(|d| d.get(8..10).and_then(|x| x.parse().ok()).unwrap_or(0)).collect() } else { Vec::new() };
+            Val::Since(Box::new(SinceVal { kind: s.kind, range, count, day, days: s.days, mul: s.mul, add: s.add }))
         }
     })
 }
@@ -813,7 +824,7 @@ fn side(entry: &[Node], exit: &[Node], x: &Exec, pre: &str, fr: &Frames, others:
         // the AFL's `IIf(UC[i] == 1, 0, 1)` in the buy condition: an entry signal on a circuit-locked bar is ignored
         let (d, n) = (&fr.d, fr.d.len());
         let ok: Vec<f64> = (0..n).map(|i| {
-            let locked = i > 0 && if x.short { d.low[i] == d.close[i] && d.close[i] < d.close[i - 1] } else { d.high[i] == d.close[i] && d.close[i] > d.close[i - 1] };
+            let locked = i > 0 && if x.short { super::rules::circuit_close(d.close[i - 1], d.close[i], d.low[i], false, x.circuit_real) } else { super::rules::circuit_close(d.close[i - 1], d.close[i], d.high[i], true, x.circuit_real) };
             if locked { 0. } else { 1. }
         }).collect();
         c.entry.push(RCond { lhs: Val::Arr(ok), op: Op::Gt, rhs: Val::Const(0.5), label: format!("{pre}execution.skip_entry_on_circuit: not a circuit close") });
@@ -911,7 +922,7 @@ pub fn operand_text(o: &Operand) -> String {
         Operand::Value(x) => format!("{x}"),
         Operand::BarsHeld => "bars_held".into(),
         Operand::SinceEntry(s) => {
-            let inner = match (&s.of, &s.when) { (Some(o), _) => format!("({})", operand_text(o)), (_, Some(n)) => format!("({})", describe_node(n)), _ => String::new() };
+            let inner = match (&s.of, &s.when) { _ if s.kind == SinceKind::MonthHold => format!("(day {})", s.days), (Some(o), _) => format!("({})", operand_text(o)), (_, Some(n)) => format!("({})", describe_node(n)), _ => String::new() };
             let mut t = format!("since_entry.{}{inner}", s.kind.key());
             if s.mul != 1. { t = format!("{t} × {}", s.mul); }
             if s.add != 0. { t = format!("{t} {} {}", if s.add < 0. { "-" } else { "+" }, s.add.abs()); }
@@ -1005,15 +1016,15 @@ mod tests {
     }
 
     #[test] fn every_computed_indicator_is_reachable_from_a_rule() {
-        for d in all().iter().filter(|d| d.compute.is_some() && !d.needs.derivatives && !d.needs.second_symbol && !d.needs.order_flow) {
+        for d in all().iter().filter(|d| d.compute.is_some() && !d.needs.derivatives && !d.needs.second_symbol && !d.needs.order_flow && !d.needs.intraday) {
             let out = d.outputs[d.outputs.len() - 1];
             if let Err(e) = crate::lab::testdata::compiles(d.id, out) { panic!("{}.{out}: {} {}", d.id, e.status(), e.message()); }
         }
     }
     #[test] fn listed_entries_refuse_with_their_note() {
-        for (id, status) in [("vwap", "needs_data"), ("cvd", "needs_data"), ("dividend_yield", "needs_data"),
-            ("open_interest", "needs_data"), ("onchain_hash_rate", "needs_data"), ("auto_trendlines", "unsupported"), ("peak", "unsupported"),
-            ("rob_booker_knoxville", "unsupported"), ("fir", "unsupported"), ("visible_avg_price", "unsupported")] {
+        for (id, status) in [("tick_bars", "needs_data"), ("cvd", "needs_data"), ("dividend_yield", "needs_data"),
+            ("open_interest", "needs_data"), ("onchain_hash_rate", "needs_data"), ("bollinger_bars", "unsupported"),
+            ("fir", "unsupported"), ("visible_avg_price", "unsupported")] {
             let d = catalogue::get(id).unwrap();
             let e = crate::lab::testdata::compiles(id, d.outputs[0]).unwrap_err();
             assert_eq!(e.status(), status, "{id}");
@@ -1046,7 +1057,7 @@ mod tests {
         for d in all().iter().filter(|d| d.compute.is_some() && !d.needs.second_symbol && !crate::lab::periods::USES_SESSION_DATES.contains(&d.id)) {
             for tf in [Tf::D, Tf::W, Tf::M, Tf::Q, Tf::Y, Tf::Days(5)] {
                 let r = sref(d.id, tf, d.outputs.len() - 1, 0);
-                if (d.needs.breadth && tf != Tf::D) || d.needs.derivatives || d.needs.order_flow { assert_eq!(series(&full, &mut Cache::new(), &r).unwrap_err().status(), "needs_data"); continue; }
+                if (d.needs.breadth && tf != Tf::D) || d.needs.derivatives || d.needs.order_flow || d.needs.intraday { assert_eq!(series(&full, &mut Cache::new(), &r).unwrap_err().status(), "needs_data"); continue; }
                 let want = series(&full, &mut Cache::new(), &r).unwrap();
                 for cut in (60..400usize).step_by(7) {
                     let pre = crate::lab::testdata::cut(&full_bars, cut);
@@ -1091,7 +1102,7 @@ mod tests {
                     let params: Params = d.params.iter().map(|p| (p.key.to_string(), pick(p))).collect();
                     for tf in [Tf::D, Tf::W, Tf::M, Tf::Q, Tf::Y, Tf::Days(5)] {
                         let r = SeriesRef { id: d.id.into(), params: params.clone(), tf, out: 0, offset: 0, foreign: Default::default(), formula: None };
-                        if (d.needs.breadth && tf != Tf::D) || d.needs.derivatives || d.needs.order_flow { assert_eq!(series(&fr, &mut Cache::new(), &r).unwrap_err().status(), "needs_data"); continue; }
+                        if (d.needs.breadth && tf != Tf::D) || d.needs.derivatives || d.needs.order_flow || d.needs.intraday { assert_eq!(series(&fr, &mut Cache::new(), &r).unwrap_err().status(), "needs_data"); continue; }
                         assert_eq!(series(&fr, &mut Cache::new(), &r).unwrap().len(), fr.d.len(), "{} {tf:?}", d.id);
                     }
                 }

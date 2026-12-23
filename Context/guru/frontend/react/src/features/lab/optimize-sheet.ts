@@ -4,32 +4,40 @@ import { col, type CellValue, type Sheet } from "./xlsx";
 import type { OptimizeResult, Spec } from "./types";
 import { dateFilterName } from "./date-sets";
 import { getAt } from "./spec-model";
+import { backtestParameterRows } from "./trade-explain";
+import { TF_LABELS } from "./labels";
 
 const POSITIONS = { long: "Long", short: "Short", both: "Long and short" } as const;
 const dayFirst = (d: string) => d.split("-").reverse().join("-");
 
 /** The team's derived columns (row-relative; each reads the AmiBroker columns by name). The cost adjustment differs by side:
  *  long as in "Long Daily.xlsx", short as in "Short Daily Optims.xlsx"; long-and-short has no team template, so only the side-free columns. */
-const final = (avg: string, bars: string, short: boolean) => short ? `{${avg}}+(((7/5*({${bars}}-1))*0.0166)-0.3)` : `{${avg}}-(((7/5*({${bars}}-1))*0.033)+0.3)`;
-const derivedFor = (dir: "long" | "short" | "both"): [string, string][] => {
+const derivedFor = (dir: "long" | "short" | "both", periodBars: boolean): [string, string][] => {
+  const days = () => periodBars ? "{Avg Days Held}" : "(7/5*({Avg Bars Held}-1))";
+  const groupDays = (prefix: "W" | "L") => periodBars ? `{${prefix}. Avg. Days Held}` : `(7/5*({${prefix}. Avg. Bars Held}-1))`;
+  const hold = (profit: string) => periodBars ? `{${profit}}/${days()}*30` : `{${profit}}/({Avg Bars Held}-1)*21`;
   const common: [string, string][] = [
-    ["Monthly Thickness", "{Avg % Profit/Loss}/({Avg Bars Held}-1)*21"],
+    ["Monthly Thickness", hold("Avg % Profit/Loss")],
     ["Expectancy Ratio", "(({W. Avg % Profit}/ABS({L. Avg % Loss}))*{% of Winners}-{% of Losers})/100"],
   ];
-  // long and short together: the result has no per-side stats, so no side's cost formula fits; only the side-free columns
-  if (dir === "both") return [...common, ["Total Profit", "{# Trades}*{Avg % Profit/Loss}"], ["Holding Days", "{# Trades}*({Avg Bars Held}-1)*7/5"]];
+  const holdingDays = periodBars ? "{# Trades}*{Avg Days Held}" : "{# Trades}*({Avg Bars Held}-1)*7/5";
+  if (dir === "both") return [...common, ["Total Profit", "{# Trades}*{Avg % Profit/Loss}"], ["Holding Days", holdingDays]];
   const short = dir === "short";
+  const final = (avg: string, held: string) => short ? `{${avg}}+((${held}*0.0166)-0.3)` : `{${avg}}-((${held}*0.033)+0.3)`;
   return [...common,
-    ["Final Avg % Profit/Loss", final("Avg % Profit/Loss", "Avg Bars Held", short)],
-    ["Final W Avg", final("W. Avg % Profit", "W. Avg. Bars Held", short)],
-    ["Final L Avg", final("L. Avg % Loss", "L. Avg. Bars Held", short)],
-    ["Final M. Thk", "({Final Avg % Profit/Loss}/({Avg Bars Held}-1))*21"],
+    ["Final Avg % Profit/Loss", final("Avg % Profit/Loss", days())],
+    ["Final W Avg", final("W. Avg % Profit", groupDays("W"))],
+    ["Final L Avg", final("L. Avg % Loss", groupDays("L"))],
+    ["Final M. Thk", hold("Final Avg % Profit/Loss")],
     ["Final Expectancy Ratio", "(({Final W Avg}*({% of Winners}/100))-(ABS({Final L Avg})*({% of Losers}/100)))/(ABS({Final L Avg}))"],
     ["Total Profit", "{# Trades}*{Avg % Profit/Loss}"],
     ["Total Net Profit", "{# Trades}*{Final Avg % Profit/Loss}"],
-    ["Holding Days", "{# Trades}*({Avg Bars Held}-1)*7/5"],
+    ["Holding Days", holdingDays],
   ];
 };
+
+const onPeriodBars = (r: OptimizeResult) => !!r.tf && r.tf !== "D";
+const timeframe = (r: OptimizeResult) => TF_LABELS[r.tf ?? "D"] ?? r.tf;
 
 /** The page shows the optimized settings first, then only the team's screen columns, in sheet order. */
 const SCREEN_SHOWN = new Set(["CAR", "Max. Sys % Drawdown", "CAR/MDD", "# Trades", "Avg % Profit/Loss", "Avg Bars Held", "% of Winners",
@@ -64,7 +72,7 @@ export interface SheetContext { ranSpec: Spec; label(path: string): string; grou
 
 const instrumentName = (r: OptimizeResult, c: SheetContext) => c.instrumentLabel ?? r.instrument.label ?? r.instrument.name ?? r.instrument.ticker;
 export const sheetFileName = (r: OptimizeResult, c: SheetContext) =>
-  `${`${instrumentName(r, c)} ${dateFilterName(c.ranSpec.date_filter) ?? ""}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()} ${{ long: "Long", short: "Short", both: "Long Short" }[directionOf(c.ranSpec)]} Daily Optims.xlsx`;
+  `${`${instrumentName(r, c)} ${dateFilterName(c.ranSpec.date_filter) ?? ""}`.replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim()} ${{ long: "Long", short: "Short", both: "Long Short" }[directionOf(c.ranSpec)]} ${timeframe(r)} Optims.xlsx`;
 
 /** Evaluates one derived-column template (numbers, + - * /, parentheses, ABS) with the row's values; null when an input is
  *  blank or the result is not finite, as an empty Excel cell would show. Used for the on-page list; the workbook keeps formulas. */
@@ -91,7 +99,7 @@ export function evalTemplate(f: string, get: (name: string) => number | null): n
 export function optimizationList(r: OptimizeResult, ranSpec: Spec, label: (path: string) => string): { head: string[]; rows: (number | null)[][]; settingsAt: number; shown: number[] } | null {
   const { sheet, sheet_cols: names } = r;
   if (!sheet || !names) return null;
-  const nd = r.dims.length, derived = derivedFor(directionOf(ranSpec)), carMdd = names.indexOf("CAR/MDD");
+  const nd = r.dims.length, derived = derivedFor(directionOf(ranSpec), onPeriodBars(r)), carMdd = names.indexOf("CAR/MDD");
   const rows = sheet.map((row, i) => {
     const vals = new Map<string, number | null>(names.map((n, j) => [n, row[nd + j] ?? null]));
     const out: (number | null)[] = [i + 1, ...names.map((n) => vals.get(n) ?? null), ...row.slice(0, nd)];
@@ -136,18 +144,19 @@ export function optimizationWorkbook(r: OptimizeResult, c: SheetContext): Sheet[
   const name = typeof c.ranSpec.name === "string" ? c.ranSpec.name : r.origin?.method.name ?? "";
   const rules: Sheet = { name: "Rules", layout: "form", rows: [
     [],
-    [null, "Timeframe:", "Daily"], [null, "Index:", instrumentName(r, c)],
+    [null, "Timeframe:", timeframe(r) ?? "Daily"], [null, "Index:", instrumentName(r, c)],
     [null, "Period:", `${dayFirst(r.from)} to ${dayFirst(r.to)}${r.split ? ` (ranked on the window before ${dayFirst(r.split)})` : ""}`],
     [null, "Brokerage:", brokerage], [null, "Open Position:", 1], [null, "%Equity:", sizing],
     [null, "AFL Path:", "Strategy Vault · Indicators lab"], [null, "AFL Final check by:"], [null, "Done By:"], [null, "Verified By:"],
     [],
     [null, "Strategy:", name], [null, "Position:", POSITIONS[directionOf(c.ranSpec)]],
     ...list("Filter:", filters), ...list("Setup:", setup), ...list("Entry:", entries), ...list("Exit:", exits),
+    [], [null, "Backtest parameters"], ...backtestParameterRows(c.ranSpec).map(([key, value]) => [null, `${key}:`, value]),
   ] };
 
   // Columns: No., the AmiBroker columns, the optimized settings, then the derived formulas.
   const at = new Map(names.map((n, i) => [n, col(1 + i)]));
-  const DERIVED = derivedFor(directionOf(c.ranSpec));
+  const DERIVED = derivedFor(directionOf(c.ranSpec), onPeriodBars(r));
   DERIVED.forEach(([n], i) => at.set(n, col(1 + names.length + nd + i)));
   const derived = DERIVED.every(([, f]) => [...f.matchAll(/\{([^}]+)\}/g)].every((m) => at.has(m[1]))) ? DERIVED : [];
   const carMdd = names.indexOf("CAR/MDD");
@@ -160,7 +169,10 @@ export function optimizationWorkbook(r: OptimizeResult, c: SheetContext): Sheet[
   const rows: CellValue[][] = order.map((i, k) => {
     const row = sheet[i], n = k + 2;
     return [i + 1, ...names.map((_, j) => row[nd + j] ?? null), ...row.slice(0, nd),
-      ...derived.map(([, f]) => ({ f: f.replace(/\{([^}]+)\}/g, (_m, c: string) => `${at.get(c)}${n}`) }))];
+      ...derived.map(([, f]) => {
+        const formula = f.replace(/\{([^}]+)\}/g, (_m, c: string) => `${at.get(c)}${n}`);
+        return { f: onPeriodBars(r) ? `IFERROR(${formula},"")` : formula };
+      })];
   });
   const head = ["No.", ...names, ...r.dims.map((d) => c.label(d.path)), ...derived.map(([n]) => n)];
   const optimization: Sheet = { name: "Optimization", autoFilter: true, hidden: hiddenAt(head, 1 + names.length, nd, EXCEL_SHOWN), rows: [head, ...rows] };

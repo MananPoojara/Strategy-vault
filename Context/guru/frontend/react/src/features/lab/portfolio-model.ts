@@ -83,7 +83,7 @@ export function portfolioProblems(s:Spec,cat:Catalogue,market:Market,options?:re
 export function portfolioGridProblems(s:Spec,cat:Catalogue):string[]{
  if(!s.portfolio)return[];const dims=s.optimize??[];const combos=comboCount(dims);const out:string[]=[];const cap=cat.portfolio;
  if(combos>(cap?.max_combos??200))out.push(`Portfolio optimization allows at most ${cap?.max_combos??200} combinations.`);
- const members=portfolioMembers(s,cat);if(members===undefined)out.push("Choose a verified universe size before optimizing.");else if(members*combos>(cap?.max_work??12000))out.push(`Members × combinations must be at most ${cap?.max_work??12000}.`);
+ const members=portfolioMembers(s,cat);if(members===undefined)out.push("Choose a verified universe size before optimizing.");else if(members*combos>(cap?.max_work??12000))out.push(`${members.toLocaleString("en-US")} members × ${combos.toLocaleString("en-US")} combinations = ${(members*combos).toLocaleString("en-US")}. Limit: ${(cap?.max_work??12000).toLocaleString("en-US")}. Narrow the ranges.`);
  const dim=(path:string)=>dims.find(d=>d.path===path);const high=dim("portfolio.max_open")?.to??s.portfolio.max_open??1;const low=dim("portfolio.worst_rank_held")?.from??s.portfolio.worst_rank_held;
  if(low!==undefined&&high>low)out.push("Every optimized worst_rank_held must cover every max_open value.");return out;
 }

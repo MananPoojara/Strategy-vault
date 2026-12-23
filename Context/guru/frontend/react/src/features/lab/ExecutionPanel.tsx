@@ -45,7 +45,12 @@ export function ExecutionPanel({ spec, catalogue, onChange, part = "all" }: { sp
         onChange={(e) => onChange(setExecution(spec, { skip_entry_on_circuit: e.target.checked ? true : false }))} />{spec.direction === "short" ? "LC: skip the short entry on a lower-circuit close" : spec.direction === "both" ? "Skip entry on a circuit close (buy: UC, short: LC)" : "UC: skip entry on an upper-circuit close"}</label>
       <label className="lab-check" title={spec.direction === "short" ? "Longs only: a short's cover is never held (the AFLs hold only a long's sell on a lower circuit)." : "A long's exit at the close on a bar that closes at its low below the previous close (a lower circuit) waits for the next close that is not locked, as the AFLs' LC. A short's cover is never held."}>
         <input type="checkbox" disabled={spec.direction === "short"} checked={ex.defer_exit_on_circuit === true}
-        onChange={(e) => onChange(setExecution(spec, { defer_exit_on_circuit: e.target.checked ? true : false }))} />LC: hold a long's exit on a lower-circuit close</label></div>}
+        onChange={(e) => onChange(setExecution(spec, { defer_exit_on_circuit: e.target.checked ? true : false }))} />LC: hold a long's exit on a lower-circuit close</label>
+      {(ex.skip_entry_on_circuit || ex.defer_exit_on_circuit) && <label className="dfield" title={"AFL rule: any close at the day's low (high) below (above) the previous close, as RSI_Setup_Entry's LC / UC. Real circuit only: the move must also match an NSE price band (2, 5, 10 or 20 %), so an ordinary small fall that closes at the low is not held."}>Circuit test
+        <select aria-label="Circuit test" value={ex.circuit ?? "afl"} onChange={(e) => onChange(setExecution(spec, { circuit: e.target.value === "real" ? "real" : undefined }))}>
+          <option value="afl">AFL rule (close at the low / high)</option>
+          <option value="real">Real circuit only (2 / 5 / 10 / 20 % band)</option>
+        </select></label>}</div>}
       {showFills && <>{!ordered && !ami && <label className="dfield">Entry fill<select aria-label="Entry fill" value={fill} onChange={(e) => {
         const f = e.target.value as Fill;
         onChange(setExecution(spec, { fill: f === "next_open" ? undefined : f, ...(f === "close" ? { delay_bars: undefined } : {}) }));

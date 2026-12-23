@@ -1,0 +1,17 @@
+/* Results › Rules & settings: a compact two-column list, the value right after its label */
+.lab-run-settings .tbl { width: auto; max-width: 100%; }
+.lab-run-settings .lab-report-key { white-space: nowrap; padding-right: 24px; color: var(--ink2); }
+
+/* A compact reminder alongside the settings and above the result tabs. */
+.lab-run-summary { margin-bottom: 10px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: var(--r-field); background: var(--thead); color: var(--ink); }
+.lab-run-summary dl { display: grid; grid-template-columns: minmax(150px, .8fr) repeat(2, minmax(0, 1.6fr)); gap: 8px 22px; margin: 0; }
+.lab-run-summary[data-portfolio="true"] dl { grid-template-columns: minmax(150px, .8fr) minmax(180px, 1fr) repeat(2, minmax(0, 1.4fr)); }
+.lab-run-summary dl > div { min-width: 0; }
+.lab-run-summary dt { margin-bottom: 6px; color: var(--ink2); font-size: 14px; font-weight: 600; }
+.lab-run-summary dd { margin: 0 0 3px; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+.lab-run-summary dd.cap { font-size: 12px; }
+.lab-run-summary .lab-run-summary-filters { grid-column: 1 / -1; padding-top: 6px; border-top: 1px solid var(--rule); }
+@media (max-width: 900px) { .lab-run-summary[data-portfolio="true"] dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .lab-run-summary dl, .lab-run-summary[data-portfolio="true"] dl { grid-template-columns: 1fr; } }
+
+.lab-run-summary dd + dt { margin-top: 6px; }

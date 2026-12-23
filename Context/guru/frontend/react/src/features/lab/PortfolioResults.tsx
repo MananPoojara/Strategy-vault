@@ -10,7 +10,7 @@ import {ReportPanel} from "./Report";
 import type {PortfolioRunResult,RunResult} from "./types";
 import {friendlyReason} from "./spec-model";
 import {reasonLabeler,rulesSheet,type RunContext} from "./trade-explain";
-import {saveBytes,xlsx,XLSX_TYPE,type CellValue} from "./xlsx";
+import {saveBytes,xlsx,XLSX_TYPE,type CellValue,type Sheet} from "./xlsx";
 import "./results.css";
 import "./portfolio.css";
 // the portfolio's own exit reasons; rule, stop and ATR exits read as in the single-instrument tradesheet (trade-explain.ts)
@@ -44,6 +44,10 @@ export function portfolioRulesRows(r:PortfolioRunResult,ctx?:RunContext):CellVal
  for(const n of r.adaptations??[])add("Declared adaptation",n);
  return rules;
 }
+export function portfolioWorkbook(r:PortfolioRunResult,ctx?:RunContext):Sheet[]{
+ const label=portfolioReason(ctx?reasonLabeler(ctx):friendlyReason);
+ return [{name:"Rules",rows:portfolioRulesRows(r,ctx),layout:"form"},{name:"Trades",rows:portfolioExcelRows(r,label),autoFilter:true}];
+}
 const PAGE=100;
 const KPI=["Net Profit %","CAR","MaxSysDD","CAR/MDD","# winners","# trades","Sharpe"];
 /** `part` is one Results tab (Tradesheet, Stats & equity, Detailed log), as the single-instrument result; absent shows them all. */
@@ -61,7 +65,7 @@ export function PortfolioResults({result:r,part,explain}:{result:PortfolioRunRes
  },[r,theme]);
  const label=portfolioReason(explain?reasonLabeler(explain):friendlyReason),table=portfolioTradeRows(r,label),show=(p:string)=>!part||part===p;
  // portfolioTradeRows lists newest first (the CSV keeps that order); the page shows AmiBroker's oldest first unless asked
- const rows=table.slice(1),ordered=order==="newest"?rows:[...rows].reverse(),pages=Math.max(1,Math.ceil(rows.length/PAGE)),at=Math.min(page,pages-1),shown=ordered.slice(at*PAGE,(at+1)*PAGE);const download=()=>saveBytes(xlsx([{name:"Rules",rows:portfolioRulesRows(r,explain),layout:"form"},{name:"Trades",rows:portfolioExcelRows(r,label),autoFilter:true}]),`portfolio-${r.from}-${r.to}.xlsx`,XLSX_TYPE);
+ const rows=table.slice(1),ordered=order==="newest"?rows:[...rows].reverse(),pages=Math.max(1,Math.ceil(rows.length/PAGE)),at=Math.min(page,pages-1),shown=ordered.slice(at*PAGE,(at+1)*PAGE);const download=()=>saveBytes(xlsx(portfolioWorkbook(r,explain)),`portfolio-${r.from}-${r.to}.xlsx`,XLSX_TYPE);
  return <section className="box lab-result lab-portfolio-result" data-lab-portfolio-result tabIndex={-1}>
   {show("stats")&&<>
   <h2 className="box-h">Portfolio backtest <small>{dayFirst(r.from)} → {dayFirst(r.to)} · {r.reference.ticker} reference · {r.portfolio.universe.admitted} of {r.portfolio.universe.members} names · {r.portfolio.max_open} maximum positions · {r.money.currency} {int(r.money.capital)}</small></h2><ServerLabel text={r.label}/>

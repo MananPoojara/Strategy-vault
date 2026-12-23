@@ -36,7 +36,7 @@ export const csvOf = (header: string[], rows: Cell[][]) =>
  *  the chart), undefined for a symbol that stays plain text. */
 /** `tone`: a cell's direction (up / down) for colour, e.g. a change or a rating; `count`: false drops the "N rows" caption when the
  *  caller already states it. */
-export function ResultTable({ name, header, rows, fmt, file, sheets = [], sheet = "Explore", symbolLink, tone, count = true }: { name: string; header: string[]; rows: Cell[][]; fmt: Fmt[]; file: string; sheets?: { name: string; rows: Cell[][] }[]; sheet?: string; symbolLink?(symbol: string): (() => void) | undefined; tone?(v: Cell, col: number): "up" | "down" | undefined; count?: boolean }) {
+export function ResultTable({ name, header, rows, fmt, file, sheets = [], sheet = "Explore", symbolLink, linkCol = 0, tone, count = true }: { name: string; header: string[]; rows: Cell[][]; fmt: Fmt[]; file: string; sheets?: { name: string; rows: Cell[][] }[]; sheet?: string; symbolLink?(symbol: string): (() => void) | undefined; /** the column holding symbols */ linkCol?: number; tone?(v: Cell, col: number): "up" | "down" | undefined; count?: boolean }) {
   const [sort, setSort] = useState<{ col: number; dir: 1 | -1 } | null>(null);
   const [page, setPage] = useState(0);
   useEffect(() => { setPage(0); setSort(null); }, [rows]);
@@ -56,7 +56,7 @@ export function ResultTable({ name, header, rows, fmt, file, sheets = [], sheet 
           <button type="button" onClick={() => { setSort((s) => ({ col: c, dir: s?.col === c && s.dir === 1 ? -1 : 1 })); setPage(0); }}>{h}{sort?.col === c ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</button>
         </th>)}</tr></thead>
         <tbody>{order.slice(at * PAGE, (at + 1) * PAGE).map((i) => <tr key={i}>{rows[i].map((v, c) => <td key={c} className={[fmt[c] === text || fmt[c] === date ? "" : "n", tone?.(v, c) ?? ""].join(" ").trim() || undefined}>
-          {(() => { const go = c === 0 && typeof v === "string" ? symbolLink?.(v) : undefined;
+          {(() => { const go = c === linkCol && typeof v === "string" ? symbolLink?.(v) : undefined;
             return go ? <button type="button" className="lab-screen-sym" title={`Open ${v} on the chart`} onClick={go}>{v}</button> : fmt[c](v); })()}</td>)}</tr>)}</tbody>
       </table>
     </div>
@@ -71,7 +71,7 @@ export const text: Fmt = (v) => v === null ? DASH : String(v);
 const price: Fmt = (v) => num(v, 2);
 const value: Fmt = (v) => num(v, 2);
 /** Dates show DD-MM-YYYY; the cell keeps the ISO date, so sorting stays in time order. */
-const date: Fmt = (v) => (typeof v === "string" ? dayFirst(v) : DASH);
+export const date: Fmt = (v) => (typeof v === "string" ? dayFirst(v) : DASH);
 const whole: Fmt = (v) => int(v);
 const TF_WORD: Record<string, string> = { W: "week", M: "month", Q: "quarter", Y: "year" };
 

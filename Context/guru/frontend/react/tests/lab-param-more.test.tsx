@@ -48,3 +48,14 @@ it("RSI starts on AmiBroker's calculation and keeps it behind More, as Wilder us
   await unmount();
   expect(keys(await card(0))).toContain("Calculation");
 });
+
+it("a rule on an indicator whose setting names its values shows a list, not a number box", async () => {
+  const base = cat.indicators.find((i) => i.computed)!;
+  const anchored = { ...base, id: "twap", name: "TWAP", outputs: ["twap"], params: [{ key: "anchor", label: "Anchor (1 week, 2 month, 3 quarter, 4 year)", default: 1, min: 1, max: 4, step: 1, integer: true }] };
+  const onChange = vi.fn(), node = { lhs: { s: "close" }, op: ">", rhs: { s: "twap" } } as RuleNode;
+  const host = await mount(<ParamRule node={node} catalogue={{ ...cat, indicators: [...cat.indicators, anchored] }} label="Buy 1" onChange={onChange} onLhs={vi.fn()} />);
+  const pick = [...host.querySelectorAll("select")].find((s) => [...s.options].some((o) => o.textContent === "Quarter"))!;
+  expect([...pick.options].map((o) => o.textContent)).toEqual(["Week", "Month", "Quarter", "Year"]);
+  await act(async () => { pick.value = "3"; pick.dispatchEvent(new Event("change", { bubbles: true })); });
+  expect(JSON.stringify(onChange.mock.lastCall![0])).toContain('"p":{"anchor":3}');
+});

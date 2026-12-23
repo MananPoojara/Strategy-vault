@@ -37,6 +37,8 @@ export interface LabChartApi {
   subscribeClick?(handler: (param: { time?: string; point?: { x: number; y: number } }) => void): void;
   unsubscribeClick?(handler: (param: { time?: string; point?: { x: number; y: number } }) => void): void;
   removeSeries?(series: LabSeriesApi): void;
+  /** The chart (price axis and time axis included) as a canvas, in device pixels (4.0+). */
+  takeScreenshot?(): HTMLCanvasElement;
   applyOptions(options: Record<string, unknown>): void;
   resize(width: number, height: number): void;
   remove(): void;

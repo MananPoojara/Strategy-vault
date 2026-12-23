@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { IndicatorSearch, NumField, TimeframeField } from "./OperandEditor";
 import { paramLabel } from "./labels";
-import { isChoice } from "./ParamsDialog";
+import { isChoice, NamedSelect, namedValues } from "./ParamsDialog";
 import { nodeKind } from "./rule-tree";
 import { isCond, isSeries } from "./spec-model";
 import { Segmented } from "./ui";
@@ -134,8 +134,9 @@ export function BandRule({ node, catalogue: cat, label, exit, onChange, onOff, r
   return <div className={`lab-param lab-node lab-band${off ? " lab-off" : ""}`} data-lab-node data-lab-kind="setup" data-lab-band>
     {head}
     {row("Indicator", <IndicatorSearch ind={ind} computed={computed} groups={groups} onPick={(id) => put({ ind: { s: id, ...(b.ind.tf ? { tf: b.ind.tf } : {}) } as SeriesOperand, pct: id === "bb" ? b.pct : undefined })} />)}
-    {ind.params.filter((p) => !isChoice(p)).map((p) => row(paramLabel(p.label),
-      <NumField hideLabel label={named(paramLabel(p.label))} value={b.ind.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}
+    {ind.params.filter((p) => !isChoice(p)).map((p) => row(namedValues(p)?.title ?? paramLabel(p.label), namedValues(p)
+      ? <NamedSelect label={named(namedValues(p)!.title)} options={namedValues(p)!.options} value={b.ind.p?.[p.key] ?? p.default} onChange={(n) => put({ ind: { ...b.ind, p: { ...b.ind.p, [p.key]: n } } })} />
+      : <NumField hideLabel label={named(paramLabel(p.label))} value={b.ind.p?.[p.key] ?? p.default} min={p.min} max={p.max} step={p.step}
         onChange={(n) => n !== undefined && n >= p.min && n <= p.max && put({ ind: { ...b.ind, p: { ...b.ind.p, [p.key]: n } } })} />, p.key))}
     {row("Timeframe", <TimeframeField operand={b.ind} catalogue={cat} onChange={(o) => put({ ind: o as SeriesOperand })} />)}
     {row("Setup", <>

@@ -4,6 +4,7 @@
 import { DEFAULT_LEVELS } from "./Workbench";
 import { candleCountNode, ordinal, setExecution } from "./spec-model";
 import { entryOrderType } from "./execution-model";
+import { ruleTimeframe, TF_LABELS } from "./labels";
 import { INDICATOR_RULES } from "./indicator-rules";
 import { BUILT_IN } from "./builtin-periods";
 import { amibrokerChoices } from "./ParamsDialog";
@@ -50,7 +51,7 @@ export const defaultExitWords = (d: DefaultExit, short = false) => `${short ? "c
 
 type Obj = Record<string, unknown>;
 const on = (n: RuleNode) => (n as Obj).off !== true;
-const PRICE_EXITS = ["stop_loss", "target", "trailing", "breakeven", "dual_atr", "dual_line"];
+const PRICE_EXITS = ["stop_loss", "target", "trailing", "breakeven", "dual_atr", "dual_line", "month_hold"];
 /** Long and short both, reversing, no exit rule anywhere: always in the market, each signal flips the position (specProblems). */
 export const alwaysIn = (spec: Spec) => spec.direction === "both" && (spec.execution?.opposite ?? "reverse") === "reverse" && !spec.exit.any.length && !spec.short_side?.exit.any.length;
 /** Whether a side (the main rules, or short_side) trades with the default exit: no sell rule is on and nothing else closes a
@@ -106,18 +107,23 @@ export function firstRule(ind: Indicator, chosen: Record<string, number>, short 
 }
 
 /** The price exits that are on, with their size: "stop-loss 5%", "N-bar stop 10 bars". */
-export function stopsOn(exit: Record<string, unknown>, nbar: number | undefined): string[] {
+export function stopsOn(exit: Record<string, unknown>, nbar: number | undefined, baseTf = "D"): string[] {
   const size = (d: unknown) => { const x = (d ?? {}) as Record<string, number>; return x.pct !== undefined ? ` ${x.pct}%` : x.points !== undefined ? ` ${x.points} points` : x.atr !== undefined ? ` ${x.atr} × ATR` : ""; };
   const out = ([["stop_loss", "stop-loss"], ["target", "target"], ["trailing", "trailing stop"]] as const).filter(([k]) => exit[k] !== undefined).map(([k, name]) => name + size(exit[k]));
   if (nbar !== undefined) out.push(`N-bar stop ${nbar} bars`);
   // a two-line Supertrend reads as its periods and multipliers, "Supertrend (5, 1 → 2) stop"
-  const dl = exit.dual_line as { initial?: { s?: string; p?: Record<string, number> }; favour?: { p?: Record<string, number> } } | undefined;
-  const TFW: Record<string, string> = { W: " weekly", M: " monthly" };
-  const stLine = dl?.initial?.s === "supertrend" ? `Supertrend (${dl.initial.p?.atr_length ?? 10}, ${dl.initial.p?.factor ?? 3} → ${dl.favour?.p?.factor ?? "?"})${TFW[(dl.initial as { tf?: string }).tf ?? ""] ?? ""} stop` : "two-line exit";
+  const dl = exit.dual_line as { initial?: { s?: string; p?: Record<string, number>; tf?: string }; favour?: { p?: Record<string, number> } } | undefined;
+  const suffix = (tf?: string) => {
+    const resolved = ruleTimeframe(tf, baseTf);
+    return resolved === "D" ? "" : ` ${TF_LABELS[resolved]?.toLowerCase() ?? resolved}`;
+  };
+  const stLine = dl?.initial?.s === "supertrend" ? `Supertrend (${dl.initial.p?.atr_length ?? 10}, ${dl.initial.p?.factor ?? 3} → ${dl.favour?.p?.factor ?? "?"})${suffix(dl.initial.tf)} stop` : "two-line exit";
   // the Dual ATR stop with its numbers and timeframe, "ATR (5, 2) (5, 4) weekly", so a tradesheet says which ATR ran
   const da = exit.dual_atr as { initial?: { period?: number; mult?: number }; favour?: { period?: number; mult?: number }; tf?: string } | undefined;
-  const atrName = da ? `ATR (${da.initial?.period}, ${da.initial?.mult}) (${da.favour?.period}, ${da.favour?.mult})${TFW[da.tf ?? ""] ?? ""}` : "two ATR stops";
-  for (const [k, name] of [["breakeven", "breakeven"], ["take_profits", "take-profits"], ["min_bars", "minimum bars"], ["dual_atr", atrName], ["dual_line", stLine]] as const)
+  const atrName = da ? `ATR (${da.initial?.period}, ${da.initial?.mult}) (${da.favour?.period}, ${da.favour?.mult})${suffix(da.tf)}` : "two ATR stops";
+  const mh = exit.month_hold as { days?: number } | undefined;
+  const monthHold = `month end (this month if bought by day ${mh?.days}, else next month)`;
+  for (const [k, name] of [["month_hold", monthHold], ["breakeven", "breakeven"], ["take_profits", "take-profits"], ["min_bars", "minimum bars"], ["dual_atr", atrName], ["dual_line", stLine]] as const)
     if (exit[k] !== undefined && !(Array.isArray(exit[k]) && !(exit[k] as unknown[]).length)) out.push(name);
   return out;
 }

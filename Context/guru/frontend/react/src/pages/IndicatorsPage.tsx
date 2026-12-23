@@ -8,7 +8,7 @@ import * as lab from "../features/lab/client";
 import { COPY } from "../features/lab/labels";
 import { readLabQuery, writeLabQuery } from "../features/lab/url-state";
 import { editorState, initialLabState, labReducer, runKey } from "../features/lab/lab-state";
-import { canonicalJson, runQuery, specProblems } from "../features/lab/spec-model";
+import { canonicalJson, defaultRulesSpec, runQuery, specProblems } from "../features/lab/spec-model";
 import { treeProblems, walkSpec } from "../features/lab/rule-tree";
 import { FormulaContext, formulaIndicator, isFormulaOperand, myId, type FormulaCheck } from "../features/lab/formula";
 import { FormulaEditor } from "../features/lab/FormulaEditor";
@@ -16,6 +16,7 @@ import { FormulaBlocks } from "../features/lab/FormulaBlocks";
 import { executionProblems, instrumentContext, modeOf, moneyBlocked, supportsMoney, withMode } from "../features/lab/execution-model";
 import { PortfolioPanel } from "../features/lab/PortfolioPanel";
 import { PortfolioResults } from "../features/lab/PortfolioResults";
+import { StrategyRunSummary } from "../features/lab/RunSettings";
 import { portfolioProblems, portfolioGridProblems } from "../features/lab/portfolio-model";
 import { ForeignProvider } from "../features/lab/ForeignFields";
 import { foreignDescription, foreignOptions, foreignProblems, type ForeignScope } from "../features/lab/foreign-model";
@@ -36,7 +37,7 @@ import { loadRegimeSets, regimeSets, type RegimeSet } from "../features/lab/mast
 import { ShortWindowsPanel } from "../features/lab/ShortWindowsPanel";
 import { RunResults, RunTables, tradeTable, YoyMonthly } from "../features/lab/RunResults";
 import { NoTradesHelp } from "../features/lab/NoTrades";
-import { DEFAULT_FROM, firstRule, ownExit } from "../features/lab/defaults";
+import { DEFAULT_FROM, defaultExitNodes, firstRule, loadDefaultExit, ownExit } from "../features/lab/defaults";
 import { ChartMatch, pickName, ruleIndicators, type ChartPick } from "../features/lab/PlainRules";
 import { BacktestBarsContext } from "../features/lab/OperandEditor";
 import { ReportPanel } from "../features/lab/Report";
@@ -86,7 +87,7 @@ function IndicatorsLab() {
   const query = useMemo(() => readLabQuery(), []);
   const [state, dispatch] = useReducer(labReducer, undefined, () =>
     initialLabState(query, /[?&]region=/.test(location.hash) ? undefined : vaultStore.getSnapshot().state?.region));
-  const [tab, setTab] = useState<LabTab>("chart"); // the chart first; Strategy & backtest opens on Your idea
+  const [tab, setTab] = useState<LabTab>(() => (/[?&]c[zf]=/.test(location.hash) ? "cosmos" : "chart")); // the chart first; Strategy & backtest opens on Your idea
   const [mode, setModeState] = useState<LabMode>(() => OPENING.mode);
   const simple = mode === "simple";
   // Optimization opens from the Optimize button beside Run backtest, not from the tab bar
@@ -111,6 +112,7 @@ function IndicatorsLab() {
   const [result, setResult] = useState<LabRunResult | null>(null);
   const [ranOwn, setRanOwn] = useState<Spec | null>(null); // the user's own rules behind `result` (ranSpec adds the default exit)
   const [ranSpec, setRanSpec] = useState<Spec | null>(null); // the spec behind `result`, for the report's Settings block
+  const [ranPeriod, setRanPeriod] = useState<{ from: string; to: string } | null>(null);
   const [runError, setRunError] = useState<unknown>(null);
   const [running, setRunning] = useState(false);
   const [settings, setSettings] = useState<RunSettings>({ from: DEFAULT_FROM, to: "", fees: "", slippage: "" }); // tests start in 2000 unless cleared
@@ -216,7 +218,7 @@ function IndicatorsLab() {
   const changeSettings = (patch: Partial<RunSettings>) => { if (patch.to !== undefined) autoTo.current = patch.to === latest; setSettings((s) => ({ ...s, ...patch })); };
   const runSettings = useMemo(() => ({ ...settings, latest }), [settings, latest]);
   const savedMarketValue = savedMarket(market, option);
-  const instrument = useMemo(() => state.spec.portfolio?{kind:"portfolio",market}:instrumentContext(market, option), [market, option, state.spec.portfolio]);
+  const instrument = useMemo(() => state.spec.portfolio?{kind:"portfolio",market}:{...instrumentContext(market, option),ticker}, [market, option, ticker, state.spec.portfolio]);
   // money follows the instrument (no % / cash toggle): a stock, ETF, index, futures contract or portfolio runs from the initial equity (AFL Initial Equity);
   // waits for the instrument row, so a saved strategy's own equity is kept while the list loads
   useEffect(() => {
@@ -244,8 +246,8 @@ function IndicatorsLab() {
 
   // A result belongs to one market and instrument: its numbers never stay on screen for another one.
   const clearRun = () => { runSeq.current++; setResult(null); setRunError(null); setRunning(false); };
-  // AmiBroker Periodicity: a single-instrument backtest runs on the selected timeframe's bars (a portfolio stays daily)
-  const runTf = state.tf; // AmiBroker Periodicity: the chart timeframe is the backtest bars, a portfolio's too (api.rs period_portfolio)
+  const runTf = state.tf;
+  const queryTf = runTf === "D" ? undefined : runTf;
   useEffect(clearRun, [market, ticker, runTf]);
   useEffect(()=>{if(issuedContext.current!==portfolioContext)clearRun();},[portfolioContext]);
 
@@ -319,10 +321,10 @@ function IndicatorsLab() {
     try {
       assertRunnable(spec);
       const r = await lab.run(market, spec, {
-        ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), tf: runTf === "D" ? undefined : runTf,
+        ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), tf: queryTf,
       });
       if (n !== runSeq.current || sentContext!==currentContext.current) return;
-      setResult(r); setRanSpec(spec); setRanOwn(current);
+      setResult(r); setRanSpec(spec); setRanOwn(current); setRanPeriod({ from: settings.from, to: settings.to });
       dispatch({ type: "ran", key: runKey(spec, savedMarketValue, ticker), combos: 0 });
     } catch (e) {
       if (n === runSeq.current) setRunError(e);
@@ -331,7 +333,11 @@ function IndicatorsLab() {
     }
   };
 
-  const loadSeries = useCallback((q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string }) => lab.series(market, { ...q, ticker }), [market, ticker]);
+  // `q.ticker`: another instrument (the chart's Compare); else the chosen one
+  // a breadth line counts the strategy's breadth basket (execution.breadth), so the chart shows what the backtest reads
+  const basket = market === "in" && !state.spec.portfolio ? state.spec.execution?.breadth : undefined;
+  const loadSeries = useCallback((q: { id: string; tf: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string; ticker?: string }) =>
+    lab.series(market, { ...q, ticker: q.ticker ?? ticker, breadth: basket && cat?.indicators.find((i) => i.id === q.id)?.needs.breadth ? basket : undefined }), [market, ticker, basket, cat]);
   const problems = problemsFor(runSpec);
   const methodNames = useMemo(() => Object.fromEntries(templates?.templates.map((t) => [t.method.id, t.method.name]) ?? []), [templates]);
   const glNote = loaded && "gl" in loaded ? loaded.gl?.provisional_note : undefined;
@@ -379,9 +385,9 @@ function IndicatorsLab() {
     mine: { list: mine, error: mineError ?? undefined, canEdit: canEditMine, onAdd: (row: SavedIndicator) => void addMine(row), onEdit: (row: SavedIndicator | null) => setEditing(row ?? "new") } };
   // an indicator's default rules become the strategy (mirrored for a short one); filters stay
   const applyRules = (ind: Indicator, entry: RuleNode, exit?: RuleNode) => {
-    const short = state.spec.direction === "short", filters = state.spec.entry.all.filter((n) => (n as Record<string, unknown>).filter === true);
+    const short = state.spec.direction === "short";
     const [buy, sell] = short ? [firstRule(ind, {}, true), undefined] : [entry, exit];
-    dispatch({ type: "spec", spec: { ...state.spec, entry: { ...state.spec.entry, all: [buy, ...filters] }, exit: { ...state.spec.exit, any: sell ? [sell] : [] } } });
+    dispatch({ type: "spec", spec: defaultRulesSpec(state.spec, buy, sell ? [sell] : defaultExitNodes(loadDefaultExit(), short)) });
     setTab("strategy"); setStep("idea");
   };
   const indicatorLibrary = libraryProps && <div className="lab-library-slot"><Part><LibraryRail docked {...libraryProps} /></Part></div>;
@@ -437,7 +443,7 @@ function IndicatorsLab() {
           ) : <div className="box empty">No instrument is available on this market.</div>}
         </Part>
         {/* Reference and formula windows leave the chart in place. */}
-        {reading && <Part><ChartPopup wide title="Indicator reference" onClose={() => setReading(null)}><div className="lab-browser-heading"><h2>{reading.name}</h2><button type="button" className="dbtn sm ghost" aria-label="Close reference window" onClick={() => setReading(null)}>×</button></div><IndicatorDetail indicator={reading} catalogue={cat} onClose={() => setReading(null)}
+        {reading && <Part><ChartPopup wide title="Indicator reference" onClose={() => setReading(null)}><div className="lab-browser-heading"><h2>{reading.name}</h2><button type="button" className="dbtn sm ghost" aria-label="Close reference window" onClick={() => setReading(null)}>×</button></div><IndicatorDetail indicator={reading} catalogue={cat} indiaTicker={market === "in" ? ticker : undefined} onClose={() => setReading(null)}
           onUse={(entry, exit) => { applyRules(reading, entry, exit); setReading(null); }} /></ChartPopup></Part>}
         {editing && <Part><ChartPopup wide title="Formula editor" onClose={() => setEditing(null)}><div className="lab-browser-heading"><h2>{editing === "new" ? "New indicator" : editing.name}</h2><button type="button" className="dbtn sm ghost" aria-label="Close formula window" onClick={() => setEditing(null)}>×</button></div><FormulaEditor key={editing === "new" ? "new" : editing.id} row={editing === "new" ? null : editing} functions={cat.formula_functions ?? []}
           canEdit={canEditMine} check={(text) => lab.formulaInfo(market, text)} api={lab.indicators}
@@ -470,6 +476,7 @@ function IndicatorsLab() {
         </LabModeContext.Provider>
         <div className="lab-step" hidden={step !== "settings"}>
         <Part>
+          <StrategyRunSummary spec={state.spec} catalogue={cat} period={runSettings} tf={runTf} />
           <RuleBuilder spec={state.spec} catalogue={cat} instrument={instrument} onChange={(spec) => dispatch({ type: "spec", spec })}
             settings={runSettings} onSettings={changeSettings}
             problems={problems} running={running} onRun={() => void run()} onOptimize={() => setTab("optimization")} portfolio={portfolioPanel} part="settings" dates={datesPanel}
@@ -484,6 +491,7 @@ function IndicatorsLab() {
             : !result ? <Loading text="Running backtest…" />
             : <section className="box lab-results-tabs" data-lab-results-tabs>{/* Simple and Advanced show the same Results tabs */}
               <h2 className="box-h">Results{result.kind === "lab_simulation" && result.tf ? <span className="cap" data-lab-run-tf> · {TF_BARS[result.tf] ?? `${result.tf}`} bars</span> : null}</h2>
+              {ranSpec && <StrategyRunSummary spec={ranSpec} catalogue={cat} period={ranPeriod ?? result} tested={result} tf={result.tf} />}
               {(() => {
                 const tabs: [string, ReactNode][] = result.kind === "lab_portfolio_simulation"
                   ? [["1 · Tradesheet", <PortfolioResults result={result} part="trades" explain={ranSpec && ranOwn && cat ? { spec: ranSpec, own: ranOwn, catalogue: cat, tf: state.tf, fees: settings.fees, slippage: settings.slippage } : undefined} />],
@@ -544,19 +552,19 @@ function IndicatorsLab() {
         </div>
         <div role="tabpanel" id="lab-panel-optimization" aria-labelledby="lab-tab-optimization" hidden={tab !== "optimization"} className="lab-tab-panel">
         <div className="lab-step-nav lab-opt-back"><button type="button" className="dbtn" data-lab-back-strategy onClick={() => { setTab("strategy"); setStep("idea"); }}>‹ Back to your strategy</button></div>
-        <Part key={JSON.stringify([market, ticker, settings.from, settings.to, settings.fees, settings.slippage])}>{/* Results and exports belong to the same instrument, dates and costs. */}
+        <Part key={JSON.stringify([market, ticker, runTf, settings.from, settings.to, settings.fees, settings.slippage])}>{/* Results and exports belong to the same instrument, timeframe, dates and costs. */}
           <OptimizePanel spec={runSpec} catalogue={cat} market={savedMarketValue} role={role} dates={result?.dates ?? []}
             onOptimize={(spec, split) => { assertRunnable(spec); return lab.optimize(market, spec, {
-              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), split,
+              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), tf: queryTf, split,
             }); }}
             onWalkforward={(spec, o) => { assertRunnable(spec); return lab.walkforward(market, spec, {
-              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), ...o,
+              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), tf: queryTf, ...o,
             }); }}
-            onIndividual={(spec) => { assertRunnable(spec); return lab.optimizeIndividual(market, spec, { from: settings.from || undefined, to: settings.to || undefined }); }}
+            onIndividual={(spec) => { assertRunnable(spec); return lab.optimizeIndividual(market, spec, { from: settings.from || undefined, to: settings.to || undefined, tf: queryTf }); }}
             onApply={(spec) => { setFromOptimize(true); setTab("strategy"); dispatch({ type: "spec", spec }); void run(spec); }}
             onTried={(n) => dispatch({ type: "tried", n })} tried={state.tried} instrumentLabel={option?.instrumentLabel}
             onRun={(spec) => { assertRunnable(spec); return lab.run(market, spec, {
-              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage),
+              ticker, from: settings.from || undefined, to: settings.to || undefined, ...runQuery(spec, settings.fees, settings.slippage), tf: queryTf,
             }); }} ticker={ticker} ts={{ tf: state.tf, fees: settings.fees, slippage: settings.slippage }} />
         </Part>
         </div>

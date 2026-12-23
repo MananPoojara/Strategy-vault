@@ -1,5 +1,6 @@
 import { COPY } from "./labels";
 import { formulaLabel, isFormulaOperand } from "./formula";
+import { describeOperand } from "./rule-tree"; // call-time only (rule-tree imports this module)
 import type { Catalogue, Cond, Dist, IndicatorParam, Operand, OptimizeDim, RuleNode, SeriesOperand, Spec, ValueOperand } from "./types";
 
 /** A calculation choice rather than a number: a variant, or a small integer list such as "Mode (0 TradingView, 1 AmiBroker)". */
@@ -192,7 +193,7 @@ export function specProblems(spec: Spec, cat: Catalogue): string[] {
     // rules.rs DateFilter::exits: the window-change exit closes trades; with Fresh / Running the rules' own exits end the paper trade
     const dated = !!spec.date_filter && !spec.date_filter.off && spec.date_filter.exit_at_change !== false && !spec.date_filter.reentry;
     const filterExit = side.entry.all.some((n) => { const x = n as Record<string, unknown>; return x.filter_exit === true && x.off !== true; }); // rules.rs filter_exits
-    const priceExit = ["stop_loss", "target", "trailing", "breakeven", "dual_atr", "dual_line"].some((k) => side.exit[k] !== undefined) || !!side.exit.take_profits?.length || dated || filterExit;
+    const priceExit = ["stop_loss", "target", "trailing", "breakeven", "dual_atr", "dual_line", "month_hold"].some((k) => side.exit[k] !== undefined) || !!side.exit.take_profits?.length || dated || filterExit;
     if (spec.portfolio?.mode!=="rotation" && !alwaysIn && !side.exit.any.length && !priceExit)
       out.push(`${prefix ? "Short side: p" : "P"}ick an exit in the Exit card.`);
     if (side.entry.all.length + side.exit.any.length > cat.max_conditions)
@@ -305,7 +306,7 @@ function operandPhrase(o: Operand, base: string, cat: Catalogue): Phrase {
 }
 function ownPhrase(o: Operand, base: string, cat: Catalogue): Phrase {
   if (isValue(o)) return [{ path: `${base}.value`, value: o.value, label: "Threshold" }];
-  if (!isSeries(o)) return ["a value kept as is"];
+  if (!isSeries(o)) return [describeOperand(o, cat)]; // a formula: "(the close · 1 bar ago × 1.03)", "count(…, 3)"
   const tf = o.tf ?? "D";
   const unit = UNIT[tf] ?? "bar";
   const ago: Phrase = o.offset
@@ -410,6 +411,11 @@ export function specSummary(spec: Spec, cat: Catalogue): string {
 /** A new strategy on the page, ready to change: the starter buy rule, no filter (Filters › Indicator adds close above EMA 200)
  *  and the ATR exit at the Exit card's own defaults (AmiBroker dual ATR, initial 5 × 2, favour 5 × 4
  *  on (H+L)/2). */
+/** "Use as my rules": the indicator's buy rule (keeping the user's filters) and the sell rules the Default rules panel shows
+ *  (its own exit, or the default exit) as the whole sell side. Any earlier stop, target or ATR band goes (Mahek BR01-05 P8). */
+export const defaultRulesSpec = (spec: Spec, buy: RuleNode, sells: RuleNode[]): Spec => ({ ...spec,
+  entry: { ...spec.entry, all: [buy, ...spec.entry.all.filter((n) => (n as Record<string, unknown>).filter === true)] },
+  exit: { any: sells } });
 export const newStrategySpec = (): Spec => {
   const s = starterSpec();
   return { ...s,

@@ -32,7 +32,7 @@ const OHLC: TsInput["ohlc"] = TRADES.flatMap((t) => {
 // The open trade is marked at the last bar's close, as the caller passes it.
 TRADES[4].exit_px = OHLC[OHLC.length - 1].close;
 const RULES: TsInput["rules"] = { timeframe: "Daily", index: "NIFTY 50", period: "2007-12-01 to 2011-06-30", strategy: "Fixture", position: "Long & Short",
-  filter: "Without Filter", setup: "Test setup", entry: ["Entry A", "Entry B"], exit: ["Exit A"] };
+  filter: "Without Filter", setup: "Test setup", entry: ["Entry A", "Entry B"], exit: ["Exit A"], settings: [["Aux1", "On"], ["Aux2", "Off"], ["Dead stock backtest", "Yes"]] };
 const input = (format: TsFormat, costs = TS_COSTS): TsInput => ({ format, sheetName: "NF_En'BFR:0", symbol: "NIFTY 50", trades: TRADES, ohlc: OHLC, costs, rules: RULES });
 
 // ---- hand computation of what the templates' formulas give for the fixture ----
@@ -97,6 +97,8 @@ describe("tradesheet in the research template layout", () => {
           .toEqual(["Timeframe:", "Daily", "Index:", "NIFTY 50", "Period:", RULES.period, "AFL Path:", "", "Done By:", "Verified By:"]);
         expect([at("B9"), at("C9"), at("C10"), at("C11"), at("C12"), at("B13"), at("C13"), at("C14"), at("B15"), at("C15")])
           .toEqual(["Strategy:", "Fixture", "Long & Short", "Without Filter", "Test setup", "Entry:", "Entry A", "Entry B", "Exit:", "Exit A"]);
+        expect([at("B17"), at("B18"), at("C18"), at("B19"), at("C19"), at("B20"), at("C20")])
+          .toEqual(["Backtest parameters", "Aux1", "On", "Aux2", "Off", "Dead stock backtest", "Yes"]);
         expect(wb.Sheets["All Index Explore"].A1.v).toBe("Ticker");
         expect(wb.Sheets["All Index Explore"][`B${OHLC.length + 1}`].v).toBe(ser(OHLC[OHLC.length - 1].date));
       });

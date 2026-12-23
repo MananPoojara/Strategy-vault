@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterEach, expect, it, vi } from "vitest";
 import { act } from "react";
-import { availability, BREADTH_WHERE, groupByCategory, searchIndicators } from "../src/features/lab/catalogue";
+import { INTRADAY_NOTE, availability, BREADTH_WHERE, groupByCategory, searchIndicators } from "../src/features/lab/catalogue";
 import { defaultTicker, optionsFromGl, optionsFromTickers, savedMarket } from "../src/features/lab/instruments";
 import { LibraryRail, statusTag } from "../src/features/lab/LibraryRail";
 import { IndicatorDetail } from "../src/features/lab/IndicatorDetail";
@@ -21,6 +21,10 @@ it("searches name, id, TradingView and AmiBroker names", () => {
 it("availability: listed, volume, breadth and other data needs", () => {
   const ctx = { market: "in" as const, hasVolume: false, tf: "D" };
   expect(availability(byId("or_range"), ctx)).toEqual({ ok: false, reason: "Needs intraday (minute) bars; not available yet." });
+  const inside = { ...byId("or_range"), computed: true };
+  expect(availability(inside, ctx)).toEqual({ ok: true, reason: INTRADAY_NOTE });
+  expect(availability(inside, { ...ctx, tf: "W" }).ok).toBe(false);
+  expect(availability(inside, { ...ctx, market: "us" }).reason).toBe("Needs candles inside the day; these are loaded for India only.");
   expect(availability(byId("obv"), ctx).reason).toBe("Needs volume; this instrument has no volume in its data.");
   expect(availability(byId("obv"), { ...ctx, hasVolume: true }).ok).toBe(true);
   expect(availability(byId("ad_line"), { ...ctx, tf: "W" }).ok).toBe(true); // India counts member stocks on weekly bars too

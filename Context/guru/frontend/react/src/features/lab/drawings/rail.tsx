@@ -39,6 +39,7 @@ const ICON = {
   eyeOff: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z" /><path d="M4 4l16 16" /></>,
   trash: <path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />,
   undo: <path d="m8 5-5 5 5 5M3 10h11a6 6 0 0 1 0 12" />,
+  redo: <path d="m16 5 5 5-5 5M21 10H10a6 6 0 0 0 0 12" />,
 };
 type Item = { key: string; name: string; icon?: ReactNode; section?: string; shortcut?: string; checked?: boolean; attrs?: Record<string, string>; pick(): void };
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -52,9 +53,9 @@ const matches = (shortcut: string, e: KeyboardEvent) => {
 
 /** TradingView's left toolbar: cursors, the seven drawing groups (each shows its last tool, its arrow or a long press opens the
  *  fly-out), Measure, Zoom in, Magnet, Stay in drawing mode, Lock, Hide and Remove, then Undo. */
-export function DrawRail({ hidden, tool, setTool, prefs, setPrefs, drawings, indicators, zoomed, onZoomOut, onUndo, onRemoveDrawings, onRemoveIndicators }: {
+export function DrawRail({ hidden, tool, setTool, prefs, setPrefs, drawings, indicators, zoomed, onZoomOut, onUndo, onRedo, redoable = 0, onRemoveDrawings, onRemoveIndicators }: {
   hidden: boolean; tool: string | null; setTool(tool: string | null): void; prefs: DrawPrefs; setPrefs(change: Partial<DrawPrefs>): void;
-  drawings: number; indicators: number; zoomed: boolean; onZoomOut(): void; onUndo(): void; onRemoveDrawings(): void; onRemoveIndicators(): void;
+  drawings: number; indicators: number; zoomed: boolean; onZoomOut(): void; onUndo(): void; /** drawings undone that Redo brings back */ onRedo?(): void; redoable?: number; onRemoveDrawings(): void; onRemoveIndicators(): void;
 }) {
   const [menu, setMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const held = useRef<{ timer?: number; opened?: boolean }>({});
@@ -144,6 +145,7 @@ export function DrawRail({ hidden, tool, setTool, prefs, setPrefs, drawings, ind
       ...(drawings && indicators ? [{ key: "a", name: `Remove ${plural(drawings, "drawing")} & ${plural(indicators, "indicator")}`, attrs: { "data-lab-remove-all": "" },
         pick: () => { onRemoveDrawings(); onRemoveIndicators(); } }] : []),
     ])}
-    {drawings > 0 && button("Undo drawing", ICON.undo, onUndo, { className: "dbtn sm ghost", "data-lab-draw-undo": "" })}
+    {drawings > 0 && button("Undo drawing (Ctrl+Z)", ICON.undo, onUndo, { className: "dbtn sm ghost", "data-lab-draw-undo": "" })}
+    {redoable > 0 && onRedo && button("Redo drawing (Ctrl+Y)", ICON.redo, onRedo, { className: "dbtn sm ghost", "data-lab-draw-redo": "" })}
   </div>;
 }

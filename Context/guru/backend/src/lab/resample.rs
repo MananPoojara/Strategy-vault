@@ -44,10 +44,11 @@ pub fn day_number(date: &str) -> i64 {
     let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
     era * 146_097 + (yoe * 365 + yoe / 4 - yoe / 100 + doy) - 719_468
 }
-/// AmiBroker's weekly bars put a weekend session (NSE's Budget Saturday, Diwali Muhurat Sunday) in the NEXT week, so the Friday
-/// before it ends its week (Book2 RSI weekly portfolio: 2,120 of 2,120 entries cross on that rule, 2,045 on Monday-Sunday weeks).
-/// On for an engine started with VAULT_AMIBROKER_WEEKS=1 (engine-in: Indian data trades Monday-Friday with rare weekend
-/// sessions); off elsewhere, so 7-day data (crypto, test fixtures) keeps Monday-Sunday weeks.
+/// Optional older rule: a weekend session (NSE's Budget Saturday, Diwali Muhurat Sunday) opens the NEXT week. On only with
+/// VAULT_AMIBROKER_WEEKS=1. Default (and engine-in since 22-12-2026) is Monday-Sunday weeks, as AmiBroker builds them: its
+/// weekly NIFTY 50 bar 01-02-2026 holds the Budget Sunday, and Ritik's Book1 trade list (weekly RSI 50, Dual ATR 2/2) exits on
+/// Saturday 01-02-2020 and matches 40 of 40 only on Monday-Sunday weeks. (An earlier Book2 RSI weekly portfolio check had
+/// favoured the next-week rule: 2,120 vs 2,045 entries.)
 fn weekend_opens_next_week() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| std::env::var("VAULT_AMIBROKER_WEEKS").is_ok_and(|v| v == "1"))
@@ -95,6 +96,7 @@ pub fn resample_cut(d: &Bars, tf: Tf, cut: &str) -> Bars {
         }
     }
     out.volume = d.volume.as_ref().map(|_| vol.clone());
+    out.fo_ticker = d.fo_ticker.clone();
     // late volume: from the first period whose bars all have volume
     if let Some((k, v)) = &d.late_volume {
         let start = |p: usize| if p == 0 { 0 } else { out.end[p - 1] + 1 };

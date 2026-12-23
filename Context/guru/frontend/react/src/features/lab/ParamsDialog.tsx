@@ -28,11 +28,27 @@ export const defaultColor = (index: number, k = 0): keyof ChartColors => PALETTE
 /** A whole-number param whose label names its values ("Smoothing (0 Sum/SMA, 1 EMA)") is picked from a list, like Variant. */
 import { isChoice } from "./spec-model";
 export { isChoice };
+/** The names a label gives its values: "Mode (0 Wicks, 1 Retest)", "(TA-Lib MAType 0 SMA, 1 EMA)", "(1 yes, 0 no)", "(0 a; 1 b)". */
+const valueNames = (label: string) => new Map((label.match(/\((.*)\)\s*$/)?.[1] ?? label.match(/: (0 .+)$/)?.[1] ?? "").split(/[,;]\s*(?=\d+ )/)
+  .flatMap((part, i) => { const m = part.match(i ? /^(\d+) (?:= )?(.+)$/ : /^(?:.*?[\s:])??(\d+) (?:= )?(.+)$/); return m ? [[Number(m[1]), m[2]] as const] : []; }));
 export function variantOptions(p: IndicatorParam): [number, string][] {
-  const listed = (p.label.match(/\((.*)\)\s*$/)?.[1] ?? "").split(/,\s*(?=\d+ )/).map((s) => s.match(/^(\d+) (.+)$/));
-  const names = new Map(listed.flatMap((m) => (m ? [[Number(m[1]), m[2]] as const] : [])));
+  const names = valueNames(p.label);
   return Array.from({ length: p.max - p.min + 1 }, (_, k) => [p.min + k, names.get(p.min + k) ?? String(p.min + k)]);
 }
+
+/** A number setting whose label names every value ("Use Heikin-Ashi close (0/1)", "Period (1 week, 2 month)"): its title and list,
+ *  else undefined. Unlike isChoice it stays a normal setting: always shown, part of the rule's name, and open to optimising. */
+export function namedValues(p: IndicatorParam): { title: string; options: [number, string][] } | undefined {
+  if (isChoice(p) || !p.integer || p.max - p.min > 10) return undefined;
+  const words = p.label.replace(/\s*\(.*\)\s*$|: 0 .+$/, "");
+  const title = /^[A-Z][a-z]+([A-Z][a-z]+)+$/.test(words) ? words[0] + words.slice(1).replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`) : words; // "NoseSameDirection"
+  const either = p.label.match(/^(Use|Mitigate on|Signal on) (.+) \(1\) or (.+) \(0\)$/);
+  const names = /\((0\/1|1 = yes)\)\s*$/.test(p.label) ? new Map([[0, "Off"], [1, "On"]]) : either ? new Map([[0, either[3]], [1, either[2]]]) : valueNames(p.label);
+  const options = Array.from({ length: p.max - p.min + 1 }, (_, k) => [p.min + k, names.get(p.min + k) ?? ""] as [number, string]);
+  return options.every(([, text]) => text) ? { title: either ? either[1] : title, options: options.map(([v, text]) => [v, text[0].toUpperCase() + text.slice(1)]) } : undefined;
+}
+export const NamedSelect = ({ label, options, value, onChange }: { label: string; options: [number, string][]; value: number; onChange(v: number): void }) =>
+  <select aria-label={label} value={value} onChange={(e) => onChange(Number(e.target.value))}>{options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}</select>;
 
 const PLATFORMS = ["TradingView", "TradeStation", "MetaTrader", "NinjaTrader", "thinkorswim", "MetaStock", "TA-Lib", "TradeTiger", "ChartIQ", "Hull Suite"];
 /** RSI's two Wilder starts by what they match: the default warm-up is TradingView's; AmiBroker's own RSI seeds at 0 from bar 1
@@ -110,12 +126,13 @@ export function ParamsDialog({ name, indicator, params, looks, index, vs, compar
 
           {indicator.params.filter((p) => indicator.id !== "mfi" || p.key !== "smoothing" || (params.variant ?? indicator.params.find((v) => v.key === "variant")?.default ?? 0) === 1).map((p) => (
             <div className="lab-prow" key={p.key}>
-              <span>{p.key === "variant" ? "Calculation" : indicator.id === "mfi" && p.key === "smoothing" ? "Smoothing" : isChoice(p) ? p.label.replace(/\s*\(.*\)\s*$/, "") : paramLabel(p.label)}</span>
+              <span>{p.key === "variant" ? "Calculation" : indicator.id === "mfi" && p.key === "smoothing" ? "Smoothing" : isChoice(p) ? p.label.replace(/\s*\(.*\)\s*$/, "") : namedValues(p)?.title ?? paramLabel(p.label)}</span>
               {isChoice(p) ? (
                 <select aria-label={`${name} ${p.label}`} value={params[p.key] ?? p.default} onChange={(e) => set(p.key, Number(e.target.value))}>
                   {variantChoices(p, params[p.key] ?? p.default).map(([v, text]) => <option key={v} value={v}>{text}</option>)}
                 </select>
-              ) : <ParamValue param={p} name={name} value={params[p.key] ?? p.default} onValid={(v) => set(p.key, v)} />}
+              ) : namedValues(p) ? <NamedSelect label={`${name} ${p.label}`} options={namedValues(p)!.options} value={params[p.key] ?? p.default} onChange={(v) => set(p.key, v)} />
+                : <ParamValue param={p} name={name} value={params[p.key] ?? p.default} onValid={(v) => set(p.key, v)} />}
             </div>
           ))}
           {levels && onLevels && (

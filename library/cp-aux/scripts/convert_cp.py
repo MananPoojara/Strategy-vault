@@ -29,6 +29,9 @@ UNIVERSES = [
     ('midcap100_cp', 'MIDCAP100 C&P_Updated Till  16-10-2026', 1, 'NIFTY MIDCAP 100 (members by date)'),
     ('midcapselect_cp', 'MIDCAP SELECT C&P UPDATED TILL 16-10-2026', 1, 'NIFTY MIDCAP SELECT (members by date)'),
 ]
+# AmiBroker counts a stock in these lists only while it is in the database's watchlist AND its Aux flag is 1: a delisted or
+# renamed symbol ("GSPL 110526") can keep Aux1 = 1 without being in the watchlist (Mahek BR01-05 P4; user, 16-12-2026)
+WATCHLIST = {'nse500_cp': 'NSE 500 C&P'}
 HEADER, RECORD, MAGIC = 0x4A0, 40, b'BROKDAt5'
 COLUMNS = ['date', 'open', 'high', 'low', 'close', 'volume', 'open_interest', 'aux1', 'aux2']
 INDEX = ['universe', 'label', 'ticker', 'symbol', 'path', 'first', 'last', 'bars', 'member_days', 'periods', 'price_source',
@@ -138,6 +141,34 @@ def native(path):
     return (rows, cut, hashlib.sha256(data).hexdigest()) if len(rows) >= 2 else None
 
 
+def own_prices(broad_rows, own_rows):
+    """The list's own database's open/high/low/close/volume on every date it has (AmiBroker adjusts a few stocks differently per
+    database: BEML, ABFRL, SIEMENS, TMPV, PCJEWELLER; Mahek BR01-05 P3/P5), the broad database's bars elsewhere scaled by the
+    nearest shared date's close ratio (volume by its inverse) so the history joins without a jump. Aux flags stay the broad
+    database's, so portfolio membership gates are unchanged. Returns (rows, how many bars changed)."""
+    own = {r[0]: r for r in own_rows}
+    first = next((r for r in broad_rows if r[0] in own and r[4] > 0), None)
+    k = own[first[0]][4] / first[4] if first else 1.0
+    out, changed = [], 0
+    for r in broad_rows:
+        o = own.get(r[0])
+        if o is not None:
+            if r[4] > 0 and o[4] > 0: k = o[4] / r[4]
+            new = (r[0], *o[1:6], *r[6:])
+        elif abs(k - 1) > 1e-6:
+            new = (r[0], r[1] * k, r[2] * k, r[3] * k, r[4] * k, r[5] / k, *r[6:])
+        else:
+            new = r
+        changed += new != r
+        out.append(new)
+    return out, changed
+
+
+def watchlist(folder, name):
+    p = SHARE / folder / 'WatchLists' / f'{name}.tls'
+    return {l.strip() for l in p.read_text(encoding='utf-8', errors='replace').splitlines() if l.strip()}
+
+
 def convert(out, only=None):
     out = Path(out)
     (out / 'prices').mkdir(parents=True, exist_ok=True)
@@ -154,7 +185,10 @@ def convert(out, only=None):
             continue
         kept = 0
         files = symbols(folder)
+        listed = watchlist(folder, WATCHLIST[uid]) if uid in WATCHLIST else None
         for name, path in files.items():
+            if listed is not None and name not in listed:
+                continue  # not in the watchlist AmiBroker counts
             own = load(folder, name, path)
             if not own or not any(r[6 + aux] == 1 for r in own[0]):
                 continue  # never in this list: not part of the universe
@@ -164,7 +198,14 @@ def convert(out, only=None):
             broad = load(BROAD, name, broad_files[name]) if name in broad_files else None
             price_source = folder
             if broad and broad[0][0][0] <= rows[0][0]:
-                rows, cut, src, price_source = broad[0], broad[1], broad[2], BROAD
+                if folder == BROAD:
+                    rows, cut, src, price_source = broad[0], broad[1], broad[2], BROAD
+                else:
+                    # the broad database's full history, with the list's own prices and volume wherever it has them
+                    merged, changed = own_prices(broad[0], rows)
+                    rows, cut, src = merged, broad[1], broad[2]
+                    price_source = BROAD if not changed else f'{folder} (+ {BROAD} history)'
+
             ticker = re.sub(r'[^A-Za-z0-9&.-]', '_', name)
             if ticker not in written or written[ticker][0] != price_source:
                 full = rows

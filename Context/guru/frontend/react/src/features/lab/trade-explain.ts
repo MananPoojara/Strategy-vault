@@ -52,13 +52,46 @@ export function reasonLabeler(ctx: RunContext): (reason: string) => string {
   };
 }
 
+const yes = (on: boolean | undefined) => on ? "Yes" : "No";
+/** The Backtest parameters switches and position limits, including their off/default values. */
+export function backtestParameterRows(spec: Spec, cat?: Catalogue): [string, string][] {
+  const ex = spec.execution ?? {}, limits = ex.limits ?? {};
+  const deadStock = ex.dead_stock ? "Yes" : spec.portfolio && cat?.execution?.hold_delisted && !ex.hold_delisted
+    ? "No · sold at last close (older setting)" : "No";
+  const rows: [string, string][] = [
+    ["Dead stock backtest", deadStock], ["Penny stock price", String(ex.penny_price ?? 0)],
+    ["Turnover filter", yes(ex.turnover_filter)], ["Aux1", ex.aux1 ? "On" : "Off"], ["Aux2", ex.aux2 ? "On" : "Off"],
+    ["Use previous bar equity for position sizing", yes(limits.prev_bar_equity)], ["AmiBroker precision for share counts", yes(limits.amibroker_precision)],
+    ["UC: skip entry on an upper-circuit close", yes(ex.skip_entry_on_circuit)],
+    ["LC: hold a long's exit on a lower-circuit close", yes(ex.defer_exit_on_circuit)],
+    ["Circuit test", ex.circuit === "real" ? "Real circuit only (NSE band)" : "AFL rule (close at the low / high)"],
+  ];
+  if (ex.turnover_filter) rows.push(["Turnover floor", ex.turnover_floor?.length ? ex.turnover_floor.map(([year, value]) => `${year}: ${value}`).join(" · ") : "AFL default"]);
+  if (ex.capital !== undefined || spec.portfolio) {
+    const c = ex.costs?.commission;
+    rows.push(["Brokerage (%)", String(c?.pct ?? 0)], ["Slippage (bps)", String(ex.costs?.slippage?.bps ?? 0)],
+      ["Allow position size shrinking", yes(limits.shrink ?? (!!spec.portfolio || ex.limits === undefined))],
+      ["Minimum shares", String(limits.min_shares ?? 0)], ["Round lot", String(limits.round_lot ?? 1)],
+      ["Minimum position value", String(limits.min_value ?? 0)], ["Maximum position value", String(limits.max_value ?? 0)],
+      ["Limit trade size (% of bar volume)", String(limits.max_volume_pct ?? 0)]);
+    if (c?.per_order !== undefined) rows.push(["Brokerage per order", String(c.per_order)]);
+    if (c?.per_unit !== undefined) rows.push(["Brokerage per share", String(c.per_unit)]);
+  }
+  return rows;
+}
+
 /** The Rules sheet, in the research team's layout: a title, then Item | Value under Strategy, Entry and Exit. */
-export function rulesSheet(ctx: RunContext, r: RunResult): (string | number | null)[][] {
+export function rulesSheet(ctx: RunContext, r: Pick<RunResult, "from" | "to"> & { instrument?: Pick<RunResult["instrument"], "ticker"> }): (string | number | null)[][] {
   const { spec, catalogue: cat } = ctx, dir = spec.direction ?? "long";
   const rows: (string | number | null)[][] = [["STRATEGY RULES"]];
   const head = (title: string) => rows.push([], [title]), add = (item: string, value: string) => rows.push([item, value]);
   head("Strategy");
   add("Instrument", r.instrument?.ticker ?? "");
+  if (spec.portfolio) {
+    const universe = spec.portfolio.universe, basket = cat.portfolio?.baskets.find((b) => b.id === universe.basket);
+    add("Database", basket?.database ?? "Vault lists");
+    add("Watchlist", basket ? `${basket.label ?? basket.id} · ${basket.members} names` : universe.basket ?? `Custom list · ${universe.tickers?.length ?? 0} names`);
+  }
   add("Backtest date range", `${dmy(r.from)} → ${dmy(r.to)}`);
   add("Timeframe", TF[ctx.tf ?? "D"] ?? String(ctx.tf));
   add("Positions", dir === "short" ? "Short only" : dir === "both" ? "Long and short" : "Long only");
@@ -80,8 +113,10 @@ export function rulesSheet(ctx: RunContext, r: RunResult): (string | number | nu
     side.entry.all.filter((n) => (n as Obj).filter !== true).forEach((n, i) => add(`Entry ${i + 1}${(n as Obj).off === true ? " (off)" : ""}`, words(n, cat)));
     head(`${tag}Exit`);
     side.exit.any.forEach((n, i) => add(`${exitName(n, i)}${(n as Obj).off === true ? " (off)" : ""}`, words(n, cat)));
-    for (const s of stopsOn(side.exit as Obj, undefined)) add("Stop / target", s);
+    for (const s of stopsOn(side.exit as Obj, undefined, ctx.tf)) add("Stop / target", s);
   }
+  head("Backtest parameters");
+  rows.push(...backtestParameterRows(spec, cat));
   return rows;
 }
 
@@ -126,7 +161,7 @@ function stopTab(x: Obj): string {
   return [["stop_loss", "HSL"], ["target", "PB"], ["trailing", "TSL"]].filter(([k]) => x[k] !== undefined).map(([k, t]) => `${t}${pct(k) ?? ""}`).join(" ");
 }
 /** Every rule switched on, worded as on its card, keyed by its spec path ("entry.all[0]"): the optimization sheet's Rules lines. */
-export function ruleLines(spec: Spec, cat: Catalogue) {
+export function ruleLines(spec: Spec, cat: Catalogue, tf?: string) {
   const out = { entry: [] as { key: string; text: string }[], exit: [] as { key: string; text: string }[], filter: [] as { key: string; text: string }[] };
   for (const { pre, side } of sides(spec)) {
     const tag = pre ? "Short " : "";
@@ -134,7 +169,7 @@ export function ruleLines(spec: Spec, cat: Catalogue) {
       ((n as Obj).filter === true ? out.filter : out.entry).push({ key: `${pre}entry.all[${i}]`, text: `${tag}${words(n, cat)}` }); });
     side.exit.any.forEach((n, i) => { if ((n as Obj).off !== true) out.exit.push({ key: `${pre}exit.any[${i}]`, text: `${tag}${exitName(n, i)}: ${words(n, cat)}` }); });
     // the Dual ATR stop's line is keyed by its path, so its optimized multiples and periods join it
-    for (const s of stopsOn(side.exit as Obj, undefined)) out.exit.push({ key: side.exit.dual_atr && /^ATR \(/.test(s) ? `${pre}exit.dual_atr` : `${pre}stop ${s}`, text: `${tag}${s}` });
+    for (const s of stopsOn(side.exit as Obj, undefined, tf)) out.exit.push({ key: side.exit.dual_atr && /^ATR \(/.test(s) ? `${pre}exit.dual_atr` : `${pre}stop ${s}`, text: `${tag}${s}` });
   }
   return out;
 }
@@ -144,11 +179,11 @@ export function tsRules(ctx: RunContext, r: RunResult) {
   const dir = ctx.spec.direction ?? "long";
   const entry = sides(ctx.spec).flatMap(({ side }) => side.entry.all.filter((n) => (n as Obj).filter !== true && (n as Obj).off !== true).map((n) => words(n, ctx.catalogue)));
   const exit = sides(ctx.spec).flatMap(({ side }) => [...side.exit.any.filter((n) => (n as Obj).off !== true).map((n, i) => `${exitName(n, i)}: ${words(n, ctx.catalogue)}`),
-    ...stopsOn(side.exit as Obj, undefined)]);
+    ...stopsOn(side.exit as Obj, undefined, ctx.tf)]);
   // the last trade may still be open: the tradesheet values it at the last close, and says so here
   const open = r.trades?.find((t) => t.open);
   if (open) exit.push(`Last trade still open: valued at the close on ${dmy(open.exit || r.to)}`);
   const setup = sides(ctx.spec).flatMap(({ side }) => [...side.entry.all, ...side.exit.any]).filter((n) => nodeKind(bare(n)) === "setup").map((n) => words(n, ctx.catalogue));
   return { timeframe: TF[ctx.tf ?? "D"] ?? String(ctx.tf), index: r.instrument?.ticker ?? "", period: `${dmy(r.from)} to ${dmy(r.to)}`, strategy: tsTabName(ctx, r),
-    position: dir === "short" ? "Short" : dir === "both" ? "Long & Short" : "Long", filter: get("Filter") ?? "Without filter", setup: setup.join("; ") || "—", entry, exit };
+    position: dir === "short" ? "Short" : dir === "both" ? "Long & Short" : "Long", filter: get("Filter") ?? "Without filter", setup: setup.join("; ") || "—", entry, exit, settings: backtestParameterRows(ctx.spec, ctx.catalogue) };
 }

@@ -3,8 +3,9 @@
  *  the Dual ATR stop (ATR-Based / Dual Fresh ATR Exit: initial band, wider favour band once in profit, checked on the close), the
  *  AmiBroker Supertrend (simple-average ATR, Avg Val band), a hard stop-loss % below the buy price checked on the close or
  *  intraday, a profit target, or your own indicator conditions. No motion on the toggles: used often. */
-import { Fragment, type ReactNode } from "react";
-import { NumField } from "./OperandEditor";
+import { Fragment, useContext, type ReactNode } from "react";
+import { BacktestBarsContext, NumField } from "./OperandEditor";
+import { backtestTimeframeLabel } from "./labels";
 import { DUAL_PRICES } from "./OrdersPanel";
 import { withExitAtStop } from "./AmiSettings";
 import { candleCount, candleCountNode, getAt, setAt } from "./spec-model";
@@ -23,7 +24,6 @@ const ST_PRICES: [number, string][] = [[0, "(High+Low)/2"], [1, "Close"], [2, "O
 /** The AFLs' ATR-Based Exit defaults: ATR 5, initial ×2, favour ×4, Avg Val (High+Low)/2, daily. */
 const DUAL_ATR = { initial: { period: 5, mult: 2, price: "hl2" }, favour: { period: 5, mult: 4, price: "hl2" } };
 type DualAtr = { initial: { period: number; mult: number; price?: string }; favour: { period: number; mult: number; price?: string }; tf?: "D" | "W" | "M"; period_end_only?: boolean };
-const TFS: [string, string][] = [["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]];
 /** The Supertrend exit row: a long sells when its direction turns down (crosses above 0 to +1), a short covers when it turns up
  *  (crosses below 0 to −1); direction is −1 in an uptrend (rules.rs supertrend). */
 export const isSupertrendExit = (n: RuleNode) => {
@@ -98,6 +98,8 @@ export function exitOrder(spec: Spec, pre: SidePre): string[] {
 }
 
 export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec; pre: SidePre; onChange(spec: Spec): void; indicatorList: ReactNode }) {
+  const base = useContext(BacktestBarsContext);
+  const timeframes: [string, string][] = [["D", backtestTimeframeLabel(base)], ["W", "Weekly"], ["M", "Monthly"]];
   const path = `${pre}exit.any` as const, rows = (getAt(spec, path) as RuleNode[]) ?? [];
   const exit = ((getAt(spec, `${pre}exit`) as Obj) ?? {}) as { trailing?: { atr?: number; atr_length?: number }; stop_loss?: { pct?: number; candle?: string }; target?: { pct?: number }; dual_atr?: DualAtr };
   const dual = exit.dual_atr, hslOnClose = (spec.execution?.exit_at_stop?.stop_loss ?? 1) === 0;
@@ -169,10 +171,10 @@ export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec;
       {row("Count", <Segmented label="N candle: count" value={nc.kind} options={[{ value: "any", label: "Any candle" }, { value: "up", label: "Up close" }, { value: "down", label: "Down close" }]}
         onChange={(k) => setNc(k as Count, nc.n)} />)}
       {row(nc.kind === "any" ? "Candles" : nc.kind === "up" ? "Nth up close" : "Nth down close", num("N candle: candles", nc.n, 1, 1000, 1, (n) => Number.isInteger(n) && setNc(nc.kind, n)))}
-      {row("Timeframe", sel("N candle: timeframe", nc.tf, TFS, (t) => setNc(nc.kind, nc.n, t as CandleTf)))}</>)}
+      {row("Timeframe", sel("N candle: timeframe", nc.tf, timeframes, (t) => setNc(nc.kind, nc.n, t as CandleTf)))}</>)}
     {on.atr && dual && part("atr", "ATR stop", <>
       {row("Calculation", atrCalc)}
-      {row("Timeframe", sel("ATR: timeframe", dual.tf ?? "D", TFS, (v) => setDual({ tf: v === "D" ? undefined : v as "W" | "M" })))}
+      {row("Timeframe", sel("ATR: timeframe", dual.tf ?? "D", timeframes, (v) => setDual({ tf: v === "D" ? undefined : v as "W" | "M" })))}
       {row("Avg Val", sel("ATR: avg val", dual.initial.price ?? "hl2", DUAL_PRICES, (v) => setDual({ initial: { ...dual.initial, price: v }, favour: { ...dual.favour, price: v } })))}
       {row("Initial period", num("ATR: initial period", dual.initial.period, 1, 100, 1, (n) => setDual({ initial: { ...dual.initial, period: n } })))}
       {row("Initial multiplier", num("ATR: initial multiplier", dual.initial.mult, 0.1, 20, 0.5, (n) => setDual({ initial: { ...dual.initial, mult: n } })))}
@@ -194,7 +196,7 @@ export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec;
           {row("Calculation", <Segmented label="Supertrend: calculation" value={String(stDual.initial.p?.mode ?? 0)} options={ST_CALC}
             onChange={(v) => putDual({ ...a, mode: Number(v) }, { ...b, mode: Number(v) })} />)}
           {row("Avg Val", sel("Supertrend: avg val", String(a.price ?? 0), ST_PRICES.map(([v, t]) => [String(v), t]), (v) => putDual({ ...a, price: Number(v) }, { ...b, price: Number(v) })))}
-          {row("Timeframe", sel("Supertrend: timeframe", stDual.initial.tf ?? "D", TFS, (v) => putDual(a, b, v)))}
+          {row("Timeframe", sel("Supertrend: timeframe", stDual.initial.tf ?? "D", timeframes, (v) => putDual(a, b, v)))}
         </>; })()}
       {!stDual && sts.map((x, i) => { const p = { ...SUPERTREND.p, ...x.lhs.p }, name = sts.length > 1 ? `Supertrend ${i + 1}: ` : "Supertrend: ";
         // one Supertrend: its settings sit straight in the card's grid, one row like the ATR card; several: a line each
@@ -206,7 +208,7 @@ export function ExitChoice({ spec, pre, onChange, indicatorList }: { spec: Spec;
           {row("Calculation", <Segmented label={`${name}calculation`} value={String(x.lhs.p?.mode ?? 0)} options={ST_CALC}
             onChange={(v) => putSt(i, { ...p, mode: Number(v) })} />)}
           {row("Avg Val", sel(`${name}avg val`, String(p.price ?? 0), ST_PRICES.map(([v, t]) => [String(v), t]), (v) => putSt(i, { ...p, price: Number(v) })))}
-          {row("Timeframe", sel(`${name}timeframe`, (x.lhs as { tf?: string }).tf ?? "D", TFS, (v) => putStTf(i, v)))}</Wrap>; })}
+          {row("Timeframe", sel(`${name}timeframe`, (x.lhs as { tf?: string }).tf ?? "D", timeframes, (v) => putStTf(i, v)))}</Wrap>; })}
       {!stDual && sts.length < 4 && <button type="button" className="dbtn sm ghost lab-param-addline" data-lab-add-supertrend onClick={() => addSt({ ...SUPERTREND.p, ...st?.lhs.p })}>+ Another Supertrend</button>}</>,
       stDual ? "Sells when the close falls below the Initial Supertrend. Once a close is above the wider Favour Supertrend, it sells when the close falls below the Favour line instead (the AFLs' ST Factor Initial / Favour)." : undefined)}
     {on.hsl && part("hsl", "Hard stop-loss (HSL)", <>

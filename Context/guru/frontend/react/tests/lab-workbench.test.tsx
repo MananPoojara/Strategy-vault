@@ -2,8 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { act, useState } from "react";
+import { dateNavigationRange } from "../src/features/lab/ChartDateNavigation";
 import { Workbench, type Chip } from "../src/features/lab/Workbench";
-import { variantChoices, variantOptions } from "../src/features/lab/ParamsDialog";
+import { namedValues, variantChoices, variantOptions } from "../src/features/lab/ParamsDialog";
 import { catalogueFixture as cat, dates, flush, mount, runFixture, seriesFixture, unmount } from "./fixtures/lab";
 
 /** Chip settings live in the AmiBroker-style Parameters window; clicking a chip opens it. */
@@ -44,6 +45,54 @@ const chips: Chip[] = [
   { key: "c3", id: "doji", params: {} }, { key: "c4", id: "stoch", params: { length: 14, variant: 1 } }, { key: "c5", id: "rsi", params: { length: 14 } },
 ];
 const props = { market: "in" as const, ticker: "NIFTY 50", tf: "D", range: "All" as const, catalogue: cat, chips, loadSeries: load, onChipChange: vi.fn(), onChipRemove: vi.fn() };
+
+it("navigates dates and custom ranges on every pane and allows returning to the active preset", async () => {
+  const ranges: ReturnType<typeof vi.fn>[] = [];
+  window.LightweightCharts = { createChart: vi.fn(() => {
+    const setRange = vi.fn();
+    ranges.push(setRange);
+    const series = () => ({ setData: vi.fn(), applyOptions: vi.fn(), setMarkers: vi.fn() });
+    return { addCandlestickSeries: series, addLineSeries: series, addAreaSeries: series, remove: vi.fn(), resize: vi.fn(),
+      applyOptions: vi.fn(), timeScale: () => ({ fitContent: vi.fn(), setVisibleRange: vi.fn(),
+        setVisibleLogicalRange: setRange, getVisibleLogicalRange: () => ({ from: 1, to: 4 }) }) };
+  }) } as never;
+  const onRange = vi.fn();
+  const host = await mount(<Workbench {...props} chips={[chips[3]]} quietKeys={new Set([chips[3].key])} onRange={onRange} />);
+  await flush();
+  const open = () => act(async () => host.querySelector<HTMLButtonElement>('button[aria-label="Go to date"]')!.click());
+  const submit = () => act(async () => host.querySelector<HTMLButtonElement>('.lab-date-navigation [type="submit"]')!.click());
+  const enterDate = (label: string, value: string) => act(async () => {
+    const input = host.querySelector<HTMLInputElement>(`.lab-date-navigation-fields input[aria-label="${label}"]`)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value.split("-").reverse().join("-"));
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await open();
+  await enterDate("Date", "2024-01-06"); // Saturday -> next available bar
+  await submit();
+  expect(ranges).toHaveLength(2);
+  for (const range of ranges) expect(range).toHaveBeenLastCalledWith({ from: -0.5, to: 2.5 });
+  expect(host.querySelector('.lab-chart-footer button[aria-pressed=true]')).toBeNull();
+
+  await open();
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".lab-date-navigation-tabs button")].find((b) => b.textContent === "Custom range")!.click());
+  await enterDate("From", "2024-01-09");
+  await enterDate("To", "2024-01-15");
+  await submit();
+  for (const range of ranges) expect(range).toHaveBeenLastCalledWith({ from: 2, to: 3 });
+  expect(host.querySelector(".lab-date-navigation")).toBeNull();
+  await act(async () => [...host.querySelectorAll<HTMLButtonElement>(".lab-chart-footer button")].find((button) => button.textContent === "All")!.click());
+  for (const range of ranges) expect(range).toHaveBeenLastCalledWith({ from: 0, to: 15 });
+  expect(onRange).toHaveBeenCalledWith("All");
+});
+
+it("maps dates within aggregated bars and rejects ranges without trading bars", () => {
+  const daily = dates.map((date) => ({ from: date, to: date }));
+  expect(dateNavigationRange(daily, "2024-01-06", "2024-01-07", 3)).toBeNull();
+  expect(dateNavigationRange(daily, "2024-01-15", "2024-01-09", 3)).toBeNull();
+  expect(dateNavigationRange(daily, "2023-01-01", null, 3)).toBeNull();
+  const weekly = [{ from: "2024-01-05", to: "2024-01-05" }, { from: "2024-01-08", to: "2024-01-12" }];
+  expect(dateNavigationRange(weekly, "2024-01-09", "2024-01-10", 3)).toEqual({ from: 0.5, to: 1.5 });
+});
 
 it("draws candles at long daily ranges too", async () => {
   await mount(<Workbench {...props} chips={[]} />);
@@ -653,6 +702,21 @@ it("variant choices follow the catalogue label; an unnamed value shows its numbe
   expect(variantOptions(p("Variant", 2))).toEqual([[0, "0"], [1, "1"], [2, "2"]]);
 });
 
+it("a setting whose label names every value gets a list; a plain number does not", () => {
+  const p = (label: string, min: number, max: number) => ({ key: "k", label, default: min, min, max, step: 1, integer: true });
+  expect(namedValues(p("Use Heikin-Ashi close (0/1)", 0, 1))).toEqual({ title: "Use Heikin-Ashi close", options: [[0, "Off"], [1, "On"]] });
+  expect(namedValues(p("Average type (TA-Lib MAType 0 SMA, 1 EMA, 2 WMA)", 0, 2))!.options.map(([, t]) => t)).toEqual(["SMA", "EMA", "WMA"]);
+  expect(namedValues(p("Input data (0 Open, Sierra Chart's default; 1 Close)", 0, 1))!.options[1]).toEqual([1, "Close"]);
+  expect(namedValues(p("Period (1 week, 2 month, 3 quarter, 4 year)", 1, 4))!.options[0]).toEqual([1, "Week"]);
+  expect(namedValues(p("Use close (1) or high/low (0)", 0, 1))).toEqual({ title: "Use", options: [[0, "High/low"], [1, "Close"]] });
+  expect(namedValues(p("Weekly values (1 yes, 0 no)", 0, 1))!.options).toEqual([[0, "No"], [1, "Yes"]]);
+  expect(namedValues(p("Type: 0 Original, 1 Schiff", 0, 1))).toEqual({ title: "Type", options: [[0, "Original"], [1, "Schiff"]] });
+  expect(namedValues(p("Reverse (1 = yes)", 0, 1))!.options).toEqual([[0, "Off"], [1, "On"]]);
+  expect(namedValues(p("NoseSameDirection (0/1)", 0, 1))!.title).toBe("Nose same direction");
+  expect(namedValues(p("Poles (2 or 3)", 2, 3))).toBeUndefined();
+  expect(namedValues(p("Mode (0 TradingView, 1 AmiBroker)", 0, 1))).toBeUndefined(); // a calculation choice keeps its own list
+});
+
 it("the Calculation list names AmiBroker and the other platforms, and hides a choice that gives the same results", () => {
   const rsi = { key: "variant", label: "Variant (0 Wilder/TradingView/AmiBroker after warm-up, 1 Cutler/TradeStation RSI JP, 2 AmiBroker from bar 1)", default: 0, min: 0, max: 2, step: 1, integer: true };
   // both Wilder starts are listed by what they match (AmiBroker's from-bar-1 RSI differs on young stocks)
@@ -736,10 +800,29 @@ it("groups the chart controls by purpose: what is drawn, then the view", async (
   await flush();
   const bar = host.querySelector('[role="toolbar"][aria-label="Chart workspace"]')!;
   const groups = [...bar.querySelectorAll(':scope > [role="group"]')];
-  expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Chart type and indicators", "View"]);
+  expect(groups.map((g) => g.getAttribute("aria-label"))).toEqual(["Chart type and indicators", "Scale, compare and replay", "View"]);
   expect(groups[0].querySelector('select[aria-label="Chart type"]')).not.toBeNull();
   expect([...groups[0].querySelectorAll("button")].some((b) => b.textContent === "Indicators")).toBe(true);
-  expect(groups[1].querySelector("[data-lab-fullscreen]")!.getAttribute("title")).toBe("Full screen");
+  expect(groups[1].querySelector('select[aria-label="Price scale"]')).not.toBeNull();
+  expect(groups[2].querySelector("[data-lab-snapshot]")).not.toBeNull();
+  expect(groups[2].querySelector("[data-lab-fullscreen]")!.getAttribute("title")).toBe("Full screen");
+});
+
+it("Compare loads the other instrument's closes and keeps it in the toolbar until removed (TradingView Compare)", async () => {
+  localStorage.removeItem("sv.lab.chart.compare");
+  const spy = vi.fn(load);
+  const host = await mount(<Workbench {...props} loadSeries={spy} comparisonOptions={[{ ticker: "NIFTY BANK", label: "Nifty Bank", disabled: false, hasVolume: true }]} />);
+  await flush();
+  const pick = host.querySelector<HTMLSelectElement>('select[aria-label="Compare with"]')!;
+  await act(async () => { pick.value = "NIFTY BANK"; pick.dispatchEvent(new Event("change", { bubbles: true })); });
+  await flush();
+  expect(spy.mock.calls.some(([q]) => (q as { id: string; ticker?: string }).ticker === "NIFTY BANK" && q.id === "close")).toBe(true);
+  expect(host.querySelector("[data-lab-compare-chip]")!.textContent).toContain("NIFTY BANK");
+  // with a comparison the scale reads in percent, as TradingView switches it
+  expect(host.querySelector<HTMLSelectElement>('select[aria-label="Price scale"]')!.value).toBe("2");
+  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Remove NIFTY BANK from compare"]')!.click());
+  expect(host.querySelector("[data-lab-compare-chip]")).toBeNull();
+  localStorage.removeItem("sv.lab.chart.compare");
 });
 
 it("a pane whose indicator stops before the last bar stays on the price chart's bars (A/D on stale breadth)", async () => {

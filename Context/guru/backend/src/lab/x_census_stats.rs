@@ -152,9 +152,6 @@ pub const DEFS: &[IndicatorDef] = &[
     def("linear_estimation", "Linear Estimation (Sierra Chart)", ST, L14, &["slope", "intercept"], PN, NO, "Sierra Chart Linear Estimation (doc ID 522, 'similar to Excel LINEST'): least squares over the last n bars with x = 1..n oldest→newest; slope b = [nΣxX − (n(n + 1)/2)ΣX]/[n·n(n + 1)(2n + 1)/6 − n²(n + 1)²/4]; intercept a = [ΣX − b·n(n + 1)/2]/n, the fitted value at x = 0 (= our linreg_slope and linreg_intercept, AmiBroker LinRegSlope / LinRegIntercept); first value at bar n − 1; length 14 is the lab's default (Sierra publishes none), at least 2", &[13, 13], linear_estimation),
     def("log_return", "Log Return (pandas-ta)", "Performance", LR, &["logret"], PN, NO, "pandas-ta 0.4.71b0 log_return: logret = ln(close/close[length]), blank on the first length bars; cumulative 1: ln(close/close at the first loaded bar), 0 on that bar, so the value depends on where the loaded history starts; a ratio that is not a positive finite number (a zero or negative close) gives no value (pandas-ta prints ±inf or NaN); defaults length 1, cumulative 0", &[1], log_return),
     def("dsp", "Detrended Synthetic Price (D_DSP)", "Cycles", DS, &["dsp"], PN, NO, "D_DSP (after Ehlers, MESA and Trading Market Cycles 1992 pp. 64–70, quarter-cycle EMA minus half-cycle EMA; the book text was not checked): variant 0 TradingView HPotter: dsp = ema(hl2, L) − ema(hl2, 2L) (SMA-seeded EMAs), first value at bar 2L − 1; variant 1 MultiCharts D_DSP.ela on daily bars: α = L > 2 ? 2/(L + 1) : 0.67, e1 = α·hl2 + (1 − α)·e1[1], e2 = (α/2)·hl2 + (1 − α/2)·e2[1], both seeded with hl2 of bar 0, dsp = e1 − e2 from bar 0 (the script's prior-day price and one-bar-back plot cancel on daily bars; its intraday day aggregation is not offered); default L 14", &[27], dsp),
-    IndicatorDef { id: "true_bar_average", name: "True Bar Average (Sierra Chart)", category: "Intraday & order flow", params: &[], outputs: &["avg"], placement: PR,
-        needs: Needs { intraday: true, ..Needs::NONE }, definition: "Sierra Chart True Bar Average (ACSIL scsf_TrueBarAverage; the doc page ID 395 is empty): the unweighted mean of the distinct price levels traded within the bar, from the bar's volume-at-price data (volume is not a weight); listed only, and hl2 is not offered as a stand-in", first: &[usize::MAX], sparse: false, compute: None,
-        note: "not available yet — needs per-bar volume-at-price (tick) data" },
 ];
 /// (id, platform names, AmiBroker names): one row per id in DEFS.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -168,7 +165,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("linear_estimation", "Sierra Chart: Linear Estimation", "LinRegSlope; LinRegIntercept"),
     ("log_return", "pandas-ta: log_return", ""),
     ("dsp", "TradingView (community): D_DSP (Detrended Synthetic Price) by HPotter; MultiCharts: D_DSP (Detrended Synthetic Price)", ""),
-    ("true_bar_average", "Sierra Chart: True Bar Average", ""),
 ];
 
 #[cfg(test)]
@@ -266,11 +262,6 @@ mod tests {
         assert_series(&go("dsp", &b, &[("length", 1.)])[0], &[N, 0.5, 5. / 6.]); // ema 1 − ema 2 (SMA seed 1.5, then α 2/3)
         assert_series(&go("dsp", &b, &[("length", 3.), ("variant", 1.)])[0], &[0., 0.25, 0.8125]); // α 0.5 and 0.25
         assert_series(&go("dsp", &closes(&[1., 2.]), &[("length", 2.), ("variant", 1.)])[0], &[0., 0.67 - 0.335]);
-    }
-    #[test] fn true_bar_average_is_listed_only() {
-        let d = crate::lab::catalogue::get("true_bar_average").unwrap();
-        assert!(d.compute.is_none() && d.needs.intraday);
-        assert_eq!(crate::lab::catalogue::run(&d, &closes(&[1.]), &Default::default()).unwrap_err(), "needs intraday data");
     }
     #[test] fn parameter_extremes_keep_lengths() {
         for mut bars in [walk(3, 1, true), walk(300, 1, true)] {

@@ -71,10 +71,11 @@ export interface RunQuery { ticker: string; from?: string; to?: string; cost?: n
 
 export const catalogue = (m: SavedMarket) => cached(`cat:${engineBase(m)}`, () => engine<Catalogue>(m, "lab/catalogue"));
 /** A formula chip sends `formula` and `name` instead of `id`, and its Params as `<Param>=<value>` (custom indicators contract §2). */
-export function series(m: SavedMarket, q: { id: string; ticker: string; tf?: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string }) {
+/** `breadth`: the C&P list a breadth indicator counts (the strategy's execution.breadth), so the chart shows what the test reads. */
+export function series(m: SavedMarket, q: { id: string; ticker: string; tf?: string; p?: Record<string, number>; vs?: string; formula?: string; name?: string; breadth?: string }) {
   const params: Record<string, QueryValue> = q.formula !== undefined
     ? { formula: q.formula, name: q.name, ticker: q.ticker, tf: q.tf }
-    : { id: q.id, ticker: q.ticker, tf: q.tf, vs: q.vs };
+    : { id: q.id, ticker: q.ticker, tf: q.tf, vs: q.vs, breadth: q.breadth };
   for (const [k, v] of Object.entries(q.p ?? {})) params[q.formula !== undefined ? k : `p.${k}`] = v;
   return engine<SeriesResponse>(m, "lab/series", params);
 }
@@ -112,10 +113,12 @@ export const explore = (m: SavedMarket, spec: Spec, q: Omit<ScanQuery, "apply"> 
 /** Screener (/lab/scan, mode=screen): each watchlist stock's bar on the screen date (`to`, blank = latest quote), its column
  *  values, kept when every filter holds there. Rows are [symbol, ...one value per column]. The filters travel as a spec's entry
  *  rules (its exit is not read), so the gateway bounds them as it bounds a run's rules. */
-export interface ScreenResult extends Provisional { label: string; kind: "lab_screen"; universe: string; date: string; membership: { kind: string; note: string }; notes: string[];
-  columns: string[]; symbols: number; rows: [string, ...(number | null)[]][]; missing: string[]; refused: { ticker: string; reason: string }[]; foreign?: ForeignDisclosure[] }
-export const screen = (m: SavedMarket, q: { universe: string; columns: Operand[]; filters: RuleNode[]; to?: string }) =>
-  engine<ScreenResult>(m, "lab/scan", { mode: "screen", universe: q.universe, columns: JSON.stringify(q.columns), to: q.to,
+/** `from` set: scan history, every session from it to `date` (`days` of them), one row per day a stock matched, each row
+ *  starting with its date ([date, symbol, ...columns]), oldest first. */
+export interface ScreenResult extends Provisional { label: string; kind: "lab_screen"; universe: string; date: string; from?: string | null; days?: number; membership: { kind: string; note: string }; notes: string[];
+  columns: string[]; symbols: number; rows: [string, ...(string | number | null)[]][]; missing: string[]; refused: { ticker: string; reason: string }[]; foreign?: ForeignDisclosure[] }
+export const screen = (m: SavedMarket, q: { universe: string; columns: Operand[]; filters: RuleNode[]; to?: string; from?: string }) =>
+  engine<ScreenResult>(m, "lab/scan", { mode: "screen", universe: q.universe, columns: JSON.stringify(q.columns), to: q.to, from: q.from,
     spec: JSON.stringify({ v: 1, entry: { all: q.filters }, exit: { any: [{ lhs: { s: "bars_held" }, op: ">=", rhs: { value: 1 } }] } }) });
 /** Sectors (/lab/scan, mode=sectors): NSE industries from NSE's NIFTY 500 list, prices from the C&P database. A stock cell is
  *  one calendar month (index 0-11, 12 = all months pooled): [avg %, % of years up, years, years up, median %], null when too

@@ -23,6 +23,28 @@ const find = async (host: HTMLElement, name: string) => {
   await click(host.querySelector('[aria-label="Matching indicators"] button'));
 };
 
+it("uses the daylight atlas on light app themes and switches with the active theme", async () => {
+  const root = document.documentElement;
+  const originalTheme = root.getAttribute("data-theme");
+  const style = document.createElement("style");
+  style.textContent = ':root[data-theme="test-atlas-light"] { --bg: #f2f9fa; } :root[data-theme="test-atlas-dark"] { --bg: #0d1727; }';
+  document.head.append(style);
+  root.setAttribute("data-theme", "test-atlas-light");
+  try {
+    const host = await mount(<CosmosPanel catalogue={cat} onChart={() => null} onUse={() => {}} />);
+    const panel = host.querySelector(".lab-cosmos")!;
+    expect(panel.getAttribute("data-sky")).toBe("light");
+    expect(panel.querySelector('nav[aria-label="Categories"]')).not.toBeNull();
+    await act(async () => root.setAttribute("data-theme", "test-atlas-dark"));
+    expect(panel.getAttribute("data-sky")).toBe("dark");
+    await act(async () => root.setAttribute("data-theme", "test-atlas-light"));
+    expect(panel.getAttribute("data-sky")).toBe("light");
+  } finally {
+    style.remove();
+    if (originalTheme === null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", originalTheme);
+  }
+});
+
 it("shows the headline numbers and, without WebGL, a list; a found indicator opens its card with links and actions", async () => {
   const onChart = vi.fn(() => null), onUse = vi.fn();
   const host = await mount(<CosmosPanel catalogue={cat} onChart={onChart} onUse={onUse} />);
@@ -40,6 +62,17 @@ it("shows the headline numbers and, without WebGL, a list; a found indicator ope
   const ema = card(host, "Exponential Moving Average")!;
   expect(ema.textContent).toMatch(/Used by/);
   expect(button(ema, "MACD")).toBeTruthy();
+  const trail = host.querySelector<HTMLElement>('nav[aria-label="Cosmos navigation"]')!;
+  expect(trail.textContent).toContain("MACD");
+  expect(trail.querySelector('[aria-current="location"]')?.textContent).toBe("Exponential Moving Average");
+  await click(button(trail, "← Back"));
+  expect(card(host, "MACD")).toBeTruthy();
+  await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  expect(host.querySelector('aside[aria-label="Cluster details"]')).toBeTruthy();
+  expect(trail.querySelector('[aria-current="location"]')?.textContent).toBe("Oscillators");
+  await click(button(trail, "Whole map"));
+  expect(host.querySelector('aside[aria-label="Cosmos guide"]')).toBeTruthy();
+  expect((button(trail, "← Back") as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("a refused chart add shows why; a listed-only indicator shows no actions; filters narrow the count", async () => {
@@ -57,7 +90,19 @@ it("a refused chart add shows why; a listed-only indicator shows no actions; fil
 it("the sky is deterministic, and the Entry & exit view leaves listed-only indicators out", () => {
   const g = buildGraph({ indicators: cat.indicators, rules: INDICATOR_RULES, genericRule: (i) => firstRule(i, {}), presets: [{ id: "green", label: "Nth green candle" }] });
   expect(JSON.stringify(layout(g, "indicators"))).toBe(JSON.stringify(layout(g, "indicators")));
+  const stars = layout(g, "indicators").stars;
+  expect(stars.map((star) => star.id.slice(10)).sort()).toEqual(cat.indicators.map((i) => i.id).sort());
   const rules = layout(g, "rules").stars.filter((s) => s.kind === "indicator").map((s) => s.id.slice(10));
   expect(rules.sort()).toEqual(cat.indicators.filter((i) => i.computed).map((i) => i.id).sort());
   expect(layout(g, "indicators").stars.filter((s) => s.dim).length).toBe(cat.indicators.filter((i) => !i.computed).length);
+});
+
+
+it("offers the complete indicator directory, including building blocks and listed-only entries", async () => {
+  const host = await mount(<CosmosPanel catalogue={cat} onChart={() => null} onUse={() => {}} />);
+  await click(button(host, `Browse all ${cat.indicators.length} indicators →`));
+  const entries = [...host.querySelectorAll<HTMLButtonElement>(".cos-directory [data-indicator-id]")];
+  expect(entries.map((el) => el.dataset.indicatorId).sort()).toEqual(cat.indicators.map((i) => `indicator:${i.id}`).sort());
+  await click(entries.find((el) => el.dataset.indicatorId === "indicator:macd"));
+  expect(card(host, "MACD")).toBeTruthy();
 });

@@ -597,7 +597,7 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
     // A short's cover is never held: the team's AFLs hold only a long's sell on LC (RSI_Setup_Entry `LowerCircuitExit`); their
     // short AFLs at most skip the short entry on LC (series.rs skip_entry_on_circuit), 05-11-2026
     let locked = |s: usize, i: usize| sides[s].exec.defer_exit_on_circuit && i > 0 && dir(s) > 0.
-        && b.low[i] == b.close[i] && b.close[i] < b.close[i - 1];
+        && crate::lab::rules::circuit_close(b.close[i - 1], b.close[i], b.low[i], false, sides[s].exec.circuit_real);
     let mut orders: [Option<Order>; 2] = [None, None]; // one resting order per side
     let mut pending_add: Option<(usize, f64, usize, usize, Px)> = None; // (fill bar, leg weight, side, position entry bar, field)
     // Accepted scale-in signals disarm setups on the signal bar, including when their fill is delayed or later cancelled.
@@ -755,7 +755,19 @@ fn signal_events_rec(c: &Compiled, b: &Bars, from: usize, to: usize, held: Optio
         }
         if fill_due!(true) { exited = true; }
         risk.record(c, b, if single_entry { &trades[..previous] } else { &trades }, &mut events);
-        if last { break; } // final-bar realized exits still update risk; no new signal is taken
+        if last {
+            // final-bar realized exits still update risk. A buy signal on the range's last bar that fills at this close opens and
+            // stays an open trade, as AmiBroker shows it (Mahek BR01 P6, user Q11; the portfolio already does). Orders, delayed and
+            // next-open fills have no later bar; a delisted stock's last bar (dead stock) exits, it does not buy.
+            let dead_end = x.dead_stock && to + 1 == b.len();
+            if pos.is_none() && !exited && !exited_on(&trades, i) && !expiry && !reentry && !single_entry && !dead_end && !risk.paused(i) && !risk.blocked(c, b, &trades, &pos, i) {
+                let want: Vec<usize> = (0..sides.len()).filter(|&s| fires(s, i) && !waiting(s, i, &trades)).collect();
+                if let [s] = *want.as_slice() {
+                    if !sides[s].has_order() && market(s)[0].1 == 0 { pos = sized(s, Pos::open(sides[s], i, b.close[i], i, "close", dir(s)), &mut events, &b.date[i]); }
+                }
+            }
+            break;
+        }
         if expiry { continue; } // expiry cannot reopen or retain a future entry
         // New positions are gated by trades already closed on this bar; closing is always allowed.
         let risk_block = risk.paused(i);
@@ -2200,6 +2212,41 @@ mod dual_since_tests {
         // within 0.5 of the lowest close since entry, the entry bar included (11 → 11.5): bar 6 closes 11.4
         assert_eq!(spec_run(r#"{"lhs":{"s":"close"},"op":"<","rhs":{"since_entry":"lowest","of":{"s":"close"},"add":0.5}}"#)[0].exit_i, 6);
     }
+    #[test] fn month_hold_exits_at_this_month_end_up_to_the_cut_off_day_else_at_next_month_end() {
+        // weekdays 1 Jan – 29 Mar 2024; one entry in January on `day`; exit when month_hold (cut-off `days`) >= 1
+        // 1 Jan 2024 is a Monday; 2024 is a leap year
+        let dates: Vec<String> = [(1, 31), (2, 29), (3, 29)].iter().flat_map(|&(m, n)| (1..=n).map(move |d| (m, d)))
+            .enumerate().filter(|(k, _)| k % 7 < 5).map(|(_, (m, d))| format!("2024-{m:02}-{d:02}")).collect();
+        let run = |day: u32, days: u32| {
+            let spec = parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"calendar","out":"month"}},"op":"=","rhs":{{"value":1}}}},{{"lhs":{{"s":"calendar","out":"day"}},"op":"=","rhs":{{"value":{day}}}}}]}},
+                "exit":{{"any":[{{"lhs":{{"since_entry":"month_hold","days":{days}}},"op":">=","rhs":{{"value":1}}}}]}},"execution":{{"fill":"close"}}}}"#)).unwrap();
+            let mut b = from_ohlc(&vec![(10., 10., 10., 10.); dates.len()]); b.date = dates.clone();
+            let fr = Frames::new(b);
+            let t = simulate(&compile(&spec, &fr, &mut Cache::new()).unwrap(), &fr.d, 0, dates.len() - 1);
+            (dates[t[0].legs[0].i].clone(), dates[t[0].exit_i].clone())
+        };
+        let at = |e: &str, x: &str| (e.to_string(), x.to_string());
+        assert_eq!(run(5, 10), at("2024-01-05", "2024-01-31"), "day 5 is within 10: this month's last session");
+        assert_eq!(run(10, 10), at("2024-01-10", "2024-01-31"), "the cut-off day itself counts as within");
+        assert_eq!(run(22, 10), at("2024-01-22", "2024-02-29"), "day 22 is after 10: next month's last session");
+        assert_eq!(run(31, 10), at("2024-01-31", "2024-02-29"), "bought on the month's last session after the cut-off: next month");
+        assert_eq!(run(31, 31), at("2024-01-31", "2024-02-29"), "bought on the month's last session within the cut-off: no later session this month");
+        // exit.month_hold {days} is the same rule, added to the sell rules
+        let keyed = |day: u32| {
+            let spec = parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"calendar","out":"month"}},"op":"=","rhs":{{"value":1}}}},{{"lhs":{{"s":"calendar","out":"day"}},"op":"=","rhs":{{"value":{day}}}}}]}},
+                "exit":{{"any":[],"month_hold":{{"days":10}}}},"execution":{{"fill":"close"}}}}"#)).unwrap();
+            let mut b = from_ohlc(&vec![(10., 10., 10., 10.); dates.len()]); b.date = dates.clone();
+            let fr = Frames::new(b);
+            let t = simulate(&compile(&spec, &fr, &mut Cache::new()).unwrap(), &fr.d, 0, dates.len() - 1);
+            dates[t[0].exit_i].clone()
+        };
+        assert_eq!((keyed(5), keyed(22)), ("2024-01-31".to_string(), "2024-02-29".to_string()));
+        assert!(format!("{:?}", parse_spec(r#"{"v":1,"entry":{"all":[{"lhs":{"s":"close"},"op":">","rhs":{"value":1}}]},"exit":{"month_hold":{"days":40}}}"#).unwrap_err()).contains("exit.month_hold.days must be a whole number"));
+        for bad in ["0", "32", "2.5", "\"10\""] {
+            let e = parse_spec(&format!(r#"{{"v":1,"entry":{{"all":[{{"lhs":{{"s":"close"}},"op":">","rhs":{{"value":1}}}}]}},"exit":{{"any":[{{"lhs":{{"since_entry":"month_hold","days":{bad}}},"op":">=","rhs":{{"value":1}}}}]}}}}"#)).unwrap_err();
+            assert!(format!("{e:?}").contains("days must be a whole number of days from 1 to 31"), "{bad}: {e:?}");
+        }
+    }
 }
 
 #[cfg(test)]
@@ -2477,7 +2524,7 @@ mod clip_run_tests {
         // Running re-enters on the 5th and that fresh short exits after its own 2 bars (the 9th, past its paper trade's 8th);
         // the rules then run again from the 10th, as the AFL takes the next signal once the short is closed
         let held2 = r#"{"lhs":{"s":"bars_held"},"op":">=","rhs":{"value":2}}"#;
-        assert_eq!(days(&run_exit("", held2)), vec![("01", "03"), ("04", "08"), ("09", "11")]);
+        assert_eq!(days(&run_exit("", held2)), vec![("01", "03"), ("04", "08"), ("09", "11"), ("12", "12")]); // the last bar's signal opens (P6)
         assert_eq!(days(&run_exit(&format!(r#","blackouts":[{M5}"running"}}]"#), held2)), vec![("01", "03"), ("05", "09"), ("10", "12")]);
     }
     #[test] fn a_re_entry_cut_by_a_later_window_keeps_the_next_trade_out_until_it_closes() {
@@ -2847,7 +2894,7 @@ mod afl_backtest_parameter_tests {
         b.date = ["2004-03-01", "2004-03-02", "2004-03-03", "2019-03-01", "2019-03-04", "2019-03-05", "2019-03-06"].map(String::from).to_vec();
         b.volume = Some(vec![2000., 2001., 1., 70000., 70001., 1., 1.]);
         assert_eq!(entries(&trades(&b, ALWAYS, HELD1, r#","turnover_filter":true"#, 6).unwrap()), vec![1, 4]);
-        assert_eq!(entries(&trades(&b, ALWAYS, HELD1, "", 6).unwrap()), vec![0, 2, 4]);
+        assert_eq!(entries(&trades(&b, ALWAYS, HELD1, "", 6).unwrap()), vec![0, 2, 4, 6]); // bar 6, the last, buys at its close (P6)
         assert_eq!((crate::lab::series::turnover_floor("1999-12-31"), crate::lab::series::turnover_floor("2016-06-01"), crate::lab::series::turnover_floor("2022-01-03")), (30_000., 4_000_000., 10_000_000.));
         // the strategy's own year-wise floor (V × C here: 2,00,000 2,00,100 100 | 70,00,000 70,00,100 100 100): 2004 from 150 lets
         // bars 0 and 1 pass, 2019 from 70,00,050 only bar 4, so the entries are 0 (held to 1) and 4
@@ -2865,7 +2912,7 @@ mod afl_backtest_parameter_tests {
     #[test] fn aux_on_needs_aux_one_on_the_signal_bar_and_the_column() {
         let mut b = flat(&[10.; 8]);
         b.aux[0] = Some(vec![0., 0., 1., 0., 1., 0., f64::NAN, 1.]);
-        assert_eq!(entries(&trades(&b, ALWAYS, HELD1, r#","aux1":true"#, 7).unwrap()), vec![2, 4]);
+        assert_eq!(entries(&trades(&b, ALWAYS, HELD1, r#","aux1":true"#, 7).unwrap()), vec![2, 4, 7]); // bar 7, the last, has Aux1 = 1 (P6)
         assert_eq!(entries(&trades(&b, ALWAYS, HELD1, r#","aux1":false"#, 7).unwrap()), vec![0, 2, 4, 6]);
         let e = trades(&b, ALWAYS, HELD1, r#","aux2":true"#, 7).unwrap_err();
         assert_eq!((e.status(), e.message().contains("Aux2 column")), ("needs_data", true));

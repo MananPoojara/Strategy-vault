@@ -68,12 +68,13 @@ it("shows the single run's AmiBroker report on Stats & equity when the engine se
 it("the Excel download carries a Rules sheet: the strategy's rules and the portfolio settings that ran",async()=>{
  const {portfolioRulesRows}=await import("../src/features/lab/PortfolioResults");
  const {catalogueFixture}=await import("./fixtures/lab");
- const spec={entry:{all:[{indicator:"rsi",params:{period:14},output:"rsi",op:"crosses_above",value:30}]},exit:{any:[{n_candle:5}]},execution:{sizing:{pct_equity:10}}} as never;
+ const spec={entry:{all:[{indicator:"rsi",params:{period:14},output:"rsi",op:"crosses_above",value:30}]},exit:{any:[{n_candle:5}]},execution:{capital:1000,sizing:{pct_equity:10},aux1:true,dead_stock:true,turnover_filter:true,limits:{prev_bar_equity:true,shrink:false,amibroker_precision:true,round_lot:5},costs:{commission:{pct:0.65}},skip_entry_on_circuit:true}} as never;
  const rows=portfolioRulesRows(result,{spec,own:spec,catalogue:catalogueFixture,tf:"D"});
  const get=(k:string)=>rows.find(r=>r[0]===k)?.[1];
  expect(get("Universe")).toBe(result.portfolio.universe.basket??"Custom list");
  expect(get("Maximum open positions")).toBe(result.portfolio.max_open);
  expect(get("Position size")).toBe("10% of equity");
+ expect(Object.fromEntries(rows.filter(r=>r.length===2) as [string,string][])).toMatchObject({Aux1:"On",Aux2:"Off","Dead stock backtest":"Yes","Turnover filter":"Yes","Brokerage (%)":"0.65","Use previous bar equity for position sizing":"Yes","AmiBroker precision for share counts":"Yes","Allow position size shrinking":"No","Round lot":"5","UC: skip entry on an upper-circuit close":"Yes","LC: hold a long's exit on a lower-circuit close":"No"});
  expect(rows.some(r=>r[0]==="Entry 1")).toBe(true);
  // without the test behind it, the portfolio settings still print
  expect(portfolioRulesRows(result).some(r=>r[0]==="Worst rank held")).toBe(true);

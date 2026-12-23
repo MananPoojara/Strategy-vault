@@ -31,6 +31,12 @@ fn mul32(a:f64,b:f64)->f64 {((a as f32)*(b as f32)) as f64}
 fn div32(a:f64,b:f64)->f64 {((a as f32)/(b as f32)) as f64}
 /// What an order of `qty` shares at `px` moves in cash: float32 under AmiBroker precision, else the exact product.
 fn order_value(b:&Book,qty:f64,px:f64)->f64 {if b.ami_precision {mul32(qty,px)} else {qty*px}}
+/// AmiBroker values a held stock at its current sale value less the estimated exit brokerage.
+fn marked_value(b:&Book,qty:f64,px:f64)->(f64,f64) {
+    let gross=qty*px;
+    let reserve=b.costs.per_order+b.costs.per_unit*qty+b.costs.pct/100.*gross;
+    (gross-reserve,reserve)
+}
 pub struct PTrade {
     pub lane: usize, pub signal_i: usize, pub exit_signal_i: usize, pub entry_i: usize, pub exit_i: usize,
     pub entry_px: f64, pub exit_px: f64, pub qty: f64, pub entry_cost: f64, pub exit_cost: f64,
@@ -88,12 +94,17 @@ fn pulse(deadline:Instant,stop:Option<&AtomicBool>)->Result<(),LabError> {
 }
 fn finite(x:f64,at:&str)->Result<f64,LabError> {if x.is_finite(){Ok(x)}else{Err(invalid(format!("portfolio {at} is not finite; no result is published")))}}
 impl Account {
-    fn value(&self,order:&[usize])->Result<(f64,f64),LabError> {
-        let mut invested=0.;for &m in order {if let Some(h)=self.held[m].as_ref().filter(|h|!h.ghost) {invested=finite(invested+h.qty*self.marks[m],"invested value")?;}}
-        Ok((invested,finite(self.cash+invested,"equity")?))
+    fn value(&self,b:&Book,order:&[usize])->Result<(f64,f64,f64),LabError> {
+        let (mut invested,mut reserve)=(0.,0.);
+        for &m in order {if let Some(h)=self.held[m].as_ref().filter(|h|!h.ghost) {
+            let (value,commission)=marked_value(b,h.qty,self.marks[m]);
+            invested=finite(invested+value,"invested value")?;
+            reserve=finite(reserve+commission,"estimated exit brokerage")?;
+        }}
+        Ok((invested,finite(self.cash+invested,"equity")?,reserve))
     }
-    /// Cash plus held positions at their latest marks (the entry price before a first mark): the log's Equity.
-    fn equity_now(&self)->f64 {self.cash+self.held.iter().zip(&self.marks).filter_map(|(h,m)|h.as_ref().map(|h|h.qty*if m.is_nan(){h.entry.px}else{*m})).sum::<f64>()}
+    /// Cash plus net market value at the latest marks (the entry price before a first mark).
+    fn equity_now(&self,b:&Book)->f64 {self.cash+self.held.iter().zip(&self.marks).filter_map(|(h,m)|h.as_ref().filter(|h|!h.ghost).map(|h|marked_value(b,h.qty,if m.is_nan(){h.entry.px}else{*m}).0)).sum::<f64>()}
     fn skip(&mut self,b:&Book,lane:usize,why:String) {if b.log {self.body.push(format!("Skipped {}: {why}",self.names[lane]));}}
     fn open(&mut self,out:&mut Ledger,b:&Book,ln:&Lane,c:&Candidate,i:usize,k:usize,raw:f64,kind:&'static str)->Result<(),LabError> {
         if self.held[c.lane].is_some(){return Ok(());}
@@ -158,18 +169,18 @@ impl Account {
         self.cash=finite(self.cash+order_value(b,h.qty,raw)-costs,"cash after exit")?;
         if self.cash<0. {return Err(invalid("portfolio declared exit costs exhaust available cash; no result is published"));}
         self.paid=finite(self.paid+costs,"paid costs")?;
-        self.pending[m]=None;self.count-=1;let t=finish(m,h,i,raw,signal_i,reason,Some(exit));
+        self.pending[m]=None;self.count-=1;let t=finish(b,m,h,i,raw,signal_i,reason,Some(exit));
         if b.log {
             let basis=t.qty*t.entry_px+t.entry_cost;
             self.body.push(format!("Exit Long, {}, Price: {raw:.2}, (Avg. exit pr. {raw:.2}), Shares: {}, Commission: {:.2}, (Total comm.: {:.2}), Long trade profit {:.2} ({:.2} %), Entry rank:{}, Equity: {:.2}, Fx rate: 1, Reason: {}",
-                self.names[m],t.qty,t.exit_cost,t.entry_cost+t.exit_cost,t.pnl(),100.*t.pnl()/basis,t.rank,self.equity_now(),t.reason));
+                self.names[m],t.qty,t.exit_cost,t.entry_cost+t.exit_cost,t.pnl(),100.*t.pnl()/basis,t.rank,self.equity_now(b),t.reason));
         }
         out.trades.push(t);Ok(())
     }
 }
-fn finish(lane:usize,h:Held,i:usize,raw:f64,signal_i:usize,reason:String,exit:Option<MoneyFill>)->PTrade {
+fn finish(b:&Book,lane:usize,h:Held,i:usize,raw:f64,signal_i:usize,reason:String,exit:Option<MoneyFill>)->PTrade {
     PTrade {lane,signal_i:h.signal_i,exit_signal_i:signal_i,entry_i:h.entry.i,exit_i:i,entry_px:h.entry.px,exit_px:raw,qty:h.qty,
-        entry_cost:h.entry.costs(),exit_cost:exit.as_ref().map_or(0.,MoneyFill::costs),equity_at_signal:h.equity,rank:h.rank,score:h.score,
+        entry_cost:h.entry.costs(),exit_cost:exit.as_ref().map_or_else(||marked_value(b,h.qty,raw).1,MoneyFill::costs),equity_at_signal:h.equity,rank:h.rank,score:h.score,
         reason,open:exit.is_none(),kind:h.kind,entry:h.entry,exit}
 }
 /// The exit rules' anchor: bars held from the fill bar, or from the signal bar (execution.bars_held_from "signal").
@@ -259,7 +270,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
         lanes[m].m.at[*xi].zip(super::simulate::reentry_kind(&lanes[m].c,why)).is_some_and(|(xk,kind)|k+usize::from(b.fill==Fill::NextOpen)-xk<n[kind])));
     // execution.defer_exit_on_circuit: a rule exit on a lower-circuit close waits for the next unlocked close (simulate.rs `locked`)
     let mut deferred:Vec<Option<String>>=vec![None;lanes.len()];
-    let locked=|ln:&Lane,k:usize|ln.c.exec.defer_exit_on_circuit&&k>0&&{let d=&ln.m.frames.d;d.low[k]==d.close[k]&&d.close[k]<d.close[k-1]};
+    let locked=|ln:&Lane,k:usize|ln.c.exec.defer_exit_on_circuit&&k>0&&{let d=&ln.m.frames.d;super::rules::circuit_close(d.close[k-1],d.close[k],d.low[k],false,ln.c.exec.circuit_real)};
     // backtestRegular: AmiBroker runs each stock's AFL loop from its first bar, so a signal trade still open when the range starts
     // blocks that stock until its own exit; its buy, before the range, is not a trade (Book2 07-01-2000: the six stocks
     // AmiBroker passed over each held a December-1999 signal trade, the nine it bought held none)
@@ -370,7 +381,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
         let rebalance=b.mode==Mode::Rotation&&b.rebalance.map_or(true,|anchor|i<to&&super::resample::period_key(&dates[i],anchor)!=super::resample::period_key(&dates[i+1],anchor));
         let mut ranked=vec![];
         if rebalance {
-            let (_,equity)=a.value(&order)?;
+            let (_,equity,_)=a.value(b,&order)?;
             for &m in &order {pulse(deadline,stop)?;let Some(k)=lanes[m].m.at[i] else {continue;};if level(&lanes[m],k) {if let Some(c)=candidate(&lanes[m],m,i,k,equity,b)?{ranked.push(c);}}}
             rank(&mut ranked,lanes,false);
             for &m in &order {pulse(deadline,stop)?;let (Some(k),Some(h))=(lanes[m].m.at[i],a.held[m].as_ref()) else {continue;};
@@ -381,7 +392,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
         }
         // Observe completed highs only AFTER price checks and BEFORE any close-filled new position exists.
         for &m in &order {pulse(deadline,stop)?;if let (Some(k),Some(h))=(lanes[m].m.at[i],a.held[m].as_mut()){h.position.observe_completed_bar(&lanes[m].m.frames.d,k);}}
-        let (_,mut signal_equity)=a.value(&order)?;
+        let (_,mut signal_equity,_)=a.value(b,&order)?;
         // previous-bar equity: a close fill sizes on the prior bar's closing equity; a next-open fill's prior bar is this one
         if b.prev_bar_equity&&b.fill==Fill::Close {signal_equity=out.equity.last().copied().unwrap_or(b.capital);}
         // AmiBroker also buys on the final bar at its close (kept open, marked there); a next-open fill has no later bar
@@ -426,7 +437,7 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             for kk in next_k[m]..k {ln.c.step_setups(kk,|_|false,flat_start[m]);} // member bars with no portfolio date
             ln.c.step_setups(k,|_|signalled[m]||exited[m]||sold_at_open[m],flat_start[m]);next_k[m]=k+1;
         }
-        let (invested,equity)=a.value(&order)?;
+        let (invested,equity,reserve)=a.value(b,&order)?;
         if equity<=0. {return Err(invalid("calculation_unavailable: nonpositive portfolio equity; no result is published"));}
         if a.cash<0.||a.count>b.max_open||invested>equity+1e-8*equity.abs().max(1.){return Err(invalid("portfolio cash/slot accounting identity failed; no result is published"));}
         if b.log&&(!a.head.is_empty()||!a.body.is_empty()) {
@@ -436,12 +447,13 @@ pub fn run(lanes:&[Lane],b:&Book,dates:&[String],from:usize,to:usize,deadline:In
             log_lines+=lines.len();
             if log_lines<=MAX_LOG_LINES {out.log.push((i,lines));} else if out.log.last().is_none_or(|l|l.0!=usize::MAX) {out.log.push((usize::MAX,vec![format!("Log stopped after {MAX_LOG_LINES} lines; use a shorter window for the rest")]));}
         }
-        out.cash.push(a.cash);out.invested.push(invested);out.equity.push(equity);out.gross_equity.push(finite(equity+a.paid,"same-fills gross equity")?);out.positions.push(a.count);
+        out.cash.push(a.cash);out.invested.push(invested);out.equity.push(equity);out.gross_equity.push(finite(equity+a.paid+reserve,"same-fills gross equity")?);out.positions.push(a.count);
+        out.costs_total=finite(a.paid+reserve,"total marked costs")?;
     }
     pulse(deadline,stop)?;
-    for &m in &order {if let Some(h)=a.held[m].take().filter(|h|!h.ghost){out.trades.push(finish(m,h,to,a.marks[m],to,"open".into(),None));}}
+    for &m in &order {if let Some(h)=a.held[m].take().filter(|h|!h.ghost){out.trades.push(finish(b,m,h,to,a.marks[m],to,"open".into(),None));}}
     out.trades.sort_by(|a,b|a.entry_i.cmp(&b.entry_i).then(lanes[a.lane].m.ticker.cmp(&lanes[b.lane].m.ticker)).then(a.exit_i.cmp(&b.exit_i)));
-    out.costs_total=a.paid;Ok(out)
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -493,6 +505,7 @@ pub(crate) mod tests {
         // cash moves by the float32 order value under AmiBroker precision, by the exact product otherwise
         assert_eq!(ami.cash[2],1_002_339.19-((10_618f32*9.44f32) as f64));
         assert_eq!(dbl.cash[2],1_002_339.19-10_617.*9.44);
+        assert_eq!(ami.invested[2],10_618.*9.44,"without brokerage, the existing marked market value is unchanged");
         assert_eq!(ami.cash[4],ami.cash[2]+((10_618f32*9.44f32) as f64),"the sale credits the same float32 value");
     }
     #[test] fn no_buy_after_one_the_cash_cannot_cover_on_the_same_bar() {
@@ -645,7 +658,20 @@ pub(crate) mod tests {
     #[test] fn costs_shrink_whole_shares_and_gross_uses_the_same_booked_quantities() {
         let (a,b)=(constant("A",100.,6),constant("B",100.,6));let lanes=[lane(&a,&[1],&[],None),lane(&b,&[1],&[],None)];
         let cfg=Book {capital:1000.,costs:MoneyCosts {per_order:20.,..MoneyCosts::default()},..book(2,Sizing::Units(5.))};let l=go(&lanes,&cfg,6);
-        assert_eq!(l.trades.iter().map(|t|t.qty).collect::<Vec<_>>(),[5.,4.]);assert_eq!((l.cash[2],l.invested[2],l.equity[2],l.gross_equity[2]),(60.,900.,960.,1000.));assert_eq!(l.costs_total,40.);
+        assert_eq!(l.trades.iter().map(|t|t.qty).collect::<Vec<_>>(),[5.,4.]);assert_eq!((l.cash[2],l.invested[2],l.equity[2],l.gross_equity[2]),(60.,860.,920.,1000.));assert_eq!(l.costs_total,80.);
+        assert!(l.trades.iter().all(|t|t.open&&t.exit.is_none()&&t.exit_cost==20.));
+    }
+    #[test] fn previous_bar_equity_reserves_exit_brokerage_and_releases_it_at_sale() {
+        let (a,b)=(constant("A",100.,6),constant("B",2.,6));
+        let cfg=Book {capital:1000.,prev_bar_equity:true,costs:MoneyCosts {pct:1.,..MoneyCosts::default()},..close_book(2,Sizing::PctEquity(40.))};
+        let l=go(&[lane(&a,&[1],&[3],None),lane(&b,&[2],&[],None)],&cfg,6);
+        assert_eq!((l.cash[1],l.invested[1],l.equity[1],l.gross_equity[1]),(596.,396.,992.,1000.));
+        let t=l.trades.iter().find(|t|t.lane==1).unwrap();assert_eq!(t.equity_at_signal,992.);
+        assert_eq!(t.qty,198.);assert!(t.open&&t.exit.is_none());assert!((t.exit_cost-3.96).abs()<1e-9);
+        // The actual sale of A charges brokerage once; B is still marked with its estimated brokerage.
+        assert!((l.cash[3]-592.04).abs()<1e-9);
+        assert!((l.equity[3]-984.08).abs()<1e-9);
+        assert!((l.costs_total-15.92).abs()<1e-9);
     }
     #[test] fn position_limits_round_cap_shrink_or_skip_each_buy_like_amibroker() {
         // A and B both ask for 600 of a 100 stock on capital 1000 (next-open fill): A takes 6 shares, B can pay for 4 of its 6

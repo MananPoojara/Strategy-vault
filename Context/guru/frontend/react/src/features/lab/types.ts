@@ -103,6 +103,8 @@ export interface EntrySpec { all: RuleNode[]; limit?: EntryLevel; stop?: EntryLe
 export interface ExitSpec {
   any: RuleNode[]; stop_loss?: Dist; target?: Dist; trailing?: Dist & { activate?: Dist }; breakeven?: { after: Dist; plus?: Dist };
   take_profits?: TakeProfit[]; min_bars?: number;
+  /** rules.rs exit.month_hold: sell at the entry month's last session when bought on day 1–`days`, else at the next month's. */
+  month_hold?: { days: number };
   /** rules.rs exit.dual_atr: price source ∓ multiple × average true range, initial and favour bands; tf D (default), W or M. */
   dual_atr?: { initial: { period: number; mult: number; price?: string }; favour: { period: number; mult: number; price?: string }; tf?: "D" | "W" | "M"; period_end_only?: boolean };
   /** rules.rs exit.dual_line: exit on a close beyond the initial line; once a close clears the favour line, beyond that line instead. */
@@ -130,6 +132,8 @@ export interface Execution {
   restart_virtual_on_signal?: boolean;
   /** rules.rs execution.defer_exit_on_circuit: a close exit on a lower-circuit bar (short: upper) waits for the next unlocked close. */
   defer_exit_on_circuit?: boolean;
+  /** rules.rs execution.circuit: unset / "afl" = the AFLs' close-at-the-extreme test; "real" = it must also match an NSE price band. */
+  circuit?: "afl" | "real";
   /** rules.rs execution.skip_entry_on_circuit: no entry signal on an upper-circuit close (short: lower), the AFLs' UC. */
   skip_entry_on_circuit?: boolean;
   /** "signal": bars_held counts from the entry signal bar (AmiBroker AFL BarsSince(Buy)); default the fill bar. */
@@ -149,6 +153,8 @@ export interface Execution {
   /** The turnover floor by year as [from year, minimum] rows, years rising; absent = the AFL's own table. */
   turnover_floor?: [number, number][];
   /** The AFL's "ST For Foreign Filter": two SuperTrends on another symbol gate the buys (and, with exit, sell). */
+  /** The C&P list whose members by date the breadth rules count (engine dyn_breadth::pick); unset: the instrument's own index. */
+  breadth?: string;
   foreign_filter?: { symbol: string; tf?: "D" | "W" | "M"; period?: number; factor1?: number; factor2?: number; price?: number; type?: "bullish" | "bearish"; exit?: boolean };
   [extra: string]: unknown;
 }
@@ -231,6 +237,7 @@ export interface Rank {
   groups: { stat: string; label: string; rows: number[] }[]; pool: Cand[]; top3: Cand[];
 }
 export interface OptimizeResult extends Provisional {
+  tf?: Timeframe;
   money?: Pick<MoneySummary, "capital" | "basis">;
   execution_model?: ExecutionModel; adaptations?: string[]; foreign?: ForeignDisclosure[];
   label: string; kind: "lab_optimization"; origin: ResponseOrigin | null; instrument: Instrument;
@@ -289,7 +296,7 @@ export interface PortfolioSpec { universe: {basket:string;tickers?:never}|{ticke
 export interface PortfolioMeta {mode:"signals"|"rotation";backtest_mode?:"regular"|"regular_raw";max_open:number;worst_rank_held:number;rank:"highest"|"lowest";rebalance:string|null;universe:{basket:string|null;members:number;admitted:number;refused:{ticker:string;reason:string}[]}}
 export interface Membership {kind:string;historical_membership_verified:false;note:string}
 export interface PortfolioTrade extends Trade {ticker:string;qty:number;notional:number;costs:number;rank:number;score:number|null;entry_signal:string}
-export interface PortfolioRunResult extends Provisional {kind:"lab_portfolio_simulation";label:string;origin:null;portfolio:PortfolioMeta;membership:Membership;reference:{ticker:string;type:"index"};foreign?:ForeignDisclosure[];execution_model:ExecutionModel;adaptations?:string[];from:string;to:string;dates:string[];equity:number[];gross_equity:number[];cash:number[];exposure:number[];positions:number[];bh:number[];trades:PortfolioTrade[];skipped:Record<string,number>;stats:Stats;gross_stats:Stats;report?:LabReport;money:{capital:number;final_equity:number;costs_total:number;currency:string};provenance:unknown;log?:PortfolioLogDay[]}
+export interface PortfolioRunResult extends Provisional {tf?:Timeframe;kind:"lab_portfolio_simulation";label:string;origin:null;portfolio:PortfolioMeta;membership:Membership;reference:{ticker:string;type:"index"};foreign?:ForeignDisclosure[];execution_model:ExecutionModel;adaptations?:string[];from:string;to:string;dates:string[];equity:number[];gross_equity:number[];cash:number[];exposure:number[];positions:number[];bh:number[];trades:PortfolioTrade[];skipped:Record<string,number>;stats:Stats;gross_stats:Stats;report?:LabReport;money:{capital:number;final_equity:number;costs_total:number;currency:string};provenance:unknown;log?:PortfolioLogDay[]}
 /** One session of a portfolio run's AmiBroker-style detailed log (portfolio.rs); date null on the "log stopped" note. */
 export interface PortfolioLogDay {date:string|null;lines:string[]}
 export type PortfolioOptimizeResult = Omit<OptimizeResult,"kind"|"instrument"|"start"|"costs"|"provenance"|"money"> & {kind:"lab_portfolio_optimization";portfolio:PortfolioMeta;membership:Membership;reference:{ticker:string;type:"index"};money:{capital:number;basis?:string}};

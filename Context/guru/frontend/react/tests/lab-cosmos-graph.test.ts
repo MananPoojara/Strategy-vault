@@ -115,3 +115,17 @@ it("category totals add the building blocks drawn at the centre back, so they su
   expect(sky.galaxies.reduce((s, g) => s + g.count + (g.atCentre ?? 0), 0)).toBe(INDS.length);
   expect(sky.galaxies.reduce((s, g) => s + g.count, 0) + sky.core.count).toBe(INDS.length);
 });
+
+it("constellations occupy the arms of one rotating galaxy with distinct positions", () => {
+  const indicators = Array.from({ length: 28 }, (_, k) => ind(`arm${k}`, `Category ${k}`, "listed only", { computed: false }));
+  const sky = layout(buildGraph({ indicators, rules: {}, genericRule: generic, presets: PRESETS }), "indicators");
+  expect(sky.galaxies.length).toBe(28);
+  expect(new Set(sky.galaxies.map(g => g.orbit.arm)).size).toBe(3);
+  expect(new Set(sky.galaxies.map(g => g.orbit.rate)).size).toBe(1);
+  for (const [i, a] of sky.galaxies.entries()) {
+    expect(a.center.reduce((sum, x, axis) => sum + x * a.orbit.axis[axis], 0)).toBeCloseTo(0, 5);
+    for (const b of sky.galaxies.slice(i + 1)) {
+      expect(Math.hypot(...a.center.map((x, axis) => x - b.center[axis]))).toBeGreaterThan(a.radius + b.radius);
+    }
+  }
+});

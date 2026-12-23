@@ -95,6 +95,10 @@ pub fn walkforward_json(st: &State, q: &Query) -> Result<String, LabError> {
     let pad = api::padded(st, &spec, &selected, &held)?;
     let pad_ctx = pad.as_ref().map(|(rows, src, _)| api::padded_ctx(&held, rows, src));
     let ctx: &crate::connors::Ctx = pad_ctx.as_ref().unwrap_or(&*held);
+    let tf = api::period_tf(q)?;
+    let period = (tf != super::resample::Tf::D).then(|| api::period_rows(ctx.r, tf));
+    let period_ctx = period.as_ref().map(|(rows, src)| api::padded_ctx(ctx, rows, src));
+    let ctx = period_ctx.as_ref().unwrap_or(ctx);
     let (from, to, _) = api::window(ctx, q)?;
     let dates: Vec<&str> = ctx.r.iter().map(|r| r.date.as_str()).collect();
     let wins = windows(&dates, from, to, is_n * unit, oos_n * unit, step_n * unit, anchored)?;

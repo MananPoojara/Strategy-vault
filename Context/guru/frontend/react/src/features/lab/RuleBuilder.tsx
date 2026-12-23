@@ -18,6 +18,7 @@ import { foreignOptions } from "./foreign-model";
 import { RuleList, type TreeCaps } from "./NodeEditor";
 import { budget, limits, newFilter, readsSessionDates, usesHigherTimeframes, type ListPath } from "./rule-tree";
 import { modeOf, entryOrderType, type InstrumentContext } from "./execution-model";
+import { BreadthBasket, usesBreadth } from "./BreadthBasket";
 import { getAt, setAt, specBytes, SPEC_BYTE_BUDGET } from "./spec-model";
 import type { RuleNode } from "./types";
 import { useCompact, useSimple } from "./simple";
@@ -185,7 +186,8 @@ function TreeRuleBuilder({ spec, catalogue, instrument = { kind: "index", market
         <div className="lab-rule-card" data-lab-card="entry" id={id("entry")} tabIndex={-1}>
           <header className="lab-rule-section-h">{head(1, "entry", short ? "Short entry rules" : both ? "Long entry rules" : "Entry rules")}</header>
           {/* which side the strategy trades is the first entry decision */}
-          <div className="lab-rule-section-body">{!short && <div className="lab-positions" data-lab-positions><ExecutionPanel spec={spec} catalogue={catalogue} onChange={onChange} part="positions" /></div>}{entry}</div>
+          <div className="lab-rule-section-body">{!short && <div className="lab-positions" data-lab-positions><ExecutionPanel spec={spec} catalogue={catalogue} onChange={onChange} part="positions" /></div>}{entry}
+            {!short && !spec.portfolio && instrument?.market === "in" && usesBreadth(spec, catalogue) && <BreadthBasket spec={spec} catalogue={catalogue} ticker={instrument.ticker ?? ""} onChange={onChange} />}</div>
         </div>
         <div className="lab-rule-card" data-lab-card="exit" id={id("exit")} tabIndex={-1}>
           <header className="lab-rule-section-h">{head(2, "exit", short ? "Short exit rules" : both ? "Long exit rules" : "Exit rules")}</header>

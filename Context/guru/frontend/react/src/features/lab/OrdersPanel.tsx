@@ -1,10 +1,10 @@
-import { COPY } from "./labels";
+import { COPY, backtestTimeframeLabel } from "./labels";
 import { defaultLevel, entryOrderType, levelAt, levelForm, LEVELS, sideOf, takeProfits, TP_BOUNDS, withEntryOrder, withLevel, withTakeProfits,
   type EntryOrderType, type LevelForm, type LevelSlot, type SidePre } from "./execution-model";
 import { getAt, putAt } from "./spec-model";
 import "./orders.css";
-import { useEffect, useState } from "react";
-import { NumField, OperandEditor } from "./OperandEditor";
+import { useContext, useEffect, useState } from "react";
+import { BacktestBarsContext, NumField, OperandEditor } from "./OperandEditor";
 import { orderOf, PRICE_ORDERS, setExecution, setOrder, type PriceOrder } from "./spec-model";
 import { withDirection } from "./execution-model";
 import type { Catalogue, Dist, EntryLevel, Fill, Spec } from "./types";
@@ -142,6 +142,7 @@ const EXITS = [
   { key: "breakeven", label: "Breakeven stop (after a gain, the stop moves up to the buy price)", initial: { after: { pct: 2 } } },
   { key: "take_profits", label: "Partial profit booking (sell part of the position at set gains)", initial: [{ pct: 5, size: 0.5 }] },
   { key: "min_bars", label: "Minimum holding period (sell rules wait N candles; stops still work)", initial: 1 },
+  { key: "month_hold", label: "One-month hold (sell at this month's end if bought by a set day, else at next month's end)", initial: { days: 10 } },
   { key: "dual_atr", label: "Widening ATR stop (tight at first, wider once the trade is in profit)", initial: { initial: { period: 5, mult: 2, price: "hl2" }, favour: { period: 5, mult: 4, price: "hl2" } } },
   { key: "dual_line", label: "Widening Supertrend stop (tight line first, wider once the trend is confirmed)", initial: {
     initial: { s: "supertrend", p: { atr_length: 5, factor: 1, mode: 2 }, out: "supertrend" }, favour: { s: "supertrend", p: { atr_length: 5, factor: 4, mode: 2 }, out: "supertrend" } } },
@@ -153,6 +154,7 @@ type DualBand = { period: number; mult: number; price?: string };
 type DualAtr = { initial: DualBand; favour: DualBand; tf?: "D" | "W" | "M"; period_end_only?: boolean };
 /** exit.dual_atr: the initial and favour ATR bands, the bands' timeframe and the period-end test (W/M only). */
 function DualAtrFields({ value, onChange }: { value: DualAtr; onChange(v: DualAtr): void }) {
+  const base = useContext(BacktestBarsContext);
   const band = (key: "initial" | "favour", label: string) => {
     const b = value[key];
     const put = (patch: Partial<DualBand>) => onChange({ ...value, [key]: { ...b, ...patch } });
@@ -172,7 +174,7 @@ function DualAtrFields({ value, onChange }: { value: DualAtr; onChange(v: DualAt
     <span className="lab-row">
       <label className="dfield">Timeframe<select aria-label="Dual ATR timeframe" value={tf}
         onChange={(e) => { const t = e.target.value as "D" | "W" | "M"; onChange({ ...value, tf: t === "D" ? undefined : t, period_end_only: t === "D" ? undefined : value.period_end_only }); }}>
-        <option value="D">Daily</option><option value="W">Weekly</option><option value="M">Monthly</option>
+        <option value="D">{backtestTimeframeLabel(base)}</option><option value="W">Weekly</option><option value="M">Monthly</option>
       </select></label>
       {tf !== "D" && <label className="lab-check"><input type="checkbox" checked={!!value.period_end_only}
         onChange={(e) => onChange({ ...value, period_end_only: e.target.checked || undefined })} />Exit only on the {tf === "W" ? "week's" : "month's"} last bar</label>}
@@ -259,6 +261,9 @@ export function OrdersPanel({ spec, onChange, pre = "", catalogue, reentry = fal
           {key === "breakeven" && <>{level("exit.breakeven.after", "Breakeven after")}{level("exit.breakeven.plus", "Breakeven plus", true)}</>}
           {key === "min_bars" && <><NumField label="Rule exits wait (bars)" value={side.exit.min_bars} min={0} max={1000} step={1}
             onChange={(n) => n !== undefined && onChange(putAt(spec, `${pre}exit.min_bars`, n))} /><span className="cap">{COPY.minBarsHint}</span></>}
+          {key === "month_hold" && side.exit.month_hold && <><NumField label="Bought by day" value={side.exit.month_hold.days} min={1} max={31} step={1}
+            onChange={(n) => n !== undefined && Number.isInteger(n) && n >= 1 && n <= 31 && onChange(putAt(spec, `${pre}exit.month_hold.days`, n))} />
+            <span className="cap">Bought on day 1–{side.exit.month_hold.days} of a month: sells at that month&apos;s last session. Bought later: sells at the next month&apos;s last session.</span></>}
           {key === "dual_atr" && <DualAtrFields value={side.exit.dual_atr as DualAtr} onChange={(v) => onChange(putAt(spec, `${pre}exit.dual_atr`, v))} />}
           {key === "dual_line" && side.exit.dual_line && (catalogue ? <>
             {(["initial", "favour"] as const).map((k) => <span className="lab-row" role="group" aria-label={`${k === "initial" ? "Initial" : "Favour"} line`} key={k}>

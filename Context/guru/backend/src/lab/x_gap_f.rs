@@ -254,10 +254,7 @@ pub const DEFS: &[IndicatorDef] = &[
         &[252], false, martin_ratio),
     listed("cycle_lines", "Cycle Lines", "Drawings & display", NO,
         "StockCharts ChartNotes Cycle Lines: equally spaced vertical lines whose start and spacing the user sets by clicking and dragging on the chart (a line study tool, used to count bars between turning points)",
-        "chart drawing/display — not a bar-by-bar series; not usable in rules (the user places the first line and the spacing)"),
-    listed("hurst_cycles", "Hurst Cycles", "Cycles", NO,
-        "J. M. Hurst's cycle analysis (The Profit Magic of Stock Transaction Timing, 1970): nominal cycles phased from price troughs, with FLDs, valid trend lines and cycle envelopes drawn on the chart",
-        "not available yet — formula not published (Hurst's phasing of cycle troughs is an analyst's judgement, not a bar-by-bar rule; its published FLD is computed as fld)"),
+        "chart drawing/display — not a bar-by-bar series; not usable in rules (the user places the first line and the spacing); draw it with the chart's drawing tool: Cyclic lines"),
 ];
 
 
@@ -277,7 +274,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("value_at_risk", "Value at Risk (historical simulation); PerformanceAnalytics VaR", ""),
     ("martin_ratio", "Peter Martin: Ulcer Performance Index (Martin Ratio)", ""),
     ("cycle_lines", "StockCharts ChartNotes: Cycle Lines, https://help.stockcharts.com/charts-and-tools/sharpcharts/chartnotes/line-studies", ""),
-    ("hurst_cycles", "J. M. Hurst (1970): Hurst cycle analysis", ""),
 ];
 
 #[cfg(test)]

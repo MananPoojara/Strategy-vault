@@ -1,12 +1,13 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { act } from "react";
+import { act, useState } from "react";
 import * as lab from "../src/features/lab/client";
 import { OptimizePanel } from "../src/features/lab/OptimizePanel";
-import { evalTemplate, optimizationWorkbook, sheetFileName, withoutAtrOutOfOrder } from "../src/features/lab/optimize-sheet";
+import { evalTemplate, optimizationList, optimizationWorkbook, sheetFileName, withoutAtrOutOfOrder } from "../src/features/lab/optimize-sheet";
 import { xlsx } from "../src/features/lab/xlsx";
 import { defaultSpec } from "../src/features/lab/spec-model";
-import type { OptimizeResult, Spec } from "../src/features/lab/types";
+import type { OptimizeResult, PortfolioOptimizeResult, Spec } from "../src/features/lab/types";
 import { catalogueFixture as cat, fetchRouter, flush, jsonResponse, mount, optimizeFixture, unmount } from "./fixtures/lab";
+import { portfolioCatalogueFixture, portfolioResultFixture } from "./fixtures/portfolio";
 
 const saved: { name: string; bytes: Uint8Array }[] = [];
 vi.mock("../src/features/lab/xlsx", async (orig) => ({ ...(await orig<typeof import("../src/features/lab/xlsx")>()), saveBytes: (bytes: Uint8Array, name: string) => saved.push({ name, bytes }) }));
@@ -57,15 +58,93 @@ it("no sheet in the response: no workbook button; with one: the button saves the
   expect(new TextDecoder().decode(saved[0].bytes)).toContain('<sheet name="Optimization"');
 });
 
+it("names and labels monthly sheets from the optimizer response and uses calendar holding days", () => {
+  const result: OptimizeResult = { ...withSheet, tf: "M", sheet_cols: [...COLS, "Avg Days Held", "W. Avg. Days Held", "L. Avg. Days Held"],
+    sheet: withSheet.sheet!.map((values) => [...values, 30, 29, 31]) };
+  const context = { ranSpec: spec, label: (p: string) => p, group: () => "entry" };
+  const [rules, sheet] = optimizationWorkbook(result, context)!;
+  expect(sheetFileName(result, context)).toMatch(/Monthly Optims\.xlsx$/);
+  expect(rules.rows).toContainEqual([null, "Timeframe:", "Monthly"]);
+  const list = optimizationList(result, spec, context.label)!;
+  expect(list.rows[0][list.head.indexOf("Monthly Thickness")]).toEqual(list.rows[0][list.head.indexOf("Avg % Profit/Loss")]);
+  const durationAt = list.head.indexOf("Holding Days");
+  expect(list.rows[0][durationAt]).toBe(30 * list.rows[0][list.head.indexOf("# Trades")]!);
+  expect(sheet.rows[1][durationAt]).toMatchObject({ f: expect.stringMatching(/^IFERROR\(/) });
+});
+
+it("portfolio optimization exports each combination's actual portfolio trades, all tradesheets, and the optimization table", async () => {
+  const portfolio = { universe: { basket: "nifty50" }, mode: "signals", max_open: 2 } as const;
+  const fx: PortfolioOptimizeResult = { ...optimizeFixture, kind: "lab_portfolio_optimization", split: null, ranked_on: "full",
+    portfolio: portfolioResultFixture.portfolio, membership: portfolioResultFixture.membership, reference: portfolioResultFixture.reference,
+    money: { capital: 1000 }, table_cols: ["total_return", "mar", "trades"], table: [[10, .2, .3, 12], [20, .7, .39, 35], [30, -.1, -.2, 8]] };
+  const onRun = vi.fn(async (_spec: Spec) => portfolioResultFixture);
+  const changedRun = vi.fn(async (_spec: Spec) => portfolioResultFixture);
+  function Harness() {
+    const [changed, setChanged] = useState(false);
+    return <><button type="button" onClick={() => setChanged(true)}>Change backtest dates</button>
+      <OptimizePanel {...base} spec={{ ...defaultSpec(), portfolio, execution: { capital: 1000, aux1: true, dead_stock: true, turnover_filter: true, limits: { prev_bar_equity: true, amibroker_precision: true }, skip_entry_on_circuit: true, circuit: "real" } }} catalogue={portfolioCatalogueFixture}
+        onOptimize={async () => fx} onRun={changed ? changedRun : onRun} ticker="NIFTY 50" ts={{ tf: "D" }} /></>;
+  }
+  const host = await mount(<Harness />);
+  await act(async () => host.querySelector<HTMLInputElement>(`[data-lab-dim="${P}"] input[type=checkbox]`)!.click());
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-lab-action="optimize"]')!.click());
+  await flush();
+  expect(host.querySelector('button[aria-label="Stats #1"]')).not.toBeNull();
+  await act(async () => host.querySelector<HTMLButtonElement>("button")!.click());
+  const rows = host.querySelectorAll("[data-lab-optimize-all] tbody tr");
+  expect(rows).toHaveLength(3);
+  await act(async () => rows[1].querySelector<HTMLButtonElement>("button")!.click());
+  expect(onRun.mock.calls[0][0]).toMatchObject({ portfolio, entry: { all: [{ rhs: { p: { length: 20 } } }] } });
+  expect(onRun.mock.calls[0][0].optimize).toBeUndefined();
+  expect(changedRun).not.toHaveBeenCalled();
+  const contents = (i: number) => new TextDecoder().decode(saved[i].bytes);
+  expect(saved[0].name).toMatch(/^tradesheet nifty50 .*20.xlsx$/);
+  expect(contents(0)).toContain('<sheet name="Rules"');
+  expect(contents(0)).toContain('<sheet name="Trades"');
+  expect(contents(0)).toContain("ACTUAL");
+  expect(contents(0)).toContain("Dead stock backtest");
+  expect(contents(0)).toContain("Aux1");
+  expect(contents(0)).toContain("Aux2");
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-tradesheets] button")!.click());
+  expect(onRun.mock.calls.slice(1).map(([s]) => s.portfolio)).toEqual([portfolio, portfolio, portfolio]);
+  expect(saved[1].name).toBe("tradesheets nifty50.zip");
+  expect(contents(1).match(/<sheet name="Trades"/g)).toHaveLength(3);
+  expect(contents(1).match(/>Aux1</g)).toHaveLength(3);
+  const format = host.querySelector<HTMLSelectElement>('[aria-label="Tradesheet format"]')!;
+  await act(async () => { format.value = "book"; format.dispatchEvent(new Event("change", { bubbles: true })); });
+  await act(async () => host.querySelector<HTMLButtonElement>("[data-lab-tradesheets] button")!.click());
+  expect(saved[2].name).toBe("tradesheets nifty50.xlsx");
+  expect(contents(2)).toContain('<sheet name="Summary"');
+  const worksheets = contents(2).match(/<worksheet\b[\s\S]*?<\/worksheet>/g)!;
+  expect(worksheets[0]).not.toContain("Use previous bar equity for position sizing");
+  expect(worksheets[1]).toContain("Use previous bar equity for position sizing");
+  expect(worksheets[1]).toContain("AmiBroker precision for share counts");
+  expect(worksheets[1]).toContain("UC: skip entry on an upper-circuit close");
+  expect(worksheets[1]).toContain("LC: hold a long's exit on a lower-circuit close");
+  expect(worksheets[1]).toContain("Real circuit only (NSE band)");
+  expect(contents(2)).toContain('<sheet name="Rules"');
+  expect(contents(2).match(/>Aux1</g)).toHaveLength(3);
+  expect(contents(2).match(/>ACTUAL</g)).toHaveLength(3);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-lab-action="optimize-sheet"]')!.click());
+  expect(saved[3].name).toBe("portfolio-optimization-2010-01-04-2026-10-14.xlsx");
+  expect(contents(3)).toContain('<sheet name="Optimization"');
+  expect(contents(3)).toContain('<sheet name="Rules"');
+  expect(contents(3)).toContain("Aux1");
+  expect(contents(3)).toContain("Net % Profit");
+  expect(contents(3)).toContain("<v>70</v>");
+});
+
 it("the workbook: Rules rows as the team's, AmiBroker header order, row-relative formulas, sorted on CAR/MDD", () => {
   const book = optimizationWorkbook(withSheet, { ranSpec: spec, label: () => "EMA length", group: () => "Entry", instrumentLabel: "Nifty 50" })!;
   expect(optimizationWorkbook(optimizeFixture, { ranSpec: spec, label: String, group: () => undefined })).toBeNull();
   const [rules, opt] = book;
-  expect(rules.rows.map((r) => r.slice(1, 3))).toEqual([
+  expect(rules.rows.slice(0, 18).map((r) => r.slice(1, 3))).toEqual([
     [], ["Timeframe:", "Daily"], ["Index:", "Nifty 50"], ["Period:", "04-01-2010 to 14-10-2026 (ranked on the window before 03-01-2022)"],
     ["Brokerage:", "5 bps per side"], ["Open Position:", 1], ["%Equity:", ""], ["AFL Path:", "Strategy Vault · Indicators lab"],
     ["AFL Final check by:"], ["Done By:"], ["Verified By:"], [], ["Strategy:", "EMA cross"], ["Position:", "Short"],
     ["Filter:", ""], ["Setup:", ""], ["Entry:", "EMA length - 10,40,10"], ["Exit:", ""]]);
+  expect(rules.rows).toContainEqual([null, "Aux1:", "Off"]);
+  expect(rules.rows).toContainEqual([null, "Dead stock backtest:", "No"]);
   const head = opt.rows[0];
   expect(head.slice(0, 37)).toEqual(["No.", ...COLS]);
   expect(head.slice(37)).toEqual(["EMA length", "Monthly Thickness", "Expectancy Ratio", "Final Avg % Profit/Loss", "Final W Avg", "Final L Avg", "Final M. Thk",

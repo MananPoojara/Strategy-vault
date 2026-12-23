@@ -281,18 +281,6 @@ pub const DEFS: &[IndicatorDef] = &[
     def("high_low_trailing_stop", "High/Low Trailing Stop (causal)", TR, HL, &["stop", "direction"], PR, NO,
         "Days Low / High trailing stop: while long the stop is lowest(low, length) over the last length bars; a close below the previous bar's stop flips short, and the stop becomes highest(high, length); a close above the previous bar's stop flips long again. direction 1 long, −1 short; starts long on bar length − 1. From bar length − 1. Default length 10 (lab choice; Optuma lists no default). Adaptation: Optuma's Days Low / High Trailing Stop starts at a bar the user clicks, tracks the lowest low (highest high) over the period and stops plotting once crossed; here it runs from the first full window and turns to the other side on a cross, so it can be used in rules. Sources: Optuma Knowledge Base, Days Low / High Trailing Stop (https://optuma.com/kb/optuma/tools/price/days-low-high-trailing-stop).",
         &[9, 9], false, high_low_trailing_stop),
-    listed("countback_line", "Countback Line (Guppy)", "Drawings & display",
-        "Daryl Guppy's Countback Line: from a significant low the analyst picks, take that bar's high, count back to the left to the next bar with a higher high, then the next; the third high is the countback line, a breakout/stop level (mirrored from a high for shorts). Optuma ships it as drawing tools placed on a chosen bar",
-        "chart drawing/display — anchored at a low (or high) the user picks; not a bar-by-bar series; not usable in rules"),
-    listed("fixed_days_hl_stop", "Fixed Days High/Low Stop", "Drawings & display",
-        "Optuma Fixed Days High Stop / Fixed Days Low Stop: from a bar the user clicks, a stop line at the highest high (lowest low) of the previous period bars (8 by default), drawn until price crosses it (https://www.optuma.com/kb/optuma/tools/stops/fixed-days-high-stop)",
-        "chart drawing/display — anchored at a bar the user picks; not a bar-by-bar series; not usable in rules"),
-    listed("hart_swing_chart", "Hart Swing Chart", "Unpublished formulas",
-        "Joseph Hart (Trend Dynamics) swing chart, Optuma's Hart Swings Chart Overlay / HARTSWING(): a trend swing chart said to work like Gann swings; the rule is not published (https://www.optuma.com/kb/tools/barros/hart-swings-chart-overlay)",
-        "not available yet — formula not published (Optuma's Hart Swings tool page gives no rule; Trend Dynamics' method is proprietary)"),
-    listed("xbar_trailing_stop", "X-Bar Trailing Stop (Beck)", "Unpublished formulas",
-        "Optuma X Bar Trailing Stop, 'a proprietary tool, based on the work of Ross Beck, FCSI from Geometric Trading', placed from a clicked bar, inputs Period and Stop Offset (https://optuma.com/kb/optuma/tools/beck/x-bar-trailing-stop)",
-        "not available yet — formula not published (Optuma calls the X Bar Trailing Stop proprietary; its help page gives no rule)"),
 ];
 /// (id, platforms that ship it, ""), one per entry.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -309,10 +297,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("safezone_stop", "Elder SafeZone Stop (ProRealCode; Quantfunctions R package)", ""),
     ("tai", "MotiveWave: Trend Analysis Index; MultiCharts: Trend Analysis Index; FXCodeBase: TAI", ""),
     ("high_low_trailing_stop", "Optuma: Days Low / High Trailing Stop", ""),
-    ("countback_line", "Optuma: Countback Line", ""),
-    ("fixed_days_hl_stop", "Optuma: Fixed Days High Stop / Fixed Days Low Stop", ""),
-    ("hart_swing_chart", "Optuma: Hart Swings Chart Overlay", ""),
-    ("xbar_trailing_stop", "Optuma: X Bar Trailing Stop", ""),
 ];
 
 #[cfg(test)]

@@ -9,13 +9,15 @@ use super::testdata::walk;
 
 /// FNV-1a over every field of every trade.
 fn fold(h: &mut u64, bytes: &[u8]) { for b in bytes { *h ^= u64::from(*b); *h = h.wrapping_mul(0x100_0000_01b3); } }
-fn digest(specs: &[super::rules::Spec]) -> (u64, usize) {
+/// `skip_last_bar_buy`: leave out a trade still open that was bought on the final bar (simulate.rs, the 16-12-2026 last-bar buy).
+fn digest(specs: &[super::rules::Spec], skip_last_bar_buy: bool) -> (u64, usize) {
     let (mut h, mut n) = (0xcbf2_9ce4_8422_2325u64, 0);
     for seed in 1..=4u64 {
         let b: Bars = walk(1500, seed, true);
         let fr = Frames::new(b.clone());
         for s in specs {
             for t in simulate(&compile(s, &fr, &mut Cache::new()).unwrap(), &b, 0, b.len() - 1) {
+                if skip_last_bar_buy && t.open && t.legs[0].i == b.len() - 1 { continue; }
                 for l in &t.legs { fold(&mut h, &(l.i as u64).to_le_bytes()); fold(&mut h, &l.px.to_bits().to_le_bytes()); fold(&mut h, &l.w.to_bits().to_le_bytes()); }
                 fold(&mut h, &(t.exit_i as u64).to_le_bytes()); fold(&mut h, &t.exit_px.to_bits().to_le_bytes());
                 fold(&mut h, &t.dir.to_bits().to_le_bytes()); fold(&mut h, &[t.open as u8]); fold(&mut h, t.reason.as_bytes());
@@ -41,7 +43,10 @@ pub const PLAIN: [&str; 4] = [
     // re-pinned 01-12-2026 (user-approved AmiBroker default): an RSI naming no calculation is AmiBroker's from bar 1 (rules.rs
     // operand); PLAIN's RSIs differ only in warm-up on this short fixture (same 1380 trades; on NIFTY 50 since 2000 all four
     // PLAIN specs trade identically, deploy-20261130/rsi-default2); templates name Wilder and are unchanged
-    assert_eq!((digest(&templates), digest(&plain)), ((8551371247103554118, 4422), (5265857855789094416, 1380)), "pinned at Phase 6 HEAD 53d7308, re-pinned 01-12-2026; a change here means an existing spec changed meaning");
+    // re-pinned 21-12-2026 (user-approved 16-12-2026 last-bar buy, Mahek P6): a close-fill signal on the final bar now buys there and
+    // stays open, adding 2 template trades (4422 → 4424). Leaving those out gives back the 01-12-2026 template pin exactly (the PLAIN specs are unchanged).
+    assert_eq!((digest(&templates, true), digest(&plain, false)), ((8551371247103554118, 4422), (5265857855789094416, 1380)), "the 01-12-2026 pin without the last-bar buys");
+    assert_eq!((digest(&templates, false), digest(&plain, false)), ((4196594178516280730, 4424), (5265857855789094416, 1380)), "pinned at Phase 6 HEAD 53d7308, re-pinned 21-12-2026; a change here means an existing spec changed meaning");
 }
 
 /// AmiBroker trade prices and delays at today's settings give today's trades: each PLAIN spec in the legacy form and
@@ -50,7 +55,7 @@ pub const PLAIN: [&str; 4] = [
     let same = |legacy: &str, prices: &str| {
         let (a, b) = (parse_spec(legacy).unwrap(), parse_spec(prices).unwrap());
         assert!(b.exec.market.is_some() && a.exec.market.is_none());
-        let (x, y) = (digest(std::slice::from_ref(&a)), digest(std::slice::from_ref(&b)));
+        let (x, y) = (digest(std::slice::from_ref(&a), false), digest(std::slice::from_ref(&b), false));
         assert!(x.1 > 0 && x == y, "{prices}");
     };
     let next_open = r#""execution":{"prices":{"buy":"open","sell":"open"},"delays":{"buy":1,"sell":1}}"#;

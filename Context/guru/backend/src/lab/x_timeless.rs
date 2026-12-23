@@ -41,15 +41,7 @@ pub const DEFS: &[IndicatorDef] = &[
         &["tip", "direction", "reversal", "shoulder", "waist", "yang", "yang_flip", "yin_flip", "rev_amt"],
         "Kagi on closes (MetaStock Kagi, StockCharts Kagi (Close), TradingView Kagi chart; Sierra Chart study 129; AmiBroker has only a members-only library formula, not compared): reversal amount r = ATR(length) Wilder (ta.atr) at the bar being tested (mode 0; causal — StockCharts and TradingView ATR reversals use the ATR when the chart is built), fixed points (mode 1, MetaStock / StockCharts points), or percent × the current line end / 100 (mode 2, ChartIQ; causal, unlike TradingView's last-price Percentage; Sierra Chart's % of the first column's end price is not offered). Start = the first close (MetaStock); the first line runs from it to the first different close (any amount; an equal close draws nothing), thick (yang) if up, thin (yin) if down. Each later close: in the line's direction, it extends the line end by any amount; against it by r or more (StockCharts: rising to 1951 with a 20-point reversal, it reverses at 1931 or lower; MetaStock \"at least\"; ChartIQ's strictly-more rule is not offered), the line turns: the old end becomes a shoulder (up → down) or a waist (down → up) and a new line runs to the close; otherwise nothing. Thickness (StockCharts / MetaStock / Sierra Chart): a thin line turns thick when its end goes strictly above the last shoulder, a thick line turns thin when its end goes strictly below the last waist; before the first shoulder or waist the start price stands in for it. Outputs: tip = line end (the start before the first line), direction +1/−1 (0 before the first line), reversal 1 on a bar that turns the line (not the first line), shoulder and waist = the last ones (the start until one forms), yang +1 thick / −1 thin (0 before the first line), yang_flip 1 on a thin → thick bar, yin_flip 1 on a thick → thin bar (the first line sets its thickness with no event), rev_amt = the reversal amount after the bar (this bar's ATR, the points, or percent × tip). A bar with no close (or no ATR yet) is skipped (NaN). Rising shoulders, falling waists, multi-level breaks and Nison's discretionary patterns (nine shoulders, three Buddha, windows, tweezers) are not part of this indicator; the high/low price field (StockCharts) is not offered",
         &[13; 9], kagi),
-    intraday("range_bars", "Range bars", "Range bars (TradingView Range chart, built from 1-minute bars; AmiBroker nR range intervals, tick data recommended by the AmiBroker knowledge base; Sierra Chart Range Per Bar in six variants; also thinkorswim, cTrader, ChartIQ, MotiveWave): a bar ends when high − low reaches the range and the next opens at or near the prior close (the variants differ); where a bar ends depends on the price path inside the day, so it needs intraday (tick or 1-minute) data and is not built from daily bars"),
-    intraday("reversal_bars", "Reversal bars", "Reversal bars (Sierra Chart Reversal Bar \"ReversalAmount-MinimumLength\", e.g. 4-0; also MotiveWave, Quantower, ATAS): a new bar starts when price reverses the set ticks from the bar's high or low after the minimum length; needs tick data"),
-    intraday("momentum_bars", "Momentum bars", "Momentum bars (TradeStation .MBar, price range per bar on an intraday interval; Sierra Chart staff: not offered): the construction rule is not published; needs intraday data"),
-    intraday("kase_bars", "Kase bars", "Kase bars (TradeStation .KBar, target true range on an intraday interval): the construction rule is not published; needs intraday data"),
-    intraday("flex_renko", "Flex Renko / Hybrid Renko", "Flex Renko (Sierra Chart Flex Renko Bar \"BarSize-TrendOffset-ReversalOffset\", both offsets 0 = classic Renko; MotiveWave Hybrid Renko = N-N/2-N/2): Sierra Chart states these \"only work with Intraday chart data\"; needs tick data. Classic Renko on daily closes is the renko indicator"),
-    intraday("flex_renko_inverse", "Flex Renko Inverse", "Flex Renko Inverse (Sierra Chart Flex Renko Inverse Settings: Trend Bar Offset, minimum 1, and Reversal Bar Trigger, minimum 2): intraday chart data only (Sierra Chart); needs tick data"),
-    intraday("volume_bars", "Volume bars", "Volume bars (Sierra Chart Volume Per Bar, NinjaTrader 8 Volume, MotiveWave Constant Volume, AmiBroker N-volume bars, ATAS, Quantower): a new bar after a set traded volume; needs tick data"),
     intraday("tick_bars", "Tick bars (trades per bar)", "Tick bars (Sierra Chart Number of Trades Per Bar, NinjaTrader 8 Tick, AmiBroker N-tick bars, ATAS): a new bar after a set number of trades; needs tick data"),
-    intraday("delta_bars", "Delta volume bars", "Delta volume bars (Sierra Chart Delta Volume Per Bar, ATAS Delta): a new bar after a set ask − bid volume difference; needs tick data with the trade side"),
     intraday("price_change_bars", "Price change bars", "Price change bars (Sierra Chart Price Change Bar): a new bar after a set number of price changes; needs tick data"),
 ];
 /// (id, platform names, AmiBroker names): one row per id in DEFS.
@@ -58,15 +50,7 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("pnf_patterns", "StockCharts: P&F classic patterns, P&F Pattern Alerts and vertical count price objectives; Incredible Charts: P&F spikes", ""),
     ("pnf", "TradingView: Point & Figure chart (ticker.pointfigure); StockCharts: Point & Figure (Close / High-Low); MetaStock: Point & Figure; Sierra Chart: Point and Figure (study 140)", "PointFigure (G. Kavanagh AFL library: close 2004, high/low 2003)"),
     ("kagi", "TradingView: Kagi chart (ticker.kagi); StockCharts: Kagi (Close); MetaStock: Kagi; Sierra Chart: Kagi Chart (study 129)", ""),
-    ("range_bars", "TradingView: Range chart; AmiBroker: nR range intervals; Sierra Chart: Range Per Bar", ""),
-    ("reversal_bars", "Sierra Chart: Reversal Bar; MotiveWave: Reversal; ATAS: Reversal", ""),
-    ("momentum_bars", "TradeStation: Momentum Bar (.MBar)", ""),
-    ("kase_bars", "TradeStation: Kase Bar (.KBar)", ""),
-    ("flex_renko", "Sierra Chart: Flex Renko Bar; MotiveWave: Hybrid Renko", ""),
-    ("flex_renko_inverse", "Sierra Chart: Flex Renko Inverse Settings", ""),
-    ("volume_bars", "Sierra Chart: Volume Per Bar; NinjaTrader 8: Volume; AmiBroker: N-volume bars", ""),
     ("tick_bars", "Sierra Chart: Number of Trades Per Bar; NinjaTrader 8: Tick; AmiBroker: N-tick bars", ""),
-    ("delta_bars", "Sierra Chart: Delta Volume Per Bar; ATAS: Delta", ""),
     ("price_change_bars", "Sierra Chart: Price Change Bar", ""),
 ];
 
@@ -136,7 +120,7 @@ fn pnf_size(b: &Bars, prm: &Params) -> Vec<f64> {
     match n(prm, "mode") { 1 => vec![p(prm, "box"); b.len()], 2 => b.close.iter().map(|c| c * p(prm, "percent") / 100.).collect(), _ => ta::rma(&ta::tr(b, true), n(prm, "length")) }
 }
 
-fn pnf(b: &Bars, prm: &Params) -> Output {
+pub(super) fn pnf(b: &Bars, prm: &Params) -> Output {
     let (len, size) = (b.len(), pnf_size(b, prm));
     let (rev, hl) = (p(prm, "reversal"), p(prm, "source") == 1.);
     let osb = rev == 1. && p(prm, "step_back") == 1.;
@@ -550,7 +534,7 @@ mod tests {
     }
     #[test] fn rules_reach_kagi_outputs_and_intraday_bar_types_are_listed_only() {
         for out in ["tip", "reversal", "shoulder", "yang", "yang_flip", "yin_flip", "rev_amt"] { compiles("kagi", out).unwrap(); }
-        for id in ["range_bars", "reversal_bars", "momentum_bars", "kase_bars", "flex_renko", "flex_renko_inverse", "volume_bars", "tick_bars", "delta_bars", "price_change_bars"] {
+        for id in ["tick_bars", "price_change_bars"] {
             let d = crate::lab::catalogue::get(id).unwrap();
             assert!(d.needs.intraday && d.compute.is_none(), "{id}");
             assert_eq!(compiles(id, "value").unwrap_err().status(), "needs_data", "{id}");

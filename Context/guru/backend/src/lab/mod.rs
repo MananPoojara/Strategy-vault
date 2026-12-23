@@ -70,6 +70,16 @@ pub mod x_census2_a;
 pub mod x_census2_b;
 pub mod x_census2_c;
 pub mod x_census2_d;
+pub mod delta_est;
+pub mod x_tvc;
+pub mod x_tvd;
+pub mod minutes;
+pub mod x_intra;
+pub mod x_found;
+pub mod x_comm_a;
+pub mod x_comm_b;
+pub mod x_comm_c;
+pub mod x_comm_d;
 pub mod footprint;
 pub mod x_orderflow;
 pub mod x_smc;
@@ -92,6 +102,7 @@ pub mod parity;
 pub mod pinned;
 
 pub mod futures;
+pub mod fo;
 
 #[cfg(test)]
 pub mod examples;

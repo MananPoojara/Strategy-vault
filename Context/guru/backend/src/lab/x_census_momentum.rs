@@ -67,20 +67,31 @@ fn smoothed_adaptive_momentum(b: &Bars, prm: &Params) -> Output {
 }
 
 const TM: &[ParamSpec] = &[len("long_length", "Long VIDYA length", 25.), int("long_sd_length", "Long standard deviation length", 13., 2., 2000.),
-    real("long_ref_sd", "Long reference standard deviation (price units)", 6., 0.0001, 1e9, 0.01), len("short_length", "Short VIDYA length", 12.),
-    int("short_sd_length", "Short standard deviation length", 10., 2., 2000.), real("short_ref_sd", "Short reference standard deviation (price units)", 4., 0.0001, 1e9, 0.01),
+    real("long_ref_sd", "Long reference standard deviation (0 = automatic, else a price amount)", 0., 0., 1e9, 0.01), len("short_length", "Short VIDYA length", 12.),
+    int("short_sd_length", "Short standard deviation length", 10., 2., 2000.), real("short_ref_sd", "Short reference standard deviation (0 = automatic, else a price amount)", 0., 0., 1e9, 0.01),
     len("length", "Turbo MACD length", 9.)];
+/// VIDYA weight per bar: 2/(length + 1)·σ/σref. A reference of 0 follows the instrument: the mean σ of the last 100 bars (those
+/// there are, this one included), with the weight held at 1; a positive one is Sierra's fixed price amount, unclamped as there.
+fn vidya_weight(sd: &[f64], length: f64, fixed: f64) -> Vec<f64> {
+    let k = 2. / (length + 1.);
+    if fixed > 0. { return sd.iter().map(|s| k / fixed * s).collect(); }
+    (0..sd.len()).map(|t| {
+        let w = || sd[(t + 1).saturating_sub(100)..=t].iter().filter(|s| s.is_finite());
+        let mean = w().sum::<f64>() / w().count() as f64;
+        if mean > 0. { (k * sd[t] / mean).min(1.) } else { 0. } // no movement at all: the average holds
+    }).collect()
+}
 fn turbo_macd(b: &Bars, prm: &Params) -> Output {
     let (x, m) = (&b.close, b.len());
     let (sl, ss) = (n(prm, "long_sd_length"), n(prm, "short_sd_length"));
-    let (dl, ds) = (ta::stdev(x, sl), ta::stdev(x, ss));
-    let (kl, ks) = (2. / (p(prm, "long_length") + 1.) / p(prm, "long_ref_sd"), 2. / (p(prm, "short_length") + 1.) / p(prm, "short_ref_sd"));
+    let wl = vidya_weight(&ta::stdev(x, sl), p(prm, "long_length"), p(prm, "long_ref_sd"));
+    let ws = vidya_weight(&ta::stdev(x, ss), p(prm, "short_length"), p(prm, "short_ref_sd"));
     let a = 2. / (p(prm, "length") + 1.);
     let (mut ravi, mut tm, mut vl, mut vs) = (vec![NA; m], vec![NA; m], NA, NA);
     let t0 = sl.max(ss) - 2; // Sierra seeds both VIDYAs with the input here, one bar before the longer window is full
     for t in t0..m {
         if t == t0 { (vl, vs, ravi[t], tm[t]) = (x[t], x[t], 0., 0.); continue; }
-        let (fl, fs) = (kl * dl[t], ks * ds[t]); // not clamped: σ above σref·(n + 1)/2 overshoots, as in Sierra
+        let (fl, fs) = (wl[t], ws[t]);
         vl = fl * x[t] + (1. - fl) * vl;
         vs = fs * x[t] + (1. - fs) * vs;
         ravi[t] = vs - vl;
@@ -170,7 +181,7 @@ fn divergence_detector(b: &Bars, prm: &Params) -> Output {
 pub const DEFS: &[IndicatorDef] = &[
     def("stoch_percentile", "Stochastic - Percentile (Worden, Sierra Chart)", SP, &["sp", "sp_avg"], PN, NO, "Sierra Chart Stochastic - Percentile (Worden Stochastic; ACSIL source): window = the last n closes including this bar; rank = count of window values strictly below close (ties take the lowest rank); sp = 100·rank/(n − 1), 0..100; sp_avg = sma(sp, m); no value until the window is full (the doc's expanding start is not in the source; a missing close in the window gives no value); unlike our percentrank (previous n bars, ≤, ÷ n); defaults n 10, m 10; guide lines 20/80", &[9, 18], stoch_percentile),
     def("smoothed_adaptive_momentum", "Smoothed Adaptive Momentum (Ehlers)", SM, &["sam"], PN, NO, "Ehlers, Cybernetic Analysis (2004) ch.12, via Sierra Chart ACSIL and the Gehtsoft port: price x = (H+L)/2 (variant 1 Sierra: close); cycle = our cyber_cycle recursion (alpha; bars 2..5 (x − 2x[1] + x[2])/4); ch.9 cycle period: Q1 = (0.0962c + 0.5769c[2] − 0.5769c[4] − 0.0962c[6])·(0.5 + 0.08·inst[1]), I1 = c[3]; Δ = (I1/Q1 − I1[1]/Q1[1])/(1 + I1·I1[1]/(Q1·Q1[1])), 0 when Q1 or Q1[1] is 0, clamped to 0.1..1.1; md = median of the last 5 Δ (upper middle for even lengths, as Sierra); dc = 2π/md + 0.5; inst = 0.33·dc + 0.67·inst[1], period = 0.15·inst + 0.85·period[1] (both from 0); value1 = x − x[lag], lag = int(period) − 1 (variant 1 Sierra source: int(period)), a lag past bar 0 reads bar 0 (Sierra's index clamp); sam = 3-pole SuperSmoother(value1, cutoff) (a = e^(−π/cutoff), b = 2a·cos(1.738π/cutoff), seeded with value1 on its first 3 bars); from the first full median window (bar 13); Sierra's default Cyber Cycle length 28 is alpha 2/29 ≈ 0.069; defaults alpha 0.07, median 5, cutoff 8", &[13], smoothed_adaptive_momentum),
-    def("turbo_macd", "Turbo MACD (Sierra Chart)", TM, &["ravi", "tmacd"], PN, NO, "Sierra Chart Turbo MACD (Chande VIDYA; ACSIL source): σL = stdev(close, 13), σS = stdev(close, 10) (population); at bar t0 = max(13, 10) − 2 both VIDYAs = close and ravi = tmacd = 0; after it kL = 2/(25 + 1)·σL/σrefL, VL = kL·close + (1 − kL)·VL[1], VS likewise with 12, σS, σrefS; ravi = VS − VL; tmacd = ravi − (a·ravi + (1 − a)·ravi[1]), a = 2/(9 + 1) (a one-step blend as in the source, not an EMA); σref is a fixed price amount (defaults 6 and 4), so k grows with the instrument's price level and is not clamped: set σref to the instrument's typical σ; an overflowing recursion gives no value", &[11, 11], turbo_macd),
+    def("turbo_macd", "Turbo MACD (Sierra Chart)", TM, &["ravi", "tmacd"], PN, NO, "Sierra Chart Turbo MACD (Chande VIDYA; ACSIL source): σL = stdev(close, 13), σS = stdev(close, 10) (population); at bar t0 = max(13, 10) − 2 both VIDYAs = close and ravi = tmacd = 0; after it kL = 2/(25 + 1)·σL/σrefL, VL = kL·close + (1 − kL)·VL[1], VS likewise with 12, σS, σrefS; ravi = VS − VL; tmacd = ravi − (a·ravi + (1 − a)·ravi[1]), a = 2/(9 + 1) (a one-step blend as in the source, not an EMA); Declared adaptation: σref defaults to 0 = automatic, the mean σ of the last 100 bars with k held at 1, so it follows any price level (Sierra uses fixed price amounts, 6 and 4, unclamped: enter those two for its own values, which run away on index prices)", &[11, 11], turbo_macd),
     def("qstick", "QStick (Chande)", L10, &["qstick"], PN, NO, "Chande & Kroll (The New Technical Trader, 1994), TA-Lib / Tulip / pandas-ta qstick: sma(close − open, n); default n 10", &[9], qstick),
     def("inverse_fisher", "Inverse Fisher Transform (Sierra Chart)", IF, &["ift", "ift_avg"], PN, NO, "Sierra Chart Inverse Fisher Transform (ACSIL source): hi/lo = highest/lowest of the input over n_HL bars including this bar; ξ = 10·(x − lo)/(hi − lo) − 5; w = wma(ξ, n_I); ift = (e^(2w) − 1)/(e^(2w) + 1) = tanh(w); hi = lo → ξ = 0 (Sierra leaves it unwritten) and ift = ift[1]; ift_avg = sma(ift, n_O); input: Sierra's default is the open (input 0), close is input 1; first ift at (n_HL − 1) + (n_I − 1); our ift_rsi is Ehlers' RSI form; defaults n_HL 10, WMA 9, SMA 3; guide lines ±0.5", &[17, 19], inverse_fisher),
     def("range_expansion_index", "Range Expansion Index (DeMark)", RE, &["rei"], PN, NO, "DeMark TD REI (New Market Timing Techniques, 1994): dh = H − H[2], dl = L − L[2]; c1 = H ≥ L[5] or H ≥ L[6]; c2 = H[2] ≥ C[7] or H[2] ≥ C[8]; c3 = L ≤ H[5] or L ≤ H[6]; c4 = L[2] ≤ C[7] or L[2] ≤ C[8]; variant 0 (DeMark text, ProRealCode): counted when (c1 or c2) and (c3 or c4); variant 1 (Sierra Chart basic mode, Infront): when (c1 and c3) or (c2 and c4); rei = 100·Σ_n(counted ? dh + dl : 0)/Σ_n(|dh| + |dl|), −100..100; denominator 0 → no value (Sierra holds the previous value); from bar 8 + n − 1; Sierra's advanced mode rewrites the previous bar and is not offered; Sierra's default length is 8; default n 5; guide lines ±45", &[12], range_expansion_index),
@@ -180,9 +191,6 @@ pub const DEFS: &[IndicatorDef] = &[
     def("distance_to_lows", "Distance To Lows (StockCharts)", DS, &["value"], PN, NO, "StockCharts Distance To Lows: 100·(low_n − close)/close, ≤ 0; low_n = lowest close over n bars including this bar (basis 1 INTRADAY: lowest low); lookbacks 252 (52 weeks, default), 189, 126, 63; a close ≤ 0 gives no value", &[251], distance_to_lows),
     def("performance_spread", "Performance Spread (StockCharts)", &[], &["spread"], PN, Needs { second_symbol: true, ..Needs::NONE }, "StockCharts Performance Spread: symbol performance = 100·(close − close_start)/close_start, benchmark performance likewise on the aligned second instrument (vs); spread = symbol − benchmark; start = the first loaded bar where both have a close (StockCharts: the first bar on the chart), so the value depends on where the loaded history begins; a start price of 0 gives no value; StockCharts has no length parameter (a rolling roc difference would be an adaptation and is not offered)", &[0], performance_spread),
     def("divergence_detector", "Divergence Detector (Sierra Chart)", DD, &["price_angle", "osc_angle", "positive", "negative"], PN, NO, "Sierra Chart Divergence Detector (ACSIL source): price_angle = atan(least-squares slope of close/price_scale over n bars) in degrees; osc_angle likewise for the oscillator/osc_scale; divergence when |d| ≥ threshold, or price_angle > 0 > osc_angle with |d| ≥ opposite threshold, or price_angle < 0 < osc_angle with |d| ≥ opposite threshold (d = price_angle − osc_angle); positive = 1 when osc_angle > price_angle, else negative = 1 (Sierra marks the bar's low − tick / high + tick); 0 otherwise; the oscillator is rsi(close, rsi_length) (Sierra takes any study subgraph); the angles depend on the scales, which Sierra takes from the chart (Value Increment Per Bar) and the lab sets to 1 price unit and 1 point per bar; defaults n 10, 45°, 10°; for pivot divergences see rsi_divergence", &[9, 23, 23, 23], divergence_detector),
-    IndicatorDef { id: "cci_predictor", name: "CCI Predictor (Sierra Chart)", category: M, params: &[len("length", "CCI length", 14.)], outputs: &["proj_high", "proj_low"], placement: PN,
-        needs: Needs { intraday: true, ..Needs::NONE }, definition: "Sierra Chart CCI Predictor (ACSIL source), last bar of a Range-bar chart with range R: proj_high = cci(n) with this bar's typical price replaced by (2(L + R) + L)/3 (the bar closing at its high), proj_low = cci(n) with (2(H − R) + H)/3; listed only", first: &[usize::MAX, usize::MAX], sparse: false, compute: None,
-        note: "not available yet — needs Range-bar (tick-built) charts; the projection is defined only for the forming last Range bar" },
 ];
 /// (id, platform names, AmiBroker names): one row per id in DEFS.
 pub const SOURCES: &[(&str, &str, &str)] = &[
@@ -198,7 +206,6 @@ pub const SOURCES: &[(&str, &str, &str)] = &[
     ("distance_to_lows", "StockCharts: Distance To Lows", ""),
     ("performance_spread", "StockCharts: Performance Spread", ""),
     ("divergence_detector", "Sierra Chart: Divergence Detector", ""),
-    ("cci_predictor", "Sierra Chart: CCI Predictor", ""),
 ];
 
 #[cfg(test)]
@@ -231,6 +238,15 @@ mod tests {
         // VL 1, 3, 3, 2·7 − 3 = 11 (k > 1 overshoots); VS 1, 1.5, 1.5, 4.25
         assert_series(&o[0], &[0., -1.5, -1.5, -6.75]);
         assert_series(&o[1], &[0., -0.75, 0., -2.625]);
+    }
+    #[test] fn turbo_macd_automatic_reference_follows_the_price_level() {
+        let x: Vec<f64> = (0..400).map(|i| 100. + i as f64 * 0.1 + (i as f64 * 0.7).sin() * 3.).collect();
+        let (a, b) = (go("turbo_macd", &closes(&x), &[]), go("turbo_macd", &closes(&x.iter().map(|v| v * 1024.).collect::<Vec<_>>()), &[]));
+        for t in 11..400 { assert!(a[0][t].is_finite() && close_eq(a[0][t] * 1024., b[0][t]), "bar {t}"); }
+        // hand values: σ (length 2) 1, 0, 2; mean so far 1, 0.5, 1; k = 2/(3 + 1) = 0.5: weights 0.5, 0, min(1, 0.5·2/1) = 1
+        let w = super::vidya_weight(&[N, 1., 0., 2.], 3., 0.);
+        assert!(w[0] == 0. && close_eq(w[1], 0.5) && w[2] == 0. && close_eq(w[3], 1.));
+        assert!(super::vidya_weight(&[0., 0.], 3., 0.) == [0., 0.]);
     }
     #[test] fn qstick_averages_the_body() {
         let b = from_ohlc(&[(10., 12., 9., 11.), (11., 11., 8., 9.), (9., 13., 9., 12.)]);
@@ -296,10 +312,6 @@ mod tests {
         assert_eq!(go("divergence_detector", &closes(&up), &[kv[0], ("price_scale", 2.)])[3][20], 0.); // 26.6° < 45°, osc not opposite
         let dn: Vec<f64> = up.iter().rev().cloned().collect();
         assert_eq!(go("divergence_detector", &closes(&dn), &kv)[2][20], 1.);
-    }
-    #[test] fn cci_predictor_is_listed_only() {
-        let d = crate::lab::catalogue::get("cci_predictor").unwrap();
-        assert_eq!(crate::lab::catalogue::run(&d, &walk(50, 1, false), &Default::default()).unwrap_err(), "needs intraday data");
     }
     #[test] fn parameter_bounds_never_panic() {
         for mut bars in [walk(3, 1, true), walk(300, 1, true)] {
