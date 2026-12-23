@@ -117,6 +117,15 @@ pub const MARKETS: &[Market] = &[
     Market { sym: "&ZM", name: "Soybean Meal", tick: 0.1, usd: &[("1978-01-25", 100.)],
         source: "CBOT soybean meal futures: 100 short tons per contract, quoted in US$ per short ton (1.00 = US$100; 0.10 = US$10)" },
     // lane D2 (16 Nov 2026, R4 #340): Euro FX, the hcta Euro seasonals (Norgate &6E starts with the euro in 1999)
+    // lane K1 (23 Dec 2026): the four other contracts of ggth_futures_mom's 18; contract sizes are exchange specifications (the rule reads closes only)
+    Market { sym: "&ZT", name: "2-Year T-Note", tick: 0.0078125, usd: &[("1990-06-22", 2_000.)],
+        source: "CBOT 2-year U.S. Treasury note futures: US$200,000 face value, quoted in points of par (1 point = US$2,000)" },
+    Market { sym: "&FSMI", name: "Swiss Market Index", tick: 1., usd: &[("1999-01-04", 10.)],
+        source: "Eurex SMI index futures: CHF 10 per index point; the usd row is in CHF, so futures::NON_USD refuses any US$ conversion" },
+    Market { sym: "&FGBL", name: "Euro-Bund", tick: 0.01, usd: &[("1999-01-04", 1_000.)],
+        source: "Eurex Euro-Bund futures: EUR 100,000 face value (1 point = EUR 1,000); the usd row is in EUR (NON_USD)" },
+    Market { sym: "&CGB", name: "Canada 10-Year Bond", tick: 0.01, usd: &[("1996-10-02", 1_000.)],
+        source: "Montreal Exchange 10-year Government of Canada bond futures: C$100,000 face value (1 point = C$1,000); the usd row is in CAD (NON_USD)" },
     Market { sym: "&6E", name: "Euro FX", tick: 0.0001, usd: &[("1998-01-01", 125_000.)],
         source: "CME Euro FX futures: 125,000 euros per contract (1.00 = US$125,000; 0.0001 = US$12.50)" },
     // lane D3 (16 Nov 2026, R4 #340): Nikkei 225 USD futures (stad9_djnikkei Data1) and the foreign index futures that stad9_iic reads as Data2-Data7
@@ -144,7 +153,7 @@ pub fn is_futures(t: &str) -> bool { of_ticker(t).is_some() }
 pub fn ctx_market(x: &Ctx) -> Option<&'static Market> { x.r.first().and_then(|r| of_ticker(&r.ticker)) }
 /// US$ per 1.00 of the quote on `date` (the multiplier in force on the trade date, #293 (3)).
 /// Contracts whose `usd` row is NOT in US$ (review PF2 ca66231c M20): no US$ conversion is made for them.
-pub const NON_USD: &[&str] = &["&YAP", "&FESX", "&SXF", "&FCE", "&FDAX", "&LFT", "&LLG"];
+pub const NON_USD: &[&str] = &["&YAP", "&FESX", "&SXF", "&FCE", "&FDAX", "&LFT", "&LLG", "&FSMI", "&FGBL", "&CGB"];
 /// A NaN entry ends a known period: from that date the multiplier is unknown (None), so US$ rules fail closed (R4 #324 M1).
 pub fn usd_per_point(m: &Market, date: &str) -> Option<f64> {
     if NON_USD.contains(&m.sym) { return None; }
