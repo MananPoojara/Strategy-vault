@@ -11,7 +11,7 @@ pub mod reviewed;
 
 pub const BOOK: &str = "hbqts";
 /// Admitted ids (authors/bandy/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50", "hbqts_fvx"];
+pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_diffusion", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50", "hbqts_fvx"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ AFL functions
@@ -187,6 +187,16 @@ fn stoch_rsi_cross(v: &[f64], sm: usize) -> (Vec<bool>, Vec<bool>) {
     (cross(&s, &t), cross(&t, &s))
 }
 
+/// Fig 17.11: (Cross(S, DEMA(S,3)), the opposite cross) with S = DEMA(v, lb). `v` may start with NaN.
+fn dema_cross(v: &[f64], lb: usize) -> (Vec<bool>, Vec<bool>) {
+    let start = v.iter().position(|a| a.is_finite()).unwrap_or(v.len());
+    let mut s = vec![f64::NAN; start];
+    s.extend(dema(&v[start..], lb));
+    let mut t = vec![f64::NAN; start];
+    t.extend(dema(&s[start..], 3));
+    (cross(&s, &t), cross(&t, &s))
+}
+
 /// Fig 17.3 filter: (Permit, Block) from the yield's 30-bar stochastic of MACD(12,26) around 95, with AFL Flip.
 fn macd_permit(y: &[f64]) -> (Vec<bool>, Vec<bool>) {
     let m: Vec<f64> = ema(y, 12).iter().zip(ema(y, 26)).map(|(a, b)| a - b).collect();
@@ -340,8 +350,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|BBPctWeekly over BBands(8, 1.1) of weekly closes (expanded); BBPctDaily over BBands(5, 1.1) (p.228-229)",
               "E|Buy = BBPctWeekly >= 0.90 AND BBPctDaily >= 0.90; Short = BBPctWeekly <= 0.10 AND BBPctDaily < 0.10, at the close (p.229)",
               "X|Sell = BBPctDaily <= 0.10; Cover = BBPctDaily >= 0.90 (p.229)"], "[Unstated choices, honest count 2 (R4 #400/#408)] (1) weekly bars expanded to daily alignment; (2) fill at close."),
-        def!("hbqts_diffusion", "Advance-decline diffusion index of the S&P 500 members (Fig 17.11)", G14, "Long", NeedsData("daily advancing/declining counts of the 500 current S&P 500 member stocks (AddToComposite over the watch list); NYSE/NSE-wide breadth is a different population"),
-            &["E|ADO = (AdvIss - DecIss)/Count; Buy = Cross(DEMA(ADO,24), DEMA(DEMA(ADO,24),3)); Sell = the opposite cross (p.235)"], ""),
+        StrategyDef { needs_series: &["SP500CUR_AD.Advances", "SP500CUR_AD.Declines", "SP500CUR_AD.Count"], ..def!("hbqts_diffusion", "Advance-decline diffusion index of the S&P 500 members (Fig 17.11)", G14, "Long", Live,
+            &["F|ADO = (advancing - declining)/members processed, over the S&P 500 member stocks; advancing = close above the previous close (Fig 17.9, 17.11, p.231-234)",
+              "F|S = DEMA(ADO, 24); Trigger = DEMA(S, 3)", "E|Buy = Cross(S, Trigger), at the traded symbol's close (p.234)", "X|Sell = Cross(Trigger, S), at the close (p.234)"],
+            "[Declared adaptation] The members are the 505 S&P 500 stocks of the 8 September 2020 list in the held Norgate files (the book used the list current when it was written); members without a bar on a day are not counted. Data ends 11 September 2020. Book (p.234-235): median risk-adjusted return over the 500 stocks about 35% in sample; about 16% for the 100 best of them in 1/2005-1/2007. [Unstated choices, count 2] (1) indicator seeding; (2) position size and costs.") },
         def!("hbqts_zscore_diffusion", "Z-score diffusion index of energy stocks (Fig 17.13, 17.15)", G14, "Long", NeedsData("the component stocks of XLE and the book's ExampleZScore plug-in composite"),
             &["E|Buy = Cross(DEMA(avg z-score,20), DEMA(...,3)) (p.237-240)"], ""),
         def!("hbqts_cmo", "CMO oscillator crossover with 6-day exit (Fig 20.2)", G20, "Long", Live,
@@ -445,6 +457,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "hbqts_pattern33" | "hbqts_pattern15" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), side(0.)],
         "hbqts_pattern111" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), p("cutoff", "Cutoff %", 33., 5., 45., 1.)],
         "hbqts_common_signal" => vec![p("fast", "MA1 length", 7., 1., 50., 1.), p("slow", "MA2 length", 3., 1., 50., 1.), p("hold", "Hold days", 3., 1., 20., 1.)],
+        "hbqts_diffusion" => vec![p("lb", "DEMA length of the diffusion index", 24., 2., 100., 2.)],
         "hbqts_fvx" => vec![p("lag", "Yield lag in bars: 1 = previous day's print (R4 #372); 0 = book timing, look-ahead", 1., 0., 1., 1.),
             p("filter", "0 = Fig 17.1, 1 = Fig 17.3 MACD-stochastic filter", 0., 0., 1., 1.), p("sm", "Trigger DEMA (Sm)", 3., 1., 100., 1.)],
         "hbqts_weekly_pir" => vec![p("dlb", "Daily lookback", 20., 5., 60., 1.), p("wlb", "Weekly lookback", 5., 2., 20., 1.), p("wl", "Weekly level", 0.10, 0.0, 0.5, 0.05),
@@ -768,6 +781,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (sell, cover) = (hold(&buy, 1), hold(&short, 1));
             ami(x, from, to, &Sig { buy, sell, short, cover }, &pc, if id == "hbqts_pattern111" { 1 } else { side }, None, None)
         }
+        "hbqts_diffusion" => {
+            let (a, d, k) = (x.series("SP500CUR_AD.Advances")?, x.series("SP500CUR_AD.Declines")?, x.series("SP500CUR_AD.Count")?);
+            let ado: Vec<f64> = (0..n).map(|i| (a[i] - d[i]) / k[i].max(1.0)).collect();
+            let (buy, sell) = dema_cross(&yield_on_bars(&ado, n, 0), u("lb"));
+            run_long(Sig { buy, sell, ..Default::default() })
+        }
         "hbqts_fvx" => {
             let y = yield_on_bars(x.series("DGS5")?, n, g("lag").round() as usize);
             let (yb, ys) = stoch_rsi_cross(&y, u("sm"));
@@ -878,6 +897,14 @@ mod tests {
         let (permit, block) = macd_permit(&w);
         assert!(permit.iter().any(|&b| b) && block.iter().any(|&b| b));
         assert!(permit.iter().zip(&block).all(|(&p, &b)| !(p && b)));
+    }
+    #[test]
+    fn diffusion_crosses_alternate_after_leading_gap() {
+        let mut v = vec![f64::NAN; 3];
+        v.extend((0..300).map(|i| (i as f64 / 11.0).sin()));
+        let (buy, sell) = dema_cross(&v, 24);
+        assert!(buy.iter().any(|&b| b) && sell.iter().any(|&b| b));
+        assert!(!buy[..4].iter().any(|&b| b) && buy.iter().zip(&sell).all(|(&a, &b)| !(a && b)));
     }
     use crate::Row;
     #[test]
