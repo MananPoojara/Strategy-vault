@@ -911,11 +911,12 @@ fn hirsch_policy(def:&StrategyDef)->Option<Policy> {
     p.preferred_basket=Some("nifty50");p.market_adaptation=true;Some(p)
 }
 // Hirsch: US instruments only for these ids (stock_us None = not a stock).
-const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving"];
+const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving","hirsld_labor_week"];
 fn hirsch_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
-    if !hirsch_reviewed(def) || !HIRSCH_US_ONLY.contains(&def.id) {return None;}
+    if !HIRSCH_US_ONLY.contains(&def.id) {return None;}
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
-    Some(Issue{status:"needs_data",note:format!("This window is set by the US Thanksgiving exchange holiday (the market is closed on Thursday), so it runs on US indices, ETFs and stocks only. {ticker} is outside that scope; no result is published.")})
+    let holiday=if def.id=="hirsld_labor_week" {"Labor Day"} else {"Thanksgiving"};
+    Some(Issue{status:"needs_data",note:format!("This window is set by the US {holiday} exchange holiday, so it runs on US indices, ETFs and stocks only. {ticker} is outside that scope; no result is published.")})
 }
 // lane R2A (R4 #297): stkch_preholiday is set by the US exchange-holiday calendar.
 fn stkch_symbol_issue(_def:&StrategyDef,_ticker:&str,_stock_us:Option<bool>)->Option<Issue> {
@@ -1633,8 +1634,8 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     let p=policy(def);let selected=selected_type(ticker,native_stock);
     if let Some(issue)=tradable_check_issue(def,ticker,native_stock){return Some(issue);} // decisions #177/#179
     if ticker==crate::futures::COMP_TICKER {return (!crate::futures::COMP_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Appel's close-only Nasdaq Composite systems only (Technical Analysis p.59-61, lane U4): Norgate's $COMP open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane U4 (Q30)
-    if ticker==crate::futures::SPX_TICKER {return (!crate::futures::SPX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Masonson's close-fill S&P 500 1950-1995 seasonal and presidential-cycle systems only (All About Market Timing, R4 #394): Norgate's $SPX is the price index and its open/high/low equal the close in the early years, and no other card is reviewed on it. No results are published.")});} // lane I2
-    if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close cards reviewed on it only (the Kirkpatrick seasonal kpss cards, lane K2, R4 #394, and the Brock-Lakonishok-LeBaron bllstr cards, Q426d): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
+    if ticker==crate::futures::SPX_TICKER {return (!crate::futures::SPX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Masonson's close-fill S&P 500 1950-1995 seasonal and presidential-cycle systems (All About Market Timing, R4 #394) and Hirsch's Labor Day week table only: Norgate's $SPX is the price index and its open/high/low equal the close in the early years, and no other card is reviewed on it. No results are published.")});} // lane I2
+    if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close cards reviewed on it only (the Kirkpatrick seasonal kpss cards, lane K2, R4 #394, the Brock-Lakonishok-LeBaron bllstr cards, Q426d, and Hirsch's Labor Day week table): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
     if ticker==crate::futures::NYA_TICKER {return (!crate::futures::NYA_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-only NYSE Composite systems only (Holt, R4 #319; Appel & Hitschler, lane PF): Norgate's $NYA has real closes and volume, but its open/high/low equal the close before 1988-12-07, and no other card is reviewed on it. No results are published.")});} // lane PE
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,native_stock){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,native_stock){return Some(issue);} // options phase 2
@@ -3109,6 +3110,12 @@ mod tests {
     }
     // ---- end Pruitt block ----
     // ---- Hirsch block (2026-10-24) ----
+    #[test]
+    fn hirsld_labor_week_runs_on_us_indices_only() {
+        let d=crate::books::hirsld::catalogue().remove(0);
+        for t in ["SPY","SPX",crate::futures::DOW_TICKER,crate::futures::SPX_TICKER] {assert!(check(&d,t,false).is_none(),"{t}");}
+        for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(&d,t,false).is_some_and(|i|i.note.contains("Labor Day")),"{t}");}
+    }
     #[test]
     fn hirsch_review_admits_exact_ids_on_indices_etfs_and_stocks() {
         use crate::books::{hsta};

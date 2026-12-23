@@ -8,7 +8,7 @@ pub const ID: &str = "hirsld_labor_week";
 
 pub fn index_only() -> &'static str { "Hirsch, Don't Sell Stocks on Monday, Table 68: a study of the Dow Jones Industrial Average, run on actual indices only; UNVERIFIED" }
 
-const NOTE: &str = "[Unverified] When the four-day week after Labor Day closes above the close before the holiday, buy at the next session's open and sell at the open of the first session on or after 30 calendar days from that week's Friday. A losing week: no position (the book says postpone purchases for thirty days; it gives no short sale). PRINTED, 1960-1985 on the Dow: right in 20 of 26 years = 9 of 12 rising weeks followed by a higher Dow one month later plus 11 of 14 falling weeks followed by a lower one; only the 9 of 12 are this card's trades. Table 68's closes recomputed on the Norgate $DJI: previous week 26 of 26, Labor Day week 24 of 26, one month later 22 of 26 to the cent. 1 unstated choice (R4 #339): the day of 'thirty days later'. Price return, no dividends, no interest on cash, no costs. The exchange also traded on Saturdays until 1952; our price history has no Saturday rows, so before 1952 the week ends on Friday here.";
+const NOTE: &str = "[Unverified] When Labor Day week closes above the close before the holiday, buy at that week's last close and sell at the close of the first session on or after 30 calendar days from that week's Friday. A losing week: no position (the book says postpone purchases for thirty days; it gives no short sale). PRINTED, 1960-1985 on the Dow: right in 20 of 26 years = 9 of 12 rising weeks followed by a higher Dow one month later plus 11 of 14 falling weeks followed by a lower one. THIS CARD on the same 12 rising weeks: 8 up, not 9. The differing year is 1981: the book's 'one month later' close, 873.00, is Friday 9 October; Friday + 30 days reaches Monday 12 October, which closed at 869.48, below the week's close of 872.81. Table 68's closes recomputed on the Norgate $DJI: previous week 26 of 26, Labor Day week 24 of 26, one month later 22 of 26 to the cent (the book's own dates are Friday + 28 in the other 4 years, Monday in the 22). 3 unstated choices (R4 #339, #618): (1) the sale itself (the book gives a forecast, not a sell order); (2) the day of 'thirty days later'; (3) buying at the signal close ('at once'). Price return, no dividends, no interest on cash, no costs. US indices and funds only. The exchange also traded on Saturdays until 1952; our price history has no Saturday rows, so before 1952 the week ends on Friday here.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Hirsch Labor Day week: buy after a rising week, hold one month", group: "Hirsch Don't Sell Stocks on Monday · Seasonal", session: 0, dir: "Long", status: Status::Live,
@@ -25,7 +25,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(Vec::new) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
-    let (r, o, c) = (&x.r, &x.o, &x.c);
+    let (r, c) = (&x.r, &x.c);
     let day: Vec<i64> = r[..=to].iter().map(|r| day_number(&r.date)).collect();
     let mut out = vec![];
     let years = r[from].date[..4].parse::<i32>().ok()?..=r[to].date[..4].parse::<i32>().ok()?;
@@ -34,13 +34,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let labor = day_number(&sep1) + ((8 - weekday(&sep1) as i64) % 7);
         let start = day.partition_point(|&d| d < labor);
         let after = day.partition_point(|&d| d <= labor + 4);
-        // the week needs its own bars, the close before the holiday, and a later bar to fill on
-        if start == 0 || after == start || after > to || day[start - 1] < labor - 7 { continue; }
+        // the week needs its own bars and the close before the holiday, and must be over (its Friday bar or a later bar)
+        if start == 0 || after == start || day[start - 1] < labor - 7 || (after > to && day[after - 1] < labor + 4) { continue; }
         let sig = after - 1;
         if sig < from || c[sig] <= c[start - 1] { continue; }
         let t = day.partition_point(|&d| d < labor + 4 + 30);
-        let (exit_i, exit_px, why, open) = if t <= to { (t, o[t], "30 days", false) } else { (to, c[to], "open", true) };
-        out.push(Trade { dir: 1., legs: vec![Leg { i: after, px: o[after], w: 1. }], exit_i, exit_px, reason: why.into(), entry_kind: "open", signal_i: sig, open, exits: vec![] });
+        let (exit_i, why, open) = if t <= to { (t, "30 days · close", false) } else { (to, "open", true) };
+        out.push(Trade { dir: 1., legs: vec![Leg { i: sig, px: c[sig], w: 1. }], exit_i, exit_px: c[exit_i], reason: why.into(), entry_kind: "close", signal_i: exit_i, open, exits: vec![] });
     }
     Some(out)
 }
@@ -50,14 +50,18 @@ mod tests {
     use super::*;
     use crate::Row;
     #[test]
-    fn buys_only_after_a_rising_labor_day_week_and_sells_thirty_days_after_its_friday() {
+    fn buys_the_close_of_a_rising_labor_day_week_and_sells_the_close_thirty_days_after_its_friday() {
         // weekdays of Aug-Oct 2001 (Labor Day 3 Sep, a holiday): flat 100, then the week closes at 101
         let rows: Vec<Row> = (8..=10).flat_map(|m| (1..=30).map(move |d| format!("2001-{m:02}-{d:02}"))).filter(|d| (1..6).contains(&weekday(d)) && d != "2001-09-03")
             .map(|date| { let v = if date.as_str() < "2001-09-07" { 100. } else { 101. }; Row { ticker: "T".into(), date, open: v, high: v, low: v, close: v, volume: None } }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
-        assert_eq!((rows[t[0].signal_i].date.as_str(), rows[t[0].legs[0].i].date.as_str(), rows[t[0].exit_i].date.as_str()), ("2001-09-07", "2001-09-10", "2001-10-08"));
+        assert_eq!((rows[t[0].signal_i].date.as_str(), rows[t[0].legs[0].i].date.as_str(), rows[t[0].exit_i].date.as_str()), ("2001-10-08", "2001-09-07", "2001-10-08"));
+        // R4 #561: close exits and the trade still open at the end both carry signal_i = exit_i
+        let open = run(ID, &x, 0, t[0].legs[0].i, &Params::new()).unwrap();
+        assert!(t[0].signal_i == t[0].exit_i && open.len() == 1 && open[0].open && open[0].signal_i == open[0].exit_i && open[0].exit_i == t[0].legs[0].i);
+        assert!(run(ID, &x, 0, t[0].legs[0].i - 1, &Params::new()).unwrap().is_empty()); // week not over
         let down: Vec<Row> = rows.iter().map(|r| { let mut r = r.clone(); if r.date == "2001-09-07" { r.close = 99. } r }).collect();
         assert!(run(ID, &Ctx::new(&down, &down, &[]), 0, rows.len() - 1, &Params::new()).unwrap().is_empty());
     }
