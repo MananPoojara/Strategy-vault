@@ -6,7 +6,7 @@ use super::msws::{rsi, sma};
 pub const REVIEWED: &[&str] = &["lewpf_sma20", "lewpf_rsi", "lewpf_bb", "lewpf_sma_x"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-macro_rules! note { () => { "[Declared adaptation, R4 #340; no unstated choice in the rules; unverified] The book (ch.12, backtrader recipes) tests each rule on one US stock or on bitcoin (AAPL, META, MSFT, BTC-USD); none of these series is held, so the cards run on the chosen ETF or index and the book's printed figures are not reproduced. Signals on the daily close, filled at the next open (backtrader's market order); the engine's own costs replace the book's commission." }; }
+macro_rules! note { () => { "[Declared adaptation, R4 #340; library defaults the book does not state are listed per card; unverified] The book (ch.12, backtrader recipes) tests each rule on one US stock or on bitcoin (AAPL, META, MSFT, BTC-USD); the book's 2021 windows and Bitcoin are not held (AAPL, MSFT and META end 2020-09-11), so the cards run on the chosen ETF or index and the book's printed figures are not reproduced. Signals on the daily close, filled at the next open (backtrader's market order); the engine's own costs replace the book's commission." }; }
 
 fn d(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group, session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "lewpf", rules, notes, claim: None }
@@ -16,16 +16,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         d("lewpf_sma20", "Lewinson 20-day SMA: long above, out below (next open)", "Ch.12 Backtesting trading strategies (pp.546-564)", "Long only",
           &["E|\"When the close price becomes higher than the 20-day SMA, buy one share.\" (p.554)",
-            "X|\"When the close price becomes lower than the 20-day SMA and we have a share, sell it.\" (p.554)"], concat!(note!(), " The book prints for AAPL 2021: 1,000 -> 1,048.01 (p.559).")),
+            "X|\"When the close price becomes lower than the 20-day SMA and we have a share, sell it.\" (p.554)"], concat!(note!(), " Not stated by the book: the 20-day average includes today's close; a close equal to it changes nothing. The book prints for AAPL 2021: 1,000 -> 1,048.01 (p.559).")),
         d("lewpf_rsi", "Lewinson RSI(14) long/short: cross of 30 up / 70 down, out at 50", "Ch.12 Backtesting trading strategies (pp.565-574)", "Long/Short",
           &["E|\"Enter a long position if the RSI crosses the lower threshold (standard value of 30) upward\"; \"Enter a short position if the RSI crosses the upper threshold (standard value of 70) downward\" (p.566)",
-            "X|\"exit the position when the RSI becomes larger than the middle level (value of 50)\"; short: \"when the RSI becomes smaller than 50\" (p.566)"], concat!(note!(), " The book prints for META 2021, one share, 0.1% commission: 1,000 -> 1,042.56 (p.568).")),
+            "X|\"exit the position when the RSI becomes larger than the middle level (value of 50)\"; short: \"when the RSI becomes smaller than 50\" (p.566)"], concat!(note!(), " Not stated by the book: Wilder smoothing of the RSI (simple-average start); a cross means at or beyond the level yesterday and past it today. The book prints for META 2021, one share, 0.1% commission: 1,000 -> 1,042.56 (p.568).")),
         d("lewpf_bb", "Lewinson Bollinger(20,2): buy the cross up through the lower band, sell the cross down through the upper", "Ch.12 Backtesting trading strategies (pp.575-583)", "Long only",
           &["E|\"Buy when the price crosses the lower Bollinger band upward.\" (p.575)",
-            "X|\"Sell (only if stocks are in possession) when the price crosses the upper Bollinger band downward.\" (p.575)"], concat!(note!(), " Bands: 20-day SMA +/- 2 population standard deviations. The book prints for MSFT 2021: 10,000 -> 12,668.27 (p.579), but its cheat-on-open code logs a signal close and a fill at the same day's open (p.579), so it may look ahead; this card signals at the close and fills at the next open (R4 #373).")),
+            "X|\"Sell (only if stocks are in possession) when the price crosses the upper Bollinger band downward.\" (p.575)"], concat!(note!(), " Bands: 20-day SMA +/- 2 standard deviations. Not stated by the book: population standard deviation; average and deviation include today's close; a cross means at or beyond the band yesterday and past it today. The book prints for MSFT 2021: 10,000 -> 12,668.27 (p.579); its all-in share count int(cash/open) and 0.1% commission are not modelled.")),
         d("lewpf_sma_x", "Lewinson 20/50-day SMA crossover, long only (next open)", "Ch.12 Backtesting trading strategies (pp.584-592)", "Long only",
           &["E|\"If the fast MA crosses over the slow one upward, we allocate 70% of available cash\" (20-day and 50-day SMA, p.585)",
-            "X|\"If the fast MA crosses over the slow one downward, we sell all the BTC we have.\" (p.585)"], concat!(note!(), " The book prints for BTC-USD 2020-2021: 10,000 -> 43,547.99, +335% against +555% for holding (pp.588-590). Its 70% of cash sizing is not modelled: the card holds a full position.")),
+            "X|\"If the fast MA crosses over the slow one downward, we sell all the BTC we have.\" (p.585)"], concat!(note!(), " The book prints for BTC-USD 2020-2021: 10,000 -> 43,547.99, +335% against +555% for holding (pp.588-590). The text says 70% of available cash (p.585); the book's code uses order_target_percent(0.7), 70% of portfolio value. Neither is modelled: the card holds a full position. Not stated by the book: the averages include today's close; a cross means at or beyond the slow average yesterday and past it today.")),
     ]
 }
 
