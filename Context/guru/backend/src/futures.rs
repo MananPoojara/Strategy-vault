@@ -295,6 +295,8 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ftm_rg_intermarket", 23, " All 23 lie inside the article's test period (1988-2002); the signals read closes only."),
     // review PF2 b9ca8ce8 M16: Abel's hard stop fills at the open when gapped; 4 of its 99 &ZN trades are held through those months
     ("scabeldiv_sma", 4, " They are held through those months; none of their exits fills at an open there."),
+    // lane K4: Ruggiero T-note dates; only the Oct 2 exit is at an open by default
+    ("ftm2_rg_tnote_seas", 1, " It is the exit of 2 October 2000, which fills at the open; with the option fill=1 the 2000 opens of 2 February and 26 April fall in it too."),
     ("andro_andromeda", 3, " Its orders all fill at the next open; signals read closes only."),
     ("ltwr_waverider", 4, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH
 ];
@@ -302,6 +304,8 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    // lane K4: Ruggiero corn dates fill at the close by default
+    ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
     ("ch_bta2_adx_burst", 33, " 33 of its &ZC trades are held through 1999-12..2006-12; they enter at the open and 1 also leaves at one."),
     ("ilmer_mom12", 10, " Its orders fill at the next open; 9 of its fills in 1999-12..2006-12 are at an open."),
     ("slmma_delphic", 5, " 29 of its &ZC trades are held through 1999-12..2006-12; 5 fills (gapped stop orders) are at an open there."),
@@ -363,6 +367,16 @@ pub fn zb_open_notes(id: &str, notes: &str) -> String {
         }
     }
     s
+}
+
+/// R4 #604: the one label for &ZB / &ZN results that begin before March 2000. Text only: no price or calculation changes.
+pub fn price_scale_note(ticker: &str, from: &str) -> Option<&'static str> {
+    if from >= "2000-03-01" { return None; }
+    match ticker {
+        "US T-Bond (Norgate &ZB)" => Some("Before 2000 the data vendor's 30-year bond prices are about one sixth lower than the prices printed at the time (checked on dated prices of 1988-1998). Dollar and point results of those years are smaller by about the same share, and a fixed dollar or point stop or target acts as if it were about 1.2 times as wide. Percentages and win rates of rules without fixed amounts are hardly affected."),
+        "10-Year T-Note (Norgate &ZN)" => Some("Before 2000 the data vendor's 10-year note prices are about one tenth lower than the prices printed at the time (checked on three prices of mid-1998 only). Dollar and point results of those years are smaller by about the same share, and a fixed dollar or point stop or target acts as if it were about 1.1 times as wide. Percentages and win rates of rules without fixed amounts are hardly affected."),
+        _ => None,
+    }
 }
 
 /// Norgate's compact yyyymmdd date (the US Indices files) as yyyy-mm-dd.
@@ -479,7 +493,7 @@ const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day
     "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */];
 /// The first bar whose unadjusted open/high/low/close is <= 0, for a POSITIVE_RAW_ONLY card on a futures context.
 pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
-    if !POSITIVE_RAW_ONLY.contains(&id) { return None; }
+    if !(POSITIVE_RAW_ONLY.contains(&id) || crate::books::jmtwc::is_card(id)) { return None; } // lane K1: all jmtwc cards on &CL end 2020-04-17
     let s = ["RAW.Open", "RAW.High", "RAW.Low", "RAW.Close"].map(|k| x.series(k));
     if s.iter().any(|v| v.is_none()) { return None; }
     (0..x.c.len()).find(|&i| s.iter().flatten().any(|v| v.get(i).is_some_and(|p| *p <= 0.)))
@@ -842,6 +856,7 @@ const DONCH: &str = "Trend Following Manifesto, Donchian 5 & 20 system sheet (pp
 const CARDS_K6DN: &[(&str, &str, &str)] = &[("donch_5_20", "&ZC", DONCH), ("donch_5_20", "&ZS", DONCH), ("donch_5_20", "&ZW", DONCH), ("donch_5_20", "&KC", DONCH), ("donch_5_20", "&SB", DONCH), ("donch_5_20", "&HG", DONCH), ("donch_5_20", "&GC", DONCH)];
 const BALMM: &str = "Nauzer J. Balsara, Money Management Strategies for Futures Traders (1992) Chapter 9 pp.152 and 157-163 (Tables 9.2-9.4): the dual moving-average crossover study on gold, T-bonds, Japanese yen and soybeans, 1979-87; run on the Norgate continuous contract of each (back-adjusted daily bars; R4 #293 (1), #414), the book's contracts and roll not being printed, a declared adaptation.";
 const CARDS_K6BM: &[(&str, &str, &str)] = &[("balmm_dual_ma", "&GC", BALMM), ("balmm_dual_ma", "&ZB", BALMM), ("balmm_dual_ma", "&6J", BALMM), ("balmm_dual_ma", "&ZS", BALMM)];
+const JMTWCB: &str = "Marwood, Trading with Candlesticks p.21-22, p.38-41: candlestick patterns, tested on 21 futures and forex markets 2000-2016 (Norgate back-adjusted); run on the named Norgate continuous contract (R4 #430, dual with stocks); &6E, &6B and &6A are currency futures in place of the spot pair (R4 #603).";
 const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_lumber_oct", "&LBS", LWSTCLB), ("lwstc_ma18_two_bar", "&HG", LWSTC18), ("lwstc_ma18_two_bar", "&6S", LWSTC18), ("lwstc_ma18_two_bar", "&6B", LWSTC18), ("lwstc_ma18_two_bar", "&ZC", LWSTC18), ("lwstc_ma18_two_bar", "&GC", LWSTC18), ("lwstc_ma18_two_bar", "&6J", LWSTC18), ("lwstc_ma18_two_bar", "&KC", LWSTC18), ("lwstc_ma18_two_bar", "&HO", LWSTC18), ("lwstc_ma18_two_bar", "&ZS", LWSTC18), ("lwstc_ma18_two_bar", "&6E", LWSTC18), ("lwstc_ma18_two_bar", "&SB", LWSTC18), ("lwstc_ma18_two_bar", "&ZW", LWSTC18), ("lwstc_ma18_two_bar", "&ZB", LWSTC18), ("lwstc_soy_oct30", "&ZS", LWSTCSOY)];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -851,7 +866,7 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).collect())
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
@@ -1142,7 +1157,7 @@ pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "at
 /// Futures-only cards (not dual) whose percent band is taken on the raw price of the contract held (R4 #423): lcgcm_envelope.
 pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) || PERCENT_RAW_FUT_ONLY.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) }
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || crate::books::jmtwc::is_card(id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
@@ -1357,7 +1372,9 @@ const CARDS_F2: &[(&str, &str, &str)] = &[("lebsp_piranha", "&SP", LEB_PIR), ("p
 /// Lane C1 (R4 #367 (2)): Crabel's T-bond two-day pattern ORB tables, on the Norgate continuous T-bond (the book's market).
 const CARDS_C1: &[(&str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "Toby Crabel, Day Trading with Short Term Price Patterns and Opening Range Breakout (Traders Press 1990) pp.191-204, Tables E, G-L (T-bonds 1978-87, open +/-8 tics, exit on the close, no stops): run on the Norgate T-bond continuous contract only, from 1979-01-02 (R4 #340/#367 (2); declared adaptation, UNVERIFIED)")];
 const TB2_WHY: &str = "Norgate's T-bond bars of 1978 are flat or zero-volume on a fifth of the days (an ORB cannot trigger on them), so the run starts 1979-01-02; the book's window is 1978-87";
-const CARDS_V5: &[(&str, &str, &str)] = &[("fot08_tnote", "&ZN", V5_TN), ("ch_bta2_65sma_ravi", "&SP", V5_RAVI), ("stad6_fps", "&6B", V5_FPS), ("mjspt_3dma", "&YAP", V5_SPI), ("ch_bta2_bottom_fish_case2", "&SP", CHANDE_FISH2), ("lg3k_tb_rev", "&ZB", GETTESS_TB)];
+const CARDS_V5: &[(&str, &str, &str)] = &[("fot08_tnote", "&ZN", V5_TN), ("ch_bta2_65sma_ravi", "&SP", V5_RAVI), ("stad6_fps", "&6B", V5_FPS), ("mjspt_3dma", "&YAP", V5_SPI), ("ch_bta2_bottom_fish_case2", "&SP", CHANDE_FISH2), ("lg3k_tb_rev", "&ZB", GETTESS_TB), ("ftm2_rg_corn_seas", "&ZC", RG_CORN), ("ftm2_rg_tnote_seas", "&ZN", RG_TN)];
+const RG_CORN: &str = "Ruggiero, Futures Magazine Feb 2002 p.52: the two corn seasonal trades with their printed dates, run on the Norgate corn continuous contract (back-adjusted).";
+const RG_TN: &str = "Ruggiero, Futures Magazine Feb 2002 p.54: the two 10-year T-note seasonal trades with their printed dates, run on the Norgate 10-year T-note continuous contract (back-adjusted).";
 const GETTESS_TB: &str = "Gettess, The $3000 Secret, p.16-17: the volatility reversal at 120% of one day's range on T-Bond futures, run on the Norgate US T-Bond continuous contract (back-adjusted), from 1979-01-02 because the 1978 bars are often flat (a flat day gives a zero stop distance).";
 const CHANDE_FISH2: &str = "Chande, Beyond Technical Analysis (Wiley 1997) ch.4 p.134 and p.137, case 2: the bottom-fishing pattern (range over 4 points, close over open by 3) with a $2,000 stop and a 5-day-low trailing stop after $1,000 profit, on S&P 500 futures; run on the Norgate S&P 500 continuous contract, the book's $500 a point giving 4 and 2 points. The book's 2/88-7/95 block (actual contracts with rollover): 44 trades, 45% won, $59,025; ours (entries in that window) 41 trades, 37% won, $45,675 after $100 a trade.";
 const STAD5I2: &str = "Omega Research, STAD Vol 5 (1998) ch.2 p.26-32, Intermarket II: the printed TradeStation code (prSteps counts the consecutive cuts of the US prime rate, Data3; buy on the close when prSteps >= 1 and rises; exit on the close when BarsSinceEntry > 100; $4,500 money-management stop) on the Norgate S&P 500 continuous contract (from 1982-04-21; the book's test starts 1/78) with the daily FRED prime rate (DPRIME) as Data3, $4,500 at $500 per point. published 1982-04-21..1995-07-31 (R4 #328/#330: the $4,500 stop fills at the open on gaps, and from August 1995 Norgate's &SP open is not the pit open). DECLARED READINGS (R4 #346), UNVERIFIED: the prime-rate span before 2008-12-16 is monthly-checked only (lane DA).";
@@ -1485,7 +1502,9 @@ const CARDS_K4MA: &[(&str, &str, &str)] = &[("jpma_two_range", "&ZS", crate::boo
 const CARDS_K4TP: &[(&str, &str, &str)] = &[("tpl301_three_closes", "&6B", TPL301), ("tpl301_three_closes", "&6C", TPL301), ("tpl301_three_closes", "&6J", TPL301), ("tpl301_three_closes", "&6S", TPL301), ("tpl301_three_closes", "&CC", TPL301), ("tpl301_three_closes", "&CL", TPL301), ("tpl301_three_closes", "&CT", TPL301), ("tpl301_three_closes", "&DX", TPL301), ("tpl301_three_closes", "&GC", TPL301), ("tpl301_three_closes", "&HE", TPL301), ("tpl301_three_closes", "&HG", TPL301), ("tpl301_three_closes", "&HO", TPL301), ("tpl301_three_closes", "&KC", TPL301), ("tpl301_three_closes", "&LE", TPL301), ("tpl301_three_closes", "&NG", TPL301), ("tpl301_three_closes", "&PL", TPL301), ("tpl301_three_closes", "&SB", TPL301), ("tpl301_three_closes", "&SI", TPL301), ("tpl301_three_closes", "&SP", TPL301), ("tpl301_three_closes", "&ZB", TPL301), ("tpl301_three_closes", "&ZN", TPL301), ("tpl301_three_closes", "&ZS", TPL301), ("tpl301_three_closes", "&ZM", TPL301), ("tpl301_three_closes", "&ZW", TPL301), ("tpl301_three_closes", "&ZL", TPL301), ("tpl301_three_closes", "&GE", TPL301)];
 const JCTRA: &str = "Mark Jurik (ed.), Computerized Trading (1999) ch.14 (Strasser), Intermarket Moving Average pdf p.250 and Intermarket Three pdf pp.256-264: the S&P 500 traded from the T-bond, on the Norgate back-adjusted continuous S&P 500 (&SP) with the T-bond (&ZB) as the second series (R4 #340 adaptation)";
 const LWPROB: &str = "Larry Williams, Protege workbook p.57-58: buy the S&P open when it opens lower and T-bonds open higher, on the Norgate back-adjusted continuous S&P 500 (&SP) with the T-bond (&ZB) as the second series; published 1982-04-21..1995-07-31";
-const CARDS_K2LW: &[(&str, &str, &str)] = &[("lwpro_bond_opens", "&SP", LWPROB), ("rgt_cbo_dollar", "&6J", RGTDX)];
+const LWMAGBP: &str = "Larry Williams, Long-Term Secrets to Short-Term Trading (Wiley 1999) p.24-27: the moving-average crossover study, on the Norgate back-adjusted continuous British Pound contract (&6B)";
+const LWMAZS: &str = "Larry Williams, Long-Term Secrets to Short-Term Trading (Wiley 1999) p.24-27: the moving-average crossover study, on the Norgate back-adjusted continuous soybean contract (&ZS)";
+const CARDS_K2LW: &[(&str, &str, &str)] = &[("lwlts_ma_pound", "&6B", LWMAGBP), ("lwlts_ma_pound2040", "&6B", LWMAGBP), ("lwlts_ma_soy525", "&ZS", LWMAZS), ("lwlts_ma_soy2530", "&ZS", LWMAZS), ("lwpro_bond_opens", "&SP", LWPROB), ("rgt_cbo_dollar", "&6J", RGTDX)];
 const RGTDX: &str = "Murray Ruggiero, Traders' Secrets p.205-206: the 14/18 channel breakout on the Norgate back-adjusted continuous Japanese yen contract (&6J) with entries confirmed by the Dollar Index (&DX) against its 20-day average; the book's period is 1986-01-02..1998-09-14";
 const CARDS_K4JC: &[(&str, &str, &str)] = &[("jctra_intermarket_ma", "&SP", JCTRA), ("jctra_intermarket_three", "&SP", JCTRA)];
 const CARDS_K4GM: &[(&str, &str, &str)] = &[("msgma_good_morning_asia", "&6J", MSGMA)];
@@ -1504,6 +1523,18 @@ pub fn home(id: &str, t: &str) -> Option<String> {
     let names = |f: fn(&Market) -> String| ms.iter().map(|m| f(m)).collect::<Vec<_>>().join(", ");
     if let Some(h) = held(id, t) { return Some(format!("Not published on {t}: {h}; this card runs only on {} ({LABEL})", names(ticker))); }
     (!on).then(|| format!("Not published on {t}: the source trades {} futures; this card runs only on {} ({LABEL})", names(|m| m.name.to_string()), names(ticker)))
+}
+
+#[cfg(test)]
+mod price_scale_tests {
+    #[test]
+    fn only_bond_and_note_results_beginning_before_march_2000() {
+        let f = super::price_scale_note;
+        assert!(f("US T-Bond (Norgate &ZB)", "2000-02-29").unwrap().contains("one sixth"));
+        assert!(f("10-Year T-Note (Norgate &ZN)", "1983-01-03").unwrap().contains("one tenth"));
+        assert!(f("US T-Bond (Norgate &ZB)", "2000-03-01").is_none() && f("10-Year T-Note (Norgate &ZN)", "2005-01-03").is_none());
+        assert!(f("Corn (Norgate &ZC)", "1980-01-02").is_none() && f("SPY", "1993-02-01").is_none());
+    }
 }
 
 #[cfg(test)]
