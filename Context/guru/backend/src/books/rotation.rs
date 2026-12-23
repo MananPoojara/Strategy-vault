@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 /// Every row of the engine's own price file (us_data.csv / idx_data.csv), set once at start-up.
 pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -95,6 +95,14 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
     let name = |a: usize| u.names[a];
     match id {
+        // u = [SPY, TBILL]: target weights at each revision (books/rubpi.rs)
+        "rubpi_floor0" => {
+            let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
+            for (k, w, why) in super::rubpi::events(x, &u.c[0], &u.c[1], tb, from, to, p) {
+                ev.push(Ev { k, open: false, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
+            }
+            (ev, false)
+        }
         "stv7_sell_in_may" => {
             // u = [SPY, XLP or XLV]: buy the sector at April's last close, SPY at October's last close
             for &k in &me {
@@ -485,6 +493,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
             "fkpp_permanent" => vec!["SPY", "TLT", "GLD", BILLS],
             "gaa_6040" => vec!["SPY", "IEF"],
+            "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
             "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
