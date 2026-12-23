@@ -156,7 +156,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Stop $3,500 a contract, taken as 1.0% of the entry price; otherwise market on close"],
             "Million Dollar Challenge manual p.111-113; printed 1998-2000: two down closes 84 trades $30,195, three down 45 trades $19,300, three up $13,915 / $14,370 (almost $65,000 in all). Adaptations: SPY 1-minute bars; the stop as a percent of price. Choices: the order stays to the close; after three up closes the printed alternative 'next bar open' is p.up_entry = 1; on Thursdays the text (three closes are traded) is followed, not the p.113 table's 'NO'."),
         sd!("lwmdc_intraday", "Intraday S&P: first trade of the day (4-minute bars), end-of-day trader, thirty something, triple trend", "Intraday", "Long/Short",
-            NeedsData("Not coded yet: the 4-minute first trade, end-of-day trader and triple trend pages are still to be read; 'thirty something' needs 30-minute bond bars, which the vault does not hold."), &[], ""),
+            NeedsData("The end-of-day trader and 'thirty something' need 15- / 30-minute T-bond bars, which the vault does not hold. Not data: the triple trend system prints no results (p.126-129), and the 4-minute first trade's rules page (printed p.108) is missing from the scan."), &[], ""),
         sd!("lwmdc_best_tdom_months", "Best S&P buy/sell TDOMs by month (BEST SP DAYTRADER)", "Trade day of month", "Long/Short",
             NotTestable("The tables (p.63-66) list a TDOM per month with results, but the entry order and the exit are not stated (the printout is 'BEST SP DAYTRADER')."), &[], ""),
         sd!("lwmdc_rnr", "R 'n R system (21-day RSI trend, 4-day %R, Oops! entries)", "Systems", "Long/Short",
