@@ -217,9 +217,9 @@ mod gap_fixed_window_tests {
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             // a rotation card is checked in its only published context, SPY; stad5_im2 / mzwws_prime_rate (Q575) and nfgu_r2_metals (Q572) on their own instruments, futures with unadjusted bars
-            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="stad5_im2" {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="mzwws_prime_rate" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} r}).collect();
+            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="mzwws_prime_rate" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} r}).collect();
             let mut ctx=Ctx::new(&used,&used,&[]);
-            if *id=="stad5_im2" || *id=="nfgu_r2_metals" {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
+            if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"nfgu_r2_metals") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
