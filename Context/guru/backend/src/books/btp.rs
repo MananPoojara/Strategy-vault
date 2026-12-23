@@ -986,7 +986,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // ---- intraday wave 1: real 1-minute path (default for the OOPS ids and the WREG sells); daily readings stay as path = 0
         "btp2_10pct_oops_long" | "btp2_10pct_oops_short" | "btp2_10pct_oops" | "btp2_wide_range_exhaustion_gap_short" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             if x.minutes.is_none() { return Some(vec![]); }
             let wreg = id.contains("wide_range");
             let hvv = if wreg { hv(c, u("hv_len")) } else { vec![] };
@@ -1005,15 +1005,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 };
                 let Some(b) = crate::intraday_w2b::day(x, j) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| sp.is_finite().then(|| Level { up: dir < 0.0, px: sp });
-                let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
                 let loc = x.close_loc(j);
                 let strong = wreg && if dir > 0.0 { loc >= 1.0 - g("carry_close_pct") } else { loc <= g("carry_close_pct") };
-                out.push(match xs {
+                let t = match xs {
                     Some(xp) => day_trade(dir, j, px, j, xp, "protective stop", "stop", false),
                     None if strong && j < to => day_trade(dir, j, px, j + 1, o[j + 1], "closed at the extreme: carried, out on the next open", "stop", false),
                     None if strong => day_trade(dir, j, px, j, c[j], "open", "stop", true),
                     None => day_trade(dir, j, px, j, c[j], if wreg { "locked in near the close" } else { "MOC" }, "stop", false),
-                });
+                };
+                let xa = if t.exit_i > j { (0, crate::intraday_ep::Fill::Open) } else { xa };
+                out.push(filled(&x.r[j].ticker, t, a, xa));
             }
             out
         }

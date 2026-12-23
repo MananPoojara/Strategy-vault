@@ -1053,10 +1053,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let dir = if pdi[k] > mdi[k] { 1.0 } else if mdi[k] > pdi[k] { -1.0 } else { continue };
                 let Some(b) = ok(dir).then(|| mm.day(&x.r[i].date)).flatten() else { continue };
                 let open = crate::intraday::session_open(&x.r[i].ticker, &x.r[i].date);
-                for (e, (px, stop, _)) in crate::intraday::adx15_day(&b, open, dir > 0.0, t, t, u("max_losses")).into_iter().enumerate() {
+                for (e, (px, stop, _, a, xa)) in crate::intraday::adx15_day_at(&b, open, dir > 0.0, t, t, u("max_losses")).into_iter().enumerate() {
                     let why = match stop { Some(_) => "protective stop", None => "MOC" };
                     let why = if e > 0 { format!("re-entry: {why}") } else { why.to_string() };
-                    out.push(Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: stop.unwrap_or(c[i]), reason: why, entry_kind: "stop", signal_i: i, open: false, exits: Vec::new() });
+                    let tr = Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: stop.unwrap_or(c[i]), reason: why, entry_kind: "stop", signal_i: i, open: false, exits: Vec::new() };
+                    out.push(crate::intraday::filled(&x.r[i].ticker, tr, a, xa));
                 }
             }
             out
@@ -1098,7 +1099,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // ---- intraday wave 1: real 1-minute path (default path = 1); the daily-bar readings below stay as path = 0
         "ats_10pct_oops" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             if x.minutes.is_none() { return Some(vec![]); }
             let (loc, gap_low, stop_on) = (g("loc") / 100.0, g("gap") > 0.5, g("stop") > 0.5);
             let mut out = vec![];
@@ -1109,13 +1110,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     else if ok(-1.0) && cl >= 1.0 - loc && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, h[k]) } else { continue };
                 let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| stop_on.then(|| Level { up: dir < 0.0, px: o[i] });
-                let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
-                out.push(day_trade(dir, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "protective stop near the day-two open" } else { "MOC" }, "stop", false));
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
+                out.push(filled(&x.r[i].ticker, day_trade(dir, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "protective stop near the day-two open" } else { "MOC" }, "stop", false), a, xa));
             }
             out
         }
         "ats_wide_range_gap" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             if x.minutes.is_none() { return Some(vec![]); }
             let hv = book_hv(c, u("hv_n"), hvr());
             let (k_sd, div, gap_low, carry) = (g("sd"), g("sd_days").sqrt(), g("gap") > 0.5, g("carry") / 100.0);
@@ -1126,14 +1127,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (dir, lv, sp) = if ok(1.0) && mv <= -k_sd * sd && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, c[k], l[k]) }
                     else if ok(-1.0) && mv >= k_sd * sd && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, c[k], h[k]) } else { continue };
                 let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
-                let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: dir > 0.0, px: lv }], &|_, _| Some(Level { up: dir < 0.0, px: sp })) else { continue };
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &|_, _| Some(Level { up: dir < 0.0, px: sp })) else { continue };
                 let strong = if dir > 0.0 { x.close_loc(i) >= 1.0 - carry } else { x.close_loc(i) <= carry };
-                out.push(match xs {
+                let t = match xs {
                     Some(xp) => day_trade(dir, i, px, i, xp, "protective stop at the day-one extreme", "stop", false),
                     None if strong && i < to => day_trade(dir, i, px, i + 1, o[i + 1], "closed in the extreme of its range: exit next morning", "stop", false),
                     None if strong => day_trade(dir, i, px, i, c[i], "open", "stop", true),
                     None => day_trade(dir, i, px, i, c[i], "locked in near the close", "stop", false),
-                });
+                };
+                let xa = if t.exit_i > i { (0, crate::intraday_ep::Fill::Open) } else { xa };
+                out.push(filled(&x.r[i].ticker, t, a, xa));
             }
             out
         }

@@ -745,7 +745,7 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
     let (oc_k, wait_ge, bse_gt) = (if app_b { 0.80 } else { 0.85 }, app_b, app_b);
     let mut out = vec![];
     // (dir, entry px, entry bar number, entry name), the position counter, MarketPosition(1)
-    let mut pos: Option<(f64, f64, usize, &'static str)> = None;
+    let mut pos: Option<(f64, f64, usize, &'static str, crate::intraday::At)> = None;
     let (mut npos, mut prev_dir) = (0usize, 0.0);
     let (mut long_liq, mut short_liq) = (0.0f64, 0.0f64);
     let (mut ith, mut itl) = (0.0f64, 999999.0f64);
@@ -768,7 +768,7 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
             // 1. the orders placed at the last close work through this bar's minutes
             let mut done = vec![false; orders.len()];
             for q in &m[z.a..z.b] {
-                let valid = |k: usize, pos: &Option<(f64, f64, usize, &'static str)>, npos: usize| {
+                let valid = |k: usize, pos: &Option<(f64, f64, usize, &'static str, crate::intraday::At)>, npos: usize| {
                     let d = pos.map_or(0.0, |p| p.0);
                     if orders[k].exit { d == -orders[k].side && orders[k].for_pos == npos } else { d != orders[k].side }
                 };
@@ -783,11 +783,12 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
                     if !valid(k, &pos, npos) { continue; }
                     done[k] = true;
                     let px = fill_px(q, lv(k));
-                    if let Some((d, ep, _, en)) = pos.take() {
-                        out.push(day_trade(d, i, ep, i, px, &format!("{en} · {}", orders[k].name), "stop", false));
+                    let a = (q.m, crate::intraday_ep::Fill::level(q, px));
+                    if let Some((d, ep, _, en, ea)) = pos.take() {
+                        out.push(crate::intraday::filled(&r[i].ticker, day_trade(d, i, ep, i, px, &format!("{en} · {}", orders[k].name), "stop", false), ea, a));
                         prev_dir = d;
                     }
-                    if !orders[k].exit { pos = Some((orders[k].side, px, gbar, orders[k].name)); npos += 1; }
+                    if !orders[k].exit { pos = Some((orders[k].side, px, gbar, orders[k].name, a)); npos += 1; }
                 }
             }
             // 2. the code at this bar's close (TradeStation Time = the bar's end stamp, Central Time = ET - 60 minutes)
@@ -798,7 +799,7 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
             orders.clear();
             let last = j + 1 == b.len();
             if last { // SetExitOnClose
-                if let Some((d, ep, _, en)) = pos.take() { out.push(day_trade(d, i, ep, i, z.c, &format!("{en} · exit on close"), "stop", false)); prev_dir = d; }
+                if let Some((d, ep, _, en, ea)) = pos.take() { out.push(crate::intraday::filled(&r[i].ticker, day_trade(d, i, ep, i, z.c, &format!("{en} · exit on close"), "stop", false), ea, (m[z.b - 1].m, crate::intraday_ep::Fill::Close))); prev_dir = d; }
             }
             let waited = if wait_ge { bar_count >= 6 } else { bar_count > 6 };
             if !last && waited && can {
@@ -811,7 +812,7 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
                 if !sells && t < 14 * 60 + 30 { put(-1.0, sell_bo, false, "SBreakout"); }
                 if ih > long_bp && !sells && t < 14 * 60 + 30 { put(-1.0, short_fbo, false, "SfailedBO"); }
                 if il < short_bp && !buys && t < 14 * 60 + 30 { put(1.0, long_fbo, false, "BfailedBO"); }
-                if let Some((d, ep, eb, _)) = pos {
+                if let Some((d, ep, eb, ..)) = pos {
                     let bse = gbar - eb;
                     let rev_ok = if bse_gt { bse > 4 } else { bse >= 4 };
                     let low3 = b[j.saturating_sub(2)..=j].iter().map(|v| v.l).fold(f64::MAX, f64::min);
