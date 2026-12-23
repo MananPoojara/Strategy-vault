@@ -587,10 +587,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
-        let sim = |cost: f64| if id == "hbiab_sector_portfolio" { slots(x, &u, from, to, cost) } else {
-            let (ev, keep) = events(id, x, &u, from, to, p);
-            simulate(x, &u, &ev, keep, from, to, cost)
-        };
+        let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
+        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (trades, alloc, equity) = sim(cost)?;
         let (_, _, gross) = sim(0.)?;
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: if id == "hbiab_sector_portfolio" { SLOTS_BASIS } else { BASIS } })
