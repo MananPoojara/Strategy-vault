@@ -99,7 +99,7 @@ pub const K5_US: &[&str] = &["sedt_open_trend_run", "bbttw_fast_dance"];
 /// K5 (18 Dec 2026): same contexts (SPY, NIFTY futures, SPX never run) but no SPX comparison was made, so the SPX #177a test of K5_US does not apply.
 pub const K5_US_NOCMP: &[&str] = &["ksis_es_sma20", "aktorb_orb5", "bk51362_m15", "bk51362_m30", "ncfta_rsi_cross", "ptffm_hourly_macd"];
 pub fn k5_us(id: &str) -> bool { K5_US.contains(&id) || K5_US_NOCMP.contains(&id) }
-pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) || K80.contains(&id) || K1_RUD.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
+pub fn id(id: &str) -> bool { M1.contains(&id) || IDS.contains(&id) || US.contains(&id) || K42.contains(&id) || K42_SPX.contains(&id) || K44_SPX.contains(&id) || K45_SPX.contains(&id) || K46.contains(&id) || K46_SPX.contains(&id) || K48.contains(&id) || K48_SPX.contains(&id) || K55.contains(&id) || K53.contains(&id) || K53_SPY.contains(&id) || K70.contains(&id) || K75.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) || K80.contains(&id) || K1_RUD.contains(&id) || K1_SPY.contains(&id) || PA1.contains(&id) || PA1_SPX.contains(&id) || D1_SPX.contains(&id) || K6_SPX.contains(&id) || CV4_US.contains(&id) || crate::books::fxfs::INTRA.contains(&id) || crate::books::j9s1::INTRA.contains(&id) || crate::books::fxim::INTRA.contains(&id) || crate::books::fxgapm::INTRA.contains(&id) || crate::books::prime9::IDS.contains(&id) }
 pub fn us_id(id: &str) -> bool { US.contains(&id) || CV4_US.contains(&id) }
 pub fn book(b: &str) -> bool { matches!(b, "lbrpt" | "lwmdc" /* K4 23 Dec */ | "tdzit" /* K4 */ | "rudorb" /* K1 */ | "nasspiv" | "gsorb" | "baat" | "gutgap" | "anglss" | "brooks" | "opprice" | "cal5" | "pifh" | "pipt" | "lgap" | "mbios" | "brooksh2" | "haddt" | "bellpb" | "logtr" | "blitz" /* K6 15 Dec */ | "sprfs" | "stkch" | "atm03" /* K75 */ | "acbff" | "atm04" | "jmls" | "gfstsb" | "stad" | "kftsm" | "pbwts" | "jbeft" | "hhoct" | "bbgf" | "twsifp" | "jraeb" | "fot08" | "sgbic" | "rsrl" | "vkdcs" | "vdso" | "jbcdt" | "jbudt" | "aanto" | "dmpub" | "tmem" | "pvbs" | "tdscal" | "sdrbk" | "ymgap" | "ndt1" | "ndt60" | "kho5" | "dturbo" | "levva" | "jb30d" | "stad2" | "mlhpt" | "rwmts" | "jchr1" | "as51ts" | "jr_tbtm" | "scchem" | "sckzthr" | "clomw" | "lpgap" | "lbspx" | "fxfs" | "j9s1" | "prime9" | "fxim" | "fxgapm" | "impet" | "jbcdt2" | "alfrd" | "sedt" | "bytob" | "aktorb" | "ksis" | "bk51362" | "ncfta" | "ptffm" | "bbttw" | "adtfl") }
 // ---- lane K42 block (4 Nov 2026, decision #211; authors/titles-1030/K42.tsv)
@@ -140,7 +140,7 @@ pub const K48_SPX: &[&str] = &["rsrl_rlevels"];
 // ---- lane K55 block (5 Nov 2026, decision #230; authors/titles-1030/K55.tsv; books/jbcdt.rs, jbudt.rs, stad.rs)
 /// No fixed amount: all four minute tickers. Compleat Day Trader I CTOD / Stochastic POP / MAC (5-minute), The Ultimate Day
 /// Trader's POP (5-minute), STAD Vol 2 BullBeater (5-minute) and Opening Gap (10-minute, multi-unit account).
-pub const K55: &[&str] = &["jbcdt_ctod", "jbcdt_pop", "jbcdt_mac", "jbudt_pop", "jbudt_mac_mom30" /* lane I1, 23 Nov 2026 */, "stad2_bullbeater", "stad2_opengap"];
+pub const K55: &[&str] = &["jbcdt_ctod", "jbcdt_pop", "jbcdt_mac", "jbudt_pop", "jbudt_mac_mom30" /* lane I1, 23 Nov 2026 */, "stad2_bullbeater", "stad2_opengap", "stad1_pivot_id" /* K2 23 Dec 2026 */];
 // jbcdt_mom_roc and jbcdt_oc_osc stay held (no exit / trader-chosen lengths and threshold; decision #230 (4)).
 // ---- end lane K55 block
 // ---- lane K53 block (5 Nov 2026, decision #229; authors/titles-1030/K53.tsv; books/k53intra.rs, books/jchr1.rs)
@@ -153,7 +153,9 @@ pub const K53: &[&str] = &["jb30d_or30", "stad7_idbo", "stad7_fibret", "mlhpt_ma
 /// Cooper's Lizards: the 1-point risk and 1/8 offset are literal dollars, run on SPY only, an ETF that has never split
 /// (decision #229 (1), as #205(2)).
 pub const K53_SPY: &[&str] = &["jchr1_lizard_long", "jchr1_lizard_short"];
-pub fn spy_only(id: &str) -> bool { K53_SPY.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) }
+/// Lane K1 (23 Dec 2026): Pruitt's S&P day trade, fixed S&P points scaled to percent, US clock times.
+pub const K1_SPY: &[&str] = &["putg_sp_daytrade"];
+pub fn spy_only(id: &str) -> bool { K53_SPY.contains(&id) || K75_SPY.contains(&id) || K4_SPY.contains(&id) || K1_SPY.contains(&id) }
 /// K4 (23 Dec 2026): Larry Williams's S&P future day trades. SPY only: the SPX cash-index minutes flatter all three (comparison only).
 pub const K4_SPY: &[&str] = &["lwmdc_30min_brk", "lwmdc_3steps", "lwmdc_noon"];
 // ---- end lane K53 block

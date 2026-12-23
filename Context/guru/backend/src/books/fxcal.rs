@@ -38,7 +38,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// (year, month, day) from "YYYY-MM-DD" and the weekday (Monday = 1).
-fn ymd(d: &str) -> Option<(i32, u32, u32, u32)> {
+pub(super) fn ymd(d: &str) -> Option<(i32, u32, u32, u32)> {
     let (y, m, dd) = (d.get(0..4)?.parse::<i32>().ok()?, d.get(5..7)?.parse::<u32>().ok()?, d.get(8..10)?.parse::<u32>().ok()?);
     let (yy, mm) = if m <= 2 { (y - 1, m + 12) } else { (y, m) };
     let (k, j) = (yy.rem_euclid(100) as u32, yy.div_euclid(100) as u32);

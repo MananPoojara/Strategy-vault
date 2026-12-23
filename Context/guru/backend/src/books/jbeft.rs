@@ -63,8 +63,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"Use a stop loss that is 100 percent of the average of the last 3 trading ranges-close only\"; \"Be out of all trades by the end of the day\" (p.144)"], "The daily 3-bar high/low channel with a MACD trend is jb624_3hl."),
         def!("jbeft_dsi", "Daily Sentiment Index extremes", "Ch.12 · Additional Methods", "Long/Short", NeedsData("Daily Sentiment Index history (MBH), plus intraday timing"),
             &["E|\"I prefer to use the 90 and 10 percent levels as trigger points\"; best \"looking for short-term sell signals on intraday data\" (p.169)"], ""),
-        def!("jbeft_gold_kd", "October gold key date · long Sep 4 to Sep 24, 4% stop", "Ch.4 · Seasonality", "Long", NeedsData("October gold futures contract histories (the seasonal belongs to gold; the vault has no metal futures); the book also does not say whether fills are at the open or the close"),
-            &["F|Figure 4-1 (p.62): \"OCT GOLD LONG Enter: 9/4 Exit: 9/24 Stop: 4\"; 24 trades 1975-98, 79.17%"], ""),
+        StrategyDef { claim: crate::connors::claim("24", "79%", "winners +11.31 / losers -12.42 gold price points", "", "October gold 1975-98 (Figure 4-1)"),
+          ..def!("jbeft_gold_kd", "October gold key date · long Sep 4 to Sep 24, 4% close-only stop", "Ch.4 · Seasonality", "Long", Live,
+            &["F|Figure 4-1 (p.62): \"OCT GOLD LONG Enter: 9/4 Exit: 9/24 Stop: 4\"; 24 trades 1975-98, 79.17%",
+              "E|\"A trader might therefore buy on a given date and sell out on a given date using appropriate risk management\" (p.61): in at the close of September 4; a date with no session moves to the next trading day",
+              "X|Out at the close of September 24 (no session: the next trading day)",
+              "X|\"Stop: 4\": out on a close 4 percent or more under the entry price (close only)"],
+            "[3 card-specific unstated choices (R4 #339)] (1) Fills at the close of the two dates. (2) The stop is 4 percent of the entry price, tested on closes only. (3) The percent is taken on the unadjusted entry price (R4 #423). The table's own dates show the next-session rule and both stopped years in 1978-98 (1982, 1988). Declared adaptation (R4 #293/#340/#423): the Norgate continuous gold contract (&GC, from 1978) in place of the October contract, so prices differ from the printed ones by 0.5 to 2 percent in 1982-98, 2.4 to 3.9 percent in 1979-81 and 13 percent in 1978 (cause unknown). The book's timing signal (the +/- column) is not defined and not coded.") },
         def!("jbeft_add", "Advance/decline derivative (ADD)", "Ch.12 · Additional Methods", "Long/Short", NotTestable("\"objective, but not entirely systematic ... you will need to add a risk management stop loss\" (p.173); the daily ADD of another book is jbsmsw_add"),
             &["E|A/D oscillator against its moving average (p.172-173)"], ""),
     ]
@@ -85,7 +90,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jbeft_oc_osc" | "jbeft_channel_break" => ("jbeft_intraday", "EFT intraday systems", "15/60-minute bars from the 1-minute file"),
         "jbeft_parabolic" | "jbeft_mom_ma" | "jbeft_mom_rise_fall" => ("jbeft_intraday", "EFT intraday systems", "Needs intraday bars"),
         "jbeft_3_3_channel" => ("jbeft_other", "EFT other methods", "Not testable / needs data"),
-        "jbeft_range_breakout" | "jbeft_dsi" | "jbeft_add" | "jbeft_gold_kd" => ("jbeft_other", "EFT other methods", "Not testable / needs data"),
+        "jbeft_range_breakout" | "jbeft_dsi" | "jbeft_add" => ("jbeft_other", "EFT other methods", "Not testable / needs data"),
+        "jbeft_gold_kd" => ("jbeft_season", "EFT seasonals", "October gold key date"),
         _ => return None,
     })
 }
@@ -116,6 +122,9 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "jbeft_gold_kd" {
+        return super::jbstb::key_date(x, from, to, 1.0, (9, 4), (9, 24), 4.0);
+    }
     if !id.starts_with("jbeft_") || params(id).is_none() || to >= x.c.len() || from > to {
         return None;
     }
