@@ -6,8 +6,46 @@ use super::rbtie::mk;
 
 pub const BOOK: &str = "dbwat";
 pub const ID: &str = "dbwat_baseline";
-pub fn reviewed(id: &str) -> bool { id == ID }
+pub const WF: &str = "dbwat_wfbo";
+pub fn reviewed(id: &str) -> bool { id == ID || id == WF }
 const BPV: f64 = 125_000.; // Euro FX: US$ per 1.00 of price
+const WF_BPV: f64 = 50.; // E-mini S&P: US$ per index point
+
+const WF_NOTE: &str = "[Printed code; unverified] Chapter 13 walk-forward example (pp.117-119), E-mini S&P daily bars: sell short at the next open after the close is the highest close of the last X bars, buy at the next open after it is the lowest close of the last Y bars, stop and reverse, stop of Z dollars per contract. X, Y, Z follow the printed yearly schedule 2005 to 2013; the last values (9, 5, $700) carry on after 2013, as the program's variables do. The schedule was chosen by optimising the five years before each year, so later years run a frozen setting. Printed results are walk-forward out-of-sample net profit by calendar year (Table 13.1, p.118: 2005 -$3,138, 2006 -$2,325, 2007 +$5,963, 2008 -$19,113, 2009 +$8,675, with $25 a round trip). Ours with the same $25, on the back-adjusted Norgate &ES: -$3,162, -$2,750, +$1,712, -$19,438, +$8,762; close in four years, not in 2007, so no match is claimed. The book presents this as a teaching example and calls the walk-forward results not very good (p.119). No costs here. 3 unstated choices (R4 #339): (1) the sides follow the p.119 program and the p.117 wording (short on a high close); the p.117 code listing has buy and sellshort the other way round; (2) trading starts 1 January 2005, the first walk-forward year; (3) the stop works from the entry bar and a worse open fills at the open. Near twin: Connors Double 7s (N-day low close buy, N-day high close exit), which is long only with a 200-day filter and no stop.";
+
+/// The printed schedule (p.118-119): (X, Y, Z dollars) by date.
+fn wf(date: &str) -> (usize, usize, f64) {
+    match &date[..4] { "2005" => (7, 17, 600.), "2006" => (7, 45, 100.), "2007" => (49, 7, 600.), "2008" => (21, 11, 1000.), "2009" | "2010" => (9, 5, 600.), _ => (9, 5, 700.) }
+}
+
+fn run_wf(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let mut out = vec![];
+    let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry px
+    let mut pend: i8 = 0;
+    for i in from..=to {
+        if pend != 0 {
+            let d = pend as f64; pend = 0;
+            match pos {
+                Some((pd, e, ep)) if pd == -d => { out.push(mk(pd, e, ep, "open", i, o[i], "reversal", false, i - 1)); pos = Some((d, i, o[i])); }
+                None => pos = Some((d, i, o[i])),
+                _ => {}
+            }
+        }
+        if let Some((d, e, ep)) = pos {
+            let st = ep - d * wf(&x.r[i - 1].date).2 / WF_BPV;
+            let (gap, hit) = if d > 0. { (o[i] <= st, l[i] <= st) } else { (o[i] >= st, h[i] >= st) };
+            if gap || hit { out.push(mk(d, e, ep, "open", i, if gap { o[i] } else { st }, "stop", false, i)); pos = None; }
+        }
+        let (nx, ny, _) = wf(&x.r[i].date);
+        if i < to && x.r[i].date.as_str() >= "2005-01-01" && i + 1 >= nx.max(ny) {
+            if c[i + 1 - nx..=i].iter().all(|&v| v <= c[i]) { pend = -1; }
+            if c[i + 1 - ny..=i].iter().all(|&v| v >= c[i]) { pend = 1; } // the buy order comes second, so it wins a tie
+        }
+    }
+    if let Some((d, e, ep)) = pos { out.push(mk(d, e, ep, "open", to, c[to], "open", true, to)); }
+    out
+}
 
 const NOTE: &str = "[Printed code; unverified] Appendix A Strategy 1: two consecutive lower closes (close < close[1] and close[1] < close[2]) buy one contract at the next bar's open; two consecutive higher closes sell short at the next open; an opposite signal reverses the position; a per-contract stop of min(ssl1 x BigPointValue x 14-bar average true range, $2,000) from the entry price, where ssl1 = 0.75 (16 Mar 2007 to 10 Mar 2010), 0.5 (10 Mar 2010 to 10 Mar 2012), 1.25 (10 Mar 2012 to 8 Mar 2013), 0.75 (8 Mar 2013 onward, the last value the code assigns); trading starts 16 Mar 2007. The book's Table 12.1 (p.126) gives only summary figures for 19 Mar 2007 to 1 Nov 2011 (430 trades, 40% long, 2.5 bars average, 1,165 trading days), on a market the appendix does not name, so no match is claimed. 4 unstated choices (R4 #339), each a labelled reading: (1) the market is the Norgate continuous Euro FX future (point value $125,000), the book's other appendices being Euro futures; (2) daily bars (Table 12.1: 1,165 trading days); (3) the stop distance is recomputed each bar from the previous bar's 14-day simple average of true range and ssl1 of that date, applied to the entry price, intrabar from the entry bar, with a worse open filling at the open; (4) a signal in the direction already held adds nothing, no costs. Also stated (review REV-1216f): the book's other two systems, Euro Night (Appendix B, 105-minute bars) and Euro Day (Appendix C, 60-minute bars), are complete rules on intraday Euro futures bars that the vault does not hold, so they are not run; the Appendix A stop on the entry bar is a TradeStation behaviour assumed here (choice 3).";
 
@@ -16,11 +54,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "E|Appendix A Strategy 1: \"if close<close[1] and close[1]<close[2] then buy ncontracts Contracts next bar at market\"; \"if close>close[1] and close[1]>close[2] then SellShort ncontracts Contracts next bar at market\" (an opposite order reverses the position)",
             "X|\"SetStopContract; setstoploss(minlist(ssl1*BigPointValue*avgtruerange(14),ssl))\" with ssl = 2000 and ssl1 = 0.75, 0.5, 1.25 or 0.75 by date window; trading from 16 March 2007"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: WF, name: "Davey walk-forward breakout fade: short the X-day high close, buy the Y-day low close, dollar stop", group: "Davey Building Winning Algorithmic Trading Systems · Ch 13", session: 0, dir: "Long/Short", status: Status::Live,
+        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|p.119: \"if close=highest(close,X) then sellshort next bar at market; if close=lowest(close,Y) then buy next bar at market;\" (an opposite order reverses the position)",
+            "X|\"SetStopLoss(Z);\" with X, Y, Z from the printed dated schedule, 2005 onward (pp.118-119)"],
+        notes: WF_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some((ID, "Davey Appendix A", "two closes, stop and reverse")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    match id {
+        ID => Some((ID, "Davey Appendix A", "two closes, stop and reverse")),
+        WF => Some((WF, "Davey Chapter 13", "N-day close fade, walk-forward schedule")),
+        _ => None,
+    }
+}
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    reviewed(id).then(|| vec![
+    if id == WF { return Some(vec![]); } // the printed schedule is the card
+    (id == ID).then(|| vec![
         ParamDef { key: "bars", label: "Consecutive closes (printed 2)", def: 2., min: 1., max: 5., step: 1. },
         ParamDef { key: "cap", label: "Stop cap per contract, US$ (printed ssl = 2000)", def: 2000., min: 100., max: 10000., step: 100. },
         ParamDef { key: "atr_len", label: "ATR length, days (printed 14)", def: 14., min: 2., max: 60., step: 1. },
@@ -33,6 +83,7 @@ fn ssl1(date: &str) -> f64 {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
+    if id == WF { return Some(run_wf(x, from, to)); }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (nb, cap, na) = (g("bars", 2.).round().max(1.) as usize, g("cap", 2000.), g("atr_len", 14.).round().max(1.) as usize);
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
@@ -84,5 +135,14 @@ mod tests {
         assert!(t.len() > 20);
         assert!(t.iter().any(|z| z.reason == "reversal") && t.iter().any(|z| z.reason == "stop"));
         assert!(run("dbwat_x", &x, 0, 5, &Params::new()).is_none());
+    }
+
+    #[test]
+    fn walk_forward_fades_a_high_close_and_stops_in_dollars() {
+        let rows: Vec<Row> = (0..28).map(|i| { let v = 100. + i as f64; Row { ticker: "T".into(), date: format!("2005-02-{:02}", i + 1), open: v, high: v, low: v, close: v, volume: None } }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(WF, &x, 0, 27, &Params::new()).unwrap();
+        // 2005: X=7, Y=17, so the first signal is at bar 16; the $600 stop is 12 points above the bar-17 open
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (-1., 17, 27.min(29), 127.));
     }
 }
