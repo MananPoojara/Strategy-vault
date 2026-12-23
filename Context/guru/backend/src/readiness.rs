@@ -222,7 +222,7 @@ mod gap_fixed_window_tests {
             }
             let r=check(&ctx,def,0,299,&Params::new());
             assert!(r.as_ref().map_or(true,|i|!i.note.contains("is missing on")),"{id}: {:?}",r.map(|i|i.note));
-            if crate::options::is_option_rule(def.id) {continue;} // no option chain in this context: that refusal comes before the edge-gap checks
+            if def.id==crate::books::javivol::ID {continue;} // no option chain in this context; its DTB3 gap handling is tested in books::javivol::tests
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];for k in 0..5 {v[k]=f64::NAN;}ctx.extra.insert(n.to_string(),v);
             }

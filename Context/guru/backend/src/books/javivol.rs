@@ -14,8 +14,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["DTB3"], book: BOOK,
         rules: &["E|Take the maturity closest to today plus three months; buy the call whose strike is closest to 1.10 x the index at the ask and sell the put closest to 0.90 x the index at the bid (p.203)",
                  "F|Delta-hedge every day: short (call delta - put delta) of the index, using the implied volatilities of the entry-day midpoints for the whole trade; the cash earns interest (p.204)",
-                 "X|unwind around 20 business days before expiry, selling the call at the bid and buying the put back at the ask (p.206, p.209)"],
-        notes: "Declared adaptation (R4 #340): the SPY fund and its real listed options stand in for the S&P 500 index and its options; the book's 40 trades are 2002-03, the option data here start in 2008. [2 counted unstated choices] (1) Entry dates: the book says it put on forty trades in thirteen months but not when; here one trade is held at a time and the next starts on the day the last one is closed. (2) Dividend yield in the hedge ratio: the book's formula has one but gives no value; 0 is used, and dividends on the short index position are not charged. Listed expiries here are at most about 96 days, so the maturity closest to three months is 55 to 96 days away (book: about three months). The interest rate is the 90-day T-bill (DTB3) of the previous day, used as a continuous rate. The book reports a loss at bid and ask and a profit at midpoint; the 'mid' setting 1 trades at the midpoint. 'unwind' 0 holds to expiry, as in the single example. A fill needs a contract that traded that day, otherwise the next day is tried; a call with no bid at the unwind is given up for nothing. The hedge is traded at the close with no cost. No costs. Result here, 2 Jan 2008 to 12 Dec 2025: 113 trades (112 closed, 1 open), 78 up, -5.0% compounded at bid and ask, -2.0% at midpoint; held to expiry instead, 105 trades, +8.9%. Strikes were within 2.2% of the index level of the book's 110% and 90%.",
+                 "X|unwind around 20 business days before expiry, selling the call at the bid and buying the put back at the ask (p.206, p.209); a leg with no quote moves the unwind to the next day, else the trade is settled at expiry"],
+        notes: "NOT A REPLICATION, and at both bid/ask and midpoint we lose where the book reports a midpoint profit. THE BOOK: forty trades on S&P 500 index options from January 2002 to February 2003, overlapping, reported as an average; a loss at bid and ask, a profit at midpoint. The single example sizes the legs one for one; p.200 also gives a vega-neutral ratio. WHAT WE DID (declared adaptation, R4 #340): the SPY fund and its listed options stand in for the index; one call against one put, as in the worked example (the vega-neutral ratio is not used); the option data start in 2008. One trade is held at a time and the returns are compounded, so the totals are not the book's kind of average. Each return is profit as a percent of the index level at entry. [3 counted unstated choices] (1) Entry dates: the book does not give them; the next trade starts on the day the last one is closed. (2) Dividend yield in the hedge ratio: no value is given; 0 is used, and dividends on the short index position are not charged. (3) Interest rate: the last 90-day T-bill print (DTB3) in the ten days before, used as a continuous rate. A quoted bid and ask is enough to trade (a call bid of 0 is the quoted price 0); traded volume is not asked for and no model price is used for a fill. The hedge is traded at the close with no cost. No costs. MAIN LIMIT: our option file only keeps strikes near the current index level, so after the index moves, one leg often has no quote. Of 116 closed trades only 40 were unwound 18-20 business days before expiry, 21 later, and 55 ran to expiry and were settled at the index level. Which trades could be unwound therefore depends on how the index moved. Listed expiries here are at most about 91 days away, so the maturity closest to three months is 56 to 91 days away. 'mid' 1 trades at the midpoint; 'unwind' 0 holds to expiry. RESULT, 2 Jan 2008 to 12 Dec 2025: 117 trades (116 closed, 1 open), 78 up, -6.2% compounded at bid and ask (mean -0.05% a trade, median +0.09%), -3.1% at midpoint (80 up); held to expiry, 107 trades, +2.3%. Strikes were within 1.3% of the index level of the book's 110% and 90% (held to expiry: 2.2%).",
         claim: None }]
 }
 
@@ -47,6 +47,12 @@ fn implied(put: bool, px: f64, s: f64, k: f64, t: f64, r: f64) -> Option<f64> {
     Some(0.5 * (lo + hi))
 }
 
+/// Last DTB3 print in the ten bars before bar i (never the day's own), as a fraction; a bond-market holiday is skipped.
+fn rate_before(tb: &[f64], i: usize) -> Option<f64> { (i.saturating_sub(10)..i).rev().map(|k| tb[k]).find(|r| r.is_finite()).map(|r| r / 100.0) }
+
+/// A real quote: an ask, and a bid (0 is a quoted price) not above it. No volume is asked for and no model price is used.
+fn quoted(q: &crate::options::Q) -> bool { q.bid >= 0.0 && q.ask > 0.0 && q.ask >= q.bid }
+
 /// Mondays to Fridays after day number `a` up to and including `b`.
 fn weekdays(a: i64, b: i64) -> i64 { (a + 1..=b).filter(|d| (d + 2).rem_euclid(7) < 5).count() as i64 }
 
@@ -59,10 +65,8 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
     let at_mid = p.get("mid").copied().unwrap_or(0.) >= 0.5;
     let mut w = opt::Window::new(chain, x, 8);
     let no = |i: usize| opt::day_no(opt::ymd(&x.r[i].date));
-    // rate printed before bar i
-    let rate = |i: usize| (i.saturating_sub(10)..i).rev().map(|k| tb[k]).find(|r| r.is_finite()).map(|r| r / 100.0);
+    let rate = |i: usize| rate_before(tb, i);
     let mid = |q: &Q| 0.5 * (q.bid + q.ask);
-    let usable = |q: &Q| q.fill_close().is_some() && q.bid > 0.0 && q.ask >= q.bid;
     let buy = |q: &Q| if at_mid { mid(q) } else { q.ask };
     let sell = |q: &Q| if at_mid { mid(q) } else { q.bid };
     let mut out = Vec::new();
@@ -75,7 +79,7 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             let kp = opt::nearest(&opt::strikes(day, e, true), 0.90 * s0)?;
             let c = *opt::find(day, Contract { expiry: e, put: false, strike: kc })?;
             let pt = *opt::find(day, Contract { expiry: e, put: true, strike: kp })?;
-            (usable(&c) && usable(&pt)).then_some((e, c, pt))
+            (quoted(&c) && quoted(&pt)).then_some((e, c, pt))
         });
         let Some((e, c, pt)) = pick else { i += 1; continue };
         let fri = crate::books::leglien::friday(e);
@@ -95,14 +99,14 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -
             hedge -= delta * (x.c[k] - x.c[h]);
             interest += delta * ((r * (no(k) - no(h)) as f64 / 365.0).exp() - 1.0) * x.c[h];
             let (qc, qp) = (w.quote(k, cc), w.quote(k, cp));
-            if let Some((m, _)) = qc.and_then(|q| q.mark()) { lc = m; }
-            if let Some((m, _)) = qp.and_then(|q| q.mark()) { lp = m; }
+            let (qc, qp) = (qc.filter(quoted), qp.filter(quoted));
+            if let Some(q) = &qc { lc = mid(q); }
+            if let Some(q) = &qp { lp = mid(q); }
             j = k;
             let out_now = unwind > 0 && weekdays(no(k), fri) <= unwind;
-            // a call nobody bids for is given up for nothing; otherwise both legs need a contract that traded that day
-            let call_out = qc.and_then(|a| if a.bid <= 0.0 { Some(0.0) } else { usable(&a).then(|| sell(&a)) });
-            let done = match (out_now, call_out, qp) {
-                (true, Some(a), Some(b)) if usable(&b) => Some((a, buy(&b), format!("unwound within {unwind} business days of expiry"))),
+            // both legs need a quote that day, otherwise the next day is tried
+            let done = match (out_now, qc, qp) {
+                (true, Some(a), Some(b)) => Some((sell(&a), buy(&b), format!("unwound within {unwind} business days of expiry"))),
                 _ if end == Some(k) => Some((opt::intrinsic(cc, x.c[k]), opt::intrinsic(cp, x.c[k]), "settled at expiry".into())),
                 _ => None,
             };
@@ -129,6 +133,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rate_skips_a_bond_holiday_and_never_reads_the_day_itself() {
+        let tb = [f64::NAN, 2.0, f64::NAN, 3.0];
+        assert_eq!(rate_before(&tb, 3), Some(0.02));
+        assert_eq!(rate_before(&tb, 1), None);
+        let mut old = vec![f64::NAN; 12];
+        old[0] = 1.0;
+        assert_eq!((rate_before(&old, 10), rate_before(&old, 11)), (Some(0.01), None));
+    }
+
     #[test]
     fn implied_volatility_round_trips_and_weekdays() {
         for put in [false, true] {
