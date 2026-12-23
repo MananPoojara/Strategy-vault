@@ -13,6 +13,19 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 /// Toepke / MRCI S&P 500 seasonal windows (V2#6 p.64 Figure 4): (direction, entry month, day, exit month, day).
 const TOEPKE: [(f64, u32, u32, u32, u32); 6] = [(1., 6, 25, 7, 14), (-1., 7, 16, 7, 23), (-1., 7, 31, 8, 11), (1., 8, 15, 8, 25), (-1., 9, 16, 9, 27), (1., 10, 26, 11, 14)];
 
+/// MRCI 10-year T-note windows (V2#6 p.64 Figure 4 rows 1-4, long only) and natural gas windows (V3#3 PDF p.128 Figure 3 rows 5-7); lane K4.
+const FUT: [(&str, &str, (f64, u32, u32, u32, u32), &str, &str); 7] = [
+    ("sfo_toepke_zn1", "&ZN", (1., 5, 21, 8, 2), "10-year T-note seasonal long 5/21 to 8/02 (Toepke)", "Buy Sep T-note 5/21-8/02: 14 winners, 1 loser, $2,458 average (1988-2002)"),
+    ("sfo_toepke_zn2", "&ZN", (1., 5, 29, 7, 16), "10-year T-note seasonal long 5/29 to 7/16 (Toepke)", "Buy Sep T-note 5/29-7/16: 14 winners, 1 loser, $1,640 average (1988-2002)"),
+    ("sfo_toepke_zn3", "&ZN", (1., 8, 22, 9, 15), "10-year T-note seasonal long 8/22 to 9/15 (Toepke)", "Buy Dec T-note 8/22-9/15: 14 winners, 1 loser, $1,329 average (1988-2002)"),
+    ("sfo_toepke_zn4", "&ZN", (1., 8, 22, 11, 12), "10-year T-note seasonal long 8/22 to 11/12 (Toepke)", "Buy Dec T-note 8/22-11/12: 14 winners, 1 loser, $2,110 average (1988-2002)"),
+    ("sfo_toepke_ng1", "&NG", (1., 2, 25, 4, 15), "Natural gas seasonal long 2/25 to 4/15 (Toepke)", "Buy June natural gas 2/25-4/15: 13 winners, 0 losers, $2,862 average (13 years)"),
+    ("sfo_toepke_ng2", "&NG", (1., 2, 25, 4, 21), "Natural gas seasonal long 2/25 to 4/21 (Toepke)", "Buy July natural gas 2/25-4/21: 12 winners, 1 loser, $3,108 average (13 years)"),
+    ("sfo_toepke_ng3", "&NG", (1., 3, 14, 4, 21), "Natural gas seasonal long 3/14 to 4/21 (Toepke)", "Buy May natural gas 3/14-4/21: 12 winners, 1 loser, $2,638 average (13 years)"),
+];
+pub fn futures_market(id: &str) -> Option<&'static str> { FUT.iter().find(|r| r.0 == id).map(|r| r.1) }
+pub fn futures_cards() -> impl Iterator<Item = (&'static str, &'static str)> { FUT.iter().map(|r| (r.0, r.1)) }
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes, claim| StrategyDef { id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim };
     let c = crate::connors::claim;
@@ -20,7 +33,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Long (short for rows marked \"(Bearish)\") at the close of the month before the Start month",
         "X|Exit at the close of the End month (Brown's SMH example: \"short September (Aug close -> Sept close)\", \"long Oct-Apr (Sept close -> Apr close)\")"];
     let sec_note = "Months held = Start..End inclusive; trades at the last close of the month before Start and the last close of End [reading of the example, V2#10 p.50]. Brown also mentions \"a series of stop losses\" without levels (not modelled).";
-    vec![
+    let mut v = vec![
         d("sfo_toepke_sp", "MRCI S&P 500 seasonal key-date trades (Toepke)", "V2#6 p.61-66 · Seasonal trading (Figure 4)", "Long/Short", Live,
           &["F|Figure 4 (p.64), 15-year stats 1988-2002: Buy Sep S&P 6/25-7/14 (13/2, $2,984); Sell Sep S&P 7/16-7/23 (13/2, $5,198); Sell Sep S&P 7/31-8/11 (12/3, $1,898); Buy Sep S&P 8/15-8/25 (13/2, $1,803); Sell Dec S&P 9/16-9/27 (13/2, $3,188); Buy Dec S&P 10/26-11/14 (14/1, $6,227)",
             "E|\"closed higher on about [exit date] than on about [entry date]\" -> enter at the close of the entry date",
@@ -48,9 +61,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "Fills at the close. Population SD (Bollinger) [B]. A close from above the upper band straight to below the lower band reverses [B]. Option p.src = 1 (R4 #264 (5), lane K67): bands on the typical price (H+L+C)/3, the reading that reproduces all four ETF rows of Table 1; the default stays on the close, as the article's text describes.",
           c("DIA 55, MDY 44, SPY 48, QQQ 43", "DIA 31%, MDY 23%, SPY 33%, QQQ 23%", "DIA -8.90, MDY -13.15, SPY -25.85, QQQ -21.25 points (total)", "", "3/2001-4/2003")),
         d("sfo_needs_data", "SFO seasonal / intraday systems needing data the vault lacks", "V2#6, V2#10, V2#11, V3#3, V3#4", "Long/Short",
-          NeedsData("CBOT 10-yr T-note futures (Toepke V2#6 p.64 rows 1-4), NYMEX unleaded gasoline and natural gas futures (Toepke V3#3 p.128), TSX/TSE 300 index (Vialoux V3#4 p.73-75), sector indices XNG, MSH, XTC, BTK, XAL, FPP, XOI, UT, CYC, CMR, DRG, BKX, XAU, XBD, XCI, COMP, PSE (Brown Table 2), 5-minute YM bars (Carter V2#11 p.36-40)"),
+          NeedsData("NYMEX unleaded gasoline before 2005 (Toepke V3#3 p.128; the held RBOB series starts 2005), TSX/TSE 300 index (Vialoux V3#4 p.73-75), sector indices XNG, MSH, XTC, BTK, XAL, FPP, XOI, UT, CYC, CMR, DRG, BKX, XAU, XBD, XCI, COMP, PSE (Brown Table 2), 5-minute YM bars (Carter V2#11 p.36-40)"),
           &["E|Toepke: Buy Sep T-note 5/21-8/02 (14/1, $2,458); 5/29-7/16 ($1,640); Dec 8/22-9/15 ($1,329); Dec 8/22-11/12 ($2,110)",
-            "E|Toepke energy: Buy July unleaded 3/01-5/09 (14/1, $2,059); June unleaded 3/20-5/14 ($1,885), 4/08-5/09 ($1,456), 4/12-4/29 ($1,095); June nat gas 2/25-4/15 (13/0, $2,862); July nat gas 2/25-4/21 (12/1, $3,108); May nat gas 3/14-4/21 (12/1, $2,638)",
+            "E|Toepke energy: Buy July unleaded 3/01-5/09 (14/1, $2,059); June unleaded 3/20-5/14 ($1,885), 4/08-5/09 ($1,456), 4/12-4/29 ($1,095)",
             "E|Vialoux: buy the TSX at the end of November, sell at the end of March (1982-93 6.4% vs 6.1%)",
             "E|Carter mini-Dow: 5-minute SMA(9)/SMA(18) stop-and-reverse, no new entries 12-2 pm ET, 50-point stop, flat at the close"],
           "Same engines as sfo_toepke_sp / sfo_sec_* once the instrument exists.", None),
@@ -60,13 +73,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Summa detrended put/call (V2#2 p.10-13): percentile window not stated, no CBOE P/C series; Hendrix gold/XAU ratio (V2#6 p.36-41): lookback unquantified",
             "E|Schlossberg 50% retrace (1-minute, swing undefined); Tower MA21 + stochastic (\"not a finished system\")"],
           "Duplicates skipped: Hirsch best six + MACD = hsta_best6_macd; Rockefeller 200-day = apta_ma200_dji; Donchian 4-week = kdta_donchian4; 5/20 MA = hbiab_ma5_20; Landis 50/200 = sbma_x_50s200s.", None),
-    ]
+    ];
+    for r in &FUT {
+        let row: &'static [&'static str] = Box::leak(Box::new([Box::leak(format!("F|{} (MRCI table)", r.4).into_boxed_str()) as &str,
+            "E|Buy at the close of the entry date (next session if it is not one). The table says the market \"closed higher on about\" the exit date than on about the entry date; filling at those closes is the reading used",
+            "X|Sell at the close of the exit date (the session before if it is not one: MRCI \"shortens the trade window\")"]));
+        v.push(d(r.0, r.3, "V2#6 p.64 · V3#3 PDF p.128 · MRCI seasonal tables", "Long", Live, row,
+            "The article names a delivery month; this runs on the Norgate back-adjusted continuous contract, a labelled adaptation (#340). The dollar figures are not comparable. UNVERIFIED.", None));
+    }
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let v: &'static str = catalogue().into_iter().find(|d| d.id == id)?.name;
     Some(match id {
         "sfo_toepke_sp" => ("sfo_seasonal", "SFO · seasonal windows", v),
+        x if futures_market(x).is_some() => ("sfo_seasonal", "SFO · seasonal windows", v),
         x if x.starts_with("sfo_sec_") => ("sfo_sector", "SFO · sector index seasonality (Almanac Table 2)", v),
         "sfo_bb20_breakout" => ("sfo_bands", "SFO · Bollinger breakout", v),
         "sfo_needs_data" | "sfo_not_testable" => ("sfo_other", "SFO · needs data / not testable", v),
@@ -91,6 +113,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if let Some((_, s, e)) = sector(id) { return Some(vec![p("start", "Start month (held from the prior month's last close)", s, 1., 12., 1.), p("end", "End month (sold at its last close)", e, 1., 12., 1.)]); }
     Some(match id {
+        x if futures_market(x).is_some() => vec![],
         "sfo_toepke_sp" => vec![p("row", "Window (0 = all six, 1-6 = one row of Figure 4)", 0., 0., 6., 1.)],
         "sfo_bb20_breakout" => vec![p("n", "Band length", 20., 5., 100., 1.), p("k", "Standard deviations", 2., 0.5, 4., 0.1),
             p("src", "Bands on: 0 = the close (the article's text; default), 1 = the typical price (H+L+C)/3 (option; fits Table 1)", 0., 0., 1., 1.)],
@@ -124,16 +147,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(out);
     }
     Some(match id {
-        "sfo_toepke_sp" => {
-            let row = g("row").round() as usize;
+        k if k == "sfo_toepke_sp" || futures_market(k).is_some() => {
+            let one: Vec<(f64, u32, u32, u32, u32)> = FUT.iter().filter(|r| r.0 == k).map(|r| r.2).collect();
+            let windows: &[(f64, u32, u32, u32, u32)] = if one.is_empty() { &TOEPKE } else { &one };
+            let row = if one.is_empty() { g("row").round() as usize } else { 0 };
             let (y0, y1) = (ym(date(from)).0, ym(date(to)).0);
             let mut out = vec![];
             for y in y0..=y1 {
-                for (k, &(dir, m1, d1, m2, d2)) in TOEPKE.iter().enumerate() {
+                for (k, &(dir, m1, d1, m2, d2)) in windows.iter().enumerate() {
                     if row != 0 && row != k + 1 { continue; }
                     let (a, b) = (format!("{y:04}-{m1:02}-{d1:02}"), format!("{y:04}-{m2:02}-{d2:02}"));
                     let Some(ei) = (from..=to).find(|&i| date(i) >= a.as_str()) else { continue };
                     if date(ei) > b.as_str() { continue; }
+                    if !one.is_empty() && ei == 0 && date(0) > a.as_str() { continue; } // the series begins inside the window: no entry
                     let t = new_trade(dir, ei, c[ei], "close");
                     // last session on or before the exit date; if the data ends before it, the trade is still open
                     let xi = (ei..n).take_while(|&i| date(i) <= b.as_str()).last().unwrap_or(ei);
