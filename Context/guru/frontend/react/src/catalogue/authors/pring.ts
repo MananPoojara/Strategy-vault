@@ -9,6 +9,7 @@ export default {
     { id: 'mptae', sourceIds: ['source-b3c351c69df0ddf0', 'source-32566f3901efaefd'], title: 'Technical Analysis Explained', year: 1985, blurb: 'Pring, 2nd ed. 1985 · 40-week and 10/30-week averages, Russell 13/50, 9-month MA with ROC confirmation, Coppock buy with standard exits' },
     { id: 'mpasi', sourceIds: ['source-3537c04baaf6fe4f'], title: 'The All-Season Investor', year: 1992, blurb: 'Pring, 1992 · S&P 12-month moving-average rule; the stage allocation model needs bond and commodity data' },
     { id: 'mpcse', sourceIds: ['source-b54f79dae71b9d41'], title: 'Candlesticks Explained', year: 2002, blurb: 'Pring, 2002 · three-line break reversal system; renko, kagi and candle patterns need a size or judgement' },
+    { id: 'mpipe', sourceIds: [], readerPaths: ['/mnt/office-share/#Trash/Heet/Trading Books 1/Martin Pring - Investment Psychology. Explained Classic Strategies to Beat the Markets/Martin Pring - Investment Psychology. Explained Classic Strategies to Beat the Markets.pdf'], title: 'Investment Psychology Explained', year: 1993, blurb: 'Pring, 1993 · pound sterling 10-week average with 13- and 6-week rate of change (Table 6-2); the discount-rate and sentiment ideas have no printed thresholds' },
     { id: 'mpsel', sourceIds: ['source-d94dffd14b5493c9'], title: 'How to Select Stocks Using Technical Analysis', year: null, blurb: 'pring.com course CD · long-term KST momentum system and three MetaStock MA systems' }] },
   identities: ["Martin J. Pring"],
   profile: {
@@ -36,6 +37,7 @@ export default {
     "mptae": {"type":"book","people":["Martin J. Pring"]},
     "mpasi": {"type":"book","people":["Martin J. Pring"]},
     "mpcse": {"type":"book","people":["Martin J. Pring"]},
+    "mpipe": {"type":"book","people":["Martin J. Pring"]},
     "mpsel": {"type":"code_package","people":["Martin J. Pring"]},
   },
 } satisfies AuthorFile;
