@@ -52,11 +52,6 @@ fn helio(el: &El, jd: f64) -> (f64, f64) {
     let y = (wr.cos() * or.sin() + wr.sin() * or.cos() * ir.cos()) * xp + (-wr.sin() * or.sin() + wr.cos() * or.cos() * ir.cos()) * yp;
     (x, y)
 }
-/// heliocentric ecliptic longitude (J2000 axes); k indexes as `longitudes`, with 0 = the Earth (the Moon has none)
-pub(crate) fn helio_lon(k: usize, jd: f64) -> f64 {
-    let (x, y) = helio([&EAR, &EAR, &MER, &VEN, &MAR, &JUP, &SAT, &URA, &NEP, &PLU][k], jd);
-    y.atan2(x).to_degrees().rem_euclid(360.0)
-}
 /// Meeus ch.47 truncated lunar longitude (degrees, of date)
 fn moon(jd: f64) -> f64 {
     let t = (jd - 2451545.0) / 36525.0;
