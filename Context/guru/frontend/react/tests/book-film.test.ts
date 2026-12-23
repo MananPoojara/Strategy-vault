@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { existsSync } from "node:fs";
 import { credits, cutTimes, fade, filmData } from "../src/services/graph/film";
 import type { BookIndex } from "../src/services/graph/bookMap";
 import type { Indexed } from "../src/services/graph/model";
@@ -50,4 +51,10 @@ it("orders the shots and narration inside the film", () => {
   }
   expect(fade(11, 9.4, 16, 1)).toBe(1);
   expect(fade(16, 9.4, 16, 1)).toBe(0);
+});
+
+it("keeps the film audio in the repository so Play film is not hidden", () => {
+  // BookAtlas hides Play film when vault-film.mp3 is absent; fail the build instead.
+  for (const f of ["vault-film.mp3", "adrift.mp3"])
+    expect(existsSync(`src/pages/graph/${f}`)).toBe(true);
 });
