@@ -592,6 +592,14 @@ mod tests {
             open: c, high: c + 1., low: c - 1., close: c, volume: None }).collect()
     }
     #[test]
+    fn a_position_carried_over_new_year_signals_on_the_last_bar() {
+        let r = rows(&(0..1800).map(|i| 100. + i as f64).collect::<Vec<_>>()); let x = Ctx::new(&r, &r, &[]);
+        let ts = adaptive("lbi12_chl", &x, 0, 1799, 0., &Opt { if_scale: 100., p_scale: 100., mii_ref: 0 });
+        let t = ts.last().unwrap();
+        assert!(t.open && t.legs[0].i < 1500); // entered before the last year began
+        assert_eq!((t.signal_i, t.exit_i), (1799, 1799));
+    }
+    #[test]
     fn close_channel_breaks_previous_l_minus_1_days_and_reverses() {
         let mut cl = vec![100.; 30];
         cl[20] = 105.; // high 106 > previous highs 101 -> long at 101 (channel high), open 105 > 101 -> fills at open

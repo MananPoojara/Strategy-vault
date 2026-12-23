@@ -1166,6 +1166,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
 ];
 fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
     // R4 #578: bought at the open and sold at the close of the same day = open all day. Mid-day entries stay as they are.
+    // Matches only on the word "close" in the reason (also "closed") and an exact price: a card worded or priced otherwise is silently left as it is.
     for x in t.iter_mut() {
         let d = x.exit_i;
         let off = crate::futures::trade_offset(ctx, x);
