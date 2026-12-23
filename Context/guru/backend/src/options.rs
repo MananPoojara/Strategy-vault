@@ -256,6 +256,7 @@ pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &crate::connors::
         .or_else(|| opedge::option_positions(id, x, from, to, p)) // lane K4 (21 Dec 2026)
         .or_else(|| fotol::option_positions(id, x, from, to, p))
         .or_else(|| hfm::option_positions(id, x, from, to, p))
+        .or_else(|| rouvai::option_positions(id, x, from, to, p)) // lane K2 (23 Dec 2026, R4 #541)
         .or_else(|| elm98::option_positions(id, x, from, to, p))
         .or_else(|| as51ts::option_positions(id, x, from, to, p)) // lanes F2 / F4: NIFTY / BANKNIFTY weekly 1-minute prices (src/optw1.rs)
 }
@@ -279,7 +280,8 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
     "as51_opt_straddle", // + lane F2 (R4 #294 (4))
     "otvt_sector_options_overpriced", // + lane I1 (R4 #303 (3)): NIFTY BANK, real BANKNIFTY options
     "as51_opt_st_sell", "as51_opt_vwap", "as51_opt_mom_buy", "as51_opt_expiry",
-    "elm98_full", "elm98_six", "elm98_four", "elm98_two"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
+    "elm98_full", "elm98_six", "elm98_four", "elm98_two",
+    "rouvai_zb_straddle"]; // + lane K1 (R4 #397 tier 5) // + lane F4 (R4 #300 (6)), BANKNIFTY weekly 1-minute
 
 /// Overlapping positions on one account. Each position is sized at the account equity on its entry close (one option
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`
