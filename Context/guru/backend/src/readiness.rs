@@ -77,12 +77,12 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     }
     if (def.id=="arebta_d_br" || matches!(def.id,"arebta_d_djta"|"arebta_d_hlr10"|"arebta_d_hlr30"|"arebta_d_pt10y")) && p.get("ref").map_or(true,|v| v.round()!=1.0) {required.push("FOLLOWER_CLOSE");} // lane K78 (R4 #288 (2)): the SPX close as the S&P 500
     if def.id=="fidmm_ema04" && p.get("cash").is_some_and(|v| *v<0.5) {required.retain(|n|*n!="DTB3");} // K2: cash=0 (no T-bill leg) needs no US rate, so the Indian indices can run it
-    if matches!(def.id,"fgsmc_vix"|"pspec_vix_swing") && p.get("src").is_some_and(|v| v.round()==1.0) {required.retain(|n|*n!="VXO_OHLC.Close");required.push("VIX.Close");} // lane K75: today's VIX option
+    if def.id=="fgsmc_vix" && p.get("src").is_some_and(|v| v.round()==1.0) {required.retain(|n|*n!="VXO_OHLC.Close");required.push("VIX.Close");} // lane K75: today's VIX option
     required
 }
 /// Lane CV6 (R4 #340 / #365): on Indian instruments `fgsmc_vix` reads the India VIX close (VIX.Close) where the book's VXO close is not held; it never reads the open.
 fn india_vxo_close(def:&StrategyDef,ctx:&Ctx,mut required:Vec<&'static str>)->Vec<&'static str> {
-    if matches!(def.id,"fgsmc_vix"|"pspec_vix_swing") && crate::books::tselhs::india(ctx) {for n in required.iter_mut() {if *n=="VXO_OHLC.Close" {*n="VIX.Close";}}}
+    if def.id=="fgsmc_vix" && crate::books::tselhs::india(ctx) {for n in required.iter_mut() {if *n=="VXO_OHLC.Close" {*n="VIX.Close";}}}
     required
 }
 /// Lane IN2 (R4 #340): the futures daily-volume series of an India index context, for the ids that opt in (connors::FUT_VOL_IDS).
