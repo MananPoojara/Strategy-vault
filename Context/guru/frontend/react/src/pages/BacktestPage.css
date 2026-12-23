@@ -1,7 +1,6 @@
 /* Full backtest page (user sheet "Full Backtest Page Changes", 23 Dec 2026). */
 [data-settings-box] .research-controls {gap:12px 14px;align-items:flex-end;}
 [data-settings-box] .research-controls .join-item {padding-inline:9px;}
-[data-settings-box] .stock-picker select {width:128px;min-width:0;}
 [data-settings-box] .period input {width:122px;padding-inline:6px;font-size:12px;}
 [data-result-box] .metrics.perf-cards {margin-top:0;}
 #heatbox .heatmap-refined td {color:var(--ink)!important;}
@@ -58,7 +57,7 @@ a.vbtn:hover {border-color:var(--blue);color:var(--blue);}
 @media print {.cost-row,.px-tools,.variant-row a {display:none!important;}}
 @media (min-width:1101px) and (max-width:1620px) {
  [data-settings-box] .research-controls {gap:12px 9px;} [data-settings-box] .research-controls .join-item {padding-inline:7px!important;font-size:11.5px;}
- [data-settings-box] .stock-picker select {width:118px!important;min-width:0!important;padding-left:8px!important;font-size:11.5px;} [data-settings-box] .period input {width:106px;padding-inline:4px;font-size:11.5px;} [data-settings-box] .control-run .dbtn {padding-inline:9px;}
+ [data-settings-box] .period input {width:106px;padding-inline:4px;font-size:11.5px;} [data-settings-box] .control-run .dbtn {padding-inline:9px;}
 }
 [data-trade] {cursor:pointer;} [data-trade]:hover td {background:color-mix(in srgb,var(--blue) 7%,var(--card));}
 [data-trade].picked td {background:color-mix(in srgb,#2563eb 11%,var(--card));} [data-trade].picked td:first-child {box-shadow:inset 3px 0 #2563eb;}
@@ -104,4 +103,9 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 @media (max-width:900px) {:root:root:has([data-settings-box]) .so-grid::before {display:none;}}
 @media (max-width:640px) {.rule-summary {display:block;-webkit-line-clamp:unset;}}
 @media (max-width:640px) {:root:root:has([data-settings-box]) .page .box {padding:18px 16px;} :root:root:has([data-settings-box]) .page .tbl.stat-table th, :root:root:has([data-settings-box]) .page .tbl.stat-table td, :root:root:has([data-settings-box]) .page .tbl.stat-table td:first-child, :root:root:has([data-settings-box]) .page .tbl.stat-table td.n {padding-inline:8px;font-size:14.5px;}}
-@media (min-width:1101px) and (max-width:1620px) {[data-settings-box] .stock-picker select {width:132px!important;}}
+
+/* Index | Basket | Stock switch: only the chosen kind's options show. */
+.kind-panel[hidden] {display:none!important;}
+.kind-body {display:flex;flex-wrap:wrap;align-items:center;gap:10px;} .kind-body > .join {height:34px;box-sizing:border-box;}
+@media (max-width:640px) {.kind-body > .join {flex-wrap:wrap;height:auto;min-height:34px;}}
+.research-controls .join-item.active:hover {background:var(--blue);color:#fff;}

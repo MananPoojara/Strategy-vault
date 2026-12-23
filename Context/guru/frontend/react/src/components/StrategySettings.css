@@ -57,28 +57,33 @@
 @keyframes strategy-settings-enter { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 @media (prefers-reduced-motion: reduce) { .strategy-settings-dialog { animation: none; } }
 @media (max-width: 480px) { .strategy-settings-backdrop { padding: 16px; } .strategy-settings-dialog { padding: 18px; max-height: calc(100dvh - 32px); } }
-/* Backtest settings form (25 Nov 2026): one row per setting, help under the control */
-.strategy-settings-dialog:has(.bt-form) { width: min(900px, 100%); padding: 26px 30px; }
-.bt-form { display: grid; gap: 18px; margin-bottom: 18px; }
-.bt-section { margin: 0; padding: 0; border: 0; min-width: 0; }
-.bt-section legend { display: flex; align-items: baseline; gap: 8px; width: 100%; margin-bottom: 4px; padding: 0 0 6px; border-bottom: 1px solid var(--rule); font-size: 14px; font-weight: 700; }
-.bt-section legend em { margin-left: auto; color: var(--ink2); font-size: 11px; font-style: normal; font-weight: 500; }
-.bt-row { display: grid; grid-template-columns: minmax(200px, 40%) 1fr; column-gap: 24px; align-items: center; padding: 9px 0 8px; border-bottom: 1px solid var(--rule); }
+/* Backtest settings form (user 23 Dec 2026): three fields a row, header and buttons always in view. */
+.strategy-settings-dialog:has(.bt-form) { display: flex; flex-direction: column; width: min(880px, 100%); padding: 0; border-radius: 16px; overflow: hidden; }
+.strategy-settings-dialog:has(.bt-form) > .strategy-settings-heading { padding: 22px 28px 0; }
+.strategy-settings-dialog:has(.bt-form) > .strategy-settings-intro { margin: 4px 0 0; padding: 0 28px 18px; border-bottom: 1px solid var(--steel); }
+.strategy-settings-dialog:has(.bt-form) > .strategy-settings-actions { align-items: center; padding: 14px 28px; border-top: 1px solid var(--steel); background: var(--panel); }
+.strategy-settings-dialog:has(.bt-form) > .strategy-settings-actions button { border-radius: 9px; font-size: 13px; }
+.bt-form { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 24px; padding: 4px 28px 22px; overflow: auto; }
+.bt-section { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; align-items: start; align-content: start; margin: 0; padding: 18px 0 0; border: 0; min-width: 0; }
+.bt-section.bt-third { grid-column: span 1; grid-template-columns: minmax(0, 1fr); } .bt-section.bt-two-thirds { grid-column: span 2; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.bt-section legend { float: left; grid-column: 1 / -1; width: 100%; padding: 0 0 8px; border-bottom: 1px solid var(--rule); color: var(--blue); font-size: 14px; font-weight: 700; }
+.bt-row { display: grid; gap: 6px; min-width: 0; }
 .bt-row > label { font-size: 13px; font-weight: 600; }
-.bt-row > small { grid-column: 2; margin-top: 4px; color: var(--ink2); font-size: 11.5px; line-height: 1.45; }
+.bt-row.changed > label { color: var(--blue); }
+.bt-row > small { color: var(--ink2); font-size: 12px; font-weight: 400; line-height: 1.4; }
 .bt-row.bad > small { color: var(--red); }
-.bt-input { display: inline-flex; align-items: center; gap: 6px; }
-.bt-input i { color: var(--ink2); font-size: 12px; font-style: normal; white-space: nowrap; }
-.bt-row input, .bt-row select { height: 32px; box-sizing: border-box; padding: 4px 8px; border: 1px solid var(--steel); border-radius: 5px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; }
-.bt-row input { width: 140px; text-align: right; font-variant-numeric: tabular-nums; }
-.bt-row select { width: min(240px, 100%); }
-.bt-row input:focus-visible, .bt-row select:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
-.bt-row input[aria-invalid] { border-color: var(--red); }
-.bt-row input:disabled, .bt-row select:disabled { background: var(--panel); color: var(--ink2); }
+.bt-input, .bt-row select { box-sizing: border-box; width: 100%; height: 38px; border: 1px solid var(--steel); border-radius: 9px; background: var(--card); color: var(--ink); font: 600 14px var(--font); }
+.bt-row select { padding: 0 10px; }
+.bt-input { display: flex; align-items: center; gap: 6px; padding: 0 12px; }
+.bt-input i { color: var(--ink2); font-size: 12px; font-style: normal; font-weight: 500; white-space: nowrap; }
+.bt-input input { flex: 1; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-variant-numeric: tabular-nums; appearance: textfield; }
+.bt-input input::-webkit-inner-spin-button { appearance: none; }
+.bt-input:focus-within, .bt-row select:focus-visible { border-color: var(--blue); outline: 2px solid color-mix(in srgb, var(--blue) 25%, transparent); outline-offset: 0; }
+.bt-row.bad .bt-input { border-color: var(--red); }
+.bt-input:has(input:disabled), .bt-row select:disabled { background: var(--panel); background: color-mix(in srgb, var(--ink) 4%, var(--card)); color: var(--ink2); }
 .bt-section:disabled .bt-row > label { color: var(--ink2); }
-.bt-locked { margin: 8px 0 0; color: var(--ink2); font-size: 11.5px; }
+.bt-locked { grid-column: 1 / -1; margin: 0; color: var(--ink2); font-size: 12.5px; }
 .strategy-settings-link { margin-right: auto; padding: 8px 0 !important; border: 0 !important; background: none !important; color: var(--blue) !important; }
 .strategy-settings-status { align-self: center; color: var(--ink2); font-size: 12px; }
-@media (max-width: 520px) { .bt-row { grid-template-columns: 1fr; row-gap: 6px; } .bt-row > small { grid-column: 1; } .bt-row input { width: 120px; } .strategy-settings-actions { flex-wrap: wrap; } .strategy-settings-status { flex-basis: 100%; order: -1; } }
-
-.bt-row.changed > label { color: var(--blue); }
+@media (max-width: 720px) { .bt-form { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; } .bt-section, .bt-section.bt-third, .bt-section.bt-two-thirds { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
+  .strategy-settings-dialog:has(.bt-form) > * { padding-inline: 18px !important; } .strategy-settings-actions { flex-wrap: wrap; } .strategy-settings-status { flex-basis: 100%; order: -1; } }

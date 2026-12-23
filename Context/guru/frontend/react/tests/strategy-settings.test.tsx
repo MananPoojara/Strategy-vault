@@ -110,7 +110,7 @@ it('the popup lists every setting first and the parameters last (user 23 Dec 202
   await act(async () => root!.render(<StrategySettings onApply={onApply} settings={settings} />));
   await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());
   expect([...dialog().querySelectorAll('.bt-section legend')].map(l => l.firstChild?.textContent?.trim()))
-    .toEqual(['Account and position size', 'Open positions', 'Costs', 'Trade filters', 'Parameters']);
+    .toEqual(['Account', 'Costs', 'Open positions', 'Trade filters', 'Parameters']);
   const input = dialog().querySelector<HTMLInputElement>('[data-param="rsi"] input')!;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '11'); input.dispatchEvent(new Event('input', {bubbles: true})); });
   expect(dialog().querySelector('[data-param="rsi"]')!.className).toContain('changed');

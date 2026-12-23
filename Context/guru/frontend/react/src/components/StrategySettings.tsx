@@ -140,7 +140,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
                 strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </header>
-          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Set the account, costs, filters and the strategy's parameters for this backtest. Parameters, costs and filters re-run it on the same instrument and period." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
+          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Account settings only change Net P&L. The rest runs the backtest again." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
           {settings && !hideParameters && !bt && <section className="strategy-settings-group" data-settings-group="parameters" aria-labelledby={`${id}-params`}>
             <h3 id={`${id}-params`} className="strategy-settings-legend">Strategy settings used in this backtest</h3>
             {params.length ? <>
@@ -222,7 +222,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
 
 /** Money, costs and trade filters, one row per setting (user request 25 Nov 2026). */
 function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: BacktestSettings; draft: Draft; errors: Partial<Record<keyof Draft, string>>; set: (k: keyof Draft, v: string) => void; paramRows: ReactNode}) {
-  const sizing = bt.basket ? "Basket runs give each open position an equal slot of the portfolio; set how many under Open positions." : "";
+  const sizing = bt.basket ? "Basket runs give each open position an equal slot of the portfolio; set how many below." : "";
   const filters = bt.basket ? "Not available for basket runs." : "";
   const row = (k: keyof Draft, label: string, help: string, control: ReactNode) => <div className={`bt-row${errors[k] ? " bad" : ""}`} data-bt={k}>
     <label htmlFor={`${id}-bt-${k}`}>{label}</label>{control}
@@ -232,38 +232,39 @@ function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: 
     <input id={`${id}-bt-${k}`} type="number" inputMode="decimal" value={draft[k]} min={props.min} max={props.max} step={props.step ?? "any"} disabled={props.disabled}
       aria-invalid={errors[k] ? true : undefined} onChange={e => set(k, e.target.value)} />
     {props.unit && props.unit !== "cur" && <i aria-hidden="true">{props.unit}</i>}</span>;
+  const money = (raw: string) => Number.isFinite(+raw) && +raw > 0 ? `${bt.currency}${(+raw).toLocaleString(bt.currency === "₹" ? "en-IN" : "en-US")} · ` : "";
   return <div className="bt-form">
     <fieldset className="bt-section" disabled={Boolean(sizing)}>
-      <legend>Account and position size <em>changes Net P&amp;L only</em></legend>
-      {row("equity", "Initial equity", "The account you start with. Net P&L is shown in money from this.", input("equity", {min: 1, unit: "cur"}))}
-      {row("sizeMode", "Position size", draft.sizeMode === "compound" ? "Profits are reinvested: each trade uses a share of the equity at that time." : "Profits are not reinvested: each trade uses the same amount.",
+      <legend>Account</legend>
+      {row("equity", "Initial equity", money(draft.equity) + "what you start with", input("equity", {min: 1, unit: "cur"}))}
+      {row("sizeMode", "Position size", draft.sizeMode === "compound" ? "Profits are reinvested." : "Profits are not reinvested.",
         <select id={`${id}-bt-sizeMode`} value={draft.sizeMode} onChange={e => set("sizeMode", e.target.value)}>
           <option value="compound">% of equity (compounding)</option><option value="fixed">Fixed amount per trade</option></select>)}
       {draft.sizeMode === "compound"
-        ? row("sizePct", "% of equity per trade", "100% puts the whole account in each trade; the rest stays in cash.", input("sizePct", {min: 0.01, max: 100, unit: "%"}))
-        : row("alloc", "Amount per trade", "Up to the initial equity. Equal to it means the full account in each trade.", input("alloc", {min: 1, unit: "cur"}))}
+        ? row("sizePct", "Equity per trade", "100% puts the whole account in each trade.", input("sizePct", {min: 0.01, max: 100, unit: "%"}))
+        : row("alloc", "Amount per trade", money(draft.alloc) + "up to the initial equity", input("alloc", {min: 1, unit: "cur"}))}
       {sizing && <p className="bt-locked">{sizing}</p>}
     </fieldset>
     <fieldset className="bt-section">
-      <legend>Open positions <em>re-runs the backtest</em></legend>
-      {row("maxPos", "Maximum open positions", bt.basket ? "How many basket stocks can be held at once; each gets an equal share of the equity." : "One instrument holds one position at a time; scale-ins add to it as the rule states.",
+      <legend>Costs</legend>
+      {row("brokerage", "Brokerage", "On the traded value, at entry and exit.", input("brokerage", {min: 0, max: 5, step: 0.01, unit: "% per side"}))}
+      {row("slippage", "Slippage", "Fills worse than the rule's price. 100 bps = 1%.", input("slippage", {min: 0, max: 500, step: 0.1, unit: "bps per side"}))}
+      {row("rollover", "Rollover", "Not available: no futures roll dates loaded.", input("rollover", {unit: "bps per roll", disabled: true}))}
+    </fieldset>
+    <fieldset className="bt-section bt-third">
+      <legend>Open positions</legend>
+      {row("maxPos", "Maximum open positions", bt.basket ? "Stocks held at once, each with an equal share." : "One at a time here. Run on a basket to change it.",
         input("maxPos", {min: 1, max: 100, step: 1, disabled: !bt.basket}))}
     </fieldset>
-    <fieldset className="bt-section">
-      <legend>Costs <em>re-runs the backtest</em></legend>
-      {row("brokerage", "Brokerage", "Charged on the value traded, at entry and again at exit.", input("brokerage", {min: 0, max: 5, step: 0.01, unit: "% per side"}))}
-      {row("slippage", "Slippage", "Fills this much worse than the rule's price, on both sides. 100 bps = 1%.", input("slippage", {min: 0, max: 500, step: 0.1, unit: "bps per side"}))}
-      {row("rollover", "Rollover", "Not available: no futures roll dates are loaded, so the engine does not charge rolls (it refuses any value above 0).", input("rollover", {unit: "bps per roll", disabled: true}))}
-    </fieldset>
-    <fieldset className="bt-section" disabled={Boolean(filters)}>
-      <legend>Trade filters <em>re-runs the backtest</em></legend>
-      {row("deadStock", "Dead stock backtest", draft.deadStock === "1" ? "No entry on the last bar; a trade still open there is sold at that day's close and counted." : "A trade still open at the end stays open and is left out of the results.",
+    <fieldset className="bt-section bt-two-thirds" disabled={Boolean(filters)}>
+      <legend>Trade filters</legend>
+      {row("deadStock", "Dead stock backtest", draft.deadStock === "1" ? "A trade still open at the end is sold at the last close and counted; no entry on the last bar." : "A trade still open at the end is left out of the results.",
         <select id={`${id}-bt-deadStock`} value={draft.deadStock} onChange={e => set("deadStock", e.target.value)}><option value="0">No</option><option value="1">Yes</option></select>)}
-      {row("penny", "Penny stock price", "Skips a trade when the close of the bar before its entry (the entry bar for a close fill) is at or below this price. 0 = off. A skipped trade is not replaced by a later signal.", input("penny", {min: 0, unit: "cur"}))}
+      {row("penny", "Penny stock price", "Skips a trade if the close before entry (or the entry close itself) is at or below this. 0 = off.", input("penny", {min: 0, unit: "cur"}))}
       {filters && <p className="bt-locked">{filters}</p>}
     </fieldset>
     <fieldset className="bt-section bt-params" data-settings-group="parameters">
-      <legend>Parameters <em>re-runs the backtest</em></legend>
+      <legend>Parameters</legend>
       {paramRows}
     </fieldset>
   </div>;
