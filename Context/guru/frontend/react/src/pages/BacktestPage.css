@@ -1,13 +1,7 @@
 /* Full backtest page (user sheet "Full Backtest Page Changes", 23 Dec 2026). */
-[data-settings-box] .research-controls {gap:12px 14px;align-items:flex-end;}
-[data-settings-box] .research-controls .join-item {padding-inline:9px;}
-[data-settings-box] .period input {width:122px;padding-inline:6px;font-size:12px;}
 [data-result-box] .metrics.perf-cards {margin-top:0;}
 #heatbox .heatmap-refined td {color:var(--ink)!important;}
-[data-settings-box] .period, [data-backtest-state] .period {margin:0;padding:0;border:0!important;background:none!important;box-shadow:none;align-items:flex-end;gap:6px;margin-left:auto;}
-.period .dfield {display:grid;gap:9px;margin:0;}
-.period .period-all {border:1px solid var(--steel);border-radius:8px;height:32px;padding:0 12px;}
-.research-controls .control-run {margin-left:0;}
+[data-settings-box] .period {display:flex;flex-wrap:wrap;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none;align-items:flex-end;gap:10px 8px;}
 .rule-summary {margin:0 0 14px;padding:11px 14px;border:1px solid var(--rule);border-left:3px solid var(--blue);border-radius:8px;background:color-mix(in srgb,var(--blue) 5%,var(--card));font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .rule-summary b {margin-right:6px;}
 .rgrid.crit.crit4 {grid-template-columns:repeat(4,minmax(0,1fr));gap:0;}
@@ -52,13 +46,9 @@ a.vbtn:hover {border-color:var(--blue);color:var(--blue);}
 .dd-period, .dd-period .tbl {width:100%;max-width:none;}
 .cmp-scroll {overflow-x:auto;} .cmp-table th small {display:block;font-weight:500;text-transform:none;letter-spacing:0;margin-top:3px;}
 .cmp-table tr.cmp-hold td {border-top:2px solid var(--steel);}
-@media (max-width:1100px) {.rgrid.crit.crit4 {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0;} .rgrid.crit.crit4 .rcol:nth-child(odd) {padding-left:0;border-left:0;} [data-settings-box] .period {margin-left:0;}}
+@media (max-width:1100px) {.rgrid.crit.crit4 {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0;} .rgrid.crit.crit4 .rcol:nth-child(odd) {padding-left:0;border-left:0;}}
 @media (max-width:640px) {.rgrid.crit.crit4 {grid-template-columns:1fr;} .rgrid.crit.crit4 .rcol {padding-left:0;border-left:0;} .eq-mini {width:100%;} .eq-mini div {flex:1;min-width:0;padding:8px;} .metric-bar .bar-right {margin-left:0;}}
 @media print {.cost-row,.px-tools,.variant-row a {display:none!important;}}
-@media (min-width:1101px) and (max-width:1620px) {
- [data-settings-box] .research-controls {gap:12px 9px;} [data-settings-box] .research-controls .join-item {padding-inline:7px!important;font-size:11.5px;}
- [data-settings-box] .period input {width:106px;padding-inline:4px;font-size:11.5px;} [data-settings-box] .control-run .dbtn {padding-inline:9px;}
-}
 [data-trade] {cursor:pointer;} [data-trade]:hover td {background:color-mix(in srgb,var(--blue) 7%,var(--card));}
 [data-trade].picked td {background:color-mix(in srgb,#2563eb 11%,var(--card));} [data-trade].picked td:first-child {box-shadow:inset 3px 0 #2563eb;}
 [data-trade]:focus-visible {outline:2px solid #2563eb;outline-offset:-2px;}
@@ -164,3 +154,21 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 .risk-row b {font-size:18px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;}
 @media (max-width:1100px) {.risk-groups {grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media (max-width:640px) {.risk-groups {grid-template-columns:minmax(0,1fr);}}
+
+/* Settings row: every control has one height, one text size and its label on one line. Dates and Run stay together,
+   so they share the first line when there is room and move to the second line as one group when there is not. */
+[data-settings-box] .research-controls {gap:14px 12px;align-items:flex-end;margin-top:18px;}
+[data-settings-box] .research-controls > .swg, [data-settings-box] .period .dfield {display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:0;}
+[data-settings-box] .research-controls .swl {min-height:0;font-size:12px;line-height:16px;letter-spacing:0;text-transform:none;font-weight:600;color:var(--ink2);}
+:root:root:has([data-settings-box]) [data-settings-box] .research-controls .join {height:36px;box-sizing:border-box;border-radius:9px;}
+:root:root:has([data-settings-box]) [data-settings-box] .research-controls .join-item {min-height:0;height:100%;padding:0 11px;font-size:13px;}
+[data-settings-box] .kind-body {gap:8px;} [data-settings-box] .kind-body > .join {height:36px;}
+:root:root:has([data-settings-box]) [data-settings-box] :is(.stock-picker select,.period input,.period .period-all,.control-run .dbtn,.control-run .strategy-settings-trigger) {height:36px;box-sizing:border-box;border-radius:9px;font-size:13px;}
+:root:root:has([data-settings-box]) [data-settings-box] .period input {width:128px;padding:0 8px;font-family:var(--font);font-weight:600;}
+[data-settings-box] .period .period-all {border:1px solid var(--steel);padding:0 13px;}
+[data-settings-box] .control-run .strategy-settings-trigger {width:36px;}
+.when-row {display:flex;flex-wrap:wrap;flex:1 1 auto;align-items:flex-end;gap:12px;} .when-row .control-run {margin-left:auto;}
+:root:root:has([data-settings-box]) [data-settings-box] .instrument-note {margin:14px 0 0;font-size:13px;}
+:root:root:has([data-settings-box]) .page .gapbox {margin-top:18px;padding:20px 22px;border:0;border-radius:12px;background:#FBF6EA;color:var(--ink);text-align:left;font-size:14px;line-height:1.55;}
+:root:root:has([data-settings-box]) .page .gapbox b {display:block;margin:0 0 4px;font-size:16px;} :root:root:has([data-settings-box]) .page .gapbox p {margin:0;} :root:root:has([data-settings-box]) .page .gapbox p + p {margin-top:4px;color:var(--ink2);font-size:13px;}
+@media (max-width:640px) {:root:root:has([data-settings-box]) [data-settings-box] .kind-body > .join {height:auto;} :root:root:has([data-settings-box]) [data-settings-box] .kind-body .join-item {height:34px;} .when-row {width:100%;} .when-row .control-run {margin-left:0;}}
