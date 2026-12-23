@@ -1139,6 +1139,7 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("close is the highest", &["gunnreg_turtle"]),
     ("close is the lowest", &["gunnreg_turtle"]),
     ("close two days later", &["pspec_drop3", "pspec_drop5"]),
+    ("next open", &["pspec_gap_buy"]),
     ("volatility index closed below the sell level", &["pspec_vix_swing"]),
     ("closed below the 10-day average", &["ntrt_ma10_trend"]),
     ("daily-reset inverse fund day · close", &["mwcp_ursa"]),
