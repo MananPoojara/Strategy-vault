@@ -37,7 +37,7 @@ it('the newest page shows its range newest first; Older steps back one page, New
   expect(html).toMatch(/data-trade-page="78123" disabled>Newer/);
   expect(html).toContain('data-trade-page="77123" >Older');
   const table = ui.tradeTableHTML(d, 'SPY');
-  expect(table.match(/<tr>/g)).toHaveLength(1000 + 1);
+  expect(table.match(/<tr[ >]/g)).toHaveLength(1000 + 1);
   expect(table.indexOf('79222.00')).toBeLessThan(table.indexOf('78223.00'));
 });
 

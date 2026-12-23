@@ -44,6 +44,8 @@ export interface IndicatorRequest {
   parameters: Readonly<Record<string, number>>;
   /** Daily dates or actual last-trading dates of displayed W/M candles. */
   displayDates?: readonly string[];
+  /** Recorded rule lines; used only for methods without their own overlay. */
+  rules?: readonly string[];
 }
 
 function assertPeriod(period: number) {
@@ -154,12 +156,26 @@ const connorsIds = new Set([
 ]);
 const hpetfIds = /^hpetf_(3dhl|rsi25|r3|pctb|mdd|rsi10|tps)_(long|short)(?:_aggr)?$/;
 
+/** RSI and simple moving-average lengths a daily rule names. Empty when a rule uses another timeframe or average. */
+export function indicatorsInRules(rules: readonly string[] = []): {rsi: number[]; sma: number[]} {
+  const text = rules.join("\n");
+  if (/week|month(?!ly (?:return|gain))|minute|hour|intraday|\btick\b/i.test(text)) return { rsi: [], sma: [] };
+  const lines = text.split("\n").filter((line) => !/VIX|TRIN|put.?call|breadth/i.test(line));
+  const find = (source: readonly string[], patterns: RegExp[]) => [...new Set(source.flatMap((line) => patterns.flatMap((p) => [...line.matchAll(p)].map((m) => +m[1]))))].filter((n) => n >= 2 && n <= 400);
+  const averages = lines.filter((line) => !/exponential|weighted|\b[EW]MA\b|volume|moving average of|displaced/i.test(line));
+  return {
+    rsi: find(lines, [/\bRSI ?\( ?(\d{1,2}) ?\)/gi, /\b(\d{1,2})[- ]?(?:period|day)s? RSI\b/gi]).slice(0, 2),
+    sma: find(averages, [/\b(\d{1,3})[- ]?(?:day|period|bar)s? (?:simple )?(?:moving average|MA\b)/gi, /\b(\d{2,3}) ?S?MA\b/g, /\bS?MA ?\( ?(\d{1,3}) ?\)/g]).slice(0, 3),
+  };
+}
+
 export function buildStrategyIndicators(request: IndicatorRequest): StrategyIndicators {
   if(isKestnerVisualMethod(request.id))return buildKestnerIndicators(request);
   if(request.id===DEMA_METHOD)return buildDemaIndicators(request);
   const unavailable = (note: string): StrategyIndicators => ({ status: "unavailable", series: [], note });
   const baseId = request.id.replace(/^spmt_/, ""), etf = hpetfIds.test(request.id);
-  if (!connorsIds.has(baseId) && !etf)
+  const named = connorsIds.has(baseId) || etf ? null : indicatorsInRules(request.rules);
+  if (named && !named.rsi.length && !named.sma.length)
     return { status: "unsupported", series: [], note: "Strategy indicator overlays for this method are awaiting implementation. Trade markers remain available." };
   if (!request.fullHistory)
     return unavailable("Exact indicator values need the full source history used by the engine, including warmup before the selected From date. Overlays are withheld for this sliced price series.");
@@ -185,6 +201,11 @@ export function buildStrategyIndicators(request: IndicatorRequest): StrategyIndi
   };
   const threshold = (key: string, label: string, kind: IndicatorThreshold["kind"]): IndicatorThreshold[] =>
     Object.hasOwn(p, key) ? [{ value: parameter(key), label, kind }] : [];
+  if (named) {
+    for (const n of named.sma) add(`sma-${n}`, `SMA(${n})`, "sma", simpleMovingAverage(px.c, n));
+    for (const n of named.rsi) add(`rsi-${n}`, `RSI(${n})`, "rsi", wilderRsi(px.c, n));
+    return { status: "ready", series, note: "Shows the RSI and moving-average lengths named in the book's rules, from daily closes. Other conditions remain in Rules." };
+  }
   try {
     const required = baseId.startsWith("dmi_") ? ["trend", "rsi_n", "exit_rsi", "di_n", "di_lt"]
       : request.id === "r3" ? ["trend", "ma", "rsi_n", "rsi_lt", "first_lt", "exit_rsi"]

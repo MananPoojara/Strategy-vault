@@ -30,7 +30,7 @@ it('a report markup holds no rows, they are drawn after the page is up, but stil
 
 it('the table built on opening has every row, newest first', () => {
   const html = ui.tradeTableHTML(run, 'NIFTY 50');
-  expect(html.match(/<tr>/g)).toHaveLength(7706 + 1);
+  expect(html.match(/<tr[ >]/g)).toHaveLength(7706 + 1);
   expect(html.indexOf('7805.00')).toBeLessThan(html.indexOf('>100.00<'));
 });
 
