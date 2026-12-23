@@ -466,7 +466,7 @@ function settingsModel(v, d, sel, { basket = false, fixedNote = '', reportMode =
     ['Positions', basket ? `${sel.max_positions || '–'} simultaneous positions, 1/${sel.max_positions || '–'} of equity per full position. ${p.allocation_basis || ''} ${p.ranking ? p.ranking + '.' : ''}`.trim()
       : sec.A.length ? 'One trade at a time; scale-in entries add to the open trade as the rule states.' : 'One position at a time, with the full account equity in each trade.'],
     ['Costs', `Slippage ${sel.slippage || 0} bps per side · Rollover ${sel.rollover || 0} bps per actual roll${+sel.cost ? ` · Cost ${sel.cost}` : ''}.`],
-    ['Period', `Requested ${sel.from || 'first available bar'} to ${sel.to || 'latest available bar'}${dates.length ? `; calculated ${dates[0]} to ${dates.at(-1)}` : ''}.${d?.auto_start ? ' ' + d.auto_start : ''}${d?.auto_end ? ' ' + d.auto_end : ''}`],
+    ['Period', `Requested ${sel.from || 'first available bar'} to ${sel.to || 'latest available bar'}${dates.length ? `; calculated ${dates[0]} to ${dates.at(-1)}` : ''}.${d?.auto_start ? ' ' + d.auto_start : ''}${d?.auto_end ? ' ' + d.auto_end : ''}${d?.price_scale ? ' ' + d.price_scale : ''}`],
     ['Net profit', reportMode || (sel.report_mode === 'compound' ? 'Compounding' : 'Fixed quantity')],
     ['Statistics', `Closed trades only; open-position marks are excluded. Sharpe on ${basket ? 'portfolio ' : ''}daily returns, risk-free rate 0.`]];
   // Backtest settings (user request 25 Nov 2026): money and sizing are worked out on the page from the closed trades; brokerage,
@@ -1330,7 +1330,7 @@ async function marketRows(S, region, api, tickers, CAT) {
     for (const v of CAT) {
       if (v.status !== 'live' || !metaOk(v)) continue;
       const m = main[v.id]; if (!m?.stats || !m.stats.trades) continue; // no data (volume rules on Nifty IT) or no closed trades in the window
-      const r = { v, tk, s: m.stats, sp: m.spark, x: extra?.[v.id]?.stats || null, w, region, auto: m.auto_start || '', autoEnd: m.auto_end || '', ruin: m.ruin?.note || '', ruinEnd: m.ruin?.end || '', ruinDate: m.ruin?.date || '' };
+      const r = { v, tk, s: m.stats, sp: m.spark, x: extra?.[v.id]?.stats || null, w, region, auto: m.auto_start || '', autoEnd: m.auto_end || '', priceScale: m.price_scale || '', ruin: m.ruin?.note || '', ruinEnd: m.ruin?.end || '', ruinDate: m.ruin?.date || '' };
       if (T.keep && !T.keep(r)) continue;
       if (S.hold && holdOf(r.s) !== S.hold) continue;
       if (S.verdict && verdictOf(r.s).k !== S.verdict) continue;
@@ -1449,7 +1449,7 @@ function viewStrategies(rs, perVariant, missing = []) {
   return `${counted}<div class="grid">${shown.rows.map((r, i) => { const vd = verdictOf(r.s); return `<article class="card">
       <div class="rank"><span>#${first + i + 1}${S.tk === 'ALL' ? ' · ' + esc(LABEL[r.tk]) : ''}</span><span class="stamp" style="color:${vd.c}">${vd.t}</span></div>
       <h3>${title(r)}</h3><div class="by">${sub(r)}${byline(r.v)}</div>
-      ${spark(r)}${kpiTriplet(r)}${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}
+      ${spark(r)}${kpiTriplet(r)}${r.auto ? `<p class="rnote" data-auto-start>${esc(r.auto)}</p>` : ''}${r.autoEnd ? `<p class="rnote" data-auto-end>${esc(r.autoEnd)}</p>` : ''}${r.priceScale ? `<p class="rnote" data-price-scale>${esc(r.priceScale)}</p>` : ''}${r.ruin ? `<p class="rnote gate ruin" data-ruin><b>${esc(r.ruin)}</b></p>` : ''}
       <div class="tags"><span class="tag">⏱ ${HOLD[holdOf(r.s)]}</span><span class="tag">${esc(r.v.style)}</span><span class="tag">${r.v.dir}</span>${!perVariant && nVar(r) > 1 ? `<span class="tag link" data-fam="${esc(r.v.family)}">${nVar(r)} variants</span>` : ''}${!perVariant && S.tk === 'ALL' && nIdx(r) > 1 ? `<span class="tag">best of ${nIdx(r)} indices</span>` : ''}</div>
       ${rulesList(r.v)}
       <div class="btns"><a class="btn solid" href="${appLink(r)}">Full backtest</a><button class="btn" data-book="${r.v.book}">Book</button></div>
@@ -1960,7 +1960,7 @@ function selectedSpan(tk){
  if(span){const calendar=(S.region==='us'?TICK_US:TICK_IN)?.find(t=>t.ticker===(S.region==='us'?'SPX':'NIFTY 50'));if(calendar?.first&&calendar?.last)return {first:span.first>calendar.first?span.first:calendar.first,last:span.last<calendar.last?span.last:calendar.last};}
  return span||TICKERS.find(x=>x.ticker===tk)||TICKERS[0]||{first:'',last:''};
 }
-const periodNotes=d=>`${d?.auto_start?`<p class="rnote" data-auto-start>${esc(d.auto_start)}</p>`:''}${d?.auto_end?`<p class="rnote" data-auto-end>${esc(d.auto_end)}</p>`:''}`;
+const periodNotes=d=>`${d?.auto_start?`<p class="rnote" data-auto-start>${esc(d.auto_start)}</p>`:''}${d?.auto_end?`<p class="rnote" data-auto-end>${esc(d.auto_end)}</p>`:''}${d?.price_scale?`<p class="rnote" data-price-scale>${esc(d.price_scale)}</p>`:''}`;
 // From / To and "All" sit in the settings row (user 23 Dec 2026). Before/After book stay a Deep research control.
 function periodForm(tk) {
   const t = selectedSpan(tk), first = t.first, last = t.last, f = S.from || first, to = S.to || last, all = !S.from && !S.to;

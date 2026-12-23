@@ -1814,7 +1814,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // "ch_bta2_bottom_fish": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
-        "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 pp.53-54); the card runs on the 10-year T-note futures contract only.",
+        "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
         "lg3k_tb_rev"=>"Held: T-bond futures. Gettess gives the 120%-of-one-day range setting for T-Bond futures only (The $3000 Secret, p.16); the card runs on the T-bond futures contract only.",
         // "ch_bta2_ma1011_anti": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
         "ch_bta2_ma1011_trend"=>"Held: the S&P cash index flatters this rule. Chande's $2,000 stop is 4 points of the S&P-500 contract ($500 a point, p.133-134), so the rule could run only on the S&P 500 index (SPX); decision #179's two-window check finds SPX better than the tradable SPY (points scaled) in both 2010-2020 and 1993-2026, because SPX daily open/high/low come from stale component prints. No result is published (lane K58).",
