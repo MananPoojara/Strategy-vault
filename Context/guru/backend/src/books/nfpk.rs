@@ -36,7 +36,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("nfpk_pankin", "Pankin I / Pankin II / Pan-Mod I / Pankin FR sector-fund switching", "The Pankin Strategy", NotTestable(PANKIN),
           &["E|Switch among Fidelity Select sector funds (rules not printed)", "X|Low-risk variant: 4-6% initial stop, 7-9% retracement stop (Fig. 41) with Vega / PENTAD timing filters"],
           "Book: Pankin I 1986-97 CAR 25.7%, 83 trades, 67% (Fig. 4); Pankin II 37.3%, 49 trades (Fig. 5); 1970-96 simulation 19.4%, 172 trades, 63% (Fig. 10); Pan-Mod I 23.9%, 191 trades (Fig. 15); Pankin FR 21.4% (Fig. 40)."),
-        d("nfpk_timing_models", "52-week MA crossover, 248, Fabian, SVI, KST, VEGA timing models", "Six timing models tested", NotTestable("Result tables only (Figs 19-32); the rules of these models are not printed in the workbook."),
+        d("nfpk_timing_models", "52-week MA crossover, 248, Fabian, SVI, KST, VEGA timing models", "Six timing models tested", NotTestable("PENTAD settings are printed (Fig. 38) but it needs a bond average that is not held (the NYSE advance/decline line is); the other models' rules are not fully given (Figs 19-32)"),
           &["E|No rules printed"],
           "Book 1970-97 vs S&P 12.8%: 52-wk MA 14.1% (16 trades); 248 12.7%; Fabian 14.2%; PENTAD 15.6%; SVI 15.6%; KST 16.9%; VEGA 16.5%. PENTAD rules are in nftm_pentad (Fig. 38 parameter table)."),
     ]

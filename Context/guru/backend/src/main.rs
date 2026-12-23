@@ -702,6 +702,9 @@ fn experiment_json(id:&str)->String {
     if !id.starts_with("ch_"){return "null".into();}
     format!("{{\"kind\":\"market_adaptation\",\"source_study_reproduced\":false,\"source_edition\":1997,\"source_partial\":true,\"basis\":\"{}\"}}",esc(books::chande::BASIS))
 }
+fn opens_on_futures(listed: bool, gated: Option<&gate::G>) -> bool {
+    listed && gated.is_some_and(|g| g.verdict != "withheld")
+}
 fn catalogue_json(guru: &str) -> String {
     let items: Vec<String> = guru_catalogue(guru)
         .iter()
@@ -710,7 +713,8 @@ fn catalogue_json(guru: &str) -> String {
             let (status, why) = match d.status {
                 Status::Live if gated.is_some_and(|g| g.verdict == "withheld") && !instrument_policy::reviewed_cash_rule(d) && !gate::india_reopened(d.id) => ("not_testable", gated.map_or("", |g| g.reason)),
                 // a held rule's plain-language card reason (instrument_policy::held_reason) replaces the generic review note
-                Status::Live if instrument_policy::held_reason(d.id).is_some() => ("not_testable", instrument_policy::held_reason(d.id).unwrap_or("")),
+                // R4 #588: that text is about index/ETF/stock runs; a card listed on its own futures contracts stays open there unless the gate withholds it or has no row
+                Status::Live if instrument_policy::held_reason(d.id).is_some() && !opens_on_futures(!futures::card_markets(d.id).is_empty(), gated) => ("not_testable", instrument_policy::held_reason(d.id).unwrap_or("")),
                 Status::Live if instrument_policy::policy(d).requirement=="source_review_required" => ("not_testable", "Source-specific rules and required instrument have not completed admission review; no backtest is published."),
                 Status::Live => ("live", ""),
                 Status::NeedsData(w) => ("needs_data", w),
@@ -2448,6 +2452,7 @@ fn main() {
     if data.contains_key("NIFTY 50") {
         for (k, v) in load_extra(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/nse-fo-bhavcopy-20261113").to_string_lossy()) { extra.entry(k).or_insert(v); }
     }
+    let _ = books::rotation::RAW_CLOSE.set(futures_raw.iter().filter(|((_, k), _)| k == "RAW.Close").map(|((t, _), v)| (t.clone(), v.clone())).collect()); // lane K1: ggth_futures_mom
     extra.extend(futures_raw); // lane F1: the unadjusted futures series (RAW.*), per futures ticker
     // lane F3 (R4 #294 (2)): Norgate US indices / Nasdaq breadth next to the US price file; an extra_data file of the same name wins
     if data.contains_key("SPX") { for (k, v) in futures::load_indices(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-us-indices-20200908")) { extra.entry(k).or_insert(v); } }
@@ -2686,6 +2691,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn held_text_does_not_hide_a_futures_listed_card() { // R4 #588
+        let mut changed: Vec<String>=connors::catalogue().iter().filter(|d|d.status==connors::Status::Live && instrument_policy::held_reason(d.id).is_some()).filter_map(|d|{
+            let m=futures::card_markets(d.id);let v=gate::get(d.id).map_or("none",|g|g.verdict);
+            (!m.is_empty() && v!="withheld").then(||{eprintln!("{}\t{v}\t{}",d.id,m.join(" "));d.id.to_string()})
+        }).collect();
+        changed.sort();
+        assert_eq!(changed,/* #588 list + case2 wired after it */["ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","jkbwts_gettess30"]);
+        let all:String=["connors","ross","chande"].iter().map(|g|catalogue_json(g)).collect();
+        for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
+        let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};
+        for id in &changed {assert_eq!(status(id),"live","{id}");}
+        let row=gate::get("ch_bta2_adx30");
+        assert!(opens_on_futures(true,row) && !opens_on_futures(false,row) && !opens_on_futures(true,None));
+        let held=connors::catalogue().into_iter().find(|d|d.status==connors::Status::Live && instrument_policy::held_reason(d.id).is_some() && futures::card_markets(d.id).is_empty()).unwrap();
+        assert_eq!(status(held.id),"not_testable","{}",held.id);
+    }
     #[test]
     fn reviewed_index_methods_keep_distinct_open_and_close_data_windows() {
         let r:Vec<Row>=["2013-12-30","2013-12-31","2014-01-02","2014-01-03"].into_iter().map(|date|Row {
