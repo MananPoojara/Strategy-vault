@@ -899,7 +899,6 @@ html[data-mode="normal"] #claude-c, html[data-mode="normal"] #gpt-c {display:non
 .risk-cell b {display:block;margin-top:8px;font-size:22px;font-weight:800;}
 .risk-help {position:relative;display:inline-grid;place-items:center;width:15px;height:15px;padding:0;margin-left:4px;border:1px solid var(--steel);border-radius:50%;background:none;color:var(--ink3);font:600 10px/1 var(--font);cursor:help;vertical-align:middle;}
 .risk-help:hover::after, .risk-help:focus-visible::after {content:attr(data-tip);position:absolute;z-index:30;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);width:max-content;max-width:280px;padding:8px 10px;border-radius:6px;background:var(--ink);color:var(--panel);font:500 12px/1.45 var(--font);text-align:left;white-space:normal;box-shadow:0 6px 18px rgba(0,0,0,.18);}
-.dd-period .tbl {width:auto;}
 .dd-period .tbl th, .dd-period .tbl td {padding-right:28px;white-space:nowrap;}
 .cmp-table .cmp-active {background:var(--blue-soft);}
 .cmp-table th em {margin-left:6px;padding:1px 6px;border-radius:9px;background:var(--blue);color:var(--panel);font:600 10px var(--font);font-style:normal;}

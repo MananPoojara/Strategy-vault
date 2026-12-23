@@ -140,7 +140,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
                 strokeWidth="1.75" strokeLinecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </header>
-          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Set the account, the strategy's parameters, costs and filters for this backtest. Parameters, costs and filters re-run it on the same instrument and period." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
+          <p id={`${id}-description`} className="strategy-settings-intro">{bt ? "Set the account, costs, filters and the strategy's parameters for this backtest. Parameters, costs and filters re-run it on the same instrument and period." : settings && !hideParameters ? "The settings and assumptions this backtest used. Change a setting and Apply to re-run it on the same instrument and period." : settings ? "How this backtest calculates Net Profit, and the assumptions it used." : "Choose how closed-trade returns are displayed."}</p>
           {settings && !hideParameters && !bt && <section className="strategy-settings-group" data-settings-group="parameters" aria-labelledby={`${id}-params`}>
             <h3 id={`${id}-params`} className="strategy-settings-legend">Strategy settings used in this backtest</h3>
             {params.length ? <>
@@ -164,6 +164,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
             </> : <p className="strategy-settings-note">This rule has no adjustable settings; it runs exactly as written in the book.</p>}
           </section>}
           {bt && draftBt ? <BacktestForm id={id} bt={bt} draft={draftBt} errors={errors} set={(k, v) => setDraftBt(d => d && {...d, [k]: v})} paramRows={hideParameters ? null : <>
+            {!params.length && <p className="bt-locked">This rule has no adjustable settings; it runs exactly as written in the book.</p>}
             {params.map(p => {
               const raw = values[p.key] ?? "", ok = valid(p, raw), changed = ok && +raw !== p.def;
               return <div key={p.key} data-param={p.key} className={`bt-row${ok ? "" : " bad"}${changed ? " changed" : ""}`}>
@@ -221,7 +222,7 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
 
 /** Money, costs and trade filters, one row per setting (user request 25 Nov 2026). */
 function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: BacktestSettings; draft: Draft; errors: Partial<Record<keyof Draft, string>>; set: (k: keyof Draft, v: string) => void; paramRows: ReactNode}) {
-  const sizing = bt.basket ? "Basket runs give each open position an equal slot of the portfolio; set how many under Parameters." : "";
+  const sizing = bt.basket ? "Basket runs give each open position an equal slot of the portfolio; set how many under Open positions." : "";
   const filters = bt.basket ? "Not available for basket runs." : "";
   const row = (k: keyof Draft, label: string, help: string, control: ReactNode) => <div className={`bt-row${errors[k] ? " bad" : ""}`} data-bt={k}>
     <label htmlFor={`${id}-bt-${k}`}>{label}</label>{control}
@@ -243,11 +244,10 @@ function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: 
         : row("alloc", "Amount per trade", "Up to the initial equity. Equal to it means the full account in each trade.", input("alloc", {min: 1, unit: "cur"}))}
       {sizing && <p className="bt-locked">{sizing}</p>}
     </fieldset>
-    <fieldset className="bt-section bt-params" data-settings-group="parameters">
-      <legend>Parameters <em>re-runs the backtest</em></legend>
+    <fieldset className="bt-section">
+      <legend>Open positions <em>re-runs the backtest</em></legend>
       {row("maxPos", "Maximum open positions", bt.basket ? "How many basket stocks can be held at once; each gets an equal share of the equity." : "One instrument holds one position at a time; scale-ins add to it as the rule states.",
         input("maxPos", {min: 1, max: 100, step: 1, disabled: !bt.basket}))}
-      {paramRows}
     </fieldset>
     <fieldset className="bt-section">
       <legend>Costs <em>re-runs the backtest</em></legend>
@@ -261,6 +261,10 @@ function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: 
         <select id={`${id}-bt-deadStock`} value={draft.deadStock} onChange={e => set("deadStock", e.target.value)}><option value="0">No</option><option value="1">Yes</option></select>)}
       {row("penny", "Penny stock price", "Skips a trade when the close of the bar before its entry (the entry bar for a close fill) is at or below this price. 0 = off. A skipped trade is not replaced by a later signal.", input("penny", {min: 0, unit: "cur"}))}
       {filters && <p className="bt-locked">{filters}</p>}
+    </fieldset>
+    <fieldset className="bt-section bt-params" data-settings-group="parameters">
+      <legend>Parameters <em>re-runs the backtest</em></legend>
+      {paramRows}
     </fieldset>
   </div>;
 }

@@ -10,7 +10,7 @@ const rows = runtime.slice(runtime.indexOf(' const tradeHeadersFor='), runtime.i
 const presenter = part('// Tradelist columns', ' function equityNavigator(');
 import * as fmt from '../src/services/tradelist-format';
 const deps = {
-  ...fmt,   VaultReport, sourceTradeHeaders: (h: string[]) => h, sourceAccountCopy: () => ({tradeNote: ''}), tradeExitCheckMarkup: () => '',
+  ...fmt,   VaultReport, sourceTradeHeaders: (h: string[]) => h, sourceAccountCopy: () => ({tradeNote: ''}), tradeExitCheck: () => null,
   escText: (v: unknown) => String(v ?? ''), label: (n: number) => String(n), csvSafeRows: (r: unknown[][]) => r,
 };
 const ui = new Function('deps', `const {${Object.keys(deps).join(',')}}=deps;${rows}${presenter};return {tradeHTML,tradeTableHTML};`)(deps);
