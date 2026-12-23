@@ -3152,7 +3152,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id, "apbtm_weekly_breadth" | "cgscy_yield_curve" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
+            if matches!(d.id, "apbtm_weekly_breadth" | "cgscy_yield_curve" | "hbqts_fvx" | "hbqts_diffusion" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
                 // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
@@ -3220,7 +3220,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id,"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar") { // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
+            if matches!(d.id,"tdwrb_1x"|"tdwrb_15x"|"tdwrb_2x"|"putg_sp_daytrade"|"rbifx_mom"|"schdt_official"|"ticbt_ma_sar"|"stdow_primary"|"awsw_20pt"|"lbdt_swing_stoch"|"migdt_explosion"|"mnsl_open30"|"lsgst_forceswing_long"|"lsgst_forceswing_short"|"mbpb_balance"|"scagf_calendar"|"gurnf_chimp"|"gtpsm_ma_sar"|"bscot_cot_ma"|"fidmm_ema04"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"pbwts_my_rsi"|"pbwts_mom_rsi"|"pbwts_trail_pct") { // the three pbwts $-stop cards: futures contracts only // lwpro_bond_opens: needs the &ZB series, absent here; fidmm_ema04: needs DTB3 (K2 83e6aa20), absent here
                 // lane K2: these cards cannot run on this context and must REFUSE, never return an empty trade list (a "0 trades" result would be false):
                 // rbifx_mom needs the unadjusted futures close, schdt_official the SPX and DJI rows, ticbt_ma_sar the SPY minute bars, stdow_primary the Norgate Dow series (books::rbifx / schdt / ticbt / stdow)
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);

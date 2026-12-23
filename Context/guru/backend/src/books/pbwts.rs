@@ -395,18 +395,18 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"the positions were held overnight and liquidated on the next morning's open\" (p.177)"],
             "The code for this second test is not printed; the prose rule is complete. Table 8.6 (p.180) is a misprint (identical to Table 8.4, captioned 'Liquidate on the Close'); Table 8.7 (p.181) is 4/2000-4/2002.", None),
         // ---------------- not testable here
-        off!("pbwts_my_rsi", "MyRsiSystem (double dip RSI)", "Ch 2 · Program structure", "Long/Short",
-            NeedsData("futures point value: the stop and target are $1,000 / $2,000 per contract (moneyManStop/PointValue/PriceScale)"),
-            &["E|RSI(Close,14) crossing above 60 twice (obCount = 2) -> Sell Short tomorrow at open; crossing below 40 twice (osCount = 2) -> Buy tomorrow at open (p.35)",
-              "X|longProtStop = entryprice - (1000/PointValue/PriceScale) stop; longProfitStop = entryprice + (2000/PointValue/PriceScale) limit; shorts mirrored (p.35)"], "No results printed."),
-        off!("pbwts_mom_rsi", "Momentum, RSI-based strategy with built-in money management", "Ch 4 · Analysis techniques", "Long/Short",
-            NeedsData("futures point value: SetStopLoss(3000) and SetPercentTrailing(3000, 25) are $ per contract"),
+        live!("pbwts_my_rsi", "MyRsiSystem (RSI double dip)", "App B · Source code", "Long/Short",
+            &["E|RSI(Close,14) crossing above 60 counts overbought (resets the oversold count), crossing below 40 counts oversold (resets the other); at count 2 Sell Short / Buy tomorrow at open (p.34-37)",
+              "X|From the close of a bar with the position open: stop $1,000 and limit $2,000 from the entry price, for the next bar (p.35)",
+              "A|[Declared readings, lane K4] (1) The book names no market for this teaching code: it is run on the Norgate continuous contracts of the markets of the book's own multi-market test (Table 6.1; the Deutsche Mark is not held), one contract, dollar amounts at each contract's $ per point, as TradeStation applies them to the charted contract; Treasury Note = &ZN (10-year), Wheat = &ZW (CBOT soft red winter). (2) The modular listing's order is followed (counts, then the reset while in a position, then the orders); the p.30-31 header says 'trailing stop', the p.34-35 listing (profit objective) is followed. p.74 warns that SetStopLoss/SetPercentTrailing are inaccurate on daily bars; this program places its own stop and limit for the next bar. An opposite entry reverses the position (engine convention)."], "App. B MyRsiSystem. No results printed.", None),
+        live!("pbwts_mom_rsi", "Momentum-RSI retracement", "App B · Source code", "Long/Short",
             &["E|if Momentum(Close,14) > 0 and RSI(Close,14) crosses below 60 then buy next bar at Lowest(Low,3) limit; Momentum < 0 and RSI crosses above 40 then sellshort next bar at Highest(High,3) limit (p.72-73)",
-              "X|SetStopLoss(protStop$ 3000); SetPercentTrailing(trailStopThresh$ 3000, trailStopPrcnt 25) (p.73)"], "App. B MyMomRsi (p.314). No results printed."),
-        off!("pbwts_trail_pct", "MyTrailPrcntStop", "App B · Source code", "Long",
-            NeedsData("futures point value: trailing threshold $3,000 (maxPositionProf*BigPointValue) and SetStopLoss(3000)"),
+              "X|SetStopLoss($3,000); SetPercentTrailing($3,000, 25%) (p.73)",
+              "A|[Declared readings, lane K4] (1) The book names no market for this teaching code: it is run on the Norgate continuous contracts of the markets of the book's own multi-market test (Table 6.1; the Deutsche Mark is not held), one contract, dollar amounts at each contract's $ per point, as TradeStation applies them to the charted contract; Treasury Note = &ZN (10-year), Wheat = &ZW (CBOT soft red winter). (2) The $3,000 stop is armed from the entry fill. (3) The percent trailing stop is set at each close from the best high (low) since the entry bar once that open profit reaches $3,000, and rests for the next bar (no intrabar re-setting), which is what p.74 suggests (it warns that SetStopLoss/SetPercentTrailing are inaccurate on daily bars). (4) Body p.72-73 followed. Appendix p.314 differs (input `rsi`, `Sell` for `SellShort`, strict cross comment); the previous bar is tested non-strictly (≥60/≤40), which only matters on an exact tie. An opposite entry reverses the position (engine convention)."], "App. B MyMomRsi (p.314). No results printed.", None),
+        live!("pbwts_trail_pct", "MyTrailPrcntStop", "App B · Source code", "Long",
             &["E|if marketposition <> 1 then buy tomorrow at Highest(high,10) on stop (p.316)",
-              "X|after open profit * BigPointValue > 3000: ExitLong at EntryPrice + maxPositionProf*(1 - 25/100) stop; SetStopLoss(3000) (p.316)"], "No results printed."),
+              "X|Once max(High - EntryPrice) * BigPointValue > $3,000: ExitLong next bar at EntryPrice + maxPositionProf*(1 - 25/100) stop; SetStopLoss($3,000) (p.316)",
+              "A|[Declared readings, lane K4] (1) The book names no market for this teaching code: it is run on the Norgate continuous contracts of the markets of the book's own multi-market test (Table 6.1; the Deutsche Mark is not held), one contract, dollar amounts at each contract's $ per point, as TradeStation applies them to the charted contract; Treasury Note = &ZN (10-year), Wheat = &ZW (CBOT soft red winter). (2) The $3,000 stop is armed from the entry fill. p.74 warns that SetStopLoss/SetPercentTrailing are inaccurate on daily bars and suggests coding the trail from the prior high; the listing does that. (3) The printed listing ends with `SetStepLoss(3000);` (p.316), a word that appears nowhere else in the book; read as SetStopLoss($3,000). The listing's `longLiqPoint` line has an unbalanced bracket (misprint). The p.75 body version has `>=` for the threshold and no entry; the p.316 listing (`>`) is followed."], "No results printed.", None),
         StrategyDef { id: "pbwts_cot", name: "CotTrader (Commitment of Traders)", group: "Ch 8 · Research", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false,
             needs_vix: false, needs_series: &["COT_138741.CommLong", "COT_138741.CommShort"], book: BOOK,
             rules: &["E|three bars after a COT report date: if bullPos > bearPos buy tomorrow at Open; if bullPos < bearPos sell short tomorrow at Open (p.174-175); bulls = bears: no action (p.175)",
@@ -483,6 +483,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pbwts_percent_r" => vec![p("len", "percentR length", 14., 5., 30., 1.), p("lo", "Buy cross level", 20., 5., 40., 5.), p("hi", "Sell cross level", 80., 60., 95., 5.),
             p("chan", "Entry channel", 3., 1., 10., 1.), p("mult", "Range multiple stop", 1.5, 0.5, 3., 0.25)],
         "pbwts_cot" => vec![],
+        "pbwts_my_rsi" => vec![p("rsi_len", "rsiLength", 14., 5., 30., 1.), p("os", "overSold", 40., 10., 50., 5.), p("ob", "overBought", 60., 50., 90., 5.),
+            p("stop_usd", "moneyManStop ($)", 1000., 250., 5000., 250.), p("target_usd", "takeProfitStop ($)", 2000., 250., 10000., 250.)],
+        "pbwts_mom_rsi" => vec![p("mom_len", "momLength", 14., 5., 30., 1.), p("rsi_len", "rsiLength", 14., 5., 30., 1.),
+            p("stop_usd", "protStop ($)", 3000., 500., 10000., 500.), p("thresh_usd", "trailStopThresh ($)", 3000., 500., 10000., 500.), p("pct", "trailStopPrcnt", 25., 5., 75., 5.)],
+        "pbwts_trail_pct" => vec![p("len", "Highest(High,n) entry", 10., 5., 40., 1.),
+            p("stop_usd", "SetStopLoss ($)", 3000., 500., 10000., 500.), p("thresh_usd", "trailStopThresh ($)", 3000., 500., 10000., 500.), p("pct", "trailStopPrcnt", 25., 5., 75., 5.)],
         "pbwts_intermarket" => vec![p("fast", "Average(Close of data2, n) fast", 8., 3., 20., 1.), p("slow", "Average(Close of data2, n) slow", 24., 10., 60., 1.), p("exit_len", "Lowest(Low,n) / Highest(High,n) exit", 10., 5., 30., 1.)],
         "pbwts_super_combo" => vec![p("stop_amt", "protStopAmt: protective stop floor (S&P points)", 3.0, 0., 20., 0.25), p("app_b", "Appendix B 2000i listing (1 = 0.80, barCount >= 6, BarsSinceEntry > 4)", 0., 0., 1., 1.)], // intraday EP block (K44)
         "pbwts_dow_oc" | "pbwts_dow_oo" => vec![p("buy_or_sell", "buyOrSell (1 buy, 2 sell)", 1., 1., 2., 1.), p("which_day", "whichDay (1 Mon .. 5 Fri)", 1., 1., 5., 1.)],
@@ -711,6 +717,56 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let rng = h[i] - l[i];
                 if st.mp() == B { v.push(exit(S, Stop, st.entry_px() - m * rng, "longLiqPoint")); }
                 if st.mp() == S { v.push(exit(B, Stop, st.entry_px() + m * rng, "shortLiqPoint")); }
+                v
+            })
+        }
+        "pbwts_my_rsi" => {
+            let (r, os, ob) = (rsi(c, u("rsi_len")), g("os"), g("ob"));
+            let usd = |v: f64| crate::futures::usd_points(x, from, v);
+            let (stop, target) = (usd(g("stop_usd"))?, usd(g("target_usd"))?);
+            let (mut obc, mut osc, mut next) = (0u32, 0u32, 1usize);
+            crate::books::jkbwts::sim_to_close(x, from, to, 0.0, move |i, pos, _| {
+                use crate::books::jkbwts::{entry, exit, Ty};
+                // the first call also counts the warm-up bars, as TradeStation does
+                while next <= i {
+                    if r[next] > ob && r[next - 1] < ob { obc += 1; osc = 0; }
+                    if r[next] < os && r[next - 1] > os { osc += 1; obc = 0; }
+                    next += 1;
+                }
+                let mut v = vec![];
+                if let Some(p) = pos {
+                    if p.dir == 1 { osc = 0; } else { obc = 0; }
+                    let d = p.dir as f64;
+                    v.push(exit(p.dir, Ty::Stop, p.px - d * stop, "protective stop"));
+                    v.push(exit(p.dir, Ty::Limit, p.px + d * target, "profit target"));
+                }
+                if osc == 2 { v.push(entry(1, Ty::Mkt, 0.0, "double oversold")); }
+                if obc == 2 { v.push(entry(-1, Ty::Mkt, 0.0, "double overbought")); }
+                v
+            })
+        }
+        "pbwts_mom_rsi" | "pbwts_trail_pct" => {
+            let usd = |v: f64| crate::futures::usd_points(x, from, v);
+            let (stop, thresh, keep) = (usd(g("stop_usd"))?, usd(g("thresh_usd"))?, 1.0 - g("pct") / 100.0);
+            let mom = id == "pbwts_mom_rsi";
+            let r = if mom { rsi(c, u("rsi_len")) } else { vec![] };
+            let m = if mom { u("mom_len") } else { 0 };
+            let top = if mom { vec![] } else { highest(h, u("len")) };
+            let (lo3, hi3) = (lowest(l, 3), highest(h, 3));
+            crate::books::jkbwts::sim_to_close(x, from, to, stop, move |i, pos, _| {
+                use crate::books::jkbwts::{entry, exit, Ty};
+                let mut v = vec![];
+                if let Some(p) = pos {
+                    let best = if p.dir == 1 { h[p.i..=i].iter().cloned().fold(f64::MIN, f64::max) - p.px } else { p.px - l[p.i..=i].iter().cloned().fold(f64::MAX, f64::min) };
+                    // p.316 prints ">", SetPercentTrailing arms at the threshold
+                    if if mom { best >= thresh } else { best > thresh } { v.push(exit(p.dir, Ty::Stop, p.px + p.dir as f64 * best * keep, "percent trailing stop")); }
+                }
+                if mom {
+                    if i >= m.max(1) {
+                        if c[i] > c[i - m] && r[i - 1] >= 60.0 && r[i] < 60.0 { v.push(entry(1, Ty::Limit, lo3[i], "Mom+RetB")); }
+                        if c[i] < c[i - m] && r[i - 1] <= 40.0 && r[i] > 40.0 { v.push(entry(-1, Ty::Limit, hi3[i], "Mom-RetS")); }
+                    }
+                } else if pos.map_or(true, |p| p.dir != 1) && top[i].is_finite() { v.push(entry(1, Ty::Stop, top[i], "10-bar high")); }
                 v
             })
         }
@@ -966,7 +1022,9 @@ mod tests {
             let live = d.status == Status::Live;
             assert_eq!(live, params(d.id).is_some(), "{}", d.id);
             assert!(family_of(d.id).is_some(), "{}", d.id);
-            if live {
+            if live && matches!(d.id, "pbwts_my_rsi" | "pbwts_mom_rsi" | "pbwts_trail_pct") {
+                assert!(run(d.id, &x, 60, 399, &Params::new()).is_none(), "{}: dollar stops need a futures contract", d.id);
+            } else if live {
                 let t = run(d.id, &x, 60, 399, &Params::new()).unwrap();
                 for tr in &t { for k in [tr.legs[0].i, tr.exit_i] { assert!(k >= 60 && k <= 399); }
                     assert!(x.l[tr.legs[0].i] <= tr.legs[0].px && tr.legs[0].px <= x.h[tr.legs[0].i], "{}", d.id); }
