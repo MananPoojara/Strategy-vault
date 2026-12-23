@@ -871,10 +871,60 @@ fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
 /// Lane K2 (23 Dec 2026, D080923).
+const PBWAPP: &str = "Pruitt & Hill, Building Winning Trading Systems with TradeStation (2003), source code with no named market: run on the Norgate back-adjusted continuous contracts of the book's own multi-market test (Table 6.1), dollar amounts at each contract's $ per point. Deutsche Mark not held (no data). Treasury Note = &ZN (10-year), Wheat = &ZW (CBOT soft red winter).";
+const CARDS_K4PW: &[(&str, &str, &str)] = &[
+    ("pbwts_my_rsi", "&6B", PBWAPP),
+    ("pbwts_my_rsi", "&CL", PBWAPP),
+    ("pbwts_my_rsi", "&ZC", PBWAPP),
+    ("pbwts_my_rsi", "&HG", PBWAPP),
+    ("pbwts_my_rsi", "&CT", PBWAPP),
+    ("pbwts_my_rsi", "&6E", PBWAPP),
+    ("pbwts_my_rsi", "&GE", PBWAPP),
+    ("pbwts_my_rsi", "&HO", PBWAPP),
+    ("pbwts_my_rsi", "&6J", PBWAPP),
+    ("pbwts_my_rsi", "&LE", PBWAPP),
+    ("pbwts_my_rsi", "&NG", PBWAPP),
+    ("pbwts_my_rsi", "&ZS", PBWAPP),
+    ("pbwts_my_rsi", "&6S", PBWAPP),
+    ("pbwts_my_rsi", "&ZN", PBWAPP),
+    ("pbwts_my_rsi", "&ZB", PBWAPP),
+    ("pbwts_my_rsi", "&ZW", PBWAPP),
+    ("pbwts_mom_rsi", "&6B", PBWAPP),
+    ("pbwts_mom_rsi", "&CL", PBWAPP),
+    ("pbwts_mom_rsi", "&ZC", PBWAPP),
+    ("pbwts_mom_rsi", "&HG", PBWAPP),
+    ("pbwts_mom_rsi", "&CT", PBWAPP),
+    ("pbwts_mom_rsi", "&6E", PBWAPP),
+    ("pbwts_mom_rsi", "&GE", PBWAPP),
+    ("pbwts_mom_rsi", "&HO", PBWAPP),
+    ("pbwts_mom_rsi", "&6J", PBWAPP),
+    ("pbwts_mom_rsi", "&LE", PBWAPP),
+    ("pbwts_mom_rsi", "&NG", PBWAPP),
+    ("pbwts_mom_rsi", "&ZS", PBWAPP),
+    ("pbwts_mom_rsi", "&6S", PBWAPP),
+    ("pbwts_mom_rsi", "&ZN", PBWAPP),
+    ("pbwts_mom_rsi", "&ZB", PBWAPP),
+    ("pbwts_mom_rsi", "&ZW", PBWAPP),
+    ("pbwts_trail_pct", "&6B", PBWAPP),
+    ("pbwts_trail_pct", "&CL", PBWAPP),
+    ("pbwts_trail_pct", "&ZC", PBWAPP),
+    ("pbwts_trail_pct", "&HG", PBWAPP),
+    ("pbwts_trail_pct", "&CT", PBWAPP),
+    ("pbwts_trail_pct", "&6E", PBWAPP),
+    ("pbwts_trail_pct", "&GE", PBWAPP),
+    ("pbwts_trail_pct", "&HO", PBWAPP),
+    ("pbwts_trail_pct", "&6J", PBWAPP),
+    ("pbwts_trail_pct", "&LE", PBWAPP),
+    ("pbwts_trail_pct", "&NG", PBWAPP),
+    ("pbwts_trail_pct", "&ZS", PBWAPP),
+    ("pbwts_trail_pct", "&6S", PBWAPP),
+    ("pbwts_trail_pct", "&ZN", PBWAPP),
+    ("pbwts_trail_pct", "&ZB", PBWAPP),
+    ("pbwts_trail_pct", "&ZW", PBWAPP)];
 const CARDS_ILMER: &[(&str, &str, &str)] = &[("ilmer_mom12", "&HO", ILMER), ("ilmer_mom12", "&GC", ILMER), ("ilmer_mom12", "&SI", ILMER), ("ilmer_mom12", "&HG", ILMER), ("ilmer_mom12", "&ZC", ILMER), ("ilmer_mom12", "&ZS", ILMER)];
 const CARDS_JAEG: &[(&str, &str, &str)] = &[("jaeg_ed_ma20", "&GE", "Jaeger, All About Hedge Funds (2003), ch.16 pdf pp.253-257: the 1-day versus 20-day moving-average system on 90-day Eurodollar futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's Bloomberg series).")];
 const CARDS_JBEFT: &[(&str, &str, &str)] = &[("jbeft_gold_kd", "&GC", "Jake Bernstein, Strategies for the Electronic Futures Trader (2000), Figure 4-1 p.62 (October gold key date): run on the Norgate continuous gold contract (R4 #293, #340, #423).")];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_F3).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
