@@ -140,8 +140,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("lwmdc_sp_bond_rules", "S&P rules using bonds: bond opening/trend studies, JAWS of death S&P, MDC 2004 S&P system, best month/TDOM with bonds, trade no one wants, lazy day trader", "S&P · Bond relationships", "Long/Short", NeedsData(BONDS),
             &["F|e.g. \"IF Close < Close.1 And Close.1 < Close.2 And MovingAvg(Bonds,6) > MovingAvg(Bonds,6).3 ...\" (p.39)", "X|MDC 2004 S&P system: bailout and $3,500 stop (p.75)"],
             "The combined systems also contain rules whose OCR text lost operators (p.75-92), so they could not be coded exactly even with bond data."),
-        sd!("lwmdc_intraday", "Intraday S&P: first trade of the day (4-minute bars), three steps up, noon balloon, end-of-day trader, thirty something, triple trend", "Intraday", "Long/Short",
-            NeedsData("Needs 4-, 15- and 30-minute S&P bars (and 30-minute bonds for 'thirty something'); the vault has daily data only."), &[], ""),
+        sd!("lwmdc_30min_brk", "First 30-minute bar breakout: buy Mon/Wed, sell Tue", "Intraday", "Long/Short", Live,
+            &["E|Mon and Wed: buy stop one tick above the high of the first 30-minute bar. Tue: sell stop one tick below its low (p.110)",
+              "X|Target: longs the bar's high + 55% of its range; shorts the bar's low - 100% of its range (p.110)",
+              "X|Stop: $3,750 an S&P contract, taken as 1.07% of the entry price (15 points at the 1999-2000 level); otherwise out at the session close"],
+            "Million Dollar Challenge manual p.110; printed 27 Jan 1999 - 14 Mar 2000: Mon 37 trades 86% $12,060; Wed 51, 86%, $16,730; Tue shorts 58, 64%, $69,615. Adaptations: SPY 1-minute bars for the S&P future; one tick = $0.01; a bar with missing minutes is not used. Unstated, 3 counted: (1) the dollar stop taken as a percent of price; (2) out at the close when neither stop nor target is reached; (3) the entry order is good to the close. Far worse than printed on SPY 2000-2025: the trades lose overall, against 64-86% winners and large profits in the manual's 1999-2000 window."),
+        sd!("lwmdc_3steps", "First three steps up (15-minute bars)", "Intraday", "Long", Live,
+            &["F|The first three 15-minute bars of the day each close above their open",
+              "E|Then buy stop at the higher high of the last two completed 15-minute bars, moved as each bar completes (p.111)",
+              "X|Stop $3,500 a contract, taken as 1.0% of the entry price; otherwise market on close"],
+            "Million Dollar Challenge manual p.111; printed by year: 1996 17 trades $7,047; 1997 27, $8,960; 1998 21, $16,005; 1999-2000 35, $9,600. Adaptations: SPY 1-minute bars; a bar with missing minutes is not used. Unstated, 2 counted: (1) the dollar stop taken as a percent of price; (2) the entry order is good to the close. Far weaker on SPY 2000-2025 than the manual's yearly profits."),
+        sd!("lwmdc_noon", "The noon balloon: buy after the 11:30 PST half-hour bar", "Intraday", "Long", Live,
+            &["F|At 11:30 Pacific (14:30 New York): the 11:00 and 11:30 half-hour closes are each below the close before (not Thursdays), or the last three half-hour closes are all down, or all up (p.112-113)",
+              "E|Buy stop at the high of the 11:30 bar, good to the close",
+              "X|Stop $3,500 a contract, taken as 1.0% of the entry price; otherwise market on close"],
+            "Million Dollar Challenge manual p.111-113; printed 1998-2000: two down closes 84 trades $30,195, three down 45 trades $19,300, three up $13,915 / $14,370 (almost $65,000 in all). Adaptations: SPY 1-minute bars; one tick = $0.01 where used; a bar with missing minutes is not used. Unstated, 4 counted: (1) the dollar stop taken as a percent of price; (2) the entry order is good to the close; (3) after three up closes the stop entry rather than the printed alternative 'next bar open' (p.up_entry = 1); (4) Thursdays: the text (three closes are traded) is followed, not the p.113 table's 'NO'. Far weaker on SPY 2000-2025 than the printed 1998-2000 results."),
+        sd!("lwmdc_intraday", "Intraday S&P: first trade of the day (4-minute bars), end-of-day trader, thirty something, triple trend", "Intraday", "Long/Short",
+            NeedsData("The end-of-day trader and 'thirty something' need 15- / 30-minute T-bond bars, which the vault does not hold; the April-2004 15-minute system and the Lazy Day Trader (p.117-135) also use T-bond bars. Not data: the triple trend system prints no results (p.126-129); the 4-minute first trade prints results (p.109) but its rules page (printed p.108) is missing from the scan."), &[], ""),
         sd!("lwmdc_best_tdom_months", "Best S&P buy/sell TDOMs by month (BEST SP DAYTRADER)", "Trade day of month", "Long/Short",
             NotTestable("The tables (p.63-66) list a TDOM per month with results, but the entry order and the exit are not stated (the printout is 'BEST SP DAYTRADER')."), &[], ""),
         sd!("lwmdc_rnr", "R 'n R system (21-day RSI trend, 4-day %R, Oops! entries)", "Systems", "Long/Short",
@@ -154,6 +169,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let f = |a, b, c| Some((a, b, c));
     match id {
+        "lwmdc_30min_brk" => f("lwmdc_30min_brk", "First 30-minute bar breakout", "First 30-minute bar breakout"),
+        "lwmdc_3steps" => f("lwmdc_3steps", "Three steps up", "Three steps up"),
+        "lwmdc_noon" => f("lwmdc_noon", "Noon balloon", "Noon balloon"),
         "lwmdc_down_smaller" => f("lwmdc_range", "Range studies", "Down closes, smaller range"),
         "lwmdc_down_larger" => f("lwmdc_range", "Range studies", "Down closes, larger range"),
         "lwmdc_up_larger" => f("lwmdc_range", "Range studies", "Up closes, larger range"),
@@ -190,6 +208,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let n = |d: f64| p("n", "Consecutive closes", d, 1.0, 6.0, 1.0);
     let zb = || p("pt_usd", "Dollars per point (T-bond contract: $1,000)", 1000.0, 100.0, 5000.0, 100.0);
     match id {
+        "lwmdc_30min_brk" => return Some(vec![p("stop_pct", "Stop, percent of entry (book $3,750)", 1.07, 0.1, 10.0, 0.01),
+            p("short_tgt", "Short target, percent of the first bar's range below its low (book 100, or 215)", 100.0, 25.0, 300.0, 5.0)]),
+        "lwmdc_3steps" => return Some(vec![p("stop_pct", "Stop, percent of entry (book $3,500)", 1.0, 0.1, 10.0, 0.01)]),
+        "lwmdc_noon" => return Some(vec![p("stop_pct", "Stop, percent of entry (book $3,500)", 1.0, 0.1, 10.0, 0.01),
+            p("up_entry", "After three up closes: 0 buy stop at the bar's high, 1 next bar's open", 0.0, 0.0, 1.0, 1.0)]),
         "lwmdc_bond_tdom20" => return Some(vec![stop(1500.0), day0(), zb()]),
         "lwmdc_bond_gold30" | "lwmdc_bond_gold30_vb" | "lwmdc_bond_gold30_vb_nr" => return Some(vec![zb()]),
         _ => {}
@@ -207,6 +230,75 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lwmdc_thanksgiving" => vec![p("td_before", "Trading days before Thanksgiving (book 1 = the day before)", 1.0, 1.0, 10.0, 1.0), stop(3500.0), day0(), pt()],
         _ => return None,
     })
+}
+
+/// p.110-113 day trades on SPY / SPX 1-minute bars (New York time = book Pacific + 3h). One trade a day, out by the close.
+/// In one minute the stop is taken before the target; a target in the entry minute is not counted. Bar stamps = bar end time.
+fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    use crate::intraday::{fill_px, touched, Level};
+    let n = if id == "lwmdc_3steps" { 15 } else { 30 };
+    let stop = g("stop_pct") / 100.0;
+    let mut out = vec![];
+    for i in from..=to {
+        let Some((open, _, m, b)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
+        let wd = crate::books::lwlts::dow(&x.r[i].date);
+        // bar k starts at open + k*n: the bars are addressed by clock time so a missing bar makes no trade
+        // a bar with missing minutes is not used
+        let full = |z: &crate::intraday_ep::BarN| z.b - z.a == n as usize;
+        let at = |k: u16| b.iter().find(|z| z.s == open + k * n && full(z));
+        // (direction, first minute the order works, entry level or None for the market, target)
+        let order: Option<(f64, u16, Option<f64>, Option<f64>)> = match id {
+            "lwmdc_30min_brk" => at(0).and_then(|f| match wd {
+                1 | 3 => Some((1.0, f.e, Some(f.h + 0.01), Some(f.h + 0.55 * (f.h - f.l)))),
+                2 => Some((-1.0, f.e, Some(f.l - 0.01), Some(f.l - g("short_tgt") / 100.0 * (f.h - f.l)))),
+                _ => None,
+            }),
+            "lwmdc_3steps" => (0..3).all(|k| at(k).is_some_and(|z| z.c > z.o)).then(|| (1.0, open + 3 * n, None, None)),
+            _ => match (at(6), at(7), at(8), at(9)) {
+                (Some(a), Some(p), Some(q), Some(r)) => {
+                    let two = q.c < p.c && r.c < q.c;
+                    let three_dn = two && p.c < a.c;
+                    let three_up = p.c > a.c && q.c > p.c && r.c > q.c;
+                    if three_up && g("up_entry") >= 0.5 { Some((1.0, r.e, None, None)) }
+                    else if three_dn || three_up || (two && wd != 4) { Some((1.0, r.e, Some(r.h), None)) }
+                    else { None }
+                }
+                _ => None,
+            },
+        };
+        let Some((dir, start, level, target)) = order else { continue };
+        let mut pos: Option<f64> = None;
+        let mut done: Option<(f64, &str)> = None;
+        for z in m.iter().filter(|z| z.m >= start) {
+            let fresh = pos.is_none();
+            if fresh {
+                let lv = if id == "lwmdc_3steps" {
+                    // higher high of the last two completed bars
+                    let mut done_bars = b.iter().rev().filter(|k| k.e <= z.m);
+                    match (done_bars.next(), done_bars.next()) { (Some(u), Some(v)) if full(u) && full(v) && u.s == v.s + n => Some(u.h.max(v.h)), _ => None }
+                } else { level };
+                let px = match lv {
+                    Some(v) => { let l = Level { up: dir > 0.0, px: v }; if !touched(z, l) { continue } fill_px(z, l) }
+                    None if id == "lwmdc_noon" => z.o,
+                    None => continue,
+                };
+                pos = Some(px);
+            }
+            let px = pos.unwrap();
+            let sl = Level { up: dir < 0.0, px: px * (1.0 - dir * stop) };
+            if touched(z, sl) { done = Some((if fresh { sl.px } else { fill_px(z, sl) }, "stop loss")); break; }
+            if let Some(t) = target {
+                let tl = Level { up: dir > 0.0, px: t };
+                // a gap entry already past the target exits at the next minute
+                if !fresh && touched(z, tl) { done = Some((fill_px(z, tl), "profit target")); break; }
+            }
+        }
+        if let (Some(px), Some(last)) = (pos, m.last()) {
+            let (xp, why) = done.unwrap_or((last.c, "end of day"));
+            out.push(crate::intraday::day_trade(dir, i, px, i, xp, why, "stop", false));
+        }
+    }
+    out
 }
 
 fn tr(x: &Ctx, j: usize) -> f64 { x.h[j].max(x.c[j - 1]) - x.l[j].min(x.c[j - 1]) }
@@ -235,6 +327,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = getter(&schema, p);
+    if matches!(id, "lwmdc_30min_brk" | "lwmdc_3steps" | "lwmdc_noon") { return Some(intraday(id, x, from, to, &g)); }
     let mut cfg = Cfg::new(g("stop_usd") / g("pt_usd"));
     cfg.day0 = g("stop_day0") == 1.0;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);

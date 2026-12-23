@@ -386,6 +386,9 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K1_SPY.contains(&def.id) {
         return Some(Issue{status:"needs_data",note:format!("This day-trade system was written for S&P futures on a US clock; it runs on SPY 5-minute bars only (its point stop scaled to a percent); {ticker} would need invented times, so no result is published.")});
     }
+    if crate::intraday_ep::K4_SPY.contains(&def.id) { // lane K4
+        return Some(Issue{status:"needs_data",note:format!("This S&P future day trade runs on the tradable SPY 1-minute bars only; the SPX cash-index minutes are stale at the open and flatter it (comparison only), and {ticker} would need another session clock, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
@@ -402,10 +405,12 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
 /// Option rules run on the real monthly-option chain of the underlying (src/options.rs): NSE index options from the
 /// F&O bhavcopy (NIFTY 2001-2026, BANKNIFTY 2005-2026) and SPY/QQQ/IWM options (2008/2011-2025). Each id runs only where
 /// its rule can be priced. Evidence: data-survey/PHASE2-REPORT.md.
-pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"rhoads"|"sdwcs"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
+pub fn options_p2(def:&StrategyDef)->bool {crate::options::is_option_rule(def.id) && matches!(def.book,"oiss"|"otvt"|"ccl08"|"mahrs"|"rhoads"|"optecp"|"leglien"|"sdwcs"|"opedge"|"spmt"|"fotol"|"hfm"|"as51ts"|"elm98")}
 pub fn options_tickers(id:&str)->&'static [&'static str] {
     match id {
         "otvt_cvr1_sell_puts"|"rhoads_putwrite"|"sdwcs_put_spread"|"sdwcs_call_spread"=>&["SPY"], // rhoads_putwrite: SPY puts stand in for the SPX options (declared, R4 #340)
+        "leglien_itm_covered_call"=>&["SPY"], // lane K2: SPY and its calls stand in for the S&P 500 (declared, R4 #340)
+        "optecp_protective_put"=>&["IWM"], // lane K2: the Russell 2000 fund and its puts stand in for the index (declared, R4 #340)
         "ccl08_weekly_rsi_options"|"mahrs_covered_calls"|"ccl08_quick_scalp"|"fotol_covered_call"|"fotol_monthend_call"
             |"hfm_und"|"hfm_und_long"|"hfm_und_short"|"otvt_diz_short_strangle"=>&["SPY","QQQ","IWM","NIFTY 50","NIFTYBANK"], // hfm_und: lane K34, close fills only; otvt_diz: lane K54
         "opedge_atm_straddle"=>&["SPY","QQQ","IWM"], // lane K4: the book's futures options are not held; the US ETF chains stand in (declared)
@@ -1203,6 +1208,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="afts_mac_long" || def.id=="afts_mac_ls" {return index("Carver, Advanced Futures Trading Strategies, strategies five and six (p.125-127, 137): the book runs the 64/256 EWMA crossover filter on back-adjusted futures across 100+ instruments with risk-scaled positions; run on index price series only (SPX, NSE NIFTY 50 / NIFTYBANK) at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the printed S&P 500 micro future statistics are not reproducible on the vault data)");} // lane K3 15 Dec 2026 D041291
     if def.id=="ks151_two_ma" || def.id=="ks151_three_ma" {return index("Kakushadze and Serur, 151 Trading Strategies, sections 3.12-3.13: the book describes single-stock moving-average strategies as formulas; run on index price series only (SPX, NSE NIFTY 50 / NIFTYBANK) at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (no printed results)");} // lane K3 15 Dec 2026 D012191
     if crate::books::lwpound::is(def.id) {return future("Larry Williams, Trade Stocks and Commodities with the Insiders, Ch.7 British pound price and volume test (printed pp.88-91): the book tests British pound futures; run on the Norgate British Pound continuous contract (&6B, back-adjusted) with the file volume column as a declared adaptation (R4 #340, #471); dollars at the 62,500 pound contract; UNVERIFIED until compared with the printed 102 trades and $42,673");} // lane K2 19 Dec 2026 D012804
+    if crate::books::sfo::futures_market(def.id).is_some() {return future("Toepke / MRCI printed seasonal windows (SFO Magazine V2#6 p.64, V3#3 p.128) on 10-year T-note and natural gas futures; run on the Norgate back-adjusted continuous contract (#340); UNVERIFIED");} // lane K4
     if def.id=="drtr_tr_sar" {return future("Charles Drummond, How to Make Money in Futures ... and Lots of It (1979), T.R. stop-and-reverse (pdf pp.250-254): stated for commodity futures; run on the Norgate back-adjusted continuous contracts of the markets in the 1975 table that the engine holds (R4 #340, #471), one contract, no pyramid; UNVERIFIED (the printed 1975 table is outside the data and its OCR is garbled)");} // lane K2 19 Dec 2026 D057839
     if def.id=="gnstd_prior_year" {return index("W.D. Gann, New Stock Trend Detector (1936), prior-year top and bottom 3-point breakout (pp.23, 47-49): the book trades individual stocks of the 1930s and the Dow-Jones averages; run on index price series only (Dow, S&P 500, Nifty 50) as a declared adaptation (R4 #166/#380, #340): the 3 points are 3 percent of the old top or bottom, one fixed unit; UNVERIFIED (hindsight chart examples, no result table)");} // lane K2 19 Dec 2026 D067566
     if def.id=="stspread_ma4020" {return index("Stanzione, Making Money from Financial Spread Trading (2002), My Moving Average Rules: the 40-day and 20-day simple average rule on daily closes of any index, share or currency (the book shows the Dow, Tesco and an FX pair); run on the Nifty 50 and Bank Nifty daily index series as a declared adaptation (R4 #340), percentages only, the spread-betting stake is not read; UNVERIFIED (the book prints one dated example, no result table)");} // lane K2 18 Dec 2026 D050923
@@ -1269,6 +1275,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="catap_venus_axis_wmt" {return stock("Catapult, the Venus axis system (PDF pp.240-242): the book prints its trades on Walmart (WMT) only, the dated list is WMT-specific and the 1 point stop is a fixed dollar amount on real WMT prices (no split between 2001 and 2003); run on WMT only; UNVERIFIED, results kept apart (lane K3 19 Dec 2026, D056799)");}
     if def.id=="halai_range" {return stock("Hull, Active Investing, Chapter 9 Range Indicator (PDF pp.66-69): the book trades Australian shares on weekly charts; run on actual stocks only (NSE Nifty 50 basket), percentages only, share selection by fundamentals is not coded, a declared adaptation (R4 #340); UNVERIFIED, the book prints no trade list (lane K3 18 Dec 2026, D001542)");}
     if def.id=="carrbs_bluesky" {let mut p=stock("Carr, Trend Trading for a Living, Chapter 9 (p.176-178) and Chapter 11 (p.228-237): a stock setup (the 52-week low, on-balance volume and the pivot high need the stock's own series), run on US stocks (S&P 500 basket), a fixed dollar entry offset scaled to a percentage (R4 #340); UNVERIFIED (the book prints chart examples only, no trade list)"); p.preferred_basket=Some("us_sp500"); return p;} // lane K6 16 Dec 2026 D013527
+    if def.id=="singce_lame_duck" {return index("Singer, Trade the Congressional Effect, ch.10 (printed pp.167-170): the lame duck period of the US Congress, measured on the DJIA; a US political calendar, run on the US index series only (DJI, SPX) at one fixed unit; UNVERIFIED (the book prints no days; election day close to year end reproduces 20 of 21 rows of Table 10-1, 1970-2010)");} // lane K2 23 Dec 2026 D015251
     if def.id=="cataldo_merrill_tom" {return index("Cataldo and Savage, The January Effect and Other Seasonal Anomalies, Chapter 11 (PDF p.211, Merrill 1966 quoted): the turn-of-the-month window is studied on the DJIA 1885-1998; run on index price series only (SPX, DJI daily) at one fixed unit, a declared application (R4 #340/#364); UNVERIFIED (the book prints no trade result for the rule)");} // lane K6 16 Dec 2026 D015926
     if def.id=="drepo_double_repo" {return index("DiNapoli, Trading with DiNapoli Levels, Chapter 6 (printed p.72-74), Chapter 8 (p.141) and the Chapter 12 example (p.206-207): the Double RePo is a Directional signal for any market on daily, weekly and monthly bars; run on index price series only at one fixed unit, a declared application (R4 #340/#364); UNVERIFIED (the book prints hindsight chart examples, no trade list)");} // lane K6 16 Dec 2026 D056008 D001116
     if def.id=="cbotsc_price_scalper" {return index("Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper Momentum Plays (rules for buys, sells reversed; daily examples on the mini-Dow, gold and the 30-year bond): the three-closes rule is stated for any market and time frame; run on index price series at one fixed unit and on the Norgate gold, silver and T-bond continuous contracts (&GC, &SI, &ZB), daily bars, a declared application (R4 #340/#364); UNVERIFIED (the printed gold and bond trades were re-run on the Norgate &GC and &ZB futures and do not match; the mini-Dow (&YM) is not a registered engine market and was not run)");} // lane K6 16 Dec 2026 D071168
@@ -1798,6 +1805,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // "stad6_asi": admitted by lane K62 (decision #243: its same-day order resolved on 1-minute bars, EP6; 0% ambiguous)
         // ---- end STAD leftovers held
         // ---- Chande block (26 Oct 2026, lane B): held Live rules
+        "ch_bta2_adx_burst"=>"Held: fixed dollar stop on futures. Chande tests this system on a group of futures markets with a $5,000 initial stop per contract (Beyond Technical Analysis, Ch 4); a dollar stop per contract has no equivalent on an index, ETF or stock, and leaving the stop out would not be his test.",
         "ch_bta2_adx30"|"ch_bta2_adx_rising"|"ch_bta2_cbo_trail5"|"ch_bta2_cbo_volexit"|"ch_bta2_cbo_inside"|"ch_bta2_cbo_ref"|"ch_bta2_cbo_20tick"|"ch_bta2_pullback"=>"Held: fixed dollar stop on futures. Chande tests this system on a group of futures markets (currencies, metals, grains, bonds, oil) with a $1,500 initial stop per contract (Beyond Technical Analysis, Ch 5); a dollar stop per contract has no equivalent on an index, ETF or stock, and leaving the stop out would not be his test.",
         // "ch_bta2_bottom_fish_generic": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
         "ch_bta2_vol2x"=>"Held: fixed dollar stop on futures. Chande tests the 2x-range volatility system on Swiss franc futures (1989-95) with a $3,000 initial stop per contract (p.236-239); a dollar stop per contract has no equivalent on an index, ETF or stock.",
@@ -2380,7 +2388,7 @@ mod tests {
     fn chande_held_rules_have_plain_card_reasons_and_are_not_admitted() {
         use crate::books::{chbta2, chntt, chpbs};
         let all:Vec<StrategyDef>=chbta2::catalogue().into_iter().chain(chntt::catalogue()).chain(chpbs::catalogue()).collect();
-        for id in ["ch_bta2_adx30","ch_bta2_adx_rising","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_20tick","ch_bta2_pullback",
+        for id in ["ch_bta2_adx_burst","ch_bta2_adx30","ch_bta2_adx_rising","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_20tick","ch_bta2_pullback",
                    /* K58 #202: bottom_fish(_generic), ma1011_anti, tat, xopp x2 admitted SPX only */ "ch_bta2_vol2x","ch_bta2_long_bomb","ch_bta2_ma1011_trend",
                    /* ch_ntt_to_buy: admitted on the US gate list by lane R2E (chntt::ADMISSION, R4 #297/#306) */ "ch_ntt_vidya_cmo" /* ch_pbs_cbpb_trail3: admitted SPX only (lane K74, #277) */] {
             let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
@@ -3510,14 +3518,14 @@ mod tests {
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
         for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027","jbhsms_stk_sunw",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
-            "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_gold_kd","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
+            "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");
         }
     }
     #[test]
     fn options_p2_admits_option_tickers_only() {
-        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","sdwc"=>"sdwcs","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
+        let book=|id:&str|match &id[..4] {"oiss"=>"oiss","otvt"=>"otvt","ccl0"=>"ccl08","mahr"=>"mahrs","rhoa"=>"rhoads","opte"=>"optecp","legl"=>"leglien","sdwc"=>"sdwcs","oped"=>"opedge","foto"=>"fotol","hfm_"=>"hfm","as51"=>"as51ts","elm9"=>"elm98",_=>"spmt"};
         for &id in crate::options::RULES {
             let d=def(id,book(id));
             assert!(options_p2(&d)&&reviewed_cash_rule(&d)&&held_reason(id).is_none(),"{id}");

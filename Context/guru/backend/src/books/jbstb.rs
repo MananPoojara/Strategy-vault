@@ -112,9 +112,15 @@ pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
     let k = KD.iter().find(|k| k.0 == id)?;
+    key_date(x, from, to, k.2, k.3, k.4, k.5)
+}
+
+/// One key-date trade a year: in at the close of `entry` (month, day), out at the close of `exit` or on a close `stop_pct`
+/// percent of the raw entry price against the trade. Shared with `jbeft_gold_kd`.
+pub fn key_date(x: &Ctx, from: usize, to: usize, dir: f64, entry: (u32, u32), exit: (u32, u32), stop_pct: f64) -> Option<Vec<Trade>> {
     if from > to || to >= x.c.len() { return None; }
     let raw = crate::futures::raw_close(x)?;
-    let (dir, entry, exit, stop) = (k.2, k.3, k.4, k.5 / 100.0);
+    let stop = stop_pct / 100.0;
     let wrap = exit < entry;
     let key = |i: usize| -> (u32, u32) { let d = &x.r[i].date; (d[5..7].parse().unwrap_or(0), d[8..10].parse().unwrap_or(0)) };
     let year = |i: usize| -> u32 { x.r[i].date[0..4].parse().unwrap_or(0) };
