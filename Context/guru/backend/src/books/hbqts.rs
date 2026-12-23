@@ -168,11 +168,13 @@ fn ami(x: &Ctx, from: usize, to: usize, s: &Sig, px: &Px, side: u8, loss: Option
 }
 fn at_close<'a>(x: &'a Ctx<'a>) -> impl Fn(usize) -> f64 + 'a { move |i| x.c[i] }
 
-/// The 5-year yield on the traded bars: holes take the last print (AmiBroker Foreign() default), then shifted `lag` bars.
+/// A published series on the traded bars, `lag` of its own observations late (R4 #372). A bar without a print keeps the previous value.
 fn yield_on_bars(raw: &[f64], n: usize, lag: usize) -> Vec<f64> {
-    let mut last = f64::NAN;
-    let filled: Vec<f64> = raw[..n].iter().map(|&v| { if v.is_finite() { last = v; } last }).collect();
-    (0..n).map(|i| if i >= lag { filled[i - lag] } else { f64::NAN }).collect()
+    let (mut seen, mut cur) = (vec![], f64::NAN);
+    raw[..n].iter().map(|&v| {
+        if v.is_finite() { seen.push(v); if seen.len() > lag { cur = seen[seen.len() - 1 - lag]; } }
+        cur
+    }).collect()
 }
 
 /// Fig 17.1 / 17.3: (Cross(S, DEMA(S,sm)), the opposite cross) with S = EMA(stochastic(24) of RSIa(15), 3). `v` may start with NaN.
@@ -336,7 +338,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Buy = Cross(S, T) on the yield, filled at the traded symbol's close (p.219)", "X|Sell = Cross(T, S) on the yield, at the close (p.219)",
               "E|filter = 1 (Fig 17.3, p.221-222): the same stochastic RSI rule on the symbol's own close, bought only while permitted; permit starts when the yield's 30-day stochastic of MACD(12,26) falls through 95",
               "X|filter = 1: sell on the symbol's own down cross, or when the yield's stochastic MACD rises through 95"],
-            "[R4 #340 declared adaptation] FRED DGS5 (5-year constant maturity) stands in for the book's Yahoo ^FVX market index. [R4 #372] A day's yield is used from the next day's close (lag = 1); lag = 0 is the book's same-day timing and is look-ahead on this series. Book (p.220): VNO long only 1/1995-1/2005, 394 trades, about 4 days held, about 0.4% per trade, slightly over 50% winners; no figures printed for Fig 17.3. Ours, VNO (Norgate, adjusted), entries 1/1995-1/2005: same-day yield (lag 0, the book's timing) 401 trades, 3.17 bars between entry and exit, +0.330% per trade, 53.4% winners; default next-day yield (lag 1) 401 trades, 3.17 bars, +0.267%, 51.4% winners. Fig 17.3 filter (no printed figures): lag 1 300 trades, +0.468%, 44.0% winners. [Unstated choices, count 2] (1) indicator warm-up / seeding (RSIa, EMA, DEMA, MACD); (2) position size and costs.") },
+            "[R4 #340 declared adaptation] FRED DGS5 (5-year constant maturity) stands in for the book's Yahoo ^FVX market index. DGS5 is the FRED yield rounded to 0.01, not the Yahoo ^FVX quote; the stochastic RSI and stochastic MACD are scale-free, so ^FVX's 10x scale would not change a signal. [R4 #372] A day's yield is used from the next close that has a print (lag = 1); on a bar without a print the previous value stays. lag = 0 is the book's same-day timing and is look-ahead on this series. Book (p.220): VNO long only 1/1995-1/2005, 394 trades, about 4 days held (ours 3.17 to 3.20 bars between entry and exit, about 4.2 counting both days; our reading, the page does not say), about 0.4% per trade, slightly over 50% winners. No trade statistics are printed for the second program; the Fig 17.4 chart header shows an equity readout (14,073.73) with period and capital not stated. Ours, VNO (Norgate, adjusted), entries 1/1995-1/2005: same-day yield (lag 0, the book's timing) 401 trades, 3.17 bars between entry and exit, +0.330% per trade, 53.4% winners; default next-day yield (lag 1) 399 trades, 3.20 bars, +0.289%, 52.4% winners. The trade-count gap to 394 (7 same-day, 5 lagged) is not explained. Fig 17.3 filter: lag 1 300 trades, +0.480%, 44.3% winners. [Unstated choices, count 4] (1) indicator warm-up / seeding (RSIa, EMA, DEMA, MACD); (2) position size and costs; (3) a yield hole (bond holiday) carries the last value, and a print dated on a day the symbol did not trade is not seen; (4) the book trades VNO only; here any admitted stock, ETF or index runs the same rules (declared application, prices dividend-adjusted).") },
         def!("hbqts_weekly_pir", "Weekly and daily position-in-range (Fig 17.5)", G14, "Long", Live,
             &["F|PIRDaily = (C - LLV(C,20)) / (HHV(C,20) - LLV(C,20)); PIRWeekly the same over 5 weekly closes, TimeFrameExpand (p.225)",
               "E|Buy = PIRWeekly <= 0.10 AND Ref(PIRDaily,-1) <= 0.15 AND PIRDaily > Ref(PIRDaily,-1), at the close (p.225)", "X|Sell = BarsSince(Buy) >= 3 (p.225)"],
@@ -458,7 +460,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "hbqts_pattern111" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), p("cutoff", "Cutoff %", 33., 5., 45., 1.)],
         "hbqts_common_signal" => vec![p("fast", "MA1 length", 7., 1., 50., 1.), p("slow", "MA2 length", 3., 1., 50., 1.), p("hold", "Hold days", 3., 1., 20., 1.)],
         "hbqts_diffusion" => vec![p("lb", "DEMA length of the diffusion index", 24., 2., 100., 2.)],
-        "hbqts_fvx" => vec![p("lag", "Yield lag in bars: 1 = previous day's print (R4 #372); 0 = book timing, look-ahead", 1., 0., 1., 1.),
+        "hbqts_fvx" => vec![p("lag", "Yield lag in prints: 1 = the print before the bar's own (R4 #372); 0 = book timing, look-ahead", 1., 0., 1., 1.),
             p("filter", "0 = Fig 17.1, 1 = Fig 17.3 MACD-stochastic filter", 0., 0., 1., 1.), p("sm", "Trigger DEMA (Sm)", 3., 1., 100., 1.)],
         "hbqts_weekly_pir" => vec![p("dlb", "Daily lookback", 20., 5., 60., 1.), p("wlb", "Weekly lookback", 5., 2., 20., 1.), p("wl", "Weekly level", 0.10, 0.0, 0.5, 0.05),
             p("dl", "Daily level", 0.15, 0.0, 0.5, 0.05), p("hold", "Hold days", 3., 1., 20., 1.)],
@@ -905,6 +907,12 @@ mod tests {
         let (buy, sell) = dema_cross(&v, 24);
         assert!(buy.iter().any(|&b| b) && sell.iter().any(|&b| b));
         assert!(!buy[..4].iter().any(|&b| b) && buy.iter().zip(&sell).all(|(&a, &b)| !(a && b)));
+    }
+    #[test]
+    fn yield_lag_is_one_observation() {
+        let y = yield_on_bars(&[4.0, 5.0, f64::NAN, 6.0], 4, 1);
+        assert!(y[0].is_nan() && y[1..] == [4.0, 4.0, 5.0]);
+        assert_eq!(yield_on_bars(&[4.0, 5.0, f64::NAN, 6.0], 4, 0), [4.0, 5.0, 5.0, 6.0]);
     }
     use crate::Row;
     #[test]
