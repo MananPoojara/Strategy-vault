@@ -35,10 +35,10 @@ function mockLine() { return { setData: vi.fn(), applyOptions: vi.fn(), createPr
 afterEach(() => { document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 describe("strategy indicator companion charts", () => {
-  it('starts the optional main-chart disclosure closed without hiding the visual-guide controls', () => {
+  it('starts the main-chart disclosure open (user sheet, 23 Dec 2026) without hiding the visual-guide controls', () => {
     const host=document.createElement('div');host.innerHTML=indicatorControlsHTML(result(),true);
     const details=host.querySelector('details')!;
-    expect(details.open).toBe(false);
+    expect(details.open).toBe(true);
     expect(details.querySelector('summary')?.textContent).toContain('Indicators');
     expect(details.querySelector('summary')?.textContent).toContain('+DI(2)');
     expect(indicatorControlsHTML(result())).not.toContain('<details');
@@ -46,7 +46,7 @@ describe("strategy indicator companion charts", () => {
   });
   it('collapses overlays and panes, restores checkbox choices and resizes charts on expansion', () => {
     const host=document.createElement('div');host.innerHTML=indicatorControlsHTML(result(),true);document.body.append(host);
-    const details=host.querySelector('details')!,root=host.querySelector<HTMLElement>('[data-strategy-indicators]')!;
+    const details=host.querySelector('details')!,root=host.querySelector<HTMLElement>('[data-strategy-indicators]')!;details.open=false;
     const price=mockChart(),panes=[mockChart(),mockChart()];let next=0;
     const controller=mountStrategyIndicators({root,chart:price.chart,result:result(),library:{createChart:()=>panes[next++].chart}});
     expect(price.lines[0].applyOptions).toHaveBeenLastCalledWith({visible:false});

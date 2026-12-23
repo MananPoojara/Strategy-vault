@@ -1316,6 +1316,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::mmpoulos::BOOK {return stock("Poulos Market Mastery Methods 1 to 4 (Profits Run): stock methods, run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets); India is a declared adaptation (R4 #340); UNVERIFIED");} // lane CV5
     if def.book==crate::books::mrgbi::BOOK {return index(crate::books::mrgbi::index_only());} // lane K2 19 Dec 2026 D001194
     if def.book==crate::books::gmsi::BOOK {return index(crate::books::gmsi::index_only());} // lane K1
+    if def.book==crate::books::hpat::BOOK {return index(crate::books::hpat::index_only());} // lane K4, D054028
     if def.book==crate::books::ukalm::BOOK {return index(crate::books::ukalm::index_only());} // lane K4, D013817 / D041119
     if def.book==crate::books::ewtrin::BOOK {return index(crate::books::ewtrin::index_only());} // lane K1
     if def.book==crate::books::mwpm::BOOK {return index(crate::books::mwpm::index_only());} // lane K1 Q381
