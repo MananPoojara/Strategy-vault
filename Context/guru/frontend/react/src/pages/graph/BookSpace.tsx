@@ -1,3 +1,5 @@
+import { archiveScene } from "./ArchiveScene";
+import type { Screening } from "./GraphFilm";
 import {
   planetFrame,
   playbackFrame,
@@ -25,6 +27,7 @@ export interface Body {
   key: number;
   name: string;
   weight: number;
+  unit?: string;
   counts: number[];
   color: string;
   kind: string;
@@ -44,6 +47,7 @@ interface Props {
   home?: HomeFlight;
   inward?: HomeFlight;
   hold?: boolean;
+  screening?: Screening;
   onReach?: (level: number) => void;
   onHome?: () => void;
   onSettled?: (trail: string) => void;
@@ -389,7 +393,7 @@ function starField(T: Three, clock: { value: number }) {
      void main(){
        vec3 ray=mat3(viewMatrix)*(position-cameraPosition*.35);
        float aspect=viewport.x/viewport.y;
-       gl_Position=vec4(ray.x*2.414/aspect,ray.y*2.414,0.,-ray.z);
+       gl_Position=vec4(ray.x*2.414/aspect,ray.y*2.414,-ray.z*.99999,-ray.z);
        if(traits.y<=-3.){
          flare=-1.;
          vec3 gas=mix(vec3(.18,1.,.71),vec3(.67,.32,1.),-traits.y-3.);
@@ -1333,6 +1337,7 @@ export default function BookSpace(props: Props) {
           const inert = !!returning || panel < 0.95;
           if (article && article.inert !== inert) article.inert = inert;
         }
+        let projection: ReturnType<typeof archiveScene> | undefined;
         function draw(now: number) {
           frame = requestAnimationFrame(draw);
           const w = el.clientWidth,
@@ -1372,6 +1377,18 @@ export default function BookSpace(props: Props) {
             renderer.getDrawingBufferSize(viewport.value);
             camera.aspect = w / h;
             camera.updateProjectionMatrix();
+          }
+          if (settings.screening) {
+            const { audio, archive } = settings.screening;
+            projection ??= archiveScene(T, stars, archive, populate);
+            projection.render(renderer, w, h, audio.currentTime, reduced);
+            last = now;
+            return;
+          }
+          if (projection) {
+            projection.dispose();
+            projection = undefined;
+            dirty = true;
           }
           if (notified && settings.home) return;
           if (
@@ -1705,6 +1722,7 @@ export default function BookSpace(props: Props) {
         frame = requestAnimationFrame(draw);
         dispose = () => {
           cancelAnimationFrame(frame);
+          projection?.dispose();
           restorePlanet();
           for (const name of ["--arrival", "--planet-width", "--planet-shift", "--planet-rise", "--planet-tilt", "--planet-yaw"])
             field.style.removeProperty(name);
@@ -1755,7 +1773,7 @@ export default function BookSpace(props: Props) {
             style={{ "--tone": b.color } as React.CSSProperties}
             onClick={() => fly.current(i)}
           >
-            <span>{b.name}</span>
+            <span>{b.name}{b.unit === "book" && " · " + b.weight + (b.weight === 1 ? " book" : " books")}</span>
           </button>
         ))}
       </Fragment>

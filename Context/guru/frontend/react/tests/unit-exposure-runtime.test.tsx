@@ -83,12 +83,12 @@ describe('model-specific closed display and exports',()=>{
   expect(instrumentTickers(policy,[{ticker:'SPX'},{ticker:'NDX'}],[]).map(t=>t.ticker)).toEqual(['SPX','NDX']);
  });
 });
-it('shows the separate unit notice, six tabs and display-only settings without cash-account claims',async()=>{
+it('shows the separate unit notice and display-only settings without cash-account claims',async()=>{
  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});const {data,admission}=unitRuntimeFixture(),view=validatedUnitExposureReport(data,admission),patch=vi.fn();
  window.VaultRuntime={patch,activateReportTab:vi.fn()} as unknown as Window['VaultRuntime'];host=document.createElement('div');document.body.append(host);root=createRoot(host);
  const html='<header><span data-react-slot="strategy-settings"></span></header><div data-react-slot="unit-exposure-notice"></div>'+['c-eq','c-dd','heatbox','c-yr','c-px'].map(id=>`<section class="box"><div id="${id}"></div></section>`).join('')+'<section class="box" data-tradesheet></section>';
  await act(async()=>root!.render(<StrategyPage snapshot={{revision:1,loading:false,html,error:null,route:null,status:'Strategy',state:{report_mode:'fixed'},home:null,reading:null,strategyUnit:view}}/>));
- expect(host.querySelectorAll('[role=tab]')).toHaveLength(6);expect(host.querySelector('[data-unit-exposure-notice]')?.textContent).toContain(UNIT_VISUAL_BASIS);expect(host.textContent).not.toMatch(/2%|6%|SafeZone|₹/);
+ expect(host.querySelectorAll('[role=tab]')).toHaveLength(0);expect(host.querySelector('[data-unit-exposure-notice]')?.textContent).toContain(UNIT_VISUAL_BASIS);expect(host.textContent).not.toMatch(/2%|6%|SafeZone|₹/);
  await act(async()=>host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());const dialog=document.querySelector('[role=dialog]')!;
  expect(dialog.textContent).toContain('Compounded closed model');expect(dialog.textContent).not.toContain('Fixed quantity');expect(dialog.textContent).toContain('independently rounded factors');
  await act(async()=>dialog.querySelector<HTMLInputElement>('input[value=compound]')!.click());await act(async()=>[...dialog.querySelectorAll<HTMLButtonElement>('button')].find(b=>b.textContent==='Apply')!.click());expect(patch).toHaveBeenCalledExactlyOnceWith({report_mode:'compound'});

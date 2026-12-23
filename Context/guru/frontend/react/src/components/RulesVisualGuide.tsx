@@ -141,6 +141,7 @@ function RuleGuideBody({model,onClose,id}: {model:RuleVisualModel;onClose:()=>vo
         :<div className="rule-guide-empty" role="status"><strong>{basketPrice.loading?'Loading the traded stock':'Price chart unavailable'}</strong><p>{evidence.note}</p></div>}
       </div>
     </>}
+    {model.rules.length>0&&<details className="rg-source"><summary>Full rules, with page numbers and code</summary><ul>{model.rules.map((r,i)=><li key={i}><b>{r.stage}</b> {r.text}</li>)}</ul></details>}
   </div>;
 }
 

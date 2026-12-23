@@ -51,6 +51,9 @@ Context/guru/frontend/react/public/
 *.doc
 *.docx
 *.mp3
+# Graph film audio ships with the app (CC BY 4.0 score by Scott Buckley; generated narration); without it Play film disappears.
+!Context/guru/frontend/react/src/pages/graph/adrift.mp3
+!Context/guru/frontend/react/src/pages/graph/vault-film.mp3
 *.mp4
 *.zip
 *.rar

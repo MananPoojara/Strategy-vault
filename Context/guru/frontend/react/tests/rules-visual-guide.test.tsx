@@ -72,8 +72,8 @@ it('cleans charts, restores scrolling and restores trigger focus on Escape and u
 
 it('traps Tab, closes on backdrop and does not close for an inside click',async()=>{
   await mount();const close=dialog().querySelector<HTMLButtonElement>('[aria-label="Close visual rules"]')!;
-  close.focus();await act(async()=>close.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})));
-  expect(dialog().contains(document.activeElement)).toBe(true);expect(document.activeElement).not.toBe(close);
+  const last=dialog().querySelector<HTMLElement>('.rg-source summary')??close;last.focus();await act(async()=>last.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})));
+  expect(dialog().contains(document.activeElement)).toBe(true);expect(document.activeElement).not.toBe(last);
   await act(async()=>dialog().querySelector('h2')!.click());expect(dialog()).not.toBeNull();
   await act(async()=>document.querySelector<HTMLElement>('[data-rule-guide-backdrop]')!.click());expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
