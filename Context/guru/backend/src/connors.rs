@@ -1178,6 +1178,7 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
 }
 
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let _fills = crate::intraday::fill_scope(); // MAE/MFE fill minutes live from this run to its ledger
     let mut t = run_card(id, ctx, from, to, p)?;
     mark_close_exits(id, ctx, &mut t);
     Some(t)

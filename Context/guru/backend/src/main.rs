@@ -322,6 +322,7 @@ fn selected_backtest_costs(selected:&SelectedContext,st:&State,q:&BTreeMap<Strin
 }
 
 fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) -> Result<Run,String> {
+    intraday::clear_fills(); // account paths (options, spreads, rotation) never enter connors::run
     if books::hbqts::reviewed::is_dema_index(id) {return Err("QTS DEMA canonical unit reporting requires separate fee/slippage components through backtest_costs".into());}
     // options phase 2: option rules run on their own account (overlapping positions valued at the held contracts' prices)
     if let Some(pos)=options::positions(id,ctx,from,to,p) {return option_run(ctx,pos?,from,to,cost);}
