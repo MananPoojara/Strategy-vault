@@ -841,6 +841,8 @@ const DONCH: &str = "Trend Following Manifesto, Donchian 5 & 20 system sheet (pp
 const CARDS_K6DN: &[(&str, &str, &str)] = &[("donch_5_20", "&ZC", DONCH), ("donch_5_20", "&ZS", DONCH), ("donch_5_20", "&ZW", DONCH), ("donch_5_20", "&KC", DONCH), ("donch_5_20", "&SB", DONCH), ("donch_5_20", "&HG", DONCH), ("donch_5_20", "&GC", DONCH)];
 const BALMM: &str = "Nauzer J. Balsara, Money Management Strategies for Futures Traders (1992) Chapter 9 pp.152 and 157-163 (Tables 9.2-9.4): the dual moving-average crossover study on gold, T-bonds, Japanese yen and soybeans, 1979-87; run on the Norgate continuous contract of each (back-adjusted daily bars; R4 #293 (1), #414), the book's contracts and roll not being printed, a declared adaptation.";
 const CARDS_K6BM: &[(&str, &str, &str)] = &[("balmm_dual_ma", "&GC", BALMM), ("balmm_dual_ma", "&ZB", BALMM), ("balmm_dual_ma", "&6J", BALMM), ("balmm_dual_ma", "&ZS", BALMM)];
+const JMTWCB: &str = "Marwood, Trading with Candlesticks p.21-22, p.38-41: the Inverted Hammer, tested on 21 futures and forex markets 2000-2016 (Norgate back-adjusted); run on the named Norgate continuous contract (R4 #430, dual with stocks).";
+const CARDS_K1JM: &[(&str, &str, &str)] = &[("jmtwc_inverted_hammer", "&FESX", JMTWCB), ("jmtwc_inverted_hammer", "&GC", JMTWCB), ("jmtwc_inverted_hammer", "&HG", JMTWCB), ("jmtwc_inverted_hammer", "&SI", JMTWCB), ("jmtwc_inverted_hammer", "&SB", JMTWCB), ("jmtwc_inverted_hammer", "&NG", JMTWCB), ("jmtwc_inverted_hammer", "&NKD", JMTWCB), ("jmtwc_inverted_hammer", "&FGBL", JMTWCB), ("jmtwc_inverted_hammer", "&CL", JMTWCB), ("jmtwc_inverted_hammer", "&LE", JMTWCB), ("jmtwc_inverted_hammer", "&ZC", JMTWCB), ("jmtwc_inverted_hammer", "&LFT", JMTWCB), ("jmtwc_inverted_hammer", "&ZF", JMTWCB), ("jmtwc_inverted_hammer", "&ZN", JMTWCB), ("jmtwc_inverted_hammer", "&ES", JMTWCB)];
 const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_lumber_oct", "&LBS", LWSTCLB), ("lwstc_ma18_two_bar", "&HG", LWSTC18), ("lwstc_ma18_two_bar", "&6S", LWSTC18), ("lwstc_ma18_two_bar", "&6B", LWSTC18), ("lwstc_ma18_two_bar", "&ZC", LWSTC18), ("lwstc_ma18_two_bar", "&GC", LWSTC18), ("lwstc_ma18_two_bar", "&6J", LWSTC18), ("lwstc_ma18_two_bar", "&KC", LWSTC18), ("lwstc_ma18_two_bar", "&HO", LWSTC18), ("lwstc_ma18_two_bar", "&ZS", LWSTC18), ("lwstc_ma18_two_bar", "&6E", LWSTC18), ("lwstc_ma18_two_bar", "&SB", LWSTC18), ("lwstc_ma18_two_bar", "&ZW", LWSTC18), ("lwstc_ma18_two_bar", "&ZB", LWSTC18), ("lwstc_soy_oct30", "&ZS", LWSTCSOY)];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
@@ -850,7 +852,7 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).collect())
+    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K1JM, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
@@ -1140,7 +1142,7 @@ pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "at
 /// Futures-only cards (not dual) whose percent band is taken on the raw price of the contract held (R4 #423): lcgcm_envelope.
 pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) || PERCENT_RAW_FUT_ONLY.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) }
+pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K1JM.contains(&id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
@@ -1817,6 +1819,7 @@ const CARDS_K1KZ: &[(&str, &str, &str)] = &[
 pub const DUAL_K1KZ: &[&str] = &["kzex_countertrend"];
 /// Lane K4 (REV-1217j/k): the Naked Trader festive trade runs on the FTSE 100 future (&LFT) and stays admitted on the index / ETF contexts (declared adaptation).
 pub const DUAL_K4NK: &[&str] = &["nktrd_ftse_december"];
+pub const DUAL_K1JM: &[&str] = &["jmtwc_inverted_hammer"];
 pub const DUAL_K4MA: &[&str] = &["jpma_two_range"];
 pub const DUAL_P21: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"];
 

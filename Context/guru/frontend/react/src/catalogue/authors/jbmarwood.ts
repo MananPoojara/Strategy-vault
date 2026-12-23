@@ -4,7 +4,8 @@ export default {
   order: 2010,
   author: { id: "jbmarwood", name: "JB Marwood", tagline: "Private trader and author · nine of the twenty chapter-6 systems run here as single-stock rules", books: [
     { id: "htbws", sourceIds: [], title: "How to Beat Wall Street", year: 2013, blurb: "Marwood · weekly 10/18 MA cross, four weeks up, trading the noise (long and long/short), 55/20 Donchian (plain and with EMA filter), 80/95 TEMA, daily RSI 70/30, weekly gap" },
-    { id: "qvi", sourceIds: [], readerPaths: [], title: "Quantitative Value Investing: 10 Rules For Buying Stocks & Shares", year: 2016, blurb: "Marwood \u00b7 pp.98-99: the simple test of buying a new 20-day high and closing the trade on a new 20-day low; the value model itself needs fundamentals we do not hold" }] },
+    { id: "qvi", sourceIds: [], readerPaths: [], title: "Quantitative Value Investing: 10 Rules For Buying Stocks & Shares", year: 2016, blurb: "Marwood \u00b7 pp.98-99: the simple test of buying a new 20-day high and closing the trade on a new 20-day low; the value model itself needs fundamentals we do not hold" },
+    { id: "jmtwc", sourceIds: [], readerPaths: [], title: "Trading with Candlesticks", year: 2016, blurb: "Marwood · the Inverted Hammer in a 10-day downtrend, bought at the close and held 10 days (the pattern the book ranks first)" }] },
   identities: ["JB Marwood", "Joe Marwood"],
   profile: {
     "kind": "person",
@@ -22,5 +23,6 @@ export default {
   sourceReview: {
     "htbws": {"type":"book","people":["JB Marwood"]},
     "qvi": {"type":"book","people":["JB Marwood"]},
+    "jmtwc": {"type":"book","people":["JB Marwood"]},
   },
 } satisfies AuthorFile;
