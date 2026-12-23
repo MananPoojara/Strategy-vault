@@ -108,4 +108,4 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 .kind-panel[hidden] {display:none!important;}
 .kind-body {display:flex;flex-wrap:wrap;align-items:center;gap:10px;} .kind-body > .join {height:34px;box-sizing:border-box;}
 @media (max-width:640px) {.kind-body > .join {flex-wrap:wrap;height:auto;min-height:34px;}}
-.research-controls .join-item.active:hover {background:var(--blue);color:#fff;}
+.research-controls .join .join-item.active:hover {background:var(--blue)!important;color:#fff!important;}
