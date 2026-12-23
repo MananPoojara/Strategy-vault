@@ -80,6 +80,7 @@ fn ls_model(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let b = crate::intraday_ep::nbars(&m, 0, 60, crate::intraday_ep::session_close(&x.r[i].ticker));
         for z in &b {
             if z.e > 13 * 60 && z.e < 16 * 60 + 5 && !prev.is_nan() {
+                bk.at(&x.r[i].ticker, m[z.b - 1].m, crate::intraday_ep::Fill::Close); 
                 if z.c > prev { bk.enter(1.0, i, z.c, "close", "reverse"); }
                 if z.c < prev { bk.enter(-1.0, i, z.c, "close", "reverse"); }
             }
@@ -110,7 +111,8 @@ fn bar_breakout(x: &Ctx, from: usize, to: usize, nb: usize) -> Vec<Trade> {
                 if d <= 0.0 { levels.push(Level { up: true, px: hi }); }
                 if d >= 0.0 { levels.push(Level { up: false, px: lo }); }
                 // one live level once in a position, so only the very first entry can meet an ambiguous minute
-                if let Some((k, _, px, _)) = crate::intraday_w2b::first_exit(&m[z.a..z.b], 0, &levels) {
+                if let Some((k, n, px, _)) = crate::intraday_w2b::first_exit(&m[z.a..z.b], 0, &levels) {
+                    bk.at_touch(&x.r[i].ticker, &m[z.a + n], px);
                     bk.enter(if levels[k].up { 1.0 } else { -1.0 }, i, px, "stop", "reverse");
                 }
             }
@@ -134,8 +136,9 @@ fn ma_cross(x: &Ctx, from: usize, to: usize, f: usize, s: usize) -> Vec<Trade> {
     let mut cs: std::collections::VecDeque<f64> = Default::default();
     let mut last = None;
     for i in from..=to {
-        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
+        let Some((_, _, m, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
         for z in &b {
+            bk.at(&x.r[i].ticker, m[z.b - 1].m, crate::intraday_ep::Fill::Close); 
             cs.push_back(z.c);
             if cs.len() > s { cs.pop_front(); }
             if cs.len() < s { continue; }

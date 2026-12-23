@@ -274,8 +274,11 @@ fn add(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (mut ad, mut pc) = (0.0f64, f64::NAN);
     let mut hist: VecDeque<f64> = VecDeque::new();
     let mut prev: Option<(bool, bool)> = None; // (above, below) on the previous bar
+    // the fills are at 10-minute bar closes: register their minutes so MAE/MFE start and stop there (accounting::path_points)
+    let mut em = 0u16;
+    let note = |bk: &crate::intraday_ep::Book, n: usize, v| if let Some(t) = bk.out.get(n) { crate::intraday::note_fill(&x.r[t.exit_i].ticker, t, v) };
     for i in from..=to {
-        let Some((_, _, _, b)) = crate::intraday_ep::day_bars(x, i, 10) else { continue };
+        let Some((_, _, m, b)) = crate::intraday_ep::day_bars(x, i, 10) else { continue };
         let mut pend = 0.0;
         for (j, z) in b.iter().enumerate() {
             if pc.is_finite() {
@@ -288,7 +291,12 @@ fn add(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             let ma = hist.iter().sum::<f64>() / 28.0;
             let (above, below) = (ad > ma, ad < ma);
             if pend != 0.0 {
-                if ((pend > 0.0 && above) || (pend < 0.0 && below)) && j + 1 < b.len() { bk.enter(pend, i, z.c, "close", "ADD crossover held two postings"); }
+                if ((pend > 0.0 && above) || (pend < 0.0 && below)) && j + 1 < b.len() && bk.dir() != pend {
+                    let (n, at) = (bk.out.len(), m[z.b - 1].m);
+                    bk.enter(pend, i, z.c, "close", "ADD crossover held two postings");
+                    note(&bk, n, (em, at, true));
+                    em = at;
+                }
                 pend = 0.0;
             }
             if let Some((pa, pb)) = prev {
@@ -296,7 +304,11 @@ fn add(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             }
             prev = Some((above, below));
         }
-        if let Some(z) = b.last() { bk.exit(i, z.c, "day session end"); }
+        if let Some(z) = b.last() {
+            let n = bk.out.len();
+            bk.exit(i, z.c, "day session end");
+            note(&bk, n, (em, m[z.b - 1].m, true));
+        }
     }
     bk.finish(to, x.c[to])
 }
