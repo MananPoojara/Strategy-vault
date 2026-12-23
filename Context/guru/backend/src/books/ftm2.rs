@@ -151,7 +151,7 @@ fn defs() -> Vec<S> {
             rules: &["E|\"If (Yesterday was an Up-day && PCN == 2121) Then Sell; Stop loss: Buy on stop at today's High+1 tick; Close Out: Buy Market on Close (MOC)\" (mirror for 1212) (200403 PDF 56, p.56)"],
             notes: "S&P MidCap 400 futures 7/1993-2003, equity curve only.", claim: None },
         S { id: "ftm2_ac_ideal_1min", name: "Collins idealized 1-minute limit model", group: G_ND, dir: "Long/Short",
-            status: NotTestable("the author calls it an idealized model for illustration only: its printed results assume every one-minute limit order fills on a touch and are 'not realistically achievable in real time' (200503 PDF 54, p.54); it also needs E-mini one-minute bars, which the vault does not hold"),
+            status: NotTestable("the author calls it an idealized model for illustration only: its printed results assume every one-minute limit order fills on a touch and are 'not realistically achievable in real time' (200503 PDF 54-55, pp.54-55); it also needs E-mini one-minute bars, which the vault does not hold"),
             rules: &["E|\"if time>=(b*100) and time<=(x*100) then buy next bar at o of tomorrow-(j) limit\"; j = average(u*(o-l),uu), uu 5, b 8.45, x 14.55; exit \"if time=1500 then sell next bar at market\" (mirror short) (200503 PDF 54, p.54)"],
             notes: "", claim: None },
         S { id: "ftm2_jt_energy_seasonals", name: "October energy seasonals (heating oil, natural gas, crude, gasoline)", group: G_ND, dir: "Short",

@@ -51,7 +51,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("apmacd_judgement", "MACD with trend selection, divergences and bypassed sells", "Table 1 · Buy and sell procedures",
             NotTestable("rule-set choice needs judgement: 50-unit SMA \"rising sharply\"/neutral/declining, positive divergences, cycle lows; \"at your option, you may bypass the first sell signal\" (p.34-35)"), &[],
             &["F|Use the most rapid buy MACD if two of: rising trend, positive divergence, market low-to-low cycle (p.34)", "X|Optionally bypass the first sell, then use the 50-day SMA as stop (p.35)"], "Judgement layer."),
-        d("apmacd_intraday", "MACD on 30-minute / 5-minute bars", "Charts 17, 24", NotTestable("intraday chart illustrations of the daily MACD rules, with no separate rules and no reported result (p.17, p.24)"), &[],
+        d("apmacd_intraday", "MACD on 30-minute / 5-minute bars", "Charts 17, 24", NotTestable("intraday chart illustrations only, each with its own averages (7/21 bars with a 50-bar average; 6/21 bars with a 30-bar average), with no complete rule and no reported result (p.17, p.24)"), &[],
             &["F|7-unit, 21-unit MACD on a 30-minute S&P chart; 6-unit, 21-unit on 5-minute bars; 50-/30-unit SMA trend (p.17, p.24)"], "Illustrations of the same rules on intraday bars; no separate rules."),
         d("apmacd_ad_stay", "Super stay-in: 19-39 MACD of the A-D line above +450 · NYSE breadth", "Supplementary Chart F", Live, &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"], AD_STAY,
             "Book examples: HOLD 2/3/1995 (NYSE 260.44) to 10/9/1995 (310.35, +19.2%); 12/21/1995 (327.60) to 4/10/1996 (340.93, +4.1%) (p.43). Days without breadth data leave the A-D line unchanged."),
