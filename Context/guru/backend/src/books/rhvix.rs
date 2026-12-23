@@ -1,11 +1,11 @@
 //! Russell Rhoads, "Trading VIX Derivatives" (Wiley, 2011), Ch. 9 "The VIX as a Stock Market Indicator", Table 9.4 (text part 16 of the extracted
-//! book). Book id `rhvix`. Lane K4 (D080915). Independent check authors/code-1123/K4-d080915-ref.py. Only this rule is coded from the book; its other
-//! rules need VIX futures by expiry, VIX option volume or the GLD ratio and are not part of this card.
+//! book). Book id `rhvix`. Lane K4 (D080915). Independent check authors/code-1123/K4-d080915-ref.py. Table 9.3 (index and VIX moving
+//! averages, lane K2) is `rhvix_ma_vix`. The rules needing VIX futures by expiry or VIX option volume are not coded.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::target_trades;
 
 pub const BOOK: &str = "rhvix";
-pub const REVIEWED: &[&str] = &["rhvix_drop1_vixup3"];
+pub const REVIEWED: &[&str] = &["rhvix_drop1_vixup3", "rhvix_ma_vix"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Adapted: 4 unstated details, R4 #400] Rhoads (Ch. 9, Table 9.4) buys the S&P 500 after a day down 1 percent or more, holds to the next day's close, and adds a filter that the VIX is up at least 3 percent the same day (results in S&P points, 1990-2010, no costs: 921.48 points for the 1 percent drop alone, 120 more with the VIX filter). Unstated choices, numbered singly: (1) 'down 1 percent' is a close-to-close change of -1.0% or worse; (2) 'VIX up at least 3 percent' is the VIX close against the VIX close of the instrument's previous trading day, +3.0% or more; a day without a VIX bar gives no signal; (3) the book holds each signal to the next close: signals on consecutive days are one position that exits at the first close with no signal; (4) one unit, no sizing. Declared, not counted: the book's index is the S&P 500, so SPX (held from 1983) is the default; SPY is the ETF of it, labelled; NIFTY 50 with India VIX (from 2009) is a labelled adaptation. No costs, as in the book. p.vix_pct = 0 gives the unfiltered 'buy daily weakness' variant of the same table. The book's totals are S&P 500 points over October 1990-October 2010 (each signal day one unit, sold at the next close); the K4 reference counts them on SPX: 911.33 points on 655 days for the drop alone against 921.48 printed, 1,064.05 points on 531 days with the VIX filter against 1,060.48 printed. The table's two totals differ by 139 points; the prose says 'about 120'. The card's own run is a percent return, not points.";
@@ -18,10 +18,33 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"a filter of the VIX being up at least 3 percent on the same days was tested\" (Ch. 9)",
             "X|\"holding until the next day's close\" (Ch. 9)",
             "F|Published, S&P 500 October 1990 - October 2010, no costs: 921.48 S&P points for buying every 1 percent drop, 1,060.48 with the VIX filter (the prose says about 120 more, the table 139). Counted in points on SPX by the K4 reference; the card itself returns percent",
-        ], notes: NOTE, claim: None }]
+        ], notes: NOTE, claim: None },
+    StrategyDef { id: "rhvix_ma_vix", name: "Rhoads: long while the index is above its moving average and the VIX is below its own", group: "Rhoads · Trading VIX Derivatives · Ch. 9", session: 0, dir: "Long",
+        status: Status::Live, needs_volume: false, needs_vix: true, needs_series: &[], book: BOOK,
+        rules: &[
+            "E|\"a VIX filter is added that involves only being long the S&P 500 in cases where the index is over the respective moving average and the VIX index close is below the same moving average\" (Ch. 9, Table 9.3)",
+            "X|Out at the first close where the index is not above its average or the VIX is not below its average",
+            "F|Published, S&P 500 October 1990 - October 2010, index points, no costs (moving average alone / with the VIX filter): 20-day 95.65 / 140.22, 50-day 331.83 / 370.66, 200-day 847.73 / 626.10; buy and hold 880. The card returns percent",
+        ], notes: MA_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("rhvix", "Rhoads 1% drop + VIX up", "-1% day, VIX +3%")) }
+const MA_NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) Both averages are simple averages of closes; (2) the position is taken and left at the signal close and held close to close (the book counts index points); (3) the default is the 50-day of the three lengths the book tests (20 and 200 are options). Our rebuild on the S&P 500 cash index and spot VIX, October 1990 - October 2010: 50-day 332.13 / 366.32 points, 200-day 848.81 / 624.88, close to print; the 20-day row does not come out (83.35 / 125.87). The book says the filter helps at 20 and 50 days and not at 200, and that buy and hold beat every one of these.";
+
+/// Long (1) at each close where the index is above its n-bar average and the VIX is below its n-bar average.
+fn ma_target(c: &[f64], v: &[f64], n: usize, to: usize) -> Vec<i8> {
+    let mut t = vec![0i8; to + 1];
+    for i in n.saturating_sub(1)..=to {
+        let (cw, vw) = (&c[i + 1 - n..=i], &v[i + 1 - n..=i]);
+        let avg = |w: &[f64]| w.iter().sum::<f64>() / n as f64;
+        t[i] = (vw.iter().all(|x| *x > 0.) && c[i] > avg(cw) && v[i] < avg(vw)) as i8;
+    }
+    t
+}
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    reviewed(id).then_some(if id == "rhvix_ma_vix" { ("rhvix_ma", "Rhoads index and VIX moving averages", "index above, VIX below") } else { ("rhvix", "Rhoads 1% drop + VIX up", "-1% day, VIX +3%") })
+}
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "rhvix_ma_vix" { return Some(vec![ParamDef { key: "ma_len", label: "Moving average length, days (book: 20, 50, 200)", def: 50., min: 5., max: 200., step: 5. },
+        ParamDef { key: "next_open", label: "Fill: 0 = signal close (book), 1 = next open", def: 0., min: 0., max: 1., step: 1. }]); }
     reviewed(id).then(|| vec![
         ParamDef { key: "drop_pct", label: "Index drop on the day, %", def: 1., min: 0.5, max: 3., step: 0.5 },
         ParamDef { key: "vix_pct", label: "VIX rise on the day, % (0 = no VIX filter)", def: 3., min: 0., max: 10., step: 1. },
@@ -30,6 +53,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
+    if id == "rhvix_ma_vix" {
+        let n = p.get("ma_len").copied().unwrap_or(50.) as usize;
+        let tgt = ma_target(&x.c, &x.vix.close, n.max(1), to);
+        return Some(target_trades(x, &tgt, from, to, p.get("next_open").copied().unwrap_or(0.) > 0.5, "index above and VIX below their averages"));
+    }
     let (d, v) = (p.get("drop_pct").copied().unwrap_or(1.0) / 100.0, p.get("vix_pct").copied().unwrap_or(3.0) / 100.0);
     let mut tgt = vec![0i8; to + 1];
     for i in 1..=to {
@@ -45,3 +73,12 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Rhoads tests the S&P 500 index with the CBOE VIX: the card runs on SPX (the book's index, default) and on SPY (the ETF of it, labelled), and on NIFTY 50 with India VIX as a declared adaptation (the India VIX admission of 24 Oct 2026); the book counts index points, the card returns percent",
     basis: "Russell Rhoads, Trading VIX Derivatives (Wiley, 2011), Ch. 9 Table 9.4",
 };
+
+#[cfg(test)]
+mod ma_tests {
+    #[test]
+    fn long_only_when_index_above_and_vix_below_average() {
+        let (c, v) = ([1., 2., 3., 4., 3.], [9., 8., 7., 10., 6.]);
+        assert_eq!(super::ma_target(&c, &v, 3, 4), vec![0, 0, 1, 0, 0]);
+    }
+}
