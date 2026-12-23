@@ -871,7 +871,7 @@ fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
 /// Lane K2 (23 Dec 2026, D080923).
-const PBWAPP: &str = "Pruitt & Hill, Building Winning Trading Systems with TradeStation (2003), source code with no named market: run on the Norgate back-adjusted continuous contracts of the book's own multi-market test (Table 6.1), dollar amounts at each contract's $ per point.";
+const PBWAPP: &str = "Pruitt & Hill, Building Winning Trading Systems with TradeStation (2003), source code with no named market: run on the Norgate back-adjusted continuous contracts of the book's own multi-market test (Table 6.1), dollar amounts at each contract's $ per point. Deutsche Mark not held (no data). Treasury Note = &ZN (10-year), Wheat = &ZW (CBOT soft red winter).";
 const CARDS_K4PW: &[(&str, &str, &str)] = &[
     ("pbwts_my_rsi", "&6B", PBWAPP),
     ("pbwts_my_rsi", "&CL", PBWAPP),
