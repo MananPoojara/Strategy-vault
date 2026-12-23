@@ -364,10 +364,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ch_bta2_pullback_10c", "Pullback system, up to ten contracts", "Ch 5 · Pullback system", "Long/Short", NeedsData(ND_SIZE), &[
             "E|Pullback entries (p.172)", "A|\"trade up to a maximum of ten contracts using the 5-day high-low range as the measure of volatility\" for $10,000 risk (p.172)"],
             "Table 5.14. Same signals as ch_bta2_pullback; only sizing differs."),
-        d("ch_bta2_adx_burst", "ADX burst trend-seeking system", "Ch 4 · ADX burst", "Long/Short", NotTestable(
-            "Entry order type is not given and \"a simple 20-day exit strategy\" is not defined (20th-day close or 20-day channel); the book shows only a chart for the burst trigger."), &[
-            "E|Daily change of the 18-day ADX > 1 (\"ADX burst\"); direction by 3-day SMA vs 12-day SMA (p.113)", "X|\"a simple 20-day exit strategy\" with $5,000 stop (p.113)"],
-            "Printed pp.111-116, Tables 4.12-4.13."),
+        d("ch_bta2_adx_burst", "ADX burst trend-seeking system", "Ch 4 · ADX burst", "Long/Short", Live, &[
+            "E|\"If the 3-day SMA is greater than the 12-day SMA, then the trend is up, and vice versa\": enter in that direction when the 18-day ADX rises by more than 1 in a day, the \"burst\" (p.112-113)",
+            "A|Not stated: (1) the entry order: the next day's open, as the book enters its other chapter 4 systems; (2) \"a simple 20-day exit strategy\" (p.113): read as exit on the close 20 bars after the entry bar (the entry day is day 0), as the book's exit on the close of the n-th day (p.106-107), not a 20-day high/low stop. Counting the entry day as day 1 changes results materially (book window, closed trades after $100: British Pound 73 trades $11,175 against 75 trades $7,875; Heating Oil $47,112 against $62,961); (3) a burst in the opposite direction reverses the position, a burst in the same direction is ignored.",
+            "X|$5,000 initial stop (Table 4.12) [on each market's futures contract: $5,000 / the contract's $ per point; stop_pts overrides; $1,500 is Table 4.13]"],
+            "Printed pp.111-116, Tables 4.12-4.13 (17 markets 1/75-7/95, $100 costs; S&P 500 loses $28,650, average of the markets $39,093). Runs on the Norgate continuous contracts of the tested markets only (no Deutsche mark series): signals and points on the back-adjusted series, % per trade on the unadjusted entry price, no costs. Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor. The book's live hogs run on the Norgate lean hogs contract (&HE), $400 per point; the live-hog contract of the book's years is not held (R4 #340). ADX as defined by Wilder, New Concepts in Technical Trading Systems (1978), Sec IV, held as the Spanish edition (D038999)."),
         d("ch_bta2_65sma_volstop", "65sma-3cc with volatility-based stop", "Ch 4 · 65sma-3cc system", "Long/Short", NotTestable(
             "The book tests multiples 0.25-3.0 of the 15-day SMA of true range on bond/hogs/sugar charts and names no single multiple or the bar the stop is measured on."), &[
             "X|\"an initial money management stop as a multiple of the 15-day SMA of the daily true range\" (p.91)"], "Printed pp.91-93, Figures 4.13-4.15 only."),
@@ -406,8 +407,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ch_bta2_cbo_20tick" => ("ch_cbo", "20-day channel breakout on close", "20-tick barrier"),
         "ch_bta2_cbo_dmi50" => ("ch_cbo", "20-day channel breakout on close", "DMI filter · Not testable"),
         "ch_bta2_adx30" => ("ch_adx", "ADX systems", "ADX crosses 30"),
+        "ch_bta2_adx_burst" => ("ch_adx", "ADX systems", "ADX burst"),
         "ch_bta2_adx_rising" => ("ch_adx", "ADX systems", "ADX rising (28 days)"),
-        "ch_bta2_adx_burst" => ("ch_adx", "ADX systems", "ADX burst · Not testable"),
         "ch_bta2_pullback" => ("ch_pullback", "Pullback system", "One unit"),
         "ch_bta2_pullback_10c" => ("ch_pullback", "Pullback system", "Ten contracts · Data missing"),
         "ch_bta2_long_bomb" => ("ch_long_bomb", "The Long Bomb", "TradeStation code"),
@@ -453,6 +454,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ch_bta2_cbo_20tick" => vec![p("chan", "Breakout days", 20., 10., 40., 5.), p("ticks", "Barrier, ticks beyond the 20-day high/low", 20., 1., 40., 1.),
             p("tick", "Tick size. On a Norgate futures contract, leave it unset: the contract's tick applies; a value sent here replaces it", 0.01, 0., 5., 0.01),
             p("vol_n", "Range SMA days", 10., 5., 20., 1.), p("mult", "Range multiple of the volatility exit (0 = no exit, Table 5.5)", 3., 0., 5., 0.5), stop(0.)],
+        "ch_bta2_adx_burst" => vec![p("adx", "ADX length", 18., 7., 28., 1.), p("burst", "ADX rise in one day above", 1., 0.5, 3., 0.5), p("fast", "Short close SMA", 3., 2., 10., 1.),
+            p("slow", "Long close SMA", 12., 5., 30., 1.), p("hold", "Exit on close of day N", 20., 5., 40., 5.), stop(0.)],
         "ch_bta2_adx30" => vec![p("adx", "ADX length", 14., 7., 28., 1.), p("level", "ADX level", 30., 15., 45., 5.), p("fast", "Close SMA", 3., 2., 10., 1.),
             p("ema", "Close EMA", 20., 10., 50., 5.), p("trail_n", "Trailing stop days", 20., 5., 40., 5.), stop(0.)],
         "ch_bta2_adx_rising" => vec![p("adx", "ADX length", 14., 7., 28., 1.), p("lookback", "Rising vs N days ago", 28., 5., 40., 1.), p("fast", "Close SMA", 3., 2., 10., 1.),
@@ -509,6 +512,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ch_bta2_goldbond_ma" | "ch_bta2_goldbond_adx" | "ch_bta2_intermarket_trio" => 5000.,
         "ch_bta2_cbo_trail5" | "ch_bta2_cbo_volexit" | "ch_bta2_cbo_inside" | "ch_bta2_cbo_ref" | "ch_bta2_cbo_20tick" | "ch_bta2_adx30" | "ch_bta2_adx_rising"
         | "ch_bta2_pullback" | "ch_bta2_long_bomb" => 1500.,
+        "ch_bta2_adx_burst" => 5000.,
         _ => 0.,
     };
     let stop_pts = match (crate::futures::ctx_market(x), p.get("stop_pts")) {
@@ -676,6 +680,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             };
             let tr = |i: usize, q: &Pos| if q.dir > 0. { ll(x, i, m) } else { hh(x, i, m) };
             sys!(&entry, &none_exit, &none_exit, &tr, false)
+        }
+        "ch_bta2_adx_burst" => {
+            let adx = dmi(x.r, u("adx")).1;
+            let (f, s, by) = (sma(&x.c, u("fast")), sma(&x.c, u("slow")), g("burst"));
+            let entry = |i: usize, _: f64| {
+                if i < 1 || !(adx[i] - adx[i - 1] > by) { return [None, None]; }
+                one(if f[i] > s[i] { Some((1., Kind::Open)) } else if f[i] < s[i] { Some((-1., Kind::Open)) } else { None })
+            };
+            sys!(&entry, &hold_exit(u("hold")), &none_exit, &no_trail, false)
         }
         "ch_bta2_pullback" => {
             let (k, ma, m) = (u("n"), sma(&x.c, u("sma")), u("trail_n"));
@@ -940,6 +953,28 @@ pub const ADMISSION_NSE: crate::instrument_policy::Admission = crate::instrument
 #[cfg(test)]
 mod nse_dump {
     use super::*;
+    /// engine trades for the independent reference: K4_FUT=<norgate dir> K4_OUT=<file> cargo test --release chbta2_burst_dump -- --ignored
+    #[test]
+    #[ignore]
+    fn chbta2_burst_dump() {
+        use std::io::Write;
+        let mut data = std::collections::BTreeMap::new();
+        let extra = crate::futures::load(std::path::Path::new(&std::env::var("K4_FUT").unwrap()), &mut data);
+        let mut f = std::io::BufWriter::new(std::fs::File::create(std::env::var("K4_OUT").unwrap()).unwrap());
+        for sym in ["6B", "6C", "KC", "HG", "ZC", "CT", "CL", "GC", "HO", "6J", "HE", "OJ", "ZS", "SP", "6S", "ZB"] {
+            let m = crate::futures::MARKETS.iter().find(|m| m.sym == format!("&{sym}")).unwrap();
+            let t = crate::futures::ticker(m);
+            let r = &data[&t];
+            let mut x = Ctx::new(r, r, &[]);
+            for k in ["Open", "High", "Low", "Close"] { let c = &extra[&(t.clone(), format!("RAW.{k}"))]; x.extra.insert(format!("RAW.{k}"), r.iter().map(|b| c[&b.date]).collect()); }
+            let from = (0..r.len()).find(|&i| crate::futures::usd_points(&x, i, 1500.).is_some()).unwrap();
+            let to = if sym == "SP" { (0..r.len()).rev().find(|&i| r[i].date.as_str() <= "1995-07-31").unwrap() } else { r.len() - 1 };
+            writeln!(f, "#{sym}\t{}\t{}", r[from].date, r[to].date).unwrap();
+            for z in run("ch_bta2_adx_burst", &x, from, to, &Params::new()).unwrap() {
+                writeln!(f, "{sym}\t{}\t{}\t{}\t{}\t{}\t{}", z.dir, r[z.legs[0].i].date, z.legs[0].px, r[z.exit_i].date, z.exit_px, z.open as u8).unwrap();
+            }
+        }
+    }
     /// hand-run dump for the pandas reference: CHX14_CSV=<idx_data.csv> CHX14_OUT=<file> cargo test --release chx14_nse_dump -- --ignored
     #[test]
     #[ignore]

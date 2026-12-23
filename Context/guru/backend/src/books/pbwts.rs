@@ -416,7 +416,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             notes: "Table 8.3 (p.175): S&P 500, 68 trades, 64.71% winners, net $297,567.50, avg $4,375.99, PF 3.92; no test window or costs are printed (the CD's COT arrays run from 1/15/1986 to 12/21/2001). Run on the Norgate &SP with the CFTC commercial long/short (COT_138741) from the first report that has a release date (1992-10-06). UNVERIFIED: the book's 16-year table cannot be compared with the 1992-10..1995-07 window the data and the open policy allow.",
             claim: claim("68", "64.71%", "$4,375.99", "73 bars winners / 18 bars losers", "S&P 500 futures, window not printed (COT array 1986-2001), $250/pt") },
         off!("pbwts_time_of_day", "Time of day entry study", "Ch 8 · Research", "Long or Short",
-            NeedsData("5-minute intraday S&P bars (entry after barDelay*5 minutes, exit on the close)"),
+            NotTestable("a research study, not a trading rule: it buys (or sells) after every delay from 0 to 120 minutes and exits on the close, and the book offers the results only as a possible 'foundation to build a viable trading strategy' (p.184-186); no delay or direction is chosen"),
             &["E|buy/sell next bar at open when barCount = barDelay (5-min bars); SetExitOnClose (p.184-185)"], "Table 8.9 (p.185): 292 trades per run."),
         live!("pbwts_intermarket", "Bond vs S&P intermarket system", "Ch 8 · Research", "Long/Short",
             &["E|if Average(Close of data2,8) crosses below Average(Close of data2,24) then buy(\"SPbuyUSdn\") next bar at High stop; crosses above then sellShort(\"SPsellUSdn\") next bar at Low stop (p.192; Data2 = U.S. Treasury bond futures)",
