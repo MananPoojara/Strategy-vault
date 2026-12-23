@@ -205,8 +205,8 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             (ev, false)
         }
         "fkpp_permanent" | "fkpp_permanent_yearly" => {
-            // Harry Browne's Permanent Portfolio (Bauman, Forbidden Knowledge pp.268-271). u = [SPY, TLT, GLD, TBILL]: 25% each at the first bar all four exist (close fill); at each calendar year's last
-            // close, if any holding is >= 35% or <= 15% of the portfolio, every holding is brought back to 25% (all four closed and reopened at that close), otherwise nothing is done.
+            // Harry Browne's Permanent Portfolio (Bauman, Forbidden Knowledge pp.268-271; the _yearly id: Mark Tier, Becoming Rich, pdf p.312, rebalanced every year). u = [SPY, TLT, GLD, TBILL]: 25% each at the first bar all four exist (close fill); at each calendar year's last
+            // close, if any holding is >= 35% or <= 15% of the portfolio (_yearly: always), every holding is brought back to 25% (all four closed and reopened at that close), otherwise nothing is done.
             let Some(s) = (from..n).find(|&k| u.all(&[k])) else { return (ev, false) };
             let q = |w: &[f64]| (0..4).map(|a| (a, w[a])).collect::<Vec<_>>();
             ev.push(Ev { k: s, open: false, hold: q(&[0.25; 4]), why: "25% of the portfolio in each of stocks, long bonds, gold and bills (start)".into() });
