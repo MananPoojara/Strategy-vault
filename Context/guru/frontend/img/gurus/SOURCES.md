@@ -695,3 +695,273 @@ Toni Turner portrait (p-toni-turner.jpg): finnotes.org profile, retrieved 2026-1
 Image: https://finn--production.s3.amazonaws.com/uploads/public_470f3a26-3ea4-4163-ba6e-c5e2951907fb_image.jpeg
 Source page: https://www.finnotes.org/people/toni-turner
 Licence: not stated; credited to source
+
+Mark Boucher portrait (boucher.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://seekingalpha.com/images/users_profile/000/608/760/extra_large_pic.png
+Source page: https://seekingalpha.com/author/mark-boucher
+Licence: not stated; credited to source
+
+Art Collins portrait (collins.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://dwtr67e3ikfml.cloudfront.net/avatars/5616636ccrackuniverse
+Source page: https://www.smashwords.com/profile/view/crackuniverse
+Licence: not stated; credited to source
+
+Markos Katsanos portrait (katsanos.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://mkatsanos.com/wp-content/uploads/2019/11/imag022.jpg
+Source page: https://mkatsanos.com/about/
+Licence: not stated; credited to source
+
+Thomas Stridsman portrait (stridsman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://bettersystemtrader.com/wp-content/uploads/2015/11/StridsmanPhoto-300x300.jpg
+Source page: https://bettersystemtrader.com/033-thomas-stridsman/
+Licence: not stated; credited to source
+
+Greg N. Gregoriou portrait (gregoriou.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://mcliu.ca/wp-content/uploads/2018/11/gregoriou.jpg
+Source page: https://mcliu.ca/dr-greg-n-gregoriou/?lang=en
+Licence: not stated; credited to source
+
+Richard W. Arms Jr. portrait (arms.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/richard-dick-arms.png
+Source page: https://cmtassociation.org/presenter/dick-arms/
+Licence: not stated; credited to source
+
+Urban Jaekle portrait (jaekle.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.captrader.com/wp-content/uploads/2024/06/captrader_referent_urban_jaekle.png
+Source page: https://www.captrader.com/en/referee/urban-jaekle/
+Licence: not stated; credited to source
+
+Darrell R. Jobman portrait (jobman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/Darrell-Jobman.png
+Source page: https://cmtassociation.org/presenter/darrell-jobman/
+Licence: not stated; credited to source
+
+Ed Ponsi portrait (ponsi.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://editorial.fxstreet.com/authors/EdPonsi.png
+Source page: https://www.fxstreet.com/author/ed-ponsi
+Licence: not stated; credited to source
+
+Jeffrey Kennedy portrait (kennedy.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/JeffKennedy-scaled.jpg
+Source page: https://cmtassociation.org/presenter/jeffrey-kennedy/
+Licence: not stated; credited to source
+
+John Forman portrait (forman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://editorial.fxstreet.com/authors/John%20Forman.jpg
+Source page: https://www.fxstreet.com/author/john-forman
+Licence: not stated; credited to source
+
+Benjamin Van Vliet portrait (vanvliet.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://scholar.googleusercontent.com/citations?view_op=medium_photo&user=WlQzk4sAAAAJ&citpid=1
+Source page: https://scholar.google.com/citations?hl=en&user=WlQzk4sAAAAJ
+Licence: not stated; credited to source
+
+John L. Person portrait (person.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cdn.prod.website-files.com/6414253df5a262bfe69ccaa3/6414253df5a2623c3a9ccc41_persons-about.png
+Source page: https://www.personsplanet.com/about-us
+Licence: not stated; credited to source
+
+Timothy Hayes portrait (thayes.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/Tim-Hayes.jpg
+Source page: https://cmtassociation.org/presenter/timothy-hayes/
+Licence: not stated; credited to source
+
+Stan Weinstein portrait (weinstein.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://the7circles.uk/wp-content/uploads/2017/02/Stan-weinstein-new-300x244.jpg
+Source page: https://the7circles.uk/stan-weinsteins-stage-system-1-charts-buying/
+Licence: not stated; credited to source
+
+Larry Pesavento portrait (pesavento.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.stockmarkettv.com/media/guest-portraits/larry-pesavento.webp
+Source page: https://www.stockmarkettv.com/morning-show/morning-show-april-23
+Licence: not stated; credited to source
+
+Bruce Babcock portrait (babcock.jpg): web page naming the author, retrieved 2026-12-23.
+Image: http://yale1965.org/wp-content/uploads/2020/02/Bruce-Babcock-Jr..png
+Source page: https://yale1965.org/bruce-babcock-jr/
+Licence: not stated; credited to source
+
+Fred G. Schutzman portrait (schutzman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2015/10/Fred-Schutzman-11-20-2024-1.jpg
+Source page: https://cmtassociation.org/presenter/fred-schutzman/
+Licence: not stated; credited to source
+
+Gregory L. Morris portrait (gmorris.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://storage.ghost.io/c/74/fc/74fc7a95-ca18-4d2f-a03c-8a4c2ad57ec2/content/images/2025/06/profile-img-gm.webp
+Source page: https://articles.stockcharts.com/article/articles-dancing-2019-12-investing-with-the-trend-901/
+Licence: not stated; credited to source
+
+Suri Duddella portrait (sduddella.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.wealth365.com/images/Suri_Duddella_Big_0428f144c1.jpg
+Source page: https://www.wealth365.com/speakers/suri-duddella/
+Licence: not stated; credited to source
+
+Joseph T. Duffy portrait (duffy.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://dctq0aghzw9m3.cloudfront.net/wp-content/uploads/2023/08/22135239/joe-duffy.jpg
+Source page: https://www.tradewinsdaily.com/joe-duffy/
+Licence: not stated; credited to source
+
+Jeff Augen portrait (augen.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.optionpundit.net/wp-content/uploads/2011/07/AugenPhoto_Small.jpg
+Source page: https://www.optionpundit.net/optionpundit-interview-author-and-investor-jeff-augen/
+Licence: not stated; credited to source
+
+Scott M. Carney portrait (carney.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2024/01/scott-carney-1-e1628789459394.png
+Source page: https://cmtassociation.org/presenter/scott-carney/
+Licence: not stated; credited to source
+
+Ashwani Gujral portrait (gujral.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://images.livemint.com/img/2023/02/27/1600x900/ashwanigujral_1677490212911_1677490217850_1677490217850.jpg
+Source page: https://www.livemint.com/market/stock-market-news/stock-market-technical-analyst-ashwani-gujral-passes-away-11677489633669.html
+Licence: not stated; credited to source
+
+Michael McDonald portrait (mcdonald.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://seekingalpha.com/images/users_profile/000/675/703/extra_large_pic.png
+Source page: https://seekingalpha.com/author/michael-james-mcdonald
+Licence: not stated; credited to source
+
+Robert P. Rotella portrait (rrotella.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.bothell-reporter.com/wp-content/uploads/sites/4/2016/10/72251bothell0720_artwork_Rotella.jpg?w=628
+Source page: https://www.bothell-reporter.com/2012/07/05/local-philanthropist-donates-artwork-to-uw-bothell-school-of-business/
+Licence: not stated; credited to source
+
+Joe Duarte portrait (jduarte.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://substackcdn.com/image/fetch/$s_!Gm5q!,w_400,h_400,c_fill,f_auto,q_auto:good,fl_progressive:steep,g_auto/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F0ae6488c-5978-4bbe-a8e6-3ae31d902453_160x160.png
+Source page: https://smartmoneypassport.substack.com/about
+Licence: not stated; credited to source
+
+Mark Shipman portrait (mshipman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://belllomaxmoreton.co.uk/images/uploads/images/mark-shipman.jpg
+Source page: https://belllomaxmoreton.co.uk/non-fiction/mark-shipman
+Licence: not stated; credited to source
+
+Wayne A. Thorp portrait (wthorp.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.aaii.com/images/authors/thorp-wayne.jpg
+Source page: https://www.aaii.com/authors/show/wayne-thorp
+Licence: not stated; credited to source
+
+Peter Pontikis portrait (ppontikis.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://media.fsadvice.com.au/prod/media/library/Contacts/nglwntjb_blog_photo.png
+Source page: https://www.fsadvice.com.au/author/peter-pontikis-150860117
+Licence: not stated; credited to source
+
+Matthew McCall portrait (mccall.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://assets.stansberryconferences.com/uploads/2022/04/Matt-McCall_384x260_acf_cropped.jpeg
+Source page: https://stansberryconferences.com/speaker/matt-mccall/
+Licence: not stated; credited to source
+
+Russell Sands portrait (sands.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://tradersunion.com/images/templates/famous-financial-persons/persons/648.jpg
+Source page: https://tradersunion.com/persons/russell-sands/
+Licence: not stated; credited to source
+
+David Linton portrait (linton.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2015/11/David-Linton-1-scaled.jpg
+Source page: https://cmtassociation.org/presenter/david-linton/
+Licence: not stated; credited to source
+
+Gunter Meissner portrait (meissner.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://media.caasa.ca/2020/09/Gunter-Meissner_edited-500x500.jpg
+Source page: https://caasa.ca/archives/events/caasa-annual-conference-2020-2
+Licence: not stated; credited to source
+
+David Bowden portrait (dbowden.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://safetyinthemarket.com.au/wp-content/uploads/David-sitting-with-Magazine-Medium-Sized.jpg
+Source page: https://safetyinthemarket.com.au/who-is-david-bowden/
+Licence: not stated; credited to source
+
+Rahul Mohindar portrait (rmohindar.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.wealth365.com/images/RMO_458_X600_56ff02ebda.png
+Source page: https://www.wealth365.com/speakers/rahul-mohindar/
+Licence: not stated; credited to source
+
+Mark Soberman portrait (msoberman.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.netpicks.com/nitropack_static/VnKpjddaDPDkunirqznEbaEJMbQwIWCK/assets/images/optimized/rev-c26fefc/www.netpicks.com/wp-content/uploads/2025/02/Mark-S-1.png
+Source page: https://www.netpicks.com/about/
+Licence: not stated; credited to source
+
+Kathy Yuan portrait (kyuan.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.fmg.ac.uk/sites/default/files/styles/large/public/2021-11/Kathy%20Yuan%20copy.jpg?itok=pnd2BOsD
+Source page: https://www.fmg.ac.uk/people/kathy-yuan
+Licence: not stated; credited to source
+
+Mark McRae portrait (mmcrae.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://www.ebookinterviews.com/mmcrae.jpg
+Source page: https://www.ebookinterviews.com/iv_mmcrae.htm
+Licence: not stated; credited to source
+
+Ralph Vince portrait (vince.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://cmtassociation.org/wp-content/uploads/2015/11/Ralph-scaled-e1716910876194.jpg
+Source page: https://cmtassociation.org/presenter/ralph-vince/
+Licence: not stated; credited to source
+
+Stephen Satchell portrait (satchell.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://dam.bibliolive.com/profile/getimage.aspx?pdfdirect=DRm2feZrcyy7aB8ta5pWBA==&bibliologin=1&s=&cat=default&class=person&type=jpg&mode=&size=website&id=29269
+Source page: https://profilebooks.com/contributor/stephen-satchell/
+Licence: not stated; credited to source
+
+JB Marwood portrait (jbmarwood.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://static-media.hotmart.com/fG96XJ0_O_iepWnmazzhcOmVKoA=/0x0/https://uploads.teachablecdn.com/attachments/Y75VUe1wTPecuxFgrUOF_me2.png
+Source page: https://marwoodresearch.teachable.com/p/marwood-research
+Licence: not stated; credited to source
+
+Laurent Bernut portrait (lbernut.jpg): web page naming the author, retrieved 2026-12-23.
+Image: https://images.clubexpress.com/582546/graphics/Laurent_Bernut_Headshot_303848245.png
+Source page: https://www.ataa.asn.au/content.aspx?club_id=582546&module_id=730943&page_id=22
+Licence: not stated; credited to source
+
+James P. O'Shaughnessy portrait (joshaughnessy.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/d/d6/Oshaughnessy_headshot_1.jpg
+Source page: https://en.wikipedia.org/wiki/James_O%27Shaughnessy_(investor)
+Licence: see the file page on Wikimedia Commons
+
+Market Technicians Association portrait (mta.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/e/e4/CMT_Logo_Transparent.png
+Source page: https://en.wikipedia.org/wiki/CMT_Association
+Licence: see the file page on Wikimedia Commons
+
+Paul Wilmott portrait (p-paul-wilmott.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/e/e3/Paul_Wilmott_-_Festivaletteratura_2012_01.JPG
+Source page: https://en.wikipedia.org/wiki/Paul_Wilmott
+Licence: see the file page on Wikimedia Commons
+
+Timothy Sykes portrait (p-timothy-sykes.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/3/31/Timothy_Sykes_Young_Money_November_2007.jpg
+Source page: https://en.wikipedia.org/wiki/Timothy_Sykes
+Licence: see the file page on Wikimedia Commons
+
+Ben Stein portrait (p-benjamin-stein.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/6/64/Ben_Stein_2011.jpg
+Source page: https://en.wikipedia.org/wiki/Ben_Stein
+Licence: see the file page on Wikimedia Commons
+
+Rene M. Stulz portrait (p-rene-stulz.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/a/a1/Ren%C3%A9_Stulz_-_March_2014.jpg
+Source page: https://en.wikipedia.org/wiki/Ren%C3%A9_M._Stulz
+Licence: see the file page on Wikimedia Commons
+
+Carol Alexander portrait (p-carol-alexander.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/b/b3/Carol_Alexander_Portrait.jpg
+Source page: https://en.wikipedia.org/wiki/Carol_Alexander
+Licence: see the file page on Wikimedia Commons
+
+Clemen Chiang portrait (p-clemen-chiang.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/9/94/Clemen_Chiang.jpg
+Source page: https://en.wikipedia.org/wiki/Clemen_Chiang
+Licence: see the file page on Wikimedia Commons
+
+Eugene F. Fama portrait (p-eugene-fama.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/f/f5/Eugene_Fama_at_Nobel_Prize%2C_2013.jpg
+Source page: https://en.wikipedia.org/wiki/Eugene_Fama
+Licence: see the file page on Wikimedia Commons
+
+Hendrik S. Houthakker portrait (p-hendrik-houthakker.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/3/39/Hendrik_S_Houthakker_%281969%29.jpg
+Source page: https://en.wikipedia.org/wiki/Hendrik_S._Houthakker
+Licence: see the file page on Wikimedia Commons
+
+Iftekhar Hasan portrait (p-iftekhar-hasan.jpg): Wikipedia / Wikimedia Commons, retrieved 2026-12-23.
+Image: https://upload.wikimedia.org/wikipedia/commons/4/4a/Iftekhar.webp
+Source page: https://en.wikipedia.org/wiki/Iftekhar_Hasan
+Licence: see the file page on Wikimedia Commons
