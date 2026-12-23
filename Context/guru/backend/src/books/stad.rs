@@ -220,7 +220,7 @@ fn of(a: A, p: P, tag: &'static str, from: &'static str) -> O { O { a, p, w: 1.0
 
 /// What the strategy code can read (TradeStation reserved words), as of the start of its evaluation.
 #[derive(Clone, Copy, Default)]
-struct St { pos: i8, entry_px: f64, entry_i: usize, prev_pos: i8, bn: i64 }
+struct St { pos: i8, tag: &'static str, entry_px: f64, entry_i: usize, prev_pos: i8, bn: i64 }
 impl St {
     fn profit_pts(&self, c: f64) -> f64 { if self.pos == 0 { 0.0 } else { self.pos as f64 * (c - self.entry_px) } }
 }
@@ -427,7 +427,7 @@ fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: 
         if i > from { e.fill_bar(i, &pending); }
         pending.clear();
         if i < mbb { continue; }
-        let st = St { pos: e.pos, entry_px: e.cur.as_ref().map_or(0.0, |t| t.legs[0].px),
+        let st = St { pos: e.pos, tag: e.tag, entry_px: e.cur.as_ref().map_or(0.0, |t| t.legs[0].px),
             entry_i: e.cur.as_ref().map_or(0, |t| t.legs[0].i), prev_pos: e.prev_pos, bn: (i - mbb + 1) as i64 };
         let (mut now, mut next) = (vec![], vec![]);
         f(i, &st, &mut now, &mut next);
@@ -441,6 +441,41 @@ fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: 
     }
     if let Some(mut t) = e.cur.take() { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; crate::intraday_ep6::mark(&mut t, e.od); e.out.push(t); }
     e.out
+}
+
+/// Pivot Points Intra-day (Vol 1 p.65-70) on one series of 60-minute bars; trade indices map back to daily rows.
+fn pivot_id(x: &Ctx, from: usize, to: usize, tb: usize) -> Vec<Trade> {
+    let b = super::n1intra::series(x, from, to, 60);
+    if b.is_empty() { return vec![]; }
+    let rows: Vec<crate::Row> = b.iter().map(|z| crate::Row { ticker: x.r[z.i].ticker.clone(), date: x.r[z.i].date.clone(), open: z.o, high: z.h, low: z.l, close: z.c, volume: None }).collect();
+    let y = Ctx::new(&rows, &rows, &[]);
+    let mut t = pivot_id_bars(&y, &b.iter().map(|z| (z.first, z.last)).collect::<Vec<_>>(), tb);
+    for t in t.iter_mut() {
+        for l in t.legs.iter_mut() { l.i = b[l.i].i; }
+        t.exit_i = b[t.exit_i].i; t.signal_i = b[t.signal_i].i;
+    }
+    t
+}
+
+fn pivot_id_bars(y: &Ctx, day: &[(bool, bool)], tb: usize) -> Vec<Trade> {
+    let (h, l, c) = (&y.h, &y.l, &y.c);
+    let mut lv = [f64::NAN; 4]; // R2, R3, S2, S3
+    run_ts_n(y, 0, c.len() - 1, 0, 2, |i, st, _now, nx| {
+        if day[i].0 {
+            let (piv, rg) = ((l[i] + h[i] + c[i]) / 3.0, h[i] - l[i]);
+            lv = [piv + rg, 2.0 * piv - l[i] + rg, piv - rg, 2.0 * piv - h[i] - rg];
+        }
+        // TradeStation "multiple entries by different entry orders only": the order already in the position is not repeated
+        let mut entry = |a: A, px: f64, tag: &'static str| if px.is_finite() && !(st.pos != 0 && st.tag == tag) { nx.push(ow(a, P::Stop(px), 0.5, tag)); };
+        if !day[i].1 {
+            if l[i] > lv[3] { entry(A::Sell, lv[3], "Sell S3"); entry(A::Sell, lv[2], "Sell S2"); }
+            if h[i] < lv[1] { entry(A::Buy, lv[0], "Buy R2"); entry(A::Buy, lv[1], "Buy R3"); }
+        }
+        if i + 1 >= tb {
+            nx.push(o(A::Xl, P::Stop(lowest(l, tb, i)), "Trail LX"));
+            nx.push(o(A::Xs, P::Stop(highest(h, tb, i)), "Trail SX"));
+        }
+    })
 }
 
 // ------------------------------------------------------------------ catalogue
@@ -508,9 +543,11 @@ fn defs() -> Vec<Def> {
         "X|ExitLong next bar at Lowest(Low,4) stop; ExitShort at Highest(High,4) stop (issued every bar)"],
       "Vol 1 ch.4 p.60-65. Pivot uses (L+H+C)/3 in the rules and code (prose p.60 says Open+High+Low - code wins). The book's sample report is on a 30-minute S&P chart; the code has no time-of-day logic, so it runs unchanged on daily bars (timeframe differs from the book's example).", ("stad_pivot", "Pivot Points", "Vol 1")),
     d("stad1_pivot_id", "Pivot Points Intra-day", "Vol 1 · Volatility breakout", "Long/Short",
-      NeedsData("Intraday system. The book's only result is a sample report picture (Figure 4-4, 60-minute S&P, p.69) that could not be read at this check; S&P 500 index one-minute bars are now held"),
-      &["F|Pivots computed on the first bar of each day", "E|Within the session: buy stops at R2 and R3, sell stops at S2 and S3", "X|Lowest(Low,4) / Highest(High,4) trailing stops"],
-      "Vol 1 ch.4 p.65-70.", ("stad_pivot", "Pivot Points", "Vol 1 intraday")),
+      Live,
+      &["F|On the first bar of each day: Pivot = (L+H+C)/3; R2 = Pivot + Range; R3 = 2*Pivot - L + Range; S2 = Pivot - Range; S3 = 2*Pivot - H - Range; Range = that bar's high - low (p.66-67 code)",
+        "E|High below R3: buy stops at R2 and R3 on the next bar; Low above S3: sell stops at S2 and S3 (p.67-68 code); up to two entries, one per level (p.69); the opposite side reverses",
+        "X|ExitLong next bar at Lowest(Low,4) stop; ExitShort at Highest(High,4) stop; positions may stay overnight"],
+      "Vol 1 ch.4 p.65-70. [3 card-specific unstated choices (R4 #339)] (1) No money stop: p.68 says one was enabled, with no amount. (2) No entry order is placed from the day's last bar (p.66 'Unless it is the last trading period'; the code's time test would also allow it). (3) Each of the two entries is half the position (the book trades two contracts). Bars: 60 minutes, as in the only report (Figure 4-4, p.69: ES, 60-min, October 1997, 20 trades, +$6,602.50); the text asks for 10 minutes or more. Declared adaptation (R4 #340): session-aligned cash-session bars built from 1-minute data in place of the S&P futures.", ("stad_pivot", "Pivot Points", "Vol 1 intraday")),
     d("stad1_chbo", "Channel Breakout (2 breakouts)", "Vol 1 · Volatility breakout", "Long/Short", Live,
       &["F|HighChannel = Highest(High,10)[1]; LowChannel = Lowest(Low,10)[1] (p.72 code)",
         "E|High > HighChannel: breakout count +1, break-under count = 0; Low < LowChannel: break-under +1, breakout = 0 (in that order)",
@@ -780,6 +817,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "stad1_volex" => vec![p("lmult", "Long range factor", 1.2, 0.5, 2.5, 0.1), p("smult", "Short range factor", 1.8, 0.5, 3., 0.1),
             p("profitpt", "First-profitable-open extra points", 0., 0., 2., 0.25), p("trail", "Trailing stop bars", 4., 2., 10., 1.),
             p("stalebars", "Stale exit after bars", 4., 2., 10., 1.), p("stale_pts", "Stale profit threshold (index points; $500 / $500 per S&P point)", 1., 0., 5., 0.5)],
+        "stad1_pivot_id" => vec![p("trail", "Trailing stop bars", 4., 2., 10., 1.)],
         "stad1_pivot" => vec![p("trail", "Trailing stop bars", 4., 2., 10., 1.)],
         "stad2_adxdiff" => vec![p("adx", "ADX length", 14., 5., 30., 1.), p("avg", "WAverage length", 4., 2., 10., 1.), p("ch", "Order life bars", 8., 3., 15., 1.), p("prot", "Entry-bar stop bars", 6., 3., 12., 1.)],
         "stad2_hs" => vec![p("top", "Top strength", 5., 2., 10., 1.), p("bot", "Bottom strength", 5., 2., 10., 1.)],
@@ -823,6 +861,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let g = |k: &str| p.get(k).copied().unwrap_or_else(|| params(id).unwrap().iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
         if from > to || to >= x.r.len() { return Some(vec![]); }
         return Some(if id == "stad2_bullbeater" { bullbeater(x, from, to, g("length").round().max(2.0) as usize, g("sdev"), g("osold"), g("obought")) } else { opengap(x, from, to, g("ebstop")) });
+    }
+    if id == "stad1_pivot_id" {
+        return (from <= to && to < x.r.len()).then(|| pivot_id(x, from, to, p.get("trail").copied().unwrap_or(4.0).max(1.0).round() as usize));
     }
     if id == "stad3_idbf" { // intraday EP block (K42)
         let n = p.get("rng").copied().unwrap_or(3.0).max(1.0).round() as usize;
