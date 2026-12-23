@@ -42,21 +42,44 @@ pub fn day_bars(x: &crate::connors::Ctx, i: usize, n: u16) -> Option<(u16, u16, 
 
 /// One position at a time, the TradeStation strategy model of the EP rules: an entry in the held direction is ignored, an
 /// opposite entry reverses (exit and entry at the same price), an exit while flat is ignored.
+/// How a fill sits in its minute, for MAE/MFE (accounting::path_points): at the minute's open (the whole minute is after the
+/// fill), at its close (the whole minute is before), or inside it at a stop / limit level (the minute counts for neither side).
+#[derive(Clone, Copy)]
+pub enum Fill { Open, Close, Touch }
 #[derive(Default)]
-pub struct Book { pub pos: Option<(f64, usize, f64, &'static str)>, pub out: Vec<Trade> }
+pub struct Book { pub pos: Option<(f64, usize, f64, &'static str)>, pub out: Vec<Trade>, ticker: String, now: Option<(u16, Fill)>, em: Option<u16> }
 impl Book {
     pub fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.0) }
     pub fn exit(&mut self, i: usize, px: f64, why: &str) {
-        if let Some((d, ei, ep, k)) = self.pos.take() { self.out.push(crate::intraday::day_trade(d, ei, ep, i, px, why, k, false)); }
+        if let Some((d, ei, ep, k)) = self.pos.take() {
+            let t = crate::intraday::day_trade(d, ei, ep, i, px, why, k, false);
+            if let Some((m, how)) = self.now { self.note(&t, (m, matches!(how, Fill::Close))); }
+            self.out.push(t);
+        }
+    }
+    /// The minute (start of the 1-minute bar) of the fills that follow; without it a fill's minute is searched by price.
+    pub fn at(&mut self, ticker: &str, m: u16, how: Fill) {
+        if self.ticker.is_empty() { self.ticker = ticker.to_string(); }
+        self.now = Some((m, how));
+    }
+    /// A stop / limit fill at `px` in minute `z`: at its open when the minute opened there (or gapped through), else inside it.
+    pub fn at_touch(&mut self, ticker: &str, z: &Bar1, px: f64) { self.at(ticker, z.m, if px == z.o { Fill::Open } else { Fill::Touch }); }
+    fn note(&self, t: &Trade, (xm, xc): (u16, bool)) {
+        if let Some(em) = self.em { crate::intraday::note_fill(&self.ticker, t, (em, xm, xc)); }
     }
     pub fn enter(&mut self, dir: f64, i: usize, px: f64, kind: &'static str, why: &str) {
         if self.dir() == dir { return; }
         self.exit(i, px, why);
         self.pos = Some((dir, i, px, kind));
+        self.em = self.now.map(|(m, how)| if matches!(how, Fill::Open) { m.saturating_sub(1) } else { m });
     }
     /// A position still open on the run's last day is closed there at `px`, marked open.
     pub fn finish(mut self, i: usize, px: f64) -> Vec<Trade> {
-        if let Some((d, ei, ep, k)) = self.pos.take() { self.out.push(crate::intraday::day_trade(d, ei, ep, i, px, "open", k, true)); }
+        if let Some((d, ei, ep, k)) = self.pos.take() {
+            let t = crate::intraday::day_trade(d, ei, ep, i, px, "open", k, true);
+            self.note(&t, (u16::MAX, true));
+            self.out.push(t);
+        }
         self.out
     }
 }

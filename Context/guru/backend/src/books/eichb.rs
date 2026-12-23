@@ -64,14 +64,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let mut out = vec![];
     let mut cur: Option<(f64, usize, f64)> = None; // dir, entry day, entry price
-    let mut cur_sig = 0usize;
     for k in n + 1..nb - 1 {
         let (a, b) = (rsi[k - 1], rsi[k]);
         let d = if a <= os && b > os { 1. } else if a >= ob && b < ob { -1. } else { continue };
         let (fd, fp) = (bars[k + 1].day, bars[k + 1].o);
         if fd > to { break; }
-        if let Some((cd, ed, ep)) = cur { if cd == d { continue; } if ed >= from { out.push(mk(cd, ed, ep, "open", fd, fp, "opposite RSI cross", false, cur_sig)); } cur = None; }
-        cur = Some((d, fd, fp)); cur_sig = bars[k].day;
+        if let Some((cd, ed, ep)) = cur { if cd == d { continue; } if ed >= from { out.push(mk(cd, ed, ep, "open", fd, fp, "opposite RSI cross", false, bars[k].day)); } cur = None; }
+        cur = Some((d, fd, fp));
     }
     if let Some((cd, ed, ep)) = cur {
         if ed >= from {

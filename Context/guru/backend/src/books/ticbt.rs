@@ -75,8 +75,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let day = bars[k].day;
         if day > to { break; }
         match cur {
-            Some((cd, ed, ep, sd)) if cd != d => {
-                if ed >= from { out.push(mk(cd as f64, ed, ep, "close", day, bars[k].c, "opposite signal", false, sd)); }
+            Some((cd, ed, ep, _)) if cd != d => {
+                if ed >= from { out.push(mk(cd as f64, ed, ep, "close", day, bars[k].c, "opposite signal", false, day)); }
                 cur = Some((d, day, bars[k].c, day));
             }
             None => cur = Some((d, day, bars[k].c, day)),

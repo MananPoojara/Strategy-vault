@@ -309,13 +309,29 @@ pub fn day_trade(dir: f64, i: usize, px: f64, xi: usize, xp: f64, why: &str, kin
 /// (ticker, entry bar, entry price, exit bar, exit price, direction); accounting::path_points looks it up. (entry minute, exit minute,
 /// exit at that minute's close). Minute = start of the 1-minute bar. Same key = same fills, so a repeat registration is idempotent.
 type FillKey = (String, usize, u64, usize, u64, i8);
-static FILLS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<FillKey, (u16, u16, bool)>>> = std::sync::OnceLock::new();
+// REV-1224-k3fix2: per thread and per run (the key has no card id). A run and its ledger are on one thread.
+thread_local! {
+    static FILLS: std::cell::RefCell<std::collections::HashMap<FillKey, (u16, u16, bool)>> = Default::default();
+    static FILL_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+/// Held for the duration of a card run: the outermost one empties the map, a nested run (fut1::reopen) keeps it.
+pub struct FillScope;
+impl Drop for FillScope { fn drop(&mut self) { FILL_DEPTH.with(|d| d.set(d.get() - 1)); } }
+pub fn fill_scope() -> FillScope {
+    if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
+    FillScope
+}
+pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); }
 fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_string(), t.legs[0].i, t.legs[0].px.to_bits(), t.exit_i, t.exit_px.to_bits(), t.dir as i8) }
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
-    FILLS.get_or_init(Default::default).lock().unwrap().insert(fill_key(ticker, t), v);
+    FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), v));
+}
+/// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
+pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
+    if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
 }
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
-    FILLS.get()?.lock().unwrap().get(&fill_key(ticker, t)).copied()
+    FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied())
 }
 // ---- end intraday wave 1
 
@@ -706,5 +722,44 @@ mod perf1_cache_tests {
             assert!(m.day("2026-01-06").is_none()); // every day of the changed file, cached or not
             std::fs::remove_dir_all(&d).ok();
         }
+    }
+}
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+    use crate::intraday_ep::{Book, Fill};
+    fn mins(t: &crate::connors::Trade) -> Option<(u16, u16, bool)> { fill_minutes("T", t) }
+    #[test]
+    fn book_registers_open_close_touch_reversal_and_open_at_end() {
+        let _s = fill_scope();
+        let mut b = Book::default();
+        b.at("T", 600, Fill::Open); b.enter(1.0, 0, 10.0, "open", "in");
+        b.at("T", 610, Fill::Close); b.exit(0, 11.0, "out");
+        b.at("T", 620, Fill::Touch); b.enter(1.0, 1, 12.0, "stop", "in");
+        b.at_touch("T", &Bar1 { m: 630, o: 9.0, h: 13.0, l: 8.0, c: 10.0 }, 11.5);
+        b.enter(-1.0, 2, 11.5, "stop", "reversal");
+        b.at_touch("T", &Bar1 { m: 640, o: 7.0, h: 8.0, l: 6.0, c: 7.0 }, 7.0);
+        b.exit(2, 7.0, "gap");
+        b.at("T", 650, Fill::Close); b.enter(1.0, 3, 6.0, "close", "in");
+        let got: Vec<_> = b.finish(4, 6.5).iter().map(mins).collect();
+        assert_eq!(got, vec![Some((599, 610, true)), Some((620, 630, false)), Some((630, 640, false)), Some((650, u16::MAX, true))]);
+    }
+    #[test]
+    fn move_fill_keeps_the_minutes_and_each_outer_run_starts_empty() {
+        let t = day_trade(1.0, 5, 10.0, 6, 11.0, "x", "close", false);
+        let u = day_trade(1.0, 105, 10.0, 106, 11.0, "x", "close", false);
+        {
+            let _a = fill_scope();
+            note_fill("T", &t, (600, 610, true));
+            let _nested = fill_scope(); // fut1::reopen runs the card inside the outer run
+            move_fill("T", &t, &u);
+            assert_eq!((mins(&t), mins(&u)), (Some((600, 610, true)), Some((600, 610, true))));
+        }
+        assert_eq!(mins(&u), Some((600, 610, true)), "the ledger reads after the run");
+        { let _b = fill_scope(); assert_eq!(mins(&t), None); note_fill("T", &t, (700, 710, false)); }
+        assert_eq!(mins(&t), Some((700, 710, false)), "a second card with the same trade key gets its own minutes");
+        let _c = fill_scope(); // a run that registers nothing
+        assert!(FILLS.with(|f| f.borrow().is_empty()));
     }
 }
