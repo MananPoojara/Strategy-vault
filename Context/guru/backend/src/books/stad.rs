@@ -14,7 +14,7 @@
 //!   "bounces back" 10% of the bar's range (the book's stated default) before continuing; a stop or limit that the
 //!   open already satisfies fills at the open; market orders fill at the open;
 //! * Buy/Sell reverse an opposite position; no pyramiding ("Do not allow multiple entries in same direction",
-//!   Vol. 1 General System Format); exit orders only act on the position that existed when they were issued.
+//!   Vol. 1 General System Format); exit orders act on whatever position of their side exists when the price is reached, including one entered earlier on the same bar.
 //! Book money-management stops whose amount the book leaves to the user ("an appropriate dollar amount") are
 //! not modelled. Share counts in the code become leg weights relative to the strategy's initial size.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
@@ -220,7 +220,7 @@ fn of(a: A, p: P, tag: &'static str, from: &'static str) -> O { O { a, p, w: 1.0
 
 /// What the strategy code can read (TradeStation reserved words), as of the start of its evaluation.
 #[derive(Clone, Copy, Default)]
-struct St { pos: i8, tag: &'static str, entry_px: f64, entry_i: usize, prev_pos: i8, bn: i64 }
+struct St { pos: i8, entry_px: f64, entry_i: usize, prev_pos: i8, bn: i64 }
 impl St {
     fn profit_pts(&self, c: f64) -> f64 { if self.pos == 0 { 0.0 } else { self.pos as f64 * (c - self.entry_px) } }
 }
@@ -427,7 +427,7 @@ fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: 
         if i > from { e.fill_bar(i, &pending); }
         pending.clear();
         if i < mbb { continue; }
-        let st = St { pos: e.pos, tag: e.tag, entry_px: e.cur.as_ref().map_or(0.0, |t| t.legs[0].px),
+        let st = St { pos: e.pos, entry_px: e.cur.as_ref().map_or(0.0, |t| t.legs[0].px),
             entry_i: e.cur.as_ref().map_or(0, |t| t.legs[0].i), prev_pos: e.prev_pos, bn: (i - mbb + 1) as i64 };
         let (mut now, mut next) = (vec![], vec![]);
         f(i, &st, &mut now, &mut next);
@@ -443,39 +443,58 @@ fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: 
     e.out
 }
 
-/// Pivot Points Intra-day (Vol 1 p.65-70) on one series of 60-minute bars; trade indices map back to daily rows.
-fn pivot_id(x: &Ctx, from: usize, to: usize, tb: usize) -> Vec<Trade> {
-    let b = super::n1intra::series(x, from, to, 60);
-    if b.is_empty() { return vec![]; }
-    let rows: Vec<crate::Row> = b.iter().map(|z| crate::Row { ticker: x.r[z.i].ticker.clone(), date: x.r[z.i].date.clone(), open: z.o, high: z.h, low: z.l, close: z.c, volume: None }).collect();
-    let y = Ctx::new(&rows, &rows, &[]);
-    let mut t = pivot_id_bars(&y, &b.iter().map(|z| (z.first, z.last)).collect::<Vec<_>>(), tb);
-    for t in t.iter_mut() {
-        for l in t.legs.iter_mut() { l.i = b[l.i].i; }
-        t.exit_i = b[t.exit_i].i; t.signal_i = b[t.signal_i].i;
-    }
-    t
-}
+/// State of the Pivot Points Intra-day walk: `done` = the resting orders already filled in this 60-minute bar.
+#[derive(Clone, Default)]
+struct Pv { pos: i8, legs: Vec<(usize, f64)>, tag: u8, done: u8, i: usize, sig: usize, closed: Vec<(i8, Vec<(usize, f64)>, f64, &'static str)> }
+const PV: [&str; 6] = ["Trail LX", "Trail SX", "Sell S3", "Sell S2", "Buy R2", "Buy R3"];
 
-fn pivot_id_bars(y: &Ctx, day: &[(bool, bool)], tb: usize) -> Vec<Trade> {
-    let (h, l, c) = (&y.h, &y.l, &y.c);
-    let mut lv = [f64::NAN; 4]; // R2, R3, S2, S3
-    run_ts_n(y, 0, c.len() - 1, 0, 2, |i, st, _now, nx| {
-        if day[i].0 {
-            let (piv, rg) = ((l[i] + h[i] + c[i]) / 3.0, h[i] - l[i]);
-            lv = [piv + rg, 2.0 * piv - l[i] + rg, piv - rg, 2.0 * piv - h[i] - rg];
+/// Pivot Points Intra-day (Vol 1 p.65-70) on one series of 60-minute bars; each bar's orders are walked on its real
+/// minutes (n1intra::minute, R4 #571). Trade indices are daily rows.
+fn pivot_id(x: &Ctx, from: usize, to: usize, tb: usize) -> Vec<Trade> {
+    use super::n1intra::{minute, Ord};
+    let b = super::n1intra::series(x, from, to, 60);
+    let (h, l): (Vec<f64>, Vec<f64>) = (b.iter().map(|z| z.h).collect(), b.iter().map(|z| z.l).collect());
+    let mk = |d: i8, legs: &[(usize, f64)], exit_i: usize, exit_px: f64, why: &str, sig: usize, open: bool| Trade { dir: d as f64,
+        legs: legs.iter().map(|&(i, px)| Leg { i, px, w: 0.5 }).collect(), exit_i, exit_px, reason: why.into(), entry_kind: "stop", signal_i: sig, open, exits: vec![] };
+    let (mut lv, mut st, mut bo, mut out) = ([f64::NAN; 4], Pv::default(), [f64::NAN; 6], vec![]);
+    for (k, z) in b.iter().enumerate() {
+        st.done = 0;
+        st.i = z.i;
+        let orders = |s: &Pv| -> Vec<Ord> {
+            (0..6u8).filter(|&t| bo[t as usize].is_finite() && s.done & (1 << t) == 0 && match t {
+                0 => s.pos == 1,
+                1 => s.pos == -1,
+                2 | 3 => s.pos != -1 || s.legs.len() < 2,
+                _ => s.pos != 1 || s.legs.len() < 2,
+            }).map(|t| Ord { up: matches!(t, 1 | 4 | 5), lv: bo[t as usize], tag: t }).collect()
+        };
+        let fill = |s: &mut Pv, t: u8, px: f64| {
+            s.done |= 1 << t;
+            let d: i8 = match t { 0 | 1 => 0, 2 | 3 => -1, _ => 1 };
+            if s.pos != 0 && s.pos != d { s.closed.push((s.pos, std::mem::take(&mut s.legs), px, PV[t as usize])); s.pos = 0; }
+            if d != 0 { if s.pos == 0 { s.tag = t; } s.pos = d; s.legs.push((s.i, px)); }
+        };
+        for q in &z.m {
+            let adverse_high = st.pos < 0;
+            minute(q, &mut st, &orders, &fill, adverse_high);
+            for (d, legs, px, why) in st.closed.drain(..) { out.push(mk(d, &legs, z.i, px, why, st.sig, false)); }
         }
+        if z.first {
+            let (piv, rg) = ((z.l + z.h + z.c) / 3.0, z.h - z.l);
+            lv = [piv + rg, 2.0 * piv - z.l + rg, piv - rg, 2.0 * piv - z.h - rg];
+        }
+        bo = [f64::NAN; 6];
+        st.sig = z.i;
         // TradeStation "multiple entries by different entry orders only": the order already in the position is not repeated
-        let mut entry = |a: A, px: f64, tag: &'static str| if px.is_finite() && !(st.pos != 0 && st.tag == tag) { nx.push(ow(a, P::Stop(px), 0.5, tag)); };
-        if !day[i].1 {
-            if l[i] > lv[3] { entry(A::Sell, lv[3], "Sell S3"); entry(A::Sell, lv[2], "Sell S2"); }
-            if h[i] < lv[1] { entry(A::Buy, lv[0], "Buy R2"); entry(A::Buy, lv[1], "Buy R3"); }
+        if !z.last {
+            if z.l > lv[3] { bo[2] = lv[3]; bo[3] = lv[2]; }
+            if z.h < lv[1] { bo[4] = lv[0]; bo[5] = lv[1]; }
+            if st.pos != 0 { bo[st.tag as usize] = f64::NAN; }
         }
-        if i + 1 >= tb {
-            nx.push(o(A::Xl, P::Stop(lowest(l, tb, i)), "Trail LX"));
-            nx.push(o(A::Xs, P::Stop(highest(h, tb, i)), "Trail SX"));
-        }
-    })
+        if k + 1 >= tb { bo[0] = lowest(&l, tb, k); bo[1] = highest(&h, tb, k); }
+    }
+    if let (true, Some(z)) = (st.pos != 0, b.last()) { out.push(mk(st.pos, &st.legs, z.i, z.c, "open", z.i, true)); }
+    out
 }
 
 // ------------------------------------------------------------------ catalogue
@@ -547,7 +566,7 @@ fn defs() -> Vec<Def> {
       &["F|On the first bar of each day: Pivot = (L+H+C)/3; R2 = Pivot + Range; R3 = 2*Pivot - L + Range; S2 = Pivot - Range; S3 = 2*Pivot - H - Range; Range = that bar's high - low (p.66-67 code)",
         "E|High below R3: buy stops at R2 and R3 on the next bar; Low above S3: sell stops at S2 and S3 (p.67-68 code); up to two entries, one per level (p.69); the opposite side reverses",
         "X|ExitLong next bar at Lowest(Low,4) stop; ExitShort at Highest(High,4) stop; positions may stay overnight"],
-      "Vol 1 ch.4 p.65-70. [3 card-specific unstated choices (R4 #339)] (1) No money stop: p.68 says one was enabled, with no amount. (2) No entry order is placed from the day's last bar (p.66 'Unless it is the last trading period'; the code's time test would also allow it). (3) Each of the two entries is half the position (the book trades two contracts). Bars: 60 minutes, as in the only report (Figure 4-4, p.69: ES, 60-min, October 1997, 20 trades, +$6,602.50); the text asks for 10 minutes or more. Declared adaptation (R4 #340): session-aligned cash-session bars built from 1-minute data in place of the S&P futures.", ("stad_pivot", "Pivot Points", "Vol 1 intraday")),
+      "Vol 1 ch.4 p.65-70. [2 card-specific unstated choices (R4 #339)] (1) No money stop: p.68 says one was enabled, with no amount. (2) Each of the two entries is half the position (the book trades two contracts). No entry order is placed from the day's last bar (the book's own words, p.66: 'Unless it is the last trading period'). Bars: 60 minutes, as in the only report (Figure 4-4, p.69: ES, 60-min, 8-30 October 1997, 20 trades, 55% winners, +$6,682.50); the text asks for 10 minutes or more. Orders are walked on the real minutes inside each 60-minute bar. Declared adaptation (R4 #340): session-aligned cash-session bars built from 1-minute data in place of the S&P futures. Run on SPY only (decisions #177a/#232): SPX gives the opposite sign on 2014-2025.", ("stad_pivot", "Pivot Points", "Vol 1 intraday")),
     d("stad1_chbo", "Channel Breakout (2 breakouts)", "Vol 1 · Volatility breakout", "Long/Short", Live,
       &["F|HighChannel = Highest(High,10)[1]; LowChannel = Lowest(Low,10)[1] (p.72 code)",
         "E|High > HighChannel: breakout count +1, break-under count = 0; Low < LowChannel: break-under +1, breakout = 0 (in that order)",
