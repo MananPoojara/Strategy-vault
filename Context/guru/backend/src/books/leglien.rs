@@ -25,7 +25,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(Vec::new) }
 
 /// Day number of the expiry week's Friday (chain dates: Saturday before 2015, Thursday when that Friday is Good Friday).
-fn friday(e: u32) -> i64 {
+pub(crate) fn friday(e: u32) -> i64 {
     let n = crate::options::day_no(e);
     match (n - crate::options::day_no(20150321)).rem_euclid(7) { 0 => n - 1, 5 => n + 1, _ => n }
 }

@@ -69,7 +69,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"this week's 52-week moving average was greater than two weeks ago, and ... the six-month COT index was greater than 80 percent\" (p.151)"],
             "Table 13.1 (p.151): British Pound $51,311 21 tr 71%; Bonds $51,736 26 69%; Swiss Franc $19,093 16 56%; S&P 500 $82,683 24 54%; Gold $13,285 13 69%. Exit not stated.", None),
         sd!("lwcot_oi_volume_futures", "Open-interest stochastic, OI vs commercials, price/volume tests on pound and bond futures, gold vs dollar", "Ch 7-9, 13 · OI and futures", "Long/Short",
-            NeedsData("Needs futures open interest, futures volume (British pound, T-Bonds) and the US Dollar Index / gold futures; none are in the vault."), false,
+            NeedsData("futures volume is held (daily open interest is not), and the pound volume test leaves 5 unstated choices (the 60-day length is only an example, fill, overlapping signals, volume series, test period) and the other parts have no exit"), false,
             &["F|12-month stochastic of open interest (p.83-89); 20-day exit after price/volume MA patterns on the pound and bonds (p.72-78); gold/dollar spread 3-21 week > 30% (p.154-155)"],
             "The pound/bond tests print totals (e.g. price down/volume up 102 trades $42,673, p.75) but the MA length is given only as an example (\"for example, a 60-day\").", None),
         sd!("lwcot_judgement", "ProGo divergence, trend-line entries, 17/13-day trend stops, chart patterns, Fibonacci study, proxy index", "Ch 10-12, 14", "Long/Short",

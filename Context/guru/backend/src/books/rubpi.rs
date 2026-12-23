@@ -27,7 +27,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     ])
 }
 
-fn ncdf(x: f64) -> f64 {
+pub(crate) fn ncdf(x: f64) -> f64 {
     let t = 1.0 / (1.0 + 0.231_641_9 * x.abs());
     let poly = t * (0.319_381_530 + t * (-0.356_563_782 + t * (1.781_477_937 + t * (-1.821_255_978 + t * 1.330_274_429))));
     let tail = (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt() * poly;

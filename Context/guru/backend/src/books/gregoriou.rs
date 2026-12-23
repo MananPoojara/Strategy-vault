@@ -49,8 +49,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|\"We vary both the ranking and the holding period between 1 and 12 months\" (p.42); \"we continue to conduct the above-used (12 x 6) combination of ranking and holding periods\" (p.47)",
               "F|Published (Table 3.1 Panel C, Dow Jones Industrial Average 30, annualized): 12 x 6 6.24% (t 0.96), 6 x 6 2.16%, 9 x 9 6.24% (p.43); DJIA 1992-1999 10.27%, 2000-2008 1.95% (Figure 3.2, p.45)"],
             "") },
-        held("ggth_futures_mom", "Financial futures momentum (best six long, worst six short)", "Ch.5 (p.69-71)", "ggth",
-            NeedsData("needs 18 rolled financial futures contracts; cash indices cannot stand in for futures prices"), &["E|Rank 18 financial futures by past returns"]),
+        live("ggth_futures_mom", "Financial futures momentum (best six long, worst six short)", "Ch.5 (p.69-72)", "ggth", "Long/Short",
+            &["E|\"Based on each futures return in the F period, we then group the periods into one of three portfolios (P1, P2, and P3), where P1 contains the six futures with highest past returns (winners); and P3 contains the six futures with lowest past returns (losers)\" (p.70)",
+              "E|\"the momentum portfolio contains long positions in the past winning contracts and short positions in the past losing contracts\" (p.70)",
+              "X|Each portfolio is held H months, H = F (\"The reported tables will display results only for F = H\", p.70), with overlapping portfolios",
+              "F|18 contracts: seven currencies, six stock indices, five bonds and notes (p.69). Published (Table 5.1, May 1991 - Dec 2007, annualized winners minus losers): 6 months 6.49%, 12 months 7.85% (p.71)"],
+            note!("Choose F = 6 (default) or 12, the two periods the book finds significant. Four counted readings are ours: (1) a new portfolio is formed every month-end, as one of F overlapping parts; (2) equal money in each contract; (3) six best and six worst are taken also when fewer than 18 contracts have F months of prices; (4) no trade with fewer than 12 contracts. Positions are filled at the month-end close (stated, the convention of the basket-ranking cards). First prices in our data: 6J, 6C, 6B, 6S before 1980, SP 1982, ZN 1982, DX 1985, 6A 1987, ZF 1988, FCE 1988, ZT 1990, NKD 1990, LFT 1994, CGB 1996, 6E, FGBL, FSMI, FESX 1999. The book's 1991-92 is lost to the choice of SPY as the calendar (12 contracts had prices from September 1990); 1993-98 cannot be reproduced on the book's universe because only 12 to 17 contracts exist (all 18 only from September 1999 for F = 6, March 2000 for F = 12). The book rolls two weeks before expiry; ours is Norgate's roll.")),
         held("ggth_ewma_portfolio", "Monthly EWMA crossover stock portfolios", "Ch.8 Pavlov & Hurn (p.116-124)", "ggth",
             NotTestable("the study drops stocks that will delist in the next month (p.118), information an investor did not have, and holds monthly long/short stock portfolios"), &["E|Equal-weight buy-signal stocks long, sell-signal stocks short, one month"]),
         held("ggth_fx_templates", "Bull-flag and double-bottom template matching (FX)", "Ch.9 Repkine (p.131-135)", "ggth",
@@ -102,6 +106,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "gghf_mom15" => ("gghf_mom15", "Spurgin-Schneeweis-Georgiev momentum", "15"),
         "ggfohf_ma" => ("ggfohf_ma", "Bacmann-Jeanneret-Scholz trend factor", "224"),
         "ggth_momentum" => ("ggth_momentum", "Molchanov-Stork constituent momentum", "12 x 6, top/bottom 5"),
+        "ggth_futures_mom" => ("ggth_futures_mom", "Financial futures momentum", "6 x 6, six long / six short"),
         _ if id.starts_with("ggth_") || id.starts_with("ggeai_") || id.starts_with("gghf_") || id.starts_with("ggfohf_") => ("gg_nt", "Gregoriou volumes (held)", "-"),
         _ => return None,
     })
@@ -118,6 +123,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "gghf_rb80" | "gghf_ma80" => vec![p("n", "Days (book: 80)", 80., 2., 250.)],
         "gghf_mom15" => vec![p("n", "Lookback days (book: 15, 27 or 25, 55)", 15., 1., 250.)],
         "ggfohf_ma" => vec![p("n", "Average days (book: 224, 117, 61, 32)", 224., 2., 300.)],
+        "ggth_futures_mom" => vec![p("f", "Ranking and holding months (book: 6 or 12 significant; also 1, 3, 24)", 6., 1., 24.)],
         "ggth_momentum" => vec![p("j", "Ranking period in months (book 1-12)", 12., 1., 12.), p("k", "Holding period in months (book 1-12)", 6., 1., 12.),
             p("n", "Stocks long and short (book 5)", 5., 1., 10.), p("long_only", "1 = winners only, no short side (labelled option)", 0., 0., 1.), ParamDef { key: "members", label: "Universe: 0 = every stock ever in the index (us_dow30_past, default, #239), 1 = today's members only (us_dow30, labelled option)", def: 0., min: 0., max: 1., step: 1. }],
         _ => return None,
@@ -206,7 +212,7 @@ mod tests {
     #[test]
     fn catalogue_admits_exactly_the_reviewed_ids() {
         // ggth_momentum runs on the basket account (books::rotation EP5, lane K56), not the reviewed single-instrument path
-        let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live && !crate::books::rotation::is_basket(d.id)).map(|d| d.id).collect();
+        let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live && !crate::books::rotation::is_basket(d.id) && !crate::books::rotation::is_rotation(d.id)).map(|d| d.id).collect();
         assert_eq!(live, REVIEWED);
     }
 }
