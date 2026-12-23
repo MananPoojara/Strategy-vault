@@ -149,12 +149,7 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 @keyframes chart-wipe {from {clip-path:inset(0 100% 0 0);} to {clip-path:inset(0 0 0 0);}}
 @keyframes bar-grow {from {transform:scaleY(0);}}
 
-/* Underwater Equity and Calendar-Year Returns: same frame, key figures first (user 23 Dec 2026). */
-.facts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));min-height:74px;margin-bottom:16px;}
-.facts > div {padding:0 14px;border-left:1px solid var(--steel);} .facts > div:first-child {padding-left:0;border-left:0;}
-.facts span, .facts small {display:block;color:var(--ink2);font-size:12.5px;font-weight:500;line-height:1.35;} .facts small {font-size:11.5px;font-weight:400;}
-.facts b {display:block;margin:3px 0 2px;font-size:19px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;}
-.facts b.neg {color:var(--red);} .facts b.pos {color:var(--green);}
+/* Underwater Equity and Calendar-Year Returns: same frame (user 23 Dec 2026). */
 .chart-bar {display:flex;align-items:center;min-height:34px;margin-bottom:8px;} .chart-bar .legend {display:flex;flex-wrap:wrap;gap:6px 16px;margin:0;font-size:12.5px;}
 .yr-hold {background:color-mix(in srgb,var(--bh) 38%,#fff);}
 .bk-rule {stroke:var(--rule);stroke-width:1;} .bk-rule.zero {stroke:color-mix(in srgb,var(--ink) 38%,transparent);} .bk-low {font:700 13px var(--font);}
@@ -168,4 +163,4 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 .risk-row span {display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;} .risk-row small {display:block;margin-top:1px;color:var(--ink2);font-size:12px;font-weight:400;line-height:1.35;}
 .risk-row b {font-size:18px;font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums;}
 @media (max-width:1100px) {.risk-groups {grid-template-columns:repeat(2,minmax(0,1fr));}}
-@media (max-width:640px) {.risk-groups {grid-template-columns:minmax(0,1fr);} .facts {grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0;} .facts > div:nth-child(odd) {padding-left:0;border-left:0;}}
+@media (max-width:640px) {.risk-groups {grid-template-columns:minmax(0,1fr);}}

@@ -105,17 +105,3 @@ export function drawPoints(vals: number[], slices = 400): number[] {
   }
   return [...keep].sort((a, b) => a - b);
 }
-export interface UnderwaterFacts {worst: number; worstDate: string; below: number; longest: number; from: string; to: string; open: boolean; now: number}
-/** Worst fall, share of days below the last peak, and the longest spell (calendar days, from the peak to the day it was regained). */
-export function underwaterFacts(dates: string[], dd: number[]): UnderwaterFacts {
-  const at = dd.indexOf(dd.reduce((a, b) => Math.min(a, b), 0)), day = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
-  let start = -1, best = {longest: 0, from: "", to: "", open: false};
-  const end = (i: number, open: boolean) => { const from = dates[Math.max(0, start - 1)], n = day(from, dates[i]); if (n > best.longest) best = {longest: n, from, to: dates[i], open}; };
-  dd.forEach((v, i) => { if (v < 0) { if (start < 0) start = i; } else if (start >= 0) { end(i, false); start = -1; } });
-  if (start >= 0) end(dd.length - 1, true);
-  return {worst: at < 0 ? 0 : dd[at], worstDate: at < 0 ? "" : dates[at], below: dd.filter(v => v < 0).length / dd.length, ...best, now: dd[dd.length - 1]};
-}
-export function yearFacts(years: {label: string; a: number; b: number}[]) {
-  const sorted = [...years].sort((x, y) => x.a - y.a);
-  return {best: sorted[sorted.length - 1], worst: sorted[0], up: years.filter(y => y.a > 0).length, beat: years.filter(y => y.a > y.b).length, count: years.length};
-}

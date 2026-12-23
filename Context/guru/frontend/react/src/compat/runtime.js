@@ -39,7 +39,7 @@ import {defaultTicker,instrumentControls,instrumentTickers} from '../services/in
 import {catalogueMethodLabel,kestnerSourceAssessment} from '../services/kestner-presentation';
 import {makeRuleVisualModel} from '../services/rule-evidence';
 import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-stats';
-import {plainRule,niceTicks,drawPoints,underwaterFacts,yearFacts,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
+import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {buildStrategyIndicators} from '../services/strategy-indicators';
 import {isKestnerVisualMethod,kestnerReportLogicalRange} from '../services/kestner-visual';
 import {installPicker} from '../services/picker';
@@ -2089,9 +2089,9 @@ const monthBox = d => `<section class="box" data-month-box><div class="box-h">Mo
 function underwaterRow(d,canMae,canBook) {
   const b=(k,t,ok=true,tip='')=>`<button type="button" class="join-item ${k==='daily'?'active':''}" data-underwater="${k}" aria-pressed="${k==='daily'}" ${ok?`title="${tip}"`:'disabled title="Not available for this run"'}>${t}</button>`;
   return `<div class="two chart-pair"><section class="box"><div class="box-h">Underwater Equity</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-dd">Download PNG</button></div>
-    <div class="facts" data-facts="dd"></div><div class="chart-bar"><span class="join sm" role="group" aria-label="Underwater basis">${b('daily','Daily',true,'Daily closes: the Max DD tile')}${b('mae','Booked Max DD + MAE',canMae,'Closed-trade account less the worst move against each open trade')}${b('booked','Booked MDD',canBook,'Closed trades only')}</span></div><div class="bkc" id="c-dd"></div></section>
+    <div class="chart-bar"><span class="join sm" role="group" aria-label="Underwater basis">${b('daily','Daily',true,'Daily closes: the Max DD tile')}${b('mae','Booked Max DD + MAE',canMae,'Closed-trade account less the worst move against each open trade')}${b('booked','Booked MDD',canBook,'Closed trades only')}</span></div><div class="bkc" id="c-dd"></div></section>
     <section class="box"><div class="box-h">Calendar-Year Returns</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-yr">Download PNG</button></div>
-    <div class="facts" data-facts="yr"></div><div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span><span><i class="sw-box yr-hold"></i>Buy &amp; hold</span></span></div><div class="bkc" id="c-yr"></div></section></div>`;
+    <div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span><span><i class="sw-box yr-hold"></i>Buy &amp; hold</span></span></div><div class="bkc" id="c-yr"></div></section></div>`;
 }
 /** Book figures as one small line; nothing when the book gives none. */
 const bookLine = claim => {const f=claim?[['Period',claim.period],['Trades',claim.trades],['Win rate',claim.win],['Average result',claim.avg],['Holding',claim.hold]].filter(([,x])=>x&&x!=='-'):[];return f.length?`<p class="book-line" data-book-reference title="Reported by the book on its own market and period. Separate from this backtest; not a match claim."><b>Book-reported:</b> ${f.map(([k,x])=>`${k} ${esc(x)}`).join(' · ')}</p>`:'';};
@@ -2186,8 +2186,6 @@ function finishMetricAnimations(){METRIC_ANIMATIONS.forEach(a=>a.stop?.());METRI
 // ---------------------------------------------------------------- Bklit-style interactive SVG charts (gradient area, crosshair + tooltip, spring bars)
 function tip(el) { let t = el.querySelector('.bk-tip'); if (!t) { t = document.createElement('div'); t.className = 'bk-tip'; el.appendChild(t); } return t; }
 const pctAx = v => (v * 100).toFixed(0) + '%';
-/** Key figures above a chart: [label, value, small print, class]. */
-const factsHTML = rows => rows.map(([k, v, note, tone = '']) => `<div><span>${esc(k)}</span><b class="${tone}">${esc(v)}</b><small>${esc(note)}</small></div>`).join('');
 const niceDay = t => t ? new Date(t + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 function bkArea(el, dates, vals, { color, fmt, axFmt = fmt, h = 260 }) {
   const W = el.clientWidth || 600, P = { l: 4, r: 46, t: 12, b: 26 }, n = vals.length, idx = drawPoints(vals), low = Math.min(...idx.map(i => vals[i])), lo = Math.min(-.01, low * 1.12), hi = 0;
@@ -2398,7 +2396,7 @@ document.addEventListener('click',event=>{if(!event.target.closest?.('[data-benc
 document.addEventListener('click',event=>{const b=event.target.closest('[data-trade-page]');if(b&&!b.disabled)void loadTradePage(+b.dataset.tradePage);});
 function drawUnderwater(view){const el=$('#c-dd'),st=STRAT;if(!el||!st?.d)return;const sel=st.state||S,dd=underwater(st.d,view,sel.report_mode==='compound'?'compound':'fixed',st.booked?sizingOf(sel).weight:1);if(!dd)return;
   bkArea(el,st.d.dates,dd,{color:cv('--red'),fmt:v=>pct(v,2),axFmt:pctAx});el.dataset.reportWidth=String(el.clientWidth);
-  document.querySelectorAll('[data-underwater]').forEach(b=>{const on=b.dataset.underwater===view;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});const f=underwaterFacts(st.d.dates,dd),box=$('[data-facts=dd]');if(box)box.innerHTML=factsHTML([['Worst fall',pct(f.worst,2),niceDay(f.worstDate)||'none',f.worst<0?'neg':''],['Longest spell',f.longest?f.longest.toLocaleString('en-IN')+' days':'—',f.longest?`${niceDay(f.from)} to ${f.open?'now':niceDay(f.to)}`:'never below peak'],['Time below peak',pct(f.below,0),'of all days'],['Now',f.now<0?pct(f.now,2):'At peak',niceDay(st.d.dates.at(-1)),f.now<0?'neg':'pos']]);}
+  document.querySelectorAll('[data-underwater]').forEach(b=>{const on=b.dataset.underwater===view;b.classList.toggle('active',on);b.setAttribute('aria-pressed',String(on));});}
 // The same rule, settings, costs and dates on the other indices of this market, one run at a time after the page is up.
 async function fillCompare(st){
   const host=$('[data-compare-table]');if(!host||st.compared||!st.state||st.account||st.unit)return;st.compared=true;
@@ -2441,7 +2439,7 @@ async function drawVisibleReportCharts(){
   }
   safe('drawdown', () => { const el=$('#c-dd');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;drawUnderwater('daily'); });
   safe('compare', () => void fillCompare(STRAT));
-  safe('years', () => { const el=$('#c-yr');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;const ys = periods(d, 4), yb = periods({ dates: d.dates, equity: d.bh }, 4); const items=Object.keys(ys).map(k => ({ label: k, a: ys[k], b: yb[k] })),f=yearFacts(items),box=$('[data-facts=yr]');bkBars(el, items, {});if(box)box.innerHTML=factsHTML([['Best year',pct(f.best.a,2,true),f.best.label,cls(f.best.a)],['Worst year',pct(f.worst.a,2,true),f.worst.label,cls(f.worst.a)],['Years in profit',`${f.up} of ${f.count}`,'first and last may be part years'],['Beat buy & hold',`${f.beat} of ${f.count}`,'years']]);el.dataset.reportWidth=String(el.clientWidth); });
+  safe('years', () => { const el=$('#c-yr');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;const ys = periods(d, 4), yb = periods({ dates: d.dates, equity: d.bh }, 4); const items=Object.keys(ys).map(k => ({ label: k, a: ys[k], b: yb[k] }));bkBars(el, items, {});el.dataset.reportWidth=String(el.clientWidth); });
   safe('draw', drawOnView);
 }
 addEventListener('resize',resizeVisibleReportCharts);
