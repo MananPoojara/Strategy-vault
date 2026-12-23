@@ -2,7 +2,7 @@
 //! (On Target Press, 1999). Book id `rgtsec`. Only Ruggiero's "Analytical Modeling Study" sections contain rules;
 //! the interviews are discretionary. Printed pages (p.) cited. Sources and verification: library/rgtsec/.
 //! TradeStation conventions as in rgcts: orders computed on the close act on the next bar; stops fill at the stop
-//! or the open if gapped; "1 point" = 0.01; flat at the selected start.
+//! or the open if gapped; "1 point" = 0.01 (the &6J card rgt_cbo_dollar uses the yen tick 0.0001); flat at the selected start.
 use crate::books::rgcts::{sma, stop_engine, Orders};
 use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -42,8 +42,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If DXMom<0 then Buy Highest(High,EntLen) + 1 point Stop; If DXMom>0 then Sell Lowest(Low,EntLen) - 1 point Stop\" (p.205)",
               "F|\"only allows long trades when the dollar is below a given moving average and short trades when it is above\" (p.205); 20-day average (p.206)",
               "X|\"Exitlong at Lowest(Low,ExtLen)-1 point stop; Exitshort at Highest(High,ExtLen)+1 point stop\" (p.205-206); EntLen 14, ExtLen 18 (p.206)",
-              "F|Read: the code's undefined value1 is the average DXAve (Data2 = Dollar Index); IfRelate=0 means the markets move opposite; 1 point = one yen futures tick"],
-            "p.206: Yen 1/2/86-9/14/98, no costs: $123,397, 85 trades, 46% win, DD $9,868.75, PF 2.61; unverified. p.206 words the filter as on 'prices'; applied to the Dollar Index, as the code says (that reading gives 92 trades and $122,650; on the yen price 104 and $118,825).") },
+              "F|Read from the book's prose: value1 is the Dollar Index average and longs need the Dollar below it, shorts above it (p.203, p.205); 20 days (p.206; the code's Len(10) is only an input default); the 14/18 system just tested gets the filter (p.206). IfRelate is not defined in the book and is not applied"],
+            "p.206: Yen 1/2/86-9/14/98, no costs: $123,397, 85 trades, 46% win, DD $9,868.75, PF 2.61. Ours: 92 trades (one still open), $122,650, 44.6% win, DD $9,813, PF 2.34; unverified, the cause of the difference is not established and the unfiltered system already has 5 more trades than the book's (119 against 114). 3 unstated choices: (1) the filter is read on the Dollar Index, although one sentence of p.206 says 'prices' (on the yen price: 104 trades, $118,825); (2) 1 point = one yen futures tick (0 gives the same 92 trades, $123,100); (3) a missing Dollar bar leaves the 20-day average empty, so no new entry until 20 bars are complete again (five missing days in the window; carrying the last value forward gives 92 trades, $123,300).") },
         mk("rgt_ma3", "Three moving average crossover 10/15/25 (stop and reverse)", "Ch. 9 · John Fritz analysis", "Long/Short", live,
             &["E|\"IF (Average(Close,Length1)[1] < Average(Close,Length2)[1] OR Average(Close,Length2)[1] < Average(Close,Length3)[1]) AND (Average(Close,Length1) > Average(Close,Length2) AND Average(Close,Length2) > Average(Close,Length3)) Then Buy on Close\" (p.269-270)",
               "E|Mirror rule: Sell on Close (reverses a long)", "F|Length1=10, Length2=15, Length3=25 (p.270)", "X|Stop and reverse only"],
