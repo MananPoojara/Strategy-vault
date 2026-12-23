@@ -74,7 +74,7 @@ const quantile = (sorted: number[], q: number) => {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (p - lo);
 };
 
-export interface RiskCell {label: string; value: number | null; kind: Kind; tip: string}
+export interface RiskCell {label: string; group: string; /** plain meaning in a few words */ say: string; value: number | null; kind: Kind; tip: string}
 export function extendedRisk(d: DeskRun): RiskCell[] {
   const s = d.stats || {}, m = monthlyReturns(d.dates, d.equity), sorted = [...m].sort((a, b) => a - b);
   const pos = m.filter(x => x > 0).reduce((a, b) => a + b, 0), neg = m.filter(x => x < 0).reduce((a, b) => a + b, 0);
@@ -84,22 +84,22 @@ export function extendedRisk(d: DeskRun): RiskCell[] {
   const pf = num(s.profit_factor), win = num(s.win_rate), payoff = num(s.payoff), dd = num(s.max_dd);
   const k4 = moment(4);
   return [
-    {label: "Sortino", value: num(s.sortino), kind: "ratio", tip: "Like Sharpe, but it only punishes downside moves. Higher means better returns for the downside risk taken. Engine figure (daily returns)."},
-    {label: "Calmar", value: num(s.car_mdd ?? s.mar), kind: "ratio", tip: "Annual growth (CAGR) divided by the worst drawdown."},
-    {label: "Vol Ann.", value: num(s.vol), kind: "percent", tip: "Annualised volatility of the strategy's daily returns (engine figure)."},
-    {label: "Profit Factor", value: pf, kind: "ratio", tip: "Sum of the winning trades' returns divided by the absolute sum of the losing trades' returns."},
-    {label: "Payoff", value: payoff, kind: "ratio", tip: "Average winning trade divided by the absolute average losing trade (the same figure as Risk Reward)."},
-    {label: "Recovery", value: ratio(num(s.compounded_return ?? s.total_return), dd == null ? null : Math.abs(dd)), kind: "ratio", tip: "Compounded total return divided by the worst drawdown."},
-    {label: "Common Sense Ratio", value: tail == null || !neg ? null : pos / Math.abs(neg) * tail, kind: "ratio", tip: "Monthly profit factor (winning months over the absolute losing months) times the tail ratio."},
-    {label: "CPC Index", value: pf == null || win == null || payoff == null ? null : pf * win * payoff, kind: "ratio", tip: "Profit factor × win rate × payoff."},
-    {label: "Tail Ratio", value: tail, kind: "ratio", tip: "95th-percentile month divided by the absolute 5th-percentile month (needs 20+ months)."},
-    {label: "Gain/Pain (Monthly)", value: neg ? m.reduce((a, b) => a + b, 0) / Math.abs(neg) : null, kind: "ratio", tip: "Sum of all monthly returns divided by the absolute sum of the losing months (Schwager)."},
-    {label: "Kelly", value: win == null || !payoff ? null : win - (1 - win) / payoff, kind: "percent", tip: "Win rate minus (1 − win rate) divided by payoff: a position-sizing guide."},
-    {label: "Avg Return", value: avg, kind: "percent", tip: "Average monthly return of the equity curve in the selected range."},
-    {label: "Avg Win", value: num(s.avg_win), kind: "percent", tip: "Average return of the winning trades."},
-    {label: "Avg Loss", value: num(s.avg_loss), kind: "percent", tip: "Average return of the losing trades."},
-    {label: "Skew", value: moment(3), kind: "ratio", tip: "Lean of the monthly returns: positive leans to large gains, negative to large losses."},
-    {label: "Kurtosis", value: k4 == null ? null : k4 - 3, kind: "ratio", tip: "Excess kurtosis of the monthly returns (a normal distribution is 0); higher means fatter tails."},
+    {label: "Sortino", group: "Return for the risk", say: "return per unit of downside", value: num(s.sortino), kind: "ratio", tip: "Like Sharpe, but it only punishes downside moves. Higher means better returns for the downside risk taken. Engine figure (daily returns)."},
+    {label: "Calmar", group: "Return for the risk", say: "yearly growth ÷ worst fall", value: num(s.car_mdd ?? s.mar), kind: "ratio", tip: "Annual growth (CAGR) divided by the worst drawdown."},
+    {label: "Vol Ann.", group: "Swings and extremes", say: "yearly swing of returns", value: num(s.vol), kind: "percent", tip: "Annualised volatility of the strategy's daily returns (engine figure)."},
+    {label: "Profit Factor", group: "Trade quality", say: "won for every 1 lost", value: pf, kind: "ratio", tip: "Sum of the winning trades' returns divided by the absolute sum of the losing trades' returns."},
+    {label: "Payoff", group: "Trade quality", say: "average win ÷ average loss", value: payoff, kind: "ratio", tip: "Average winning trade divided by the absolute average losing trade (the same figure as Risk Reward)."},
+    {label: "Recovery", group: "Return for the risk", say: "total return ÷ worst fall", value: ratio(num(s.compounded_return ?? s.total_return), dd == null ? null : Math.abs(dd)), kind: "ratio", tip: "Compounded total return divided by the worst drawdown."},
+    {label: "Common Sense Ratio", group: "Typical results", say: "monthly profit factor × tail ratio", value: tail == null || !neg ? null : pos / Math.abs(neg) * tail, kind: "ratio", tip: "Monthly profit factor (winning months over the absolute losing months) times the tail ratio."},
+    {label: "CPC Index", group: "Trade quality", say: "profit factor × win rate × payoff", value: pf == null || win == null || payoff == null ? null : pf * win * payoff, kind: "ratio", tip: "Profit factor × win rate × payoff."},
+    {label: "Tail Ratio", group: "Swings and extremes", say: "best months ÷ worst months", value: tail, kind: "ratio", tip: "95th-percentile month divided by the absolute 5th-percentile month (needs 20+ months)."},
+    {label: "Gain/Pain (Monthly)", group: "Return for the risk", say: "all months ÷ losing months", value: neg ? m.reduce((a, b) => a + b, 0) / Math.abs(neg) : null, kind: "ratio", tip: "Sum of all monthly returns divided by the absolute sum of the losing months (Schwager)."},
+    {label: "Kelly", group: "Trade quality", say: "position size guide", value: win == null || !payoff ? null : win - (1 - win) / payoff, kind: "percent", tip: "Win rate minus (1 − win rate) divided by payoff: a position-sizing guide."},
+    {label: "Avg Return", group: "Typical results", say: "per month", value: avg, kind: "percent", tip: "Average monthly return of the equity curve in the selected range."},
+    {label: "Avg Win", group: "Typical results", say: "per winning trade", value: num(s.avg_win), kind: "percent", tip: "Average return of the winning trades."},
+    {label: "Avg Loss", group: "Typical results", say: "per losing trade", value: num(s.avg_loss), kind: "percent", tip: "Average return of the losing trades."},
+    {label: "Skew", group: "Swings and extremes", say: "below 0 leans to big losses", value: moment(3), kind: "ratio", tip: "Lean of the monthly returns: positive leans to large gains, negative to large losses."},
+    {label: "Kurtosis", group: "Swings and extremes", say: "above 0 means more extreme months", value: k4 == null ? null : k4 - 3, kind: "ratio", tip: "Excess kurtosis of the monthly returns (a normal distribution is 0); higher means fatter tails."},
   ];
 }
 
