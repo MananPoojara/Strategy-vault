@@ -40,6 +40,8 @@ pub enum W { Qty, Money, Now }
 const RULES: &[(&str, W, bool, bool)] = &[
     ("bwntd_fractal", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
     ("rcmm_20", W::Money, true, false), ("rcmm_55", W::Money, true, false),
+    // lane K1: Mikula pp.311-321, every listed aspect is its own unit (card note, reading 3)
+    ("pmepa_after_aspect", W::Qty, false, false),
     ("stad2_obv", W::Qty, false, false), ("stad2_stoch", W::Qty, false, false),
     ("stad8_stampede", W::Qty, false, false), ("stad9_luxor", W::Qty, false, false), ("stad13_luxor", W::Qty, false, false),
     ("tcdt_ut1", W::Qty, false, false), ("tcdt_ut2", W::Qty, false, false), ("tcdt_ut3", W::Qty, false, false), ("tcdt_ut4", W::Qty, false, false), ("tcdt_ut5", W::Qty, false, false),
@@ -192,7 +194,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> 
     run_any(id, x, from, to, cost, p)
 }
 /// P21: the units cards that run on Norgate futures with per-unit entry-contract pricing (Crabel upthrusts, T-bond 1978-87).
-pub const FUTURES_UNITS: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5", "tdwrb_1x", "tdwrb_15x", "tdwrb_2x"];
+pub const FUTURES_UNITS: &[&str] = &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5", "tdwrb_1x", "tdwrb_15x", "tdwrb_2x", "pmepa_after_aspect"];
 /// The units run of a FALLBACK id (called only after the single-position engine refused it).
 pub fn run_refused(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<crate::options::Account, String>> {
     // R4 #419: never on a futures context (normalized_run rebases futures prices; this account marks the context closes)
