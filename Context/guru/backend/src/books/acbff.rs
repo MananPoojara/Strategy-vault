@@ -697,7 +697,7 @@ pub(crate) fn mega_minutes(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let tag = |why: &str, amb: bool| if amb { format!("{why} · ambiguous minute") } else { why.to_string() };
     for i in from..=to {
         let Some(b) = crate::intraday_w2b::day(x, i) else { continue };
-        let mut pos: Option<(f64, f64, bool)> = None; // (dir, entry, ambiguous)
+        let mut pos: Option<(f64, f64, bool, u16)> = None; // (dir, entry, ambiguous, minute before the entry's first counted one)
         for k in 0..b.len() {
             let z = b[k];
             if k >= 5 && (584..954).contains(&b[k - 1].m) {
@@ -716,12 +716,18 @@ pub(crate) fn mega_minutes(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 };
                 for &d in fills {
                     let px = if d > 0. { bl } else { sl };
-                    if let Some((pd, pp, pa)) = pos { out.push(day_trade(pd, i, pp, i, px, &tag("reversed at the limit", pa), "limit", false)); }
-                    pos = Some((d, px, amb));
+                    if let Some((pd, pp, pa, em)) = pos {
+                        out.push(day_trade(pd, i, pp, i, px, &tag("reversed at the limit", pa), "limit", false));
+                        crate::intraday::note_fill(&x.r[i].ticker, out.last().unwrap(), (em, z.m, false));
+                    }
+                    pos = Some((d, px, amb, if px == z.o { z.m.saturating_sub(1) } else { z.m }));
                 }
             }
             if z.m == 959 || k + 1 == b.len() {
-                if let Some((pd, pp, pa)) = pos.take() { out.push(day_trade(pd, i, pp, i, z.c, &tag("15:00 CT exit · close", pa), "limit", false)); }
+                if let Some((pd, pp, pa, em)) = pos.take() {
+                    out.push(day_trade(pd, i, pp, i, z.c, &tag("15:00 CT exit · close", pa), "limit", false));
+                    crate::intraday::note_fill(&x.r[i].ticker, out.last().unwrap(), (em, z.m, true));
+                }
                 break;
             }
         }
@@ -1178,11 +1184,12 @@ fn intraday_ep(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let mut e9: std::collections::VecDeque<f64> = Default::default();
     let mut rsi = Rsi::new(9);
     for i in from..=to {
-        let Some((open, _, _, b)) = day_bars(x, i, n) else { continue };
+        let Some((open, _, m, b)) = day_bars(x, i, n) else { continue };
         let od = b[0].o;
         let (mut hd, mut ld) = (f64::NEG_INFINITY, f64::INFINITY);
         let mut pend = 0.0; // order for the next bar: +1 buy, -1 sell short, 2 exit
         for (j, z) in b.iter().enumerate() {
+            bk.at(&x.r[i].ticker, m[z.a].m, crate::intraday_ep::Fill::Open); 
             match pend { 2.0 => bk.exit(i, z.o, "time exit"), 0.0 => {} d => bk.enter(d, i, z.o, "open", "reverse") }
             pend = 0.0;
             hd = hd.max(z.h); ld = ld.min(z.l);
@@ -1222,7 +1229,7 @@ fn intraday_ep(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             if nx && buy { pend = 1.0; }
             if nx && sell { pend = -1.0; }
             c1 = z.c;
-            if !nx { bk.exit(i, z.c, "end of day"); }
+            if !nx { bk.at(&x.r[i].ticker, m[z.b - 1].m, crate::intraday_ep::Fill::Close); bk.exit(i, z.c, "end of day"); }
         }
     }
     bk.out

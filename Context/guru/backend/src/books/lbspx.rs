@@ -30,9 +30,10 @@ fn sma_co(d: &[f64], n: usize) -> Vec<f64> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     if x.minutes.is_none() { return Some(vec![]); }
+    let mut cm: Vec<u16> = vec![]; // each bar's last minute
     let mut bars: Vec<(usize, f64, f64)> = vec![]; // (daily row, close, close - open)
     for i in from..=to {
-        if let Some((_, _, _, v)) = crate::intraday_ep::day_bars(x, i, 60) { bars.extend(v.iter().map(|z| (i, z.c, z.c - z.o))); }
+        if let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, 60) { cm.extend(v.iter().map(|z| m[z.b - 1].m)); bars.extend(v.iter().map(|z| (i, z.c, z.c - z.o))); }
     }
     let Some(&(li, lc, _)) = bars.last() else { return Some(vec![]) };
     let d: Vec<f64> = bars.iter().map(|b| b.2).collect();
@@ -42,6 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for (k, &(i, c, _)) in bars.iter().enumerate() {
         let long = (m31[k] > -m3[k] && m3[k] > -m74[k]) || (m25[k] > -m3[k] && m7[k] > -m46[k]);
         let short = (m29[k] < -m23[k] && m69[k] < -m62[k]) || (m62[k] < -m12[k] && m14[k] < -m54[k]);
+        bk.at(&x.r[i].ticker, cm[k], crate::intraday_ep::Fill::Close); 
         if long { bk.enter(1., i, c, "close", "reverse"); } else if short { bk.enter(-1., i, c, "close", "reverse"); }
     }
     Some(bk.finish(li, lc))

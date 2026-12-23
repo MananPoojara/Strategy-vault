@@ -314,6 +314,10 @@ fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_str
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
     FILLS.get_or_init(Default::default).lock().unwrap().insert(fill_key(ticker, t), v);
 }
+/// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
+pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
+    if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
+}
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
     FILLS.get()?.lock().unwrap().get(&fill_key(ticker, t)).copied()
 }

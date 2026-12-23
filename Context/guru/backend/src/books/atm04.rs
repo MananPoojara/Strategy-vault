@@ -349,18 +349,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 fn min60(x: &Ctx, from: usize, to: usize, third: bool) -> Vec<Trade> {
     let mut bk = crate::intraday_ep::Book::default();
     for i in from..=to {
-        let Some((open, _, _, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
+        let Some((open, _, m, b)) = crate::intraday_ep::day_bars(x, i, 30) else { continue };
         if b.len() < 3 || b[1].e != open + 60 { continue; } // the first hour must be there
         let (h60, l60) = (b[0].h.max(b[1].h), b[0].l.min(b[1].l));
         let (mut traded, mut pend) = (false, 0.0);
         for (j, z) in b.iter().enumerate().skip(2) {
+            bk.at(&x.r[i].ticker, m[z.a].m, crate::intraday_ep::Fill::Open); 
             match pend { 2.0 => bk.exit(i, z.o, "opposite signal"), 0.0 => {} d => { bk.enter(d, i, z.o, "open", ""); traded = true; } }
             pend = 0.0;
             let nx = j + 1 < b.len();
             let d = bk.dir();
             if d > 0.0 && z.c < l60 || d < 0.0 && z.c > h60 { pend = 2.0; }
             else if d == 0.0 && !traded && (!third || j == 2) { pend = if z.c > h60 { 1.0 } else if z.c < l60 { -1.0 } else { 0.0 }; }
-            if !nx { bk.exit(i, z.c, "end of day"); }
+            if !nx { bk.at(&x.r[i].ticker, m[z.b - 1].m, crate::intraday_ep::Fill::Close); bk.exit(i, z.c, "end of day"); }
         }
     }
     bk.out
