@@ -142,6 +142,16 @@ mod tests {
         }
     }
     #[test]
+    fn an_outside_third_day_short_of_the_level_does_not_fill() {
+        // three up days, a down day, the change of trend to long (stopped out next day, the second down day), then an outside third day whose high stops short of 104 + 0.5%
+        let hl = [(100., 99.), (101., 100.), (102., 101.), (103., 102.), (102.5, 101.5), (110., 103.), (104., 100.), (104.3, 97.)];
+        let mut r = super::super::sctraub::tests::bars(hl.len());
+        for (b, (h, l)) in r.iter_mut().zip(hl) { (b.open, b.high, b.low, b.close) = ((h + l) / 2., h, l, (h + l) / 2.); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), [5], "{t:?}");
+    }
+    #[test]
     fn catalogue_is_live_and_owned() {
         for s in &super::catalogue() {
             assert!(s.id.starts_with("rvsw_") && s.book == super::BOOK && matches!(s.status, crate::connors::Status::Live));

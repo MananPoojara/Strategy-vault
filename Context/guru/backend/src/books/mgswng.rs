@@ -76,4 +76,12 @@ mod tests {
         let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(t.iter().all(|t| t.dir == 1. || t.dir == -1.));
     }
+    #[test]
+    fn a_next_open_exit_signals_on_the_bar_before() {
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        let done: Vec<_> = t.iter().filter(|t| !t.open).collect();
+        assert!(!done.is_empty() && done.iter().all(|t| t.signal_i + 1 == t.exit_i), "{done:?}");
+    }
 }

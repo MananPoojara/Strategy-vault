@@ -1132,10 +1132,6 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("back to previous decision point", &["fmirs_reverse_scale"]),
     ("calendar day 2 of the next month", &["dhankar_india_tom"]),
     ("close", &["ukalm_day_of_week"]),
-    ("close X% above the low extreme (reverse) · params 2015 [11.0]", &["lbi12_alx"]),
-    ("close X% above the low extreme (reverse) · params 2015 [16.0]", &["lbi12_alx"]),
-    ("close X% below the high extreme (reverse) · params 2023 [17.0]", &["lbi12_alx"]),
-    ("close below RDTL (OAR) · params 2017 [60.0]", &["lbi12_mii"]),
     ("close below the lowest close", &["kbttm_donchian32"]),
     ("close beyond the .618 level", &["drepo_double_repo"]),
     ("close beyond the mean", &["whqcci_quad"]),
@@ -1168,7 +1164,13 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("trailing stop sell", &["lotso_1_10", "lotso_20_10"]),
     ("upthrust · close", &["tcdt_ut1", "tcdt_ut2", "tcdt_ut3", "tcdt_ut4", "tcdt_ut5"]),
 ];
-fn mark_close_exits(id: &str, t: &mut [Trade]) {
+fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
+    // R4 #578: bought at the open and sold at the close of the same day = open all day. Mid-day entries stay as they are.
+    for x in t.iter_mut() {
+        let d = x.exit_i;
+        let off = crate::futures::trade_offset(ctx, x);
+        if x.entry_kind == "open" && x.reason.contains("close") && x.legs.iter().all(|l| l.i == d) && x.legs[0].px == ctx.o[d] + off && x.exit_px == ctx.c[d] + off { x.signal_i = d; }
+    }
     for (why, _) in CLOSE_EXITS.iter().filter(|(_, ids)| ids.contains(&id)) {
         for x in t.iter_mut().filter(|x| x.open || x.reason.contains(why)) { x.signal_i = x.exit_i; }
     }
@@ -1176,7 +1178,7 @@ fn mark_close_exits(id: &str, t: &mut [Trade]) {
 
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut t = run_card(id, ctx, from, to, p)?;
-    mark_close_exits(id, &mut t);
+    mark_close_exits(id, ctx, &mut t);
     Some(t)
 }
 
@@ -1598,5 +1600,13 @@ mod close_exit_tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("aqmt_ema50", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() > 1 && t.iter().all(|t| t.signal_i == t.exit_i));
+    }
+    #[test]
+    fn a_same_day_open_to_close_trade_signals_that_day() {
+        let r = crate::books::sctraub::tests::bars(1500);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("kdta_crabel_inside", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let same: Vec<_> = t.iter().filter(|t| t.legs[0].i == t.exit_i && t.reason.contains("close")).collect();
+        assert!(!same.is_empty() && same.iter().all(|t| t.signal_i == t.exit_i));
     }
 }
