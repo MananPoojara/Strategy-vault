@@ -84,3 +84,24 @@ export function compareTable(cols: CompareColumn[], equity: number | null): Arra
     ["Exposure", s("exposure"), "percent"], ["Max DD", s("max_dd"), "percent"], ["CAR/MDD", cols.map(c => n(c.stats?.car_mdd ?? c.stats?.mar)), "ratio"],
     ["B&H Return %", h("total"), "percent"], ["B&H CAGR", hc, "percent"], ["B&H DD", hd, "percent"], ["B&H CAR/MDD", hc.map((v, i) => div(v, hd[i])), "ratio"]];
 }
+
+/** Round axis steps covering lo..hi, zero always included. */
+export function niceTicks(lo: number, hi: number, about = 6): number[] {
+  const span = hi - lo;
+  if (!(span > 0)) return [0];
+  const raw = span / about, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(x => x * p).find(x => x >= raw * 0.999)!;
+  const out: number[] = [];
+  for (let i = Math.ceil(lo / step - 1e-9); i * step <= hi + step * 1e-9; i++) out.push(i * step || 0);
+  return out;
+}
+/** Points to draw for a long series: the lowest and highest of every slice, so no trough or peak is lost. */
+export function drawPoints(vals: number[], slices = 400): number[] {
+  const size = Math.max(1, vals.length / slices), keep = new Set<number>([0, vals.length - 1]);
+  if (size <= 2) return vals.map((_, i) => i);
+  for (let a = 0; a < vals.length; a += size) {
+    let lo = Math.floor(a), hi = lo;
+    for (let i = lo; i < Math.min(vals.length, Math.floor(a + size)); i++) { if (vals[i] < vals[lo]) lo = i; if (vals[i] > vals[hi]) hi = i; }
+    keep.add(lo).add(hi);
+  }
+  return [...keep].sort((a, b) => a - b);
+}
