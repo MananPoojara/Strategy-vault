@@ -269,7 +269,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|p.106 states Harding's research used \"the next-to-last trading day of October\" for the entry: p.entry_ntl=1 selects it (not the default)."],
             "Near-duplicate of apta_six_best (exit on/before May 4). No printed result for the calendar-only version.", None),
         d("masmt_harding_sts", "Harding Seasonal Timing Strategy (MACD)", "Ch 7 · Sy Harding's Street Smart Report", "Long",
-            NotTestable("MACD settings and the signal definition for the STS are not given (\"his newly revised methodology for the MACD-based signals\", p.116); Conclusions p.115 only says 'look for a MACD crossover signal' in a two-month window"),
+            NotTestable("the reported results (Table 7-3) come from Harding's revised MACD method, which is not given; MACD 12,25,9 is only chart advice (p.115)"),
             &["E|\"buys on the first MACD buy signal that takes place (or is already in place) on or after October 16\" (p.108)",
               "X|\"the first MACD sell signal that takes place (or is already in place) on or after April 20\" (p.108)",
               "F|Conclusions #3: MACD (12,25,9); \"In the April-June time frame look for a MACD crossover signal to the downside (below its '0' line)\" (p.115) - which line crosses what is not stated."],
@@ -332,8 +332,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "126-dma: 886 trades, 21% profitable, avg win $6886.30 / avg loss -$1238.08, 42 days (DJIA 1900-2001)."),
         dup("masmt_merriman_100", "Merriman 100-dma (long / money market)", "Ch 9", "duplicate: apta_ma100_dji (same 100-day price crossing, long/cash)", &["E|\"signals were initiated when the index prices crossed their respective moving average to the upside (a buy signal) and the downside (a sell signal)\"; \"On all sell signals, the proceeds were invested into a money market account\" (p.138-139)"], "Nasdaq 100 1972-2001 18.9%/yr."),
         dup("masmt_murphy_50", "Murphy Nasdaq 50-dma", "Ch 9", "duplicate: same long/cash price-SMA crossing as apta_ma200_dji / kftsm_hh_ma with a 50-day length", &["E|\"selling whenever the Nasdaq fell under its 50-dma (and re-entering when it rose back above it)\" (p.142)"], "Nasdaq 1972-2002 +13,794%."),
-        d("masmt_mcdonald", "McDonald 130-dma (S&P)", "Ch 9", "Long", NotTestable("what is held after a sell (cash or short) is not stated; only the next-day-close fill is"),
-            &["F|\"McDonald used the next day's closing price, after the signal was given, as the buy or sell price\" (p.138); 72-, 130-, 132-dma best"], "S&P incl. dividends 1928-1999.", None),
+        dup("masmt_mcdonald", "McDonald 130-dma (S&P)", "Ch 9", "duplicate: same long/cash price-SMA crossing as apta_ma200_dji with a 130-day length (McDonald fills at the next day's close)", &["F|\"McDonald used the next day's closing price, after the signal was given, as the buy or sell price\" (p.138); 72-, 130-, 132-dma best"], "S&P incl. dividends 1928-1999."),
         d("masmt_hays_low_high", "Midterm low to election-year high", "Ch 8 · Table 8-5", "Long", NotTestable("hindsight statistic: the year's low and the following election year's high are only known afterwards"),
             &["F|DJIA mid-year low to election-year high, 1918-1998 (Table 8-5, p.128)"], "", None),
     ]

@@ -47,7 +47,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|Variants from the text: p.82 version (4% close extension, no range / gap filters): p.ext=4 p.range_pct=100 p.nogap=0; extension table 3-7% (p.86); holding 3-6 days (p.92)"],
             "Printed (2,500 stocks 2002-2008, AIQ): ext 3%: 56.8% win, ROI 162, 3195 trades; 4%: 58.9%, 232, 1998; 5%: 60.5%, 292, 1288; 6%: 62.2%, 370, 860; 7%: 62.6%, 407, 603 (p.86). Hold 3/4/5/6 days: 60.5/61.5/56.5/54.1% (p.92). Not reproducible per instrument."),
         d("palets_belowbb_5x20", "BelowBB with the 5x20 market filter", "BelowBB · longs below the lower band", "Long",
-            Status::NotTestable("filter half-defined: '5-period exponential moving average of the highs' vs 'the 20-period moving average of the lows' (p.93) does not say simple or exponential for the 20; the book prints only chart screenshots (p.95-96)"),
+            Status::NotTestable("the filter needs 4 to 5 unstated readings (type of the 20-period average, which market index, filter day, volume average, band width); results are printed (p.95-96) and the chart shows the OTC index, held only to 2020-09"),
             &["F|Bearish market: 5-period EMA of the highs below the 20-period moving average of the lows (p.93)", "E|BelowBB rules (p.87)"],
             "p.95: bullish-filter results slightly lower; p.96: bearish-filter results slightly better (no numbers in the text)."),
         d("palets_dvpullback", "DVpullback (declining volume pullback, base definition)", "DVpullback · longs on declining-volume pullbacks", "Long", Status::Live,
