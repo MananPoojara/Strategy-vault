@@ -59,10 +59,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk("rgc_tdom2_short", "Trading day of month 2, short 2 days", "Ch. 2 · Trading day of month", "Short", live,
             &["E|After the close of trading day 2 of the month, sell short the next open (p.51)", "X|Cover at the open 2 bars after entry (Table 2.5: hold 2) [reading: 'days' counted as trading bars from the entry bar; the book does not say how the days are counted]"],
             "Table 2.5 (p.51): S&P500 4/21/82, Short, TDOM 2, hold 2: net $47,775.00, 55% win, avg $459.38."),
-        mk("rgc_mon_tb26", "Buy Monday when T-Bonds are above their 26-day MA", "Ch. 2/8/9 · Intermarket Monday", "Long", Status::NeedsData(FUT),
-            &["F|T-Bond futures close > 26-day SMA of T-Bond closes (p.50, 120)", "E|Buy the S&P500 Monday open", "X|Exit on the close (p.120)",
-              "F|Variants: 20-day S&P/T-Bond correlation > .40 (Table 8.4); T-Bonds closed above open on Friday (Table 8.5); 35-day predictive correlation > 0 (Table 8.6); adaptive adverse-movement stop (Table 9.6)"],
-            "Tables 8.3-8.6, 9.7: $89,100/417 trades; $88,200/268; $75,825/244; $55,050/88; adaptive stop $92,950."),
+        StrategyDef { needs_series: &["&ZB.Close"], ..mk("rgc_mon_tb26", "Buy Monday when T-Bonds are above their 26-day MA", "Ch. 2/8/9 · Intermarket Monday", "Long", live,
+            &["F|T-Bond futures close above its 26-day simple average at the last bar before Monday (p.50, p.120)", "E|Buy the S&P500 at Monday's open (p.120)", "X|Exit on the close (p.120)",
+              "F|Options from p.121-122: 20-day correlation of the two closes above .40 (Table 8.4); T-Bonds closed above their open on the signal day (Table 8.5)"],
+            "Table 8.3 (p.121), 4/21/82-7/26/96, $50 costs: $89,100, 417 trades. Table 8.4: $88,200, 268. Table 8.5: $75,825, 244. The predictive-correlation and adaptive-stop variants (Tables 8.6, 9.7) are not run.") },
         mk("rgc_seasonal_sp", "S&P500 day-of-year seasonal (avg return > .03%, 8-day hold)", "Ch. 2 · Mechanical seasonality", "Long",
             Status::NotTestable("the seasonal is not defined exactly: trading vs calendar day of year, how the 8-day 'seasonal return' and the '70 percent reliable' rate are computed, and the entry/exit prices are not stated"),
             &["F|S&P500 cash from 1960; wait 2,500 days; seasonal at least 70% reliable; 8-day hold; seasonal return >= .03%; S&P below its 6-day SMA (p.53)"],
@@ -78,17 +78,38 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Stop and reverse: the opposite divergence signal closes the position at the open and opens the other side (Table 7.5 p.117: \"then buy at open\" / \"then sell at open\"); no other exit",
               "E|Open-to-close divergence with T-Bills/T-Bonds (Table 1.5, p.32): best long T-Bills LenTr 18 / LenInt 10; best short T-Bonds LenTr 2 / LenInt 8. The book is not consistent about what the lengths are: p.31 calls them momentum periods and says simple differences worked better, while the text below the table says the best sets 'used the difference between a price and its moving average' and calls them moving-average lengths (p.32); MEM-confirmed version (Table 7.5)"],
             "Lane F3 (13 Nov 2026, R4 #293, #294): the divergence model is run, on the S&P 500 continuous futures contract only, with the T-bond continuous contract as Data2 (both Norgate, back-adjusted, joined by exact date; the T-bond average is computed on its own bars): TrOsc = S&P close - Average(S&P close, LenTr), InterOsc = T-bond close - Average(T-bond close, LenInt); TrOsc < 0 and InterOsc > 0 -> buy at the open, TrOsc > 0 and InterOsc < 0 -> sell at the open, stop and reverse, no exits otherwise (Table 7.5 p.117 without the MEM filter; Table 1.4 p.31 lengths 16/26 by default). The trend, ratio, Eurodollar and T-bill variants are not run (no complete rule or no data: Table 1.5's lengths are inconsistent, no T-bill or Eurodollar futures in the vault). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor. Table 1.4 $348,175 (130 trades, 68%); Table 1.5 (p.32, 4/21/82-2/7/96, $50 costs): long T-Bills 18/10 $135,675, 667 trades, 56%; short T-Bonds 2/8 $39,435, 821 trades, 52%; Table 18.4 $321,275 dev set; Table 7.6 $326,775 (54 trades, 80%)."),
-        mk("rgc_im_tbond", "T-Bond intermarket models (Utilities, Eurodollars, XAU, CRB, copper)", "Ch. 1, 8, 20 · Intermarket T-Bonds", "Long/Short", Status::NeedsData("the T-bond, Eurodollar, T-bill, dollar index, CRB, XAU, XOI, UTY, gold, crude, D-mark, yen and silver futures or index series the models trade or compare (Cybernetic Trading Strategies p.27-29), which are not in the vault; using ETFs would change the instruments (decision #167)"),
+        mk("rgc_im_tbond", "T-Bond intermarket models (Utilities, Eurodollars, XAU, CRB, copper)", "Ch. 1, 8, 20 · Intermarket T-Bonds", "Long/Short", Status::NeedsData("the CRB index, XAU and Philadelphia Utility index series these models compare (Cybernetic Trading Strategies p.33-35); the T-bond/Eurodollar, T-bond/copper and GA 1197/2329 rules run as their own cards"),
             &["E|Buy T-Bonds when the Philadelphia Utility average crosses above its 40-day SMA, sell below (p.29)",
               "E|T-Bond/Eurodollar divergence 24/32 (Table 1.6), T-Bond/XAU 6/34 (Table 1.7), CRB 10/16, T-Bond/UTY 8/24 (Table 1.8) with 12-day correlation > .5 filter (Table 8.2)",
               "E|GA-evolved rules using Eurodollars and XAU (generations 1197, 1909, 2329; Table 20.6)"],
             "Tables 1.6-1.8, 8.2, 20.5."),
-        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the T-bond, Eurodollar, T-bill, dollar index, CRB, XAU, XOI, UTY, gold, crude, D-mark, yen and silver futures or index series the models trade or compare (Cybernetic Trading Strategies p.27-29), which are not in the vault; using ETFs would change the instruments (decision #167)"),
+        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the XAU and XOI index series and the CRB index these models compare (p.36-37, p.123); the crude/Dollar-index rules run as their own cards"),
             &["E|Crude vs Dollar index 40-day MA (Table 1.3) and divergence 12/18 (Table 1.10); crude/XOI 2/16; Dollar 40-day correlation < -.5 filter (Table 8.1)",
               "E|Gold: XAU > XAverage(XAU,12), gold < XAverage(gold,10), D-Mark > XAverage(D-Mark,20) buy at open; reverse to sell (Table 1.9)",
               "E|Yen/T-Bond 34-day difference divergence (Table 1.11); Kodak/silver 18/48 momentum divergence (Table 1.12); US Life 22/28; Pegasus 12/30",
               "E|Gold/CRB ratio 12/30 crossover with 24-day predictive correlation > .6, limit at XAverage(Close,80) (Table 8.7)"],
             "Tables 1.3, 1.9-1.12, 8.1, 8.8."),
+        // ---------------- Chapter 1 and 8: intermarket models on the printed futures ----------------
+        StrategyDef { needs_series: &["&DX.Close"], ..mk("rgc_cl_dx_ma40", "Crude oil against the Dollar Index 40-day average", "Ch. 1 · Intermarket crude", "Long/Short", live,
+            &["E|Buy crude when the Dollar Index is below its 40-day moving average, sell when it is above (p.30; Table 1.3)",
+              "X|Stop and reverse: the opposite signal closes and reverses"],
+            "Table 1.3 (p.31), 11/20/85-5/17/96, $50 costs: $56,421, 49% win, avg $316.97.") },
+        StrategyDef { needs_series: &["&DX.Close"], ..mk("rgc_cl_dx_corr", "Crude oil against the Dollar Index, correlation filter", "Ch. 8 · Correlation filter", "Long/Short", live,
+            &["E|The 40-day Dollar Index rule, taken only when the 40-day correlation of the Dollar Index and crude closes is below -.5 (p.120)",
+              "X|Stop and reverse: the next opposite signal that passes the filter"],
+            "Table 8.1 (p.121), from 3/17/86, $50 costs: $39,499, 55% win, avg $718.16; 55 trades (p.120).") },
+        StrategyDef { needs_series: &["&DX.Close"], ..mk("rgc_cl_dx_div", "Crude oil / Dollar Index divergence, 12 and 18 days", "Ch. 1 · Intermarket divergence", "Long/Short", live,
+            &["E|Buy when crude is below its 12-day average and the Dollar Index is below its 18-day average; sell when both are above (p.36; negative relationship, Table 1.2)",
+              "X|Stop and reverse"],
+            "Table 1.10 (p.37), 1/2/86-5/17/96, $50 costs: $46,171, 134 trades, 68% win.") },
+        StrategyDef { needs_series: &["&GE.Close"], ..mk("rgc_tb_ed_div", "T-Bond / Eurodollar divergence", "Ch. 1 · Intermarket divergence", "Long/Short", live,
+            &["E|\"If T-Bonds close below average (LenTB 24) and Eurodollars close above average (LenEuro 32), then buy at open\"; the reverse sells (p.33)",
+              "X|Stop and reverse"],
+            "Table 1.6 (p.33), 1/2/86-2/7/96, $50 costs: $63,593.75, 59% win, avg $1,447.87.") },
+        StrategyDef { needs_series: &["&HG.Close"], ..mk("rgc_tb_hg_div", "T-Bond / Copper divergence, 8 and 10 days", "Ch. 1 · Intermarket divergence", "Long/Short", live,
+            &["E|Buy T-Bonds when they are below their 8-day average and copper is below its 10-day average; sell when both are above (p.33: negative relationship, best copper set)",
+              "X|Stop and reverse"],
+            "No table printed for the copper pair (p.33).") },
         // ---------------- Chapter 3 / 5: fundamentals, COT ----------------
         mk("rgc_fund_djia", "Fundamental DJIA timing model (prime, discount, long bond)", "Ch. 3 · Fundamental timing", "Long", Status::NeedsData(FUND),
             &["E|If Prime < 12, prime rate is cut and last Fed discount move was lower, buy at close; if long-bond yield sets a 42-week low, buy at close (Table 3.8)", "X|If the prime rate is raised, go flat (Table 3.8)"],
@@ -169,12 +190,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|Len/Trig: the book's tested set \"a length of 20 and a trigger of .66\" (p.192) = default; the printed code inputs Len(80),Trig(.7) are a labelled option"],
             "Table 13.6 (p.193): D-Mark 2/13/75-3/18/96: $35,350, 57 trades, 51%, avg $690.35, DD -$10,237.50, PF 2.10. Table 13.7 Yen 8/2/76-3/18/96: $89,800, 51 trades, 51%, PF 4.16. Index instead of currencies."),
         // ---------------- Chapter 20: GA rule ----------------
+        StrategyDef { needs_series: &["&GE.Close"], ..mk("rgc_ga1197", "GA-evolved T-Bond rule, generation 1197", "Ch. 20 · Genetic algorithms", "Long", live,
+            &["E|\"If FastD(14)<61.9 and C[40] of Data2 - C[19] of Data2 > -6.69*Average(TrueRange of Data2,100) and XAverage(C,8)>XAverage(C,14) then buy at open\"; Data2 = Eurodollars (Table 20.6, p.305)",
+              "X|\"If BarsSinceEntry>4 then exitlong at Low-.5*Average(TrueRange,3) stop\""],
+            "Table 20.5 (p.304): 1/1/86-12/31/94: $34,300, 74 trades, 66% win; 1/1/95-10/4/96: $10,681.25, 17 trades, 65%.") },
+        StrategyDef { needs_series: &["&GE.Close"], ..mk("rgc_ga2329", "GA-evolved T-Bond rule, generation 2329", "Ch. 20 · Genetic algorithms", "Long", live,
+            &["E|\"If FastD(14)>46.8 and C[48] of Data2 - C[3] of Data2 > -13.52*Average(TrueRange of Data2,100) and XAverage(C,7)>XAverage(C,15) then buy at open\"; Data2 = Eurodollars (Table 20.6, p.305)",
+              "X|\"If BarsSinceEntry>4 then exitlong at Low-.5*Average(TrueRange,3) stop\""],
+            "Table 20.5 (p.304): 1/1/86-12/31/94: $34,156, 50 trades, 68% win; 1/1/95-10/4/96: $5,718.75, 10 trades, 80%.") },
         mk("rgc_ga1723", "GA-evolved T-Bond rule, generation 1723", "Ch. 20 · Genetic algorithms", "Long", live,
             &["E|\"If FastD(14)<61.9 and FastD(14)>31.9 and XAverage(C,7)>XAverage(C,15) then buy at open\" (Table 20.6, p.305)",
               "X|\"If BarsSinceEntry>4 then exitlong at Low-.5*Average(TrueRange,3) stop\" (Table 20.6): from the 5th bar after entry, a stop at that bar's low - .5 x 3-bar ATR for the next bar",
               "F|\"we used 210 for maxbars back, so that the first 10 months of data did not generate any trades\" (p.302): no signal before bar 210 of the data (p.mbb; decision 186, FR-01)",
               "F|FastD(14): TradeStation built-in, not defined in the book. Default p.fastd=0 = 3-bar SMA of FastK(14); 1 = Lane's 3-bar sum ratio; 2 = exponential (alpha .5). XAverage = EMA alpha 2/(n+1) seeded on the first close [platform definitions, documented]"],
-            "Table 20.5 (p.304): T-Bonds dev 1/1/86-12/31/94: $32,175, 74 trades, 66% win, avg $434.80, DD -$6,400, PF 1.90; test 1/1/95-10/4/96: $11,900, 17 trades, 65%. Only gen 1723 uses T-Bond data alone; 1197/1909/2329 need Eurodollars/XAU (rgc_im_tbond)."),
+            "Table 20.5 (p.304): T-Bonds dev 1/1/86-12/31/94: $32,175, 74 trades, 66% win, avg $434.80, DD -$6,400, PF 1.90; test 1/1/95-10/4/96: $11,900, 17 trades, 65%. Only gen 1723 uses T-Bond data alone; 1909 needs XAU (rgc_im_tbond)."),
     ]
 }
 
@@ -188,7 +217,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgc_cdow_fri_short" => ("rgc_calendar", "Calendar effects (S&P500)", "Conditional Friday · short"),
         "rgc_tdom17_long" => ("rgc_calendar", "Calendar effects (S&P500)", "TDOM 17 · long 5"),
         "rgc_tdom2_short" => ("rgc_calendar", "Calendar effects (S&P500)", "TDOM 2 · short 2"),
-        "rgc_mon_tb26" | "rgc_seasonal_sp" | "rgc_rb_seasonal" => ("rgc_calendar", "Calendar effects (S&P500)", "Not runnable"),
+        "rgc_seasonal_sp" | "rgc_rb_seasonal" => ("rgc_calendar", "Calendar effects (S&P500)", "Not runnable"),
+        "rgc_mon_tb26" => ("rgc_calendar", "Calendar effects (S&P500)", "Monday with T-Bonds above average"),
+        "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index 40-day"),
+        "rgc_cl_dx_div" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index divergence"),
+        "rgc_tb_ed_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Eurodollar divergence"),
+        "rgc_tb_hg_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Copper divergence"),
+        "rgc_ga1197" => ("rgc_ga", "GA-evolved rules", "Generation 1197"),
+        "rgc_ga2329" => ("rgc_ga", "GA-evolved rules", "Generation 2329"),
         "rgc_runaway_gap" => ("rgc_gap", "Gap patterns", "Runaway gap"),
         "rgc_runaway_gap_f5" => ("rgc_gap", "Gap patterns", "Runaway gap + 5-day filter"),
         "rgc_oops_600" => ("rgc_gap", "Gap patterns", "OOPS + $600 stop (data missing)"),
@@ -227,6 +263,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_mom_first" => vec![p("lookback", "Oscillator high/low lookback", 32., 20., 40., 2.), p("stoplen", "Stop channel bars", 12., 2., 20., 2.),
             p("fast", "Fast SMA", 3., 2., 10., 1.), p("slow", "Slow SMA", 10., 5., 30., 1.)],
         "rgc_elliott" => vec![p("len", "Len (tested 20; code input 80)", 20., 20., 180., 10.), p("trig", "Trigger (tested .66; code input .7)", 0.66, 0.5, 1.0, 0.02)],
+        "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5)", 0., 0., 2., 1.)],
+        "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
+        "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
+        "rgc_cl_dx_div" => vec![p("len1", "Crude average", 12., 2., 60., 1.), p("len2", "Dollar Index average", 18., 2., 60., 1.)],
+        "rgc_tb_ed_div" => vec![p("len1", "T-Bond average", 24., 2., 60., 1.), p("len2", "Eurodollar average", 32., 2., 60., 1.)],
+        "rgc_tb_hg_div" => vec![p("len1", "T-Bond average", 8., 2., 60., 1.), p("len2", "Copper average", 10., 2., 60., 1.)],
+        "rgc_ga1197" | "rgc_ga2329" => vec![p("fastd", "FastD: 0 SMA3 of FastK, 1 Lane sums, 2 EMA(.5) [platform]", 0., 0., 2., 1.), p("mbb", "MaxBarsBack: first signal bar of the data (book 210, p.302)", 210., 15., 400., 1.)],
         "rgc_ga1723" => vec![p("dlo", "FastD lower bound", 31.9, 0., 100., 0.1), p("dhi", "FastD upper bound", 61.9, 0., 100., 0.1),
             p("ef", "Fast EMA", 7., 2., 30., 1.), p("es", "Slow EMA", 15., 5., 60., 1.), p("hold", "BarsSinceEntry before the stop", 4., 0., 20., 1.),
             p("m", "Stop = low - m x 3-bar ATR", 0.5, 0., 2., 0.05), p("fastd", "FastD: 0 SMA3 of FastK, 1 Lane sums, 2 EMA(.5) [platform]", 0., 0., 2., 1.),
@@ -319,6 +362,94 @@ fn im_sp_tbond(x: &Ctx, from: usize, to: usize, lentr: f64, lenint: f64) -> Vec<
     finish(cur, x, to, &mut out);
     out
 }
+/// Ruggiero ch.1/8/20 (lane K4, 24 Dec 2026): models that read a second Norgate continuous contract (Data2), joined by date.
+/// Averages of Data2 run on its own bars; a date without a Data2 bar gives no signal. TradeStation's carried Data2 bar is used
+/// only inside the correlation and the GA rules' look-backs.
+fn intermarket(id: &str, sym: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    let Some(m) = crate::futures::MARKETS.iter().find(|m| m.sym == sym) else { return vec![] };
+    let Some(rows) = crate::books::rotation::PRELOADED.get().and_then(|d| d.get(&crate::futures::ticker(m))) else { return vec![] };
+    let s = crate::second::align(m.sym, x.r, rows);
+    let u = |k: &str| g(k).round().max(1.) as usize;
+    let z = s.exact(crate::second::Field::C);
+    let avg2 = |n: usize| s.own(|r| sma(&r.iter().map(|b| b.close).collect::<Vec<_>>(), n));
+    let zc = s.carried(crate::second::Field::C);
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    if id.starts_with("rgc_ga") {
+        let gen1197 = id == "rgc_ga1197";
+        let fd = fastd(x, 14, g("fastd").round() as i32);
+        let (ef, es) = (xavg(&x.c, if gen1197 { 8 } else { 7 }), xavg(&x.c, if gen1197 { 14 } else { 15 }));
+        let atr3 = sma(&true_range(x.r), 3);
+        let atr2 = s.own(|r| sma(&true_range(r), 100));
+        let (a, b, k) = if gen1197 { (40, 19, -6.69) } else { (48, 3, -13.52) };
+        for i in from.max(u("mbb") + 1).max(16)..=to {
+            let j = i - 1;
+            if let Some(t) = cur.as_ref() {
+                let e = t.legs[0].i;
+                if j > e && j - e > 4 {
+                    if let Some(px) = sell_fill(x, i, x.l[j] - 0.5 * atr3[j]) { close(cur.take().unwrap(), i, px, "BarsSinceEntry>4 stop", &mut out); }
+                }
+                continue;
+            }
+            let fd_ok = if gen1197 { fd[j] < 61.9 } else { fd[j] > 46.8 };
+            if fd_ok && ef[j] > es[j] && j >= a && zc[j - a] - zc[j - b] > k * atr2[j] { cur = Some(new_trade(1., i, x.o[i], "open", j)); }
+        }
+        finish(cur, x, to, &mut out);
+        return out;
+    }
+    // Pearson correlation of the two closes over the n bars ending at i (NaN until full)
+    let corr = |i: usize, n: usize| -> f64 {
+        if i + 1 < n { return f64::NAN; }
+        let (p, q) = (&x.c[i + 1 - n..=i], &zc[i + 1 - n..=i]);
+        let (mp, mq) = (p.iter().sum::<f64>() / n as f64, q.iter().sum::<f64>() / n as f64);
+        let (mut pq, mut pp, mut qq) = (0., 0., 0.);
+        for (a, b) in p.iter().zip(q) { pq += (a - mp) * (b - mq); pp += (a - mp) * (a - mp); qq += (b - mq) * (b - mq); }
+        pq / (pp * qq).sqrt()
+    };
+    if id == "rgc_mon_tb26" {
+        let za = avg2(u("len"));
+        let zo = s.exact(crate::second::Field::O);
+        let filter = g("filter").round() as i32;
+        for i in from.max(1)..=to {
+            let j = i - 1;
+            let ok = match filter { 1 => corr(j, 20) > 0.4, 2 => z[j] > zo[j], _ => true };
+            if weekday(&x.r[i].date) == 0 && z[j] > za[j] && ok { close(new_trade(1., i, x.o[i], "open", j), i, x.c[i], "open-to-close", &mut out); }
+        }
+        return out;
+    }
+    // stop and reverse at the next open
+    let want: Vec<i8> = match id {
+        "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" => {
+            let za = avg2(u("len"));
+            (0..=to).map(|i| {
+                if id == "rgc_cl_dx_corr" && !(corr(i, u("clen")) < g("thr")) { return 0; }
+                if z[i] < za[i] { 1 } else if z[i] > za[i] { -1 } else { 0 }
+            }).collect()
+        }
+        _ => {
+            let (ta, za) = (sma(&x.c, u("len1")), avg2(u("len2")));
+            // Eurodollars move with T-Bonds (divergence = opposite sides); Dollar/crude and copper/T-Bonds move against each other
+            let sign = if id == "rgc_tb_ed_div" { 1. } else { -1. };
+            (0..=to).map(|i| {
+                let (tr, ir) = (x.c[i] - ta[i], sign * (z[i] - za[i]));
+                if tr < 0. && ir > 0. { 1 } else if tr > 0. && ir < 0. { -1 } else { 0 }
+            }).collect()
+        }
+    };
+    let mut pend = 0i8;
+    for i in from..=to {
+        if pend != 0 {
+            if let Some(t) = cur.take() { close(t, i, x.o[i], "reverse at the open", &mut out); }
+            cur = Some(new_trade(pend as f64, i, x.o[i], "open", i - 1));
+            pend = 0;
+        }
+        if i == to { break; }
+        if want[i] != 0 && cur.as_ref().map_or(0, |t| t.dir as i8) != want[i] { pend = want[i]; }
+    }
+    finish(cur, x, to, &mut out);
+    out
+}
+
 /// Buy stop touched on bar i -> fill at max(open, stop); sell stop -> min(open, stop).
 fn buy_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && x.h[i] >= s).then(|| x.o[i].max(s)) }
 fn sell_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && x.l[i] <= s).then(|| x.o[i].min(s)) }
@@ -399,6 +530,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if id == "rgc_im_sp_tbond" { return Some(im_sp_tbond(x, from, to, p.get("lentr").copied().unwrap_or(16.), p.get("lenint").copied().unwrap_or(26.))); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
+    let second = match id { "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" | "rgc_cl_dx_div" => Some("&DX"), "rgc_tb_ed_div" | "rgc_ga1197" | "rgc_ga2329" => Some("&GE"), "rgc_tb_hg_div" => Some("&HG"), "rgc_mon_tb26" => Some("&ZB"), _ => None };
+    if let Some(sym) = second { return Some(intermarket(id, sym, x, from, to, &g)); }
     let u = |k: &str| g(k).round().max(1.) as usize;
     let n = x.r.len();
     let mut out = vec![];
