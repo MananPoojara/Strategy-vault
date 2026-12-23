@@ -342,22 +342,23 @@ fn pop(x: &Ctx, from: usize, to: usize, n: u16, len: usize, smooth: usize, up: f
     // jb624::slow_k method 1 (same author, same definition): 50 on a zero range; a reading within float noise of a level is on it
     let kk: Vec<f64> = sn.iter().zip(&sd).map(|(a, d)| if d.is_nan() { f64::NAN } else if *d > 0.0 { 100.0 * a / d } else { 50.0 }).collect();
     let gt = |a: f64, b: f64| a - b > 1e-9 * b.abs();
-    let (mut out, mut cur) = (vec![], None::<(f64, usize, f64)>);
+    let (mut out, mut cur) = (vec![], None::<(f64, usize, f64, (u16, crate::intraday_ep::Fill))>);
     for k in 1..b.len() {
         let z = &b[k];
-        if let Some((d, ei, ep)) = cur {
+        if let Some((d, ei, ep, at)) = cur {
             let why = if z.last { "end of day" } else if d > 0.0 && gt(up, kk[k]) { "%K back below the upper level" } else if d < 0.0 && gt(kk[k], lo) { "%K back above the lower level" } else { "" };
-            if !why.is_empty() { out.push(crate::intraday::day_trade(d, ei, ep, z.i, z.c, why, "close", false)); cur = None; }
+            if !why.is_empty() { out.push(crate::intraday::filled(&x.r[ei].ticker, crate::intraday::day_trade(d, ei, ep, z.i, z.c, why, "close", false), at, z.at_close())); cur = None; }
             continue;
         }
         if z.last || !kk[k - 1].is_finite() { continue; }
-        if gt(kk[k], up) && !gt(kk[k - 1], up) { cur = Some((1.0, z.i, z.c)); } else if gt(lo, kk[k]) && !gt(lo, kk[k - 1]) { cur = Some((-1.0, z.i, z.c)); }
+        if gt(kk[k], up) && !gt(kk[k - 1], up) { cur = Some((1.0, z.i, z.c, z.at_close())); } else if gt(lo, kk[k]) && !gt(lo, kk[k - 1]) { cur = Some((-1.0, z.i, z.c, z.at_close())); }
     }
     out
 }
 
 // ---- lane M1 block (17 Nov 2026, R4 #340 / #346 (4)): NIFTY / BANKNIFTY futures minutes with volume
 /// Volume spike (ch.8): see the card's reading. Returns trades at daily-row indices of `x`; needs `x.fut`.
+// R4 #600: no fill minutes here: volspike fills on the futures series, MAE/MFE read the index minutes.
 fn volspike(x: &Ctx, from: usize, to: usize, n: u16, mult: f64, win: usize) -> Vec<Trade> {
     use crate::intraday::{first_touch, Level, Touch};
     let Some(f) = x.fut else { return vec![] };
@@ -415,15 +416,15 @@ fn mac_mom30(x: &Ctx, from: usize, to: usize, n: u16, nh: usize, nl: usize, bars
             bear[j] = dn >= bars && gt(mm[j], mo[j]);
         }
     }
-    let (mut out, mut cur) = (vec![], None::<(f64, usize, f64)>);
+    let (mut out, mut cur) = (vec![], None::<(f64, usize, f64, (u16, crate::intraday_ep::Fill))>);
     for j in 0..k {
         let z = &b[j];
-        if let Some((d, ei, ep)) = cur {
-            if z.last { out.push(crate::intraday::day_trade(d, ei, ep, z.i, z.c, "end of day", "close", false)); cur = None; }
+        if let Some((d, ei, ep, at)) = cur {
+            if z.last { out.push(crate::intraday::filled(&x.r[ei].ticker, crate::intraday::day_trade(d, ei, ep, z.i, z.c, "end of day", "close", false), at, z.at_close())); cur = None; }
             continue;
         }
         if z.last || j == 0 { continue; }
-        if bull[j] && !bull[j - 1] { cur = Some((1.0, z.i, z.c)); } else if bear[j] && !bear[j - 1] { cur = Some((-1.0, z.i, z.c)); }
+        if bull[j] && !bull[j - 1] { cur = Some((1.0, z.i, z.c, z.at_close())); } else if bear[j] && !bear[j - 1] { cur = Some((-1.0, z.i, z.c, z.at_close())); }
     }
     out
 }

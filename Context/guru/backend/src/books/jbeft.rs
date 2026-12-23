@@ -145,7 +145,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 struct Amounts { sl: f64, ss: f64, floor: f64, keep: f64 }
 /// One position: direction, entry price, entry day, peak open profit (points).
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Pos { d: f64, ep: f64, ei: usize, pk: f64 }
+struct Pos { d: f64, ep: f64, ei: usize, pk: f64, at: (u16, crate::intraday_ep::Fill) }
 impl Amounts {
     /// The built-in stop of `p`: the money stop until the peak open profit reaches the floor, then entry + keep x peak.
     fn stop(&self, p: &Pos) -> (f64, &'static str) {
@@ -156,8 +156,8 @@ impl Amounts {
 /// One minute along `path` (open first): built-in stops of the position and the bar's entry stops `orders` (side, level;
 /// `done` = filled this bar). The open fills every level it is through (exit first); later each segment fills the level
 /// nearest its start in the direction of travel (exit first on a tie); the peak open profit rises at each segment's end.
-fn walk(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], path: [f64; 4], am: Amounts, i: usize, kind: &'static str, out: &mut Vec<Trade>) {
-    use crate::intraday::day_trade;
+fn walk(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], path: [f64; 4], am: Amounts, i: usize, kind: &'static str, out: &mut Vec<Trade>, tk: &str) {
+    let filled = |p: Pos, i: usize, px: f64, why: &str, open: bool| crate::intraday::filled(tk, crate::intraday::day_trade(p.d, p.ei, p.ep, i, px, why, kind, open), p.at, crate::intraday_ep6::at(px));
     for k in 0..4 {
         let to = path[k];
         let mut fr = if k == 0 { to } else { path[k - 1] };
@@ -179,11 +179,11 @@ fn walk(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], path: [
             let Some((_, side, lv, j, why)) = hit else { break };
             let px = if k == 0 { to } else { lv };
             match j {
-                None => { let p = pos.take().unwrap(); out.push(day_trade(p.d, p.ei, p.ep, i, px, why, kind, false)); }
+                None => { let p = pos.take().unwrap(); out.push(filled(p, i, px, why, false)); }
                 Some(j) => {
                     done[j] = true;
-                    if let Some(p) = pos.take() { out.push(day_trade(p.d, p.ei, p.ep, i, px, why, kind, false)); }
-                    *pos = Some(Pos { d: side, ep: px, ei: i, pk: 0.0 });
+                    if let Some(p) = pos.take() { out.push(filled(p, i, px, why, false)); }
+                    *pos = Some(Pos { d: side, ep: px, ei: i, pk: 0.0, at: crate::intraday_ep6::at(px) });
                 }
             }
             fr = px;
@@ -208,8 +208,8 @@ fn series(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<(usize, Vec<crate::int
     b
 }
 
-fn finish(pos: Option<Pos>, b: &[(usize, Vec<crate::intraday::Bar1>)], kind: &'static str, mut out: Vec<Trade>) -> Vec<Trade> {
-    if let (Some(p), Some((i, m))) = (pos, b.last()) { out.push(crate::intraday::day_trade(p.d, p.ei, p.ep, *i, m[m.len() - 1].c, "open", kind, true)); }
+fn finish(pos: Option<Pos>, b: &[(usize, Vec<crate::intraday::Bar1>)], kind: &'static str, mut out: Vec<Trade>, tk: &str) -> Vec<Trade> {
+    if let (Some(p), Some((i, m))) = (pos, b.last()) { let z = &m[m.len() - 1]; out.push(crate::intraday::filled(tk, crate::intraday::day_trade(p.d, p.ei, p.ep, *i, z.c, "open", kind, true), p.at, (z.m, crate::intraday_ep::Fill::Close))); }
     out
 }
 
@@ -231,25 +231,26 @@ fn oc_osc(x: &Ctx, from: usize, to: usize, mo: usize, mc: usize, md: usize, am: 
     let (mut out, mut pos, mut pend) = (vec![], None::<Pos>, 0.0);
     for (k, (i, m)) in b.iter().enumerate() {
         for (j, q) in m.iter().enumerate() {
+            crate::intraday_ep6::now(q);
             if j == 0 && pend != 0.0 {
                 if let Some(p) = pos { // the open gaps through the old position's stop: that stop fills first (Codex review)
                     let (st, why) = am.stop(&p);
-                    if p.d * (q.o - st) <= 0.0 { out.push(crate::intraday::day_trade(p.d, p.ei, p.ep, *i, q.o, why, "open", false)); pos = None; }
+                    if p.d * (q.o - st) <= 0.0 { out.push(crate::intraday::filled(&x.r[0].ticker, crate::intraday::day_trade(p.d, p.ei, p.ep, *i, q.o, why, "open", false), p.at, crate::intraday_ep6::at(q.o))); pos = None; }
                 }
                 if pos.map_or(true, |p| p.d != pend) {
-                    if let Some(p) = pos.take() { out.push(crate::intraday::day_trade(p.d, p.ei, p.ep, *i, q.o, "reverse", "open", false)); }
-                    pos = Some(Pos { d: pend, ep: q.o, ei: *i, pk: 0.0 });
+                    if let Some(p) = pos.take() { out.push(crate::intraday::filled(&x.r[0].ticker, crate::intraday::day_trade(p.d, p.ei, p.ep, *i, q.o, "reverse", "open", false), p.at, crate::intraday_ep6::at(q.o))); }
+                    pos = Some(Pos { d: pend, ep: q.o, ei: *i, pk: 0.0, at: (q.m, crate::intraday_ep::Fill::Open) });
                 }
                 pend = 0.0;
             }
             let pth = path(q, &pos);
-            walk(&mut pos, &mut [], &[], pth, am, *i, "open", &mut out);
+            walk(&mut pos, &mut [], &[], pth, am, *i, "open", &mut out, &x.r[0].ticker);
         }
         if k >= 1 && s[k].is_finite() && s[k - 1].is_finite() {
             if d[k] > s[k] && d[k - 1] <= s[k - 1] { pend = 1.0; } else if d[k] < s[k] && d[k - 1] >= s[k - 1] { pend = -1.0; }
         }
     }
-    finish(pos, &b, "open", out)
+    finish(pos, &b, "open", out, &x.r[0].ticker)
 }
 
 /// Channel break: at each 60-minute close, a buy stop at the highest high of the last `bh` bars and a sell stop at the lowest
@@ -263,9 +264,9 @@ fn channel(x: &Ctx, from: usize, to: usize, bh: usize, bl: usize, am: Amounts) -
             vec![(1.0, hi[k - bh..k].iter().copied().fold(f64::MIN, f64::max)), (-1.0, lo[k - bl..k].iter().copied().fold(f64::MAX, f64::min))]
         } else { vec![] };
         let mut done = vec![false; orders.len()];
-        for q in m { let pth = path(q, &pos); walk(&mut pos, &mut done, &orders, pth, am, *i, "stop", &mut out); }
+        for q in m { crate::intraday_ep6::now(q); let pth = path(q, &pos); walk(&mut pos, &mut done, &orders, pth, am, *i, "stop", &mut out, &x.r[0].ticker); }
     }
-    finish(pos, &b, "stop", out)
+    finish(pos, &b, "stop", out, &x.r[0].ticker)
 }
 // ---- end intraday EP block
 
@@ -275,23 +276,23 @@ mod tests {
     use crate::intraday::Bar1;
     fn q(o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m: 600, o, h, l, c } }
     const OC: Amounts = Amounts { sl: 7.4, ss: 7.0, floor: 7.8, keep: 0.25 };
-    fn step(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], z: Bar1, out: &mut Vec<Trade>) { let pth = path(&z, pos); walk(pos, done, orders, pth, OC, 3, "stop", out); }
+    fn step(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], z: Bar1, out: &mut Vec<Trade>) { let pth = path(&z, pos); walk(pos, done, orders, pth, OC, 3, "stop", out, "T"); }
     fn t(v: &[Trade]) -> Vec<(f64, f64, f64, String)> { v.iter().map(|z| (z.dir, z.legs[0].px, (z.exit_px * 1e9).round() / 1e9, z.reason.clone())).collect() }
     #[test]
     fn k45_built_in_stops_by_hand() {
         let mut out = vec![];
         // long at 100: the peak open profit 10 passes the 7.8 floor, so the stop is 100 + 25% of 10 = 102.5 (75% of it risked)
-        let mut pos = Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 0.0 });
+        let mut pos = Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 0.0, at: (0, crate::intraday_ep::Fill::Open) });
         step(&mut pos, &mut [], &[], q(100., 110., 100., 109.), &mut out);
         assert_eq!(pos.map(|p| p.pk), Some(10.0));
         step(&mut pos, &mut [], &[], q(105., 105.5, 101., 101.5), &mut out);
         assert_eq!((pos, t(&out)), (None, vec![(1., 100., 102.5, "trailing stop".into())]));
         // short at 100, the minute opens through the 7.0 money stop: out at the open
-        let mut pos = Some(Pos { d: -1.0, ep: 100.0, ei: 0, pk: 0.0 });
+        let mut pos = Some(Pos { d: -1.0, ep: 100.0, ei: 0, pk: 0.0, at: (0, crate::intraday_ep::Fill::Open) });
         step(&mut pos, &mut [], &[], q(108., 108.5, 107.5, 108.), &mut out);
         assert_eq!(t(&out[1..]), vec![(-1., 100., 108., "money stop".into())]);
         // a raised trail reached in the same minute: high nearer the open goes first (the convention), so it stops at the raised level
-        let mut pos = Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 8.0 }); // stop 102
+        let mut pos = Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 8.0, at: (0, crate::intraday_ep::Fill::Open) }); // stop 102
         step(&mut pos, &mut [], &[], q(106., 110., 101., 103.), &mut out); // high first: peak 10 -> stop 102.5, then down to 101
         assert_eq!((pos, t(&out[2..])), (None, vec![(1., 100., 102.5, "trailing stop".into())]));
     }
@@ -303,7 +304,7 @@ mod tests {
         step(&mut pos, &mut done, &[(1., 101.), (-1., 99.)], q(100., 101.5, 99.5, 101.), &mut out);
         assert_eq!((pos.map(|p| (p.d, p.ep, p.pk)), done.clone(), out.len()), (Some((1., 101., 0.5)), vec![true, false], 0));
         // long at 100: a fall reaches the 98 sell stop before the 92.6 money stop: reverse at 98; the short's peak is 1
-        let (mut pos, mut done) = (Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 0.0 }), vec![false, false]);
+        let (mut pos, mut done) = (Some(Pos { d: 1.0, ep: 100.0, ei: 0, pk: 0.0, at: (0, crate::intraday_ep::Fill::Open) }), vec![false, false]);
         step(&mut pos, &mut done, &[(1., 105.), (-1., 98.)], q(99., 99., 97., 97.5), &mut out);
         assert_eq!((pos.map(|p| (p.d, p.ep, p.pk)), t(&out)), (Some((-1., 98., 1.)), vec![(1., 100., 98., "reverse".into())]));
         // the open gaps through the buy stop: filled at the open

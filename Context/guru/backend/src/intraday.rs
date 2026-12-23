@@ -304,6 +304,14 @@ pub fn day_trade(dir: f64, i: usize, px: f64, xi: usize, xp: f64, why: &str, kin
     crate::connors::Trade { dir, legs: vec![crate::connors::Leg { i, px, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: xi, open, exits: Vec::new() }
 }
 
+/// R4 #600: a day_trade that registers its fill minutes: (start of the 1-minute bar, how the fill sits in it) for the first entry and the last exit.
+/// Call it on the finished trade: the key holds its entry and exit prices.
+pub fn filled(ticker: &str, t: crate::connors::Trade, (em, eh): (u16, crate::intraday_ep::Fill), (xm, xh): (u16, crate::intraday_ep::Fill)) -> crate::connors::Trade {
+    use crate::intraday_ep::Fill;
+    note_fill(ticker, &t, (if matches!(eh, Fill::Open) { em.saturating_sub(1) } else { em }, xm, matches!(xh, Fill::Close)));
+    t
+}
+
 /// W3 17 Nov (R4 #349): the entry and exit minute of trades that fill at an N-minute bar close or inside a minute (kftsm_zones), so
 /// MAE/MFE stop at the fill. A Trade carries no minute and has 400+ construction sites, so the card registers each trade here under
 /// (ticker, entry bar, entry price, exit bar, exit price, direction); accounting::path_points looks it up. (entry minute, exit minute,
@@ -744,6 +752,14 @@ mod fill_tests {
         b.at("T", 650, Fill::Close); b.enter(1.0, 3, 6.0, "close", "in");
         let got: Vec<_> = b.finish(4, 6.5).iter().map(mins).collect();
         assert_eq!(got, vec![Some((599, 610, true)), Some((620, 630, false)), Some((630, 640, false)), Some((650, u16::MAX, true))]);
+    }
+    #[test]
+    fn filled_registers_the_minutes_the_way_book_does() {
+        let _s = fill_scope();
+        let t = |px| day_trade(1.0, 5, px, 5, 11.0, "x", "stop", false);
+        let a = filled("T", t(10.0), (600, Fill::Open), (610, Fill::Close));
+        let b = filled("T", t(10.5), (620, Fill::Touch), (630, Fill::Open));
+        assert_eq!((mins(&a), mins(&b)), (Some((599, 610, true)), Some((620, 630, false))));
     }
     #[test]
     fn move_fill_keeps_the_minutes_and_each_outer_run_starts_empty() {
