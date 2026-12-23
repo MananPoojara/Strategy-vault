@@ -109,3 +109,44 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 .kind-body {display:flex;flex-wrap:wrap;align-items:center;gap:10px;} .kind-body > .join {height:34px;box-sizing:border-box;}
 @media (max-width:640px) {.kind-body > .join {flex-wrap:wrap;height:auto;min-height:34px;}}
 .research-controls .join .join-item.active:hover {background:var(--blue)!important;color:#fff!important;}
+
+/* Dropdowns, inputs, buttons and motion (user 23 Dec 2026: "page should feel lively"). Short and one-way; off for reduced motion (styles.css) and print. */
+.vpick {position:fixed;z-index:200;display:flex;flex-direction:column;box-sizing:border-box;padding:6px;border:1px solid var(--steel);border-radius:12px;background:var(--card);color:var(--ink);font:500 14px var(--font);box-shadow:0 2px 6px rgb(30 27 36/.06),0 18px 44px -12px rgb(30 27 36/.28);transform-origin:50% 0;animation:vpick-in .16s cubic-bezier(.2,.8,.3,1);}
+.vpick.up {transform-origin:50% 100%;}
+.vpick input {flex:none;height:38px;margin-bottom:6px;padding:0 12px;border:1px solid var(--steel);border-radius:8px;background:var(--bg);color:var(--ink);font:500 14px var(--font);outline:0;}
+.vpick input:focus {border-color:var(--blue);}
+.vpick ul {flex:1;min-height:0;margin:0;padding:0;overflow:auto;list-style:none;outline:0;scrollbar-width:thin;}
+.vpick li {position:relative;padding:8px 30px 8px 12px;border-radius:8px;cursor:pointer;}
+.vpick li.on {background:var(--blue-soft);color:var(--blue);}
+.vpick li[aria-selected=true] {font-weight:700;} .vpick li[aria-selected=true]::after {content:"";position:absolute;right:13px;top:10px;width:5px;height:10px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(45deg);}
+.vpick li[aria-disabled] {opacity:.45;cursor:not-allowed;}
+.vpick p {flex:none;margin:6px 0 0;padding:7px 12px 3px;border-top:1px solid var(--rule);color:var(--ink2);font-size:12px;}
+@keyframes vpick-in {from {opacity:0;transform:translateY(-4px) scale(.98);}}
+
+:root:root:has([data-settings-box]) select:not([multiple]) {appearance:none;cursor:pointer;padding-right:32px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23575264' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 11px center!important;}
+:root:root:has([data-settings-box]) :is(select,.period input,.bt-input) {border-radius:9px;transition:border-color .16s,box-shadow .16s,background-color .16s;}
+:root:root:has([data-settings-box]) :is(select,.period input):not(:disabled):hover, :root:root:has([data-settings-box]) .bt-input:not(:has(:disabled)):hover {border-color:color-mix(in srgb,var(--blue) 55%,var(--steel));}
+:root:root:has([data-settings-box]) :is(select:focus-visible,select[data-open],.period input:focus), :root:root:has([data-settings-box]) .bt-input:focus-within {outline:0;border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 14%,transparent);}
+:root:root:has([data-settings-box]) .period input::-webkit-calendar-picker-indicator {opacity:.55;cursor:pointer;transition:opacity .16s;} :root:root:has([data-settings-box]) .period input:hover::-webkit-calendar-picker-indicator {opacity:1;}
+
+:root:root:has([data-settings-box]) :is(.dbtn,.ibtn,.vbtn,.cost-btn,.sa,.strategy-settings-trigger,.strategy-settings-actions button) {transition:background-color .16s,border-color .16s,color .16s,box-shadow .16s,transform .16s;}
+:root:root:has([data-settings-box]) :is(.dbtn,.ibtn-text,a.vbtn,.cost-btn,.strategy-settings-apply):not(:disabled):hover {transform:translateY(-1px);box-shadow:0 6px 14px -8px rgb(30 27 36/.45);}
+:root:root:has([data-settings-box]) :is(.dbtn,.ibtn,.vbtn,.cost-btn,.strategy-settings-trigger,.strategy-settings-actions button):not(:disabled):active {transform:scale(.97);box-shadow:none;}
+:root:root:has([data-settings-box]) .control-run .dbtn.primary {background:var(--blue);border-color:var(--blue);color:#fff;} :root:root:has([data-settings-box]) .control-run .dbtn.primary:hover {background:color-mix(in srgb,var(--blue) 88%,#000);color:#fff;}
+:root:root:has([data-settings-box]) .control-run .dbtn.primary::before {content:"";width:0;height:0;border:solid transparent;border-width:4.5px 0 4.5px 7px;border-left-color:currentColor;transition:transform .2s;} :root:root:has([data-settings-box]) .control-run .dbtn.primary:hover::before {transform:translateX(2px);}
+.strategy-settings-trigger svg {transition:transform .3s cubic-bezier(.3,.8,.3,1);} .strategy-settings-trigger:hover svg {transform:rotate(90deg);}
+:root:root:has([data-settings-box]) .join-item {transition:background-color .18s,color .18s;}
+.run-on {position:relative;isolation:isolate;} .run-on .join-item {position:relative;}
+:root:root:has([data-settings-box]) .research-controls .run-on .join-item.active, :root:root:has([data-settings-box]) .research-controls .run-on .join-item.active:hover {background:none!important;color:#fff!important;}
+.run-on .join-item.active::before {content:"";position:absolute;inset:0 auto 0 0;width:100%;z-index:-1;background:var(--blue);}
+
+@media screen and (prefers-reduced-motion:no-preference) {
+ :root:root:has([data-settings-box]) body:not(.pdf-capture,.report-print) .page .box {animation:box-in .42s cubic-bezier(.2,.8,.3,1) backwards;}
+ :root:root:has([data-settings-box]) .page .box:nth-of-type(2) {animation-delay:.05s;} :root:root:has([data-settings-box]) .page .box:nth-of-type(3) {animation-delay:.1s;} :root:root:has([data-settings-box]) .page .box:nth-of-type(n+4) {animation-delay:.15s;}
+ .kind-panel:not([hidden]) .kind-body {animation:kind-in .24s cubic-bezier(.2,.8,.3,1);}
+ :root:root:has([data-settings-box]) .page .box > .box-h::after {transition:width .35s cubic-bezier(.2,.8,.3,1);} :root:root:has([data-settings-box]) .page .box:hover > .box-h::after {width:104px;}
+ :root:root:has([data-settings-box]) .strategy-settings-backdrop {animation:fade-in .18s;} :root:root:has([data-settings-box]) .strategy-settings-dialog {animation:vpick-in .22s cubic-bezier(.2,.8,.3,1);}
+}
+@keyframes box-in {from {opacity:0;transform:translateY(10px);}}
+@keyframes kind-in {from {opacity:0;transform:translateX(-8px);}}
+@keyframes fade-in {from {opacity:0;}}
