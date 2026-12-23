@@ -46,6 +46,10 @@ macro_rules! off {
     };
 }
 
+const MA_GBP_R: &[&str] = &["E|\"buy when a short-term moving average of price crossed above a longer term moving average\"; \"the average closing price for the last X number of days\" (p.24); pound pair 5 and 45 days (p.25)",
+    "X|Unstated in the book: the exit; vault reading: always in the market, the opposite cross closes and reverses",
+    "X|Unstated in the book: the fill; vault reading: the open of the day after the closes cross"];
+const MA_GBP_N: &str = "The author shows this as a study that fails: the 5/45 pair was the best fit on 1975-1987 and he applies it to 1987-1997 (Fig. 2.4, p.26: 104 trades, $45,287.50 after $50 commission, drawdown $29,100), concluding that time-based optimisation does not hold up. It is not his recommendation. Adapted: 2 unstated details (labelled on the rules). Runs on the Norgate British Pound continuous contract ($62,500 per point; the book used CSI data); results here are before commission.";
 const MON_F: &str = "E|\"buy on the open every Monday if that open is lower than Friday's close\" (p.51; Monday = the bar's weekday, a Monday holiday means no trade)";
 const STOP3000: &str = "X|$3,000 stop (Fig. 3.7-3.11 headers; largest loss $3,050 = stop + $50 commission) = 12 S&P points, armed on the entry day";
 const TDM_R: &[&str] = &["E|\"buying ... on the opening of the trading day of the month shown\"; TDM = count of trading days so far this month (p.88)",
@@ -323,8 +327,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|Buy the S&P market on close when Bonds close above the highest high of the last 14 days (p.235)", "X|Lowest low of the last 17 days in Bonds, or a $3,000 stop; Fig. 15.2: lowest low of the last 12 days in the S&P"], "$141,792.50, avg $1,750."),
         live!("lwlts_bonds_8day", "Bond system: close above 8 days ago (Ch. 14, Aug 1997 letter)", "Ch 14 · Letters", "Long", B8_R, B8_N,
             claim("about 228 ($36,500 / $160)", "", "$160 (after $50 commission and slippage)", "", "1977-08/1997")),
-        off!("lwlts_ma_cross_futures", "Moving-average crossover studies (Ch. 2)", "Ch 2 · Price and time", "Long/Short", NeedsData("Soybean and British Pound futures data"),
-            &["E|Best-fit crossovers (5/25, 25/30 soybeans; 5/45, 20/40 pound), shown only to prove that time-based optimisation fails (p.24-27)"], "An illustration, not a recommended system."),
+        live!("lwlts_ma_pound", "British Pound: 5 and 45-day moving-average crossover (Ch. 2 study)", "Ch 2 · Price and time", "Long/Short", MA_GBP_R, MA_GBP_N,
+            claim("104", "31%", "$435.46 ($45,287.50)", "1.50", "1987-1997")),
+        off!("lwlts_ma_cross_futures", "Moving-average crossover studies (Ch. 2)", "Ch 2 · Price and time", "Long/Short", NeedsData("Soybean cards of this study not built yet"),
+            &["E|Best-fit crossovers (5/25, 25/30 soybeans; 20/40 pound), shown only to prove that time-based optimisation fails (p.24-27)"], "An illustration, not a recommended system."),
         // ---- Not testable
         off!("lwlts_smash_day", "Smash day and hidden smash day reversals", "Ch 7 · Patterns", "Long/Short", NotTestable("The setup and entry are exact, but the book gives no stop, exit or results, and says to take them only when 'the stage has been set' by TDW, TDM, market relationships, overbought/oversold and trend (p.104), which is judgement."),
             &["F|Smash buy: close below the previous day's low; hidden: up close in the lower 25% of the range, best below the open (p.101-103)", "E|Next day trades above the smash day's high (sell: below the low)"], "No exit rule."),
@@ -417,6 +423,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "lwlts_bonds_channel_bstop" => f("lwlts_bch", "S&P buys on bond channel breakouts", "Bond 17-day low exit"),
         "lwlts_bonds_channel_sstop" => f("lwlts_bch", "S&P buys on bond channel breakouts", "S&P 12-day low exit"),
         "lwlts_willspread" => f("lwlts_willspread", "Will-Spread", ""),
+        "lwlts_ma_pound" => f("lwlts_ma", "Moving-average crossover study", "Pound 5/45"),
         "lwlts_bonds_channel" | "lwlts_ma_cross_futures" => f("lwlts_other", "Other futures studies", "Needs futures data"),
         "lwlts_bonds_8day" => f("lwlts_b8", "Bonds: close above 8 days ago", "$850 stop / $3,500 target"),
         "lwlts_smash_day" | "lwlts_specialist_trap" | "lwlts_swing_points" => f("lwlts_patterns", "Chart patterns", "Not testable"),
@@ -487,6 +494,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
             p("exit_n", "Exit: bond low below its lowest low of N bars (book 17; Vol. 28 No. 4 (Apr 1994) letter: 10)", 17.0, 2.0, 60.0, 1.0), stop(3000.0), pt()],
         "lwlts_bonds_channel_sstop" => vec![p("entry_n", "Entry: bond close above its highest high of N bars", 14.0, 2.0, 60.0, 1.0),
             p("exit_n", "Exit: S&P lowest low of N bars (book 12; Vol. 28 No. 4 (Apr 1994) letter: 5)", 12.0, 2.0, 60.0, 1.0), stop(3000.0), pt()],
+        "lwlts_ma_pound" => vec![p("short", "Short average (days of closes)", 5.0, 2.0, 60.0, 1.0), p("long", "Long average (days of closes)", 45.0, 5.0, 100.0, 1.0)],
         "lwlts_bonds_8day" => vec![p("lookback", "Close above the close N bars ago", 8.0, 1.0, 50.0, 1.0), stop(850.0),
             p("target_usd", "Profit target (book $)", 3500.0, 0.0, 10000.0, 250.0), p("pt_usd", "Dollars per point (T-bond contract: $1,000)", 1000.0, 100.0, 5000.0, 100.0)],
         "lwlts_tdm6_sp" | "lwlts_tdm7_sp" | "lwlts_tdm8_sp" | "lwlts_tdm19_sp" | "lwlts_tdm20_sp" | "lwlts_tdm21_sp" | "lwlts_tdm22_sp" =>
@@ -926,6 +934,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     out
                 }
             }
+        }
+        "lwlts_ma_pound" => {
+            if crate::futures::ctx_market(x).is_none() { return Some(vec![]); }
+            (cfg.reverse, cfg.hold) = (true, None);
+            let (s, l) = (g("short").max(1.0) as usize, g("long").max(1.0) as usize);
+            let (a, b) = (crate::connors::sma(c, s), crate::connors::sma(c, l));
+            simulate(x, from, to, &cfg, |i| {
+                if i < 2 { return none; }
+                // NaN before the average has its days compares false
+                let (now, before) = (a[i - 1] - b[i - 1], a[i - 2] - b[i - 2]);
+                if now > 0.0 && before <= 0.0 { (Some(Ent::Open), None) } else if now < 0.0 && before >= 0.0 { (None, Some(Ent::Open)) } else { none }
+            })
         }
         "lwlts_bonds_8day" => {
             // lane F1D (R4 #293): only on the Norgate T-bond contract (readiness refuses other tickers with futures::home)
