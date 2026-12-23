@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 2996,
   author: { id: "ilmer", name: "Antti Ilmanen", tagline: "Expected Returns · commodity trend following against a 12-month average", books: [
-    { id: "ilmer", sourceIds: ["D080923"], readerPaths: [], title: "Expected Returns (Ilmanen)", year: 2011, blurb: "Ilmanen · each month go long or short each of nine commodity futures by whether it is above or below its 12-month moving average" }] },
+    { id: "ilmer", sourceIds: ["D080923"], readerPaths: [], title: "Expected Returns (Ilmanen)", year: 2011, blurb: "Ilmanen · each month long or short by the 12-month moving average, on six of the book's nine commodity futures, each market on its own; crude oil, natural gas and wheat (its best three by Sharpe: 0.54, 0.45, 0.50) are not run" }] },
   identities: ["Antti Ilmanen"],
   profile: {
     "kind": "person",
