@@ -508,7 +508,7 @@ fn defs() -> Vec<Def> {
         "X|ExitLong next bar at Lowest(Low,4) stop; ExitShort at Highest(High,4) stop (issued every bar)"],
       "Vol 1 ch.4 p.60-65. Pivot uses (L+H+C)/3 in the rules and code (prose p.60 says Open+High+Low - code wins). The book's sample report is on a 30-minute S&P chart; the code has no time-of-day logic, so it runs unchanged on daily bars (timeframe differs from the book's example).", ("stad_pivot", "Pivot Points", "Vol 1")),
     d("stad1_pivot_id", "Pivot Points Intra-day", "Vol 1 · Volatility breakout", "Long/Short",
-      NeedsData("Intraday system: pivots from the first intraday bar of the session; book test on 60-minute S&P (p.69). No intraday bars in the vault."),
+      NeedsData("Intraday system. The book's only result is a sample report picture (Figure 4-4, 60-minute S&P, p.69) that could not be read at this check; S&P 500 index one-minute bars are now held"),
       &["F|Pivots computed on the first bar of each day", "E|Within the session: buy stops at R2 and R3, sell stops at S2 and S3", "X|Lowest(Low,4) / Highest(High,4) trailing stops"],
       "Vol 1 ch.4 p.65-70.", ("stad_pivot", "Pivot Points", "Vol 1 intraday")),
     d("stad1_chbo", "Channel Breakout (2 breakouts)", "Vol 1 · Volatility breakout", "Long/Short", Live,
