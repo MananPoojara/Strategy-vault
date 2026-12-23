@@ -151,7 +151,7 @@ fn defs() -> Vec<S> {
             rules: &["E|\"If (Yesterday was an Up-day && PCN == 2121) Then Sell; Stop loss: Buy on stop at today's High+1 tick; Close Out: Buy Market on Close (MOC)\" (mirror for 1212) (200403 PDF 56, p.56)"],
             notes: "S&P MidCap 400 futures 7/1993-2003, equity curve only.", claim: None },
         S { id: "ftm2_ac_ideal_1min", name: "Collins idealized 1-minute limit model", group: G_ND, dir: "Long/Short",
-            status: NeedsData("needs 1-minute E-mini S&P bars; the author states the results are 'not realistically achievable in real time'"),
+            status: NotTestable("the author calls it an idealized model for illustration only: its printed results assume every one-minute limit order fills on a touch and are 'not realistically achievable in real time' (200503 PDF 54, p.54); it also needs E-mini one-minute bars, which the vault does not hold"),
             rules: &["E|\"if time>=(b*100) and time<=(x*100) then buy next bar at o of tomorrow-(j) limit\"; j = average(u*(o-l),uu), uu 5, b 8.45, x 14.55; exit \"if time=1500 then sell next bar at market\" (mirror short) (200503 PDF 54, p.54)"],
             notes: "", claim: None },
         S { id: "ftm2_jt_energy_seasonals", name: "October energy seasonals (heating oil, natural gas, crude, gasoline)", group: G_ND, dir: "Short",
@@ -199,9 +199,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ftm2_mm_macd_r1" => ("ftm2_mm", "Meissner refined MACD", "MACD-R1"),
         "ftm2_mm_macd_r2" => ("ftm2_mm", "Meissner refined MACD", "MACD-R2"),
         "ftm2_ac_vote" => ("ftm2_ac_vote", "Collins three-vote day trade", ""),
-        "ftm2_ac_spdow" | "ftm2_sc_spty" | "ftm2_sa_pcn" | "ftm2_ac_ideal_1min" | "ftm2_jt_energy_seasonals" =>
+        "ftm2_ac_spdow" | "ftm2_sc_spty" | "ftm2_sa_pcn" | "ftm2_jt_energy_seasonals" =>
             ("ftm2_nd", "Futures Magazine · data missing", ""),
-        "ftm2_hs_eqti" | "ftm2_jb_dsi" | "ftm2_cn_fade_breadth" | "ftm2_rg_casebased" | "ftm2_ac_200dma_fx" =>
+        "ftm2_hs_eqti" | "ftm2_jb_dsi" | "ftm2_cn_fade_breadth" | "ftm2_rg_casebased" | "ftm2_ac_200dma_fx" | "ftm2_ac_ideal_1min" =>
             ("ftm2_nt", "Futures Magazine · not testable", ""),
         _ => return None,
     })
