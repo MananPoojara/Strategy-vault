@@ -7,6 +7,8 @@ use crate::books::rgcts::{sma, stop_engine, Orders};
 use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "rgtsec";
+/// Second market of the Dollar-filter card (futures::LEG2 pair (&6J, &DX)).
+const DX_CLOSE: &str = "&DX.Close";
 // Admitted 2026-10-24 (authors/toghraie/admission/SOURCE-CONTRACT.md): complete printed rules with independent US/India ledgers.
 pub const REVIEWED: &[&str] = &["rgt_vol_cbo", "rgt_cbo5", "rgt_cbo14_18", "rgt_ma3", "rgt_cbo12"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -36,10 +38,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Exitlong at Lowest(Low,ExtLen)-1 point stop; Exitshort at Highest(High,ExtLen)+1 point stop, ExtLen 18 (p.205-206)",
               "F|The Dollar-index filter (DXMom) of the printed code is not applied: this is the 'classic channel breakout' the book tests first"],
             "p.206: Yen 1/2/86-9/14/98, no costs: $116,570, 114 trades, 45% win, avg 1022.54, DD $16,668.75, PF 2.05."),
-        mk("rgt_cbo_dollar", "Channel breakout with Dollar-index confirmation", "Ch. 7 · Ed Pomeranz analysis", "Long/Short",
-            Status::NeedsData("needs the US Dollar index (Data2) and currency futures"),
-            &["E|If DXMom<0 then Buy Highest(High,EntLen)+1 point stop; if DXMom>0 then Sell Lowest(Low,EntLen)-1 point stop (p.205); 20-day MA filter (p.206)"],
-            "p.206: Yen with the filter $123,397, 85 trades."),
+        StrategyDef { needs_series: &[DX_CLOSE], ..mk("rgt_cbo_dollar", "Yen channel breakout confirmed by the Dollar Index", "Ch. 7 · Ed Pomeranz analysis", "Long/Short", live,
+            &["E|\"If DXMom<0 then Buy Highest(High,EntLen) + 1 point Stop; If DXMom>0 then Sell Lowest(Low,EntLen) - 1 point Stop\" (p.205)",
+              "F|\"only allows long trades when the dollar is below a given moving average and short trades when it is above\" (p.205); 20-day average (p.206)",
+              "X|\"Exitlong at Lowest(Low,ExtLen)-1 point stop; Exitshort at Highest(High,ExtLen)+1 point stop\" (p.205-206); EntLen 14, ExtLen 18 (p.206)",
+              "F|Read: the code's undefined value1 is the average DXAve (Data2 = Dollar Index); IfRelate=0 means the markets move opposite; 1 point = one yen futures tick"],
+            "p.206: Yen 1/2/86-9/14/98, no costs: $123,397, 85 trades, 46% win, DD $9,868.75, PF 2.61; unverified. p.206 words the filter as on 'prices'; applied to the Dollar Index, as the code says (that reading gives 92 trades and $122,650; on the yen price 104 and $118,825).") },
         mk("rgt_ma3", "Three moving average crossover 10/15/25 (stop and reverse)", "Ch. 9 · John Fritz analysis", "Long/Short", live,
             &["E|\"IF (Average(Close,Length1)[1] < Average(Close,Length2)[1] OR Average(Close,Length2)[1] < Average(Close,Length3)[1]) AND (Average(Close,Length1) > Average(Close,Length2) AND Average(Close,Length2) > Average(Close,Length3)) Then Buy on Close\" (p.269-270)",
               "E|Mirror rule: Sell on Close (reverses a long)", "F|Length1=10, Length2=15, Length3=25 (p.270)", "X|Stop and reverse only"],
@@ -61,7 +65,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgt_cbo5" => ("rgt_breakout", "Channel breakouts", "N=5 standard"),
         "rgt_cbo14_18" => ("rgt_breakout", "Channel breakouts", "14 entry / 18 exit"),
         "rgt_cbo12" => ("rgt_breakout", "Channel breakouts", "N=12"),
-        "rgt_cbo_dollar" => ("rgt_breakout", "Channel breakouts", "Dollar filter (data missing)"),
+        "rgt_cbo_dollar" => ("rgt_breakout", "Channel breakouts", "Dollar filter"),
         "rgt_ma3" => ("rgt_ma", "Moving average crossover", "10/15/25"),
         "rgt_taylor" => ("rgt_taylor", "Taylor trading", "Shell system"),
         "rgt_discretionary" => ("rgt_other", "Interviews", "Not testable"),
@@ -75,6 +79,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgt_vol_cbo" => vec![p("n", "Channel bars N", 5., 2., 40., 1.), p("volx", "VolX x 3-day ATR", 0.5, 0., 1.5, 0.05), p("pt", "One point (price units)", 0.01, 0., 1., 0.01)],
         "rgt_cbo5" => vec![p("n", "Channel bars N", 5., 2., 40., 1.), p("volx", "VolX x 3-day ATR", 0., 0., 1.5, 0.05), p("pt", "One point (price units)", 0.01, 0., 1., 0.01)],
         "rgt_cbo14_18" => vec![p("ent", "EntLen", 14., 5., 40., 1.), p("ext", "ExtLen", 18., 5., 40., 1.), p("pt", "One point (price units)", 0.01, 0., 1., 0.01)],
+        "rgt_cbo_dollar" => vec![p("ent", "EntLen", 14., 5., 40., 1.), p("ext", "ExtLen", 18., 5., 40., 1.), p("len", "Dollar Index average", 20., 5., 100., 1.), p("pt", "One point (price units)", 0.0001, 0., 0.01, 0.0001)],
         "rgt_cbo12" => vec![p("n", "Channel bars N", 12., 5., 40., 1.)],
         "rgt_ma3" => vec![p("l1", "Length1", 10., 2., 50., 1.), p("l2", "Length2", 15., 3., 100., 1.), p("l3", "Length3", 25., 5., 200., 1.)],
         "rgt_taylor" => vec![p("key", "Key (low lookback)", 10., 3., 30., 1.), p("pts", "NPts (price units, 3 points)", 0.03, 0., 5., 0.01),
@@ -111,6 +116,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "rgt_cbo14_18" => {
             let (en, ex, pt) = (u("ent"), u("ext"), g("pt"));
             stop_engine(x, from, to, en.max(ex), &|i| Orders { buy: hh(&x.h, i - 1, en) + pt, sell: ll(&x.l, i - 1, en) - pt, xlong: ll(&x.l, i - 1, ex) - pt, xshort: hh(&x.h, i - 1, ex) + pt }, &mut out);
+        }
+        "rgt_cbo_dollar" => {
+            let (en, ex, len, pt) = (u("ent"), u("ext"), u("len"), g("pt"));
+            let dx = x.series(DX_CLOSE)?;
+            // a missing Dollar bar makes the window NaN, which compares false: no entry order
+            let mom = |i: usize| if i + 1 >= len { dx[i] - dx[i + 1 - len..=i].iter().sum::<f64>() / len as f64 } else { f64::NAN };
+            stop_engine(x, from, to, en.max(ex), &|i| {
+                let m = mom(i - 1);
+                Orders { buy: if m < 0. { hh(&x.h, i - 1, en) + pt } else { f64::NAN }, sell: if m > 0. { ll(&x.l, i - 1, en) - pt } else { f64::NAN },
+                    xlong: ll(&x.l, i - 1, ex) - pt, xshort: hh(&x.h, i - 1, ex) + pt }
+            }, &mut out);
         }
         "rgt_cbo12" => {
             let len = u("n");
