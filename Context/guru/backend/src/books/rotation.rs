@@ -723,6 +723,10 @@ fn pint(p: &Params, k: &str, d: f64, lo: f64, hi: f64) -> usize { p.get(k).copie
 /// Monthly cross-sectional momentum with overlapping vintages (Jegadeesh-Titman 1993, Chan-Jegadeesh-Lakonishok 1996,
 /// George-Hwang 2004, Molchanov-Stork in Gregoriou 2010). Ranked at a month's last close on data up to that close.
 struct Mom { j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool, long_only: bool, skip_recent: usize, annual: bool }
+/// Annual cards form at a December month-end; the 36-month card (brbthl) only in every third year, counted from 1926.
+fn annual_formation(date: &str, j: usize) -> bool {
+    &date[5..7] == "12" && (j != 36 || date[..4].parse::<u32>().map_or(false, |y| y % 3 == 0))
+}
 fn momentum(x: &Ctx, m: &Members, from: usize, to: usize, c: &Mom) -> Vec<P5> {
     let (n, u) = (x.r.len(), &m.u);
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
@@ -730,7 +734,7 @@ fn momentum(x: &Ctx, m: &Members, from: usize, to: usize, c: &Mom) -> Vec<P5> {
     let what = if c.high52 { "close / 12-month highest close".to_string() } else if c.skip_recent > 0 { format!("{}-month return ending {} month before formation", c.j, c.skip_recent) } else { format!("{}-month return", c.j) };
     let mut plans = vec![];
     for q in lb..me.len() {
-        if c.annual && (&x.r[me[q]].date[5..7] != "12" || (c.j == 36 && x.r[me[q]].date[..4].parse::<u32>().unwrap_or(1) % 3 != 0)) { continue; } // dbthl: each December month-end; brbthl (j = 36): only every third year, counted from 1926
+        if c.annual && !annual_formation(&x.r[me[q]].date, c.j) { continue; } // dbthl: each December month-end; brbthl (j = 36): only every third year, counted from 1926
         let (s, b) = (me[q], me[q - lb]);
         let sr = me[q - c.skip_recent]; // end of the ranking window (the formation close itself when skip_recent is 0)
         let e = if c.skip_month { match me.get(q + 1) { Some(&v) => v, None => continue } } else { s + c.entry_days };
@@ -1622,6 +1626,12 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn brbthl_forms_only_every_third_december() {
+        let f = |d: &str, j| super::annual_formation(d, j);
+        assert!(f("1998-12-31", 36) && f("2001-12-31", 36) && !f("1999-12-31", 36) && !f("2000-12-29", 36) && !f("1998-11-30", 36));
+        assert!(f("1999-12-31", 12));
+    }
     use super::*;
     fn rows(t: &str, closes: &[f64]) -> Vec<Row> {
         // 28 bars a month from January 2001
