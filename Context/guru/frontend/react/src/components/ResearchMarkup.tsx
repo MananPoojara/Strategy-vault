@@ -6,15 +6,13 @@ import parse, {
   type DOMNode,
   type HTMLReactParserOptions,
 } from "html-react-parser";
-import {isMarkupElement, type ReportMarkup, type ReportTabId} from "../services/strategy-report-layout";
+import {isMarkupElement} from "../services/strategy-report-layout";
 /** Compatibility for existing source/rule presenters. Creates React nodes, never
  * executes inline HTML or evaluates handler strings. Chart widgets own only their
  * empty container children; the containing page remounts between result snapshots.
  * New pages use JSX directly. This is not an arbitrary user-HTML renderer. */
-export function ResearchMarkup({ html, slots = {}, report, activeReportTab }: {
+export function ResearchMarkup({ html, slots = {} }: {
   html: string;
-  report?: ReportMarkup;
-  activeReportTab?: ReportTabId;
   /** Components supplied by the owning React page, never by source HTML. */
   slots?: Readonly<Record<string, ReactNode>>;
 }) {
@@ -43,8 +41,6 @@ export function ResearchMarkup({ html, slots = {}, report, activeReportTab }: {
           delete attributes[key];
       }
       const props: Record<string, unknown> = attributesToProps(attributes);
-      if (activeReportTab && attributes["data-report-panel"])
-        props.hidden = attributes["data-report-panel"] !== activeReportTab;
       const slot = attributes["data-react-slot"];
       if (
         slot &&
@@ -123,5 +119,5 @@ export function ResearchMarkup({ html, slots = {}, report, activeReportTab }: {
       );
     },
   };
-  return <>{report ? domToReact(report.nodes, options) : parse(html, options)}</>;
+  return <>{parse(html, options)}</>;
 }
