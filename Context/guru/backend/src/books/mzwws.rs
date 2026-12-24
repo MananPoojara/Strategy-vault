@@ -116,9 +116,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
             "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series"],
             MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.108")),
-        d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", NeedsData("Fed Indicator history (discount rate / reserve requirements)"), &[], &[
-            "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178)",
-            "X|Table 33/34 holding spans 1-18 months; no single exit stated"], "Twelve signals 1932-1991 (table 33).", None),
+        d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", Live, NYSE_AD, &[
+            "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178). Super A/D: advances to declines 2-to-1 over ten days; super-bullish Fed: \"must rise from a rating of zero points or less to a score of +3 points or more\" (p.178)",
+            "X|\"held for eighteen months after these potent signals\" (p.181); a newer signal restarts the 18 months (p.180: the 1932 returns are cut off at the 1933 signal)",
+            "F|Result (Table 33, p.180): 12 signals 1932-1991, $10,000 to $405,004 in the S&P 500 over 17.2 years. Funds-rate changes count like discount-rate changes (p.50)",
+            "A|Counted 1 (unstated): the super-bullish reading is read as the day the Fed Indicator reaches +3 from zero or less, not every later day it stays there",
+            "A|Counted 2 (unstated; Fed Indicator): each Board action on reserve requirements is one change, direction = net effect",
+            "A|Counted 3 (unstated; Fed Indicator): discount and funds moves in the same direction within 7 days are one change",
+            "A|Data substitution (R4 #340): reserve effective date, not announcement; a tool with no change yet scores 0. Engine lag (R4 #372): signal at the close, filled at the next open"], "Twelve signals 1932-1991 (Table 33).", None),
         // ---- not testable
         d("mzwws_sentiment", "Sentiment indicators (fund cash, advisors, odd lots, short interest, put/call ...)", "Ch 8 · Sentiment indicators", "Long", NotTestable(
             "no fixed levels: 'There is no magic level of optimism or pessimism that gives precise signals' (p.128); data also not in the vault"), &[], &[
@@ -163,6 +168,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("full", "A full-point change at one time, in points (book: 1)", 1.0, 0.5, 2.0, 0.25),
             p("fill", "[Options, not the default] 1 = fill at the open after the change date (looks one day ahead, R4 #372); 2 = fill at the change date's close as the printed tables do (looks ahead)", 0.0, 0.0, 2.0, 1.0),
         ]),
+        "mzwws_double_barreled" => Some(vec![]),
         "mzwws_ad_2to1" | "mzwws_ad_2to1_nse" => Some(vec![
             p("days", "A/D ratio span (days)", 10.0, 5.0, 20.0, 1.0),
             p("ratio", "Advances/declines ratio threshold", 2.0, 1.5, 3.0, 0.1),
@@ -331,6 +337,21 @@ fn months_later(d: &str, n: i64) -> i64 {
     dnum(t.div_euclid(12), t.rem_euclid(12) + 1, dd.min(28))
 }
 
+/// pp.176-179: a 2-to-1 ten-day A/D day and a Fed Indicator rise from <= 0 to >= +3, within three months of each other; long for 18 months from the latest signal.
+fn double_barrel(ad: &[bool], fed: &[i32], dates: &[&str]) -> Vec<i8> {
+    let (mut armed, mut last_ad, mut last_cross, mut end) = (false, None, None, i64::MIN);
+    dates.iter().enumerate().map(|(i, &day)| {
+        let mut cross = false;
+        if fed[i] <= 0 { armed = true; } else if fed[i] >= 3 && armed { cross = true; armed = false; }
+        if ad[i] { last_ad = Some(day); }
+        if cross { last_cross = Some(day); }
+        let now = civil(day);
+        let near = |t: Option<&str>| t.is_some_and(|t| now <= months_later(t, 3));
+        if (ad[i] && near(last_cross)) || (cross && near(last_ad)) { end = months_later(day, 18); }
+        (now < end) as i8
+    }).collect()
+}
+
 /// Fed Indicator points (pp.52-54) on each bar date. A change counts from the first bar after its date.
 pub fn fed_points(events: &str, dates: &[&str]) -> Vec<i32> {
     let ev: Vec<(&str, usize, i32)> = events.split_whitespace().filter_map(|l| {
@@ -419,6 +440,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }).collect();
         let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "model sell signal"));
+    }
+    if id == "mzwws_double_barreled" {
+        let (Some(a), Some(d)) = (x.series(NYSE_AD[0]), x.series(NYSE_AD[1])) else { return Some(vec![]) };
+        let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        let ad: Vec<bool> = (0..n).map(|i| i >= 9 && a[i - 9..=i].iter().sum::<f64>() >= 2.0 * d[i - 9..=i].iter().sum::<f64>()).collect(); // NaN = no signal
+        let tgt = double_barrel(&ad, &fed_points(FED_EVENTS, &dates), &dates);
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "18 months since the last double-barreled signal"));
     }
     if id == "mzwws_installment_debt" {
         let Some(v) = x.series("BOU_INSTDEBT") else { return Some(vec![]) };
@@ -559,6 +587,14 @@ mod z1_tests {
     fn debt_mode_crossings() { // below 9 at the start is no signal; 9.0 sells; a gap keeps the state
         assert_eq!(debt_mode(&[5., 10., f64::NAN, 8.9, f64::NAN, 9.0, 9.1, 8.0]), vec![0, 0, 0, 1, 1, 0, 0, 1]);
     }
+    #[test]
+    fn double_barrel_needs_both_within_three_months() {
+        let dates = ["1990-01-02", "1990-02-01", "1990-05-03", "1991-11-02"];
+        assert_eq!(double_barrel(&[false, true, false, false], &[0, 3, 3, 3], &dates), vec![0, 1, 1, 0]); // 18 months from 1990-02-01
+        assert_eq!(double_barrel(&[false, false, true, false], &[0, 3, 3, 3], &dates), vec![0, 0, 0, 0]); // A/D more than 3 months after the rise
+        assert_eq!(double_barrel(&[false, true, false, false], &[2, 3, 3, 3], &dates), vec![0, 0, 0, 0]); // never at zero or less
+    }
+
     #[test]
     fn fed_indicator_printed_examples() { // p.53-54: two hikes, then an initial cut followed by a second cut
         let hikes = "1990-01-01,R,1 1990-03-01,R,1";
