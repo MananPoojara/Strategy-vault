@@ -231,10 +231,12 @@ pub fn load_index_highs(dir: &std::path::Path) -> BTreeMap<(String, String), BTr
     }
     out
 }
+/// Index files added after the 20200908 copy (that folder is a locked source copy), in a sibling folder; missing = no data.
+pub const ADDED_INDICES: &str = "norgate-us-indices-added-20261224";
 pub fn load_indices(dir: &std::path::Path) -> BTreeMap<(String, String), BTreeMap<String, f64>> {
     let mut out = BTreeMap::new();
     for (file, name) in INDEX_SERIES {
-        let Ok(text) = std::fs::read_to_string(dir.join(format!("{file}.csv"))) else { eprintln!("warning: index {file} not loaded from {}", dir.display()); continue };
+        let Ok(text) = std::fs::read_to_string(dir.join(format!("{file}.csv"))).or_else(|_| std::fs::read_to_string(dir.with_file_name(ADDED_INDICES).join(format!("{file}.csv")))) else { eprintln!("warning: index {file} not loaded from {}", dir.display()); continue };
         let mut lines = text.lines();
         let head = crate::parse_csv_fields(lines.next().unwrap_or(""));
         let (Some(di), Some(ci)) = (head.iter().position(|h| h == "Date"), head.iter().position(|h| h == "Close")) else { continue };
