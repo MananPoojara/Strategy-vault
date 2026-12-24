@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["ggth_futures_mom", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -106,6 +106,24 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k, open: false, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
             }
             (ev, false)
+        }
+        // Bandy QTS Fig 15.1 (p.200-201): score -ROC(C,5), only a positive score ranks; hold 2, a holding stays while ranked 5th or better
+        "hbqts_rotation" => {
+            let next = p.get("next_open").copied().unwrap_or(1.) >= 0.5;
+            let mut held: Vec<usize> = vec![];
+            for k in from.max(5)..=to.saturating_sub(next as usize) {
+                if !u.all(&[k, k - 5]) { continue; }
+                let sc: Vec<f64> = (0..u.names.len()).map(|a| -ret(&u.c[a], k, 5)).collect();
+                let order: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a] > 0.).collect();
+                let mut want: Vec<usize> = held.iter().copied().filter(|a| order.iter().position(|b| b == a).is_some_and(|r| r < 5)).collect();
+                let new: Vec<usize> = order.iter().copied().filter(|a| !want.contains(a)).take(2 - want.len()).collect();
+                want.extend(new);
+                if want.len() == held.len() && want.iter().all(|a| held.contains(a)) { continue; }
+                let why = format!("5-day change fell most on {} ({})", x.r[k].date, want.iter().map(|&a| format!("{} {}", name(a), pct(-sc[a]))).collect::<Vec<_>>().join(", "));
+                ev.push(Ev { k: k + next as usize, open: next, hold: want.iter().map(|&a| (a, 0.5)).collect(), why });
+                held = want;
+            }
+            (ev, true)
         }
         "stv7_sell_in_may" => {
             // u = [SPY, XLP or XLV]: buy the sector at April's last close, SPY at October's last close
@@ -436,7 +454,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
 struct Pos { a: usize, i: usize, px: f64, alloc: f64, open_fill: bool, why: String }
 
 /// Daily account from the rebalances: (trades, allocation at entry, equity per bar from..=to).
-fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
+fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
     let mut ev = ev.iter().filter(|e| e.k >= from && e.k <= to).peekable();
     let (mut cash, mut pos, mut trades, mut alloc, mut eq) = (1.0f64, Vec::<Pos>::new(), vec![], vec![], vec![]);
     let gap = |a: usize, k: usize| format!("needs_data: {} has no price on {} while held; no price is carried or filled in", u.names[a], x.r[k].date);
@@ -460,10 +478,12 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost:
             }
             let new: Vec<(usize, f64)> = e.hold.iter().copied().filter(|h| !pos.iter().any(|p| p.a == h.0)).collect();
             let (pool, count) = (cash, new.len() as f64);
+            // slot > 0: each buy is that fraction of account equity, capped by free cash (no rebalancing)
+            let equity = cash + pos.iter().map(|p| p.alloc * px(p.a) / p.px).sum::<f64>();
             for (a, w) in new {
                 if !ok(px(a)) { return Err(gap(a, k)); }
                 // keep mode: the free cash (a sold holding's proceeds) is split equally among the newcomers
-                let amount = if keep { pool / count } else { pool * w };
+                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep { pool / count } else { pool * w };
                 cash -= amount;
                 pos.push(Pos { a, i: k, px: px(a), alloc: amount, open_fill: e.open, why: e.why.clone() });
             }
@@ -588,7 +608,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         };
         let u = universe(x, data, &names)?;
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
-        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, from, to, cost), None => slots(x, &u, from, to, cost) };
+        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, if id == "hbqts_rotation" { 0.5 } else { 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (trades, alloc, equity) = sim(cost)?;
         let (_, _, gross) = sim(0.)?;
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: if id == "hbiab_sector_portfolio" { SLOTS_BASIS } else { BASIS } })
@@ -1936,6 +1956,18 @@ mod tests {
         let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.open)).collect();
         assert_eq!(got, vec![("XLB", 25, 30, false), ("XLE", 25, 39, true), ("XLF", 25, 39, true)]);
         assert!((a.equity[39] - (2. / 3. + 50. / 330.)).abs() < 1e-12 && a.basis == SLOTS_BASIS);
+    }
+    #[test]
+    fn hbqts_rotation_buys_the_two_biggest_5_day_fallers_with_half_each_at_the_next_open() {
+        // flat 100; on bar 10 XLB falls 10% and XLE 5%: both bought at bar 11's open; by bar 15 the 5-day change is 0, both sold at bar 16
+        let spy = rows("SPY", &vec![100.; 30]);
+        let mut data = BTreeMap::from([("SPY".to_string(), spy.clone())]);
+        for s in SECTORS { data.insert(s.to_string(), rows(s, &(0..30).map(|k| if k >= 10 && *s == "XLB" { 90. } else if k >= 10 && *s == "XLE" { 95. } else { 100. }).collect::<Vec<_>>())); }
+        let x = Ctx::new(&spy, &spy, &[]);
+        let a = account("hbqts_rotation", &x, 0, 29, 0., &Params::new(), Some(&data)).unwrap().unwrap();
+        let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.signal_i)).collect();
+        assert_eq!(got, vec![("XLB", 11, 16, 15), ("XLE", 11, 16, 15)]);
+        assert_eq!(a.alloc, vec![0.5, 0.5]);
     }
     // ---------------------------------------------------------------- EP5 (lane K56)
     fn basket(n: usize, px: impl Fn(usize, usize) -> f64, k: usize) -> (Vec<Row>, Vec<(String, Vec<Row>)>) {
