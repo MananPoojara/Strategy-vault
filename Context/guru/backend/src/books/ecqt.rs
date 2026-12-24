@@ -54,11 +54,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|on the last trading day of December buy the lowest decile, short the highest decile (topN = round(N/10)) (p.145)",
               "X|exit on the last trading day of January; 5 bp one way (p.145)"],
             "Published portfolio returns: Jan 2006 -0.0244, Jan 2007 -0.0068, Jan 2008 0.0881 (p.145)."),
-        def!("ecqt_yoy_seasonal", "Year-on-year seasonal trend (Example 7.7, Heston-Sadka)", "Ch.7 · Seasonal", "Long/Short",
-            NeedsData(PORT),
-            &["E|each month buy the top decile of stocks by their return in the same month a year earlier, short the bottom decile (p.146-147)",
-              "X|hold one month (month-end to month-end) (p.147)"],
-            "Published: avg annual return -0.9167, Sharpe -0.1055 (as printed, S&P 500 list of Nov 2007, p.147)."),
+        StrategyDef { id: "ecqt_yoy_seasonal", name: "Year-on-year seasonal: long last year's best tenth for this month, short the worst tenth (S&P 500 stocks)", group: "Ch.7 · Seasonal", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+            rules: &["E|each month buy the top decile of stocks by their return in the same month a year earlier, short the bottom decile (p.146-147)",
+              "X|hold one month (month-end to month-end) (p.147)",
+              "F|topN = floor(number of ranked stocks / 10), equal size per stock (listing p.147)"],
+            notes: "Printed: average annual return -0.9167, Sharpe -0.1055 on the S&P 500 list of 23 November 2007 (p.147; the author's point is that the effect has gone). Not reproduced: our universe is every stock ever in the S&P 500 (p.members = 1: the 2020 members), price only, 50 long / 50 short on one account. [Declared] The listing's filter for stocks without a price mixes rank positions and stock columns; here a stock is ranked when it has both month-end prices.", claim: None },
         def!("ecqt_rb_seasonal", "Gasoline futures spring trade", "Ch.7 · Seasonal", "Long",
             Live,
             &["E|\"buy 1 contract of RB ... that expires in May at the close of April 13 (or the following trading day if it is a holiday)\" (p.149)",
@@ -84,12 +84,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "ecqt_rb_seasonal" { return Some(("ecqt_rb_seasonal", "Chan gasoline futures spring trade (Apr 13 - Apr 25)", "")); }
     if id == "ecqt_ng_seasonal" { return Some(("ecqt_ng_seasonal", "Chan natural gas futures spring trade (Feb 25 - Apr 15)", "")); }
+    if id == "ecqt_yoy_seasonal" { return Some(("ecqt_yoy_seasonal", "Chan / Heston-Sadka year-on-year seasonal", "top and bottom decile")); }
     if id == PAIR { return Some((PAIR, "Chan GLD/GDX pair z-score (Example 3.6)", "2 / 1")); } // lane P1: a strategy of its own
     let d = catalogue().into_iter().find(|d| d.id == id)?;
     Some(("ecqt", "Chan · Quantitative Trading", d.name))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "ecqt_yoy_seasonal" { return Some(vec![p("members", "Universe: 0 = every stock ever in the S&P 500 (default, #239), 1 = the 2020 members only (survivorship bias)", 0., 0., 1., 1.)]); }
     (id == PAIR).then(|| vec![p("entry", "Entry |z| (book 2; the book's alternative 1)", 2., 0.5, 4., 0.1), p("exit", "Exit |z| (book 1; the book's alternative 0.5)", 1., 0., 3., 0.1),
         p("train", "Training days for the hedge ratio, mean and sd (book 252)", 252., 30., 1000., 1.)])
 }
