@@ -444,6 +444,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+    "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
     "hassett_pe_average" /* K1: the average starts 1928; the vault S&P starts 1983 */,
@@ -460,7 +461,7 @@ pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) {
 /// loader as $NYA / $COMP). Kirkpatrick's seasonal-pattern book (kpss) prints Dow results from 1900-1938; the vault's own DJI starts
 /// 1970. Closes are real; open/high/low equal the close in the early years, so only close-to-close cards are admitted (kpss, bllstr, Hirsch's Labor Day week).
 pub const DOW_TICKER: &str = "Dow Jones Industrial Average (Norgate $DJI 1896-2020)";
-pub fn dow_card(id: &str) -> bool { id == crate::books::mrbpw::JL /* K1 R4 #749.3: Merrill counts the Dow from 1897, close fills */ || id == "stoken_dow_cycle" /* lane K6, R4 #748.2: Table 13-1 runs from 1896 */ || id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") || id == crate::books::clasing::ID /* K1 D056695: Clasing trades the Dow Industrials from 1953 */ /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ || id == crate::books::pspec::YEAR /* K1 R4 #746.1: Table 9.3 is a long-history year rule */ }
+pub fn dow_card(id: &str) -> bool { id == "ndbrm_prime_reversal" /* lane K1: chart 4-8 times the Dow from 1954 */ || id == crate::books::mrbpw::JL /* K1 R4 #749.3: Merrill counts the Dow from 1897, close fills */ || id == "stoken_dow_cycle" /* lane K6, R4 #748.2: Table 13-1 runs from 1896 */ || id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") || id == crate::books::clasing::ID /* K1 D056695: Clasing trades the Dow Industrials from 1953 */ /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ || id == crate::books::pspec::YEAR /* K1 R4 #746.1: Table 9.3 is a long-history year rule */ }
 pub fn load_dow(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$DJI", DOW_TICKER, data) }
 /// Lane K1 (R4 #643): the CRB index as its own context, from Norgate $CRB (1994-01..2020-09, same directory and loader as $NYA).
 /// Pring (Trading Systems Explained Ch.18) tests on the CRB Composite itself; only mpts_crb_gold is admitted on it.
