@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar1 { pub m: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64 }
 
-pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<MinuteCache> } // cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
+pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<MinuteCache>, px: BTreeMap<String, (u64, usize)> } // px: futures days with readable prices, volume not looked at (R4 #651). cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
 
 /// PERF-1 (10 Dec 2026): the parsed text of each day block of one minute file, shared by every copy of the series (`cut_at`).
 /// Scheduling only: a summary read the same day blocks ~630k times (68% of a NIFTY 50 summary's CPU was this parse). Only the
@@ -82,7 +82,7 @@ impl Minutes {
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
         let path: std::path::PathBuf = format!("{dir}/{t}.m1.csv").into();
-        (!idx.is_empty()).then(|| Minutes { parsed: std::sync::Arc::new(MinuteCache::new(&path)), idx, path, cut: 0, range: Default::default() })
+        (!idx.is_empty()).then(|| Minutes { parsed: std::sync::Arc::new(MinuteCache::new(&path)), idx, path, cut: 0, range: Default::default(), px: Default::default() })
     }
     /// Q18 (R4 #361 (2), 19 Nov 2026): read every day's minutes through the DAILY bar the engine trades on. A minute bar whose low/high lies outside the day's
     /// daily low..high is dropped (missing, never altered); a day with more than a tenth of its bars outside is rejected (None = no minutes for that day).
@@ -102,7 +102,7 @@ impl Minutes {
         use std::sync::{Mutex, OnceLock};
         static C: OnceLock<Mutex<std::collections::HashMap<(std::path::PathBuf, u16), &'static Minutes>>> = OnceLock::new();
         let mut g = C.get_or_init(Default::default).lock().unwrap();
-        g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone() })))
+        g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone(), px: self.px.clone() })))
     }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
     /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
@@ -115,8 +115,14 @@ impl Minutes {
     }
     /// R4 #634 (1): whether `date`'s session is whole in this file (see `session_complete`).
     pub fn complete_day(&self, ticker: &str, date: &str) -> bool { self.day_raw(date).map_or(false, |m| session_complete(!ticker.starts_with("NIFTY"), date, &m)) }
-    fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> {
-        let &(off, n) = self.idx.get(date)?;
+    fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> { self.block(*self.idx.get(date)?, date) }
+    /// R4 #651: a futures day's prices (before 15:30) whatever its volume column says, for MAE/MFE only. Never for signals or fills.
+    pub fn price_day(&self, date: &str) -> Option<Vec<Bar1>> {
+        let mut m = self.block(*self.px.get(date)?, date)?;
+        m.retain(|z| z.m < 15 * 60 + 30);
+        (!m.is_empty()).then_some(m)
+    }
+    fn block(&self, (off, n): (u64, usize), date: &str) -> Option<Vec<Bar1>> {
         // PERF-1: outer None = refused (file changed) or the block could not be read (None before, as now); inner = the parse
         let parsed = self.parsed.bars.get(&self.path, date, || {
             let buf = read_block(&self.path, off, n)?;
@@ -151,6 +157,8 @@ impl Minutes {
         let parsed = std::sync::Arc::new(MinuteCache::new(std::path::Path::new(path))); // PERF-1: stamped before the day index is built
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
+        let mut px: BTreeMap<String, (u64, usize)> = BTreeMap::new();
+        let mut priced = true;
         let (mut line, mut pos) = (String::new(), 0u64);
         let (mut cur, mut start, mut ok, mut pos_vol): (String, u64, bool, bool) = (String::new(), 0, true, false); // Q462 scratch: pos_vol = some minute has volume > 0
         let mut head = true;
@@ -162,14 +170,16 @@ impl Minutes {
             let date = if end || head { "" } else { f[0] };
             if date != cur {
                 if !cur.is_empty() && ok && pos_vol { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
-                cur = date.to_string(); start = pos; ok = true; pos_vol = false;
+                if !cur.is_empty() && priced { px.insert(cur.clone(), (start, (pos - start) as usize)); }
+                cur = date.to_string(); start = pos; ok = true; pos_vol = false; priced = true;
             }
             if end { break; }
             if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v >= 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); if ok && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) { pos_vol = true; } }
+            if !head && priced { priced = f.len() >= 8 && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); }
             head = false;
             pos += n as u64;
         }
-        (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default() })
+        (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default(), px })
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {

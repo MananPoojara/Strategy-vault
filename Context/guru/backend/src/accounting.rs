@@ -60,7 +60,7 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
     // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
     let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
-        if let Some(f)=fm {return f.fut_day(&ctx.r[k].date).map(|d|d.0);}
+        if let Some(f)=fm {return f.price_day(&ctx.r[k].date);} // R4 #651: blank volume does not hide a day's prices
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
         // Q561 (R4 #460): FUT1 ledger view: day k's raw futures minutes on the contract held at the trade's entry
         if let Some(of)=ctx.extra.get(crate::fut1::VIEW_OFF) {let d=of[k]-of[e];for b in &mut m {b.o+=d;b.h+=d;b.l+=d;b.c+=d;}}
@@ -75,7 +75,7 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         let mut p=Vec::new();let mut ok=true;
         for k in e..=x {
             // R4 #634 (1): a held day is read from minutes only when its session is complete, else the daily bar of the same series
-            // (no check for futures fills on an index context: the only such card, bellpb, is same-day, so it has no held day)
+            // R4 #651: a futures-filled trade takes whatever futures minutes the day has (never the index bar), complete or not
             let day=pday(k).filter(|_|k==e||k==x||fm.is_some()||ctx.minutes.map_or(true,|m|m.complete_day(&ctx.r[k].ticker,&ctx.r[k].date)));
             match day {
                 Some(m)=>{
@@ -83,7 +83,7 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
                     for b in m.iter().filter(|b|(k!=e||b.m>em)&&(k!=x||if xc {b.m<=xm} else {b.m<xm})) {p.push((k,b.l));p.push((k,b.h));}
                     if k==x {p.push((k,xpx));}
                 }
-                // R4 #605 (2): no futures minutes on a day = the fill prices only, never index prices
+                // R4 #605 (2) / #651: no futures prices on a day = the fill prices only, never index prices
                 None if fm.is_some()=>{if k==e {p.push((k,epx));} if k==x {p.push((k,xpx));}}
                 None if k!=e&&k!=x=>{p.push((k,l(k)));p.push((k,h(k)));}
                 None=>{ok=false;break;}
@@ -329,6 +329,20 @@ mod tests {
         crate::intraday::note_fill("TEST",&t,(9*60+31,9*60+34,false));
         // after 09:31: 09:32 high 104.8 (adverse), 09:33 low 102 (favourable), the exit at 101; minute 09:34 itself is not counted
         pair(ex(&x,&t),(-(104.8/104.5-1.),1.-101./104.5));
+        let _=std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn futures_held_days_keep_their_prices_when_volume_is_blank_and_count_nothing_when_absent(){
+        // R4 #651: entry 01-01 09:31, exit 01-04; 01-02 has blank volume (prices count), 01-03 is not in the file (nothing counts, not the index bar)
+        let dir=std::env::temp_dir().join(format!("mae-651-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        let f=dir.join("TEST.FUT1.m1.csv");
+        std::fs::write(&f,"Date,Time,Open,High,Low,Close,Volume,OI\n2020-01-01,09:31,100,100,100,100,5,0\n2020-01-02,09:31,100,101,80,90,,0\n2020-01-04,09:31,100,100,100,100,5,0\n2020-01-04,09:32,100,100,100,100,5,0\n").unwrap();
+        let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+        x.fut=crate::intraday::Minutes::scan_fut(f.to_str().unwrap()).map(|m|&*Box::leak(Box::new(m)));
+        assert!(x.fut.unwrap().fut_day("2020-01-02").is_none(),"the volume rule is unchanged for signals and fills");
+        let t=one(1.,0,100.,"close",3,100.,3);
+        let t=crate::intraday::filled_on(true,"TEST",t,(9*60+31,crate::intraday_ep::Fill::Close),(9*60+32,crate::intraday_ep::Fill::Close));
+        pair(ex(&x,&t),(80./100.-1.,101./100.-1.));
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
