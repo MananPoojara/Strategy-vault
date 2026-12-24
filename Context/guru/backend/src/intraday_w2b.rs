@@ -87,6 +87,49 @@ mod tests {
             assert_eq!(got.len(), trades, "{date} {open} {touch}");
         }
     }
+    fn nifty(d: &str, o: f64, h: f64, l: f64, c: f64) -> crate::Row { crate::Row { ticker: "NIFTY 50".into(), ..row(d, o, h, l, c) } } // Indian session clock
+    #[test]
+    fn sbank_first_bar_is_counted_from_the_session_open() { // R4 #662 (2): 2009, 2010 and a late-start day (no first bar, no trade)
+        for (date, first, touch, trades) in [("2009-03-02", "09:55", "10:30", 1), ("2010-03-02", "09:00", "09:40", 1), ("2011-03-02", "11:00", "11:40", 0)] {
+            let r = vec![nifty("2009-03-01", 100., 100., 100., 100.), nifty(date, 101., 103., 100., 102.)];
+            let mut x = Ctx::new(&r, &r, &[]);
+            let (a, t) = (format!("{first},101,102,101,101"), format!("{touch},101,103,101,102"));
+            x.minutes = Some(minutes(&format!("sbg{}", &first[..2]), &[("2009-03-01", &["09:55,100,100,100,100"]), (date, &[&a, &t])]));
+            let got = crate::books::sbank::run("sbank_hl", &x, 0, 1, &crate::connors::Params::new()).unwrap();
+            assert_eq!(got.len(), trades, "{date}");
+        }
+    }
+    #[test]
+    fn ftrut_gap_day_cut_off_is_the_clock_not_the_candle_count() { // R4 #662 / #672: 2nd held candle, but late on the clock
+        let days: Vec<String> = (1..=12).map(|d| format!("2011-03-{d:02}")).collect();
+        for (quiet, trades) in [("14:00", 1), ("14:46", 0)] {
+            let r: Vec<_> = days.iter().map(|d| nifty(d, 100., 110., 90., 100.)).collect();
+            let (mid, wide) = (format!("{quiet},100,100,100,100"), ["09:15,100,110,90,100"]);
+            let mut m: Vec<(&str, &[&str])> = days[..10].iter().map(|d| (d.as_str(), &wide[..])).collect();
+            let narrow = ["09:15,100,101,99,100"];
+            let today = ["09:15,100,100,100,100", mid.as_str(), "15:00,100,105,100,104"];
+            m.push((&days[10], &narrow));
+            m.push((&days[11], &today));
+            let mut x = Ctx::new(&r, &r, &[]);
+            x.minutes = Some(minutes(&format!("ft{}", &quiet[3..]), &m));
+            let got = crate::books::ftrut::run("ftrut_atr_open", &x, 11, 11, &crate::connors::Params::new()).unwrap();
+            assert_eq!(got.len(), trades, "{quiet}");
+        }
+    }
+    #[test]
+    fn ifp_gap_day_exits_by_the_clock() { // R4 #662 / #672: the partial 15:15 candle is left out although only 3 candles are held
+        let flat: Vec<String> = (0..12).map(|q| { let m = 555 + 30 * q; format!("{:02}:{:02},100,101,99,100", m / 60, m % 60) }).collect();
+        let flat: Vec<&str> = flat.iter().map(String::as_str).collect();
+        let gap = ["09:15,100,102,100,102", "14:45,103,103,103,103", "15:15,110,110,110,110"];
+        let days = ["2011-03-01", "2011-03-02", "2011-03-03", "2011-03-04"];
+        let r: Vec<_> = days.iter().map(|d| nifty(d, 100., 110., 99., 100.)).collect();
+        let m: Vec<(&str, &[&str])> = vec![(days[0], &flat), (days[1], &flat), (days[2], &flat), (days[3], &gap)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(minutes("ifpgap", &m));
+        let got = crate::books::ifp::run("ifp_es30", &x, 0, 3, &crate::connors::Params::new()).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!((got[0].legs[0].px, got[0].exit_px), (102., 103.));
+    }
     #[test]
     fn news_reversal_minute_order_decides_the_stop() {
         // gap below yesterday's low 100: buy stop 100.01; stop at the open 99. Daily bar reaches both; the minutes say the
