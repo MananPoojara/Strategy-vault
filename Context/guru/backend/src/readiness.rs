@@ -753,6 +753,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if matches!(def.id,books::brussee::ID|books::gibson::ID|books::sdytm::DIV|"mbsot_nhnl_tbill"|"mbsot_renshaw_divcon"|"mbsot_trim_yield") { // R4 #730: the S&P 500 price over S&P 500 dividends or earnings
                     return issue("not_testable", format!("Not published on {}. The rule divides the S&P 500's price by its dividends or earnings, so on any other price the figure means nothing: it runs only on SPX and on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
+                if def.id=="ndbrm_prime_reversal" { // lane K1
+                    return issue("not_testable", format!("Not published on {}. Chart 4-8 times the Dow Jones Industrials with the prime rate, so it runs only on DJI, the long Dow history and SPX.", row.ticker));
+                }
                 if def.id=="mpts_crb_gold" { // lane K1: the CRB leg is the instrument itself
                     return issue("not_testable", format!("Not published on {}: the rule compares the CRB index with its own average and trades it, so it runs on {} only. {}", row.ticker, allowed.join(", "), g.reason));
                 }
