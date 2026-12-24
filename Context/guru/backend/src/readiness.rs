@@ -748,6 +748,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         if ctx.r[from].date.as_str()<first.as_str() { return issue("needs_data",format!("Option prices for this instrument begin on {first}. The selected period includes earlier days with no option prices; choose a fully covered period.")); }
         if ctx.r[to].date.as_str()>last.as_str() { return issue("needs_data",format!("Option prices for this instrument end on {last}. The selected period runs past them; choose a period that ends by then (no later prices are estimated).")); }
     }
+    if def.id==crate::books::clasing::ID && india(ctx) { // lane K1 D056695
+        return issue("not_testable","This rule reads the trend breadth of US stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy).");
+    }
     // lane K3 (lead 20:57 blocker): US published series (FRED DGS10/DTB3, held NYSE breadth) have no Indian counterpart, so an Indian context is refused by the instrument policy, never reported as missing data
     if matches!(def.id,"cgscy_yield_curve"|"apbtm_weekly_breadth"|"hbqts_fvx"|"hbqts_diffusion") && india(ctx) {
         if def.id=="hbqts_diffusion" { return issue("not_testable","This rule reads the advance-decline counts of the current S&P 500 stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy)."); }
