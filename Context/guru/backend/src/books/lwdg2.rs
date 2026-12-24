@@ -70,7 +70,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Statistic (PDF 161): about 60% of such gap days close below the open. No dollar or point amounts."),
     ];
     v.extend([
-        def!("lwdg2_money_supply_bonds", "Wednesday close predicts Thursday (bonds/bills)", "Ch 8 · Money supply", "Long/Short", NeedsData("T-Bond / T-Bill futures daily data"), false,
+        def!("lwdg2_money_supply_bonds", "Wednesday close predicts Thursday (bonds/bills)", "Ch 8 · Money supply", "Long/Short", NotTestable("no reported result: the book gives a recollection only (p.143: T-bills 'about 80% of the time this year', Treasury Bonds 'about a 70% shot as I recall'), with no period and no trades (R4 #477, #637)"), false,
             &["E|\"If I have a higher close on Wednesday, I expect a higher close on Thursday\" (p.143-144), Treasury Bills and Bonds; the book found no stock-index relationship"], ""),
         def!("lwdg2_dual_osc_5min", "Day trade dual oscillator after a gap", "Ch 8 · Day trading oscillator", "Long/Short", NotTestable("the book shows charts and one anecdote for this rule, no results"), false,
             &["F|5-bar vs 20-bar average of (H+L+C)/3 on 5-minute bars (p.154-155)", "E|Gap up then short crosses below long: sell; gap down then crosses above: buy; first hour only", "X|Opposite crossing"], ""),
