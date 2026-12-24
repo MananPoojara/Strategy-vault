@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 3393,
   author: { id: "gibson", name: "Roger C. Gibson", tagline: "Shen's earnings-yield spread rule", books: [
-    { id: "gibs", sourceIds: [], title: "Asset Allocation: Balancing Financial Risk", blurb: "Gibson · out of the S&P 500 when its earnings yield less the T-bill yield is in its lowest tenth (Pu Shen's rule)" },
+    { id: "gibs", sourceIds: ["D053956"], title: "Asset Allocation: Balancing Financial Risk", blurb: "Gibson · out of the S&P 500 when its earnings yield less the T-bill yield is in its lowest tenth (Pu Shen's rule)" },
   ] },
   identities: ["Roger C. Gibson"],
   profile: {
