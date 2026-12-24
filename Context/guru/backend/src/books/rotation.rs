@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -592,6 +592,13 @@ fn slots(x: &Ctx, u: &U, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade
 /// The rotation account (None = not a rotation rule; Err = refused or a data gap).
 /// Gregoriou, Handbook of Trading ch.5 pp.69-71: the 18 contracts in the book's order (Norgate symbols; S&P = the big contract &SP).
 pub const GGTH_FUT: [&str; 18] = ["&6E", "&6J", "&6C", "&6B", "&6A", "&6S", "&DX", "&FCE", "&LFT", "&NKD", "&SP", "&FSMI", "&FESX", "&FGBL", "&CGB", "&ZT", "&ZF", "&ZN"];
+/// Fabozzi/Fuss/Kaiser, Handbook of Commodity Investing ch.8: the 12 contracts of Exhibit 8.1 (p.207) in its order.
+pub const FZHCI_FUT: [&str; 12] = ["&HO", "&LE", "&HE", "&ZW", "&ZC", "&ZS", "&SB", "&KC", "&CT", "&GC", "&SI", "&HG"];
+pub const FZHCI_BASIS: &str = "Commodity momentum account. At each month-end close the rule ranks the 12 commodity futures of Exhibit 8.1 (Norgate continuous contracts, SPY calendar) on their 12-month return, buys the best four and sells the worst four for one month, one-eighth of the account each (100 percent gross: about half the return of the book's 100 long / 100 short spread). Returns are point changes of the back-adjusted close over the previous unadjusted close. No collateral interest, costs as chosen.";
+/// The contracts a futures ranking rule reads, and its account text.
+pub fn futures_universe(id: &str) -> Option<(&'static [&'static str], &'static str)> {
+    match id { "ggth_futures_mom" => Some((&GGTH_FUT, FUT_BASIS)), "fzhci_xsmom" => Some((&FZHCI_FUT, FZHCI_BASIS)), _ => None }
+}
 pub const FUT_BASIS: &str = "Futures momentum account (lane K1). The rule ranks 18 financial futures (Norgate continuous contracts) on the SPY calendar and holds six long and six short on one account without leverage (half the equity long, half short; the book's winners-minus-losers return is 100 percent on each side). Each contract is a ratio series: daily change of the back-adjusted close divided by the previous unadjusted close, so trade prices are index levels starting at 100, not contract quotes; non-US contracts are measured in their own currency. SPY supplies only the calendar (from 1993) and the buy-and-hold benchmark; a contract without a bar on a month-end is not ranked or filled. Costs: the vault fee and slippage per side (0 by default).";
 
 /// Compounded price index of one futures market: point change of the back-adjusted close over the previous unadjusted close.
@@ -604,21 +611,22 @@ fn ratio_series(rows: &[Row], raw: &BTreeMap<String, f64>) -> Vec<Row> {
     out
 }
 
-fn ggth_futures(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Option<&BTreeMap<String, BTreeMap<String, f64>>>, from: usize, to: usize, cost: f64, p: &Params) -> Result<crate::options::Account, String> {
+fn rank_futures(id: &str, x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Option<&BTreeMap<String, BTreeMap<String, f64>>>, from: usize, to: usize, cost: f64, p: &Params) -> Result<crate::options::Account, String> {
     let raw = raw.ok_or("needs_data: the unadjusted futures series are not loaded")?;
+    let (universe, basis) = futures_universe(id).ok_or("not a futures ranking rule")?;
     let mut rows = vec![];
-    for sym in GGTH_FUT {
+    for &sym in universe {
         let t = crate::futures::MARKETS.iter().find(|m| m.sym == sym).map(crate::futures::ticker).unwrap();
         let (Some(a), Some(r)) = (data.get(&t), raw.get(&t)) else { return Err(format!("needs_data: the futures universe needs {t}, which is not loaded")) };
         rows.push((t, ratio_series(a, r)));
     }
     let m = Members::new(x, rows);
-    let f = pint(p, "f", 6., 1., 24.);
-    let plans = momentum(x, &m, from, to, &Mom { j: f, k: f, high52: false, frac: 0., count: 6, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false });
-    let book = Book5 { sleeves: f, prev_equity: false, cash_px: None };
+    let (j, k, count) = if id == "fzhci_xsmom" { (pint(p, "n", 12., 1., 24.), 1, 4) } else { let f = pint(p, "f", 6., 1., 24.); (f, f, 6) };
+    let plans = momentum(x, &m, from, to, &Mom { j, k, high52: false, frac: 0., count, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false });
+    let book = Book5 { sleeves: k, prev_equity: false, cash_px: None };
     let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
     let (_, _, gross, _) = simulate5(&m, &plans, &book, from, to, 0.)?;
-    Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: FUT_BASIS })
+    Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis })
 }
 
 pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params, data: Option<&BTreeMap<String, Vec<Row>>>) -> Option<Result<crate::options::Account, String>> {
@@ -628,7 +636,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             return Err(format!("not_testable: this rotation holds several ETFs and runs on the {ANCHOR} calendar only (SPY is the calendar and the benchmark; the holdings are the ETFs named in each trade)"));
         }
         let data = data.ok_or("needs_data: the loaded price file is not available to the rotation")?;
-        if id == "ggth_futures_mom" { return ggth_futures(x, data, RAW_CLOSE.get(), from, to, cost, p); }
+        if futures_universe(id).is_some() { return rank_futures(id, x, data, RAW_CLOSE.get(), from, to, cost, p); }
         let names: Vec<&'static str> = match id {
             "stv7_sell_in_may" => vec!["SPY", if p.get("sector").copied().unwrap_or(0.) >= 0.5 { "XLV" } else { "XLP" }],
             "maetf_small_large" | "ftfed_small_large" => vec!["IWM", "SPY"],
@@ -805,11 +813,11 @@ pub fn basket_end(id: &str, x: &Ctx, p: &Params) -> Option<usize> {
     members(id, x, p).ok()?.end(id == "atm04_mtpg")
 }
 
-/// ggth_futures_mom ends where the first of its 18 futures files ends.
+/// A futures ranking rule ends where the first of its futures files ends.
 pub fn futures_end(id: &str, x: &Ctx) -> Option<usize> {
-    if id != "ggth_futures_mom" { return None; }
+    let universe = futures_universe(id)?.0;
     let data = PRELOADED.get()?;
-    let last = GGTH_FUT.iter().filter_map(|s| data.get(&crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == *s)?))?.last()).map(|r| r.date.as_str()).min()?;
+    let last = universe.iter().filter_map(|s| data.get(&crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == *s)?))?.last()).map(|r| r.date.as_str()).min()?;
     x.r.partition_point(|r| r.date.as_str() <= last).checked_sub(1)
 }
 

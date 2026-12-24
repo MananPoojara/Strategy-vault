@@ -44,7 +44,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"Go short on the close, if today's close falls x% below the HEP\" (p.917)"],
             note!("Default x = 3%, the size used in both cited studies (p.918-919); p.x = 1.5 or 5 are the others. 'Rises x% above' = close at least LEP x (1 + x/100). Before the first trade the lowest and highest closes since the start of the data file act as LEP and HEP [book silent]; the extreme point restarts at the reversal close.")),
         held("fzhci_term", "Term-structure (backwardation / contango) strategies", "Ch.3, 8, 18", NeedsData("needs commodity futures curves (near and far contracts)"), &["E|Long backwardated, short contango commodities"]),
-        held("fzhci_xsmom", "Cross-sectional commodity momentum", "Ch.8", NeedsData("ranks 12 commodity futures; needs those futures series"), &["E|Long the past winners, short the losers"]),
+        live("fzhci_xsmom", "Commodity momentum: long the best four of 12 futures, short the worst four (monthly)", "Ch.8 (p.221-222, Erb and Harvey)",
+            &["F|The 12 commodity futures of Exhibit 8.1 (p.207): heating oil, live cattle, live hogs, wheat, corn, soybeans, sugar, coffee, cotton, gold, silver, copper",
+              "E|\"an equally weighted portfolio of the four commodity futures having the highest prior 12-month returns (winner portfolio), a portfolio of the four worst-performing commodity futures (loser portfolio), and a long-short portfolio\" (p.221)",
+              "X|Ranked again each month [inferred from the chapter's monthly strategies, p.221]"],
+            "Printed (Exhibit 8.8, December 1982 to May 2004, excess return): winner 7.0%, loser -3.4%, long-short 10.8%. Ours over the overlap we have (1994 to April 2004): winner 8.4%, loser -1.4%, long-short 5.6% at half the gross; May 2004 to 2020: long-short -1.8% a year. Not reproduced: Norgate continuous contracts stand in for the GSCI single-commodity excess-return indexes, and the account is 50 long / 50 short, so compare about half of 10.8%. [Declared, not from the book] Monthly ranking and holding, month-end closes, return = point change over the unadjusted close."),
         held("fzhci_spread", "Cootner July/December wheat spread and Houthakker contract-life stops", "Ch.17, 40 (p.407, 918)", NeedsData("needs individual contract-month histories"), &["E|Seasonal spread between contract months"]),
         held("fzhci_osc", "RSI 30/70, stochastics and other moving-average variants", "Ch.16, 40", NotTestable("no lengths, levels or exits are given"), &["E|Oversold / overbought readings"]),
     ]
@@ -57,6 +61,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "fzhci_dmac" => ("fzhci_dmac", "Park & Irwin dual average", "10/40"),
         "fzhci_chan40" => ("fzhci_chan40", "Park & Irwin outside channel", "40"),
         "fzhci_filter" => ("fzhci_filter", "Park & Irwin Alexander filter", "3%"),
+        "fzhci_xsmom" => ("fzhci_xsmom", "Erb-Harvey cross-sectional momentum", "4 long / 4 short of 12"),
         _ if id.starts_with("fzhci_") => ("fzhci_nt", "Handbook of Commodity Investing (held)", "-"),
         _ => return None,
     })
@@ -69,6 +74,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "fzhci_mom12" => vec![p("n", "Lookback months (book: 12)", 12., 1., 24., 1.)],
         "fzhci_dmac" => vec![p("s", "Short average (book example: 10 or 3)", 10., 1., 100., 1.), p("l", "Long average (book example: 40 or 10)", 40., 2., 250., 1.)],
         "fzhci_chan40" => vec![p("n", "Channel days (book: 40)", 40., 2., 250., 1.)],
+        "fzhci_xsmom" => vec![p("n", "Lookback months (book: 12)", 12., 1., 24., 1.)],
         "fzhci_filter" => vec![p("x", "Filter % (book: 3; 1.5 and 5 tested)", 3., 0.5, 20., 0.5)],
         _ => return None,
     })
@@ -144,7 +150,7 @@ mod tests {
     use super::*;
     #[test]
     fn catalogue_admits_exactly_the_reviewed_ids() {
-        let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live).map(|d| d.id).collect();
+        let live: Vec<_> = catalogue().into_iter().filter(|d| d.status == Status::Live && !crate::books::rotation::is_rotation(d.id)).map(|d| d.id).collect();
         assert_eq!(live, REVIEWED);
     }
 }
