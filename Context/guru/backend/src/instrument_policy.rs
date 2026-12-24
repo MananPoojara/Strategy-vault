@@ -4418,3 +4418,17 @@ mod decision_179_tests {
         assert!(crate::readiness::check(&ctx,find("hfm_news"),10,299,&crate::connors::Params::new()).is_none_or(|i|!i.note.contains("decision #17")));
     }
 }
+
+#[cfg(test)]
+mod nthex_tests {
+    #[test]
+    fn the_high_yield_cards_run_on_nthex_only() {
+        let defs = crate::connors::catalogue();
+        let card = |id: &str| defs.iter().find(|d| d.id == id).unwrap();
+        for id in crate::futures::NTHEX_CARDS {
+            assert!(super::check(card(id), crate::futures::NTHEX_TICKER, false).is_none(), "{id}");
+            for t in ["SPX", "SPY"] { assert!(super::check(card(id), t, false).is_some(), "{id} {t}"); }
+        }
+        assert!(super::check(card("mahrs_muni_stop"), crate::futures::NTHEX_TICKER, false).is_some());
+    }
+}

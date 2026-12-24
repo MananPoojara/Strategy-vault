@@ -406,6 +406,7 @@ pub fn load_nthex(path: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>)
     let rows: Vec<Row> = std::fs::read_to_string(path).unwrap_or_default().lines().skip(1).filter_map(|l| {
         let (d, v) = l.trim().split_once(',')?;
         let v: f64 = v.parse().ok().filter(|v| *v > 0.)?;
+        if d < "1985-01-01" { return None; } // R4 #694: 1980-84 holds month-end NAVs carried forward; daily from Jan 1985
         Some(Row { ticker: NTHEX_TICKER.into(), date: d.into(), open: v, high: v, low: v, close: v, volume: None })
     }).collect();
     if rows.is_empty() { eprintln!("warning: NTHEX not loaded from {}", path.display()); return; }
@@ -1973,3 +1974,17 @@ const WINDOW_Q463: &[(&str, &str, &str, &str, &str)] = &[("pspec_gap_buy", "&SP"
 
 const TFOWT: &str = "Thomas Kinsey Schneider, Trading Futures: Only One Way to Win (2004), STARS spread pp.52-73 and p.70 (enter, wait until the win threshold is hit, re-enter the other way): 5 ZF : 3 ZN on the Norgate back-adjusted continuous 5-year (&ZF, traded) and 10-year (&ZN, second leg) T-note contracts (R4 #340). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K4TS: &[(&str, &str, &str)] = &[("tfowt_stars", "&ZF", TFOWT)];
+
+#[cfg(test)]
+mod nthex_load_tests {
+    #[test]
+    fn nthex_context_starts_when_the_nav_is_daily() {
+        let p = std::env::temp_dir().join(format!("nthex-{}.csv", std::process::id()));
+        std::fs::write(&p, "Date,Value\n1984-12-31,1.0\n1985-01-02,2.0\n1985-01-03,0\n").unwrap();
+        let mut data = std::collections::BTreeMap::new();
+        super::load_nthex(&p, &mut data);
+        std::fs::remove_file(&p).unwrap();
+        let r = &data[super::NTHEX_TICKER];
+        assert_eq!((r.len(), r[0].date.as_str(), r[0].close), (1, "1985-01-02", 2.0));
+    }
+}

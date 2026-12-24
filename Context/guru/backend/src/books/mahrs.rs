@@ -19,7 +19,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             Live,
             &["X|\"check the value of those shares (including reinvested interest distributions) at the end of each month, and to sell your shares any time they lose 3% of their most recent peak value\" (p.84)",
               "E|\"reenter the shares ... as soon as the shares rise 3% off of the most recent month-end low\" (p.86)"],
-            "Book: DETWX 1988-2009 7.2%/yr, drawdown 17% vs 4.3%/yr buy and hold, 20 transactions; NTHEX 6.7%/yr, drawdown 15% (p.87-89). The book does not print its end month: from Sep 1988 this rule gives 6.8%/yr to Mar 2009 and 7.4%/yr to Jun 2009. Weekly evaluation mentioned as better but not specified (p.90). Runs on the NTHEX fund only (DETWX is not held): choose it in the instrument list. Two unstated choices (#339): (1) the account is invested at the first month-end of the window, as the book's example starts; (2) buys and sells fill at the value of the month-end that gives the signal. Cash earns nothing and costs are not deducted, as printed. NTHEX values before 23 Dec 2021 have one source (Yahoo); the fund company's site does not answer."),
+            "Book: DETWX 1988-2009 7.2%/yr, drawdown 17% vs 4.3%/yr buy and hold, 20 transactions; NTHEX 6.7%/yr, drawdown 15% (p.87-89). The book shows 20.5 years (p.87) and 20 transactions: from Sep 1988 that ends in Mar 2009, where this rule gives 6.8%/yr (to Jun 2009 it gives 7.4%/yr and a 21st transaction). Weekly evaluation mentioned as better but not specified (p.90). Runs on the NTHEX fund only (DETWX is not held); not yet selectable on the page. Two unstated choices (#339): (1) the account is invested at the first month-end of the window, as the book's example starts; (2) buys and sells fill at the value of the month-end that gives the signal, as the book computes it; this cannot be done in practice, because the value is known only after the close. The option 'Fill' = 1 trades at the next day's value: 6.5%/yr and a 16.2% month-end drawdown to Mar 2009, against 6.8% and 14.9%. The run starts 2 Jan 1985: in 1980-84 the held value changes only at month ends. Cash earns nothing and costs are not deducted, as printed. NTHEX values before 23 Dec 2021 have one source (Yahoo); the fund company's site does not answer."),
         d("mahrs_muni_stop", "Nuveen High Yield Municipal 6% weekly stops", "Ch 8 · Earn 7% per year, free of federal income tax (p.100-101)",
             NeedsData("needs weekly total-return NAV of the Nuveen High Yield Municipal Bond Fund (NHMAX); fund data is not in the vault"),
             &["X|\"evaluate the total return of your investment ... at the end of each week. You should sell your shares and move to cash whenever the fund slips by more than 6% from its peak weekly value.\" (p.101)",
@@ -71,7 +71,11 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == "mahrs_covered_calls" || id == "mahrs_hy_stops").then(Vec::new)
+    match id {
+        "mahrs_covered_calls" => Some(vec![]),
+        "mahrs_hy_stops" => Some(vec![ParamDef { key: "fill", label: "0 = same month-end value (book), 1 = next day's value", def: 0., min: 0., max: 1., step: 1. }]),
+        _ => None,
+    }
 }
 
 /// Options phase 2: covered call writing (p.161-163), one trade per monthly cycle; see the card note.
@@ -103,7 +107,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "mahrs_hy_stops" {
         let n = x.r.len();
         if from > to || to >= n { return None; }
-        let points: Vec<(usize, usize)> = (0..n.saturating_sub(1)).filter(|&i| x.r[i].date[..7] != x.r[i + 1].date[..7]).map(|i| (i, i)).collect();
+        let lag = (p.get("fill").copied().unwrap_or(0.) == 1.) as usize;
+        let points: Vec<(usize, usize)> = (0..n.saturating_sub(1)).filter(|&i| x.r[i].date[..7] != x.r[i + 1].date[..7]).map(|i| (i, i + lag)).collect();
         return Some(swing(&x.c, &points, from, to, 0.03, 0.03));
     }
     option_positions(id, x, from, to, p).map(|r| crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades)
