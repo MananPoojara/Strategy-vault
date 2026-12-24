@@ -1917,14 +1917,17 @@ mod tests {
         let rows = |t: &str, c: [f64; 9]| dates.iter().zip(c).map(|(d, c)| Row { ticker: t.into(), date: d.to_string(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
         let spy = rows("SPY", [100.; 9]);
         let x = Ctx::new(&spy, &spy, &[]);
-        let px = |last: f64| [10., 10., 10., 10., last, last, last, last, last];
-        let m = Members::new(&x, vec![("A".into(), rows("A", px(12.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(8.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
-        let pl = contrarian(&x, &m, 0, 4, &Params::new());
-        let got: Vec<(usize, f64, f64)> = pl.iter().map(|p| (p.a, p.dir, p.size)).collect();
-        assert_eq!(got.len(), 2); // B is at the mean, the bad series is left out
-        assert_eq!((got[0].0, got[0].1, got[1].0, got[1].1), (0, -1., 2, 1.));
-        assert!((got[0].2 - 0.5).abs() < 1e-12 && (got[1].2 - 0.5).abs() < 1e-12);
-        assert!(contrarian(&x, &m, 5, 8, &Params::new()).iter().all(|p| p.i >= 5));
+        let px = |last: f64| [10., 10., 10., 10., last, last, last, last, last]; // bar 4 closes the only week with a move
+        let m = Members::new(&x, vec![("A".into(), rows("A", px(13.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(8.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
+        // returns +30%, 0, -20% around a mean of +3.33%: unequal gaps, so equal weights would fail
+        let check = |pl: Vec<P5>, bar: usize| {
+            assert_eq!(pl.iter().map(|p| (p.a, p.dir, p.i)).collect::<Vec<_>>(), [(0, -1., bar), (1, 1., bar), (2, 1., bar)]); // the bad series is left out
+            assert!(pl.iter().zip([0.5, 0.0625, 0.4375]).all(|(p, w)| (p.size - w).abs() < 1e-12));
+        };
+        check(contrarian(&x, &m, 0, 4, &Params::new()), 4);
+        let lag2 = Params::from([("lag".to_string(), 2.)]);
+        check(contrarian(&x, &m, 5, 8, &lag2), 5); // signal two weeks back, plans after `from` are still made
+        assert!(contrarian(&x, &m, 6, 8, &lag2).is_empty());
     }
     #[test]
     fn appel_growth_value_ten_percent_rule() {
