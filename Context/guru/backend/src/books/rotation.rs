@@ -774,7 +774,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -809,6 +809,7 @@ fn named_list(id: &str) -> Option<&'static [(&'static str, &'static str, &'stati
 pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
     let today = p.get("members").copied().unwrap_or(0.) >= 0.5;
     match (id, anchor) {
+        ("hbqts_portfolio_rank", ANCHOR) => Some("us_nasdaq100_past"),
         ("atm04_mtpg" | "atm02_pair_ema" | "atm02_pair_rank" | "atm02_pair_trend", ANCHOR) => Some("us_sp500_past"),
         ("ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
         (_, ANCHOR) => Some(if today { "us_sp500" } else { "us_sp500_past" }),
@@ -1863,6 +1864,44 @@ fn contrarian(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P
     plans
 }
 
+/// Lane K4: Bandy, Quantitative Trading Systems (2007) Fig 16.14 (p.212-213): MA8/MA7 cross of each stock's own closes, filled at that close, two positions of half the equity
+/// (less when cash is short), exits first, buys ordered by the absolute value of PositionScore = -ROC(C,5) (AmiBroker's ranking rule); a buy without a free slot is dropped.
+fn ma_rank(m: &Members, from: usize, to: usize) -> Vec<P5> {
+    let u = &m.u;
+    // per bar: the stocks whose MA8 crosses above MA7 there (with ROC5 in percent), and each stock's down-cross bars
+    let mut buys: BTreeMap<usize, Vec<(usize, f64)>> = BTreeMap::new();
+    let mut sells: Vec<Vec<usize>> = vec![vec![]; m.len()];
+    for a in 0..m.len() {
+        let ix = m.ix(a);
+        let c: Vec<f64> = ix.iter().map(|&k| u.c[a][k]).collect();
+        let ma = |i: usize, n: usize| c[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
+        // sign of MA8 - MA7; equal averages (common on penny prices) must not turn into a cross by rounding noise
+        let side = |i: usize| { let (s, l) = (ma(i, 8), ma(i, 7)); if (s - l).abs() <= 1e-11 * l.abs() { 0 } else if s > l { 1 } else { -1 } };
+        for i in 8..c.len() {
+            let (now, was) = (side(i), side(i - 1));
+            if now > 0 && was <= 0 { buys.entry(ix[i]).or_default().push((a, 100. * (c[i] / c[i - 5] - 1.))); }
+            if now < 0 && was >= 0 { sells[a].push(ix[i]); }
+        }
+    }
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Vec<(usize, usize)> = vec![]; // (stock, exit bar)
+    for k in from..=to {
+        held.retain(|h| h.1 > k);
+        let Some(mut c) = buys.remove(&k) else { continue };
+        c.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()).then_with(|| u.names[a.0].cmp(u.names[b.0])));
+        for (a, roc) in c {
+            if held.len() >= 2 { break; }
+            if held.iter().any(|h| h.0 == a) { continue; }
+            let sell = sells[a].get(sells[a].partition_point(|&j| j <= k)).copied();
+            let (x, gone) = match sell { Some(j) => (j, false), None => if m.exit_at(a, usize::MAX).1 { (m.last[a], true) } else { (usize::MAX, false) } };
+            held.push((a, x));
+            plans.push(P5 { a, dir: 1., i: k, io: false, x, xo: false, sleeve: 0, size: 0.5, legs: 1, why: format!("8-day average crossed above the 7-day; 5-day change {roc:.2}% (PositionScore {:.2})", -roc),
+                xwhy: if gone { "the stock's price file ends".into() } else { "8-day average crossed below the 7-day".into() } });
+        }
+    }
+    plans
+}
+
 /// Active Trader Feb 2002 pp.58-59: 9-day EMA of the close ratio A/B against its value 9 days ago, stop-and-reverse at the next
 /// joint open. Members come as pairs (A, B); each pair owns one sleeve; leg money is in the book's share ratio (1/ATR9 each).
 fn pair_ema(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
@@ -2040,6 +2079,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
                 funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: shy }, from, to, cost, alpha_wmr(x, &m, from, to, p))?
             }
+            "hbqts_portfolio_rank" => (ma_rank(&m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "atm02_pair_ema" => (pair_ema(x, &m, from, to), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "atm02_pair_rank" => (pair_roc(x, &m, from, to, None), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "atm02_pair_trend" => { let up = ndx_trend(x)?; (pair_roc(x, &m, from, to, Some(&up)), Book5 { sleeves: 1, prev_equity: false, cash_px: None }) }
@@ -2061,6 +2101,19 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn ma_rank_fills_two_places_by_absolute_score_and_ignores_equal_averages() {
+        let dates: Vec<String> = (1..=14).map(|d| format!("2001-01-{d:02}")).collect();
+        let rows = |c: &[f64]| dates.iter().zip(c).map(|(d, &c)| Row { ticker: "SPY".into(), date: d.clone(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
+        let spy = rows(&[100.; 14]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        // flat, then one jump at bar 9: MA8 crosses above MA7 when the jump leaves the 7-bar window but not the 8-bar one (bar 9 itself: MA7 is above)
+        let spike = |up: f64| { let mut c = [10.; 14]; c[2] = up; c };
+        let flat = [0.19; 14];
+        let m = Members::new(&x, vec![("A".into(), rows(&spike(11.))), ("B".into(), rows(&spike(12.))), ("C".into(), rows(&spike(13.))), ("P".into(), rows(&flat))]);
+        let got: Vec<&str> = ma_rank(&m, 0, 13).iter().map(|p| m.u.names[p.a]).collect();
+        assert_eq!(got, ["A", "B"], "equal scores go to the first ticker, two places only, a flat penny stock never crosses");
+    }
     #[test]
     fn lomk_weeks_are_wednesday_to_wednesday_and_the_weights_sum_to_zero() {
         // Jan 2001 from Tue 2nd; Wed 10th is missing (Thursday stands in), week of the 22nd has Mon and Tue only and the data go on
