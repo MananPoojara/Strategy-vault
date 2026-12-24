@@ -767,7 +767,7 @@ const GAP3: &[&str] = &[
 const NR4: &[&str] = &[
     "F|\"An NR4 is a trading day with the narrowest daily range of the last four days. An inside day has a higher low than the previous day's low and a lower high than the previous day's high.\"",
     "E|\"The next day only, place a buy-stop one tick above and a sell-stop one tick below the ID/NR4 bar.\"",
-    "X|\"On entry day only, if we are filled on the buy side, enter an additional sell-stop one tick below the ID/NR4 bar. ... we will reverse and go short.\" [Not from the book] after the entry day the protective stop stays at the other side of the ID/NR4 bar",
+    "X|\"On entry day only, if we are filled on the buy side, enter an additional sell-stop one tick below the ID/NR4 bar. ... we will reverse and go short.\" [Not from the book] after the entry day the protective stop stays at the other side of the ID/NR4 bar; after a stop-and-reverse the page prints no stop for the reversed trade; it is set at the first trade's fill price (the entry level, or the open when that gapped past it)",
     "X|\"Trail a stop to lock in accrued profits.\"",
     TRAIL2,
     "X|\"If the position is not profitable within two days and you have not been stopped out, exit the trade MOC (market on close.)\" (close of the 2nd day after the setup, as in the p.155 example; the older TradeStation ELA S0014 uses BarsSinceEntry = 2, which is time_days = 3)",
@@ -776,7 +776,7 @@ const HVC: &[&str] = &[
     "F|\"compare the six-day historical volatility reading to the 100-day historical volatility reading. We are looking for the 6/100 reading to be under 50 percent\" (HV = sample stdev of log returns, Appendix p.203)",
     "F|\"If rule one is met, today (day one) must be either an inside day or an NR4 day.\"",
     "E|\"On day two, place a buy-stop one tick above the day-one high and a sell-stop one tick below the day-one low.\"",
-    "X|\"If your buy-stop is filled, place an additional sell-stop one tick below the day-one low. ... This additional sell-stop is done on the entry day only\" (stop-and-reverse) [Not from the book] after the entry day the protective stop stays at the other side of day one",
+    "X|\"If your buy-stop is filled, place an additional sell-stop one tick below the day-one low. ... This additional sell-stop is done on the entry day only\" (stop-and-reverse) [Not from the book] after the entry day the protective stop stays at the other side of day one; after a stop-and-reverse the page prints no stop for the reversed trade; it is set at the first trade's fill price (the entry level, or the open when that gapped past it)",
     "X|\"A trailing stop should be used to lock in profits on a winning trade.\"",
     TRAIL2,
     "X|Larry (p.169): \"I will stay in the position as long as it continues to move in my favour. Usually though, I am out within one to four days.\" Out on the close of day 4",
