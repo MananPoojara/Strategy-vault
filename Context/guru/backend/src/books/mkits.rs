@@ -311,7 +311,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let nd = |id, name, group, dir, why: &'static str, rules| d(id, name, group, dir, Status::NeedsData(why), rules, why, &[], false, None);
     let mut v = vec![
         d("mkits_dax_ma", "DAX MA Crossover System", "Ch.13 DAX futures", "Long/Short", Status::Live, DAX_MA_RULES,
-          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Signals read the unadjusted DAX futures price (the rules use percentages of the price); fills and profit are those of the contract held; on instruments without contract rolls nothing differs, and basis=1 gives the earlier back-adjusted signals. Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade REVERSES the position at the next open (user decision 1 Dec 2026 on the p.203 sentence 'positions wouldn't have been realized because of an active position in the opposite direction'; the previous reading ignored it and is p.reverse=0); an exit signal closes at the next open and a new entry on the same bar may follow at that open; if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
+          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Signals read the joined DAX futures contracts adjusted for rolls; basis=0 reads the prices as traded (DAX future only). The book's Table 13.2 net profit, profit per trade, length and time in the market sit much closer to the adjusted run; its win rate and buy-and-hold figure point the other way, so which prices the book used is open (R4 #650). Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade REVERSES the position at the next open (user decision 1 Dec 2026 on the p.203 sentence 'positions wouldn't have been realized because of an active position in the opposite direction'; the previous reading ignored it and is p.reverse=0); an exit signal closes at the next open and a new entry on the same bar may follow at that open; if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
           &[], false, Some(Claim { trades: "51", win: "51.0%", avg: "EUR 1156 / trade (1 FDAX contract)", hold: "16 bars", period: "1/19/04-11/2/07, DAX futures" })),
         d("mkits_euro_ma", "Euro classic MA system (MA + CI + Parabolic)", "Ch.17 Forex", "Long/Short", Status::Live, EURO_MA_RULES,
           "Book: EUR/USD 22-Jan-2003..21-Jan-2008 (Table 17.6 p.284, column 'MA'). The book prints code only for the intermarket-enhanced version (p.355); the classic system is that code without eq. 17.3 (CRB>MA(CRB,35) and TNX<MA(TNX,5)), which the book states is the only intermarket addition (pp.280-281). Code wins over prose: prose eq. 17.2 prints 'ABS(CI) < 40' but the code (both sides) uses ABS(CI)>40 (a trend filter, as the prose explains). FILT is a log-return std-dev compared with price units (literal code; on EUR/USD ~1.3 it is a small threshold, on an index it is negligible). Single-market -> run on the vault's indices. [B] SAR: Wilder parabolic, start long on the first bar, AF 0.04 step/0.10 max; [B] exit then opposite entry may happen on the same close; an entry is not exited on its own bar.",
@@ -406,7 +406,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "mkits_yen_fut_vol" => Some(vec![p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
-        "mkits_dax_ma" | "mkits_dax_ma_im" => Some(vec![
+        "mkits_dax_ma" => params("mkits_dax_ma_im").map(|mut v| {
+            // R4 #650: same controls as the intermarket card, but adjusted signals by default and the choice listed last
+            v.retain(|d| d.key != "basis");
+            v.push(p("basis", "Prices used for the signals: 1 = joined contracts adjusted for rolls (default), 0 = prices as traded; matters only on the DAX future", 1., 0., 1., 1.));
+            v
+        }),
+        "mkits_dax_ma_im" => Some(vec![
             p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.),
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
             p("ci_trend", "CI trend threshold (long >, short < minus)", 30., 20., 40., 5.),
@@ -694,7 +700,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "mkits_dax_ma" | "mkits_dax_ma_im" => {
             // the intermarket card adds Euro Stoxx conditions (App. A.4 pp.329-331) to some of the same terms
             let sec = if id == "mkits_dax_ma_im" { match x.extra.get(if u("basis") == 1 { "STX_CLOSE" } else { "STX_RAW" }) { Some(v) => Some(v), None => return Some(vec![]) } } else { None };
-            // R4 #647: signals on the unadjusted futures price where the context has one (basis 1 = the old back-adjusted way)
+            // basis 0 = signals on the unadjusted futures price where the context has one (default of the intermarket card only, #650)
             let raw = (u("basis") != 1).then(|| unadjusted(x)).flatten();
             let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
             let sg = own.as_ref().unwrap_or(x);
@@ -1175,6 +1181,18 @@ mod tests {
         let t = dax_disparity(&x, 0, 599, 5, false);
         assert!(!t.is_empty() && t.iter().all(|t| t.legs[0].px == x.o[t.legs[0].i] && (t.open || t.exit_i - t.legs[0].i <= 5)));
         assert!(t.iter().any(|t| t.reason == "time exit"));
+    }
+    #[test]
+    fn dax_ma_reads_adjusted_prices_unless_asked() {
+        let px: Vec<f64> = (0..600).map(|i| 5000. + 300. * (i as f64 / 29.).sin() + 90. * (i as f64 / 3.7).sin()).collect();
+        let r = rows(&px);
+        let go = |x: &Ctx, p: &Params| run("mkits_dax_ma", x, 0, 599, p).unwrap().iter().map(|t| (t.legs[0].i, t.exit_i, t.legs[0].px)).collect::<Vec<_>>();
+        let plain = go(&Ctx::new(&r, &r, &[]), &Params::new());
+        let mut x = Ctx::new(&r, &r, &[]);
+        for (k, v) in [("RAW.Open", &x.o), ("RAW.High", &x.h), ("RAW.Low", &x.l), ("RAW.Close", &x.c)].map(|(k, v)| (k, v.iter().enumerate().map(|(i, p)| p + 250. * (i as f64 / 7.).sin()).collect::<Vec<_>>())) { x.extra.insert(k.into(), v); }
+        assert!(!plain.is_empty() && go(&x, &Params::new()) == plain);
+        let as_traded = go(&x, &Params::from([("basis".to_string(), 0.)]));
+        assert!(as_traded != plain && as_traded.iter().all(|t| t.2 == x.o[t.0]), "signals move, fills stay on the held series");
     }
     #[test]
     fn catalogue_ids_unique_and_live_count() {
