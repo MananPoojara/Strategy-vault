@@ -106,8 +106,6 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         // the minute that traded at px; else (a fill price between two ticks, e.g. a 3%-below-close limit, or a price the minutes jump over) the first
         // minute whose open lies beyond px from the previous close; None = no minute path, the fill prices only
         // returns (minute, gap): gap = no minute traded at px, the minute opened beyond it (its whole range lies after a start fill)
-        let inside=|m:&[crate::intraday::Bar1],from:usize,px:f64|m.iter().skip(from).position(|b|b.l<=px&&px<=b.h).map(|j|(j+from,false)).or_else(||
-            (from.max(1)..m.len()).find(|&j|(m[j-1].c-px)*(m[j].o-px)<0.).map(|j|(j,true)));
         let minute=pday(k).and_then(|m|{
             let (lo,mut p)=match start {Fill::At(px)=>{let (j,gap)=if t.entry_kind=="limit" {first_touch(&m,px,t.dir>0.,o(k)).or_else(||inside(&m,0,px))?} else {inside(&m,0,px)?};(if gap {j} else {j+1},vec![px])},_=>(0,vec![])};
             let hi=match end {Fill::At(px)=>{let from=lo.saturating_sub(1);let j=match inside(&m,from,px) {Some(r)=>r.0,None if level=>nearest(&m,from,px)?,None=>return None};p.push(px);j.max(lo)},_=>m.len()};
@@ -123,6 +121,25 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         pts.extend(minute.unwrap_or_else(daily).into_iter().map(|px|(k,px)));
     }
     pts
+}
+
+/// First minute from `from` on that holds `px` (false), else the first that opened beyond it from the previous close (true).
+/// R4 #726 (1): a back-adjusted fill can sit a float step off the minute it touched (11830.000000000002 against a high of 11830.0).
+fn inside(m:&[crate::intraday::Bar1],from:usize,px:f64)->Option<(usize,bool)> {
+    let eps=1e-12*px.abs();
+    m.iter().skip(from).position(|b|b.l<=px+eps&&px-eps<=b.h).map(|j|(j+from,false)).or_else(||
+        (from.max(1)..m.len()).find(|&j|(m[j-1].c-px)*(m[j].o-px)<0.).map(|j|(j,true)))
+}
+
+#[cfg(test)]
+mod touch_tests {
+    #[test]
+    fn a_fill_a_float_step_above_the_high_is_still_that_minute() {
+        let b=|h:f64|crate::intraday::Bar1{m:616,o:11825.5,h,l:11825.5,c:11826.0};
+        let m=[b(11830.0),b(11834.4)];
+        assert_eq!(super::inside(&m,0,11830.000000000002),Some((0,false)));
+        assert_eq!(super::inside(&m,0,11830.01),Some((1,false)));
+    }
 }
 
 /// The minute whose range lies nearest to `px` (first on ties), from `from` on; used only for level exits no minute reaches.
