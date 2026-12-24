@@ -172,6 +172,18 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<
         (v.o[i], v.h[i], v.l[i], v.c[i], all[i]) = (r.open, r.high, r.low, r.close, off[k]);
         for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) { (v.o[j], v.h[j], v.l[j], v.c[j], all[j]) = (r.close, r.close, r.close, r.close, off[k]); }
     }
+    // R4 #651: a day the volume rule dropped still has futures prices: its high / low for the excursion path only (open / close stay
+    // carried, so marks do not move). A day after a roll takes the next row's offset.
+    if let Some(f) = x.fut {
+        let ex = expiries(f);
+        for (k, &i) in map.iter().enumerate() {
+            for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) {
+                let Some(m) = f.price_day(&x.r[j].date) else { continue };
+                let n = if k + 1 < off.len() && ex.get(&x.r[j].date) != ex.get(&x.r[i].date) { k + 1 } else { k };
+                (v.h[j], v.l[j]) = (m.iter().map(|b| b.h).fold(f64::MIN, f64::max) + off[n], m.iter().map(|b| b.l).fold(f64::MAX, f64::min) + off[n]);
+            }
+        }
+    }
     v.extra.insert(VIEW_OFF.into(), all);
     v.fut = x.fut;
     v.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
@@ -319,6 +331,21 @@ mod tests {
         let r = ledger_view("acbff_fut_2hl_2", &x, 0, 4).unwrap();
         assert_eq!((r.c[1], r.c[2], r.c[3], r.c[4]), (100., 130., 130., 130.));
         assert!(ledger_view("conn_rsi2", &x, 0, 4).is_none(), "no view for a cash run");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn ledger_view_keeps_the_prices_of_a_blank_volume_day() {
+        // R4 #651: day 2 has blank volume (dropped by the volume rule); the held trade's excursion still sees its low 80, the close stays carried
+        let dir = std::env::temp_dir().join(format!("fut1-blank-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), "Date,Time,Open,High,Low,Close,Volume,OI\n2020-01-01,09:15,100,101,99,100,10,1\n2020-01-02,09:15,100,101,80,90,,1\n2020-01-03,09:15,100,101,99,100,10,1\n").unwrap();
+        let cash: Vec<crate::Row> = ["2020-01-01", "2020-01-02", "2020-01-03"].iter().map(|d| row(d, 60., 65., 50., 60.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let v = ledger_view("acbff_fut_2hl_2", &x, 0, 2).unwrap();
+        assert_eq!((v.h[1], v.l[1], v.c[1]), (101., 80., 100.));
+        let t = Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 2, exit_px: 100., reason: "x".into(), entry_kind: "close", signal_i: 2, open: false, exits: vec![] };
+        assert!((crate::accounting::excursion(&v, &t).unwrap().0 + 0.2).abs() < 1e-9);
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
