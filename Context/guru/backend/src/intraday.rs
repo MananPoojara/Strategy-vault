@@ -72,11 +72,14 @@ fn read_block(path: &std::path::Path, off: u64, n: usize) -> Option<Vec<u8>> {
 
 /// R4 #658: (is every minute price of the day a whole number, how far outside the daily range a bar may lie). Nine NIFTY 50 days of
 /// 2009-2010 carry rounded minutes, so there 0.5 point is rounding, not a bad tick. (The FUT1 lift is taken off before the test.)
-fn slack(date: &str, m: &[Bar1], hi: f64) -> (bool, f64) {
+/// R4 #737 (1): a US daily bar in whole cents is a rounded print, so a minute may lie half a cent outside it.
+fn slack(date: &str, m: &[Bar1], (lo, hi): (f64, f64), us: bool) -> (bool, f64) {
     let sh = crate::fut1::minute_shift(date);
     let int = |v: f64| (v - sh - (v - sh).round()).abs() < 1e-6;
     let whole = m.len() >= 300 && m.iter().all(|b| int(b.o) && int(b.h) && int(b.l) && int(b.c)); // R4 #692: a short all-integer day gets no slack
-    (whole, if whole { 0.5 } else { 0.0 } + 1e-9 * hi.abs())
+    let cent = |v: f64| (v * 100.0 - (v * 100.0).round()).abs() < 1e-6;
+    let tol = if whole { 0.5 } else if us && cent(lo) && cent(hi) { 0.005 } else { 0.0 };
+    (whole, tol + 1e-9 * hi.abs())
 }
 
 impl Minutes {
@@ -96,9 +99,13 @@ impl Minutes {
     /// Q18 (R4 #361 (2), 19 Nov 2026): read every day's minutes through the DAILY bar the engine trades on. A minute bar whose low/high lies outside the day's
     /// daily low..high is dropped (missing, never altered); a day with more than a tenth of its bars outside is rejected (None = no minutes for that day).
     pub fn with_daily(mut self, rows: &[crate::Row]) -> Minutes { self.range = rows.iter().map(|r| (r.date.clone(), (r.low, r.high))).collect(); self }
-    fn read_through_daily(&self, date: &str, m: Vec<Bar1>) -> Option<Vec<Bar1>> {
+    /// True for a US minute file (SPY, SPX): everything but the NSE ones.
+    fn us(&self) -> bool { !self.path.file_name().and_then(|n| n.to_str()).map_or(false, |n| n.starts_with("NIFTY") || n.starts_with("INDIA")) }
+    fn read_through_daily(&self, date: &str, mut m: Vec<Bar1>) -> Option<Vec<Bar1>> {
+        // R4 #737 (2): on an official NYSE early close the minutes from 13:00 are after the session; left out before the 10 % test.
+        if self.us() && crate::nyse_early::early_close(date) { m.retain(|b| b.m < 13 * 60); }
         let Some(&(lo, hi)) = self.range.get(date) else { return Some(m) };
-        let (whole, tol) = slack(date, &m, hi);
+        let (whole, tol) = slack(date, &m, (lo, hi), self.us());
         let cut = |v: f64| v.max(lo).min(hi);
         let keep: Vec<Bar1> = m.iter().filter(|b| b.l >= lo - tol && b.h <= hi + tol)
             .map(|&b| if whole { Bar1 { o: cut(b.o), h: cut(b.h), l: cut(b.l), c: cut(b.c), ..b } } else { b }).collect();
@@ -121,7 +128,7 @@ impl Minutes {
     pub fn opening_minute_dropped(&self, date: &str) -> bool {
         let Some(&(lo, hi)) = self.range.get(date) else { return false };
         let Some(m) = self.day_raw(date) else { return false };
-        let tol = slack(date, &m, hi).1;
+        let tol = slack(date, &m, (lo, hi), self.us()).1;
         m.first().map_or(false, |b| b.l < lo - tol || b.h > hi + tol)
     }
     /// R4 #634 (1): whether `date`'s session is whole in this file (see `session_complete`).
@@ -456,6 +463,20 @@ pub fn session_series(m: &Minutes, ticker: &str, dates: &[&str]) -> [Vec<f64>; 4
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn r4_737_half_cent_and_early_close() {
+        let bars = [b(570, 100., 101.005, 99.995, 100.), b(779, 100., 100.5, 100., 100.), b(780, 100., 105., 99., 100.), b(781, 100., 105., 99., 100.)];
+        let at = |file: &str, date: &str, hi: f64| {
+            let mut m = Minutes { idx: Default::default(), path: file.into(), cut: 0, range: Default::default(), parsed: std::sync::Arc::new(MinuteCache::new(file.as_ref())), px: Default::default() };
+            m.range.insert(date.into(), (100.0, hi));
+            m.read_through_daily(date, bars.to_vec()).map(|v| v.len())
+        };
+        assert_eq!(at("SPY.m1.csv", "2024-11-29", 101.0), Some(2)); // early close: the two 13:00+ minutes left out first
+        assert_eq!(at("SPY.m1.csv", "2024-11-27", 101.0), None); // full day: they are bad prints, more than a tenth
+        assert_eq!(at("NIFTY_50.m1.csv", "2024-11-29", 101.0), None); // India untouched
+        assert_eq!(at("SPY.m1.csv", "2024-11-29", 101.0001), None); // 4-decimal daily bar: no half cent, the 570 bar stays out
+    }
+
     use super::*;
     fn b(m: u16, o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m, o, h, l, c } }
     // intraday wave 1
