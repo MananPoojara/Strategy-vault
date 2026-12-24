@@ -242,7 +242,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let nd = |id, name, group, dir, why: &'static str, rules| d(id, name, group, dir, Status::NeedsData(why), rules, why, &[], false, None);
     let mut v = vec![
         d("mkits_dax_ma", "DAX MA Crossover System", "Ch.13 DAX futures", "Long/Short", Status::Live, DAX_MA_RULES,
-          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade REVERSES the position at the next open (user decision 1 Dec 2026 on the p.203 sentence 'positions wouldn't have been realized because of an active position in the opposite direction'; the previous reading ignored it and is p.reverse=0); an exit signal closes at the next open and a new entry on the same bar may follow at that open; if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
+          "Book: DAX futures (FDAX), out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, column 'MA Cross'). Signals read the unadjusted DAX futures price (the rules use percentages of the price); fills and profit are those of the contract held; on instruments without contract rolls nothing differs, and basis=1 gives the earlier back-adjusted signals. Single-market system -> run on the vault's indices (instrument swap). Code wins over prose: prose says the 5-day stochastic 'crossed above its 4-day MA' / 'CI dropped by 40 points or more'; code uses Stoch(5,3) > its 3-day SMA (state, not cross) and HHV(CI,3)-CI>40. [B] One position at a time: an opposite signal while in a trade REVERSES the position at the next open (user decision 1 Dec 2026 on the p.203 sentence 'positions wouldn't have been realized because of an active position in the opposite direction'; the previous reading ignored it and is p.reverse=0); an exit signal closes at the next open and a new entry on the same bar may follow at that open; if long and short both fire on one bar the long is taken. [B] Time exit = the open 60 bars after the entry bar. [B] MetaStock Mov(E) seeded with the SMA of the first n values; MACD() = 15%/7.5% EMAs; Stdev population.",
           &[], false, Some(Claim { trades: "51", win: "51.0%", avg: "EUR 1156 / trade (1 FDAX contract)", hold: "16 bars", period: "1/19/04-11/2/07, DAX futures" })),
         d("mkits_euro_ma", "Euro classic MA system (MA + CI + Parabolic)", "Ch.17 Forex", "Long/Short", Status::Live, EURO_MA_RULES,
           "Book: EUR/USD 22-Jan-2003..21-Jan-2008 (Table 17.6 p.284, column 'MA'). The book prints code only for the intermarket-enhanced version (p.355); the classic system is that code without eq. 17.3 (CRB>MA(CRB,35) and TNX<MA(TNX,5)), which the book states is the only intermarket addition (pp.280-281). Code wins over prose: prose eq. 17.2 prints 'ABS(CI) < 40' but the code (both sides) uses ABS(CI)>40 (a trend filter, as the prose explains). FILT is a log-return std-dev compared with price units (literal code; on EUR/USD ~1.3 it is a small threshold, on an index it is negligible). Single-market -> run on the vault's indices. [B] SAR: Wilder parabolic, start long on the first bar, AF 0.04 step/0.10 max; [B] exit then opposite entry may happen on the same close; an entry is not exited on its own bar.",
@@ -343,6 +343,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mkits_yen_fut_vol" => Some(vec![p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_ma" => Some(vec![
+            p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.),
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
             p("ci_trend", "CI trend threshold (long >, short < minus)", 30., 20., 40., 5.),
             p("ci_cong", "CI congestion band for entries", 25., 15., 35., 5.),
@@ -620,16 +621,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"), u("basis") == 1)),
         "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to, u("basis") == 1)),
         "mkits_dax_ma" => {
-            let ci = ci(x, u("ci_n").max(2));
-            let s5 = stoch(x, 5, 3);
+            // R4 #647: signals on the unadjusted futures price where the context has one (basis 1 = the old back-adjusted way)
+            let raw = (u("basis") != 1).then(|| unadjusted(x)).flatten();
+            let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
+            let sg = own.as_ref().unwrap_or(x);
+            let ci = ci(sg, u("ci_n").max(2));
+            let s5 = stoch(sg, 5, 3);
             let s5m = sma(&s5, 3);
-            let s40 = stoch(x, u("st_slow").max(1), 3);
+            let s40 = stoch(sg, u("st_slow").max(1), 3);
             let (ll_s40_2, hh_s40_4, hh_s40_2) = (llv(&s40, 2), hhv(&s40, 4), hhv(&s40, 2));
             let (hh_ci3, ll_ci3, roc_ci3) = (hhv(&ci, 3), llv(&ci, 3), roc(&ci, 3));
-            let (mfl, mfs, ms, mb, m2) = (sma(&x.c, u("ma_fast_l")), sma(&x.c, u("ma_fast_s")), sma(&x.c, u("ma_slow")), sma(&x.c, u("ma_bear")), sma(&x.c, 2));
-            let mac = macd(&x.c);
+            let (mfl, mfs, ms, mb, m2) = (sma(&sg.c, u("ma_fast_l")), sma(&sg.c, u("ma_fast_s")), sma(&sg.c, u("ma_slow")), sma(&sg.c, u("ma_bear")), sma(&sg.c, 2));
+            let mac = macd(&sg.c);
             let mac7 = ema(&mac, 7);
-            let c7 = ema(&x.c, 7);
+            let c7 = ema(&sg.c, 7);
             let (tr, cg, cge, rv) = (g("ci_trend"), g("ci_cong"), g("ci_cong_exit"), g("ci_rev"));
             let (sb, shi, sl, ss) = (g("st_buy"), g("st_sell_hi"), g("st_sell"), g("st_short"));
             let entry = |t: usize| {
@@ -646,7 +651,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     if ci[t].abs() < cge && s5[t] < s5m[t] && hh_s40_4[t] > shi && s40[t] < sl { return Some("congestion stochastic sell"); }
                 } else {
                     if ll_ci3[t] - ci[t] < -rv { return Some("CI rose 40 (trend reversal)"); }
-                    if cross(&mac, &mac7, t) && x.c[t] > c7[t] { return Some("MACD crossed its 7-day EMA, close > 7-day EMA"); }
+                    if cross(&mac, &mac7, t) && sg.c[t] > c7[t] { return Some("MACD crossed its 7-day EMA, close > 7-day EMA"); }
                 }
                 None
             };
