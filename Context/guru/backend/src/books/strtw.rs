@@ -114,7 +114,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ], FUT),
         sd!("strtw_dbs2b", "Dynamic Breakout System 2b", "Ch 7 · Dynamic breakout systems", "Long/Short", Live, false, &[
             "E|As 2a: Buy Tomorrow at Highest(High, 20) + HistVol Stop; Sell Tomorrow at Lowest(Low, 20) - HistVol Stop (p.102)",
-            "F|As 2a, but \"change the plus sign to a minus sign when calculating the long exit, and the minus sign to a plus sign when calculating the short exit\" (p.102)",
+            "F|As 2a, but \"change the plus sign to a minus sign when calculating the long exit, and the minus sign to a plus sign when calculating the short exit\" (p.102, PDF 112). The sign words are inverted against the 2a code (its long exit already carries a minus); read by the stated effect, an exit before price reaches the 20-day low (high)",
             "X|ExitLong at Lowest(Low, 20) + HalfHistVol Stop; ExitShort at Highest(High, 20) - HalfHistVol Stop",
         ], FUT),
         sd!("strtw_dbs_x", "DBS 1b with MAE/MFE exits", "Ch 10 · Adding long-term exits", "Long/Short", Live, false, &[

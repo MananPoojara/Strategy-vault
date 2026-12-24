@@ -29,11 +29,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"A second investor buys stocks at the time Investor 1 closes out his positions (inaugural day)\" (p.212): buy at the close of the last trading day of the election year.",
               "X|\"and holds positions through September 30 of the second year of the presidential term (Strategy 2)\" (p.212): sell at the close of the last trading day on or before September 30 of the midterm year."],
             "Book: profitable in 7 of 13 periods, $1,000 -> $643 (p.212-213)."),
-        d("apoi_hy_125_050", "1.25/0.50 timing model for high-yield bond funds", "Ch 5 · Securing junk bond yields", NeedsData("needs weekly total-return prices (NAV with distributions) of high-yield fixed-income mutual funds; not in the vault (it holds equity indices only)"),
+        d("apoi_hy_125_050", "1.25/0.50 timing model for high-yield bond funds", "Ch 5 · Securing junk bond yields", Live,
             &["F|\"Trades are made on the first trading day of each week, based on the price levels of the last day of the preceding week.\" (Rule 1, p.139)",
               "E|\"You buy when the total return level of the fund(s) you are tracking rises by 1.25% from the lowest low that has existed since the most recent sell signal.\" (Rule 2, p.139)",
               "X|\"You sell when the total return level ... declines by 0.50% from the most recent high since the onset of the most recent buy signal. There are no other buy/sell rules in this model.\" (p.139-140)"],
-            "Book's performance tables for individual high-yield funds are on p.146-148."),
+            "Book: Table 5-1, Northeast Investors 9/01/1988 to 8/24/2005: 8.95% a year timed against 8.63% held, maximum drawdown 2.24% against 14.01% (p.147); the table used a close variant of the model (SEC yields instead of dividends, p.148), so it is UNVERIFIED by construction. Runs on the NTHEX fund only (the other 14 funds are not held); not yet selectable on the page. The book states the weekly closing basis (p.140) and the Monday trade (p.139), filled here at that day's value. One unstated choice (#339): the account is invested at the first decision of the window. 'Total return' here is Yahoo's adjusted close (distributions reinvested at the ex-date close), not the book's own method. The value has two decimals, so one cent is about 0.25% against the 0.50% stop and the number of trades is sensitive (39 to 46 in 1988-2005 when the threshold moves by 0.1%). The run starts 2 Jan 1985: in 1980-84 the held value changes only at month ends. Cash earns nothing and costs are not deducted, as printed. NTHEX values before 23 Dec 2021 have one source (Yahoo); no second source covers the distributions before 2002."),
         d("apoi_nh28", "28% major-term new highs buy signal", "Ch 8 · Market breadth", NeedsData("the book's WEEKLY unique count of issues making new highs and the weekly issues traded (Barron's, p.225) cannot be formed from the held DAILY series (lane U2, 19 Nov 2026, checked against the printed sample p.225): week ending 5/16, 5/23, 5/30, 6/6/2003 the book prints 599 / 661 / 797 / 1,097 new highs of 3,535 / 3,538 / 3,543 / 3,546 issues; the held daily NYSE new highs (#NYSEHI) sum to 1,174 / 1,280 / 1,379 / 2,498 and peak at 283 / 357 / 401 / 581, and advances + declines + unchanged are about 3,220-3,250. The sum double-counts issues that make a new high on several days and the maximum undercounts, so neither is the printed measure and a 28% test on either would fire at the wrong times; held, not coded (no invented series)"),
             &["E|\"At the end of each week, check out the number of issues on the New York Stock Exchange that advanced to new highs in price during that week. Divide this number into the number of issues traded ... If the number of new highs is 0.28 (28%) of the total number of issues traded ... a major-term buy signal\" (p.225)",
               "X|\"that remains in effect for the next 52 weeks!\" (p.225)"],
@@ -66,9 +66,15 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
-        "apoi_pres_s1" | "apoi_pres_s2" => vec![],
+        "apoi_pres_s1" | "apoi_pres_s2" | "apoi_hy_125_050" => vec![],
         _ => return None,
     })
+}
+
+/// (last day of a Monday-Sunday week, first day of the next).
+fn week_points(dates: &[&str]) -> Vec<(usize, usize)> {
+    let week = |d: &str| crate::day_number(d).wrapping_sub(crate::day_number("2001-01-01")).div_euclid(7);
+    (0..dates.len().saturating_sub(1)).filter(|&i| week(dates[i]) != week(dates[i + 1])).map(|i| (i, i + 1)).collect()
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
@@ -85,6 +91,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let year_end = |i: usize| { let (y, _) = ym(i); y % 4 == 0 && i + 1 < n && ym(i + 1).0 != y };
     let sep30 = |i: usize| { let (y, m) = ym(i); y % 4 == 2 && m == 9 && i + 1 < n && ym(i + 1).1 != 9 };
     Some(match id {
+        "apoi_hy_125_050" => {
+            // weekly: the level at the last day of a week decides, the fill is the next day
+            let points = week_points(&x.r.iter().map(|r| r.date.as_str()).collect::<Vec<_>>());
+            super::mahrs::swing(&x.c, &points, from, to, 0.0125, 0.005)
+        }
         "apoi_pres_s1" => run_long(x, &daily, from, to, |_, i, h| {
             if !h && oct1(i) { Some("October 1 of the midterm year".into()) } else if h && year_end(i) { Some("end of the election year".into()) } else { None }
         }),
@@ -92,4 +103,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
             if !h && year_end(i) { Some("end of the election year (inauguration)".into()) } else if h && sep30(i) { Some("September 30 of the midterm year".into()) } else { None }
         }),
     })
+}
+
+#[cfg(test)]
+mod hy_tests {
+    #[test]
+    fn a_week_ends_at_its_last_trading_day() {
+        // Fri 28 Dec 2007 | Mon 31 Dec, Wed 2 Jan, Thu 3 Jan (no Friday bar) | Mon 7 Jan: the year change does not split the week
+        assert_eq!(super::week_points(&["2007-12-28", "2007-12-31", "2008-01-02", "2008-01-03", "2008-01-07"]), vec![(0, 1), (3, 4)]);
+    }
 }

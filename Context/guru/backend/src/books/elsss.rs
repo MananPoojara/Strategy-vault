@@ -8,7 +8,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book: "elsss", claim: None };
     vec![
         d("elsss_nhnl_downspike", "Weekly NH-NL downspike below -1,000 in a bull market", "Ch.1 New High-New Low Index", "Long",
-          Status::NotTestable("no exit, and \"bull market\" is not defined; it also needs NYSE (or NSE) daily new highs / new lows, which the vault lacks"),
+          Status::NotTestable("no exit, and \"bull market\" is not defined; NYSE daily new highs / new lows are held"),
           &["F|NH-NL = New Highs - New Lows (52-week); weekly NH-NL = 5-day running total of daily NH-NL (p.18, 158)",
             "E|\"In an ongoing bull market, a weekly downspike below -1,000 (minus one thousand) identifies the end of a downtrend and a great buying opportunity.\" (p.20)",
             "E|\"Whenever the daily NH-NL falls below zero, while the bull market is going on, it gives a buy signal.\" (p.21)"], ""),

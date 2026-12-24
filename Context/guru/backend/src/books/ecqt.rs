@@ -10,7 +10,6 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ecqt";
 
-const PORT: &str = "a cross-sectional stock portfolio on one equity curve (daily weights across every basket member). The engine backtests one ticker per run; NSE nifty50/nse500 basket prices are in the vault (current membership, the same survivorship bias Chan accepts) but there is no multi-asset portfolio simulator to combine them";
 
 macro_rules! def {
     ($id:expr, $name:expr, $g:expr, $dir:expr, $st:expr, $rules:expr, $notes:expr) => {
@@ -34,31 +33,31 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|positions carried forward until an exit; pnl = sum(lag1(positions) .* dailyret) (p.58)"],
             PAIR_NOTE),
         def!("ecqt_kl_mr_close", "Khandani-Lo daily mean reversion, close to close (Example 3.7)", "Ch.3 · Backtesting examples", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("it re-weights every S&P 500 stock every day; the basket account records each position as a trade (millions of them), and no weights-only account is built"),
             &["F|universe: S&P 500 stocks (list of 21 Nov 2007), daily closes (p.61-63)",
               "E|weights = -(dailyret - marketDailyret) / (number of stocks with prices); marketDailyret = equal-weighted mean return (p.63)",
               "X|held one day: dailypnl = smartsum(lag1(weights) .* dailyret) (p.63); 5 bp per one-way trade on weight changes (p.64-65)"],
             "Published 2006: Sharpe about 0.25 before costs, about -3.19 after 5 bp (p.63-65)."),
         def!("ecqt_kl_mr_open", "Khandani-Lo daily mean reversion on opens (Example 3.8)", "Ch.3 · Backtesting examples", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("it re-weights every S&P 500 stock every day; the basket account records each position as a trade (millions of them), and no weights-only account is built"),
             &["E|Example 3.7 with \"cl\" replaced by \"op\" everywhere: \"update the positions at the market open instead of the close\" (p.66)"],
             "Published 2006: Sharpe 4.43 before costs, 0.78 after 5 bp (p.66)."),
         def!("ecqt_pca_factor", "PCA factor model, top/bottom 50 (Example 7.4)", "Ch.7 · Factor models", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("the book's universe is the S&P 600 small caps, whose membership we do not hold, and the daily factor-model account is not built"),
             &["F|S&P 600 small caps; lookback 252 days; numFactors 5 = eigenvectors of the return covariance with the top eigenvalues (p.137-138)",
               "E|Rexp = avgR + X*b (b = ols of the last day's returns on X); short the topN = 50 lowest, buy the 50 highest; held one day (p.138)"],
             "Published: annualized average return -1.8099 (as printed, p.138) - Chan's point is that it fails."),
         def!("ecqt_january", "January effect, small caps (Example 7.6)", "Ch.7 · Seasonal", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("the book's universe is the S&P 600 small caps, whose membership we do not hold"),
             &["F|S&P 600 small caps; prior calendar-year return per stock (p.144-145)",
               "E|on the last trading day of December buy the lowest decile, short the highest decile (topN = round(N/10)) (p.145)",
               "X|exit on the last trading day of January; 5 bp one way (p.145)"],
             "Published portfolio returns: Jan 2006 -0.0244, Jan 2007 -0.0068, Jan 2008 0.0881 (p.145)."),
-        def!("ecqt_yoy_seasonal", "Year-on-year seasonal trend (Example 7.7, Heston-Sadka)", "Ch.7 · Seasonal", "Long/Short",
-            NeedsData(PORT),
-            &["E|each month buy the top decile of stocks by their return in the same month a year earlier, short the bottom decile (p.146-147)",
-              "X|hold one month (month-end to month-end) (p.147)"],
-            "Published: avg annual return -0.9167, Sharpe -0.1055 (as printed, S&P 500 list of Nov 2007, p.147)."),
+        StrategyDef { id: "ecqt_yoy_seasonal", name: "Year-on-year seasonal: long last year's best tenth for this month, short the worst tenth (S&P 500 stocks)", group: "Ch.7 · Seasonal", session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+            rules: &["E|each month buy the top decile of stocks by their return in the same month a year earlier, short the bottom decile (p.146-147)",
+              "X|hold one month (month-end to month-end) (p.147)",
+              "F|topN = floor(number of ranked stocks / 10), equal size per stock (listing p.147)"],
+            notes: "Printed: average annual return -0.9167, Sharpe -0.1055 on the S&P 500 list of 23 November 2007 (p.147; the author's point is that the effect has gone). Not reproduced: our universe is every stock ever in the S&P 500 (p.members = 1: the 2020 members), price only, 50 long / 50 short on one account. A stock needs three month-end closes: the formation month and the months 11 and 12 before it. The printed code's price mask combines rank positions with stock columns, so it can pick stocks without a price; that is not copied. Choices the book leaves open: (1) the mask is replaced: a stock is ranked only when it has those three closes; (2) universe: every stock ever in the S&P 500 (p.members = 1: the 2020 members); (3) 50% long and 50% short in equal money on one account; (4) a stock that is delisted during the month exits at its last price.", claim: None },
         def!("ecqt_rb_seasonal", "Gasoline futures spring trade", "Ch.7 · Seasonal", "Long",
             Live,
             &["E|\"buy 1 contract of RB ... that expires in May at the close of April 13 (or the following trading day if it is a holiday)\" (p.149)",
@@ -84,12 +83,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "ecqt_rb_seasonal" { return Some(("ecqt_rb_seasonal", "Chan gasoline futures spring trade (Apr 13 - Apr 25)", "")); }
     if id == "ecqt_ng_seasonal" { return Some(("ecqt_ng_seasonal", "Chan natural gas futures spring trade (Feb 25 - Apr 15)", "")); }
+    if id == "ecqt_yoy_seasonal" { return Some(("ecqt_yoy_seasonal", "Chan / Heston-Sadka year-on-year seasonal", "top and bottom decile")); }
     if id == PAIR { return Some((PAIR, "Chan GLD/GDX pair z-score (Example 3.6)", "2 / 1")); } // lane P1: a strategy of its own
     let d = catalogue().into_iter().find(|d| d.id == id)?;
     Some(("ecqt", "Chan · Quantitative Trading", d.name))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "ecqt_yoy_seasonal" { return Some(vec![p("members", "Universe: 0 = every stock ever in the S&P 500 (default, #239), 1 = the 2020 members only (survivorship bias)", 0., 0., 1., 1.)]); }
     (id == PAIR).then(|| vec![p("entry", "Entry |z| (book 2; the book's alternative 1)", 2., 0.5, 4., 0.1), p("exit", "Exit |z| (book 1; the book's alternative 0.5)", 1., 0., 3., 0.1),
         p("train", "Training days for the hedge ratio, mean and sd (book 252)", 252., 30., 1000., 1.)])
 }

@@ -119,7 +119,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             r##"X|Sell (slot 3): "p1:=WillR(30)+100; x:=Cross(p1,80); bc:=BarsSince(x)<=5 AND Cross(C,ValueWhen(1,x,H)); sc:=Cross(ValueWhen(1,Cross(79,p1),L),C); trade:=If(bc,1,If(sc,0,PREV)); Cross(trade=0,0.5)""##,
             r##"E|Sell Short (slot 5): "x:=Cross(20,p1); bc:=BarsSince(x)<=5 AND Cross(ValueWhen(1,x,L),C); sc:=Cross(C,ValueWhen(1,Cross(p1,21),H)); trade:=If(bc,1,If(sc,0,PREV)); br:=Ref(trade=1 AND BarsSince(bc)<30,-1) AND Cross(p1,20.5); trade1:=If(br,1,If(sc,0,PREV)); Cross(trade1=1,0.5)""##,
             r##"X|Buy to Cover (slot 8): "x:=Cross(20,p1); bc:=...; sc:=Cross(C,ValueWhen(1,Cross(p1,21),H)); trade:=If(bc,1,If(sc,0,PREV)); Cross(trade=0,0.5)""##,
-            r##"F|Manual p.38 (words) contradicts itself; the shipped record is used. Each order formula is evaluated as stored (the Buy uses 79.5, the Sell 79)"##,
+            r##"F|Manual pp.39-40 (words) contradicts itself; the shipped record is used. Each order formula is evaluated as stored (the Buy uses 79.5, the Sell 79)"##,
         ], RETEST),
         mk("phbttk_other", "NAZRS template, 2x 200-day line", "Long/Short", NotTestable("rules not fully defined: listed as add-on tools and templates with no rules in the manual (Big Trends Toolkit 2.0 p.1-2, p.5-8)"),
             &["F|BTTK NAZRS System template, BTTK Line at Cross of 2 Times 200 Day MA (p.1-2); the Options Shark system test is phbttk_options_shark"], "Seen; no rules printed."),

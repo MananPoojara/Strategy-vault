@@ -22,7 +22,7 @@ const SF: &str = "Swiss franc futures (continuous back-adjusted, day session; $1
 const CL: &str = "Crude oil futures (continuous back-adjusted, day session; $1,000 per point, tick 0.01). The dollar stop and the \"100 points\" profit lock are crude-oil cents; no index equivalent";
 const US: &str = "US 30-year T-bond futures (continuous back-adjusted, day session; $1,000 per point, tick 1/32). Entry offsets and stops are in 32nds and bond dollars; no index equivalent";
 const JY: &str = "Japanese yen futures (continuous back-adjusted, day session; $1,250 per point, tick 0.01). The $2,000 money stop (= 1.60 points) has no index equivalent";
-const ED: &str = "Eurodollar futures. The code's breakeven levels (0.16 / 0.08) and 'points' are Eurodollar price units; no index equivalent, and no manual or results exist to check the code against";
+const ED: &str = "The code exits at 4 and 7 TradeStation 'points' and does not state the price value of one point, and there is no manual or printed result to calibrate it (R4 #392). Eurodollar futures are held";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let make = |id, name, group, dir, status, rules, notes, claim| StrategyDef {

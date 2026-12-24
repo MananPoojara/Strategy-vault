@@ -134,7 +134,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
     // lane K1 (R4 #340 labelled stand-in): Norgate &DX dollar index futures as the second series of Katsanos's gold systems, on the GLD context only
     if us && x.native_market.is_none() && t == "GLD" { v.push(("DX_CLOSE".into(), DX_TICKER, Kind::Close)); }
     // lane K2 (R4 #636): Katsanos's DAX disparity system reads CAC 40 futures, on the DAX futures context only
-    if t == "DAX (Norgate &FDAX)" { v.push(("FCE_CLOSE".into(), "CAC 40 (Norgate &FCE)", Kind::Close)); }
+    if t == "DAX (Norgate &FDAX)" { v.push(("FCE_CLOSE".into(), "CAC 40 (Norgate &FCE)", Kind::Close)); v.push(("STX_CLOSE".into(), "EURO STOXX 50 (Norgate &FESX)", Kind::Close)); }
     // Katsanos yen futures system (App. A.8 pp.350-352): the S&P 500 and the dollar index futures
     if t == "Japanese Yen (Norgate &6J)" {
         v.push(("DX_CLOSE".into(), DX_TICKER, Kind::Close));
@@ -156,7 +156,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
 
 /// Names only EP4 builds: always from the engine's price file, so a same-named extra_data file cannot bypass the
 /// benchmark-against-itself rule or the 5% count (hfm's LEADER/FOLLOWER keep their old extra_data precedence).
-const OWN: [&str; 17] = ["DGS10_CARRIED", "FCE_RAW", "DX_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
+const OWN: [&str; 21] = ["CRB_CARRIED", "STX_RAW", "STX_CLOSE", "DGS10_CARRIED", "FCE_RAW", "DX_RAW", "SI_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
 /// K52: benchmark (SPX / NIFTY 50) high, low and close on the traded instrument's dates; SPY close and volume beside QQQ.
 const BENCH: [(&str, Field); 3] = [("BENCH.H", Field::H), ("BENCH.L", Field::L), ("BENCH.C", Field::C)];
 const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
@@ -164,18 +164,21 @@ const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
 /// hold adds nothing (the rule reports needs_data).
 pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
     for name in OWN { ctx.extra.remove(name); }
-    // No carry limit on these two (R4 #645.6): both series end on the traded dates, so nothing is carried far
+    // Carried onto the traded dates, never past the series' own last day (GLD runs years past the futures files)
     // R4 #641: percentage rules on a futures second series read its unadjusted closes (carried onto the traded dates)
-    for (name, sym) in [("FCE_RAW", "CAC 40 (Norgate &FCE)"), ("DX_RAW", DX_TICKER)] {
+    for (name, sym) in [("FCE_RAW", "CAC 40 (Norgate &FCE)"), ("DX_RAW", DX_TICKER), ("SI_RAW", "Silver (Norgate &SI)"), ("STX_RAW", "EURO STOXX 50 (Norgate &FESX)")] {
         let Some(raw) = crate::books::rotation::RAW_CLOSE.get().and_then(|m| m.get(sym)) else { continue };
-        let v: Vec<f64> = ctx.r.iter().map(|r| raw.range(..=r.date.clone()).next_back().map_or(f64::NAN, |x| *x.1)).collect();
+        let last = raw.keys().next_back();
+        let v: Vec<f64> = ctx.r.iter().map(|r| raw.range(..=r.date.clone()).next_back().filter(|_| last.is_some_and(|l| r.date <= *l)).map_or(f64::NAN, |x| *x.1)).collect();
         ctx.extra.insert(name.into(), v);
     }
     // Bond-market holidays: the last published yield, 5 bars at most (a longer hole stays a gap)
-    if let Some(y) = ctx.extra.get("DGS10") {
+    // (the CRB index has no print on some futures sessions either)
+    for (src, name) in [("DGS10", "DGS10_CARRIED"), ("CRB", "CRB_CARRIED")] {
+        let Some(y) = ctx.extra.get(src) else { continue };
         let (mut last, mut age) = (f64::NAN, 0);
         let v: Vec<f64> = y.iter().map(|&v| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 { last } else { f64::NAN } }).collect();
-        ctx.extra.insert("DGS10_CARRIED".into(), v);
+        ctx.extra.insert(name.into(), v);
     }
     for (name, sym, kind) in legacy(ctx) {
         if ctx.extra.contains_key(&name) { continue; }

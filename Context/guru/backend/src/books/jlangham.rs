@@ -8,7 +8,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: "Held after the 2026-10-25 reading (authors/langham/agents).", claim: None };
     vec![
         nt("jlpe_aspects", "Major-planet aspects and the long trend", "Planetary Effects on Stock Market Prices", "jlpe",
-           "needs planetary longitudes (an ephemeris; not in the vault) and the bullish/bearish reading of each aspect is the author's; no entry or exit dates are rule-based",
+           "needs planetary longitudes (no aspect calculation is built) and the bullish/bearish reading of each aspect is the author's; no entry or exit dates are rule-based",
            &["F|Long market trends correlated with major planetary formations tabulated 1860-1935 (preface, ch.1)"]),
         nt("jlmf_long_trend", "Long-trend planet combinations and chain effects", "Cyclical Market Forecasting · Ch.III-V", "jlmf",
            "needs an ephemeris (the book prints monthly geocentric longitudes 1900-1950 only, ch.XIII) and the interpretation of combinations, chains and transits is judgement",

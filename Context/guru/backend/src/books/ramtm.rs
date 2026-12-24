@@ -7,10 +7,10 @@ use crate::connors::{Claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "ramtm";
 
 const ND_STOCK: &str = "needs monthly S&P 500 dividend yield, CPI-U, Moody's Baa and Aaa yields, Fed free reserves, Ibbotson S&P 500 total-return and 1-month T-bill total-return indexes (Table 4-1, p.67); none are in the vault";
-const ND_DY: &str = "needs year-end S&P 500 dividend yield and S&P 500 total returns (Table 1-1, p.4); not in the vault";
-const ND_BOND: &str = "needs long-term US government bond total returns (the traded asset), CPI, T-bill total-return index and S&P oil and gold stock indexes (pp.84-90); not in the vault";
-const ND_SIZE: &str = "needs small-stock vs large-stock total returns, CPI-U, 10-year and 1-year CMT yields, Moody's Baa/Aaa yields (Table 6-2, p.101); not in the vault";
-const ND_CAD: &str = "needs CAD/USD exchange rate, Canadian and US CPI, S&P oil stock index, Canadian T-bill rate (Table 7-1, p.114); not in the vault";
+const ND_DY: &str = "needs year-end S&P 500 dividend yield and S&P 500 total returns (Table 1-1, p.4); the book's total-return series is not held (a Shiller dividend series is)";
+const ND_BOND: &str = "needs long-term US government bond total returns (the traded asset), CPI, T-bill total-return index and S&P oil and gold stock indexes (pp.84-90); the bond total returns are not held (CPI is; $XOI from 1997 and $XAU from 1983 are other oil and gold indexes)";
+const ND_SIZE: &str = "needs small-stock vs large-stock total returns, CPI-U, 10-year and 1-year CMT yields, Moody's Baa/Aaa yields (Table 6-2, p.101); the size total returns and Moody's yields are not held (CPI and the CMT yields are)";
+const ND_CAD: &str = "needs CAD/USD exchange rate, Canadian and US CPI, S&P oil stock index, Canadian T-bill rate (Table 7-1, p.114); Canadian CPI and T-bill rate are not held (the Canadian dollar future is)";
 const ND_ALLOC: &str = "needs the stock and bond model forecasts above plus bond and T-bill returns (Ch.10, pp.145-168)";
 const NT_KERSCHNER: &str = "not testable: inputs are Kerschner's proprietary survey of normalized dividends and growth (pp.176-181)";
 const NT_GARZ: &str = "not testable: 14 indicators scored negative/neutral/positive; the scoring of each is not disclosed (pp.181-186)";

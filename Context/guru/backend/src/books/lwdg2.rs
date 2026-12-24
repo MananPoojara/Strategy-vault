@@ -1,6 +1,7 @@
 //! Larry Williams, "The Definitive Guide to Futures Trading, Volume II" (Windsor Books, 1989). Book id `lwdg2`.
 //! Source copy: Books/Larry Williams/The Definitive Guide To Futures Trading Volume II.pdf (image scan, 286 PDF
-//! pages; printed page = PDF page - 8). Transcription and checks: library/lwdg2/.
+//! pages; the offset is not constant: PDF page = printed +1 for p.32-41, +3 around p.44-49, +7 for p.93-246,
+//! +9 from p.246/257). Transcription and checks: library/lwdg2/.
 //! Shares the bar-path simulator of `lwlts` (same intrabar convention: O -> nearer extreme -> other -> C).
 use super::lwlts::{simulate, Cfg, Ent};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};

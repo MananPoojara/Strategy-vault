@@ -125,7 +125,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Go long on a move above the highest high of the past 10 days and go short on a move below the lowest low of the past 10 days.\" (CT Jul 2009 p.20)",
             "X|\"Positions are exited at the close five days after entry if not reversed by a signal in the opposite direction.\" (p.20)"], BOT),
         d("ctm_mom20", "20-day momentum: long above the close 20 days ago, short below, every trade held 20 days", "Long/Short", &[
-            "E|\"1. Go long when the close is above the close 20 days ago. 2. Go short when the close is below the close 20 days ago.\" (CT Aug 2009 p.23)", "X|\"3. Exit all trades after 20 days.\" (p.23)"], M20),
+            "E|\"1. Go long when the close is above the close 20 days ago. 2. Go short when the close is below the close 20 days ago.\" (CT Aug 2009 p.24)", "X|\"3. Exit all trades after 20 days.\" (p.24)"], M20),
         d("ctm_sma12", "Multiple average alignment: twelve SMAs 3-60 in order, out when the order breaks or on a 2 ATR stop", "Long/Short", &[
             "E|\"on the last closed candle all 12 moving averages align in increasing order — that is, successively shorter moving averages are above the longer averages\"; shorts \"when the averages align in descending order\" (CT Nov 2010 p.18-19)",
             "X|\"Any open trades are closed when the SMAs lose their proper alignments on the last closed candle\"; \"a stop-loss of two times the 20-day average true range (ATR)\" (p.19)"], S12),
