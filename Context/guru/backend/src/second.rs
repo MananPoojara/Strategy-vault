@@ -135,6 +135,11 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
     if us && x.native_market.is_none() && t == "GLD" { v.push(("DX_CLOSE".into(), DX_TICKER, Kind::Close)); }
     // lane K2 (R4 #636): Katsanos's DAX disparity system reads CAC 40 futures, on the DAX futures context only
     if t == "DAX (Norgate &FDAX)" { v.push(("FCE_CLOSE".into(), "CAC 40 (Norgate &FCE)", Kind::Close)); }
+    // Katsanos yen futures system (App. A.8 pp.350-352): the S&P 500 and the dollar index futures
+    if t == "Japanese Yen (Norgate &6J)" {
+        v.push(("DX_CLOSE".into(), DX_TICKER, Kind::Close));
+        if !v.iter().any(|p| p.0 == "SPX_CLOSE") { v.push(("SPX_CLOSE".into(), "SPX", Kind::Close)); }
+    }
     if let Some(p) = parent(x) { v.push(("STR_DATA2".into(), p, Kind::Close)); }
     if let Some(b) = benchmark(x) { v.push(("BENCH_HV100".into(), b, Kind::Hv100)); } // prap1: HV of the S&P 500 symbol's own bars (AFL)
     if let Some(b) = benchmark(x) { // K52 cards (#223): the benchmark's own fields, carried (TradeStation Data2 / MetaStock Security())

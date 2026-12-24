@@ -303,8 +303,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
            &["E|Exploration + Tradesim code on gold stocks (App. A.6 pp.339-341)"]),
         nd("mkits_yen_vol", "Yen (USD/JPY) Daily Intermarket Volatility System", "Ch.17 Forex", "Long/Short", NEED_YEN,
            &["E|Regression divergence vs DXY, TNX disparity, SPX ROC, ADX-volatility breakout (App. A.8 pp.348-350)"]),
-        nd("mkits_yen_fut_vol", "Yen Futures (6J) Daily Intermarket Volatility System", "Ch.17 Forex", "Long/Short", NEED_YEN,
-           &["E|Inverse of the USD/JPY volatility system (App. A.8 pp.350-352)"]),
+        d("mkits_yen_fut_vol", "Yen Futures (6J) Daily Intermarket Volatility System", "Ch.17 Forex", "Long/Short", Status::Live,
+          &["E|Long: the yen/10-year-yield disparity momentum oscillator turns down from above 70 with the short average above the long, or a low-volatility upper-band breakout, or a disparity reversal with a falling Dollar Index (App. A.8 pp.350-352)",
+            "E|Short: the mirror conditions (same pages)",
+            "X|Sell / cover: close beyond the opposite 10-day Bollinger band (2.5 standard deviations), or the oscillator turning against the MACD, or the disparity turning"],
+          "MetaStock code of App. A.8 pp.350-352, daily yen futures. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day. Signals at the close, fills at the next open (the delay is not printed). The book prints no result for the futures version; its Table 17.2 is for the spot USD/JPY pair. No costs.",
+          &["DX_CLOSE", "SPX_CLOSE", "DGS10"], false, None),
         nd("mkits_yen_reg", "Yen (USD/JPY) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", NEED_YEN,
            &["E|Regression divergence vs DXY, TNX disparity (OPT1 MA period not printed) (App. A.8 pp.352-355)"]),
         nd("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", NEED_EURO,
@@ -335,6 +339,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        "mkits_yen_fut_vol" => Some(vec![]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.)]),
         "mkits_dax_ma" => Some(vec![
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
@@ -476,6 +481,63 @@ fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
     out
 }
 
+/// App. A.8 pp.350-352 "Yen Futures Daily Intermarket Volatility System", the MetaStock code term by term
+/// (SEC1 = S&P 500, SEC2 = dollar index, SEC3 = 10-year yield; the yield is the previous bar's print).
+fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (Some(spx), Some(dxy), Some(y)) = (x.extra.get("SPX_CLOSE"), x.extra.get("DX_CLOSE"), x.extra.get("DGS10")) else { return vec![] };
+    let (c, n) = (&x.c, x.c.len());
+    let mut last = f64::NAN;
+    let tnx: Vec<f64> = (0..n).map(|i| { if i > 0 && y[i - 1].is_finite() { last = y[i - 1]; } last }).collect();
+    let map = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { (0..n).map(f).collect() };
+    let (rs1, rs2) = (roc(c, 15), roc(dxy, 15));
+    let (cr, s1, s2) = (correl(&rs1, &rs2, 200), stdev(&rs1, 200), stdev(&rs2, 200));
+    let (m1, m2) = (sma(&rs1, 200), sma(&rs2, 200));
+    let pred_less = map(&|i| { let b = cr[i] * s1[i] / (s2[i] + 0.001); b * rs2[i] + (m1[i] - b * m2[i]) - rs1[i] });
+    let diverg = ema(&pred_less, 3);
+    let (lo, hi) = (llv(&diverg, 200), hhv(&diverg, 200));
+    let (num, den) = (sma(&map(&|i| diverg[i] - lo[i]), 3), sma(&map(&|i| hi[i] - lo[i]), 3));
+    let im = map(&|i| num[i] * 100.0 / den[i]);
+    let adx = crate::connors::dmi(x.r, 15).1;
+    let (sd15, c15) = (stdev(c, 15), sma(c, 15));
+    let sdadx = map(&|i| sd15[i] / c15[i] * adx[i]);
+    let dis = { let (e, t) = (ema(c, 10), ema(&tnx, 10)); ema(&map(&|i| -(tnx[i] - t[i]) / t[i] * 100.0 - (c[i] - e[i]) / e[i] * 100.0), 3) };
+    let (c2, c10, c20, x20) = (sma(c, 2), sma(c, 10), sma(c, 20), sma(dxy, 20));
+    let (d10, d20) = (stdev(c, 10), stdev(c, 20));
+    let (top10, bot10) = (map(&|i| c10[i] + 2.5 * d10[i]), map(&|i| c10[i] - 2.5 * d10[i]));
+    let (top20, bot20) = (map(&|i| c20[i] + 1.8 * d20[i]), map(&|i| c20[i] - 1.8 * d20[i]));
+    let mac = macd(c);
+    let (mac7, mac9) = (ema(&mac, 7), ema(&mac, 9));
+    let (k10, k5) = (stoch(x, 10, 3), stoch(x, 5, 3));
+    let k10m = sma(&k10, 4);
+    let (lv20, lv80) = (vec![20.0; n], vec![80.0; n]);
+    let (r_spx, r_dxy) = (roc(spx, 1), roc(dxy, 4));
+    let (im_h, im_l, di_h, di_l, sq) = (hhv(&im, 4), llv(&im, 4), hhv(&dis, 4), llv(&dis, 4), llv(&sdadx, 3));
+    // Alert(cond,3): true on any of the last three bars
+    let alert = |t: usize, f: &dyn Fn(usize) -> bool| (t.saturating_sub(2)..=t).any(|i| f(i));
+    let entry = |t: usize| -> f64 {
+        let long = (im_h[t] > 70.0 && im[t] < im_h[t] - 4.0 && c2[t] > c10[t] && (dis[t] > 0.0 || r_spx[t] < -2.0) && c[t] > x.o[t])
+            || (sq[t] < 0.11 && cross(c, &top20, t) && dis[t] > 0.0)
+            || (di_h[t] > 2.0 && dis[t] < di_h[t] && alert(t, &|i| cross(&k10, &lv20, i)) && k10[t] > k10m[t] && r_dxy[t] < 0.0);
+        if long { return 1.0; }
+        let short = (im_l[t] < 30.0 && im[t] > im_l[t] + 4.0 && c2[t] < c10[t] && (dis[t] < 0.0 || r_spx[t] > 2.0) && c[t] < x.o[t])
+            || (sq[t] < 0.11 && cross(&bot20, c, t) && (dis[t] < 0.0 || dxy[t] < x20[t]))
+            || (di_l[t] < -2.0 && dis[t] > di_l[t] && alert(t, &|i| cross(&lv80, &k10, i)) && k10[t] < k10m[t] && r_dxy[t] > 0.0);
+        if short { -1.0 } else { 0.0 }
+    };
+    let exit = |t: usize, dir: f64| -> Option<&'static str> {
+        if dir > 0.0 {
+            if cross(&bot10, c, t) { Some("close below the 10-day lower band") }
+            else if im_l[t] < 30.0 && im[t] > im_l[t] && mac[t] < mac9[t] { Some("oscillator turned up, MACD below signal") }
+            else if di_l[t] < -2.0 && dis[t] > di_l[t] && (cross(&lv80, &k5, t) || dxy[t] > x20[t]) { Some("disparity reversal") }
+            else { None }
+        } else if cross(c, &top10, t) { Some("close above the 10-day upper band") }
+        else if im_h[t] > 70.0 && im[t] < im_h[t] && mac[t] > mac7[t] { Some("oscillator turned down, MACD above signal") }
+        else if di_h[t] > 2.0 && dis[t] < di_h[t] && cross(c, &c10, t) && (cross(&k5, &lv20, t) || dxy[t] < x20[t]) { Some("disparity reversal") }
+        else { None }
+    };
+    next_open_reverse(x, from, to, 0, entry, exit)
+}
+
 /// App. A.4 pp.327-329 "DAX Daily Disparity System", the MetaStock code term by term (SEC2 = CAC 40 futures close).
 fn dax_disparity(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
     let Some(sec) = x.extra.get("FCE_CLOSE") else { return vec![] };
@@ -541,6 +603,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let n = x.c.len();
     match id {
         "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"))),
+        "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to)),
         "mkits_dax_ma" => {
             let ci = ci(x, u("ci_n").max(2));
             let s5 = stoch(x, 5, 3);
@@ -873,7 +936,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 10);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 11);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }
