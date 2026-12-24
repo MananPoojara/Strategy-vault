@@ -5,19 +5,31 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "revdk";
 const ID: &str = "revdk_gap_fade";
+/// Ch.10 Royal Dutch / Shell ratio pair (printed pp.474-480), R4 #729. Runs on the two-leg spread account on the SPY calendar.
+/// Data: extra_data/us/RDSH.csv (scripts/reverre_rdsh.py). Reference authors/code-1123/k4rdsh/ref.py.
+pub const PAIR: &str = "revdk_rdsc_pair";
+const RD: &str = "RDSH.RD";
+const SC: &str = "RDSH.SC";
+
+const PAIR_NOTE: &str = "[Printed rule on the book's two ADRs; 1 counted unstated choice (R4 #339); unverified: the two-year totals are not reproduced] Printed (pp.474-480): ratio = Shell close / Royal Dutch close; D = SC - MA30(ratio) x RD; z = (D - MA30(D)) / 30-day standard deviation of D; z above +1.5 sells 1 SC and buys MA30(ratio) shares of RD at the close, z below -1.5 the opposite; closed at the next day's close. The averages include the signal day and the deviation is the sample one: both follow from Table 10-4, whose six printed rows (17 to 24 July 1998) are reproduced to 4 decimals, and the worked trade of 17 July 1998 (profit 0.1344 per SC share) is reproduced. NOT reproduced: the printed totals for June 1998 to June 2000 (118 positions, $20.57, long $8.74, short $11.83, 69.5% winners, best 2.6%, worst -2%); this card gives 121 positions, $18.84, long $9.43, short $9.41, 68.6%, best 2.53%, worst -2.05% on those dates (from 1 July 1998: long $8.74 exactly, short $9.41). Data: Royal Dutch = Norgate RDS.A, Shell = Norgate RDS.B x 0.862, equal to every printed price; the file runs 1957 to 19 July 2005 (the unification), so the card also shows years outside the book's test. The RD quantity is the ratio rounded to 4 decimals, as the book trades it (0.7698). Unstated choice: (1) signals on consecutive days each open a position (the earlier one closes at the same close). A date on which SPY, RD or SC has no close gives no signal and no fill (SPY is the calendar from 1993).";
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 2 counted unstated choices (#339/#400)] The book runs the rule on the 30 Dow Jones stocks (Dec 1997 to Dec 1999, one share each); here the US Dow 30 basket is the stock route (the dated 1997-99 membership is not held, today's constituents are used) and the NSE index series are a declared adaptation (one fixed unit, no costs, NIFTY 50 from the real-open date 2011-01-01, before it the daily open is the previous close), so the printed counts are not comparable. The limits are orders placed before the open and fill at the open (the book: 74.94 against a 74.80 limit): an open at or below the buy limit buys at the open, an open at or above the sell limit sells at the open, otherwise no trade. Counted choices: (1) the position is closed at the same day close (the book: no overnight risk); (2) the 2.5 percent distance is the printed middle value (1 and 2 percent are shown too), parameter pct. Labelled option intraday = 1: a limit touched later in the day also fills at its level (the nearer limit when both are touched); this is not the book rule."; // see gate row
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
+    vec![StrategyDef { id: PAIR, name: "Reverre: Royal Dutch / Shell ratio pair, z-score of the price gap beyond 1.5, out at the next close", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: PAIR_NOTE, claim: None, rules: &[
+        "F|D = SC - MA30(SC/RD) x RD; z = (D - MA30(D)) / sigma30(D) (p.476)",
+        "E|z above 1.5: \"we sell SC and buy RD\" at the close, hedged with a fixed quantity of MA30(ratio) RD shares; the opposite below -1.5 (pp.477-478)",
+        "X|\"we close the position regardless of its profitability the next day at the close\" (p.478)",
+    ] }, StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
         "E|\"place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close\" (p.486-490, Tables 10-7 and 10-8): filled at the open when the open is beyond the limit; at most one executes",
         "X|the position is closed the same day at the close (no overnight risk)",
     ] }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == PAIR { return Some(("revdk", "Royal Dutch / Shell pair", "z-score of the price gap, one-day hold")); } (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == PAIR { return Some(vec![p("z", "Entry threshold, standard deviations (printed 1.5; Fig 10-4 shows 0.25 to 3)", 1.5, 0.25, 3., 0.25), p("lb", "Days of the ratio average, the gap average and its deviation (printed 30)", 30., 5., 100., 5.)]); }
+    if id != ID { return None; }
     Some(vec![p("pct", "Distance of the limits from the previous close, % (printed 2.5; also 1 and 2)", 2.5, 0.5, 10., 0.1), p("intraday", "0 = the limits fill at the open only (the book); 1 = a limit touched later in the day also fills at its level (labelled option)", 0., 0., 1., 1.)])
 }
 
@@ -46,6 +58,43 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+pub fn is_pair(id: &str) -> bool { id == PAIR }
+pub fn positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> { (id == PAIR).then(|| pair(x, from, to, p)) }
+
+fn pair(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
+    if x.r.first().map(|r| r.ticker.as_str()) != Some("SPY") {
+        return Err("not_testable: the Royal Dutch / Shell pair holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks)".into());
+    }
+    let miss = || "needs_data: the Royal Dutch and Shell prices (extra_data/us/RDSH.csv) are not loaded in this engine; no price is filled in".to_string();
+    let (rd, sc) = (x.series(RD).ok_or_else(miss)?, x.series(SC).ok_or_else(miss)?);
+    let lb = p.get("lb").copied().unwrap_or(30.).round().max(2.) as usize;
+    let thr = p.get("z").copied().unwrap_or(1.5);
+    let j = crate::spread::joint(&[rd, sc, &x.c]);
+    let mean = |v: &[f64]| v.iter().sum::<f64>() / v.len() as f64;
+    let ratio: Vec<f64> = j.iter().map(|&i| sc[i] / rd[i]).collect();
+    let ma: Vec<f64> = (0..j.len()).map(|k| if k + 1 < lb { f64::NAN } else { mean(&ratio[k + 1 - lb..=k]) }).collect();
+    let gap: Vec<f64> = (0..j.len()).map(|k| sc[j[k]] - ma[k] * rd[j[k]]).collect();
+    let mut out = Vec::new();
+    for k in 2 * (lb - 1)..j.len() {
+        let e = j[k];
+        if e > to { break; }
+        if e < from { continue; }
+        let w = &gap[k + 1 - lb..=k];
+        let m = mean(w);
+        let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (lb - 1) as f64).sqrt();
+        let z = (gap[k] - m) / sd;
+        if !(z.abs() > thr) { continue; }
+        let dir = if z > 0. { -1. } else { 1. }; // long = long Shell, short Royal Dutch
+        let (xi, open) = match j.get(k + 1) { Some(&n) if n <= to => (n, false), _ => (e, true) };
+        let hedge = (ma[k] * 1e4).round() / 1e4; // the book trades the ratio as printed, 4 decimals (p.478: 0.7698)
+        let legs = [crate::spread::Leg { qty: 1., px: sc, base: sc, mult: 1. }, crate::spread::Leg { qty: -hedge, px: rd, base: rd, mult: 1. }];
+        let side = if dir > 0. { "bought 1 Shell, sold" } else { "sold 1 Shell, bought" };
+        let reason = format!("{side} {:.4} Royal Dutch at the {} close (Shell {:.4}, Royal Dutch {:.4}, z {z:.4}); {}", hedge, x.r[e].date, sc[e], rd[e], if open { "still open at the last bar" } else { "closed at the next day's close" });
+        out.push(crate::spread::position(&legs, dir, e, xi, reason, open).ok_or_else(|| format!("calculation_unavailable: no positive exposure on {}", x.r[e].date))?);
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -63,6 +112,22 @@ mod tests {
         let t = run(ID, &x, 0, 4, &p).unwrap();
         assert_eq!(t.len(), 2);
         assert!((t[1].legs[0].px - 96.5 * 0.975).abs() < 1e-9 && t[1].exit_px == 96.5);
+    }
+    #[test]
+    fn pair_sells_the_dear_shell_and_closes_next_day() {
+        let n = 80;
+        let mut r = super::super::sctraub::tests::bars(n);
+        for b in r.iter_mut() { b.ticker = "SPY".into(); }
+        let rd: Vec<f64> = vec![50.; n];
+        let mut sc: Vec<f64> = (0..n).map(|i| 40. + 0.01 * (i % 2) as f64).collect();
+        sc[70] = 42.;
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert(RD.into(), rd);
+        x.extra.insert(SC.into(), sc);
+        let pos = pair(&x, 0, n - 1, &Params::new()).unwrap();
+        let t = pos.iter().find(|t| t.entry_i == 70).unwrap();
+        assert_eq!((t.dir, t.exit_i, t.open), (-1., 71, false));
+        assert!(t.pnl[1] > 1.9);
     }
     #[test]
     fn revdk_runs() {
