@@ -101,10 +101,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "E|\"Buy S&P when CPI Inflation > 3.2% and Quarterly GDP Growth > 4%. Exit when both fall below their respective thresholds.\" (Spreadsheet 2.17, p.84)"],
            "", claim("", "", "", "", "S&P 4/30/59-12/29/97: 19.2% a.r. vs 2.9%")),
         StrategyDef { needs_series: &["BOU_CPI_FASTSLOW"], ..d("mbhfe_cpi_fast_slow", "CPI fast vs slow rate of change (Spreadsheets 2.18-2.19)", "Ch 2 · Economic gauges", "Long", Live, &[],
-           &["E|\"Buy when the fast CPI ROC < slow CPI ROC where fast CPI ROC is the CPI rate of change from 11 months ago and slow CPI ROC is the ROC of the average of the past 13 months to the average of the prior 13 months.\" (Spreadsheet 2.18, p.86-87)",
-             "X|\"Exit when fast CPI ROC > slow CPI ROC.\" (Spreadsheet 2.18, p.86-87)"],
-           "Monthly: at each month-end close the latest released CPI decides; fills at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at that day's close). CPI = BLS CPI-U, not seasonally adjusted (CPIAUCNS), each month computed from the figures published at its release (ALFRED vintages from April 1949). The card starts with the January 1949 figure, released in March 1949; the book's table starts in 1943. The book uses the month's own CPI at that month-end, before it is published, so this card trades about one month later than the printed list. The value stored is fast ROC minus slow ROC in %.",
-           claim("", "", "", "", "S&P 1/29/43-12/31/97: 13.2% a.r. (fast < slow) vs 1.0%")) },
+           &["E|\"Buy when the fast CPI ROC < slow CPI ROC where fast CPI ROC is the CPI rate of change from 11 months ago and slow CPI ROC is the ROC of the average of the past 13 months to the average of the prior 13 months.\" (Spreadsheet 2.18, p.87)",
+             "X|\"Exit when fast CPI ROC > slow CPI ROC.\" (Spreadsheet 2.18, p.87); the text p.86 counts fast 'above or equal' to slow as the cautious side, so a tie also exits"],
+           "Monthly: at each month-end close the latest released CPI figure decides; fills at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). Unstated in the book, our choices: (1) the past-13-month average includes the current month; (2) CPI = BLS CPI-U, not seasonally adjusted (CPIAUCNS); (3) October 2025 CPI was never published: months are counted by the calendar, and every month whose averages need it (November 2025 to November 2027) gives no signal, so the position is kept. Declared adaptations: the book uses the month's own CPI at that month-end, before it is published, so this card trades about one month later; first-release values (ALFRED vintages; January and February 1949 from the April 1949 vintage). Release dates before 1994 rest on ALFRED alone: dating them one day later changes 8 of 43 trades, all before 1968. The card starts with the January 1949 figure, released in March 1949; the book's table starts in 1943. The value stored is fast ROC minus slow ROC in %.",
+           claim("", "", "", "", "S&P 1/29/43-12/31/97: 13.2% a year while long (sum of trade returns / years in trades), long 64% of days (Spreadsheet 2.18, p.87); 1.0% for fast > slow (2.19, p.88)")) },
         nd("mbhfe_crb_roc", "CRB index 12-month ROC (Spreadsheets 2.20-2.22)", "Ch 2 · Economic gauges",
            "monthly CRB index - not in the vault",
            &["E|\"Buy S&P when the 12-month rate of change of the CRB Index < -1%. Exit when > -1%.\" (Spreadsheet 2.20, p.88)",
@@ -275,13 +275,11 @@ fn hold_after(x: &Ctx, sig: &[f64], level: f64, hold: usize, from: usize, to: us
     out
 }
 
-/// Lane H1b (19 Nov 2026, R4 #339/#343/#346): long (1) / flat (0) state per bar from the monthly rate rules (Boucher Ch.2,
-/// Spreadsheets 2.1-2.2, 2.5-2.8), decided on each calendar month's last trading day and carried to the next one.
 /// R4 #637: Boucher's economic gauges share one shape: a released monthly value, a buy level and a sell level, on the S&P.
 type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
-        "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v > 0.)),
+        "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
         _ => None,
     }
 }
@@ -295,6 +293,8 @@ fn gauge_targets(x: &Ctx, v: &[f64], buy: Level, sell: Level) -> Vec<i8> {
     }).collect()
 }
 
+/// Lane H1b (19 Nov 2026, R4 #339/#343/#346): long (1) / flat (0) state per bar from the monthly rate rules (Boucher Ch.2,
+/// Spreadsheets 2.1-2.2, 2.5-2.8), decided on each calendar month's last trading day and carried to the next one.
 fn rate_targets(x: &Ctx, id: &str, k: usize, thr: f64, inv: bool) -> Option<Vec<i8>> {
     let tb = x.extra.get("DTB3");
     let (b30, b10) = (x.extra.get("DGS30"), x.extra.get("DGS10"));
@@ -393,9 +393,23 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let mut v = vec![0.0; 15];
         v[1] = -1.0; // mid-month value: not a decision
-        v[5] = -1.0; v[8] = 0.0; v[11] = 1.0; v[14] = -1.0; // last bar: month not known to be over
+        v[5] = -1.0; v[8] = 0.0; v[11] = 1.0; v[14] = -1.0; // v[8] a tie exits; last bar: month not known to be over
         let (_, buy, sell) = gauge("mbhfe_cpi_fast_slow").unwrap();
-        assert_eq!(gauge_targets(&x, &v, buy, sell), [0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0]);
+        assert_eq!(gauge_targets(&x, &v, buy, sell), [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    #[test]
+    fn gauge_missing_month_keeps_tie_exits_and_late_start_waits() {
+        let day = |i: usize| format!("2000-{:02}-{:02}", i / 3 + 1, i % 3 + 1);
+        let r: Vec<Row> = (0..15).map(|i| Row { ticker: "T".into(), date: day(i), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        let mut v = vec![-1.0; 15];
+        v[5] = f64::NAN; v[8] = 0.0; // missing month keeps the position, a tie exits
+        let (_, buy, sell) = gauge("mbhfe_cpi_fast_slow").unwrap();
+        assert_eq!(gauge_targets(&x, &v, buy, sell), [0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1]);
+        x.extra.insert("BOU_CPI_FASTSLOW".into(), v);
+        // a run starting while the rule is already long does not enter until the next fresh buy (the decision of bar 11)
+        let t = run("mbhfe_cpi_fast_slow", &x, 4, 14, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), vec![12]);
     }
 }
 
