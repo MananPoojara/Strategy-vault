@@ -1677,7 +1677,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let carried=carry.is_some()&&run.source_account.is_none()&&run.bandy_account.is_none()&&run.unit_exposure_report.is_none()&&run.option_account.is_none()&&run.fut_marks.is_none()&&futures::ctx_market(ctx).is_none();
     let _carry=carry.filter(|_|carried).map(|rates|carry::scope(ctx.r.iter().map(|r|day_number(&r.date)).collect(),rates));
     let run=if carried {let (a,b)=(run.from,run.to);normalized_run(ctx,run.trades,a,b,costs.side_rate())?} else {run};
-    let to=run.to; // earlier than requested only when the account was wiped out (ruin_json)
+    let (from,to)=(run.from,run.to); // a run may start after the requested date (margin rates) or end early (wiped out)
     if run.unit_exposure_report.is_some() {
         let mut output=unit_exposure_detail::render(ctx,&run,costs)?;output.pop();let _=write!(output,",\"provenance\":{}{}}}",source_provenance(st,q),auto.json());return Ok(output);
     }
@@ -2762,6 +2762,19 @@ mod tests {
         assert_eq!(snapshot(&ctx,210,&base),snapshot(&ctx,210,&fill));assert_eq!(snapshot(&ctx,210,&base),snapshot(&ctx,210,&explicit));
         let expected=ctx.c[161..=210].iter().sum::<f64>()/50.;assert!((base.ma.as_ref().unwrap().1[210]-expected).abs()<1e-10);
         let json=snapshot(&ctx,210,&base);assert!(json.contains("\"ma_period\":50,")&&json.contains("\"ma_kind\":\"SMA\"")&&json.contains("\"date\":"));
+    }
+    #[test]
+    fn margin_cards_report_when_the_rates_start_inside_the_window() {
+        const T:&str="S&P 500 Index (Norgate $SPX)";
+        let r:&'static [Row]=Box::leak((0..20*12*28).map(|i|{let c=100.+i as f64*0.01;Row{ticker:T.into(),date:format!("{:04}-{:02}-{:02}",1950+i/336,i%336/28+1,i%28+1),open:c,high:c,low:c,close:c,volume:None}}).collect::<Vec<_>>().into_boxed_slice());
+        let mut ctx=Ctx::new(r,r,&[]);
+        for (k,v) in [("DPRIME",4.0),("DTB3",2.0)] {ctx.extra.insert(k.into(),r.iter().map(|x|if x.date.as_str()<"1955" {f64::NAN} else {v}).collect());}
+        let state=State{ctxs:BTreeMap::from([(T.to_string(),ctx)]),baskets:baskets::Catalogue::default(),vix:vec![],market_extra:BTreeMap::new()};
+        for id in books::masmt::LEVERED {
+            let q=BTreeMap::from([("id".to_string(),id.to_string()),("ticker".to_string(),T.to_string())]);
+            let out=detail(&state,&q).unwrap_or_else(|e|panic!("{id}: {e}"));
+            assert!(out.contains("\"dates\":[\"1955-01-"),"{id}");
+        }
     }
     #[test]
     fn diagnostic_snapshot_held_short_has_200_period_without_opening_admission() {

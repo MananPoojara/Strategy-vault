@@ -193,7 +193,7 @@ fn monthly(x: &Ctx, from: usize, to: usize, w: impl Fn(i64, u32) -> f64, why: &s
 /// The printed leverage cards (pp.110, 122-124). Each runs on its own margin account, `margin_account`.
 pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal"];
 const MARGIN_MODEL: &str = "margin_account_v1";
-const MARGIN_BASIS: &str = "Margin account (R4 #727). A leveraged month holds the position's share times the account value at the month-end close and is reset at the next month end. The borrowed part pays the US bank prime rate (DPRIME; the book prints no margin rate); idle cash earns the 3-month T-bill (DTB3; the book keeps cash in T-bills). Both rates are the last one dated on an earlier trading day, accrued on calendar days / 360. The run starts where both rates are held (August 1955) and ends where they end.";
+const MARGIN_BASIS: &str = "Margin account (R4 #727). A leveraged month holds the position's share times the account value at the month-end close and is reset at the next month end. The borrowed part pays the US bank prime rate (DPRIME; the book prints no margin rate); idle cash earns the 3-month T-bill (DTB3; the book keeps cash in T-bills). Both rates are the last one dated on an earlier trading day, accrued on calendar days / 360. The run starts where both rates are held (August 1955) and ends where they end. Each month is closed and reopened, so fees are charged on the whole position every month and costs weigh heavily.";
 
 /// The rate on each bar: the latest value dated on an earlier bar (R4 #372 lag), at most ten bars old, else NaN.
 fn lagged(v: &[f64]) -> Vec<f64> {
@@ -442,7 +442,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "masmt_colby_oct27_sep5" => vec![p("long_day", "Long from this October day", 27.0, 1.0, 31.0, 1.0), p("short_day", "Short from this September day", 5.0, 1.0, 30.0, 1.0)],
         "masmt_ndr_oct1_may3" => vec![p("entry_day", "Enter on this October day", 1.0, 1.0, 31.0, 1.0), p("exit_day", "Exit on this May day", 3.0, 1.0, 31.0, 1.0)],
         "masmt_vakkur_switch" => vec![p("half", "Weight in Feb, Aug, Oct", 0.5, 0.0, 1.0, 0.25)],
-        "masmt_vakkur_lev_seasonal" | "masmt_vakkur_lev_all" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" => vec![p("lev", "Leverage in the leveraged months", 2.0, 1.0, 3.0, 0.5)],
+        "masmt_vakkur_lev_seasonal" | "masmt_vakkur_lev_all" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" => vec![p("lev", "Leverage in the leveraged months", 2.0, 1.0, 2.0, 0.5)],
         "masmt_sept_avoid" | "masmt_colby_sept_short" | "masmt_vakkur_may_oct" | "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_midterm_nov_apr" => vec![],
         _ => return None,
     })
