@@ -1915,9 +1915,10 @@ mod tests {
         let days: Vec<i64> = dates.iter().map(|d| crate::day_number(d)).collect();
         assert_eq!(wednesday_weeks(&days), [1, 4, 5, 6, 7]); // the week of 5 Feb has no Wednesday yet
         let rows = |t: &str, c: [f64; 9]| dates.iter().zip(c).map(|(d, c)| Row { ticker: t.into(), date: d.to_string(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
-        let x = Ctx::new(&rows("SPY", [100.; 9]), &rows("SPY", [100.; 9]), &[]);
+        let spy = rows("SPY", [100.; 9]);
+        let x = Ctx::new(&spy, &spy, &[]);
         let px = |last: f64| [10., 10., 10., 10., last, last, last, last, last];
-        let m = Members::new(&x, vec![("A".into(), rows("A", px(11.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(9.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
+        let m = Members::new(&x, vec![("A".into(), rows("A", px(12.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(8.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
         let pl = contrarian(&x, &m, 0, 4, &Params::new());
         let got: Vec<(usize, f64, f64)> = pl.iter().map(|p| (p.a, p.dir, p.size)).collect();
         assert_eq!(got.len(), 2); // B is at the mean, the bad series is left out
