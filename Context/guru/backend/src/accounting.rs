@@ -176,14 +176,15 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     let pieces:&[(usize,f64,f64)]=if let [(i,_,f)]=t.exits[..] {if i==x&&(f-1.).abs()<1e-9 {&[]} else {&t.exits}} else {&t.exits};
     // R4 #754.1: a registered last exit at the close is the last piece's fill; touching its price earlier banks nothing
     let at_close=crate::intraday::fill_minutes(&ctx.r[t.legs[0].i].ticker,t).map_or(false,|f|f.2);
-    let late=|n:usize|at_close&&n+1==pieces.len();
+    let lots=crate::intraday::close_lots(&ctx.r[t.legs[0].i].ticker,t);
+    let late=|n:usize|at_close&&n+lots>=pieces.len();
     let mut reached:Vec<bool>=pieces.iter().enumerate().map(|(n,&(i,q,_))|!late(n)&&i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
     let mut prev:Option<f64>=None;
     for &(k,px) in &pts {
         if k!=x {prev=None;}
         else {
             for (n,&(i,q,_)) in pieces.iter().enumerate() {
-                if i==x&&!reached[n]&&!late(n)&&q!=ctx.c[x]+off&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
+                if i==x&&!reached[n]&&!late(n)&&(at_close||q!=ctx.c[x]+off)&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
             }
             prev=Some(px);
         }
@@ -373,6 +374,13 @@ mod tests {
         let mut t=one(1.,1,104.,"close",1,105.5,1);t.exits=vec![(1,106.,0.5),(1,105.,0.5)];
         crate::intraday::note_fill("TEST",&t,(9*60+30,9*60+33,true));
         assert!((ex(&x,&t).1-(0.5*106.+0.5*108.)/104.+1.).abs()<1e-12);
+        // both lots at the close, listed one per lot (dturbo_ft): neither is banked when the path passes 105
+        let mut t=one(1.,1,104.,"close",1,105.,1);t.exits=vec![(1,105.,0.5),(1,105.,0.5)];
+        crate::intraday::note_fill("TEST",&t,(9*60+30,9*60+33,true));crate::intraday::note_close_lots("TEST",&t,2);
+        assert!((ex(&x,&t).1-(108./104.-1.)).abs()<1e-12);
+        // a target earlier in the day at the price that is also the close is banked when reached
+        crate::intraday::note_close_lots("TEST",&t,1);
+        assert!((ex(&x,&t).1-((0.5*105.+0.5*108.)/104.-1.)).abs()<1e-12);
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
