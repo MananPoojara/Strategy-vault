@@ -50,13 +50,13 @@ export default function ResearchCatalogue() {
       <h2 className="rp-section">Research catalogue</h2>
       <p className="rp-muted rc-src">
         Categories and books from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
-        <b>{num(d.source.books)}</b> books in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
+        <b>{num(d.source.books)}</b> books{d.source.ours ? <>, plus <b>{num(d.source.ours)}</b> we converted that it does not list = <b>{num(d.source.books + d.source.ours)}</b> books</> : null} in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
       </p>
       <div className="rc-groups" role="list">
         {d.groups.map(x => <GroupCard key={x.key} g={x} buckets={d.buckets} on={x.key === g.key} pick={() => setPick(x.key)} />)}
       </div>
       {g.started ? <GroupDetail key={g.key} d={d} g={g} /> : <Queued g={g} first={first} />}
-      <p className="rp-small rp-muted">Page data built {fmtDate(d.generated_at)}. A book in two categories or subcategories counts in each; the main-category totals are Book Record's.</p>
+      <p className="rp-small rp-muted">Page data built {fmtDate(d.generated_at)}. Each book counts once, in one main category, so the {d.groups.length} numbers add up to {num(d.groups.reduce((a, x) => a + x.n, 0))}. Inside a category, a book in two subcategories shows in both.{d.source.other ? ` Not counted as books: ${num(d.source.other.article)} converted articles and ${num(d.source.other.code)} program codes.` : ""}</p>
     </div>
   );
 }
@@ -74,7 +74,7 @@ function GroupCard({ g, buckets, on, pick }: { g: CatGroup; buckets: CatBucket[]
   return (
     <button type="button" role="listitem" className={`rc-card${on ? " on" : ""}${g.started ? "" : " queued"}`} aria-pressed={on} onClick={pick}>
       <span className="rc-card-name">{g.key}</span>
-      <span className="rc-card-n"><b>{num(g.n)}</b> books</span>
+      <span className="rc-card-n"><b>{num(g.n)}</b> books{g.ours ? <small className="rp-muted"> · {num(g.ours)} added by us</small> : null}</span>
       {g.started && g.counts ? (
         <>
           <Bar counts={g.counts} buckets={buckets} n={g.n} />
@@ -128,7 +128,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
         <p className={`rp-check ${chk.sameAsFile ? "ok" : "bad"}`}><b aria-hidden="true">{chk.sameAsFile ? "✓" : "✗"}</b>{" "}
           Recounted in the browser from the {num(chk.books.length)} book rows: {chk.sameAsFile ? "equal to the page data's counts" : "differs from the page data's counts"}.</p>
         <p className={`rp-check ${chk.subs.every(s => s.adds) ? "ok" : "bad"}`}><b aria-hidden="true">{chk.subs.every(s => s.adds) ? "✓" : "✗"}</b>{" "}
-          Each of the {chk.subs.length} subcategories adds up to its Book Record total.</p>
+          Each of the {chk.subs.length} subcategories adds up to its number of books.</p>
       </div>
       <div className="rp-scroll">
         <table className="rp-table rc-subtable">
@@ -165,10 +165,10 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
           <tbody>
             {shown.map(b => (
               <tr key={b.id} data-book={b.id}>
-                <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}</div></td>
+                <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}{b.o ? ` · added by us (${b.o})` : ""}</div></td>
                 <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
                 <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{VERIFY.has(b.b) && <VerifyBox id={b.id} status={b.b} me={me} />}</td>
-                <td className="rc-path"><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></td>
+                <td className="rc-path">{b.p ? <><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></> : <span className="rp-muted">Not in Book Record</span>}</td>
               </tr>
             ))}
             {!shown.length && <tr><td colSpan={4} className="rp-muted">No book matches these filters.</td></tr>}
@@ -197,7 +197,7 @@ function Meaning({ ref, g, d, counts, done, open }: { ref: React.Ref<HTMLDialogE
     <dialog ref={ref} className="rc-dialog" aria-labelledby="rc-dialog-h" onClick={close}>
       <div className="rc-dialog-in">
         <h3 id="rc-dialog-h" tabIndex={-1} autoFocus>What “{num(done)} finished · {num(open)} remaining” means</h3>
-        <p>Every one of the <b>{num(g.n)}</b> books in <b>{g.key}</b> (Book Record's list) has exactly one status. Counted in books, not strategies.</p>
+        <p>Every one of the <b>{num(g.n)}</b> books in <b>{g.key}</b> (Book Record's list{g.ours ? ` and ${num(g.ours)} added by us` : ""}) has exactly one status. Counted in books, not strategies.</p>
         <h4>Finished: {fin.map(b => num(counts[b.key] ?? 0)).join(" + ")} = {num(done)} books</h4>
         <ul className="rc-means">{fin.map(b => <Row key={b.key} b={b} />)}</ul>
         <h4>Remaining: {rem.map(b => num(counts[b.key] ?? 0)).join(" + ")} = {num(open)} books</h4>
