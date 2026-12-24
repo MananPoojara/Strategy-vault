@@ -179,7 +179,8 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<
         for (k, &i) in map.iter().enumerate() {
             for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) {
                 let Some(m) = f.price_day(&x.r[j].date) else { continue };
-                let n = if k + 1 < off.len() && ex.get(&x.r[j].date) != ex.get(&x.r[i].date) { k + 1 } else { k };
+                // only a day on the next row's own contract takes its offset; a hole spanning several rolls stays on the previous row's
+                let n = if k + 1 < off.len() && ex.get(&x.r[j].date) != ex.get(&x.r[i].date) && ex.get(&x.r[j].date) == ex.get(&x.r[map[k + 1]].date) { k + 1 } else { k };
                 (v.h[j], v.l[j]) = (m.iter().map(|b| b.h).fold(f64::MIN, f64::max) + off[n], m.iter().map(|b| b.l).fold(f64::MAX, f64::min) + off[n]);
             }
         }
