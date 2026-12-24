@@ -1337,8 +1337,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
         }
         "ss_id_nr4" | "ss_hist_vol_crabel" => {
             let (nr, et) = (u("nr"), g("entry_ticks"));
-            let ratio: Vec<f64> = if id == "ss_hist_vol_crabel" {
-                let (a, b) = (hv_ddof(c, u("hv_short"), 1.0), hv_ddof(c, u("hv_long"), 1.0));
+            // R4 #732: the volatility card reads the contract held on day i (FUT1: raw prices of both closes; offset 0 elsewhere)
+            let hvc = id == "ss_hist_vol_crabel";
+            let off = |i: usize| if hvc { crate::fut1::offset(i) } else { 0.0 };
+            let tick = |i: usize| tick(i) * ((c[i] - off(i)) / c[i]);
+            let ratio: Vec<f64> = if hvc {
+                let lr: Vec<f64> = (1..n).map(|i| ((c[i] - off(i)) / (c[i - 1] - off(i))).ln()).collect();
+                let (a, b) = (hv_returns(&lr, u("hv_short"), 1.0, 252.0), hv_returns(&lr, u("hv_long"), 1.0, 252.0));
                 a.iter().zip(&b).map(|(a, b)| a / b).collect()
             } else {
                 vec![]
@@ -1526,6 +1531,29 @@ mod tests {
 
     fn row(i: usize, o: f64, h: f64, l: f64, c: f64) -> Row {
         Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }
+    }
+
+    /// R4 #732: back-adjusted rows (+10,000, offset 10,000) give the trades of the contract's own rows, shifted by 10,000.
+    #[test]
+    fn hist_vol_crabel_reads_the_held_contract_not_the_adjusted_level() {
+        let bars = |shift: f64| -> Vec<Row> {
+            (0..130).map(|i| {
+                let c = shift + 100.0 + if i < 110 { (i % 2) as f64 * 4.0 } else { 2.0 + (i % 2) as f64 * 0.1 };
+                let half = if i < 110 { 3.0 } else { 40.0 / (i - 100) as f64 };
+                let c2 = if i == 125 { c + 5.0 } else { c };
+                row(i, c, c2 + half, c - half, c2)
+            }).collect()
+        };
+        let trades = |shift: f64| {
+            let r = bars(shift);
+            crate::fut1::set_offsets_for_test(if shift == 0.0 { vec![] } else { vec![shift; r.len()] });
+            let t = run("ss_hist_vol_crabel", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
+            crate::fut1::set_offsets_for_test(vec![]);
+            t.iter().map(|z| (z.dir, z.legs[0].i, z.exit_i, ((z.legs[0].px - shift) * 1e6).round(), ((z.exit_px - shift) * 1e6).round())).collect::<Vec<_>>()
+        };
+        let own = trades(0.0);
+        assert!(!own.is_empty());
+        assert_eq!(trades(10_000.0), own);
     }
 
     #[test]

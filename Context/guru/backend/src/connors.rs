@@ -209,9 +209,14 @@ pub fn hv_ddof(c: &[f64], n: usize, ddof: f64) -> Vec<f64> {
 
 /// Same with a chosen number of trading days per year (the ETF Sweet Spot seminar prints 256).
 pub fn hv_days(c: &[f64], n: usize, ddof: f64, days: f64) -> Vec<f64> {
-    let mut out = vec![f64::NAN; c.len()];
     let lr: Vec<f64> = (1..c.len()).map(|i| (c[i] / c[i - 1]).ln()).collect();
-    for i in n..c.len() {
+    hv_returns(&lr, n, ddof, days)
+}
+
+/// Same from the returns themselves (lr[i - 1] = the return into bar i).
+pub fn hv_returns(lr: &[f64], n: usize, ddof: f64, days: f64) -> Vec<f64> {
+    let mut out = vec![f64::NAN; lr.len() + 1];
+    for i in n..out.len() {
         let w = &lr[i - n..i]; // returns ending at bar i
         let m = w.iter().sum::<f64>() / n as f64;
         let var = w.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (n as f64 - ddof);
