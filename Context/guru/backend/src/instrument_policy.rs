@@ -1264,6 +1264,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="hmdma_dual" {return stock("Heydt, Mastering pandas for Finance, chapter 7 (pp.192-194): the Zipline dual moving average demonstration algorithm is run on one stock (AAPL, 1990-2001 in the book); run on actual US individual-stock daily closes, a declared adaptation (R4 #340); UNVERIFIED (the book prints no performance figure)");} // lane K2 17 Dec 2026 D000737
     if def.id=="dowch_colby" {return index("Edwards, Magee and Bassetti, Technical Analysis of Stock Trends, Ch.5 (pdf p.100): the Colby rule is stated for the Dow industrials (INDU) and transports (TRAN); run on the Dow Jones Industrial Average with the Norgate $DJT series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K4 19 Dec 2026 D012578/D042147
     if def.id=="prunden_ptp" {return index("Pruden, The Three Skills of Top Trading, Appendix A (PDF p.42): the Primary Trend Projector is stated for the three Dow averages (industrials, transportation, utilities); run on the Dow Jones Industrial Average with the Norgate $DJT and $DJU series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K6 15 Dec 2026 D056726
+    if def.id==crate::books::rgcts::KODAK {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, pp.39-40 and Table 1.12: a model for one stock, Eastman Kodak (EKDKQ in the S&P 500 current and past basket), with silver as the second series; other stocks give no trades; UNVERIFIED (the printed table is not reproduced)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id=="revdk_close_fade" {let mut p=requirement("individual_stock", &["individual_stock"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 pp.493-497: the 2.5 percent close-to-close fade on the 30 Dow Jones stocks 1998-99 (Table 10-9 counts and profits reproduced on five stocks); here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held), one share per stock."); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="revdk_gap_fade" {let mut p=requirement("individual_stock", &["individual_stock", "index"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 (printed p.486-490): the 2.5 percent close-to-open fade is run on the 30 Dow Jones stocks 1997-99; here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held, today's constituents are used), one share per stock; NSE index series are a declared adaptation (R4 #340/#364); UNVERIFIED (the printed counts are for other stocks and years)"); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="gmsmc_trendline" {return index("Gann, The W.D. Gann Master Stock Market Course, Chapter 8 (printed p.243): the weekly Green/Red Trend Line is studied on the Dow-Jones 20 Railroad averages 1896-1914; run on index price series only at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no trade list for the rule)")}
@@ -2111,6 +2112,12 @@ mod tests {
                 if d.id=="ndbrm_nasdaq_ad" { // NASDAQ breadth times the NASDAQ Composite only
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
                     assert!(check(d,crate::futures::COMP_TICKER,false).is_none());
+                    continue;
+                }
+                if d.id==crate::books::rgcts::KODAK { // Table 1.12 is one stock (Eastman Kodak)
+                    assert_eq!(policy(d).requirement,"individual_stock");
+                    for t in ["SPY","SPX","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                    assert!(check(d,"EKDKQ-201309",true).is_none());
                     continue;
                 }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
