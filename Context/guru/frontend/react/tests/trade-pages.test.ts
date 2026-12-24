@@ -51,7 +51,7 @@ it('the oldest page turns Older off and Newer on', () => {
 it('a page asks the engine for exactly the run the card shows, and the chart draws no markers from one page', () => {
   expect(runtime).toContain("if(j.trades_page)j._run_url=enginePath(id,'run',api)+'?' + new URLSearchParams({ id, ticker: tk, from, to, cost, ...execution,");
   expect(runtime).toContain("st.d._run_url+'&'+new URLSearchParams({trades_offset:at,trades_limit:VaultUI.TRADE_PAGE})");
-  expect(runtime).toContain('const d = STRAT.d.trades_page?{...STRAT.d,trades:[]}:STRAT.d;');
+  expect(runtime).toContain('const d = STRAT.d.trades_page?{...STRAT.d,trades:[]}:STRAT.shown;');
 });
 
 it('a summary-only run never presents an empty or one-page list as the whole history (Codex review, 5 Nov)', () => {

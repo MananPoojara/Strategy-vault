@@ -174,3 +174,9 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 :root:root:has([data-settings-box]) .page .gapbox {margin-top:18px;padding:20px 22px;border:0;border-radius:12px;background:#FBF6EA;color:var(--ink);text-align:left;font-size:14px;line-height:1.55;}
 :root:root:has([data-settings-box]) .page .gapbox b {display:block;margin:0 0 4px;font-size:16px;} :root:root:has([data-settings-box]) .page .gapbox p {margin:0;} :root:root:has([data-settings-box]) .page .gapbox p + p {margin-top:4px;color:var(--ink2);font-size:13px;}
 @media (max-width:640px) {:root:root:has([data-settings-box]) [data-settings-box] .kind-body > .join {height:auto;} :root:root:has([data-settings-box]) [data-settings-box] .kind-body .join-item {height:34px;} .when-row {width:100%;} .when-row .control-run {margin-left:0;}}
+/* Long / short (user 24 Dec 2026) */
+.side-bar {display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 0 16px;font-size:12.8px;color:var(--ink2);} .side-bar small {font-size:12.5px;}
+.side-toggle small {margin-left:2px;font-size:11px;opacity:.75;font-variant-numeric:tabular-nums;}
+.side-compare {margin:0 0 20px;} .side-compare p {margin:0 0 10px;font-size:14px;color:var(--ink2);} .side-compare .on {background:var(--blue-soft);}
+:root:root:has([data-settings-box]) .page .side-note {margin:14px 0;padding:10px 14px;border:1px solid var(--steel);border-radius:10px;background:var(--card);color:var(--ink2);font-size:13px;}
+:root:root:has([data-settings-box]) .page .metric b.both-only {font-size:14px;font-weight:600;color:var(--ink3);}
