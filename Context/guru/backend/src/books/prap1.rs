@@ -18,6 +18,8 @@ const RULES: &[&str] = &[
     "X|\"F. Exit full position when the 2-period RSI closes above 75.\" - intro Rule #10: \"on the morning following the day the stock's 2-period RSI closes above 75\"",
 ];
 
+const PORT_NOTE: &str = "Course results (10 slots, all US stocks 1/1995-8/2005): CAR 111.06%, max system drawdown -35.3% (Raptor Update Aug-05.xls); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) second entries compete with new names for empty slots by the same HV ranking; (3) the S&P 500 volatility and volume come from the SPX file. Volume filter printed in the course: applied. No price filter is printed.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let d = |id, name, status, needs_series, rules, notes, claim| StrategyDef {
@@ -33,10 +35,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
                   "Entry/add/exit all at the next open (AFL SetTradeDelays(1), BuyPrice = O). Two units max (0.5 + 0.5). ",
                   "Book results: a 10-slot portfolio of all US stocks; one stock at a time is not comparable with them."),
           claim("2,047 (Raptor-10 portfolio)", "78.02%", "3.72%", "6.75 bars", "1/1995-8/2005 US stocks, 10 slots: CAR 111.06%, max system DD -35.3% (Raptor Update Aug-05.xls); deck: 'averaged yearly gains of 111.1%', 85% of months profitable")),
-        d("prap1_portfolio", "Raptor-10 / -20 / -50 portfolios", NeedsData("all US stocks 1995-2005 on one equity curve with highest-HV(100) tie-break; the engine backtests one ticker per run and holds no US stocks"), &[],
+        d("prap1_portfolio", "Raptor-10 / -20 / -50 portfolios", Live, &[],
           &["F|\"Divide your account into 10 slots ... If a second entry trade occurs, then those additional shares occupy 1 slot ... the tie-breaker will be to trade the stocks with the highest Historical Volatility.\" (deck; Raptor-20: 20 slots; Raptor-50 named in intro)",
-            "F|Research variants (Raptor Lap1.xls: double size on a lap-down open; Raptor Stop Loss.xls: 5-20% stops) are portfolio studies"],
-          "Portfolio layer of prap1_raptor10.", None),
+            "F|Rules A-D and the volume filter of the Raptor-10 card at a close (deck 'RAPTOR-10 METHOD RULES'; intro Rules #2-#6)",
+            "E|\"E. Enter on the stock's next day opening.\" One slot per unit, one tenth (twentieth, fiftieth) of the account",
+            "A|\"(A second entry occurs if the stock closes under the 2-period SMA the next day.)\" - intro Rule #8; added at the following open into its own slot",
+            "X|\"F. Exit full position when the 2-period RSI closes above 75.\" Sold at the next open (intro Rule #10)"],
+          PORT_NOTE, None),
     ]
 }
 
@@ -44,16 +49,20 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     let f = |v| Some(("prap1", "Raptor-10 Momentum Method", v));
     match id {
         "prap1_raptor10" => f("Single stock vs S&P 500 HV"),
-        "prap1_portfolio" => f("Portfolio · needs a universe"),
+        "prap1_portfolio" => f("Portfolio · 10 / 20 / 50 slots"),
         _ => None,
     }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "prap1_portfolio" {
+        return Some(vec![p("slots", "Slots: 10, 20 or 50", 10., 10., 50., 10.),
+                         p("members", "Universe: 0 = every stock ever in the index (us_sp500_past, default, #239), 1 = today's members only (us_sp500, labelled option)", 0., 0., 1., 1.)]);
+    }
     if id != "prap1_raptor10" {
         return None;
     }
-    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![
         p("trend", "Close above N-day SMA", 200., 100., 300., 50.),
         p("hv_mult", "HV(100) at least x times the benchmark's HV(100)", 2., 0., 4., 0.5),
@@ -138,6 +147,6 @@ mod tests {
         let r: Vec<crate::Row> = (0..300).map(|i| crate::Row { ticker: "T".into(), date: format!("d{:04}", i), open: 10., high: 10., low: 10., close: 10., volume: Some(1.) }).collect();
         let x = Ctx::new(&r, &r, &[]);
         assert!(run("prap1_raptor10", &x, 0, 299, &Params::new()).is_none(), "no BENCH_HV100 -> not run");
-        assert!(catalogue().iter().all(|d| (d.status == Status::Live) == (d.id == "prap1_raptor10")));
+        assert!(catalogue().iter().all(|d| d.status == Status::Live));
     }
 }
