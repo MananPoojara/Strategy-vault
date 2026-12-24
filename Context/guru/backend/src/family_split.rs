@@ -137,8 +137,8 @@ const MERGE: &[(&[&str], &str)] = &[
     (&["lkcpt_kurt03", "lkcpt_kurt10"], "Kurtosis"),
     (&["mzwws_ad_2to1", "mzwws_ad_2to1_nse"], "Ten-day Advance/Decline ratio >= 2-to-1"),
     (&["mzwws_double_91", "mzwws_double_91_nse"], "Double 9-to-1 up-volume days"),
-    (&["dvetf_fidelity_sectors", "dvetf_ishares_sectors_rs"], "Style Index model on 41 Fidelity sector funds"),
-    (&["dvetf_lookback_research", "dvetf_sector_1y"], "Look-back study: rotate to best 2 every 22 days"),
+    (&["dvetf_fidelity_sectors", "dvetf_ishares_sectors_rs"], "Sector rotation by the Style Index score"),
+    (&["dvetf_lookback_research", "dvetf_sector_1y"], "Sector rotation: look-back study and one-year model"),
     (&["dgdwb_classic", "dgdwb_modern", "dgdwb_entry_tactics"], "Classic Darvas box"),
     // Q390 re-check batch 6
     (&["palets_dvpullback", "palets_dvpullback_full", "palets_dvpullback_5x20"], "DVpullback"),
