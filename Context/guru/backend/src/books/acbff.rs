@@ -800,7 +800,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         FUT_MIN.with(|f| f.set(fm));
         let r = run(&format!("acbff_{base}"), &y, 0, rows.len() - 1, p);
         FUT_MIN.with(|f| f.set(false));
-        return Some(crate::books::sprfs::remap(r?, &map));
+        return Some(crate::books::sprfs::fut_fills(x, crate::books::sprfs::remap(r?, &map)));
     }
     if id == "acbff_bean_march" { return bean_season(x, from, to, 1.0, 3, 7, 40.0, 80.0); }
     if id == "acbff_bean_july" { return bean_season(x, from, to, -1.0, 7, 11, 80.0, 100.0); }

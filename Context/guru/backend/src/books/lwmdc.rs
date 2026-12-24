@@ -268,7 +268,8 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
         };
         let Some((dir, start, level, target)) = order else { continue };
         let mut pos: Option<f64> = None;
-        let mut done: Option<(f64, &str)> = None;
+        let mut done: Option<(f64, &str, (u16, crate::intraday_ep::Fill))> = None;
+        let mut e_at = None;
         for z in m.iter().filter(|z| z.m >= start) {
             let fresh = pos.is_none();
             if fresh {
@@ -283,19 +284,20 @@ fn intraday(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) 
                     None => continue,
                 };
                 pos = Some(px);
+                e_at = Some((z.m, crate::intraday_ep::Fill::level(z, px)));
             }
             let px = pos.unwrap();
             let sl = Level { up: dir < 0.0, px: px * (1.0 - dir * stop) };
-            if touched(z, sl) { done = Some((if fresh { sl.px } else { fill_px(z, sl) }, "stop loss")); break; }
+            if touched(z, sl) { let p = if fresh { sl.px } else { fill_px(z, sl) }; done = Some((p, "stop loss", (z.m, crate::intraday_ep::Fill::level(z, p)))); break; }
             if let Some(t) = target {
                 let tl = Level { up: dir > 0.0, px: t };
                 // a gap entry already past the target exits at the next minute
-                if !fresh && touched(z, tl) { done = Some((fill_px(z, tl), "profit target")); break; }
+                if !fresh && touched(z, tl) { let p = fill_px(z, tl); done = Some((p, "profit target", (z.m, crate::intraday_ep::Fill::level(z, p)))); break; }
             }
         }
         if let (Some(px), Some(last)) = (pos, m.last()) {
-            let (xp, why) = done.unwrap_or((last.c, "end of day"));
-            out.push(crate::intraday::day_trade(dir, i, px, i, xp, why, "stop", false));
+            let (xp, why, x_at) = done.unwrap_or((last.c, "end of day", (last.m, crate::intraday_ep::Fill::Close)));
+            out.push(crate::intraday::filled(&x.r[i].ticker, crate::intraday::day_trade(dir, i, px, i, xp, why, "stop", false), e_at.unwrap(), x_at));
         }
     }
     out

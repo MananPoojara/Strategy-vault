@@ -43,16 +43,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }) else { continue };
         let fill = if dir > 0.0 { up } else { dn };
         let (mut xp, mut why, mut cnt) = (fb.c[z], "end of day", 0usize);
+        let (mut xk, mut xc) = (z, true);
         for k in j + 1..=z {
             if if dir > 0.0 { fb.l[k] < fb.l[k - 1] } else { fb.h[k] > fb.h[k - 1] } {
                 let lv = if dir > 0.0 { fb.l[k - 1] } else { fb.h[k - 1] };
-                xp = if dir > 0.0 { fb.o[k].min(lv) } else { fb.o[k].max(lv) }; why = "breakthrough bar"; break;
+                xp = if dir > 0.0 { fb.o[k].min(lv) } else { fb.o[k].max(lv) }; why = "breakthrough bar"; (xk, xc) = (k, false); break;
             }
             if if dir > 0.0 { fb.o[k] > fb.c[k] } else { fb.o[k] < fb.c[k] } { cnt += 1; }
-            if cnt >= nrev && k < z { xp = fb.o[k + 1]; why = "reversal bars"; break; }
-            if cnt >= nrev { xp = fb.c[k]; why = "reversal bars"; break; }
+            if cnt >= nrev && k < z { xp = fb.o[k + 1]; why = "reversal bars"; (xk, xc) = (k + 1, false); break; }
+            if cnt >= nrev { xp = fb.c[k]; why = "reversal bars"; xk = k; break; }
         }
-        out.push(crate::intraday::day_trade(dir, fb.day[a], fill, fb.day[a], xp, why, "stop", false));
+        out.push(fb.emit(crate::intraday::day_trade(dir, fb.day[a], fill, fb.day[a], xp, why, "stop", false), j, false, xk, xc));
     }
     Some(out)
 }

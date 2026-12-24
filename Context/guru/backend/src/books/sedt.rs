@@ -52,8 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if hit { xj = j; xp = if up { fb.o[j].min(stop) } else { fb.o[j].max(stop) }; why = "stop at the first bar"; break; }
                     if (up && fb.c[j] < ef[j]) || (!up && fb.c[j] > ef[j]) { xj = j; xp = fb.c[j]; why = "7-period average violated"; break; }
                 }
-                let _ = xj;
-                out.push(crate::intraday::day_trade(d, fb.day[s], entry, fb.day[s], xp, why, "close", false));
+                out.push(fb.emit(crate::intraday::day_trade(d, fb.day[s], entry, fb.day[s], xp, why, "close", false), sig, true, xj, why != "stop at the first bar"));
             }
         }
         s = e + 1;

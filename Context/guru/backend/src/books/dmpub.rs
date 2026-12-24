@@ -94,8 +94,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
-#[derive(Clone, Copy)]
-struct B { i: usize, o: f64, c: f64, last: bool, pen: bool }
+#[derive(Clone)]
+struct B { i: usize, o: f64, c: f64, last: bool, pen: bool, m: Vec<crate::intraday::Bar1>, t: std::sync::Arc<str> }
 #[derive(Clone, Copy)]
 enum Thr { Pct(f64, f64), Pts(f64, f64, f64) }
 
@@ -109,7 +109,7 @@ fn bars(x: &Ctx, from: usize, to: usize, n: u16, _one: bool) -> (Vec<B>, bool) {
             let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
             let day = crate::intraday_ep::nbars(&m, open, n, close);
             let len = day.len();
-            for (k, z) in day.iter().enumerate() { b.push(B { i, o: z.o, c: z.c, last: k + 1 == len, pen: k + 2 == len }); }
+            for (k, z) in day.iter().enumerate() { b.push(B { i, o: z.o, c: z.c, last: k + 1 == len, pen: k + 2 == len, m: m[z.a..z.b].to_vec(), t: r.ticker.as_str().into() }); }
         }
     }
     (b, _one)
@@ -119,6 +119,7 @@ fn bars(x: &Ctx, from: usize, to: usize, n: u16, _one: bool) -> (Vec<B>, bool) {
 fn curve_system(b: &[B], f: &[f64], warm: usize, th: Thr, exit_pen: bool) -> Vec<Trade> {
     let mut out = vec![];
     let (mut pos, mut ep, mut ei) = (0.0f64, 0.0f64, 0usize);
+    let mut ek = 0usize; // entry bar
     let (mut lo, mut hi) = (f64::NAN, f64::NAN);
     let up = |lo: f64, c: f64, px: f64| match th { Thr::Pct(u, _) => c > lo * (1.0 + u / 100.0), Thr::Pts(u, _, rf) => c > lo + u * px / rf };
     let dn = |hi: f64, c: f64, px: f64| match th { Thr::Pct(_, d) => c < hi * (1.0 - d / 100.0), Thr::Pts(_, d, rf) => c < hi - d * px / rf };
@@ -128,13 +129,13 @@ fn curve_system(b: &[B], f: &[f64], warm: usize, th: Thr, exit_pen: bool) -> Vec
         let new_day = k == 0 || b[k - 1].i != z.i;
         if let Some(d) = pend.take() {
             if !new_day {
-                if pos != 0.0 { out.push(crate::intraday::day_trade(pos, ei, ep, z.i, z.o, "reversed by the opposite signal", "limit", false)); }
-                pos = d; ep = z.o; ei = z.i;
+                if pos != 0.0 { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.o, "reversed by the opposite signal", "limit", false), &b[ek].m, false, &z.m, false)); }
+                pos = d; ep = z.o; ei = z.i; ek = k;
             }
         }
         if new_day { lo = f64::NAN; hi = f64::NAN; if pos != 0.0 { pos = 0.0; } }
         // exit on the close of the day (the 1-minute paper: the second-to-last bar's close)
-        if pos != 0.0 && ((exit_pen && z.pen) || (!exit_pen && z.last)) { out.push(crate::intraday::day_trade(pos, ei, ep, z.i, z.c, "exit on the close", "limit", false)); pos = 0.0; }
+        if pos != 0.0 && ((exit_pen && z.pen) || (!exit_pen && z.last)) { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.c, "exit on the close", "limit", false), &b[ek].m, false, &z.m, true)); pos = 0.0; }
         let c = f[k];
         if !c.is_finite() || k < warm { continue; }
         if lo.is_nan() { lo = c; hi = c; if pos > 0.0 { lo = f64::INFINITY; } if pos < 0.0 { hi = f64::NEG_INFINITY; } }
