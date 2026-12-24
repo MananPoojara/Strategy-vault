@@ -95,16 +95,26 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Model points: Fed Indicator +2 or more = 4, 0 or +1 = 2, -1 or -2 = 1, -3 or less = 0 (p.70); Prime Rate and Installment Debt Indicators = 2 on a buy signal, 0 on a sell signal (p.70-71). Fed Indicator: a hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months (p.52-54). From August 1995 federal funds rate changes count with the discount rate (p.53).",
             "E|\"When the Monetary Model rises to 6 points, it trips a buy signal.\" (p.73)",
             "X|\"That buy remains in effect until the model falls to 2 points, which then flashes a sell signal.\" (p.73)",
-            "A|Choice 1: a reserve-requirement change is dated by its effective date; Zweig's worksheet uses the announcement (22 May 1980, effective 12 June) and no sourced list of announcement dates is held",
-            "A|Choice 2: each Board action is one change (phased dates count once, marginal and supplementary requirements count), direction = net effect on required reserves",
-            "A|Choice 3: a discount-rate and a federal-funds move in the same direction within seven days count once"],
+            "A|Counted 1 (unstated; prime part): the prime's 'peak' or 'low' is the rate just before the current run of same-direction changes; 'second of two' cuts or hikes means two consecutive ones of one run",
+            "A|Counted 2 (unstated; installment part): 'has been falling' and 'has been rising' (pp.64-65) are read as one crossing of 9% at a release",
+            "A|Counted 3 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
+            "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
+            "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
+            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0"],
             MONETARY_NOTE, claim("", "", "10 buys, 9 sells to 1996; +15% a year on buys, unweighted price index", "", "Table 10, p.74, 1954-1996")),
         d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
             "F|The Monetary Model's points (0-8) plus 2 when the Four Percent Model is on a buy signal, 0 on a sell signal (p.103-105)",
             "E|Buy when the Super Model reaches 6 or more (p.106)",
             "X|\"The buy signal remains in effect until the Super Model drops to 3 points or less, at which time it gives a sell signal.\" (p.107)",
-            "A|Choices 1-3 of the Monetary Model",
-            "A|Choice 4: the Four Percent Model is run on the traded index's weekly closes; Zweig uses the Value Line Composite, not held"],
+            "A|Counted 1 (unstated; prime part): the prime's 'peak' or 'low' is the rate just before the current run of same-direction changes; 'second of two' cuts or hikes means two consecutive ones of one run",
+            "A|Counted 2 (unstated; installment part): 'has been falling' and 'has been rising' (pp.64-65) are read as one crossing of 9% at a release",
+            "A|Counted 3 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
+            "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
+            "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
+            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series"],
             MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.108")),
         d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", NeedsData("Fed Indicator history (discount rate / reserve requirements)"), &[], &[
             "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178)",
@@ -277,7 +287,42 @@ fn debt_mode(v: &[f64]) -> Vec<i8> {
 
 const MONETARY_NOTE: &str = "The prime and installment parts follow their own live cards and their choices. Rate and reserve changes: sourced list to December 2026. No signal before 1954 (reserve list starts there; the prime series starts August 1955). Installment debt is today's revised figure (hindsight). Fills at the next open.";
 
-const FED_EVENTS: &str = include_str!("mzwws_fed.csv");
+/// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements by effective date; 1 = up, -1 = down).
+/// Sources. Discount rate: FRED DISCOUNT (to 2002) and DPCREDIT (from 2003), from BOU_DISCOUNT.csv (data-1224/SOURCES.tsv, lane K7).
+/// Federal funds target from August 1995: federalreserve.gov open-market pages, NY Fed target fields as second source from July 2000.
+/// A discount and a funds move in the same direction within seven days are one R entry.
+/// Reserve requirements: Federal Reserve Bulletin June 1993 Table A.1; Banking and Monetary Statistics section 10; H.3 footnotes; 2020-03-15 press release.
+const FED_EVENTS: &str = "
+1948-08-13,R,1 1950-08-21,R,1 1953-01-16,R,1 1954-02-05,R,-1 1954-04-16,R,-1 1954-06-16,S,-1 1955-04-15,R,1 1955-08-05,R,1
+1955-09-09,R,1 1955-11-18,R,1 1956-04-13,R,1 1956-08-24,R,1 1957-08-23,R,1 1957-11-15,R,-1 1958-01-24,R,-1 1958-02-27,S,-1
+1958-03-07,R,-1 1958-03-20,S,-1 1958-04-17,S,-1 1958-04-18,R,-1 1958-09-12,R,1 1958-11-07,R,1 1959-03-06,R,1 1959-05-29,R,1
+1959-09-11,R,1 1960-06-10,R,-1 1960-08-12,R,-1 1960-09-01,S,-1 1960-11-24,S,-1 1962-10-25,S,-1 1963-07-17,R,1 1964-11-24,R,1
+1965-12-06,R,1 1966-07-14,S,1 1966-09-08,S,1 1967-03-02,S,-1 1967-04-07,R,-1 1967-11-20,R,1 1968-01-11,S,1 1968-03-22,R,1
+1968-04-19,R,1 1968-08-30,R,-1 1968-12-18,R,1 1969-04-04,R,1 1969-04-17,S,1 1969-10-16,S,1 1970-10-01,S,-1 1970-11-13,R,-1
+1970-12-04,R,-1 1971-01-07,S,1 1971-01-08,R,-1 1971-01-22,R,-1 1971-02-19,R,-1 1971-07-16,R,1 1971-11-19,R,-1 1971-12-17,R,-1
+1972-11-09,S,-1 1973-01-15,R,1 1973-02-26,R,1 1973-05-04,R,1 1973-06-11,R,1 1973-06-21,S,1 1973-07-02,R,1 1973-07-19,S,1
+1973-08-14,R,1 1973-10-04,S,1 1973-12-27,S,-1 1974-04-25,R,1 1974-09-19,S,-1 1974-12-09,R,-1 1974-12-12,S,-1 1975-01-10,R,-1
+1975-02-05,R,-1 1975-02-13,S,-1 1975-03-10,R,-1 1975-05-16,R,-1 1975-05-22,S,-1 1975-10-30,S,-1 1976-01-08,S,-1 1976-01-16,R,-1
+1976-11-22,R,-1 1976-12-30,S,-1 1977-08-30,R,1 1977-10-26,R,1 1978-01-09,R,1 1978-05-11,R,1 1978-07-03,R,1 1978-08-21,R,1
+1978-09-22,R,1 1978-10-16,R,1 1978-11-01,R,1 1978-11-02,S,1 1979-07-20,R,1 1979-08-17,R,1 1979-09-19,R,1 1979-10-08,R,1
+1979-10-11,S,1 1980-02-15,R,1 1980-04-03,S,1 1980-05-29,R,-1 1980-06-12,S,-1 1980-06-13,R,-1 1980-07-24,S,-1 1980-07-28,R,-1
+1980-09-26,R,1 1980-11-17,R,1 1980-12-05,R,1 1981-05-05,R,1 1981-11-02,R,-1 1981-12-04,R,-1 1982-07-20,R,-1 1982-08-02,R,-1
+1982-08-16,R,-1 1982-08-27,R,-1 1982-10-12,R,-1 1982-11-22,R,-1 1982-12-14,R,-1 1984-04-09,R,1 1984-11-21,R,-1 1984-12-24,R,-1
+1985-05-20,R,-1 1986-03-07,R,-1 1986-04-21,R,-1 1986-07-11,R,-1 1986-08-21,R,-1 1987-09-04,R,1 1988-08-09,R,1 1989-02-24,R,1
+1990-12-19,R,-1 1990-12-26,S,-1 1991-02-01,R,-1 1991-04-30,R,-1 1991-09-13,R,-1 1991-11-06,R,-1 1991-12-20,R,-1 1992-04-02,S,-1
+1992-07-02,R,-1 1994-05-17,R,1 1994-08-16,R,1 1994-11-15,R,1 1995-02-01,R,1 1995-12-19,R,-1 1996-01-31,R,-1 1997-03-25,R,1
+1998-09-29,R,-1 1998-10-15,R,-1 1998-11-17,R,-1 1999-06-30,R,1 1999-08-24,R,1 1999-11-16,R,1 2000-02-02,R,1 2000-03-21,R,1
+2000-05-16,R,1 2001-01-03,R,-1 2001-01-31,R,-1 2001-03-20,R,-1 2001-04-18,R,-1 2001-05-15,R,-1 2001-06-27,R,-1 2001-08-21,R,-1
+2001-09-17,R,-1 2001-10-02,R,-1 2001-11-06,R,-1 2001-12-11,R,-1 2002-11-06,R,-1 2003-06-25,R,-1 2004-06-30,R,1 2004-08-10,R,1
+2004-09-21,R,1 2004-11-10,R,1 2004-12-14,R,1 2005-02-02,R,1 2005-03-22,R,1 2005-05-03,R,1 2005-06-30,R,1 2005-08-09,R,1
+2005-09-20,R,1 2005-11-01,R,1 2005-12-13,R,1 2006-01-31,R,1 2006-03-28,R,1 2006-05-10,R,1 2006-06-29,R,1 2007-08-17,R,-1
+2007-09-18,R,-1 2007-10-31,R,-1 2007-12-11,R,-1 2008-01-22,R,-1 2008-01-30,R,-1 2008-03-17,R,-1 2008-04-30,R,-1 2008-10-08,R,-1
+2008-10-29,R,-1 2008-12-16,R,-1 2010-02-19,R,1 2015-12-17,R,1 2016-12-15,R,1 2017-03-16,R,1 2017-06-15,R,1 2017-12-14,R,1
+2018-03-22,R,1 2018-06-14,R,1 2018-09-27,R,1 2018-12-20,R,1 2019-08-01,R,-1 2019-09-19,R,-1 2019-10-31,R,-1 2020-03-04,R,-1
+2020-03-16,R,-1 2020-03-26,S,-1 2022-03-17,R,1 2022-05-05,R,1 2022-06-16,R,1 2022-07-28,R,1 2022-09-22,R,1 2022-11-03,R,1
+2022-12-15,R,1 2023-02-02,R,1 2023-03-23,R,1 2023-05-04,R,1 2023-07-27,R,1 2024-09-19,R,-1 2024-11-08,R,-1 2024-12-19,R,-1
+2025-09-18,R,-1 2025-10-30,R,-1 2025-12-11,R,-1 2026-09-17,R,1 2026-12-10,R,1
+";
 fn civil(d: &str) -> i64 { let (y, m, dd) = ymd(d); dnum(y, m, dd) }
 /// the same day-of-month `n` months later (29-31 read as the 28th), as a day number
 fn months_later(d: &str, n: i64) -> i64 {
@@ -288,9 +333,9 @@ fn months_later(d: &str, n: i64) -> i64 {
 
 /// Fed Indicator points (pp.52-54) on each bar date. A change counts from the first bar after its date.
 pub fn fed_points(events: &str, dates: &[&str]) -> Vec<i32> {
-    let ev: Vec<(&str, usize, i32)> = events.lines().skip(1).filter_map(|l| {
+    let ev: Vec<(&str, usize, i32)> = events.split_whitespace().filter_map(|l| {
         let mut f = l.split(',');
-        Some((f.next()?, (f.next()? == "S") as usize, f.next()?.trim().parse().ok()?))
+        Some((f.next()?, (f.next()? == "S") as usize, f.next()?.parse().ok()?))
     }).collect();
     // per tool: live points (expiry day, +1/-1), and the last change (date, direction)
     let mut live: [Vec<(i64, i32)>; 2] = [vec![], vec![]];
@@ -315,20 +360,23 @@ pub fn fed_points(events: &str, dates: &[&str]) -> Vec<i32> {
     }).collect()
 }
 
-/// Four Percent Model state per bar (1 = on a buy), from weekly closes of the traded series; unchanged between week ends.
-fn four_percent_state(c: &[f64], week_ends: &[usize]) -> Vec<i8> {
-    let mut out = vec![0i8; c.len()];
-    let Some(&w0) = week_ends.first() else { return out };
-    let (mut state, mut ext, mut done) = (0i8, c[w0], 0);
-    for &i in &week_ends[1..] {
-        out[done..i].fill(state);
-        if state == 1 { if c[i] <= ext * 0.96 { state = 0; ext = c[i]; } else { ext = ext.max(c[i]); } }
-        else if c[i] >= ext * 1.04 { state = 1; ext = c[i]; }
-        else { ext = ext.min(c[i]); }
+/// Four Percent Model (p.93) on weekly closes: 1 = buy, 0 = sell, -1 = no 4% move yet. A week's close is its last
+/// finite value, known at the week's last bar; unchanged between week ends.
+fn four_percent_state(v: &[f64], week_ends: &[usize]) -> Vec<i8> {
+    let mut out = vec![-1i8; v.len()];
+    let (mut state, mut lo, mut hi) = (-1i8, f64::INFINITY, f64::NEG_INFINITY);
+    let mut start = 0;
+    for &i in week_ends {
+        out[start..i].fill(state);
+        if let Some(&c) = v[start..=i].iter().rev().find(|c| c.is_finite()) {
+            if state != 1 && c >= lo * 1.04 { state = 1; hi = c; }
+            else if state != 0 && c <= hi * 0.96 { state = 0; lo = c; }
+            else { lo = lo.min(c); hi = hi.max(c); }
+        }
         out[i] = state;
-        done = i + 1;
+        start = i + 1;
     }
-    out[done..].fill(state);
+    out[start..].fill(state);
     out
 }
 
@@ -359,10 +407,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let prime = prime_mode(px, 8.0, 1.0);
         let debt = debt_mode(debt);
         let sup = id == "mzwws_super_model";
-        let four = if sup { four_percent_state(&x.c, &crate::books::mbsot::week_ends(x)) } else { vec![0; n] };
+        let four = if sup {
+            let Some(vl) = x.series("VALUE_LINE_GEOM") else { return Some(vec![]) };
+            four_percent_state(vl, &crate::books::mbsot::week_ends(x))
+        } else { vec![0; n] };
         let points: Vec<i32> = fed_points(FED_EVENTS, &dates).iter().enumerate().map(|(i, &f)| {
             let fed = if f >= 2 { 4 } else if f >= 0 { 2 } else if f >= -2 { 1 } else { 0 };
             // BOU_PRIME is keyed by ReleaseDate, the day after the change (R4 #372)
+            if four[i] < 0 { return 4; } // no 4% state yet: neither buy nor sell
             fed + 2 * prime[i] as i32 + 2 * debt[i] as i32 + 2 * four[i] as i32
         }).collect();
         let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
@@ -509,9 +561,9 @@ mod z1_tests {
     }
     #[test]
     fn fed_indicator_printed_examples() { // p.53-54: two hikes, then an initial cut followed by a second cut
-        let hikes = "h\n1990-01-01,R,1\n1990-03-01,R,1\n";
+        let hikes = "1990-01-01,R,1 1990-03-01,R,1";
         assert_eq!(fed_points(hikes, &["1990-01-02", "1990-03-02", "1990-07-02", "1990-09-02"]), [-1, -2, -1, 0]);
-        let cuts = "h\n1990-01-01,R,-1\n1990-04-01,R,-1\n";
+        let cuts = "1990-01-01,R,-1 1990-04-01,R,-1";
         assert_eq!(fed_points(cuts, &["1990-01-02", "1990-04-02", "1990-07-02", "1990-10-02", "1991-01-02"]), [2, 3, 2, 1, 0]);
     }
     #[test]
