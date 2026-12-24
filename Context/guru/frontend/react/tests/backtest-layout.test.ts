@@ -1,5 +1,6 @@
 import {expect, it} from "vitest";
 import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSummary, underwater} from "../src/services/backtest-layout";
+import {SIDE_RULES, addedRules} from "../src/services/side-rules";
 import {returnDisplay} from "../src/services/return-display";
 
 const dates = ["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"];
@@ -17,9 +18,9 @@ it("underwater: daily closes, booked, and booked with each open trade's worst mo
   expect(underwater(run, "mae", "fixed", 1)!.map(x => +x.toFixed(4))).toEqual([-0.02, -0.02, -0.2727, -0.2727, -0.2727]);
   expect(underwater({...run, trades: [{...run.trades[0], accounting: {}}]}, "mae", "fixed", 1)).toBeNull();
 });
-it("rules fall into Setup, Entry, Exit, Filter without losing one", () => {
+it("rules stay in their recorded group: a volatility or ADX rule is not moved out of Setup", () => {
   const cols = ruleColumns(['F|(p76) "Close above the 200-day average"', "F|100-day historical volatility above 30", "E|Buy on the close", "A|Add on the next low", "X|Sell | cover"]);
-  expect(cols.map(c => [c.title, c.items.length])).toEqual([["Setup", 1], ["Entry", 2], ["Exit", 1], ["Filter", 1]]);
+  expect(cols.map(c => [c.title, c.items.length])).toEqual([["Setup", 2], ["Entry", 2], ["Exit", 1]]);
   expect(cols[2].items[0]).toBe("Sell | cover");
   expect(plainRule('(p76) "Above the average" (AFL: Buy = RSI(2) < 10 AND C > MA(C,200))')).toBe('"Above the average"');
   expect(plainRule('"3 Down Days" (s98) = "C < Ref(C, -1) AND Ref(C, -1) < Ref(C, -2)" (s100)')).toBe('"3 Down Days"');
@@ -27,6 +28,12 @@ it("rules fall into Setup, Entry, Exit, Filter without losing one", () => {
   expect(plainRule('"exit the position on the 3rd day." p.11')).toBe('"exit the position on the 3rd day."');
   expect(plainRule("Buy when RSI(2) is below 10 (lowest close of 7)")).toBe("Buy when RSI(2) is below 10 (lowest close of 7)");
   expect(ruleSummary(["E|Buy on the close", "X|Sell at a high"])).toBe("Entry: Buy on the close · Exit: Sell at a high");
+});
+it("1-2-3-4 has the same number of long and short rules in every group, and the vault's own exit apart", () => {
+  const {long, short} = SIDE_RULES.ats_1234, shape = (r: string[]) => ruleColumns(r).map(c => c.items.length);
+  expect(shape(long)).toEqual([2, 2, 2]);
+  expect(shape(short)).toEqual(shape(long));
+  expect(addedRules(["F|ADX", "X|[Not from the book] standard exits"])).toEqual(["[Not from the book] standard exits"]);
 });
 it("comparison, gross return and bracketed losses", () => {
   const rows = compareTable([{name: "A", value: 0.165, stats: {total_return: 0.1765, cagr: 0.02, max_dd: -0.1}, hold: {total: 1, cagr: 0.1, dd: -0.5}}, {name: "B", note: "no data"}], 1e6);

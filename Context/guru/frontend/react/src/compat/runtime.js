@@ -43,6 +43,7 @@ import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-s
 import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {entryReading,plotDecimals} from '../services/run-plots';
 import {paramView,paramText} from '../services/param-labels';
+import {SIDE_RULES,addedRules} from '../services/side-rules';
 import {buildStrategyIndicators} from '../services/strategy-indicators';
 import {isKestnerVisualMethod,kestnerReportLogicalRange} from '../services/kestner-visual';
 import {installPicker} from '../services/picker';
@@ -2073,9 +2074,14 @@ async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
 const rulesTip = (v, source) => [source.replace(/<[^>]+>/g, ''), stripDeclaredReadings(v.notes)].filter(Boolean).join(' · ');
 function rulesPanel(v) {
   // The Ross source caveats stay visible; everything else is the recorded rule, with page numbers and code kept for Rules (i).
-  const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed',Filter:'Volatility, liquidity, volume or price limits'};
-  const summary = ruleSummary(v.rules || []), cols = ruleColumns(v.rules || []).filter(c => c.items.length || c.title === 'Entry' || c.title === 'Exit');
-  return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&(title==='Entry'||title==='Exit') ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`;
+  const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed'};
+  const cards = rules => { const cols = ruleColumns(rules).filter(c => c.items.length || c.title !== 'Setup');
+    return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
+  const split = SIDE_RULES[v.id];
+  if (split) { const part = (k, name) => `<section class="side-rules ${k}" aria-label="${name} rules"><h3>${name}</h3>${cards(split[k])}</section>`, added = addedRules(v.rules);
+    return `${part('long', 'Long')}${part('short', 'Short')}${added.length ? `<div class="side-added"><b>Both sides</b><ul>${added.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}<p class="rnote">Source: ${esc(split.source)}</p>`; }
+  const summary = ruleSummary(v.rules || []);
+  return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}`;
 }
 // ---- Full backtest page sections (user sheet "Full Backtest Page Changes", 23 Dec 2026); single runs and baskets share them.
 const futureTwin = v => {const tag=' · NIFTY futures',fut=(v.variant||'').endsWith(tag),want=fut?v.variant.slice(0,-tag.length):(v.variant||'')+tag;return {fut,other:CAT.find(x=>x.family===v.family&&x.variant===want&&x.status==='live')};};
