@@ -233,7 +233,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Table 20.5 (p.304): 1/1/86-12/31/94: $38,350, 68 trades, 66% win; 1/1/95-10/4/96: $6,906.25, 15 trades, 60%.") },
         mk("rgc_ga2329", "GA-evolved T-Bond rule, generation 2329", "Ch. 20 · Genetic algorithms", "Long", live,
             &["E|\"If FastD(14)>46.8 and C[48] of Data2 - C[3] of Data2 > -13.52*Average(TrueRange of Data2,100) and XAverage(C,7)>XAverage(C,15) then buy at open\"; Data2 = Eurodollars (Table 20.6, p.305)",
-              "X|\"If BarsSinceEntry(0) > 4 Then ExitLong At Low-.5*Average(TrueRange,3) stop\" is the exit of the book's template (Table 20.4); Table 20.6 prints no exit line under generation 2329 (\"then buy.\"), so the template exit is applied, as for the other three generations",
+              "X|\"If BarsSinceEntry>4 then exitlong at low-.5*Average(TrueRange,3) stop\" (p.294: the exit of the whole experiment; coded in the template of Table 20.4)",
               "A|[Declared readings, lane K4] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) FastD is the platform's 3-bar average of FastK. (4) look-backs inside the rule read Data2's carried bar, as TradeStation does."],
             "Table 20.5 (p.304): 1/1/86-12/31/94: $34,156, 50 trades, 68% win; 1/1/95-10/4/96: $5,718.75, 10 trades, 80%."),
         mk("rgc_ga1723", "GA-evolved T-Bond rule, generation 1723", "Ch. 20 · Genetic algorithms", "Long", live,
