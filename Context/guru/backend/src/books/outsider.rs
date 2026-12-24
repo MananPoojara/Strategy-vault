@@ -3,6 +3,7 @@
 //! Independent pandas reference: authors/code-1123/ref/outsider_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{fill_px, touched, Bar1, Level};
+use crate::intraday_ep::Fill;
 
 pub const BOOK: &str = "outsider";
 const BAR: u16 = 15;
@@ -74,17 +75,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let mut hit: Vec<&(u8, f64, bool)> = cand.iter().filter(|c| touched(&m, Level { up: c.2, px: c.1 })).collect();
                     hit.sort_by(|p1, p2| (p1.1 - m.o).abs().total_cmp(&(p2.1 - m.o).abs()));
                     if let Some(c) = hit.first() {
-                        let fp = fill_px(&m, Level { up: c.2, px: c.1 });
+                        let lv = Level { up: c.2, px: c.1 };
+                        let fp = fill_px(&m, lv);
                         match c.0 {
                             2 => { pos = Some((dir, entry, entry, tgt, true, f)); }
-                            k => { out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: fp, reason: if k == 1 { "target".into() } else if bed { "breakeven stop".into() } else { "stop".into() }, entry_kind: "open", signal_i: j, open: false, exits: vec![] }); pos = None; }
+                            k => { let t = Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: fp, reason: if k == 1 { "target".into() } else if bed { "breakeven stop".into() } else { "stop".into() }, entry_kind: "open", signal_i: j, open: false, exits: vec![] };
+                                out.push(crate::intraday::filled(&x.r[j].ticker, t, (b[f].m, Fill::Open), (m.m, Fill::level(&m, fp)))); pos = None; }
                         }
                     }
                 }
             }
             ix += 1;
         }
-        if let Some((dir, entry, _, _, _, _)) = pos { out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: b[b.len() - 1].c, reason: "day end".into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] }); }
+        if let Some((dir, entry, _, _, _, f)) = pos { let last = b[b.len() - 1];
+            let t = Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: last.c, reason: "day end".into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] };
+            out.push(crate::intraday::filled(&x.r[j].ticker, t, (b[f].m, Fill::Open), (last.m, Fill::Close))); }
     }
     Some(out)
 }
