@@ -398,6 +398,20 @@ pub const NYA_CARDS: &[&str] = &["scholt_obvdi", "scholt_nvdi",
     "apsmts_confirm", "apsmts_shift", "apsmts_mmacd", "apsmts_lead", "apsmts_channel", "apsmts_filter5",
     // lane U4 (Q30): Appel, Technical Analysis (2005) trades the NYSE Index for the breadth cards (p.144-145 trade list, Table 8.1 p.197-198)
     "apta_breadth_impulse", "apta_breadth_macd"];
+/// Lane K6: the Northeast Investors Trust (high-yield mutual fund, NTHEX) as its own context, from extra_data/us/ADJ_NTHEX.csv
+/// (NAV with distributions; one level a day). Only the two cards of the Appels that print a result for this fund are admitted.
+pub const NTHEX_TICKER: &str = "Northeast Investors Trust (NTHEX, total return)";
+pub const NTHEX_CARDS: &[&str] = &["apoi_hy_125_050", "mahrs_hy_stops"];
+pub fn load_nthex(path: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) {
+    let rows: Vec<Row> = std::fs::read_to_string(path).unwrap_or_default().lines().skip(1).filter_map(|l| {
+        let (d, v) = l.trim().split_once(',')?;
+        let v: f64 = v.parse().ok().filter(|v| *v > 0.)?;
+        Some(Row { ticker: NTHEX_TICKER.into(), date: d.into(), open: v, high: v, low: v, close: v, volume: None })
+    }).collect();
+    if rows.is_empty() { eprintln!("warning: NTHEX not loaded from {}", path.display()); return; }
+    println!("context {NTHEX_TICKER}: {} bars {} -> {}", rows.len(), rows[0].date, rows[rows.len() - 1].date);
+    data.insert(NTHEX_TICKER.into(), rows);
+}
 pub fn load_nya(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$NYA", NYA_TICKER, data) }
 /// Lane U4 (Q30): the Nasdaq Composite as its own context, from Norgate $COMP (same directory and loader as $NYA). Appel, Technical
 /// Analysis (2005) p.59-61 trades the Nasdaq Composite (Triple Momentum, 15-day ROC). Close is real throughout; Norgate's open/high/low

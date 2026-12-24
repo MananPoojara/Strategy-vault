@@ -2445,6 +2445,8 @@ fn main() {
     if data.contains_key("SPX") { futures::load_spx(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-us-indices-20200908"), &mut data); } // lane I2 (R4 #394): S&P 500 back to 1928 (Masonson 1950-95 windows)
     if data.contains_key("SPX") { futures::load_crb(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures").join(futures::ADDED_INDICES), &mut data); } // lane K1 (R4 #643): CRB index context
     let futures_raw = if data.contains_key("SPX") { futures::load(&std::path::Path::new(&csv).parent().unwrap_or(std::path::Path::new(".")).join("futures/norgate-20200908"), &mut data) } else { BTreeMap::new() };
+    // lane K6: the fund of the Appels' high-yield timing rules (US engine: extra_data folder, argument 4)
+    if data.contains_key("SPX") { if let Some(d) = args.get(4) { futures::load_nthex(&std::path::Path::new(d).join("ADJ_NTHEX.csv"), &mut data); } }
     // ponytail: rows leaked for a 'static borrow — data is loaded once for the server's lifetime.
     let data: &'static BTreeMap<String, Vec<Row>> = Box::leak(Box::new(data));
     nse_holidays::set_from(data.get("NIFTY 50"));
