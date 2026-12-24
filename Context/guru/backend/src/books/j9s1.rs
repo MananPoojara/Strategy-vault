@@ -11,7 +11,7 @@ pub const BOOK: &str = "j9s1";
 pub const INTRA: &[&str] = &["j9s1_long", "j9s1_short"];
 pub fn reviewed(id: &str) -> bool { INTRA.contains(&id) }
 
-const NOTE: &str = "[Declared adaptation, R4 #340/#380] The system trades the South African ALSI Top 40 (CFD, 10-minute chart); this card runs it on 10-minute bars built from the real 1-minute bars of SPX / NIFTY 50 / NIFTYBANK (SPY via the standard minute route). Six unstated card-specific choices, numbered (R4 #400/#404; audit count 6 for the long card, 7 for the short card, the continuous series moved to engine defaults per #404): (1) the rule list prints 'RSI must be above 30' for longs and 'below 70' for shorts, but the examples and the summary say RSI below 30 / above 70, which is used; (2) the RSI is Wilder's; (3) the CMO is the plain definition; (4) the long and the short side are separate cards with one position each (a new signal in a direction already held is ignored); (5) stop first if one minute reaches both stop and target; (6) a session without cleaned 1-minute bars gives no signal and no entry; an open position's stop and target stay resting orders and are checked on that day's daily bar (filled at the level, at the open if the day opens beyond it, stop first if both lie inside; R4 #754.2). Honest total: 6 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the indicators run as one continuous series across sessions; the 200-point stop and 350-point target are scaled to percent of the entry price at the ALSI level of June 2009 (about 22,000, an external figure of mine, not printed in the report): 0.91 percent and 1.59 percent; a signal at a closed bar fills at the open of the next 10-minute bar (the next session's first bar after a session's last bar); exits only by the stop or the target as printed, a gap fills at the minute's open, held across sessions.";
+const NOTE: &str = "[Declared adaptation, R4 #340/#380] The system trades the South African ALSI Top 40 (CFD, 10-minute chart); this card runs it on 10-minute bars built from the real 1-minute bars of SPX / NIFTY 50 / NIFTYBANK (SPY via the standard minute route). Six unstated card-specific choices, numbered (R4 #400/#404; audit count 6 for the long card, 7 for the short card, the continuous series moved to engine defaults per #404): (1) the rule list prints 'RSI must be above 30' for longs and 'below 70' for shorts, but the examples and the summary say RSI below 30 / above 70, which is used; (2) the RSI is Wilder's; (3) the CMO is the plain definition; (4) the long and the short side are separate cards with one position each (a new signal in a direction already held is ignored); (5) stop first if one minute reaches both stop and target; (6) a session without cleaned 1-minute bars gives no signal and no entry; an open position's stop and target stay resting orders and are checked on that day's daily bar (filled at the level, at the open if the day opens beyond it, a day that opens at or beyond the target takes it at the open, otherwise stop first if both lie inside; R4 #754.2). Honest total: 6 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the indicators run as one continuous series across sessions; the 200-point stop and 350-point target are scaled to percent of the entry price at the ALSI level of June 2009 (about 22,000, an external figure of mine, not printed in the report): 0.91 percent and 1.59 percent; a signal at a closed bar fills at the open of the next 10-minute bar (the next session's first bar after a session's last bar); exits only by the stop or the target as printed, a gap fills at the minute's open, held across sessions.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     macro_rules! mk { ($id:expr, $name:expr, $dir:expr, $e:expr) => { StrategyDef { id: $id, name: $name, group: "Kotze J9S1", session: 0, dir: $dir, status: Status::Live,
@@ -102,7 +102,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 /// Stop / target of an open position on a day that has only its daily bar: (price, reason).
 fn daily_fill(dir: f64, o: f64, h: f64, l: f64, st: f64, tg: f64) -> Option<(f64, &'static str)> {
     let (worst, best) = if dir > 0.0 { (l, h) } else { (h, l) };
-    if (worst - st) * dir <= 0.0 { Some((if (o - st) * dir < 0.0 { o } else { st }, "stop")) }
+    if (o - tg) * dir >= 0.0 { Some((o, "target")) } // the open comes first, whatever the day does later
+    else if (worst - st) * dir <= 0.0 { Some((if (o - st) * dir < 0.0 { o } else { st }, "stop")) }
     else if (best - tg) * dir >= 0.0 { Some((if (o - tg) * dir > 0.0 { o } else { tg }, "target")) }
     else { None }
 }
@@ -118,5 +119,7 @@ mod tests {
         assert_eq!(daily_fill(-1., 100., 104., 89., 105., 90.), Some((90., "target")));
         assert_eq!(daily_fill(-1., 107., 108., 106., 105., 90.), Some((107., "stop")));
         assert_eq!(daily_fill(1., 100., 104., 96., 95., 110.), None);
+        assert_eq!(daily_fill(1., 112., 115., 90., 95., 110.), Some((112., "target"))); // opens beyond the target, reaches the stop later
+        assert_eq!(daily_fill(-1., 90., 106., 88., 105., 90.), Some((90., "target")));
     }
 }
