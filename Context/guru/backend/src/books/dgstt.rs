@@ -7,7 +7,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef { id, name, group, session: 0, dir, status, rules, notes,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "dgstt", claim: None };
     vec![
-        d("dgstt_basic", "Basic Trading Strategy", "STTA ch.5", "Long", Status::NeedsData("cross-sectional selection: each day buy the 2 stocks with the lowest CLO1/CLO0 among the potentially bullish list of ~1,000 US active stocks (volume > 200,000, price > $10), with T normalised against all active stocks that day; the engine runs one instrument at a time and the vault has no such universe"),
+        d("dgstt_basic", "Basic Trading Strategy", "STTA ch.5", "Long", Status::NeedsData("not published (R4 #745.1, review REV-1224-dgstt): the book ranks \"active stocks\" only, close over $10 and volume over 200,000 (p.25). We hold no unadjusted closes and share volume with index membership dates, applying the floor to split-adjusted prices looks ahead (#166), and without it 39% of the summed return comes from entries under $1"),
           &["F|Potentially bullish = active stock in T-D cell 13 (T < -1 and D < -1, normalised) in the 16 or 32 day frame (STTA p.24-27)", "E|Before the close of day 1 buy the two stocks with maximal % drop on day 1 (p.31)", "X|Sell at the open of day 4 (p.31)"],
           "Book: 11/1995-5/1999, 861 days, 3.25% per purchase +/- 8.2, 67.8% positive (p.33)."),
         StrategyDef { claim: claim("112 trading days", "77.7%", "6.95% per purchase (+/- 10.5)", "sell at the open of day 4", "Nov 1995 - May 1999, ~1,000 US active stocks a day (p.38)"),

@@ -5,6 +5,13 @@ use crate::intraday::day_trade;
 
 pub const BOOK: &str = "dnbb";
 pub const ID: &str = "dnbb_midterm_out";
+/// R4 #742: the decennial switch (printed pp.77-81), a second card of the same book. Lane K1. Reference: authors/conv-1123/dent/ref.py.
+pub const DEC: &str = "dent_decennial";
+const DEC_NOTE: &str = "UNVERIFIED: the book prints 9.42% a year against 7.43% for the S&P 500 over 1952-2002 (inflation-adjusted, with dividends); ours on S&P 500 Index (Norgate $SPX) is price only, not adjusted for inflation: 8.69% against 7.34%. For 1900-2002 (without dividends or inflation) the book prints both 8.94% and 9.88% for the same rule, and page 79 gives two end values for it, 6,066.86 in the text and 6600.86 in the figure. Unstated choices: (1) each switch is made at the close of the last trading day of the month before (end of year 9, end of June of year 2, end of July and end of October of year 7); (2) cash earns nothing while out, not Treasury bills; (3) the first holding starts at the first bar of the data allowed by the calendar and the last is marked open; a chosen start date inside an invested stretch waits for the next switch.";
+const DEC_BASIS: &str = "Dent, The Next Great Bubble Boom (2004) printed pp.77-81: the S&P 500 held except years 0 and 1, January to June of year 2 and August to October of year 7; run on the S&P 500 and its ETF as a declared application (R4 #340), UNVERIFIED";
+/// in the market during this month: not year 0 or 1, not January-June of year 2, not August-October of year 7
+fn dec_invested(d: &str) -> bool { let (y, m) = ym(d); let y = y.rem_euclid(10); !(y <= 1 || (y == 2 && m <= 6) || (y == 7 && (8..=10).contains(&m))) }
+pub fn basis(id: &str) -> &'static str { if id == DEC { DEC_BASIS } else { POLICY_BASIS } }
 pub const POLICY_KIND: (&str, &[&str]) = ("index_or_etf", &["index", "etf"]);
 pub const POLICY_BASIS: &str = "Dent, The Next Great Bubble Boom (2004) pp.88-90: the S&P 500 held except from May through September of every midterm year, 1952-2002; run on the S&P 500 and its ETF as a declared application (R4 #340), UNVERIFIED";
 
@@ -16,9 +23,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|a midterm year of the presidential cycle (1954, 1958 ... 2002), May through September (pp.88-90)",
             "E|buy the S&P 500 at the close of the last trading day of September of a midterm year (and at the start of the data)",
             "X|sell at the close of the last trading day of April of the next midterm year, into T-bills for May through September"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+        StrategyDef { id: DEC, name: "Dent decennial switch: out for years 0, 1 and half of 2, and August-October of year 7", group: "Dent · The Next Great Bubble Boom",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
+            "E|\"reinvesting on June 30 of the '2' year and then being out from August through October of the '7' year, and then being back in until the end of the '9' year\" (printed p.78): buy at the end of June of year 2 and at the end of October of year 7",
+            "X|\"being out from the beginning of the '0' year\" (p.78): sell at the last close of year 9, and at the last close of July of year 7"],
+        notes: DEC_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Dent midterm-year switch", "Dent")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some((ID, "Dent midterm-year switch", "Dent")), DEC => Some((DEC, "Dent decennial switch", "Dent")), _ => None } }
 pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
 
 fn ym(d: &str) -> (i32, u32) { (d[0..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(0)) }
@@ -26,7 +38,13 @@ fn ym(d: &str) -> (i32, u32) { (d[0..4].parse().unwrap_or(0), d[5..7].parse().un
 fn invested(d: &str) -> bool { let (y, m) = ym(d); !(y.rem_euclid(4) == 2 && (5..=9).contains(&m)) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || to >= x.c.len() || from > to { return None; }
+    if to >= x.c.len() || from > to { return None; }
+    if id == DEC {
+        let n = x.r.len();
+        let tgt: Vec<i8> = (0..n).map(|i| i8::from(dec_invested(&x.r[(i + 1).min(n - 1)].date))).collect();
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, false, "decennial out period"));
+    }
+    if id != ID { return None; }
     let mut out = vec![];
     let mut pos: Option<(usize, f64)> = None;
     for k in from..=to {
@@ -65,6 +83,11 @@ mod tests {
         assert_eq!(r[t[1].legs[0].i].date, "2010-09-28");
         assert!(t[1].open);
         assert!(!invested("2010-05-01") && !invested("2010-09-15") && invested("2010-10-01") && invested("2011-06-01") && invested("2012-05-01") && !invested("2014-05-01") && !invested("2014-07-01"));
+    }
+    #[test]
+    fn decennial_out_periods() {
+        for d in ["2020-01-02", "2021-12-31", "2022-06-30", "2027-08-02", "2027-10-29"] { assert!(!dec_invested(d), "{d}"); }
+        for d in ["2022-07-01", "2027-07-30", "2027-11-01", "2029-12-31", "2023-01-03"] { assert!(dec_invested(d), "{d}"); }
     }
     /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/dnbb_ref.py.
     #[test]
