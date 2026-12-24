@@ -159,7 +159,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"STEP 1: Apply a 5 or 7 period EMA (Both will work) on a 5-minute timeframe\" (p.287 [PDF 145])",
               "E|\"STEP 2: In case of a bearish trade, I am looking for the 2nd candle to close above the moving average ... STEP 3: I will sell the stock at the low of the 2nd candle, which has also closed above the EMA. Remember, the second candle should not touch the EMA in any way\"; \"I will not execute any trades after the first hour\" (p.287)",
               "X|\"I will keep the stoploss on the high of this candle. STEP 5: I will keep my R:R ratio to be at least at 1:3 or 1:4\" (p.287); \"Traders using this strategy should always go for a 1:3 risk to reward ratio\" (p.291 [PDF 147])",
-              "A|Read: session-aligned 5-minute bars, one continuous series; EMA(5) TradingView (option 7). Bearish: the day's 2nd bar closes above the EMA with its low above the EMA; a sell stop at its low working from the 3rd bar until the end of the first hour (bars starting before open + 60 minutes), then cancelled; protective stop at its high; target = entry - 3 x (stop - entry). Bullish = mirror (2nd bar closes below the EMA with its high below it; buy stop at its high). STEP 4's discretionary moving of the entry to a later candle is not modelled; orders fill on the real 1-minute path; flat at the session close; one setup a day [Declared readings]. NIFTY 50 examples; SPY, SPX and NIFTYBANK are a declared application.", MIN],
+              "A|Read: session-aligned 5-minute bars, one continuous series; EMA(5) TradingView (option 7). Bearish: the day's 2nd bar closes above the EMA with its low above the EMA; a sell stop at its low working from the 3rd bar until the end of the first hour (bars starting before open + 60 minutes), then cancelled; protective stop at its high; target = entry - 3 x (stop - entry). Bullish = mirror (2nd bar closes below the EMA with its high below it; buy stop at its high). [R4 #723] Side choice: the book words the bearish case (\"In case of a bearish trade\"), the bullish mirror is one unstated choice (option side=1: short only, the printed case). STEP 4's discretionary moving of the entry to a later candle is not modelled; orders fill on the real 1-minute path; flat at the session close; one setup a day [Declared readings]. NIFTY 50 examples; SPY, SPX and NIFTYBANK are a declared application.", MIN],
             NO_TABLE),
         held!("as51_martingale", "5.6 Martingale 5 & 14 EMA mean reversion (1-minute)", "E|After a down move, buy the high of a bullish reversal candle; stop its low; target the 14 EMA; double the size after a loss (p.291-299 [PDF 147-151])",
             "Held (decision #268): the 'reversal sign' and the 'move' are undefined, and doubling after losses is a sizing scheme the vault does not run (p.291-299)."),
@@ -265,7 +265,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "as51_st_pivot" => vec![pd("atr", "Supertrend ATR length (7)", 7., 2., 50., 1.), pd("fac", "Supertrend factor (3)", 3., 0.5, 10., 0.5)],
         "as51_double_rsi" => vec![pd("lo", "5-minute oversold (30)", 30., 5., 50., 1.), pd("hi", "5-minute overbought (70)", 70., 50., 95., 1.)],
         "as51_ha_psar" => vec![pd("rr", "Target: risk multiple (1:2)", 2., 0.5, 10., 0.5)],
-        "as51_ema_scalp" => vec![pd("ema", "EMA length (5; the book: 5 or 7)", 5., 2., 50., 1.), pd("rr", "Target: risk multiple (1:3)", 3., 0.5, 10., 0.5)],
+        "as51_ema_scalp" => vec![pd("ema", "EMA length (5; the book: 5 or 7)", 5., 2., 50., 1.), pd("rr", "Target: risk multiple (1:3)", 3., 0.5, 10., 0.5), pd("side", "0 = both sides (bearish case printed, bullish mirrored); 1 = short only (the printed case)", 0., 0., 1., 1.)],
         // lane F2 (R4 #293): option rules on NIFTY weekly 1-minute prices
         "as51_opt_multi_sell" => vec![pd("prem", "Premium sought, Rs (around 40)", 40., 5., 500., 5.), pd("sl", "Stop, % of premium (100)", 100., 10., 500., 5.),
             pd("otm", "1 = out-of-the-money strikes only (the text, p.317); 0 = any strike, as the book's own trade list (p.318-320)", 0., 0., 1., 1.)],
@@ -306,7 +306,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "as51_st_pivot" => st_pivot(x, from, to, n("atr"), g("fac")),
         "as51_double_rsi" => double_rsi(x, from, to, g("lo"), g("hi")),
         "as51_ha_psar" => ha_psar(x, from, to, g("rr")),
-        _ => ema_scalp(x, from, to, n("ema"), g("rr")),
+        _ => { let mut t = ema_scalp(x, from, to, n("ema"), g("rr")); if g("side") >= 0.5 { t.retain(|t| t.dir < 0.); } t }
     })
 }
 

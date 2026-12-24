@@ -351,7 +351,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
     let trades = match connors::run(id, ctx, from, to, p) { Some(t) => t, None => return Err(fut1::take_refusal().unwrap_or_else(|| "Strategy implementation unavailable".into()).into()) };
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
-    let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
+    let marks=fut1::ledger_view(id,ctx,from,to)?.and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
     let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
     // Q417 (lane K2): only where the single-position guard refused, the units account runs the id (results that existed stay as they were)
     if let Err(e)=&r { if books::units::refused_by_guard(e) { if let Some(a)=books::units::run_refused(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});} } }
@@ -1713,7 +1713,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     // Lane E6 (decisions #208/#239): a large trade list is served summary-only or by page; a run at or under the cap is unchanged.
     let page=trade_page(q,run.trades.len(),run.source_account.is_none()&&!(def.book=="kfsc"&&books::kfsc::reviewed_hv_rule(id)))?; // both carry per-trade arrays
     let mut allocation=1.;
-    let fut_view=fut1::ledger_view(id,ctx,run.from,run.to);let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
+    let fut_view=fut1::ledger_view(id,ctx,run.from,run.to)?;let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
     arr(&mut o, &mut run.trades.iter().enumerate().filter_map(|(i,t)| {
         if let Some(account)=&run.source_account {allocation=account.trade_audit[i].entry_equity;}
         if let Some(a)=&run.option_account {allocation=a.alloc[i];}
@@ -3167,7 +3167,7 @@ mod tests {
                 other_path += 1;
                 continue;
             }
-            if matches!(d.id, "apbtm_weekly_breadth" | "clmkb_breadth_turn" | "apta_monetary" | "lkqts_rate_timing" | "cgscy_yield_curve" | "hbqts_fvx" | "hbqts_diffusion" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
+            if matches!(d.id, "apbtm_weekly_breadth" | "clmkb_breadth_turn" | "apta_monetary" | "lkqts_rate_timing" | "cgscy_yield_curve" | "hbqts_fvx" | "hbqts_diffusion" | "hbqts_zscore_diffusion" | "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" | "vkyld_cash" | "jbtywr_wheat_0901" | "jbtywr_tbond_0418" | "jbtywr_hogs_1030" | "jb624_kd_hogs_0702" | "jb624_kd_htgoil_0725" | "jb624_kd_soy_0714" | "jb624_kd_cad_0717" | "jbeft_gold_kd") || d.book==books::jbstb::BOOK { // jbstb: lane K2 D015923, same RAW.Close need as the 6-2-4 key dates
                 // lane K3: read FRED DGS10/DTB3/DGS30 (published series, R4 #372) or the unadjusted futures series (RAW.Close), which the NIFTY test price file does not hold:
                 // with no series there is no run, and the instrument policy admits SPX/SPY/DJI/DIA only, so readiness refuses NIFTY (not_testable).
                 assert!(connors::run(d.id,&ctx,0,rows.len()-1,&Params::new()).is_none(),"{}",d.id);
