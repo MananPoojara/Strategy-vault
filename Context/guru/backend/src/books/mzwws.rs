@@ -91,12 +91,21 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"A sell signal comes when the year-to-year change has been rising and hits 9% or more.\" (p.65)",
         ], "Unstated choices: (1) each figure is used from a nominal release date, the 18th of the second month after the data month (receipt days in table 6, pp.66-67, run from the 13th to the 19th); (2) \"has been falling\" and \"has been rising\" are read as one crossing of 9% at a release, not a trend over several months; (3) flat until the first buy; (4) the figure is rounded to one decimal of a percent, as Zweig's three-decimal ratio. Fills at the next open; before 1962 the S&P 500 file's open equals the close, so 7 of the 25 fills are closes. Printed dates read as misprints: table 8's twelfth buy \"11/18/90\" as 18 January 1990 (table 7 has 1/18/90, and S&P 338.19 is that day's close); table 7's sell \"8/13/75\" as 8/13/76 (table 8). Today's revised figures (hindsight), Federal Reserve G.19 total consumer credit (FRED TOTALNS), not the figures Zweig had: against the 36 months of table 6 (1974-76) they differ by 1.4 points on average and are on the other side of 9% in 4. The book's index is the Zweig Unweighted Price Index (table 7) and the S&P 500 (table 8); this card uses the S&P 500. The printed signal dates are not reproduced (14 of 24 within two months). No dividends, no interest while out, no costs.",
           claim("", "", "S&P buy periods +10.6% a year vs +7.8% buy-and-hold", "", "Table 8, p.69, S&P 500 1951-1996")),
-        d("mzwws_monetary_model", "Monetary Model (prime + Fed + installment debt)", "Ch 4 · Monetary indicators", "Long", NeedsData("prime rate, Fed discount/reserve history, installment debt"), &[], &[
-            "E|\"When the Monetary Model rises to 6 points, it trips a buy signal. That buy remains in effect until the model falls to 2 points, which then flashes a sell signal.\" (p.73)"],
-            "Table 10: ten buys and nine sells since 1954.", None),
-        d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", NeedsData("monetary data (prime, Fed, installment debt) and the weekly Value Line Composite"), &[], &[
-            "F|\"When the Four Percent Model is on a buy signal, award it 2 points ... add the points from the Four Percent Model to the points in the Monetary Model\" (p.105)",
-            "E|Buy/sell levels per table 20 worksheet (BUY at 6+, SELL at 2-3 marks; p.106-108)"], "", None),
+        d("mzwws_monetary_model", "Monetary Model (prime + Fed + installment debt)", "Ch 4 · Monetary indicators", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
+            "F|Model points: Fed Indicator +2 or more = 4, 0 or +1 = 2, -1 or -2 = 1, -3 or less = 0 (p.70); Prime Rate and Installment Debt Indicators = 2 on a buy signal, 0 on a sell signal (p.70-71). Fed Indicator: a hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months (p.52-54). From August 1995 federal funds rate changes count with the discount rate (p.53).",
+            "E|\"When the Monetary Model rises to 6 points, it trips a buy signal.\" (p.73)",
+            "X|\"That buy remains in effect until the model falls to 2 points, which then flashes a sell signal.\" (p.73)",
+            "A|Choice 1: a reserve-requirement change is dated by its effective date; Zweig's worksheet uses the announcement (22 May 1980, effective 12 June) and no sourced list of announcement dates is held",
+            "A|Choice 2: each Board action is one change (phased dates count once, marginal and supplementary requirements count), direction = net effect on required reserves",
+            "A|Choice 3: a discount-rate and a federal-funds move in the same direction within seven days count once"],
+            MONETARY_NOTE, claim("", "", "10 buys, 9 sells to 1996; +15% a year on buys, unweighted price index", "", "Table 10, p.74, 1954-1996")),
+        d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
+            "F|The Monetary Model's points (0-8) plus 2 when the Four Percent Model is on a buy signal, 0 on a sell signal (p.103-105)",
+            "E|Buy when the Super Model reaches 6 or more (p.106)",
+            "X|\"The buy signal remains in effect until the Super Model drops to 3 points or less, at which time it gives a sell signal.\" (p.107)",
+            "A|Choices 1-3 of the Monetary Model",
+            "A|Choice 4: the Four Percent Model is run on the traded index's weekly closes; Zweig uses the Value Line Composite, not held"],
+            MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.108")),
         d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", NeedsData("Fed Indicator history (discount rate / reserve requirements)"), &[], &[
             "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178)",
             "X|Table 33/34 holding spans 1-18 months; no single exit stated"], "Twelve signals 1932-1991 (table 33).", None),
@@ -156,7 +165,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ]),
         "mzwws_preholiday" => Some(vec![p("include_post", "Also the days after Thanksgiving and Christmas (table 27 '9 days')", 0.0, 0.0, 1.0, 1.0)]),
         "mzwws_holiday_optimal" => Some(vec![p("thanks_min", "Thanksgiving Wed+Fri gain below which to short (%)", 0.5, 0.0, 2.0, 0.1)]),
-        "mzwws_summer" | "mzwws_installment_debt" => Some(vec![]),
+        "mzwws_summer" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
         _ => None,
     }
 }
@@ -266,6 +275,72 @@ fn debt_mode(v: &[f64]) -> Vec<i8> {
     }).collect()
 }
 
+const MONETARY_NOTE: &str = "The prime and installment parts follow their own live cards and their choices. Rate and reserve changes: sourced list to December 2026. No signal before 1954 (reserve list starts there; the prime series starts August 1955). Installment debt is today's revised figure (hindsight). Fills at the next open.";
+
+const FED_EVENTS: &str = include_str!("mzwws_fed.csv");
+fn civil(d: &str) -> i64 { let (y, m, dd) = ymd(d); dnum(y, m, dd) }
+/// the same day-of-month `n` months later (29-31 read as the 28th), as a day number
+fn months_later(d: &str, n: i64) -> i64 {
+    let (y, m, dd) = ymd(d);
+    let t = y * 12 + m - 1 + n;
+    dnum(t.div_euclid(12), t.rem_euclid(12) + 1, dd.min(28))
+}
+
+/// Fed Indicator points (pp.52-54) on each bar date. A change counts from the first bar after its date.
+pub fn fed_points(events: &str, dates: &[&str]) -> Vec<i32> {
+    let ev: Vec<(&str, usize, i32)> = events.lines().skip(1).filter_map(|l| {
+        let mut f = l.split(',');
+        Some((f.next()?, (f.next()? == "S") as usize, f.next()?.trim().parse().ok()?))
+    }).collect();
+    // per tool: live points (expiry day, +1/-1), and the last change (date, direction)
+    let mut live: [Vec<(i64, i32)>; 2] = [vec![], vec![]];
+    let mut last: [Option<(&str, i32)>; 2] = [None, None];
+    let mut k = 0;
+    dates.iter().map(|&day| {
+        while k < ev.len() && ev[k].0 < day {
+            let (t, tool, s) = ev[k];
+            let at = civil(t);
+            let initial = s < 0 && last[tool].map_or(true, |(d, ds)| ds > 0 || at >= months_later(d, 24));
+            live[tool].retain(|&(end, p)| end > at && (p < 0) == (s > 0));
+            if s > 0 { live[tool].push((months_later(t, 6), -1)); }
+            else {
+                live[tool].push((months_later(t, 6), 1));
+                if initial { live[tool].push((months_later(t, 12), 1)); }
+            }
+            last[tool] = Some((t, s));
+            k += 1;
+        }
+        let now = civil(day);
+        live.iter().flatten().filter(|&&(end, _)| end > now).map(|&(_, p)| p).sum()
+    }).collect()
+}
+
+/// Four Percent Model state per bar (1 = on a buy), from weekly closes of the traded series; unchanged between week ends.
+fn four_percent_state(c: &[f64], week_ends: &[usize]) -> Vec<i8> {
+    let mut out = vec![0i8; c.len()];
+    let Some(&w0) = week_ends.first() else { return out };
+    let (mut state, mut ext, mut done) = (0i8, c[w0], 0);
+    for &i in &week_ends[1..] {
+        out[done..i].fill(state);
+        if state == 1 { if c[i] <= ext * 0.96 { state = 0; ext = c[i]; } else { ext = ext.max(c[i]); } }
+        else if c[i] >= ext * 1.04 { state = 1; ext = c[i]; }
+        else { ext = ext.min(c[i]); }
+        out[i] = state;
+        done = i + 1;
+    }
+    out[done..].fill(state);
+    out
+}
+
+/// Long from `buy` points until `sell` points or less.
+fn point_mode(points: &[i32], dates: &[&str], buy: i32, sell: i32) -> Vec<i8> {
+    let mut mode = 0i8;
+    points.iter().zip(dates).map(|(&m, &d)| {
+        if d >= "1954-01-01" { if m >= buy { mode = 1 } else if m <= sell { mode = 0 } }
+        mode
+    }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
@@ -277,6 +352,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let f = g("fill").round() as i32;
         if f == 0 { tgt = std::iter::once(0).chain(tgt.iter().cloned()).take(n).collect(); } // R4 #372: usable from the close of t+1
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, f < 2, "prime-rate sell signal"));
+    }
+    if id == "mzwws_monetary_model" || id == "mzwws_super_model" {
+        let (Some(px), Some(debt)) = (x.series("BOU_PRIME"), x.series("BOU_INSTDEBT")) else { return Some(vec![]) };
+        let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        let prime = prime_mode(px, 8.0, 1.0);
+        let debt = debt_mode(debt);
+        let sup = id == "mzwws_super_model";
+        let four = if sup { four_percent_state(&x.c, &crate::books::mbsot::week_ends(x)) } else { vec![0; n] };
+        let points: Vec<i32> = fed_points(FED_EVENTS, &dates).iter().enumerate().map(|(i, &f)| {
+            let fed = if f >= 2 { 4 } else if f >= 0 { 2 } else if f >= -2 { 1 } else { 0 };
+            // BOU_PRIME is keyed by ReleaseDate, the day after the change (R4 #372)
+            fed + 2 * prime[i] as i32 + 2 * debt[i] as i32 + 2 * four[i] as i32
+        }).collect();
+        let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "model sell signal"));
     }
     if id == "mzwws_installment_debt" {
         let Some(v) = x.series("BOU_INSTDEBT") else { return Some(vec![]) };
@@ -416,6 +506,13 @@ mod z1_tests {
     #[test]
     fn debt_mode_crossings() { // below 9 at the start is no signal; 9.0 sells; a gap keeps the state
         assert_eq!(debt_mode(&[5., 10., f64::NAN, 8.9, f64::NAN, 9.0, 9.1, 8.0]), vec![0, 0, 0, 1, 1, 0, 0, 1]);
+    }
+    #[test]
+    fn fed_indicator_printed_examples() { // p.53-54: two hikes, then an initial cut followed by a second cut
+        let hikes = "h\n1990-01-01,R,1\n1990-03-01,R,1\n";
+        assert_eq!(fed_points(hikes, &["1990-01-02", "1990-03-02", "1990-07-02", "1990-09-02"]), [-1, -2, -1, 0]);
+        let cuts = "h\n1990-01-01,R,-1\n1990-04-01,R,-1\n";
+        assert_eq!(fed_points(cuts, &["1990-01-02", "1990-04-02", "1990-07-02", "1990-10-02", "1991-01-02"]), [2, 3, 2, 1, 0]);
     }
     #[test]
     fn prime_mode_runs() { // peak < 8: the first cut buys; peak >= 8: the second consecutive cut or a 1-point cut; hikes mirror
