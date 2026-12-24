@@ -19,6 +19,7 @@ enum When { Month, Week, Fortnight }
 struct Card { id: &'static str, funds: &'static [&'static str], when: When, top: usize, weighted: bool }
 const CARDS: &[Card] = &[
     Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false },
+    Card { id: "dvetf_style_weekly", funds: STYLE_FUNDS, when: When::Week, top: 3, weighted: true },
 ];
 fn card(id: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.id == id) }
 pub fn funds(id: &str) -> Option<&'static [&'static str]> { card(id).map(|c| c.funds) }
@@ -85,8 +86,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|top two of seven bought with equal dollars; evaluated \"every other week\" (p. 24)",
             "X|\"If a holding ... was no longer in the top three, then it was sold and the highest-rated ETF was purchased\" (p. 24)"],
           "Book: 1998-May 2006 AROI 15.20%, 10 round trips/yr, avg hold 74 days (Table 3, p. 25). Weighting ambiguous (2x on newest quarter: weights 1,1,1,2 / 5)."),
-        d("dvetf_style_weekly", "Style Index · Variation #1 weekly rotation", "Ch. 5 Types of Variations", NeedsData(STYLE),
-          &["E|\"run the Style Index relative strength report every week\" (p. 26)"], "Book: AROI 16.35%, 12 round trips/yr (Table 4, p. 26)."),
+        live(d("dvetf_style_weekly", "Style Index · Variation #1 weekly rotation", "Ch. 5 Types of Variations", NeedsData(""),
+          &["E|\"run the Style Index relative strength report every week\" (p. 26); top two of seven in equal money, weighted score as the Style Index (p. 24)",
+            "X|a holding no longer in the top three is sold and the highest-rated ETF not held is bought (Style Index, p. 24); equal money again every year end (p. 22)"], "[Unverified] Own run from 2001 (first buy 19 Jan 2001) against the book's Table 4: 2001 +3.63% (book +0.36%), 2002 -19.08% (-16.69%), 2003 +45.27% (+41.84%), 2004 +14.08% (+15.04%), 2005 +2.44% (+2.60%), 2006 to 31 March +10.77% (+10.65%). Three choices are ours: the report on the week's last trading day (the book's two printed reports are Fridays), 30 trading days per quarter (book: 'about thirty'), the year-end rebalance at the year's last close.")),
         d("dvetf_style_bond", "Style Index · Variation #2 with bond fund", "Ch. 5 Types of Variations",
           NeedsData("the seven style series above plus Vanguard Long-Term U.S. Bond Fund (VUSTX) from 1997"),
           &["E|eight choices, hold while in the top four (p. 27)"], "Book: AROI 15.14%, 7 1/2 round trips/yr (Table 5, p. 27)."),
@@ -125,7 +127,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "dvetf_basic_rotation" => ("dvetf_style", "Vomund style rotation", "basic, monthly"),
         "dvetf_style_index" => ("dvetf_style", "Vomund style rotation", "needs data"),
-        "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "weekly"),
         "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "needs data"),
         "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "needs data"),
         "dvetf_fidelity_sectors" | "dvetf_ishares_sectors_rs" | "dvetf_lookback_research" | "dvetf_sector_1y" => ("dvetf_sector", "Vomund sector rotation", "needs data"),
