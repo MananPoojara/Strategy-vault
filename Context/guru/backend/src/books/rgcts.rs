@@ -214,7 +214,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_series: &["XAU_INDEX"], ..mk("rgc_gc_xau_dm", "Gold against the XAU and the D-Mark", "Ch. 1 · Intermarket gold", "Long/Short", live,
             &["E|Buy gold when XAU > XAverage(XAU,12), gold < XAverage(gold,10) and the D-Mark > XAverage(D-Mark,20); sell when all three are reversed (p.35-36)",
               "X|Stop and reverse",
-              "A|[Declared readings, lane K6] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) The D-Mark future is not held: the euro future (&6E, from 1999) stands in (R4 #699), so the book period 1984-1996 cannot be run."],
+              "A|[Declared readings, lane K6] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) The D-Mark future is not held: the euro future (&6E, from 1999) stands in as a declared adaptation (R4 #340), so the book period 1984-1996 cannot be run. (4) The averages of the XAU run on the dates it shares with gold."],
             "Table 1.9 (p.36), 1/3/84-2/8/96, $50 costs: $60,360 plus $1,980 open, 54 trades plus open, 65% win.") },
         mk("rgc_6j_tb_mom", "Yen / T-Bond 34-day difference", "Ch. 1 · Intermarket divergence", "Long/Short", live,
             &["E|\"We would want to buy the Yen when T-Bonds rise and the Yen falls\": both measured as the 34-day price difference; sell the reverse (p.37-38)",
