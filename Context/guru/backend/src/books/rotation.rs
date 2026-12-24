@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -103,14 +103,25 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
     let name = |a: usize| u.names[a];
     match id {
-        "vinphf_top2" | "vinphf_sma200" => {
+        "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => {
             let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
             for (k, hold) in super::vinphf::decisions(id, &dates, &u.c) {
                 if next && k + 1 >= n { continue; }
                 let w = 1. / hold.len() as f64;
-                let why = if id == "vinphf_top2" { "one of the two best of the previous quarter" } else { "above its 200-day average at the quarter date" };
-                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, w)).collect(), why: why.into() });
+                let why = match id { "vinphf_top2" => "one of the two best of the previous quarter", "vinphf_swensen" => "rebalanced to the fixed weight at the quarter date", _ => "above its 200-day average at the quarter date" };
+                let weight = |a: usize| if id == "vinphf_swensen" { super::vinphf::WEIGHTS[a] } else { w };
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, weight(a))).collect(), why: why.into() });
+            }
+            (ev, false)
+        }
+        "apbtm3m_top2" => {
+            let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            let Some(adj) = super::apbtm3m::FUNDS.iter().map(|t| x.extra.get(&format!("ADJ_{t}")).map(|v| &v[..])).collect::<Option<Vec<_>>>() else { return (ev, false) };
+            for (k, hold) in super::apbtm3m::decisions(&dates, &adj) {
+                if next && k + 1 >= n { continue; }
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, 0.5)).collect(), why: "one of the two best total returns of the quarter".into() });
             }
             (ev, false)
         }
@@ -626,7 +637,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
             "fkpp_permanent" | "fkpp_permanent_yearly" => vec!["SPY", "TLT", "GLD", BILLS],
             "gaa_6040" => vec!["SPY", "IEF"],
-            "vinphf_top2" | "vinphf_sma200" => super::vinphf::FUNDS.to_vec(),
+            "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::FUNDS.to_vec(),
+            "apbtm3m_top2" => super::apbtm3m::FUNDS.to_vec(),
             "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
@@ -640,12 +652,18 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
+        if id == "apbtm3m_top2" {
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            if let Some(adj) = super::apbtm3m::FUNDS.iter().map(|t| x.extra.get(&format!("ADJ_{t}")).map(|v| &v[..])).collect::<Option<Vec<_>>>() {
+                if let Some((k, f)) = super::apbtm3m::gap(&dates, &adj, from, to) { return Err(format!("needs_data: no dividend-adjusted close to rank {} at the quarter end {}; nothing is filled in", super::apbtm3m::FUNDS[f], dates[k])); }
+            }
+        }
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
         let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, if id == "hbqts_rotation" { 0.5 } else { 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" => super::vinphf::BASIS, _ => BASIS } })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, _ => BASIS } })
     })())
 }
 
