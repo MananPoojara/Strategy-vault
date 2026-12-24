@@ -737,6 +737,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::hassett::ID { // the average needs price history from before 1950
                     return issue("not_testable", format!("Not published on {}. The rule compares the S&P 500's price/earnings ratio with its average since long before 1950, so it runs only on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
+                if def.id==books::dnbb::DEC {
+                    return issue("not_testable", format!("Not published on {}. The rule switches the S&P 500, so it runs only on SPX, SPY and S&P 500 Index (Norgate $SPX).", row.ticker));
+                }
                 if matches!(def.id,books::brussee::ID|books::gibson::ID|"mbsot_nhnl_tbill"|"mbsot_trim_yield") { // R4 #730: the S&P 500 price over S&P 500 dividends or earnings
                     return issue("not_testable", format!("Not published on {}. The rule divides the S&P 500's price by its dividends or earnings, so on any other price the figure means nothing: it runs only on SPX and on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
