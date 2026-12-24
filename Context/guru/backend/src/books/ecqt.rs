@@ -10,7 +10,6 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ecqt";
 
-const PORT: &str = "a cross-sectional stock portfolio on one equity curve (daily weights across every basket member). The engine backtests one ticker per run; NSE nifty50/nse500 basket prices are in the vault (current membership, the same survivorship bias Chan accepts) but there is no multi-asset portfolio simulator to combine them";
 
 macro_rules! def {
     ($id:expr, $name:expr, $g:expr, $dir:expr, $st:expr, $rules:expr, $notes:expr) => {
@@ -34,22 +33,22 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|positions carried forward until an exit; pnl = sum(lag1(positions) .* dailyret) (p.58)"],
             PAIR_NOTE),
         def!("ecqt_kl_mr_close", "Khandani-Lo daily mean reversion, close to close (Example 3.7)", "Ch.3 · Backtesting examples", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("it re-weights every S&P 500 stock every day; the basket account records each position as a trade (millions of them), and no weights-only account is built"),
             &["F|universe: S&P 500 stocks (list of 21 Nov 2007), daily closes (p.61-63)",
               "E|weights = -(dailyret - marketDailyret) / (number of stocks with prices); marketDailyret = equal-weighted mean return (p.63)",
               "X|held one day: dailypnl = smartsum(lag1(weights) .* dailyret) (p.63); 5 bp per one-way trade on weight changes (p.64-65)"],
             "Published 2006: Sharpe about 0.25 before costs, about -3.19 after 5 bp (p.63-65)."),
         def!("ecqt_kl_mr_open", "Khandani-Lo daily mean reversion on opens (Example 3.8)", "Ch.3 · Backtesting examples", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("it re-weights every S&P 500 stock every day; the basket account records each position as a trade (millions of them), and no weights-only account is built"),
             &["E|Example 3.7 with \"cl\" replaced by \"op\" everywhere: \"update the positions at the market open instead of the close\" (p.66)"],
             "Published 2006: Sharpe 4.43 before costs, 0.78 after 5 bp (p.66)."),
         def!("ecqt_pca_factor", "PCA factor model, top/bottom 50 (Example 7.4)", "Ch.7 · Factor models", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("the book's universe is the S&P 600 small caps, whose membership we do not hold, and the daily factor-model account is not built"),
             &["F|S&P 600 small caps; lookback 252 days; numFactors 5 = eigenvectors of the return covariance with the top eigenvalues (p.137-138)",
               "E|Rexp = avgR + X*b (b = ols of the last day's returns on X); short the topN = 50 lowest, buy the 50 highest; held one day (p.138)"],
             "Published: annualized average return -1.8099 (as printed, p.138) - Chan's point is that it fails."),
         def!("ecqt_january", "January effect, small caps (Example 7.6)", "Ch.7 · Seasonal", "Long/Short",
-            NeedsData(PORT),
+            NeedsData("the book's universe is the S&P 600 small caps, whose membership we do not hold"),
             &["F|S&P 600 small caps; prior calendar-year return per stock (p.144-145)",
               "E|on the last trading day of December buy the lowest decile, short the highest decile (topN = round(N/10)) (p.145)",
               "X|exit on the last trading day of January; 5 bp one way (p.145)"],
