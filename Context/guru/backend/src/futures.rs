@@ -209,7 +209,9 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // lane H3b: the Dow Jones Transportation Average close for Aronson Table 8.2 input 4 (SOURCES norgate-us-indices-20200908-h3b)
     ("$DJT", "DJ_TRANSPORT"),
     // lane K1 (R4 #643): Dow/gold ratio, so mpts_crb_gold reads spot gold as DJ_INDUSTRIAL / ratio
-    ("#DJIXAU", "DOW_GOLD_RATIO")];
+    ("#DJIXAU", "DOW_GOLD_RATIO"), ("$CRB", "CRB_INDEX"),
+    // NASDAQ breadth 1978-2020 for ndbrm_nasdaq_ad
+    ("#NASADV", "NASDAQ_ADVANCES"), ("#NASDEC", "NASDAQ_DECLINES")];
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
 pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH")];
@@ -403,7 +405,7 @@ pub fn load_nya(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { 
 /// Analysis (2005) p.59-61 trades the Nasdaq Composite (Triple Momentum, 15-day ROC). Close is real throughout; Norgate's open/high/low
 /// equal the close in the early years, so only these close-only cards are admitted (instrument_policy::check).
 pub const COMP_TICKER: &str = "Nasdaq Composite (Norgate $COMP)";
-pub const COMP_CARDS: &[&str] = &["apta_roc15", "apta_triple_mom",
+pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, "apta_roc15", "apta_triple_mom",
     // lane I2 (R4 #394): Masonson's Nasdaq Composite 1971-2002 moving-average SAR tests (All About Market Timing p.143-145), fills at the close
     "masmt_ma20_sar", "masmt_ma25w_sar",
     "kpss_ndx_nov_jun" /* lane K2, R4 #394: Kirkpatrick Table 8.4 OTC/NDX 1971-2007, close-to-close */,
@@ -416,7 +418,10 @@ pub const COMP_CARDS: &[&str] = &["apta_roc15", "apta_triple_mom",
 /// close-fill cards are admitted (instrument_policy::check), plus Hirsch's Labor Day week card (Table 68, close fills, R4 #618).
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch",
-    "mbhfe_upvol77" /* Q443 (K1, 28 Nov 2026): Norgate $SPX 1928+ with the NYSE breadth from 1965-03-01 */, "ftm2_rg_santa", "ftm2_rg_santa_up" /* lane K2, R4 #394: Ruggiero Futures Mag Feb 2002 pp.51-52, S&P 500 cash 1962-2001, fills at closes */, "mbhfe_cpi_fast_slow" /* K1, R4 #637: Boucher prints from 1943; Norgate $SPX 1928+ */];
+    "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
+    "mbsot_trim_yield" /* K1: NYSE breadth from 1965, the book starts 1982; the vault S&P starts 1983 */,
+    "mpts_sp_cp_yield" /* K1: Pring Table 17-1 is since 1960; the vault S&P starts 1983 */,
+    "mbhfe_upvol77" /* Q443 (K1, 28 Nov 2026): Norgate $SPX 1928+ with the NYSE breadth from 1965-03-01 */, "ftm2_rg_santa", "ftm2_rg_santa_up" /* lane K2, R4 #394: Ruggiero Futures Mag Feb 2002 pp.51-52, S&P 500 cash 1962-2001, fills at closes */, "mbhfe_cpi_fast_slow" /* K1, R4 #637: Boucher prints from 1943; Norgate $SPX 1928+ */, "mbhfe_unemployment" /* table from 1947 */, "mbhfe_ind_production" /* from 1945 */, "mbhfe_capacity_util" /* from 1948 */, "mbhfe_consumer_sentiment" /* from 1952 */, "mzwws_installment_debt" /* from 1944 */];
 pub fn load_spx(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$SPX", SPX_TICKER, data) }
 pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$COMP", COMP_TICKER, data) }
 /// Lane K2 (24 Nov 2026, R4 #394): the long Dow history as its own context, from Norgate $DJI (1896-05-26..2020-09-04, same directory and
@@ -1511,7 +1516,8 @@ const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), (
 const ABELL_SP: &str = "Howard Abell, Spread Trading (Dearborn 1997) Ch.5 (Moore Research Center seasonal spreads, DjVu pp.69, 71, 94): the printed calendar spread on the two Norgate continuous contracts joined by exact date, one contract of each leg, a labelled adaptation of the printed contract months (R4 #293 (1), #474), lane K6.";
 const CARDS_K6A: &[(&str, &str, &str)] = &[("abellsp_zw_zc_0805", "&ZW", ABELL_SP), ("abellsp_si_gc_0111", "&SI", ABELL_SP)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];
-const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2)];
+const BBU: &str = "Mark Boucher, The Hedge Fund Edge (1999) Ch.8 p.299-307, Spreadsheet 8.1 Bond-Bill-Utility model: the book holds a bond total-return index; this card holds the Norgate continuous US T-Bond futures, a declared adaptation.";
+const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2), ("mbhfe_bond_bill_utility", "&ZB", BBU)];
 const CARDS_D3: &[(&str, &str, &str)] = &[("stad9_djnikkei", "&NKD", STAD9N), ("stad12_shifty", "&CL", STAD12S), ("jkbwts_gettess30", "&SP", JKGT)];
 /// Lane R1-1116 (R4 #297/#339): Chan's two printed seasonal futures trades, each on its own Norgate continuous contract.
 const CARDS_R1: &[(&str, &str, &str)] = &[
