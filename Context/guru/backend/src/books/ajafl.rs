@@ -9,7 +9,7 @@ pub const BOOK: &str = "ajafl";
 pub const ID: &str = "ajafl_macd_adx";
 pub const BB: &str = "ajafl_bb_reentry";
 pub const TP: &str = "ajafl_tp_cross";
-const EX_NOTE: &str = "Book: a printed programming exercise; no market, test period or result is given, so nothing is compared (unverified). The NIFTY 50 shares default is our pick, taken from the book's back test in section 9.4.";
+const EX_NOTE: &str = "Book: a printed programming exercise; no market, test period or result is given, so nothing is compared (unverified). The market is our pick: the NIFTY 50 shares of the book's back test in section 9.4; index and ETF runs are a labelled adaptation.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "AFL back test example: MACD crosses its signal line while ADX is above 30, 6% stop, 10% target, 12-bar exit", group: "Section 9.4 · A back testing example", session: 0,
@@ -22,11 +22,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         exercise(BB, "AFL exercise 9.1: close back above the lower Bollinger band, or a close 2% above the upper band", "Exercise 9.1 · Bollinger re-entry or breakout",
             &["E|Printed code: Buy = (Ref(Close,-1) < Ref(bottomBand,-1) AND Close > bottomBand) OR Close > 1.02*topBand, bands BBandBot/BBandTop(Close, 20, 2) (pdf p.170)",
               "X|\"Sell rules are exact reverse of the Buy rules\": Sell = (Ref(Close,-1) > Ref(topBand,-1) AND Close < topBand) OR Close < 0.98*bottomBand (pdf p.171)"],
-            concat!("Declared choices (4): (1) buy at the next open, as in the book's back test; (2) sell at the sell signal's close, as in the same back test; (3) long only, the Buy and Sell arrays opening and closing one position; (4) the band's standard deviation divides by 20 (population). The book's words say the current HIGH exceeds 2% above the top band, its printed code tests the CLOSE: the code is followed.")),
+            "3 declared choices: (1) buy at the next open, as in the book's back test; (2) sell at the sell signal's close, as in the same back test; (3) long only, one position. A position bought at the open can be sold at the same day's close (514 of 5,865 closed trades). The band's standard deviation divides by 20 (population), the platform default. The book's words say the current HIGH exceeds 2% above the top band, its printed code tests the CLOSE: the code is followed."),
         exercise(TP, "AFL revision exercise 11: 10-day EMA of the typical price crosses its own 3-day EMA", "Chapter 10 · Typical price cross-over",
             &["E|\"Initiate a buy signal when the 10 day exponential moving average line of the Typical Price crosses its own 3 period exponential moving average line\": Buy = Cross(EMA(Avg,10), EMA(EMA(Avg,10),3)) (pdf p.178-179)",
               "X|\"A sell signal is generated when the 3 period smoothed line crosses the 10 period moving average line\": Sell = Cross(emaSmoothed, emaLine) (pdf p.178-179)"],
-            "Declared choices (4): (1) buy at the next open, as in the book's back test; (2) sell at the sell signal's close, as in the same back test; (3) long only, one position; (4) both EMAs start at the first value of their input.")]
+            "3 declared choices: (1) buy at the next open, as in the book's back test; (2) sell at the sell signal's close, as in the same back test; (3) long only, one position. A position bought at the open can be sold at the same day's close (1,588 of 14,348 closed trades). EMAs have the AmiBroker built-in start, per a user comment on its function page: a simple average of the first values, so no cross comes before the 13th bar.")]
 }
 fn exercise(id: &'static str, name: &'static str, group: &'static str, rules: &'static [&'static str], choices: &'static str) -> StrategyDef {
     let notes: &'static str = Box::leak(format!("{EX_NOTE} {choices}").into_boxed_str());
@@ -61,16 +61,19 @@ fn signals(id: &str, x: &Ctx) -> (Vec<bool>, Vec<bool>) {
             let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / 20.).sqrt();
             (m - 2. * sd, m + 2. * sd)
         };
-        for i in 20..n {
-            let ((lo, up), (plo, pup)) = (band(i), band(i - 1));
-            buy[i] = (c[i - 1] < plo && c[i] > lo) || c[i] > 1.02 * up;
-            sell[i] = (c[i - 1] > pup && c[i] < up) || c[i] < 0.98 * lo;
+        // bar 19 has the first full band: the breakout clauses need only it, the re-entry clauses the one before too
+        for i in 19..n {
+            let (lo, up) = band(i);
+            let prev = (i > 19).then(|| band(i - 1));
+            buy[i] = prev.is_some_and(|(plo, _)| c[i - 1] < plo && c[i] > lo) || c[i] > 1.02 * up;
+            sell[i] = prev.is_some_and(|(_, pup)| c[i - 1] > pup && c[i] < up) || c[i] < 0.98 * lo;
         }
     } else {
         let tp: Vec<f64> = (0..n).map(|i| (x.h[i] + x.l[i] + c[i]) / 3.).collect();
-        let a = ema(&tp, 10);
-        let b = ema(&a, 3);
-        for i in 1..n {
+        // AmiBroker's built-in EMA start (per a user comment on its function page): a simple average of the first N values
+        let a = ema_sma_start(&tp, 10, 0);
+        let b = ema_sma_start(&a, 3, 9);
+        for i in 12..n {
             buy[i] = a[i] > b[i] && a[i - 1] <= b[i - 1];
             sell[i] = b[i] > a[i] && b[i - 1] <= a[i - 1];
         }
@@ -90,6 +93,16 @@ fn run_exercise(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         }
     }
     if let Some((ei, e)) = pos { out.push(tr(1., ei, e, to, x.c[to], "open", "open", true)); }
+    out
+}
+
+/// EMA of c[first..] that starts at bar first + n - 1 from the simple average of its first n values (NaN before).
+fn ema_sma_start(c: &[f64], n: usize, first: usize) -> Vec<f64> {
+    let (a, start) = (2. / (n as f64 + 1.), first + n - 1);
+    let mut out = vec![f64::NAN; c.len()];
+    if c.len() <= start { return out; }
+    out[start] = c[first..=start].iter().sum::<f64>() / n as f64;
+    for i in start + 1..c.len() { out[i] = a * c[i] + (1. - a) * out[i - 1]; }
     out
 }
 
@@ -140,6 +153,35 @@ mod tests {
     #[test]
     fn defaults_are_the_printed_settings() {
         assert_eq!(params(ID).unwrap().iter().map(|p| p.def).collect::<Vec<_>>(), vec![30., 6., 10., 12.]);
+    }
+    fn rows(close: &[f64]) -> Vec<crate::Row> {
+        close.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: Some(1.) }).collect()
+    }
+    fn arrays(id: &str, close: &[f64]) -> (Vec<usize>, Vec<usize>) {
+        let r = rows(close);
+        let (b, s) = signals(id, &Ctx::new(&r, &r, &[]));
+        let at = |v: Vec<bool>| (0..v.len()).filter(|&i| v[i]).collect();
+        (at(b), at(s))
+    }
+    #[test]
+    fn re_entry_clause_and_its_sell_mirror() {
+        let mut c = vec![100.; 20];
+        c.extend([98., 99.9]); // below the lower band, then back above it
+        assert_eq!(arrays(BB, &c).0, [21]);
+        let mut c = vec![100.; 20];
+        c.extend([101.5, 100.1]); // above the upper band (under 2%), then back inside
+        assert_eq!(arrays(BB, &c).1, [21]);
+    }
+    #[test]
+    fn breakout_counts_from_the_first_full_band_and_the_cross_never_from_the_seed() {
+        let mut c = vec![100.; 19];
+        c.push(110.);
+        assert_eq!(arrays(BB, &c).0, [19]);
+        let mut c = vec![100.; 20];
+        c.extend([105., 95., 95.]);
+        assert_eq!(arrays(TP, &c), (vec![20], vec![21]));
+        let rising: Vec<f64> = (0..30).map(|i| 100. + i as f64).collect();
+        assert_eq!(arrays(TP, &rising), (vec![], vec![]));
     }
     #[test]
     fn a_close_two_percent_over_the_top_band_buys_at_the_next_open() {
