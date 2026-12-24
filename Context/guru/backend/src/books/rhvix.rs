@@ -38,20 +38,29 @@ const GLD_NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) Ratio =
 
 /// (signal bar, direction) for every cross of the GLD / VIX ratio: up through 2.75 = 1, down through 6.25 = -1.
 fn gld_signals(gld: &[f64], v: &[f64], to: usize) -> Vec<(usize, f64)> {
-    let r: Vec<f64> = (0..=to).map(|i| if v[i] > 0. { gld[i] / v[i] } else { f64::NAN }).collect();
-    (1..=to).filter_map(|i| {
-        if r[i - 1] <= 2.75 && r[i] > 2.75 { Some((i, 1.)) } else if r[i - 1] >= 6.25 && r[i] < 6.25 { Some((i, -1.)) } else { None }
-    }).collect()
+    let (mut out, mut prev) = (vec![], f64::NAN);
+    for i in 0..=to {
+        let r = gld[i] / v[i];
+        if !(v[i] > 0. && r.is_finite()) { continue; } // no VIX or GLD bar: compare the next one with the last ratio
+        if prev <= 2.75 && r > 2.75 { out.push((i, 1.)); } else if prev >= 6.25 && r < 6.25 { out.push((i, -1.)); }
+        prev = r;
+    }
+    out
 }
-const MA_NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) Both averages are simple averages of closes; (2) the position is taken and left at the signal close and held close to close (the book counts index points); (3) the default is the 50-day of the three lengths the book tests (20 and 200 are options). Our rebuild on the S&P 500 cash index and spot VIX, October 1990 - October 2010: 50-day 332.13 / 366.32 points, 200-day 848.81 / 624.88, close to print; the 20-day row does not come out (83.35 / 125.87). The book says the filter helps at 20 and 50 days and not at 200, and that buy and hold beat every one of these.";
+const MA_NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) Both averages are simple averages of closes; (2) the position is taken and left at the signal close and held close to close (the book counts index points); (3) the default is the 50-day of the three lengths the book tests (20 and 200 are options). The VIX average is over the VIX's own values; on a day without a VIX value the position is carried and no new signal is taken. Our rebuild on the S&P 500 cash index and spot VIX, October 1990 - October 2010: 50-day 332.13 / 366.32 points, 200-day 848.81 / 624.88, close to print; the 20-day row does not come out (83.35 / 125.87). The book says the filter helps at 20 and 50 days and not at 200, and that buy and hold beat every one of these.";
 
-/// Long (1) at each close where the index is above its n-bar average and the VIX is below its n-bar average.
+/// Long (1) at each close where the index is above its n-bar average and the VIX is below the average of its own last n
+/// values. A bar without a VIX value carries the position (no new signal).
 fn ma_target(c: &[f64], v: &[f64], n: usize, to: usize) -> Vec<i8> {
     let mut t = vec![0i8; to + 1];
-    for i in n.saturating_sub(1)..=to {
-        let (cw, vw) = (&c[i + 1 - n..=i], &v[i + 1 - n..=i]);
-        let avg = |w: &[f64]| w.iter().sum::<f64>() / n as f64;
-        t[i] = (vw.iter().all(|x| *x > 0.) && c[i] > avg(cw) && v[i] < avg(vw)) as i8;
+    let mut own: Vec<f64> = Vec::with_capacity(to + 1);
+    for i in 0..=to {
+        if !(v[i] > 0.) { if i > 0 { t[i] = t[i - 1]; } continue; }
+        own.push(v[i]);
+        if i + 1 >= n && own.len() >= n {
+            let avg = |w: &[f64]| w.iter().sum::<f64>() / n as f64;
+            t[i] = (c[i] > avg(&c[i + 1 - n..=i]) && v[i] < avg(&own[own.len() - n..])) as i8;
+        }
     }
     t
 }
@@ -105,14 +114,19 @@ mod ma_tests {
         let (c, v) = ([1., 2., 3., 4., 3.], [9., 8., 7., 10., 6.]);
         assert_eq!(super::ma_target(&c, &v, 3, 4), vec![0, 0, 1, 0, 0]);
     }
+    #[test]
+    fn a_day_without_vix_carries_the_position_and_does_not_block_the_window() {
+        let (c, v) = ([1., 2., 3., 4., 5.], [9., 8., 7., f64::NAN, 6.]);
+        assert_eq!(super::ma_target(&c, &v, 3, 4), vec![0, 0, 1, 1, 1]);
+    }
 }
 
 #[cfg(test)]
 mod gld_tests {
     #[test]
     fn crosses_up_through_low_level_and_down_through_high_level() {
-        // ratios 2.75, 3, 7, 6, 2, f64::NAN, 3
+        // ratios 2.75, 3, 7, 6, 2, no VIX, 3 (compared with 2)
         let (g, v) = ([2.75, 3., 7., 6., 2., 9., 3.], [1., 1., 1., 1., 1., 0., 1.]);
-        assert_eq!(super::gld_signals(&g, &v, 6), vec![(1, 1.), (3, -1.)]);
+        assert_eq!(super::gld_signals(&g, &v, 6), vec![(1, 1.), (3, -1.), (6, 1.)]);
     }
 }
