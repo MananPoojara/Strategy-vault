@@ -3,6 +3,7 @@
 //! Intraday S&P E-mini rule run on real 1-minute bars: the day is cut into 30-minute zones; after each zone the next zone's
 //! short and long entry are the zone's close plus / minus one third of its range; one trade per zone, first level reached.
 //! Lane K4 (24 Nov 2026, R4 #397). Independent pandas reference: authors/code-1123/ref/utz_ref.py.
+use crate::intraday_ep::Fill;
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{first_touch, fill_px, touched, Level, Touch};
 
@@ -39,6 +40,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 fn tick_up(v: f64, t: f64) -> f64 { (v / t - 1e-9).ceil() * t }
 fn tick_dn(v: f64, t: f64) -> f64 { (v / t + 1e-9).floor() * t }
 
+/// R4 #725: the fill registry keys on direction and prices, so twins of one day cannot each name their minutes; they stay unregistered.
+fn register(ticker: &str, day: Vec<(Trade, (u16, Fill), (u16, Fill))>, out: &mut Vec<Trade>) {
+    let key = |t: &Trade| (t.dir.to_bits(), t.legs[0].px.to_bits(), t.exit_px.to_bits());
+    let keys: Vec<_> = day.iter().map(|d| key(&d.0)).collect();
+    for (t, e, x) in day {
+        let twin = keys.iter().filter(|&&k| k == key(&t)).count() > 1;
+        out.push(if twin { t } else { crate::intraday::filled(ticker, t, e, x) });
+    }
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "utz_zones" { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
@@ -52,6 +63,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let zone = |k: u16| -> Vec<crate::intraday::Bar1> { b.iter().copied().filter(|z| z.m >= m0 + k * ZONE && z.m < m0 + (k + 1) * ZONE).collect() };
         let last = b.last().map_or(0, |z| z.m);
         let mut k = 0u16;
+        let mut day = Vec::new(); // (trade, entry fill, exit fill)
         loop {
             let zk = zone(k);
             let nxt = zone(k + 1);
@@ -75,14 +87,29 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let dir = if which == 0 { -1.0 } else { 1.0 }; // the upper level is the short entry
             let (t, s) = (px / REF * tgt, px / REF * stp);
             let ex = [Level { up: dir > 0., px: px + dir * t }, Level { up: dir < 0., px: px - dir * s }]; // target in the trade's direction, stop against it
-            let (xp, why) = match crate::intraday_w2b::first_exit(&nxt, bar + 1, &ex) {
-                Some((0, _, f, _)) => (f, "target"),
-                Some((_, _, f, _)) => (f, "stop"),
-                None => (nxt[nxt.len() - 1].c, "zone end close"),
+            let (xp, why, xa) = match crate::intraday_w2b::first_exit(&nxt, bar + 1, &ex) {
+                Some((0, m, f, _)) => (f, "target", (nxt[m].m, Fill::level(&nxt[m], f))),
+                Some((_, m, f, _)) => (f, "stop", (nxt[m].m, Fill::level(&nxt[m], f))),
+                None => (nxt[nxt.len() - 1].c, "zone end close", (nxt[nxt.len() - 1].m, Fill::Close)),
             };
-            out.push(Trade { dir, legs: vec![Leg { i: j, px, w: 1.0 }], exit_i: j, exit_px: xp, reason: format!("{why}"), entry_kind: "limit", signal_i: j, open: false, exits: vec![] });
+            day.push((Trade { dir, legs: vec![Leg { i: j, px, w: 1.0 }], exit_i: j, exit_px: xp, reason: format!("{why}"), entry_kind: "limit", signal_i: j, open: false, exits: vec![] }, (nxt[bar].m, Fill::level(&nxt[bar], px)), xa));
         }
+        register(&x.r[j].ticker, day, &mut out);
     }
     Some(out)
 }
 
+
+#[cfg(test)]
+mod fill_tests {
+    use super::*;
+    #[test]
+    fn twins_of_one_day_register_no_fill_minutes() {
+        let t = |px: f64| Trade { dir: 1.0, legs: vec![Leg { i: 0, px, w: 1.0 }], exit_i: 0, exit_px: px + 1.0, reason: String::new(), entry_kind: "limit", signal_i: 0, open: false, exits: vec![] };
+        crate::intraday::clear_fills();
+        let mut out = Vec::new();
+        register("T", vec![(t(1.0), (600, Fill::Close), (601, Fill::Close)), (t(1.0), (700, Fill::Close), (701, Fill::Close)), (t(5.0), (800, Fill::Close), (801, Fill::Close))], &mut out);
+        assert_eq!(crate::intraday::fill_minutes("T", &out[0]), None);
+        assert_eq!(crate::intraday::fill_minutes("T", &out[2]), Some((800, 801, true)));
+    }
+}
