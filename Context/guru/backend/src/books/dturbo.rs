@@ -123,7 +123,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let t_ = Trade { dir: s, legs: vec![Leg { i: fb.day[fill_bar], px: ep, w: 1. }], exit_i: fin_day, exit_px: w * pieces[0].1 + w * pieces[1].1, reason: l.2.into(), entry_kind: kind, signal_i: fb.day[sig], open: false,
                 exits: pieces.iter().map(|z| (z.0, z.1, w)).collect() };
             let last_close = t_.exits.last().is_some_and(|_| pieces[1].2 == "end of day");
-            out.push(fb.emit(t_, fill_bar, false, exit_bar.unwrap_or(k1), last_close));
+            let t_ = fb.emit(t_, fill_bar, false, exit_bar.unwrap_or(k1), last_close);
+            if last_close { crate::intraday::note_close_lots(&fb.ticker, &t_, pieces.iter().filter(|z| z.2 == "end of day").count()); }
+            out.push(t_);
         }
     }
     Some(out)

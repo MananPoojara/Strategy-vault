@@ -4,6 +4,7 @@
 //! Independent reference: authors/code-1123/ref/stafn_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::Bar1;
+use crate::intraday_ep::Fill;
 
 pub const BOOK: &str = "stafn";
 const ID: &str = "stafn_orb6";
@@ -54,24 +55,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let o = first.o;
         let (lu, ld) = (o * (1. + brk), o * (1. - brk));
         let (mut up_live, mut dn_live) = (true, true);
-        let mut pos: Option<(f64, f64, f64, usize)> = None; // (dir, entry, stop, entry minute)
-        let push = |out: &mut Vec<Trade>, dir: f64, en: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] });
+        let mut pos: Option<(f64, f64, f64, usize, (u16, Fill))> = None; // (dir, entry, stop, entry minute index, entry fill minute)
+        let push = |out: &mut Vec<Trade>, dir: f64, en: f64, xp: f64, why: &str, e: (u16, Fill), xa: (u16, Fill)| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] }, e, xa));
         for (ix, z) in b.iter().enumerate() {
             let mut stopped = false;
-            if let Some((d, en, sp, ei)) = pos {
+            if let Some((d, en, sp, ei, ea)) = pos {
                 if ix > ei {
                     let hit = if d > 0. { z.l <= sp } else { z.h >= sp };
-                    if hit { let fill = if d > 0. { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, d, en, fill, "3-point stop"); pos = None; stopped = true; }
+                    if hit { let fill = if d > 0. { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, d, en, fill, "3-point stop", ea, (z.m, Fill::level(z, fill))); pos = None; stopped = true; }
                 }
             }
             if pos.is_none() && !stopped {
                 if let Some((d, fill)) = entry(z, up_live.then_some(lu), dn_live.then_some(ld)) {
                     if d > 0. { up_live = false; } else { dn_live = false; }
-                    pos = Some((d, fill, if d > 0. { fill - stp * o } else { fill + stp * o }, ix));
+                    pos = Some((d, fill, if d > 0. { fill - stp * o } else { fill + stp * o }, ix, (z.m, Fill::level(z, fill))));
                 }
             }
         }
-        if let Some((d, en, _, _)) = pos { push(&mut out, d, en, b[b.len() - 1].c, "close"); }
+        if let Some((d, en, _, _, ea)) = pos { let z = &b[b.len() - 1]; push(&mut out, d, en, z.c, "close", ea, (z.m, Fill::Close)); }
     }
     Some(out)
 }
