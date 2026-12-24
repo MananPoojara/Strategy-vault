@@ -207,7 +207,9 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // lane PF: the DJIA close for Meyers' DJstr/DJCstr (SOURCES norgate-us-indices-20200908-pf)
     ("$DJI", "DJ_INDUSTRIAL"),
     // lane H3b: the Dow Jones Transportation Average close for Aronson Table 8.2 input 4 (SOURCES norgate-us-indices-20200908-h3b)
-    ("$DJT", "DJ_TRANSPORT")];
+    ("$DJT", "DJ_TRANSPORT"),
+    // lane K1 (R4 #643): Dow/gold ratio, so mpts_crb_gold reads spot gold as DJ_INDUSTRIAL / ratio
+    ("#DJIXAU", "DOW_GOLD_RATIO")];
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
 pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH")];
@@ -421,6 +423,10 @@ pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) {
 pub const DOW_TICKER: &str = "Dow Jones Industrial Average (Norgate $DJI 1896-2020)";
 pub fn dow_card(id: &str) -> bool { id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") || id == crate::books::clasing::ID /* K1 D056695: Clasing trades the Dow Industrials from 1953 */ /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ }
 pub fn load_dow(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$DJI", DOW_TICKER, data) }
+/// Lane K1 (R4 #643): the CRB index as its own context, from Norgate $CRB (1994-01..2020-09, same directory and loader as $NYA).
+/// Pring (Trading Systems Explained Ch.18) tests on the CRB Composite itself; only mpts_crb_gold is admitted on it.
+pub const CRB_TICKER: &str = "CRB Index (Norgate $CRB)";
+pub fn load_crb(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$CRB", CRB_TICKER, data) }
 fn load_index_ctx(dir: &std::path::Path, file: &str, ticker: &str, data: &mut BTreeMap<String, Vec<Row>>) {
     let Some(rows) = read(&dir.join(format!("{file}.csv"))).filter(|r| !r.is_empty()) else { eprintln!("warning: index {file} context not loaded from {}", dir.display()); return };
     println!("context {ticker}: {} bars {} -> {}", rows.len(), rows[0].date, rows[rows.len() - 1].date);
