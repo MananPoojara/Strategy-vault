@@ -737,6 +737,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::hassett::ID { // the average needs price history from before 1950
                     return issue("not_testable", format!("Not published on {}. The rule compares the S&P 500's price/earnings ratio with its average since long before 1950, so it runs only on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
+                if def.id==books::pspec::YEAR {
+                    return issue("not_testable", format!("Not published on {}. The table is a test on the stock market as a whole: it runs on SPX, DJI and the long Dow history only.", row.ticker));
+                }
                 if def.id==books::dnbb::DEC {
                     return issue("not_testable", format!("Not published on {}. The rule switches the S&P 500, so it runs only on SPX, SPY and S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
