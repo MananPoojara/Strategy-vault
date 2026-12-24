@@ -141,10 +141,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "Figure 4.1: drawdown cut from 54% to 12.2%, reliability ~80% (p.148).", None),
         // ---- Ch 4 · sentiment / employment
         StrategyDef { needs_series: &["BOU_UMCSENT"], ..d("mbhfe_consumer_sentiment", "Consumer sentiment 99.5 (Spreadsheets 4.4-4.5)", "Ch 4 · Sentiment", "Long", Live, &[],
-           &["E|\"Buy S&P when the consumer sentiment index is ≤ 99.5. Exit when > 99.5.\" (Spreadsheet 4.5, p.142, default)",
-             "E|\"Buy S&P when the consumer sentiment index is > 99.5.\" (Spreadsheet 4.4, p.140, option)",
-             "X|4.5: exit when the index is > 99.5; 4.4: exit when it is 99.5 or less."],
-           "Monthly: at each month-end close the latest released figure decides; fills at the next open. 99.5 itself buys in 4.5 (heading, rule and prose: below or equal). Unstated in the book, our choice: (1) a month without a survey keeps the last reading (before 1978 the survey was not monthly). Declared adaptations: each month's final figure is dated the 1st of the following month, a nominal date chosen to be cautious (Michigan release dates were not checked), so this card trades about one month after the book. Data from November 1952 (the book's tables start in January 1957) to 2020-09-04. Price only, no dividends, no interest while out, no costs. The book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The University of Michigan's own file agrees with all 679 months (FRED copies it, so this checks transcription only). Outside the engine, with the book's own timing, all 7 printed entry and all 7 printed exit months of each spreadsheet come out, and the 4.5 trades add to the printed 551.9%.",
+           &["E|\"Buy S&P when the consumer sentiment index is < 99.5. Exit when > 99.5.\" (Spreadsheet 4.5, p.142, default)",
+             "E|\"Buy S&P when the consumer sentiment index is > 99.5. Exit when < 99.5.\" (Spreadsheet 4.4, p.141, option)",
+             "X|4.5: exit when the index is > 99.5; 4.4: exit when it is 99.5 or less (a reading of exactly 99.5 leaves; the book prints \"< 99.5\")."],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choice (4): (1) a month without a survey keeps the last reading (before 1978 the survey was not monthly); (2) in 4.5 a reading of exactly 99.5 buys and holds: the heading and rule on p.142 print \"<\", only the prose on p.140 says \"below or equal to 99.5\"; the one such month (February 1964) lies inside a printed trade, and leaving on it would give 8 trades instead of the printed 7; (3) in 4.4 exactly 99.5 leaves (no effect in this data); (4) each month's final figure is dated the 1st of the following month, a nominal date chosen to be cautious, so this card trades about one month after the book. Release dates were not checked, and those of the quarterly and irregular surveys before 1978 are unknown: the dating there is our assumption. Data from November 1952 (the book's tables start in January 1957) to 2020-09-04. Price only, no dividends, no interest while out, no costs. The book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The University of Michigan's own file agrees with all 679 months (FRED copies it, so this checks transcription only). Outside the engine, with the book's own timing, all 7 printed entry and all 7 printed exit months of each spreadsheet come out, and the 4.5 trades add to the printed 551.9%.",
            claim("", "", "", "", "S&P 1/31/57-12/31/97: 14.2% a.r. while long, 91% of days (99.5 or less, 4.5) vs -2.5%, 7% of days (above 99.5, 4.4)")) },
         nd("mbhfe_help_wanted", "Help Wanted Index ROC (Spreadsheets 4.6-4.7)", "Ch 4 · Sentiment",
            "monthly Help Wanted Advertising Index - not in the vault",
@@ -516,6 +516,12 @@ mod tests {
             x.extra.insert(series.into(), vec![value; 15]);
             assert_eq!(run(id, &x, 0, 14, &Params::from([("model".into(), model)])).unwrap().len(), trades, "{id} {model} {value}");
         }
+        // consumer sentiment, mixed: buy at the first month-end, a missing month and a tie hold, a higher reading exits
+        let mut v = vec![100.0; 15];
+        (v[2], v[5], v[8]) = (99.0, f64::NAN, 99.5);
+        x.extra.insert("BOU_UMCSENT".into(), v);
+        let t = run("mbhfe_consumer_sentiment", &x, 0, 14, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(3, 12, false)]);
     }
 }
 
