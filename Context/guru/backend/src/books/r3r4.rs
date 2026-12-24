@@ -94,6 +94,14 @@ Book test: 6,000+ US stocks, open-to-open, 1/1/1995-12/31/2006, 1 cent commissio
 /// Lead decision 199 (K37, 4 Nov 2026), decision 166: the Low Priced band is a fixed-$ price filter.
 const LOWPRICE_HELD: &str = "the $1-$15 band (Guide p.7: \"The closing price of the stock should be greater than $1 and less than $15\") is a fixed-dollar price filter; on the split-adjusted US closes the vault holds it looks ahead, and in rupees it is not the book's band. Held until unadjusted closes exist (lead decisions 166, 199)";
 
+/// Base rules 1-6 at a close (Guide p.6), for the ranked portfolio.
+pub(crate) fn base_setup(x: &Ctx, trend: &[f64], i: usize) -> bool {
+    let rs = &x.rsi2;
+    i >= 4 && (i - 3..=i).filter(|&k| rs[k] < rs[k - 1]).count() >= 3 && x.lf[i] > 3. && x.c[i] > trend[i] && rs[i] < 10. && x.adx10[i] > 20. && x.hv100[i] > 30.
+}
+
+const PORT_NOTE: &str = "Guide Table 1 (10 slots, 6,000+ US stocks 1995-2006): CAGR 258.58% (p.10); p.4 states 258.68%; UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is a tenth (or twentieth) of the equity at the previous close; (2) the Liquidity Filter benchmark is SPX close x its file's volume, as in r3r4_base. One position per stock. Price or volume filter in the Guide: only the Liquidity Filter, applied.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     // Aggressive versions = the same rules + the scale-in line (built once).
     const ALL: [&[&str]; 5] = [BASE, BIG, BIG_DECK, MID, LOW];
@@ -118,11 +126,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { status: Status::NotTestable(LOWPRICE_HELD), ..d("r3r4_lowprice", "R3/R4 Low Priced Rules", LOW, None) },
         StrategyDef { status: Status::NotTestable(LOWPRICE_HELD), ..d("r3r4_lowprice_scale", "R3/R4 Low Priced Rules · Aggressive", scaled(4), None) },
         StrategyDef {
-            notes: "Portfolio-level results only (Tables 1-12, Guide p.10-21; deck slides 21-68): they need every US stock 1995-2006.",
-            status: Status::NeedsData("a US stock universe (6,000+ NYSE/NASDAQ/AMEX stocks 1995-2006) on one equity curve: the engine backtests one ticker per run"),
+            notes: PORT_NOTE,
             ..d("r3r4_portfolio", "R3/R4 portfolio (10 / 20 slots)", &[
                 "F|\"8. Buy a maximum of 10 positions (10% per position).\" (Guide p.6); 20-slot tests in Tables 3-4, 7-8, 11-12",
                 "F|\"If you have too many set-ups for slots available, only select the stocks which have the highest HV's.\" (Guide p.9)",
+                "F|Set-up: base rules 1-6 at a close (Guide p.6): Liquidity Filter above 3, close above the 200-day SMA, 2-period RSI below 10 and dropped on 3 of the last 4 days, 10-period ADX above 20, 100-day HV above 30",
+                "E|\"Enter the next day if the stock reaches 5% or more below the previous day's close.\" (Guide p.6): a next-day limit order per empty slot, filled at the lower of the open and the limit",
+                "X|\"If the close of the stock is above the 5-day moving average, exit at the next open.\" (Guide p.6)",
             ], None)
         },
     ]
@@ -141,12 +151,17 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "r3r4_midcap_scale" => f("Mid Cap (deck) · aggressive"),
         "r3r4_lowprice" => f("Low Priced ($1-$15)"),
         "r3r4_lowprice_scale" => f("Low Priced · aggressive"),
-        "r3r4_portfolio" => f("Portfolio · needs a universe"),
+        "r3r4_portfolio" => f("Portfolio · 10 / 20 slots"),
         _ => None,
     }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "r3r4_portfolio" {
+        let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+        return Some(vec![p("slots", "Slots: 10 (Table 1) or 20 (Tables 3-4)", 10., 10., 20., 10.),
+                         p("members", "Universe: 0 = every stock ever in the index (us_sp500_past, default, #239), 1 = today's members only (us_sp500, labelled option)", 0., 0., 1., 1.)]);
+    }
     let v = VERS.iter().find(|v| v.id == id)?;
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let mut out = vec![
