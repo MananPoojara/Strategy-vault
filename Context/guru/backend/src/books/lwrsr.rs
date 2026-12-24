@@ -41,7 +41,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the Dow 30 index closes 2 percent above the lowest point of the market decline, and the Dow Transports are 4 percent above the lowest point of the market decline, and the Dow Utilities are 8 percent above the lowest point of the decline.\" (p.191)",
             "X|\"Sell, move to cash, and liquidate the fund when the Dow is 2 percent below the highest high of the up move at the same time Transports are 4 percent below and the Utilities 8 percent below.\" (p.191)",
             "F|Option, the Fabian formula (p.190): buy when the fund closes the week above its 39-week average and the Dow Industrials or Utilities are above theirs; sell on the mirror."],
-            notes: "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339)] The 'fund' is the chosen US index fund or index; signals use the Norgate $DJI, $DJT and $DJU closes, held to 2020-09-04, where the test ends. Choices: (1) signals and fills on the week's last close (p.191 suggests acting around Friday's close); (2) 'lowest point' and 'highest high' are weekly closes since the last opposite signal; (3) all three averages must qualify in the same week; (4) the 39-week average is a simple average. No starting position is printed, so none is assumed: no trade before a flat and an invested start agree. First such week on the data used (2/4/8 / Fabian): DJI 1970-05-01 / 1970-09-25, SPX 1983-10-21 / 1983-09-30, NDX 1990-08-24 / 1991-01-04, SPY 1993-04-16 / 1993-10-22, DIA 1998-03-20 / 1998-10-16, QQQ 1999-09-24 / 1999-12-03, IWM 2000-08-11 / 2001-02-23. Choice (1) matters: p.191 advises Thursday closes for the signals, and with Thursday-ended weeks DJI from 1985-11-15 gives 9.1x (32 trades) against 11.8x (30 trades). UNVERIFIED: 1929-1993 on the held $DJI (price only, no dividends) gives $10,000 -> $366,000 against the printed $11.7 million." },
+            notes: "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339)] The 'fund' is the chosen US index fund or index; signals use the Norgate $DJI, $DJT and $DJU closes, held to 2020-09-04, where the test ends. Choices: (1) signals and fills on the week's last close (p.191 suggests acting around Friday's close); (2) 'lowest point' and 'highest high' are weekly closes since the last opposite signal; (3) all three averages must qualify in the same week; (4) the 39-week average is a simple average and includes the current week. \"2 percent above\" is read as at least 2 percent (likewise 4 and 8). Keeping the position between a buy and a sell is not a choice: p.190 prints a buy and a sell condition and \"That's all there is to it. No other rules\". No starting position is printed, so none is assumed: no trade before a flat and an invested start agree. First such week on the data used (2/4/8 / Fabian): DJI 1970-05-01 / 1970-09-25, SPX 1983-10-21 / 1983-09-30, NDX 1990-08-24 / 1991-01-04, SPY 1993-04-16 / 1993-10-22, DIA 1998-03-20 / 1998-10-16, QQQ 1999-09-24 / 1999-12-03, IWM 2000-08-11 / 2001-02-23; any other instrument: first usable week found by the same method. On DJI and SPX the site's first trade is later than that week (1985-11-15 and 1991-10-18): the NYSE was closed on 1985-09-27 and 1991-05-27, but our DJI series holds a row with volume 0 on the first of these days and our SPX series on both, so the Dow averages have no value there; until that data fault is fixed the run starts after them (DJI 1985-09-30, SPX 1991-05-28). Choice (1) matters: p.191 advises Thursday closes for the signals, and with Thursday-ended weeks, filled at the Thursday close, DJI from 1985-11-15 gives 9.1x (32 trades) against 11.8x (30 trades). UNVERIFIED. 1929-1993, $10,000, on the held $DJI as the fund, price only, against the print: 2/4/8 rule $366,000 (5.7% a year) against $11.7 million; Fabian $468,000 against $8.10 million; buy and hold $122,000 (3.9% a year) against $2.94 million (9.2% a year); 1929-1939 2/4/8 rule -0.7% a year against +5.3% (holding -6.3% against -2.1%). The 1929-1993 and Thursday figures were computed outside the site. That the print includes dividends is our inference; the page does not say so." },
         sd!("lwrsr_sentiment_options", "Fade the crowd with individual stock sentiment; put writing", "Ch 9 · Sentiment", "Long/Short",
             NeedsData("Needs per-stock sentiment polls and option prices."), &[], "", None),
     ]
@@ -148,5 +148,19 @@ mod fund_tests {
         assert_eq!(super::weekly_state(&w, false), vec![0, 0, 1, 0]);
         // the invested start is long from week 1, the flat one is not: no position until they agree
         assert_eq!(super::weekly_state(&w[..2], false), vec![0, 0]);
+        // R4 #685: the two starts agree on the position before they agree on the extremes, so still no position
+        let w = [[110., 110., 110., 1.], [100., 100., 105., 1.], [103., 105., 114., 1.]];
+        assert_eq!(super::weekly_state(&w, false), vec![0, 0, 0]);
+    }
+
+    #[test]
+    fn fabian_waits_out_a_mixed_week() {
+        // first average week: the fund is above its average, Industrials and Utilities are below: neither start moves
+        let mut w = vec![[100.; 4]; 38];
+        w.push([99., 100., 99., 101.]);
+        w.push([101.; 4]);
+        let mut want = vec![0; 39];
+        want.push(1);
+        assert_eq!(super::weekly_state(&w, true), want);
     }
 }
