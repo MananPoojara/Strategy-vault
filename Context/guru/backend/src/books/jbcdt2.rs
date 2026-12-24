@@ -265,6 +265,12 @@ fn hit_after(x: &Ctx, i: usize, d: f64, lvl: f64, stop: f64) -> bool {
 
 // ---------------------------------------------------------------- run
 
+/// R4 #692: an exact tie (25 Feb 2021) left 1.8e-12 of float noise in the running sum, so the two sides are compared to 1e-9 relative.
+fn sides(ad: f64, ma: f64) -> (bool, bool) {
+    let tie = (ad - ma).abs() <= 1e-9 * ad.abs().max(ma.abs()).max(1.0);
+    (!tie && ad > ma, !tie && ad < ma)
+}
+
 /// Lane Q15: ADD on session-aligned 10-minute bars (intraday_ep::day_bars). Williams' A/D runs on across days; signal = A/D crosses its
 /// 28-bar simple MA (it was not on that side on the previous bar); confirmed when it is still on that side on the next bar of the same
 /// day; trade at that bar's close unless it is the session's last bar; opposite signal reverses; flat at the last bar's close.
@@ -289,7 +295,7 @@ fn add(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
             if hist.len() > 28 { hist.pop_front(); }
             if hist.len() < 28 { continue; }
             let ma = hist.iter().sum::<f64>() / 28.0;
-            let (above, below) = (ad > ma, ad < ma);
+            let (above, below) = sides(ad, ma);
             if pend != 0.0 {
                 if ((pend > 0.0 && above) || (pend < 0.0 && below)) && j + 1 < b.len() && bk.dir() != pend {
                     let (n, at) = (bk.out.len(), m[z.b - 1].m);
@@ -540,5 +546,16 @@ mod tests {
         assert!((ts[0].legs[0].px - 102.3).abs() < 1e-9);
         assert_eq!(ts[0].exit_i, 3);
         assert!((ts[0].exit_px - 103.5).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
+mod tie_tests {
+    #[test]
+    fn float_noise_is_a_tie() { // R4 #692
+        assert_eq!(super::sides(1234.5 + 1.8e-12, 1234.5), (false, false));
+        assert_eq!(super::sides(1234.5 - 1.8e-12, 1234.5), (false, false));
+        assert_eq!(super::sides(1234.55, 1234.5), (true, false));
+        assert_eq!(super::sides(-0.05, 0.0), (false, true));
     }
 }
