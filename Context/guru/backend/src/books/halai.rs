@@ -93,8 +93,8 @@ mod tests {
     }
     #[test]
     fn halai_enters_and_holds_a_known_series() {
-        // 22 weeks of 5 daily bars (weekly closes below); expected trade from the independent python reference authors/conv-1123/K3/halai/halai_ref.py on the same series
-        // with n = 5, upper and lower deviation 1 ATR: buy 2000-02-14 at 105.0 (open at or below the cord), never sold, marked at the last close 114
+        // 22 weeks of 5 daily bars (weekly closes below); expected trades from the independent python reference authors/conv-1123/K6/halai/ref.py on the same series
+        // with n = 5, upper and lower deviation 1 ATR: the pullback closes below the line that did not retreat (with a retreating line the first share was never sold)
         let closes = [100., 101., 102., 103., 104., 105., 106., 107., 108., 109., 110., 111., 112., 108., 109., 110., 111., 109., 108., 112., 113., 114.];
         let mut rows: Vec<crate::Row> = Vec::new();
         let mut prev = 100.0f64;
@@ -113,9 +113,8 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let mut p = Params::new(); p.insert("n".into(), 5.); p.insert("up".into(), 1.); p.insert("dn".into(), 1.);
         let t = run(ID, &x, 0, rows.len() - 1, &p).unwrap();
-        assert_eq!(t.len(), 1);
-        assert_eq!(rows[t[0].legs[0].i].date, "2000-02-14");
-        assert!((t[0].legs[0].px - 105.0).abs() < 0.01 && t[0].open && (t[0].exit_px - 114.0).abs() < 1e-9);
+        let got: Vec<(&str, f64, &str, bool)> = t.iter().map(|t| (rows[t.legs[0].i].date.as_str(), t.legs[0].px, rows[t.exit_i].date.as_str(), t.open)).collect();
+        assert_eq!(got, [("2000-02-14", 105.0, "2000-04-10", false), ("2000-04-17", 109.0, "2000-05-15", false)]);
     }
     #[test]
     fn halai_runs() {
