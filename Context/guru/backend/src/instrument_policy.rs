@@ -915,8 +915,8 @@ const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving","hirsld_labor_week"];
 fn hirsch_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !HIRSCH_US_ONLY.contains(&def.id) {return None;}
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
-    let holiday=if def.id=="hirsld_labor_week" {"Labor Day"} else {"Thanksgiving"};
-    Some(Issue{status:"needs_data",note:format!("This window is set by the US {holiday} exchange holiday, so it runs on US indices, ETFs and stocks only. {ticker} is outside that scope; no result is published.")})
+    let (holiday,scope)=if def.id=="hirsld_labor_week" {("Labor Day","US indices")} else {("Thanksgiving","US indices, ETFs and stocks")};
+    Some(Issue{status:"needs_data",note:format!("This window is set by the US {holiday} exchange holiday, so it runs on {scope} only. {ticker} is outside that scope; no result is published.")})
 }
 // lane R2A (R4 #297): stkch_preholiday is set by the US exchange-holiday calendar.
 fn stkch_symbol_issue(_def:&StrategyDef,_ticker:&str,_stock_us:Option<bool>)->Option<Issue> {
