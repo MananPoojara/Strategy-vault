@@ -8,7 +8,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "trong";
 const ID: &str = "trong_120_60";
 
-const NOTE: &str = "[Declared readings] Trongone '120-60' (pp.34-36, read in full). 15-minute bars from the session's first minute; a bar is stagnant when |close - open| is under the limit (printed: 'less than 2 points', e-mini NASDAQ 100 near 1,700). After eight consecutive stagnant bars buy at the close of the eighth bar (printed); offset the long after four more bars (60 minutes of trading time; printed: an overnight position is counted in session time, 'offset your position at 9:00 am (3:45-4:15 pm = 30 minutes) + (8:30-9:00 am = 30 minutes)'). Long only. Four numbered unstated choices (R4 #400): (1) the run of stagnant bars is counted inside one session (it restarts every morning); (2) 'less than 2 points' (definitions) is read strictly, not 'within' (text); (3) one position at a time, and a run completed on the exit bar's close opens a new position at that same close; (4) a run that has triggered restarts from zero (a ninth stagnant bar does not trigger again until eight new ones). Declared adaptation (#340, not counted): the NQ point limit is scaled to 0.1176 percent of the bar's open (2 points at the 1,700 reference) and the ET session becomes the NSE session 09:15-15:30 IST on NIFTY 50 and NIFTYBANK 1-minute bars (25 bars a day).";
+const NOTE: &str = "[Declared readings] Trongone '120-60' (pp.34-36, read in full). 15-minute bars from the session open; a bar is stagnant when |close - open| is under the limit (printed: 'less than 2 points', e-mini NASDAQ 100 near 1,700). After eight consecutive stagnant bars buy at the close of the eighth bar (printed); offset the long after four more bars (60 minutes of trading time; printed: an overnight position is counted in session time, 'offset your position at 9:00 am (3:45-4:15 pm = 30 minutes) + (8:30-9:00 am = 30 minutes)'). Long only. Four numbered unstated choices (R4 #400): (1) the run of stagnant bars is counted inside one session (it restarts every morning); (2) 'less than 2 points' (definitions) is read strictly, not 'within' (text); (3) one position at a time, and a run completed on the exit bar's close opens a new position at that same close; (4) a run that has triggered restarts from zero (a ninth stagnant bar does not trigger again until eight new ones). Declared adaptation (#340, not counted): the NQ point limit is scaled to 0.1176 percent of the bar's open (2 points at the 1,700 reference) and the ET session becomes the NSE session 09:15-15:30 IST on NIFTY 50 and NIFTYBANK 1-minute bars (25 bars a day). The clock times of the 09:15 open hold since 18 Oct 2010. Before that NSE opened at 09:55 (to 31 Dec 2009) and at 09:00 (4 Jan to 15 Oct 2010), and the bars start at that open (23 and 26 bars a day, the last of 09:55 days partial).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Trongone 120-60: eight stagnant 15-minute bars, long for one hour", group: "Trongone · Restrictive Intraday Price Ranges", session: 0,
@@ -43,11 +43,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
-        let m0 = first.m;
+        let m0 = crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date); // grid from the session open (R4 #662)
         let mut cs: Vec<(f64, f64)> = vec![]; // (open, close)
         let mut kk: Vec<u16> = vec![];
         for z in b.iter() {
-            let q = (z.m - m0) / BAR;
+            let q = z.m.saturating_sub(m0) / BAR;
             if kk.last() == Some(&q) { cs.last_mut().unwrap().1 = z.c; } else { kk.push(q); cs.push((z.o, z.c)); }
         }
         let mut run = 0usize;

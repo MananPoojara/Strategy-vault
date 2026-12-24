@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "ifp";
 const ID: &str = "ifp_es30";
 
-const NOTE: &str = "[Declared readings] Instant Futures Profits system (p.36, read in full: the entry filters are built up on pp.20-34 and the box on p.36 is the final system). 30-minute bars, price = the close of the current bar (printed: 'using the close of the current bar for price'), so every fill is the signal bar's close. Entries only in the first 2.5 hours: the first five 30-minute bars of the session (09:15-11:45 IST). Long: close > the day's open, CCI(14) > 0, ADX(15) < 25, close > XMA(14); short mirrored (close < open, CCI < 0, ADX < 25, close < XMA). Exit a long when CCI(14) < 0, a short when CCI(14) > 0 (the manual: an opposite-side signal reverses the position, p.33); all positions close at the close of the bar that ends 15 minutes before the session close (printed: 15 minutes before the close of the ES session; for NSE 15:30 that bar ends 15:15). Two numbered unstated choices (R4 #400): (1) CCI, ADX and XMA are read as the platform built-ins: CCI = (typical price - its 14-bar mean) / (0.015 x mean absolute deviation) with typical price (H+L+C)/3; ADX = Wilder DMI with 15-bar smoothing (first ADX = the mean of the first 15 DX, so the first signal is the 30th candle); XMA = exponential average with alpha 2/15 seeded with the first close; (2) the three indicators run as one continuous candle series through the window's days (the overnight gap is one bar step), as a continuous chart does. Declared adaptation (#340, not counted): the ES session 09:30-16:15 becomes the NSE session 09:15-15:30 IST on NIFTY 50 and NIFTYBANK 1-minute bars, 30-minute candles from the session's first minute; the rules print no price distances, so nothing else is scaled.";
+const NOTE: &str = "[Declared readings] Instant Futures Profits system (p.36, read in full: the entry filters are built up on pp.20-34 and the box on p.36 is the final system). 30-minute bars, price = the close of the current bar (printed: 'using the close of the current bar for price'), so every fill is the signal bar's close. Entries only in the first 2.5 hours: the first five 30-minute bars of the session (09:15-11:45 IST). Long: close > the day's open, CCI(14) > 0, ADX(15) < 25, close > XMA(14); short mirrored (close < open, CCI < 0, ADX < 25, close < XMA). Exit a long when CCI(14) < 0, a short when CCI(14) > 0 (the manual: an opposite-side signal reverses the position, p.33); all positions close at the close of the bar that ends 15 minutes before the session close (printed: 15 minutes before the close of the ES session; for NSE 15:30 that is the last candle ending by 15:15; in 2008-09, when candles start 09:55, it ends 14:55). Two numbered unstated choices (R4 #400): (1) CCI, ADX and XMA are read as the platform built-ins: CCI = (typical price - its 14-bar mean) / (0.015 x mean absolute deviation) with typical price (H+L+C)/3; ADX = Wilder DMI with 15-bar smoothing (first ADX = the mean of the first 15 DX, so the first signal is the 30th candle); XMA = exponential average with alpha 2/15 seeded with the first close; (2) the three indicators run as one continuous candle series through the window's days (the overnight gap is one bar step), as a continuous chart does. Declared adaptation (#340, not counted): the ES session 09:30-16:15 becomes the NSE session 09:15-15:30 IST on NIFTY 50 and NIFTYBANK 1-minute bars, 30-minute candles from the NSE session open; the rules print no price distances, so nothing else is scaled. The clock times of the 09:15 open hold since 18 Oct 2010. Before that NSE opened at 09:55 (to 31 Dec 2009) and at 09:00 (4 Jan to 15 Oct 2010), and the candles start at that open: the five entry candles are 09:55-12:25 and 09:00-11:30, and the flat candle ends 14:55 and 15:00.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Instant Futures Profits: 30-minute CCI / ADX / XMA trend filter, first 2.5 hours", group: "Trade With Success · Instant Futures Profits", session: 0,
@@ -32,7 +32,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 const BAR: u16 = 30;
 const WINDOW: usize = 5; // first 2.5 hours = five 30-minute candles
-const LAST: usize = 11;  // the candle that ends 15 minutes before the NSE close (09:15 + 12 x 30 min = 15:15)
+const FLAT: u16 = 15;     // flat at the last candle that ends at least 15 minutes before the session close (clock, R4 #662)
+
+/// Index of the last held candle (`kk`: grid numbers from `m0`) that ends no later than `flat_by`.
+fn last_candle(kk: &[u16], m0: u16, flat_by: u16) -> Option<usize> { kk.iter().rposition(|&q| m0 + BAR * (q + 1) <= flat_by) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
@@ -48,15 +51,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
-        let (m0, day_open) = (first.m, first.o);
+        let (m0, day_open) = (crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date), first.o); // grid from the session open (R4 #662)
         // candles: (open, high, low, close)
         let mut cs: Vec<(f64, f64, f64, f64)> = vec![];
         let mut kk: Vec<u16> = vec![];
         for z in b.iter() {
-            let q = (z.m - m0) / BAR;
+            let q = z.m.saturating_sub(m0) / BAR;
             if kk.last() == Some(&q) { let c = cs.last_mut().unwrap(); c.1 = c.1.max(z.h); c.2 = c.2.min(z.l); c.3 = z.c; } else { kk.push(q); cs.push((z.o, z.h, z.l, z.c)); }
         }
-        let last = LAST.min(cs.len() - 1);
+        let flat_by = crate::intraday_ep::session_close(&x.r[j].ticker) - FLAT;
+        let last = last_candle(&kk, m0, flat_by); // None: no such candle, no trade that day
         let mut pos: Option<(f64, f64)> = None; // (dir, entry)
         let push = |out: &mut Vec<Trade>, dir: f64, entry: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: j, open: false, exits: vec![] });
         for (i, &(_, h, l, c)) in cs.iter().enumerate() {
@@ -81,14 +85,29 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
             ph = h; pl = l; pc = c;
-            if i > last { continue; }
-            if i == last { if let Some((d, en)) = pos.take() { push(&mut out, d, en, c, "day end"); } continue; }
+            if last.map_or(true, |l| i > l) { continue; }
+            if Some(i) == last { if let Some((d, en)) = pos.take() { push(&mut out, d, en, c, "day end"); } continue; }
             let Some(cci) = cci else { continue };
             if let Some((d, en)) = pos { if (d > 0. && cci < 0.) || (d < 0. && cci > 0.) { push(&mut out, d, en, c, "CCI exit"); pos = None; } }
-            if pos.is_none() && i < WINDOW && !adx.is_nan() && adx < amax {
+            if pos.is_none() && (kk[i] as usize) < WINDOW && !adx.is_nan() && adx < amax {
                 if c > day_open && cci > 0. && c > xm { pos = Some((1., c)); } else if c < day_open && cci < 0. && c < xm { pos = Some((-1., c)); }
             }
         }
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::last_candle;
+    #[test]
+    fn flat_candle_ends_by_quarter_past_three() {
+        let kk: Vec<u16> = (0..13).collect();
+        let flat = 15 * 60 + 15;
+        assert_eq!(last_candle(&kk, 595, flat), Some(9)); // 2009, 09:55 open: ends 14:55
+        assert_eq!(last_candle(&kk, 540, flat), Some(11)); // 2010, 09:00 open: ends 15:00
+        assert_eq!(last_candle(&kk, 559, flat), Some(10)); // late start 09:19: ends 14:49
+        assert_eq!(last_candle(&kk, 555, flat), Some(11)); // 09:15: ends 15:15
+        assert_eq!(last_candle(&[0], 17 * 60, flat), None);
+    }
 }
