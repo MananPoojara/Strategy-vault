@@ -1088,8 +1088,8 @@ mod tests {
         let t52 = divcon_targets(&w, &[100.0; 120], &bill, &div, 52);
         assert_eq!(t52[..81], t[..81]);
         assert!(t52[81..].contains(&1));
-        // a 30-week window has forgotten the 4% peak before the 25-week condition holds
-        assert!(divcon_targets(&w, &[100.0; 120], &bill, &div, 30).iter().all(|&s| s == 0));
+        // a 20-week window has forgotten the 4% peak before the 25-week condition holds
+        assert!(divcon_targets(&w, &[100.0; 120], &bill, &div, 20).iter().all(|&s| s == 0));
         assert_eq!((t.iter().position(|&s| s == 1), t[79], t[80]), (Some(65), 1, 0)); // 25 weeks after the first fall
     }
 
