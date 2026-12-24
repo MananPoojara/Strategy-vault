@@ -33,7 +33,7 @@ const PLAN_NOTE: &str = "Stock procedure on the index (instrument swap): weekly 
 
 const REV_NOTE: &str = "Reversal Signals only, whole capital, stop-and-reverse - the One-Way signal engine without the Operating Plan (Gains in Grains Plan #1, which Dunnigan tested and rejected as an operating plan: \"It is not good practice to buy and then sit back and do nothing until a sell signal appears\", p.224). Included to show the signals alone; NOT the book's recommended plan. Weekly bars, entries at the week's close; one position at a time.";
 
-const COMMODITY_GAP: &str = "Commodity procedure = same rules on daily bars, but the Profit Factor is 30% of the commodity's \"basic margin\" (rough average of broker margin requirements since 1952, Table 2.1: e.g. wheat 16 1/2c -> PF 5c). Needs a dated history of the exchange/broker margin per contract unit for the traded futures (e.g. NSE NIFTY futures SPAN+exposure margin history) and the futures contracts themselves (option rollover rules: no new trade after the 20th of the month before delivery, close the day before the delivery month). The vault has neither.";
+const COMMODITY_GAP: &str = "Commodity procedure = the Operating Plan on daily bars with fixed per-commodity cents (Table 2.1, printed p.242: wheat PF 5c; soybeans and others likewise), so no margin history is needed (R4 #743). Still held: (1) it is the same plan of up to four lots (Fund L, Fund S) as the stock card, whose account stays held (more than 4 unstated choices); (2) the book trades dated delivery months (get bearings from the prior option, no new trade after the 20th, close the day before the delivery month) and no individual contracts are held, only continuous series.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, status, rules, notes| StrategyDef {
@@ -56,7 +56,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     match id {
         "wdowf_plan" => Some(("wdowf", "Dunnigan One-Way Formula", "Stocks Operating Plan (book)")),
         "wdowf_reversal" => Some(("wdowf", "Dunnigan One-Way Formula", "Reversal signals only")),
-        "wdowf_commodity" => Some(("wdowf", "Dunnigan One-Way Formula", "Commodities · data missing")),
+        "wdowf_commodity" => Some(("wdowf", "Dunnigan One-Way Formula", "Commodities · held")),
         _ => None,
     }
 }
