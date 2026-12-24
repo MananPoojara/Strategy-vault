@@ -610,7 +610,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("acbff_bond_index", "Bonds lead the indexes (Table 41.14)", g30, "Long/Short", NeedsData("Needs 10-minute e-mini S&P bars AND 10-minute 30-year T-bond futures bars (data2) for the 10:00 entry / 15:10 exit."), &["E|10:00: S&P above its open and bonds in the top/bottom 25% of their range (App. p.234)"], "", None),
         sd!("acbff_bond_basis", "Basis-point bond system (Ch 4)", g4, "Long/Short", NeedsData("Needs 30-year T-bond futures daily prices in 32nds (and the pre-1990s 8:00 CBOT open); the rule keys off whole-point bond prices."), &["E|open in a different point than the previous close: stop entry on crossing 00 back into the original point (p.11)", "X|day 2: day-1 low target (short), high+1 tick stop, else out on the close"], "", None),
         sd!("acbff_bean_switch", "Soybean switch (Table 32.1)", g4, "Long/Short", NotTestable("daily bars cannot order enough of the trades: on the Norgate soybean continuous contract 10 of 128 trades in the book's 1986-2005 window (7.8%; 23 of 273, 8.4%, on the whole history) change with the intraday path order of the target, stop and entry stops (limit 5%, R4 #240) and no soybean minute data is held; reference authors/conv-1123/k2q452/bean_switch_ref.py: 128 trades, 62 winners against the printed 110 and 60 (p.147)"), &["E|avg(range,5) >= 2*avg(range,20)[5] or close in top 10% of the 20-day range: buy at open+range stop, sell short at open-range stop (App. p.227)", "X|target open+.5*20-day range, stop open-.4*range"], "", None),
-        sd!("acbff_bean_march", "Soybean seasonal · buy in March (Table 41.8)", g41, "Long", NeedsData("Needs November soybean futures (dollar target $2,000 / stop $4,000)."), &["E|first trading day of March buy (App. p.233)", "X|$2,000 target, $4,000 stop, else out in July"], "", None),
+        sd!("acbff_bean_march", "Soybean seasonal · buy in March (Table 41.8)", g41, "Long", Live,
+            &["E|\"if e=3 and e <> e[1] then buy next bar at market\" (p.233): buy at the open after the first March close",
+              "X|\"setproftarget(2000); setstoploss(4000)\": +40 / -80 cents from the entry price ($50 a cent, one contract)",
+              "X|\"if month(date)=7 then sell next bar at market\": else out at the open after the first July close"],
+            "Book-literal code (p.233): it buys on the second March day, while p.183 says \"the first trading day in March\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs.",
+            cl("40", "70.0%", "$793 per contract", "", "1965-2005")),
         sd!("acbff_bean_july", "Soybean seasonal · sell in July (Table 41.10)", g41, "Short", NeedsData("Needs November soybean futures (dollar target $4,000 / stop $5,000)."), &["E|first trading day of July sell short (App. p.233)", "X|$4,000 target, $5,000 stop, else out in November"], "", None),
         // ---- not testable
         sd!("acbff_ch4_sp_range", "S&P range sell stop (Black Monday, Ch 4)", g4, "Short", NotTestable("Entry only (low minus previous range sell stop, p.12); the book gives no exit."), &["E|subtract the previous daily range from the low for a sell stop (p.12)"], "", None),
@@ -736,6 +741,39 @@ pub(crate) fn mega_minutes(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 // ---- end lane K38 block
 
+/// Ch.41 soybean seasonals (p.233): a market order after the first close of month `m_in`, target and stop in cents (the book's dollars at $50 a cent) from
+/// the entry bar on, else a market order after the first close of month `m_out`. Both levels inside one bar: TradeStation's path.
+fn bean_season(x: &Ctx, from: usize, to: usize, dir: f64, m_in: u32, m_out: u32, target: f64, stop: f64) -> Option<Vec<Trade>> {
+    let mon: Vec<u32> = x.r.iter().map(|r| ymd(&r.date).1).collect();
+    let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
+    for j in from.max(1)..=to {
+        let s = j - 1;
+        if cur.is_some() && mon[s] == m_out {
+            let mut t = cur.take()?;
+            (t.exit_i, t.exit_px, t.signal_i, t.reason, t.open) = (j, x.o[j], s, "exit month".into(), false);
+            out.push(t);
+        } else if cur.is_none() && s >= 1 && mon[s] == m_in && mon[s - 1] != m_in {
+            cur = Some(Trade { dir, legs: vec![Leg { i: j, px: x.o[j], w: 1.0 }], exit_i: j, exit_px: x.c[j], reason: "open".into(), entry_kind: "market", signal_i: s, open: true, exits: vec![] });
+        }
+        let Some(t) = cur.as_mut() else { continue };
+        let (ep, o) = (t.legs[0].px, x.o[j]);
+        let tp = ep + dir * target;
+        let sl = ep - dir * stop;
+        let (hit_t, hit_s) = if dir > 0.0 { (x.h[j] >= tp, x.l[j] <= sl) } else { (x.l[j] <= tp, x.h[j] >= sl) };
+        let fill = if dir * (o - sl) <= 0.0 { Some((o, "stop (gap at the open)")) }
+            else if dir * (o - tp) >= 0.0 { Some((o, "target (gap at the open)")) }
+            else if hit_t && (!hit_s || (dir > 0.0) == (x.h[j] - o <= o - x.l[j])) { Some((tp, "target")) }
+            else if hit_s { Some((sl, "stop")) } else { None };
+        if let Some((px, why)) = fill {
+            let mut t = cur.take()?;
+            (t.exit_i, t.exit_px, t.signal_i, t.reason, t.open) = (j, px, j, why.into(), false);
+            out.push(t);
+        }
+    }
+    if let Some(mut t) = cur { (t.exit_i, t.exit_px, t.signal_i) = (to, x.c[to], to); out.push(t); }
+    Some(out)
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("no new high in 10 days", "no new high in {m} days"), ("no new low in 10 days", "no new low in {m} days")]);
@@ -759,6 +797,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         FUT_MIN.with(|f| f.set(false));
         return Some(crate::books::sprfs::remap(r?, &map));
     }
+    if id == "acbff_bean_march" { return bean_season(x, from, to, 1.0, 3, 7, 40.0, 80.0); }
     if id == "acbff_mega_1min" { return Some(mega_minutes(x, from, to)); } // lane K38: real 1-minute bars
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let on = crate::intraday_ep6::on(id, p) || FUT_MIN.with(|f| f.get()); // EP6 (#243, lane K63); lane I2: the futures minute walk
@@ -1365,5 +1404,18 @@ mod i2_dump {
                 writeln!(f, "acbff_quiz_20ma,{t},{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.open).unwrap();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod bean_tests {
+    use super::*;
+    #[test]
+    fn march_buys_after_the_first_march_close_and_takes_40_cents() {
+        let bar = |d: &str, o: f64, h: f64, l: f64| crate::Row { ticker: "&ZS".into(), date: d.into(), open: o, high: h, low: l, close: o, volume: None };
+        let r = vec![bar("2001-02-28", 500., 501., 499.), bar("2001-03-01", 500., 501., 499.), bar("2001-03-02", 510., 511., 505.), bar("2001-03-05", 520., 551., 515.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("acbff_bean_march", &x, 0, 3, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 2, 510., 3, 550.));
     }
 }
