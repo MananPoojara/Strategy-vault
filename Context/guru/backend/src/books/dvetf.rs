@@ -1,6 +1,6 @@
 //! David Vomund, "ETF Trading Strategies Revealed" (Marketplace Books, 2007).
 //! The four style rotations of chapters 4-5 (R4 #648, lane K4) run on the rotation account (books/rotation.rs); this file holds
-//! their decisions. Reference: authors/code-1123/k4dvetf/. Sector models and the bond variant still need data.
+//! their decisions. Reference: authors/code-1123/k4dvetf/. Sector models still need data.
 //! Source: library/dvetf/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -8,6 +8,7 @@ pub const BOOK: &str = "dvetf";
 
 const SERIES: &[&str] = &["ETF_IJS.Open", "ETF_IJS.Close", "ETF_IJT.Open", "ETF_IJT.Close"];
 const STYLE_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM"];
+const BOND_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM", "TLT"];
 const INTL_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM", "EEM", "EFA"];
 pub const BASIS: &str = "Rotation account over the book's style ETFs (QQQ for QQQQ): IJS and IJT from separate US ETF price files, the others from the vault's US price file; split-adjusted, price only, as the book (dividends excluded). SPY also supplies the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the fund named in its reason. Trades at the close of the day of the signal, as the book. Costs are the vault's fee and slippage setting (the book charged $17 a trade). A trade is one holding between two year ends: every year end closes and reopens both holdings in equal money.";
 
@@ -19,6 +20,7 @@ const CARDS: &[Card] = &[
     Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false },
     Card { id: "dvetf_style_weekly", funds: STYLE_FUNDS, when: When::Week, top: 3, weighted: true },
     Card { id: "dvetf_style_index", funds: STYLE_FUNDS, when: When::Fortnight, top: 3, weighted: true },
+    Card { id: "dvetf_style_bond", funds: BOND_FUNDS, when: When::Fortnight, top: 4, weighted: true },
     Card { id: "dvetf_style_intl", funds: INTL_FUNDS, when: When::Fortnight, top: 4, weighted: true },
 ];
 fn card(id: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.id == id) }
@@ -88,9 +90,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         live(d("dvetf_style_weekly", "Style Index · Variation #1 weekly rotation", "Ch. 5 Types of Variations", NeedsData(""),
           &["E|\"run the Style Index relative strength report every week\" (p. 26); top two of seven in equal money, weighted score as the Style Index (p. 24)",
             "X|a holding no longer in the top three is sold and the highest-rated ETF not held is bought (Style Index, p. 24); equal money again every year end (p. 22)"], "[Unverified] Own run from 2001 (first buy 19 Jan 2001) against the book's Table 4: 2001 +3.63% (book +0.36%), 2002 -19.08% (-16.69%), 2003 +45.27% (+41.84%), 2004 +14.08% (+15.04%), 2005 +2.44% (+2.60%), 2006 to 31 March +10.77% (+10.65%). Four choices are ours: (1) the report calendar: the week's last trading day, as the printed Friday reports of 6 and 20 January 2006; (2) 30 trading days per quarter (book: 'about thirty'); (3) the year-end rebalance at the year's last close; (4) when two holdings are sold on one report their proceeds are pooled and split equally between the two bought. The book's printed relative-strength screens (Figures 16, 17) list a different order than this score and show IVE where Table 1 has DIA; the buy decisions the text describes agree.")),
-        d("dvetf_style_bond", "Style Index · Variation #2 with bond fund", "Ch. 5 Types of Variations",
-          NeedsData("the seven style series above plus Vanguard Long-Term U.S. Bond Fund (VUSTX) from 1997"),
-          &["E|eight choices, hold while in the top four (p. 27)"], "Book: AROI 15.14%, 7 1/2 round trips/yr (Table 5, p. 27)."),
+        live(d("dvetf_style_bond", "Style Index · Variation #2 with a bond fund (TLT for VUSTX)", "Ch. 5 Types of Variations",
+          NeedsData(""),
+          &["E|the Style Index report every other week with a long-term US bond fund added; two of eight held in equal money (p. 27)",
+            "X|a holding no longer in the top four (\"top half\") is sold and the highest-rated ETF not held is bought (p. 27); equal money again every year end (p. 22)",
+            "F|\"as a proxy, we used the Vanguard Long Term U.S. Bond Fund (VUSTX). It is reasonable to assume that an ETF bond fund would have similar movement.\" (p. 27)"], "[Unverified] Adaptation: the book's bond fund is the mutual fund VUSTX; this card uses the ETF TLT (iShares 20+ Year Treasury), which is Treasuries only and not the same fund, so the figures are not a test of the book's. Own run starts with TLT: first buy 24 January 2003, the first report day on which all eight funds have 120 days; the book's run is from 1998. Against the book's Table 5: 2003 +44.24% (book +34.81%), 2004 +12.42% (+10.65%), 2005 -3.46% (-0.74%), 2006 to 31 March +8.98% (+8.97%). The same four choices of ours as the Style Index: report calendar (every other Friday), 30 trading days per quarter, year-end rebalance day, pooled split of two sales. Price only, the bond fund's monthly distributions excluded (the book excludes dividends), which leaves out most of a bond fund's return.")),
         live(d("dvetf_style_intl", "Style Index · Variation #3 with EEM and EFA", "Ch. 5 Types of Variations",
           NeedsData(""),
           &["E|the Style Index report every other week with EEM and EFA added; two of nine held in equal money (p. 27)",
@@ -129,7 +133,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "dvetf_style_index" => ("dvetf_style", "Vomund style rotation", "every other week"),
         "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "weekly"),
         "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "with EEM and EFA"),
-        "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "with a bond fund"),
         "dvetf_fidelity_sectors" | "dvetf_ishares_sectors_rs" | "dvetf_lookback_research" | "dvetf_sector_1y" => ("dvetf_sector", "Vomund sector rotation", "needs data"),
         "dvetf_raschke_swings" | "dvetf_palmquist_pullback" => ("dvetf_chart", "ETF chart trading (interviews)", "not testable"),
         _ => return None,
