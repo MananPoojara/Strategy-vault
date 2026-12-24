@@ -1183,6 +1183,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::jcdbox::BOOK {return stock("Cox, Nicolas Darvas Trading Secrets, Classic Darvas box (pp.32-48): a rule for single stocks (Darvas traded NYSE/AMEX stocks) on daily bars; run on actual stocks only; UNVERIFIED");} // lane K1 catalogue-1214 D044558
     if def.book==crate::books::andgap::BOOK {return index("Andrews, Understanding Gaps, baseline opening-gap fade: the book tests the E-mini S&P 500 session open; run on the actual index daily open / close (NSE indices, SPX / NDX / DJI) as a declared adaptation (R4 #340), the 1-point minimum gap scaled to 0.1% of the prior close; UNVERIFIED");} // lane K1 catalogue-1214 D043482
     if def.book==crate::books::vtiss::BOOK {return index("Van Tharp Institute swing course notes (Channeling, Overreaction): the notes trade ten index ETFs (SPY, QQQ, DIA, MDY, IWM, EFA, ILF, EEM, EPP, IEV); run on actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 catalogue-1214 D000860
+    if def.id=="lkqts_rate_timing" {return requirement("index_or_etf",&["index","etf"],"Kestner, Quantitative Trading Strategies (pp.292-296): monthly timing of the S&P 500 with Treasury yields; run on US index or ETF only.");} // lane K1
+    if def.id=="apta_monetary" {return requirement("index_or_etf",&["index","etf"],"Appel, Intermediate Monetary Filter (pp.36-39): the rule moves in and out of the Nasdaq Composite on the trend of 3- and 5-year Treasury yields; other indices and ETFs are a declared application.");} // lane K1
     if def.book==crate::books::clasing::BOOK {return requirement("index_or_etf",&["index","etf"],"Clasing, Market Barometer (printed pp.93-104): the rule buys the Dow Jones Industrial Average from the breadth of 100 large NYSE stocks; runs on other indices and ETFs are a declared application, unverified.");} // lane K1 D056695
     if def.book==crate::books::jlmf::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"Langham, Cyclical Market Forecasting (Uranus-Saturn aspect zones): the book forecasts the Dow Jones; run on index and ETF closes, India indices as a declared adaptation (R4 #340); UNVERIFIED");p.market_adaptation=true;return p;} // lane K3 catalogue-1214 D056208
     if def.book==crate::books::cmtl1::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level I, Kaufman point-and-figure 3-box reversal (daily highs and lows): run on index and ETF closes, India indices as a declared adaptation (R4 #340); the book tests futures 2000-2010 (not reproduced); UNVERIFIED");p.market_adaptation=true;return p;} // lane K3 catalogue-1214 D041907
@@ -3465,10 +3467,8 @@ mod tests {
         }
         let cmo=def("hbqts_cmo","hbqts");assert!(reviewed_cash_rule(&cmo));assert!(check(&cmo,"SPY",false).is_none());
         assert!(check(&cmo,"NIFTY 50",false).is_none());assert!(check(&cmo,"AAPL",true).is_none());
-        // apz, stop_entry and common_signal were admitted in the Bandy block (25 Oct 2026); rotation stays held
-        for id in ["hbqts_rotation"] {
-            let d=def(id,"hbqts");assert!(!reviewed_cash_rule(&d));assert_eq!(policy(&d).requirement,"source_review_required");
-        }
+        // rotation is admitted by the rotation account (SPY calendar, ETF universe), not by the Bandy block
+        assert_eq!(policy(&def("hbqts_rotation","hbqts")).requirement,"etf");
         assert!(!reviewed_cash_rule(&def("hbqts_ma5_25","another_book")));
     }
     #[test]
