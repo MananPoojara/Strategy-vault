@@ -6,7 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "fbs50";
 
 const MID: &str = "rules not fully defined: the text calls the 50-bar midpoint only \"one part of a simple trading strategy\"; 'price' (the close or a price during the bar), the order type and fill and whether 'sell' means exit or reverse to short are not stated (50 Bar Trading Strategy p.1)";
-const MIDNOTE: &str = "[R1-1116, R4 #297/#339: adapted, 4 unstated details, UNVERIFIED] The text calls this \"one part of a simple trading strategy\" and prints no market, result or other part. Unstated in the book: (1) 'price': vault reading = the close; (2) the window: the 50 days end today (today's high and low are included; p.incl = 0 reads the 50 days before today); (3) the order and fill: vault reading = at the close of the day on which the close is above (below) the line, no stop or limit, and a close exactly on the line gives no signal; (4) whether 'sell' exits or reverses: vault reading = reverse to short (always in the market after the first signal). Declared application on index, ETF and stock daily closes.";
+const MIDNOTE: &str = "[R1-1116, R4 #297/#339: adapted, 4 unstated details, UNVERIFIED] The text calls this \"one part of a simple trading strategy\" and prints no market, result or other part. Unstated in the book: (1) 'price': vault reading = the close; (2) the window: the 50 days end today (today's high and low are included; p.incl = 0 reads the 50 days before today); (3) the order and fill: vault reading = at the close of the day on which the close is above (below) the line, no stop or limit, and a close exactly on the line gives no signal; (4) whether 'sell' exits or reverses: vault reading = reverse to short (always in the market after the first signal; R4 #723 option side=1: long only). Declared application on index, ETF and stock daily closes.";
 const DAY: &str = "rules not fully defined: entry ideas with no exit (methods 1-2 need tick counts, 3-4 are chart judgement - ABC correction, 'level of significance' - and 5-6 are commentary; 50 Bar Trading Strategy p.1); none states an exit";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -33,10 +33,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == "fbs50_midpoint").then(|| vec![ParamDef { key: "n", label: "Window (days)", def: 50., min: 5., max: 250., step: 1. },
-        ParamDef { key: "incl", label: "1 = the window includes today (vault reading), 0 = the n days before today", def: 1., min: 0., max: 1., step: 1. }])
+        ParamDef { key: "incl", label: "1 = the window includes today (vault reading), 0 = the n days before today", def: 1., min: 0., max: 1., step: 1. },
+        ParamDef { key: "side", label: "0 = buy and sell, stop and reverse (reading); 1 = long only (a sell only closes)", def: 0., min: 0., max: 1., step: 1. }])
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
+    if p.get("side").copied().unwrap_or(0.) >= 0.5 { out.retain(|t| t.dir > 0.); }
     crate::books::relabel::apply(&mut out, p, params(id), &[("the 50-day midpoint", "the {n}-day midpoint")]);
     Some(out)
 }
