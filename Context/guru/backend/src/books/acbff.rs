@@ -612,15 +612,15 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("acbff_bean_switch", "Soybean switch (Table 32.1)", g4, "Long/Short", NotTestable("daily bars cannot order enough of the trades: on the Norgate soybean continuous contract 10 of 128 trades in the book's 1986-2005 window (7.8%; 23 of 273, 8.4%, on the whole history) change with the intraday path order of the target, stop and entry stops (limit 5%, R4 #240) and no soybean minute data is held; reference authors/conv-1123/k2q452/bean_switch_ref.py: 128 trades, 62 winners against the printed 110 and 60 (p.147)"), &["E|avg(range,5) >= 2*avg(range,20)[5] or close in top 10% of the 20-day range: buy at open+range stop, sell short at open-range stop (App. p.227)", "X|target open+.5*20-day range, stop open-.4*range"], "", None),
         sd!("acbff_bean_march", "Soybean seasonal · buy in March (Table 41.8)", g41, "Long", Live,
             &["E|\"if e=3 and e <> e[1] then buy next bar at market\" (p.233): buy at the open after the first March close",
-              "X|\"setproftarget(2000); setstoploss(4000)\": +40 / -80 cents from the entry price ($50 a cent, one contract)",
+              "X|\"setprofittarget(2000); setstoploss(4000)\": +40 / -80 cents from the entry price ($50 a cent, one contract)",
               "X|\"if month(date)=7 then sell next bar at market\": else out at the open after the first July close"],
-            "Book-literal code (p.233): it buys on the second March day, while p.183 says \"the first trading day in March\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs. After the book (2006-2020): 15 trades, net -$8,000.",
+            "Book-literal code (p.233): it buys on the second March day, while p.183 says \"the first trading day in March\". Declared adaptation: the book traded November soybeans; this runs on the Norgate front-month continuous series, back-adjusted, with contract rolls inside 16 of 43 trades. The author says he optimised the entry and exit dates and asks for \"a grain of salt\" (p.183): 1965-2005 is in sample, only 2006-2020 is out of sample. No costs. After the book (2006-2020): 15 trades, net -$8,000 (-$14,113 with entry on the first March day, the text's wording).",
             cl("40", "70.0%", "$793 per contract", "", "1965-2005")),
         sd!("acbff_bean_july", "Soybean seasonal · sell in July (Table 41.10)", g41, "Short", Live,
             &["E|\"if e=7 and e <> e[1] then sell short next bar at market\" (p.233): sell short at the open after the first July close",
-              "X|\"setproftarget(4000); setstoploss(5000)\": +80 / -100 cents from the entry price ($50 a cent, one contract)",
+              "X|\"setprofittarget(4000); setstoploss(5000)\": +80 / -100 cents from the entry price ($50 a cent, one contract)",
               "X|\"if month(date)=11 then buy to cover next bar at market\": else out at the open after the first November close"],
-            "Book-literal code (p.233): it sells on the second July day, while p.185 says \"the first trading day of July\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs. After the book (2006-2020): 15 trades, net +$12,338.",
+            "Book-literal code (p.233): it sells on the second July day, while p.185 says \"the first trading day of July\". Declared adaptation: the book traded November soybeans; this runs on the Norgate front-month continuous series, back-adjusted, with contract rolls inside 28 of 43 trades. The author says he optimised the entry and exit dates and asks for \"a grain of salt\" (p.183): 1965-2005 is in sample, only 2006-2020 is out of sample. No costs. After the book (2006-2020): 15 trades, net +$12,338, but the gain is fragile: +$1,538 on unadjusted prices and -$1,650 with entry on the first July day (the text's wording).",
             cl("40", "60.0%", "$792 per contract", "55 bars", "1965-2005")),
         // ---- not testable
         sd!("acbff_ch4_sp_range", "S&P range sell stop (Black Monday, Ch 4)", g4, "Short", NotTestable("Entry only (low minus previous range sell stop, p.12); the book gives no exit."), &["E|subtract the previous daily range from the low for a sell stop (p.12)"], "", None),
@@ -1423,5 +1423,21 @@ mod bean_tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("acbff_bean_march", &x, 0, 3, &Params::new()).unwrap();
         assert_eq!((t.len(), t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1, 2, 510., 3, 550.));
+    }
+    #[test]
+    fn july_sells_short_with_stop_gap_month_exit_and_open_at_end() {
+        let bar = |d: &str, o: f64, h: f64, l: f64| crate::Row { ticker: "&ZS".into(), date: d.into(), open: o, high: h, low: l, close: o + 1., volume: None };
+        let go = |tail: &[(&str, f64, f64, f64)]| {
+            let mut r = vec![bar("2001-06-29", 500., 501., 499.), bar("2001-07-02", 500., 501., 499.), bar("2001-07-03", 500., 501., 499.)];
+            r.extend(tail.iter().map(|&(d, o, h, l)| bar(d, o, h, l)));
+            let x = Ctx::new(&r, &r, &[]);
+            let t = run("acbff_bean_july", &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert_eq!((t.len(), t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1, -1.0, 2, 500.));
+            (t[0].exit_px, t[0].reason.clone(), t[0].open)
+        };
+        assert_eq!(go(&[("2001-07-05", 550., 601., 545.)]), (600., "stop".into(), false));
+        assert_eq!(go(&[("2001-07-05", 610., 612., 605.)]), (610., "stop (gap at the open)".into(), false));
+        assert_eq!(go(&[("2001-11-01", 490., 495., 485.), ("2001-11-02", 480., 485., 475.)]), (480., "exit month".into(), false));
+        assert_eq!(go(&[("2001-07-05", 490., 495., 485.)]), (491., "open".into(), true));
     }
 }
