@@ -10,7 +10,7 @@ use crate::intraday_ep6::{self as ep6, Ev, Seg};
 pub const BOOK: &str = "mbios";
 pub const INTRA: &[&str] = &["mbios_inside_inverse"];
 
-const NOTE: &str = "[Declared readings] When Day 2's range is less than 1/2 of Day 1's, no order is placed at the end opposite the Day 1 minor point (Elongated Straight-Away, \"DO NOT place an order at the opposite end\", PDF pp.47, 50); the option \"Opposite-end order also when Day 2 is under half\" is the earlier behaviour [labelled]. Not coded: the book also wants the two ranges \"very similar\" for a valid Straight-Away (PDF pp.41, 50) and gives no number. The book shows chart examples (S&P cash, T-Bonds, copper 1992) and no performance table; nothing is shown as reported performance. Four counted unstated readings (R4 #404, #776): (1) the vertical increment is 0.05 on SPY, price-scaled from the S&P's 0.25 (p.13); (2) Day 2's range under 1/2 of Day 1's is the only size limit applied, read as a ratio of the two ranges; (3) the exit stop of a position is never adjusted after Day 4 (the book adjusts it at an Intermediate point, which needs the Time Labeling Tool); (4) a position is closed at the close of the 3rd session after its entry (the book holds until a pattern develops). Coded as printed: the Day 1 minor point is the second sequence point of Day 1 (the low when Day 1 is high-first, else the high, p.37); a fill at the minor-point end is the regular case (stop one increment beyond the Day 2 close, doubled to reverse, the stop moved to one increment beyond the Day 2 extreme on Day 4 when Day 3 closes beyond the minor point with Day 1's sequence, else out at the next open, p.48); a fill at the opposite end is the Straight-Away (stop one increment beyond the minor point, no reversal, valid when Day 3 closes beyond Day 2's second sequence point, else out at the next open, pp.49-50). The pattern needs Day 1's Minor point at its second sequence point: its high above or equal to the day before's when Day 1 is low-first, its low at or below it when high-first (pp.16, 37). A Day 1 without it is the \"Abnormal\" Inside Inverse of p.53, which has its own procedure and is not traded by this card. Exact prices count as inside (pp.37, 41). The two orders stay working until the Day 1 range is violated, also past Day 3 (p.51); a newer pattern takes their place. The order of a day's high and low is measured from the minute bars (the book has none); a day with both in the same minute gives no pattern. SPY minutes replace the E-mini / cash index (labelled adaptation, R4 #476, not counted). Conventions (#404), not counted: the first stop order to trade fills (a minute opening through one fills at its open); the day it fills is the Day 3 of the validity test; the position is never reversed twice.";
+const NOTE: &str = "[Declared readings] When Day 2's range is less than 1/2 of Day 1's, no order is placed at the end opposite the Day 1 minor point (Elongated Straight-Away, \"DO NOT place an order at the opposite end\", PDF pp.47, 50); the option \"Opposite-end order also when Day 2 is under half\" is the earlier behaviour [labelled]. Not coded: the book also wants the two ranges \"very similar\" for a valid Straight-Away (PDF pp.41, 50) and gives no number. The book shows chart examples (S&P cash, T-Bonds, copper 1992) and no performance table; nothing is shown as reported performance. Four counted unstated readings (R4 #404, #776): (1) the vertical increment is 0.05 on SPY, price-scaled from the S&P's 0.25 (p.13); (2) Day 2's range under 1/2 of Day 1's is the only size limit applied, read as a ratio of the two ranges; (3) the exit stop of a position is never adjusted after Day 4 (the book adjusts it at an Intermediate point, which needs the Time Labeling Tool); (4) a position is closed at the close of the 3rd session after its entry (the book holds until a pattern develops). Coded as printed: the Day 1 minor point is the second sequence point of Day 1 (the low when Day 1 is high-first, else the high, p.37); a fill at the minor-point end is the regular case (stop one increment beyond the Day 2 close, doubled to reverse, the stop moved to one increment beyond the Day 2 extreme on Day 4 when Day 3 closes beyond the minor point with Day 1's sequence, else out at the next open, p.48); a fill at the opposite end is the Straight-Away (stop one increment beyond the minor point, no reversal, valid when Day 3 closes beyond Day 2's second sequence point, else out at the next open, pp.49-50). The pattern needs Day 1's Minor point at its second sequence point: its high above or equal to the day before's when Day 1 is low-first, its low at or below it when high-first (pp.16, 37). A Day 1 without it is the \"Abnormal\" Inside Inverse of p.53, which has its own procedure and is not traded by this card. Exact prices count as inside (pp.37, 41). The two orders stay working until the Day 1 range is violated, also past Day 3 (p.51); a newer pattern inside the range takes over (if it ends without a fill, the older unbroken one works again). Orders end when either end of Day 1 is broken, also the end that has no order. The order of a day's high and low is measured from the minute bars (the book has none); a day with both in the same minute gives no pattern. SPY minutes replace the E-mini / cash index (labelled adaptation, R4 #476, not counted). Conventions (#404), not counted: the first stop order to trade fills (a minute opening through one fills at its open); the day it fills is the Day 3 of the validity test; the position is never reversed twice.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "mbios_inside_inverse", name: "Market BIOS Inside Inverse: stop orders beyond Day 1, stop-and-reverse at the Day 2 close, valid-pattern test at the Day 3 close", group: "Market BIOS Manual · inside inverse",
@@ -89,6 +89,9 @@ fn high_first(m: &[crate::intraday::Bar1]) -> Option<bool> {
 // (high, low, close, high first) of a session
 type Day = (f64, f64, f64, Option<bool>);
 
+// the day stayed less than one increment beyond both ends of Day 1
+fn unbroken(d1: Day, hi: f64, lo: f64, inc: f64) -> bool { hi < d1.0 + inc && lo > d1.1 - inc }
+
 // Day 2 inside Day 1 (exact prices allowed, pp.37, 41) with the inverse order, and a Minor point at Day 1's second sequence point (pp.16, 37)
 fn inside_inverse(d0: Day, d1: Day, d2: Day) -> bool {
     let (Some(f1), Some(f2)) = (d1.3, d2.3) else { return false };
@@ -110,8 +113,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = vec![];
     // a carried position: (position, session of entry, exit at the next open when not valid)
     let mut carry: Option<(Pos, bool, f64)> = None;
-    // the pattern whose orders are working (Day 1, Day 2): kept until the Day 1 range is violated (p.51)
-    let mut pend: Option<(Day, Day)> = None;
+    // the patterns whose orders are working (Day 1, Day 2), newest last and in force: kept until the Day 1 range is violated (p.51)
+    let mut pend: Vec<(Day, Day)> = Vec::new();
     for i in from.max(3)..=to {
         let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, 1) else { continue };
         let mut s = W { bl: f64::NAN, sl: f64::NAN, sr: [f64::NAN; 2], sa: [f64::NAN; 2], minor_long: true, inc, hi: m[0].o, lo: m[0].o, rev_ok: false, pos: None, out: vec![], day: i };
@@ -121,8 +124,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             s.pos = Some(q.clone());
             let _ = &q;
         } else {
-            if let (Some(d2), Some(d1), Some(d0)) = (hl(i - 1), hl(i - 2), hl(i - 3)) { if inside_inverse(d0, d1, d2) { pend = Some((d1, d2)); } }
-            let Some((d1, d2)) = pend else { continue };
+            if let (Some(d2), Some(d1), Some(d0)) = (hl(i - 1), hl(i - 2), hl(i - 3)) { if inside_inverse(d0, d1, d2) { pend.push((d1, d2)); } }
+            let Some(&(d1, d2)) = pend.last() else { continue };
             let high1 = d1.3 == Some(true);
             s.bl = d1.0 + inc; s.sl = d1.1 - inc; s.sr = [d2.2 - inc, d2.2 + inc]; s.rev_ok = true;
             s.minor_long = !high1; // Day 1 low-first: the minor top is the high; high-first: the minor bottom is the low
@@ -141,7 +144,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             prev = b.c;
             let _ = j;
         }
-        if setup.is_some() && (s.pos.is_some() || !s.out.is_empty()) { pend = None; }
+        if setup.is_some() && (s.pos.is_some() || !s.out.is_empty()) { pend.clear(); }
+        // p.51: a day one increment beyond either end of Day 1 ends that pattern's orders, filled or not (also the end without an order, p.50)
+        let (hi, lo) = m.iter().fold((f64::MIN, f64::MAX), |(h, l), b| (h.max(b.h), l.min(b.l)));
+        pend.retain(|&(d1, _)| unbroken(d1, hi, lo, inc));
         for (q, px, why, a) in std::mem::take(&mut s.out) { out.push(trade(&q, i, px, why, a)); }
         if let Some(q) = s.pos.take() {
             let last = m.last().unwrap().c;
@@ -175,6 +181,13 @@ mod tests {
         assert!(!inside_inverse(d(106., 90., true), d(105., 95., false), d2), "no Minor Top: the day before is higher");
         assert!(inside_inverse(d(105., 90., true), d(105., 95., false), d(105., 96., true)), "exact prices");
         assert!(!inside_inverse(d(103., 90., true), d(105., 95., false), (104., 96., 0., None)), "order unknown");
+    }
+    #[test]
+    fn either_end_of_day_1_broken_ends_the_orders() {
+        let d1 = (105., 95., 0., Some(false));
+        assert!(unbroken(d1, 105., 95., 0.25));
+        assert!(!unbroken(d1, 105.25, 96., 0.25));
+        assert!(!unbroken(d1, 104., 94.75, 0.25));
     }
     #[test]
     fn buy_stop_fills_and_the_day_2_close_stop_reverses() {
