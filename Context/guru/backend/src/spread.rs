@@ -70,7 +70,8 @@ pub fn is_rule(id: &str) -> bool { crate::books::vanvliet::is_spread(id) || id =
 /// The account of a spread rule (None = not a spread rule; Err = not on this context or data missing).
 pub fn run(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, cost: f64, p: &crate::connors::Params) -> Option<Result<Account, String>> {
     let pos = crate::books::vanvliet::positions(id, x, from, to, p).or_else(|| crate::books::ecqt::positions(id, x, from, to, p)).or_else(|| crate::books::rbhetf::positions(id, x, from, to, p)).or_else(|| crate::books::kaaep::positions(id, x, from, to, p)).or_else(|| crate::books::corlsh::positions(id, x, from, to, p)).or_else(|| crate::books::zvts::positions(id, x, from, to, p)).or_else(|| crate::books::tfowt::positions(id, x, from, to, p)).or_else(|| crate::books::hmpair::positions(id, x, from, to, p)).or_else(|| crate::books::bnstc::positions(id, x, from, to, p)).or_else(|| crate::books::scgsp::positions(id, x, from, to, p)).or_else(|| crate::books::hljei::positions(id, x, from, to, p)).or_else(|| crate::books::vidpt::positions(id, x, from, to, p)).or_else(|| crate::books::aqfin::positions(id, x, from, to, p)).or_else(|| crate::books::revdk::positions(id, x, from, to, p)).or_else(|| crate::books::pliuqt::positions(id, x, from, to, p)).or_else(|| crate::books::abellsp::positions(id, x, from, to, p)).or_else(|| crate::books::palomar::positions(id, x, from, to, p)).or_else(|| crate::books::polesa::positions(id, x, from, to, p))?;
-    Some(pos.map(|pos| account(pos, from, to, cost)))
+    let frac = crate::books::revdk::fraction(id);
+    Some(pos.map(|pos| { let mut a = crate::options::account_frac(pos, from, to, cost, frac); a.model = MODEL; a.basis = BASIS; a }))
 }
 /// The run's account: options::account with this model's name and basis.
 pub fn account(pos: Vec<Pos>, from: usize, to: usize, cost: f64) -> Account {
