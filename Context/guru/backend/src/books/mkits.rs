@@ -792,7 +792,7 @@ fn alert(x: &[bool], i: usize, n: usize) -> bool { x[(i + 1).saturating_sub(n)..
 fn imo(dv: &[f64], n: usize) -> Vec<f64> {
     let (ll, hh) = (llv(dv, n), hhv(dv, n));
     let (a, b): (Vec<f64>, Vec<f64>) = (0..dv.len()).map(|i| (dv[i] - ll[i], hh[i] - ll[i])).unzip();
-    msma(&a, 3).iter().zip(msma(&b, 3)).map(|(a, b)| a * 100.0 / b).collect()
+    msma(&a, 3).iter().zip(msma(&b, 3)).map(|(a, b)| a / b * 100.0).collect() // ratio first: exactly 100 at a window high, so IM<REF(IM,-1) is not decided by rounding
 }
 /// Cover: ALERT(DIVERG>0,3) except Z-score, whose printed cover has no divergence term.
 fn z_cover_ok(z: bool, dpos: &[bool], t: usize) -> bool { z || alert(dpos, t, 3) }
@@ -1113,7 +1113,12 @@ mod tests {
         assert!(home("mkits_gold_z_dxy", "GLD").is_none() && home("mkits_gold_z_dxy", "SPY").is_some() && home("mkits_dax_ma", "SPY").is_none());
         // without the partner series nothing runs (needs_data upstream); IM of a ramp is 100 at the top
         let dv: Vec<f64> = (0..20).map(|i| i as f64).collect();
-        assert!((imo(&dv, 5)[19] - 100.0).abs() < 1e-9);
+        assert_eq!(imo(&dv, 5)[19], 100.0);
+        // the six XAU/silver gold cards: live, GLD only, all parameters present
+        for d in GOLD_XAU_DEFS {
+            assert!(catalogue().iter().any(|c| c.id == d.0 && matches!(c.status, Status::Live) && c.needs_series == d.4), "{}", d.0);
+            assert!(home(d.0, "GLD").is_none() && home(d.0, "SPY").is_some() && params(d.0).is_some(), "{}", d.0);
+        }
         let r = rows(&(0..30).map(|i| 100. + i as f64).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(run("mkits_gold_lrs_dxy", &x, 0, 29, &Params::new()).map(|t| t.len()), Some(0));
@@ -1137,7 +1142,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 11);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 17);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }
