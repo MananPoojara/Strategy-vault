@@ -727,6 +727,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id=="mpts_crb_gold" { // lane K1: the CRB leg is the instrument itself
                     return issue("not_testable", format!("Not published on {}: the rule compares the CRB index with its own average and trades it, so it runs on {} only. {}", row.ticker, allowed.join(", "), g.reason));
                 }
+                if crate::futures::NTHEX_CARDS.contains(&def.id) { // R4 #693: a fund-only rule, no fixed amounts
+                    return issue("not_testable", format!("Not published on {}: the book's rule trades a high-yield bond fund and is run only on {}. {}", row.ticker, allowed.join(", "), g.reason));
+                }
                 return issue("not_testable", format!("Not published on {}: this rule uses fixed point or dollar amounts set for {}; on this instrument they would not mean what the book meant. {}", row.ticker, if allowed.is_empty() { "an instrument this vault does not hold".to_string() } else { allowed.join(", ") }, g.reason));
             }
         }
