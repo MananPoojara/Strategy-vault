@@ -209,7 +209,9 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // lane H3b: the Dow Jones Transportation Average close for Aronson Table 8.2 input 4 (SOURCES norgate-us-indices-20200908-h3b)
     ("$DJT", "DJ_TRANSPORT"),
     // lane K1 (R4 #643): Dow/gold ratio, so mpts_crb_gold reads spot gold as DJ_INDUSTRIAL / ratio
-    ("#DJIXAU", "DOW_GOLD_RATIO")];
+    ("#DJIXAU", "DOW_GOLD_RATIO"),
+    // lane K6: Value Line Geometric for Aronson input 8 (dates rewritten yyyymmdd; folder ADDED_INDICES)
+    ("$VLIC", "VALUE_LINE_GEOM")];
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
 pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH")];
