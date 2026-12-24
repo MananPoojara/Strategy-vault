@@ -17,13 +17,19 @@ export function matching<T extends {label: string}>(options: T[], query: string)
   return [...starts, ...contains];
 }
 
+/** Years open as a grid, one decade per row (half a decade on narrow screens), so every year shows without scrolling. */
+export const yearColumns = (width: number) => width < 520 ? 5 : 10;
+/** First match for typed digits: "19" goes to the first 19xx year, "2011" to 2011. */
+export const yearIndex = (years: string[], typed: string) => years.findIndex(y => y.startsWith(typed));
+
 let close: ((refocus?: boolean) => void) | null = null;
 
 function open(select: HTMLSelectElement) {
   close?.();
   const all: PickerOption[] = [...select.options].filter(o => o.value !== "" || select.options.length < SEARCH_FROM)
     .map(o => ({value: o.value, label: o.text, disabled: o.disabled}));
-  const searchable = all.length >= SEARCH_FROM;
+  const years = select.dataset.metricYear !== undefined, columns = yearColumns(innerWidth);
+  const searchable = !years && all.length >= SEARCH_FROM;
   const panel = document.createElement("div"), list = document.createElement("ul"), foot = document.createElement("p"), input = document.createElement("input");
   panel.className = "vpick"; list.id = "vpick-list"; list.tabIndex = -1; list.setAttribute("role", "listbox");
   const name = select.getAttribute("aria-label") || select.labels?.[0]?.innerText.split("\n")[0] || "Options";
@@ -33,9 +39,11 @@ function open(select: HTMLSelectElement) {
     input.setAttribute("role", "combobox"); input.setAttribute("aria-label", `Search ${name}`); input.setAttribute("aria-controls", list.id); input.setAttribute("aria-expanded", "true");
     panel.append(input);
   }
+  if (years) { panel.classList.add("years"); list.style.gridTemplateColumns = `repeat(${columns},1fr)`; }
   panel.append(list, foot); document.body.append(panel);
   const focusable = searchable ? input : list;
-  let rows: PickerOption[] = [], active = 0;
+  let rows: PickerOption[] = [], active = 0, typed = "", typedAt = 0;
+  const ends = years ? [...document.querySelectorAll<HTMLSelectElement>("[data-metric-year]")].map(s => +s.value) : [];
   const mark = (i: number) => {
     active = Math.max(0, Math.min(rows.length - 1, i));
     [...list.children].forEach((li, n) => li.classList.toggle("on", n === active));
@@ -51,6 +59,7 @@ function open(select: HTMLSelectElement) {
     list.replaceChildren(...rows.map((o, i) => {
       const li = document.createElement("li"); li.id = `vpick-${i}`; li.setAttribute("role", "option"); li.textContent = o.label;
       li.setAttribute("aria-selected", String(o.value === select.value)); if (o.disabled) li.setAttribute("aria-disabled", "true");
+      if (years) { if (!i) li.style.gridColumnStart = String(+o.value % columns + 1); li.classList.toggle("in", +o.value >= Math.min(...ends) && +o.value <= Math.max(...ends)); }
       return li;
     }));
     foot.textContent = !found.length ? "No match" : found.length > rows.length ? `First ${rows.length} of ${found.length.toLocaleString("en-IN")}. Type to narrow.` : "";
@@ -58,8 +67,9 @@ function open(select: HTMLSelectElement) {
     mark(input.value ? 0 : rows.findIndex(o => o.value === select.value));
   };
   const place = () => {
-    const r = select.getBoundingClientRect(), width = Math.max(r.width, searchable ? 240 : 0), below = innerHeight - r.bottom - 12, up = below < 240 && r.top > below;
-    Object.assign(panel.style, {width: `${width}px`, left: `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`, maxHeight: `${Math.min(360, up ? r.top - 12 : below)}px`,
+    const r = select.getBoundingClientRect(), width = years ? Math.min(columns * 48 + 14, innerWidth - 16) : Math.max(r.width, searchable ? 240 : 0), below = innerHeight - r.bottom - 12;
+    const need = years ? Math.ceil((all.length + 9) / columns) * 36 + 14 : 240, up = below < need && r.top > below;
+    Object.assign(panel.style, {width: `${width}px`, left: `${Math.max(8, Math.min(r.left, innerWidth - width - 8))}px`, maxHeight: `${Math.min(years ? 440 : 360, up ? r.top - 12 : below)}px`,
       top: up ? "auto" : `${r.bottom + 6}px`, bottom: up ? `${innerHeight - r.top + 6}px` : "auto"});
     panel.classList.toggle("up", up);
   };
@@ -74,13 +84,17 @@ function open(select: HTMLSelectElement) {
   };
   const at = (e: Event) => [...list.children].indexOf((e.target as Element).closest("li") as Element);
   const onKey = (e: KeyboardEvent) => {
-    const step = ({ArrowDown: 1, ArrowUp: -1, PageDown: 8, PageUp: -8} as Record<string, number>)[e.key];
+    const row = years ? columns : 1;
+    const step = ({ArrowDown: row, ArrowUp: -row, PageDown: 8, PageUp: -8, ...(years && {ArrowRight: 1, ArrowLeft: -1})} as Record<string, number>)[e.key];
     if (step) mark(active + step);
     else if (e.key === "Home" && !searchable) mark(0);
     else if (e.key === "End" && !searchable) mark(rows.length - 1);
     else if (e.key === "Enter" || e.key === " " && !searchable) choose(rows[active]);
     else if (e.key === "Escape" || e.key === "Tab") close?.(true);
-    else if (!searchable && e.key.length === 1) { const i = rows.findIndex(o => o.label.toLowerCase().startsWith(e.key.toLowerCase())); if (i >= 0) mark(i); }
+    else if (years && /^\d$/.test(e.key)) {
+      typed = (e.timeStamp - typedAt < 1500 && typed.length < 4 ? typed : "") + e.key; typedAt = e.timeStamp;
+      const i = yearIndex(rows.map(o => o.value), typed); if (i >= 0) mark(i);
+    } else if (!searchable && e.key.length === 1) { const i = rows.findIndex(o => o.label.toLowerCase().startsWith(e.key.toLowerCase())); if (i >= 0) mark(i); }
     else { e.stopPropagation(); return; }
     e.preventDefault(); e.stopPropagation();
   };
