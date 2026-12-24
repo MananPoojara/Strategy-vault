@@ -233,6 +233,18 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Result<
     Ok(Some(v))
 }
 
+/// R4 #726 (2): the page sentence when a position is still open and the futures file holds no price on the run's last days. Display only.
+pub fn hole_note(id: &str, x: &Ctx, from: usize, to: usize, trades: &[Trade]) -> Option<String> {
+    let t = &x.r.first()?.ticker;
+    let daily = futures_daily(id) || (applies(id, t) && !SAME_DAY.contains(&id));
+    if !daily || !matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK") || !trades.iter().any(|t| t.open) { return None; }
+    let f = x.fut?;
+    let last = (from..=to).rev().find(|&i| f.price_day(&x.r[i].date).is_some())?;
+    if last == to { return None; }
+    let valued = *crate::books::sprfs::fut_daily_rows(x, from, to).1.last()?;
+    Some(format!("No futures prices from {} to {}; the open position is valued at the close of {}.", x.r[last + 1].date, x.r[to].date, x.r[valued].date))
+}
+
 /// Runs the card on the futures daily bars (+ futures minutes for the same-day rules) of an India context; None when the pair is not re-opened.
 pub fn reopen(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if ACTIVE.with(|a| a.get()) || !applies(id, &x.r.first()?.ticker) { return None; }
@@ -406,6 +418,27 @@ mod tests {
         // same-day rule: raw rows; an entry on the roll day (index 2) is dropped, the others stay
         let s = reopen_with("as51_ema_scalp", &x, 0, 3, &|y| { assert!((y.r[2].open - 130.).abs() < 1e-9 && (y.r[1].close - 100.).abs() < 1e-9, "raw rows for the same-day rule"); Some(vec![trade(1., 1, 1, 100., 101.), trade(1., 2, 2, 130., 131.), trade(1., 3, 3, 130., 131.)]) }).unwrap();
         assert_eq!(s.iter().map(|z| z.legs[0].i).collect::<Vec<_>>(), vec![1, 3], "the roll-day entry is dropped");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// R4 #726 (2): an open position before a hole at the end of the futures file gets the sentence with both dates; a closed one or a full file none.
+    #[test]
+    fn hole_note_names_both_dates_for_an_open_position() {
+        let dir = std::env::temp_dir().join(format!("fut1-hole-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let dates = ["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-06"];
+        let mut m = String::from("Date,Time,Open,High,Low,Close,Volume,OI\n");
+        for d in &dates[..2] { m += &format!("{d},09:15,100,101,99,100,10,1\n"); }
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), m).unwrap();
+        let cash: Vec<crate::Row> = dates.iter().map(|d| row(d, 60., 65., 50., 60.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let mut t = vec![Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 1, exit_px: 100., reason: "open".into(), entry_kind: "close", signal_i: 1, open: true, exits: vec![] }];
+        let got = hole_note("acbff_fut_5c_perp", &x, 0, 3, &t);
+        assert_eq!(got.as_deref(), Some("No futures prices from 2020-01-03 to 2020-01-06; the open position is valued at the close of 2020-01-02."));
+        assert_eq!(hole_note("acbff_fut_5c_perp", &x, 0, 1, &t), None, "no hole");
+        t[0].open = false;
+        assert_eq!(hole_note("acbff_fut_5c_perp", &x, 0, 3, &t), None, "nothing open");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
