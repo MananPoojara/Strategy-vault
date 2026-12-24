@@ -19,13 +19,16 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FUT: &str = "needs the book's futures/intermarket series (T-Bond, Eurodollar, T-Bill, Dollar index, CRB, XAU, XOI, UTY, gold, crude, D-Mark, Yen, silver, Kodak etc.) - none is in the vault (only NIFTY indices, SPX/NDX/DJI, VIX/India VIX, NSE breadth)";
 const FUND: &str = "the Table 3.8 DJIA rule needs the Fed discount-rate series (not held); consumer sentiment and unemployment are held, M2 is not; prime rate (DPRIME), DTB3, DGS10/DGS30 (from 1977) and CPI with release dates ARE held, so only the discount-rate leg (and the 1944-1976 long-bond history) blocks it";
-const COT: &str = "needs CFTC COT weekly positions for T-Bonds and coffee: only COT_138741 (S&P 500) is held, and the LookBack N is not printed (p.90); Norgate &ZB and &KC futures are held";
+const COT_NOTE: &str = "[2 counted unstated choices (R4 #339); unverified] Printed (p.90): 1. if the commercials' COT index [lagged] > Ctrigger and the small traders' index < Strigger, buy at open; 2. if the commercials' index < Ctrigger and the small traders' > Strigger, \"buy\" at open. T-bonds: 30, 50, lag 1; coffee: 55, 35, lag 3; no other markets' settings are printed. Choices: (1) rule 2's \"buy\" is read as sell short, so the model reverses between long and short (the rules would otherwise never exit); (2) N = 78 weekly reports (1.5 years, the low end of the printed 1.5 to 4). Data: CFTC legacy futures-only COT (T-bonds 020601, coffee 083731), used only from the report's Friday release date, never its Tuesday position date; reports without a known release date (all before 6 October 1992 and some weeks of 2019-20) are not used, and of two reports released the same day only the later, so runs start in 1994 and the printed 1984/1984-96 results (T-bonds $110,412, coffee $100,983 net) cannot be reproduced. Orders fill at the next open. From 1994 to May 1996 the run makes +30.6 T-bond points (11 trades) and -86.5 coffee points (2 trades); a longer coffee run stops in 1997 when a short loses the whole account. Norgate back-adjusted continuous futures, not the book's series; no commission or slippage is deducted beyond the run's settings.";
 const DOLLAR_STOP: &str = "fixed dollar stop on a futures contract: fixed point or dollar amounts stay blocked (cash index points are not substituted); the futures series themselves are held";
 const MEM: &str = "needs the proprietary MEM/TradeCycles functions (RSMemCycle1.2, RSMemPred, RSCycleTrend) whose code and internal settings the book does not give";
 
+const COT_SERIES: &[&str] = &["COT_020601.CommLong", "COT_020601.CommShort", "COT_020601.NonReptLong", "COT_020601.NonReptShort", "COT_020601.OpenInterest",
+    "COT_083731.CommLong", "COT_083731.CommShort", "COT_083731.NonReptLong", "COT_083731.NonReptShort", "COT_083731.OpenInterest"];
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let mk = |id, name, group, dir, status, rules: &'static [&'static str], notes| StrategyDef {
-        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None,
+        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if id == "rgc_cot" { COT_SERIES } else { &[] }, book: BOOK, rules, notes, claim: None,
     };
     let live = Status::Live;
     vec![
@@ -128,12 +131,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk("rgc_fund_djia", "Fundamental DJIA timing model (prime, discount, long bond)", "Ch. 3 · Fundamental timing", "Long", Status::NeedsData(FUND),
             &["E|If Prime < 12, prime rate is cut and last Fed discount move was lower, buy at close; if long-bond yield sets a 42-week low, buy at close (Table 3.8)", "X|If the prime rate is raised, go flat (Table 3.8)"],
             "Table 3.8: DJIA weekly 8/11/44-4/12/96, 90% win, 21 trades. Interest-rate forecasting models (Tables 3.1-3.7) are forecasts of yields, not trades on vault instruments."),
-        mk("rgc_cot", "COT commercials/small traders index model", "Ch. 5 · Commitment of Traders", "Long/Short", Status::NeedsData(COT),
+        mk("rgc_cot", "COT commercials/small traders index model", "Ch. 5 · Commitment of Traders", "Long/Short", live,
             &["F|COT Index = 100 x (Net - Lowest(Net,N))/(Highest(Net,N) - Lowest(Net,N)); \"N is the LookBack and can vary between 1.5 and 4 years\" (p.89)",
-              "F|Classic rules: commercials' index above 90 = buy, below 10 = sell (p.89); the book found them \"unimpressive\" (p.89) and tests the combined model instead",
-              "E|(COT commercials)[Lag1] > Ctrigger and (COT small) < Strigger then buy at open; reverse for sells (p.90; book prints 'buy' twice)",
-              "F|Tested sets (p.90): T-Bonds Ctrigger 30, Strigger 50, Lag1 1 week (1/1/84-5/31/96); coffee Ctrigger 55, Strigger 35, Lag1 3 weeks (9/7/84-5/31/96); $50 costs; the LookBack N used is not printed"],
-            "Table 5.1 T-Bonds $110,412.50 (28 trades); Table 5.2 coffee $100,983.75 (24 trades)."),
+              "E|If the commercials' index, lagged, is above Ctrigger and the small traders' index is below Strigger, buy at open (p.90)",
+              "X|If the commercials' index is below Ctrigger and the small traders' above Strigger, reverse to short at open (p.90; printed \"buy\")"],
+            COT_NOTE),
         // ---------------- Chapter 4: technical analysis ----------------
         mk("rgc_runaway_gap", "Runaway gaps (S&P500)", "Ch. 4 · Gap analysis", "Long/Short", live,
             &["E|\"If NextOpen>High then buy at NextOpen+Brakeout*Average(TrueRange,3) stop\" (Table 4.2, p.75): today opens above yesterday's high -> buy stop at today's open + k x 3-day average true range (through yesterday)",
@@ -290,7 +292,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgc_ga1723" => ("rgc_ga", "GA-evolved rules", "Generation 1723"),
         "rgc_im_sp_tbond" => ("rgc_intermarket", "Intermarket analysis", "S&P500 / T-Bond divergence (Norgate futures)"), // lane F3
         "rgc_im_tbond" | "rgc_im_commodities" => ("rgc_intermarket", "Intermarket analysis", "Data missing"),
-        "rgc_fund_djia" | "rgc_cot" => ("rgc_fundamental", "Fundamental and COT models", "Data missing"),
+        "rgc_fund_djia" => ("rgc_fundamental", "Fundamental and COT models", "Data missing"),
+        "rgc_cot" => ("rgc_fundamental", "Fundamental and COT models", "COT commercials vs small traders"),
         "rgc_classic_examples" | "rgc_dark_cloud" | "rgc_nn_ml" => ("rgc_other", "Other methods", "Not testable"),
         _ => return None,
     })
@@ -319,6 +322,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5)", 0., 0., 2., 1.)],
         "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
         "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
+        "rgc_cot" => vec![p("len", "COT index lookback, weekly reports", 78., 26., 208., 1.)],
         KODAK => vec![p("len1", "Kodak lookback", 18., 2., 60., 1.), p("len2", "Silver lookback", 48., 2., 60., 1.)],
         "rgc_cl_dx_div" => vec![p("len1", "Crude average", 12., 2., 60., 1.), p("len2", "Dollar Index average", 18., 2., 60., 1.)],
         "rgc_tb_ed_div" => vec![p("len1", "T-Bond average", 24., 2., 60., 1.), p("len2", "Eurodollar average", 32., 2., 60., 1.)],
@@ -564,6 +568,40 @@ fn reverse(x: &Ctx, from: usize, to: usize, want: &[i8]) -> Vec<Trade> {
     out
 }
 
+/// Ch. 5 COT model (p.90). One report per release: a new row is seen on the first bar on or after its release date.
+fn cot(x: &Ctx, to: usize, n: usize) -> Vec<i8> {
+    let mut want = vec![0i8; to + 1];
+    // (CFTC code, Ctrigger, Strigger, lag in reports), Table 5.1 / 5.2 text
+    let (code, ct, st, lag) = match crate::futures::ctx_market(x).map(|m| m.sym) {
+        Some("&ZB") => ("020601", 30.0, 50.0, 1),
+        Some("&KC") => ("083731", 55.0, 35.0, 3),
+        _ => return want,
+    };
+    let col = |f: &str| x.series(&format!("COT_{code}.{f}"));
+    let (Some(cl), Some(cs), Some(sl), Some(ss), Some(oi)) = (col("CommLong"), col("CommShort"), col("NonReptLong"), col("NonReptShort"), col("OpenInterest")) else { return want };
+    let index = |v: &[f64]| -> Option<f64> {
+        let (hi, lo) = (v.iter().cloned().fold(f64::MIN, f64::max), v.iter().cloned().fold(f64::MAX, f64::min));
+        (hi > lo).then(|| 100.0 * (v[v.len() - 1] - lo) / (hi - lo))
+    };
+    let (mut com, mut small, mut last, mut state) = (vec![], vec![], None, 0i8);
+    for i in 0..=to {
+        let row = [cl[i], cs[i], sl[i], ss[i], oi[i]];
+        if row.iter().all(|v| v.is_finite()) && last != Some(row) {
+            last = Some(row);
+            com.push(row[0] - row[1]);
+            small.push(row[2] - row[3]);
+            let k = com.len();
+            if k >= n + lag {
+                if let (Some(c), Some(s)) = (index(&com[k - lag - n..k - lag]), index(&small[k - n..k])) {
+                    if c > ct && s < st { state = 1 } else if c < ct && s > st { state = -1 }
+                }
+            }
+        }
+        want[i] = state;
+    }
+    want
+}
+
 /// Lane K6, Ruggiero ch.1: the models that read an index (or the Yen's T-Bond / gold's two) as second data. None = not one of them.
 /// An index is taken on the dates it has a close; its averages run on those dates and a date without one gives no signal.
 fn index_models(id: &str, x: &Ctx, to: usize, g: &dyn Fn(&str) -> f64) -> Option<Vec<i8>> {
@@ -695,6 +733,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "rgc_im_sp_tbond" { return Some(im_sp_tbond(x, from, to, p.get("lentr").copied().unwrap_or(16.), p.get("lenint").copied().unwrap_or(26.))); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     if id == KODAK { return Some(kodak(x, from, to, &g)); }
+    if id == "rgc_cot" { return Some(reverse(x, from, to, &cot(x, to, g("len").round().max(2.) as usize))); }
     let second = match id { "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" | "rgc_cl_dx_div" => Some("&DX"), "rgc_tb_ed_div" | "rgc_ga1197" | "rgc_ga1909" | "rgc_ga2329" => Some("&GE"), "rgc_tb_hg_div" => Some("&HG"), "rgc_mon_tb26" => Some("&ZB"), _ => None };
     if let Some(sym) = second { return Some(intermarket(id, sym, x, from, to, &g)); }
     if let Some(want) = index_models(id, x, to, &g) { return Some(reverse(x, from, to, &want)); }
