@@ -186,6 +186,14 @@ pub fn auto_start(ctx:&Ctx,from:usize,to:usize,requested:&str,refuse:impl Fn(usi
 mod adr191_gap_tests {
     use super::*;
     #[test]
+    fn a_fixed_mix_requires_only_the_funds_it_holds() {
+        let id=crate::books::fixmix::MODEL_MIX;
+        let def=books::fixmix::catalogue().into_iter().find(|d|d.id==id).unwrap();
+        let need=required_series(&def,&Params::new(),false);
+        assert!(!need.iter().any(|n|n.starts_with("ETF_IJR")));
+        for n in ["ETF_IJH.Close","ETF_IWC.Close","ETF_BIL.Close"] {assert!(need.contains(&n),"{n}");}
+    }
+    #[test]
     fn a_missing_breadth_day_does_not_block_adr191_but_still_blocks_adline() {
         let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"DJI".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
         let mut ctx=Ctx::new(&rows,&rows,&[]);
