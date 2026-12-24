@@ -248,7 +248,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "E|Zweig Fed indicator point scheme (+2 on the first discount-rate cut, -1 per hike for six months ...); \"Buy Index values of +2 or >; Sell 0 or <.\" (Timing Models - 6, 24)"],
            "", claim("", "", "", "", "Yield curve 1947-: 14.8% GPA vs 10.7%; prime rate 14.7% vs 11.6% (S&P since 1954)")),
         nd("mbsot_economic_models", "Economic gauges 1-15 (leading inflation, capacity utilization, industrial production, S&P vs GDP, help wanted, earnings, CPI/GDP, CPI fast/slow, CRB, installment debt, unemployment, Pring torque, 5-index composite)", "Timing models · Economic",
-           "monthly macro series (CPI, GDP, capacity utilization, CRB, consumer installment debt, housing starts, vendor deliveries ...) - not in the vault",
+           "not one rule: CPI, CRB, unemployment, industrial production and capacity utilization are held (some have their own Boucher cards), other series (consumer installment debt, vendor deliveries ...) are not; the single models are still to be split out",
            &["E|\"CPI fast and slow ROC ... Buy when the fast rate < slow rate; Exit when fast rate >= slow rate.\" (Timing Models - 13)",
              "E|\"5 Index Composite ... Buy when composite +1 or >; Exit when composite -3 or <.\" (Timing Models - 14)",
              "E|\"Consumer Installment Debt year over year % changes ... Buy on a decline below 9%; Sell on a rise above 9%.\" (Timing Models - 13)"],
