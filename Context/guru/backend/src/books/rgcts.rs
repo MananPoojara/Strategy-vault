@@ -21,7 +21,7 @@ pub const REVIEWED: &[&str] = &["rgc_fund_djia", "rgc_uslife_tbond", "rgc_cdow_m
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FUT: &str = "needs the book's futures/intermarket series (T-Bond, Eurodollar, T-Bill, Dollar index, CRB, XAU, XOI, UTY, gold, crude, D-Mark, Yen, silver, Kodak etc.) - none is in the vault (only NIFTY indices, SPX/NDX/DJI, VIX/India VIX, NSE breadth)";
-const FUND_NOTE: &str = "[3 counted unstated choices (R4 #339, #774); unverified] Table 3.8, weekly, long only, filled at the week's last close. Printed: if prime < 12, the prime rate is cut and the last Fed discount-rate move was lower, buy; if the long-bond yield sets a 42-week low, buy; if the prime rate is raised, go flat. Choices: (1) the long bond is the 30-year Treasury (FRED DGS30, from 1977); (2) a week with a prime raise and a yield low stays flat; (3) a 42-week low is a yield below each of the 41 weekly values before it (a tie is not a new low). Rates are used only once published (yield: the day before the week's last bar). The book tests 8/11/44-4/12/96 (+5,508.80 DJIA points, 21 trades): from 1970 to 12 April 1996 our DJIA data gives 11 trades and +4,391.71 points, which does not compare with the printed figures; before our data there is no discount rate (from 1948), no prime rate (from August 1955) and no 30-year yield (from February 1977, so earlier years trade the prime rule only), and the 30-year yield has a gap February 2002 to February 2006 (no yield-low buys until late 2006). From 2003 the discount rate is the Fed's primary credit rate. No commission or slippage is deducted beyond the run's settings.";
+const FUND_NOTE: &str = "[3 counted unstated choices (R4 #339, #774); unverified] Table 3.8, weekly, long only, filled at the week's last close. Printed: if prime < 12, the prime rate is cut and the last Fed discount-rate move was lower, buy; if the long-bond yield sets a 42-week low, buy; if the prime rate is raised, go flat. Choices: (1) the long bond is the 30-year Treasury (FRED DGS30, from 1977); (2) a week with a prime raise and a yield low stays flat; (3) a 42-week low is a yield below each of the 41 weekly values before it (a tie is not a new low). Rates are used only once published (yield: the day before the week's last bar). The book tests 8/11/44-4/12/96 (+5,508.80 DJIA points, 21 trades): from 1970 to 12 April 1996 our DJIA data gives 11 trades and +4,391.71 points, which does not compare with the printed figures; before our data there is no discount rate (from 1948), no prime rate (from August 1955) and no 30-year yield (from February 1977, so earlier years trade the prime rule only), No 30-year rate was issued from 19 February 2002 to 8 February 2006; FRED publishes a value on every business day there and those values are used (yield-low buys 22 October 2004, 14 January, 11 February and 20 May 2005). From 2003 the discount series holds the Fed's primary-credit changes chained onto 0.75, not a rate level; only the direction of a change is used. Its second source (FRED monthly means to 2002) is the same publisher. No commission or slippage is deducted beyond the run's settings.";
 const COT: &str = "needs CFTC COT weekly positions for T-Bonds and coffee: only COT_138741 (S&P 500) is held, and the LookBack N is not printed (p.90); Norgate &ZB and &KC futures are held";
 const DOLLAR_STOP: &str = "fixed dollar stop on a futures contract: fixed point or dollar amounts stay blocked (cash index points are not substituted); the futures series themselves are held";
 const MEM: &str = "needs the proprietary MEM/TradeCycles functions (RSMemCycle1.2, RSMemPred, RSCycleTrend) whose code and internal settings the book does not give";
@@ -578,14 +578,10 @@ fn reverse(x: &Ctx, from: usize, to: usize, want: &[i8]) -> Vec<Trade> {
 /// Ch. 3 Table 3.8 (p.69). Decisions on the last bar of each week, filled at that close.
 fn fund(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
-    let (Some(prime), Some(disc), Some(bond)) = (x.series("BOU_PRIME"), x.series("BOU_DISCOUNT"), x.series("DGS30")) else { return out };
+    let (Some(prime), Some(disc), Some(bond)) = (x.series("BOU_PRIME"), x.series("BOU_DISCOUNT_MOVE"), x.series("DGS30")) else { return out };
     let week = |i: usize| days(&x.r[i].date) - weekday(&x.r[i].date);
-    let (mut p0, mut d0, mut down, mut ys) = (f64::NAN, f64::NAN, false, Vec::<f64>::new());
+    let (mut p0, mut ys) = (f64::NAN, Vec::<f64>::new());
     for i in 1..=to {
-        if disc[i].is_finite() {
-            if disc[i] != d0 && d0.is_finite() { down = disc[i] < d0; }
-            d0 = disc[i];
-        }
         // the week's last bar; the final bar of the file counts only on a Friday
         let last = x.r.get(i + 1).map_or(weekday(&x.r[i].date) == 4, |_| week(i + 1) != week(i));
         if !last { continue; }
@@ -599,7 +595,7 @@ fn fund(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if i < from { continue; }
         if raise {
             if let Some(t) = cur.take() { close(t, i, x.c[i], "prime rate raised", &mut out); }
-        } else if cur.is_none() && i < to && ((p < 12.0 && cut && down) || low) {
+        } else if cur.is_none() && i < to && ((p < 12.0 && cut && disc[i] < 0.0) || low) {
             cur = Some(new_trade(1., i, x.c[i], "close", i));
         }
     }
