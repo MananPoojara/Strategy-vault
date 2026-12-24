@@ -69,7 +69,7 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         if (m.len()-keep.len())*10>m.len() {None} else {Some(keep)}
     };
     let entry=if t.entry_kind=="open"&&epx==o(e) {Fill::Open} else if t.entry_kind=="close"&&epx==c(e) {Fill::Close} else {Fill::At(epx)};
-    let exit=if level {if x>e&&xpx==o(x) {Fill::Open} else {Fill::At(xpx)}} else if t.open||(xpx==c(x)&&t.signal_i==x) {Fill::Close} else {Fill::At(xpx)};
+    let exit=if level {if x>e&&xpx==o(x) {Fill::Open} else {Fill::At(xpx)}} else if t.open||(xpx==c(x)&&t.signal_i==x)||crate::intraday::left_at_close(&ctx.r[e].ticker,t) {Fill::Close} else {Fill::At(xpx)};
     // W3 17 Nov (R4 #349): trades that registered their fill minutes (kftsm_zones) count only the minutes after the entry fill and up to the exit fill
     if let Some((em,xm,xc))=crate::intraday::fill_minutes(&ctx.r[e].ticker,t) {
         let mut p=Vec::new();let mut ok=true;

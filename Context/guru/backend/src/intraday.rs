@@ -356,7 +356,12 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); }
+thread_local! { static CLOSE_EXITS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
+/// R4 #634 (2): a trade that leaves at the close by the card's rule registers it, so path_points reads the whole exit day even when
+/// the signal day is earlier. Call it on the finished trade.
+pub fn at_close(ticker: &str, t: crate::connors::Trade) -> crate::connors::Trade { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); t }
+pub fn left_at_close(ticker: &str, t: &crate::connors::Trade) -> bool { CLOSE_EXITS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
 thread_local! { static FUT_FILLS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
 /// R4 #605: `filled` for a trade whose prices come from the futures series (`fut`): path_points then reads Ctx::fut.
 pub fn filled_on(fut: bool, ticker: &str, t: crate::connors::Trade, e: At, x: At) -> crate::connors::Trade {
@@ -389,6 +394,7 @@ pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
 /// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
 pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
     if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
+    if left_at_close(ticker, from) { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, to))); }
 }
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
     FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied())
