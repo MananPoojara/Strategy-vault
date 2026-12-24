@@ -9,7 +9,7 @@ pub const BOOK: &str = "sdytm";
 pub const ID: &str = "sdytm_real_15y_ma";
 /// R4 #743 point 2: the dividend-yield timer (printed pp.56-63), a second card of the same book. Lane K1. Reference: authors/conv-1123/divt/ref.py.
 pub const DIV: &str = "sdytm_yield_15y_ma";
-const DIV_NOTE: &str = "UNVERIFIED: the book's lump-sum result (total real return 20 years after a signal year 467% against 337% after any year, rolling periods of the century, with dividends) is not reproduced: ours is price only, not adjusted for inflation, on S&P 500 Index (Norgate $SPX), where the first decision is 1942 and only 20-year periods ending by 2019 exist. The yield built from our dividend and price data agrees with the book's Table 4.1 (above or below the average) in 59 of the 60 comparable years, 1942-2001 (the miss is 1947). Unstated choices: (1) the holding period is 20 years (the book averages 5, 10, 15 and 20: parameter hold); (2) the 15-year average is the simple average of the last 15 year-end yields including the current one, a tie is not above; (3) one holding at a time: a signal while holding is ignored; (4) the dividends are the S&P 500's 12-month dividends (Robert Shiller's series), a quarter's figure used from three months after its end.";
+const DIV_NOTE: &str = "UNVERIFIED: the book's lump-sum result (total real return 20 years after a signal year 467% against 337% after any year, rolling periods of the century, with dividends) is not reproduced: ours is price only, not adjusted for inflation, on S&P 500 Index (Norgate $SPX), where the first decision is 1942 and only 20-year periods ending by 2019 exist. The yield built from our dividend and price data agrees with the book's Table 4.1 (above or below the average) in 59 of the 60 comparable years, 1942-2001 (the miss is 1947). Unstated choices: (1) the holding period is 20 years (the book averages 5, 10, 15 and 20: parameter hold); (2) the 15-year average is the simple average of the last 15 year-end yields including the current one, a tie is not above; (3) the dividends are the S&P 500's 12-month dividends (Robert Shiller's series), a quarter's figure used from three months after its end (without this delay all 60 years agree with the table); (4) the buy and the sell fill at the next session's open (parameter fill; 1 = at the year-end close that decides the signal, the book's literal \"bought at the end of each year\" - fills at the signal close, not tradable). One holding at a time: a signal while holding is ignored. On SPX the first decision is 1997 and there is one holding, bought after the 2007 year end and still open: no 20-year period is complete.";
 pub const POLICY_KIND: (&str, &[&str]) = ("index_or_etf", &["index", "etf"]);
 pub const POLICY_BASIS: &str = "Ben Stein and Phil DeMuth, Yes You Can Time the Market ch.2 pp.23-24, 31-33: the year-end rule on the inflation-adjusted S&P 500 against its 15-year average; run on the S&P 500 and its ETF with the US CPI as a declared application (R4 #340), UNVERIFIED";
 
@@ -25,12 +25,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { id: DIV, name: "Stein S&P 500 dividend yield above its 15-year average at year end: buy and hold twenty years", group: "Stein · Yes, You Can Time the Market",
         session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["SHIL_DIV4Q"], book: BOOK, rules: &[
             "E|\"we will buy when the dividend yield is historically high\" (printed p.57): the yield at the year's last close is above its 15-year moving average",
-            "X|sell at the last close of the year after the holding period (the book sells \"exactly 5, 10, 15, and 20 years later\", p.57)"],
+            "X|sell after the last close of the year that ends the holding period, at the next open (the book sells \"exactly 5, 10, 15, and 20 years later\", p.57)"],
         notes: DIV_NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some((ID, "Stein real S&P 15-year average", "Stein")), DIV => Some((DIV, "Stein dividend-yield timer", "Stein")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id == DIV { return Some(vec![ParamDef { key: "hold", label: "Holding period in years (the book tests 5, 10, 15 and 20)", def: 20., min: 5., max: 20., step: 5. }]); }
+    if id == DIV { return Some(vec![ParamDef { key: "hold", label: "Holding period in years (the book tests 5, 10, 15 and 20)", def: 20., min: 5., max: 20., step: 5. }, ParamDef { key: "fill", label: "0 = next session's open; 1 = year-end close (fills at the signal close - not tradable)", def: 0., min: 0., max: 1., step: 1. }]); }
     (id == ID).then(|| vec![ParamDef { key: "hold", label: "Holding period in years (the book tests 5, 10, 15 and 20)", def: 10., min: 5., max: 20., step: 5. }, ParamDef { key: "ma", label: "Moving average length in year ends (printed 15)", def: 15., min: 5., max: 25., step: 1. }])
 }
 
@@ -55,7 +55,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let ye: Vec<(usize, i32, f64)> = (0..x.c.len().saturating_sub(1)).filter(|&k| x.r[k].date[..4] != x.r[k + 1].date[..4])
             .map(|k| (k, x.r[k].date[..4].parse().unwrap_or(0), dv[k] / x.c[k])).collect();
         let tgt = hold_after_high(&ye, x.c.len(), super::jb624::getp(id, p, "hold").round() as i32);
-        return Some(crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, false, "end of the holding period"));
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, super::jb624::getp(id, p, "fill").round() as i32 == 0, "end of the holding period"));
     }
     if id != ID { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
