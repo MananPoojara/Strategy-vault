@@ -80,37 +80,41 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "monthly T-bill yield, Dow Jones 20 Bond Average and 30-year Treasury yield - not in the vault",
            &["E|\"Buy S&P when 3-Month T-Bill Yield 12-Month ROC <= 6.0%, Dow Jones 20 Bond Average 12-Month ROC > -1.5%, and 30-Year Treasury Bond Rate 12-Month ROC < 9%. Exit when any of these is no longer true.\" (Spreadsheet 2.9, p.74)"],
            "", claim("", "", "", "", "S&P 1/43-12/97: 20.1% a.r. when invested")),
-        nd("mbhfe_capacity_util", "Capacity utilization 81.5% / 88.5% (Spreadsheets 2.10-2.11)", "Ch 2 · Economic gauges",
-           "monthly US capacity utilization rate - not in the vault",
-           &["E|\"Buy S&P when the Capacity Utilization Rate < 81.5%. Exit when > 81.5%.\" (Spreadsheet 2.10, p.78)",
-             "E|\"Buy S&P when the Capacity Utilization Rate > 88.5%. Exit when < 88.5%.\" (Spreadsheet 2.11, p.78)"],
-           "", claim("", "", "", "", "S&P 1/29/43-12/31/97: 20.4% a.r. (<= 81.5%) vs -6.3% (> 88.5%)")),
-        nd("mbhfe_ind_production", "Industrial production 12-month ROC (Spreadsheets 2.12-2.13)", "Ch 2 · Economic gauges",
-           "monthly Industrial Production Index - not in the vault",
-           &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%\" (Spreadsheet 2.12, p.80); exit when no longer true (Master spreadsheet p.363)",
-             "E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%\" (Spreadsheet 2.13, p.80)"],
-           "", claim("", "", "", "", "S&P 1/31/45-12/29/97: 13.2% a.r. (< 5.6%) vs 1.1% (> 7.0%)")),
-        nd("mbhfe_unemployment", "Unemployment vs 29 months ago (Spreadsheets 2.14-2.15)", "Ch 2 · Economic gauges",
-           "monthly civilian unemployment rate - not in the vault",
-           &["E|\"Buy when current unemployment > that 29 months ago. Exit when current unemployment < unemployment rate 29 months ago.\" (Spreadsheet 2.14, p.82)",
-             "E|\"Buy when current unemployment < that 29 months ago.\" (Spreadsheet 2.15, p.82)"],
-           "", claim("", "", "", "", "S&P 1/31/47-12/31/97: 16.1% a.r. (rising) vs 4.4% (falling)")),
+        StrategyDef { needs_series: &["BOU_CUMFN"], ..d("mbhfe_capacity_util", "Capacity utilization 81.5% / 88.5% (Spreadsheets 2.10-2.11)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the Capacity Utilization Rate < 81.5%. Exit when > 81.5%.\" (Spreadsheet 2.10, p.78; default)",
+             "E|[Option] \"Buy S&P when the Capacity Utilization Rate > 88.5%. Exit when < 88.5%.\" (Spreadsheet 2.11, p.78; the book's weak side)",
+             "X|\"Exit when > 81.5%.\" (2.10); \"Exit when < 88.5%.\" (2.11)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) manufacturing capacity utilization (FRED CUMFNS, SIC), seasonally adjusted - the total-industry series starts only in 1967, after the book's first trades; (2) in 2.11 a value of exactly 88.5 keeps the position; (3) a month with no figure by the next month-end (June 2014) keeps the position. In 2.10 exactly 81.5 buys (heading and prose say 81.5 or less; the rule line says <). Declared adaptations: figures before April 2014 are today's revised values (hindsight): 795 of 874 months use today's revised values, only 79 months (April 2014 on) are first releases (ALFRED has no earlier vintages). The book uses the month's own figure at that month-end, before it is published, so this card trades about one month later; figures from April 2014 are as ALFRED showed them at the end of the following month; each is dated the 20th of the following month, a nominal date (the real release dates were not checked one by one). Price only, no dividends, no interest while out, no costs, data from 1948 (the book says 1943, its first printed trade is 1952) to 2020-09-04; the book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The Federal Reserve G.17 file agrees with today's values (same Fed source as FRED, a transcription check only). The book does not name its series, and two trades here in 1948-50 are not in its list. Against the printed lists, from 1952 to 1997: 2.10 14 trades against 16, 16.7% a year while long against 20.4%; 2.11 3 trades against 4, 0.8% against -6.3%; trading days in the market 5,097 against 5,493 printed (2.10) and 780 against 828 (2.11). For comparison, outside the engine, with the book's own timing and today's figures: 2.10 14 trades, 20.6%, 11 of the 16 printed entry months; 2.11 3 trades, -3.0%, 3 of 4.",
+           claim("", "", "", "", "S&P 1/29/43-12/31/97: 20.4% a.r. while long, 38% of days (below 81.5%, 2.10) vs -6.3% (above 88.5%, 2.11)")) },
+        StrategyDef { needs_series: &["BOU_INDPRO12"], ..d("mbhfe_ind_production", "Industrial production 12-month rate of change (Spreadsheets 2.12-2.13)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%. Exit when > 5.6%.\" (Spreadsheet 2.12, p.80; default); the text reads \"at 5.6 percent or less\"",
+             "E|[Option] \"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%. Exit when < 7.0%.\" (Spreadsheet 2.13, p.81; the book's weak side)",
+             "X|\"Exit when > 5.6%.\" (2.12); \"Exit when < 7.0%.\" (2.13)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) the seasonally adjusted total index (FRED INDPRO); (2) the change is month against the same month a year earlier, both read from the same release; (3) in 2.13 a value of exactly 7.0 keeps the position; (4) a month with no figure by the next month-end keeps the position. In 2.12 exactly 5.6 buys (heading and prose say 5.6 or less; the rule line says <). Declared adaptations: the book uses the month's own figure at that month-end, before it is published, so this card trades about one month later; each figure is the one ALFRED showed at the end of the following month, dated the 20th of that month. The 20th is a nominal date: ALFRED's own date is later for 109 months; for August 1945, November 1950 and April 1952 it falls after the decision day, and leaving those values out changes no trade. The value stored is the 12-month change in %. Eight months in 1950-1953 had no figure by the following month-end. Figures up to December 1959 are whole index numbers. Price only, no costs, data to 2020-09-04; the book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). No dividends, no interest while out. First-release values have ALFRED as their only source (the Federal Reserve check covers today's values only and is the same Fed source as FRED, a transcription check). Against the printed lists, to 1997: 2.12 from 1967 14 trades against 12, 12.3% a year while long against 13.2%; 2.13 from 1950 14 trades against 21, 3.3% against 1.1%; time in the market 45% against 43% printed (2.12) and 19.8% against 25% (2.13). For comparison, outside the engine, with the book's own timing and today's revised figures: 2.12 13 trades, 12.8%, 10 of the 12 printed entry months; 2.13 23 trades, 2.8%, 17 of 21. So the differences come largely from the publication lag and the revisions, though not wholly.",
+           claim("", "", "", "", "S&P 1/31/45-12/31/97: 13.2% a.r. while long, 43% of days (5.6% or less, 2.12) vs 1.1% (above 7.0%, 2.13)")) },
+        StrategyDef { needs_series: &["BOU_UNEMP29"], ..d("mbhfe_unemployment", "Unemployment vs 29 months ago (Spreadsheets 2.14-2.15)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy when current unemployment > that 29 months ago. Exit when current unemployment < unemployment rate 29 months ago.\" (Spreadsheet 2.14, p.82; default)",
+             "E|[Option] \"Buy when current unemployment < that 29 months ago. Exit when current unemployment > unemployment rate 29 months ago.\" (Spreadsheet 2.15, p.83; the book's weak side)",
+             "X|\"Exit when current unemployment < unemployment rate 29 months ago.\" (2.14); \"Exit when current unemployment > unemployment rate 29 months ago.\" (2.15)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) a rate equal to the one 29 months earlier keeps the position; (2) the seasonally adjusted civilian rate (FRED UNRATE); (3) 29 months ago is 29 calendar months before the month of the figure, both read from the same release. Declared adaptations: figures for June 1950 to January 1960 come from the first ALFRED copy (March 1960), which includes later revisions (hindsight): 116 of 846 months. The book uses the month's own rate at that month-end, before it is published, so this card trades about one month later; each figure is the one ALFRED showed at the end of the following month, dated the 20th of that month (the September 2013 figure was released on 22 October). The first figure used is June 1950 (released July 1950); the book's table starts in 1947 and prints no trade before October 1953. Price only, no costs, data to 2020-09-04; the book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). First-release values have ALFRED as their only source (the BLS check covers today's values only and is the same BLS source as FRED, a transcription check). Ties and 0.1-point revisions move trades. The extra trades against the book mostly come from the publication lag and the first releases: to 1997 this card has 11 trades against 9 printed (extra: 1950-51, 1969-11 to 1970-01 and 1993-11 to 1994-01; the two printed trades of 1962 and 1963 are one here, 1962-08 to 1963-05). For comparison, outside the engine, with the book's own timing and today's revised rates: 2.14 gives 9 trades and 17.4% a year, 2.15 (to 1992) 8 trades and 4.0%. On the same window this card's 2.15 gives 9 trades, 55% of days, 4.7% a year. The value stored is the rate minus the rate 29 months earlier, in points.",
+           claim("", "", "", "", "S&P 2.14 (rising unemployment) 1/31/47-12/31/97: 9 trades, 38% of days, 16.1% a.r. while long; 2.15 (falling) 1/31/47-12/31/92: 8 trades, 50% of days, 4.4%")) },
         nd("mbhfe_cpi_gdp", "CPI inflation 3.2% and quarterly GDP growth 4% (Spreadsheets 2.16-2.17)", "Ch 2 · Economic gauges",
-           "quarterly GDP growth is not in the vault (lane U2, 19 Nov 2026: the US CPI 12-month change with release dates IS held, extra_data/us CPIAUCNS_yoy_release)",
+           "the book does not define its CPI inflation, and reading it as the 12-month change is ruled out by the book's own table: at 7 of the 9 printed entry months that change is above the 3.2% limit; an independent review (24 Dec 2026) found no other reading that matches more than 7 of the 17 printed dates, about what chance gives. The GDP half: annualised real quarterly growth fits 16 of 17 printed dates, but only with the quarter that contains the month, which was not yet published then",
            &["E|\"Buy S&P when CPI Inflation < 3.2% and Quarterly GDP Growth < 4%. Exit when both move above their respective thresholds.\" (Spreadsheet 2.16, p.84)",
-             "E|\"Buy S&P when CPI Inflation > 3.2% and Quarterly GDP Growth > 4%. Exit when both fall below their respective thresholds.\" (Spreadsheet 2.17, p.84)"],
+             "E|\"Buy S&P when CPI Inflation > 3.2% and Quarterly GDP Growth > 4%. Exit when both fall below their respective thresholds.\" (Spreadsheet 2.17, p.85)"],
            "", claim("", "", "", "", "S&P 4/30/59-12/29/97: 19.2% a.r. vs 2.9%")),
         StrategyDef { needs_series: &["BOU_CPI_FASTSLOW"], ..d("mbhfe_cpi_fast_slow", "CPI fast vs slow rate of change (Spreadsheets 2.18-2.19)", "Ch 2 · Economic gauges", "Long", Live, &[],
            &["E|\"Buy when the fast CPI ROC < slow CPI ROC where fast CPI ROC is the CPI rate of change from 11 months ago and slow CPI ROC is the ROC of the average of the past 13 months to the average of the prior 13 months.\" (Spreadsheet 2.18, p.87)",
              "X|\"Exit when fast CPI ROC > slow CPI ROC.\" (Spreadsheet 2.18, p.87); the text p.86 counts fast 'above or equal' to slow as the cautious side, so a tie also exits"],
            "Monthly: at each month-end close the latest released CPI figure decides; fills at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). Unstated in the book, our choices: (1) the past-13-month average includes the current month; (2) CPI = BLS CPI-U, not seasonally adjusted (CPIAUCNS); (3) October 2025 CPI was never published: months are counted by the calendar, and every month whose averages need it (November 2025 to November 2027; September 2026 is blocked too, through the 6-month leg's CPI 11 months earlier) gives no signal, so the position is kept; the first usable figure after the gap is December 2027. Declared adaptations: the book uses the month's own CPI at that month-end, before it is published, so this card trades about one month later; first-release values (ALFRED vintages; January and February 1949 from the April 1949 vintage). Release dates before 1994 rest on ALFRED alone: dating them one day later changes 8 of 43 trades, all before 1968. The card starts with the January 1949 figure, released in March 1949; the book's table starts in 1943. The value stored is fast ROC minus slow ROC in %.",
            claim("", "", "", "", "S&P 1/29/43-12/31/97: 13.2% a year while long (sum of trade returns / years in trades), long 64% of days (Spreadsheet 2.18, p.87); 1.0% for fast > slow (2.19, p.88)")) },
-        nd("mbhfe_crb_roc", "CRB index 12-month ROC (Spreadsheets 2.20-2.22)", "Ch 2 · Economic gauges",
-           "monthly CRB index - not in the vault",
-           &["E|\"Buy S&P when the 12-month rate of change of the CRB Index < -1%. Exit when > -1%.\" (Spreadsheet 2.20, p.88)",
-             "E|\"Buy S&P when 5% > 12-month rate of change of the CRB Index < -1. Exit when CRB Index is outside this range.\" (Spreadsheet 2.21, p.90)",
-             "E|\"Buy S&P when the 12-month rate of change of the CRB Index > 5%. Exit when < 5%.\" (Spreadsheet 2.22, p.90)"],
-           "", claim("", "", "", "", "S&P 1/31/77-12/31/97: 21.5% / 21.2% / -4.8% a.r.")),
+        StrategyDef { needs_series: &["CRB_INDEX"], ..d("mbhfe_crb_roc", "CRB index 12-month ROC (Spreadsheets 2.20-2.22)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the 12-month rate of change of the CRB Index < -1%. Exit when > -1%.\" (Spreadsheet 2.20, p.89; default)",
+             "E|[Option] \"Buy S&P when 5% > 12-month rate of change of the CRB Index < -1. Exit when CRB Index is outside this range.\" (Spreadsheet 2.21, p.90; its title reads 5% >= ROC > -1%; no held value lands on a level)",
+             "E|[Option] \"Buy S&P when the 12-month rate of change of the CRB Index > 5%. Exit when < 5%.\" (Spreadsheet 2.22, p.91; the book's weak side)",
+             "X|\"Exit when > -1%.\" (2.20); \"Exit when CRB Index is outside this range\" (2.21); \"Exit when < 5%.\" (2.22)"],
+           "Monthly: decided at each month's last close. Unstated in the book, our choices: (1) the monthly CRB value is the month's last close (not a monthly average); (2) a value equal to a level keeps the position; (3) the 12-month change is the month-end value against the month-end value 12 months earlier, in percent; (4) a month-end with no CRB print uses the last earlier print of that month (28 November 2003 and 31 December 2004). Declared adaptations: the book's trades are at the month-end close, ours fill at the next open; the held series is today's Refinitiv/CoreCommodity CRB index (Norgate $CRB) from 1994, so the first decision is January 1995; the book's 1977-1997 results are not reproduced.",
+           claim("10", "9 / 1", "+201.44% (sum of trade changes; 21.5% a year while invested)", "-", "S&P 500 1/31/77-12/31/97 (Spreadsheet 2.20; 43% of days invested)")) },
         nd("mbhfe_sensitive_materials", "Sensitive Materials Index 18-month ROC 18% (Spreadsheets 2.23-2.24)", "Ch 2 · Economic gauges",
            "monthly Sensitive Materials Index - not in the vault",
            &["E|\"Buy S&P when the 18-month rate of change of the Sensitive Materials Index close is < 18%. Exit when > 18%.\" (Spreadsheet 2.23, p.92)"],
@@ -136,21 +140,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "F|Book's RS: (2 x (1-wk RS + 5-wk RS + 8-wk RS + 13-wk RS) + (26-wk RS + 40-wk RS + 52-wk RS)) / 11 (p.148)"],
            "Figure 4.1: drawdown cut from 54% to 12.2%, reliability ~80% (p.148).", None),
         // ---- Ch 4 · sentiment / employment
-        nd("mbhfe_consumer_sentiment", "Consumer sentiment 99.5 (Spreadsheets 4.4-4.5)", "Ch 4 · Sentiment",
-           "monthly University of Michigan Consumer Sentiment Index - not in the vault",
-           &["E|\"Buy S&P when the consumer sentiment index is > 99.5.\" (Spreadsheet 4.4, p.140) / \"< 99.5\" (Spreadsheet 4.5, p.142); exit on the opposite reading"],
-           "", claim("", "", "", "", "S&P 1/31/51-12/31/97: 14.2% a.r. (<= 99.5) vs -2.5% (> 99.5)")),
+        StrategyDef { needs_series: &["BOU_UMCSENT"], ..d("mbhfe_consumer_sentiment", "Consumer sentiment 99.5 (Spreadsheets 4.4-4.5)", "Ch 4 · Sentiment", "Long", Live, &[],
+           &["E|\"Buy S&P when the consumer sentiment index is < 99.5. Exit when > 99.5.\" (Spreadsheet 4.5, p.142, default)",
+             "E|\"Buy S&P when the consumer sentiment index is > 99.5. Exit when < 99.5.\" (Spreadsheet 4.4, p.141, option)",
+             "X|4.5: exit when the index is > 99.5; 4.4: exit when it is 99.5 or less (a reading of exactly 99.5 leaves; the book prints \"< 99.5\")."],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choice (4): (1) a month without a survey keeps the last reading (before 1978 the survey was not monthly); (2) in 4.5 a reading of exactly 99.5 buys and holds: the heading and rule on p.142 print \"<\", only the prose on p.140 says \"below or equal to 99.5\"; the one such month (February 1964) lies inside a printed trade, and leaving on it would give 8 trades instead of the printed 7; (3) in 4.4 exactly 99.5 leaves (no effect in this data); (4) each month's final figure is dated the 1st of the following month, a nominal date chosen to be cautious, so this card trades about one month after the book. Release dates were not checked, and those of the quarterly and irregular surveys before 1978 are unknown: the dating there is our assumption. Data from November 1952 (the book's tables start in January 1957) to 2020-09-04. Price only, no dividends, no interest while out, no costs. The book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The University of Michigan's own file agrees with all 679 months (FRED copies it, so this checks transcription only). Outside the engine, with the book's own timing, all 7 printed entry and all 7 printed exit months of each spreadsheet come out, and the 4.5 trades add to the printed 551.9%.",
+           claim("", "", "", "", "S&P 1/31/57-12/31/97: 14.2% a.r. while long, 91% of days (99.5 or less, 4.5) vs -2.5%, 7% of days (above 99.5, 4.4)")) },
         nd("mbhfe_help_wanted", "Help Wanted Index ROC (Spreadsheets 4.6-4.7)", "Ch 4 · Sentiment",
            "monthly Help Wanted Advertising Index - not in the vault",
            &["E|\"When the 17-month Rate of Change in the Help Wanted Advertising Index is less than or equal to -21 percent\" buy the S&P (Spreadsheet 4.6, p.142)",
              "E|\"Buy S&P when the 16-month rate of change of the Help Wanted Index > 24%. Exit when < 24%.\" (Spreadsheet 4.7, p.144)"],
            "", claim("", "", "", "", "S&P 1/31/51-12/31/97: 27.8% a.r. vs -2.1%")),
         // ---- Ch 8 · other asset classes
-        nd("mbhfe_bond_bill_utility", "Bond-Bill-Utility bond model (Spreadsheet 8.1)", "Ch 8 · Bonds",
-           "weekly 30-year yield, T-bill yield, Dow Jones Utility Average and a bond total-return index - not in the vault",
+        StrategyDef { needs_series: &["DGS30", "DTB3", "DJ_UTILITY"], ..d("mbhfe_bond_bill_utility", "Bond-Bill-Utility bond model (Spreadsheet 8.1)", "Ch 8 · Bonds", "Long", Live, &[],
            &["E|\"you buy bonds when the 30-year government bond yield is below its 10-week moving average and either (a) the 3-month government T-bill yield is below its 38-week moving average, or (b) the Dow Jones Utility Average Index is above its 10-week moving average.\" (p.300)",
              "X|Exit the bond total return index and hold T-bills when the conditions fail (Spreadsheet 8.1, p.301)"],
-           "", claim("", "", "", "", "Bonds 1/2/43-12/31/97: 14.6% a.r. (Master p.364), max DD 3.2% (p.300)")),
+           "Weekly: each week's last value of FRED DGS30, FRED DTB3 and the Dow Jones Utility Average (Norgate $DJU); long while the rule holds, else flat. Unstated in the book, our choices: (1) simple averages that include the current week; (2) a week's value is its last published daily print; (3) a week missing an input keeps the position; (4) the bill yield is the FRED DTB3 secondary-market (discount-basis) rate. No 30-year yield was issued between 19 February 2002 and 8 February 2006, yet FRED's DGS30 file carries a value on every business day there; those official values are used. Publication lag (declared, R4 #372): a FRED rate is public the next business day, so the week-end state is used from the close of the next trading day and fills at the following open. Declared adaptations: the book holds a bond total-return index built from the Dow Jones 20 Bond index (not held) and earns T-bill interest while out; this card holds the US T-Bond futures contract (Norgate &ZB, from 10 March 1978; the weekly averages start with its first week, so the first trade is on 30 January 1979) and earns nothing while out, so its returns are not the book's. The printed weekly table (1943-1997) is compared only from 1978.",
+           claim("", "", "", "", "1/2/43-12/31/97, bond total return with T-bills: 8.72% compound a year, maximum drawdown 3.2% (bonds held throughout: 5.71%, 21.1%) (Spreadsheet 8.1, p.307)")) },
         nd("mbhfe_gold_system", "Gold system: GMI, gold and silver over their MAs (Spreadsheet 8.2)", "Ch 8 · Gold",
            "Barron's Gold Mining Index is not held; its stand-in, the Philadelphia Gold and Silver index (XAU, from 1983), is held but the page cannot open it yet. Gold and silver futures are held.",
            &["E|\"Buy GMI Index when GMI Index > GMI Index 16-week MA and gold prices > gold price 68-week MA and silver prices > 12-week MA. Exit GMI and buy 3-month T-bills when these conditions are no long true.\" (Spreadsheet 8.2, p.312)"],
@@ -220,8 +226,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
+    if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_consumer_sentiment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 4.5 (99.5 or less, default; a tie buys); 1 = 4.4 (above 99.5)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_capacity_util" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.10 (81.5% or less, default; a tie buys); 1 = 2.11 (above 88.5%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_ind_production" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.12 (12-month change 5.6% or less, default); 1 = 2.13 (above 7.0%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
+        "mbhfe_crb_roc" => Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.20 (ROC below -1%, default); 1 = 2.21 (between -1% and 5%); 2 = 2.22 (above 5%)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 }]),
+        "mbhfe_bond_bill_utility" => Some(vec![
+            ParamDef { key: "fill", label: "[Options, not the default] 1 = fill at the next open after the week-end (looks one day ahead on the rates, R4 #372); 2 = fill at the week-end close as the printed table does (looks further ahead)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 },
+        ]),
         "mbhfe_sp_40wk_rates" => Some(vec![
             ParamDef { key: "spma", label: "S&P simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
             ParamDef { key: "tbma", label: "T-bill yield simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
@@ -275,13 +289,48 @@ fn hold_after(x: &Ctx, sig: &[f64], level: f64, hold: usize, from: usize, to: us
     out
 }
 
+/// Boucher Spreadsheet 8.1 (p.300), decided at each week's last close: 30-year yield below its 10-week average and
+/// (T-bill yield below its 38-week average or Dow Jones Utility Average above its 10-week average).
+fn bbu_targets(x: &Ctx, y: &[f64], t: &[f64], u: &[f64]) -> Vec<i8> {
+    let n = x.r.len();
+    let week = |i: usize| (crate::books::ftm::days(&x.r[i].date) + 3).div_euclid(7);
+    let (mut ys, mut ts, mut us, mut start, mut state) = (vec![], vec![], vec![], 0, 0i8);
+    let above = |v: &[f64], k: usize| if v.len() < k { f64::NAN } else { v[v.len() - 1] - v[v.len() - k..].iter().sum::<f64>() / k as f64 };
+    (0..n).map(|i| {
+        if i + 1 < n && week(i + 1) != week(i) {
+            for (to, from) in [(&mut ys, y), (&mut ts, t), (&mut us, u)] { to.push((start..=i).rev().map(|j| from[j]).find(|v: &f64| v.is_finite()).unwrap_or(f64::NAN)); }
+            start = i + 1;
+            let (dy, dt, du) = (above(&ys, 10), above(&ts, 38), above(&us, 10));
+            if dy.is_finite() && dt.is_finite() && du.is_finite() { state = (dy < 0. && (dt < 0. || du > 0.)) as i8; }
+        }
+        state
+    }).collect()
+}
+
 /// R4 #637: Boucher's economic gauges share one shape: a released monthly value, a buy level and a sell level, on the S&P.
 type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
         "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
+        "mbhfe_consumer_sentiment" => Some(("BOU_UMCSENT", |v| v <= 99.5, |v| v > 99.5)),
+        "mbhfe_capacity_util" => Some(("BOU_CUMFN", |v| v <= 81.5, |v| v > 81.5)),
+        "mbhfe_ind_production" => Some(("BOU_INDPRO12", |v| v <= 5.6, |v| v > 5.6)),
+        "mbhfe_unemployment" => Some(("BOU_UNEMP29", |v| v > 0., |v| v < 0.)),
         _ => None,
     }
+}
+
+/// At each month's last bar: percent change of the month's last value against the one 12 month-ends earlier; NaN elsewhere.
+fn yearly_change(x: &Ctx, v: &[f64]) -> Vec<f64> {
+    let (mut out, mut months, mut start) = (vec![f64::NAN; x.r.len()], vec![], 0);
+    for i in 0..x.r.len().saturating_sub(1) {
+        if x.r[i].date[..7] != x.r[i + 1].date[..7] {
+            months.push((start..=i).rev().map(|j| v[j]).find(|q| q.is_finite()).unwrap_or(f64::NAN));
+            start = i + 1;
+            if months.len() > 12 { out[i] = (months[months.len() - 1] / months[months.len() - 13] - 1.0) * 100.0; }
+        }
+    }
+    out
 }
 
 /// State at each month's last close (the value released by then), held until the next month-end; neither level (or no value) keeps it.
@@ -331,9 +380,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    if let Some((series, buy, sell)) = gauge(id) {
+    if let Some((series, mut buy, mut sell)) = gauge(id) {
+        // Spreadsheet 2.15 is 2.14 the other way round.
+        if id == "mbhfe_consumer_sentiment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
+        if id == "mbhfe_unemployment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
+        if id == "mbhfe_capacity_util" && g("model") >= 0.5 { (buy, sell) = (|v| v > 88.5, |v| v < 88.5); }
+        if id == "mbhfe_ind_production" && g("model") >= 0.5 { (buy, sell) = (|v| v > 7., |v| v < 7.); }
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
+    }
+    if id == "mbhfe_crb_roc" {
+        let Some(crb) = x.series("CRB_INDEX") else { return Some(vec![]) };
+        let (buy, sell): (Level, Level) = match g("model").round() as i32 {
+            1 => (|v| v > -1. && v < 5., |v| v < -1. || v > 5.),
+            2 => (|v| v > 5., |v| v < 5.),
+            _ => (|v| v < -1., |v| v > -1.),
+        };
+        return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, &yearly_change(x, crb), buy, sell), from, to, true, "gauge turned"));
+    }
+    if id == "mbhfe_bond_bill_utility" {
+        let (Some(y), Some(t), Some(u)) = (x.series("DGS30"), x.series("DTB3"), x.series("DJ_UTILITY")) else { return Some(vec![]) };
+        let mut tgt = bbu_targets(x, y, t, u);
+        let f = g("fill").round() as i32;
+        if f == 0 { tgt.rotate_right(1); if let Some(v) = tgt.first_mut() { *v = 0; } }
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, f < 2, "bond conditions no longer met"));
     }
     if id == "mbhfe_sp_40wk_rates" { // lane U3 (Q29): same weekly state machine as nfgu_pal_model, other rule
         let u = |k: &str| g(k).round().max(1.) as usize;
@@ -387,6 +457,17 @@ mod tests {
         assert!((avg(&[1.0, 2.0, 3.0, 4.0, 5.0], 5)[4] - 3.0).abs() < 1e-12);
     }
     #[test]
+    fn bond_bill_utility_needs_yield_and_one_of_the_two() {
+        // one bar a week (Fridays): 40 flat weeks, then the yield falls; T-bill flat (not below), utility rising then falling
+        let date = |i: usize| { let (mut y, mut m, mut d) = (2000, 1, 7 + 7 * i); loop { let len = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; if d <= len { break; } d -= len; m += 1; if m > 12 { m = 1; y += 1; } } format!("{y}-{m:02}-{d:02}") };
+        let r: Vec<Row> = (0..44).map(|i| Row { ticker: "T".into(), date: date(i), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let (mut y, t, mut u) = (vec![5.0; 44], vec![3.0; 44], vec![100.0; 44]);
+        y[40] = 4.0; y[41] = 3.9; y[42] = 3.8; u[40] = 110.0; u[41] = 90.0;
+        let got = bbu_targets(&x, &y, &t, &u);
+        assert_eq!(&got[38..], [0, 0, 1, 0, 0, 0]);
+    }
+    #[test]
     fn gauge_decides_at_month_end_and_holds_between_levels() {
         let day = |i: usize| format!("2000-{:02}-{:02}", i / 3 + 1, i % 3 + 1);
         let r: Vec<Row> = (0..15).map(|i| Row { ticker: "T".into(), date: day(i), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
@@ -396,6 +477,15 @@ mod tests {
         v[5] = -1.0; v[8] = 0.0; v[11] = 1.0; v[14] = -1.0; // v[8] a tie exits; last bar: month not known to be over
         let (_, buy, sell) = gauge("mbhfe_cpi_fast_slow").unwrap();
         assert_eq!(gauge_targets(&x, &v, buy, sell), [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    #[test]
+    fn crb_change_compares_with_the_same_month_a_year_earlier() {
+        // one bar a month, 15 months: value 100, then 98 from month 12 on
+        let r: Vec<Row> = (0..15).map(|i| Row { ticker: "T".into(), date: format!("{}-{:02}-28", 2000 + i / 12, i % 12 + 1), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let v: Vec<f64> = (0..15).map(|i| if i < 12 { 100.0 } else { 98.0 }).collect();
+        let got = yearly_change(&x, &v);
+        assert!(got[11].is_nan() && (got[12] + 2.0).abs() < 1e-9 && got[14].is_nan());
     }
     #[test]
     fn gauge_missing_month_keeps_tie_exits_and_late_start_waits() {
@@ -410,6 +500,28 @@ mod tests {
         // a run starting while the rule is already long does not enter until the next fresh buy (the decision of bar 11)
         let t = run("mbhfe_cpi_fast_slow", &x, 4, 14, &Params::new()).unwrap();
         assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), vec![12]);
+        // unemployment 2.15 is 2.14 swapped: the same values below zero buy it
+        x.extra.insert("BOU_UNEMP29".into(), vec![-1.0; 15]);
+        let n = |m: f64| run("mbhfe_unemployment", &x, 0, 14, &Params::from([("model".into(), m)])).unwrap().len();
+        assert_eq!((n(0.), n(1.)), (0, 1));
+        // the printed levels themselves: a tie buys only where heading and prose say "or less"
+        for (id, series, model, value, trades) in [
+            ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.6, 1), ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.61, 0),
+            ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.0, 0), ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.01, 1),
+            ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.5, 1), ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.51, 0),
+            ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.5, 0), ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.51, 1),
+            ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 0., 99.5, 1), ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 0., 99.51, 0),
+            ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 1., 99.5, 0), ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 1., 99.51, 1),
+        ] {
+            x.extra.insert(series.into(), vec![value; 15]);
+            assert_eq!(run(id, &x, 0, 14, &Params::from([("model".into(), model)])).unwrap().len(), trades, "{id} {model} {value}");
+        }
+        // consumer sentiment, mixed: buy at the first month-end, a missing month and a tie hold, a higher reading exits
+        let mut v = vec![100.0; 15];
+        (v[2], v[5], v[8]) = (99.0, f64::NAN, 99.5);
+        x.extra.insert("BOU_UMCSENT".into(), v);
+        let t = run("mbhfe_consumer_sentiment", &x, 0, 14, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(3, 12, false)]);
     }
 }
 
