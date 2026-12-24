@@ -13,8 +13,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "sloceannmm_nmm40", name: "Ocean Theory Natural Market Mirror (reachback 40): long when the average of o1..o40 is positive, short when negative", group: "Sloman Ocean Theory, Ch.5",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "sloceannmm", rules: &[
             "F|\"the difference between the (natural) log price today and the (natural) log price k days ago, divided by the square root of k ... multiply the result by 100\" = OceanIndex ok (pp.42-43)",
-            "F|\"each day we're taking the 40 sequential OceanIndexes from o1 through o40 and averaging them to get our NMM index\" (p.51)",
-            "E|\"the positive or negative NMM signals are used to generate buy or sell signals in that market\" (p.56)",
+            "F|\"each day we're taking the 40 sequential OceanIndexes from o1 through o40 and averaging them to get our NMM index\" (PDF p.52)",
+            "E|\"the positive or negative NMM signals are used to generate buy or sell signals in that market\" (PDF p.55)",
             "X|[Declared reading] the position is closed and reversed when the NMM changes sign (a stop-and-reverse; the book prints no other exit)"],
         notes: NOTE, claim: None }]
 }

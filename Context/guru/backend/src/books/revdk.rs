@@ -1,5 +1,5 @@
 //! Stephane Reverre, "The Complete Arbitrage Deskbook" (2001; book id `revdk`; catalogue row D012512; scanned, read as page images), Chapter 10 opening and closing gaps
-//! (printed p.486-490, Tables 10-7 and 10-8): before each open place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close,
+//! (printed p.487-490, Tables 10-7 and 10-8): before each open place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close,
 //! at most one executes, close the position the same day at the close. Lane K6 (16 Dec 2026). Reference authors/conv-1214/K6/revdk_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -50,7 +50,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|\"we trade the close-to-close return as opposed to the close-to-open return ... we consider still a 2.5 percent threshold\" (p.493): buy at the close after a fall of more than 2.5%, sell after a rise of more than 2.5%",
         "X|closed at the next day's close (overnight exposure, Figure 10-15)",
     ] }, StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
-        "E|\"place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close\" (p.486-490, Tables 10-7 and 10-8): filled at the open when the open is beyond the limit; at most one executes",
+        "E|\"place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close\" (p.487-490, Tables 10-7 and 10-8): filled at the open when the open is beyond the limit; at most one executes",
         "X|the position is closed the same day at the close (no overnight risk)",
     ] }]
 }
