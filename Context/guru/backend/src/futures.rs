@@ -445,6 +445,7 @@ pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirs
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
     "hassett_pe_average" /* K1: the average starts 1928; the vault S&P starts 1983 */,
     "dent_decennial" /* K1: the print starts 1952; the vault S&P starts 1983 */,
+    "sdytm_yield_15y_ma" /* K1: the yield timer needs the history from 1928 */,
     "brussee_price_dividend" /* K1: the holdings before 1983 need the Norgate file */,
     "mbsot_trim_yield" /* K1: NYSE breadth from 1965, the book starts 1982; the vault S&P starts 1983 */,
     "mpts_sp_cp_yield" /* K1: Pring Table 17-1 is since 1960; the vault S&P starts 1983 */,

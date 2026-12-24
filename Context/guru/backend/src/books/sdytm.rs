@@ -7,10 +7,13 @@ use crate::intraday::day_trade;
 
 pub const BOOK: &str = "sdytm";
 pub const ID: &str = "sdytm_real_15y_ma";
+/// R4 #743 point 2: the dividend-yield timer (printed pp.56-63), a second card of the same book. Lane K1. Reference: authors/conv-1123/divt/ref.py.
+pub const DIV: &str = "sdytm_yield_15y_ma";
+const DIV_NOTE: &str = "UNVERIFIED: the book's lump-sum result (total real return 20 years after a signal year 467% against 337% after any year, rolling periods of the century, with dividends) is not reproduced: ours is price only, not adjusted for inflation, on S&P 500 Index (Norgate $SPX), where the first decision is 1942 and only 20-year periods ending by 2019 exist. The yield built from our dividend and price data agrees with the book's Table 4.1 (above or below the average) in 59 of the 60 comparable years, 1942-2001 (the miss is 1947). Unstated choices: (1) the holding period is 20 years (the book averages 5, 10, 15 and 20: parameter hold); (2) the 15-year average is the simple average of the last 15 year-end yields including the current one, a tie is not above; (3) one holding at a time: a signal while holding is ignored; (4) the dividends are the S&P 500's 12-month dividends (Robert Shiller's series), a quarter's figure used from three months after its end.";
 pub const POLICY_KIND: (&str, &[&str]) = ("index_or_etf", &["index", "etf"]);
 pub const POLICY_BASIS: &str = "Ben Stein and Phil DeMuth, Yes You Can Time the Market ch.2 pp.23-24, 31-33: the year-end rule on the inflation-adjusted S&P 500 against its 15-year average; run on the S&P 500 and its ETF with the US CPI as a declared application (R4 #340), UNVERIFIED";
 
-const NOTE: &str = "[Rule with printed results that are not reproduced; 4 card-specific unstated choices (R4 #339), declared adaptations (R4 #340)] The book prints (ch.2, pp.23-24, 31-33): buy stocks only when the real (CPI-deflated) S&P 500 stands below its 15-year moving average at the end of the year, and hold 5, 10, 15 or 20 years (lump sum or dollar-cost averaging). Counted choices: (1) the 15-year moving average is the simple average of the last 15 year-end real values including the current one, a value equal to it within 1e-9 is not below it; (2) the holding period is 10 years (the book tests 5, 10, 15 and 20; the 'hold' parameter); (3) one lump sum at a time: a buy signal while a position is held is ignored; (4) the exit is the close of the last trading day of December after the holding period. Declared adaptations (R4 #340, not counted): the real index of a year-end is the last December close divided by the CPI level known at that bar (the November CPI, released mid-December, R4 #372), where the vault holds the CPI only as year-over-year rates with release dates, so the level is chained from those rates with an arbitrary base, exact for the ratio of two year-ends because every year-end uses the same month of the CPI; and price only (the book's real index reinvests dividends, pp.20, 24). The vault's S&P 500 starts in 1983, so the first signal needs 15 year-ends of real data (1997 onward) and the book's long-history figures are not reproduced. The earnings, dividend yield, Tobin Q, price-to-book, price-to-sales and price-to-cash-flow versions of Chapter 7 need S&P earnings, dividends, book value, flow-of-funds, sales and cash-flow series the vault does not hold (rules_need_data).";
+const NOTE: &str = "[Rule with printed results that are not reproduced; 4 card-specific unstated choices (R4 #339), declared adaptations (R4 #340)] The book prints (ch.2, pp.23-24, 31-33): buy stocks only when the real (CPI-deflated) S&P 500 stands below its 15-year moving average at the end of the year, and hold 5, 10, 15 or 20 years (lump sum or dollar-cost averaging). Counted choices: (1) the 15-year moving average is the simple average of the last 15 year-end real values including the current one, a value equal to it within 1e-9 is not below it; (2) the holding period is 10 years (the book tests 5, 10, 15 and 20; the 'hold' parameter); (3) one lump sum at a time: a buy signal while a position is held is ignored; (4) the exit is the close of the last trading day of December after the holding period. Declared adaptations (R4 #340, not counted): the real index of a year-end is the last December close divided by the CPI level known at that bar (the November CPI, released mid-December, R4 #372), where the vault holds the CPI only as year-over-year rates with release dates, so the level is chained from those rates with an arbitrary base, exact for the ratio of two year-ends because every year-end uses the same month of the CPI; and price only (the book's real index reinvests dividends, pp.20, 24; the vault holds Robert Shiller's S&P dividends, which this card does not reinvest). This card runs on SPX (from 1983, so the first signal is 1997 or later) and SPY; the vault also holds S&P 500 Index (Norgate $SPX) from 1928, on which this card is not run, and the book's long-history figures are not compared. The dividend-yield timer is a separate card; the earnings version is not coded; the Tobin Q, price-to-book, price-to-sales and price-to-cash-flow versions need series the vault does not hold.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Stein real S&P 500 below its 15-year average at year end: buy and hold ten years", group: "Stein · Yes, You Can Time the Market",
@@ -18,15 +21,43 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|the inflation-adjusted S&P 500 at the year end is below its 15-year moving average (ch.2 pp.23-24)",
             "E|buy at the close of the last trading day of December when the filter holds and no position is held",
             "X|sell at the close of the last trading day of December after the holding period (the book holds 5, 10, 15 or 20 years, pp.31-33)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+        StrategyDef { id: DIV, name: "Stein S&P 500 dividend yield above its 15-year average at year end: buy and hold twenty years", group: "Stein · Yes, You Can Time the Market",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["SHIL_DIV4Q"], book: BOOK, rules: &[
+            "E|\"we will buy when the dividend yield is historically high\" (printed p.57): the yield at the year's last close is above its 15-year moving average",
+            "X|sell at the last close of the year after the holding period (the book sells \"exactly 5, 10, 15, and 20 years later\", p.57)"],
+        notes: DIV_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Stein real S&P 15-year average", "Stein")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some((ID, "Stein real S&P 15-year average", "Stein")), DIV => Some((DIV, "Stein dividend-yield timer", "Stein")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == DIV { return Some(vec![ParamDef { key: "hold", label: "Holding period in years (the book tests 5, 10, 15 and 20)", def: 20., min: 5., max: 20., step: 5. }]); }
     (id == ID).then(|| vec![ParamDef { key: "hold", label: "Holding period in years (the book tests 5, 10, 15 and 20)", def: 10., min: 5., max: 20., step: 5. }, ParamDef { key: "ma", label: "Moving average length in year ends (printed 15)", def: 15., min: 5., max: 25., step: 1. }])
 }
 
+/// Position after each bar: bought at a year end (bar, year, yield) whose yield is above the average of the last 15, held `hold` years.
+fn hold_after_high(ye: &[(usize, i32, f64)], n: usize, hold: i32) -> Vec<i8> {
+    let mut tgt = vec![0i8; n];
+    let mut until: Option<i32> = None;
+    for (j, &(k, year, y)) in ye.iter().enumerate() {
+        if until.is_some_and(|u| year >= u) { until = None; tgt[k..].fill(0); }
+        else if until.is_none() && j >= 14 {
+            let w = &ye[j - 14..=j];
+            if year - w[0].1 == 14 && y > w.iter().map(|a| a.2).sum::<f64>() / 15.0 * (1.0 + 1e-9) { until = Some(year + hold); tgt[k..].fill(1); }
+        }
+    }
+    tgt
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || to >= x.c.len() || from > to { return None; }
+    if to >= x.c.len() || from > to { return None; }
+    if id == DIV {
+        let Some(dv) = x.series("SHIL_DIV4Q") else { return Some(vec![]) };
+        let ye: Vec<(usize, i32, f64)> = (0..x.c.len().saturating_sub(1)).filter(|&k| x.r[k].date[..4] != x.r[k + 1].date[..4])
+            .map(|k| (k, x.r[k].date[..4].parse().unwrap_or(0), dv[k] / x.c[k])).collect();
+        let tgt = hold_after_high(&ye, x.c.len(), super::jb624::getp(id, p, "hold").round() as i32);
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, false, "end of the holding period"));
+    }
+    if id != ID { return None; }
     let g = |k: &str| super::jb624::getp(id, p, k);
     let (hold, ma) = (g("hold").round() as usize, g("ma").round() as usize);
     let Some(cpi) = x.extra.get("CPIAUCNS_yoy_release") else { return Some(vec![]) }; // readiness refuses the card where the series is not loaded
@@ -76,6 +107,15 @@ mod tests {
         assert!(!t.is_empty(), "{t:?}");
         assert_eq!(r[t[0].legs[0].i].date, "2000-12-20");
         assert_eq!(r[t[0].exit_i].date, "2010-12-20");
+    }
+    #[test]
+    fn buys_a_high_yield_year_and_holds() {
+        // one year end per bar; only year 2015 (index 15) yields above its average
+        let ye: Vec<(usize, i32, f64)> = (0..22).map(|i| (i, 2000 + i as i32, if i == 15 { 2.0 } else { 1.0 })).collect();
+        let t = hold_after_high(&ye, 22, 5);
+        assert_eq!(t.iter().position(|&v| v == 1), Some(15));
+        assert_eq!(t.iter().filter(|&&v| v == 1).count(), 5);
+        assert_eq!(t[20], 0);
     }
     /// K4_CSV=<csv> K4_T=<ticker> K4_CPI=<CPIAUCNS_yoy_release.csv> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/sdytm_ref.py.
     #[test]
