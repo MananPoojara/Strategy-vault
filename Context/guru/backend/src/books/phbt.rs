@@ -4,7 +4,7 @@
 //! put/call, Rydex or survey data are NeedsData; judgement material is NotTestable. Sources: library/phbt/.
 use crate::connors::{sma, claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted ids (authors/headley/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines"];
+pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix_bb_weekly" /* K2, R4 #619 (b) */, "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "phbt";
@@ -40,6 +40,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             Status::NotTestable("the filter is only described as \"buy parameters on higher VIX readings if the S&P 100 Index (OEX) has a MACD signal that momentum is favorable\" (p.42-43); MACD settings and the 'favorable' condition (and any sell-side filter) are not given"),
             &["F|\"only follow buy parameters on higher VIX readings if the S&P 100 Index (OEX) has a Moving Average Convergence Divergence (MACD - see Chapter 4) signal that momentum is favorable\" (p.42-43)", "E|Otherwise as phbt_vix_bb (p.39-40)"],
             "Book result Fig 3.5 p.43: 55 trades, 49% profitable, net 285.95 OEX points, OEX daily 01/02/1990-09/24/2001.", None),
+        StrategyDef { needs_series: &["VXO_OHLC.Close"], ..mk("phbt_vix_bb_weekly", "Weekly VIX Bollinger reversal with price confirmation", "Ch. 11 · OEX options strategy", "Long/Short", Status::Live,
+            &["E|\"when the VIX sees a close outside these Bollinger Bands followed by the next week's close back into the band, then you have a contrarian buy signal (if coming from above the upper band ...) or a sell signal (if coming from below the bottom band ...)\"; bands: 20 weeks, plus and minus one standard deviation (p.180).",
+              "E|\"only take such signals when accompanied by technical price confirmation ... buy if the close this week is above the high of the prior week, or sell if the close this week is below the low of last week\" (p.181). Entry at this week's close.",
+              "X|LONG: \"buy signals ... are held until a sell signal reversal occurs\" (p.181). SHORT: \"maximum profitability over all sell signals is achieved by closing the short at the end of the third week\" (p.181; one week is the option hold = 1).",
+              "F|Unstated choices: each sell signal is its own short, and a long may open while a short is still running, so positions can overlap; weekly VIX = the last VXO close of the Monday-Friday week; population standard deviation."],
+            "Printed (p.181), OEX points from 18 January 1991 to June 2001: buys 10 winners in 13 trades, 510.80; sells 11 of 16 profitable one week later, 7 of 16 after three weeks, 82.89. OEX is not held: the card runs on the S&P 500 (declared adaptation), with the weekly close of VXO (the VIX of the book's time). Our rebuild on S&P 500 cash: buys 10 winners in 11 trades (not 13), 841.9 points; sells 16 signals, 11 winners at one week (as printed), 8 at three weeks, 124.7 points. Unverified. next_open = 1 fills signals at the next day's open; the three-week exit stays on the close.", None) },
         mk("phbt_vix45_weekly", "Buy on weekly VIX spikes over 45, hold 35 weeks", "Ch. 3 · The CBOE Volatility Index", "Long", Status::Live,
             &["E|\"CBOE Volatility Index - Buy on weekly spikes over 45 percent\" (p.44). The week the VIX \"shot up above the 45 percent mark\" gives \"a buy signal on the end of the week's close\" (p.44); system label \"vix > 45\" (Fig 3.8 p.46).",
               "F|Spike = the week's highest VIX reading > 45 (basis = 0, default). Read from the book's own signals: Oct 1997 \"spike in the VIX ... to the 55 level that week\", Sep 1998 \"spiked over the 50 mark that week\", Sep 2001 \"reaching as high as 57.31\" (p.44-45) - intraday highs; the old VIX's weekly closes stayed under 45 in Oct 1997. basis = 1 = weekly close > 45 [non-default reading].",
@@ -109,6 +115,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "phbt_vix_bb" => ("phbt_vix", "Headley VIX timing", "21-day Bollinger, 5/10-day lag"),
         "phbt_vix_bb_macd" => ("phbt_vix", "Headley VIX timing", "with MACD trend filter (not specified)"),
+        "phbt_vix_bb_weekly" => ("phbt_vix", "Headley VIX timing", "weekly 20/1 Bollinger, price confirmation"),
         "phbt_vix45_weekly" => ("phbt_vix", "Headley VIX timing", "weekly VIX > 45, 35-week hold"),
         "phbt_accel_daily" => ("phbt_accel", "Acceleration Bands", "daily"),
         "phbt_accel_weekly" => ("phbt_accel", "Acceleration Bands", "weekly"),
@@ -133,6 +140,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("ma_n", "Index confirmation SMA", 10., 5., 30., 1.), p("lag_long", "Buy lag after the VIX close back inside (bars)", 5., 0., 15., 1.),
             p("lag_short", "Sell lag after the VIX close back inside (bars)", 10., 0., 20., 1.), p("hold", "Exit if unprofitable exactly N bars after entry", 5., 2., 15., 1.),
             p("src", "Volatility index: 0 = server VIX, 1 = VXO_OHLC (book's OEX VIX)", 0., 0., 1., 1.), p("side", "0 long and short (book), 1 long only, -1 short only", 0., -1., 1., 1.),
+        ]),
+        "phbt_vix_bb_weekly" => Some(vec![
+            p("hold", "Short exit at the close N weeks after the sell signal", 3., 1., 8., 1.),
+            p("next_open", "Signal fills: 0 = this week's close (book), 1 = next open", 0., 0., 1., 1.),
         ]),
         "phbt_vix45_weekly" => Some(vec![
             p("level", "VIX level", 45., 30., 60., 1.), p("hold", "Holding period (weeks)", 35., 5., 52., 1.),
@@ -232,7 +243,7 @@ pub fn rs_lines(x: &Ctx, m: &[f64], from: usize, to: usize) -> Vec<Trade> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
-    crate::books::relabel::apply(&mut out, p, params(id), &[("exactly 5 bars after entry", "exactly {hold} bars after entry"), ("35 weeks after the buy", "{hold} weeks after the buy"), ("(15 days after the signal)", "({hold} days after the signal)")]);
+    crate::books::relabel::apply(&mut out, p, params(id), &[("exactly 5 bars after entry", "exactly {hold} bars after entry"), ("35 weeks after the buy", "{hold} weeks after the buy"), ("3 weeks after the sell signal", "{hold} weeks after the sell signal"), ("(15 days after the signal)", "({hold} days after the signal)")]);
     Some(out)
 }
 
@@ -269,6 +280,41 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i < to && (side == 0. || side == dir) { cur = Some(open_t(dir, i, x.c[i], "close")); }
             }
             finish(&mut out, cur, x, to);
+        }
+        "phbt_vix_bb_weekly" => {
+            let Some(v) = x.series("VXO_OHLC.Close") else { return Some(out) };
+            let ends = period_ends(x, 1);
+            let (mut wv, mut wh, mut wl) = (vec![], vec![], vec![]);
+            let mut s = 0;
+            for &e in &ends {
+                wv.push(v[s..=e].iter().rev().copied().find(|z| z.is_finite()).unwrap_or(f64::NAN));
+                wh.push(x.h[s..=e].iter().copied().fold(f64::NEG_INFINITY, f64::max));
+                wl.push(x.l[s..=e].iter().copied().fold(f64::INFINITY, f64::min));
+                s = e + 1;
+            }
+            let (hold, next) = (u("hold").max(1), g("next_open") >= 0.5);
+            let (up, lo) = bands(&wv, 20, 1.);
+            let fill = |e: usize| if next { (e + 1, x.o[e + 1], "open") } else { (e, x.c[e], "close") };
+            let mut long: Option<Trade> = None;
+            let mut shorts: Vec<(Trade, usize)> = vec![]; // trade, signal week
+            for (w, &e) in ends.iter().enumerate() {
+                if e < from || e > to { continue; }
+                while shorts.first().is_some_and(|p| w - p.1 >= hold) {
+                    out.push(close_t(shorts.remove(0).0, e, x.c[e], e, "3 weeks after the sell signal"));
+                }
+                if w == 0 || e >= to { continue; }
+                let (buy, sell) = (wv[w - 1] > up[w - 1] && wv[w] <= up[w] && x.c[e] > wh[w - 1],
+                                   wv[w - 1] < lo[w - 1] && wv[w] >= lo[w] && x.c[e] < wl[w - 1]);
+                if !(buy || sell) { continue; }
+                let (i, px, kind) = fill(e);
+                let open = |dir| { let mut t = open_t(dir, i, px, kind); t.signal_i = e; t };
+                if buy && long.is_none() { long = Some(open(1.)); }
+                if sell {
+                    if let Some(t) = long.take() { out.push(close_t(t, i, px, e, "sell signal reversal")); }
+                    shorts.push((open(-1.), w));
+                }
+            }
+            for t in long.into_iter().chain(shorts.into_iter().map(|p| p.0)) { finish(&mut out, Some(t), x, to); }
         }
         "phbt_vix45_weekly" => {
             let field = if g("basis") >= 0.5 { "Close" } else { "High" };
@@ -440,6 +486,18 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!(t[0].legs[0].i, ends[61]); // ends[0] is the partial first week (k = -1); week 60 is the first rising one: 5 > 10 > 20 > 50 after equal lines
         assert!(t[0].exit_i > ends[75] && !t[0].open && t[0].exit_px == x.c[t[0].exit_i]);
+    }
+    #[test]
+    fn weekly_vix_back_inside_band_with_price_confirmation_buys() {
+        let mut r = rows(210);
+        let week = |i: usize| (days(&r[i].date) + 3).div_euclid(7) - (days("2020-01-01") + 3).div_euclid(7);
+        let v: Vec<f64> = (0..r.len()).map(|i| match week(i) { 23 => 40., w if w == 24 => 20., w => 19. + 2. * (w % 2) as f64 }).collect();
+        let up: Vec<usize> = (0..r.len()).filter(|&i| week(i) == 24).collect();
+        for i in up { r[i].close = 103.; r[i].high = 104.; }
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert("VXO_OHLC.Close".into(), v);
+        let t = run("phbt_vix_bb_weekly", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].dir > 0. && t[0].open && t[0].legs[0].px == 103., "{}", t.len());
     }
     #[test]
     fn bands_population_sd() {

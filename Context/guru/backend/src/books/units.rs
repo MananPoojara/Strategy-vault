@@ -38,7 +38,7 @@ pub enum W { Qty, Money, Now }
 /// The rules this account runs: (id, weight reading, the module lists one exit piece per leg in leg order, every unit of
 /// the run is one position: a fixed quantity per signal, never resized).
 const RULES: &[(&str, W, bool, bool)] = &[
-    ("bwntd_fractal", W::Qty, false, false), ("rhvix_gld_vix", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
+    ("bwntd_fractal", W::Qty, false, false), ("rhvix_gld_vix", W::Qty, false, false), ("phbt_vix_bb_weekly", W::Qty, false, false), ("bwtc2_fractal_sao", W::Qty, false, false),
     ("rcmm_20", W::Money, true, false), ("rcmm_55", W::Money, true, false),
     ("stad2_obv", W::Qty, false, false), ("stad2_stoch", W::Qty, false, false),
     ("stad8_stampede", W::Qty, false, false), ("stad9_luxor", W::Qty, false, false), ("stad13_luxor", W::Qty, false, false),
