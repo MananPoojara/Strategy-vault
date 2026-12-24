@@ -418,6 +418,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// close-fill cards are admitted (instrument_policy::check), plus Hirsch's Labor Day week card (Table 68, close fills, R4 #618).
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch",
+    "mbsot_yield_curve" /* K7: book since 1947; the vault S&P starts 1983 */, "mbsot_simple_prime" /* K7: since 1955 */, "mbsot_fed_indicator" /* K7: since 1954 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "mbsot_trim_yield" /* K1: NYSE breadth from 1965, the book starts 1982; the vault S&P starts 1983 */,
     "mpts_sp_cp_yield" /* K1: Pring Table 17-1 is since 1960; the vault S&P starts 1983 */,

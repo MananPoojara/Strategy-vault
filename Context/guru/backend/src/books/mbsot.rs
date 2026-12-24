@@ -240,19 +240,31 @@ pub fn catalogue() -> Vec<StrategyDef> {
            &["E|\"take 40% of any gap over 200 points in the S&P and add it to the open for a buy stop, and subtract it from the open for a sell stop ... use a $3,500 stop loss for longs, and a $2,500 stop loss for shorts. Exit on the first profitable open.\" (Timing Models - 28)"],
            "Larry Williams' system reprinted in the workbook; S&P 6/92 printout: 157 trades, 92%, $1,097 average (Timing Models - 29).", claim("157", "92%", "$1,097", "1 bar (winners)", "S&P 500 futures to 6/92 (Timing Models - 29)")),
         // ---- Timing models needing data the vault lacks
-        nd("mbsot_monetary_models", "Monetary indicators 1-9 (Fed funds ROC, T-bill ROC, discount rate, junk-bond yield ratio, DJ20 bonds, yield curve, Zweig prime rate, simple prime rate, Zweig Fed indicator)", "Timing models · Monetary",
-           "Fed funds, T-bill, discount and prime rates, Baa/Aaa yields, DJ20 bond average, long bond yields - none in the vault",
-           &["E|\"Yield Curve ... Buy when yield curve climbs to 1.10; sell when yield curve drops to 1.05.\" (Timing Models - 5)",
-             "E|\"Zweig Prime Rate Indicator ... Buy on any cut in the prime rate if the prime rate peak is below 8%, or on any two cuts in a row (or a cut of 1 or more) if the prime rate peak is above 8%. Sell on any increase in PR if PR's low is >= 8%; or on the second of two consecutive hikes (or a full 1% point hike) if the PR's low is less than 8%.\" (Timing Models - 6)",
-             "E|\"Simple Prime Rate Method. Buy when PR declines by 2% (of its level, not 2 percentage points) over a 2 month period; Sell when PR increases 4% of its level over 2 month period.\" (Timing Models - 6)",
-             "E|Zweig Fed indicator point scheme (+2 on the first discount-rate cut, -1 per hike for six months ...); \"Buy Index values of +2 or >; Sell 0 or <.\" (Timing Models - 6, 24)"],
-           "", claim("", "", "", "", "Yield curve 1947-: 14.8% GPA vs 10.7%; prime rate 14.7% vs 11.6% (S&P since 1954)")),
-        nd("mbsot_economic_models", "Economic gauges 1-15 (leading inflation, capacity utilization, industrial production, S&P vs GDP, help wanted, earnings, CPI/GDP, CPI fast/slow, CRB, installment debt, unemployment, Pring torque, 5-index composite)", "Timing models · Economic",
-           "not one rule: CPI, CRB, unemployment, industrial production and capacity utilization are held (some have their own Boucher cards), other series (consumer installment debt, vendor deliveries ...) are not; the single models are still to be split out",
-           &["E|\"CPI fast and slow ROC ... Buy when the fast rate < slow rate; Exit when fast rate >= slow rate.\" (Timing Models - 13)",
-             "E|\"5 Index Composite ... Buy when composite +1 or >; Exit when composite -3 or <.\" (Timing Models - 14)",
-             "E|\"Consumer Installment Debt year over year % changes ... Buy on a decline below 9%; Sell on a rise above 9%.\" (Timing Models - 13)"],
-           "", claim("", "19/21 signals (CPI ROC)", "", "", "CPI fast/slow since 1954: 13.6% GPA vs 10.6%; 5-index composite since 1953: 14.4%, 14/14 buys")),
+        d("mbsot_yield_curve", "Yield curve 1.10 / 1.05 (long government bond yield / T-bill rate)", "Timing models · Monetary", "Long", Live, &["BOU_YC"],
+          &["E|\"Use monthly average long-term government bond yield / 91 day T-bill rate\"; \"Buy when yield curve climbs to 1.10\" (Timing Models - 2)",
+            "X|\"sell when yield curve drops to 1.05.\" (Timing Models - 2)"],
+          "UNVERIFIED. The page prints 14.8% a year against 10.7% for buy and hold on the S&P since 1947, without costs or the treatment of cash and dividends, so the figure is not reproduced: price only, 1947-1999, the rule makes 9.3% a year against 8.8% for holding. Out of the market earns nothing. Monthly yields: FRED LTGOVTBD and TB3MS (revised values as published today), each month used from the third weekday of the next month, filled at the following open. Unstated choice: (1) the long-term government bond series ends in June 2000; from July 2000 the 20-year constant-maturity yield (GS20) is used.",
+          claim("", "", "", "", "since 1947: 14.8% GPA vs 10.7% BH")),
+        d("mbsot_simple_prime", "Simple prime rate method (2% fall / 4% rise over 2 months)", "Timing models · Monetary", "Long", Live, &["BOU_PRIME"],
+          &["E|\"Buy when PR declines by 2% (of its level, not 2 percentage points) over a 2 month period\" (Timing Models - 3)",
+            "X|\"Sell when PR increases 4% of its level over 2 month period.\" (Timing Models - 3)"],
+          "UNVERIFIED. The page prints a 13% gain per annum since 1947 against 10.7% for buy and hold; the held daily prime rate (FRED DPRIME) starts in August 1955, so that period cannot be run; price only, 1955-1999, the rule makes 8.5% a year against 8.1% for holding. Out of the market earns nothing. A rate dated day t is acted on from the close of the next weekday and filled at the next open. Unstated choices: (1) the change is measured every day against the rate in force two calendar months earlier (not between month-end readings); (2) flat until the first buy signal.",
+          claim("", "", "", "", "since 1947: 13% GPA vs 10.7% BH")),
+        d("mbsot_fed_indicator", "Zweig Fed indicator (discount rate points, buy +2 / sell 0)", "Timing models · Monetary", "Long", Live, &["BOU_DISCOUNT"],
+          &["E|\"Buy Index values of +2 or >\"; a first cut after a rise, or the first cut in two years, sets the index to +2 (one point expires in 6 months, one in 12) and each further cut adds +1 for six months (Timing Models - 3)",
+            "X|\"Sell 0 or <.\"; \"any increase in the discount rate erases any bullish value and forces the full indicator value to -1; each additional hike in the discount rate subtracts another 1 point\", each for six months (Timing Models - 3)"],
+          "UNVERIFIED. The page prints 13.4% a year on the S&P against 11.6% for buy and hold since 1954, invested 48% of the time, without costs or the treatment of cash and dividends. Not reproduced: price only, 1954-1999, the rule makes 6.4% a year against 9.1% for holding and is invested 29% of the time. The discount-rate history is read from 1948 (the wartime preferential rate would count as a false change). A change is used from the next weekday and filled at the following open. Unstated choices: (1) the discount rate ended in January 2003; later changes are those of the primary credit rate that replaced it (the 2003 redefinition itself is not counted as a hike); (2) flat until the index first reaches +2. Zweig's own Fed indicator also uses reserve requirements and is a separate card.",
+          claim("", "", "", "", "since 1954: 13.4% GPA vs 11.6% BH")),
+        nt("mbsot_monetary_models", "Monetary gauges 1-5 and composite (Fed funds, note and bill yield changes, junk bond yield ratio, DJ20 bonds)", "Timing models · Monetary", "Long",
+           "these six print only the S&P's return while the gauge sits in a zone, with no buy and sell rule. The other monetary rules of the section have their own cards: yield curve, Zweig prime rate (under Martin Zweig), simple prime rate, Zweig Fed indicator",
+           &["F|\"Junk Bond Yield Ratio. ... when ratio <1.13, SP -10% a.r.; when 1.13 to 1.15, SP +7.4% a.r.\" (Timing Models - 2)",
+             "F|\"Composite of all above simple Monetary Conditions. When all the above are in bullish mode the market moved up at a 34% a.r.\" (Timing Models - 3)"],
+           "", None),
+        nd("mbsot_economic_models", "Economic gauges (zone returns, Pring torque, five-index composite)", "Timing models · Economic",
+           "gauges 1-8, 10, 12 and 15 print only returns by zone; the Pring torque (13) prints no sell; the five-index composite (14) needs the purchasing managers' slower-deliveries series, which is not held or freely published. CPI fast / slow (9) is the card of The Hedge Fund Edge and installment debt (11) that of Martin Zweig",
+           &["E|\"5 Index Composite ... Buy when composite +1 or >; Exit when composite -3 or <.\" (Timing Models - 6)",
+             "F|\"Capacity Utilization. Since 1967 when 81 % or < , bonds +14.9% a.r., SP +19.3% a.r.\" (Timing Models - 4)"],
+           "", claim("14 buys", "14 of 14", "", "", "five-index composite since 1953: 14.4% GPA vs 10.6% BH")),
         nd("mbsot_sentiment_models", "Sentiment models 1-8 (IPOs/secondaries, corporate net stock sales, household stock share, mutual fund sales, put/call, margin debt, sentiment adjusted for monetary conditions)", "Timing models · Sentiment",
            "IPO / secondary counts, flow-of-funds, mutual fund sales, put/call history, margin debt, Investors Intelligence, T-note yields, Value Line index - not in the vault",
            &["E|Sentiment adjusted for monetary conditions: 3/5-year T-note yield vs 26 weeks ago, Investors Intelligence bulls/(bulls+bears) bands, Value Line 4% weekly momentum; \"To buy wait for components 1 and 2 to occur and then buy if and when a momentum signal occurs; opposite to exit.\" (Timing Models - 17)"],
@@ -308,6 +320,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
+        "mbsot_yield_curve" => ("mbsot_curve", "Yield curve (Boucher)", "1.10 / 1.05"),
+        "mbsot_simple_prime" => ("mbsot_prime", "Simple prime rate method", "2% / 4% over 2 months"),
+        "mbsot_fed_indicator" => ("mbsot_fed", "Zweig Fed indicator", "Discount rate"),
         "mbsot_nhnl_tbill" => ("mbsot_nhnl", "NH NL T-bill dividend ratio model", "NYSE new highs / lows"),
         "mbsot_trim_yield" => ("mbsot_trim", "Arms Index crossovers with yield filter", "NYSE breadth"),
         "mbsot_zweig4" => ("mbsot_mom", "Boucher momentum models", "Zweig 4% weekly"),
@@ -353,6 +368,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("sd_lo", "SD:5 oversold level", lo, 10.0, 40.0, 1.0),
     ];
     Some(match id {
+        "mbsot_yield_curve" | "mbsot_simple_prime" | "mbsot_fed_indicator" => vec![],
         "mbsot_nhnl_tbill" => vec![],
         "mbsot_trim_yield" => vec![p("below", "1 = buy when the 21-day average crosses below the 55-day (0 = above)", 0.0, 0.0, 1.0, 1.0),
             p("diff", "1 = filter on T-bill yield minus dividend yield, as p.21 words it (0 = the ratio)", 0.0, 0.0, 1.0, 1.0)],
@@ -914,6 +930,56 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
     finish(out, cur, x, to)
 }
 
+/// TM-2: in from a ratio of 1.10, out from 1.05.
+fn curve_targets(r: &[f64]) -> Vec<i8> {
+    let mut state = 0i8;
+    r.iter().map(|&v| { if v >= 1.10 { state = 1 } else if v <= 1.05 { state = 0 } state }).collect()
+}
+
+/// `d` (YYYY-MM-DD) plus `n` months, for string comparison only (the day is kept even where the month is shorter).
+fn months(d: &str, n: i32) -> String {
+    let (y, m): (i32, i32) = (d[..4].parse().unwrap_or(0), d[5..7].parse().unwrap_or(1));
+    let t = y * 12 + m - 1 + n;
+    format!("{:04}-{:02}{}", t.div_euclid(12), t.rem_euclid(12) + 1, &d[7..])
+}
+
+/// TM-3: in when the prime is 2% (of its level) under the rate of two months ago, out when 4% above it.
+fn simple_prime_targets(dates: &[&str], pr: &[f64]) -> Vec<i8> {
+    let mut state = 0i8;
+    (0..dates.len()).map(|i| {
+        let back = months(dates[i], -2);
+        let j = dates[..i].partition_point(|d| *d <= back.as_str());
+        if j > 0 {
+            let (old, now) = (pr[j - 1], pr[i]);
+            if now <= old * 0.98 + 1e-9 { state = 1 } else if now >= old * 1.04 - 1e-9 { state = 0 }
+        }
+        state
+    }).collect()
+}
+
+/// TM-3: discount-rate points. A first cut (after a rise, or none in two years) clears the minus points and scores +2 (6 and 12
+/// months); further cuts +1 for 6 months; a hike clears the plus points and scores -1 for 6 months. In at +2, out at 0 or less.
+fn fed_targets(dates: &[&str], rate: &[f64]) -> Vec<i8> {
+    let (mut bull, mut bear): (Vec<String>, Vec<String>) = (vec![], vec![]);
+    let (mut last, mut last_cut, mut rose, mut state) = (f64::NAN, None::<&str>, false, 0i8);
+    dates.iter().zip(rate).map(|(&d, &v)| {
+        if v.is_finite() {
+            if v > last + 1e-9 { bull.clear(); bear.push(months(d, 6)); rose = true }
+            else if v < last - 1e-9 {
+                if rose || last_cut.map_or(true, |c| months(c, 24).as_str() <= d) { bear.clear(); bull = vec![months(d, 6), months(d, 12)] } else { bull.push(months(d, 6)) }
+                rose = false;
+                last_cut = Some(d);
+            }
+            last = v;
+        }
+        bull.retain(|e| e.as_str() > d);
+        bear.retain(|e| e.as_str() > d);
+        let index = bull.len() as i32 - bear.len() as i32;
+        if index >= 2 { state = 1 } else if index <= 0 { state = 0 }
+        state
+    }).collect()
+}
+
 /// TM-20: T = T-bill yield / S&P dividend yield; `bill` is the last rate published before the bar (release-keyed series).
 fn nhnl_targets(c: &[f64], h: &[f64], l: &[f64], bill: &[f64], div: &[f64]) -> Vec<i8> {
     let (nh, nl, m) = (crate::connors::sma(h, 8), crate::connors::sma(l, 8), crate::connors::sma(c, 18));
@@ -956,6 +1022,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let nse = id.ends_with("_nse");
     Some(match id {
+        "mbsot_yield_curve" => {
+            let Some(r) = x.series("BOU_YC") else { return Some(vec![]) };
+            crate::books::rbtie::target_trades(x, &curve_targets(r), from, to, true, "yield curve ratio at 1.05 or less")
+        }
+        "mbsot_simple_prime" => {
+            let Some(pr) = x.series("BOU_PRIME") else { return Some(vec![]) };
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            crate::books::rbtie::target_trades(x, &simple_prime_targets(&dates, pr), from, to, true, "prime rate up 4% of its level over two months")
+        }
+        "mbsot_fed_indicator" => {
+            let Some(rate) = x.series("BOU_DISCOUNT") else { return Some(vec![]) };
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            crate::books::rbtie::target_trades(x, &fed_targets(&dates, rate), from, to, true, "Fed indicator at 0 or less")
+        }
         "mbsot_nhnl_tbill" => {
             let (Some(h), Some(l), Some(t), Some(dv)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS"), x.series("BOU_TB3M"), x.series("SHIL_DIV4Q")) else { return Some(vec![]) };
             let tgt = nhnl_targets(&x.c, h, l, t, dv);
@@ -986,6 +1066,15 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn fed_points_and_prime_and_curve_levels() {
+        let d = ["2000-01-03", "2000-02-01", "2000-03-01", "2000-08-01", "2000-09-01", "2001-03-01", "2001-03-02"];
+        // hike, hike, cut after a rise (+2), then the 6-month point expires (+1 holds), the 12-month one expires (0: out)
+        assert_eq!(fed_targets(&d, &[5.0, 5.5, 5.0, 5.0, 5.0, 5.0, 5.0]), [0, 0, 1, 1, 1, 0, 0]);
+        let d = ["2000-01-03", "2000-03-03", "2000-05-03"];
+        assert_eq!(simple_prime_targets(&d, &[8.0, 7.75, 8.25]), [0, 1, 0]);
+        assert_eq!(curve_targets(&[1.0, 1.10, 1.07, 1.05]), [0, 1, 1, 0]);
     }
     #[test]
     fn nhnl_needs_the_bill_rate_and_holds_until_the_exit() {
