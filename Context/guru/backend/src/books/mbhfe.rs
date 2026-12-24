@@ -80,11 +80,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "monthly T-bill yield, Dow Jones 20 Bond Average and 30-year Treasury yield - not in the vault",
            &["E|\"Buy S&P when 3-Month T-Bill Yield 12-Month ROC <= 6.0%, Dow Jones 20 Bond Average 12-Month ROC > -1.5%, and 30-Year Treasury Bond Rate 12-Month ROC < 9%. Exit when any of these is no longer true.\" (Spreadsheet 2.9, p.74)"],
            "", claim("", "", "", "", "S&P 1/43-12/97: 20.1% a.r. when invested")),
-        nd("mbhfe_capacity_util", "Capacity utilization 81.5% / 88.5% (Spreadsheets 2.10-2.11)", "Ch 2 · Economic gauges",
-           "monthly US capacity utilization rate - not in the vault",
-           &["E|\"Buy S&P when the Capacity Utilization Rate < 81.5%. Exit when > 81.5%.\" (Spreadsheet 2.10, p.78)",
-             "E|\"Buy S&P when the Capacity Utilization Rate > 88.5%. Exit when < 88.5%.\" (Spreadsheet 2.11, p.78)"],
-           "", claim("", "", "", "", "S&P 1/29/43-12/31/97: 20.4% a.r. (<= 81.5%) vs -6.3% (> 88.5%)")),
+        StrategyDef { needs_series: &["BOU_CUMFN"], ..d("mbhfe_capacity_util", "Capacity utilization 81.5% / 88.5% (Spreadsheets 2.10-2.11)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the Capacity Utilization Rate < 81.5%. Exit when > 81.5%.\" (Spreadsheet 2.10, p.78; default)",
+             "E|[Option] \"Buy S&P when the Capacity Utilization Rate > 88.5%. Exit when < 88.5%.\" (Spreadsheet 2.11, p.78; the book's weak side)",
+             "X|\"Exit when > 81.5%.\" (2.10); \"Exit when < 88.5%.\" (2.11)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) manufacturing capacity utilization (FRED CUMFNS, SIC), seasonally adjusted - the total-industry series starts only in 1967, after the book's first trades; (2) in 2.11 a value of exactly 88.5 keeps the position; (3) a month with no figure by the next month-end (June 2014) keeps the position. In 2.10 exactly 81.5 buys (heading and prose say 81.5 or less; the rule line says <). Declared adaptations: the book uses the month's own figure at that month-end, before it is published, so this card trades about one month later; figures from April 2014 are as ALFRED showed them at the end of the following month, earlier ones are today's revised values (ALFRED has no earlier vintages); each is dated the 20th of the following month, a nominal date (the real release dates were not checked one by one). Price only, no dividends, no interest while out, no costs, data from 1948 (the book says 1943, its first printed trade is 1952) to 2020-09-04; the book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The Federal Reserve G.17 file agrees with today's values. Against the printed lists, from 1952 to 1997: 2.10 14 trades against 16, 16.7% a year while long against 20.4%; 2.11 3 trades against 4, 0.8% against -6.3%; trading days in the market 5,097 against 5,493 printed (2.10) and 780 against 828 (2.11). For comparison, outside the engine, with the book's own timing and today's figures: 2.10 14 trades, 20.6%, 11 of the 16 printed entry months; 2.11 3 trades, -3.0%, 3 of 4.",
+           claim("", "", "", "", "S&P 1/29/43-12/31/97: 20.4% a.r. while long, 38% of days (below 81.5%, 2.10) vs -6.3% (above 88.5%, 2.11)")) },
         StrategyDef { needs_series: &["BOU_INDPRO12"], ..d("mbhfe_ind_production", "Industrial production 12-month rate of change (Spreadsheets 2.12-2.13)", "Ch 2 · Economic gauges", "Long", Live, &[],
            &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%. Exit when > 5.6%.\" (Spreadsheet 2.12, p.80; default); the text reads \"at 5.6 percent or less\"",
              "E|[Option] \"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%. Exit when < 7.0%.\" (Spreadsheet 2.13, p.81; the book's weak side)",
@@ -224,6 +225,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
     if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_capacity_util" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.10 (below 81.5%, default); 1 = 2.11 (above 88.5%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_ind_production" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.12 (12-month change 5.6% or less, default); 1 = 2.13 (above 7.0%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
@@ -307,6 +309,7 @@ type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
         "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
+        "mbhfe_capacity_util" => Some(("BOU_CUMFN", |v| v <= 81.5, |v| v > 81.5)),
         "mbhfe_ind_production" => Some(("BOU_INDPRO12", |v| v <= 5.6, |v| v > 5.6)),
         "mbhfe_unemployment" => Some(("BOU_UNEMP29", |v| v > 0., |v| v < 0.)),
         _ => None,
@@ -376,6 +379,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if let Some((series, mut buy, mut sell)) = gauge(id) {
         // Spreadsheet 2.15 is 2.14 the other way round.
         if id == "mbhfe_unemployment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
+        if id == "mbhfe_capacity_util" && g("model") >= 0.5 { (buy, sell) = (|v| v > 88.5, |v| v < 88.5); }
         if id == "mbhfe_ind_production" && g("model") >= 0.5 { (buy, sell) = (|v| v > 7., |v| v < 7.); }
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
@@ -499,6 +503,8 @@ mod tests {
         for (id, series, model, value, trades) in [
             ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.6, 1), ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.61, 0),
             ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.0, 0), ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.01, 1),
+            ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.5, 1), ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.51, 0),
+            ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.5, 0), ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.51, 1),
         ] {
             x.extra.insert(series.into(), vec![value; 15]);
             assert_eq!(run(id, &x, 0, 14, &Params::from([("model".into(), model)])).unwrap().len(), trades, "{id} {model} {value}");

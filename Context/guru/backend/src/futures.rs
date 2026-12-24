@@ -418,7 +418,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// close-fill cards are admitted (instrument_policy::check), plus Hirsch's Labor Day week card (Table 68, close fills, R4 #618).
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch",
-    "mbhfe_upvol77" /* Q443 (K1, 28 Nov 2026): Norgate $SPX 1928+ with the NYSE breadth from 1965-03-01 */, "ftm2_rg_santa", "ftm2_rg_santa_up" /* lane K2, R4 #394: Ruggiero Futures Mag Feb 2002 pp.51-52, S&P 500 cash 1962-2001, fills at closes */, "mbhfe_cpi_fast_slow" /* K1, R4 #637: Boucher prints from 1943; Norgate $SPX 1928+ */, "mbhfe_unemployment" /* table from 1947 */, "mbhfe_ind_production" /* from 1945 */];
+    "mbhfe_upvol77" /* Q443 (K1, 28 Nov 2026): Norgate $SPX 1928+ with the NYSE breadth from 1965-03-01 */, "ftm2_rg_santa", "ftm2_rg_santa_up" /* lane K2, R4 #394: Ruggiero Futures Mag Feb 2002 pp.51-52, S&P 500 cash 1962-2001, fills at closes */, "mbhfe_cpi_fast_slow" /* K1, R4 #637: Boucher prints from 1943; Norgate $SPX 1928+ */, "mbhfe_unemployment" /* table from 1947 */, "mbhfe_ind_production" /* from 1945 */, "mbhfe_capacity_util" /* from 1948 */];
 pub fn load_spx(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$SPX", SPX_TICKER, data) }
 pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$COMP", COMP_TICKER, data) }
 /// Lane K2 (24 Nov 2026, R4 #394): the long Dow history as its own context, from Norgate $DJI (1896-05-26..2020-09-04, same directory and
