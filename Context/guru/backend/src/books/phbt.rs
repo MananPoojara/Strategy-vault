@@ -4,12 +4,14 @@
 //! put/call, Rydex or survey data are NeedsData; judgement material is NotTestable. Sources: library/phbt/.
 use crate::connors::{sma, claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 /// Admitted ids (authors/headley/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix_bb_weekly" /* K2, R4 #619 (b) */, "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines"];
+pub const REVIEWED: &[&str] = &["phbt_volume_bb" /* R4 #265 (1), lane K68 */, "phbt_vix_bb", "phbt_vix_bb_weekly" /* K2, R4 #619 (b) */, "phbt_vix45_weekly", "phbt_accel_daily", "phbt_accel_weekly", "phbt_accel_monthly", "phbt_rs_lines", "phbt_pc_weekly80" /* K1, held-sentiment triage 25 Dec */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "phbt";
 /// Lane I1: NSE stock-option put/call volume ratio (NSE F&O bhavcopy), India engine only.
 pub const PCR: &str = "NSE_EQ_PCR";
+/// US: Cboe equity put/call volume ratio, daily (extra_data/us).
+pub const CBOE_PCR: &str = "CBOE_EQ_PCR";
 /// Lane I1: admitted as an Indian application (own admission block below; gate `allowed` = the NSE indices).
 pub const REVIEWED_I1: &[&str] = &["phbt_pc_bb_long"];
 
@@ -72,11 +74,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "F|[reading] The 15 days count from the signal day: out at the close of the 15th trading day after it (Feb 16 2000 signal -> exit March 9 at the close, 'held for the 15 trading days', p.10). A buy signal while long is ignored ('stay with the signal', p.10). Bollinger = 21-day simple average +/- 2 population standard deviations of the ratio.",
               "F|[Indian application, lane I1] Put/call = NSE stock options (OPTSTK) put contracts traded / call contracts traded that day, all stocks summed, from the NSE F&O bhavcopy (NSE stock options from July 2001); traded on the NSE index at the next open."],
             "Indian application of a US-market rule (lane I1, 13 Nov 2026): the book read the CBOE equity put/call ratio (CBOE equity options, volume puts / calls) and traded the Nasdaq Composite; India uses the NSE stock-option put/call volume ratio from the NSE F&O bhavcopy and trades NSE indices. The Bollinger test is scale-free, so 21 / 2 stay. Book Fig 1.7 p.13 (with a 50-day MA filter whose exact rule is not printed): Nasdaq Composite 01/02/1990-09/21/2001, 114 trades, 70%, net 3532.37 points; p.8: 89 buy signals since 1990, 73% profitable (no filter stated). The printed short side (p.14) contradicts the text (exit after 2 bars vs 'eight trading days' on p.8, +2 band instead of -2) and is not coded, so a sell signal does not end a long here. The p.13-14 advice to exit a trade not profitable after five days is prose, not in the printed code, and is not applied.", None) },
-        mk("phbt_pc_weekly80", "Weekly equity put/call > 80% buy, 10-week minimum, 10-week MA exit", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long",
-            Status::NeedsData("the CBOE weekly equity put/call ratio from 1990 (Big Trends in Trading p.15-17), which is not in the vault and cannot be built from the SPY/QQQ/IWM chains we hold"),
-            &["F|\"when the weekly equity put/call ratio finished over 80 percent on a given week\" (p.15)", "E|\"Once the market confirms this with a technical breakout as defined by a weekly close above the high of five weeks ago, you should buy\" (p.15; the confirmation window is not stated)", "X|\"You hold this trade for 10 weeks at a minimum ... then trail with a 10-week moving average so that any weekly close in the Nasdaq Composite under the 10-week average after the first 10 weeks have passed will take you out\" (p.15)"],
-            "Book trade list Fig 1.8/1.10 p.15-17 (Nasdaq weekly 1990-2001): 8 trades, 7 winners; e.g. buy 11/16/90 350.85 -> 5/17/91 481.37.", claim("8", "88% (7/8)", "", "", "Nasdaq Composite weekly 07/30/1982-09/21/2001, Fig 1.10 p.17"))
-        ,
+        StrategyDef { needs_series: &[CBOE_PCR], ..mk("phbt_pc_weekly80", "Weekly equity put/call > 80% buy, 10-week minimum, 10-week MA exit", "Ch. 1 · The CBOE Equity Put/Call Ratio", "Long", Status::Live,
+            &["E|\"when the weekly equity put/call ratio finished over 80 percent on a given week\" (p.15)", "E|\"Once the market confirms this with a technical breakout as defined by a weekly close above the high of five weeks ago, you should buy\" (p.15)", "X|\"You hold this trade for 10 weeks at a minimum ... then trail with a 10-week moving average so that any weekly close in the Nasdaq Composite under the 10-week average after the first 10 weeks have passed will take you out\" (p.15)",
+              "F|Unstated choices (4): (1) weekly ratio = the last daily ratio of the Monday-Friday week, as on a weekly chart; (2) the confirmation window is not stated: after a week above the level the buy stays pending until the first weekly close above the high of the week five weeks earlier (the same week counts); (3) fills at the next session's open, because the day's ratio is published after the close (next_open = 0 fills at that week's close, as the book's list does); (4) readings while long are ignored.",
+              "F|Data: Cboe equity put/call volumes (put / call), 17 October 2003 to 4 October 2019, from Cboe's two published files; where they overlap the current file is used (they differ by up to 0.15 on a day). No new signal can arise outside those dates. The book's 1990-2001 trades cannot be compared."],
+            "Book trade list Fig 1.8/1.10 p.15-17 (Nasdaq weekly 1990-2001): 8 trades, 7 winners; e.g. buy 11/16/90 350.85 -> 5/17/91 481.37. The data here starts after that window. The book traded the Nasdaq Composite.", claim("8", "88% (7/8)", "", "", "Nasdaq Composite weekly 07/30/1982-09/21/2001, Fig 1.10 p.17")) },
         mk("phbt_rydex_bb", "Rydex (Nova+OTC)/Ursa ratio Bollinger system", "Ch. 2 · Rydex mutual fund flows", "Long/Short",
             Status::NeedsData("Rydex Nova, OTC and Ursa fund asset totals, daily (not in the vault; no Indian equivalent)"),
             &["E|Buy if the RYDEX (Nova+OTC)/Ursa ratio has a close below the lower 21-day Bollinger Band (-2 sd) followed by a close back above it (p.29)", "X|Hold 30 days, or close if unprofitable after five trading days, or on a sell signal (p.29)", "E|Sell on a close above the upper band (+2 sd) followed by a close back below (p.29)", "X|Hold the short 15 days, or close if unprofitable after five days, or on a new buy signal (p.29)"],
@@ -153,6 +155,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "phbt_accel_daily" | "phbt_accel_weekly" | "phbt_accel_monthly" => Some(vec![
             p("len", "Band average length (bars)", 20., 10., 40., 1.), p("factor", "Band width factor", 2., 1., 4., 0.5),
             p("confirm", "Consecutive closes above the upper band", 2., 1., 4., 1.),
+        ]),
+        "phbt_pc_weekly80" => Some(vec![
+            p("level", "Weekly equity put/call ratio above", 0.8, 0.6, 1.2, 0.01), p("look", "Close above the high N weeks ago", 5., 1., 10., 1.),
+            p("hold", "Minimum holding period (weeks)", 10., 1., 26., 1.), p("ma_n", "Exit moving average (weeks)", 10., 5., 30., 1.),
+            p("next_open", "Fills: 1 = next open, 0 = the week's close (book's list)", 1., 0., 1., 1.),
         ]),
         "phbt_pc_bb_long" => Some(vec![
             p("bb_n", "Put/call Bollinger length", 21., 10., 40., 1.), p("bb_k", "Put/call Bollinger standard deviations", 2., 1., 3., 0.25),
@@ -281,6 +288,40 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i < to && (side == 0. || side == dir) { cur = Some(open_t(dir, i, x.c[i], "close")); }
             }
             finish(&mut out, cur, x, to);
+        }
+        "phbt_pc_weekly80" => {
+            let Some(v) = x.series(CBOE_PCR) else { return Some(out) };
+            let ends = period_ends(x, 1);
+            let (mut wc, mut wh, mut wv) = (vec![], vec![], vec![]);
+            let mut s = 0;
+            for &e in &ends {
+                wc.push(x.c[e]);
+                wh.push(x.h[s..=e].iter().copied().fold(f64::NEG_INFINITY, f64::max));
+                wv.push(v[s..=e].iter().rev().copied().find(|z| z.is_finite()).unwrap_or(f64::NAN));
+                s = e + 1;
+            }
+            let (look, hold, ma, next) = (u("look").max(1), u("hold"), sma(&wc, u("ma_n").max(1)), g("next_open") >= 0.5);
+            let fill = |e: usize| if next { (e + 1, x.o[e + 1], "open") } else { (e, x.c[e], "close") };
+            let (mut cur, mut armed): (Option<(Trade, usize)>, bool) = (None, false); // trade, signal week
+            for (k, &e) in ends.iter().enumerate() {
+                if e < from || e + 1 > to { continue; }
+                if let Some((_, k0)) = cur {
+                    if k - k0 > hold && wc[k] < ma[k] {
+                        let (i, px, _) = fill(e);
+                        out.push(close_t(cur.take().unwrap().0, i, px, e, "weekly close under the 10-week average"));
+                    }
+                    continue;
+                }
+                armed |= wv[k] > g("level");
+                if armed && k >= look && wc[k] > wh[k - look] {
+                    let (i, px, kind) = fill(e);
+                    let mut t = open_t(1., i, px, kind);
+                    t.signal_i = e;
+                    cur = Some((t, k));
+                    armed = false;
+                }
+            }
+            finish(&mut out, cur.map(|c| c.0), x, to);
         }
         "phbt_vix_bb_weekly" => {
             let Some(v) = x.series("VXO_OHLC.Close") else { return Some(out) };
@@ -499,6 +540,24 @@ mod tests {
         x.extra.insert("VXO_OHLC.Close".into(), v);
         let t = run("phbt_vix_bb_weekly", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() == 1 && t[0].dir > 0. && t[0].open && t[0].legs[0].px == 103., "{}", t.len());
+    }
+    #[test]
+    fn pc_weekly80_buys_on_the_first_breakout_after_a_high_reading_and_leaves_under_the_average_after_the_minimum() {
+        let mut r = rows(210);
+        let week = |i: usize| (days(&r[i].date) + 3).div_euclid(7) - (days("2020-01-01") + 3).div_euclid(7);
+        let w: Vec<i64> = (0..r.len()).map(week).collect();
+        for i in 0..r.len() {
+            let c = if w[i] == 8 { 110. } else if w[i] >= 25 { 90. } else { 100. };
+            (r[i].open, r[i].high, r[i].low, r[i].close) = (c, c + 1., c - 1., c);
+        }
+        let v: Vec<f64> = w.iter().map(|&w| if w == 6 { 0.9 } else { 0.5 }).collect();
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert(CBOE_PCR.into(), v);
+        let t = run("phbt_pc_weekly80", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let first = |k: i64| w.iter().position(|&z| z == k).unwrap();
+        // high reading in week 6, breakout in week 8 (fill at week 9's first open), first close under the average after ten full weeks: week 25
+        assert_eq!(t.len(), 1);
+        assert!(t[0].legs[0].i == first(9) && !t[0].open && t[0].exit_i == first(26), "{} {}", w[t[0].legs[0].i], w[t[0].exit_i]);
     }
     #[test]
     fn bands_population_sd() {
