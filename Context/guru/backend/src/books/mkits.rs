@@ -146,9 +146,7 @@ fn spx(x: &Ctx) -> Option<Vec<f64>> {
 // ---------------------------------------------------------------- catalogue
 
 const G11: &str = "Ch.11 Gold systems (GLD/gold)";
-const NEED_GOLD_XAU: &str = "needs the Philadelphia Gold & Silver Index (XAU) close, which is not in the vault (GLD and Norgate &GC gold futures are held, but the XAU divergence leg is the book's core input and GDX is a different instrument, not a stand-in); the rule is also not run on GLD because the code appends gold bullion before 18-Nov-2004 (p.302)";
-const NEED_GOLD_DXY: &str = "GLD (us_data) and Norgate &GC gold futures are held, the DXY cash index is not (Norgate &DX dollar-index futures are held, a different series); the real block is a Data2 futures path with &DX as the labelled partner (futures.rs DATA2, as for ch_bta2_goldbond_*) plus a page read of the code to count details (not done here)";
-const NEED_GOLD_MULTI: &str = "needs the XAU index (not held) and silver (SLV not in us_data; Norgate &SI silver futures and &DX are held) plus gold (GLD / &GC held); the XAU leg is the unresolved block";
+const NEED_GOLD_XAU: &str = "not coded yet: the Philadelphia Gold & Silver Index (XAU) is held (Norgate $XAU, R4 #643), and the rule can be run on GLD like the other Katsanos gold cards";
 const NEED_T2108: &str = "needs T2108 (Worden/Telechart % of NYSE stocks above their 40-day MA) daily; the vault's NYSE breadth (advances/declines/volumes) is not T2108";
 const NEED_ES: &str = "needs 15-minute S&P 500 e-mini (ES) bars and 15-minute Euro Stoxx 50 futures (FESX) bars; the vault holds only daily Norgate &ES/&FESX and 1-minute SPX/SPY/NIFTY/BANKNIFTY cash series, no 15-minute futures bars";
 const NEED_STOXX: &str = "needs Euro Stoxx 50 futures (FESX) / index (STOXX50E) daily closes; not in the vault";
@@ -194,7 +192,8 @@ const RS_ETF_RULES: &[&str] = &[
 // ---------------------------------------------------------------- Appendix A.2 gold vs dollar index (lane K1, 20 Nov 2026)
 /// Katsanos App. A.2 pp.304-314: gold (GLD, the book's instrument) against the dollar index. DXY cash is not held: Norgate &DX
 /// (dollar index futures, back-adjusted) is a labelled R4 #340 stand-in partner, read as DX_CLOSE (second.rs, GLD context only).
-pub const GOLD_DXY: &[&str] = &["mkits_gold_rs_dxy", "mkits_gold_dis_dxy", "mkits_gold_lrs_dxy", "mkits_gold_z_dxy"];
+pub const GOLD_DXY: &[&str] = &["mkits_gold_rs_dxy", "mkits_gold_dis_dxy", "mkits_gold_lrs_dxy", "mkits_gold_z_dxy",
+    "mkits_gold_regdiv", "mkits_gold_bb_xau", "mkits_gold_mreg", "mkits_gold_lrs2_slv", "mkits_gold_lrs2_xau", "mkits_gold_reg2"]; // all GLD-only gold cards
 const DX: &[&str] = &["DX_CLOSE"];
 pub const GLD: &str = "GLD";
 /// Published on GLD only (the book's instrument and the vault's only gold ETF); other instruments are not gold.
@@ -235,6 +234,59 @@ const GOLD_DXY_DEFS: &[(&str, &str, &str, &[&str], &str)] = &[
     ], concat!(adj!(), sim!(), "Book Table 11.2 p.177 (Z-score, DXY): 24 trades, 71%, +$409,960; printed code and table parameters agree (500, IMO 90/5/50/50, 50-bar time exit). One unstated detail: time-exit counting. Needs about 700 bars before the first signal, so on GLD (from 2004-11-18) the first signals fall after the book window ends.")),
 ];
 
+// ---------------------------------------------------------------- Appendix A.2 gold vs XAU / silver (lane K2, 24 Dec 2026, R4 #643)
+macro_rules! xau { () => { "[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176); XAU = Norgate $XAU closes (data end 2020-09-11). Orders at the next day's open, no stops (p.302); long and short, one position at a time, a long signal is taken first. " } }
+macro_rules! dxr { () => { "Dollar index = Norgate &DX futures, UNADJUSTED close (R4 #340 stand-in for the cash DXY; R4 #641). " } }
+macro_rules! sir { () => { "Silver = Norgate &SI futures, UNADJUSTED close (R4 #340 stand-in: the book joins the World Silver Index x10 to SLV, p.176, neither is held). " } }
+const GOLD_XAU_DEFS: &[(&str, &str, &[&str], &str, &[&str])] = &[
+    ("mkits_gold_regdiv", "Gold: Regression Divergence (XAU)", &[
+        "F|RS1:=ROC(C,12,%), RS2:=ROC(XAU,12,%); 400-day regression of RS1 on RS2; DIVERG:=Mov(PRED-RS1,3,E); IM = 200-day momentum oscillator of DIVERG (pp.302-303)",
+        "E|Buy: DIVERG>0 AND ALERT(CROSS(60,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND ROC(XAU,2,%)>1",
+        "X|Sell: DIVERG<0 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND LLV(IM,4)<15 AND IM>REF(IM,-1)",
+        "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND ALERT(CROSS(IM,8),4) AND ROC(XAU,2,%)<0",
+        "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND HHV(IM,4)>80 AND IM<REF(IM,-1); time exit 50 bars (Table 11.1)",
+    ], concat!(xau!(), "] Book Table 11.1 p.176 (Regression, XAU, 1 Dec 1995-21 Aug 2007): 31 trades, 81%, +$621,084. Not reproduced: about 617 bars are needed before the first signal (p.177), so on GLD the signals start in 2007. Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) the printed code leaves the cover level as OPT6, read as 80 from Table 11.1."), XAU_ONLY),
+    ("mkits_gold_bb_xau", "Gold: Bollinger Band divergence (XAU)", &[
+        "F|BOL(x):=1+(x-Mov(x,100,S)+2*Stdev(x,100))/(4*Stdev(x,100)); DIVERG:=Mov((BOL(XAU)-BOL(C))/BOL(C)*100,3,E); IM = 200-day momentum oscillator of DIVERG (pp.310-312)",
+        "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND IM<REF(IM,-1) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND ROC(XAU,2,%)>0",
+        "X|Sell: ((DIVERG<-5 AND DIVERG>REF(DIVERG,-1)) OR (LLV(IM,4)<30 AND IM>REF(IM,-1))) AND STOCH(5,3)<MOV(STOCH(5,3),3,S)",
+        "E|Short: DIVERG<-10 AND ALERT(CROSS(IM,5),3) AND IM>REF(IM,-1) AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND ROC(XAU,2,%)<0",
+        "X|Cover: ALERT(DIVERG>0,3) AND HHV(IM,3)>50 AND STOCH(5,3)>MOV(STOCH(5,3),3,S); time exit 50 bars (Table 11.2)",
+    ], concat!(xau!(), "] Book Table 11.2 p.177 (BB, XAU, 1995-2007): 16 trades, 81%, +$179,543. Not reproduced: the window here starts later. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_ONLY),
+    ("mkits_gold_mreg", "Gold: Multiple Regression Divergence (XAU-SLV-DXY)", &[
+        "F|PRED:=.16+.2*ROC(XAU,11)+.175*ROC(SILVER,11)-.5*ROC(DXY,11); DIVERG:=Mov((PRED-ROC(C,11))*10,3,E); IM = 300-day momentum oscillator of DIVERG (pp.314-316)",
+        "E|Buy: DIVERG>1 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
+        "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<14",
+        "E|Short: DIVERG<-4 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,7),4) AND IM>1.2*REF(IM,-2)",
+        "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>60 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
+    ], concat!(xau!(), sir!(), dxr!(), "] Book Table 11.3 p.178 (multiple regression, 1995-2007): 38 trades, 84%, +$1,263,992. The coefficients are the book's, chosen by optimisation on that period (p.181). Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_SI_DX),
+    ("mkits_gold_lrs2_slv", "Gold: Double LRS divergence (SLV-DXY)", &[
+        "F|SEC1 = silver, SEC2 = dollar index; LRS of each (20, 30) and of gold (20) as % slopes, weighted by 300-day partial correlations and Stdev/Mov; DIVERG:=Mov(d,3,E); IM = 200-day momentum oscillator (pp.316-318)",
+        "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
+        "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<7",
+        "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,5),4) AND IM>REF(IM,-2)",
+        "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>55 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
+    ], concat!("[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176). Orders at the next day's open, no stops (p.302); long and short, one position at a time, a long signal is taken first. ", sir!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, SLV-DXY, 1995-2007): 23 trades, 65%, +$476,181. The table prints a buy level of 75, the code 70; the code is followed. Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), SI_DX),
+    ("mkits_gold_lrs2_xau", "Gold: Double LRS divergence (XAU-DXY)", &[
+        "F|SEC1 = XAU, SEC2 = dollar index; LRS of each (20, 30) and of gold (20) as % slopes, weighted by 300-day partial correlations and Stdev/Mov; DIVERG:=Mov(d,3,E); IM = 300-day momentum oscillator (pp.318-320)",
+        "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
+        "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<10",
+        "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,15),4) AND IM>REF(IM,-2)",
+        "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>70 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
+    ], concat!(xau!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, XAU-DXY, 1995-2007): 33 trades, 61%, +$370,418. Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_DX),
+    ("mkits_gold_reg2", "Gold: Double Regression divergence (XAU-DXY)", &[
+        "F|500-day two-factor regression of ROC(C,11) on ROC(XAU,11) and ROC(DXY,11) (b2 uses Sqrt as printed); DIVERG:=Mov((PRED-ROC(C,11))*10,3,E); IM = 200-day momentum oscillator of DIVERG (pp.320-323)",
+        "E|Buy: DIVERG>1 AND ALERT(CROSS(80,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND R2>.46 AND (ADX(18)<28 OR LinRegSlope(ADX(18),5)<0)",
+        "X|Sell: (STOCH(15,3)<MOV(STOCH(15,3),5,S) AND LLV(IM,4)<15) OR (DIVERG<-25 AND ALERT(CROSS(MOV(STOCH(15,3),4,S),STOCH(15,3)),3) AND ALERT(CROSS(MOV(STOCH(50,3),4,S),STOCH(50,3)),3) AND HHV(STOCH(50,3),3)>80)",
+        "E|Short: DIVERG<-4 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,5),4) AND IM>REF(IM,-2)",
+        "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>55 AND IM<REF(IM,-1); time exit 50 bars (p.180)",
+    ], concat!(xau!(), dxr!(), "] The book prints the complete code but no result for this system (R4 #606). Two choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) its length is not in a results table, 50 is taken from the general rule (p.180)."), XAU_DX),
+];
+const XAU_ONLY: &[&str] = &["XAU"];
+const XAU_DX: &[&str] = &["XAU", "DX_RAW"];
+const SI_DX: &[&str] = &["SI_RAW", "DX_RAW"];
+const XAU_SI_DX: &[&str] = &["XAU", "SI_RAW", "DX_RAW"];
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes, needs_series: &'static [&'static str], needs_volume, claim| StrategyDef {
         id, name, group, session: 0, dir, status, needs_volume, needs_vix: false, needs_series, book: BOOK, rules, notes, claim,
@@ -255,27 +307,20 @@ pub fn catalogue() -> Vec<StrategyDef> {
           SPX, true, Some(Claim { trades: "139", win: "59.7%", avg: "$4,322 / trade ($30k per trade, portfolio)", hold: "218 days", period: "8/28/00-11/27/07, 118-ETF portfolio" })),
     ];
     let gold: &[(&str, &str, &'static str, &str)] = &[
-        ("mkits_gold_regdiv", "Gold: Regression Divergence (XAU)", NEED_GOLD_XAU, "pp.302-303"),
         ("mkits_gold_rsdiv", "Gold: Relative Strength divergence (XAU)", NEED_GOLD_XAU, "pp.303-304"),
-        ("mkits_gold_rs_dxy", "Gold: Relative Strength vs regression line (DXY)", NEED_GOLD_DXY, "pp.304-305"),
         ("mkits_gold_dis_xau", "Gold: Disparity (XAU)", NEED_GOLD_XAU, "pp.305-306"),
-        ("mkits_gold_dis_dxy", "Gold: Disparity (DXY)", NEED_GOLD_DXY, "pp.306-307"),
         ("mkits_gold_lrs_xau", "Gold: LRS divergence (XAU)", NEED_GOLD_XAU, "pp.307-309"),
-        ("mkits_gold_lrs_dxy", "Gold: LRS divergence (DXY)", NEED_GOLD_DXY, "pp.309-310"),
-        ("mkits_gold_bb_xau", "Gold: Bollinger Band divergence (XAU)", NEED_GOLD_XAU, "pp.310-312"),
         ("mkits_gold_z_xau", "Gold: Z-Score divergence (XAU)", NEED_GOLD_XAU, "pp.312-313"),
-        ("mkits_gold_z_dxy", "Gold: Z-Score divergence (DXY)", NEED_GOLD_DXY, "pp.313-314"),
-        ("mkits_gold_mreg", "Gold: Multiple Regression Divergence (XAU-SLV-DXY)", NEED_GOLD_MULTI, "pp.314-316"),
-        ("mkits_gold_lrs2_slv", "Gold: Double LRS divergence (SLV-DXY)", NEED_GOLD_MULTI, "pp.316-318"),
-        ("mkits_gold_lrs2_xau", "Gold: Double LRS divergence (XAU-DXY)", NEED_GOLD_MULTI, "pp.318-320"),
-        ("mkits_gold_reg2", "Gold: Double Regression divergence (XAU-DXY)", NEED_GOLD_MULTI, "pp.320-323"),
     ];
-    for &(id, name, why, _pages) in gold.iter().filter(|g| !GOLD_DXY.contains(&g.0)) {
+    for &(id, name, why, _pages) in gold {
         v.push(nd(id, name, G11, "Long/Short", why, &["F|Ch.11 / Appendix A.2 MetaStock code (buy, sell, sell short, buy to cover); orders next day at the open; GLD with gold bullion appended before 18-Nov-2004 (p.302). Full code in library/mkits/extract-mkits.md"]));
     }
     for (id, name, pages, rules, notes) in GOLD_DXY_DEFS {
         v.push(d(id, name, G11, if *id == "mkits_gold_rs_dxy" { "Long" } else { "Long/Short" }, Status::Live, rules, notes, DX, false, None));
         let _ = pages;
+    }
+    for &(id, name, rules, notes, needs) in GOLD_XAU_DEFS {
+        v.push(d(id, name, G11, "Long/Short", Status::Live, rules, notes, needs, false, None));
     }
     v.extend([
         nd("mkits_spy_t2108", "SPY Daily Regression System (T2108)", "Ch.12 S&P 500", "Long/Short", NEED_T2108,
@@ -330,7 +375,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mkits_rect" => ("mkits_rect", "Katsanos rectangle breakout (App. C)", "Long · causal 5% ZigZag pivots"),
         "mkits_rs_fut" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test I (no volume)"),
         "mkits_rs_etf" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test II (VFI)"),
-        x if x.starts_with("mkits_gold_") => ("mkits_gold", "Katsanos gold intermarket systems", "Data missing"),
+        x if x.starts_with("mkits_gold_") => ("mkits_gold", "Katsanos gold intermarket systems", "Gold (GLD) vs XAU / dollar index / silver"),
         "mkits_yen_fut_vol" => ("mkits_fx", "Katsanos forex systems", "Daily volatility system (yen futures)"),
         x if x.starts_with("mkits_yen") || x == "mkits_euro_ma_im" => ("mkits_fx", "Katsanos forex systems", "Intermarket - data missing"),
         _ => ("mkits_other", "Katsanos other intermarket systems", "Data missing / not testable"),
@@ -393,6 +438,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("im_sell", "IMO sell (LLV(IM,4) < level)", 25., 15., 40., 5.), p("im_cover", "IMO cover (HHV(IM,3) > level)", 60., 40., 70., 5.),
             p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.),
         ]),
+        "mkits_gold_regdiv" => Some(vec![p("d1", "Length D1", 400., 200., 600., 50.), p("d2", "Length D2", 12., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 60., 50., 95., 5.), p("im_short", "IMO short level", 8., 1., 35., 1.), p("im_sell", "IMO sell level", 15., 1., 60., 1.), p("im_cover", "IMO cover level", 80., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_bb_xau" => Some(vec![p("d1", "Length D1", 100., 50., 200., 10.), p("d2", "Length D2", 100., 50., 200., 10.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 30., 1., 60., 1.), p("im_cover", "IMO cover level", 50., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_mreg" => Some(vec![p("d2", "Length D2", 11., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 7., 1., 35., 1.), p("im_sell", "IMO sell level", 14., 1., 60., 1.), p("im_cover", "IMO cover level", 60., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_lrs2_slv" => Some(vec![p("d1", "Length D1", 20., 10., 40., 5.), p("d2", "Length D2", 30., 10., 60., 5.), p("d3", "Gold LRS bars", 20., 10., 40., 5.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 7., 1., 60., 1.), p("im_cover", "IMO cover level", 55., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_lrs2_xau" => Some(vec![p("d1", "Length D1", 20., 10., 40., 5.), p("d2", "Length D2", 30., 10., 60., 5.), p("d3", "Gold LRS bars", 20., 10., 40., 5.), p("im_n", "Momentum oscillator bars", 300., 100., 400., 50.), p("im_buy", "IMO buy level", 70., 50., 95., 5.), p("im_short", "IMO short level", 15., 1., 35., 1.), p("im_sell", "IMO sell level", 10., 1., 60., 1.), p("im_cover", "IMO cover level", 70., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
+        "mkits_gold_reg2" => Some(vec![p("d1", "Length D1", 500., 200., 600., 50.), p("d2", "Length D2", 11., 5., 20., 1.), p("im_n", "Momentum oscillator bars", 200., 100., 400., 50.), p("im_buy", "IMO buy level", 80., 50., 95., 5.), p("im_short", "IMO short level", 5., 1., 35., 1.), p("im_sell", "IMO sell level", 15., 1., 60., 1.), p("im_cover", "IMO cover level", 55., 30., 90., 5.), p("time_exit", "Time exit bars (0 = off)", 50., 0., 120., 10.)]),
         "mkits_gold_z_dxy" => Some(vec![
             p("d1", "Z-score and correlation bars", 500., 100., 600., 50.), p("im_n", "Momentum oscillator bars", 200., 100., 300., 50.),
             p("im_buy", "IMO buy (CROSS(level, IM))", 90., 70., 95., 5.), p("im_short", "IMO short (CROSS(IM, level))", 5., 5., 35., 5.),
@@ -716,6 +767,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             };
             Some(next_open(x, from, to, 0, entry, exit))
         }
+        id if GOLD_XAU_DEFS.iter().any(|d| d.0 == id) => {
+            let need = GOLD_XAU_DEFS.iter().find(|d| d.0 == id)?.4;
+            let Some(s) = need.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() else { return Some(vec![]) };
+            Some(gold_xau(id, x, &s, from, to, &g, &u))
+        }
         id if GOLD_DXY.contains(&id) => {
             let Some(s2) = x.series("DX_CLOSE") else { return Some(vec![]) };
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
@@ -796,6 +852,119 @@ fn gold_dxy(id: &str, x: &Ctx, s2: &[f64], from: usize, to: usize, g: &dyn Fn(&s
         else { (z_cover_ok(z, &dpos, t) && hh3[t] > cover && up[t]).then_some("IM above the cover level, stochastic up") }
     };
     next_open(x, from, to, hold, entry, exit)
+}
+
+/// Appendix A.2 gold vs XAU / silver / dollar (see GOLD_XAU_DEFS). `s` = the second series in the card's needs_series order.
+fn gold_xau(id: &str, x: &Ctx, s: &[&[f64]], from: usize, to: usize, g: &dyn Fn(&str) -> f64, u: &dyn Fn(&str) -> usize) -> Vec<Trade> {
+    let n = x.c.len();
+    let map = |f: &dyn Fn(usize) -> f64| (0..n).map(f).collect::<Vec<f64>>();
+    let stoch_pair = |k: usize, m: usize| { let v = stoch(x, k, 3); let a = sma(&v, m); (v, a) };
+    let ((k3, m3), (k5, m5), (k15, m15)) = (stoch_pair(5, 3), stoch_pair(5, 5), stoch_pair(15, 5));
+    let up = |t: usize| k3[t] > m3[t];
+    let dn = |t: usize| k3[t] < m3[t];
+    let dv: Vec<f64> = match id {
+        "mkits_gold_regdiv" => {
+            let (d1, rs1, rs2) = (u("d1"), roc(&x.c, u("d2")), roc(s[0], u("d2")));
+            let (r, s1, s2, a1, a2) = (correl(&rs1, &rs2, d1), stdev(&rs1, d1), stdev(&rs2, d1), msma(&rs1, d1), msma(&rs2, d1));
+            ema(&map(&|i| { let b = r[i] * s1[i] / s2[i]; b * rs2[i] + (a1[i] - b * a2[i]) - rs1[i] }), 3)
+        }
+        "mkits_gold_bb_xau" => {
+            let bol = |v: &[f64], d: usize| { let (m, sd) = (msma(v, d), stdev(v, d)); map(&|i| 1.0 + (v[i] - m[i] + 2.0 * sd[i]) / (4.0 * sd[i])) };
+            let (b1, b2) = (bol(&x.c, u("d1")), bol(s[0], u("d2")));
+            ema(&map(&|i| (b2[i] - b1[i]) / b1[i] * 100.0), 3)
+        }
+        "mkits_gold_mreg" => {
+            let d = u("d2");
+            let (y, a, b, c) = (roc(&x.c, d), roc(s[0], d), roc(s[1], d), roc(s[2], d));
+            ema(&map(&|i| (0.16 + 0.2 * a[i] + 0.175 * b[i] - 0.5 * c[i] - y[i]) * 10.0), 3)
+        }
+        "mkits_gold_lrs2_slv" | "mkits_gold_lrs2_xau" => {
+            let (d1, d2, d3) = (u("d1"), u("d2"), u("d3"));
+            let pct = |v: &[f64], d: usize| { let l = lrs(v, d); map(&|i| l[i] / back(v, i, d - 1).abs() * 100.0) };
+            let cv = |v: &[f64]| { let (sd, m) = (stdev(v, 300), msma(v, 300)); map(&|i| sd[i] / m[i]) };
+            let (sy, v1, v2) = (cv(&x.c), cv(s[0]), cv(s[1]));
+            let (r1, r2, r12) = (correl(s[0], &x.c, 300), correl(s[1], &x.c, 300), correl(s[0], s[1], 300));
+            let (l1, l2, l) = (pct(s[0], d1), pct(s[1], d2), pct(&x.c, d3));
+            ema(&map(&|i| {
+                let q = (1.0 - r12[i] * r12[i]).sqrt();
+                let (p1, p2) = ((r1[i] - r2[i] * r12[i]) / q, (r2[i] - r1[i] * r12[i]) / q);
+                (p1 * sy[i] / v1[i] * l1[i] + p2 * sy[i] / v2[i] * l2[i] - l[i]) * 100.0
+            }), 3)
+        }
+        _ => vec![],
+    };
+    // double regression: the fitted value and its R2 come from the same coefficients
+    let (dv, r2sq) = if id == "mkits_gold_reg2" {
+        let (d1, d2) = (u("d1"), u("d2"));
+        let (y, a, b) = (roc(&x.c, d2), roc(s[0], d2), roc(s[1], d2));
+        let (sy, s1, s2) = (stdev(&y, d1), stdev(&a, d1), stdev(&b, d1));
+        let (r1, r2, r12) = (correl(&a, &y, d1), correl(&b, &y, d1), correl(&a, &b, d1));
+        let (my, ma, mb) = (msma(&y, d1), msma(&a, d1), msma(&b, d1));
+        let (mut d, mut q) = (vec![f64::NAN; n], vec![f64::NAN; n]);
+        for i in 0..n {
+            let b1 = (r1[i] - r2[i] * r12[i]) / (1.0 - r12[i] * r12[i]) * (sy[i] / s1[i]);
+            let b2 = (r2[i] - r1[i] * r12[i]) / (1.0 - r12[i] * r12[i]).sqrt() * (sy[i] / s2[i]);
+            d[i] = (my[i] - b1 * ma[i] - b2 * mb[i] + b1 * a[i] + b2 * b[i] - y[i]) * 10.0;
+            q[i] = b1 * s1[i] / sy[i] * r1[i] + b2 * s2[i] / sy[i] * r2[i];
+        }
+        (ema(&d, 3), q)
+    } else { (dv, vec![]) };
+    let im = imo(&dv, u("im_n"));
+    let (hh3, hh4, ll4) = (hhv(&im, 3), hhv(&im, 4), llv(&im, 4));
+    let (buy, short, sell, cover) = (g("im_buy"), g("im_short"), g("im_sell"), g("im_cover"));
+    let xbuy: Vec<bool> = (0..n).map(|i| i > 0 && buy > im[i] && buy <= im[i - 1]).collect();
+    let xshort: Vec<bool> = (0..n).map(|i| i > 0 && im[i] > short && im[i - 1] <= short).collect();
+    let dpos: Vec<bool> = dv.iter().map(|v| *v > 0.0).collect();
+    let hhk15 = hhv(&k15, 3);
+    let reg2 = id == "mkits_gold_reg2";
+    let (adx18, slope) = if reg2 { let a = crate::connors::dmi(x.r, 18).1; let l = lrs(&a, 5); (a, l) } else { (vec![], vec![]) };
+    let (k50, m50) = if reg2 { stoch_pair(50, 4) } else { (vec![], vec![]) };
+    let m154 = sma(&k15, 4);
+    let x15: Vec<bool> = if reg2 { (0..n).map(|i| cross(&m154, &k15, i)).collect() } else { vec![] };
+    let x50: Vec<bool> = if reg2 { (0..n).map(|i| cross(&m50, &k50, i)).collect() } else { vec![] };
+    let hh50 = if reg2 { hhv(&k50, 3) } else { vec![] };
+    let roc2 = if matches!(id, "mkits_gold_regdiv" | "mkits_gold_bb_xau") { roc(s[0], 2) } else { vec![] };
+    let entry = |t: usize| {
+        if t < 2 { return 0.0; }
+        let (xb, xs, rising) = (alert(&xbuy, t, 4), |w: usize| alert(&xshort, t, w), im[t] > im[t - 2]);
+        let long = xb && up(t) && match id {
+            "mkits_gold_regdiv" => dv[t] > 0.0 && roc2[t] > 1.0,
+            "mkits_gold_bb_xau" => dv[t] > 0.0 && im[t] < im[t - 1] && roc2[t] > 0.0,
+            "mkits_gold_mreg" => dv[t] > 1.0,
+            "mkits_gold_reg2" => dv[t] > 1.0 && r2sq[t] > 0.46 && (adx18[t] < 28.0 || slope[t] < 0.0),
+            _ => dv[t] > 0.0,
+        };
+        if long { return 1.0; }
+        let sh = match id {
+            "mkits_gold_regdiv" => dv[t] < -1.0 && dn(t) && xs(4) && roc2[t] < 0.0,
+            "mkits_gold_bb_xau" => dv[t] < -10.0 && xs(3) && im[t] > im[t - 1] && dn(t) && roc2[t] < 0.0,
+            "mkits_gold_mreg" => dv[t] < -4.0 && k5[t] < m5[t] && xs(4) && im[t] > 1.2 * im[t - 2],
+            "mkits_gold_reg2" => dv[t] < -4.0 && k5[t] < m5[t] && xs(4) && rising,
+            _ => dv[t] < -1.0 && k5[t] < m5[t] && xs(4) && rising,
+        };
+        if sh { -1.0 } else { 0.0 }
+    };
+    let exit = |t: usize, d: f64| -> Option<&'static str> {
+        if t < 1 { return None; }
+        let (up1, dn1) = (im[t] > im[t - 1], im[t] < im[t - 1]);
+        let out = if d > 0.0 {
+            match id {
+                "mkits_gold_regdiv" => dv[t] < 0.0 && dn(t) && ll4[t] < sell && up1,
+                "mkits_gold_bb_xau" => ((dv[t] < -5.0 && dv[t] > dv[t - 1]) || (ll4[t] < sell && up1)) && dn(t),
+                "mkits_gold_reg2" => (k15[t] < m15[t] && ll4[t] < sell)
+                    || (dv[t] < -25.0 && alert(&x15, t, 3) && alert(&x50, t, 3) && hh50[t] > 80.0),
+                _ => k15[t] < m15[t] && hhk15[t] > 80.0 && ll4[t] < sell,
+            }
+        } else {
+            alert(&dpos, t, 3) && match id {
+                "mkits_gold_regdiv" => up(t) && hh4[t] > cover && dn1,
+                "mkits_gold_bb_xau" => hh3[t] > cover && up(t),
+                _ => k5[t] > m5[t] && hh4[t] > cover && dn1,
+            }
+        };
+        out.then_some(if d > 0.0 { "printed sell rule" } else { "printed cover rule" })
+    };
+    next_open(x, from, to, u("time_exit"), entry, exit)
 }
 
 const RECT_RULES: &[&str] = &[
@@ -992,6 +1161,6 @@ pub const ADMISSION_RS: crate::instrument_policy::Admission = crate::instrument_
 // Lane K1 (20 Nov 2026, R4 #339/#340/#343/#348): Katsanos's gold vs dollar systems on GLD only (home()).
 pub const ADMISSION_GOLD_DXY: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "mkits" && GOLD_DXY.contains(&def.id),
-    label: "Katsanos tested these systems on GLD (gold spot/10 before 18-Nov-2004) against the DXY dollar index, 1995-2007. They run on GLD, the book's own instrument, with Norgate &DX dollar index futures as a labelled stand-in for the DXY cash index (not held) - a declared adaptation; other instruments are not published.",
-    basis: "Intermarket Trading Strategies (Wiley 2008) Ch.11 Tables 11.1-11.3 pp.176-178 and Appendix A.2 MetaStock code pp.302-314 (read in full; table numbers checked on the page images); decisions #339, #340, #343, #348, #367; independent pandas reference authors/k1/ref_k1.py.",
+    label: "Katsanos tested these systems on GLD (gold spot/10 before 18-Nov-2004), 1995-2007, against the DXY dollar index, the XAU gold share index and silver. They run on GLD, the book's own instrument; XAU is Norgate $XAU, and Norgate &DX and &SI futures are labelled stand-ins for the DXY cash index and the silver series (not held) - declared adaptations; other instruments are not published.",
+    basis: "Intermarket Trading Strategies (Wiley 2008) Ch.11 Tables 11.1-11.3 pp.176-178 and Appendix A.2 MetaStock code pp.302-314 (read in full; table numbers checked on the page images); decisions #339, #340, #343, #348, #367; independent pandas reference authors/k1/ref_k1.py (DXY cards) and authors/catalog-1214/K2w/goldxau_ref.py (XAU/silver cards, pp.302-323, R4 #643).",
 };
