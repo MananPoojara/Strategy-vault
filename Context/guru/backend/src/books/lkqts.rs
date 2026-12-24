@@ -941,8 +941,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|Otherwise in cash (p.294-295)",
              "F|Parameters give the other yield rules of Fig. 10.3: yield 1 = 10-year, 2 = 1-year, 3 = both yields falling and the index rising; months 3, 6 or 12; test 1 = against the average, 2 = against the value n months ago",
              "F|A day's yield is known only the next day, so the fill is at the close of the first trading day of the new month (the book uses the month-end close)",
-             "F|Book used the S&P 500 total-return index and paid T-bill interest in cash; here the price index, no cash interest"],
-            "US only. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the yield is the month-end value, not the month's average (checked on dates only: month-end values give the 12 printed percent-invested figures within 1.8 points over 1970-2001, monthly averages within 3.6); (2) the average includes the current month; (3) constant-maturity FRED DGS1 and DGS10 stand for the one-year bill and ten-year note yields.",
+             "F|The book's lead over buy and hold comes with the S&P 500 total-return index and T-bill interest in cash. Here (price index, no cash interest) the default rule ends BELOW buy and hold: $100 -> $575 against $830 (1983-2001); +1,402% against +5,366% (1983 - Nov 2026, 92 trades)"],
+            "US only. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the yield is the month-end value, not the month's average (checked on dates only: month-end values give the 12 printed percent-invested figures within 1.8 points over 1970-2001, monthly averages within 3.6, both with the current month in the average); (2) the average includes the current month (the data does not decide this: summed gap 7.5 points over the 12 figures with it, 8.3 without); (3) constant-maturity FRED DGS1 and DGS10 stand for the one-year bill and ten-year note yields. The fill one day after the month end is the engine-wide publication rule (R4 #372): declared, not counted (R4 #343).",
             cl("-", "-", "$100 -> $6,819", "50% invested", "S&P 500 TR 1970-2001")) },
     ];
     for (id, name, rule, claim) in [
@@ -1028,7 +1028,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkqts_vixscore" => vec![p("n", "Average / sigma days", 120., 40., 250., 10.), p("hi", "Buy above score", 2., 0.5, 4., 0.25), p("lo", "Exit below score", -2., -4., 0., 0.25)],
         "lkqts_gross_vix" => vec![p("hi", "Buy on VIX cross above", 30., 15., 50., 1.), p("lo", "Exit on VIX drop below", 20., 10., 30., 1.)],
         "lkqts_m_sma12" | "lkqts_m_sma6" | "lkqts_m_sma3" | "lkqts_m_mom12" | "lkqts_m_mom6" | "lkqts_m_mom3" => vec![],
-        "lkqts_rate_timing" => vec![ParamDef { key: "yield", label: "Yield rule: 1 ten-year, 2 one-year, 3 both and index", def: 1., min: 1., max: 3., step: 1. }, ParamDef { key: "n", label: "Months", def: 3., min: 3., max: 12., step: 3. }, ParamDef { key: "test", label: "1 against average, 2 against n months ago", def: 1., min: 1., max: 2., step: 1. }],
+        "lkqts_rate_timing" => vec![ParamDef { key: "yield", label: "Yield rule: 1 ten-year, 2 one-year, 3 both and index", def: 1., min: 1., max: 3., step: 1. }, ParamDef { key: "n", label: "Months (book: 3, 6 or 12)", def: 3., min: 3., max: 12., step: 3. }, ParamDef { key: "test", label: "1 against average, 2 against n months ago", def: 1., min: 1., max: 2., step: 1. }],
         "lkqts_nvb_entry" => vec![p("num", "num (sigma multiple)", 1.0, 0.5, 3., 0.25), p("x_min", "Shortest change (days)", 5., 2., 10., 1.), p("x_max", "Longest change (days)", 20., 10., 40., 1.)],
         "lkqts_nvb_trail" => vec![p("num", "num (sigma multiple)", 1.0, 0.5, 3., 0.25), p("x_min", "Shortest change (days)", 5., 2., 10., 1.), p("x_max", "Longest change (days)", 20., 10., 40., 1.), p("trail", "Trailing stop, sigma multiples", 2., 0.5, 5., 0.5)],
         _ => return None,
