@@ -257,10 +257,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "IPO / secondary counts, flow-of-funds, mutual fund sales, put/call history, margin debt, Investors Intelligence, T-note yields, Value Line index - not in the vault",
            &["E|Sentiment adjusted for monetary conditions: 3/5-year T-note yield vs 26 weeks ago, Investors Intelligence bulls/(bulls+bears) bands, Value Line 4% weekly momentum; \"To buy wait for components 1 and 2 to occur and then buy if and when a momentum signal occurs; opposite to exit.\" (Timing Models - 17)"],
            "", claim("21 long entries", "20 of 21", "", "exposed 50%", "since 1968: 16.74% GPA vs 10.1% (Timing Models - 17)")),
-        nd("mbsot_nhnl_tbill", "NH NL T-bill dividend ratio model", "Timing models · Breadth & momentum",
-           "the S&P dividend yield is not held (lane U2, 19 Nov 2026: NYSE new highs / lows #NYSEHI/#NYSELO and the 3-month T-bill DTB3 ARE held; T = T-bill yield / S&P dividend yield cannot be formed without it, and a dividend yield cannot be modelled from prices)",
-           &["E|\"Buy when NH > ((T X A) - B) X SUM and P > M. Exit when NL > ((T X (-C)) + D) X SUM and P < M.\" with NH, NL, SUM = 8-day averages, T = T-bill yield / S&P dividend, A = 0.58, B = 0.79, C = 0.66, D = 2.13, M = 18-day MA of the close (Timing Models - 20)"],
-           "", claim("", "", "", "", "16.1% GPA vs 10.6% BH")),
+        d("mbsot_nhnl_tbill", "NH NL T-bill dividend ratio model", "Timing models · Breadth & momentum", "Long", Live, &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "BOU_TB3M", "SHIL_DIV4Q"],
+          &["E|\"Buy when NH > ((T X A) - B) X SUM and P > M.\" with NH, NL, SUM = 8-day averages of NYSE new highs, new lows and their sum, T = \"90 day T-bill yield/S&P dividend ratio\", A = 0.58, B = 0.79, M = 18-day average of the close (Timing Models - 20). Long at that close",
+            "X|\"Exit when NL > ((T X (-C)) + D) X SUM and P < M.\" with C = 0.66, D = 2.13: to cash at that close"],
+          "UNVERIFIED: the book prints \"16.1 % GPA versus 10.6% BH with statistical risk 30% less than BH\" with no period, instrument or cost; ours is price only (no dividends while long, no bill interest while out), so the yearly gain is not comparable. Unstated choices: (1) the 8-day and 18-day averages are simple; (2) the S&P dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over that day's S&P close; (3) the T-bill yield is the last 3-month discount rate (FRED DTB3) published before the day. New highs / lows are Norgate's NYSE counts (to September 2020); results start in 1954 with DTB3.",
+          claim("", "", "", "", "16.1% GPA vs 10.6% BH")),
         nd("mbsot_trim_yield", "Arms Index (TRIM) 21/55 crossovers with T-bill / dividend yield spread filter", "Timing models · Breadth & momentum",
            "the S&P dividend yield is not held (lane U2, 19 Nov 2026: the TRIM part and the 3-month T-bill DTB3 are held; the yield spread filter needs the dividend yield)",
            &["E|Arms index 21 and 55-day MA crossovers; \"Only take buy signals when the yield spread is 2 or <; and only take sell/exits when the yield spread is > 2.\" (Timing Models - 21)"],
@@ -305,6 +306,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
+        "mbsot_nhnl_tbill" => ("mbsot_nhnl", "NH NL T-bill dividend ratio model", "NYSE new highs / lows"),
         "mbsot_zweig4" => ("mbsot_mom", "Boucher momentum models", "Zweig 4% weekly"),
         "mbsot_renshaw_thrust" => ("mbsot_renshaw", "Renshaw thrust", "NYSE breadth"),
         "mbsot_renshaw_thrust_nse" => ("mbsot_renshaw", "Renshaw thrust", "NSE breadth"),
@@ -348,6 +350,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("sd_lo", "SD:5 oversold level", lo, 10.0, 40.0, 1.0),
     ];
     Some(match id {
+        "mbsot_nhnl_tbill" => vec![],
         "mbsot_zweig4" => vec![p("pct", "Reversal % from the weekly trough / peak close", 4.0, 1.0, 10.0, 0.5), p("short", "Also sell short on sell signals (1 = yes; not the book)", 0.0, 0.0, 1.0, 1.0),
             p("prev", "1 = 4% from the previous week's close (S&C 2010 bonus issue, 'The 4% Indicator Revisited', IWM long/short); 0 = from the trough/peak weekly close (book)", 0.0, 0.0, 1.0, 1.0)],
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => vec![
@@ -906,6 +909,19 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
     finish(out, cur, x, to)
 }
 
+/// TM-20: T = T-bill yield / S&P dividend yield; `bill` is the last rate published before the bar (release-keyed series).
+fn nhnl_targets(c: &[f64], h: &[f64], l: &[f64], bill: &[f64], div: &[f64]) -> Vec<i8> {
+    let (nh, nl, m) = (crate::connors::sma(h, 8), crate::connors::sma(l, 8), crate::connors::sma(c, 18));
+    let mut state = 0i8;
+    (0..c.len()).map(|i| {
+        let t = bill[i] / (div[i] / c[i] * 100.0);
+        let sum = nh[i] + nl[i];
+        if state == 0 && nh[i] > (t * 0.58 - 0.79) * sum && c[i] > m[i] { state = 1 }
+        else if state == 1 && nl[i] > (t * -0.66 + 2.13) * sum && c[i] < m[i] { state = 0 }
+        state
+    }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("10% ops", "{stop}% ops"), ("close 1.5% under", "close {drop}% under"), ("oscillator below +450 and close 3/4% under", "oscillator below +{mcc_exit} and close {mcc_drop}% under")]);
@@ -918,6 +934,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
     let nse = id.ends_with("_nse");
     Some(match id {
+        "mbsot_nhnl_tbill" => {
+            let (Some(h), Some(l), Some(t), Some(dv)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS"), x.series("BOU_TB3M"), x.series("SHIL_DIV4Q")) else { return Some(vec![]) };
+            let tgt = nhnl_targets(&x.c, h, l, t, dv);
+            crate::books::rbtie::target_trades(x, &tgt, from, to, false, "new lows rose and the close fell below its 18-day average")
+        }
         "mbsot_zweig4" => zweig4(x, from, to, g("pct"), g("short") >= 0.5, g("prev") >= 0.5),
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => renshaw(x, nse, from, to, g("rise"), g("adv"), g("stop"), g("trail_hi") >= 0.5),
         "mbsot_mcclellan" | "mbsot_mcclellan_nse" => breadth(x, nse, 0, from, to, &g),
@@ -936,6 +957,16 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn nhnl_needs_the_bill_rate_and_holds_until_the_exit() {
+        // T = 1: buy needs NH > -0.21 SUM and close > 18-day mean; exit needs NL > 1.47 SUM (never)
+        let c: Vec<f64> = (0..20).map(|i| 100.0 + i as f64).collect();
+        let n = c.len();
+        let mut bill = vec![4.0; n]; bill[..19].fill(f64::NAN);
+        let div: Vec<f64> = c.iter().map(|c| c * 0.04).collect();
+        let t = nhnl_targets(&c, &vec![10.0; n], &vec![1.0; n], &bill, &div);
+        assert_eq!((t[18], t[19]), (0, 1));
     }
     #[test]
     fn mcclellan_side2_mirrors_the_long_exit() {
