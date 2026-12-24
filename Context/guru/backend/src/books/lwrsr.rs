@@ -8,6 +8,8 @@
 use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "lwrsr";
+const FUND: &str = "lwrsr_fund_timing";
+pub const SERIES: &[&str] = &["DJ_INDUSTRIAL", "DJ_TRANSPORT", "DJ_UTILITY"];
 
 macro_rules! sd {
     ($id:expr, $name:expr, $group:expr, $dir:expr, $status:expr, $rules:expr, $notes:expr, $claim:expr) => {
@@ -34,9 +36,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NeedsData("Dow yield, fund cash, sentiment and forward earnings data are not held, and the bond volatility signal has no exit"), &[], "", None),
         sd!("lwrsr_stock_selection", "Dow stock and utility portfolios (price-to-sales, price-to-book, working capital, forward P/E, profit margin, high yield), rolling Dow/Utilities programme", "Ch 8-11 · Selection", "Long",
             NeedsData("Needs the Dow 30 and Dow Utilities constituents with fundamentals (sales, book value, earnings estimates, yields); the entry day ('the last week of October') is also not exact."), &[], "", None),
-        sd!("lwrsr_fund_timing", "Fabian formula and Freeburg's variant (39-week averages; 2% / 4% / 8% Dow, Transports, Utilities rule)", "Ch 11 · Fund timing", "Long",
-            NeedsData("Needs mutual-fund prices and the Dow Transports and Utilities averages; the vault has only the Industrials (DJI)."),
-            &["E|\"Buy when the Dow 30 index closes 2 percent above the lowest point of the market decline, and the Dow Transports are 4 percent above ... and the Dow Utilities are 8 percent above\" (p.191)"], "", None),
+        StrategyDef { id: FUND, name: "Fabian formula and Freeburg's variant (39-week averages; 2% / 4% / 8% Dow, Transports, Utilities rule)", group: "Ch 11 · Fund timing", session: 0, dir: "Long", status: Live,
+            needs_volume: false, needs_vix: false, needs_series: SERIES, book: BOOK, claim: claim("", "", "$10,000 -> $11.7 million (Freeburg)", "", "1929-1993"), rules: &[
+            "E|\"Buy when the Dow 30 index closes 2 percent above the lowest point of the market decline, and the Dow Transports are 4 percent above the lowest point of the market decline, and the Dow Utilities are 8 percent above the lowest point of the decline.\" (p.191)",
+            "X|\"Sell, move to cash, and liquidate the fund when the Dow is 2 percent below the highest high of the up move at the same time Transports are 4 percent below and the Utilities 8 percent below.\" (p.191)",
+            "F|Option, the Fabian formula (p.190): buy when the fund closes the week above its 39-week average and the Dow Industrials or Utilities are above theirs; sell on the mirror."],
+            notes: "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339)] The 'fund' is the chosen US index fund or index; signals use the Norgate $DJI, $DJT and $DJU closes, held to 2020-09-04, where the test ends. Choices: (1) signals and fills on the week's last close (p.191 suggests acting around Friday's close); (2) 'lowest point' and 'highest high' are weekly closes since the last opposite signal; (3) all three averages must qualify in the same week; (4) the 39-week average is a simple average. UNVERIFIED: the printed 1929-1993 figure cannot be reproduced on the held data." },
         sd!("lwrsr_sentiment_options", "Fade the crowd with individual stock sentiment; put writing", "Ch 9 · Sentiment", "Long/Short",
             NeedsData("Needs per-stock sentiment polls and option prices."), &[], "", None),
     ]
@@ -47,22 +52,68 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     match id {
         "lwrsr_oct_apr" => f("lwrsr_october", "October effect", "October to April"),
         "lwrsr_apr_oct" => f("lwrsr_october", "October effect", "April to October"),
-        "lwrsr_decennial" | "lwrsr_value_fed_sentiment" | "lwrsr_stock_selection" | "lwrsr_fund_timing" | "lwrsr_sentiment_options" =>
+        "lwrsr_fund_timing" => f("lwrsr_fund", "Fund timing", "Dow three averages"),
+        "lwrsr_decennial" | "lwrsr_value_fed_sentiment" | "lwrsr_stock_selection" | "lwrsr_sentiment_options" =>
             f("lwrsr_other", "Long-term timing and selection", "Not testable / needs data"),
         _ => None,
     }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    match id { "lwrsr_oct_apr" | "lwrsr_apr_oct" => Some(vec![]), _ => None }
+    match id {
+        "lwrsr_oct_apr" | "lwrsr_apr_oct" => Some(vec![]),
+        FUND => Some(vec![ParamDef { key: "formula", label: "0 = Freeburg 2/4/8% rule, 1 = Fabian 39-week averages", def: 0., min: 0., max: 1., step: 1. }]),
+        _ => None,
+    }
 }
 
 /// Last bar of each calendar month (needs the next bar to know the month ended).
 fn month_end(x: &Ctx, i: usize, m: &str) -> bool { i + 1 < x.r.len() && &x.r[i].date[5..7] == m && x.r[i + 1].date[5..7] != x.r[i].date[5..7] }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+/// Position after each week's last close. Freeburg: all three averages 2/4/8% off their extreme together; Fabian: 39-week averages.
+fn weekly_state(weeks: &[[f64; 4]], fabian: bool) -> Vec<i8> {
+    const PCT: [f64; 3] = [0.02, 0.04, 0.08];
+    let (mut st, mut ext) = (0i8, [f64::NAN; 3]);
+    (0..weeks.len()).map(|w| {
+        if fabian {
+            if w >= 38 {
+                let above: [i8; 4] = std::array::from_fn(|k| { let m = weeks[w - 38..=w].iter().map(|v| v[k]).sum::<f64>() / 39.; (weeks[w][k] > m) as i8 - (weeks[w][k] < m) as i8 });
+                // 0 = Industrials, 2 = Utilities, 3 = the fund itself
+                if above[3] > 0 && (above[0] > 0 || above[2] > 0) { st = 1; } else if above[3] < 0 && (above[0] < 0 || above[2] < 0) { st = 0; }
+            }
+            return st;
+        }
+        let v = [weeks[w][0], weeks[w][1], weeks[w][2]];
+        for k in 0..3 { ext[k] = if st == 0 { ext[k].min(v[k]) } else { ext[k].max(v[k]) }; }
+        let turn = (0..3).all(|k| if st == 0 { v[k] >= ext[k] * (1. + PCT[k]) } else { v[k] <= ext[k] * (1. - PCT[k]) });
+        if turn { st = 1 - st; ext = v; }
+        st
+    }).collect()
+}
+
+fn fund_timing(x: &Ctx, from: usize, to: usize, fabian: bool) -> Option<Vec<Trade>> {
+    let s = [x.series(SERIES[0])?, x.series(SERIES[1])?, x.series(SERIES[2])?];
+    if s.iter().any(|v| v.len() != x.c.len()) { return None; }
+    // the test ends where the shortest Dow series ends
+    let end = s.iter().map(|v| v.iter().rposition(|a| a.is_finite())).collect::<Option<Vec<_>>>()?.into_iter().min()?.min(to);
+    if from >= end { return Some(vec![]); }
+    let (mut last, mut weeks, mut at) = ([f64::NAN; 4], vec![], vec![]);
+    for i in 0..=end {
+        for k in 0..3 { if s[k][i].is_finite() { last[k] = s[k][i]; } }
+        last[3] = x.c[i];
+        let week = |j: usize| (crate::day_number(&x.r[j].date) + 3).div_euclid(7);
+        if i + 1 < x.r.len() && week(i) != week(i + 1) && last.iter().all(|v| v.is_finite()) { weeks.push(last); at.push(i); }
+    }
+    let state = weekly_state(&weeks, fabian);
+    let mut tgt = vec![0i8; x.c.len()];
+    for (w, &i) in at.iter().enumerate() { let next = at.get(w + 1).copied().unwrap_or(tgt.len()); tgt[i..next].fill(state[w]); }
+    Some(crate::books::rbtie::target_trades(x, &tgt, from, end, false, "sell signal of the averages"))
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     params(id)?;
     if from > to || to >= x.r.len() { return None; }
+    if id == FUND { return fund_timing(x, from, to, p.get("formula").copied().unwrap_or(0.) == 1.); }
     let (buy_m, sell_m) = if id == "lwrsr_oct_apr" { ("10", "04") } else { ("04", "10") };
     let mut out = vec![];
     let mut ent: Option<usize> = None;
@@ -80,4 +131,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
             entry_kind: "close", signal_i: to, open: true, exits: vec![] });
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod fund_tests {
+    #[test]
+    fn all_three_averages_must_turn_together() {
+        // week 2: Industrials +3%, Transports +5%, Utilities only +5% (needs 8%); week 3 all qualify; week 4 all fall past 2/4/8%
+        let w = [[100., 100., 100., 1.], [103., 105., 105., 1.], [103., 105., 109., 1.], [100., 100., 100., 1.]];
+        assert_eq!(super::weekly_state(&w, false), vec![0, 0, 1, 0]);
+    }
 }
