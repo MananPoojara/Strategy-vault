@@ -8,7 +8,7 @@ use crate::connors::{claim, rsi, sma, wilder, Ctx, Leg, ParamDef, Params, Status
 
 pub const BOOK: &str = "t2w";
 /// Admitted ids (authors/vendor/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["t2w_r90" /* R4 #260 (3), lane BC2 */, "t2w_cts", "t2w_cts_plus", "t2w_cts_stock", "t2w_mrx", "t2w_mrx_plus", "t2w_mrx_stock", "t2w_oops_11", "t2w_oops_12", "t2w_oops_13", "t2w_oops_14", "t2w_oops_21", "t2w_oops_22", "t2w_oops_23", "t2w_oops_31", "t2w_oops_32", "t2w_oops_33", "t2w_oops_34", "t2w_oops_i1", "t2w_oops_i2", "t2w_oops_i3"];
+pub const REVIEWED: &[&str] = &["t2w_r90" /* R4 #260 (3), lane BC2 */, "t2w_ste" /* R4 #759.2, lane K7: US stocks only, see US_STOCK_ONLY */, "t2w_cts", "t2w_cts_plus", "t2w_cts_stock", "t2w_mrx", "t2w_mrx_plus", "t2w_mrx_stock", "t2w_oops_11", "t2w_oops_12", "t2w_oops_13", "t2w_oops_14", "t2w_oops_21", "t2w_oops_22", "t2w_oops_23", "t2w_oops_31", "t2w_oops_32", "t2w_oops_33", "t2w_oops_34", "t2w_oops_i1", "t2w_oops_i2", "t2w_oops_i3"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ indicators
@@ -105,6 +105,9 @@ const R90N: &str = "Manual: 'R90 Swing Trading System, Version 2'. Conflict in t
 const CTSN: &str = "Manual: 'The Crouching Tiger System' (tradingsystemsthatwork.com, 2008). 'Less than 40 for the last 3 days' = RSI(2) < 40 on today's close and the 2 closes before. Second position: 'at least one day has passed and the first two rules are still valid' - counted from the signal bar (the S&P example takes the second unit on the close of the 4th day below 40, i.e. the first entry day); reproduces SPX 235 vs 232 units. At most 2 units (example: no third). Wilder RSI(2), simple 200-day MA.";
 const OOPSN: &str = "Manual: 'The Oops 1-2-3 Trading Systems' (scanned, read visually). Rules 1-3 are evaluated on the prior close, the gap on today's open; the buy (sell short) stop at the prior low (high) fills at that price when the bar trades back to it (the open is beyond it by the gap rule); valid that day only. 'Gaps more than 1%' = open below prior low x (1 - 1%) (input PcntGap p.27: 'more than 1% below the previous low'). Exit: close >= 5MA (<= for shorts) -> next open; can fire on the entry bar's close. Index systems were tested on the S&P 500 E-mini (@ES.D, 09/11/97-05/01/09, 1 contract): here the cash index (instrument swap; cash-index gaps differ from ES day-session gaps). Equity systems: S&P 500 members 01/01/95-05/01/09, $10,000 per trade, compiled over all 500 stocks: here per NSE basket ticker.";
 const STEN: &str = "Manual: 'Swing Traders Edge - System Manual'. Limit 3% below the close for the next day only (ATI example: 60.79 -> 58.96). Exit can trigger on the fill day's close. HV(100) = sample stdev of ln returns x sqrt(252) x 100 (book gives no formula; the examples' table header says '20 Day HV' while rule 6 says 100 - rule text kept). Rule 7 is in US dollars: on NSE tickers the money flow is converted with series USDINR (INR per USD, needed; not in the vault yet -> data gap). Book results are a 10-slot portfolio over a US stock universe ranked by 4-day % drop (t2w_ste_portfolio) - not reproducible per ticker.";
+const STE1N: &str = "Manual: 'Swing Traders Edge - System Manual'. US stocks only: rule 7 is a dollar amount, measured on split-adjusted price x split-adjusted volume (the splits cancel). The book's account trades ten slots ranked by 4-day % drop (see the 10-slot portfolio); this card runs the rules on one stock at a time, and the manual prints no per-stock results. Limit 3% below the close for the next day only (ATI example: 60.79 -> 58.96). Exit can trigger on the fill day's close. HV(100) = sample stdev of ln returns x sqrt(252) x 100 (book gives no formula; the examples' table header says '20 Day HV' while rule 6 says 100 - rule text kept).";
+/// STE per stock: a dollar-amount rule, US stocks only (instrument_policy).
+pub const US_STOCK_ONLY: &str = "t2w_ste";
 const RVTN: &str = "Manual: 'The ReVersal Twelve (RVT) Trading System'. Limit 8% below the close, placed before the next open (next day only). Rule 5 threshold 5,000,000 is dollars ('average daily money flow of at least $5,000,000', p.3) -> USDINR conversion on NSE (series needed). Wilder RSI(3). No stop (FAQ: 'stops harm the overall performance'). Book prints no statistics.";
 const PR1N: &str = "Manual: 'The PR1 Portfolio Trading System' (scanned). Predictive RSI 50 band = the price at which today's RSI(2) would read 50, from yesterday's Wilder averages: C[1] + (n-1)(AvgDown[1]-AvgUp[1]); limit = the price at which tomorrow's RSI(2) is half today's: C - (n-1)(AvgUp(100-R)/R - AvgDown) [the manual names the indicator but prints no formula; inversion of Wilder RSI, TradeStation's RSI]. 'Drop by half (50%)' read as RSI(2) <= 0.5 x yesterday (input RSIDrop 0.5 = 'minimum amount RSI must fall'). Book results are a 10-slot portfolio (t2w_pr1_portfolio).";
 
@@ -199,13 +202,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
          claim("471", "81.74%", "3.82%", "-", "S&P 500 members 01/01/95-05/01/09 (p.26)")),
     ];
     for (id, name, dir, rules, cl) in stock { v.push(d(id, name, "Oops 1-2-3 · Equity", dir, rules, OOPSN, cl)); }
-    v.push(usd(d("t2w_ste", "Swing Traders Edge (per stock)", "Swing Traders Edge", "Long",
+    v.push(StrategyDef { needs_volume: true, ..d("t2w_ste", "Swing Traders Edge (per stock)", "Swing Traders Edge", "Long",
         &["F|\"3. The closing price must be less than the 5 day simple moving average. 4. ... greater than the 200 day simple moving average. 5. The 10 day ADX must be greater than 20. 6. The 100 day historical volatility must be greater than 20. 7. The 20 day simple money flow must be greater than $4,000,000\" (p.4)",
           "E|\"1. The closing price must have dropped consistently for the last 4 days. 2. The closing price must be below the opening price for that day\"",
           "E|\"a limit order is placed to purchase the stock the next day at 3% below the closing price. This order is valid for that day only.\"",
           "X|\"8. The closing price is greater than or equal to the 5 day simple moving average\" -> \"market order to exit the entire position at the next market open\"",
           "X|[Labelled, non-default] p.stop = 10 / 25 / 50: the manual's stop-loss variants (% below the entry; fill: stop price, or the open if it gaps through)"],
-        STEN, None)));
+        STE1N, None) });
     v.push(usd(d("t2w_ste_aggr", "Aggressive STE (up to two positions per stock)", "Swing Traders Edge", "Long",
         &["F|Rules 1-7 as STE (p.4)", "E|Limit 3% below the close, next day only",
           "A|\"we will allow a stock to occupy up to two portfolio positions\" (p.9): while one unit is held, a new STE signal places another 3% limit",
@@ -396,7 +399,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             Some(next_open_sim(x, from, to, 2, &cond, &add, &exit, "RSI(2) exit level · next open"))
         }
         "t2w_ste" | "t2w_ste_aggr" => {
-            let Some(mf) = money_flow_usd(x, 20) else { return Some(vec![]) };
+            let mf = if id == "t2w_ste" { // US stocks only: price x volume is already dollars
+                sma(&x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v * r.close)).collect::<Vec<_>>(), 20)
+            } else { let Some(mf) = money_flow_usd(x, 20) else { return Some(vec![]) }; mf };
             let ma5 = &x.ma5;
             let (down, adxm, hvm, mfm, lim) = (u("down"), g("adx"), g("hv"), g("mf"), g("limit"));
             let sig = |i: usize| ste_setup(x, &mf, i, (down, adxm, hvm, mfm));
