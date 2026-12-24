@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_intl", "ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -114,6 +114,14 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, weight(a))).collect(), why: why.into() });
             }
             (ev, false)
+        }
+        "dvetf_basic_rotation" | "dvetf_style_weekly" | "dvetf_style_index" | "dvetf_style_intl" => {
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            for s in super::dvetf::plan(id, &dates, &u.c, from, to) {
+                let why = if s.rebalance { "rebalance" } else { "one of the two held from the relative strength report" };
+                ev.push(Ev { k: s.k, open: false, hold: s.hold.into_iter().map(|a| (a, 0.5)).collect(), why: why.into() });
+            }
+            (ev, true)
         }
         "apbtm3m_top2" => {
             let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
@@ -504,7 +512,8 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
         p.alloc * (px / p.px - 2. * cost)
     };
     for k in from..=to {
-        if let Some(e) = ev.next_if(|e| e.k == k) {
+        // a year-end rebalance is two events on one bar: sell all (empty hold), then buy the holdings again
+        while let Some(e) = ev.next_if(|e| e.k == k) {
             let px = |a: usize| if e.open { u.o[a][k] } else { u.c[a][k] };
             let wanted: Vec<usize> = e.hold.iter().map(|h| h.0).collect();
             let (go, stay): (Vec<Pos>, Vec<Pos>) = pos.into_iter().partition(|p| !keep || !wanted.contains(&p.a));
@@ -512,7 +521,7 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
             for p in go {
                 let a = p.a;
                 if !ok(px(a)) { return Err(gap(a, k)); }
-                cash += close(p, k, px(a), e.open, false, if keep { "sold: left the selection" } else { "closed at the rebalance" }, &mut trades, &mut alloc);
+                cash += close(p, k, px(a), e.open, false, if e.hold.is_empty() && e.why == "rebalance" { "closed for the year-end rebalance" } else if keep { "sold: left the selection" } else { "closed at the rebalance" }, &mut trades, &mut alloc);
             }
             let new: Vec<(usize, f64)> = e.hold.iter().copied().filter(|h| !pos.iter().any(|p| p.a == h.0)).collect();
             let (pool, count) = (cash, new.len() as f64);
@@ -659,6 +668,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
             "fgitc_rotation" => COUNTRIES.to_vec(),
             s if s.starts_with("kfgei_alloc_") => GEI.to_vec(),
+            s if super::dvetf::funds(s).is_some() => super::dvetf::funds(s).unwrap().to_vec(),
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
@@ -673,7 +683,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, _ => BASIS } })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS } })
     })())
 }
 
