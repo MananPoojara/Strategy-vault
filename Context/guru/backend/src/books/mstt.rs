@@ -39,7 +39,7 @@ const CONV: &str = "One position at a time; MetaStock System Tester reverses on 
 pub static MSTT: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 pub const BREADTH_ID: &str = "mstt_o_2_w_marketbreadth_4ma_2_slope";
 const BREADTH: &[&str] = &["NYSE_ADVANCES", "NYSE_DECLINES"];
-const BREADTH_NOTE: &str = "The second condition is a market-breadth line: open/(open + high) is read on the NYSE breadth file, not on the stock. Choices the source does not state: (1) the exchange is the NYSE; (2) in that file 'open' holds advancing issues and 'high' declining issues, giving the advances / (advances + declines) ratio of the source's Breadth Thrust entry (p.21). US stocks, indices and ETFs only. The source's figures (p.127: 2,538 stocks, 88.71% profitable trades, 328 signals) cannot be rebuilt: its stock list is not given.";
+const BREADTH_NOTE: &str = "The second condition is a market-breadth line: open/(open + high) is read on the NYSE breadth file, not on the stock. Choices the source does not state: (1) the exchange is the NYSE; (2) in that file 'open' holds advancing issues and 'high' declining issues, giving the advances / (advances + declines) ratio of the source's Breadth Thrust entry (p.21). US stocks, indices and ETFs only; the NYSE file ends 4 September 2020, so no signal comes after it. The source's figures (p.127: 2,538 stocks, 88.71% profitable trades, 328 signals) cannot be rebuilt: its stock list is not given.";
 pub fn catalogue() -> Vec<StrategyDef> {
     let mut v = MSTT.catalogue();
     for d in v.iter_mut().filter(|d| d.id == BREADTH_ID) { d.needs_series = BREADTH; }
