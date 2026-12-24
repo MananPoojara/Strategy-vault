@@ -26,6 +26,8 @@ fn cl(t: &'static str, w: &'static str, a: &'static str, d: &'static str, p: &'s
     Some(Claim { trades: t, win: w, avg: a, hold: d, period: p })
 }
 
+const PAIR_EMA_NOTE: &str = "[Unverified] TSL Feb 2002 pp.58-59: long the stronger and short the weaker stock of a pair by the 9-day EMA of their price ratio, stop-and-reverse. Three of the four printed pairs run: HAL/SLB, DELL/CPQ and BGEN/HGSI; NOK/ERICY is left out (Nokia is not held). Each pair owns a third of the account. Declared adaptation: the book risks 2% of equity per stock (shares = 2% / ATR9) on an account that may borrow; here the two legs keep the book's share ratio but together use only the pair's money (no margin). Unstated, our choices (2): fill at the next day's open ('on the next trading day'); prices adjusted for splits as held. CPQ ends May 2002, after which that third stays in cash; HGSI starts December 1993. Costs as set in the app. The book's 962 trades (45.8% winners, +65%) are on four pairs and are not reproduced.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     const MULTI: &str = "multi-instrument position: the column holds a long and a short stock at the same time in one account (pair / cross-section of a stock group); the vault engine runs one ticker per request and a Trade has one instrument";
@@ -35,10 +37,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"4. Exit all trades after six days.\" (TSL Jan 2002 p.64)"],
             "Book: ADI, AMAT, INTC, KLAC, KYO, LLTC, MXIM, NVLS, TXN, XLNX, Mar 1992-Oct 2001, 4% risk: 783 trades, avg $113. India would need a 10-stock NSE sector basket traded as one portfolio.", None),
         def!("atm02_pair_ema", "Pair trade II: 9-day EMA of the A/B price ratio, stop-and-reverse (Feb 2002 TSL)", "Trading System Lab · Feb 2002", "Long/Short",
-            NeedsData(MULTI), &["F|\"The relative strength of the stocks is measured by the nine-day exponential moving average of the ratio of the price of stocks A and B\" (TSL Feb 2002 p.58)",
+            Live, &["F|\"The relative strength of the stocks is measured by the nine-day exponential moving average of the ratio of the price of stocks A and B\" (TSL Feb 2002 p.58)",
               "E|\"1. Go long market A and short market B on the next trading day if the nine-day average relative strength of the current trading day is higher than the nine-day average relative strength of nine days ago. 2. Go short market A and long market B ... lower\" (TSL Feb 2002 p.58)",
               "X|\"4. No exit rules. System is stop-and-reverse.\" (TSL Feb 2002 p.58)"],
-            "Book: HAL/SLB, NOK/ERICY, DELL/CPQ, BGEN/HGSI, Apr 1992-Nov 2001: 962 trades, 45.8% winners.", None),
+            PAIR_EMA_NOTE,
+            cl("962", "45.8%", "$67", "17.5 days", "4 pairs 4/1992-11/2001")),
         def!("atm02_bandwagon", "The bandwagon trade: 2 x ATR(5) breakout (Mar 2002 TSL)", "Trading System Lab · Mar 2002", "Long/Short", Live,
             &["E|\"1. Go long tomorrow if the market crosses above yesterday's close plus two times the five-day average true range.\" (TSL Mar 2002 p.76) - logic: \"trades above the closing price two days ago by an amount equal to two times the five-day ATR\": stop order at the close of the bar before the signal bar + 2 x ATR(5) of the signal bar (p.ref_lag=0: signal-bar close)",
               "X|\"3. Exit with a loss if the market trades below the entry price by an amount equal to the five-day average true range. 4. Exit with a profit if the market trades two times the five-day average true range above the entry price. Reverse rules for shorts.\" (TSL Mar 2002 p.76)",

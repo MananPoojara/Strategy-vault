@@ -774,7 +774,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["atm02_pair_ema", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -787,12 +787,25 @@ pub const ANCHOR_IN: &str = "NIFTY 50";
 pub const ATM04_18: &[(&str, &str)] = &[("AAPL", "AAPL"), ("BA", "BA"), ("C", "C"), ("CAT", "CAT"), ("CSCO", "CSCO"), ("DIS", "DIS"), ("GM", "MTLQQ-201103"), ("HPQ", "HPQ"),
     ("IBM", "IBM"), ("INTC", "INTC"), ("IP", "IP"), ("JPM", "JPM"), ("KO", "KO"), ("MSFT", "MSFT"), ("S", "S-200503"), ("SBUX", "SBUX"), ("T", "T-200511"), ("WMT", "WMT")];
 
+/// Lane K4: the Feb 2002 pair list, leg A then leg B (name, vault basket, file). NOK/ERICY is left out: Nokia is not held (ERIC is Ericsson).
+const PAIRS_0202: &[(&str, &str, &str)] = &[("HAL", "us_sp500_past", "HAL"), ("SLB", "us_sp500_past", "SLB"), ("DELL", "us_sp500_past", "DELL-201310"), ("CPQ", "us_sp500_past", "CPQ-200205"),
+    ("BGEN", "us_sp500_past", "BGEN-200311"), ("HGSI", "us_nasdaq100_past", "HGSI-201208")];
+/// The rules that trade a fixed list of companies instead of a whole basket.
+fn named_list(id: &str) -> Option<&'static [(&'static str, &'static str, &'static str)]> {
+    static ATM04: std::sync::OnceLock<Vec<(&str, &str, &str)>> = std::sync::OnceLock::new();
+    match id {
+        "atm04_mtpg" => Some(ATM04.get_or_init(|| ATM04_18.iter().map(|&(s, f)| (s, "us_sp500_past", f)).collect())),
+        "atm02_pair_ema" => Some(PAIRS_0202),
+        _ => None,
+    }
+}
+
 /// The basket a rule ranks in the engine's anchor context (None: no home there; India is withheld, #239 (2)).
 /// US default: every stock ever in the index (`_past`); p.members = 1: today's members only (labelled option).
 pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
     let today = p.get("members").copied().unwrap_or(0.) >= 0.5;
     match (id, anchor) {
-        ("atm04_mtpg", ANCHOR) => Some("us_sp500_past"),
+        ("atm04_mtpg" | "atm02_pair_ema", ANCHOR) => Some("us_sp500_past"),
         ("ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
         (_, ANCHOR) => Some(if today { "us_sp500" } else { "us_sp500_past" }),
         _ => None,
@@ -800,7 +813,7 @@ pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
 }
 
 /// Members aligned to the anchor's dates (NaN where a member has no bar), with each member's first and last bar.
-pub struct Members { u: U, dv: Vec<Vec<f64>>, last: Vec<usize>, atr: Vec<Vec<f64>> }
+pub struct Members { u: U, dv: Vec<Vec<f64>>, last: Vec<usize>, atr: Vec<Vec<f64>>, atr9: Vec<Vec<f64>>, want9: bool }
 impl Members {
     /// Members from (name, own rows); rows off the anchor calendar are not used.
     pub fn new(x: &Ctx, rows: Vec<(String, Vec<Row>)>) -> Self {
@@ -809,7 +822,7 @@ impl Members {
         for (name, rs) in rows { m.add(&pos, name, &rs); }
         m
     }
-    fn empty() -> Self { Members { u: U { names: vec![], o: vec![], c: vec![] }, dv: vec![], last: vec![], atr: vec![] } }
+    fn empty() -> Self { Members { u: U { names: vec![], o: vec![], c: vec![] }, dv: vec![], last: vec![], atr: vec![], atr9: vec![], want9: false } }
     fn dates<'a>(x: &'a Ctx) -> BTreeMap<&'a str, usize> { x.r.iter().enumerate().map(|(k, r)| (r.date.as_str(), k)).collect() }
     /// one stock's own rows, aligned to the anchor's dates (rows off the calendar are not used); a stock with no bar there is left out
     fn add(&mut self, pos: &BTreeMap<&str, usize>, name: String, rs: &[Row]) {
@@ -830,6 +843,18 @@ impl Members {
             prev = cc[k];
         }
         self.atr.push(aa);
+        // lane K4: ATR9 (simple mean of 9 true ranges, TradeStation AvgTrueRange) for the named lists that size on it
+        let mut a9 = vec![];
+        if self.want9 {
+            a9 = vec![f64::NAN; n];
+            let (mut tr, mut prev) = (Vec::<f64>::new(), f64::NAN);
+            for k in 0..n {
+                if !ok(cc[k]) { continue; }
+                if ok(prev) { tr.push((hh[k] - ll[k]).max((hh[k] - prev).abs()).max((ll[k] - prev).abs())); if tr.len() >= 9 { a9[k] = tr[tr.len() - 9..].iter().sum::<f64>() / 9.; } }
+                prev = cc[k];
+            }
+        }
+        self.atr9.push(a9);
         self.last.push(l);
         self.u.names.push(&*Box::leak(name.into_boxed_str())); self.u.o.push(oo); self.u.c.push(cc); self.dv.push(vv);
     }
@@ -864,11 +889,11 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
     static CACHE: std::sync::Mutex<BTreeMap<String, std::sync::Arc<Members>>> = std::sync::Mutex::new(BTreeMap::new());
     let anchor = x.r[0].ticker.as_str();
     let basket = basket_for(id, anchor, p).ok_or_else(|| format!("not_testable: this basket rule has no stock basket in the {anchor} context"))?;
-    let named = id == "atm04_mtpg";
+    let named = named_list(id);
     let dir = std::env::var("VAULT_BASKET_DATA_DIR").map_err(|_| format!("needs_data: the {basket} stock basket is not loaded in this engine"))?;
     // the calendar's identity: every date (FNV-1a), not only its length and ends
     let cal = x.r.iter().flat_map(|r| r.date.bytes()).fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
-    let key = format!("{dir}|{basket}|{named}|{anchor}|{}|{cal:016x}", x.r.len());
+    let key = format!("{dir}|{basket}|{}|{anchor}|{}|{cal:016x}", named.map_or("", |_| id), x.r.len());
     let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(m) = cache.get(&key) { return Ok(m.clone()); }
     let cat = crate::baskets::Catalogue::load(std::path::Path::new(&dir)).map_err(|e| format!("needs_data: the {basket} stock basket is unavailable ({e})"))?;
@@ -876,9 +901,10 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
     if list.is_empty() { return Err(format!("needs_data: the {basket} stock basket is not in this engine's basket data")); }
     // stock by stock: each file's rows are aligned and dropped before the next is read (bounded memory)
     let (mut mm, pos) = (Members::empty(), Members::dates(x));
-    if named {
-        for (sym, file) in ATM04_18 {
-            let m = list.iter().find(|m| m.symbol == *file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {basket} files; the rule's 18-stock portfolio is incomplete"))?;
+    if let Some(named) = named {
+        mm.want9 = id.starts_with("atm02_");
+        for &(sym, home, file) in named {
+            let m = cat.members(home).into_iter().find(|m| m.symbol == file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {home} files; the rule's stock list is incomplete"))?;
             let rs = cat.rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
             mm.add(&pos, if sym == file { sym.to_string() } else { format!("{sym} ({file})") }, &rs);
         }
@@ -894,7 +920,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         }
     }
     let m = std::sync::Arc::new(mm);
-    if named && m.len() != ATM04_18.len() { return Err("needs_data: a stock of the 18-stock portfolio has no bar on this calendar".into()); }
+    if named.is_some_and(|n| m.len() != n.len()) { return Err("needs_data: a stock of the rule's named list has no bar on this calendar".into()); }
     cache.insert(key, m.clone());
     Ok(m)
 }
@@ -964,7 +990,7 @@ fn simulate5(m: &Members, plans: &[P5], b: &Book5, from: usize, to: usize, cost:
                 let p = &plans[j];
                 let px = px_of(p.a, k, at_open);
                 if !ok(px) { return Err(format!("needs_data: {} has no fill price on bar {k}; no price is filled in", u.names[p.a])); }
-                let amt = if p.size > 0. { (p.size * if b.prev_equity { prev } else { now }).min(cash[p.sleeve]) } else { free[p.sleeve] / p.legs as f64 };
+                let amt = if p.size < 0. { free[p.sleeve] * -p.size } else if p.size > 0. { (p.size * if b.prev_equity { prev } else { now }).min(cash[p.sleeve]) } else { free[p.sleeve] / p.legs as f64 };
                 if amt <= 1e-12 { skipped.push(j); continue; }
                 cash[p.sleeve] -= amt;
                 if cash[p.sleeve].abs() < 1e-12 { cash[p.sleeve] = 0.; }
@@ -1833,6 +1859,39 @@ fn contrarian(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P
     plans
 }
 
+/// Active Trader Feb 2002 pp.58-59: 9-day EMA of the close ratio A/B against its value 9 days ago, stop-and-reverse at the next
+/// joint open. Members come as pairs (A, B); each pair owns one sleeve; leg money is in the book's share ratio (1/ATR9 each).
+fn pair_ema(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
+    let mut plans: Vec<P5> = vec![];
+    let end = m.end(false).unwrap_or(0);
+    for s in 0..m.len() / 2 {
+        let (a, b) = (2 * s, 2 * s + 1);
+        let j: Vec<usize> = (0..x.r.len()).filter(|&k| m.has(a, k) && m.has(b, k)).collect();
+        let mut ema: Vec<f64> = vec![];
+        for &k in &j { let r = m.u.c[a][k] / m.u.c[b][k]; ema.push(ema.last().map_or(r, |&e| e + 0.2 * (r - e))); }
+        let (mut side, mut wanted, mut legs) = (0.0f64, 0.0f64, Vec::<usize>::new());
+        for t in 1..j.len() {
+            let (sig, f) = (t - 1, j[t]);
+            if f > to { break; }
+            // 9 closes for the average and 9 more for the comparison
+            if sig >= 17 && ema[sig] != ema[sig - 9] { wanted = if ema[sig] > ema[sig - 9] { 1. } else { -1. }; }
+            let (atr_a, atr_b, oa, ob) = (m.atr9[a][j[sig]], m.atr9[b][j[sig]], m.u.o[a][f], m.u.o[b][f]);
+            if f < from || wanted == side || !(ok(atr_a) && ok(atr_b) && ok(oa) && ok(ob)) { continue; }
+            for p in legs.drain(..) { plans[p].x = f; plans[p].xo = true; plans[p].xwhy = "reversed".into(); }
+            side = wanted;
+            let (na, nb) = (oa / atr_a, ob / atr_b);
+            let why = format!("EMA9 of {}/{} is {} its value 9 days ago on {}", m.u.names[a], m.u.names[b], if side > 0. { "above" } else { "below" }, x.r[j[sig]].date);
+            for (leg, dir, share) in [(a, side, na / (na + nb)), (b, -side, nb / (na + nb))] {
+                legs.push(plans.len());
+                plans.push(P5 { a: leg, dir, i: f, io: true, x: usize::MAX, xo: false, sleeve: s, size: -share, legs: 0, why: why.clone(), xwhy: String::new() });
+            }
+        }
+        // one of the two files ends before the others: both legs close at the pair's last joint close
+        if let Some(&last) = j.last() { if last < end && last <= to { for p in legs { plans[p].x = last; plans[p].xwhy = "a stock's price file ends".into(); } } }
+    }
+    plans
+}
+
 fn atm04(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params, unfunded: &std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let losers = p.get("losers").copied().unwrap_or(0.) >= 0.5;
@@ -1934,6 +1993,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
                 funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: shy }, from, to, cost, alpha_wmr(x, &m, from, to, p))?
             }
+            "atm02_pair_ema" => (pair_ema(x, &m, from, to), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "atm04_mtpg" => funded(&m, Book5 { sleeves: 1, prev_equity: true, cash_px: None }, from, to, cost, |u| atm04(x, &m, from, to, p, u))?,
             _ => return Err("not_testable: unknown basket rule".into()),
         };
