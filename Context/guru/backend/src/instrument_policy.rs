@@ -3540,7 +3540,7 @@ mod tests {
         use crate::books::{jbeft,jbhsms,jbsmsw,jbtifm,jbtywr};
         let cat:Vec<StrategyDef>=jbsmsw::catalogue().into_iter().chain(jbhsms::catalogue()).chain(jbeft::catalogue()).chain(jbtywr::catalogue()).chain(jbtifm::catalogue()).chain(crate::books::jbhpp::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
-        assert_eq!(admitted.len(),2+21+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
+        assert_eq!(admitted.len(),2+22+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
         assert!(cat.iter().filter(|d|reviewed_cash_rule(d)).all(|d|d.status==Status::Live));
         let us=NativeEvidence::us_test_fixture();let ind=NativeEvidence::india_test_fixture();
         for d in cat.iter().filter(|d|reviewed_cash_rule(d) && !intraday_p1(d)) { // the EP minute rule: intraday_ep::ep_admission_and_tickers
@@ -3553,7 +3553,7 @@ mod tests {
             assert!(!reviewed_cash_rule(&def(d.id,"jb624")));
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
-        for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027","jbhsms_stk_sunw",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
+        for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
             "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");

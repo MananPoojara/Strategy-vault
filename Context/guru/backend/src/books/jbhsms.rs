@@ -23,7 +23,7 @@ const N_DJ: &str = "Book record: Dow Jones Industrial Average (cash index), entr
 const N_STK: &str = "Book record: this US stock 1970-2004 (Figures 7.11-7.18). Runs on the stock itself (US stock data, split/dividend-adjusted, so early prices differ from the book's) and, as a declared application, on any other stock, index or ETF. Exit on the first close on or after the exit date; a close below entry x (1 - stop%) before then exits on that close. Stop% 100 = no stop.";
 
 /// (id, entry m, d, exit m, d, stop %)
-const KD: [(&str, f64, f64, f64, f64, f64); 21] = [
+const KD: [(&str, f64, f64, f64, f64, f64); 22] = [
     ("jbhsms_sp_0113", 1., 13., 1., 18., 2.0),
     ("jbhsms_sp_0226", 2., 26., 3., 5., 3.5),
     ("jbhsms_sp_0301", 3., 1., 3., 6., 1.5),
@@ -45,6 +45,7 @@ const KD: [(&str, f64, f64, f64, f64, f64); 21] = [
     ("jbhsms_stk_msft", 8., 31., 2., 1., 100.0),
     ("jbhsms_stk_pg", 10., 26., 12., 27., 100.0),
     ("jbhsms_stk_txn", 12., 15., 4., 19., 100.0),
+    ("jbhsms_stk_sunw", 11., 2., 1., 18., 100.0),
 ];
 
 /// Gap trade inputs (Tables 6.1-6.3): (id, gap up above the prior high, gap down below the prior low, penetration down
@@ -68,7 +69,7 @@ macro_rules! kd {
 use crate::connors::claim as c;
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    use Status::{Live, NeedsData, NotTestable};
+    use Status::{Live, NotTestable};
     vec![
         kd!("jbhsms_sp_0113", "S&P key date · long Jan 13 to Jan 18, 2% stop", "F|Figure 7.2 (p.109): \"Seasonal Trade in March S&P Jan. 13 to Jan. 18\" Long, Enter 1/13, Exit 1/18, Stop %: 2.00", N_SP, c("22", "90.91%", "8.24 S&P points", "1983-2004", "March S&P futures; avg loss -17.25")),
         kd!("jbhsms_sp_0226", "S&P key date · long Feb 26 to Mar 5, 3.5% stop", "F|Figure 7.3 (p.111): Long, Enter 2/26, Exit 3/5, Stop %: 3.50 (the text's \"April 6\" exit, p.110, contradicts the table's 3/5 and every listed exit date)", N_SP, c("22", "81.82%", "11.28 S&P points", "1983-2004", "March S&P futures")),
@@ -99,9 +100,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Figure 7.15 is headed \"Long\", but every printed trade is a short: Profit/Loss = price in - price out on all 22 rows (1982: in 15.53, out 16.63, -1.10; 1983: in 21.44, out 19.23, +2.21; 1990: in 34.55, out 28.84, +5.71), and only the short side gives the printed 17 winners of 22. The printed trades are the evidence (decision #152, D1-33): short is the default, long the option (side = 1). No dollar amount (stop 100% = none), so the split-adjusted US stock prices do not change the rule (#166). Runs on NEM itself (US stock data, split/dividend-adjusted, so early prices differ from the book's) and, as a declared application, on any other stock, index or ETF.") },
         kd!("jbhsms_stk_pg", "Stock key date · Procter & Gamble long Oct 26 to Dec 27 (no stop)", "F|Figure 7.16 (p.126): \"Proctor & Gamble-PG, Oct. 26 to Dec. 27\" Long, Enter 10/26, Exit 12/27, Stop %: 100", N_STK, c("34", "85.29%", "avg winner $1.1551 per share", "1970-2003", "Procter & Gamble")),
         kd!("jbhsms_stk_txn", "Stock key date · Texas Instruments long Dec 15 to Apr 19 (no stop)", "F|Figure 7.18 (p.128): \"Texas Instruments-TXN, Dec. 15 to Apr. 19\" Long, Enter 12/15, Exit 4/19, Stop %: 100", N_STK, c("34", "85.29%", "avg winner $1.7975 per share", "1970-2003 (entry years)", "Texas Instruments")),
-        def!("jbhsms_stk_sunw", "Stock key date · Sun Microsystems long Nov 2 to Jan 18 (no stop)", "Ch.7 · Short-Term Key Date Seasonal Trades", "Long", NeedsData("daily prices of Sun Microsystems (SUNW, delisted 2010 after the Oracle takeover); the vault's US stock data has no SUNW history"),
-            &["F|Figure 7.17 (p.127): \"Sun Microsystems-SUNW, Nov. 2 to Jan. 18\" Long, Enter 11/2, Exit 1/18, Stop %: 100; 17 trades 1987-2003, 94.12%", R_ENTRY],
-            "Same key-date engine as the other stock trades; it would run unchanged on SUNW prices."),
+        kd!("jbhsms_stk_sunw", "Stock key date · Sun Microsystems long Nov 2 to Jan 18 (no stop)", "F|Figure 7.17 (p.127): \"Sun Microsystems-SUNW, Nov. 2 to Jan. 18\" Long, Enter 11/2, Exit 1/18, Stop %: 100", "Book record: Sun Microsystems (SUNW), entry years 1987-2003. The vault's US data holds it under its last ticker, JAVA (JAVA-201001, 1986 to the Oracle takeover in 2010), split-adjusted. Runs on the stock itself and, as a declared application, on any other stock, index or ETF. Exit on the first close on or after the exit date; a close below entry x (1 - stop%) before then exits on that close. Stop% 100 = no stop.", c("17", "94.12%", "avg winner 24.27%, one loser -36.03%", "1987-2003 (entry years)", "Sun Microsystems")),
         StrategyDef { claim: c("119", "84.0%", "$442 (500 shares, $25 commission)", "1.55 bars", "IBM 01/20/2000-07/23/2004, PF 2.50"),
           ..def!("jbhsms_gap_ibm", "Gap trade · IBM inputs (gap 20c up / 10c down, penetration 35c / 50c, 3.9% stop, FPO)", "Ch.6 · Gap Your Way to Profits", "Long/Short", Live,
             &[R_GAP[0], R_GAP[1], "F|Table 6.1 (p.91): \"IBM 1998-2004. Gap open 20 cents above previous daily high or gap open 10 cents below previous daily low; penetration of 35 cents back into high of previous day and penetration of 50 cents into previous daily low. Exit on first profitable opening with 3.9 percent stop loss below entry price\""],
@@ -152,7 +151,6 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     }
     Some(match id {
         "jbhsms_sp_1027" => ("jbhsms_kd_sp", "S&P key-date seasonals (Hot Stock Market Strategies)", "S&P Oct 27-Nov 1 · see jb30d_sp_seasonal"),
-        "jbhsms_stk_sunw" => ("jbhsms_kd_stocks", "Stock key-date seasonals (Hot Stock Market Strategies)", "sunw · needs data"),
         "jbhsms_stk_nem" => ("jbhsms_kd_stocks", "Stock key-date seasonals (Hot Stock Market Strategies)", "nem · short (the printed trades)"),
         "jbhsms_gap_ibm" => ("jbhsms_gap", "Gap trade in stocks (Hot Stock Market Strategies)", "IBM inputs (Table 6.1)"),
         "jbhsms_gap_ibm2" => ("jbhsms_gap", "Gap trade in stocks (Hot Stock Market Strategies)", "IBM inputs 2 (Table 6.2)"),
