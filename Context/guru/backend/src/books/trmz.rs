@@ -15,7 +15,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Trongone Middle Zone: opening-65-minute direction and range pick a buy-stop / sell-stop 0.5% from the 10:35 price, out at the zone end", group: "Trongone · Middle Zone (Nasdaq-100 ETF, adapted)", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "F|Figure 1: prices rise + range > 22 cents = long; prices fall + range < 20 cents = long; prices fall + range > 24 cents = long; rise or fall + range > 22 cents = short (09:30-10:35 ET)",
+            "F|Figure 1: prices rise + range > 22 cents = long; prices fall + range < 20 cents = long; prices fall + range > 24 cents = long; rise or fall + range > 22 cents = short (09:30-10:35 ET; Figure 1 prints '< 22' in the falling short row, a misprint: Figure 3 and the text say > 22)",
             "E|\"Place a buy-stop order to buy shares at 1/2% above the 10:35 price ... a sell-stop order to sell shares at 1/2% below the 10:35 price\"",
             "X|\"Whether or not we are in a position, we terminate all orders at 14:55\" (the middle zone ends at 14:55 ET)"],
         notes: NOTE, claim: None }]

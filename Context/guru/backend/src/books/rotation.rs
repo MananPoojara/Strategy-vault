@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -688,6 +688,13 @@ fn slots(x: &Ctx, u: &U, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade
 /// The rotation account (None = not a rotation rule; Err = refused or a data gap).
 /// Gregoriou, Handbook of Trading ch.5 pp.69-71: the 18 contracts in the book's order (Norgate symbols; S&P = the big contract &SP).
 pub const GGTH_FUT: [&str; 18] = ["&6E", "&6J", "&6C", "&6B", "&6A", "&6S", "&DX", "&FCE", "&LFT", "&NKD", "&SP", "&FSMI", "&FESX", "&FGBL", "&CGB", "&ZT", "&ZF", "&ZN"];
+/// Fabozzi/Fuss/Kaiser, Handbook of Commodity Investing ch.8: the 12 contracts of Exhibit 8.1 (p.207) in its order.
+pub const FZHCI_FUT: [&str; 12] = ["&HO", "&LE", "&HE", "&ZW", "&ZC", "&ZS", "&SB", "&KC", "&CT", "&GC", "&SI", "&HG"];
+pub const FZHCI_BASIS: &str = "Commodity momentum account. At each month-end close the rule ranks the 12 commodity futures of Exhibit 8.1 (Norgate continuous contracts, SPY calendar) on their 12-month return, buys the best four and sells the worst four for one month, one-eighth of the account each (100 percent gross: about half the return of the book's 100 long / 100 short spread). Returns are point changes of the back-adjusted close over the previous unadjusted close. No collateral interest, costs as chosen.";
+/// The contracts a futures ranking rule reads, and its account text.
+pub fn futures_universe(id: &str) -> Option<(&'static [&'static str], &'static str)> {
+    match id { "ggth_futures_mom" => Some((&GGTH_FUT, FUT_BASIS)), "fzhci_xsmom" => Some((&FZHCI_FUT, FZHCI_BASIS)), _ => None }
+}
 pub const FUT_BASIS: &str = "Futures momentum account (lane K1). The rule ranks 18 financial futures (Norgate continuous contracts) on the SPY calendar and holds six long and six short on one account without leverage (half the equity long, half short; the book's winners-minus-losers return is 100 percent on each side). Each contract is a ratio series: daily change of the back-adjusted close divided by the previous unadjusted close, so trade prices are index levels starting at 100, not contract quotes; non-US contracts are measured in their own currency. SPY supplies only the calendar (from 1993) and the buy-and-hold benchmark; a contract without a bar on a month-end is not ranked or filled. Costs: the vault fee and slippage per side (0 by default).";
 
 /// Compounded price index of one futures market: point change of the back-adjusted close over the previous unadjusted close.
@@ -700,21 +707,22 @@ fn ratio_series(rows: &[Row], raw: &BTreeMap<String, f64>) -> Vec<Row> {
     out
 }
 
-fn ggth_futures(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Option<&BTreeMap<String, BTreeMap<String, f64>>>, from: usize, to: usize, cost: f64, p: &Params) -> Result<crate::options::Account, String> {
+fn rank_futures(id: &str, x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Option<&BTreeMap<String, BTreeMap<String, f64>>>, from: usize, to: usize, cost: f64, p: &Params) -> Result<crate::options::Account, String> {
     let raw = raw.ok_or("needs_data: the unadjusted futures series are not loaded")?;
+    let (universe, basis) = futures_universe(id).ok_or("not a futures ranking rule")?;
     let mut rows = vec![];
-    for sym in GGTH_FUT {
+    for &sym in universe {
         let t = crate::futures::MARKETS.iter().find(|m| m.sym == sym).map(crate::futures::ticker).unwrap();
         let (Some(a), Some(r)) = (data.get(&t), raw.get(&t)) else { return Err(format!("needs_data: the futures universe needs {t}, which is not loaded")) };
         rows.push((t, ratio_series(a, r)));
     }
     let m = Members::new(x, rows);
-    let f = pint(p, "f", 6., 1., 24.);
-    let plans = momentum(x, &m, from, to, &Mom { j: f, k: f, high52: false, frac: 0., count: 6, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false });
-    let book = Book5 { sleeves: f, prev_equity: false, cash_px: None };
+    let (j, k, count) = if id == "fzhci_xsmom" { (pint(p, "n", 12., 1., 24.), 1, 4) } else { let f = pint(p, "f", 6., 1., 24.); (f, f, 6) };
+    let plans = momentum(x, &m, from, to, &Mom { j, k, high52: false, frac: 0., count, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false });
+    let book = Book5 { sleeves: k, prev_equity: false, cash_px: None };
     let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
     let (_, _, gross, _) = simulate5(&m, &plans, &book, from, to, 0.)?;
-    Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: FUT_BASIS })
+    Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis })
 }
 
 pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params, data: Option<&BTreeMap<String, Vec<Row>>>) -> Option<Result<crate::options::Account, String>> {
@@ -724,7 +732,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             return Err(format!("not_testable: this rotation holds several ETFs and runs on the {ANCHOR} calendar only (SPY is the calendar and the benchmark; the holdings are the ETFs named in each trade)"));
         }
         let data = data.ok_or("needs_data: the loaded price file is not available to the rotation")?;
-        if id == "ggth_futures_mom" { return ggth_futures(x, data, RAW_CLOSE.get(), from, to, cost, p); }
+        if futures_universe(id).is_some() { return rank_futures(id, x, data, RAW_CLOSE.get(), from, to, cost, p); }
         let names: Vec<&'static str> = match id {
             "stv7_sell_in_may" => vec!["SPY", if p.get("sector").copied().unwrap_or(0.) >= 0.5 { "XLV" } else { "XLP" }],
             "maetf_small_large" | "ftfed_small_large" | "sglr_jan_small" => vec!["IWM", "SPY"],
@@ -774,10 +782,12 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
+/// R4 #680: the weak-stock card ranks its own printed list by default, so the shared basket text would misstate it.
+pub const KNAPP_BASIS: &str = "Basket ranking account. The rule ranks a list of US stocks on the SPY calendar and holds the chosen stocks on one account. Default (p.members = 0): the 30 stocks printed in the article (p.45). p.members = 1: every past Dow 30 stock held in the vault (us_dow30_past; membership dates are not known). p.members = 2: the 2020 members (us_dow30). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar; a held stock with no bar on a day keeps its last real close in the equity line, and one whose file ends is sold at its last real close. Costs: the vault fee and slippage setting per side (0 by default). The data ends on 4 Sep 2020.";
 /// #239 (2): the India results are withheld (no dated or former-member NSE list exists)
 pub const INDIA_HELD: &str = "Withheld (decision #239): the NSE basket is the 2026 member list; a ranking over 20 years of today's members is dominated by survivorship bias. No India result is published until dated members are supplied.";
 
@@ -787,6 +797,12 @@ pub const ANCHOR_IN: &str = "NIFTY 50";
 pub const ATM04_18: &[(&str, &str)] = &[("AAPL", "AAPL"), ("BA", "BA"), ("C", "C"), ("CAT", "CAT"), ("CSCO", "CSCO"), ("DIS", "DIS"), ("GM", "MTLQQ-201103"), ("HPQ", "HPQ"),
     ("IBM", "IBM"), ("INTC", "INTC"), ("IP", "IP"), ("JPM", "JPM"), ("KO", "KO"), ("MSFT", "MSFT"), ("S", "S-200503"), ("SBUX", "SBUX"), ("T", "T-200511"), ("WMT", "WMT")];
 
+/// Active Trader Mar 2010 p.45: the 30 stocks of Knapp's own test (the Dow of November 2009) as (printed symbol, vault file in
+/// us_dow30_past): AA is now HWM, KFT MDLZ, UTX RTX; DD is the du Pont file that ends in 2017.
+pub const KNAPP_30: &[(&str, &str)] = &[("AA", "HWM"), ("AXP", "AXP"), ("BA", "BA"), ("BAC", "BAC"), ("CAT", "CAT"), ("CSCO", "CSCO"), ("CVX", "CVX"), ("DD", "DD-201708"),
+    ("DIS", "DIS"), ("GE", "GE"), ("HD", "HD"), ("HPQ", "HPQ"), ("IBM", "IBM"), ("INTC", "INTC"), ("JNJ", "JNJ"), ("JPM", "JPM"), ("KFT", "MDLZ"), ("KO", "KO"), ("MCD", "MCD"),
+    ("MMM", "MMM"), ("MRK", "MRK"), ("MSFT", "MSFT"), ("PFE", "PFE"), ("PG", "PG"), ("T", "T"), ("TRV", "TRV"), ("UTX", "RTX"), ("VZ", "VZ"), ("WMT", "WMT"), ("XOM", "XOM")];
+
 /// Lane K4: the Feb 2002 pair list, leg A then leg B (name, vault basket, file). NOK/ERICY is left out: Nokia is not held (ERIC is Ericsson).
 const PAIRS_0202: &[(&str, &str, &str)] = &[("HAL", "us_sp500_past", "HAL"), ("SLB", "us_sp500_past", "SLB"), ("DELL", "us_sp500_past", "DELL-201310"), ("CPQ", "us_sp500_past", "CPQ-200205"),
     ("BGEN", "us_sp500_past", "BGEN-200311"), ("HGSI", "us_nasdaq100_past", "HGSI-201208")];
@@ -794,11 +810,13 @@ const PAIRS_0202: &[(&str, &str, &str)] = &[("HAL", "us_sp500_past", "HAL"), ("S
 const SEMIS_0201: &[(&str, &str, &str)] = &[("ADI", "us_sp500_past", "ADI"), ("AMAT", "us_sp500_past", "AMAT"), ("INTC", "us_sp500_past", "INTC"), ("KLAC", "us_sp500_past", "KLAC"),
     ("LLTC", "us_sp500_past", "LLTC-201703"), ("MXIM", "us_sp500_past", "MXIM"), ("NVLS", "us_sp500_past", "NVLS-201206"), ("TXN", "us_sp500_past", "TXN"), ("XLNX", "us_sp500_past", "XLNX")];
 /// The rules that trade a fixed list of companies instead of a whole basket.
-fn named_list(id: &str) -> Option<&'static [(&'static str, &'static str, &'static str)]> {
+fn named_list(id: &str, p: &Params) -> Option<&'static [(&'static str, &'static str, &'static str)]> {
     static ATM04: std::sync::OnceLock<Vec<(&str, &str, &str)>> = std::sync::OnceLock::new();
+    static KNAPP: std::sync::OnceLock<Vec<(&str, &str, &str)>> = std::sync::OnceLock::new();
     match id {
         "atm04_mtpg" => Some(ATM04.get_or_init(|| ATM04_18.iter().map(|&(s, f)| (s, "us_sp500_past", f)).collect())),
         "atm02_pair_ema" => Some(PAIRS_0202),
+        "atm10_weak_rotation" if p.get("members").copied().unwrap_or(0.) < 0.5 => Some(KNAPP.get_or_init(|| KNAPP_30.iter().map(|&(s, f)| (s, "us_dow30_past", f)).collect())),
         "atm02_pair_rank" | "atm02_pair_trend" => Some(SEMIS_0201),
         _ => None,
     }
@@ -811,6 +829,8 @@ pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
     match (id, anchor) {
         ("hbqts_portfolio_rank", ANCHOR) => Some("us_nasdaq100_past"),
         ("atm04_mtpg" | "atm02_pair_ema" | "atm02_pair_rank" | "atm02_pair_trend", ANCHOR) => Some("us_sp500_past"),
+        // 0 = the book's printed 30 (read from the past-members files), 1 = every past Dow stock, 2 = the 2020 members
+        ("atm10_weak_rotation", ANCHOR) => Some(if p.get("members").copied().unwrap_or(0.) >= 1.5 { "us_dow30" } else { "us_dow30_past" }),
         ("ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
         (_, ANCHOR) => Some(if today { "us_sp500" } else { "us_sp500_past" }),
         _ => None,
@@ -894,7 +914,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
     static CACHE: std::sync::Mutex<BTreeMap<String, std::sync::Arc<Members>>> = std::sync::Mutex::new(BTreeMap::new());
     let anchor = x.r[0].ticker.as_str();
     let basket = basket_for(id, anchor, p).ok_or_else(|| format!("not_testable: this basket rule has no stock basket in the {anchor} context"))?;
-    let named = named_list(id);
+    let named = named_list(id, p);
     let dir = std::env::var("VAULT_BASKET_DATA_DIR").map_err(|_| format!("needs_data: the {basket} stock basket is not loaded in this engine"))?;
     // the calendar's identity: every date (FNV-1a), not only its length and ends
     let cal = x.r.iter().flat_map(|r| r.date.bytes()).fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
@@ -936,11 +956,11 @@ pub fn basket_end(id: &str, x: &Ctx, p: &Params) -> Option<usize> {
     members(id, x, p).ok()?.end(id == "atm04_mtpg")
 }
 
-/// ggth_futures_mom ends where the first of its 18 futures files ends.
+/// A futures ranking rule ends where the first of its futures files ends.
 pub fn futures_end(id: &str, x: &Ctx) -> Option<usize> {
-    if id != "ggth_futures_mom" { return None; }
+    let universe = futures_universe(id)?.0;
     let data = PRELOADED.get()?;
-    let last = GGTH_FUT.iter().filter_map(|s| data.get(&crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == *s)?))?.last()).map(|r| r.date.as_str()).min()?;
+    let last = universe.iter().filter_map(|s| data.get(&crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == *s)?))?.last()).map(|r| r.date.as_str()).min()?;
     x.r.partition_point(|r| r.date.as_str() <= last).checked_sub(1)
 }
 
@@ -1113,6 +1133,36 @@ fn haller(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
             why: format!("top of {cnt} stocks priced 10 dollars or more by {j}-month change {} at {}", pct(sc), x.r[k].date), xwhy: String::new() });
         held = Some((plans.len() - 1, t, f64::NAN));
         if k + 1 == m.last[t] && m.exit_at(t, k + 2).1 { let pl = plans.last_mut().unwrap(); pl.x = k + 1; pl.xo = false; pl.xwhy = "the stock's price file ends".into(); held = None; }
+    }
+    plans
+}
+
+/// Knapp, weak-stock rotation (Active Trader, Mar 2010 p.44-47): decided at each close, filled at the next open. Hold the five stocks with the
+/// largest 14-bar percentage declines; a stock is sold once it has been held five days and is no longer among the five. w x equity each (the article: 15 percent).
+fn weak_rotation(x: &Ctx, m: &Members, from: usize, to: usize, w: f64) -> Vec<P5> {
+    let (n, u) = (x.r.len(), &m.u);
+    let chg: Vec<Vec<f64>> = (0..m.len()).map(|a| m.own(a, &u.c[a], |c| (0..c.len()).map(|i| if i >= 14 { c[i] / c[i - 14] - 1. } else { f64::NAN }).collect())).collect();
+    let mut plans: Vec<P5> = vec![];
+    let mut held: Vec<(usize, usize)> = vec![]; // (plan, stock)
+    for k in 0..n.min(to) {
+        let mut weak: Vec<usize> = (0..m.len()).filter(|&a| chg[a][k] < 0.).collect();
+        weak.sort_by(|&a, &b| chg[a][k].total_cmp(&chg[b][k]).then_with(|| u.names[a].cmp(&u.names[b])));
+        weak.truncate(5);
+        let e = k + 1;
+        if e < from { continue; }
+        held.retain(|&(pi, a)| {
+            if k == m.last[a] && m.exit_at(a, e).1 { plans[pi].x = k; plans[pi].xwhy = "the stock's price file ends".into(); return false; }
+            if e - plans[pi].i < 5 || weak.contains(&a) { return true; }
+            let (xi, _) = m.exit_at(a, e);
+            plans[pi].x = xi; plans[pi].xo = true; plans[pi].xwhy = "held five days and no longer among the five weakest: sold at the next open".into();
+            false
+        });
+        for &a in &weak {
+            if held.len() >= 5 { break; }
+            if held.iter().any(|h| h.1 == a) || !m.can_buy(a, e) { continue; }
+            held.push((plans.len(), a));
+            plans.push(P5 { a, dir: 1., i: e, io: true, x: usize::MAX, xo: false, sleeve: 0, size: w, legs: 5, why: format!("one of the five largest 14-day declines at {}: {:.2}%", x.r[k].date, 100. * chg[a][k]), xwhy: "still held at the last bar (marked at its close)".into() });
+        }
     }
     plans
 }
@@ -2056,6 +2106,9 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "hnvmt_momentum_score" => (hnvmt(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "hltm_ultimate_weapon" => (haller(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None }),
+            // Chan Example 7.7: at each month end rank by the return of the same month one year earlier than the month about to be held
+            "ecqt_yoy_seasonal" => (momentum(x, &m, from, to, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 11, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "atm10_weak_rotation" => (weak_rotation(x, &m, from, to, p.get("w").copied().unwrap_or(0.15).clamp(0.15, 0.2)), Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
             "ggth_momentum" => {
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
                 (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
@@ -2088,7 +2141,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         };
         let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
         let gross = if cost == 0. { equity.clone() } else { simulate5(&m, &plans, &book, from, to, 0.)?.2 };
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: BASKET_MODEL, basis: BASKET_BASIS })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: BASKET_MODEL, basis: if id == "atm10_weak_rotation" { KNAPP_BASIS } else { BASKET_BASIS } })
     })())
 }
 

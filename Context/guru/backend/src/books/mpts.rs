@@ -25,7 +25,6 @@ pub const REVIEWED: &[&str] = &["mpts_ma2d_long", "mpts_ma10m_ls", "mpts_ma10m_l
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FILL: &str = "Fill at the close of the signal bar [Not from the book: the book never states fills; it used the MetaStock System Tester, whose default is the signal close, and its tables read 'Close MONTHLY' / weekly closes]. A close equal to the average gives no signal [declared]. No commission or cash interest in the vault default (book: none, except where a table says 1% / 4%).";
-const CP: &str = "3-month commercial paper yield (monthly) is not in the vault; the S&P side is available (SPX from 1983). The 12/12 rule (p.164: the inverted yield above its 12-month average and the S&P above its 12-month average) is the same two-leg rule as the live card mpasi_cp_sp_ma12 (Pring, All-Season Investor p.101), run on the Norgate S&P 500 and Eurodollar (100 minus the forward 3-month rate) contracts as a declared adaptation (R4 #340), so it is not coded twice; the 2/33 variant (p.168: buy when both series cross above their 2-month averages, sell when either crosses below its 33-month average; the book itself notes that a sell cannot be generated while both are already below their 33-month averages) leaves the signal-state handling open and stays held.";
 const BONDS: &str = "the CRB Spot Raw Industrials index is not in the vault (the bond leg could use Norgate &ZB from 1977)";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -93,10 +92,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"A 6-week ROC was chosen ... The result, as shown in Chart 15-3, was an improved 35 cents\" (p.146): signals on the 6-week ROC zero crossings", "X|Reverse on the opposite zero crossing"],
           "British pound 1974-76: +35 cents (Chart 15-3) Long and short [declared reading: the book says only 'buy and sell signals' for the ROC steps; the MA step and the full system trade both sides, p.146-148]. Fill: the signal bar's close (MetaStock default); no costs or cash interest by default.", None),
         // ---- Ch.17-19 intermarket
-        d("mpts_sp_cp_yield", "S&P Composite vs 3-month commercial paper yield (12/12, 2/33)", "Ch.17 · Equities Versus Short-Term Interest Rates", "Long", NeedsData(CP), &[],
-          &["E|Bullish when the inverted 3-month commercial paper yield is above its 12-month MA and the S&P Composite is above its 12-month MA (p.164)",
-            "X|\"It remains positive until either series moves back below its average\" (p.164); variant 2/33: buy on the 2-month MAs, sell when either crosses below its 33-month MA (p.168)"],
-          "Book (Table 17-1, 1960-1998?, monthly): 12/12 25 trades, 17 wins / 8 losses; 2/33 (Table 17-2): 29 trades 22/7.", None),
+        d("mpts_sp_cp_yield", "S&P Composite vs 3-month commercial paper yield (12/12)", "Ch.17 · Equities Versus Short-Term Interest Rates", "Long", Live, &["BOU_CP3M"],
+          &["E|\"When the S&P rallies above its 12-month MA (A), it indicates the market is responding to the positive interest rate environment. In this case, the crossover comes in August 1982. At that time, both trends are bullish and so is the system.\" (p.164): long at the month-end close when the S&P is above its 12-month average and the commercial paper yield is below its own (the inverted yield is above its average)",
+            "X|\"It remains positive until either series moves back below its average\" (p.164): to cash at the month-end close"],
+          "UNVERIFIED. Three unstated choices: (1) the rate series and its maturity, which the book does not name (below); (2) both averages are simple 12-month averages of month-end values; (3) the inverted yield is read as above its average when the yield is below its own. As in every such card: the yield is the monthly average of the previous month, the latest one published at a month-end close, and cash earns nothing. Rate series used: NBER New York commercial paper rate to March 1971, Federal Reserve 3-month commercial paper to 1996, 3-month nonfinancial commercial paper from 1997 (FRED M13002US35620M156NNBR, CP3M, CPN3M); today's copies, joined series. To March 1971 this is 4-6 month paper, not 3-month. Transcription check only, because every file available carries Federal Reserve figures: annual averages 1929-1970 against the Economic Report of the President 2001, table B-73 (commercial paper, 6 months), differ by 0.02 points on average and 0.25 at most (1940); from April 1971 every month equals the Federal Reserve Board's H.15 file (309 months of 3-month prime paper to 1996, 350 of 3-month nonfinancial paper from 1997); at the joins 4.19 (March 1971) and 4.57 (April 1971) equal H.15's 6-month and 3-month figures, and 5.51 (December 1996) and 5.30 (January 1997) equal its prime and nonfinancial 3-month figures. No independent compiler of the rate was compared. Check against the book (Table 17-1, p.167, \"since 1960\"): 25 trades, 17 won and 8 lost; ours on the Norgate S&P 500 from January 1960 to December 2002: 24 trades, 16 won and 8 lost. The p.164 example has the signals in August 1982 (buy), June 1983 (out) and September 1984 (buy); ours are August 1982, August 1983 and November 1984 (the one-month publication lag is part of the difference). The table's profit figure has no stated unit and is not compared. The book's 2/33 variant (p.168) is not run: the book itself says its sell signal cannot be generated while both series are already below their 33-month averages (p.169), and it does not say what to do then.",
+          crate::connors::claim("17", "-", "-", "-", "12/12: 25 trades, 17 wins / 8 losses since 1960 (p.167, Table 17-1)")),
         d("mpts_crb_gold", "CRB Composite vs spot gold (8/24 monthly, 26/45/65 weekly)", "Ch.18 · CRB Versus Gold", "Long/Short", Live, &["DJ_INDUSTRIAL", "DOW_GOLD_RATIO"],
           &["E|\"The rules for this system are buy when both gold is above its 24-month average and the CRB is above its 8-month MA\" (p.174); \"both series are calculated as 4-week moving averages for the last Friday of the month as opposed to a month-end close\" (p.172-174)",
             "X|\"and sell when either falls below its respective MA.\" (p.174)",
@@ -136,7 +136,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mpts_ma10w" => ("mpts_triple", "Pring Triple Indicator", "10-week MA only"),
         "mpts_roc13w" => ("mpts_triple", "Pring Triple Indicator", "13-week ROC only"),
         "mpts_roc6w" => ("mpts_triple", "Pring Triple Indicator", "6-week ROC only"),
-        "mpts_sp_cp_yield" => ("mpts_inter", "Pring intermarket", "S&P vs CP yield · data missing"),
+        "mpts_sp_cp_yield" => ("mpts_inter", "Pring intermarket", "S&P vs CP yield (12/12)"),
         "mpts_crb_gold" => ("mpts_inter", "Pring intermarket", "CRB vs gold (8/24)"),
         "mpts_bonds_crb" => ("mpts_inter", "Pring intermarket", "Bonds vs commodities · data missing"),
         "mpts_rs_10_26" => ("mpts_rs", "Pring relative strength", "10/26 weeks"),
@@ -149,6 +149,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "mpts_sp_cp_yield" => vec![],
         "mpts_crb_gold" => vec![p("weekly", "1 = weekly version 26/45/65 (p.179); 0 = monthly 8/24", 0., 0., 1., 1.), p("short", "[Option] 1 = also sell short when both are below (p.177)", 0., 0., 1., 1.)],
         "mpts_ma2d_long" => vec![p("n", "MA length (days)", 2., 2., 65., 1.)],
         "mpts_ma10m_ls" | "mpts_ma10m_long" => vec![p("n", "MA length (months)", 10., 2., 36., 1.)],
@@ -329,9 +330,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let tgt = crb_gold_targets(x, &gold, g("weekly") > 0.5, g("short") > 0.5);
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "a series fell below its average")
         }
+        "mpts_sp_cp_yield" => {
+            let Some(cp) = x.series("BOU_CP3M") else { return Some(vec![]) };
+            let ends = period_ends(x, true);
+            let tgt = sp_cp_targets(&ends, &x.c, cp);
+            crate::books::rbtie::target_trades(x, &tgt, from, to, false, "a series moved back below its 12-month average")
+        }
         "mpts_ma_cmo" => ma_cmo(x, from, to, u("ma"), g("adv").round().max(0.) as usize, u("cmo"), g("ob"), g("part").clamp(0., 1.)),
         _ => return None,
     })
+}
+
+/// Ch.17 (p.164), judged at month ends: long once the S&P is above and the yield below its 12-month average; out when
+/// either crosses to the wrong side of it (equality changes nothing). `cp` is the value known on each bar.
+fn sp_cp_targets(ends: &[bool], c: &[f64], cp: &[f64]) -> Vec<i8> {
+    let (ma, mr) = (on_periods(ends, c, |v| sma(v, 12)), on_periods(ends, cp, |v| sma(v, 12)));
+    let mut state = 0i8;
+    (0..c.len()).map(|i| {
+        if ends[i] {
+            if c[i] > ma[i] && cp[i] < mr[i] { state = 1 } else if c[i] < ma[i] || cp[i] > mr[i] { state = 0 }
+        }
+        state
+    }).collect()
 }
 
 /// Ch.18: the CRB (the context's close) and gold, each smoothed over 4 weekly closes and compared with its 8 / 24
@@ -413,6 +433,13 @@ mod tests {
         let v = cmo(&c, 3); // changes +1, -0.5, +1.5 -> (2.5-0.5)/(3)=66.67 ; next: -0.5,+1.5,0 -> (1.5-.5)/2=50
         assert!(v[2].is_nan());
         assert!((v[3] - 200. / 3.).abs() < 1e-9 && (v[4] - 50.).abs() < 1e-9);
+    }
+    #[test]
+    fn sp_cp_states() { // enter on both sides right; hold on equality; either side wrong exits
+        let c: Vec<f64> = (0..12).map(|i| 100. + i as f64).chain([111., 90., 120.]).collect();
+        let cp: Vec<f64> = (0..12).map(|i| 9. - 0.1 * i as f64).chain([7., 7., 9.]).collect();
+        let t = sp_cp_targets(&vec![true; 15], &c, &cp);
+        assert_eq!(&t[10..], &[0, 1, 1, 0, 0]);
     }
     #[test]
     fn sign_rules() {

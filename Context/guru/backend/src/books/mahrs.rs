@@ -1,10 +1,10 @@
 //! Marvin Appel, Higher Returns from Safe Investments (FT Press / Pearson, 2010).
 //! A bond / income book. Its only mechanical timing rules trade high-yield bond and municipal bond
-//! mutual funds by their total-return NAV, and its option rule writes S&P 500 calls: the vault has
-//! neither fund NAVs nor option prices, so these are NeedsData. Running bond-fund stops on an equity
+//! mutual funds by their total-return NAV (NTHEX is held and runs, lane K6; the municipal fund is not),
+//! and its option rule writes S&P 500 calls. Running bond-fund stops on an equity
 //! index would be an asset-class swap (not allowed; the book itself says the stops do not suit most
 //! stock investments, p.87). Page refs are printed pages. Sources: library/mahrs/.
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "mahrs";
 
@@ -16,10 +16,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     vec![
         d("mahrs_hy_stops", "High-yield bond fund 3% monthly buy and sell stops", "Ch 7 · Risk management: the stop loss (p.84-89)",
-            NeedsData("needs month-end total-return NAV (distributions reinvested) of high-yield bond mutual funds, e.g. Delaware Delchester DETWX, Northeast Investors Trust NTHEX; fund data is not in the vault"),
+            Live,
             &["X|\"check the value of those shares (including reinvested interest distributions) at the end of each month, and to sell your shares any time they lose 3% of their most recent peak value\" (p.84)",
               "E|\"reenter the shares ... as soon as the shares rise 3% off of the most recent month-end low\" (p.86)"],
-            "Book: DETWX 1988-2009 7.2%/yr, drawdown 17% vs 4.3%/yr buy and hold, 20 transactions; NTHEX 6.7%/yr, drawdown 15% (p.87-89). Weekly evaluation mentioned as better but not specified (p.90)."),
+            "Book: DETWX 1988-2009 7.2%/yr, drawdown 17% vs 4.3%/yr buy and hold, 20 transactions; NTHEX 6.7%/yr, drawdown 15% (p.87-89). The book shows 20.5 years (p.87) and 20 transactions: from Sep 1988 that ends in Mar 2009, where this rule gives 6.8%/yr (to Jun 2009 it gives 7.4%/yr and a 21st transaction). Weekly evaluation mentioned as better but not specified (p.90). Runs on the NTHEX fund only (DETWX is not held); not yet selectable on the page. Two unstated choices (#339): (1) the account is invested at the first month-end of the window, as the book's example starts; (2) buys and sells fill at the value of the month-end that gives the signal, as the book computes it; this cannot be done in practice, because the value is known only after the close. The option 'Fill' = 1 trades at the next day's value: 6.5%/yr and a 16.2% month-end drawdown to Mar 2009, against 6.8% and 14.9%. The run starts 2 Jan 1985: in 1980-84 the held value changes only at month ends. Cash earns nothing and costs are not deducted, as printed. NTHEX values before 23 Dec 2021 have one source (Yahoo); the fund company's site does not answer."),
         d("mahrs_muni_stop", "Nuveen High Yield Municipal 6% weekly stops", "Ch 8 · Earn 7% per year, free of federal income tax (p.100-101)",
             NeedsData("needs weekly total-return NAV of the Nuveen High Yield Municipal Bond Fund (NHMAX); fund data is not in the vault"),
             &["X|\"evaluate the total return of your investment ... at the end of each week. You should sell your shares and move to cash whenever the fund slips by more than 6% from its peak weekly value.\" (p.101)",
@@ -41,12 +41,41 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
+/// Percentage buy and sell stops on a fund's total-return level (also apoi's 1.25/0.50 model). `points` are (bar that decides,
+/// bar that fills). Invested at the first point of the window; then sell `down` below the highest level since the buy,
+/// buy `up` above the lowest level since the sale.
+pub(crate) fn swing(c: &[f64], points: &[(usize, usize)], from: usize, to: usize, up: f64, down: f64) -> Vec<Trade> {
+    let mut out: Vec<Trade> = Vec::new();
+    let mut held: Option<(usize, f64)> = None; // entry bar, entry price
+    let mut mark = f64::NAN; // highest level while invested, lowest while out
+    for &(s, f) in points.iter().filter(|p| p.0 >= from && p.1 <= to) {
+        let v = c[s];
+        let buy = mark.is_nan() || (held.is_none() && { mark = mark.min(v); v >= mark * (1. + up) - 1e-9 });
+        if buy { held = Some((f, c[f])); mark = v; continue; }
+        if let Some((e, px)) = held {
+            mark = mark.max(v);
+            if v <= mark * (1. - down) + 1e-9 {
+                out.push(Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: f, exit_px: c[f], reason: "sell stop".into(), entry_kind: "close", signal_i: s, open: false, exits: vec![] });
+                held = None; mark = v;
+            }
+        }
+    }
+    if let Some((e, px)) = held {
+        out.push(Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: "close", signal_i: to, open: true, exits: vec![] });
+    }
+    out
+}
+
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     id.starts_with("mahrs_").then_some(("mahrs_income", "Income investing rules", "Rule"))
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == "mahrs_covered_calls").then(Vec::new)
+    match id {
+        "mahrs_covered_calls" => Some(vec![]),
+        "mahrs_hy_stops" => Some(vec![ParamDef { key: "fill", label: "0 = same month-end value (book), 1 = next day's value", def: 0., min: 0., max: 1., step: 1. }]),
+        _ => None,
+    }
 }
 
 /// Options phase 2: covered call writing (p.161-163), one trade per monthly cycle; see the card note.
@@ -75,5 +104,25 @@ pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) 
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "mahrs_hy_stops" {
+        let n = x.r.len();
+        if from > to || to >= n { return None; }
+        let lag = (p.get("fill").copied().unwrap_or(0.) == 1.) as usize;
+        let points: Vec<(usize, usize)> = (0..n.saturating_sub(1)).filter(|&i| x.r[i].date[..7] != x.r[i + 1].date[..7]).map(|i| (i, i + lag)).collect();
+        return Some(swing(&x.c, &points, from, to, 0.03, 0.03));
+    }
     option_positions(id, x, from, to, p).map(|r| crate::options::account(r.unwrap_or_default(), from, to, 0.0).trades)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn swing_stops_from_the_high_and_the_low() {
+        // in at 100; 103 then 99.9 is under 103*0.97 (out); 98 is the low; 100.9 is under 98*1.03, 101 is over it (in)
+        let c = [100., 103., 99.9, 98., 100.9, 101.];
+        let p: Vec<(usize, usize)> = (0..c.len()).map(|i| (i, i)).collect();
+        let t = swing(&c, &p, 0, c.len() - 1, 0.03, 0.03);
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(0, 2, false), (5, 5, true)]);
+    }
 }
