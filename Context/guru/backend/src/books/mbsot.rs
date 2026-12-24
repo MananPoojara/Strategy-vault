@@ -262,10 +262,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit when NL > ((T X (-C)) + D) X SUM and P < M.\" with C = 0.66, D = 2.13: to cash at that close"],
           "UNVERIFIED: the book prints \"16.1 % GPA versus 10.6% BH with statistical risk 30% less than BH\" with no period, instrument or cost; ours is price only (no dividends while long, no bill interest while out), so the yearly gain is not comparable. Unstated choices: (1) the 8-day and 18-day averages are simple; (2) the S&P dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over that day's S&P close; (3) the T-bill yield is the 3-month discount rate (FRED DTB3), used only from the day after its publication on the next business day, so the close fill never uses a print not yet out; (4) \"new highs\" and \"new lows\" are Norgate's NYSE 52-week counts, which the page does not define (held to September 2020; results start in 1954). The exit needs NL above (2.13 - 0.66 T) of NH + NL, so it cannot fire while T, the bill yield divided by the dividend yield, is 1.71 or less: over 1954-2020 much of the time sits in two long trades (1954-1969 and from 2007), and the largest drawdown (57.8%) is no smaller than buy and hold's (56.8%), so the book's 30% lower risk is not reproduced.",
           claim("", "", "", "", "16.1% GPA vs 10.6% BH")),
-        nd("mbsot_trim_yield", "Arms Index (TRIM) 21/55 crossovers with T-bill / dividend yield spread filter", "Timing models · Breadth & momentum",
-           "the S&P dividend yield is not held (lane U2, 19 Nov 2026: the TRIM part and the 3-month T-bill DTB3 are held; the yield spread filter needs the dividend yield)",
-           &["E|Arms index 21 and 55-day MA crossovers; \"Only take buy signals when the yield spread is 2 or <; and only take sell/exits when the yield spread is > 2.\" (Timing Models - 21)"],
-           "", claim("", "81%", "$192,312 total", "", "S&P futures since 1982")),
+        d("mbsot_trim_yield", "Arms Index (TRIM) 21/55 crossovers with T-bill / dividend yield ratio filter", "Timing models · Breadth & momentum", "Long", Live,
+          &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume", "BOU_TB3M", "SHIL_DIV4Q"],
+          &["E|\"using the crossovers of 21 m.a. and 55 m.a. for buys and sells\" of the Arms Index; \"Only take buy signals when the yield spread is 2 or <\" (Timing Models - 21): long at the close",
+            "X|\"and only take sell/exits when the yield spread is > 2.\" To cash at the close of the opposite crossover"],
+          "UNVERIFIED. The page prints, since 1982 in S&P futures, $192,312, 81% of trades profitable and a $25,000 drawdown; ours on the S&P 500 index 1982-1995 at $500 a point, price only and without costs, is 7 trades, all winners, $182,275 (drawdown not compared). Our run covers March 1965 to November 1999, the longest stretch without a missing NYSE breadth day. The unfiltered crossover the page calls 34% profitable is not reproduced (54% or 69% by direction). Unstated choices: (1) the \"yield ratio\" is the 90-day T-bill yield divided by the S&P dividend yield, as the same workbook defines T on p.20, although p.21 words it as a difference (option: the difference, 2 trades in 1982-1995); (2) the page gives no crossover direction: buy when the 21-day average of the Arms Index crosses above the 55-day, the direction nearer the printed figures (option: below); (3) both averages are simple; (4) the dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over that day's S&P close. The bill rate is FRED DTB3, used only from the day after its publication on the next business day; \"sell/exits\" is taken as leaving the market, not selling short.",
+          claim("", "81%", "$192,312 total", "", "S&P futures since 1982")),
         d("mbsot_appel_bottom_fisher", "Appel's bottom-fisher combo · NYSE new lows", "Timing models · Breadth & momentum", "Long", Live, NYSE_NL, &["E|\"1) Buy any close by NYSE cash below 24 previous closes, where no new low close was made in the prior three days and New Lows are < 50; or 2) Buy any close by NYSE cash below 49 previous closes, where no new low close was made in the prior three days and New Lows are <= 100.\" (Timing Models - 22)",
              "X|\"Exit on any NYSE cash close that is 1.5% or > below the highest close since entry.\" (p.22)"],
           "[R4 #343 unstated details, 4] (1) \"a new low close\" in the three-day clause is read as the same test as the branch's entry (a close below the previous 24, respectively 49, closes). (2) \"the prior three days\" are the three bars before the signal day. (3) The highest close since entry includes the entry close. (4) A day with no New Lows count is not an entry day (missing count blocks the entry). Fills at the close; one position at a time. New Lows = the day's count of issues at a new 52-week low (the levels 50 and 100 are issue counts, applied unchanged).  Book: NYSE cash since 1982 (S&P futures). Vault: Norgate #NYSELO (1932-2020-09-04) on US instruments. The book prints no per-trade statistics beyond the quoted summary. UNVERIFIED.",
@@ -307,6 +309,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "mbsot_nhnl_tbill" => ("mbsot_nhnl", "NH NL T-bill dividend ratio model", "NYSE new highs / lows"),
+        "mbsot_trim_yield" => ("mbsot_trim", "Arms Index crossovers with yield filter", "NYSE breadth"),
         "mbsot_zweig4" => ("mbsot_mom", "Boucher momentum models", "Zweig 4% weekly"),
         "mbsot_renshaw_thrust" => ("mbsot_renshaw", "Renshaw thrust", "NYSE breadth"),
         "mbsot_renshaw_thrust_nse" => ("mbsot_renshaw", "Renshaw thrust", "NSE breadth"),
@@ -351,6 +354,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     ];
     Some(match id {
         "mbsot_nhnl_tbill" => vec![],
+        "mbsot_trim_yield" => vec![p("below", "1 = buy when the 21-day average crosses below the 55-day (0 = above)", 0.0, 0.0, 1.0, 1.0),
+            p("diff", "1 = filter on T-bill yield minus dividend yield, as p.21 words it (0 = the ratio)", 0.0, 0.0, 1.0, 1.0)],
         "mbsot_zweig4" => vec![p("pct", "Reversal % from the weekly trough / peak close", 4.0, 1.0, 10.0, 0.5), p("short", "Also sell short on sell signals (1 = yes; not the book)", 0.0, 0.0, 1.0, 1.0),
             p("prev", "1 = 4% from the previous week's close (S&C 2010 bonus issue, 'The 4% Indicator Revisited', IWM long/short); 0 = from the trough/peak weekly close (book)", 0.0, 0.0, 1.0, 1.0)],
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => vec![
@@ -922,6 +927,23 @@ fn nhnl_targets(c: &[f64], h: &[f64], l: &[f64], bill: &[f64], div: &[f64]) -> V
     }).collect()
 }
 
+/// TM-21: 21/55-day averages of the Arms Index; a buy crossover counts only with the yield filter at 2 or less, an exit only above 2.
+fn trim_targets(c: &[f64], trim: &[f64], bill: &[f64], div: &[f64], below: bool, diff: bool) -> Vec<i8> {
+    let (fast, slow) = (crate::connors::sma(trim, 21), crate::connors::sma(trim, 55));
+    let mut state = 0i8;
+    (0..c.len()).map(|i| {
+        if i > 0 {
+            let (a, b) = (fast[i - 1] - slow[i - 1], fast[i] - slow[i]);
+            let (up, down) = (a <= 0.0 && b > 0.0, a >= 0.0 && b < 0.0);
+            let (buy, sell) = if below { (down, up) } else { (up, down) };
+            let y = div[i] / c[i] * 100.0;
+            let v = if diff { bill[i] - y } else { bill[i] / y };
+            if buy && v <= 2.0 { state = 1 } else if sell && v > 2.0 { state = 0 }
+        }
+        state
+    }).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("10% ops", "{stop}% ops"), ("close 1.5% under", "close {drop}% under"), ("oscillator below +450 and close 3/4% under", "oscillator below +{mcc_exit} and close {mcc_drop}% under")]);
@@ -938,6 +960,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (Some(h), Some(l), Some(t), Some(dv)) = (x.series("NYSE_NEW_HIGHS"), x.series("NYSE_NEW_LOWS"), x.series("BOU_TB3M"), x.series("SHIL_DIV4Q")) else { return Some(vec![]) };
             let tgt = nhnl_targets(&x.c, h, l, t, dv);
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "new lows rose and the close fell below its 18-day average")
+        }
+        "mbsot_trim_yield" => {
+            let s = |k| x.series(k);
+            let (Some(a), Some(d), Some(av), Some(dv_), Some(t), Some(dv)) = (s("NYSE_ADV_DEC.Advances"), s("NYSE_ADV_DEC.Declines"), s("NYSE_ADV_DEC.AdvVolume"), s("NYSE_ADV_DEC.DecVolume"), s("BOU_TB3M"), s("SHIL_DIV4Q")) else { return Some(vec![]) };
+            let trim: Vec<f64> = (0..x.c.len()).map(|i| if a[i] > 0.0 && d[i] > 0.0 && av[i] > 0.0 && dv_[i] > 0.0 { (a[i] / d[i]) / (av[i] / dv_[i]) } else { f64::NAN }).collect();
+            let tgt = trim_targets(&x.c, &trim, t, dv, g("below") >= 0.5, g("diff") >= 0.5);
+            crate::books::rbtie::target_trades(x, &tgt, from, to, false, "the opposite Arms Index crossover with the yield filter above 2")
         }
         "mbsot_zweig4" => zweig4(x, from, to, g("pct"), g("short") >= 0.5, g("prev") >= 0.5),
         "mbsot_renshaw_thrust" | "mbsot_renshaw_thrust_nse" => renshaw(x, nse, from, to, g("rise"), g("adv"), g("stop"), g("trail_hi") >= 0.5),
@@ -967,6 +996,15 @@ mod tests {
         let div: Vec<f64> = c.iter().map(|c| c * 0.04).collect();
         let t = nhnl_targets(&c, &vec![10.0; n], &vec![1.0; n], &bill, &div);
         assert_eq!((t[18], t[19]), (0, 1));
+    }
+    #[test]
+    fn trim_crossover_is_filtered_by_the_yield_ratio() {
+        let c = vec![100.0; 70];
+        let mut trim = vec![1.0; 70]; trim[60] = 2.0; // 21-day mean jumps above the 55-day at bar 60, back below at bar 81 (outside)
+        let div = vec![4.0; 70];
+        assert_eq!(trim_targets(&c, &trim, &vec![4.0; 70], &div, false, false)[60], 1); // ratio 1
+        assert_eq!(trim_targets(&c, &trim, &vec![12.0; 70], &div, false, false)[60], 0); // ratio 3
+        assert_eq!(trim_targets(&c, &trim, &vec![4.0; 70], &div, true, false)[60], 0); // other direction
     }
     #[test]
     fn mcclellan_side2_mirrors_the_long_exit() {
