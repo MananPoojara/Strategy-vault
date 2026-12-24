@@ -31,33 +31,16 @@ pub const REVIEWED_LANEA: &[&str] = &["mstt_4_d_reversal_ob_os", "mstt_ob_os", "
     "mstt_variable_macd",
     // lane K1 (24 Nov 2026, Q387, R4 #297/#339/#343): opt1 = opt2 = 23, the middle of the printed ranges 5-40; independent check authors/conv-1123/K1/mstt2_ref.py
     "mstt_cci_ma_cross", "mstt_konstenius",
-    "mstt_o_2_w_marketbreadth_4ma_2_slope",
     // lane K6 (24 Dec 2026): the reversal of p.25 under the System Tester order (#184); independent check authors/conv-1123/K6/kaeppel_ref.py
     "mstt_kaeppel_ma_9_50_80"];
 pub fn reviewed_lanea(id: &str) -> bool { REVIEWED_LANEA.contains(&id) }
 const CONV: &str = "One position at a time; MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single): an opposite Enter closes the open position and opens the other side at the same fill, checked before the Close formula (from the bar after a close-filled entry); p.reverse = 0 = the earlier reading (the opposite Enter is ignored while a position is open); no same-direction re-entry on the exit bar; parameter side = 1/-1 runs one side alone. Indicators: MetaStock definitions (library/msws/README.md). India: runs on NIFTY 50 / indices instead of the stocks and futures it was written for (instrument swap only); price-point, price-level and volume-unit constants are applied literally. Window on WallStreet syntax, read as the formulas intend: prev(x,k) = x k bars ago (Ref(x,-k)), not MetaStock's own argument-less recursive PREV; Std(x,n,k) = k x the n-bar standard deviation (MetaStock's Stdev takes 2 arguments); Sqr = square root.";
 pub static MSTT: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
-pub const BREADTH_ID: &str = "mstt_o_2_w_marketbreadth_4ma_2_slope";
-const BREADTH: &[&str] = &["NYSE_ADVANCES", "NYSE_DECLINES"];
-const BREADTH_NOTE: &str = "The second condition is a market-breadth line: open/(open + high) is read on the NYSE breadth file, not on the stock. Choices the source does not state: (1) the exchange is the NYSE; (2) in that file 'open' holds advancing issues and 'high' declining issues, giving the advances / (advances + declines) ratio of the source's Breadth Thrust entry (p.21). US stocks, indices and ETFs only. The source's figures (p.127: 2,538 stocks, 88.71% profitable trades, 328 signals) cannot be rebuilt: its stock list is not given.";
-pub fn catalogue() -> Vec<StrategyDef> {
-    let mut v = MSTT.catalogue();
-    for d in v.iter_mut().filter(|d| d.id == BREADTH_ID) { d.needs_series = BREADTH; }
-    v
-}
+pub fn catalogue() -> Vec<StrategyDef> { MSTT.catalogue() }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> { MSTT.params(id) }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "mstt_konstenius" { return run_weekly(id, x, from, to, p); }
-    if id == BREADTH_ID { return run_breadth(x, from, to, p); }
     MSTT.run(id, x, from, to, p)
-}
-
-fn run_breadth(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    let (Some(adv), Some(dec)) = (x.series(BREADTH[0]), x.series(BREADTH[1])) else { return Some(vec![]) };
-    let mut b = Ctx::new(x.r, x.r, &[]); // price conditions read the close; only open and high carry breadth
-    b.o = adv.to_vec();
-    b.h = dec.to_vec();
-    MSTT.run_on(BREADTH_ID, &b, x, from, to, p)
 }
 
 fn wk_key(d: &str) -> i64 {
@@ -140,7 +123,7 @@ const SYS: &[Sys] = &[
     Sys { id: "mstt_200_dma_w_i_3pts", name: r##"200 dma w/i 3pts"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: NotTestable("duplicate of vault strategy dgmf_200dma_3pt (same printed rules); not re-implemented"), f: [None, None, Some(r##"c<=mov(c,200,s)-3"##), Some(r##"c>=hhv(llv(c,15), 15)+.5"##)], exec: EXEC_NEXT_OPEN, notes: r##""## },
     Sys { id: "mstt_21_d_reversal_w_di", name: r##"21 d reversal w di"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: NotTestable("duplicate of vault strategy dgmf_21d_rev_di (same printed rules); not re-implemented"), f: [Some(r##"c>prev(hhv(c,21),1) and adx(1)>adx(14) and (pdi(9)>mdi(14))"##), Some(r##"c<prev(llv(c,21),1) and (pdi(14)<mdi(9))"##), Some(r##"c<prev(llv(c,21),1) and adx(1)>adx(14) and (pdi(9)<mdi(14))"##), Some(r##"c>prev(hhv(c,21),1) and (pdi(9)>mdi(14))"##)], exec: EXEC_NEXT_OPEN, notes: r##""## },
     Sys { id: "mstt_4_d_reversal_ob_os", name: r##"4 d reversal ob/os"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: Live, f: [Some(r##"c>prev(hhv(c,4),1) and adx(1)>adx(14) and (fml("RSISTOCH")*.55)+(fml("RShort")*.34)+(fml("RQuick")*.13)<30"##), Some(r##"c<prev(llv(c,4),1) and (fml("RSISTOCH")*.55)+(fml("RShort")*.34)+(fml("RQuick")*.13)>60"##), Some(r##"c<prev(llv(c,4),1) and adx(1)>adx(14) and (fml("RSISTOCH")*.55)+(fml("RShort")*.34)+(fml("RQuick")*.13)>70"##), Some(r##"c>prev(hhv(c,4),1) and (fml("RSISTOCH")*.55)+(fml("RShort")*.34)+(fml("RQuick")*.13)<40"##)], exec: EXEC_NEXT_OPEN, notes: r##"[Declared readings] Fml("RSISTOCH"), Fml("RShort") and Fml("RQuick") ARE printed in the source (indicator list, PDF p.44: RSIStoch = Mov((RSI(13)-LLV(RSI(13),13))/(HHV(RSI(13),13)-LLV(RSI(13),13)),13,W)*100; RShort = the same with RSI(8), 8, 5; RQuick = the same with RSI(5), 5, 3); an earlier hold said they were undefined. RSI is MetaStock's built-in RSI. Unstated details: none card-specific. Fills at the next open, one position at a time, opposite entry reverses (the WOW conventions of this book). UNVERIFIED: the only published results are on p.120 (average profit per signal on stock lists)."## },
-    Sys { id: "mstt_o_2_w_marketbreadth_4ma_2_slope", name: r##"o,.2 w marketbreadth 4ma,2 slope"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: Live, f: [Some(r##"slope((mov(c,13,e)-mov(c,34,e))-mov(mov(c,13,e)-mov(c,34,e),89,e),2)>0 and slope(mov(mov((open/(open + high)),10,s),4,s),2)>0"##), Some(r##"slope((mov(c,13,e)-mov(c,34,e))-mov(mov(c,13,e)-mov(c,34,e),89,e),2)<.2"##), None, None], exec: EXEC_NEXT_OPEN, notes: BREADTH_NOTE },
+    Sys { id: "mstt_o_2_w_marketbreadth_4ma_2_slope", name: r##"o,.2 w marketbreadth 4ma,2 slope"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: NotTestable("pdf p.3 prints entry and exit and p.127 a test on 2,538 stocks, but the second condition mov(mov((open/(open + high)),10,s),4,s) is a market-breadth line and the source names neither the exchange nor the breadth file (nor which field holds advances or declines); on a stock's own open and high it measures no breadth. NYSE and Nasdaq advance/decline series are held, but choosing one would be our rule, not the printed one"), f: [Some(r##"slope((mov(c,13,e)-mov(c,34,e))-mov(mov(c,13,e)-mov(c,34,e),89,e),2)>0 and slope(mov(mov((open/(open + high)),10,s),4,s),2)>0"##), Some(r##"slope((mov(c,13,e)-mov(c,34,e))-mov(mov(c,13,e)-mov(c,34,e),89,e),2)<.2"##), None, None], exec: EXEC_NEXT_OPEN, notes: r##""## },
     Sys { id: "mstt_andy_gabor", name: r##"andy gabor"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: Live, f: [Some(r##"(mov(c,13,w)-ref(mov(c,13,w),-15))>(mov(c,55,w)-ref(mov(c,55,w),-15)) and stoch(55,21)>ref(stoch(55,21),-1)"##), Some(r##"stoch(55,21)<(ref(stoch(55,21),-1)) and (mov(c,13,w)-ref(mov(c,13,w),-15))<(mov(c,55,w)-ref(mov(c,55,w),-15)) or (mov(c,13,w)<mov(c,34,w))"##), None, None], exec: EXEC_NEXT_OPEN, notes: r##"Window on WallStreet syntax (Peter's "window on wallstreet" pages): prev(x,n) = Ref(x,-n) (the source corrects "Boomer's watchsig 2** (ref not prev)"), slope(x,n) = least-squares slope over n bars (the source prints "linear trend 1 (sin(slope(c,13))-sin(slope(c,21)))*100" next to the same thing written with the long-hand regression slope), std(x,n,k) = k standard deviations (its "BB's 9 & 20 day" bands use mov(c,9,s)+std(c,9,2)), simp = simple. Fills at the next open: the author tested "entry or exit on the day following the signal at open" (System testing page)."## },
     Sys { id: "mstt_aplusl_1", name: r##"A+L #1"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: NotTestable("duplicate of vault strategy dgmf_stoch_ma (same printed rules); not re-implemented"), f: [Some(r##"mov(stoch(55,21),5,w)>ref(mov(stoch(55,21),5,w),-1) and mov(stoch(55,21),5,w)<75 and mov(stoch(55,21),5,w)>20"##), Some(r##"(mov(stoch(55,21),5,w)<75 and ref(mov(stoch(55,21),5,w),-1)>75)"##), Some(r##"(mov(stoch(55,21),5,w)<70 and ref(mov(stoch(55,21),5,w),-1)>70) and mov(stoch(55,21),5,w)<ref(mov(stoch(55,21),5,w),-1)"##), Some(r##"mov(stoch(55,21),5,w)>ref(mov(stoch(55,21),5,w),-1) and mov(stoch(55,21),5,w)<75 and mov(stoch(55,21),5,w)>20"##)], exec: EXEC_NEXT_OPEN, notes: r##""## },
     Sys { id: "mstt_andypluslandis", name: r##"ANDY+LANDIS"##, group: "WOW · systems numbers-C", family: ("mstt_wow", "Peter's Window on WallStreet systems"), page: "3", status: NotTestable("duplicate of vault strategy dgmf_stoch_ma (long side) (same printed rules); not re-implemented"), f: [Some(r##"mov(stoch(55,21),5,w)>ref(mov(stoch(55,21),5,w),-1) and mov(stoch(55,21),5,w)<75 and mov(stoch(55,21),5,w)>20"##), Some(r##"(mov(stoch(55,21),5,w)<75 and ref(mov(stoch(55,21),5,w),-1)>75)"##), None, None], exec: EXEC_NEXT_OPEN, notes: r##""## },
@@ -328,17 +311,5 @@ mod tests {
         let t = run("mstt_sto_90_10", &x, 300, 1499, &Params::new()).unwrap();
         let st = crate::books::msws::stoch(&x, 14, 3);
         for tr in &t { let i = tr.legs[0].i; assert!(st[i - 2] < 10. && st[i - 1] >= 10.); assert_eq!(tr.legs[0].px, x.o[i]); }
-    }
-    #[test]
-    fn breadth_card_reads_open_and_high_from_nyse_breadth() {
-        let d = |i: usize| format!("2000-{:02}-{:02}", 1 + i / 28, 1 + i % 28);
-        let r: Vec<crate::Row> = (0..200).map(|i| { let c = 100. + (i as f64).powi(2) / 100.; crate::Row { ticker: "SPX".into(), date: d(i), open: c, high: c, low: c, close: c, volume: None } }).collect();
-        let mut x = Ctx::new(&r, &r, &[]);
-        assert!(run(BREADTH_ID, &x, 0, 199, &Params::new()).unwrap().is_empty()); // no breadth loaded
-        x.extra.insert("NYSE_ADVANCES".into(), (0..200).map(|i| 100. + i as f64 * 5.).collect());
-        x.extra.insert("NYSE_DECLINES".into(), vec![1000.; 200]);
-        assert!(!run(BREADTH_ID, &x, 0, 199, &Params::new()).unwrap().is_empty()); // rising price, rising breadth
-        x.extra.insert("NYSE_ADVANCES".into(), (0..200).map(|i| 2000. - i as f64 * 5.).collect());
-        assert!(run(BREADTH_ID, &x, 0, 199, &Params::new()).unwrap().is_empty()); // falling breadth blocks the entry
     }
 }

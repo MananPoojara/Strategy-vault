@@ -512,11 +512,6 @@ pub fn bernstein_g2_reviewed(def:&StrategyDef)->bool {
 fn bernstein_g2_spx_points(id:&str)->bool {crate::books::jb30d::SPX_POINTS.contains(&id) || crate::books::jbcdt2::SPX_POINTS.contains(&id)}
 macro_rules! BERNSTEIN_G2_ANY_LABEL {()=>{"Jake Bernstein tested these rules on S&P 500 futures (and showed some on stocks). Runs on actual indices, ETFs and stocks, US and India, are a declared application, not the author's test. The rules use no dollar or point amounts (stop-entry ticks are the instrument's real tick: 0.05 on NSE, 0.01 in the US). Cash-index shorts are hypothetical. Daily-bar conventions: stops fill at the open when the market gaps through them, otherwise at the stop price; where the order of prices inside a day matters the bar is read open, nearer extreme, other extreme, close. NIFTY opens before late 2010 lie close to the previous close (official data, kept). No futures dollars or book results are reproduced."}}
 macro_rules! BERNSTEIN_G2_SPX_LABEL {()=>{"Jake Bernstein's stop (and entry offsets) are dollar amounts on one S&P 500 futures contract, which the vault converts to S&P points (30 Days: $250 a point, p.16/p.44; Compleat Day Trader II: $500 a point). Those points mean the same thing only on the S&P 500 itself, so this rule runs on actual SPX only, as a declared application of the futures rule to the cash index; other indices, ETFs and stocks are held. SPX opens are real only from 2014, so earlier start dates are refused. No futures dollars or book results are reproduced."}}
-/// NYSE breadth card (mstt): US stocks, indices and ETFs only.
-fn mstt_breadth_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
-    let us=stock_us.unwrap_or(!(ticker.contains("NIFTY")||ticker.contains("SENSEX")));
-    (def.id==crate::books::mstt::BREADTH_ID && !us).then(||Issue{status:"needs_data",note:format!("Peter's Window on WallStreet market-breadth system: it reads NYSE advancing and declining issues, so {ticker} is outside its scope; no result is published.")})
-}
 /// `stock_us`: None = not an individual stock; Some(true) = a US stock; Some(false) = Indian or unknown market.
 fn bernstein_g2_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !bernstein_g2_reviewed(def) {return None;}
@@ -1716,7 +1711,6 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=hfm_otvt_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);}
     if let Some(issue)=bernstein_g1_symbol_issue(def,ticker,native_stock){return Some(issue);}
     if let Some(issue)=bernstein_g2_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);}
-    if let Some(issue)=mstt_breadth_issue(def,ticker,native_stock.then_some(false)){return Some(issue);}
     if let Some(issue)=jb_g3_symbol_issue(def,ticker){return Some(issue);}
     if let Some(issue)=lwilliams_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Larry Williams block
     if let Some(issue)=kaeppel_symbol_issue(def,ticker,native_stock.then_some(false)){return Some(issue);} // Kaeppel block
@@ -1764,7 +1758,6 @@ pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Opti
     if let Some(issue)=hfm_otvt_symbol_issue(def,ticker,Some(evidence.market()==crate::baskets::Market::UnitedStates)){return Some(issue);}
     if let Some(issue)=bernstein_g1_symbol_issue(def,ticker,evidence.asset_type()=="individual_stock"){return Some(issue);}
     if let Some(issue)=bernstein_g2_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);}
-    if let Some(issue)=mstt_breadth_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);}
     if let Some(issue)=jb_g3_symbol_issue(def,ticker){return Some(issue);}
     if let Some(issue)=lwilliams_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Larry Williams block
     if let Some(issue)=kaeppel_symbol_issue(def,ticker,Some(evidence.market()==Market::UnitedStates)){return Some(issue);} // Kaeppel block
@@ -2184,7 +2177,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !(d.id==crate::books::mstt::BREADTH_ID && (stock || t.starts_with("NIFTY"))) && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -2913,8 +2906,7 @@ mod tests {
         for d in all.iter().filter(|d|want.contains(&d.id)) {
             assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
-            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {if d.id==mstt::BREADTH_ID && t.starts_with("NIFTY") {continue;} assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
-            if d.id==mstt::BREADTH_ID {continue;} // US breadth: `check` without evidence reads a native stock as Indian
+            for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
     }
@@ -4399,11 +4391,6 @@ mod bernstein_g2_tests {
                 for t in ["SPX","SPY","QQQ","DJI"] {assert!(check(d,t,false).is_none(),"{t}");}
                 assert!(check_native(d,"AAPL",&us).is_none());
                 assert!(check(d,"NIFTY 50",false).is_some()&&check_native(d,"RELIANCE",&india).is_some());
-            } else if d.id==crate::books::mstt::BREADTH_ID {
-                for t in ["SPX","SPY","QQQ"] {assert!(check(d,t,false).is_none(),"{t}");}
-                assert!(check_native(d,"AAPL",&us).is_none());
-                for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{t}");}
-                assert!(check_native(d,"RELIANCE",&india).is_some());
             } else {
                 for t in ["SPX","SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t),"{} {t}",d.id);}
                 assert!(check_native(d,"AAPL",&us).is_none()&&check_native(d,"RELIANCE",&india).is_none(),"{}",d.id);

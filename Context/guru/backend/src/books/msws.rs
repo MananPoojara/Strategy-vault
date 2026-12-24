@@ -928,16 +928,14 @@ impl Book {
         }).collect());
         all.iter().find(|(k, _)| *k == id).map(|(_, v)| v.iter().map(|d| ParamDef { key: d.key, label: d.label, def: d.def, min: d.min, max: d.max, step: d.step }).collect())
     }
-    pub fn run(&'static self, id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> { self.run_on(id, x, x, from, to, p) }
-    /// `sx` = the series the formulas read; fills are on `x` (same bars).
-    pub fn run_on(&'static self, id: &str, sx: &Ctx, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    pub fn run(&'static self, id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
         let s = self.sys.iter().find(|s| s.id == id)?;
         if s.status != Status::Live || from >= to || to >= x.r.len() { return None; }
         let side = p.get("side").copied().unwrap_or(0.0).round() as i32;
         let map: Vec<(f64, f64)> = Self::consts_of(s).into_iter().map(|c| (c, p.get(&const_key(c)).copied().unwrap_or(c))).collect();
         let lk = |n: &str| self.fml_lookup(n);
         let fl: &dyn Fn(&str) -> Option<String> = &lk;
-        let mut eng = Eng::new(sx, fl);
+        let mut eng = Eng::new(x, fl);
         let sig = signals(&mut eng, s.f, &map, side).ok()?;
         Some(simulate_conv(x, from, to, &sig, s.exec, reverse_on(p)))
     }
