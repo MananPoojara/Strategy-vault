@@ -1,6 +1,6 @@
 import {expect, it} from "vitest";
 import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSummary, underwater} from "../src/services/backtest-layout";
-import {SIDE_RULES, addedRules} from "../src/services/side-rules";
+import {SIDE_RULES} from "../src/services/side-rules";
 import {returnDisplay} from "../src/services/return-display";
 
 const dates = ["2020-01-01", "2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07"];
@@ -29,11 +29,10 @@ it("rules stay in their recorded group: a volatility or ADX rule is not moved ou
   expect(plainRule("Buy when RSI(2) is below 10 (lowest close of 7)")).toBe("Buy when RSI(2) is below 10 (lowest close of 7)");
   expect(ruleSummary(["E|Buy on the close", "X|Sell at a high"])).toBe("Entry: Buy on the close · Exit: Sell at a high");
 });
-it("1-2-3-4 has the same number of long and short rules in every group, and the vault's own exit apart", () => {
+it("1-2-3-4 has the same number of long and short rules in every group", () => {
   const {long, short} = SIDE_RULES.ats_1234, shape = (r: string[]) => ruleColumns(r).map(c => c.items.length);
   expect(shape(long)).toEqual([2, 2, 2]);
   expect(shape(short)).toEqual(shape(long));
-  expect(addedRules(["F|ADX", "X|[Not from the book] standard exits"])).toEqual(["[Not from the book] standard exits"]);
 });
 it("comparison, gross return and bracketed losses", () => {
   const rows = compareTable([{name: "A", value: 0.165, stats: {total_return: 0.1765, cagr: 0.02, max_dd: -0.1}, hold: {total: 1, cagr: 0.1, dd: -0.5}}, {name: "B", note: "no data"}], 1e6);

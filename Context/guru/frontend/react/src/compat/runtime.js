@@ -43,7 +43,7 @@ import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-s
 import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {entryReading,plotDecimals} from '../services/run-plots';
 import {paramView,paramText} from '../services/param-labels';
-import {SIDE_RULES,addedRules} from '../services/side-rules';
+import {SIDE_RULES} from '../services/side-rules';
 import {buildStrategyIndicators} from '../services/strategy-indicators';
 import {isKestnerVisualMethod,kestnerReportLogicalRange} from '../services/kestner-visual';
 import {installPicker} from '../services/picker';
@@ -2019,7 +2019,7 @@ function withheldStrategy(v,tk,crumbs,switches,issue) {
   const recovery=S.run_scope==='basket'&&S.membership==='current'&&instrumentControls(v.instrument_policy,v.id,v.book).basket&&issue.status==='needs_data'
     ?priceRecoveryPeriod(coverage,S.from||span.first,S.to||span.last):null;
   const recoveryHTML=recovery?`<p data-price-recovery>Daily price coverage is available from ${esc(recovery.from)} to ${esc(recovery.to)}. Some requested dates have no supplied quotation; the selected dates have not been changed. <button type="button" class="dbtn sm" data-period="${recovery.from}|${recovery.to}">Run available price period</button></p>`:'';
-  return `${crumbs}<section class="box" data-settings-box data-backtest-state="${esc(issue.status)}"><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${switches}${periodPanel(tk,null,issue)}${sourceBlockers(v)}<div class="empty gapbox"><b>${esc(heldLabel(issue))} · ${esc(label)}</b><p title="${esc(issue.note)}">${esc(heldNote(issue.note))}</p><p>No figures or charts are shown for this run. The rules below are for reference only.</p>${recoveryHTML}</div></section><section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,v.guru==='ross'?'Source rules and unresolved requirements':'Book rules and implementation notes'))}">Entry &amp; Exit Criteria <span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}</section>${gptSection(v,tk,null,issue)}`;
+  return `${crumbs}<section class="box" data-settings-box data-backtest-state="${esc(issue.status)}"><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${switches}${periodPanel(tk,null,issue)}${sourceBlockers(v)}<div class="empty gapbox"><b>${esc(heldLabel(issue))} · ${esc(label)}</b><p title="${esc(issue.note)}">${esc(heldNote(issue.note))}</p><p>No figures or charts are shown for this run. The rules below are for reference only.</p>${recoveryHTML}</div></section><section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,v.guru==='ross'?'Source rules and unresolved requirements':'Book rules and implementation notes'))}">Entry &amp; Exit Criteria ${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}</section>${gptSection(v,tk,null,issue)}`;
 }
 
 const BASKET_RUNS=new Map();
@@ -2061,7 +2061,7 @@ async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
   const benchmark=d.benchmark_symbol||(selection.region==='us'?'SPX':'NIFTY 50');
   const benchmarkPrices=await benchmarkOhlc(benchmark,api).catch(()=>null);if(generation!==busy)return '';
   return `${crumbs}<section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${gateNotice(v,tk)}${switches}${periodPanel(tk,d,null,true,false)}${optimBanner(v)}</section>
-  <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`Source stock rule with a declared equal-slot portfolio application`))}"><span>Entry &amp; Exit Criteria</span><span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(v.claim)}</section>
+  <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`Source stock rule with a declared equal-slot portfolio application`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(v.claim)}</section>
   <section class="box" data-basket-result><p class="rnote" data-results-provenance><b>${esc(runLabel)} · ${selection.region==='us'?'US':'India'}</b> · ${calculatedPeriodHTML(d)}</p>${tilesHTML(tiles)}${variantRow(v,tk)}<details class="method-notes" data-basket-method-notes><summary>How this basket is calculated</summary>${(d.notices||[]).length?`<p class="rnote" data-basket-notices>${esc(d.notices.join(' '))}</p>`:''}${p.timing_disclosure?`<p class="rnote" data-basket-timing-disclosure>${esc(p.timing_disclosure)}</p>`:''}${p.funding_disclosure?`<p class="rnote" data-basket-funding-disclosure>${esc(p.funding_disclosure)}</p>`:''}<p class="rnote" data-return-definition><b>Basket Net Profit = sum of accepted closed-trade returns × their initial-equity slot allocations.</b> Avg net pnl is the source-unit average per stock trade. Avg × trade count gives an unallocated return sum, not the basket return.</p><div class="portfolio-basis"><b>${esc(selection.max_positions)} simultaneous positions · 1/${esc(selection.max_positions)} per full position.</b> ${esc(p.allocation_basis)}<br>${esc(p.ranking)}. ${esc(p.signal_mode)}.<br>${esc(p.timing_basis)}<br>${esc(p.accepted_positions)} accepted positions · ${esc(p.rejected_capacity)} capacity rejections · ${esc(p.rejected_cash)} cash rejections. ${esc(p.gross_basis)}</div></details></section>${coverage}
   ${costRow(false,v,d)}${VaultUI.tradeHTML(d,`Spot Tradesheet - ${runLabel}`)}
   ${VaultUI.detailHTML(d,'',{net:s.net_profit,started:moneyOf(1,selection),ended:moneyOf(1+s.net_profit,selection)})}
@@ -2072,14 +2072,18 @@ async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
 
 // Source line and implementation notes stay available as the heading's tooltip, not as page text (user 20 Nov 2026).
 const rulesTip = (v, source) => [source.replace(/<[^>]+>/g, ''), stripDeclaredReadings(v.notes)].filter(Boolean).join(' · ');
+/** Long | Short above the rules, for a strategy whose book prints both lists; it starts on the side the page shows. */
+const ruleSides = v => SIDE_RULES[v.id] ? `<span class="join sm rule-sides" role="group" aria-label="Rules shown">${['long', 'short'].map(k => { const on = k === (S.side === 'short' ? 'short' : 'long'); return `<button type="button" class="join-item ${on ? 'active' : ''}" data-rule-side="${k}" aria-pressed="${on}">${k === 'long' ? 'Long' : 'Short'}</button>`; }).join('')}</span>` : '';
+document.addEventListener('click', e => { const b = e.target.closest('[data-rule-side]'), box = b?.closest('.rules-box'); if (!box) return; const k = b.dataset.ruleSide;
+  box.querySelectorAll('[data-rule-side]').forEach(x => { const on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', String(on)); });
+  box.querySelectorAll('[data-rules-of]').forEach(x => { x.hidden = x.dataset.rulesOf !== k; }); });
 function rulesPanel(v) {
   // The Ross source caveats stay visible; everything else is the recorded rule, with page numbers and code kept for Rules (i).
   const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed'};
   const cards = rules => { const cols = ruleColumns(rules).filter(c => c.items.length || c.title !== 'Setup');
     return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
-  const split = SIDE_RULES[v.id];
-  if (split) { const part = (k, name) => `<section class="side-rules ${k}" aria-label="${name} rules"><h3>${name}</h3>${cards(split[k])}</section>`, added = addedRules(v.rules);
-    return `${part('long', 'Long')}${part('short', 'Short')}${added.length ? `<div class="side-added"><b>Both sides</b><ul>${added.map(r => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}<p class="rnote">Source: ${esc(split.source)}</p>`; }
+  const split = SIDE_RULES[v.id], shown = S.side === 'short' ? 'short' : 'long';
+  if (split) return ['long', 'short'].map(k => `<div data-rules-of="${k}" title="${esc(split.source)}" ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + `<p class="side-added"><b>Our exit, not from the book:</b> ${esc(split.added)}</p>`;
   const summary = ruleSummary(v.rules || []);
   return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}`;
 }
@@ -2217,7 +2221,7 @@ async function viewStrategy() {
   return `${crumbs}
     <section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>
       ${gateNotice(v,tk)}${switches}${periodPanel(tk, d, null, false, false)}${optimBanner(v)}</section>
-    <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`${v.guru==='chande'?'Source interpretation and declared adaptation':'implemented interpretation of the'} ${v.book === 'stc9' ? 'course' : 'book'}, ${srcOf(v)}`))}"><span>Entry &amp; Exit Criteria</span><span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(cl)}</section>
+    <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`${v.guru==='chande'?'Source interpretation and declared adaptation':'implemented interpretation of the'} ${v.book === 'stc9' ? 'course' : 'book'}, ${srcOf(v)}`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(cl)}</section>
     <section class="box" data-result-box>${sides?`<div class="side-bar"><b>Trades shown</b>${sideToggle(sides,side,d)}<small>${side?`The ${side} trades of this same test, not a new test with ${side==='long'?'shorting':'buying'} switched off. Downloads hold both sides.`:'This strategy trades both ways. Choose one side to see it alone.'}</small></div>`:''}${tilesHTML(tiles)}${variantRow(v,tk)}
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
     <section class="box" data-price-box data-strategy-report><div class="box-h">Signals <span class="legend"><span><i class="mk up"></i>Buy / cover</span><span><i class="mk ex"></i>Sell / short</span><span><i class="zk win"></i>Win</span><span><i class="zk loss"></i>${unit?'Non-winning':'Loss'}</span><span><i class="zk open"></i>Open</span></span></div>

@@ -1,9 +1,10 @@
 // Strategies whose book prints separate long and short rules (user 24 Dec 2026: 1-2-3-4 first, others after it is approved).
 // The words are the book's; the group (F Setup, E Entry, X Exit) of each rule is the one recorded in the engine's rule list.
-export interface SideRules {source: string; long: string[]; short: string[]}
+export interface SideRules {source: string; /** what the vault adds, in plain words */ added: string; long: string[]; short: string[]}
 export const SIDE_RULES: Record<string, SideRules> = {
   ats_1234: {
     source: "Connors on Advanced Trading Strategies, chapter 8, PDF p.54 (For buys) and p.55 (For sells)",
+    added: "the book gives no exact exit, so both sides close after 10 bars unless the stop is hit first. You can change this in Backtest settings.",
     long: [
       "F|Identify a market whose 14-day ADX is greater than 30. The higher the ADX, the better.",
       "F|The 14-day +DI reading must be greater than the 14-day -DI reading.",
@@ -22,5 +23,3 @@ export const SIDE_RULES: Record<string, SideRules> = {
     ],
   },
 };
-/** What the vault adds for both sides, taken from the recorded rules. */
-export const addedRules = (rules: string[] = []) => rules.map(r => r.slice(r.indexOf("|") + 1)).filter(r => r.startsWith("[Not from the book]"));
