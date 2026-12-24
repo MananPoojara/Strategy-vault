@@ -562,7 +562,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // ---- intraday wave 1: real 1-minute path with the book's S&P points (default path = 1)
         "hfm_vix" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             let Some(mm) = x.minutes else { return Some(out) };
             let (hi, lo, off, stp, gap_close) = (g("hi"), g("lo"), g("off_pts"), g("stop_pts"), g("gap_mode") >= 0.5);
             let vx: Vec<f64> = match (g("use_vxo") >= 0.5).then(|| x.series("VXO")).flatten() {
@@ -578,9 +578,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if side * (o[i] - refp) > 0.0 { continue; }
                 let Some(b) = mm.day(&x.r[i].date) else { continue }; // no minutes: no trade and no carry
                 let lvl = if side > 0.0 { h[i - 1] + off } else { l[i - 1] - off };
-                match stop_entry_day(&b, 0, &[Level { up: side > 0.0, px: lvl }], &|_, px| Some(Level { up: side < 0.0, px: px - side * stp })) {
-                    Some((_, px, Some(xp))) => out.push(day_trade(side, i, px, i, xp, "Stopped", "stop", false)),
-                    Some((_, px, None)) => out.push(day_trade(side, i, px, i, c[i], "Market on close", "stop", false)),
+                match stop_entry_day_at(&b, 0, &[Level { up: side > 0.0, px: lvl }], &|_, px| Some(Level { up: side < 0.0, px: px - side * stp })) {
+                    Some((_, px, Some(xp), a, xa)) => out.push(filled(&x.r[i].ticker, day_trade(side, i, px, i, xp, "Stopped", "stop", false), a, xa)),
+                    Some((_, px, None, a, xa)) => out.push(filled(&x.r[i].ticker, day_trade(side, i, px, i, c[i], "Market on close", "stop", false), a, xa)),
                     None if h[i] < h[i - 1] && l[i] > l[i - 1] => carry = side,
                     None => {}
                 }

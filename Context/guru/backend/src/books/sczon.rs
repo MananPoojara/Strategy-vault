@@ -31,7 +31,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let (hb, hs) = (x.h[t] >= buy, x.l[t] <= sell);
         let side = match (hb, hs) { (false, false) => continue, (true, false) => 1., (false, true) => -1., (true, true) => if buy - x.o[t] <= x.o[t] - sell { 1. } else { -1. } };
         let px = if side > 0. { buy } else { sell };
-        out.push(Trade { dir: side, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: x.c[t], reason: "close".into(), entry_kind: "stop", signal_i: k, open: false, exits: vec![] });
+        out.push(crate::intraday::at_close(&x.r[t].ticker, Trade { dir: side, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: x.c[t], reason: "close".into(), entry_kind: "stop", signal_i: k, open: false, exits: vec![] }));
     }
     Some(out)
 }
@@ -66,6 +66,7 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!(t[0].dir, 1.);
         assert!(t[0].legs[0].px > 103. && t[0].legs[0].px < 105. && t[0].exit_px == 105.);
+        assert!(crate::intraday::left_at_close("T", &t[0])); // R4 #634 (2)
     }
 }
 
