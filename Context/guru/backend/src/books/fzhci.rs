@@ -23,7 +23,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"a 15-day moving average takes the last 15 closing prices, adds them up, and divides the result by 15\" (p.395)",
               "E|\"buy when the current price crosses the moving average from below\" (p.396)",
               "X|\"sell when the current price crosses the moving average from above\" (p.396); CTA trend followers trade up or down (p.394): the sell reverses to short"],
-            note!("Daily closes, filled at the signal close [book silent]. Default 15 days (Exhibit 16.2); p.n = 60 (Exhibit 16.3) or the 20/40/200-day spans of p.397-398. A close equal to the average is no cross. p.short = 0 trades long only. Exhibits use gold and crude oil futures 2005-2007.")),
+            note!("Daily closes, filled at the signal close [book silent]. Default 15 days (Exhibit 16.2); p.n = 60 (Exhibit 16.3) or the 20/40/200-day spans of p.397-398. A close equal to the average is no cross. [R4 #723] Side choice: the sell also opening a short is one unstated choice (p.399: a position is held until the opposite signal); p.short = 0 trades long only. Exhibits use gold and crude oil futures 2005-2007.")),
         live("fzhci_mom12", "12-month momentum: long if the past year was up, short if down (monthly)", "Ch.8 (p.221, Erb and Harvey)",
             &["E|\"goes long the index for one month if the previous one-year's excess return was positive\" (p.221)",
               "X|\"and going short the index if the prior one-year's excess return was negative\" (p.221); re-decided every month"],

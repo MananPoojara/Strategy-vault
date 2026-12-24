@@ -9,7 +9,7 @@ pub const BOOK: &str = "ehrspm";
 pub const REVIEWED: &[&str] = &["ehrspm_wma7"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Adapted: 4 unstated details, R4 #400] Figure 20.4 prints the indicator: Price = (H+L)/2, WMA1 = 7-bar weighted average (weights 7..1 / 28), WMA2 = the same 7-bar WMA of WMA1, Predict = 2 WMA1 - WMA2, Trigger = (4 Predict + 3 Predict[1] + 2 Predict[2] + Predict[3]) / 10; p.213: 'this lagging line becomes a signal when the lines cross'. The book prints no trading rule or result for it. Unstated, one per item: (1) Predict crossing above the Trigger = buy and crossing below = sell and reverse to short (always in the market after the first cross); (2) the order fills at the close of the crossing bar; (3) a cross = Predict at or below the Trigger on the previous bar and above it today (mirror for below); (4) the first 16 bars (the 7+6+3 bars the lines look back) are warm-up with no signal. Declared application: the book names no instrument; run on the S&P 500, SPY and the NSE indices NIFTY 50 and NIFTY BANK. No book figure exists to compare.";
+const NOTE: &str = "[Adapted: 4 unstated details, R4 #400] Figure 20.4 prints the indicator: Price = (H+L)/2, WMA1 = 7-bar weighted average (weights 7..1 / 28), WMA2 = the same 7-bar WMA of WMA1, Predict = 2 WMA1 - WMA2, Trigger = (4 Predict + 3 Predict[1] + 2 Predict[2] + Predict[3]) / 10; p.213: 'this lagging line becomes a signal when the lines cross'. The book prints no trading rule or result for it. Unstated, one per item: (1) Predict crossing above the Trigger = buy and crossing below = sell and reverse to short (always in the market after the first cross) - the page gives no direction, only a signal when the lines cross (R4 #723; option side=1: long only); (2) the order fills at the close of the crossing bar; (3) a cross = Predict at or below the Trigger on the previous bar and above it today (mirror for below); (4) the first 16 bars (the 7+6+3 bars the lines look back) are warm-up with no signal. Declared application: the book names no instrument; run on the S&P 500, SPY and the NSE indices NIFTY 50 and NIFTY BANK. No book figure exists to compare.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "ehrspm_wma7", name: "Ehlers predictive moving average crossover (Predict vs Trigger), stop and reverse", group: "Ehlers · Rocket Science for Traders (Ch.20)", session: 0, dir: "Long/Short",
@@ -21,13 +21,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ], notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("ehrspm", "Ehlers predictive moving average", "7-bar WMA")) }
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> { reviewed(id).then(|| vec![ParamDef { key: "side", label: "0 = buy and sell, stop and reverse (reading); 1 = long only (a sell only closes)", def: 0., min: 0., max: 1., step: 1. }]) }
 
 fn wma7(v: &[f64]) -> Vec<f64> {
     (0..v.len()).map(|i| if i < 6 { f64::NAN } else { (7.0 * v[i] + 6.0 * v[i - 1] + 5.0 * v[i - 2] + 4.0 * v[i - 3] + 3.0 * v[i - 4] + 2.0 * v[i - 5] + v[i - 6]) / 28.0 }).collect()
 }
 
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let price: Vec<f64> = (0..=to).map(|i| (x.h[i] + x.l[i]) / 2.0).collect();
     let w1 = wma7(&price);
@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         if pr[i].is_finite() && tr[i].is_finite() && pr[i - 1].is_finite() && tr[i - 1].is_finite() {
             if pr[i - 1] <= tr[i - 1] && pr[i] > tr[i] { pos = 1; } else if pr[i - 1] >= tr[i - 1] && pr[i] < tr[i] { pos = -1; }
         }
-        tgt[i] = pos;
+        tgt[i] = if p.get("side").copied().unwrap_or(0.) >= 0.5 { pos.max(0) } else { pos };
     }
     Some(target_trades(x, &tgt, from, to, false, "Predict/Trigger cross"))
 }
