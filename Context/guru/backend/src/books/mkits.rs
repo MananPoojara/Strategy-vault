@@ -151,7 +151,6 @@ const NEED_GOLD_DXY: &str = "GLD (us_data) and Norgate &GC gold futures are held
 const NEED_GOLD_MULTI: &str = "needs the XAU index (not held) and silver (SLV not in us_data; Norgate &SI silver futures and &DX are held) plus gold (GLD / &GC held); the XAU leg is the unresolved block";
 const NEED_T2108: &str = "needs T2108 (Worden/Telechart % of NYSE stocks above their 40-day MA) daily; the vault's NYSE breadth (advances/declines/volumes) is not T2108";
 const NEED_ES: &str = "needs 15-minute S&P 500 e-mini (ES) bars and 15-minute Euro Stoxx 50 futures (FESX) bars; the vault holds only daily Norgate &ES/&FESX and 1-minute SPX/SPY/NIFTY/BANKNIFTY cash series, no 15-minute futures bars";
-const NEED_CAC: &str = "needs CAC 40 futures (FCE) or CAC 40 index daily closes as the intermarket security (book traded DAX futures); not in the vault";
 const NEED_STOXX: &str = "needs Euro Stoxx 50 futures (FESX) / index (STOXX50E) daily closes; not in the vault";
 const NEED_DAXSTK: &str = "needs the 10 DAX component stocks (ALV, BAS, BAY, DAI, DBK, DTE, EOA, SIE, RWE, SAP) and CAC 40 futures closes; not in the vault";
 const NEED_FTSE: &str = "needs the Amex Oil Index (XOI) and S&P Bank Index (BIX) daily closes, which are not in the vault (Norgate &LFT FTSE 100 and &FCE CAC 40 futures are held)";
@@ -286,8 +285,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|Cover: T2108-based stochastic/ATR-stop conditions (p.324). Book: SPY 18-Feb-1997..17-Sep-2007, long-only 22 trades 86% win (Table 12.1)"]),
         nd("mkits_es_15m", "S&P 500 E-mini 15-min Intraday System", "Ch.12 S&P 500", "Long/Short", NEED_ES,
            &["E|Divergence / congestion / trending entry conditions on 15-minute ES vs FESX (App. A.3 pp.324-327)"]),
-        nd("mkits_dax_disparity", "DAX Daily Disparity System (CAC 40)", "Ch.13 DAX futures", "Long/Short", NEED_CAC,
-           &["E|Disparity divergence DAX vs CAC 40 futures (10-day), momentum oscillator 200, time exit 80 bars (App. A.4 pp.327-329; Table 13.1)"]),
+        d("mkits_dax_disparity", "DAX Daily Disparity System (CAC 40)", "Ch.13 DAX futures", "Long/Short", Status::Live,
+          &["E|App. A.4 long: divergence (DAX vs CAC 40 10-day disparity, IM > 65 and turning down, stochastic up, CAC 6-day ROC > 0.4%) or congestion (|CI| < 35); next open",
+            "E|Short: CI trend reversal with LinRegSlope < 0 and MACD below signal, or congestion (|CI| < 30, 25-day stochastic fell from above 85); an opposite entry reverses",
+            "X|Sell / cover: the four printed conditions each (divergence, trend reversal, trend, congestion or intermarket); time exit 80 bars (Table 13.1)"],
+          "MetaStock code of App. A.4 pp.327-329, daily DAX futures, next-open fills. Run on the Norgate back-adjusted DAX and CAC 40 continuous contracts (the book used Reuters continuous data). Points only, without the book's 0.08-point commission.",
+          &["FCE_CLOSE"], false, Some(Claim { trades: "22", win: "77.3%", avg: "EUR 5561 / trade (1 FDAX contract)", hold: "32 bars", period: "1/19/04-11/2/07, DAX futures" })),
         nd("mkits_dax_ma_im", "DAX Intermarket Enhanced MA Crossover System (Euro Stoxx)", "Ch.13 DAX futures", "Long/Short", NEED_STOXX,
            &["E|DAX MA crossover plus Euro Stoxx disparity/ROC filters (App. A.4 pp.329-331; Table 13.2)"]),
         nd("mkits_dax_stocks", "DAX component stocks disparity system (Tradesim)", "Ch.13 DAX futures", "Long", NEED_DAXSTK,
@@ -317,7 +320,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     if !id.starts_with("mkits_") { return None; }
     Some(match id {
         "mkits_dax_ma" => ("mkits_dax", "Katsanos DAX systems", "MA crossover (single market)"),
-        "mkits_dax_disparity" | "mkits_dax_ma_im" | "mkits_dax_stocks" => ("mkits_dax", "Katsanos DAX systems", "Intermarket - data missing"),
+        "mkits_dax_disparity" => ("mkits_dax", "Katsanos DAX systems", "Intermarket disparity (CAC 40)"),
+        "mkits_dax_ma_im" | "mkits_dax_stocks" => ("mkits_dax", "Katsanos DAX systems", "Intermarket - data missing"),
         "mkits_euro_ma" => ("mkits_fx", "Katsanos forex systems", "Euro classic MA (single market)"),
         "mkits_rect" => ("mkits_rect", "Katsanos rectangle breakout (App. C)", "Long · causal 5% ZigZag pivots"),
         "mkits_rs_fut" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test I (no volume)"),
@@ -331,6 +335,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.)]),
         "mkits_dax_ma" => Some(vec![
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
             p("ci_trend", "CI trend threshold (long >, short < minus)", 30., 20., 40., 5.),
@@ -445,7 +450,7 @@ fn next_open(x: &Ctx, from: usize, to: usize, hold: usize,
 
 /// P11a (user decision 1 Dec 2026, R4 #443): next-open engine where an opposite ENTRY signal on a bar with no exit signal REVERSES the position at the next open
 /// (close and open the other way); an exit signal closes it and a fresh entry on the same bar may follow at the same open; the time exit closes without re-entry that bar.
-/// Used only by mkits_dax_ma; `next_open` (shared by other cards) is unchanged.
+/// Used by the two DAX cards; `next_open` (shared by other cards) is unchanged.
 fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
                      entry: impl Fn(usize) -> f64, exit: impl Fn(usize, f64) -> Option<&'static str>) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
@@ -471,6 +476,57 @@ fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
     out
 }
 
+/// App. A.4 pp.327-329 "DAX Daily Disparity System", the MetaStock code term by term (SEC2 = CAC 40 futures close).
+fn dax_disparity(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
+    let Some(sec) = x.extra.get("FCE_CLOSE") else { return vec![] };
+    let (c, n) = (&x.c, x.c.len());
+    let at = |v: &[f64], i: usize| if i < n { v[i] } else { f64::NAN }; // Ref(v,-1) on bar 0 is undefined
+    let dis = |v: &[f64]| -> Vec<f64> { let m = sma(v, 10); (0..n).map(|i| (v[i] - m[i]) / m[i] * 100.0).collect() };
+    let (d1, d2) = (dis(c), dis(sec));
+    let div2: Vec<f64> = (0..n).map(|i| d2[i] - d1[i]).collect();
+    let diverg = ema(&div2, 3);
+    let (lo, hi) = (llv(&diverg, 200), hhv(&diverg, 200));
+    let num = sma(&(0..n).map(|i| diverg[i] - lo[i]).collect::<Vec<_>>(), 3);
+    let den = sma(&(0..n).map(|i| hi[i] - lo[i]).collect::<Vec<_>>(), 3);
+    let im: Vec<f64> = (0..n).map(|i| num[i] * 100.0 / den[i]).collect();
+    let slope = |w: usize| -> Vec<f64> { let s = lrs(c, w); (0..n).map(|i| if i + 1 >= w { s[i] / c[i + 1 - w].abs() * 100.0 } else { f64::NAN }).collect() };
+    let (lrs20, lrs40) = (slope(20), slope(40));
+    let ci = ci(x, 40);
+    let (s5, s15, s25) = (stoch(x, 5, 3), stoch(x, 15, 3), stoch(x, 25, 3));
+    let (s5m3, s5m4) = (sma(&s5, 3), sma(&s5, 4));
+    let mac = macd(c);
+    let mac7 = ema(&mac, 7);
+    let (c10, c150) = (sma(c, 10), sma(c, 150));
+    let (r1, r2, r3, q2, q6) = (roc(c, 1), roc(c, 2), roc(c, 3), roc(sec, 2), roc(sec, 6));
+    let (hdiv2, lim4, him4) = (hhv(&diverg, 2), llv(&im, 4), hhv(&im, 4));
+    let (hci3, lci3) = (hhv(&ci, 3), llv(&ci, 3));
+    let (ls15, ls25, hs25) = (llv(&s15, 4), llv(&s25, 4), hhv(&s25, 4));
+    let entry = |t: usize| {
+        let down = t > 0 && im[t] < at(&im, t - 1);
+        if (hdiv2[t] > 0.0 && im[t] > 65.0 && down && s5[t] > s5m4[t] && q6[t] > 0.4 && r1[t] > 0.0)
+            || (ci[t].abs() < 35.0 && lrs20[t] < 0.2 && ls15[t] < 30.0 && s15[t] > 30.0 && s5[t] > s5m4[t]) { return 1.0; }
+        if (hci3[t] - ci[t] > 50.0 && lrs40[t] < 0.0 && mac[t] < mac7[t])
+            || (ci[t].abs() < 30.0 && lrs20[t] < 0.1 && hs25[t] > 85.0 && s25[t] < 70.0 && s5[t] < s5m4[t]) { return -1.0; }
+        0.0
+    };
+    let exit = |t: usize, dir: f64| {
+        let prev = if t > 0 { im[t - 1] } else { f64::NAN };
+        if dir > 0.0 {
+            if diverg[t] < 0.0 && lim4[t] < 5.0 && im[t] > prev && s5[t] < s5m3[t] { return Some("sell: divergence"); }
+            if hci3[t] - ci[t] > 40.0 && div2[t] < 0.0 && r3[t] < -0.1 { return Some("sell: trend reversal"); }
+            if c10[t] < c150[t] && cross(&mac7, &mac, t) && div2[t] < 0.0 { return Some("sell: downtrend"); }
+            if diverg[t] < -1.0 && s5[t] < s5m3[t] && r2[t] < -0.5 && q2[t] < -0.6 { return Some("sell: intermarket"); }
+        } else {
+            if diverg[t] > 0.0 && him4[t] > 60.0 && im[t] < prev && s5[t] > s5m3[t] { return Some("cover: divergence"); }
+            if lci3[t] - ci[t] < -40.0 { return Some("cover: trend reversal"); }
+            if c10[t] > c150[t] && cross(&mac, &mac7, t) { return Some("cover: trend"); }
+            if ci[t].abs() < 30.0 && ls25[t] < 30.0 && s25[t] > 40.0 && s5[t] > s5m4[t] { return Some("cover: congestion"); }
+        }
+        None
+    };
+    next_open_reverse(x, from, to, hold, entry, exit)
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
     crate::books::relabel::apply(&mut out, p, params(id), &[("CI fell 40 ", "CI fell {ci_rev} "), ("SAR(.04,.1)", "SAR({sar_step},{sar_max})")]);
@@ -484,6 +540,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let u = |k: &str| g(k).max(0.0) as usize;
     let n = x.c.len();
     match id {
+        "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"))),
         "mkits_dax_ma" => {
             let ci = ci(x, u("ci_n").max(2));
             let s5 = stoch(x, 5, 3);
@@ -816,7 +873,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 9);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 10);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }
