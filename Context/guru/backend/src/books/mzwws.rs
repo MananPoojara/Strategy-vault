@@ -101,7 +101,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
-            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0"],
+            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|From 16 April 1956, the first date on which every part has had a signal, to 4 September 2020 on the S&P 500: +5,553% against +7,045% for holding, largest fall 61.6% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
             MONETARY_NOTE, claim("", "", "10 buys, 9 sells to 1996; +15% a year on buys, unweighted price index", "", "Table 10, p.74, 1954-1996")),
         d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
             "F|The Monetary Model's points (0-8) plus 2 when the Four Percent Model is on a buy signal, 0 on a sell signal (p.103-105)",
@@ -114,7 +115,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
             "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
-            "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series"],
+            "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series",
+            "A|The run ends at the last Value Line date held (11 September 2020): the Four Percent part has no input after it",
+            "A|From 11 August 1961, the first date on which every part has had a signal (the Four Percent part is last), to 4 September 2020 on the S&P 500: +3,950% against +4,935% for holding, largest fall 62.8% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
             MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.108")),
         d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", Live, NYSE_AD, &[
             "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178). Super A/D: advances to declines 2-to-1 over ten days; super-bullish Fed: \"must rise from a rating of zero points or less to a score of +3 points or more\" (p.178)",

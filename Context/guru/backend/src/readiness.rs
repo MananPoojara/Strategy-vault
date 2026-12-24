@@ -114,7 +114,8 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     let minutes=minute_path(def,p);
     if let Some(m)=ctx.minutes.filter(|_|minutes) {ends.push((upto(m.last()),format!("1-minute bars for {ticker}")));}
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
-    for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)) {
+    // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
+    for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)).chain((def.id=="mzwws_super_model").then_some("VALUE_LINE_GEOM")) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     if let Some(v)=fut_vol_of(ctx,def) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("futures volume figures for {ticker}")));}
@@ -223,6 +224,20 @@ mod adr191_gap_tests {
 }
 
 
+#[cfg(test)]
+mod super_model_end_tests {
+    use super::*;
+    #[test]
+    fn the_super_model_ends_with_value_line() {
+        let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"SPX".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);
+        let mut vl=vec![1.0;100];vl[41..].fill(f64::NAN);
+        ctx.extra.insert("VALUE_LINE_GEOM".into(),vl);
+        let get=|id:&str|books::mzwws::catalogue().into_iter().find(|d|d.id==id).unwrap();
+        assert_eq!(auto_end(&ctx,&get("mzwws_super_model"),0,99,&Params::new()).0,40);
+        assert_eq!(auto_end(&ctx,&get("mzwws_monetary_model"),0,99,&Params::new()).0,99);
+    }
+}
 #[cfg(test)]
 mod gap_fixed_window_tests {
     use super::*;
