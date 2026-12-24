@@ -1150,8 +1150,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=schwager_policy(def) {return p;}
     if let Some(p)=elder_policy(def) {return p;} // Elder block
     if let Some(p)=pring_policy(def) {return p;} // Pring block
-    if crate::books::rotation::is_rotation(def.id) {let mut p=etf(if def.id=="ggth_futures_mom"{crate::books::rotation::FUT_BASIS}else{ROTATION_BASIS});p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
-    if crate::books::rotation::is_basket(def.id) {let mut p=requirement("index_or_etf",&["index","etf"],BASKET_BASIS);p.market_adaptation=true;return p;} // lane K56 EP5 block
+    if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
+    if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if def.id==crate::books::hljei::ID {let mut p=requirement("etf",&["etf"],"Haugen & Lakonishok, The Incredible January Effect ch.5 (pdf pp.117-121): the Clark-Ziemba spread, long a small-cap leg and short the S&P 500, 15 December to 15 January; Value Line futures are not held, so the SPY context with IWM as the small-cap leg (declared adaptation, R4 #340), UNVERIFIED");p.market_adaptation=true;return p;} // lane K4 (hljei)
     if def.id==crate::books::dobf2::ID {let mut p=requirement(crate::books::dobf2::POLICY_KIND.0,crate::books::dobf2::POLICY_KIND.1,crate::books::dobf2::POLICY_BASIS);p.market_adaptation=true;return p;} // lane K4 (dobf2)
