@@ -74,7 +74,9 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
     if let Some((em,xm,xc))=crate::intraday::fill_minutes(&ctx.r[e].ticker,t) {
         let mut p=Vec::new();let mut ok=true;
         for k in e..=x {
-            let day=pday(k);
+            // R4 #634 (1): a held day is read from minutes only when its session is complete, else the daily bar of the same series
+            // (no check for futures fills on an index context: the only such card, bellpb, is same-day, so it has no held day)
+            let day=pday(k).filter(|_|k==e||k==x||fm.is_some()||ctx.minutes.map_or(true,|m|m.complete_day(&ctx.r[k].ticker,&ctx.r[k].date)));
             match day {
                 Some(m)=>{
                     if k==e {p.push((k,epx));}

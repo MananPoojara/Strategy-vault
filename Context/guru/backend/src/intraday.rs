@@ -113,6 +113,8 @@ impl Minutes {
         let eps = 1e-9 * hi.abs();
         m.first().map_or(false, |b| b.l < lo - eps || b.h > hi + eps)
     }
+    /// R4 #634 (1): whether `date`'s session is whole in this file (see `session_complete`).
+    pub fn complete_day(&self, ticker: &str, date: &str) -> bool { self.day_raw(date).map_or(false, |m| session_complete(!ticker.starts_with("NIFTY"), date, &m)) }
     fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> {
         let &(off, n) = self.idx.get(date)?;
         // PERF-1: outer None = refused (file changed) or the block could not be read (None before, as now); inner = the parse
@@ -326,6 +328,15 @@ pub fn filled(ticker: &str, t: crate::connors::Trade, (em, eh): (u16, crate::int
     use crate::intraday_ep::Fill;
     note_fill(ticker, &t, (if matches!(eh, Fill::Open) { em.saturating_sub(1) } else { em }, xm, matches!(xh, Fill::Close)));
     t
+}
+
+/// R4 #634 (1): a session is complete when at most 5 of its minutes are missing and it starts within 5 minutes of the open and reaches the
+/// close. US 09:30-15:59, a half day (last minute 12:59-13:17) at its own length; NSE 09:15-15:29, opening 09:55 before 2010.
+pub fn session_complete(us: bool, date: &str, m: &[Bar1]) -> bool {
+    let (open, mut close) = if us { (570, 959) } else { (if date < "2010-01-04" { 595 } else { 555 }, 929) };
+    let (Some(first), Some(last)) = (m.first(), m.last()) else { return false };
+    if us && (779..=797).contains(&last.m) { close = 779; }
+    first.m <= open + 5 && last.m + 2 >= close && m.iter().filter(|b| (open..=close).contains(&b.m)).count() + 5 > (close - open) as usize
 }
 
 /// W3 17 Nov (R4 #349): the entry and exit minute of trades that fill at an N-minute bar close or inside a minute (kftsm_zones), so
@@ -818,5 +829,17 @@ mod fill_tests {
         assert_eq!(mins(&t), Some((700, 710, false)), "a second card with the same trade key gets its own minutes");
         let _c = fill_scope(); // a run that registers nothing
         assert!(FILLS.with(|f| f.borrow().is_empty()));
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    #[test]
+    fn whole_half_and_broken_sessions() {
+        let m = |a: u16, b: u16| (a..=b).map(|m| super::Bar1 { m, o: 1.0, h: 1.0, l: 1.0, c: 1.0 }).collect::<Vec<_>>();
+        let ok = |us, d, a, b| super::session_complete(us, d, &m(a, b));
+        assert!(ok(true, "2020-01-02", 570, 959) && ok(true, "2020-11-27", 570, 779) && ok(true, "2020-01-02", 575, 959));
+        assert!(!ok(true, "2020-01-02", 570, 900) && !ok(true, "2020-01-02", 576, 959));
+        assert!(ok(false, "2020-01-02", 555, 929) && ok(false, "2009-01-02", 595, 929) && !ok(false, "2020-01-02", 595, 929));
     }
 }
