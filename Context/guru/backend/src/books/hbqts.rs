@@ -11,7 +11,7 @@ pub mod reviewed;
 
 pub const BOOK: &str = "hbqts";
 /// Admitted ids (authors/bandy/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_diffusion", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50", "hbqts_fvx"];
+pub const REVIEWED: &[&str] = &["hbqts_ma3_20", "hbqts_diffusion", "hbqts_zscore_diffusion", "hbqts_stop_entry", "hbqts_scale_in", "hbqts_scale_out", "hbqts_parabolic_stop", "hbqts_chandelier", "hbqts_ma6_35", "hbqts_ma45_26", "hbqts_tbond_overnight", "hbqts_donchian", "hbqts_apz", "hbqts_tdom", "hbqts_opex", "hbqts_moon", "hbqts_pattern33", "hbqts_pattern15", "hbqts_pattern111", "hbqts_common_signal", "hbqts_ma8_7", "hbqts_weekly_pir", "hbqts_macd_weekly", "hbqts_dual_bb", "hbqts_noise0", "hbqts_ma8_7_atr_stop", "hbqts_equity_alloc", "hbqts_ma11_50", "hbqts_fvx"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ AFL functions
@@ -334,8 +334,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("hbqts_ma8_7", "Simple portfolio example: 8/7 MA crossover (Fig 16.2)", G14, "Long", Live,
             &["E|Buy = Cross(MA(C,8), MA(C,7)) at the close (p.206)", "X|Sell = Cross(MA(C,7), MA(C,8)) (p.206)"],
             "Same rules as Fig 16.10/16.14/22.20 (those add multi-position portfolio sizing / risk sizing only)."),
-        def!("hbqts_portfolio_rank", "MA 8/7 portfolio with PositionScore ranking (Fig 16.10, 16.14)", G14, "Long", NeedsData("a multi-issue portfolio (the book's stock watch list) - two simultaneous positions ranked by -ROC(C,5)"),
-            &["E|MA 8/7 crossover on every issue, MaxOpenPositions = 2, PositionScore = -ROC(C,5) (p.209-214)"], ""),
+        def!("hbqts_portfolio_rank", "MA 8/7 portfolio, 2 positions ranked by 5-day ROC (Fig 16.14, Nasdaq 100)", G14, "Long", Live,
+            &["E|Buy = Cross(MA(C,8), MA(C,7)) on each stock, filled at that close; at most 2 positions (Fig 16.14, p.212-213)",
+              "E|More buys than free places: ordered by the absolute value of PositionScore = -ROC(C,5) (the ranking rule of AmiBroker, the program the book runs); a buy without a place is dropped",
+              "X|Sell = Cross(MA(C,7), MA(C,8)), at the close; exits come before the same day's buys",
+              "F|Each buy is half of account equity (PositionSize = -100/2), less when the cash is smaller"],
+            "UNVERIFIED. Runs on the SPY calendar; the trades are the US stocks named in each trade. Book (p.213-214): Nasdaq 100, 1/1/1995 to 1/1/2005, +3,540.82% net, CAR 43.26% with the score (+1,644.12%, 33.09% without). Declared adaptation: not the book's stock list. We use every stock that was ever in the Nasdaq 100 (current and past, not membership on the day). Ours, 1995-2004, no costs: about +10,470% with a 78% drawdown, far above the book, and not a reproduction. 88 of 901 entries are under 1 dollar on the split-adjusted prices; 52 are names whose price later fell under 1 dollar, 36 are later splits of normal stocks (e.g. AAPL). Without entries under 5 dollars the multiple falls from about 106x to 39x (a check only, not an option); of those 271 entries 74 are names that ended under 5 dollars and 197 are not. With 0.05% a side: +6,689%. Ordering same-day buys by ticker instead gives +12,847%, so the score does not help on our list. Unstated, our choices (3): equal 8- and 7-day averages are not a cross; equal scores go to the first ticker; buys are ordered by the absolute value of the score (seen in the printed log)."),
         StrategyDef { needs_series: &["DGS5"], ..def!("hbqts_fvx", "Intermarket: stochastic RSI of the 5-year note yield (Fig 17.1, 17.3)", G14, "Long", Live,
             &["F|Y = 5-year Treasury yield; R = RSIa(Y,15); S = EMA(100*(R - LLV(R,24))/(HHV(R,24) - LLV(R,24)), 3); T = DEMA(S, Sm), Sm = 3 (Fig 17.1, p.219)",
               "E|Buy = Cross(S, T) on the yield, filled at the traded symbol's close (p.219)", "X|Sell = Cross(T, S) on the yield, at the close (p.219)",
@@ -359,8 +363,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|ADO = (advancing - declining)/members processed, over the S&P 500 member stocks; advancing = close above the previous close (Fig 17.9, 17.11, p.231-234)",
               "F|S = DEMA(ADO, 24); Trigger = DEMA(S, 3)", "E|Buy = Cross(S, Trigger), at the traded symbol's close (p.234). Signal and fill both use the close of day t (book: SetTradeDelays(0,0,0,0)); the counts need every member's close, so the trade can only be placed at or just after the close", "X|Sell = Cross(Trigger, S), at the close (p.234)"],
             "[Declared adaptation] The 505 stocks of the 8 September 2020 S&P 500 list in the held Norgate files, not the list the book used. Every one of them survived to 2020, so 1995-2005 results favour winners (only 325 of the 505 had a bar in January 1995, 61 in 1950); the book's own table lists stocks that are not on this list. Members without a bar on a day are not counted. Data ends 11 September 2020. Book (p.234-235): median risk-adjusted return over the 500 stocks about 35% in sample (1/1995-1/2005); about 16% for the 100 best of them in 1/2005-1/2007. [Unstated choices, count 4] (1) indicator seeding; (2) position size and costs; (3) closes are the Norgate split-adjusted files, spin-offs are not adjusted, and unchanged days and a member's first bar count in the divisor only; (4) whether the printed 35% used LookBack 24 or an optimised value (ours: 24).") },
-        def!("hbqts_zscore_diffusion", "Z-score diffusion index of energy stocks (Fig 17.13, 17.15)", G14, "Long", NeedsData("the component stocks of XLE and the book's ExampleZScore plug-in composite"),
-            &["E|Buy = Cross(DEMA(avg z-score,20), DEMA(...,3)) (p.237-240)"], ""),
+        StrategyDef { needs_series: &["XLEZ2005.Z"], ..def!("hbqts_zscore_diffusion", "Z-score diffusion index of energy stocks (Fig 17.13)", G14, "Long", Live,
+            &["F|Z = (close - mean of the last 5 closes) / their population standard deviation, for each stock of the book's energy group; the index is the average over the members that have a value that day (Fig 17.13, Fig A.32, p.235-236, 327-328)",
+              "F|S = DEMA(index, 20); Trigger = DEMA(S, 3)", "E|Buy = Cross(S, Trigger), at the traded symbol's close (p.236)", "X|Sell = Cross(Trigger, S), at the close (p.236)"],
+            "[Declared adaptation] All 33 issues with trades in Fig 17.14: 32 stocks and the XLE fund (ESV is VALPQ, CHK is CHKAQ, NE is NEBLQ, WFT is WFTIQ-201912, the 2001-2017 BTU is BTUUQ-201704, BHI is BKR). SE has no trade in the book's table and is left out. The stocks are the split-adjusted Norgate files of 8 September 2020; a run ends on 11 September 2020, where the index ends. The book trades each issue on its own; of its issues only XLE can be chosen here (the stocks are not in the price list), and other instruments such as SPY can be chosen. Book (Fig 17.14, 1/1995-1/2005): XTO net +13,336%, XLE +87%; ours, no costs: XTO +10,042% (from our own run of the stock file) and XLE +75%. Across the 33 the median of ours divided by the book's is 1.00, but single issues differ widely (APA ours +1,250%, book +354%; VLO ours +538%, book +2,259%), so this is UNVERIFIED. [Unstated choices, count 3] (1) a member's first 4 bars have no z-score and are left out (the printed program writes 0 on the first bar and divides by the bar number on the next three); (2) a day on which a member's 5 closes are equal (zero deviation) is left out for that member; (3) fill at the signal day's close, with the usual position size and costs (Fig 17.13 sets none).") },
         def!("hbqts_cmo", "CMO oscillator crossover with 6-day exit (Fig 20.2)", G20, "Long", Live,
             &["F|CMO(21) = 100 x (SumUp - SumDown)/(SumUp + SumDown); CMOAvg = DEMA(CMO, 96); Trigger = DEMA(CMOAvg, 3) (p.263)",
               "E|Buy = Cross(CMOAvg, Trigger) at the close (p.264)", "X|Sell = Cross(Trigger, CMOAvg) OR BarsSince(Buy) >= 6; then ExRem(Buy,Sell), ExRem(Sell,Buy) (p.264)"],
@@ -462,8 +468,10 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "hbqts_pattern33" | "hbqts_pattern15" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), side(0.)],
         "hbqts_pattern111" => vec![p("lb", "Ranking lookback bars", 60., 20., 250., 10.), p("cutoff", "Cutoff %", 33., 5., 45., 1.)],
         "hbqts_common_signal" => vec![p("fast", "MA1 length", 7., 1., 50., 1.), p("slow", "MA2 length", 3., 1., 50., 1.), p("hold", "Hold days", 3., 1., 20., 1.)],
+        "hbqts_portfolio_rank" => vec![],
         "hbqts_rotation" => vec![p("next_open", "0 = fill at the signal close (book setting); 1 = next open", 0., 0., 1., 1.)],
         "hbqts_diffusion" => vec![p("lb", "DEMA length of the diffusion index", 24., 2., 100., 2.)],
+        "hbqts_zscore_diffusion" => vec![p("lb", "DEMA length of the diffusion index (book: 20; the book optimises the z-score lookback, not this)", 20., 5., 50., 5.)],
         "hbqts_fvx" => vec![p("lag", "Yield lag in prints: 1 = the print before the bar's own (R4 #372); 0 = book timing, look-ahead", 1., 0., 1., 1.),
             p("filter", "0 = Fig 17.1, 1 = Fig 17.3 MACD-stochastic filter", 0., 0., 1., 1.), p("sm", "Trigger DEMA (Sm)", 3., 1., 100., 1.)],
         "hbqts_weekly_pir" => vec![p("dlb", "Daily lookback", 20., 5., 60., 1.), p("wlb", "Weekly lookback", 5., 2., 20., 1.), p("wl", "Weekly level", 0.10, 0.0, 0.5, 0.05),
@@ -791,6 +799,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a, d, k) = (x.series("SP500CUR_AD.Advances")?, x.series("SP500CUR_AD.Declines")?, x.series("SP500CUR_AD.Count")?);
             let ado: Vec<f64> = (0..n).map(|i| (a[i] - d[i]) / k[i].max(1.0)).collect();
             let (buy, sell) = dema_cross(&yield_on_bars(&ado, n, 0), u("lb"));
+            run_long(Sig { buy, sell, ..Default::default() })
+        }
+        "hbqts_zscore_diffusion" => {
+            let (buy, sell) = dema_cross(&yield_on_bars(x.series("XLEZ2005.Z")?, n, 0), u("lb"));
             run_long(Sig { buy, sell, ..Default::default() })
         }
         "hbqts_fvx" => {
