@@ -3467,10 +3467,8 @@ mod tests {
         }
         let cmo=def("hbqts_cmo","hbqts");assert!(reviewed_cash_rule(&cmo));assert!(check(&cmo,"SPY",false).is_none());
         assert!(check(&cmo,"NIFTY 50",false).is_none());assert!(check(&cmo,"AAPL",true).is_none());
-        // apz, stop_entry and common_signal were admitted in the Bandy block (25 Oct 2026); rotation stays held
-        for id in ["hbqts_rotation"] {
-            let d=def(id,"hbqts");assert!(!reviewed_cash_rule(&d));assert_eq!(policy(&d).requirement,"source_review_required");
-        }
+        // rotation is admitted by the rotation account (SPY calendar, ETF universe), not by the Bandy block
+        assert_eq!(policy(&def("hbqts_rotation","hbqts")).requirement,"etf");
         assert!(!reviewed_cash_rule(&def("hbqts_ma5_25","another_book")));
     }
     #[test]
