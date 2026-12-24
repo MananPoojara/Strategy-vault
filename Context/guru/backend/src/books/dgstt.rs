@@ -7,15 +7,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef { id, name, group, session: 0, dir, status, rules, notes,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "dgstt", claim: None };
     vec![
-        StrategyDef { claim: claim("861 trading days", "67.8% positive days", "3.25% per purchase (+/- 8.2)", "sell at the open of day 4", "Nov 1995 - May 1999, ~1,000 US active stocks a day (p.33)"),
-          ..d("dgstt_basic", "Basic Trading Strategy", "STTA ch.5", "Long", Status::Live,
-          &["F|\"This strategy is very simple. Maybe it is not the best, but a simplicity and high profitability allow us to call this trading strategy the Basic Trading Strategy.\" (p.31)",
-            "F|\"We should prepare the list of potentially bullish stocks after market closing on day #0\" (p.31); potentially bullish = active stock in T-D cell 13 (T < -1 and D < -1, normalised over all stocks of the day) in the 16 or 32 day frame (p.24-27)",
-            "F|\"We did not take into account the behavior of these stocks during the last 4 days.\" (p.31): the day-0 decline filter of p.27 is not part of this strategy",
-            "E|\"Before market closing on day #1 one should check the prices of all stocks from the list and buy two stocks with maximal % price drop during day #1.\" (p.31) \"the stocks can rise during trading day #1\": their rises should be minimal",
-            "X|\"During the next two days (#2 and #3) one should hold the stocks. At the market opening on day # 4 these stocks should be sold.\" (p.31)",
-            "F|\"the trading capital should be divided into three equal parts. Every part of the capital should be used to buy two stocks\" (p.31)"],
-          "Basket account, as dgstt_low_risk but with no level of selection. Unstated choices, labelled: (1) the buy \"before market closing\" fills at day 1's close and ranks on that close; (2) a day with fewer than two listed stocks buys nothing. The book's $10 and 200,000-share filters are not applied (#166). Universe: every stock in the vault that was ever in the S&P 500 (us_sp500_past), far smaller than the book's ~1,000 active stocks and picked by index membership; membership dates are not held, so a stock is ranked whenever it has prices (survivorship and membership limits, #239). The book's figures are quoted beside ours and are UNVERIFIED. No costs are charged and penny stocks are bought, so the compounded return is not one an account could have earned.") },
+        d("dgstt_basic", "Basic Trading Strategy", "STTA ch.5", "Long", Status::NeedsData("not published (R4 #745.1, review REV-1224-dgstt): the book ranks \"active stocks\" only, close over $10 and volume over 200,000 (p.25). We hold no unadjusted closes and share volume with index membership dates, applying the floor to split-adjusted prices looks ahead (#166), and without it 39% of the summed return comes from entries under $1"),
+          &["F|Potentially bullish = active stock in T-D cell 13 (T < -1 and D < -1, normalised) in the 16 or 32 day frame (STTA p.24-27)", "E|Before the close of day 1 buy the two stocks with maximal % drop on day 1 (p.31)", "X|Sell at the open of day 4 (p.31)"],
+          "Book: 11/1995-5/1999, 861 days, 3.25% per purchase +/- 8.2, 67.8% positive (p.33)."),
         StrategyDef { claim: claim("112 trading days", "77.7%", "6.95% per purchase (+/- 10.5)", "sell at the open of day 4", "Nov 1995 - May 1999, ~1,000 US active stocks a day (p.38)"),
           ..d("dgstt_low_risk", "Low risk strategy (both picks down > 10%)", "STTA ch.6", "Long", Status::Live,
           &["F|Active stocks: \"Trading volume on the day of analysis is more than 200,000. The closing price is more than $10. Stocks should have at least a 32 day trading history before the day of analysis.\" (p.25)",
@@ -41,7 +35,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { catalogue().into_iter().find(|d| d.id == id).map(|d| (d.id, d.name, "")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id == "dgstt_basic" { return params("dgstt_low_risk").map(|mut v| { v.remove(0); v }); }
     (id == "dgstt_low_risk").then(|| vec![ParamDef { key: "drop", label: "Level of selection: both picks fell more than this % on day 1 (book 10; Table 6.2 also 5)", def: 10., min: 0., max: 20., step: 5. }, ParamDef { key: "members", label: "Universe: 0 = every stock ever in the index (us_sp500_past, default, #239), 1 = today's members only (us_sp500, labelled option)", def: 0., min: 0., max: 1., step: 1. }])
 }
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
