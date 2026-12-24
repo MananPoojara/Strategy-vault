@@ -164,6 +164,7 @@ const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
 /// hold adds nothing (the rule reports needs_data).
 pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
     for name in OWN { ctx.extra.remove(name); }
+    // No carry limit on these two (R4 #645.6): both series end on the traded dates, so nothing is carried far
     // R4 #641: percentage rules on a futures second series read its unadjusted closes (carried onto the traded dates)
     for (name, sym) in [("FCE_RAW", "CAC 40 (Norgate &FCE)"), ("DX_RAW", DX_TICKER)] {
         let Some(raw) = crate::books::rotation::RAW_CLOSE.get().and_then(|m| m.get(sym)) else { continue };
