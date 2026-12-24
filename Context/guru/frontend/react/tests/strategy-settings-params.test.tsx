@@ -112,18 +112,19 @@ import {readFileSync} from 'node:fs';
 const runtime = readFileSync('src/compat/runtime.js', 'utf8');
 const settingsSource = runtime.slice(runtime.indexOf('function settingsModel('), runtime.indexOf('// ---------------------------------------------------------------- loader'));
 const decodeP = (s: string) => Object.fromEntries((s || '').split(',').filter(Boolean).map(kv => kv.split(':')).map(([k, v]) => [k, +v]));
-const settingsModel = new Function('OPT', 'decodeP', `${settingsSource};return settingsModel;`)(
+const costTextSource = runtime.slice(runtime.indexOf('const costText='), runtime.indexOf('// Market-specific variants (NSE'));
+const settingsModel = new Function('OPT', 'decodeP', `${costTextSource};${settingsSource};return settingsModel;`)(
   {schemaSync: {v1: [{key: 'trend', label: 'Trend SMA', def: 200, min: 50, max: 300, step: 10}, {key: 'hold', label: 'Hold bars', def: 5, min: 1, max: 20, step: 1}]}}, decodeP);
 
 it('runtime model: values from S.p over book defaults, and assumptions from the selection and the run', () => {
   const m = settingsModel({id: 'v1', rules: ['F|Close above the 200-day SMA', 'E|Buy on the close', 'X|Sell on the close after 5 days']},
     {dates: ['2001-01-02', '2020-12-31'], auto_start: 'Started 2001-01-02, the first day with 200 bars.'},
-    {p: 'trend:200,hold:7', slippage: '5', rollover: '2', from: '', to: '2020-12-31', report_mode: 'compound'}, {});
+    {p: 'trend:200,hold:7', slippage: '15', carry: '100,50', from: '', to: '2020-12-31', report_mode: 'compound'}, {});
   expect(m.params.map((p: {key: string; def: number; value: number}) => [p.key, p.def, p.value])).toEqual([['trend', 200, 200], ['hold', 5, 7]]);
   const a = Object.fromEntries(m.assumptions);
   expect(a.Fills).toBe('Entry: Buy on the close · Exit: Sell on the close after 5 days');
   expect(a.Positions).toBe('One position at a time, with the full account equity in each trade.');
-  expect(a.Costs).toBe('Slippage 5 bps per side · Rollover 2 bps per actual roll.');
+  expect(a.Costs).toBe('Slippage 0.3% per trade · Rollover long 1%, short 0.5% per 30 days.');
   expect(a.Period).toBe('Requested first available bar to 2020-12-31; calculated 2001-01-02 to 2020-12-31. Started 2001-01-02, the first day with 200 bars.');
   expect(a['Net profit']).toBe('Compounding');
   const ended = settingsModel({id: 'v1'}, {dates: ['2010-01-04', '2025-12-12'], auto_end: 'Ended 2025-12-12: option prices for SPY end then.'}, {p: '', from: '', to: ''}, {});

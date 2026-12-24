@@ -1,0 +1,25 @@
+{
+ "ptjdt_adx15_breakout": {
+  "source": "The Best of the Professional Traders Journal: Day Trading, 15-Minute ADX Breakout Method, PDF p.6, 12, 21 (long) and p.6, 12, 21 (short)",
+  "long": [
+   "F|\"We will use this method only in the strongest trending markets! Therefore, we want the daily 14-period ADX reading to be above 30 and the 14-period +DI to be greater than the -DI.\"",
+   "E|\"Wait for the first 15 minutes of trading to pass.\"",
+   "E|\"Place a buy stop one tick above the first 15-minute bar high.\"",
+   "X|\"(This is critical.) Place a protective sell stop one tick below or at the first bar 15-minute low.\"",
+   "X|\"Where you take your profits is a personal choice. Ideally, you will use trailing stops to help lock in the gains ... lock in profits on half the position and let the other half run.\"",
+   "X|\"Close all positions out before the end of the day.\"",
+   "A|\"If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.\"",
+   "A|\"I will not enter a trade three times in a day. Two losses are my psychological limit.\""
+  ],
+  "short": [
+   "F|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"Wait for the first 15 minutes of trading to pass.\"",
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"Where you take your profits is a personal choice. Ideally, you will use trailing stops to help lock in the gains ... lock in profits on half the position and let the other half run.\"",
+   "X|\"Close all positions out before the end of the day.\"",
+   "A|\"If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.\"",
+   "A|\"I will not enter a trade three times in a day. Two losses are my psychological limit.\""
+  ]
+ }
+}

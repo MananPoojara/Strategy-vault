@@ -2,6 +2,7 @@
 //! Research share Trading Books/John Ehlers - Rocket Science for Traders (scan, OCR of PDF pp.108-113). Book id `ehrspm`. Lane K3 (25 Nov 2026, R4 #388 OCR rows, #400).
 //! Independent check authors/conv-1123/k3w/ehrspm_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::plots::{self, PRICE};
 use super::rbtie::target_trades;
 
 pub const BOOK: &str = "ehrspm";
@@ -33,6 +34,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let w2 = wma7(&w1);
     let pr: Vec<f64> = w1.iter().zip(&w2).map(|(a, b)| 2.0 * a - b).collect();
     let tr: Vec<f64> = (0..pr.len()).map(|i| if i < 3 { f64::NAN } else { (4.0 * pr[i] + 3.0 * pr[i - 1] + 2.0 * pr[i - 2] + pr[i - 3]) / 10.0 }).collect();
+    plots::line(PRICE, || "Predict".into(), &pr);
+    plots::line(PRICE, || "Trigger".into(), &tr);
+    plots::lag(0); // fills at the close of the crossing bar
     let mut tgt = vec![0i8; to + 1];
     let mut pos = 0i8;
     for i in 1..=to {

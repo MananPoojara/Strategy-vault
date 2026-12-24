@@ -3,6 +3,7 @@
 //! by the ATHC all-time-high-close system (books/abathc.rs), whose AFL carries the same loop. Lane K14 (titles loop,
 //! 2 Nov 2026), to-code row 234; independent check authors/titles-1030/K14w/k14_ref.py.
 use crate::connors::{true_range, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::plots::{self, PRICE};
 use super::tselhs::Book;
 
 /// Admitted ids (authors/titles-1030/K14w/k14_ref.py (header)).
@@ -33,7 +34,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// The AFL SuperTrend loop. `src` = the band centre (C or (H+L)/2), `pd` = bars averaged, `fu` / `fd` = multiples for the
 /// upper / lower band. Returns the trend (+1 / -1) for every bar.
-pub fn supertrend(x: &Ctx, src: &[f64], pd: usize, fu: f64, fd: f64) -> Vec<i8> {
+pub fn supertrend(x: &Ctx, src: &[f64], pd: usize, fu: f64, fd: f64) -> Vec<i8> { supertrend_line(x, src, pd, fu, fd).0 }
+/// The trend and the line itself: the lower band while the trend is up, the upper band while it is down.
+fn supertrend_line(x: &Ctx, src: &[f64], pd: usize, fu: f64, fd: f64) -> (Vec<i8>, Vec<f64>) {
     let n = src.len();
     let tr = true_range(x.r);
     let satr: Vec<f64> = (0..n).map(|i| if i + 1 < pd { f64::NAN } else { tr[i + 1 - pd..=i].iter().sum::<f64>() / pd as f64 }).collect();
@@ -47,7 +50,8 @@ pub fn supertrend(x: &Ctx, src: &[f64], pd: usize, fu: f64, fd: f64) -> Vec<i8> 
         if tr_[i] < 0 && tr_[i - 1] > 0 { up[i] = src[i] + fu * satr[i]; }
         if tr_[i] > 0 && tr_[i - 1] < 0 { dn[i] = src[i] - fd * satr[i]; }
     }
-    tr_
+    let line = (0..n).map(|i| if tr_[i] > 0 { dn[i] } else { up[i] }).collect();
+    (tr_, line)
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -55,8 +59,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| params(id).unwrap().iter().find(|d| d.key == k).unwrap().def);
     let mid: Vec<f64> = x.h.iter().zip(&x.l).map(|(h, l)| (h + l) / 2.).collect();
     let fac = g("fac");
-    let tr = supertrend(x, &mid, g("pd").round().max(1.) as usize, fac, fac);
+    let pd = g("pd").round().max(1.) as usize;
+    let (tr, line) = supertrend_line(x, &mid, pd, fac, fac);
     let open = g("open").round() == 1.;
+    plots::line(PRICE, || format!("SuperTrend({pd}, {fac})"), &line);
+    plots::lag(open as usize);
     let mut pos = Book::new();
     for t in from..=to {
         let d = tr[t] as f64;

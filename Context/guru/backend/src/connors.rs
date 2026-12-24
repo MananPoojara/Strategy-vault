@@ -534,7 +534,8 @@ impl Trade {
         self.legs
             .iter()
             .map(|l| l.w * (self.dir * (self.exit_px / l.px - 1.0) - 2.0 * cost))
-            .sum()
+            .sum::<f64>()
+            - if cost == 0.0 { 0.0 } else { crate::carry::charge(self, self.exit_i) }
     }
     /// Mark price on bar k (< exit_i): pieces already closed at their fill, the rest at `close`.
     pub fn mark(&self, k: usize, close: f64) -> f64 {

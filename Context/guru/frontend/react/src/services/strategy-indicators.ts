@@ -1,4 +1,5 @@
 import {buildDemaIndicators,DEMA_METHOD} from './dema-visual';
+import {runIndicators} from './run-plots';
 import {buildKestnerIndicators,isKestnerVisualMethod} from './kestner-visual';
 /** Visual checks for the existing Connors engines. Arithmetic and warmup match
  * backend/src/connors.rs; SPMT +DI retains books/spmt.rs’s local tie convention.
@@ -22,6 +23,10 @@ export interface StrategyIndicator {
   key: string;
   label: string;
   placement: "price" | "pane";
+  /** Lines naming the same pane share one chart; default: a pane of their own. */
+  pane?: string;
+  /** Position in the plot palette (--plot0..3). */
+  color?: number;
   kind: "sma" | "rsi" | "di" | "pctb" | "sum" | "dema";
   points: IndicatorPoint[];
   thresholds: IndicatorThreshold[];
@@ -170,6 +175,7 @@ export function indicatorsInRules(rules: readonly string[] = []): {rsi: number[]
 }
 
 export function buildStrategyIndicators(request: IndicatorRequest): StrategyIndicators {
+  const own=runIndicators(request.sourceReport,request.displayDates);if(own)return own;
   if(isKestnerVisualMethod(request.id))return buildKestnerIndicators(request);
   if(request.id===DEMA_METHOD)return buildDemaIndicators(request);
   const unavailable = (note: string): StrategyIndicators => ({ status: "unavailable", series: [], note });
