@@ -3,6 +3,7 @@
 //! Chande Momentum Oscillator: buy 1 lot when RSI is below 30 and CMO below -50 together; sell 1 lot when RSI is above 70 and CMO above 50; fixed 200-point stop and
 //! 350-point target; "keep it until the stop loss or stop profit is taken"; a short and a long may be held together. Lane K1 (24 Nov 2026, Q381 row 317).
 //! Independent check authors/conv-1123/K1/j9s1_ref.py. Each direction is its own card (the engine holds one position per card).
+use crate::intraday_ep::Fill;
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::Bar1;
 
@@ -82,8 +83,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let sg = bars[k].0;
         match res {
-            Some((d, j, xp, why)) => { busy = (d, j); out.push(Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: d, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] }); }
-            None => { out.push(Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: to, exit_px: x.c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }); break; }
+            Some((d, j, xp, why)) => { busy = (d, j); let (a, z) = (mins[ed].as_ref().unwrap()[ea], mins[d].as_ref().unwrap()[j]); out.push(crate::intraday::filled(&x.r[ed].ticker, Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: d, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] }, (a.m, Fill::Open), (z.m, Fill::level(&z, xp)))); }
+            None => { let xm = mins[to].as_ref().and_then(|m| m.last()).map_or(1439, |z| z.m); out.push(crate::intraday::filled(&x.r[ed].ticker, Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: to, exit_px: x.c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }, (mins[ed].as_ref().unwrap()[ea].m, Fill::Open), (xm, Fill::Close))); break; }
         }
     }
     Some(out)
