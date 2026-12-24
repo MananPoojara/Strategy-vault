@@ -750,7 +750,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "lwlts_mon_oc" | "lwlts_mon_3day" => simulate(x, from, to, &cfg, |i| if wd(i) == 1 { (Some(Ent::Open), None) } else { none }),
         // ---- intraday wave 1: real 1-minute path (default path = 1); the $ stop is S&P points (pt_usd per point)
         "lwlts_mon_vb" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             let Some(mm) = x.minutes else { return Some(vec![]) };
             let (m, sd) = (g("buy_mult"), cfg.stop);
             let mut out = vec![];
@@ -758,8 +758,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if wd(i) != 1 { continue; }
                 let Some(b) = mm.day(&x.r[i].date) else { continue };
                 let st = |_: usize, px: f64| (sd.is_finite() && cfg.day0).then(|| Level { up: false, px: px - sd });
-                let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }], &st) else { continue };
-                out.push(day_trade(1.0, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "stop" } else { "time exit on the close" }, "stop", false));
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }], &st) else { continue };
+                out.push(filled(&x.r[i].ticker, day_trade(1.0, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "stop" } else { "time exit on the close" }, "stop", false), a, xa));
             }
             out
         }

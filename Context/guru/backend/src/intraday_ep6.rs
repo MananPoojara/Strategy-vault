@@ -114,6 +114,16 @@ pub struct Ev { pub k: u8, pub px: f64, pub up: bool }
 fn opening_dropped(x: &crate::connors::Ctx, i: usize) -> bool {
     match (x.minutes, x.r.get(i)) { (Some(mi), Some(r)) => mi.opening_minute_dropped(&r.date), _ => false }
 }
+thread_local! { static NOW: std::cell::Cell<(u16, f64, bool)> = const { std::cell::Cell::new((0, 0.0, false)) }; }
+/// R4 #600: the minute a rule is being walked on; `now_close` = fills are at its close.
+pub fn now(q: &Bar1) { NOW.set((q.m, q.o, false)); }
+pub fn now_close(q: &Bar1) { NOW.set((q.m, q.c, true)); }
+/// Where a fill at `px` made now sits (for intraday::filled).
+pub fn at(px: f64) -> (u16, crate::intraday_ep::Fill) {
+    use crate::intraday_ep::Fill;
+    let (m, o, close) = NOW.get();
+    (m, if close { Fill::Close } else if px == o { Fill::Open } else { Fill::Touch })
+}
 pub fn walk_minutes<S: Clone>(m: &[Bar1], open: f64, s: S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (bool, S) { walk_minutes_from(m, open, true, s, walk) }
 
 /// `walk_minutes` where `open_present` is false only when the day's opening minute was dropped by the data layer for lying outside the daily range (M2-1216, tracker rcmm_20 21-01-2008): the data layer
@@ -122,8 +132,10 @@ pub fn walk_minutes<S: Clone>(m: &[Bar1], open: f64, s: S, walk: &impl Fn(&mut S
 /// daily path), not at the far open.
 pub fn walk_minutes_from<S: Clone>(m: &[Bar1], open: f64, open_present: bool, mut s: S, walk: &impl Fn(&mut S, &[Seg]) -> Vec<Ev>) -> (bool, S) {
     let (mut prev, mut amb) = (open, false);
+    if let Some(z) = m.first() { now(z); }
     walk(&mut s, &[]); // a module's bar-open step (if it has one) runs once, before the first minute
     for (n, z) in m.iter().enumerate() {
+        now(z);
         if z.o != prev { walk(&mut s, &[Seg { a: prev, b: z.o, gap: n > 0 || open_present }]); }
         let hf = ts_high_first(z.o, z.h, z.l);
         let (mut s1, mut s2) = (s.clone(), s.clone());

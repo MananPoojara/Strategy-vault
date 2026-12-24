@@ -44,8 +44,12 @@ pub fn day_bars(x: &crate::connors::Ctx, i: usize, n: u16) -> Option<(u16, u16, 
 /// opposite entry reverses (exit and entry at the same price), an exit while flat is ignored.
 /// How a fill sits in its minute, for MAE/MFE (accounting::path_points): at the minute's open (the whole minute is after the
 /// fill), at its close (the whole minute is before), or inside it at a stop / limit level (the minute counts for neither side).
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fill { Open, Close, Touch }
+impl Fill {
+    /// A stop / limit fill at `px` in minute `z`: at its open when the minute opened there (or gapped through), else inside it.
+    pub fn level(z: &Bar1, px: f64) -> Fill { if px == z.o { Fill::Open } else { Fill::Touch } }
+}
 #[derive(Default)]
 pub struct Book { pub pos: Option<(f64, usize, f64, &'static str)>, pub out: Vec<Trade>, ticker: String, now: Option<(u16, Fill)>, em: Option<u16> }
 impl Book {
@@ -63,7 +67,7 @@ impl Book {
         self.now = Some((m, how));
     }
     /// A stop / limit fill at `px` in minute `z`: at its open when the minute opened there (or gapped through), else inside it.
-    pub fn at_touch(&mut self, ticker: &str, z: &Bar1, px: f64) { self.at(ticker, z.m, if px == z.o { Fill::Open } else { Fill::Touch }); }
+    pub fn at_touch(&mut self, ticker: &str, z: &Bar1, px: f64) { self.at(ticker, z.m, Fill::level(z, px)); }
     fn note(&self, t: &Trade, (xm, xc): (u16, bool)) {
         if let Some(em) = self.em { crate::intraday::note_fill(&self.ticker, t, (em, xm, xc)); }
     }

@@ -131,9 +131,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let risk = if risk_pct > 0. { px * risk_pct / 100. } else { risk_pts };
         let stop = px - dir * risk;
         let hit = if dir > 0. { x.l[t] <= stop } else { x.h[t] >= stop };
-        out.push(Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: if hit { stop } else { x.c[t] },
+        let trade = Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: if hit { stop } else { x.c[t] },
             reason: if hit { "Maximum risk stop".into() } else { "Exit on the close".into() },
-            entry_kind: "stop", signal_i: s, open: false, exits: vec![] });
+            entry_kind: "stop", signal_i: s, open: false, exits: vec![] };
+        out.push(if hit { trade } else { crate::intraday::at_close(&x.r[t].ticker, trade) });
     }
     Some(out)
 }
@@ -153,7 +154,8 @@ fn lizard_minutes(x: &Ctx, t: usize, dir: f64, level: f64, risk_pts: f64, risk_p
     for q in &m { let adv = s.pos.is_some() && dir < 0.; minute(q, &mut s, &orders, &fill, adv); if s.out.is_some() { break; } }
     let (px, _) = s.pos?;
     let (xp, why) = match s.out { Some(v) => (v, "Maximum risk stop"), None => (x.c[t], "Exit on the close") };
-    Some(Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: t - 1, open: false, exits: vec![] })
+    let trade = Trade { dir, legs: vec![Leg { i: t, px, w: 1. }], exit_i: t, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: t - 1, open: false, exits: vec![] };
+    Some(if s.out.is_some() { trade } else { crate::intraday::at_close(&x.r[t].ticker, trade) })
 }
 // ---- end lane K53 block
 

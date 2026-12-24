@@ -38,7 +38,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let after = r.partition_point(|b| b.date <= end);
         let (xi, open) = (after - 1, after == r.len() && r[after - 1].date < end);
         if xi <= i && !open { continue; }
-        out.push(Trade { dir: 1., legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: xi, exit_px: x.c[xi], reason: if open { "open: the data ends before the end of the year" } else { "last close of the year" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
+        let t = Trade { dir: 1., legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: xi, exit_px: x.c[xi], reason: if open { "open: the data ends before the end of the year" } else { "last close of the year" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
+        out.push(if open { t } else { crate::intraday::at_close(&r[i].ticker, t) });
     }
     Some(out)
 }

@@ -553,9 +553,10 @@ fn trade(x: &Ctx, dir: f64, i: usize, px: f64, hold: usize, to: usize, kind: &'s
     let e = i + hold;
     let open = e > to;
     let exit_i = e.min(to);
-    Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i, exit_px: x.c[exit_i],
+    let t = Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i, exit_px: x.c[exit_i],
         reason: if open { "open".into() } else if hold == 0 { format!("{why} · same-day close") } else { format!("{why} · close {hold} day(s) after entry") },
-        entry_kind: kind, signal_i: if i > 0 { i - 1 } else { 0 }, open, exits: vec![] }
+        entry_kind: kind, signal_i: if i > 0 { i - 1 } else { 0 }, open, exits: vec![] };
+    if open { t } else { crate::intraday::at_close(&x.r[i].ticker, t) }
 }
 
 /// ORB fill on bar i at open + signed level: touched when the day's range reaches it; fills at the level.

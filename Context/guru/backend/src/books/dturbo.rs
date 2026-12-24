@@ -57,6 +57,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut pend: Vec<(K, f64)> = vec![];
         let mut pieces: Vec<(usize, f64, &'static str)> = vec![]; // (day row, real price, reason) one per lot
         let (mut sig, mut fill_bar, mut kind): (usize, usize, &'static str) = (k0, k0, "stop");
+        let mut exit_bar = None;
         for k in k0..=k1 {
             let (op, hi, lo, cl) = (fb.o[k], fb.h[k], fb.l[k], fb.c[k]);
             // execute the orders placed at the previous close over bar k
@@ -99,6 +100,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 pend.clear();
             }
+            if pieces.len() == 2 && exit_bar.is_none() { exit_bar = Some(k); }
             dh = dh.max(if s > 0.0 { hi } else { -lo });
             if lots > 0 { entered = true; }
             if k == k1 {
@@ -118,8 +120,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let l = pieces.last().unwrap().clone();
             let fin_day = pieces.iter().map(|z| z.0).max().unwrap();
             let w = 0.5;
-            out.push(Trade { dir: s, legs: vec![Leg { i: fb.day[fill_bar], px: ep, w: 1. }], exit_i: fin_day, exit_px: w * pieces[0].1 + w * pieces[1].1, reason: l.2.into(), entry_kind: kind, signal_i: fb.day[sig], open: false,
-                exits: pieces.iter().map(|z| (z.0, z.1, w)).collect() });
+            let t_ = Trade { dir: s, legs: vec![Leg { i: fb.day[fill_bar], px: ep, w: 1. }], exit_i: fin_day, exit_px: w * pieces[0].1 + w * pieces[1].1, reason: l.2.into(), entry_kind: kind, signal_i: fb.day[sig], open: false,
+                exits: pieces.iter().map(|z| (z.0, z.1, w)).collect() };
+            let last_close = t_.exits.last().is_some_and(|_| pieces[1].2 == "end of day");
+            out.push(fb.emit(t_, fill_bar, false, exit_bar.unwrap_or(k1), last_close));
         }
     }
     Some(out)

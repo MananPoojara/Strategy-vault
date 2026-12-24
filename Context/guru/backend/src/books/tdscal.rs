@@ -41,7 +41,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(scalper(x, from, to, g("bar").round().max(1.0) as u16, g("wait").round().max(1.0) as usize))
 }
 
-struct B { i: usize, o: f64, h: f64, l: f64, c: f64, v: f64 }
+struct B { i: usize, o: f64, h: f64, l: f64, c: f64, v: f64, m: Vec<crate::intraday::Bar1> }
 /// (entry, buy, level) : level None = market.
 #[derive(Clone, Copy)]
 struct Od { entry: bool, buy: bool, lv: Option<f64> }
@@ -55,7 +55,7 @@ fn scalper(x: &Ctx, from: usize, to: usize, n: u16, wait: usize) -> Vec<Trade> {
         let r = &x.r[i];
         let Some((m, mv)) = f.fut_day(&r.date) else { continue };
         let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
-        for z in crate::intraday_ep::nbars(&m, open, n, close) { b.push(B { i, o: z.o, h: z.h, l: z.l, c: z.c, v: mv[z.a..z.b].iter().sum() }); }
+        for z in crate::intraday_ep::nbars(&m, open, n, close) { b.push(B { i, o: z.o, h: z.h, l: z.l, c: z.c, v: mv[z.a..z.b].iter().sum(), m: m[z.a..z.b].to_vec() }); }
     }
     let len = b.len();
     let vols: Vec<f64> = b.iter().map(|z| z.v).collect();
@@ -85,7 +85,7 @@ fn scalper(x: &Ctx, from: usize, to: usize, n: u16, wait: usize) -> Vec<Trade> {
             }
             if let Some((_, _, od, px)) = best {
                 if od.entry { pos = Some((if od.buy { 1.0 } else { -1.0 }, px, k, z.i)); }
-                else if let Some(p) = pos.take() { out.push(crate::intraday::day_trade(p.0, p.3, p.1, z.i, px, "exit", if od.lv.is_some() { "limit" } else { "close" }, false)); }
+                else if let Some(p) = pos.take() { out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, z.i, px, "exit", if od.lv.is_some() { "limit" } else { "close" }, false), &b[p.2].m, false, &z.m, false)); }
             }
             orders.clear();
         }
@@ -156,7 +156,7 @@ fn scalper(x: &Ctx, from: usize, to: usize, n: u16, wait: usize) -> Vec<Trade> {
             }
         }
     }
-    if let (Some(p), Some(z)) = (pos, b.last()) { out.push(crate::intraday::day_trade(p.0, p.3, p.1, z.i, z.c, "open", "limit", true)); }
+    if let (Some(p), Some(z)) = (pos, b.last()) { out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, z.i, z.c, "open", "limit", true), &b[p.2].m, false, &z.m, true)); }
     out
 }
 
