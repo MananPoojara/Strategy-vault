@@ -26,6 +26,7 @@ it('the settings row offers Futures and opens the chosen market', () => {
   expect(src).toContain("['futures','Futures',");
   expect(src).toContain("'strategy-futures'");
   expect(futuresNote('2020-09-11')).toContain('data ends 11/09/2020');
-  // Buy & hold of a roll-adjusted series is withheld in the table, both charts and the equity download.
-  for (const guard of ['noHold=isFutures(S.tk)', 'isFutures(st.tk)?undefined', 'isFutures(st.tk)?null:st.d.bh', 'isFutures(STRAT.tk) ? undefined : yb[k]', "isFutures(S.tk)?'':'<label"]) expect(src).toContain(guard);
+  expect(src).toContain('futuresChoices(chosen,FUTURES,TICK_ALL_US,S.tk).length)S.region'); // no market: the page is not switched to the US index engine
+  // Buy & hold of a roll-adjusted series is withheld in the table, both charts and both downloads.
+  for (const guard of ['noHold=isFutures(S.tk)', 'isFutures(st.tk)?undefined', 'isFutures(st.tk)?null:st.d.bh', 'isFutures(st.tk)?{b:null,note:noFuturesHold}', 'isFutures(STRAT.tk) ? undefined : yb[k]', "isFutures(S.tk)?'':'<label"]) expect(src).toContain(guard);
 });
