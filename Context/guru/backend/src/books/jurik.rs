@@ -6,7 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "jurik";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "The Application Note spreadsheet trades 100 days of crude oil futures closes. The card runs on daily closes of one stock, ETF or index at a time from the vault data (US and India) as a declared adaptation (R4 #340); the book says the best mixture ratio depends on the market.",
+    label: "The Application Note spreadsheet trades 100 days of crude oil futures closes and prints no result table. The card runs on daily closes of one stock, ETF or index at a time from the vault data (US and India) as a declared adaptation (R4 #340); the book says the best mixture ratio depends on the market.",
     basis: "Jurik, Application Notes 1 and 2 (pdf pp.66-70) with the printed first rows of Table 1; independent check authors/catalog-1214/k4/jurik_ref.py.",
 };
 

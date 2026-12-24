@@ -8,13 +8,14 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "halai";
 const ID: &str = "halai_range";
 
-const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated readings (#339/#400)] Printed (Ch.9, PDF pp.66-69; the book draws it on weekly SuperCharts of Australian shares): central cord = the 13-week line of linear regression, upper deviation = cord + 3 x the 13-week average true range, lower deviation = cord - 2.5 x the 13-week average true range (true range = the largest of high-low, high-previous close, previous close-low); four zones: Sell (below the lower deviation: mandatory sell on a weekly close there), Buy/Hold (between the lower deviation and the cord: buy if the week closed there and above the previous week's close, 'during the following week at a price between the lower deviation and the central cord'), Profit Take/Hold (between the cord and the upper deviation: hold) and Profit Take (above the upper deviation: take profits on a weekly close there). Unstated, three readings: (1) the average true range is the simple mean of the last 13 weekly true ranges (the book says to average the true range over the same 13 weeks as the regression and does not give a smoothing; the book's newsletter version of Appendix A, an adaptive 13-52 week fit with a 2.618 times ATR(52) band, is a different indicator and not coded); (2) the buy is a limit order at the central cord for the following week and fills on a touch of the cord: on the first day whose low reaches the cord, at the open if the open is at or below the cord, otherwise at the cord, and it is not filled if that price is below the lower deviation (the book says only 'at a price between the lower deviation and the central cord'); (3) sells and profit-takes decided at a weekly close are filled at the next week's open (the optional intraweek sells and the 10 percent a month optional profit take are not coded). Not counted as readings (R4 #493, the engine conventions): the regression value is the end of the least-squares line through the 13 weekly closes (the book's 'line of linear regression'), a week is Monday to Sunday, long only, one unit, no costs, no 2 percent risk sizing (a sizing rule the unit method does not give). The share selection by fundamentals (Chapters 7-8) is not coded: the card is run on the Nifty 50 stocks as a declared adaptation of the book's Australian shares. The book prints results of only a few chart examples (IDT, Woolworths) and no trade list, so no printed figure is compared.";
+const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated readings (#339/#400)] Printed (Ch.9, PDF pp.66-69; the book draws it on weekly SuperCharts of Australian shares): central cord = the 13-week line of linear regression, upper deviation = cord + 3 x the 13-week average true range, lower deviation = cord - 2.5 x the 13-week average true range, which does not retreat (Figure 9.7, PDF p.65; Appendix B, PDF p.104: while the cord is above the previous value the line is the larger of that value and cord - 2.5 x the average true range, otherwise it restarts at the cord) (true range = the largest of high-low, high-previous close, previous close-low); four zones: Sell (below the lower deviation: mandatory sell on a weekly close there), Buy/Hold (between the lower deviation and the cord: buy if the week closed there and above the previous week's close, 'during the following week at a price between the lower deviation and the central cord'), Profit Take/Hold (between the cord and the upper deviation: hold) and Profit Take (above the upper deviation: take profits on a weekly close there). Unstated, three readings: (1) the average true range is the simple mean of the last 13 weekly true ranges (the book says to average the true range over the same 13 weeks as the regression and does not give a smoothing; the book's newsletter version of Appendix A, an adaptive 13-52 week fit with a 2.618 times ATR(52) band, is a different indicator and not coded; this is a counted choice against the printed MetaStock function ATR(13), whose own smoothing the book does not state: a Wilder-smoothed average instead gives AAPL 2010-2020 13 trades +699 %, AAPL full 44 +29,132 %, RELIANCE 2010-2020 16 +48 %, RELIANCE full 38 +456 %, reviewer's figures); (2) the buy is a limit order at the central cord for the following week and fills on a touch of the cord: on the first day whose low reaches the cord, at the open if the open is at or below the cord, otherwise at the cord, and it is not filled if that price is below the lower deviation (the book says only 'at a price between the lower deviation and the central cord'); (3) sells and profit-takes decided at a weekly close are filled at the next week's open (the optional intraweek sells and the 10 percent a month optional profit take are not coded). Not counted as readings (R4 #493, the engine conventions): the regression value is the end of the least-squares line through the 13 weekly closes (the book's 'line of linear regression'), a week is Monday to Sunday, long only, one unit, no costs, no 2 percent risk sizing (a sizing rule the unit method does not give). The lower deviation starts (previous value 0, as MetaStock) at the first week of the selected period, so results depend on the start date. The share selection by fundamentals (Chapters 7-8) is not coded: the card is run on the Nifty 50 stocks as a declared adaptation of the book's Australian shares. The book prints results of only a few chart examples (IDT, Woolworths) and no trade list; printed, not compared: IDT central cord $3.08, lower deviation $2.10, close $2.70 (PDF p.74), no IDT data held.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Hull Range Indicator: buy in the buy zone after an up week, sell below the lower deviation, take profit above the upper deviation", group: "Hull · Active Investing", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"central cord\" = the 13-week line of linear regression; upper deviation = 3 x, lower deviation = 2.5 x the 13-week average true range away from it (PDF pp.67-68; true range p.67)",
+            "F|The lower deviation does not retreat: while the cord is above its previous value it is the larger of that value and cord - 2.5 ATR, otherwise it restarts at the cord (PDF pp.65, 104)",
             "E|\"Buy the share if it has closed at the end of the week in this zone [Buy/Hold] and the closing price is higher than the previous week's closing price. The share must be purchased during the following week at a price between the lower deviation and the central cord.\" (PDF p.69)",
             "X|\"Sell Zone (Stop Loss): Mandatory Sell if the share price closes at the end of a week in this zone.\"; \"Profit Take Zone: Take profits if the share price closes at the end of the week in this zone.\" (PDF p.69)"],
         notes: NOTE, claim: None }]
@@ -50,13 +51,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mk = |e: usize, epx: f64, kind: &'static str, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: kind, signal_i: e, open, exits: vec![] };
     let mut out: Vec<Trade> = Vec::new();
     let mut pos: Option<(usize, f64, &'static str)> = None;
+    let mut line = 0.0f64; // the lower deviation of the week before (MetaStock PREV starts at 0)
     for w in n..weeks.len() {
         let cur = &weeks[w];
         if cur.last >= to { break; } // the data's last week is not complete: no fill week after it
         let cl: Vec<f64> = weeks[w + 1 - n..=w].iter().map(|k| k.c).collect();
         let atr = (w + 1 - n..=w).map(|i| { let (k, pc) = (&weeks[i], weeks[i - 1].c); (k.h - k.l).max((k.h - pc).abs()).max((pc - k.l).abs()) }).sum::<f64>() / n as f64;
         let cord = lr_end(&cl);
-        let (ud, ld) = (cord + up * atr, cord - dn * atr);
+        // Appendix B (PDF p.104): If(cord > PREV, max(cord - 2.5 ATR, PREV), cord): the line does not retreat and restarts at the cord
+        line = if cord > line { (cord - dn * atr).max(line) } else { cord };
+        let (ud, ld) = (cord + up * atr, line);
         let nf = cur.last + 1; // first bar of the next week
         if let Some((e, epx, k)) = pos {
             if cur.c < ld || cur.c > ud {
@@ -89,8 +93,8 @@ mod tests {
     }
     #[test]
     fn halai_enters_and_holds_a_known_series() {
-        // 22 weeks of 5 daily bars (weekly closes below); expected trade from the independent python reference authors/conv-1123/K3/halai/halai_ref.py on the same series
-        // with n = 5, upper and lower deviation 1 ATR: buy 2000-02-14 at 105.0 (open at or below the cord), never sold, marked at the last close 114
+        // 22 weeks of 5 daily bars (weekly closes below); expected trades from the independent python reference authors/conv-1123/K6/halai/ref.py on the same series
+        // with n = 5, upper and lower deviation 1 ATR: the pullback closes below the line that did not retreat (with a retreating line the first share was never sold)
         let closes = [100., 101., 102., 103., 104., 105., 106., 107., 108., 109., 110., 111., 112., 108., 109., 110., 111., 109., 108., 112., 113., 114.];
         let mut rows: Vec<crate::Row> = Vec::new();
         let mut prev = 100.0f64;
@@ -109,9 +113,8 @@ mod tests {
         let x = Ctx::new(&rows, &rows, &[]);
         let mut p = Params::new(); p.insert("n".into(), 5.); p.insert("up".into(), 1.); p.insert("dn".into(), 1.);
         let t = run(ID, &x, 0, rows.len() - 1, &p).unwrap();
-        assert_eq!(t.len(), 1);
-        assert_eq!(rows[t[0].legs[0].i].date, "2000-02-14");
-        assert!((t[0].legs[0].px - 105.0).abs() < 0.01 && t[0].open && (t[0].exit_px - 114.0).abs() < 1e-9);
+        let got: Vec<(&str, f64, &str, bool)> = t.iter().map(|t| (rows[t.legs[0].i].date.as_str(), t.legs[0].px, rows[t.exit_i].date.as_str(), t.open)).collect();
+        assert_eq!(got, [("2000-02-14", 105.0, "2000-04-10", false), ("2000-04-17", 109.0, "2000-05-15", false)]);
     }
     #[test]
     fn halai_runs() {

@@ -15,7 +15,7 @@ pub fn mark(key: &str) { KEYED.lock().unwrap().insert(key.to_string()); }
 fn is(key: &str) -> bool { KEYED.lock().unwrap().contains(key) }
 
 /// Days since 1970-01-01 of an ISO date.
-fn days(d: &str) -> i64 {
+pub(crate) fn days(d: &str) -> i64 {
     let p: Vec<i64> = d.split('-').filter_map(|x| x.parse().ok()).collect();
     if p.len() != 3 { return 0; }
     let (y, m, dd) = (p[0] - (p[1] <= 2) as i64, p[1], p[2]);

@@ -1895,7 +1895,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- Bruce Babcock block (26 Oct 2026, lane B): held Live rules
         // ---- end Bruce Babcock held
         // ---- Masonson block (26 Oct 2026): held Live rules
-        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"=>"Held: the printed strategy invests with 2:1 margin (twice the account) in some months; the vault trades at most one unit without margin financing, so no result can be published.",
+        "masmt_vakkur_lev_seasonal"|"masmt_vakkur_lev_all"|"masmt_pres_lev2"|"masmt_pres_lbm"|"masmt_pres_optimal"=>"Held: this 2:1 margin card runs on the S&P 500 index (Norgate $SPX) only; other tickers are not admitted (the margin and T-bill rates are US rates).",
         // ---- end Masonson block
         // ---- Art Collins block (26 Oct 2026): held Live rules
         // ---- end Art Collins block
