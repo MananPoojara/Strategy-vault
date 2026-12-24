@@ -1511,7 +1511,8 @@ const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), (
 const ABELL_SP: &str = "Howard Abell, Spread Trading (Dearborn 1997) Ch.5 (Moore Research Center seasonal spreads, DjVu pp.69, 71, 94): the printed calendar spread on the two Norgate continuous contracts joined by exact date, one contract of each leg, a labelled adaptation of the printed contract months (R4 #293 (1), #474), lane K6.";
 const CARDS_K6A: &[(&str, &str, &str)] = &[("abellsp_zw_zc_0805", "&ZW", ABELL_SP), ("abellsp_si_gc_0111", "&SI", ABELL_SP)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];
-const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2)];
+const BBU: &str = "Mark Boucher, The Hedge Fund Edge (1999) Ch.8 p.299-307, Spreadsheet 8.1 Bond-Bill-Utility model: the book holds a bond total-return index; this card holds the Norgate continuous US T-Bond futures, a declared adaptation.";
+const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2), ("mbhfe_bond_bill_utility", "&ZB", BBU)];
 const CARDS_D3: &[(&str, &str, &str)] = &[("stad9_djnikkei", "&NKD", STAD9N), ("stad12_shifty", "&CL", STAD12S), ("jkbwts_gettess30", "&SP", JKGT)];
 /// Lane R1-1116 (R4 #297/#339): Chan's two printed seasonal futures trades, each on its own Norgate continuous contract.
 const CARDS_R1: &[(&str, &str, &str)] = &[

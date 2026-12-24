@@ -146,11 +146,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "E|\"Buy S&P when the 16-month rate of change of the Help Wanted Index > 24%. Exit when < 24%.\" (Spreadsheet 4.7, p.144)"],
            "", claim("", "", "", "", "S&P 1/31/51-12/31/97: 27.8% a.r. vs -2.1%")),
         // ---- Ch 8 · other asset classes
-        nd("mbhfe_bond_bill_utility", "Bond-Bill-Utility bond model (Spreadsheet 8.1)", "Ch 8 · Bonds",
-           "weekly 30-year yield, T-bill yield, Dow Jones Utility Average and a bond total-return index - not in the vault",
+        StrategyDef { needs_series: &["DGS30", "DTB3", "DJ_UTILITY"], ..d("mbhfe_bond_bill_utility", "Bond-Bill-Utility bond model (Spreadsheet 8.1)", "Ch 8 · Bonds", "Long", Live, &[],
            &["E|\"you buy bonds when the 30-year government bond yield is below its 10-week moving average and either (a) the 3-month government T-bill yield is below its 38-week moving average, or (b) the Dow Jones Utility Average Index is above its 10-week moving average.\" (p.300)",
              "X|Exit the bond total return index and hold T-bills when the conditions fail (Spreadsheet 8.1, p.301)"],
-           "", claim("", "", "", "", "Bonds 1/2/43-12/31/97: 14.6% a.r. (Master p.364), max DD 3.2% (p.300)")),
+           "Weekly: each week's last value of FRED DGS30, FRED DTB3 and the Dow Jones Utility Average (Norgate $DJU); long while the rule holds, else flat. Unstated in the book, our choices: (1) simple averages that include the current week; (2) a week's value is its last published daily print; (3) a week missing an input keeps the position. Publication lag (declared, R4 #372): a FRED rate is public the next business day, so the week-end state is used from the close of the next trading day and fills at the following open. Declared adaptations: the book holds a bond total-return index built from the Dow Jones 20 Bond index (not held) and earns T-bill interest while out; this card holds the US T-Bond futures contract (Norgate &ZB, from 1977) and earns nothing while out, so its returns are not the book's. The printed weekly table (1943-1997) is compared only from 1978.",
+           claim("", "", "", "", "1/2/43-12/31/97, bond total return with T-bills: 8.72% compound a year, maximum drawdown 3.2% (bonds held throughout: 5.71%, 21.1%) (Spreadsheet 8.1, p.307)")) },
         nd("mbhfe_gold_system", "Gold system: GMI, gold and silver over their MAs (Spreadsheet 8.2)", "Ch 8 · Gold",
            "weekly Barron's Gold Mining Index, gold and silver prices - not in the vault",
            &["E|\"Buy GMI Index when GMI Index > GMI Index 16-week MA and gold prices > gold price 68-week MA and silver prices > 12-week MA. Exit GMI and buy 3-month T-bills when these conditions are no long true.\" (Spreadsheet 8.2, p.312)"],
@@ -222,6 +222,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
+        "mbhfe_bond_bill_utility" => Some(vec![
+            ParamDef { key: "fill", label: "[Options, not the default] 1 = fill at the next open after the week-end (looks one day ahead on the rates, R4 #372); 2 = fill at the week-end close as the printed table does (looks further ahead)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 },
+        ]),
         "mbhfe_sp_40wk_rates" => Some(vec![
             ParamDef { key: "spma", label: "S&P simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
             ParamDef { key: "tbma", label: "T-bill yield simple average (weeks)", def: 40.0, min: 5.0, max: 104.0, step: 1.0 },
@@ -273,6 +276,24 @@ fn hold_after(x: &Ctx, sig: &[f64], level: f64, hold: usize, from: usize, to: us
         }
     }
     out
+}
+
+/// Boucher Spreadsheet 8.1 (p.300), decided at each week's last close: 30-year yield below its 10-week average and
+/// (T-bill yield below its 38-week average or Dow Jones Utility Average above its 10-week average).
+fn bbu_targets(x: &Ctx, y: &[f64], t: &[f64], u: &[f64]) -> Vec<i8> {
+    let n = x.r.len();
+    let week = |i: usize| (crate::books::ftm::days(&x.r[i].date) + 3).div_euclid(7);
+    let (mut ys, mut ts, mut us, mut start, mut state) = (vec![], vec![], vec![], 0, 0i8);
+    let above = |v: &[f64], k: usize| if v.len() < k { f64::NAN } else { v[v.len() - 1] - v[v.len() - k..].iter().sum::<f64>() / k as f64 };
+    (0..n).map(|i| {
+        if i + 1 < n && week(i + 1) != week(i) {
+            for (to, from) in [(&mut ys, y), (&mut ts, t), (&mut us, u)] { to.push((start..=i).rev().map(|j| from[j]).find(|v: &f64| v.is_finite()).unwrap_or(f64::NAN)); }
+            start = i + 1;
+            let (dy, dt, du) = (above(&ys, 10), above(&ts, 38), above(&us, 10));
+            if dy.is_finite() && dt.is_finite() && du.is_finite() { state = (dy < 0. && (dt < 0. || du > 0.)) as i8; }
+        }
+        state
+    }).collect()
 }
 
 /// R4 #637: Boucher's economic gauges share one shape: a released monthly value, a buy level and a sell level, on the S&P.
@@ -335,6 +356,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
     }
+    if id == "mbhfe_bond_bill_utility" {
+        let (Some(y), Some(t), Some(u)) = (x.series("DGS30"), x.series("DTB3"), x.series("DJ_UTILITY")) else { return Some(vec![]) };
+        let mut tgt = bbu_targets(x, y, t, u);
+        let f = g("fill").round() as i32;
+        if f == 0 { tgt.rotate_right(1); if let Some(v) = tgt.first_mut() { *v = 0; } }
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, f < 2, "bond conditions no longer met"));
+    }
     if id == "mbhfe_sp_40wk_rates" { // lane U3 (Q29): same weekly state machine as nfgu_pal_model, other rule
         let u = |k: &str| g(k).round().max(1.) as usize;
         let Some(tgt) = crate::books::nfgu::weekly_rate_targets(x, u("spma"), u("tbma"), u("bdma"), g("lag") >= 0.5, |sp, sa, t, ta, b, ba| sp > sa && (t < ta || b < ba)) else { return Some(vec![]) };
@@ -385,6 +413,17 @@ mod tests {
         assert!((t[0].exit_px - 173.0).abs() < 1e-9);
         // average helper: 5-bar mean of 1..=5 = 3
         assert!((avg(&[1.0, 2.0, 3.0, 4.0, 5.0], 5)[4] - 3.0).abs() < 1e-12);
+    }
+    #[test]
+    fn bond_bill_utility_needs_yield_and_one_of_the_two() {
+        // one bar a week (Fridays): 40 flat weeks, then the yield falls; T-bill flat (not below), utility rising then falling
+        let date = |i: usize| { let (mut y, mut m, mut d) = (2000, 1, 7 + 7 * i); loop { let len = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; if d <= len { break; } d -= len; m += 1; if m > 12 { m = 1; y += 1; } } format!("{y}-{m:02}-{d:02}") };
+        let r: Vec<Row> = (0..44).map(|i| Row { ticker: "T".into(), date: date(i), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let (mut y, t, mut u) = (vec![5.0; 44], vec![3.0; 44], vec![100.0; 44]);
+        y[40] = 4.0; y[41] = 3.9; y[42] = 3.8; u[40] = 110.0; u[41] = 90.0;
+        let got = bbu_targets(&x, &y, &t, &u);
+        assert_eq!(&got[38..], [0, 0, 1, 0, 0, 0]);
     }
     #[test]
     fn gauge_decides_at_month_end_and_holds_between_levels() {
