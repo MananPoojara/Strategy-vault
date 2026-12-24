@@ -289,8 +289,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|App. A.4 long: divergence (DAX vs CAC 40 10-day disparity, IM > 65 and turning down, stochastic up, CAC 6-day ROC > 0.4%) or congestion (|CI| < 35); next open",
             "E|Short: CI trend reversal with LinRegSlope < 0 and MACD below signal, or congestion (|CI| < 30, 25-day stochastic fell from above 85); an opposite entry reverses",
             "X|Sell / cover: the four printed conditions each (divergence, trend reversal, trend, congestion or intermarket); time exit 80 bars (Table 13.1)"],
-          "MetaStock code of App. A.4 pp.327-329, daily DAX futures, next-open fills. Run on the Norgate back-adjusted DAX and CAC 40 continuous contracts (the book used Reuters continuous data). Points only, without the book's 0.08-point commission.",
-          &["FCE_CLOSE"], false, Some(Claim { trades: "22", win: "77.3%", avg: "EUR 5561 / trade (1 FDAX contract)", hold: "32 bars", period: "1/19/04-11/2/07, DAX futures" })),
+          "MetaStock code of App. A.4 pp.327-329, daily DAX futures, fills at the next open (the book's one-day delay); without the book's 0.08-point commission. Signals read the unadjusted DAX and CAC 40 futures prices, which the book's price levels match (its buy-and-hold 3,724 points = unadjusted 3,726, not back-adjusted 3,112); fills and profit are those of the contract held, so the book's roll gaps (about 600 points in its window) are not counted. Over its window this gives 20 trades, 75% winners and 4,155 points against 22, 77.3% and about 4,894 printed; after November 2007 it LOSES: 82 trades, 1,066 points. Choices the page does not state: (1) an opposite signal reverses the position; (2) after an exit, an entry true on the same bar opens at once; (3) long wins if both are true; (4) the 80 bars count from the entry bar's open. Where the book's text differs from its code (divergence above 2, 35-day CI, the third cover rule) the code is used; p.205 says the test starts in March 2003, Table 13.1 says 19 January 2004.",
+          &["FCE_CLOSE", "FCE_RAW"], false, Some(Claim { trades: "22", win: "77.3%", avg: "win EUR 7,692, loss EUR 1,682 (profit factor 15.55)", hold: "32 bars", period: "1/19/04-11/2/07, DAX futures" })),
         nd("mkits_dax_ma_im", "DAX Intermarket Enhanced MA Crossover System (Euro Stoxx)", "Ch.13 DAX futures", "Long/Short", NEED_STOXX,
            &["E|DAX MA crossover plus Euro Stoxx disparity/ROC filters (App. A.4 pp.329-331; Table 13.2)"]),
         nd("mkits_dax_stocks", "DAX component stocks disparity system (Tradesim)", "Ch.13 DAX futures", "Long", NEED_DAXSTK,
@@ -340,7 +340,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         "mkits_yen_fut_vol" => Some(vec![]),
-        "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.)]),
+        "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_ma" => Some(vec![
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
             p("ci_trend", "CI trend threshold (long >, short < minus)", 30., 20., 40., 5.),
@@ -481,6 +481,14 @@ fn next_open_reverse(x: &Ctx, from: usize, to: usize, hold: usize,
     out
 }
 
+/// R4 #641: the unadjusted bars of a futures context, for rules built on percentages (the book's price levels are those
+/// of an unadjusted continuous contract). Signals read these; fills stay on the back-adjusted opens, so P&L is the held contract's.
+fn unadjusted(x: &Ctx) -> Option<Vec<crate::Row>> {
+    let v = ["RAW.Open", "RAW.High", "RAW.Low", "RAW.Close"].map(|k| x.extra.get(k));
+    let [Some(o), Some(h), Some(l), Some(c)] = v else { return None };
+    Some(x.r.iter().enumerate().map(|(i, r)| crate::Row { open: o[i], high: h[i], low: l[i], close: c[i], ..r.clone() }).collect())
+}
+
 /// App. A.8 pp.350-352 "Yen Futures Daily Intermarket Volatility System", the MetaStock code term by term
 /// (SEC1 = S&P 500, SEC2 = dollar index, SEC3 = 10-year yield; the yield is the previous bar's print).
 fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
@@ -539,9 +547,12 @@ fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
 }
 
 /// App. A.4 pp.327-329 "DAX Daily Disparity System", the MetaStock code term by term (SEC2 = CAC 40 futures close).
-fn dax_disparity(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
-    let Some(sec) = x.extra.get("FCE_CLOSE") else { return vec![] };
-    let (c, n) = (&x.c, x.c.len());
+fn dax_disparity(x: &Ctx, from: usize, to: usize, hold: usize, adjusted: bool) -> Vec<Trade> {
+    let Some(sec) = x.extra.get(if adjusted { "FCE_CLOSE" } else { "FCE_RAW" }) else { return vec![] };
+    let raw = if adjusted { None } else { let Some(r) = unadjusted(x) else { return vec![] }; Some(r) };
+    let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
+    let s = own.as_ref().unwrap_or(x);
+    let (c, n) = (&s.c, s.c.len());
     let at = |v: &[f64], i: usize| if i < n { v[i] } else { f64::NAN }; // Ref(v,-1) on bar 0 is undefined
     let dis = |v: &[f64]| -> Vec<f64> { let m = sma(v, 10); (0..n).map(|i| (v[i] - m[i]) / m[i] * 100.0).collect() };
     let (d1, d2) = (dis(c), dis(sec));
@@ -553,8 +564,8 @@ fn dax_disparity(x: &Ctx, from: usize, to: usize, hold: usize) -> Vec<Trade> {
     let im: Vec<f64> = (0..n).map(|i| num[i] * 100.0 / den[i]).collect();
     let slope = |w: usize| -> Vec<f64> { let s = lrs(c, w); (0..n).map(|i| if i + 1 >= w { s[i] / c[i + 1 - w].abs() * 100.0 } else { f64::NAN }).collect() };
     let (lrs20, lrs40) = (slope(20), slope(40));
-    let ci = ci(x, 40);
-    let (s5, s15, s25) = (stoch(x, 5, 3), stoch(x, 15, 3), stoch(x, 25, 3));
+    let ci = ci(s, 40);
+    let (s5, s15, s25) = (stoch(s, 5, 3), stoch(s, 15, 3), stoch(s, 25, 3));
     let (s5m3, s5m4) = (sma(&s5, 3), sma(&s5, 4));
     let mac = macd(c);
     let mac7 = ema(&mac, 7);
@@ -602,7 +613,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let u = |k: &str| g(k).max(0.0) as usize;
     let n = x.c.len();
     match id {
-        "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"))),
+        "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"), u("basis") == 1)),
         "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to)),
         "mkits_dax_ma" => {
             let ci = ci(x, u("ci_n").max(2));
@@ -928,6 +939,18 @@ mod tests {
         let r = rows(&(0..30).map(|i| 100. + i as f64).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(run("mkits_gold_lrs_dxy", &x, 0, 29, &Params::new()).map(|t| t.len()), Some(0));
+    }
+    #[test]
+    fn dax_disparity_reads_unadjusted_prices_and_fills_on_the_held_series() {
+        let px: Vec<f64> = (0..600).map(|i| 5000. + 300. * (i as f64 / 9.).sin() + 90. * (i as f64 / 3.7).sin()).collect();
+        let r = rows(&px);
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("FCE_RAW".into(), (0..600).map(|i| 4000. + 200. * (i as f64 / 11.).cos()).collect());
+        assert!(dax_disparity(&x, 0, 599, 80, false).is_empty(), "no unadjusted bars, no signals");
+        for (k, v) in [("RAW.Open", x.o.clone()), ("RAW.High", x.h.clone()), ("RAW.Low", x.l.clone()), ("RAW.Close", x.c.clone())] { x.extra.insert(k.into(), v); }
+        let t = dax_disparity(&x, 0, 599, 5, false);
+        assert!(!t.is_empty() && t.iter().all(|t| t.legs[0].px == x.o[t.legs[0].i] && (t.open || t.exit_i - t.legs[0].i <= 5)));
+        assert!(t.iter().any(|t| t.reason == "time exit"));
     }
     #[test]
     fn catalogue_ids_unique_and_live_count() {

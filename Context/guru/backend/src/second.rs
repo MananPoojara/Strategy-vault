@@ -156,7 +156,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
 
 /// Names only EP4 builds: always from the engine's price file, so a same-named extra_data file cannot bypass the
 /// benchmark-against-itself rule or the 5% count (hfm's LEADER/FOLLOWER keep their old extra_data precedence).
-const OWN: [&str; 14] = ["FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
+const OWN: [&str; 16] = ["FCE_RAW", "DX_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
 /// K52: benchmark (SPX / NIFTY 50) high, low and close on the traded instrument's dates; SPY close and volume beside QQQ.
 const BENCH: [(&str, Field); 3] = [("BENCH.H", Field::H), ("BENCH.L", Field::L), ("BENCH.C", Field::C)];
 const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
@@ -164,6 +164,12 @@ const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
 /// hold adds nothing (the rule reports needs_data).
 pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
     for name in OWN { ctx.extra.remove(name); }
+    // R4 #641: percentage rules on a futures second series read its unadjusted closes (carried onto the traded dates)
+    for (name, sym) in [("FCE_RAW", "CAC 40 (Norgate &FCE)"), ("DX_RAW", DX_TICKER)] {
+        let Some(raw) = crate::books::rotation::RAW_CLOSE.get().and_then(|m| m.get(sym)) else { continue };
+        let v: Vec<f64> = ctx.r.iter().map(|r| raw.range(..=r.date.clone()).next_back().map_or(f64::NAN, |x| *x.1)).collect();
+        ctx.extra.insert(name.into(), v);
+    }
     for (name, sym, kind) in legacy(ctx) {
         if ctx.extra.contains_key(&name) { continue; }
         let Some(rows) = data.get(sym) else { continue };
