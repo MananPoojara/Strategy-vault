@@ -11,7 +11,7 @@ pub const BOOK: &str = "j9s1";
 pub const INTRA: &[&str] = &["j9s1_long", "j9s1_short"];
 pub fn reviewed(id: &str) -> bool { INTRA.contains(&id) }
 
-const NOTE: &str = "[Declared adaptation, R4 #340/#380] The system trades the South African ALSI Top 40 (CFD, 10-minute chart); this card runs it on 10-minute bars built from the real 1-minute bars of SPX / NIFTY 50 / NIFTYBANK (SPY via the standard minute route). Six unstated card-specific choices, numbered (R4 #400/#404; audit count 6 for the long card, 7 for the short card, the continuous series moved to engine defaults per #404): (1) the rule list prints 'RSI must be above 30' for longs and 'below 70' for shorts, but the examples and the summary say RSI below 30 / above 70, which is used; (2) the RSI is Wilder's; (3) the CMO is the plain definition; (4) the long and the short side are separate cards with one position each (a new signal in a direction already held is ignored); (5) stop first if one minute reaches both stop and target; (6) a session without cleaned 1-minute bars is skipped. Honest total: 6 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the indicators run as one continuous series across sessions; the 200-point stop and 350-point target are scaled to percent of the entry price at the ALSI level of June 2009 (about 22,000, an external figure of mine, not printed in the report): 0.91 percent and 1.59 percent; a signal at a closed bar fills at the open of the next 10-minute bar (the next session's first bar after a session's last bar); exits only by the stop or the target as printed, a gap fills at the minute's open, held across sessions.";
+const NOTE: &str = "[Declared adaptation, R4 #340/#380] The system trades the South African ALSI Top 40 (CFD, 10-minute chart); this card runs it on 10-minute bars built from the real 1-minute bars of SPX / NIFTY 50 / NIFTYBANK (SPY via the standard minute route). Six unstated card-specific choices, numbered (R4 #400/#404; audit count 6 for the long card, 7 for the short card, the continuous series moved to engine defaults per #404): (1) the rule list prints 'RSI must be above 30' for longs and 'below 70' for shorts, but the examples and the summary say RSI below 30 / above 70, which is used; (2) the RSI is Wilder's; (3) the CMO is the plain definition; (4) the long and the short side are separate cards with one position each (a new signal in a direction already held is ignored); (5) stop first if one minute reaches both stop and target; (6) a session without cleaned 1-minute bars gives no signal and no entry; an open position's stop and target stay resting orders and are checked on that day's daily bar (filled at the level, at the open if the day opens beyond it, stop first if both lie inside; R4 #754.2). Honest total: 6 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the indicators run as one continuous series across sessions; the 200-point stop and 350-point target are scaled to percent of the entry price at the ALSI level of June 2009 (about 22,000, an external figure of mine, not printed in the report): 0.91 percent and 1.59 percent; a signal at a closed bar fills at the open of the next 10-minute bar (the next session's first bar after a session's last bar); exits only by the stop or the target as printed, a gap fills at the minute's open, held across sessions.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     macro_rules! mk { ($id:expr, $name:expr, $dir:expr, $e:expr) => { StrategyDef { id: $id, name: $name, group: "Kotze J9S1", session: 0, dir: $dir, status: Status::Live,
@@ -74,7 +74,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (st, tg) = (px * (1.0 - dir * stp), px * (1.0 + dir * tgt));
         let mut res: Option<(usize, usize, f64, &'static str)> = None;
         'w: for d in ed..=to {
-            let Some(m) = &mins[d] else { continue };
+            let Some(m) = &mins[d] else {
+                // R4 #754.2: resting orders are not hidden by a missing minute day; the daily bar decides
+                if let Some((xp, why)) = daily_fill(dir, x.o[d], x.h[d], x.l[d], st, tg) { res = Some((d, 0, xp, why)); break 'w; }
+                continue;
+            };
             for (j, b) in m.iter().enumerate().skip(if d == ed { ea } else { 0 }) {
                 let (sh, th) = if dir > 0.0 { (b.l <= st, b.h >= tg) } else { (b.h >= st, b.l <= tg) };
                 if sh { res = Some((d, j, if dir > 0.0 { b.o.min(st) } else { b.o.max(st) }, "stop")); break 'w; }
@@ -83,9 +87,36 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let sg = bars[k].0;
         match res {
-            Some((d, j, xp, why)) => { busy = (d, j); let (a, z) = (mins[ed].as_ref().unwrap()[ea], mins[d].as_ref().unwrap()[j]); out.push(crate::intraday::filled(&x.r[ed].ticker, Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: d, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] }, (a.m, Fill::Open), (z.m, Fill::level(&z, xp)))); }
+            Some((d, j, xp, why)) => {
+                busy = (d, j);
+                // a daily-bar exit has no minute; MAE/MFE then uses the daily bars
+                let xf = mins[d].as_ref().map_or((0, Fill::Touch), |m| (m[j].m, Fill::level(&m[j], xp)));
+                out.push(crate::intraday::filled(&x.r[ed].ticker, Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: d, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] }, (mins[ed].as_ref().unwrap()[ea].m, Fill::Open), xf));
+            }
             None => { let xm = mins[to].as_ref().and_then(|m| m.last()).map_or(1439, |z| z.m); out.push(crate::intraday::filled(&x.r[ed].ticker, Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: to, exit_px: x.c[to], reason: "open".into(), entry_kind: "open", signal_i: sg, open: true, exits: vec![] }, (mins[ed].as_ref().unwrap()[ea].m, Fill::Open), (xm, Fill::Close))); break; }
         }
     }
     Some(out)
+}
+
+/// Stop / target of an open position on a day that has only its daily bar: (price, reason).
+fn daily_fill(dir: f64, o: f64, h: f64, l: f64, st: f64, tg: f64) -> Option<(f64, &'static str)> {
+    let (worst, best) = if dir > 0.0 { (l, h) } else { (h, l) };
+    if (worst - st) * dir <= 0.0 { Some((if (o - st) * dir < 0.0 { o } else { st }, "stop")) }
+    else if (best - tg) * dir >= 0.0 { Some((if (o - tg) * dir > 0.0 { o } else { tg }, "target")) }
+    else { None }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::daily_fill;
+    #[test]
+    fn a_day_without_minutes_fills_the_resting_orders_from_the_daily_bar() {
+        assert_eq!(daily_fill(1., 100., 120., 90., 95., 110.), Some((95., "stop"))); // both inside: stop first
+        assert_eq!(daily_fill(1., 92., 96., 90., 95., 110.), Some((92., "stop"))); // long gaps below the stop
+        assert_eq!(daily_fill(1., 112., 115., 111., 95., 110.), Some((112., "target")));
+        assert_eq!(daily_fill(-1., 100., 104., 89., 105., 90.), Some((90., "target")));
+        assert_eq!(daily_fill(-1., 107., 108., 106., 105., 90.), Some((107., "stop")));
+        assert_eq!(daily_fill(1., 100., 104., 96., 95., 110.), None);
+    }
 }
