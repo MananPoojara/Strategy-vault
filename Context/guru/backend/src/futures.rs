@@ -285,6 +285,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     ("pbwts_dow_oc", 43, " It trades the open every Monday-Friday it is set for; 43 of its &ZB trades fall in those months and enter at the open."), // Q455
     ("rgc_ga1723", 8, " It buys at the open: 8 of its &ZB entries fall in those months (9 trades are held through them)."), // Q455
+    ("rgc_cot", 5, " 4 of its &ZB trades are entered in those months (8 open fills) and 1 more is held into them."), // R4 #774
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
     ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 4, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
