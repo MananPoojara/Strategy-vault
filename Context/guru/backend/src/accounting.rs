@@ -174,13 +174,16 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     let x=t.exit_i;
     // R4 #662 (4): one full exit is not a scale-out. path_points lists a level exit's price right after the entry, so banking it "once reached" hid the whole path.
     let pieces:&[(usize,f64,f64)]=if let [(i,_,f)]=t.exits[..] {if i==x&&(f-1.).abs()<1e-9 {&[]} else {&t.exits}} else {&t.exits};
-    let mut reached:Vec<bool>=pieces.iter().map(|&(i,q,_)|i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
+    // R4 #754.1: a registered last exit at the close is the last piece's fill; touching its price earlier banks nothing
+    let at_close=crate::intraday::fill_minutes(&ctx.r[t.legs[0].i].ticker,t).map_or(false,|f|f.2);
+    let late=|n:usize|at_close&&n+1==pieces.len();
+    let mut reached:Vec<bool>=pieces.iter().enumerate().map(|(n,&(i,q,_))|!late(n)&&i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
     let mut prev:Option<f64>=None;
     for &(k,px) in &pts {
         if k!=x {prev=None;}
         else {
             for (n,&(i,q,_)) in pieces.iter().enumerate() {
-                if i==x&&!reached[n]&&q!=ctx.c[x]+off&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
+                if i==x&&!reached[n]&&!late(n)&&q!=ctx.c[x]+off&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
             }
             prev=Some(px);
         }
@@ -356,6 +359,20 @@ mod tests {
         crate::intraday::note_fill("TEST",&t,(9*60+31,9*60+34,false));
         // after 09:31: 09:32 high 104.8 (adverse), 09:33 low 102 (favourable), the exit at 101; minute 09:34 itself is not counted
         pair(ex(&x,&t),(-(104.8/104.5-1.),1.-101./104.5));
+        let _=std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_last_exit_at_the_close_is_never_banked_early(){
+        // R4 #754.1 (ftrut): half leaves at 106 (09:31), the rest at the 09:33 close (105). The path passes 105 before it runs to 108: still half open there.
+        let dir=std::env::temp_dir().join(format!("mae-754-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        let day="2020-01-02,09:30,104,104,104,104\n2020-01-02,09:31,104,106,104,106\n2020-01-02,09:32,106,106,104.5,105\n2020-01-02,09:33,105,108,105,105\n";
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        let mut t=one(1.,1,104.,"close",1,105.5,1);t.exits=vec![(1,106.,0.5),(1,105.,0.5)];
+        crate::intraday::note_fill("TEST",&t,(9*60+30,9*60+33,true));
+        assert!((ex(&x,&t).1-(0.5*106.+0.5*108.)/104.+1.).abs()<1e-12);
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
