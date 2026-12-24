@@ -31,7 +31,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("sglr_no_september", "Every month except September", "Ch 18 · The September effect", NotTestable("duplicate: masmt_sept_avoid (out from the last August close to the first October day)"),
             &["E|\"if you put your money in the stock market every month except September, it would have been worth $1,548 at the end of 2001\" (p.309)"],
             "Fig 18-4: DJIA 1885-2001 ex dividends, $1 -> $1,548 without September vs $394 always invested, $0.25 September only.", None),
-        d("sglr_jan_small", "January small-stock switch", "Ch 18 · The January effect", NeedsData("the card to be built: a switch between small stocks and the S&P 500, with the IWM fund standing in for the book's small-stock index"),
+        d("sglr_jan_small", "January small-stock switch", "Ch 18 · The January effect", NeedsData("not yet built: a switch between small stocks and the S&P 500, with the IWM fund standing in for the book's small-stock index"),
             &["E|\"By buying small stocks at the end of December and transferring them back to the S&P 500 Index at the end of January, your accumulation would grow to $58,173, or a 15.5 percent annual rate of return\" (p.300)"],
             "Fig 18-1, 1926-2001.", claim("", "", "15.5%/yr", "1 month small stocks, 11 months S&P", "1926-2001")),
         d("sglr_calendar_stats", "Calendar anomaly statistics", "Ch 18 · Monthly, intramonth, day-of-week and holiday returns", NotTestable("statistics with no entry/exit rule (Table 18-2, Fig 18-2, 18-5); holiday and weekday rules are in hsta_holidays / hsta_weekdays"),

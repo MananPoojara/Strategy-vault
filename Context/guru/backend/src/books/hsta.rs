@@ -266,7 +266,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"The opening month of the first three quarters produces the greatest gains\" (p.74)"], "Statistic only.", None),
         d("hsta_triple_witch", "Triple-witching week patterns", "STA 2008 p.76", "Long/Short", NotTestable("weekly point tables; no entry/exit rule"),
             &["F|\"DOWN WEEKS TEND TO FOLLOW DOWN TWWs\" (p.76)"], "Statistic only.", None),
-        d("hsta_jan_effect", "January Effect starts mid-December (small vs large caps)", "STA 2008 p.104-106", "Long", NeedsData("an order to test: the book states average half-month returns, not entries and exits (the Russell index series themselves are held)"),
+        d("hsta_jan_effect", "January Effect starts mid-December (small vs large caps)", "STA 2008 p.104-106", "Long", NeedsData("an order to test: the book states average half-month returns, not entries and exits (the Russell index series are held on the research share, not installed)"),
             &["F|Russell 2000 vs Russell 1000 half-month returns from 12/15 (p.104)"], "Statistic only.", None),
         d("hsta_free_lunch", "Free lunch: NYSE stocks at new lows on December 15", "STA 2008 p.110", "Long", NotTestable("stock selection is discretionary (\"we sift through the chaff\"; 'stocks down the most are selected') and needs the NYSE new-low universe"),
             &["E|\"NYSE stocks selling at their lows on December 15 will usually outperform the market by February 15\" (p.110)"], "Needs a stock universe with 52-week lows; selection not mechanical.", None),
