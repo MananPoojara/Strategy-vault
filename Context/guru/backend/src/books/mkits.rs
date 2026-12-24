@@ -183,7 +183,7 @@ const DAX_IM_RULES: &[&str] = &[
     "X|Time exit: 60 bars (Table 13.2, p.210)",
     "F|Orders: next day at the open (App. A.4 p.327); one contract, points test",
 ];
-const DAX_IM_NOTE: &str = "Book: DAX futures, out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, intermarket column). Code of App. A.4 pp.329-331; the second series is Euro Stoxx 50 futures (the code's STXEc1), from March 1999. Same base system, time exit and reversal reading as mkits_dax_ma. Signals read the unadjusted futures prices of both (percentage rules); fills and profit are those of the DAX contract held; basis=1 reads the back-adjusted series.";
+const DAX_IM_NOTE: &str = "Book: DAX futures, out-of-sample 19-Jan-2004..2-Nov-2007. Printed intermarket column (Table 13.2 p.210): 26 trades, 53.8% winners, net EUR 94,759; the book prints no trade list, and its points and euros are not comparable with ours (one contract, no costs). Code of App. A.4 pp.329-331; the second series is Euro Stoxx 50 futures (Norgate &FESX for the code's STXEc1), from March 1999; a day without a Euro Stoxx bar takes its last close. Same base system as mkits_dax_ma, but the signals here read the unadjusted futures prices of both markets (percentage rules, R4 #641) while mkits_dax_ma reads back-adjusted ones by default (R4 #650); basis=1 reads back-adjusted; fills and profit are those of the DAX contract held. A few entries or exits can come from the price step at a contract change. Choices the book leaves open: (1) an opposite signal reverses the position; (2) after an exit, an entry true on the same bar opens at once; (3) long wins if both are true; (4) the 60-bar time exit is read from Table 13.2 and counted from the entry bar's open.";
 const EURO_IM_RULES: &[&str] = &[
     "F|MA = 10-day simple MA of the close; PC:=Log(MOV(C,10,S)/Ref(MOV(C,10,S),-1)); FILT:=Stdev(PC,20); CI:=ROC(C,39,%)/((HHV(H,40)-LLV(L,40))/(LLV(L,40)+.01)+.000001); CI:=Mov(CI,7,E)",
     "E|Long: MOV(C,10,S)>LLV(MOV(C,10,S),3)+.7*FILT AND C>SAR(.04,.1) AND CRB>MOV(CRB,35,S) AND TNX<MOV(TNX,5,S) AND ABS(CI)>40 AND CI>LLV(CI,3)+3  (App. A.8 p.355)",
@@ -192,7 +192,7 @@ const EURO_IM_RULES: &[&str] = &[
     "X|Buy to cover: C>SAR(.04,.1)",
     "F|Orders: signals executed the same day at the close (p.282); one lot",
 ];
-const EURO_IM_NOTE: &str = "Book: EUR/USD, 5 years to January 2008 (Table 17.6 p.284: 38 trades, 58% winners). Adapted: Euro FX futures (6E) in place of spot EUR/USD; the 10-year yield is the FRED DGS10 series (not the CBOE TNX quote), read one day late because it is published after the day. CRB = Norgate $CRB index, one source, from 1994 to 11-Sep-2020. Signals read the unadjusted futures price (percentage rules); fills and profit are those of the contract held; basis=1 reads the back-adjusted series.";
+const EURO_IM_NOTE: &str = "Book: EUR/USD, 5 years to January 2008 (Table 17.6 p.284: 38 trades, 58% winners), not reproduced. Adapted: Euro FX futures (6E) in place of spot EUR/USD; the 10-year yield is the FRED DGS10 series (not the CBOE TNX quote), taken from two sessions before, because the day-before print is not yet published at the close the order fills at (R4 #372); rate=1 is the look-ahead reading. CRB = Norgate $CRB index, one source, from 1994 to 11-Sep-2020. Signals read the unadjusted futures price (percentage rules), so an exit can come from the price step at a contract change; fills and profit are those of the contract held; basis=1 reads the back-adjusted series. The book's cost of 1 pip (EUR 10) a trade and the EUR-USD interest carry (pp.282-283) are not included. Choices the book leaves open: (1) the parabolic SAR starts long on the first bar; (2) after a SAR exit an opposite entry may happen on the same close, and a new entry is not exited on its own bar; (3) CRB and the yield are carried over a missing day (at most 5 bars), and days without CRB cannot trade; (4) a value equal to its average is a tie and satisfies neither side.";
 const RS_FUT_RULES: &[&str] = &[
     "F|SEC2 = S&P 500 (.SPX) close; RS:=Mov((C/SEC2),150,E)  (App. A.7 p.342)",
     "E|entrytrigger:= RS>Mov(RS,120,E) AND ROC(Mov(C,25,E),2,%)>0 AND LinRegSlope(RS,20)>0 AND Correl(C,SEC2,130,0)<.5 AND Stoch(100,3)<80 AND RS>Ref(HHV(RS,250),-20)",
@@ -434,7 +434,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("time_exit", "Time exit bars (0 = off)", 60., 0., 120., 10.),
             p("reverse", "Opposite entry signal while in a trade: 1 = reverses the position at the next open (default, user decision 1 Dec 2026, p.203); 0 = ignored (old reading)", 1., 0., 1., 1.),
         ]),
-        "mkits_euro_ma_im" => params("mkits_euro_ma").map(|mut v| { v.push(p("basis", "Signal prices: 0 unadjusted, 1 back-adjusted", 0., 0., 1., 1.)); v }),
+        "mkits_euro_ma_im" => params("mkits_euro_ma").map(|mut v| { v.push(p("basis", "Signal prices: 0 unadjusted, 1 back-adjusted", 0., 0., 1., 1.)); v.push(p("rate", "10-year yield used: 2 = the print of two sessions before (default); 1 = the day before (uses a rate published after the fill, looks ahead)", 2., 1., 2., 1.)); v }),
         "mkits_euro_ma" => Some(vec![
             p("ma", "MA bars", 10., 5., 20., 1.),
             p("filt_n", "Filter std-dev bars", 20., 10., 40., 5.),
@@ -748,13 +748,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "mkits_euro_ma" | "mkits_euro_ma_im" => {
             let im = id == "mkits_euro_ma_im";
-            // the intermarket card: signals on unadjusted prices (percentage rules), CRB and yesterday's 10-year yield as filters
+            // the intermarket card: signals on unadjusted prices (percentage rules), CRB and the 10-year yield of two sessions back as filters (R4 #372, #668)
             let raw = (im && u("basis") != 1).then(|| unadjusted(x)).flatten();
             let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
             let sg = own.as_ref().unwrap_or(x);
             let gate = if im {
                 let (Some(crb), Some(y)) = (x.extra.get("CRB_CARRIED"), x.extra.get("DGS10_CARRIED")) else { return Some(vec![]) };
-                let tnx: Vec<f64> = (0..n).map(|i| if i > 0 { y[i - 1] } else { f64::NAN }).collect();
+                let lag = u("rate"); // the order fills at the signal close, when yesterday's print is not yet out
+                let tnx: Vec<f64> = (0..n).map(|i| if i >= lag { y[i - lag] } else { f64::NAN }).collect();
                 let (cm, tm) = (sma(crb, 35), sma(&tnx, 5));
                 // two-decimal inputs: a value equal to its average is a tie, not a rounding-noise signal
                 Some((0..n).map(|i| (crb[i] > cm[i] + 1e-9 && tnx[i] < tm[i] - 1e-9, crb[i] < cm[i] - 1e-9 && tnx[i] > tm[i] + 1e-9)).collect::<Vec<_>>())
