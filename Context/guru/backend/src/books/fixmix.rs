@@ -1,0 +1,59 @@
+//! Fixed asset mixes brought back to their weights once a year (R4 #679(3); precedent #632). Lane K4.
+//! D072434 Tony Robbins, "MONEY Master the Game" (2014), ch.5.1-5.2, pdf pp.386-402: the All Seasons portfolio. Book id `rbmm`.
+//! Runs on the rotation account (books/rotation.rs). Independent reference: authors/code-1123/k4mix/.
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+
+pub const SEASONS: &str = "rbmm_all_seasons";
+/// Weights in `funds` order (pdf p.386).
+pub const WEIGHTS: [f64; 5] = [0.30, 0.40, 0.15, 0.075, 0.075];
+const SERIES: &[&str] = &["ETF_DBC.Open", "ETF_DBC.Close", "ETF_GSG.Open", "ETF_GSG.Close"];
+
+pub fn funds(p: &Params) -> [&'static str; 5] {
+    ["SPY", "TLT", "IEF", "GLD", if p.get("commodity").copied().unwrap_or(0.) >= 0.5 { "GSG" } else { "DBC" }]
+}
+
+pub const BASIS: &str = "Rotation account over five ETFs: SPY, TLT, IEF and GLD from the vault's US price file, DBC or GSG from the Norgate US ETF database (to 4 September 2020); all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
+
+const NOTE: &str = "[Unverified] Robbins, MONEY Master the Game, the All Seasons portfolio: 30% stocks, 40% long-term US government bonds (20-25 years), 15% intermediate (7-10 years), 7.5% gold, 7.5% commodities, rebalanced at least annually (pdf pp.386-387). The book reports 9.72% a year, net of fees, for 1984-2013 (pdf p.389), on indexes and before our funds existed; it is not reproduced. Price only: dividends and bond interest are not included, so the bond part (55% of the account) is far too low against a total-return figure. Four choices are ours: (1) the commodity fund is DBC (option: GSG); (2) the rebalance is at each calendar year's last close; (3) SPY, TLT, IEF and GLD stand for the book's S&P 500, long and intermediate Treasuries and gold, TLT holding 20 years and longer; (4) the rebalance is filled at that same close (option: the next session's open). Costs are not deducted unless set. Own run 3 February 2006 (first day of DBC) to 4 September 2020: +115.2%, largest fall -15.8%, BELOW SPY buy and hold over the same dates (+171.3%, -56.5%). Calendar 2008: -0.28% here, -3.93% in the book, not reconciled.";
+
+pub fn catalogue() -> Vec<StrategyDef> {
+    vec![StrategyDef { id: SEASONS, name: "All Seasons mix: stocks, long and intermediate Treasuries, gold and commodities at fixed weights, rebalanced yearly",
+        group: "Robbins MONEY Master the Game · All Seasons portfolio", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: SERIES, book: "rbmm",
+        rules: &[
+            "E|\"we need 30% in stocks (for instance, the S&P 500 or other indexes for further diversification in this basket)\" ... \"Fifteen percent in intermediate term [seven- to ten-year Treasuries] and forty percent in long-term bonds [20- to 25-year Treasuries].\" ... \"7.5% in gold and 7.5% in commodities.\" (pdf p.386)",
+            "X|\"when one segment does well, you must sell a portion and reallocate back to the original allocation. This should be done at least annually\" (pdf p.386)"],
+        notes: NOTE, claim: None }]
+}
+
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
+    (id == SEASONS).then_some((SEASONS, "Robbins All Seasons mix", "fixed weights, yearly rebalance"))
+}
+
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == SEASONS).then(|| vec![
+        ParamDef { key: "fill", label: "Fill: 0 = the year's last close, 1 = the next session's open", def: 0., min: 0., max: 1., step: 1. },
+        ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }])
+}
+
+/// The rotation account runs this card; there is no single-instrument run.
+pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
+
+/// Rebalance bars: the first bar from `from` on which every fund has a price, then each calendar year's last bar with all prices.
+pub fn decisions(dates: &[&str], listed: impl Fn(usize) -> bool, from: usize) -> Vec<usize> {
+    let Some(s) = (from..dates.len()).find(|&k| listed(k)) else { return Vec::new() };
+    let mut out = vec![s];
+    out.extend((s + 1..dates.len().saturating_sub(1)).filter(|&k| dates[k][..4] != dates[k + 1][..4] && listed(k)));
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn starts_when_all_funds_are_listed_and_rebalances_at_year_ends() {
+        let d = ["2006-12-28", "2006-12-29", "2007-01-03", "2007-12-31", "2008-01-02", "2008-12-31"];
+        assert_eq!(decisions(&d, |k| k >= 2, 0), [2, 3]); // the last bar of the data is not a known year end
+        assert_eq!(decisions(&d, |_| true, 0), [0, 1, 3]);
+        assert!((WEIGHTS.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+}
