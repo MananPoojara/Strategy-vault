@@ -75,7 +75,7 @@ fn read_block(path: &std::path::Path, off: u64, n: usize) -> Option<Vec<u8>> {
 fn slack(date: &str, m: &[Bar1], hi: f64) -> (bool, f64) {
     let sh = crate::fut1::minute_shift(date);
     let int = |v: f64| (v - sh - (v - sh).round()).abs() < 1e-6;
-    let whole = !m.is_empty() && m.iter().all(|b| int(b.o) && int(b.h) && int(b.l) && int(b.c));
+    let whole = m.len() >= 300 && m.iter().all(|b| int(b.o) && int(b.h) && int(b.l) && int(b.c)); // R4 #692: a short all-integer day gets no slack
     (whole, if whole { 0.5 } else { 0.0 } + 1e-9 * hi.abs())
 }
 
@@ -602,16 +602,23 @@ mod q18_daily_range_tests {
         assert!(m.day("2026-01-07").is_none());
     }
     #[test]
-    fn whole_number_days_allow_half_a_point_of_rounding() { // R4 #658
-        let whole = ["09:55,5200,5222,5199,5200", "09:56,5200,5201,5200,5201"]; // 31 Dec 2009: high 5222 vs daily 5221.85
-        let paise = ["09:55,5200.05,5222,5199,5200", "09:56,5200,5201,5200,5201"];
-        let far = ["09:55,5200,5201,5200,5201", "09:56,5200,5222,5200,5201"]; // 0.6 above: still outside
-        let m = load("q658", &[("2009-12-31", &whole), ("2010-01-04", &paise), ("2010-01-05", &far)])
-            .with_daily(&[row("2009-12-31", 5199., 5221.85), row("2010-01-04", 5199., 5221.85), row("2010-01-05", 5199., 5221.4)]);
+    fn whole_number_days_allow_half_a_point_of_rounding() { // R4 #658, #692
+        // n bars from 09:55, the first one `first`, the rest flat at 5200
+        let day = |n: usize, first: &str| -> Vec<String> {
+            (0..n).map(|k| { let t = 595 + k; format!("{:02}:{:02},{}", t / 60, t % 60, if k == 0 { first } else { "5200,5201,5200,5200" }) }).collect()
+        };
+        let (whole, paise, short) = (day(300, "5200,5222,5199,5200"), day(300, "5200.05,5222,5199,5200"), day(299, "5200,5222,5199,5200"));
+        let v = |d: &'static str, x: &[String]| (d, x.iter().map(|l| &*Box::leak(l.clone().into_boxed_str())).collect::<Vec<&'static str>>());
+        let days = [v("2009-12-31", &whole), v("2010-01-04", &paise), v("2010-01-05", &whole), v("2010-01-06", &whole), v("2010-01-07", &short)];
+        let days: Vec<(&str, &[&str])> = days.iter().map(|(d, l)| (*d, &l[..])).collect();
+        let m = load("q658", &days).with_daily(&[row("2009-12-31", 5199., 5221.85), row("2010-01-04", 5199., 5221.85),
+            row("2010-01-05", 5199., 5221.5), row("2010-01-06", 5199., 5221.49999), row("2010-01-07", 5199., 5221.85)]);
         let d = m.day("2009-12-31").unwrap();
-        assert!(d.len() == 2 && d[0].h == 5221.85 && d[0].o == 5200. && !m.opening_minute_dropped("2009-12-31"));
-        assert!(m.day("2010-01-04").is_none() && m.opening_minute_dropped("2010-01-04")); // untouched: 1 of 2 outside
-        assert!(m.day("2010-01-05").is_none()); // 1 of 2 outside is more than a tenth
+        assert!(d.len() == 300 && d[0].h == 5221.85 && d[0].o == 5200. && !m.opening_minute_dropped("2009-12-31"));
+        assert!(m.day("2010-01-04").unwrap().len() == 299 && m.opening_minute_dropped("2010-01-04")); // paise day: no slack
+        assert!(m.day("2010-01-05").unwrap()[0].h == 5221.5); // exactly 0.5 above: kept
+        assert!(m.day("2010-01-06").unwrap().len() == 299); // 0.50001 above: dropped (the float allowance is 1e-9 of the high, about 0.000005)
+        assert!(m.day("2010-01-07").unwrap().len() == 298); // 299 bars: not a whole-number day
     }
     #[test]
     fn opening_minute_dropped_only_when_the_first_minute_is_outside_the_daily_range() {
