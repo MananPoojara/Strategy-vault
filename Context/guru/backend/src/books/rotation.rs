@@ -16,7 +16,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
     "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
@@ -115,7 +115,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
-        "dvetf_basic_rotation" | "dvetf_style_weekly" => {
+        "dvetf_basic_rotation" | "dvetf_style_weekly" | "dvetf_style_index" => {
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
             for s in super::dvetf::plan(id, &dates, &u.c, from, to) {
                 let why = if s.rebalance { "rebalance" } else { "one of the two held from the relative strength report" };

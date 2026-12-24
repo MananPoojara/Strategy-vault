@@ -20,6 +20,7 @@ struct Card { id: &'static str, funds: &'static [&'static str], when: When, top:
 const CARDS: &[Card] = &[
     Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false },
     Card { id: "dvetf_style_weekly", funds: STYLE_FUNDS, when: When::Week, top: 3, weighted: true },
+    Card { id: "dvetf_style_index", funds: STYLE_FUNDS, when: When::Fortnight, top: 3, weighted: true },
 ];
 fn card(id: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.id == id) }
 pub fn funds(id: &str) -> Option<&'static [&'static str]> { card(id).map(|c| c.funds) }
@@ -81,11 +82,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"buys the best performing ETFs as measured over the previous six-month period\" - \"six-month returns (approximately 120 trading days)\" (p. 22)",
             "X|\"As long as the current holdings were among the top three performers, then there were no changes. If a holding was not one of the three best six-month performers, then it was sold and the best performer was purchased. We never doubled into a position.\" (p. 22)",
             "F|\"rebalanced at the end of every year\"; \"positions were bought and sold on the day a switch is indicated and a $17 commission was applied. Dividends were excluded\" (p. 22)"], "[Unverified] Own run from 2001 (first buy 1 Feb 2001, when all seven ETFs have 120 days; the book used indexes before the ETFs existed) against the book's Table 2: 2001 -1.85% (book -2.23%), 2002 -17.60% (-17.85%), 2003 +45.03% (+43.29%), 2004 +15.69% (+13.01%), 2005 +5.52% (+3.92%), 2006 to 31 March +8.68% (+12.64%). Three choices are ours: the report on the month's first trading day, 120 trading days for six months (book: 'approximately 120'), the year-end rebalance at the year's last close.")),
-        d("dvetf_style_index", "Style Index rotation (weighted 120-day RS, every other week)", g4, NeedsData(STYLE),
+        live(d("dvetf_style_index", "Style Index rotation (weighted 120-day RS, every other week)", g4, NeedsData(""),
           &["F|\"break the six-month time period into four equal parts (i.e., about thirty trading days). Calculate a percentage change for each period and then average them, placing twice the weight on the most recent period\" (p. 24)",
             "E|top two of seven bought with equal dollars; evaluated \"every other week\" (p. 24)",
-            "X|\"If a holding ... was no longer in the top three, then it was sold and the highest-rated ETF was purchased\" (p. 24)"],
-          "Book: 1998-May 2006 AROI 15.20%, 10 round trips/yr, avg hold 74 days (Table 3, p. 25). Weighting ambiguous (2x on newest quarter: weights 1,1,1,2 / 5)."),
+            "X|\"If a holding ... was no longer in the top three, then it was sold and the highest-rated ETF was purchased\" (p. 24)"], "[Unverified] Own run from 2001 (first buy 26 Jan 2001) against the book's Table 3: 2001 +1.23% (book -3.09%), 2002 -19.33% (-14.90%), 2003 +45.83% (+43.43%), 2004 +14.45% (+12.08%), 2005 +0.84% (-1.89%), 2006 to 31 May +4.56% (+10.46%). Three choices are ours: every other Friday counted from the book's report of 6 January 2006, 30 trading days per quarter (book: 'about thirty'), the year-end rebalance at the year's last close.")),
         live(d("dvetf_style_weekly", "Style Index · Variation #1 weekly rotation", "Ch. 5 Types of Variations", NeedsData(""),
           &["E|\"run the Style Index relative strength report every week\" (p. 26); top two of seven in equal money, weighted score as the Style Index (p. 24)",
             "X|a holding no longer in the top three is sold and the highest-rated ETF not held is bought (Style Index, p. 24); equal money again every year end (p. 22)"], "[Unverified] Own run from 2001 (first buy 19 Jan 2001) against the book's Table 4: 2001 +3.63% (book +0.36%), 2002 -19.08% (-16.69%), 2003 +45.27% (+41.84%), 2004 +14.08% (+15.04%), 2005 +2.44% (+2.60%), 2006 to 31 March +10.77% (+10.65%). Three choices are ours: the report on the week's last trading day (the book's two printed reports are Fridays), 30 trading days per quarter (book: 'about thirty'), the year-end rebalance at the year's last close.")),
@@ -126,7 +126,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "dvetf_basic_rotation" => ("dvetf_style", "Vomund style rotation", "basic, monthly"),
-        "dvetf_style_index" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_index" => ("dvetf_style", "Vomund style rotation", "every other week"),
         "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "weekly"),
         "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "needs data"),
         "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "needs data"),
