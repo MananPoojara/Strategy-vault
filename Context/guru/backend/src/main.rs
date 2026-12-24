@@ -37,6 +37,7 @@ mod pristine_transport;
 mod pristine_http;
 mod pristine_api;
 mod intraday; // intraday phase 1: real 1-minute bars (one day at a time)
+mod nyse_early; // R4 #737: official NYSE early closes
 mod intraday_w2b; // ---- intraday wave 2b block: more same-day rules on 1-minute bars ---- end intraday wave 2b block ----
 mod intraday_w3; // intraday wave 3 (K24): TD Demand Line break on 1-minute bars
 mod intraday_ep; // intraday EP1/EP2 (K39): N-minute bars from the 1-minute file
@@ -330,6 +331,8 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     if let Some(pos)=options::positions(id,ctx,from,to,p) {return option_run(ctx,pos?,from,to,cost);}
     // lane P1: two-leg spreads (books::vanvliet, books::ecqt on spread.rs), both legs entered and exited together on one account
     if let Some(a)=spread::run(id,ctx,from,to,cost,p) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:futures::buy_hold(ctx,from,to).unwrap_or_else(||(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect()),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
+    // R4 #727: the Masonson 2:1 cards hold a margin account (books::masmt); the run starts where its rates are held
+    if let Some(a)=books::masmt::margin_account(id,ctx,from,to,cost,p) {let (from,to,a)=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K28: rotation rules hold several ETFs on one account (books::rotation), valued at each ETF's own close
     if let Some(a)=books::rotation::account(id,ctx,from,to,cost,p,books::rotation::PRELOADED.get().copied()) {let a=a?;return Ok(Run{trades:a.trades.clone(),from,to,equity:a.equity.clone(),bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});}
     // lane K56 (EP5): basket ranking rules hold several stocks of a vault basket on one account (books::rotation)
@@ -925,6 +928,7 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
 #[derive(Clone,Default)]
 struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>}
 impl Auto{
+    fn add_end(&mut self,n:Option<String>){if let Some(n)=n{self.end=Some(self.end.take().map_or(n.clone(),|e|format!("{e} {n}")));}}
     fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()||self.scale.is_some()}
     fn text(&self)->String{[&self.start,&self.end].into_iter().flatten().map(|n|format!("{n} ")).collect()}
     fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale)].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
@@ -1388,6 +1392,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         rows.push(format!("{{\"id\":\"{}\",\"stats\":{},\"spark\":[{}],\"costs\":{}}}", d.id, if run.unit_exposure_report.is_some(){unit_exposure_report::stats_json(&financial_stats(ctx,&run,costs))}else{stats_json(&financial_stats(ctx, &run, costs))}, spark.join(","),if run.unit_exposure_report.is_some(){unit_exposure_report::costs_json(costs)}else if run.bandy_account.is_some(){bandy_costs_json(costs)}else if run.source_account.is_some(){costs.source_account_json()}else{costs.json()}));
         if d.book==books::chande::BOOK {let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"experiment\":{}}}",experiment_json(d.id));}
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
+        let mut auto=auto;auto.add_end(fut1::hole_note(d.id,ctx,run.from,run.to,&run.trades));
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
     }
@@ -1675,7 +1680,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let carried=carry.is_some()&&run.source_account.is_none()&&run.bandy_account.is_none()&&run.unit_exposure_report.is_none()&&run.option_account.is_none()&&run.fut_marks.is_none()&&futures::ctx_market(ctx).is_none();
     let _carry=carry.filter(|_|carried).map(|rates|carry::scope(ctx.r.iter().map(|r|day_number(&r.date)).collect(),rates));
     let run=if carried {let (a,b)=(run.from,run.to);normalized_run(ctx,run.trades,a,b,costs.side_rate())?} else {run};
-    let to=run.to; // earlier than requested only when the account was wiped out (ruin_json)
+    let (from,to)=(run.from,run.to); // a run may start after the requested date (margin rates) or end early (wiped out)
     if run.unit_exposure_report.is_some() {
         let mut output=unit_exposure_detail::render(ctx,&run,costs)?;output.pop();let _=write!(output,",\"provenance\":{}{}}}",source_provenance(st,q),auto.json());return Ok(output);
     }
@@ -1776,6 +1781,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
         o.push_str("]}");
     }
     if selected.native(){let _=write!(o,",\"provenance\":{}",source_provenance(st,q));}
+    let mut auto=auto;auto.add_end(fut1::hole_note(id,ctx,run.from,run.to,&run.trades));
     o.push_str(&auto.json());o.push_str(&ruin_json(ctx,&run));
     if selected.native() || def.book==books::chande::BOOK {
         o.push_str(",\"ohlc\":{");
@@ -2762,6 +2768,19 @@ mod tests {
         let json=snapshot(&ctx,210,&base);assert!(json.contains("\"ma_period\":50,")&&json.contains("\"ma_kind\":\"SMA\"")&&json.contains("\"date\":"));
     }
     #[test]
+    fn margin_cards_report_when_the_rates_start_inside_the_window() {
+        const T:&str="S&P 500 Index (Norgate $SPX)";
+        let r:&'static [Row]=Box::leak((0..20*12*28).map(|i|{let c=100.+i as f64*0.01;Row{ticker:T.into(),date:format!("{:04}-{:02}-{:02}",1950+i/336,i%336/28+1,i%28+1),open:c,high:c,low:c,close:c,volume:None}}).collect::<Vec<_>>().into_boxed_slice());
+        let mut ctx=Ctx::new(r,r,&[]);
+        for (k,v) in [("DPRIME",4.0),("DTB3",2.0)] {ctx.extra.insert(k.into(),r.iter().map(|x|if x.date.as_str()<"1955" {f64::NAN} else {v}).collect());}
+        let state=State{ctxs:BTreeMap::from([(T.to_string(),ctx)]),baskets:baskets::Catalogue::default(),vix:vec![],market_extra:BTreeMap::new()};
+        for id in books::masmt::LEVERED {
+            let q=BTreeMap::from([("id".to_string(),id.to_string()),("ticker".to_string(),T.to_string())]);
+            let out=detail(&state,&q).unwrap_or_else(|e|panic!("{id}: {e}"));
+            assert!(out.contains("\"dates\":[\"1955-01-"),"{id}");
+        }
+    }
+    #[test]
     fn diagnostic_snapshot_held_short_has_200_period_without_opening_admission() {
         let (_fixture,state,mut q)=native_us_fixture();let selected=select_context(&state,&q).unwrap();let ctx=selected.context(&state);
         let base=diagnostic_series(&ctx,"sbma_sma200_short",&Params::new());
@@ -3260,6 +3279,12 @@ mod tests {
             if options::is_option_rule(d.id) {
                 // options phase 2: own account (overlapping positions, held-contract marks; options::tests); no chain here
                 assert!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err().starts_with("needs_data"));
+                other_path += 1;
+                continue;
+            }
+            if books::masmt::LEVERED.contains(&d.id) {
+                // R4 #727: margin account (books::masmt::margin_tests, K6/masmt_lev/ref.py); this chain has no rate series
+                assert!(backtest(&ctx,d.id,0,rows.len()-1,0.,&Params::new()).unwrap_err().starts_with("needs_data"),"{}",d.id);
                 other_path += 1;
                 continue;
             }
