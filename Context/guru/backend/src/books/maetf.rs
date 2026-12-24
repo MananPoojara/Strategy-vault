@@ -11,6 +11,8 @@ pub const BOOK: &str = "maetf";
 
 const RATES_NOTE: &str = "[Adapted: 3 unstated details + 1 declared adaptation, R4 #400/#414] Lane K3 (25 Nov 2026): the Treasury yields the card needed are now held (FRED DTB3 3-month bill 1954-, DGS10 10-year 1962-, daily). The rule as printed: Ch.11 monthly checks on the Federal Reserve monthly average yields; out of stocks when the 10-year yield is higher than six months earlier (p.197), when the 90-day bill yield exceeds the 10-year yield by any amount (p.200), or either one (composite, p.203); otherwise hold the S&P 500. Unstated, one per item: (1) a month's yield = the mean of the daily values published in that calendar month, i.e. of the yield days that exist (bond-market holidays are not filled; the H.15 monthly average); (2) the month's reading is acted on at the open of the second trading day of the next month: the Federal Reserve H.15 print of the month's last business day is published on the afternoon of the first trading day of the next month (publication lag, R4 #372), so the book's 'at the start of each month' cannot be the first open; (3) 'higher than six months previously' = strictly above the monthly average six calendar months earlier. Declared adaptation: out of stocks = flat, the Treasury-bill interest is not credited (price return only, no costs). The book's S&P 500 total-return results (Table 11.3: 11.5%/yr vs 10.4% buy and hold, drawdown 23% vs 45%, 1/1965-3/2006) use total returns and T-bill returns, so they are not compared here.";
 
+const GV_NOTE: &str = "[Unverified] Chapter 9's 10% rule: at each month end the total return of growth is divided by that of value (dividend-adjusted closes, from a common start). In value, switch to growth when the ratio has risen 10% from its lowest month end since the switch; in growth, back to value when it has fallen 10% from its highest (pdf pp.179-182, printed 162-165). Small-company pair IWO/IWN, or large-company pair IWF/IWD, the funds the book names (pdf p.187). Every run starts on or after 28 July 2000, when all four funds exist; a later window buys the side in force at its first month end. The signal uses total returns; the account itself is price only. The book's tables use the Russell indexes from 1979 and these funds start in 2000, so its results are not reproduced. Two choices are ours: (1) the run starts in value at the first month end with both funds, and the trough is measured from there (the book says the value trend begun in early 2000 was still in place in June 2006, pdf p.189); (2) a switch is filled at that month end's close.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, why, rules, notes| StrategyDef {
         id, name, group, session: 0, dir, status: Status::NeedsData(why), needs_volume: false, needs_vix: false, needs_series: &[],
@@ -31,7 +33,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("maetf_growth_value", "Growth vs value relative-strength switch (10% rule)", "Ch 9 · Boring bargains or hot prospects? (p.151-173)", "Long",
             "needs growth and value style index total returns (Russell 2000 Growth/Value, Russell 1000 or S&P 500/Barra Growth/Value); not in the vault",
             &["F|\"Growth versus value rule: A disparity of 10 percent in relative performance between growth and value defines the current long-term trend.\" (p.162)",
-              "E|Switch when the relative strength ratio rises 10% off its most recent trough (or falls 10% off its peak) (p.163-165)"],
+              "E|Switch when the relative strength ratio rises 10% off its most recent trough (or falls 10% off its peak) (p.163-165)",
+              "X|\"We do not switch from A to B at the first decline in the ratio A/B. Rather, we wait for a full 10 percent decline\" (p.164)"],
             "Book applies it to small-cap and large-cap value vs growth (p.166-170)."),
         d("maetf_eafe_sp", "EAFE vs S&P 500 switch (15% rule)", "Ch 10 · When is it safe to drink the water? (p.181-187)", "Long",
             "needs MSCI EAFE (US$) total-return history; not in the vault",
@@ -66,6 +69,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     for x in &mut v {
         match x.id {
             "maetf_small_large" => { x.status = Status::Live; x.notes = "Declared adaptation (R4 #339/#340/#343, lane D1), always UNVERIFIED: the book switches between the Russell 2000 and Russell 1000 total-return indexes (1980-2006); here IWM (the Russell 2000 tracker, from May 2000) against SPY, and price returns replace total returns (the held series carry no dividends); both are substitutions, not counted. Engine conventions, labelled: the switch is filled at the year's last close; the first decision is the first year-end with a full calendar year of both ETFs behind it (end 2001). Counted card-specific readings (2 of 4): (1) the year's return is measured from the previous year's last close to this year's last close; (2) a tie goes to SPY. Small sample: 25 yearly decisions, 9 switches of holding on one pair."; }
+            "maetf_growth_value" => { x.status = Status::Live; x.needs_series = &["ADJ_IWO", "ADJ_IWN", "ADJ_IWF", "ADJ_IWD"]; x.notes = GV_NOTE; }
             "maetf_eafe_sp" => { x.status = Status::Live; x.notes = "Declared adaptation (R4 #339/#340/#343, lane D1), always UNVERIFIED: the book uses the MSCI EAFE and S&P 500 indexes from 1970; here EFA (the EAFE ETF the book itself names, from Aug 2001) and SPY; the substitution is not counted. Engine conventions, labelled: the ratio EFA/SPY is checked at each month's last close (the book: once each month) and the switch is filled at that close. Counted card-specific readings (3 of 4): (1) '15 percent' is multiplicative on the ratio from its latest extreme (more than 1.15 x its trough to move to EFA, 0.85 x its peak or less to move back); (2) after a switch the extreme restarts from that month's ratio; (3) the run starts in the S&P 500 with its first extreme taken from the first month-end both ETFs exist. Small sample: 5 switches in 25 years. Start state: the book is in the S&P 500 from 6/30/2001 (Point B, reached from a peak in 2/2000 that our data does not cover); EFA starts 27 Aug 2001, so our run starts in the S&P 500 at the 31 Aug 2001 month-end. In the book's printed overlap (Table 10.2a, p.184) EAFE is favored from 6/30/2002 and no switch back is printed to the end of the book data in 2005/06; ours switches to EFA on 31 May 2002 (a month earlier: EFA instead of the index and our own trough) and also holds it until Oct 2008."; }
             "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates" => { x.status = Status::Live; x.needs_series = &["DGS10", "DTB3"]; x.notes = RATES_NOTE; }
             _ => {}
@@ -78,8 +82,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     id.starts_with("maetf_").then_some(("maetf_alloc", "ETF asset-allocation models", "Model"))
 }
 
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> {
-    None
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == "maetf_growth_value").then(|| vec![ParamDef { key: "size", label: "Pair: 0 = small companies IWO / IWN, 1 = large companies IWF / IWD", def: 0., min: 0., max: 1., step: 1. }])
 }
 
 fn month_avgs(dates: &[&str], v: &[f64]) -> (Vec<String>, Vec<f64>) {

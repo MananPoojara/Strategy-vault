@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_intl", "ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -78,6 +78,17 @@ impl U {
 
 /// A rebalance at bar k (at the open or the close): hold these assets (weights used only in reweight mode).
 struct Ev { k: usize, open: bool, hold: Vec<(usize, f64)>, why: String }
+
+/// Appel's 10% rule on (bar, growth/value ratio) month ends: (bar, 0 growth / 1 value, ratio, the trough or peak it moved off; None at the start).
+fn growth_value_switches(m: &[(usize, f64)]) -> Vec<(usize, usize, f64, Option<f64>)> {
+    let (mut out, mut held, mut ext) = (vec![], 1, f64::NAN);
+    for &(k, r) in m {
+        if out.is_empty() { out.push((k, held, r, None)); ext = r; continue; }
+        ext = if held == 1 { ext.min(r) } else { ext.max(r) };
+        if (held == 1 && r >= ext * 1.1) || (held == 0 && r <= ext * 0.9) { out.push((k, 1 - held, r, Some(ext))); held = 1 - held; ext = r; }
+    }
+    out
+}
 
 fn month_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && x.r[k].date[..7] != x.r[k + 1].date[..7] }
 fn year_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && x.r[k].date[..4] != x.r[k + 1].date[..4] }
@@ -352,6 +363,19 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 let ma = me[j - 9..=j].iter().map(|&m| u.c[0][m]).sum::<f64>() / 10.0;
                 let a = if u.c[0][k] > ma { 0 } else { 1 };
                 ev.push(Ev { k: f, open: true, hold: vec![(a, 1.)], why: format!("{} held (SPY month-end {:.2} {} its 10-month average {:.2}; decided at the month-end close, filled at the open of the second trading day of the next month)", name(a), u.c[0][k], if a == 0 { "above" } else { "at or below" }, ma) });
+            }
+            (ev, true)
+        }
+        "maetf_growth_value" => {
+            // u = [growth, value]. Signal: month-end ratio of the dividend-adjusted closes; start in value (p.189), 10% off the trough or peak switches
+            let (Some(g), Some(v)) = (x.extra.get(&format!("ADJ_{}", name(0))), x.extra.get(&format!("ADJ_{}", name(1)))) else { return (ev, false) };
+            let m: Vec<(usize, f64)> = me.iter().filter(|&&k| u.all(&[k]) && g[k].is_finite() && v[k].is_finite()).map(|&k| (k, g[k] / v[k])).collect();
+            let sw = growth_value_switches(&m);
+            // every month end carries the side in force, so a window opening mid-trend buys it at once
+            for &(k, _) in &m {
+                let Some(&(_, a, ratio, moved)) = sw.iter().rev().find(|s| s.0 <= k) else { continue };
+                let why = match moved { None => format!("{} held: the start, in value", name(a)), Some(e) => format!("{} held: {}/{} total-return ratio {ratio:.4}, 10% off its {} {e:.4}", name(a), name(0), name(1), if a == 0 { "trough" } else { "peak" }) };
+                ev.push(Ev { k, open: false, hold: vec![(a, 1.)], why });
             }
             (ev, true)
         }
@@ -662,6 +686,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let names: Vec<&'static str> = match id {
             "stv7_sell_in_may" => vec!["SPY", if p.get("sector").copied().unwrap_or(0.) >= 0.5 { "XLV" } else { "XLP" }],
             "maetf_small_large" | "ftfed_small_large" | "sglr_jan_small" => vec!["IWM", "SPY"],
+            "maetf_growth_value" => if p.get("size").copied().unwrap_or(0.) >= 0.5 { vec!["IWF", "IWD"] } else { vec!["IWO", "IWN"] },
             "gadm_gem" | "gadm_abs_acwi" => vec!["SPY", "EFA", "AGG"],
             "gadm_rel_acwi" => vec!["SPY", "EFA"],
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
@@ -1835,6 +1860,13 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn appel_growth_value_ten_percent_rule() {
+        // the book's figure 9.5 readings: 2.0 start, 2.14 no switch, 2.25 switches, 2.05 no, 2.0 switches back, 1.75 low, 1.93 switches
+        let m: Vec<(usize, f64)> = [2.0, 2.14, 2.25, 2.05, 2.0, 1.75, 1.93].into_iter().enumerate().collect();
+        let got: Vec<(usize, usize)> = growth_value_switches(&m).iter().map(|s| (s.0, s.1)).collect();
+        assert_eq!(got, [(0, 1), (2, 0), (4, 1), (6, 0)]);
+    }
     fn rows(t: &str, closes: &[f64]) -> Vec<Row> {
         // 28 bars a month from January 2001
         closes.iter().enumerate().map(|(d, &c)| { let m = d / 28; Row { ticker: t.into(), date: format!("{}-{:02}-{:02}", 2001 + m / 12, m % 12 + 1, d % 28 + 1), open: c, high: c, low: c, close: c, volume: None } }).collect()
