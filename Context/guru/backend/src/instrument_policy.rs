@@ -158,7 +158,7 @@ fn connors_final_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool,us:
 pub const NYSE_BREADTH_RULES:&[(&str,&str)]=&[("ats","ats_trin_thrust"),("ats","ats_padi"),("hfm","hfm_chadtp"),
     ("ptjmt","ptjmt_trin_reversals"),("ptjmt","ptjmt_trin_reversals_20"),("ptjmt","ptjmt_trin_thrusts"),("ptjmt","ptjmt_padi"),
     ("spmt","spmt_trin_1"),("spmt","spmt_trin_2"),("spmt","spmt_trin_3"),("spmt","spmt_trin_4"),("spmt","spmt_trin_5"),("spmt","spmt_nyse_adv"),
-    ("ss","ss_ad_market_buster")];
+    ("ss","ss_ad_market_buster"),("cmtl1","cmtl1_ad_3day")];
 pub const NYSE_BREADTH_LABEL:&str="The book traded S&P 500 futures on NYSE breadth (NYSE TRIN / NYSE advances and declines). The signal is read from the real NYSE breadth series with the book's NYSE thresholds; runs on US indices, ETFs and stocks other than the book's market are a declared application (user request 26 Oct 2026), not the author's test. NYSE breadth in the vault ends on 2020-02-10 and is missing on a few days (for example 1999-11-26, 2002-06-20, 2019-08-20); a run uses the longest stretch with no missing day. Indian instruments are not run on this NYSE series (it measures another market and has a different calendar); the NSE-breadth twin card runs them on the real NSE breadth (R4 #340).";
 pub const SPMT_BREADTH_LABEL:&str="The course signals on SPY with the NYSE TRIN / NYSE advancers. On US instruments the signal is read from the real NYSE breadth series (to 2020-02-10, missing on a few days; a run uses the longest stretch with no missing day), a declared application beyond the author's market. On Indian instruments (NIFTY 50, NIFTYBANK, NIFTYMIDCAP100) the vault has no NYSE breadth on the Indian calendar, so R4 #340 reads the real NSE breadth it holds (extra_data/india TRIN / ADV) with the course's NYSE thresholds unchanged. NSE breadth behaves differently (TRIN median 0.70 vs NYSE 0.93; it fires 2-3x more often): a declared adaptation, not the author's test, UNVERIFIED.";
 pub fn nyse_breadth(def:&StrategyDef)->bool {NYSE_BREADTH_RULES.contains(&(def.book,def.id))}
@@ -1242,6 +1242,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="omtb_dma_25x5" {return requirement("index_or_etf",&["index","etf"],"Moore, Option Magic, displaced moving average method (25X5 and 3X3, p.33): the signal is read on the OEX and S&P index; run on actual indices and index ETFs as a declared application of the index-option method.");} // lane K3 D057350
     if def.id=="osok_ma15_fib_short" {return requirement("index_or_etf",&["index","etf"],"One Shot One Kill Ch.12, 15-period average failed rally with a Fibonacci expansion target (pdf 294-301): an index swing rule, the book example is the Nasdaq 100; run on actual indices and index ETFs.");} // lane K3 D055448
     if def.id=="rvsw_swing_chart" {return requirement("index_or_etf",&["index","etf"],"Rivalland, Marc Rivalland on Swing Trading, modified Gann swing chart, equity-percent version (pp.43-59, 78-79, 208): a swing-trading rule on daily index or large stock bars; run on actual indices and index ETFs as a declared adaptation of the Rio Tinto and NASDAQ 100 examples.");} // lane K3 D044396
+    if def.id=="ndbrm_prime_reversal" {return index("Ned Davis, Being Right or Making Money chart 4-8 times the Dow Jones Industrials with the prime rate; runs on indices only: the Dow, with the S&P 500 index as a declared application and the NASDAQ-100 as a labelled adaptation (R4 #750)");}
     if def.id==crate::books::mrbpw::JL {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Fig. 8.1 (printed p.12): July Fourth to Labor Day on the Dow Jones Industrials from 1897; SPX is a declared application");} // lane K1
     if def.id=="mrbpw_five_pct" {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Ch20 five percent penetration method (pdf p.33): a trend rule for the Dow Jones Industrials; run on actual indices and index ETFs as a declared application (the book period 1897-1939 is not the vault period).");} // lane K3 D013826
     if def.id=="dnsds_darvas_box" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Donnelly, Secrets of the Darvas Trading System, Ch4 traditional Darvas box (pdf pp.40-44): the book applies it to a single stock chart (ISRG 2005-06); run on index, ETF and stock daily bars as a declared application.");} // lane K3 D041917
@@ -1275,6 +1276,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="dowch_colby" {return index("Edwards, Magee and Bassetti, Technical Analysis of Stock Trends, Ch.5 (pdf p.100): the Colby rule is stated for the Dow industrials (INDU) and transports (TRAN); run on the Dow Jones Industrial Average with the Norgate $DJT series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K4 19 Dec 2026 D012578/D042147
     if def.id=="prunden_ptp" {return index("Pruden, The Three Skills of Top Trading, Appendix A (PDF p.42): the Primary Trend Projector is stated for the three Dow averages (industrials, transportation, utilities); run on the Dow Jones Industrial Average with the Norgate $DJT and $DJU series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K6 15 Dec 2026 D056726
     if def.id==crate::books::rgcts::KODAK {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, pp.39-40 and Table 1.12: a model for one stock, Eastman Kodak (EKDKQ in the S&P 500 current and past basket), with silver as the second series; other stocks give no trades; UNVERIFIED (the printed table is not reproduced)."); p.preferred_basket=Some("us_sp500_past"); return p;}
+    if def.id==crate::books::rgcts::USLIFE {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, p.40: a model for one stock, U.S. Life Corporation (USH-199706 in the S&P 500 current and past basket), with T-Bonds as the second series; UNVERIFIED (no test period is printed)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id=="revdk_close_fade" {let mut p=requirement("individual_stock", &["individual_stock"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 pp.493-497: the 2.5 percent close-to-close fade on the 30 Dow Jones stocks 1998-99 (Table 10-9 counts and both dollar profits agree on 11 of 30 names; unverified); here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held), one share per stock."); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="revdk_gap_fade" {let mut p=requirement("individual_stock", &["individual_stock", "index"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 (printed p.486-490): the 2.5 percent close-to-open fade is run on the 30 Dow Jones stocks 1997-99; here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held, today's constituents are used), one share per stock; NSE index series are a declared adaptation (R4 #340/#364); UNVERIFIED (the printed counts are for other stocks and years)"); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="gmsmc_trendline" {return index("Gann, The W.D. Gann Master Stock Market Course, Chapter 8 (printed p.243): the weekly Green/Red Trend Line is studied on the Dow-Jones 20 Railroad averages 1896-1914; run on index price series only at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no trade list for the rule)")}
@@ -1296,6 +1298,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="gnhpc_swing7" {return future("Gann, How to Make Profits Trading in Commodities: the 7-day swing chart stop-and-reverse on soybeans (Norgate &ZS), unverified (lane K3 19 Dec 2026, D033632)");}
     if def.id=="gnyw_swing_charts" {return index("Gann, 45 Years in Wall Street: the 9-point swing chart stop-and-reverse on the Dow-Jones 30 Industrials, unverified (the 3-day chart is not coded) (lane K3 19 Dec 2026, D067551 and D033659)");}
     if def.id=="catap_venus_axis_wmt" {return stock("Catapult, the Venus axis system (PDF pp.240-242): the book prints its trades on Walmart (WMT) only, the dated list is WMT-specific and the 1 point stop is a fixed dollar amount on real WMT prices (no split between 2001 and 2003); run on WMT only; UNVERIFIED, results kept apart (lane K3 19 Dec 2026, D056799)");}
+    if def.id=="halai_ror" {return stock("Hull, Active Investing, Chapter 7 Rate of Return (printed pp.90-92): a search over individual blue-chip shares; run on actual stocks only, share selection by fundamentals and liquidity is not coded; UNVERIFIED (lane K2 D001542)");}
     if def.id=="halai_range" {return stock("Hull, Active Investing, Chapter 9 Range Indicator (PDF pp.66-69): the book trades Australian shares on weekly charts; run on actual stocks only (NSE Nifty 50 basket), percentages only, share selection by fundamentals is not coded, a declared adaptation (R4 #340); UNVERIFIED, the book prints no trade list (lane K3 18 Dec 2026, D001542)");}
     if def.id=="carrbs_bluesky" {let mut p=stock("Carr, Trend Trading for a Living, Chapter 9 (p.176-178) and Chapter 11 (p.228-237): a stock setup (the 52-week low, on-balance volume and the pivot high need the stock's own series), run on US stocks (S&P 500 basket), a fixed dollar entry offset scaled to a percentage (R4 #340); UNVERIFIED (the book prints chart examples only, no trade list)"); p.preferred_basket=Some("us_sp500"); return p;} // lane K6 16 Dec 2026 D013527
     if def.id=="singce_lame_duck" {return index("Singer, Trade the Congressional Effect, ch.10 (printed pp.167-170): the lame duck period of the US Congress, measured on the DJIA; a US political calendar, run on the US index series only (DJI, SPX) at one fixed unit; UNVERIFIED (the book prints no days; election day close to year end reproduces 20 of 21 rows of Table 10-1, 1970-2010)");} // lane K2 23 Dec 2026 D015251
@@ -1618,6 +1621,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "oneils" if id=="oneils_short_50dma" => stock("O'Neil, How to Make Money Selling Stocks Short pp.161-247 shorts former leaders: a stock that rose at least 100 percent to its peak and then broke the 50-day average on volume after rallies above it. The rule is about individual stocks (R4 lane K6 REV-1216l, REVIEWED); it is not run on an index or ETF, where there is no former-leader screen or stock volume."),
         "mbsot" if matches!(id,"mbsot_yield_curve"|"mbsot_simple_prime") => index("Boucher, The Science of Trading workbook, Timing Models pp.2-3 times the S&P with interest rates; runs on the S&P index (SPX) only (R4 #364 (2)); ETFs and single stocks are not tested by the book."),
         "mbsot" if id=="mbsot_nhnl_tbill" => index("Boucher, The Science of Trading workbook, Timing Models p.20 times the stock market with NYSE new highs / lows and the S&P dividend yield; S&P 500 only"),
+        "mbsot" if id=="mbsot_renshaw_divcon" => index("Boucher, The Science of Trading workbook, Timing Models p.19 times the S&P 500 with its dividend yield and the T-bill rate; S&P 500 only"),
         "mbsot" if id=="mbsot_trim_yield" => index("Boucher, The Science of Trading workbook, Timing Models p.21 times S&P futures with the NYSE Arms Index and the S&P dividend yield; S&P 500 only"),
         "mpts" if id=="mpts_sp_cp_yield" => index("Pring, Trading Systems Explained (2003) Ch.17 pp.161-170 times the S&P Composite with the 3-month commercial paper yield; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
         "mzwws" if id=="mzwws_installment_debt" => index("Zweig, Winning on Wall Street Ch.4 pp.64-69 (Tables 7-8) time the Zweig Unweighted Price Index and the S&P 500 with US consumer installment debt; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
@@ -1663,7 +1667,17 @@ pub fn selected_type(ticker:&str,native_stock:bool)->&'static str {
         _ => "unknown",
     }
 }
+/// Ruggiero's stock intermarket models are one stock each: any other symbol would be an empty run.
+fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
+    let (file,note)=match def.id {
+        crate::books::rgcts::KODAK=>("EKDKQ","This card runs on Eastman Kodak only: choose EKDKQ."),
+        crate::books::rgcts::USLIFE=>("USH-199706","This card runs on U.S. Life Corporation only: choose USH-199706."),
+        _=>return None,
+    };
+    (!ticker.rsplit(':').next().unwrap_or(ticker).starts_with(file)).then(||Issue{status:"needs_data",note:note.into()})
+}
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
@@ -1721,6 +1735,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 /// request flag or a ticker spelling. USD compatibility does not certify the
 /// source's historical adjusted-price basis or its original execution ticks.
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
+    if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,true){return Some(issue);} // options phase 2
@@ -2121,6 +2136,12 @@ mod tests {
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
                     continue;
                 }
+                if d.id=="ndbrm_prime_reversal" { // chart 4-8: the Dow; SPX is the declared application
+                    assert_eq!(policy(d).requirement,"index");
+                    for t in ["SPY","QQQ","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
+                    assert_eq!(crate::gate::get(d.id).unwrap().allowed,Some(&["DJI","SPX","NDX","Dow Jones Industrial Average (Norgate $DJI 1896-2020)"][..]));
+                    continue;
+                }
                 if d.id=="ndbrm_nasdaq_ad" { // NASDAQ breadth times the NASDAQ Composite only
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
                     assert!(check(d,crate::futures::COMP_TICKER,false).is_none());
@@ -2128,8 +2149,13 @@ mod tests {
                 }
                 if d.id==crate::books::rgcts::KODAK { // Table 1.12 is one stock (Eastman Kodak)
                     assert_eq!(policy(d).requirement,"individual_stock");
-                    for t in ["SPY","SPX","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                    for t in ["SPY","SPX","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
                     assert!(check(d,"EKDKQ-201309",true).is_none());
+                    continue;
+                }
+                if d.id==crate::books::rgcts::USLIFE {
+                    for t in ["SPY","EKDKQ-201309","USHC-199607"] {assert!(check(d,t,true).is_some(),"{} {t}",d.id);}
+                    assert!(check(d,"basket:us_sp500_past:USH-199706",true).is_none());
                     continue;
                 }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks

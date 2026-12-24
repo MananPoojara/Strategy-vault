@@ -10,7 +10,7 @@ const ID: &str = "sflot_otf";
 const REF_PX: f64 = 965.;
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#380/#466) + 4 counted unstated choices] The book quotes S&P futures points in 1997 quotes (96500 = 965.00): 40/50/70/60 'points' are 0.40/0.50/0.70/0.60 index points at about 965, carried as price-relative amounts, scaled = points x previous close / 965 (the currn/trmz convention), index minutes only. \
-(1) 30-minute bars count from the session open; the three confirming bars are the first three; Up is the exact mirror. (2) Entries are taken from the 4th bar up to 12:00, one trade a day, the first bar whose range reaches the entry level (sell limit at previous-bar high - 70 points, filled at the level or the open when gapped through). (3) The buy stop (short) / sell stop (long) 60 points beyond the previous bar's high/low is fixed at the fill and works from the next minute. (4) No exit is printed for this setup (the cover chapters are examples and chart judgement, printed p.142-147): exit at the session's last close (R4 #466). Index series only.";
+(1) 30-minute bars count from the session open; the three confirming bars are the first three; Up is the exact mirror. (2) Entries are taken from the 4th bar up to 12:00, one trade a day, the first bar whose range reaches the entry level (sell limit at previous-bar high - 70 points, filled at the level or the open when gapped through). (3) The buy stop (short) / sell stop (long) 60 points beyond the previous bar's high/low is fixed at the fill and works from the next minute. (4) No fixed profit target is printed: the position is closed at the session's last close (R4 #466). NOT APPLIED, although the book gives it: the trailing stop, \"I can move my sell stop up to 5-8 ticks below the low of the previous 30 minute bar to protect my profits\" (PDF p.74, mirror p.75), and after this setup \"you'll want to protect your open position with a trailing stop order\", locking in profit above 200 points (PDF p.91). Index series only.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Floor traders One-Time Framing: three confirming 30-minute bars, enter 70 points from the previous bar's extreme, 60-point stop, out at the close", group: "Secrets of Floor Traders · One-time framing (p.89-102)", session: 0,
@@ -18,7 +18,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "F|\"A. The first 30 minute bar makes a high and a low. B. The second 30 minute bar makes a new low by more than 40 points and doesn't make a new high. C. The third 30 minute bar does not make a new high by more than 50 points\" (p.95)",
             "E|\"Now in the fourth 30 minute bar I get short the market when it gets within 70 points of the previous (30 minute) bars high ... if the previous high was 96500 I want to get short at 96430\" (p.95)",
-            "X|\"I put my buy stop 60 points above the previous 30 minute bars high ... (With this technique I almost always risk about 130 points)\" (p.95); no profit exit printed for this setup: closed at the session close (R4 #466)"],
+            "X|\"I put my buy stop 60 points above the previous 30 minute bars high ... (With this technique I almost always risk about 130 points)\" (p.95); the book also trails this stop (PDF pp.74-75, 91), not applied here: closed at the session close"],
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("sflot", "Secrets of Floor Traders", "one-time framing")) }
