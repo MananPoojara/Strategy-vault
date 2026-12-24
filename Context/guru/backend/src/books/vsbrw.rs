@@ -91,7 +91,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     }
 }
 
-const FWD_NOTE: &str = "Month end: take the previous month's average interest rate of Japan, Britain, Switzerland, Canada, the euro area and the United States; pick the currency whose rate differs most from the dollar's; long its futures if higher, short if lower; close at the next month end (pdf p.316-320). The refinement with steady-state rates (Table 11.6) is not coded. Choices the book does not state: (1) the rate is the previous month's average, known on the decision day (the book takes IMF monthly averages without saying when they were known); (2) Norgate continuous contracts are used, not the book's contract month; the % return is the price change over the unadjusted entry price; (3) Euro area 3-month Euribor stands in for the German mark interbank rate (Jan 2000: 3.34% here, 2.64% in the book). Rates: US Treasury bill (FRED TB3MS), UK bill (Bank of England IUMAAJNB, ends June 2017, so the card stops in August 2017), Japan overnight call (Bank of Japan), Swiss 3-month (SNB), Canada 3-month bill (Statistics Canada), Euribor (ECB, from 1994; Euro futures from 1999). Each market's page shows only the months that currency was picked. Second source (FRED/OECD from 1999) agrees within 0.05 points for the euro and yen; it differs more for the pound (up to 0.31), franc (up to 2.12) and Canadian dollar (up to 0.47), being other instruments.";
+const FWD_NOTE: &str = "Month end: take the previous month's average interest rate of Japan, Britain, Switzerland, Canada, the euro area and the United States; pick the currency whose rate differs most from the dollar's; long its futures if higher, short if lower; close at the next month end (pdf p.316-320). The refinement with steady-state rates (Table 11.6) is not coded. Choices the book does not state: (1) the rate is the previous month's average, known on the decision day (the book takes IMF monthly averages without saying when they were known); (2) Norgate continuous contracts are used, not the book's contract month; the % return is the price change over the unadjusted entry price; (3) Euro area 3-month Euribor stands in for the German mark interbank rate (Jan 2000: 3.34% here, 2.64% in the book); (4) if any of the six rates is missing, no currency is traded that month (and a month before 1999 that picks the euro, which has no futures yet, is not traded). Every Yen (&6J) and Euro FX (&6E) trade here is also a trade of the same month and direction in the Satchell carry-sign cards (satac_fx_frb_jpy, satac_fx_frb_eur). Rates: US Treasury bill (FRED TB3MS), UK bill (Bank of England IUMAAJNB, ends June 2017, so the card stops in August 2017), Japan overnight call (Bank of Japan), Swiss 3-month (SNB), Canada 3-month bill (Statistics Canada), Euribor (ECB, from 1994; Euro futures from 1999). Each market's page shows only the months that currency was picked. Second source (FRED/OECD from 1999) agrees within 0.05 points for the euro and yen; it differs more for the pound (up to 0.31), franc (up to 2.12) and Canadian dollar (up to 0.47), being other instruments.";
 
 /// The five currencies in the order of `needs_series` after the dollar, with their Norgate futures.
 const FWD: [(&str, &str); 5] = [("&6J", "FX3M_JPY_release"), ("&6B", "FX3M_GBP_release"), ("&6S", "FX3M_CHF_release"), ("&6C", "FX3M_CAD_release"), ("&6E", "FX3M_EUR_release")];
@@ -128,6 +128,19 @@ mod forward_tests {
         assert_eq!(super::pick(5.0, [0.1, 5.7, 1.7, 5.0, 3.3]), Some((0, -1.0)));
         assert_eq!(super::pick(1.0, [0.1, 3.9, 1.7, 1.0, 3.3]), Some((1, 1.0)));
         assert_eq!(super::pick(1.0, [0.1, f64::NAN, 1.7, 1.0, 3.3]), None);
+    }
+    #[test]
+    fn holds_the_picked_future_from_month_end_to_month_end_and_skips_months_without_a_rate() {
+        use crate::{connors::Ctx, Row};
+        let r: Vec<Row> = ["2000-01-28", "2000-01-31", "2000-02-29", "2000-03-31", "2000-04-03"].iter().enumerate()
+            .map(|(k, d)| Row { ticker: "Japanese Yen (Norgate &6J)".into(), date: d.to_string(), open: 100.0 + k as f64, high: 100.0 + k as f64, low: 100.0 + k as f64, close: 100.0 + k as f64, volume: None }).collect();
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert("FX3M_USD_release".into(), vec![5.0; 5]);
+        for (name, v) in super::FWD.iter().zip([0.1, 5.5, 5.0, 5.0, 5.0]) { x.extra.insert(name.1.into(), vec![v; 5]); }
+        x.extra.get_mut("FX3M_CAD_release").unwrap()[2] = f64::NAN;
+        let t = super::forward_bias(&x, 0, 4);
+        let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.open)).collect();
+        assert_eq!(got, vec![(-1.0, 1, 2, false), (-1.0, 3, 4, true)]);
     }
 }
 
