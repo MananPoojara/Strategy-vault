@@ -138,13 +138,13 @@ fn techtrader(x: &Ctx, start: usize, to: usize, g: &dyn Fn(&str) -> f64, u: &dyn
     let sm = sma(c, u("ma"));
     let el = ema(l, u("ema_n"));
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
-    let turn: Vec<f64> = (0..c.len()).map(|i| c[i] * vol[i]).collect();
+    let turn: Vec<f64> = (0..c.len()).map(|i| crate::baskets::stored_price(&x.r[i], c[i] * vol[i])).collect();
     let tv = sma(&turn, 21);
     let (hn, bn, stop_f) = (u("high_n"), u("break_n"), g("stop_pct") / 100.);
     let mut out = Vec::new();
     let mut t = start;
     while t < to {
-        let ok = c[t] > sm[t] && c[t] < g("max_price") && c[t] > o[t] && tv[t] > g("turnover")
+        let ok = c[t] > sm[t] && crate::baskets::stored_price(&x.r[t], c[t]) < g("max_price") && c[t] > o[t] && tv[t] > g("turnover")
             && c[t] >= c[t + 1 - hn..=t].iter().cloned().fold(f64::MIN, f64::max)
             && c[t] > h[t - bn..t].iter().cloned().fold(f64::MIN, f64::max);
         if !ok { t += 1; continue; }

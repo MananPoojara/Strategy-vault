@@ -487,7 +487,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let f = |i: usize| -> (Option<f64>, Option<f64>) {
                 let a = n.avgr20[i];
                 if i < 60 || !a.is_finite() { return (None, None); }
-                if on && !(x.c[i] > mp && a >= ma) { return (None, None); }
+                if on && !(crate::baskets::stored_price(&x.r[i], x.c[i]) > mp && crate::baskets::stored_price(&x.r[i], a) >= ma) { return (None, None); }
                 let (ls, ss) = m_counts(x, &n, i);
                 let b = (ls >= minp && x.l[i] < lo(&x.l, i - 1, mr - 1) && rp(x, x.h[i], i, mr) <= mpct && x.h[i] > x.l[i - 1]).then(|| x.h[i] + ef * a);
                 let s = (ss >= minp && x.h[i] > hi(&x.h, i - 1, mr - 1) && rp(x, x.l[i], i, mr) >= 1. - mpct && x.l[i] < x.h[i - 1]).then(|| x.l[i] - ef * a);
@@ -502,7 +502,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if i < 60 || !a.is_finite() || !n.ma50[i].is_finite() { return (None, None); }
                 let rr = { let s7: f64 = (i - 6..=i).map(|k| rng(x, k)).sum::<f64>() / 7.; if rng(x, i) != 0. && s7 != 0. { rng(x, i) / s7 } else { 0. } };
                 let lowvol = (nr(x, i, 5, 1) && nr(x, i - 1, 5, 0)) || id2(x, i) || nr(x, i, 10, 0) || idnr(x, i, 4) || rr <= mrr;
-                let filt = !on || (x.c[i] > mp && n.adx14[i] >= madx && n.hv14[i] >= mhv);
+                let filt = !on || (crate::baskets::stored_price(&x.r[i], x.c[i]) > mp && n.adx14[i] >= madx && n.hv14[i] >= mhv);
                 if !(lowvol && rng(x, i) <= rpct * a && filt) { return (None, None); }
                 let med = (x.h[i] + x.l[i]) / 2.;
                 let b = ((!on || med > n.ma50[i]) && retrace(x, i, rb, true)).then(|| x.h[i] + ef * a);
@@ -516,7 +516,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let f = |i: usize| -> (Option<f64>, Option<f64>) {
                 let a = n.vol20[i];
                 if i < rl + rr + 30 || !a.is_finite() { return (None, None); }
-                if on && !(a >= matr) { return (None, None); }
+                if on && !(crate::baskets::stored_price(&x.r[i], a) >= matr) { return (None, None); }
                 let (rh, rlw) = (hi(&x.h, i, rl), lo(&x.l, i, rl));
                 let rect_h = rh - rlw;
                 let (gh, gl) = (hi(&x.h, i - rl, rr), lo(&x.l, i - rl, rr));

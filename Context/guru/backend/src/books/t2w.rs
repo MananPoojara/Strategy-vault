@@ -45,7 +45,7 @@ pub(crate) fn ste_setup(x: &Ctx, mf: &[f64], i: usize, (down, adx, hv, min_mf): 
 
 fn money_flow_usd(x: &Ctx, n: usize) -> Option<Vec<f64>> {
     let fx = x.series("USDINR")?;
-    let v: Vec<f64> = x.r.iter().enumerate().map(|(i, r)| r.volume.map_or(f64::NAN, |v| v * r.close / fx[i])).collect();
+    let v: Vec<f64> = x.r.iter().enumerate().map(|(i, r)| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close) / fx[i])).collect();
     Some(sma(&v, n))
 }
 /// Price at which tomorrow's RSI(n) equals `target` (close below today's), by inverting Wilder's RSI.

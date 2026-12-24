@@ -101,6 +101,37 @@ pub(crate) fn valid_date(value:&str)->bool{
     let Ok(p)=parts else{return false;};if p.len()!=3||p[0]<1900||p[0]>2200||p[1]<1||p[1]>12{return false;}
     let days=[31,if p[0]%4==0&&(p[0]%100!=0||p[0]%400==0){29}else{28},31,30,31,30,31,31,30,31,30,31];p[2]>0&&p[2]<=days[p[1]-1]
 }
+/// R4 #755: spin-offs and other distributions. The stored files stay untouched; the loader multiplies the bars before an
+/// ex-date by that event's factor (1 - value handed out per share / the parent's last close before the ex-date).
+/// Columns: ticker, ex_date, kind, ratio, child, child_price, factor, source1, source2.
+const DISTRIBUTIONS:&str=include_str!("us_distributions.tsv");
+fn distributions()->&'static BTreeMap<String,Vec<(String,f64)>>{
+    static MAP:std::sync::OnceLock<BTreeMap<String,Vec<(String,f64)>>>=std::sync::OnceLock::new();
+    MAP.get_or_init(||{
+        let mut map:BTreeMap<String,Vec<(String,f64)>>=BTreeMap::new();
+        for line in DISTRIBUTIONS.lines().skip(1){
+            let f:Vec<&str>=line.split('\t').collect();
+            let factor:f64=f[6].parse().expect("distribution factor");
+            assert!(f.len()==9&&valid_date(f[1])&&factor>0.&&factor<1.,"bad distribution line: {line}");
+            map.entry(f[0].into()).or_default().push((f[1].into(),factor));
+        }
+        map
+    })
+}
+/// What a basket stock's bar on `date` was multiplied by (1.0 = not adjusted). Printed price floors and dollar volume
+/// divide by it, so they see the stored figures; share volume is never touched.
+pub(crate) fn distribution_factor(symbol:&str,date:&str)->f64{
+    distributions().get(symbol).map_or(1.,|events|events.iter().filter(|(ex,_)|date<ex.as_str()).map(|(_,f)|f).product())
+}
+/// The stored (printed) price of an adjusted one.
+pub(crate) fn stored_price(r:&Row,price:f64)->f64{price/distribution_factor(&r.ticker,&r.date)}
+fn adjust_distributions(rows:&mut [Row],market:Market){
+    if market!=Market::UnitedStates{return;}
+    for r in rows{
+        let f=distribution_factor(&r.ticker,&r.date);
+        if f!=1.{r.open*=f;r.high*=f;r.low*=f;r.close*=f;}
+    }
+}
 pub fn parse_rows(text:&str,symbol:&str)->Result<Vec<Row>,String>{
     let mut lines=text.lines();let header=parse_csv_fields(lines.next().ok_or("Native CSV is empty")?);
     let col=|name:&str|header.iter().position(|key|key.eq_ignore_ascii_case(name)).ok_or_else(||format!("Native CSV missing {name}"));
@@ -195,7 +226,8 @@ impl Catalogue {
         let bytes=std::fs::read(path).map_err(|_|"Native source CSV unavailable")?;
         if sha256_hex(&bytes)?!=entry.csv_sha{return Err("Native source SHA-256 mismatch; data changed after whitelist generation".into());}
         let text=std::str::from_utf8(&bytes).map_err(|_|"Native source CSV is not UTF-8")?;
-        let rows=parse_rows(text,&entry.symbol)?;
+        let mut rows=parse_rows(text,&entry.symbol)?;
+        adjust_distributions(&mut rows,entry.evidence.market());
         if strict_coverage && (rows.len()!=entry.bars||rows.first().unwrap().date!=entry.first||rows.last().unwrap().date!=entry.last){return Err("Native source coverage disagrees with the whitelist".into());}
         Ok(rows)
     }
@@ -390,5 +422,26 @@ mod tests {
         }
         fs::write(f.0.join("index.csv"),index.replace("2020-01-02,2","2020-01-03,2")).unwrap();let c=Catalogue::load(&f.0).unwrap();assert!(c.rows("basket:us_sp500:AAPL").unwrap_err().contains("coverage"));
         fs::write(f.0.join("index.csv"),index.replace("trusted_market,currency","trusted_market,currency,currency").replace(",us,USD,",",us,USD,INR,")).unwrap();assert!(Catalogue::load(&f.0).is_err(),"Conflicting duplicate metadata columns cannot be silently selected");
+    }
+}
+#[cfg(test)]
+mod distribution_tests {
+    use super::*;
+    #[test]
+    fn bars_before_an_ex_date_are_scaled_and_stored_figures_come_back() {
+        let Some((symbol, events)) = distributions().iter().next() else { return };
+        let (ex, _) = events[0].clone();
+        let f = distribution_factor(symbol, "1900-01-01");
+        assert!(f > 0. && f < 1.);
+        assert_eq!(distribution_factor(symbol, "2199-01-01"), 1.);
+        assert!(distribution_factor(symbol, &ex) > f, "the ex-date bar itself is not scaled by its event");
+        let row = |date: &str| Row { ticker: symbol.clone(), date: date.into(), open: 100., high: 100., low: 100., close: 100., volume: Some(10.) };
+        let mut rows = vec![row("1900-01-01")];
+        adjust_distributions(&mut rows, Market::India);
+        assert_eq!(rows[0].close, 100.);
+        adjust_distributions(&mut rows, Market::UnitedStates);
+        assert_eq!(rows[0].close, 100. * f);
+        assert_eq!(rows[0].volume, Some(10.));
+        assert!((stored_price(&rows[0], rows[0].close) - 100.).abs() < 1e-9);
     }
 }

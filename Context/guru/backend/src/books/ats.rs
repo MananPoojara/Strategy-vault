@@ -1012,7 +1012,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sig = |i: usize| {
                 let w = widx[i];
                 let week_end = i + 1 < n && wk[i + 1] != wk[i];
-                (week_end && fire[w] && c[i] > minp).then(|| Ord { dir: -1.0, kind: Kind::Close, stop: c[i] * (1.0 + stp) })
+                (week_end && fire[w] && crate::baskets::stored_price(&x.r[i], c[i]) > minp).then(|| Ord { dir: -1.0, kind: Kind::Close, stop: c[i] * (1.0 + stp) })
             };
             let half = g("half") > 0.5;
             let ex = |i: usize, p: &Pos| {
@@ -1075,7 +1075,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut out = Vec::new();
             for i in from.max(1)..=to {
                 let k = i - 1;
-                if !(adx[k] > lim) || (eq && !(c[k] > g("min_price") && hv[k] >= g("min_hv"))) {
+                if !(adx[k] > lim) || (eq && !(crate::baskets::stored_price(&x.r[k], c[k]) > g("min_price") && hv[k] >= g("min_hv"))) {
                     continue;
                 }
                 let (dir, entry, stop, fills, stops) = if pdi[k] > mdi[k] {

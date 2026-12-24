@@ -189,7 +189,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         i >= win
             && (i + 1 - win..=i).filter(|&k| rs[k] < rs[k - 1]).count() >= need
             && x.lf[i] > lf && x.lf[i] < lf_max && c[i] > trend[i] && rs[i] < rlt && x.adx10[i] > adx && x.hv100[i] > hv
-            && c[i] > pmin && c[i] < pmax
+            && crate::baskets::stored_price(&x.r[i], c[i]) > pmin && crate::baskets::stored_price(&x.r[i], c[i]) < pmax
     };
     let w0 = if v.scale { 0.5 } else { 1. };
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);

@@ -346,7 +346,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let v: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
             let va = sma(&v, u("vol_n"));
             let (lh, hold, minp, minv) = (u("lh"), u("hold"), g("price"), g("vol"));
-            let setup = |y: usize| y >= lh && c[y] > ma[y] && s28[y] > 0. && s50[y] > 0. && s20[y] > 0. && c[y] > minp && va[y] > minv && (0..lh).all(|k| h[y - k] < h[y - k - 1]);
+            let setup = |y: usize| y >= lh && c[y] > ma[y] && s28[y] > 0. && s50[y] > 0. && s20[y] > 0. && crate::baskets::stored_price(&x.r[y], c[y]) > minp && va[y] > minv && (0..lh).all(|k| h[y - k] < h[y - k - 1]);
             let (mut out, mut t) = (vec![], from.max(1));
             while t < to {
                 if !(setup(t - 1) && h[t] > h[t - 1]) { t += 1; continue; }

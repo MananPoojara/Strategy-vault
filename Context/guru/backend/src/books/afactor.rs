@@ -115,7 +115,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = vec![];
     for i in from.max(3)..=to.min(x.r.len() - 1) {
         let s = i - 1; // setup day = yesterday
-        let setup = x.c[s] > price && avg_vol[s] > vol_min && x.c[s] < x.c[s - 1] * (1. - pdown) && x.c[s] < x.o[s]
+        let setup = crate::baskets::stored_price(&x.r[s], x.c[s]) > price && avg_vol[s] > vol_min && x.c[s] < x.c[s - 1] * (1. - pdown) && x.c[s] < x.o[s]
             && x.h[s] - x.l[s] > mult * x.atr10[s - lag] && hv[s] > hv_min && x.rsi2[s] < rsi_max
             && (spx == f64::NEG_INFINITY || x.bench_down[s] >= spx);
         let gap = x.o[i] < x.c[s] && (x.c[s] - x.o[i]) / x.c[s] >= lap;
