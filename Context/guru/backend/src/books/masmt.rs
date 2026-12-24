@@ -3,7 +3,7 @@
 //! `hsta_best6`, so neither is re-coded. Page refs are printed pages (PDF page = printed + 28).
 //! Every fill is at the close of the signal day (Masonson's TradeStation tests: "All investments were
 //! made the same day as the moving average crossover signal was given", p.143). Cash earns nothing, except
-//! on the five 2:1 cards, whose margin account (R4 #727) charges the prime rate and pays T-bills on cash. Sources: library/masmt/.
+//! on the CASH list (T-bills) and the five 2:1 cards, whose margin account (R4 #727) charges the prime rate and pays T-bills on cash. Sources: library/masmt/.
 use crate::books::apta::bars;
 use crate::release::days as days_of;
 use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
@@ -192,6 +192,9 @@ fn monthly(x: &Ctx, from: usize, to: usize, w: impl Fn(i64, u32) -> f64, why: &s
 
 /// The printed leverage cards (pp.110, 122-124). Each runs on its own margin account, `margin_account`.
 pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal"];
+/// Cards that never borrow but hold printed T-bill cash (lead 22:55): same account, DTB3 on the idle part. Not on Indian tickers (US bills).
+pub const CASH: &[&str] = &["masmt_vakkur_switch"];
+const CASH_BASIS: &str = "Cash account. The idle part of the account earns the last 3-month T-bill rate (FRED DTB3) dated before the day, actual/360; no rate is held before 1954 or after the series ends, and cash earns 0 there. Indian tickers: cash earns 0.";
 const MARGIN_MODEL: &str = "margin_account_v1";
 const MARGIN_BASIS: &str = "Margin account (R4 #727). A leveraged month holds the position's share times the account value at the month-end close and is reset at the next month end. The borrowed part pays the US bank prime rate (DPRIME; the book prints no margin rate); idle cash earns the 3-month T-bill (DTB3; the book keeps cash in T-bills). Both rates are the last one dated on an earlier trading day, accrued on calendar days / 360. The run starts where both rates are held (August 1955) and ends where they end. Each month is closed and reopened, so fees are charged on the whole position every month and costs weigh heavily.";
 
@@ -238,9 +241,12 @@ fn margin_equity(c: &[f64], days: &[f64], borrow: &[f64], lend: &[f64], trades: 
 
 /// The run of a 2:1 card (None = not one of them).
 pub fn margin_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<(usize, usize, crate::options::Account), String>> {
-    if !LEVERED.contains(&id) { return None; }
-    let (Some(borrow), Some(lend)) = (x.extra.get("DPRIME"), x.extra.get("DTB3")) else { return Some(Err("needs_data: DPRIME and DTB3 (margin and T-bill rates)".into())) };
-    let (borrow, lend) = (lagged(borrow), lagged(lend));
+    let cash = CASH.contains(&id) && !crate::nse_holidays::is_india(x) && x.extra.contains_key("DTB3");
+    if !cash && !LEVERED.contains(&id) { return None; }
+    let (Some(borrow), Some(lend)) = (if cash { x.extra.get("DTB3") } else { x.extra.get("DPRIME") }, x.extra.get("DTB3")) else { return Some(Err("needs_data: DPRIME and DTB3 (margin and T-bill rates)".into())) };
+    let (mut borrow, mut lend) = (lagged(borrow), lagged(lend));
+    // a cash card never borrows: where no bill rate is held its cash earns 0 and the window is not cut
+    if cash { for v in borrow.iter_mut().chain(lend.iter_mut()) { if !v.is_finite() { *v = 0.0; } } }
     let Some(start) = (from..=to).find(|&k| borrow[k].is_finite() && lend[k].is_finite()) else { return Some(Err("calculation_unavailable: the window ends before the margin and T-bill rates are held (August 1955)".into())) };
     // the run also ends where the rates end (they stop before the newest prices)
     let to = (start..=to).take_while(|&k| borrow[k].is_finite() && lend[k].is_finite()).last().unwrap_or(start);
@@ -258,7 +264,7 @@ pub fn margin_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         out.push(t);
         allocs.push(a);
     }
-    Some(Ok((start, to, crate::options::Account { trades: out, alloc: allocs, equity, gross, ruin, model: MARGIN_MODEL, basis: MARGIN_BASIS })))
+    Some(Ok((start, to, crate::options::Account { trades: out, alloc: allocs, equity, gross, ruin, model: MARGIN_MODEL, basis: if cash { CASH_BASIS } else { MARGIN_BASIS } })))
 }
 
 // ------------------------------------------------------------------ catalogue
@@ -356,7 +362,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"Be 100 percent invested in the best six months of November, December, January, March, April, and July\" (p.110)",
               "E|\"Be 50 percent invested and have 50 percent in cash (T-bills) in the next best three months of February, August, and October\" (p.110)",
               "X|\"And be 100 percent in cash for the worst three months of May, June, and September\" (p.110)",
-              "F|[Read] Monthly allocation from month-end close to month-end close; 50% months are one trade each (rebalanced monthly). Cash earns 0."],
+              "F|[Read] Monthly allocation from month-end close to month-end close; 50% months are one trade each (rebalanced monthly). Cash earns the 3-month T-bill rate (DTB3) where held (from 1954; not on Indian tickers)."],
             "S&P 1950-1995 ex dividends: $10,000 -> $997,620 (10.8%/yr), max annual loss -24.7%.",
             claim("", "", "$10,000 -> $997,620 (10.8%/yr)", "", "S&P 500 1950-1995")),
         d("masmt_vakkur_lev_seasonal", "Vakkur 2:1 leverage in the best months", "Ch 7 · Vakkur Table 7-4", "Long", Live,
