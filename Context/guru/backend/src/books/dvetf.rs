@@ -1,28 +1,85 @@
 //! David Vomund, "ETF Trading Strategies Revealed" (Marketplace Books, 2007).
-//! The mechanical models (Part III) all rotate between several ETFs/funds; the vault lacks most of those series
-//! (S&P 600 value/growth, sector ETFs, Fidelity sector funds, VUSTX, EEM/EFA history) and the engine runs one ticker,
-//! so they are NeedsData. The chart-reading chapters (Raschke, Palmquist) are not testable. No index-only rule exists.
+//! The four style rotations of chapters 4-5 (R4 #648, lane K4) run on the rotation account (books/rotation.rs); this file holds
+//! their decisions. Reference: authors/code-1123/k4dvetf/. Sector models and the bond variant still need data.
 //! Source: library/dvetf/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dvetf";
 
 const STYLE: &str = "price history of DIA/DJIA, QQQQ/Nasdaq-100, SPY/S&P 500, MDY/S&P 400, IJS/S&P 600 BARRA Value, IJT/S&P 600 BARRA Growth, IWM/Russell 2000 from 1997, ranked together (re-checked 17 Dec 2026, K1: US ETF/stock file, index file, Norgate ETF and futures folders and extra data hold DIA, QQQ, SPY, MDY and IWM but no IJS, IJT, VUSTX, iShares sector ETFs or Fidelity Select funds, so the seven-series ranking cannot be built; ranking only the five held series would change the rule, and the engine runs one ticker at a time)";
+const SERIES: &[&str] = &["ETF_IJS.Open", "ETF_IJS.Close", "ETF_IJT.Open", "ETF_IJT.Close"];
+const STYLE_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM"];
+#[allow(dead_code)]
+const INTL_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM", "EEM", "EFA"];
+pub const BASIS: &str = "Rotation account over the book's style ETFs (QQQ for QQQQ): IJS and IJT from separate US ETF price files, the others from the vault's US price file; split-adjusted, price only, as the book (dividends excluded). SPY also supplies the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the fund named in its reason. Trades at the close of the day of the signal, as the book. Costs are the vault's fee and slippage setting (the book charged $17 a trade). A trade is one holding between two year ends: every year end closes and reopens both holdings in equal money.";
+
+#[derive(Clone, Copy, PartialEq)]
+enum When { Month, Week, Fortnight }
+/// (names, when the report is run, a holding is kept while ranked in the top K, weighted score)
+struct Card { id: &'static str, funds: &'static [&'static str], when: When, top: usize, weighted: bool }
+const CARDS: &[Card] = &[
+    Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false },
+];
+fn card(id: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.id == id) }
+pub fn funds(id: &str) -> Option<&'static [&'static str]> { card(id).map(|c| c.funds) }
+
+/// Score at bar k from the closes 0, 30, 60, 90 and 120 bars back; None until all exist.
+fn score(c: &[f64], k: usize, weighted: bool) -> Option<f64> {
+    if k < 120 || (0..5).any(|i| !(c[k - 30 * i].is_finite() && c[k - 30 * i] > 0.)) { return None; }
+    if !weighted { return Some(c[k] / c[k - 120] - 1.); }
+    let r = |i: usize| c[k - 30 * i] / c[k - 30 * i - 30] - 1.;
+    Some((2. * r(0) + r(1) + r(2) + r(3)) / 5.)
+}
+
+fn decides(dates: &[&str], k: usize, when: When) -> bool {
+    if when == When::Month { return k > 0 && dates[k][..7] != dates[k - 1][..7]; }
+    // weeks counted from the week of Friday 6 Jan 2006, the book's report date (Figure 16; the next one, Figure 17, is 20 Jan)
+    let week = |d: &str| (crate::day_number(d) - crate::day_number("2006-01-02")).div_euclid(7);
+    k + 1 < dates.len() && week(dates[k]) != week(dates[k + 1]) && (when == When::Week || week(dates[k]).rem_euclid(2) == 0)
+}
+
+/// What the account does at a bar: hold these two funds (indices into the card's list), or, with `rebalance`, sell everything first.
+pub struct Step { pub k: usize, pub rebalance: bool, pub hold: Vec<usize> }
+
+/// The holdings depend on where the run starts, so the plan is made for [from, to]. Ties in the ranking go by ticker.
+pub fn plan(id: &str, dates: &[&str], closes: &[Vec<f64>], from: usize, to: usize) -> Vec<Step> {
+    let Some(c) = card(id) else { return Vec::new() };
+    let mut held: Vec<usize> = Vec::new();
+    let mut out = Vec::new();
+    for k in from..=to.min(dates.len().saturating_sub(1)) {
+        if decides(dates, k, c.when) {
+            if let Some(s) = closes.iter().map(|v| score(v, k, c.weighted)).collect::<Option<Vec<_>>>() {
+                let mut order: Vec<usize> = (0..s.len()).collect();
+                order.sort_by(|&a, &b| s[b].total_cmp(&s[a]).then(c.funds[a].cmp(c.funds[b])));
+                held.retain(|a| order.iter().position(|o| o == a).is_some_and(|r| r < c.top));
+                for a in order { if held.len() < 2 && !held.contains(&a) { held.push(a); } }
+                out.push(Step { k, rebalance: false, hold: held.clone() });
+            }
+        }
+        // equal money again at each year end (p.22)
+        if !held.is_empty() && k < to && k + 1 < dates.len() && dates[k][..4] != dates[k + 1][..4] {
+            out.push(Step { k, rebalance: true, hold: Vec::new() });
+            out.push(Step { k, rebalance: false, hold: held.clone() });
+        }
+    }
+    out
+}
+
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, status, rules, notes| StrategyDef {
         id, name, group, session: 0, dir: "Long", status, needs_volume: false, needs_vix: false, needs_series: &[],
         book: BOOK, rules, notes, claim: None,
     };
+    let live = |mut s: StrategyDef| { s.status = Live; s.needs_series = SERIES; s };
     use Status::*;
     let g4 = "Ch. 4 Market Rotation Strategy";
     vec![
-        d("dvetf_basic_rotation", "Basic Rotation (6-month price change, top 2 of 7)", g4, NeedsData(STYLE),
+        live(d("dvetf_basic_rotation", "Basic Rotation (6-month price change, top 2 of 7)", g4, NeedsData(""),
           &["E|\"the two best-performing ETFs were purchased with equal dollar amounts ... held through the remainder of the month\" (p. 22)",
             "F|\"buys the best performing ETFs as measured over the previous six-month period\" - \"six-month returns (approximately 120 trading days)\" (p. 22)",
             "X|\"As long as the current holdings were among the top three performers, then there were no changes. If a holding was not one of the three best six-month performers, then it was sold and the best performer was purchased. We never doubled into a position.\" (p. 22)",
-            "F|\"rebalanced at the end of every year\"; \"positions were bought and sold on the day a switch is indicated and a $17 commission was applied. Dividends were excluded\" (p. 22)"],
-          "Book: 1998-Mar 2006 AROI 16.91%, 4 1/4 round trips/yr, avg hold 179 days (Table 2, p. 23)."),
+            "F|\"rebalanced at the end of every year\"; \"positions were bought and sold on the day a switch is indicated and a $17 commission was applied. Dividends were excluded\" (p. 22)"], "[Unverified] Own run from 2001 (first buy 1 Feb 2001, when all seven ETFs have 120 days; the book used indexes before the ETFs existed) against the book's Table 2: 2001 -1.85% (book -2.23%), 2002 -17.60% (-17.85%), 2003 +45.03% (+43.29%), 2004 +15.69% (+13.01%), 2005 +5.52% (+3.92%), 2006 to 31 March +8.68% (+12.64%). Three choices are ours: the report on the month's first trading day, 120 trading days for six months (book: 'approximately 120'), the year-end rebalance at the year's last close.")),
         d("dvetf_style_index", "Style Index rotation (weighted 120-day RS, every other week)", g4, NeedsData(STYLE),
           &["F|\"break the six-month time period into four equal parts (i.e., about thirty trading days). Calculate a percentage change for each period and then average them, placing twice the weight on the most recent period\" (p. 24)",
             "E|top two of seven bought with equal dollars; evaluated \"every other week\" (p. 24)",
@@ -66,7 +123,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
-        "dvetf_basic_rotation" | "dvetf_style_index" | "dvetf_style_weekly" | "dvetf_style_bond" | "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_basic_rotation" => ("dvetf_style", "Vomund style rotation", "basic, monthly"),
+        "dvetf_style_index" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "needs data"),
+        "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "needs data"),
         "dvetf_fidelity_sectors" | "dvetf_ishares_sectors_rs" | "dvetf_lookback_research" | "dvetf_sector_1y" => ("dvetf_sector", "Vomund sector rotation", "needs data"),
         "dvetf_raschke_swings" | "dvetf_palmquist_pullback" => ("dvetf_chart", "ETF chart trading (interviews)", "not testable"),
         _ => return None,
