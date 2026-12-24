@@ -615,6 +615,12 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
+        if id == "apbtm3m_top2" {
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            if let Some(adj) = super::apbtm3m::FUNDS.iter().map(|t| x.extra.get(&format!("ADJ_{t}")).map(|v| &v[..])).collect::<Option<Vec<_>>>() {
+                if let Some((k, f)) = super::apbtm3m::gap(&dates, &adj, from, to) { return Err(format!("needs_data: no dividend-adjusted close to rank {} at the quarter end {}; nothing is filled in", super::apbtm3m::FUNDS[f], dates[k])); }
+            }
+        }
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
         let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (trades, alloc, equity) = sim(cost)?;
