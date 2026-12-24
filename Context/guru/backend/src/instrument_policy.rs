@@ -1270,6 +1270,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="dowch_colby" {return index("Edwards, Magee and Bassetti, Technical Analysis of Stock Trends, Ch.5 (pdf p.100): the Colby rule is stated for the Dow industrials (INDU) and transports (TRAN); run on the Dow Jones Industrial Average with the Norgate $DJT series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K4 19 Dec 2026 D012578/D042147
     if def.id=="prunden_ptp" {return index("Pruden, The Three Skills of Top Trading, Appendix A (PDF p.42): the Primary Trend Projector is stated for the three Dow averages (industrials, transportation, utilities); run on the Dow Jones Industrial Average with the Norgate $DJT and $DJU series, a declared adaptation (R4 #340); UNVERIFIED (no printed result)");} // lane K6 15 Dec 2026 D056726
     if def.id==crate::books::rgcts::KODAK {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, pp.39-40 and Table 1.12: a model for one stock, Eastman Kodak (EKDKQ in the S&P 500 current and past basket), with silver as the second series; other stocks give no trades; UNVERIFIED (the printed table is not reproduced)."); p.preferred_basket=Some("us_sp500_past"); return p;}
+    if def.id==crate::books::rgcts::USLIFE {let mut p=requirement("individual_stock", &["individual_stock"], "Ruggiero, Cybernetic Trading Strategies, p.40: a model for one stock, U.S. Life Corporation (USH-199706 in the S&P 500 current and past basket), with T-Bonds as the second series; UNVERIFIED (no test period is printed)."); p.preferred_basket=Some("us_sp500_past"); return p;}
     if def.id=="revdk_close_fade" {let mut p=requirement("individual_stock", &["individual_stock"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 pp.493-497: the 2.5 percent close-to-close fade on the 30 Dow Jones stocks 1998-99 (Table 10-9 counts and both dollar profits agree on 11 of 30 names; unverified); here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held), one share per stock."); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="revdk_gap_fade" {let mut p=requirement("individual_stock", &["individual_stock", "index"], "Reverre, The Complete Arbitrage Deskbook, Chapter 10 (printed p.486-490): the 2.5 percent close-to-open fade is run on the 30 Dow Jones stocks 1997-99; here the US Dow 30 basket is the stock route (dated 1997-99 membership is not held, today's constituents are used), one share per stock; NSE index series are a declared adaptation (R4 #340/#364); UNVERIFIED (the printed counts are for other stocks and years)"); p.preferred_basket=Some("us_dow30"); return p;}
     if def.id=="gmsmc_trendline" {return index("Gann, The W.D. Gann Master Stock Market Course, Chapter 8 (printed p.243): the weekly Green/Red Trend Line is studied on the Dow-Jones 20 Railroad averages 1896-1914; run on index price series only at one fixed unit, a declared adaptation (R4 #340/#364); UNVERIFIED (the book prints no trade list for the rule)")}
@@ -1657,12 +1658,17 @@ pub fn selected_type(ticker:&str,native_stock:bool)->&'static str {
         _ => "unknown",
     }
 }
-/// Ruggiero's Kodak/silver model is one stock: any other symbol would be an empty run.
-fn kodak_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
-    (def.id==crate::books::rgcts::KODAK && !ticker.rsplit(':').next().unwrap_or(ticker).starts_with("EKDKQ")).then(||Issue{status:"needs_data",note:"This card runs on Eastman Kodak only: choose EKDKQ.".into()})
+/// Ruggiero's stock intermarket models are one stock each: any other symbol would be an empty run.
+fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
+    let (file,note)=match def.id {
+        crate::books::rgcts::KODAK=>("EKDKQ","This card runs on Eastman Kodak only: choose EKDKQ."),
+        crate::books::rgcts::USLIFE=>("USH-199706","This card runs on U.S. Life Corporation only: choose USH-199706."),
+        _=>return None,
+    };
+    (!ticker.rsplit(':').next().unwrap_or(ticker).starts_with(file)).then(||Issue{status:"needs_data",note:note.into()})
 }
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
-    if let Some(issue)=kodak_issue(def,ticker){return Some(issue);}
+    if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
@@ -1720,7 +1726,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 /// request flag or a ticker spelling. USD compatibility does not certify the
 /// source's historical adjusted-price basis or its original execution ticks.
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
-    if let Some(issue)=kodak_issue(def,ticker){return Some(issue);}
+    if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,true){return Some(issue);} // options phase 2
@@ -2130,6 +2136,11 @@ mod tests {
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","SPX","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
                     assert!(check(d,"EKDKQ-201309",true).is_none());
+                    continue;
+                }
+                if d.id==crate::books::rgcts::USLIFE {
+                    for t in ["SPY","EKDKQ-201309","USHC-199607"] {assert!(check(d,t,true).is_some(),"{} {t}",d.id);}
+                    assert!(check(d,"basket:us_sp500_past:USH-199706",true).is_none());
                     continue;
                 }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks
