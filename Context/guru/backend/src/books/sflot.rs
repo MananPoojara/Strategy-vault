@@ -1,7 +1,7 @@
 //! Secrets of Floor Traders (1998 edition; research share ... Secrets of Floor Traders (1998 Edition)/Secrets of Floor Traders.pdf, scan, catalogue row D055213). Book id `sflot`.
 //! One-Time Framing Down (printed p.95): bar 1 makes a high and a low; bar 2 makes a new low by more than 40 points and no new high; bar 3 does not make a new high by more than 50 points;
-//! from the 4th 30-minute bar short when price is within 70 points of the previous bar's high, buy stop 60 points above that high. The mirror (One-Time Framing Up) is the same rule inverted.
-//! Lane K3 (14 Dec 2026), R4 #466 (no printed exit in a day trade = exit at the session close). Independent reference authors/conv-1123/K3/sflot_ref.py.
+//! the three bars may be any consecutive ones (PDF p.82, R4 #776); from a later bar short when price is within 70 points of the previous bar's high, buy stop 60 points above that high. The mirror (One-Time Framing Up) is the same rule inverted.
+//! Lane K3 (14 Dec 2026), R4 #466 (no printed exit in a day trade = exit at the session close). Independent reference authors/conv-1123/K2/q776/sflot_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, session_open, Bar1};
 
@@ -17,6 +17,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
             "F|\"A. The first 30 minute bar makes a high and a low. B. The second 30 minute bar makes a new low by more than 40 points and doesn't make a new high. C. The third 30 minute bar does not make a new high by more than 50 points\" (p.95)",
+            "F|\"It can start at any bar\" (PDF p.82): any three consecutive 30-minute bars, bar 3 against the previous bar, until a bar goes more than 5 ticks against the previous one (PDF pp.74-75)",
             "E|\"Now in the fourth 30 minute bar I get short the market when it gets within 70 points of the previous (30 minute) bars high ... if the previous high was 96500 I want to get short at 96430\" (p.95)",
             "X|\"I put my buy stop 60 points above the previous 30 minute bars high ... (With this technique I almost always risk about 130 points)\" (p.95); the stop is then trailed 60 points beyond the last completed 30-minute bar (PDF pp.74-75, 91); otherwise out at the session close"],
         notes: NOTE, claim: None }]
