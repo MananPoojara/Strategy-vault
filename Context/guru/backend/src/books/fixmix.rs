@@ -1,6 +1,6 @@
 //! Fixed asset mixes brought back to their weights once a year (R4 #679(3); precedent #632). Lane K4.
 //! D072434 Tony Robbins, "MONEY Master the Game" (2014), ch.5.1-5.2, pdf pp.386-402: the All Seasons portfolio. Book id `rbmm`.
-//! D044882 Craig L. Israelsen, "7Twelve" (2010), pdf pp.47-53, 77-80, 121-125: twelve equal parts and three Life Stage mixes. Book id `cisr`.
+//! D044882 Craig L. Israelsen, "7Twelve" (2010), pdf pp.46-53, 77-80, 121-125, 194-201: twelve equal parts and three Life Stage mixes. Book id `cisr`.
 //! Runs on the rotation account (books/rotation.rs). Independent reference: authors/code-1123/k4mix/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -17,14 +17,14 @@ fn twelve_weights(stage: usize) -> Vec<f64> {
 pub fn weights(id: &str, p: &Params) -> Vec<f64> {
     if id == TWELVE { twelve_weights(p.get("stage").copied().unwrap_or(0.) as usize) } else { WEIGHTS.to_vec() }
 }
-const TWELVE_SERIES: &[&str] = &["ETF_IJH.Open", "ETF_IJH.Close", "ETF_IJS.Open", "ETF_IJS.Close", "ETF_IWN.Open", "ETF_IWN.Close", "ETF_VWO.Open", "ETF_VWO.Close",
+const TWELVE_SERIES: &[&str] = &["ETF_IJH.Open", "ETF_IJH.Close", "ETF_VBR.Open", "ETF_VBR.Close", "ETF_IJS.Open", "ETF_IJS.Close", "ETF_IWN.Open", "ETF_IWN.Close", "ETF_VWO.Open", "ETF_VWO.Close",
     "ETF_IGE.Open", "ETF_IGE.Close", "ETF_DBC.Open", "ETF_DBC.Close", "ETF_GSG.Open", "ETF_GSG.Close", "ETF_BWX.Open", "ETF_BWX.Close", "ETF_TIP.Open", "ETF_TIP.Close", "ETF_BIL.Open", "ETF_BIL.Close"];
 const SERIES: &[&str] = &["ETF_DBC.Open", "ETF_DBC.Close", "ETF_GSG.Open", "ETF_GSG.Close"];
 
 pub fn funds(id: &str, p: &Params) -> Vec<&'static str> {
     let on = |key| p.get(key).copied().unwrap_or(0.) >= 0.5;
     let commodity = if on("commodity") { "GSG" } else { "DBC" };
-    if id == TWELVE { vec!["SPY", "IJH", if on("smallcap") { "IWN" } else { "IJS" }, "EFA", "VWO", "VNQ", "IGE", commodity, "AGG", "BWX", "TIP", "BIL"] }
+    if id == TWELVE { vec!["SPY", "IJH", ["VBR", "IJS", "IWN"][(p.get("smallcap").copied().unwrap_or(0.) as usize).min(2)], "EFA", "VWO", "VNQ", "IGE", commodity, "AGG", "BWX", "TIP", "BIL"] }
     else { vec!["SPY", "TLT", "IEF", "GLD", commodity] }
 }
 
@@ -33,9 +33,9 @@ pub const BASIS: &str = "Rotation account over five ETFs: SPY, TLT, IEF and GLD 
 pub const TWELVE_BASIS: &str = "Rotation account over twelve ETFs: SPY, EFA, VNQ and AGG from the vault's US price file, the rest from the vault's US ETF series; all split-adjusted, price only (dividends and interest excluded). Positions are valued at each close; the whole account is brought back to the weights at each calendar year's last close; costs are the vault's fee and slippage setting.";
 pub fn basis(id: &str) -> &'static str { if id == TWELVE { TWELVE_BASIS } else { BASIS } }
 
-const TWELVE_NOTE: &str = "[Unverified] Israelsen, 7Twelve: twelve funds with 8.33% each, rebalanced at the end of each year (pdf pp.47, 52, 77-80). The book's printed table for 2000-2009 uses actual ETFs with dividends ($10,000 became $21,212, 7.81% a year); it is not reproduced: all twelve of our funds exist only from 5 October 2007 (BWX, the international bond fund, is last), the run ends 4 September 2020, and dividends and interest are not included, which matters for the bond and cash parts. Whole years that overlap: 2008 and 2009, book -24.62% and +24.99%. Life Stage 50-60, 60-70 and 70 (TIPS and cash raised, Table 7.3) are options. Four choices are ours: (1) one fund from each of the book's lists: IJH, IJS (option IWN), EFA, VWO, VNQ, IGE, DBC (option GSG), AGG, BWX, TIP, with SPY as the book itself; (2) BIL for cash, where the book lists money market funds only; (3) the yearly rebalance is filled at the year's last close (option: the next session's open); (4) price only. Costs are not deducted unless set. Own run 5 October 2007 to 4 September 2020: +18.1%, largest fall -43.0%, far BELOW SPY buy and hold over the same dates (+119.8%, -56.5%). Ours against the book: 2008 -26.90% / -24.62%, 2009 +21.61% / +24.99%.";
+const TWELVE_NOTE: &str = "[Unverified] Israelsen, 7Twelve: twelve funds with 8.33% each, rebalanced at the end of each year (pdf pp.46, 52, 77-80). The book's printed table for 2000-2009 uses actual ETFs with dividends ($10,000 became $21,212, 7.81% a year); it is not reproduced: all twelve of our funds exist only from 5 October 2007 (BWX, the international bond fund, is last), the run ends 4 September 2020, and dividends and interest are not included, which matters for the bond and cash parts. Whole years that overlap: 2008 and 2009, book -24.62% and +24.99%. Life Stage 50-60, 60-70 and 70 (TIPS and cash raised, Table 7.3) are options. The funds were identified from the book: Table 14.1 is built on actual ETFs (pp.194-195), and their 2008 and 2009 columns compared with price-only closes point to IJH, EFA, VWO, VNQ, IGE, DBC, AGG, TIP and, for small-cap value, VBR (options IJS, IWN); all are on the lists of pp.197-201. The book's cash column follows the 3-month Treasury bill (p.196); BIL earns about nothing in price. Four choices are ours: (1) BWX for international bonds (on the book's list; the book's index is a different one); (2) BIL for cash, where the book lists money market funds only; (3) the yearly rebalance is filled at the year's last close (option: the next session's open); (4) the account starts on the first day all twelve funds have a price and rebalances at calendar year ends. Costs are not deducted unless set. Own run 5 October 2007 to 4 September 2020: +17.4%, largest fall -43.4%, far BELOW SPY buy and hold over the same dates (+119.8%, -56.5%). Ours against the book: 2008 -27.22% / -24.62%, 2009 +22.30% / +24.99%.";
 
-const NOTE: &str = "[Unverified] Robbins, MONEY Master the Game, the All Seasons portfolio: 30% stocks, 40% long-term US government bonds (20-25 years), 15% intermediate (7-10 years), 7.5% gold, 7.5% commodities, rebalanced at least annually (pdf pp.386-387). The book reports 9.72% a year, net of fees, for 1984-2013 (pdf p.389), on indexes and before our funds existed; it is not reproduced. Price only: dividends and bond interest are not included, so the bond part (55% of the account) is far too low against a total-return figure. Four choices are ours: (1) the commodity fund is DBC (option: GSG); (2) the rebalance is at each calendar year's last close; (3) SPY, TLT, IEF and GLD stand for the book's S&P 500, long and intermediate Treasuries and gold, TLT holding 20 years and longer; (4) the rebalance is filled at that same close (option: the next session's open). Costs are not deducted unless set. Own run 3 February 2006 (first day of DBC) to 4 September 2020: +115.2%, largest fall -15.8%, BELOW SPY buy and hold over the same dates (+171.3%, -56.5%). Calendar 2008: -0.28% here, -3.93% in the book, not reconciled.";
+const NOTE: &str = "[Unverified] Robbins, MONEY Master the Game, the All Seasons portfolio: 30% stocks, 40% long-term US government bonds (20-25 years), 15% intermediate (7-10 years), 7.5% gold, 7.5% commodities, rebalanced at least annually (pdf pp.386-387). The book reports 9.72% a year, net of fees, for 1984-2013 (pdf p.389), on indexes and before our funds existed; it is not reproduced. Price only: dividends and bond interest are not included, so the bond part (55% of the account) is far too low against a total-return figure. Four choices are ours: (1) the commodity fund is DBC (option: GSG); (2) the rebalance is at each calendar year's last close; (3) SPY, TLT, IEF and GLD stand for the book's S&P 500, long and intermediate Treasuries and gold, TLT holding 20 years and longer; (4) the rebalance is filled at that same close (option: the next session's open). Costs are not deducted unless set. Own run 3 February 2006 (first day of DBC) to 4 September 2020: +115.2%, largest fall -15.8%, BELOW SPY buy and hold over the same dates (+171.3%, -56.5%). Calendar 2008: -0.28% here, -3.93% in the book, not reconciled: missing income does not explain it (adding income would widen the gap); the likely causes are the book's own index series and fees (pdf p.402), which cannot be checked here.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: SEASONS, name: "All Seasons mix: stocks, long and intermediate Treasuries, gold and commodities at fixed weights, rebalanced yearly",
@@ -48,7 +48,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         group: "Israelsen 7Twelve · fixed mix", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: TWELVE_SERIES, book: "cisr",
         rules: &[
             "E|\"Each of the 12 mutual funds in the 7Twelve portfolio is assigned an equal allocation of 8.33 percent.\" (pdf p.51)",
-            "X|\"The performance of the 7Twelve portfolio in Table 1.9 assumes that all 12 ingredients were 'rebalanced' at the end of each year\" (pdf p.47)"],
+            "X|\"The performance of the 7Twelve portfolio in Table 1.9 assumes that all 12 ingredients were 'rebalanced' at the end of each year\" (pdf p.46)"],
         notes: TWELVE_NOTE, claim: None }]
 }
 
@@ -61,7 +61,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "fill", label: "Fill: 0 = the year's last close, 1 = the next session's open", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "commodity", label: "Commodity fund: 0 = DBC, 1 = GSG", def: 0., min: 0., max: 1., step: 1. }];
         if id == TWELVE { v.extend([
-            ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = IJS, 1 = IWN", def: 0., min: 0., max: 1., step: 1. },
+            ParamDef { key: "smallcap", label: "Small-cap value fund: 0 = VBR, 1 = IJS, 2 = IWN", def: 0., min: 0., max: 2., step: 1. },
             ParamDef { key: "stage", label: "Mix: 0 = core, 1 = Life Stage 50-60, 2 = 60-70, 3 = 70 and older", def: 0., min: 0., max: 3., step: 1. }]); }
         v })
 }
