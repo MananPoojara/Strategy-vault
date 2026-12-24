@@ -35,6 +35,14 @@ fn adx(x: &Ctx, n: usize) -> Vec<f64> {
     if n == 10 { x.adx10.clone() } else { crate::connors::dmi(x.r, n).1 }
 }
 /// SMA(n) of close x volume converted to US dollars with the USDINR series (INR per USD; 1.0 for USD-listed data).
+const STE_PORT_NOTE: &str = "Manual's simulated returns (p.7-8, 1 cent a share commission, about 10,000 stocks): 2000 +433.73%, 2001 +88.54%, 2002 +46.35%, 2003 +177.13%, 2004 +70.26%, 2005 +81.01%, 2006 +108.32%; UNVERIFIED, not reproduced. Basket account. Unstated choices, labelled: (1) a slot is a tenth of the equity at the previous close; (2) equal drops are ordered by ticker; (3) a slot whose position is sold at the next open is free for that day's orders. Held universe: every stock in the vault that was ever in the S&P 500 (us_sp500_past), far smaller than the book's; membership dates are not held, so a stock is ranked whenever it has prices (survivorship and membership limits, #239). The $4,000,000 money flow is measured on split-adjusted price x volume.";
+
+/// STE manual rules 1-7 at the close of bar i; `mf` = 20-day simple money flow in dollars. Shared by the per-stock rule and the portfolio.
+pub(crate) fn ste_setup(x: &Ctx, mf: &[f64], i: usize, (down, adx, hv, min_mf): (usize, f64, f64, f64)) -> bool {
+    let c = x.c[i];
+    x.down_closes[i] >= down && c < x.o[i] && c < x.ma5[i] && c > x.ma200[i] && x.adx10[i] > adx && x.hv100[i] > hv && mf[i] > min_mf
+}
+
 fn money_flow_usd(x: &Ctx, n: usize) -> Option<Vec<f64>> {
     let fx = x.series("USDINR")?;
     let v: Vec<f64> = x.r.iter().enumerate().map(|(i, r)| r.volume.map_or(f64::NAN, |v| v * r.close / fx[i])).collect();
@@ -218,10 +226,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         PR1N, None)) });
     let port = |id, name, group, why: &'static str, rules| StrategyDef { id, name, group, session: 0, dir: "Long", status: Status::NeedsData(why),
         needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, rules, notes: why, claim: None };
-    v.push(port("t2w_ste_portfolio", "STE 10-slot portfolio", "Swing Traders Edge",
-        "needs a full US stock universe (the book scans ~10,000 stocks) and a multi-stock 10-slot portfolio simulator ranked by % drop over 4 days; the engine runs one ticker",
-        &["F|\"We use a portfolio size factor of 10\" (p.6)", "E|Rank candidates by \"% price dropped = (C[4] - C) / C[4] x 100\", highest first; one slot per stock",
-          "X|Published: 2000 +433.73% ... 2006 +108.32% (p.7-8, 1 cent/share commission)"]));
+    v.push(StrategyDef { status: Status::Live, notes: STE_PORT_NOTE, ..port("t2w_ste_portfolio", "STE 10-slot portfolio", "Swing Traders Edge",
+        "",
+        &["F|\"We use a portfolio size factor of 10\" (p.6): ten equal slots, one stock per slot; \"Each night the number of buy orders placed is equal to the number of empty positions\"",
+          "F|Rules 1-7 (p.4): 4 lower closes; close below open; close below the 5-day SMA and above the 200-day SMA; 10-day ADX above 20; 100-day HV above 20; 20-day simple money flow above $4,000,000",
+          "E|Rank candidates by \"% price dropped = (C[4] - C) / C[4] x 100\", highest first; stocks already held are discarded (p.6)",
+          "E|A limit order for the next day only, 3% below the close (p.4); filled at the lower of the open and the limit",
+          "X|Close at or above the 5-day SMA: \"market order to exit the entire position at the next market open\" (p.4-5)"]) });
     v.push(port("t2w_pr1_portfolio", "PR1 10-slot portfolio", "PR1 Portfolio Trading System",
         "needs a full US stock universe and a multi-stock 10-slot portfolio simulator ranked by (PRSI - Close)/PRSI; the engine runs one ticker",
         &["F|\"The portfolio is split equally into 10 separate slots\" (p.5)", "E|Rank by \"(PRSI-Close) / PRSI x 100\", most oversold first",
@@ -280,6 +291,7 @@ fn oops_cfg(id: &str) -> Option<(u8, f64, f64, f64, f64, bool)> {
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "t2w_ste_portfolio" { return Some(vec![p("members", "Universe: 0 = every stock ever in the index (us_sp500_past, default, #239), 1 = today's members only (us_sp500, labelled option)", 0., 0., 1., 1.)]); }
     if let Some((kind, lo, hi, gap, ext, shorts)) = oops_cfg(id) {
         let mut v = vec![p("trend", "Trend SMA length", 200., 50., 300., 10.), p("exit_ma", "Exit SMA length", 5., 3., 20., 1.),
                          p("rsi_lo", "RSI(2) oversold below", lo, 0., 50., 1.)];
@@ -385,9 +397,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "t2w_ste" | "t2w_ste_aggr" => {
             let Some(mf) = money_flow_usd(x, 20) else { return Some(vec![]) };
-            let (ma5, ma200, hvv, ad) = (&x.ma5, &x.ma200, &x.hv100, &x.adx10);
+            let ma5 = &x.ma5;
             let (down, adxm, hvm, mfm, lim) = (u("down"), g("adx"), g("hv"), g("mf"), g("limit"));
-            let sig = |i: usize| x.down_closes[i] >= down && c[i] < x.o[i] && c[i] < ma5[i] && c[i] > ma200[i] && ad[i] > adxm && hvv[i] > hvm && mf[i] > mfm;
+            let sig = |i: usize| ste_setup(x, &mf, i, (down, adxm, hvm, mfm));
             let stop = if id == "t2w_ste" { g("stop") } else { 0.0 };
             Some(limit_sim(x, from, to, if id == "t2w_ste" { 1 } else { 2 }, &|i| sig(i).then(|| c[i] * (1.0 - lim / 100.0)),
                            &|i| c[i] >= ma5[i], stop, "close >= 5-day SMA · next open"))
