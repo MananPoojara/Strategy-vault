@@ -19,5 +19,157 @@
    "X|As the position moves in your favor, trail your stops.",
    "X|The book does not give an exact exit."
   ]
+ },
+ "ats_cvr1": {
+  "source": "Connors on Advanced Trading Strategies, chapter 2, PDF p.8 (long) and p.8 (short)",
+  "long": [
+   "E|Today the VIX must make a 15-day high.",
+   "E|Today, the close of the VIX must be below the open.",
+   "E|If Rules 1 and 2 are met, buy the S&P's (or the market) on the close of today. This will have to be done at the same time Rule 2 is met and in the last few minutes of trading.",
+   "X|Hold the position at least one to three days."
+  ],
+  "short": [
+   "E|Today the VIX must make a 15-day low.",
+   "E|Today the close of the VIX must be above the open.",
+   "E|If Rules 1 and 2 are met, sell the S&P's (or the market) on the close of today. This will have to be done at the same time Rule 2 is met and in the last few minutes of trading.",
+   "X|Hold the position at least one to three days."
+  ]
+ },
+ "ats_cvr2": {
+  "source": "Connors on Advanced Trading Strategies, chapter 2, PDF p.12 (long) and p.12 (short)",
+  "long": [
+   "E|Take a five-period RSI of the closing VIX.",
+   "E|When a daily RSI reading above 70 is followed by a downtick in RSI, buy the market that day on the close.",
+   "X|Exit five to eight trading days later (or use some type of trailing stop exit)."
+  ],
+  "short": [
+   "E|Take a five-period RSI of the closing VIX.",
+   "E|When an RSI reading below 30 is followed by an uptick in RSI, sell the market that day on the close.",
+   "X|Exit five to eight trading days later (or use some type of trailing stop exit)."
+  ]
+ },
+ "ats_8day_hl_reversal": {
+  "source": "Connors on Advanced Trading Strategies, chapter 9, PDF p.68 (long) and p.68 (short)",
+  "long": [
+   "E|Day one must be an eight-day low.",
+   "E|Day two must trade above the day-one high.",
+   "E|Days three or four or five or six must trade under the day-two low (this can be a new low).",
+   "E|When condition three is satisfied, we buy one tick (1/8 for equities) above the day-two high as long as the one-tick breakout occurs within four trading days of condition three.",
+   "X|Our stop goes one tick below the day-two low.",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|Day one must be an eight-day high.",
+   "E|Day two must trade below the day-one low.",
+   "E|Days three, four, five, or six must trade above the day-two high (this can be a new high).",
+   "E|When condition three is satisfied, we sell (short) one tick (1/8 for equities) below the day-two low as long as it occurs within four trading days.",
+   "X|Our stop is placed one tick above the day-two high.",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ats_smtp": {
+  "source": "Connors on Advanced Trading Strategies, chapter 10, PDF p.78 (long) and p.78 (short)",
+  "long": [
+   "E|Today the market must make a 10-period low.",
+   "E|Today's range must be the largest range of the past 10 bars.",
+   "E|Today's close must be in the top 25 percent of today's range.",
+   "E|Tomorrow, or the trading day after tomorrow, buy one tick (1/8 for stocks) above today's high.",
+   "X|If filled, place an initial protective sell stop at today's low and trail it appropriately to lock-in profits.",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ats_cvr_equities": {
+  "source": "Connors on Advanced Trading Strategies, chapter 14, PDF p.103-104, CVR I rules from chapter 2, PDF p.8 (long and short)",
+  "long": [
+   "E|Today the VIX must make a 15-day high.",
+   "E|Today, the close of the VIX must be below the open.",
+   "E|Now, the answer to the question of how to best trade these stocks: exactly as you would trade the futures—buy (sell) on the close and hold for three days with some sort of protective stop in place.",
+   "E|Because the VIX closes at 4:00 PM., you will need to front-run the signal by a few minutes to assure getting filled.",
+   "X|…hold for three days with some sort of protective stop in place."
+  ],
+  "short": [
+   "E|Today the VIX must make a 15-day low.",
+   "E|Today the close of the VIX must be above the open.",
+   "E|Now, the answer to the question of how to best trade these stocks: exactly as you would trade the futures—buy (sell) on the close and hold for three days with some sort of protective stop in place.",
+   "E|Because the VIX closes at 4:00 PM., you will need to front-run the signal by a few minutes to assure getting filled.",
+   "X|…hold for three days with some sort of protective stop in place."
+  ]
+ },
+ "ats_15min_adx_breakout": {
+  "source": "Connors on Advanced Trading Strategies, chapter 20, PDF p.137, p.145 and p.154 (long) and p.137, p.145 and p.154 (short)",
+  "long": [
+   "F|We will use this method only in the strongest trending markets! Therefore, we want the daily 14-period ADX reading to be above 30 and the 14-period +DI to be greater than the -DI.",
+   "E|Wait for the first 15 minutes of trading to pass.",
+   "E|Place a buy stop one tick above the first 15-minute bar high.",
+   "E|If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.",
+   "E|I will not enter a trade three times in a day. Two losses are my psychological limit.",
+   "X|(This is critical.) Place a protective sell stop one tick below or at the first bar 15-minute low.",
+   "X|Close all positions out before the end of the day."
+  ],
+  "short": [
+   "F|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|Wait for the first 15 minutes of trading to pass.",
+   "E|If you are stopped out, it is correct to re-enter. These second entries tend to be the best trades.",
+   "E|I will not enter a trade three times in a day. Two losses are my psychological limit.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|Close all positions out before the end of the day."
+  ]
+ },
+ "ats_10pct_oops": {
+  "source": "Connors on Advanced Trading Strategies, chapter 21, PDF p.156-157 (long) and p.156-157 (short)",
+  "long": [
+   "F|Day one—A commodity or stock must close in the bottom 10 percent of its daily range.",
+   "E|Day two—The next morning, it must gap lower (night data is omitted).",
+   "E|If Rule 2a is met, buy at the day-one low.",
+   "X|Your initial protective stop should be near the day-two opening.",
+   "X|Lock in profits with a trailing stop or sell MOC.",
+   "X|Here is how the 10% Oops strategy fared in 1996 as a mechanical system with no stops."
+  ],
+  "short": [
+   "F|Day one—A commodity or stock must close in the top 10 percent of its range.",
+   "E|Day two—The next morning it must gap higher.",
+   "E|If Rule 2a is met, sell at day-one high.",
+   "X|Your initial protective stop should be near the day-two opening.",
+   "X|Buy MOC or take profits via a trailing stop.",
+   "X|Here is how the 10% Oops strategy fared in 1996 as a mechanical system with no stops."
+  ]
+ },
+ "ats_wide_range_gap": {
+  "source": "Connors on Advanced Trading Strategies, chapter 23, PDF p.164 (long) and p.164 (short)",
+  "long": [
+   "E|Identify a market or stock that has had at least a two standard deviation daily move to the downside.",
+   "E|Tomorrow, if this market gaps lower (night data is omitted), place a buy stop near the previous day's close (not its low!).",
+   "X|Your initial protective stop should be placed at the day-one low.",
+   "X|If the position closes in the top 10 to 15 percent of its daily range, carry it into the next morning. Otherwise, lock in your profits near the close."
+  ],
+  "short": [
+   "E|\"FOR BUYS (SELLS AND SHORT SALES ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS AND SHORT SALES ARE REVERSED)\" The book does not print the short rule in full."
+  ]
+ },
+ "ats_gipsons": {
+  "source": "Connors on Advanced Trading Strategies, chapter 25, PDF p.180-181 (long) and p.180-181 (short)",
+  "long": [
+   "F|Identify the markets or stocks which are trending most strongly. I use a 14 period ADX reading and I look for readings above 25. The higher the reading, the better. I also identify the trend with +DI and -DI. This is critical because we only trade in the direction of the trend.",
+   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40.",
+   "E|When rules 1 and 2 are met, I then wait for the market to resume its move in the direction of the trend. I will not take signals opposite the trend.",
+   "E|A long entry is triggered for uptrending markets when the high of the signal day is exceeded.",
+   "X|For uptrending markets, my initial protective stop is usually near the low of the signal day.",
+   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading."
+  ],
+  "short": [
+   "F|Identify the markets or stocks which are trending most strongly. I use a 14 period ADX reading and I look for readings above 25. The higher the reading, the better. I also identify the trend with +DI and -DI. This is critical because we only trade in the direction of the trend.",
+   "F|If a market or equity qualifies with a high ADX reading, I then wait for its 6/100 day historical volatility reading to drop under .40.",
+   "E|When rules 1 and 2 are met, I then wait for the market to resume its move in the direction of the trend. I will not take signals opposite the trend.",
+   "E|A short entry is triggered for downtrending markets when the low of the signal day is taken out.",
+   "X|For downtrending markets, my initial protective stop is near the high of the signal day.",
+   "X|My recommendation: Exit half your position and tighten your stops on the other half when the 6-day H.V. reading reaches the 100-day reading."
+  ]
  }
 }

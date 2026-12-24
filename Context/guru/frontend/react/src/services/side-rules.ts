@@ -2,8 +2,12 @@
 // The words are the book's. Strategies whose recorded lines already name their side need no entry here: see splitSides.
 export interface SideRules {source?: string; long: string[]; short: string[]}
 // One file per book: src/catalogue/side-rules/<book>.json, {strategy id: {source, long, short}}.
-// shortcut: all files ship with the page, load them per book when they pass about 300 KB together.
-export const SIDE_RULES: Record<string, SideRules> = Object.assign({}, ...Object.values(import.meta.glob<Record<string, SideRules>>("../catalogue/side-rules/*.json", {eager: true, import: "default"})));
+const FILES = import.meta.glob<Record<string, SideRules>>("../catalogue/side-rules/*.json", {import: "default"});
+const SIDE_RULES: Record<string, SideRules> = {};
+/** Loads the file of the opened strategy's book; without one, or when it cannot be fetched, the recorded list is shown. */
+export async function loadSideRules(book = ""): Promise<void> {
+  try { Object.assign(SIDE_RULES, await FILES[`../catalogue/side-rules/${book}.json`]?.()); } catch { /* the recorded rules stay */ }
+}
 /** The two lists of a strategy that trades both ways, or null when it trades one way or its lines are not separated yet. */
 export const sideRules = (v: {id: string; dir?: string; rules?: string[]}): SideRules | null =>
   SIDE_RULES[v.id] ?? (/both|\/|\bor\b|mirror/i.test(v.dir || "") ? splitSides(v.rules) : null);

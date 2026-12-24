@@ -1,0 +1,85 @@
+{
+ "hfm_news": {
+  "source": "Connors & Hayward, Investment Secrets of a Hedge Fund Manager, chapter 2 (News Reversals), PDF p.12 of the chapters 1-2 file (long) and p.12 (short)",
+  "long": [
+   "F|Traders should wait for an extremely bullish or bearish event to occur after the market has closed.",
+   "E|The market must gap open above or below the previous days high or low for a signal to occur.",
+   "E|On openings that gap lower, place a buy stop one tick above the previous days low.",
+   "X|After you are filled, stops should be placed at the morning's opening price. As prices move in your favor, stops should be adjusted to lock into profits.",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|Traders should wait for an extremely bullish or bearish event to occur after the market has closed.",
+   "E|The market must gap open above or below the previous days high or low for a signal to occur.",
+   "E|On openings that gap higher, place a sell stop one tick below the previous day's high.",
+   "X|After you are filled, stops should be placed at the morning's opening price. As prices move in your favor, stops should be adjusted to lock into profits.",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "hfm_und": {
+  "source": "Connors & Hayward, Investment Secrets of a Hedge Fund Manager, chapter 4 (Undeniables), PDF p.3 and p.5 (long) and p.3 and p.9 (short)",
+  "long": [
+   "F|Take the weekly chart of a stock index group.",
+   "E|Identify an intraweek price that has either made a six-week high or six-week low.",
+   "E|For weeks that made lows, the close of that week must be above the open.",
+   "E|For lows, a buy signal is triggered the next week if the index trades .25 points above the previous week's high.",
+   "E|If the following week does not trade above the high of the buy reversal week, there is no signal.",
+   "E|If we have a buy reversal, we will take the low price of the reversal bar, round it off to its nearest strike price, and sell the puts.",
+   "X|Stops on buys are one tick below the reversal week low.",
+   "X|Unless we are stopped out of the position, we will hold our puts for the week and three additional weeks."
+  ],
+  "short": [
+   "F|Take the weekly chart of a stock index group.",
+   "E|Identify an intraweek price that has either made a six-week high or six-week low.",
+   "E|For weeks that made highs, the close of that week must be below the open.",
+   "E|For highs, a sell signal is triggered the next week if the index trades .25 points below the previous week's low.",
+   "E|If the following week does not trade below the low of the sell reversal week, there is no signal.",
+   "E|If we have a sell reversal, we will take the high price of the reversal bar, round it off to its nearest strike price, and sell the calls (less aggressive investors will want to sell a bear call spread).",
+   "X|Stops on sells are one tick above the reversal week high.",
+   "X|\"Four weeks later, the index is trading in the 250 range, and our calls are covered for a profit.\" The book prints the four-week hold as a rule only for puts.",
+   "X|We need to cover our short call position (for a small profit) and sell the March 220 puts."
+  ]
+ },
+ "hfm_chadtp": {
+  "source": "Connors & Hayward, Investment Secrets of a Hedge Fund Manager, chapter 5 (Advance-Decline Trading Pattern), PDF p.3 and p.14 (long) and p.3 and p.14 (short)",
+  "long": [
+   "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
+   "E|On the buy side, if today's CHADTP number is -400 or less, we will buy only after tomorrow's S&P trades .10 points above today's high, and so on.",
+   "X|We used the same rules and exited on the close of the sixth trading day."
+  ],
+  "short": [
+   "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
+   "E|When the CHADTP number is +400 or more, we will sell the market only after the S&P 500 futures trade .10 points below the previous days low.",
+   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on.",
+   "X|We used the same rules and exited on the close of the sixth trading day."
+  ]
+ },
+ "hfm_chadtp_nse": {
+  "source": "Connors & Hayward, Investment Secrets of a Hedge Fund Manager, chapter 5 (Advance-Decline Trading Pattern), PDF p.3 and p.14 (long) and p.3 and p.14 (short)",
+  "long": [
+   "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
+   "E|On the buy side, if today's CHADTP number is -400 or less, we will buy only after tomorrow's S&P trades .10 points above today's high, and so on.",
+   "X|We used the same rules and exited on the close of the sixth trading day."
+  ],
+  "short": [
+   "F|Add the past five day's advancing issues from the New York Stock Exchange. Add the past five day's declining issues from the NYSE. Subtract #2 from #1. Divide by five.",
+   "E|When the CHADTP number is +400 or more, we will sell the market only after the S&P 500 futures trade .10 points below the previous days low.",
+   "E|If tomorrow the market low is 454.60, and the CHADTP is above 400, we will only sell if the market trades at 454.50 or below the next day, and so on.",
+   "X|We used the same rules and exited on the close of the sixth trading day."
+  ]
+ },
+ "hfm_ndxspx": {
+  "source": "Connors & Hayward, Investment Secrets of a Hedge Fund Manager, chapter 6 (NDX-SPX), PDF p.3 (long) and p.3 (short)",
+  "long": [
+   "F|Take today's closing change of the NASDAQ 100 and the S&P 500.",
+   "E|If the NASDAQ 100 Index performance is stronger than the S&P 500 cash index, buy the S&P futures on the opening the next day.",
+   "X|The day after the S&P 500 index is stronger than the NASDAQ 100, you will sell the market (S&P 500 futures) on the opening and remain short until the NASDAQ 100 outperforms the S&P 500.",
+   "X|Stay long until the S&P 500 cash outperforms the NASDAQ 100."
+  ],
+  "short": [
+   "F|Take today's closing change of the NASDAQ 100 and the S&P 500.",
+   "E|The day after the S&P 500 index is stronger than the NASDAQ 100, you will sell the market (S&P 500 futures) on the opening and remain short until the NASDAQ 100 outperforms the S&P 500.",
+   "X|Remain short until the NASDAQ 100 outperforms the S&P 500."
+  ]
+ }
+}

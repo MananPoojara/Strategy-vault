@@ -43,7 +43,7 @@ import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-s
 import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
 import {entryReading,plotDecimals} from '../services/run-plots';
 import {paramView,paramText} from '../services/param-labels';
-import {sideRules} from '../services/side-rules';
+import {sideRules,loadSideRules} from '../services/side-rules';
 import {bookRules} from '../services/book-rules';
 import {buildStrategyIndicators} from '../services/strategy-indicators';
 import {isKestnerVisualMethod,kestnerReportLogicalRange} from '../services/kestner-visual';
@@ -2190,6 +2190,7 @@ async function viewStrategy() {
     if (sib) { setTimeout(() => go('/s/' + encodeURIComponent(sib.id), S), 0); return bookLoader(`Switching to the ${S.region === 'us' ? 'NYSE' : 'NSE'} version…`); } } // same rule, this market's data
   if (v) bookCtx(v.book);
   if (!v) return `<nav class="crumbs"><a href="#/gurus">Gurus</a></nav><div class="empty"><b>This strategy is not in the vault</b>The link may be old.</div>`;
+  await loadSideRules(v.book); if (generation !== busy) return '';
   const g = GURU[v.guru], b = BOOK[v.book], fam = CAT.filter(x => x.family === v.family), tk = S.tk === 'ALL'&&!pristineMethod(v.id,v.book) ? TICKERS[0].ticker : S.tk;
   const crumbs = `<nav class="crumbs"><a href="#/gurus">Gurus</a><span>/</span><a href="${guruLink(g.id)}">${esc(g.name)}</a><span>/</span><a href="${href('/guru/' + g.id, {view:'grid',book:b.id,tk:S.tk,basket:S.basket,from:S.from,to:S.to})}">${esc(b.title)}</a><span>/</span><span>${esc(familyDisplayName(v))}</span><span class="crumb-tools">${graphLink('strategy:'+v.id)}${modeToggle()}<a class="back" href="${LIST_HASH || guruLink(g.id)}">Back to strategies</a></span></nav>`;
   if(pristineMethod(v.id,v.book))return viewPristineStrategy(v,tk,crumbs,selection,runApi,generation,optimization);

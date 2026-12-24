@@ -1,0 +1,218 @@
+{
+ "ss_turtle_soup_plus_one": {
+  "source": "Street Smarts, Chapter 5, PDF p.37 (long) and p.37 (short)",
+  "long": [
+   "F|\"The market makes a new 20-day low. The previous 20-bar low must have been made at least three trading sessions earlier.\"",
+   "F|\"The close of the new low (day one) must be at or below the previous 20-bar low\"",
+   "E|\"An entry buy stop is placed the next day (day two) at the earlier 20 day low. If you are not filled on day two, the trade is cancelled.\"",
+   "X|\"If filled, place a protective sell stop one tick under the lower of the day-one low or the day-two low.\"",
+   "X|\"Take partial profits within two to six bars and trail a stop on the balance of your position.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"Take partial profits within two to six bars and trail a stop on the balance of your position.\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ss_2_period_roc": {
+  "source": "Street Smarts, Chapter 8, PDF pp.63-64 (long) and pp.63-64 (short)",
+  "long": [
+   "F|\"close (day one) - close (day three) equals the 2-period rate of change.\"",
+   "F|\"Add this number to yesterday's closing price (day two). ... This will be our short-term pivot number.\"",
+   "E|\"We want to go home long if we have been on a sell signal and the price then closes above this pivot number.\"",
+   "X|\"If you had entered on the close of a fresh 'flip' and exited on the close the following day\""
+  ],
+  "short": [
+   "F|\"close (day one) - close (day three) equals the 2-period rate of change.\"",
+   "F|\"Add this number to yesterday's closing price (day two). ... This will be our short-term pivot number.\"",
+   "E|\"We will look to short if the 2-period rate of change flips from a buy to a sell and the price is going to close below the short-term pivot number.\"",
+   "X|\"If you had entered on the close of a fresh 'flip' and exited on the close the following day\""
+  ]
+ },
+ "ss_anti": {
+  "source": "Street Smarts, Chapter 9, PDF pp.70-72 (long) and pp.70-72 (short)",
+  "long": [
+   "F|\"Use a seven-period %K stochastic (the 'fast' line). If your program allows for an adjustment of the smoothing of this parameter, default to four.\"",
+   "F|\"Use a 10-period %D stochastic (the 'slow' line).\"",
+   "F|\"The slow line (%D, the dotted line in the examples on the following pages) has established a definite upward-trend.\"",
+   "E|\"Enter when the price action causes the fast line to turn up once again in the direction of the slow line (forming a hook).\"",
+   "E|\"We enter the trade on the opening the next morning\"",
+   "X|\"The initial stop should be placed just below the bar of entry.\"",
+   "X|\"Once you are in a winning trade, look to exit on a buying or selling climax within three to four bars.\""
+  ],
+  "short": [
+   "F|\"Use a seven-period %K stochastic (the 'fast' line). If your program allows for an adjustment of the smoothing of this parameter, default to four.\"",
+   "F|\"Use a 10-period %D stochastic (the 'slow' line).\"",
+   "F|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"We enter a short position on the open the next morning.\"",
+   "X|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"Once you are in a winning trade, look to exit on a buying or selling climax within three to four bars.\""
+  ]
+ },
+ "ss_anti_trigger": {
+  "source": "Street Smarts, Chapter 9, PDF pp.70-71 (long) and pp.70-71 (short)",
+  "long": [
+   "F|\"When the %K and %D have formed opposing slopes for at least three days, creating a tension between them,\"",
+   "E|\"place a buy stop one tick above the previous day's bar. (This will be to go long when %D has returned to a positive slope.)\"",
+   "E|\"If the buy stop is not hit, keep on trailing it down to the high of each previous day's bar.\"",
+   "X|\"The initial stop should be placed just below the bar of entry.\"",
+   "X|\"look to exit on a buying or selling climax within three to four bars.\""
+  ],
+  "short": [
+   "F|\"When the %K and %D have formed opposing slopes for at least three days, creating a tension between them,\"",
+   "E|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"look to exit on a buying or selling climax within three to four bars.\""
+  ]
+ },
+ "ss_holy_grail": {
+  "source": "Street Smarts, Chapter 10, PDF p.79 (long) and p.79 (short)",
+  "long": [
+   "F|\"A 14-period ADX must initially be greater than 30 and rising. This will identify a strongly trending market.\"",
+   "F|\"Look for a retracement in price to the 20-period exponential moving average.\"",
+   "E|\"When the price touches the 20-period exponential moving average, put a buy stop above the high of the previous bar.\"",
+   "X|\"Once filled, enter a protective sell stop at the newly formed swing low.\"",
+   "X|\"Trail the stop as profits accrue and look to exit at the most recent swing high.\"",
+   "F|\"After a successful trade, the ADX must once again turn up above 30 before another retracement to the moving average can be traded.\"",
+   "E|\"If stopped out, re-enter this trade by placing a new buy stop at the original entry price.\""
+  ],
+  "short": [
+   "F|\"A 14-period ADX must initially be greater than 30 and rising. This will identify a strongly trending market.\"",
+   "F|\"Look for a retracement in price to the 20-period exponential moving average.\"",
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "F|\"After a successful trade, the ADX must once again turn up above 30 before another retracement to the moving average can be traded.\""
+  ]
+ },
+ "ss_adx_gapper": {
+  "source": "Street Smarts, Chapter 11, PDF pp.85-86, 89 (long) and pp.85-86, 89 (short)",
+  "long": [
+   "F|\"We will use a 12-period ADX and a 28-period +DI/-DI.\"",
+   "F|\"The ADX must be greater than 30.\"",
+   "F|\"For buys, the +DI must be greater than the -DI; for sells, the -DI must be greater than the +DI.\"",
+   "F|\"Today's open must gap below yesterday's low.\"",
+   "E|\"A buy stop is placed in the area of yesterday's low.\"",
+   "X|\"If filled, a protective sell stop is placed at today's low.\"",
+   "X|\"either exit the position before the close or carry it into the following day if it closes strongly.\"",
+   "X|\"Back testing of this strategy shows profit improvement holding these trades into the next morning.\""
+  ],
+  "short": [
+   "F|\"We will use a 12-period ADX and a 28-period +DI/-DI.\"",
+   "F|\"The ADX must be greater than 30.\"",
+   "F|\"For buys, the +DI must be greater than the -DI; for sells, the -DI must be greater than the +DI.\"",
+   "F|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"FOR BUYS (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"either exit the position before the close or carry it into the following day if it closes strongly.\"",
+   "X|\"Back testing of this strategy shows profit improvement holding these trades into the next morning.\""
+  ]
+ },
+ "ss_whiplash": {
+  "source": "Street Smarts, Chapter 12, PDF p.95 (long) and p.95 (short)",
+  "long": [
+   "F|\"The market must gap lower than the previous day's low.\"",
+   "F|\"The close must be higher than the opening and also in the top 50 percent of the day's trading range.\"",
+   "E|\"If rules 1 and 2 are met, buy MOC.\"",
+   "X|\"If tomorrow opens below today's close (indicating a loss on the position), sell immediately! Take the loss!\"",
+   "X|\"If tomorrow opens with a profit, trail a stop to protect profits.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"If tomorrow opens with a profit, trail a stop to protect profits.\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ss_three_day_unfilled_gap": {
+  "source": "Street Smarts, Chapter 13, PDF p.99 (long) and p.99 (short)",
+  "long": [
+   "F|\"Today the market must gap lower and not fill the gap.\"",
+   "E|\"Over the next three trading sessions, have in place a buy stop one tick above the high of the gap-down day.\"",
+   "X|\"If filled, place a protective sell stop at the low of the gap-down day.\"",
+   "X|\"Protect any accrued profits with a trailing stop.\"",
+   "E|\"If not filled after three trading sessions, cancel the initial buy stop.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "E|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"BUY SETUP (SELLS ARE REVERSED)\" The book does not print the short rule in full.",
+   "X|\"Protect any accrued profits with a trailing stop.\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ss_id_nr4": {
+  "source": "Street Smarts, Chapter 19, PDF p.144 (long) and p.144 (short)",
+  "long": [
+   "F|\"An NR4 is a trading day with the narrowest daily range of the last four days. An inside day has a higher low than the previous day's low and a lower high than the previous day's high.\"",
+   "E|\"The next day only, place a buy-stop one tick above and a sell-stop one tick below the ID/NR4 bar.\"",
+   "X|\"On entry day only, if we are filled on the buy side, enter an additional sell-stop one tick below the ID/NR4 bar. ... we will reverse and go short.\"",
+   "X|\"Trail a stop to lock in accrued profits.\"",
+   "X|\"If the position is not profitable within two days and you have not been stopped out, exit the trade MOC (market on close.)\""
+  ],
+  "short": [
+   "F|\"An NR4 is a trading day with the narrowest daily range of the last four days. An inside day has a higher low than the previous day's low and a lower high than the previous day's high.\"",
+   "E|\"The next day only, place a buy-stop one tick above and a sell-stop one tick below the ID/NR4 bar.\"",
+   "X|\"(The rule is reversed if initially filled on the short side.)\" The book does not print the short rule in full.",
+   "X|\"Trail a stop to lock in accrued profits.\"",
+   "X|\"If the position is not profitable within two days and you have not been stopped out, exit the trade MOC (market on close.)\""
+  ]
+ },
+ "ss_hist_vol_crabel": {
+  "source": "Street Smarts, Chapter 20, PDF pp.153, 160 (long) and pp.153, 160 (short)",
+  "long": [
+   "F|\"compare the six-day historical volatility reading to the 100-day historical volatility reading. We are looking for the 6/100 reading to be under 50 percent\"",
+   "F|\"If rule one is met, today (day one) must be either an inside day or an NR4 day.\"",
+   "E|\"On day two, place a buy-stop one tick above the day-one high and a sell-stop one tick below the day-one low.\"",
+   "X|\"If your buy-stop is filled, place an additional sell-stop one tick below the day-one low. ... This additional sell-stop is done on the entry day only\"",
+   "X|\"A trailing stop should be used to lock in profits on a winning trade.\"",
+   "X|\"I will stay in the position as long as it continues to move in my favour. Usually though, I am out within one to four days.\"",
+   "X|The book does not give an exact exit."
+  ],
+  "short": [
+   "F|\"compare the six-day historical volatility reading to the 100-day historical volatility reading. We are looking for the 6/100 reading to be under 50 percent\"",
+   "F|\"If rule one is met, today (day one) must be either an inside day or an NR4 day.\"",
+   "E|\"On day two, place a buy-stop one tick above the day-one high and a sell-stop one tick below the day-one low.\"",
+   "X|\"(The reverse applies if your sell-stop is hit first.)\" The book does not print the short rule in full.",
+   "X|\"This additional sell-stop is done on the entry day only, and expires on the close of this day.\"",
+   "X|\"A trailing stop should be used to lock in profits on a winning trade.\"",
+   "X|\"I will stay in the position as long as it continues to move in my favour. Usually though, I am out within one to four days.\"",
+   "X|The book does not give an exact exit."
+  ]
+ },
+ "ss_smart_money_index": {
+  "source": "Street Smarts, Chapter 21, PDF p.163 (long) and p.163 (short)",
+  "long": [
+   "F|\"Take the net change for the first hour in the Dow. Multiply it by -1.\"",
+   "F|\"Take the net change for the last hour in the Dow and add it to the final number in rule 1.\"",
+   "E|\"If the day's sum reading is greater than 20, look to be a buyer the next day. If the day's sum reading is less than [-]20, look to be a seller the next day.\"",
+   "X|The book gives no exit rule."
+  ],
+  "short": [
+   "F|\"Take the net change for the first hour in the Dow. Multiply it by -1.\"",
+   "F|\"Take the net change for the last hour in the Dow and add it to the final number in rule 1.\"",
+   "E|\"If the day's sum reading is greater than 20, look to be a buyer the next day. If the day's sum reading is less than [-]20, look to be a seller the next day.\"",
+   "X|The book gives no exit rule."
+  ]
+ },
+ "ss_study_channel_2period_sar": {
+  "source": "Street Smarts, Appendix, 2-Period Channel Breakout, PDF p.219 (long) and p.219 (short)",
+  "long": [
+   "E|\"buying the highest high of the last two bars\"",
+   "X|\"then exiting and going short when the market breaks below the lowest low of the last two bars.\"",
+   "X|\"it is not wise to be long when the market takes out a two-day low, nor short when the market takes out the two-day high!\"",
+   "X|\"This study is not intended to be an entry technique or an exit strategy!\""
+  ],
+  "short": [
+   "E|\"then exiting and going short when the market breaks below the lowest low of the last two bars.\"",
+   "X|\"it is not wise to be long when the market takes out a two-day low, nor short when the market takes out the two-day high!\"",
+   "X|\"This study is not intended to be an entry technique or an exit strategy!\""
+  ]
+ }
+}

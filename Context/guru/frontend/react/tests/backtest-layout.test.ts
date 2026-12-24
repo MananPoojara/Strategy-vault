@@ -1,6 +1,6 @@
 import {expect, it} from "vitest";
 import {bookedAccount, bracketPct, compareTable, grossClosedReturn, plainRule, ruleColumns, ruleSummary, underwater} from "../src/services/backtest-layout";
-import {SIDE_RULES, splitSides} from "../src/services/side-rules";
+import {splitSides, type SideRules} from "../src/services/side-rules";
 import {bookRules, splitBookText} from "../src/services/book-rules";
 import {returnDisplay} from "../src/services/return-display";
 
@@ -31,8 +31,10 @@ it("rules stay in their recorded group: a volatility or ADX rule is not moved ou
   expect(ruleSummary(["E|Buy on the close", "X|Sell at a high"])).toBe("Entry: Buy on the close · Exit: Sell at a high");
 });
 it("every book-read split has its source page and an entry and exit on both sides", () => {
+  const SIDE_RULES: Record<string, SideRules> = Object.assign({}, ...Object.values(import.meta.glob("../src/catalogue/side-rules/*.json", {eager: true, import: "default"})));
+  expect(Object.keys(SIDE_RULES)).toContain("ats_1234");
   for (const [id, x] of Object.entries(SIDE_RULES)) for (const list of [x.long, x.short]) {
-    expect(x.source, id).toMatch(/\bp\.|page/);
+    expect(x.source, id).toMatch(/\bpp?\.|page/);
     const [, entry, exit] = ruleColumns(list);
     expect([entry.items.length > 0, exit.items.length > 0, list.every(r => /^[FEAX]\|\S/.test(r))], id).toEqual([true, true, true]);
   }
