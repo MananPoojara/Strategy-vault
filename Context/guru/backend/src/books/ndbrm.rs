@@ -6,11 +6,12 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "ndbrm";
 /// Admitted ids (authors/ndavis/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse"];
+pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse", "ndbrm_nasdaq_ad"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_TR: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 const NSE_TR: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
+const NASDAQ_AD: &[&str] = &["NASDAQ_ADVANCES", "NASDAQ_DECLINES"];
 const NSE_AD: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines"];
 
 const TRIN_RULES: &[&str] = &[
@@ -36,11 +37,12 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
           claim("", "86% profitable long trades", "Gain/annum 17.1% (buy&hold 12.7%); GPA on buys 27.1%", "time on buys 48.4%", "Chart 4-4, DJIA, signal dates 3/09/1979-5/19/2000")),
         d("ndbrm_trin40_nse", "40-day TRIN (Arms Index) · NSE breadth (India)", "Ch 4 · Nine-indicator model (tape)", "Long", Live, NSE_TR, TRIN_RULES,
           "India mapping: NSE advances/declines and advancing/declining volume (extra_data NSE_ADV_DEC, 1999-) on NIFTY 50. Thresholds unchanged.", None),
-        d("ndbrm_nasdaq_ad", "NASDAQ A/D line vs its 25-day moving average", "Ch 2 · Bad breadth", "Long", NeedsData("NASDAQ daily advances and declines (NASDAQ A/D line), 1979-"), &[], &[
-            "E|\"when the Advance/Decline Line has been above its 25-day smoothing, the NASDAQ has boomed ahead at a 42.1% annual rate\" (p.47; text: 'the Advance/Decline Line versus its own 25-day moving average')",
-            "X|\"when the Advance/Decline Line has been below its 25-day smoothing, the NASDAQ has lost 2.9% per annum\" (p.47)",
-        ], "Chart 2-30: NASDAQ Composite, 'Number of trades: 445'. The vault has NYSE and NSE breadth but not NASDAQ's.",
-          claim("445", "", "+42.1%/yr above, -2.9%/yr below", "50% of time above", "Chart 2-30, NASDAQ Composite to 4/28/2000")),
+        d("ndbrm_nasdaq_ad", "NASDAQ A/D line vs its 25-day moving average", "Ch 2 · Bad breadth", "Long", Live, NASDAQ_AD, &[
+            "F|A/D line = cumulative sum of daily NASDAQ advances minus declines; \"its own 25-day moving average\" (p.47) - simple average (the book's definition of a moving average, p.76).",
+            "E|\"when the Advance/Decline Line has been above its 25-day smoothing, the NASDAQ has boomed ahead at a 42.1% annual rate\" (p.47): long at any close with the line above its average while flat.",
+            "X|\"when the Advance/Decline Line has been below its 25-day smoothing, the NASDAQ has lost 2.9% per annum\" (p.47): out at the close it is below.",
+        ], "Unstated in the book, our choices: (1) a line equal to its average changes nothing; (2) below the average the card is in cash, not short; (3) a position is taken at any close with the line above its average while flat, not only on the cross; (4) the line restarts after a day without breadth. Fills at the signal day's close (the engine's convention, although that day's breadth is known only after the close): acted on one day later, the book window gives 15.8% a year against 17.4% for buy and hold. 1999-11-26 has no breadth in the file, so the trade opened 1999-11-05 is held without a reading until 2000-01-03; with the line carried across the gap the book window gives 17.7% a year instead of 18.9%. We count 170 trades where the book prints 443; the cause was not found. NASDAQ Composite (Norgate $COMP) with Norgate #NASADV/#NASDEC, today's vendor series and not NDR's. A restart means no signal for the next 25 days.",
+          claim("443", "", "+42.1%/yr above, -2.9%/yr below", "50% of time above", "Chart 2-30, NASDAQ Composite, 2/16/1979-5/05/2000")),
         d("ndbrm_ad_line_nse", "A/D line vs its 25-day moving average · NSE breadth (India)", "Ch 2 · Bad breadth", "Long", Live, NSE_AD, &[
             "F|A/D line = cumulative sum of daily advances minus declines; \"its own 25-day moving average\" (p.47) - simple average (the book's definition of a moving average, p.76).",
             "E|Long while the A/D line is above its 25-day moving average (enter at the close it crosses above).",
@@ -109,7 +111,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("sell_lo", "Sell when it falls to (x100)", 79.8, 70.0, 90.0, 0.1),
             p("sell_x", "Sell when it rises back above (x100)", 90.9, 85.0, 100.0, 0.1),
         ]),
-        "ndbrm_ad_line_nse" => Some(vec![p("n", "A/D line moving average (days)", 25.0, 5.0, 60.0, 1.0)]),
+        "ndbrm_ad_line_nse" | "ndbrm_nasdaq_ad" => Some(vec![p("n", "A/D line moving average (days)", 25.0, 5.0, 60.0, 1.0)]),
         _ => None,
     }
 }
@@ -181,8 +183,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             Some(long_cash(x, from, to, &buy, &sell, "40-day TRIN buy", "40-day TRIN sell"))
         }
-        "ndbrm_ad_line_nse" => {
-            let (Some(a), Some(d)) = (x.series(NSE_AD[0]), x.series(NSE_AD[1])) else { return Some(vec![]) };
+        "ndbrm_ad_line_nse" | "ndbrm_nasdaq_ad" => {
+            let s = if id.ends_with("_nse") { NSE_AD } else { NASDAQ_AD };
+            let (Some(a), Some(d)) = (x.series(s[0]), x.series(s[1])) else { return Some(vec![]) };
             let nn = (g("n") as usize).max(1);
             // cumulative line restarted after any missing day (NaN breaks the line)
             let mut line = vec![f64::NAN; n];
