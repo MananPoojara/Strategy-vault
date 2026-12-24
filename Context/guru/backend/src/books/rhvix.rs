@@ -34,7 +34,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|Published, S&P 500 January 2005 - late 2010, 1,468 days, index points: 19 long signals, 15 winners, 415 points; 13 short signals, 8 winners, 321 points; 736 in total. The card returns percent",
         ], notes: GLD_NOTE, claim: None }]
 }
-const GLD_NOTE: &str = "[3 card-specific unstated choices (R4 #339)] (1) Ratio = GLD close / VIX close, and a cross is from at or beyond the level on the previous close to strictly past it; (2) 15 days = 15 bars of the index after the signal close, entry and exit at closes; (3) every signal is its own position, so positions overlap and the account can hold more than its own value (each sized at the account value when it opens). Choice (3) is read from the book's counts: our rebuild on S&P 500 cash and spot VIX, January 2005 - October 2010, gets 19 / 15 / 415.5 long and 13 / 8 / 321.3 short when every signal counts, and only 9 long and 7 short signals with one position at a time. GLD starts November 2004. The book itself calls the history limited.";
+const GLD_NOTE: &str = "The book counts S&P points and the card returns percent. The book's 736 points (2005 - October 2010) rebuild, but in our own full-period run on SPX (April 2005 - April 2025) the total is -804 points (compounded -22.6%), because after the book's window, from November 2010, the rule lost 1,541 points (29 winners in 85 trades). SPX and SPY only: GLD is a US-dollar price, so the ratio is not run on NIFTY 50 with India VIX. [3 card-specific unstated choices (R4 #339)] (1) Ratio = GLD close / VIX close, and a cross is from at or beyond the level on the previous close to strictly past it; (2) 15 days = 15 bars of the index after the signal close, entry and exit at closes; (3) every signal is its own position, so positions overlap and the account can hold more than its own value (each sized at the account value when it opens). Choice (3) is read from the book's counts: our rebuild on S&P 500 cash and spot VIX, January 2005 - October 2010, gets 19 / 15 / 415.5 long and 13 / 8 / 321.3 short when every signal counts, and only 9 long and 7 short signals with one position at a time. GLD starts November 2004. The book itself calls the history limited.";
 
 /// (signal bar, direction) for every cross of the GLD / VIX ratio: up through 2.75 = 1, down through 6.25 = -1.
 fn gld_signals(gld: &[f64], v: &[f64], to: usize) -> Vec<(usize, f64)> {
@@ -123,6 +123,14 @@ mod ma_tests {
 
 #[cfg(test)]
 mod gld_tests {
+    #[test]
+    fn nifty_is_refused_with_the_gold_price_reason() {
+        let rows: Vec<crate::Row> = (1..=5).map(|k| crate::Row { ticker: "NIFTY 50".into(), date: format!("2020-01-0{k}"), open: 2., high: 3., low: 1., close: 2., volume: None }).collect();
+        let d = super::catalogue().into_iter().find(|d| d.id == "rhvix_gld_vix").unwrap();
+        let i = crate::readiness::check(&crate::connors::Ctx::new(&rows, &[], &[]), &d, 0, 4, &Default::default()).unwrap();
+        assert!(i.status == "not_testable" && i.note.contains("GLD"), "{}", i.note);
+    }
+
     #[test]
     fn crosses_up_through_low_level_and_down_through_high_level() {
         // ratios 2.75, 3, 7, 6, 2, no VIX, 3 (compared with 2)
