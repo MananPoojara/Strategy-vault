@@ -90,11 +90,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
            &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%\" (Spreadsheet 2.12, p.80); exit when no longer true (Master spreadsheet p.363)",
              "E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%\" (Spreadsheet 2.13, p.80)"],
            "", claim("", "", "", "", "S&P 1/31/45-12/29/97: 13.2% a.r. (< 5.6%) vs 1.1% (> 7.0%)")),
-        nd("mbhfe_unemployment", "Unemployment vs 29 months ago (Spreadsheets 2.14-2.15)", "Ch 2 · Economic gauges",
-           "monthly civilian unemployment rate - not in the vault",
-           &["E|\"Buy when current unemployment > that 29 months ago. Exit when current unemployment < unemployment rate 29 months ago.\" (Spreadsheet 2.14, p.82)",
-             "E|\"Buy when current unemployment < that 29 months ago.\" (Spreadsheet 2.15, p.82)"],
-           "", claim("", "", "", "", "S&P 1/31/47-12/31/97: 16.1% a.r. (rising) vs 4.4% (falling)")),
+        StrategyDef { needs_series: &["BOU_UNEMP29"], ..d("mbhfe_unemployment", "Unemployment vs 29 months ago (Spreadsheets 2.14-2.15)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy when current unemployment > that 29 months ago. Exit when current unemployment < unemployment rate 29 months ago.\" (Spreadsheet 2.14, p.82; default)",
+             "E|[Option] \"Buy when current unemployment < that 29 months ago. Exit when current unemployment > unemployment rate 29 months ago.\" (Spreadsheet 2.15, p.83; the book's weak side)",
+             "X|\"Exit when current unemployment < unemployment rate 29 months ago.\" (2.14); \"Exit when current unemployment > unemployment rate 29 months ago.\" (2.15)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) a rate equal to the one 29 months earlier keeps the position; (2) the seasonally adjusted civilian rate (FRED UNRATE); (3) 29 months ago is 29 calendar months before the month of the figure, both read from the same release. Declared adaptations: the book uses the month's own rate at that month-end, before it is published, so this card trades about one month later; each figure is the one ALFRED showed at the end of the following month, dated the 20th of that month (the October 2013 jobs report: 22 October); before the first ALFRED copy (March 1960) that first copy is used, which includes later revisions. The first figure used is June 1950 (released July 1950); the book's table starts in 1947 and prints no trade before October 1953. The value stored is the rate minus the rate 29 months earlier, in points.",
+           claim("", "", "", "", "S&P 1/31/47-12/31/97: 16.1% a.r. while long, 38% of days (rising unemployment, 2.14) vs 4.4% (falling, 2.15)")) },
         nd("mbhfe_cpi_gdp", "CPI inflation 3.2% and quarterly GDP growth 4% (Spreadsheets 2.16-2.17)", "Ch 2 · Economic gauges",
            "quarterly GDP growth is not in the vault (lane U2, 19 Nov 2026: the US CPI 12-month change with release dates IS held, extra_data/us CPIAUCNS_yoy_release)",
            &["E|\"Buy S&P when CPI Inflation < 3.2% and Quarterly GDP Growth < 4%. Exit when both move above their respective thresholds.\" (Spreadsheet 2.16, p.84)",
@@ -221,6 +222,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
+    if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
         "mbhfe_crb_roc" => Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.20 (ROC below -1%, default); 1 = 2.21 (between -1% and 5%); 2 = 2.22 (above 5%)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 }]),
@@ -303,6 +305,7 @@ type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
         "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
+        "mbhfe_unemployment" => Some(("BOU_UNEMP29", |v| v > 0., |v| v < 0.)),
         _ => None,
     }
 }
@@ -367,7 +370,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    if let Some((series, buy, sell)) = gauge(id) {
+    if let Some((series, mut buy, mut sell)) = gauge(id) {
+        // Spreadsheet 2.15 is 2.14 the other way round.
+        if id == "mbhfe_unemployment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
     }
@@ -482,6 +487,10 @@ mod tests {
         // a run starting while the rule is already long does not enter until the next fresh buy (the decision of bar 11)
         let t = run("mbhfe_cpi_fast_slow", &x, 4, 14, &Params::new()).unwrap();
         assert_eq!(t.iter().map(|t| t.legs[0].i).collect::<Vec<_>>(), vec![12]);
+        // unemployment 2.15 is 2.14 swapped: the same values below zero buy it
+        x.extra.insert("BOU_UNEMP29".into(), vec![-1.0; 15]);
+        let n = |m: f64| run("mbhfe_unemployment", &x, 0, 14, &Params::from([("model".into(), m)])).unwrap().len();
+        assert_eq!((n(0.), n(1.)), (0, 1));
     }
 }
 
