@@ -50,17 +50,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut pv, mut vv) = (0.0, 0.0);
         let mut vw = vec![0.0; e - a + 1];
         for k in a..=e { pv += (fb.h[k] + fb.l[k] + fb.c[k]) / 3.0 * fb.v[k]; vv += fb.v[k]; vw[k - a] = if vv > 0.0 { pv / vv } else { f64::NAN }; }
-        let (mut xp, mut why) = (fb.c[e], "end of day");
+        let (mut xp, mut why, mut xk, mut xc) = (fb.c[e], "end of day", e, true);
         for k in j + 1..=e {
             if dir > 0.0 {
-                if fb.l[k] < fb.l[k - 1] { xp = fb.o[k].min(fb.l[k - 1]); why = "new 5-minute low"; break; }
-                if fb.c[k] < vw[k - a] { xp = fb.c[k]; why = "close below VWAP"; break; }
+                if fb.l[k] < fb.l[k - 1] { xp = fb.o[k].min(fb.l[k - 1]); why = "new 5-minute low"; (xk, xc) = (k, false); break; }
+                if fb.c[k] < vw[k - a] { xp = fb.c[k]; why = "close below VWAP"; (xk, xc) = (k, true); break; }
             } else {
-                if fb.h[k] > fb.h[k - 1] { xp = fb.o[k].max(fb.h[k - 1]); why = "new 5-minute high"; break; }
-                if fb.c[k] > vw[k - a] { xp = fb.c[k]; why = "close above VWAP"; break; }
+                if fb.h[k] > fb.h[k - 1] { xp = fb.o[k].max(fb.h[k - 1]); why = "new 5-minute high"; (xk, xc) = (k, false); break; }
+                if fb.c[k] > vw[k - a] { xp = fb.c[k]; why = "close above VWAP"; (xk, xc) = (k, true); break; }
             }
         }
-        out.push(crate::intraday::day_trade(dir, fb.day[a], fill, fb.day[a], xp, why, "close", false));
+        out.push(fb.emit(crate::intraday::day_trade(dir, fb.day[a], fill, fb.day[a], xp, why, "close", false), j, false, xk, xc));
     }
     Some(out)
 }

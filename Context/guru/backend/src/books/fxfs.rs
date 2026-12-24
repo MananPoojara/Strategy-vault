@@ -79,7 +79,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
             if let (Some((dir, fill, _, ed)), Some((xi, xp, why))) = (pos, res) {
-                out.push(Trade { dir, legs: vec![Leg { i: ed, px: fill, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: a, open: false, exits: vec![] });
+                let t = Trade { dir, legs: vec![Leg { i: ed, px: fill, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: a, open: false, exits: vec![] };
+                out.push(if why == "Friday close" { crate::intraday::at_close(&x.r[ed].ticker, t) } else { t });
             }
         }
         a = e + 1;

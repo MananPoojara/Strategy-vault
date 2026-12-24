@@ -229,7 +229,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         // ---- intraday wave 1: real 1-minute path for the stock (percent) rule (default path = 1)
         "jb30d_gap_pct" | "jb30d_gap_tick" if g("path") >= 0.5 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             if x.minutes.is_none() { return Some(out); }
             let sf = g("stop_frac");
             for i in from.max(1)..=to {
@@ -238,11 +238,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let d = if x.o[i] <= x.l[i - 1] - gs && x.o[i] < x.l[i - 1] { 1.0 } else if x.o[i] >= x.h[i - 1] + gs && x.o[i] > x.h[i - 1] { -1.0 } else { continue };
                 let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let lvl = if d > 0.0 { x.l[i - 1] + pa } else { x.h[i - 1] - pa };
-                let Some((_, px, xs)) = stop_entry_day(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, px| Some(Level { up: d < 0.0, px: px - d * sf * rng })) else { continue };
-                out.push(match xs {
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, px| Some(Level { up: d < 0.0, px: px - d * sf * rng })) else { continue };
+                let t = match xs {
                     Some(xp) => day_trade(d, i, px, i, xp, "Stop: 25% of yesterday's range", "stop", false),
                     None => day_trade(d, i, px, i, x.c[i], "End of day", "stop", false),
-                });
+                };
+                out.push(filled(&x.r[i].ticker, t, a, xa));
             }
             return Some(out);
         }

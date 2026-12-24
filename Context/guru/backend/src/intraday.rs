@@ -11,7 +11,7 @@ use std::io::{Read, Seek, SeekFrom};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bar1 { pub m: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64 }
 
-pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<MinuteCache> } // cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
+pub struct Minutes { idx: BTreeMap<String, (u64, usize)>, path: std::path::PathBuf, cut: u16, range: std::collections::HashMap<String, (f64, f64)>, parsed: std::sync::Arc<MinuteCache>, px: BTreeMap<String, (u64, usize)> } // px: futures days with readable prices, volume not looked at (R4 #651). cut: 0 = every minute; else `day()` drops the minutes from this minute of the day on (lane I2)
 
 /// PERF-1 (10 Dec 2026): the parsed text of each day block of one minute file, shared by every copy of the series (`cut_at`).
 /// Scheduling only: a summary read the same day blocks ~630k times (68% of a NIFTY 50 summary's CPU was this parse). Only the
@@ -91,7 +91,7 @@ impl Minutes {
             Some((f.next()?.to_string(), (f.next()?.parse().ok()?, f.next()?.parse().ok()?)))
         }).collect();
         let path: std::path::PathBuf = format!("{dir}/{t}.m1.csv").into();
-        (!idx.is_empty()).then(|| Minutes { parsed: std::sync::Arc::new(MinuteCache::new(&path)), idx, path, cut: 0, range: Default::default() })
+        (!idx.is_empty()).then(|| Minutes { parsed: std::sync::Arc::new(MinuteCache::new(&path)), idx, path, cut: 0, range: Default::default(), px: Default::default() })
     }
     /// Q18 (R4 #361 (2), 19 Nov 2026): read every day's minutes through the DAILY bar the engine trades on. A minute bar whose low/high lies outside the day's
     /// daily low..high is dropped (missing, never altered); a day with more than a tenth of its bars outside is rejected (None = no minutes for that day).
@@ -113,7 +113,7 @@ impl Minutes {
         use std::sync::{Mutex, OnceLock};
         static C: OnceLock<Mutex<std::collections::HashMap<(std::path::PathBuf, u16), &'static Minutes>>> = OnceLock::new();
         let mut g = C.get_or_init(Default::default).lock().unwrap();
-        g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone() })))
+        g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone(), px: self.px.clone() })))
     }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
     /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
@@ -124,8 +124,16 @@ impl Minutes {
         let tol = slack(date, &m, hi).1;
         m.first().map_or(false, |b| b.l < lo - tol || b.h > hi + tol)
     }
-    fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> {
-        let &(off, n) = self.idx.get(date)?;
+    /// R4 #634 (1): whether `date`'s session is whole in this file (see `session_complete`).
+    pub fn complete_day(&self, ticker: &str, date: &str) -> bool { self.day_raw(date).map_or(false, |m| session_complete(!ticker.starts_with("NIFTY"), date, &m)) }
+    fn day_raw(&self, date: &str) -> Option<Vec<Bar1>> { self.block(*self.idx.get(date)?, date) }
+    /// R4 #651: a futures day's prices (before 15:30) whatever its volume column says, for MAE/MFE only. Never for signals or fills.
+    pub fn price_day(&self, date: &str) -> Option<Vec<Bar1>> {
+        let mut m = self.block(*self.px.get(date)?, date)?;
+        m.retain(|z| z.m < 15 * 60 + 30);
+        (!m.is_empty()).then_some(m)
+    }
+    fn block(&self, (off, n): (u64, usize), date: &str) -> Option<Vec<Bar1>> {
         // PERF-1: outer None = refused (file changed) or the block could not be read (None before, as now); inner = the parse
         let parsed = self.parsed.bars.get(&self.path, date, || {
             let buf = read_block(&self.path, off, n)?;
@@ -160,6 +168,8 @@ impl Minutes {
         let parsed = std::sync::Arc::new(MinuteCache::new(std::path::Path::new(path))); // PERF-1: stamped before the day index is built
         let mut r = std::io::BufReader::new(std::fs::File::open(path).ok()?);
         let mut idx: BTreeMap<String, (u64, usize)> = BTreeMap::new();
+        let mut px: BTreeMap<String, (u64, usize)> = BTreeMap::new();
+        let mut priced = true;
         let (mut line, mut pos) = (String::new(), 0u64);
         let (mut cur, mut start, mut ok, mut pos_vol): (String, u64, bool, bool) = (String::new(), 0, true, false); // Q462 scratch: pos_vol = some minute has volume > 0
         let mut head = true;
@@ -171,14 +181,16 @@ impl Minutes {
             let date = if end || head { "" } else { f[0] };
             if date != cur {
                 if !cur.is_empty() && ok && pos_vol { idx.insert(cur.clone(), (start, (pos - start) as usize)); }
-                cur = date.to_string(); start = pos; ok = true; pos_vol = false;
+                if !cur.is_empty() && priced { px.insert(cur.clone(), (start, (pos - start) as usize)); }
+                cur = date.to_string(); start = pos; ok = true; pos_vol = false; priced = true;
             }
             if end { break; }
             if !head && ok { ok = f.len() >= 8 && !f[6].is_empty() && f[6].parse::<f64>().is_ok_and(|v| v >= 0.0) && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); if ok && f[6].parse::<f64>().is_ok_and(|v| v > 0.0) { pos_vol = true; } }
+            if !head && priced { priced = f.len() >= 8 && f[2..6].iter().all(|v| v.parse::<f64>().is_ok()); }
             head = false;
             pos += n as u64;
         }
-        (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default() })
+        (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default(), px })
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {
@@ -265,32 +277,39 @@ pub fn first_touch(bars: &[Bar1], from: usize, levels: &[Level]) -> Touch {
 /// the extreme nearer the minute's open came first [convention of the ptjdt module, fitted to the book's Examples 5 and
 /// 11]; a stop-level touch while flat is ignored. Returns (fill, Some(stop exit) | None = held to the close, ambiguous).
 pub fn adx15_day(b: &[Bar1], open: u16, up: bool, tick: f64, stop_tick: f64, cap: usize) -> Vec<(f64, Option<f64>, bool)> {
+    adx15_day_at(b, open, up, tick, stop_tick, cap).into_iter().map(|(px, xs, amb, ..)| (px, xs, amb)).collect()
+}
+/// R4 #600: adx15_day plus where each entry and exit sit (held = the close of the last bar).
+pub fn adx15_day_at(b: &[Bar1], open: u16, up: bool, tick: f64, stop_tick: f64, cap: usize) -> Vec<(f64, Option<f64>, bool, At, At)> {
+    use crate::intraday_ep::Fill;
     let k0 = b.iter().position(|z| z.m >= open + 15).unwrap_or(b.len());
     if k0 == 0 || k0 == b.len() { return vec![]; }
     let h15 = b[..k0].iter().map(|z| z.h).fold(f64::NEG_INFINITY, f64::max);
     let l15 = b[..k0].iter().map(|z| z.l).fold(f64::INFINITY, f64::min);
     let entry = Level { up, px: if up { h15 + tick } else { l15 - tick } };
     let stop = Level { up: !up, px: if up { l15 - stop_tick } else { h15 + stop_tick } };
-    let mut out: Vec<(f64, Option<f64>, bool)> = vec![];
-    let mut pos: Option<(f64, bool)> = None;
+    let mut out: Vec<(f64, Option<f64>, bool, At, At)> = vec![];
+    let mut pos: Option<(f64, bool, At)> = None;
     for z in &b[k0..] {
-        if let Some((px, amb)) = pos {
+        if let Some((px, amb, at)) = pos {
             if touched(z, stop) {
-                out.push((px, Some(fill_px(z, stop)), amb));
+                let xp = fill_px(z, stop);
+                out.push((px, Some(xp), amb, at, (z.m, Fill::level(z, xp))));
                 pos = None;
             }
             continue; // a minute that stops a position never re-enters
         }
         if out.len() >= cap || !touched(z, entry) { continue; }
         let px = fill_px(z, entry);
+        let at = (z.m, Fill::level(z, px));
         if touched(z, stop) {
             let stop_first = if up { z.o - z.l < z.h - z.o } else { z.h - z.o < z.o - z.l };
-            if stop_first { pos = Some((px, true)); } else { out.push((px, Some(stop.px), true)); }
+            if stop_first { pos = Some((px, true, at)); } else { out.push((px, Some(stop.px), true, at, (z.m, Fill::Touch))); }
         } else {
-            pos = Some((px, false));
+            pos = Some((px, false, at));
         }
     }
-    if let Some((px, amb)) = pos { out.push((px, None, amb)); }
+    if let Some((px, amb, at)) = pos { out.push((px, None, amb, at, (b[b.len() - 1].m, Fill::Close))); }
     out
 }
 
@@ -302,17 +321,43 @@ pub fn adx15_day(b: &[Bar1], open: u16, up: bool, tick: f64, stop_tick: f64, cap
 /// a touch of the stop counts as filled then stopped (as Pinball / 80-20). Both exit at the stop level. Later minutes fill
 /// the stop at its level or at the minute's open. Returns (entry k, fill, Some(stop exit) | None = not stopped).
 pub fn stop_entry_day(b: &[Bar1], from: usize, entries: &[Level], stop: &dyn Fn(usize, f64) -> Option<Level>) -> Option<(usize, f64, Option<f64>)> {
+    stop_entry_day_at(b, from, entries, stop).map(|(k, px, xs, ..)| (k, px, xs))
+}
+/// (start of the minute, how the fill sits in it), as `filled` takes it.
+pub type At = (u16, crate::intraday_ep::Fill);
+/// R4 #600: stop_entry_day plus where the entry and the exit sit; not stopped = the close of the last bar.
+pub fn stop_entry_day_at(b: &[Bar1], from: usize, entries: &[Level], stop: &dyn Fn(usize, f64) -> Option<Level>) -> Option<(usize, f64, Option<f64>, At, At)> {
+    use crate::intraday_ep::Fill;
     let Touch::Hit { k, bar, px } = first_touch(b, from, entries) else { return None };
-    let Some(s) = stop(k, px) else { return Some((k, px, None)) };
     let z = &b[bar];
+    let at = (z.m, Fill::level(z, px));
+    let held = b.last().map(|l| (l.m, Fill::Close))?;
+    let Some(s) = stop(k, px) else { return Some((k, px, None, at, held)) };
     let beyond = |v: f64| if s.up { v >= s.px } else { v <= s.px };
-    if if beyond(z.o) { beyond(z.c) } else { touched(z, s) } { return Some((k, px, Some(s.px))); }
-    Some((k, px, match first_touch(b, bar + 1, &[s]) { Touch::Hit { px: xp, .. } => Some(xp), _ => None }))
+    if if beyond(z.o) { beyond(z.c) } else { touched(z, s) } { return Some((k, px, Some(s.px), at, (z.m, Fill::Touch))); }
+    Some(match first_touch(b, bar + 1, &[s]) { Touch::Hit { px: xp, bar: xb, .. } => (k, px, Some(xp), at, (b[xb].m, Fill::level(&b[xb], xp))), _ => (k, px, None, at, held) })
 }
 
 /// A same-day (or carried) trade on the minute path.
 pub fn day_trade(dir: f64, i: usize, px: f64, xi: usize, xp: f64, why: &str, kind: &'static str, open: bool) -> crate::connors::Trade {
     crate::connors::Trade { dir, legs: vec![crate::connors::Leg { i, px, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: xi, open, exits: Vec::new() }
+}
+
+/// R4 #600: a day_trade that registers its fill minutes: (start of the 1-minute bar, how the fill sits in it) for the first entry and the last exit.
+/// Call it on the finished trade: the key holds its entry and exit prices.
+pub fn filled(ticker: &str, t: crate::connors::Trade, (em, eh): (u16, crate::intraday_ep::Fill), (xm, xh): (u16, crate::intraday_ep::Fill)) -> crate::connors::Trade {
+    use crate::intraday_ep::Fill;
+    note_fill(ticker, &t, (if matches!(eh, Fill::Open) { em.saturating_sub(1) } else { em }, xm, matches!(xh, Fill::Close)));
+    t
+}
+
+/// R4 #634 (1): a session is complete when at most 5 of its minutes are missing and it starts within 5 minutes of the open and reaches the
+/// close. US 09:30-15:59, a half day (last minute 12:59-13:17) at its own length; NSE 09:15-15:29, opening 09:55 before 2010.
+pub fn session_complete(us: bool, date: &str, m: &[Bar1]) -> bool {
+    let (open, mut close) = if us { (570, 959) } else { (if date < "2010-01-04" { 595 } else { 555 }, 929) };
+    let (Some(first), Some(last)) = (m.first(), m.last()) else { return false };
+    if us && (779..=797).contains(&last.m) { close = 779; }
+    first.m <= open + 5 && last.m + 2 >= close && m.iter().filter(|b| (open..=close).contains(&b.m)).count() + 5 > (close - open) as usize
 }
 
 /// W3 17 Nov (R4 #349): the entry and exit minute of trades that fill at an N-minute bar close or inside a minute (kftsm_zones), so
@@ -332,7 +377,37 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); }
+thread_local! { static CLOSE_EXITS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
+/// R4 #634 (2): a trade that leaves at the close by the card's rule registers it, so path_points reads the whole exit day even when
+/// the signal day is earlier. Call it on the finished trade.
+pub fn at_close(ticker: &str, t: crate::connors::Trade) -> crate::connors::Trade { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); t }
+pub fn left_at_close(ticker: &str, t: &crate::connors::Trade) -> bool { CLOSE_EXITS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
+thread_local! { static FUT_FILLS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
+/// R4 #605: `filled` for a trade whose prices come from the futures series (`fut`): path_points then reads Ctx::fut.
+pub fn filled_on(fut: bool, ticker: &str, t: crate::connors::Trade, e: At, x: At) -> crate::connors::Trade {
+    if fut { FUT_FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); }
+    filled(ticker, t, e, x)
+}
+/// A futures trade filled inside the minutes `em` (`ec` = at their last close) and left inside `xm` (`xc`), registered.
+pub fn emit_on(ticker: &str, t: crate::connors::Trade, em: &[Bar1], ec: bool, xm: &[Bar1], xc: bool) -> crate::connors::Trade {
+    let e = bar_at(em, t.legs[0].px, ec);
+    // an exit in the entry bar is looked for from the entry minute on
+    let from = if std::ptr::eq(em.as_ptr(), xm.as_ptr()) { xm.iter().position(|z| z.m >= e.0).unwrap_or(0) } else { 0 };
+    let x = bar_at(&xm[from..], t.exits.last().map_or(t.exit_px, |p| p.1), xc);
+    filled_on(true, ticker, t, e, x)
+}
+pub fn on_fut(ticker: &str, t: &crate::connors::Trade) -> bool { FUT_FILLS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
+/// Where a fill at `px` sits inside the minutes `m` of the bar (or day) it was made on; `close` = at the close of the last one.
+/// shortcut: a level fill takes the first minute that reaches px; pass `m` from the entry minute on for an exit in the entry bar.
+pub fn bar_at(m: &[Bar1], px: f64, close: bool) -> At {
+    use crate::intraday_ep::Fill;
+    let (Some(first), Some(last)) = (m.first(), m.last()) else { return (0, Fill::Open) };
+    if close { return (last.m, Fill::Close); }
+    if px == first.o { return (first.m, Fill::Open); }
+    if let Some(z) = m.iter().find(|z| z.l <= px && px <= z.h) { return (z.m, Fill::level(z, px)); }
+    m.windows(2).find(|w| (w[0].c - px) * (w[1].o - px) < 0.).map_or((last.m, Fill::Touch), |w| (w[1].m, Fill::Open))
+}
 fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_string(), t.legs[0].i, t.legs[0].px.to_bits(), t.exit_i, t.exit_px.to_bits(), t.dir as i8) }
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
     FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), v));
@@ -340,6 +415,7 @@ pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
 /// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
 pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
     if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
+    if left_at_close(ticker, from) { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, to))); }
 }
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
     FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied())
@@ -776,6 +852,14 @@ mod fill_tests {
         assert_eq!(got, vec![Some((599, 610, true)), Some((620, 630, false)), Some((630, 640, false)), Some((650, u16::MAX, true))]);
     }
     #[test]
+    fn filled_registers_the_minutes_the_way_book_does() {
+        let _s = fill_scope();
+        let t = |px| day_trade(1.0, 5, px, 5, 11.0, "x", "stop", false);
+        let a = filled("T", t(10.0), (600, Fill::Open), (610, Fill::Close));
+        let b = filled("T", t(10.5), (620, Fill::Touch), (630, Fill::Open));
+        assert_eq!((mins(&a), mins(&b)), (Some((599, 610, true)), Some((620, 630, false))));
+    }
+    #[test]
     fn move_fill_keeps_the_minutes_and_each_outer_run_starts_empty() {
         let t = day_trade(1.0, 5, 10.0, 6, 11.0, "x", "close", false);
         let u = day_trade(1.0, 105, 10.0, 106, 11.0, "x", "close", false);
@@ -791,5 +875,17 @@ mod fill_tests {
         assert_eq!(mins(&t), Some((700, 710, false)), "a second card with the same trade key gets its own minutes");
         let _c = fill_scope(); // a run that registers nothing
         assert!(FILLS.with(|f| f.borrow().is_empty()));
+    }
+}
+
+#[cfg(test)]
+mod session_tests {
+    #[test]
+    fn whole_half_and_broken_sessions() {
+        let m = |a: u16, b: u16| (a..=b).map(|m| super::Bar1 { m, o: 1.0, h: 1.0, l: 1.0, c: 1.0 }).collect::<Vec<_>>();
+        let ok = |us, d, a, b| super::session_complete(us, d, &m(a, b));
+        assert!(ok(true, "2020-01-02", 570, 959) && ok(true, "2020-11-27", 570, 779) && ok(true, "2020-01-02", 575, 959));
+        assert!(!ok(true, "2020-01-02", 570, 900) && !ok(true, "2020-01-02", 576, 959));
+        assert!(ok(false, "2020-01-02", 555, 929) && ok(false, "2009-01-02", 595, 929) && !ok(false, "2020-01-02", 595, 929));
     }
 }

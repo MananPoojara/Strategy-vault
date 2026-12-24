@@ -18,7 +18,10 @@ pub fn k4(id: &str) -> bool { K4.contains(&id) }
 
 /// One N-minute bar series. `day[k]` = the daily-row index (Ctx row) of bar k; `stamp[k]` = TradeStation time stamp (bucket end,
 /// minute of day) of bar k; `last[k]` = bar k is the last bar of its session.
-pub struct Fb { pub day: Vec<usize>, pub stamp: Vec<u16>, pub last: Vec<bool>, pub o: Vec<f64>, pub h: Vec<f64>, pub l: Vec<f64>, pub c: Vec<f64>, pub v: Vec<f64>, pub date: Vec<String> }
+pub struct Fb { pub day: Vec<usize>, pub stamp: Vec<u16>, pub last: Vec<bool>, pub o: Vec<f64>, pub h: Vec<f64>, pub l: Vec<f64>, pub c: Vec<f64>, pub v: Vec<f64>, pub date: Vec<String>,
+    /// R4 #605: each bar's 1-minute bars, and whether they are futures minutes
+    pub m: Vec<Vec<crate::intraday::Bar1>>, pub fut: bool, pub ticker: String,
+}
 
 /// hhmm of a minute of day (TradeStation `Time` stamp: 12:29 -> 1229).
 pub fn hhmm(m: u16) -> i64 { (m / 60 * 100 + m % 60) as i64 }
@@ -27,16 +30,18 @@ pub fn hhmm(m: u16) -> i64 { (m / 60 * 100 + m % 60) as i64 }
 pub fn fut_bars(x: &Ctx, from: usize, to: usize, n: u16) -> Option<Fb> {
     // K5 (17 Dec 2026, REV-1216l): without a futures series (SPY, SPX) the context's own 1-minute bars are used, volume 0 (the held SPY / SPX minute files carry none)
     if x.fut.is_none() && x.minutes.is_none() { return None; }
-    let mut b = Fb { day: vec![], stamp: vec![], last: vec![], o: vec![], h: vec![], l: vec![], c: vec![], v: vec![], date: vec![] };
+    let mut b = Fb { day: vec![], stamp: vec![], last: vec![], o: vec![], h: vec![], l: vec![], c: vec![], v: vec![], date: vec![], m: vec![], fut: x.fut.is_some(), ticker: String::new() };
     for i in from..=to.min(x.r.len().saturating_sub(1)) {
         let r = &x.r[i];
         let Some((m, mv)) = (match x.fut { Some(f) => f.fut_day(&r.date), None => crate::intraday_w2b::day(x, i).filter(|d| !d.is_empty()).map(|d| { let z = vec![0.0; d.len()]; (d, z) }) }) else { continue };
         let (open, close) = (crate::intraday::session_open(&r.ticker, &r.date), crate::intraday_ep::session_close(&r.ticker));
         let bars = crate::intraday_ep::nbars(&m, open, n, close);
         let nb = bars.len();
+        b.ticker = r.ticker.clone();
         for (k, z) in bars.iter().enumerate() {
             b.day.push(i); b.stamp.push(z.e); b.last.push(k + 1 == nb); b.o.push(z.o); b.h.push(z.h); b.l.push(z.l); b.c.push(z.c);
             b.v.push(mv[z.a..z.b].iter().sum()); b.date.push(r.date.clone());
+            b.m.push(m[z.a..z.b].to_vec());
         }
     }
     (!b.o.is_empty()).then_some(b)
@@ -56,6 +61,17 @@ pub fn o(a: A, p: P, tag: &'static str) -> O { O { a, p, tag } }
 pub struct St { pub pos: i8, pub ep: f64, pub ei: usize, pub last_entry: Option<usize> }
 
 struct Cur { d: i8, ei: usize, ep: f64, kind: &'static str }
+impl Fb {
+    fn at(&self, k: usize, px: f64, close: bool) -> crate::intraday::At { crate::intraday::bar_at(&self.m[k], px, close) }
+    /// R4 #605: `t`, filled on bar `j` (`ec` = at its close) and left on bar `k` (`xc` = at its close), with its fill minutes registered.
+    pub fn emit(&self, t: Trade, j: usize, ec: bool, k: usize, xc: bool) -> Trade {
+        if !self.fut {
+            let (e, x) = (self.at(j, t.legs[0].px, ec), self.at(k, t.exits.last().map_or(t.exit_px, |p| p.1), xc));
+            return crate::intraday::filled(&self.ticker, t, e, x);
+        }
+        crate::intraday::emit_on(&self.ticker, t, &self.m[j], ec, &self.m[k], xc)
+    }
+}
 
 /// Run `f(bar, state, close_orders, next_bar_orders)` on every bar; returns the trades (daily-row indices, prices in index points).
 /// Orders `close_orders` execute at that bar's close, `next_bar_orders` live for the next bar only. The position open on the last
@@ -64,8 +80,8 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
     let n = fb.o.len();
     let (mut out, mut cur, mut last_entry): (Vec<Trade>, Option<Cur>, Option<usize>) = (vec![], None, None);
     let mut pending: Vec<O> = vec![];
-    let close = |out: &mut Vec<Trade>, cur: &mut Option<Cur>, k: usize, px: f64, why: &str| {
-        if let Some(c) = cur.take() { out.push(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[k], px, why, c.kind, false)); }
+    let close = |out: &mut Vec<Trade>, cur: &mut Option<Cur>, k: usize, px: f64, why: &str, at_close: bool| {
+        if let Some(c) = cur.take() { out.push(fb.emit(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[k], px, why, c.kind, false), c.ei, c.kind == "close", k, at_close)); }
     };
     for k in 0..n {
         if !pending.is_empty() {
@@ -76,10 +92,10 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
             let mut exec = |od: &O, px: f64, kind: &'static str, out: &mut Vec<Trade>, cur: &mut Option<Cur>, last_entry: &mut Option<usize>| match od.a {
                 A::Buy | A::Sell => {
                     let d: i8 = if od.a == A::Buy { 1 } else { -1 };
-                    if pos(cur) == -d { close(out, cur, k, px, &format!("reversed by {}", od.tag)); }
+                    if pos(cur) == -d { close(out, cur, k, px, &format!("reversed by {}", od.tag), false); }
                     *cur = Some(Cur { d, ei: k, ep: px, kind }); *last_entry = Some(k);
                 }
-                A::Xl | A::Xs => close(out, cur, k, px, od.tag),
+                A::Xl | A::Xs => close(out, cur, k, px, od.tag, false),
             };
             for pass in 0..2 {
                 for (j, od) in pending.iter().enumerate() {
@@ -124,15 +140,15 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
             match od.a {
                 A::Buy | A::Sell => {
                     let d: i8 = if od.a == A::Buy { 1 } else { -1 };
-                    if st_pos(&cur) == -d { close(&mut out, &mut cur, k, fb.c[k], &format!("reversed by {}", od.tag)); }
+                    if st_pos(&cur) == -d { close(&mut out, &mut cur, k, fb.c[k], &format!("reversed by {}", od.tag), true); }
                     cur = Some(Cur { d, ei: k, ep: fb.c[k], kind: "close" }); last_entry = Some(k);
                 }
-                A::Xl | A::Xs => close(&mut out, &mut cur, k, fb.c[k], od.tag),
+                A::Xl | A::Xs => close(&mut out, &mut cur, k, fb.c[k], od.tag, true),
             }
         }
         if k + 1 < n { pending = next; }
     }
-    if let Some(c) = cur.take() { out.push(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[n - 1], fb.c[n - 1], "open", c.kind, true)); }
+    if let Some(c) = cur.take() { out.push(fb.emit(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[n - 1], fb.c[n - 1], "open", c.kind, true), c.ei, c.kind == "close", n - 1, true)); }
     out
 }
 fn st_pos(cur: &Option<Cur>) -> i8 { cur.as_ref().map_or(0, |c| c.d) }
@@ -142,7 +158,7 @@ mod tests {
     use super::*;
     fn fb(bars: &[(f64, f64, f64, f64)]) -> Fb {
         let n = bars.len();
-        Fb { day: (0..n).map(|k| k / 2).collect(), stamp: (0..n).map(|k| 600 + 10 * (k as u16 % 2)).collect(), last: (0..n).map(|k| k % 2 == 1).collect(),
+        Fb { m: vec![vec![]; n], fut: false, ticker: "T".into(), day: (0..n).map(|k| k / 2).collect(), stamp: (0..n).map(|k| 600 + 10 * (k as u16 % 2)).collect(), last: (0..n).map(|k| k % 2 == 1).collect(),
             o: bars.iter().map(|b| b.0).collect(), h: bars.iter().map(|b| b.1).collect(), l: bars.iter().map(|b| b.2).collect(), c: bars.iter().map(|b| b.3).collect(),
             v: vec![1.0; n], date: (0..n).map(|k| format!("2024-01-{:02}", 1 + k / 2)).collect() }
     }

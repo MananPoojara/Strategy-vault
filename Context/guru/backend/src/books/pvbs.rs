@@ -37,23 +37,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let h5 = h / l * c;
             let l5 = c - (h5 - c);
             let (mut done_l, mut done_s) = (false, false);
-            let mut pos: Option<(f64, f64)> = None; // dir, entry
+            let mut pos: Option<(f64, f64, usize)> = None; // dir, entry, entry bar
             for (k, b) in bars.iter().enumerate() {
-                if let Some((d, ep)) = pos {
+                if let Some((d, ep, j)) = pos {
                     let (stop, tgt) = if d > 0.0 { (h3, h5) } else { (l3, l5) };
                     let hit_stop = if d > 0.0 { b.l <= stop } else { b.h >= stop };
                     let hit_tgt = if d > 0.0 { b.h >= tgt } else { b.l <= tgt };
                     let xp = if hit_stop { Some((if d > 0.0 { b.o.min(stop) } else { b.o.max(stop) }, "stop at H3/L3")) }
                         else if hit_tgt { Some((if d > 0.0 { b.o.max(tgt) } else { b.o.min(tgt) }, "target H5/L5")) }
                         else if k + 1 == bars.len() { Some((b.c, "exit at the close")) } else { None };
-                    if let Some((px, why)) = xp { out.push(crate::intraday::day_trade(d, i, ep, i, px, why, "close", false)); pos = None; }
+                    if let Some((px, why)) = xp {
+                        let (e, z) = (&bars[j], b);
+                        out.push(crate::intraday::emit_on(&r.ticker, crate::intraday::day_trade(d, i, ep, i, px, why, "close", false), &m[e.a..e.b], true, &m[z.a..z.b], why == "exit at the close"));
+                        pos = None;
+                    }
                     continue;
                 }
-                if !done_l && b.c > h4 { pos = Some((1.0, b.c)); done_l = true; }
-                else if !done_s && b.c < l4 { pos = Some((-1.0, b.c)); done_s = true; }
+                if !done_l && b.c > h4 { pos = Some((1.0, b.c, k)); done_l = true; }
+                else if !done_s && b.c < l4 { pos = Some((-1.0, b.c, k)); done_s = true; }
             }
             // a breakout on the day's last bar is entered at that close and has no bar left: emitted as a flat trade at that close
-            if let Some((d, ep)) = pos { out.push(crate::intraday::day_trade(d, i, ep, i, ep, "entered on the day's last bar (no time to move)", "close", false)); }
+            if let Some((d, ep, j)) = pos {
+                let e = &bars[j];
+                out.push(crate::intraday::emit_on(&r.ticker, crate::intraday::day_trade(d, i, ep, i, ep, "entered on the day's last bar (no time to move)", "close", false), &m[e.a..e.b], true, &m[e.a..e.b], true));
+            }
         }
         prev = Some(today);
     }

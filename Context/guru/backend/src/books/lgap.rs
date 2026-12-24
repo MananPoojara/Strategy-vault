@@ -33,7 +33,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 #[derive(Clone, Copy, Debug)]
 struct Pos { d: f64, ep: f64, tgt: f64, amb: bool }
 #[derive(Clone)]
-struct W { pos: Option<Pos>, check: bool, out: Vec<(Pos, f64, &'static str, bool)> }
+struct W { pos: Option<Pos>, check: bool, out: Vec<(Pos, f64, &'static str, bool, (u16, crate::intraday_ep::Fill))> }
 
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
     if !lv.is_finite() { return None; }
@@ -45,8 +45,8 @@ fn walk(s: &mut W, segs: &[Seg]) -> Vec<Ev> {
     let mut ev = vec![];
     for g in segs {
         if let Some(q) = s.pos {
-            if let Some(px) = reach(g, q.tgt, q.d > 0.0) { s.out.push((q, px, "gap filled", false)); s.pos = None; ev.push(Ev { k: 2, px, up: q.d > 0.0 }); continue; }
-            if s.check { if let Some(px) = reach(g, q.ep, q.d < 0.0) { s.out.push((q, px, "losing", false)); s.pos = None; ev.push(Ev { k: 1, px, up: q.d < 0.0 }); } }
+            if let Some(px) = reach(g, q.tgt, q.d > 0.0) { s.out.push((q, px, "gap filled", false, ep6::at(px))); s.pos = None; ev.push(Ev { k: 2, px, up: q.d > 0.0 }); continue; }
+            if s.check { if let Some(px) = reach(g, q.ep, q.d < 0.0) { s.out.push((q, px, "losing", false, ep6::at(px))); s.pos = None; ev.push(Ev { k: 1, px, up: q.d < 0.0 }); } }
         }
     }
     ev
@@ -81,9 +81,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             s = w;
             if amb { if let Some(q) = s.pos.as_mut() { q.amb = true; } for o in s.out[n0..].iter_mut() { o.3 = true; } }
             prev = b.c;
-            if j + 1 == v.len() { if let Some(q) = s.pos.take() { s.out.push((q, b.c, "close", amb)); } }
+            if j + 1 == v.len() { if let Some(q) = s.pos.take() { s.out.push((q, b.c, "close", amb, (m[b.b - 1].m, crate::intraday_ep::Fill::Close))); } }
         }
-        for (q, px, why, a) in s.out { out.push(trade(q, i, px, why, a || q.amb)); }
+        for (q, px, why, a, x_at) in s.out { out.push(crate::intraday::filled(&x.r[i].ticker, trade(q, i, px, why, a || q.amb), (m[0].m, crate::intraday_ep::Fill::Open), x_at)); }
     }
     Some(out)
 }
