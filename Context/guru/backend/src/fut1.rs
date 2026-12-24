@@ -108,11 +108,11 @@ pub fn norgate_scope_force(x: &Ctx) -> Option<RunGuard> { let raw = crate::futur
 pub fn refuse(msg: String) { REFUSAL.with(|r| *r.borrow_mut() = Some(msg)); }
 pub fn take_refusal() -> Option<String> { REFUSAL.with(|r| r.borrow_mut().take()) }
 pub fn applies(id: &str, ticker: &str) -> bool { REOPEN.contains(&id) && matches!(ticker, "NIFTY 50" | "NIFTYBANK") && !FLAGGED.contains(&(id, ticker)) && (!NIFTY_ONLY.contains(&id) || ticker == "NIFTY 50") && (!Q536_IDS.contains(&id) || crate::intraday_ep6::INDIA231.contains(&(id, ticker))) }
-pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each contract change, and prices are shown on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255). Days whose futures minutes carry no usable volume are left out (P19, R4 #443): 66 of 1,876 NIFTY 50 days and 15 of 607 BANKNIFTY days, so look-backs and time exits span those gaps.";
+pub const Q536_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED): run on NIFTY / BANKNIFTY near-month futures minutes (tradable), not the cash index; window 2018-12 to 2026-11 (BANKNIFTY 2023-09 to 2026-08). The rule's same-day order of its stop and limit levels is decided on those futures minutes (shifted by each day's roll back-adjustment), the daily bars are futures bars (open = first minute, close = last minute before 15:30) back-adjusted at each contract change, and prices are shown on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. The gap is the difference of the two exchange daily closes on the expiry day, not the 15:29 minute price nor the settlement price; earlier prices are shifted by all later gaps, so rules that use a percentage of the price or a fixed price level see shifted prices. The cash-index minute result of this pair is withdrawn (decisions #231, #234, #255). Days whose futures minutes carry no usable volume are left out (P19, R4 #443): 66 of 1,876 NIFTY 50 days and 15 of 607 BANKNIFTY days, so look-backs and time exits span those gaps.";
 /// jmls_ma_cross_30m (Q536 sweep I): NIFTY 50 only, fills at bar closes, so its own label (the generic Q536_LABEL speaks of both pairs, stop / limit levels and the 2026-11 window).
-pub const JMLS_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED), NIFTY 50 only: run on NIFTY near-month futures minutes, 2018-12-31 to 2026-10-07 (the end of the cash-index 1-minute file), back-adjusted at each contract change, prices on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. Days with no usable futures volume left out (P19); the cash-index minute result for NIFTY 50 is withdrawn (#231). NIFTYBANK runs on cash-index minutes.";
-pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (contract changes at the exchange closes of the expiry day: the gap = the next contract's close minus the old contract's close on that day, NSE F&O bhavcopy, is removed from all earlier bars, so the overnight move after it belongs to the trade; the costs of the extra roll trade are not modelled), and prices are shown on the contract held at entry (adjusted price + the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes), and a same-day rule that reads several earlier daily bars takes no entry while that look-back contains a roll day (lgvp_volpat: 4 days). A same-day rule's run window ends with the cash-index 1-minute file (NIFTY 50 2026-10-07, NIFTYBANK 2026-04-22; latest trades 2026-10-07 / 2026-03-30), earlier than the futures file (NIFTY 50 to 2026-11-12, NIFTYBANK to 2026-08-05). The book's market is not NSE index futures: no printed result is comparable.";
-pub const EICHB_LABEL: &str = "FUT1 (R4 #476, #340, UNVERIFIED), NIFTY 50 only: the RSI(14) 30 / 70 stop-and-reverse on 10-minute bars built from the NIFTY near-month futures minutes (9:15 to 15:29, tradable), not the cash index; the futures minutes of each day are lifted by that day's back-adjustment offset at each contract change so the RSI runs on one continuous series, and prices are shown on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. Days with no usable futures volume are left out (P19); window 2018-12 to 2026-10 (the end of the cash-index minute file). The cash-index minute result of NIFTY 50 and every NIFTYBANK, stock or other run are refused.";
+pub const JMLS_LABEL: &str = "FUT1 (Q536, #340, UNVERIFIED), NIFTY 50 only: run on NIFTY near-month futures minutes, 2018-12-31 to 2026-10-07 (the end of the cash-index 1-minute file), back-adjusted at each contract change, prices on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. The gap is the difference of the two exchange daily closes on the expiry day, not the 15:29 minute price nor the settlement price; earlier prices are shifted by all later gaps, so rules that use a percentage of the price or a fixed price level see shifted prices. Days with no usable futures volume left out (P19); the cash-index minute result for NIFTY 50 is withdrawn (#231). NIFTYBANK runs on cash-index minutes.";
+pub const NOTE: &str = "FUT1 ADAPTATION (R4 #416, #340, UNVERIFIED): on NIFTY 50 / NIFTYBANK this rule runs on the first-month futures 1-minute series (lane DI) and futures daily bars built from it (open = first minute, close = last minute before 15:30), never on cash-index minutes; the window is the days the futures file holds (NIFTY 50 from 2018-12-28, NIFTYBANK from 2023-09-06). The series is nearest-expiry continuous; for the multi-day daily-bar rules the signals and indicators run on a DIFFERENCE back-adjusted series (contract changes at the exchange closes of the expiry day: the gap = the next contract's close minus the old contract's close on that day, NSE F&O bhavcopy, is removed from all earlier bars, so the overnight move after it belongs to the trade; the costs of the extra roll trade are not modelled. The gap is the difference of the two exchange daily closes on the expiry day, not the 15:29 minute price nor the settlement price; earlier prices are shifted by all later gaps, so rules that use a percentage of the price or a fixed price level see shifted prices.), and prices are shown on the contract held at entry (adjusted price minus the entry bar's offset, as futures.rs does): a trade across a roll earns the adjusted points, never the roll gap. The same-day minute rules run on the raw minutes and take no entry on a roll day (their EMA carries the old contract's closes), and a same-day rule that reads several earlier daily bars takes no entry while that look-back contains a roll day (lgvp_volpat: 4 days). A same-day rule's run window ends with the cash-index 1-minute file (NIFTY 50 2026-10-07, NIFTYBANK 2026-04-22; latest trades 2026-10-07 / 2026-03-30), earlier than the futures file (NIFTY 50 to 2026-11-12, NIFTYBANK to 2026-08-05). The book's market is not NSE index futures: no printed result is comparable.";
+pub const EICHB_LABEL: &str = "FUT1 (R4 #476, #340, UNVERIFIED), NIFTY 50 only: the RSI(14) 30 / 70 stop-and-reverse on 10-minute bars built from the NIFTY near-month futures minutes (9:15 to 15:29, tradable), not the cash index; the futures minutes of each day are lifted by that day's back-adjustment offset at each contract change so the RSI runs on one continuous series, and prices are shown on the contract held at entry. Contract changes at the exchange closes of the expiry day; the costs of the extra roll trade are not modelled. The gap is the difference of the two exchange daily closes on the expiry day, not the 15:29 minute price nor the settlement price; earlier prices are shifted by all later gaps, so rules that use a percentage of the price or a fixed price level see shifted prices. Days with no usable futures volume are left out (P19); window 2018-12 to 2026-10 (the end of the cash-index minute file). The cash-index minute result of NIFTY 50 and every NIFTYBANK, stock or other run are refused.";
 /// R4 #674 (#651): cards with a trade held over a day whose futures minutes are missing or incomplete (authors/k3-fix-1224 table).
 const INCOMPLETE_DAY_CARDS: &[&str] = &["aanto_trend_one", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_5c1_perp", "acbff_fut_5c_perp", "acbff_fut_rx_filter", "as51_donchian_pb", "as51_fractal_sma", "atm01_deep_pockets", "atm03_fut_or_rev", "atm10_fut_one_pct", "bfmm_esl", "bfmm_nql", "bfmmx_nql4", "bk51362_m15", "bk51362_m30", "bllstr_fma_1_50_1", "cov_turtle_s1", "dgmf_gap3", "djcs_pct_reversal", "eichb_rsi_sar", "fgosc_crossover", "hbqts_parabolic_stop", "jkbk_safe", "jkbk_starting_point", "jmls_ma_cross_30m", "kets_stoch_sig_stop", "krftj_pro", "lgsc_sstda_fpo", "lgtt30_tt30", "lkcpt_rsimild", "ltcoat_coat_tails", "msadd_n_can_ha", "msadd_n_can_pl", "msws_hanging_man_hammer_mfi", "ncfta_rsi_cross", "nkms2_small_triangle_breakout", "qsfund_trendline", "rinadz_rsi9", "rpdt_range_bo", "scjleq_vol", "sdtcp_donchian", "sdtcp_nr7id", "slct_ct_formula", "sprfs_fut_hvr_nr4", "sprfs_fut_hvr_nr4ib", "sprfs_fut_nr4ib", "stad13_luxor", "stad1_maco", "stad2_adxdiff", "stad2_ccibb", "stad3_bdsr", "stad5_dsdb", "stad7_masr", "stad9_dyf", "stad9_luxor", "stad9_nohurry", "stad9_redrover", "tbabc_powertool", "tdscal_scalper", "tscom_imaster", "tttt1_tradetimer", "vrsdd_double_doji", "wwnc_dmi", "wwnc_tbp"];
 pub const INCOMPLETE_DAY_NOTE: &str = "On days when the futures minute file is missing or incomplete, the largest gain and largest loss inside a trade use only the prices held, so the two figures can differ from the real ones.";
@@ -140,10 +140,18 @@ fn expiries(f: &crate::intraday::Minutes) -> std::collections::BTreeMap<String, 
 /// `<T>.FUT1.rolls.csv` (R4 #688, built from the NSE F&O bhavcopies): old expiry -> (new expiry, next contract's close - old contract's close on the old
 /// one's expiry day).
 type Rolls = std::collections::BTreeMap<String, (String, f64)>;
-fn rolls(f: &crate::intraday::Minutes) -> Rolls {
+/// A missing file, a malformed row, a price that is not a positive number, a backwards or a repeated expiry: an error, never a partial table.
+fn rolls(f: &crate::intraday::Minutes) -> Result<Rolls, String> {
     let p = f.file().to_string_lossy().replace(".m1.csv", ".rolls.csv");
-    std::fs::read_to_string(p).map(|t| t.lines().skip(1).filter_map(|l| { let c: Vec<&str> = l.split(',').collect(); if c.len() < 5 { return None; }
-        let (old, new): (f64, f64) = (c[3].parse().ok()?, c[4].parse().ok()?); Some((c[1].to_string(), (c[2].to_string(), new - old))) }).collect()).unwrap_or_default()
+    let t = std::fs::read_to_string(p).map_err(|_| "FUT1.rolls.csv is missing or unreadable".to_string())?;
+    let mut r = Rolls::new();
+    for (n, l) in t.lines().enumerate().skip(1) {
+        let c: Vec<&str> = l.split(',').collect();
+        let price = |i: usize| c.get(i).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite() && *v > 0.0);
+        let (Some(old), Some(new)) = (price(3), price(4)) else { return Err(format!("FUT1.rolls.csv line {} is malformed", n + 1)) };
+        if c[2] <= c[1] || r.insert(c[1].to_string(), (c[2].to_string(), new - old)).is_some() { return Err(format!("FUT1.rolls.csv line {} repeats or reverses an expiry", n + 1)); }
+    }
+    Ok(r)
 }
 /// Sum of the differences from contract `from` to the later contract `to` (several expiries in a hole add up). No pair = an error, never another gap.
 fn roll_gap(r: &Rolls, from: &str, to: &str) -> Result<f64, String> {
@@ -180,20 +188,23 @@ fn futures_daily(id: &str) -> bool { id.starts_with("acbff_fut_") || id.starts_w
 /// same-day re-open and for the futures-daily cards), a cash day without futures minutes carries the last futures close; `VIEW_OFF` lets
 /// futures::trade_offset shift them to the contract held at each trade's entry; minutes = the futures minutes before 15:30. None for every other run.
 /// Trades, fills, returns, buy and hold and the snapshots never read this view.
-pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<Ctx<'a>> {
-    let t = &x.r.first()?.ticker;
-    if !matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK") { return None; }
+pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Result<Option<Ctx<'a>>, String> {
+    let Some(t) = x.r.first().map(|r| &r.ticker) else { return Ok(None) };
+    if !matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK") { return Ok(None); }
     let reopened = applies(id, t);
-    if !reopened && !futures_daily(id) { return None; }
+    if !reopened && !futures_daily(id) { return Ok(None); }
+    let fail = |why: String| format!("calculation_unavailable: FUT1 prices inside the trades of {id}: {why}. No performance is published.");
+    let unlabelled = || fail("FUT1.days.csv holds no expiry for a day of the run".into());
     let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
-    if rows.len() < 2 { return None; }
+    if rows.len() < 2 { return Ok(None); }
     let (mut adj, n) = (None, rows.len());
     let (use_rows, off) = if reopened && !SAME_DAY.contains(&id) {
         let ex = x.fut.map(expiries).unwrap_or_default();
         let e: Vec<String> = rows.iter().map(|r| ex.get(&r.date).cloned().unwrap_or_default()).collect();
-        if e.iter().any(|s| s.is_empty()) { return None; }
-        let r = x.fut.map(rolls).unwrap_or_default();
-        let (a, o, _) = back_adjust(&rows, &e, &r).ok()?; // reopen_with has already refused the run
+        if e.iter().any(|s| s.is_empty()) { return Err(unlabelled()); }
+        let Some(f) = x.fut else { return Ok(None) };
+        let r = rolls(f).map_err(fail)?;
+        let (a, o, _) = back_adjust(&rows, &e, &r).map_err(fail)?;
         adj = Some((e, r));
         (a, o)
     } else { (rows, vec![0.0; n]) };
@@ -211,7 +222,7 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<
         for (k, &i) in map.iter().enumerate() {
             for j in i + 1..map.get(k + 1).map_or(to + 1, |n| *n) {
                 let Some(m) = f.price_day(&x.r[j].date) else { continue };
-                let o = match (&adj, ex.get(&x.r[j].date)) { (Some((e, r)), Some(c)) => off[k] - roll_gap(r, &e[k], c).ok()?, _ => off[k] };
+                let o = match &adj { Some((e, r)) => off[k] - roll_gap(r, &e[k], ex.get(&x.r[j].date).ok_or_else(unlabelled)?).map_err(fail)?, None => off[k] };
                 (v.h[j], v.l[j]) = (m.iter().map(|b| b.h).fold(f64::MIN, f64::max) + o, m.iter().map(|b| b.l).fold(f64::MAX, f64::min) + o);
             }
         }
@@ -219,7 +230,7 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Option<
     v.extra.insert(VIEW_OFF.into(), all);
     v.fut = x.fut;
     v.minutes = x.fut.map(|f| f.cut_at(15 * 60 + 30));
-    Some(v)
+    Ok(Some(v))
 }
 
 /// Runs the card on the futures daily bars (+ futures minutes for the same-day rules) of an India context; None when the pair is not re-opened.
@@ -238,10 +249,10 @@ pub fn reopen_with(id: &str, x: &Ctx, from: usize, to: usize, run: &dyn Fn(&Ctx)
     if e.iter().any(|s| s.is_empty()) { return Some(vec![]); } // no expiry table for a day: never guess a roll
     let roll_day: Vec<bool> = (0..rows.len()).map(|j| j > 0 && e[j] != e[j - 1]).collect();
     let (use_rows, off) = if same_day { (rows.clone(), vec![0.0; rows.len()]) } else {
-        let r = x.fut.map(rolls).unwrap_or_default();
+        let r = x.fut.map_or_else(|| Ok(Rolls::new()), rolls);
         // the days after the last daily bar are read by the ledger view: their contract needs its pair too
         let tail = x.r[map[rows.len() - 1]..=to].iter().filter_map(|d| ex.get(&d.date)).max().unwrap_or(&e[rows.len() - 1]);
-        match roll_gap(&r, &e[rows.len() - 1], tail).and_then(|_| back_adjust(&rows, &e, &r)) {
+        match r.and_then(|r| roll_gap(&r, &e[rows.len() - 1], tail).and_then(|_| back_adjust(&rows, &e, &r))) {
             Ok((a, o, _)) => (a, o),
             Err(why) => { REFUSAL.with(|f| *f.borrow_mut() = Some(format!("calculation_unavailable: FUT1 re-opening of {id}: {why}. No performance is published."))); return Some(vec![]); }
         }
@@ -321,6 +332,32 @@ mod tests {
         assert!(back_adjust(&rows, &exp, &pairs(&[("A", "B", 100., 107.)])).unwrap_err().contains("after the B expiry"));
         assert!(roll_gap(&r, "C", "A").is_err(), "never backwards");
     }
+    /// R4 #703: a re-dated expiry is found by its days.csv label (not the date column); a missing, malformed, NaN or repeated row refuses
+    /// the run and the ledger view, never the cash rows.
+    #[test]
+    fn rolls_file_re_dated_missing_and_bad_rows() {
+        let dir = std::env::temp_dir().join(format!("fut1-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.m1.csv"), "Date,Time,Open,High,Low,Close,Volume,OI\n2020-01-29,09:15,100,101,99,100,10,1\n2020-02-03,09:15,130,131,129,130,10,1\n").unwrap();
+        std::fs::write(dir.join("NIFTY_50.FUT1.days.csv"), "Date,expiry\n2020-01-29,2020-01-30\n2020-02-03,2020-02-27\n").unwrap();
+        let cash: Vec<crate::Row> = ["2020-01-29", "2020-02-03"].iter().map(|d| row(d, 60., 65., 50., 60.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        let file = |body: &str| std::fs::write(dir.join("NIFTY_50.FUT1.rolls.csv"), format!("date,old_expiry,new_expiry,old_close,new_close,source\n{body}")).unwrap();
+        // re-dated: the exchange closed the contract on 01-29, days.csv labels it 01-30
+        file("2020-01-29,2020-01-30,2020-02-27,100,130,x.csv\n");
+        assert_eq!(ledger_view("sdtcp_donchian", &x, 0, 1).unwrap().unwrap().c[0], 130.);
+        let good = "2020-01-29,2020-01-30,2020-02-27,100,130,x.csv\n";
+        for bad in [None, Some("short,row\n".to_string()), Some(good.replace("130", "nan")), Some(good.replace("100", "-1")), Some(format!("{good}{good}"))] {
+            match &bad { Some(b) => file(b), None => std::fs::remove_file(dir.join("NIFTY_50.FUT1.rolls.csv")).unwrap() }
+            let t = reopen_with("sdtcp_donchian", &x, 0, 1, &|_| panic!("the card must not run")).unwrap();
+            let why = take_refusal().expect("refused");
+            assert!(t.is_empty() && why.contains("FUT1.rolls.csv"), "{bad:?}: {why}");
+            let e = ledger_view("sdtcp_donchian", &x, 0, 1).err().expect("an error, never the cash rows");
+            assert!(e.starts_with("calculation_unavailable") && e.contains("FUT1.rolls.csv"), "{e}");
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
     /// R4 #688 / #651 F1: a day of a third contract inside a hole takes that contract's own offset in the excursion path.
     #[test]
     fn a_third_contract_inside_a_hole_takes_its_own_offset() {
@@ -332,7 +369,7 @@ mod tests {
         let cash: Vec<crate::Row> = ["2020-01-01", "2020-02-03", "2020-03-02"].iter().map(|d| row(d, 60., 65., 50., 60.)).collect();
         let mut x = Ctx::new(&cash, &cash, &[]);
         x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
-        let v = ledger_view("sdtcp_donchian", &x, 0, 2).unwrap();
+        let v = ledger_view("sdtcp_donchian", &x, 0, 2).unwrap().unwrap();
         // offsets: A = 22, B = 15, C = 0
         assert_eq!((v.c[0], v.h[1], v.l[1], v.c[2]), (122., 126., 120., 130.));
         let _ = std::fs::remove_dir_all(&dir);
@@ -392,7 +429,7 @@ mod tests {
         let stub = |y: &Ctx| Some(vec![Trade { dir: 1., legs: vec![Leg { i: 1, px: y.r[1].close, w: 1. }], exit_i: y.r.len() - 1, exit_px: y.r[y.r.len() - 1].close, reason: "stub".into(), entry_kind: "close", signal_i: y.r.len() - 1, open: false, exits: vec![] }]);
         let t = reopen_with("sdtcp_donchian", &x, 0, 4, &stub).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].legs[0].px, t[0].exit_px), (1, 4, 100., 100.));
-        let v = ledger_view("sdtcp_donchian", &x, 0, 4).expect("a re-opened pair has a view");
+        let v = ledger_view("sdtcp_donchian", &x, 0, 4).unwrap().expect("a re-opened pair has a view");
         let pts = crate::accounting::path_points(&v, &t[0]);
         assert!(!pts.is_empty() && pts.iter().all(|p| p.1 >= 99. - 1e-9 && p.1 <= 101. + 1e-9), "every price on the entry contract: {pts:?}");
         let (mae, mfe, _) = crate::accounting::excursion(&v, &t[0]).unwrap();
@@ -401,9 +438,9 @@ mod tests {
         assert!((1..=4).all(|k| (marks[k] - 100.).abs() < 1e-9), "{marks:?}");
         assert!(crate::accounting::excursion(&x, &t[0]).unwrap().0 < -0.4, "the cash context is what the finding saw");
         // a futures-daily card reads the raw front contract: no adjustment, no shift
-        let r = ledger_view("acbff_fut_2hl_2", &x, 0, 4).unwrap();
+        let r = ledger_view("acbff_fut_2hl_2", &x, 0, 4).unwrap().unwrap();
         assert_eq!((r.c[1], r.c[2], r.c[3], r.c[4]), (100., 130., 130., 130.));
-        assert!(ledger_view("conn_rsi2", &x, 0, 4).is_none(), "no view for a cash run");
+        assert!(ledger_view("conn_rsi2", &x, 0, 4).unwrap().is_none(), "no view for a cash run");
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
@@ -420,7 +457,7 @@ mod tests {
         let cash: Vec<crate::Row> = ["2020-01-01", "2020-01-02", "2020-01-03"].iter().map(|d| row(d, 60., 65., 50., 60.)).collect();
         let mut x = Ctx::new(&cash, &cash, &[]);
         x.fut = crate::intraday::Minutes::scan_fut(dir.join("NIFTY_50.FUT1.m1.csv").to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
-        let v = ledger_view("acbff_fut_2hl_2", &x, 0, 2).unwrap();
+        let v = ledger_view("acbff_fut_2hl_2", &x, 0, 2).unwrap().unwrap();
         assert_eq!((v.h[1], v.l[1], v.c[1]), (101., 80., 100.));
         let t = Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 2, exit_px: 100., reason: "x".into(), entry_kind: "close", signal_i: 2, open: false, exits: vec![] };
         assert!((crate::accounting::excursion(&v, &t).unwrap().0 + 0.2).abs() < 1e-9);

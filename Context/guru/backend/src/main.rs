@@ -349,7 +349,7 @@ fn backtest(ctx: &Ctx, id: &str, from: usize, to: usize, cost: f64, p: &Params) 
     fut1::take_refusal(); // a refusal left by an earlier run on this thread that never reached this check (account-path ids) must not leak into this id
     let trades = match connors::run(id, ctx, from, to, p) { Some(t) => t, None => return Err(fut1::take_refusal().unwrap_or_else(|| "Strategy implementation unavailable".into()).into()) };
     if let Some(r) = fut1::take_refusal() { return Err(r); } // R4 #419: the FUT1 wrapper refuses a trade it cannot price (multi-leg / scale-out)
-    let marks=fut1::ledger_view(id,ctx,from,to).and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
+    let marks=fut1::ledger_view(id,ctx,from,to)?.and_then(|v|futures::marks(&v,&trades)); // Q561 (R4 #460)
     let r=normalized_run_marked(ctx,trades,from,to,cost,marks);
     // Q417 (lane K2): only where the single-position guard refused, the units account runs the id (results that existed stay as they were)
     if let Err(e)=&r { if books::units::refused_by_guard(e) { if let Some(a)=books::units::run_refused(id,ctx,from,to,cost,p) {let a=a?;let to=a.ruin.unwrap_or(to);let equity=a.equity[..=to-from].to_vec();return Ok(Run{trades:a.trades.clone(),from,to,equity,bh:(from..=to).map(|k|ctx.c[k]/ctx.c[from]).collect(),source_account:None,bandy_account:None,fut_marks:None,unit_exposure_report:None,option_account:Some(a)});} } }
@@ -1704,7 +1704,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     // Lane E6 (decisions #208/#239): a large trade list is served summary-only or by page; a run at or under the cap is unchanged.
     let page=trade_page(q,run.trades.len(),run.source_account.is_none()&&!(def.book=="kfsc"&&books::kfsc::reviewed_hv_rule(id)))?; // both carry per-trade arrays
     let mut allocation=1.;
-    let fut_view=fut1::ledger_view(id,ctx,run.from,run.to);let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
+    let fut_view=fut1::ledger_view(id,ctx,run.from,run.to)?;let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
     arr(&mut o, &mut run.trades.iter().enumerate().filter_map(|(i,t)| {
         if let Some(account)=&run.source_account {allocation=account.trade_audit[i].entry_equity;}
         if let Some(a)=&run.option_account {allocation=a.alloc[i];}
