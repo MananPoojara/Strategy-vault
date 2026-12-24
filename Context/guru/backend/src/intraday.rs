@@ -384,7 +384,7 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); PIECE_MIN.with(|f| f.borrow_mut().clear()); }
 thread_local! { static CLOSE_EXITS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
 /// R4 #634 (2): a trade that leaves at the close by the card's rule registers it, so path_points reads the whole exit day even when
 /// the signal day is earlier. Call it on the finished trade.
@@ -394,6 +394,10 @@ thread_local! { static CLOSE_LOTS: std::cell::RefCell<std::collections::HashMap<
 /// R4 #754.1: a card that lists one exit piece per lot says how many of the trailing pieces left at the close (1 when it says nothing).
 pub fn note_close_lots(ticker: &str, t: &crate::connors::Trade, n: usize) { CLOSE_LOTS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), n)); }
 pub fn close_lots(ticker: &str, t: &crate::connors::Trade) -> usize { CLOSE_LOTS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied()).unwrap_or(1) }
+thread_local! { static PIECE_MIN: std::cell::RefCell<std::collections::HashMap<FillKey, u16>> = Default::default(); }
+/// MAE/MFE: the first minute at which a scale-out's FIRST piece could leave (its order did not exist before). Call it on the finished trade.
+pub fn note_piece_minute(ticker: &str, t: &crate::connors::Trade, m: u16) { PIECE_MIN.with(|f| f.borrow_mut().insert(fill_key(ticker, t), m)); }
+pub fn piece_minute(ticker: &str, t: &crate::connors::Trade) -> Option<u16> { PIECE_MIN.with(|f| f.borrow().get(&fill_key(ticker, t)).copied()) }
 thread_local! { static FUT_FILLS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
 /// R4 #605: `filled` for a trade whose prices come from the futures series (`fut`): path_points then reads Ctx::fut.
 pub fn filled_on(fut: bool, ticker: &str, t: crate::connors::Trade, e: At, x: At) -> crate::connors::Trade {
@@ -426,6 +430,7 @@ pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
 /// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
 pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
     if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
+    if let Some(m) = piece_minute(ticker, from) { note_piece_minute(ticker, to, m); }
     if close_lots(ticker, from) > 1 { note_close_lots(ticker, to, close_lots(ticker, from)); }
     if left_at_close(ticker, from) { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, to))); }
 }
