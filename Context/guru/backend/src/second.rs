@@ -156,7 +156,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
 
 /// Names only EP4 builds: always from the engine's price file, so a same-named extra_data file cannot bypass the
 /// benchmark-against-itself rule or the 5% count (hfm's LEADER/FOLLOWER keep their old extra_data precedence).
-const OWN: [&str; 21] = ["CRB_CARRIED", "STX_RAW", "STX_CLOSE", "DGS10_CARRIED", "FCE_RAW", "DX_RAW", "SI_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
+const OWN: [&str; 22] = ["DTB3_CARRIED", "CRB_CARRIED", "STX_RAW", "STX_CLOSE", "DGS10_CARRIED", "FCE_RAW", "DX_RAW", "SI_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
 /// K52: benchmark (SPX / NIFTY 50) high, low and close on the traded instrument's dates; SPY close and volume beside QQQ.
 const BENCH: [(&str, Field); 3] = [("BENCH.H", Field::H), ("BENCH.L", Field::L), ("BENCH.C", Field::C)];
 const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
@@ -174,7 +174,7 @@ pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
     }
     // Bond-market holidays: the last published yield, 5 bars at most (a longer hole stays a gap)
     // (the CRB index has no print on some futures sessions either)
-    for (src, name) in [("DGS10", "DGS10_CARRIED"), ("CRB", "CRB_CARRIED")] {
+    for (src, name) in [("DGS10", "DGS10_CARRIED"), ("CRB", "CRB_CARRIED"), ("DTB3", "DTB3_CARRIED")] {
         let Some(y) = ctx.extra.get(src) else { continue };
         let (mut last, mut age) = (f64::NAN, 0);
         let v: Vec<f64> = y.iter().map(|&v| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 { last } else { f64::NAN } }).collect();
