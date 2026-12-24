@@ -15,7 +15,7 @@ const PCT3_NOTE: &str = "[Adapted: 2 unstated details, R4 #297; R4 #293 (1), (4)
 const BREAKAWAY_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 5c swings and today's wheat ranges 8.1% of the 1978-2020 trades (91 of 1,121; each day counted once, for the trade open after it; swings as wdgig_pct3: Top and Bottom on different days) meet a day on which both the buy and the sell stop lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const S238_240: &str = "Lane PH (14 Nov 2026, R4 #293 (4), #240): Norgate wheat (&ZW, cents, 1978-2020; always above $1.10, so the 1 1/8c penetration applies) now holds the data and the rule is complete as stop-and-reverse (the book's own March 1954 test), but with 2 3/8c swings 7.2% of the 1978-2020 trades (85 of 1,179; counted as for the Breakaway card) meet a day on which both stops lie inside the daily range, which daily bars cannot order, and no wheat minute bars exist (limit 5%). Held";
 const DOUBLE_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (2)): grain data is now held (Norgate wheat), but the by-product gives only the entry ('buy 1% above the highest of these two Tops', Tops within 2c, p.115-116); its exits were 'a definite Operating Plan which limited losses and protected profits' that the book does not state for it. No exit rule. Held";
-const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged (days with a position: wheat 65, corn 71, oats 85, soybeans 65); option 1 keeps the position (uses the whole day's bar, not tradable). Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
+const THRUST_NOTE: &str = "UNVERIFIED (R4 #749.1, #764). William Dunnigan, Gains in Grains, Supplement #2: Reversal Signals only (Repeat Signals ignored), limit loss by price level, else closed at the opposite Signal - the test the book tabulates (p.58). Printed: May 1952 wheat (worst year) gains 28 3/4c against losses 10 3/8c, July 1949 gains 59 1/8c against 4 1/2c, and four July 1953 wheat trades without a loss (the last one estimated); that data is not held (Norgate grains start 1978), so no figure is reproduced. One contract is traded, so signals and fills are read on the back-adjusted series; the unadjusted price only picks the limit-loss band. p.57 note 5 (a Thrust up and a Thrust down on one day: the position before them is resumed): a daily bar does not show their order, so by default the worse one is booked - reversed at one Thrust and taken back at the other, both trades charged, also when the position meets its limit loss first (R4 #766.1; such days with a position: wheat 69, corn 75, oats 87, soybeans 74); option 1 keeps the position (uses the whole day's bar, not tradable). Not printed, chosen here: (1) the second narrow range is higher (lower) when both high and low are; (2) on the entry day the limit loss counts only if the close is beyond it; (3) Pattern days count from the low (high) day of the swing, as the illustrations show. Norgate &ZW open prices 1998-2005 often repeat the previous close.";
 const THRUST_PLAN_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (5)): grain data is now held (Norgate, cents), but this plan trades the Thrust Method's Reversal and Repeat Signals (wdgig_thrust runs the Reversal Signals only; the Repeat Signals are not coded), and its stops and profit steps come from Tables 4.3 / 4.4, which are images in the reprint (not read). Held";
 const COTTON_GAP: &str = "Lane PH (14 Nov 2026, R4 #297 (5)): cotton futures are now held (Norgate &CT, US cents per lb, so a cotton point = 0.01c and the p.175 thresholds would run literally: TOB/TOT 10 points, Thrust 15-25 points, stops 50 points). The cotton version is not coded or checked (wdgig_thrust runs the grain constants only). Held";
 const DB_RISE_GAP: &str = "Entry technique only: the book gives the double-bottom rise / double-top decline as how the 1940-41 second method \"sought to buy and sell at more favorable prices\" but does not say whether it is a stand-alone stop-and-reverse or combined with the 1% penetration signals, nor any exit (p.118-119).";
@@ -260,6 +260,15 @@ fn run_thrust(x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trade> {
         let (hit_b, hit_s) = (x.h[i] >= buy, x.l[i] <= sell);
         let sig: f64 = if hit_b == hit_s { 0.0 } else if hit_b && trend <= 0.0 { 1.0 } else if hit_s && trend >= 0.0 { -1.0 } else { 0.0 };
         let fill = |d: f64| if d > 0.0 { x.o[i].max(buy) } else { x.o[i].min(sell) };
+        // p.57 note 5, worse order: reversed at one Thrust level, taken back at the other
+        let whip = |out: &mut Vec<Trade>, d: f64, i: usize| {
+            let (t2, stop2) = open(-d, i, fill(-d));
+            let back = fill(d);
+            // the in-between position's own limit loss, if it lies before the way back
+            if -d * (back - stop2) <= 0.0 { close(out, t2, i, stop2, "Limit loss"); } else { close(out, t2, i, back, why_out(-d)); }
+            let (t3, stop3) = open(d, i, back);
+            if d * (x.c[i] - stop3) <= 0.0 { close(out, t3, i, stop3, "Limit loss"); None } else { Some((t3, stop3)) }
+        };
         if let Some((t, stop)) = cur.take() {
             let d = t.dir;
             let stopped = if d > 0.0 { x.l[i] <= stop } else { x.h[i] >= stop };
@@ -268,16 +277,13 @@ fn run_thrust(x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trade> {
             // the level nearer the open trades first
             if (sig == -d || both) && (!stopped || d * (fill(-d) - stop) >= 0.0) {
                 close(&mut out, t, i, fill(-d), why_out(d));
-                if both {
-                    let (t2, stop2) = open(-d, i, fill(-d));
-                    let back = fill(d);
-                    // the in-between position's own limit loss, if it lies before the way back
-                    if -d * (back - stop2) <= 0.0 { close(&mut out, t2, i, stop2, "Limit loss"); } else { close(&mut out, t2, i, back, why_out(-d)); }
-                    let (t3, stop3) = open(d, i, back);
-                    if d * (x.c[i] - stop3) <= 0.0 { close(&mut out, t3, i, stop3, "Limit loss"); } else { cur = Some((t3, stop3)); }
-                }
+                if both { cur = whip(&mut out, d, i); }
             }
-            else if stopped { close(&mut out, t, i, at_stop, "Limit loss"); }
+            else if stopped {
+                // R4 #766.1: the limit loss comes first, and on a both-Thrust day the losing round trip still follows
+                close(&mut out, t, i, at_stop, "Limit loss");
+                if both { cur = whip(&mut out, d, i); }
+            }
             else { cur = Some((t, stop)); }
         }
         if sig != 0.0 && cur.is_none() {
