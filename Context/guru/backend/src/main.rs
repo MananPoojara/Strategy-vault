@@ -247,6 +247,20 @@ fn load_vix_dir(dir: &str) -> Vec<Row> {
     out
 }
 
+/// K4 (K8 review of rgc_fund_djia): the direction of the last discount change, built from the whole file, so a price
+/// history that starts after a change still knows it (-1 cut, +1 raise).
+fn discount_moves(out: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
+    let Some(levels) = out.get(&("*".to_string(), "BOU_DISCOUNT".to_string())) else { return };
+    let (mut prev, mut dir, mut moves) = (f64::NAN, f64::NAN, BTreeMap::new());
+    for (date, &v) in levels {
+        if v != prev && prev.is_finite() { dir = if v < prev { -1.0 } else { 1.0 }; }
+        prev = v;
+        if dir.is_finite() { moves.insert(date.clone(), dir); }
+    }
+    release::mark("BOU_DISCOUNT_MOVE");
+    out.insert(("*".to_string(), "BOU_DISCOUNT_MOVE".to_string()), moves);
+}
+
 /// External data (extra_data/): `<SERIES>.csv` applies to every ticker, `<TICKER>__<SERIES>.csv` to one ticker
 /// (spaces in the ticker written as `_`). Columns: Date + one or more numeric columns; one column -> key SERIES,
 /// several -> SERIES.<Column>. Returns (ticker or "*", key) -> (date -> value).
@@ -2472,6 +2486,7 @@ fn main() {
     let extra_dir = args.get(4).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../extra_data").into());
     let _ = books::kets::EXTRA_DIR.set(extra_dir.clone()); // lane H3c: the sunspot calendar series (kets_solar) reads extra_data/SUNSPOTS.csv
     let mut extra = load_extra(&extra_dir);
+    discount_moves(&mut extra);
     // lane I1: NSE F&O bhavcopy series (index futures open interest, stock-option put/call) from futures/nse-fo-bhavcopy-20261113
     // next to the India price file; India engine only, a missing folder loads nothing, an extra_data file of the same name wins
     if data.contains_key("NIFTY 50") {
@@ -3553,5 +3568,17 @@ mod perf1_parallel_tests {
         assert_eq!(got, (0..16).map(|k| format!("row{k}")).collect::<Vec<_>>());
         assert!(ordered_parallel_map(0, 8, |k| k).is_empty());
         assert_eq!(ordered_parallel_map(1, 8, |k| k + 1), vec![1]);
+    }
+}
+
+#[cfg(test)]
+mod discount_moves_tests {
+    #[test]
+    fn direction_carries_from_the_last_change() {
+        let k = |n: &str| ("*".to_string(), n.to_string());
+        let mut m = std::collections::BTreeMap::new();
+        m.insert(k("BOU_DISCOUNT"), [("1980-01-01", 10.0), ("1981-01-01", 11.0), ("1982-01-01", 11.0), ("1983-01-01", 9.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect());
+        super::discount_moves(&mut m);
+        assert_eq!(m[&k("BOU_DISCOUNT_MOVE")].values().copied().collect::<Vec<_>>(), vec![1.0, 1.0, -1.0]);
     }
 }

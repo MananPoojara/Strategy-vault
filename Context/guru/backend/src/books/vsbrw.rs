@@ -58,9 +58,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|Table 0.1 (p.xiii): event based, individual stocks, short selling only for stock mergers, 16% annualized"], "", None),
         d("vsbrw_international", "International investing and the home bias", "Ch 10 · International investing (p.232-258)", "Long", NotTestable("portfolio diversification advice; no trading rule (Table 0.1: abnormal return \"Not available\")"),
           &["F|Table 0.1 (p.xiii): continuous, mutual funds / ADRs / ETFs"], "", None),
-        d("vsbrw_forward_bias", "Bias in currency forward rates", "Ch 11 · Bias in currency forward rates (p.259-283)", "Long", NeedsData("currency futures prices and short-term interest rates by country (the book trades CME currency futures, Jan 2000-Jun 2002)"),
-          &["F|\"A trading strategy based on the forward rate bias is constructed to identify the currency whose interest rate is most different from the dollar interest rate. The currency with the higher interest rate is bought using currency futures.\" (p.281)",
-            "F|\"The annual excess return is 9.3 percent with the simple trading strategy, and 11.5 percent with the refined trading strategy.\" (p.281)"], "", None),
+        StrategyDef { needs_series: &["FX3M_USD_release", "FX3M_JPY_release", "FX3M_GBP_release", "FX3M_CHF_release", "FX3M_CAD_release", "FX3M_EUR_release"],
+          ..d("vsbrw_forward_bias", "Bias in currency forward rates (hold the currency whose rate differs most from the dollar's)", "Ch 11 · Bias in currency forward rates (p.259-283)", "Long/Short", Live, &[
+            "E|\"Select the currency that has the highest difference in interest rates relative to the U.S. dollar, whether below or above\" (pdf p.316), at each month end; long its future if its rate is higher, short if lower (step 2)",
+            "X|\"At the end of the following month, close the position\" (pdf p.316, step 3) and choose again"],
+            FWD_NOTE, claim("", "", "Annual excess return 9.3% (Table 11.5, Jan 2000-Jun 2002, five currency futures)", "", "p.281 (printed), trading strategy without refinement")) },
         d("vsbrw_other", "Other possible mispricings (Value Line, IPOs, spin-offs, buybacks, ...)", "Ch 13 · Other possible mispricings (p.298-317)", "Long/Short", NotTestable("short descriptions of academic findings without trading rules (p.298-317)"),
           &["F|\"This chapter briefly discusses many other mispricings that have not been disproved by academic research\" (p.298)"], "", None),
     ]
@@ -84,8 +86,61 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("entry_from_end", "Buy at the close of the Nth last trading day of December", 7.0, 2.0, 22.0, 1.0),
             p("exit_from_end", "Sell at the close of the Nth last trading day of December", 2.0, 1.0, 21.0, 1.0),
         ]),
-        "vsbrw_decmonth" => Some(vec![]),
+        "vsbrw_decmonth" | "vsbrw_forward_bias" => Some(vec![]),
         _ => None,
+    }
+}
+
+const FWD_NOTE: &str = "Month end: take the previous month's average interest rate of Japan, Britain, Switzerland, Canada, the euro area and the United States; pick the currency whose rate differs most from the dollar's; long its futures if higher, short if lower; close at the next month end (pdf p.316-320). The refinement with steady-state rates (Table 11.6) is not coded. Choices the book does not state: (1) the rate is the previous month's average, known on the decision day (the book takes IMF monthly averages without saying when they were known); (2) Norgate continuous contracts are used, not the book's contract month; the % return is the price change over the unadjusted entry price; (3) Euro area 3-month Euribor stands in for the German mark interbank rate (Jan 2000: 3.34% here, 2.64% in the book); (4) if any of the six rates is missing, no currency is traded that month (and a month before 1999 that picks the euro, which has no futures yet, is not traded). Every Yen (&6J) and Euro FX (&6E) trade here is also a trade of the same month and direction in the Satchell carry-sign cards (satac_fx_frb_jpy, satac_fx_frb_eur). Rates: US Treasury bill (FRED TB3MS), UK bill (Bank of England IUMAAJNB, ends June 2017, so the card stops in August 2017), Japan overnight call (Bank of Japan), Swiss 3-month (SNB), Canada 3-month bill (Statistics Canada), Euribor (ECB, from 1994; Euro futures from 1999). Each market's page shows only the months that currency was picked. Second source (FRED/OECD from 1999) agrees within 0.05 points for the euro and yen; it differs more for the pound (up to 0.31), franc (up to 2.12) and Canadian dollar (up to 0.47), being other instruments.";
+
+/// The five currencies in the order of `needs_series` after the dollar, with their Norgate futures.
+const FWD: [(&str, &str); 5] = [("&6J", "FX3M_JPY_release"), ("&6B", "FX3M_GBP_release"), ("&6S", "FX3M_CHF_release"), ("&6C", "FX3M_CAD_release"), ("&6E", "FX3M_EUR_release")];
+
+/// The currency whose rate is furthest from the dollar's: (index, +1 above / -1 below). None if a rate is missing.
+fn pick(usd: f64, other: [f64; 5]) -> Option<(usize, f64)> {
+    if !usd.is_finite() || other.iter().any(|v| !v.is_finite()) { return None; }
+    let k = (0..5).max_by(|&a, &b| (other[a] - usd).abs().total_cmp(&(other[b] - usd).abs()))?;
+    (other[k] != usd).then(|| (k, (other[k] - usd).signum()))
+}
+
+/// One trade a month on this contract, only in the months its currency is the one picked.
+fn forward_bias(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let Some(me) = x.r.first().and_then(|r| FWD.iter().position(|c| r.ticker.ends_with(&format!("(Norgate {})", c.0)))) else { return vec![] };
+    let (Some(usd), Some(other)) = (x.series("FX3M_USD_release"), FWD.iter().map(|c| x.series(c.1)).collect::<Option<Vec<_>>>()) else { return vec![] };
+    let ym = |i: usize| &x.r[i].date[..7];
+    // the last loaded bar is a month end only when the next bar is in another month
+    let ends: Vec<usize> = (0..=to).filter(|&i| x.r.get(i + 1).is_some_and(|n| n.date[..7] != *ym(i))).collect();
+    let mut out = vec![];
+    for (w, &m) in ends.iter().enumerate() {
+        if m < from || m >= to { continue; }
+        let Some((k, dir)) = pick(usd[m], std::array::from_fn(|c| other[c][m])) else { continue };
+        if k != me { continue; }
+        let (end, open) = match ends.get(w + 1) { Some(&n) => (n, false), None => (to, true) };
+        out.push(crate::books::lg3k::tr(dir, m, x.c[m], end, x.c[end], if open { "open" } else { "next month-end close" }, "close", open));
+    }
+    out
+}
+
+#[cfg(test)]
+mod forward_tests {
+    #[test]
+    fn picks_the_widest_gap_to_the_dollar_on_either_side() {
+        assert_eq!(super::pick(5.0, [0.1, 5.7, 1.7, 5.0, 3.3]), Some((0, -1.0)));
+        assert_eq!(super::pick(1.0, [0.1, 3.9, 1.7, 1.0, 3.3]), Some((1, 1.0)));
+        assert_eq!(super::pick(1.0, [0.1, f64::NAN, 1.7, 1.0, 3.3]), None);
+    }
+    #[test]
+    fn holds_the_picked_future_from_month_end_to_month_end_and_skips_months_without_a_rate() {
+        use crate::{connors::Ctx, Row};
+        let r: Vec<Row> = ["2000-01-28", "2000-01-31", "2000-02-29", "2000-03-31", "2000-04-03"].iter().enumerate()
+            .map(|(k, d)| Row { ticker: "Japanese Yen (Norgate &6J)".into(), date: d.to_string(), open: 100.0 + k as f64, high: 100.0 + k as f64, low: 100.0 + k as f64, close: 100.0 + k as f64, volume: None }).collect();
+        let mut x = Ctx::new(&r, &[], &[]);
+        x.extra.insert("FX3M_USD_release".into(), vec![5.0; 5]);
+        for (name, v) in super::FWD.iter().zip([0.1, 5.5, 5.0, 5.0, 5.0]) { x.extra.insert(name.1.into(), vec![v; 5]); }
+        x.extra.get_mut("FX3M_CAD_release").unwrap()[2] = f64::NAN;
+        let t = super::forward_bias(&x, 0, 4);
+        let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.open)).collect();
+        assert_eq!(got, vec![(-1.0, 1, 2, false), (-1.0, 3, 4, true)]);
     }
 }
 
@@ -96,6 +151,7 @@ fn trade(x: &Ctx, a: usize, b: usize, why: &str) -> Trade {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "vsbrw_forward_bias" { return Some(if from > to || to >= x.c.len() { vec![] } else { forward_bias(x, from, to) }); }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(0.0, |d| d.def));
     let n = x.c.len();

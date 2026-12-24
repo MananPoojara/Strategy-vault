@@ -72,7 +72,7 @@ pub const SPY: &[&str] = &["ats_15min_adx_breakout", "ptjdt_adx15_breakout", "hf
     "pifh_first_hour" /* lane K1 (1-minute, 2014-2025): SPY avg +0.0157% vs SPX +0.0412%, no #177a flag on the judged window */,
     "pipt_pivot_macd" /* lane K1 (5-minute, 2014-2025): SPY avg +0.0041% vs SPX +0.0098%, no #177a flag */,
     "lgap_gap_fade" /* lane K1 (1-minute, 2014-2025): SPY avg +0.0154% vs SPX -0.1643% (test a; SPY the better series, #232 (1)) */,
-    "mbios_inside_inverse" /* lane K1 (1-minute, 2014-2025): SPY avg -0.0026% vs SPX +0.0904% (test a); SPY-only by R4 #476: the tradable is SPY, SPX is a comparison line, withdrawn */,
+    "mbios_inside_inverse" /* lane K1 (1-minute, 2014-2025): SPY avg -0.0344% vs SPX +0.0919% (test a, R4 #776); SPY-only by R4 #476: the tradable is SPY, SPX is a comparison line, withdrawn */,
     "brooks_high2" /* lane K1 (5-minute, 2014-2025): SPY avg +0.0027% vs SPX +0.0149%, flag b (SPX 5.5x SPY); SPY-only by R4 #476: the tradable is SPY, SPX is a comparison line, withdrawn */,
     "haddt_inside_day" /* lane K1 (1-minute, 2014-2025): SPY avg -0.0431% vs SPX +0.0620% (test a), NIFTY 50 flagged; SPY-only by R4 #476: the tradable is SPY, SPX is a comparison line, withdrawn */,
     "haddt_constricted_day" /* lane K1 (1-minute, 2014-2025): no #177a flag (SPY avg +0.0400% vs SPX +0.1076%, no flag in the judged window, flag b only in the 2008 window); SPY-only: the tradable is SPY, SPX withdrawn */];
