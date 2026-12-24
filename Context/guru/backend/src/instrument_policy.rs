@@ -915,7 +915,7 @@ const HIRSCH_US_ONLY:&[&str]=&["hsta_thanksgiving","hirsld_labor_week"];
 fn hirsch_symbol_issue(def:&StrategyDef,ticker:&str,stock_us:Option<bool>)->Option<Issue> {
     if !HIRSCH_US_ONLY.contains(&def.id) {return None;}
     if stock_us.unwrap_or(!ticker.starts_with("NIFTY")) {return None;}
-    let (holiday,scope)=if def.id=="hirsld_labor_week" {("Labor Day","US indices")} else {("Thanksgiving","US indices, ETFs and stocks")};
+    let (holiday,scope)=if def.id=="hirsld_labor_week" {("Labor Day","US indices and ETFs")} else {("Thanksgiving","US indices, ETFs and stocks")};
     Some(Issue{status:"needs_data",note:format!("This window is set by the US {holiday} exchange holiday, so it runs on {scope} only. {ticker} is outside that scope; no result is published.")})
 }
 // lane R2A (R4 #297): stkch_preholiday is set by the US exchange-holiday calendar.
@@ -1126,7 +1126,7 @@ const PAIRS_BASIS:&str="Pairs trade of two actual stocks (books::vanvliet on the
 const BASKET_BASIS:&str="Stock-basket ranking (books::rotation EP5, lane K56; user rule: rankings run on baskets, decision #20): the rule ranks the US stocks of a vault basket on the SPY calendar (default: every stock in the vault that was ever in the index, us_sp500_past / us_dow30_past, membership dates not known, decision #239; option: today's members; atm04_mtpg: the column's 18 named stocks) and each trade is one of those stocks. SPY is the calendar and the benchmark, never a stand-in for the stocks. India is withheld: the NSE basket is the 2026 member list, and a ranking over 20 years of today's members is dominated by survivorship bias (#239 (2)). A ranking on these baskets instead of the author's universe is a declared application.";
 const SCSAITTA_BASIS:&str="Alex Saitta, 'A Price- And Volume-Based System', S&C V14:3 p.103-105: run on the Norgate T-bond continuous contract (R4 #293 (1)); lane IN2 (R4 #340, 17 Nov 2026) also runs it on NIFTY 50 and NIFTYBANK as a declared adaptation, UNVERIFIED: the index close stands for the contract's close and the NIFTY / BANKNIFTY nearest-expiry futures daily volume (data/intraday FUT1) for its volume; days without a verified futures volume stay gaps (no entry on them, never filled).";
 fn base_policy(def:&StrategyDef)->Policy {
-    if def.book==crate::books::hirsld::BOOK {return index(crate::books::hirsld::index_only());} // lane K4, D013827, R4 #614 d
+    if def.book==crate::books::hirsld::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],crate::books::hirsld::BASIS);p.market_adaptation=true;return p;} // lane K4, D013827, R4 #614 d, #618
     if def.book=="apta" && def.id=="apta_nhnl_nse" {let mut p=index("Appel pp.124-125 adapted (R4 #340, lane Q3, UNVERIFIED): NIFTY 50, NIFTYBANK and NIFTYMIDCAP100 with the NSE's own daily new 52-week high / low counts (CM_52_wk_High_low files, 2019-10 onward). No independent trade reference; the book has no NSE result.");p.market_adaptation=true;return p;}
     if def.book=="apta" && def.id=="apta_nhnl" {return index("Appel pp.124-125: SPX only with actual NYSE new-high/new-low counts. Scoped independent reference comparisons matched 43 trade records; the original book study and arbitrary selected runs are not certified.");}
     if def.book==crate::books::bstar_candidate::BOOK && def.id==crate::books::bstar_candidate::ID {
@@ -3113,7 +3113,7 @@ mod tests {
     #[test]
     fn hirsld_labor_week_runs_on_us_indices_only() {
         let d=crate::books::hirsld::catalogue().remove(0);
-        for t in ["SPX","DJI",crate::futures::DOW_TICKER,crate::futures::SPX_TICKER] {assert!(check(&d,t,false).is_none(),"{t}");}
+        for t in ["SPY","QQQ","DIA","DJI",crate::futures::DOW_TICKER,crate::futures::SPX_TICKER] {assert!(check(&d,t,false).is_none(),"{t}");}
         for t in ["NIFTY 50","NIFTYBANK"] {assert!(check(&d,t,false).is_some_and(|i|i.note.contains("Labor Day")),"{t}");}
     }
     #[test]
