@@ -106,8 +106,6 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         // the minute that traded at px; else (a fill price between two ticks, e.g. a 3%-below-close limit, or a price the minutes jump over) the first
         // minute whose open lies beyond px from the previous close; None = no minute path, the fill prices only
         // returns (minute, gap): gap = no minute traded at px, the minute opened beyond it (its whole range lies after a start fill)
-        let inside=|m:&[crate::intraday::Bar1],from:usize,px:f64|m.iter().skip(from).position(|b|b.l<=px&&px<=b.h).map(|j|(j+from,false)).or_else(||
-            (from.max(1)..m.len()).find(|&j|(m[j-1].c-px)*(m[j].o-px)<0.).map(|j|(j,true)));
         let minute=pday(k).and_then(|m|{
             let (lo,mut p)=match start {Fill::At(px)=>{let (j,gap)=if t.entry_kind=="limit" {first_touch(&m,px,t.dir>0.,o(k)).or_else(||inside(&m,0,px))?} else {inside(&m,0,px)?};(if gap {j} else {j+1},vec![px])},_=>(0,vec![])};
             let hi=match end {Fill::At(px)=>{let from=lo.saturating_sub(1);let j=match inside(&m,from,px) {Some(r)=>r.0,None if level=>nearest(&m,from,px)?,None=>return None};p.push(px);j.max(lo)},_=>m.len()};
@@ -123,6 +121,25 @@ pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {
         pts.extend(minute.unwrap_or_else(daily).into_iter().map(|px|(k,px)));
     }
     pts
+}
+
+/// First minute from `from` on that holds `px` (false), else the first that opened beyond it from the previous close (true).
+/// R4 #726 (1): a back-adjusted fill can sit a float step off the minute it touched (11830.000000000002 against a high of 11830.0).
+fn inside(m:&[crate::intraday::Bar1],from:usize,px:f64)->Option<(usize,bool)> {
+    let eps=1e-12*px.abs();
+    m.iter().skip(from).position(|b|b.l<=px+eps&&px-eps<=b.h).map(|j|(j+from,false)).or_else(||
+        (from.max(1)..m.len()).find(|&j|(m[j-1].c-px)*(m[j].o-px)<0.).map(|j|(j,true)))
+}
+
+#[cfg(test)]
+mod touch_tests {
+    #[test]
+    fn a_fill_a_float_step_above_the_high_is_still_that_minute() {
+        let b=|h:f64|crate::intraday::Bar1{m:616,o:11825.5,h,l:11825.5,c:11826.0};
+        let m=[b(11830.0),b(11834.4)];
+        assert_eq!(super::inside(&m,0,11830.000000000002),Some((0,false)));
+        assert_eq!(super::inside(&m,0,11830.01),Some((1,false)));
+    }
 }
 
 /// The minute whose range lies nearest to `px` (first on ties), from `from` on; used only for level exits no minute reaches.
@@ -155,18 +172,24 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     // (at once for a gap fill at the open); before that the whole position is still open. A piece filled at the close is never banked inside its bar
     // (the position lived through the whole bar). Points are in time order, minutes before the exit fill.
     let x=t.exit_i;
-    let mut reached:Vec<bool>=t.exits.iter().map(|&(i,q,_)|i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
+    // R4 #662 (4): one full exit is not a scale-out. path_points lists a level exit's price right after the entry, so banking it "once reached" hid the whole path.
+    let pieces:&[(usize,f64,f64)]=if let [(i,_,f)]=t.exits[..] {if i==x&&(f-1.).abs()<1e-9 {&[]} else {&t.exits}} else {&t.exits};
+    // R4 #754.1: a registered last exit at the close is the last piece's fill; touching its price earlier banks nothing
+    let at_close=crate::intraday::fill_minutes(&ctx.r[t.legs[0].i].ticker,t).map_or(false,|f|f.2);
+    let lots=crate::intraday::close_lots(&ctx.r[t.legs[0].i].ticker,t);
+    let late=|n:usize|at_close&&n+lots>=pieces.len();
+    let mut reached:Vec<bool>=pieces.iter().enumerate().map(|(n,&(i,q,_))|!late(n)&&i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
     let mut prev:Option<f64>=None;
     for &(k,px) in &pts {
         if k!=x {prev=None;}
         else {
-            for (n,&(i,q,_)) in t.exits.iter().enumerate() {
-                if i==x&&!reached[n]&&q!=ctx.c[x]+off&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
+            for (n,&(i,q,_)) in pieces.iter().enumerate() {
+                if i==x&&!reached[n]&&!late(n)&&(at_close||q!=ctx.c[x]+off)&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
             }
             prev=Some(px);
         }
         let (mut mark,mut done)=(0.,0.);
-        for (n,&(i,q,f)) in t.exits.iter().enumerate() {if i<k||(i==k&&(k<x||reached[n])) {mark+=f*q;done+=f;}}
+        for (n,&(i,q,f)) in pieces.iter().enumerate() {if i<k||(i==k&&(k<x||reached[n])) {mark+=f*q;done+=f;}}
         let mark=mark+(1.-done)*px;
         let r:f64=t.legs.iter().enumerate().filter(|(n,l)|l.i<k||l.i==k&&(*n==0||t.entry_kind=="open"&&l.px==ctx.o[k]+off)).map(|(_,l)|l.w*t.dir*(mark/l.px-1.)).sum();
         if !r.is_finite() {return None;}
@@ -177,7 +200,7 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     // Fills, trades, returns and equity do not change - only the observed MAE/MFE columns.
     let rr=t.ret(0.);
     // scale-out trades are excluded: R4 #361 (T1 18 Nov) deliberately keeps a final-bar blend that no single price of the path equals out of MAE/MFE
-    if rr.is_finite()&&t.exits.is_empty() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
+    if rr.is_finite()&&pieces.is_empty() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
     let bars=pts.iter().map(|p|p.0).collect::<std::collections::BTreeSet<_>>().len();
     out.map(|(a,b)|(a,b,bars))
 }
@@ -318,6 +341,13 @@ mod tests {
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
+    fn one_full_exit_sees_the_same_path_as_no_exit_list() { // R4 #662 (4)
+        let r=path_rows();let x=Ctx::new(&r,&r,&[]);
+        let t=one(1.,1,104.,"stop",3,102.,2);
+        let mut s=one(1.,1,104.,"stop",3,102.,2);s.exits=vec![(3,102.,1.)];
+        assert_eq!(ex(&x,&t),ex(&x,&s));
+    }
+    #[test]
     fn registered_fill_minutes_cut_the_excursion_at_the_fills(){
         // W3 17 Nov (kftsm_zones): short filled at the close of the 09:31 minute (price 104.5); the minutes before it and the exit minute do not count
         let dir=std::env::temp_dir().join(format!("mae-fm-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
@@ -330,6 +360,27 @@ mod tests {
         crate::intraday::note_fill("TEST",&t,(9*60+31,9*60+34,false));
         // after 09:31: 09:32 high 104.8 (adverse), 09:33 low 102 (favourable), the exit at 101; minute 09:34 itself is not counted
         pair(ex(&x,&t),(-(104.8/104.5-1.),1.-101./104.5));
+        let _=std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_last_exit_at_the_close_is_never_banked_early(){
+        // R4 #754.1 (ftrut): half leaves at 106 (09:31), the rest at the 09:33 close (105). The path passes 105 before it runs to 108: still half open there.
+        let dir=std::env::temp_dir().join(format!("mae-754-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        let day="2020-01-02,09:30,104,104,104,104\n2020-01-02,09:31,104,106,104,106\n2020-01-02,09:32,106,106,104.5,105\n2020-01-02,09:33,105,108,105,105\n";
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        let mut t=one(1.,1,104.,"close",1,105.5,1);t.exits=vec![(1,106.,0.5),(1,105.,0.5)];
+        crate::intraday::note_fill("TEST",&t,(9*60+30,9*60+33,true));
+        assert!((ex(&x,&t).1-(0.5*106.+0.5*108.)/104.+1.).abs()<1e-12);
+        // both lots at the close, listed one per lot (dturbo_ft): neither is banked when the path passes 105
+        let mut t=one(1.,1,104.,"close",1,105.,1);t.exits=vec![(1,105.,0.5),(1,105.,0.5)];
+        crate::intraday::note_fill("TEST",&t,(9*60+30,9*60+33,true));crate::intraday::note_close_lots("TEST",&t,2);
+        assert!((ex(&x,&t).1-(108./104.-1.)).abs()<1e-12);
+        // a target earlier in the day at the price that is also the close is banked when reached
+        crate::intraday::note_close_lots("TEST",&t,1);
+        assert!((ex(&x,&t).1-((0.5*105.+0.5*108.)/104.-1.)).abs()<1e-12);
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]

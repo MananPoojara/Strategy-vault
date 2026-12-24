@@ -3,11 +3,12 @@
 //! Independent pandas reference: authors/code-1123/ref/outsider_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{fill_px, touched, Bar1, Level};
+use crate::intraday_ep::Fill;
 
 pub const BOOK: &str = "outsider";
 const BAR: u16 = 15;
 
-const NOTE: &str = "[Declared readings] The Outsider Method (X-Trader), the whole page. A 9-period EMA on a 15-minute chart. Pattern candle: body and shadows do not touch the EMA (bullish: the low is above the EMA; bearish: the high is below it), and it closes above the previous candle's high (bullish) or below the previous candle's low (bearish). Entry at the open of the next candle. Stop at the pattern candle's low (bullish) / high (bearish); target = entry +/- n x the pattern candle's body (n = 2, 'a good starting point'); once the profit reaches 20 points the stop moves to breakeven. Unstated card-specific choices (4, each one choice, #400; audit count 5, item 5 moved to engine defaults per #404, the EMA seed part of item 2 likewise): (1) the 15-minute bars are measured from the session open; (2) the 9-period EMA runs inside the session and restarts each session (no overnight carry); (3) a trade still open at the session end closes at the last close (the page names no other exit); (4) the 'at least 1 pip from the EMA' is only 'ideally' on the page and is not applied. Honest total: 4 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the '20 points' of the GBP/USD page are scaled to 0.15% of the entry price for the breakeven trigger (point-to-percent scaling); a signal while a trade is open is ignored (one position with its stop and target live, as printed); a minute touching two live levels uses the level nearer its open (the lane's minute-path convention); the EMA is seeded with the first bar's close (standard indicator seed); the breakeven stop is live from the minute after the trigger minute (EP6 minute walking); no costs.";
+const NOTE: &str = "[Declared readings] The Outsider Method (X-Trader), the whole page. A 9-period EMA on a 15-minute chart. Pattern candle: body and shadows do not touch the EMA (bullish: the low is above the EMA; bearish: the high is below it), and it closes above the previous candle's high (bullish) or below the previous candle's low (bearish). Entry at the open of the next candle. Stop at the pattern candle's low (bullish) / high (bearish); target = entry +/- n x the pattern candle's body (n = 2, 'a good starting point'); once the profit reaches 20 points the stop moves to breakeven. Unstated card-specific choices (4, each one choice, #400; audit count 5, item 5 moved to engine defaults per #404, the EMA seed part of item 2 likewise): (1) the 15-minute bars are measured from the session open; (2) the 9-period EMA runs inside the session and restarts each session (no overnight carry); (3) a trade still open at the session end closes at the last close (the page names no other exit); (4) the 'at least 1 pip from the EMA' is only 'ideally' on the page and is not applied. Honest total: 4 card-specific choices. Engine-wide defaults / declared adaptations (labelled, not counted, R4 #404): the '20 points' of the GBP/USD page are scaled to 0.15% of the entry price for the breakeven trigger (point-to-percent scaling); a signal while a trade is open is ignored (one position with its stop and target live, as printed); a minute touching two live levels uses the level nearer its open (the lane's minute-path convention); the EMA is seeded with the first bar's close (standard indicator seed); the breakeven stop is live from the minute after the trigger minute (EP6 minute walking); no costs. One level is handled per minute (nearest to the open first): when the breakeven trigger and the target fall inside one minute, the target can only fill in a later minute.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "outsider_ema9", name: "The Outsider Method: 15-minute candle clear of the 9 EMA that closes beyond the previous extreme, 2 x body target", group: "X-Trader · The Outsider Method", session: 0,
@@ -74,17 +75,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let mut hit: Vec<&(u8, f64, bool)> = cand.iter().filter(|c| touched(&m, Level { up: c.2, px: c.1 })).collect();
                     hit.sort_by(|p1, p2| (p1.1 - m.o).abs().total_cmp(&(p2.1 - m.o).abs()));
                     if let Some(c) = hit.first() {
-                        let fp = fill_px(&m, Level { up: c.2, px: c.1 });
+                        let lv = Level { up: c.2, px: c.1 };
+                        let fp = fill_px(&m, lv);
                         match c.0 {
                             2 => { pos = Some((dir, entry, entry, tgt, true, f)); }
-                            k => { out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: fp, reason: if k == 1 { "target".into() } else if bed { "breakeven stop".into() } else { "stop".into() }, entry_kind: "open", signal_i: j, open: false, exits: vec![] }); pos = None; }
+                            k => { let t = Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: fp, reason: if k == 1 { "target".into() } else if bed { "breakeven stop".into() } else { "stop".into() }, entry_kind: "open", signal_i: j, open: false, exits: vec![] };
+                                out.push(crate::intraday::filled(&x.r[j].ticker, t, (b[f].m, Fill::Open), (m.m, Fill::level(&m, fp)))); pos = None; }
                         }
                     }
                 }
             }
             ix += 1;
         }
-        if let Some((dir, entry, _, _, _, _)) = pos { out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: b[b.len() - 1].c, reason: "day end".into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] }); }
+        if let Some((dir, entry, _, _, _, f)) = pos { let last = b[b.len() - 1];
+            let t = Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: last.c, reason: "day end".into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] };
+            out.push(crate::intraday::filled(&x.r[j].ticker, t, (b[f].m, Fill::Open), (last.m, Fill::Close))); }
     }
     Some(out)
 }
