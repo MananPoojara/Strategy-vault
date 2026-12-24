@@ -745,6 +745,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::hassett::ID { // the average needs price history from before 1950
                     return issue("not_testable", format!("Not published on {}. The rule compares the S&P 500's price/earnings ratio with its average since long before 1950, so it runs only on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
+                if def.id=="ndbrm_cpi_smoothing" { // lane K1
+                    return issue("not_testable", format!("Not published on {}. Charts 2-23 and 3-5 time the Dow Jones Industrials with CPI inflation, so it runs only on DJI, the long Dow history and SPX.", row.ticker));
+                }
                 if def.id==books::mrbpw::JL {
                     return issue("not_testable", format!("Not published on {}. The book counts the Dow Jones Industrials, so it runs only on DJI, the long Dow history and SPX.", row.ticker));
                 }
