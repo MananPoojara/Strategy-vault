@@ -98,12 +98,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|\"Exit when current unemployment < unemployment rate 29 months ago.\" (2.14); \"Exit when current unemployment > unemployment rate 29 months ago.\" (2.15)"],
            "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) a rate equal to the one 29 months earlier keeps the position; (2) the seasonally adjusted civilian rate (FRED UNRATE); (3) 29 months ago is 29 calendar months before the month of the figure, both read from the same release. Declared adaptations: figures for June 1950 to January 1960 come from the first ALFRED copy (March 1960), which includes later revisions (hindsight): 116 of 846 months. The book uses the month's own rate at that month-end, before it is published, so this card trades about one month later; each figure is the one ALFRED showed at the end of the following month, dated the 20th of that month (the September 2013 figure was released on 22 October). The first figure used is June 1950 (released July 1950); the book's table starts in 1947 and prints no trade before October 1953. Price only, no costs, data to 2020-09-04; the book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). First-release values have ALFRED as their only source (the BLS check covers today's values only and is the same BLS source as FRED, a transcription check). Ties and 0.1-point revisions move trades. The extra trades against the book mostly come from the publication lag and the first releases: to 1997 this card has 11 trades against 9 printed (extra: 1950-51, 1969-11 to 1970-01 and 1993-11 to 1994-01; the two printed trades of 1962 and 1963 are one here, 1962-08 to 1963-05). For comparison, outside the engine, with the book's own timing and today's revised rates: 2.14 gives 9 trades and 17.4% a year, 2.15 (to 1992) 8 trades and 4.0%. On the same window this card's 2.15 gives 9 trades, 55% of days, 4.7% a year. The value stored is the rate minus the rate 29 months earlier, in points.",
            claim("", "", "", "", "S&P 2.14 (rising unemployment) 1/31/47-12/31/97: 9 trades, 38% of days, 16.1% a.r. while long; 2.15 (falling) 1/31/47-12/31/92: 8 trades, 50% of days, 4.4%")) },
-        StrategyDef { needs_series: &["CPIAUCNS_yoy_release", "BOU_GDPQ"], ..d("mbhfe_cpi_gdp", "CPI inflation 3.2% and quarterly GDP growth 4% (Spreadsheets 2.16-2.17)", "Ch 2 · Economic gauges", "Long", Live, &[],
-           &["E|\"Buy S&P when CPI Inflation < 3.2% and Quarterly GDP Growth < 4%. Exit when both move above their respective thresholds.\" (Spreadsheet 2.16, p.84; default); the text reads \"less than or equal to\" for both",
-             "E|[Option] \"Buy S&P when CPI Inflation > 3.2% and Quarterly GDP Growth > 4%. Exit when both fall below their respective thresholds.\" (Spreadsheet 2.17, p.84; the book's weak side)",
-             "X|\"Exit when both move above their respective thresholds.\" (2.16); \"Exit when both fall below their respective thresholds.\" (2.17)"],
-           "Monthly: at each month-end close the latest published CPI figure and the latest published GDP quarter decide; fills at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). One figure low and one high keeps the position. Unstated in the book, our choices: (1) CPI inflation is the 12-month change of the not seasonally adjusted CPI; (2) quarterly GDP growth is the annualized change of real GDP on the quarter before. NOT REPRODUCED: none of the 9 printed 2.16 entry months comes out, neither here nor with today's figures at the book's own timing; other readings of the two series tried outside the engine matched at most 6 of the 17 printed entry and exit months. Declared adaptations: the book does not say it waits for publication, this card does; GDP from the fourth quarter of 1991 is as first released (ALFRED), earlier quarters are today's revised values (ALFRED has no earlier GDP vintages), dated the 28th of the month after the quarter; the run starts in 1949 (the book in 1959, its first printed trade is 1971). Price only, no dividends, no interest while out, no costs, data to 2020-09-04. The Bureau of Economic Analysis file agrees with today's GDP values.",
-           claim("", "", "", "", "S&P 4/30/59-12/31/97: 19.2% a.r. while long, 21% of days (2.16) vs 2.9%, 43% (2.17)")) },
+        nd("mbhfe_cpi_gdp", "CPI inflation 3.2% and quarterly GDP growth 4% (Spreadsheets 2.16-2.17)", "Ch 2 · Economic gauges",
+           "the book does not define its CPI inflation, and reading it as the 12-month change is ruled out by the book's own table: at 7 of the 9 printed entry months that change is above the 3.2% limit; an independent review (24 Dec 2026) found no other reading that matches more than 7 of the 17 printed dates, about what chance gives. The GDP half: annualised real quarterly growth fits 16 of 17 printed dates, but only with the quarter that contains the month, which was not yet published then",
+           &["E|\"Buy S&P when CPI Inflation < 3.2% and Quarterly GDP Growth < 4%. Exit when both move above their respective thresholds.\" (Spreadsheet 2.16, p.84)",
+             "E|\"Buy S&P when CPI Inflation > 3.2% and Quarterly GDP Growth > 4%. Exit when both fall below their respective thresholds.\" (Spreadsheet 2.17, p.85)"],
+           "", claim("", "", "", "", "S&P 4/30/59-12/29/97: 19.2% a.r. vs 2.9%")),
         StrategyDef { needs_series: &["BOU_CPI_FASTSLOW"], ..d("mbhfe_cpi_fast_slow", "CPI fast vs slow rate of change (Spreadsheets 2.18-2.19)", "Ch 2 · Economic gauges", "Long", Live, &[],
            &["E|\"Buy when the fast CPI ROC < slow CPI ROC where fast CPI ROC is the CPI rate of change from 11 months ago and slow CPI ROC is the ROC of the average of the past 13 months to the average of the prior 13 months.\" (Spreadsheet 2.18, p.87)",
              "X|\"Exit when fast CPI ROC > slow CPI ROC.\" (Spreadsheet 2.18, p.87); the text p.86 counts fast 'above or equal' to slow as the cautious side, so a tie also exits"],
@@ -230,7 +229,6 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_consumer_sentiment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 4.5 (99.5 or less, default; a tie buys); 1 = 4.4 (above 99.5)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_capacity_util" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.10 (81.5% or less, default; a tie buys); 1 = 2.11 (above 88.5%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
-    if id == "mbhfe_cpi_gdp" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.16 (both at or below 3.2% and 4%, default); 1 = 2.17 (both above)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_ind_production" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.12 (12-month change 5.6% or less, default); 1 = 2.13 (above 7.0%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
@@ -382,13 +380,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return Some(vec![]); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    if id == "mbhfe_cpi_gdp" {
-        let (Some(cpi), Some(gdp)) = (x.series("CPIAUCNS_yoy_release"), x.series("BOU_GDPQ")) else { return Some(vec![]) };
-        // +1: both at or below the thresholds, -1: both above, 0: one of each (keeps the position)
-        let v: Vec<f64> = cpi.iter().zip(gdp).map(|(&c, &q)| if c.is_nan() || q.is_nan() { f64::NAN } else if c <= 3.2 && q <= 4. { 1. } else if c > 3.2 && q > 4. { -1. } else { 0. }).collect();
-        let (buy, sell): (Level, Level) = if g("model") >= 0.5 { (|v| v < 0., |v| v > 0.) } else { (|v| v > 0., |v| v < 0.) };
-        return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, &v, buy, sell), from, to, true, "gauge turned"));
-    }
     if let Some((series, mut buy, mut sell)) = gauge(id) {
         // Spreadsheet 2.15 is 2.14 the other way round.
         if id == "mbhfe_consumer_sentiment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
@@ -513,12 +504,6 @@ mod tests {
         x.extra.insert("BOU_UNEMP29".into(), vec![-1.0; 15]);
         let n = |m: f64| run("mbhfe_unemployment", &x, 0, 14, &Params::from([("model".into(), m)])).unwrap().len();
         assert_eq!((n(0.), n(1.)), (0, 1));
-        // CPI and GDP: long on both low, kept on one of each, out only when both are high
-        for (c, q, model, trades) in [(3.2, 4.0, 0., 1), (3.3, 4.0, 0., 0), (3.3, 4.1, 1., 1), (3.2, 4.1, 1., 0)] {
-            x.extra.insert("CPIAUCNS_yoy_release".into(), vec![c; 15]);
-            x.extra.insert("BOU_GDPQ".into(), vec![q; 15]);
-            assert_eq!(run("mbhfe_cpi_gdp", &x, 0, 14, &Params::from([("model".into(), model)])).unwrap().len(), trades, "{c} {q} {model}");
-        }
         // the printed levels themselves: a tie buys only where heading and prose say "or less"
         for (id, series, model, value, trades) in [
             ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.6, 1), ("mbhfe_ind_production", "BOU_INDPRO12", 0., 5.61, 0),
