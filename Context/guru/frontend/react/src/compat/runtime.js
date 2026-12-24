@@ -479,7 +479,7 @@ function settingsModel(v, d, sel, { basket = false, fixedNote = '', reportMode =
     ['Fills', fills || 'As stated in the Rules section.'],
     ['Positions', basket ? `${sel.max_positions || '–'} simultaneous positions, 1/${sel.max_positions || '–'} of equity per full position. ${p.allocation_basis || ''} ${p.ranking ? p.ranking + '.' : ''}`.trim()
       : sec.A.length ? 'One trade at a time; scale-in entries add to the open trade as the rule states.' : 'One position at a time, with the full account equity in each trade.'],
-    ['Costs', `${costText(sel)}${+sel.cost ? ` · Brokerage ${+sel.cost / 100}% per side` : ''}.`],
+    ['Costs', `${costText(sel,d)}${+sel.cost ? ` · Brokerage ${+sel.cost / 100}% per side` : ''}.`],
     ['Period', `Requested ${sel.from || 'first available bar'} to ${sel.to || 'latest available bar'}${dates.length ? `; calculated ${dates[0]} to ${dates.at(-1)}` : ''}.${d?.auto_start ? ' ' + d.auto_start : ''}${d?.auto_end ? ' ' + d.auto_end : ''}${d?.price_scale ? ' ' + d.price_scale : ''}`],
     ['Net profit', reportMode || (sel.report_mode === 'compound' ? 'Compounding' : 'Fixed quantity')],
     ['Statistics', `Closed trades only; open-position marks are excluded. Sharpe on ${basket ? 'portfolio ' : ''}daily returns, risk-free rate 0.`]];
@@ -1212,8 +1212,9 @@ async function pristineOwnerRows(group,url,definitions,kind){
 const ENGINE=engineCalls(2),PAINT=createPaint();
 // Q519 item 2: a summary is a background job on the engine (start, then poll progress), so no request is held open past the gateway's 120 s; a stored default or a
 // finished identical job answers the start call at once (HTTP 200), everything else returns 202 with done/total and elapsed seconds. The final body is exactly the synchronous body.
+// No extra parameter here: the engine answers from its prepared results only when the request matches exactly (a `_t` stamp made every visit recalculate).
 async function summaryJobFetch(url,init){
-  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}&_t=${Date.now()}`,init);
+  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}`,{...init,cache:'no-store'});
   let response=await call('start');
   for(let polls=0;response.status===202||response.status===404;polls++){
     if(response.status===404){if(polls>3)return response;response=await call('start');continue;}
@@ -1634,7 +1635,8 @@ function costSettings(v,given) {
   S.carry=S.roll_on==='1'&&rollsOver(v)&&(+S.roll_long>0||+S.roll_short>0)?[S.roll_long,S.roll_short].map(x=>+(+x*100).toFixed(6)).join(','):'';
 }
 /** The costs of the shown run in one line. */
-const costText=st=>{const c=(st.carry||'').split(',');return `Slippage ${+(+(st.slippage||0)/50).toFixed(4)}% per trade · Rollover ${st.carry?`long ${c[0]/100}%, short ${c[1]/100}% per 30 days`:'0%'}`;};
+/** With a run (d), rollover is named only when the engine charged it. */
+const costText=(st,d)=>{const c=(st.carry||'').split(','),none=st.carry&&d&&d.carry?.applied!==true;return `Slippage ${+(+(st.slippage||0)/50).toFixed(4)}% per trade · Rollover ${none?'not charged on this run':st.carry?`long ${c[0]/100}%, short ${c[1]/100}% per 30 days`:'0%'}`;};
 // Market-specific variants (NSE breadth on India, NYSE breadth on the US) are shown only on their own market.
 let ALLCAT = [];
 const foreignTo = (v, us) => (v.needs_series || []).some(n => us ? /^NSE_/.test(n) : /^NYSE_/.test(n));
@@ -2007,7 +2009,7 @@ function periodForm(tk) {
 }
 function periodPanel(tk, d, issue = null, notes = true, variants = true) {
   const t = selectedSpan(tk), f = S.from || t.first, to = S.to || t.last;
-  return `<p class="print-only">Backtest: ${esc(f)} to ${esc(to)} · ${esc(costText(S))} · Basket: ${esc(S.basket||'Single instrument')}</p>${notes?periodNotes(d):''}${d?.ruin?`<p class="rnote gate ruin" data-ruin><b>${esc(d.ruin.note)}</b></p>`:''}${!variants?'':STRAT?varyingControls(STRAT.v,tk):R.id&&CAT.find(v=>v.id===R.id)?varyingControls(CAT.find(v=>v.id===R.id),tk):''}`;
+  return `<p class="print-only">Backtest: ${esc(f)} to ${esc(to)} · ${esc(costText(S,d))} · Basket: ${esc(S.basket||'Single instrument')}</p>${notes?periodNotes(d):''}${d?.ruin?`<p class="rnote gate ruin" data-ruin><b>${esc(d.ruin.note)}</b></p>`:''}${!variants?'':STRAT?varyingControls(STRAT.v,tk):R.id&&CAT.find(v=>v.id===R.id)?varyingControls(CAT.find(v=>v.id===R.id),tk):''}`;
 }
 const apiError = (e, tk) => `${e} (${LABEL[tk]})`;
 const verdictText = (s) => `<b>${fx(s.trades,0)}</b> closed trades in ${fx(s.years,1)} years, in the market ${pct(s.exposure,0)} of the time. It compounded <b class="${cls(s.cagr)}">${pct(s.cagr,2,true)}</b> a year against <b>${pct(s.bh_cagr,2,true)}</b> for buy &amp; hold, with a worst drawdown of <b class="neg">${pct(s.max_dd,1)}</b> (buy &amp; hold ${pct(s.bh_max_dd,1)}). ${s.trades<30?'Too few trades to judge.':s.t_stat>=2?`The average trade is statistically significant (t = ${fx(s.t_stat)}).`:`The average trade is not statistically different from zero (t = ${fx(s.t_stat)}).`}`;
@@ -2027,7 +2029,7 @@ const BASKET_RUNS=new Map();
 // Q511 (A)(2): a basket run is a background job on the engine: start it, then poll its progress (shown in the page loader) until the result,
 // which is exactly what a synchronous request returns. The engine answers a stored default run (or a finished identical job) at once (HTTP 200).
 async function basketJob(base,signal){
-  const call=async job=>{const response=await fetch(base+'&job='+encodeURIComponent(job)+'&_t='+Date.now(),{signal});if(!response.ok&&response.status!==404)throw Error(await response.text());return response;};
+  const call=async job=>{const response=await fetch(base+'&job='+encodeURIComponent(job),{signal,cache:'no-store'});if(!response.ok&&response.status!==404)throw Error(await response.text());return response;};
   let response=await call('start');
   for(let polls=0;response.status===202||response.status===404;polls++){
     if(response.status===404){if(polls>3)throw Error('The basket job was lost; run it again.');response=await call('start');continue;}
@@ -2085,7 +2087,7 @@ function rulesPanel(v) {
   const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed'};
   const cards = rules => { const cols = ruleColumns(rules).filter(c => c.items.length || c.title !== 'Setup');
     return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
-  const flag = /unverified/i.test((v.added_rules || []).join(' ')) ? '<p class="rsub" data-unverified>Some details are our reading of the book and are not verified. See “How this is calculated”.</p>' : '';
+  const flag = (v.added_rules || []).length ? `<p class="rsub" data-unverified>${/unverified/i.test(v.added_rules.join(' ')) ? 'Some details are our reading of the book and are not verified.' : 'The backtest also uses details that are not from the book.'} See “How this is calculated”.</p>` : '';
   const split = sideRules(v), shown = S.side === 'short' ? 'short' : 'long';
   if (split) return ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + flag;
   const summary = ruleSummary(v.rules || []);
@@ -2123,7 +2125,7 @@ function costRow(fixed,v,d) {
   const roll=v&&rollsOver(v)&&d?.carry?.applied!==false,why=S.run_scope==='basket'?'Rollover is not available on basket runs yet':d?.carry?.applied===false?'This strategy runs on its own account, which does not take rollover yet':'Futures prices already carry it';
   const b=(k,name,on,ok,amount,tip)=>`<button type="button" class="cost-btn ${on&&ok?'on':''}" data-cost-toggle="${k}" aria-pressed="${!!(on&&ok)}" ${ok?`title="${tip}"`:`disabled title="${tip}"`}><i aria-hidden="true"></i>${name} <small>${amount}</small></button>`;
   const locked='This reviewed account keeps its fixed costs',tip='The amount comes from Backtest settings';
-  return `<div class="cost-row" role="group" aria-label="Costs">${b('slip','Slippage',S.slip_on==='1',!fixed,fixed?'fixed':`${esc(S.slip)}% per trade`,fixed?locked:tip)}${b('roll','Rollover',S.roll_on==='1',!fixed&&roll,fixed?'fixed':roll?`long ${esc(S.roll_long)}% · short ${esc(S.roll_short)}% per 30 days`:'not for this run',fixed?locked:roll?tip:why)}${b('interest','Interest',false,false,'no data','Interest is not available: the engine does not charge it yet')}</div>`;
+  return `<div class="cost-row" role="group" aria-label="Costs">${b('slip','Slippage',S.slip_on==='1',!fixed,fixed?'fixed':`${esc(S.slip)}% per trade`,fixed?locked:tip)}${b('roll','Rollover',S.roll_on==='1',!fixed&&roll,fixed?'fixed':roll?`long ${esc(S.roll_long)}% · short ${esc(S.roll_short)}% per 30 days`:'not for this run',fixed?locked:roll?tip:why)}${b('interest','Interest',false,false,'no data','Interest is not available: the engine does not charge it yet')}${!fixed&&(S.slip_on==='1'&&+S.slip||S.roll_on==='1'&&roll)?'<small class="cost-note">Library cards and lists show results before these costs.</small>':''}</div>`;
 }
 function metricsBar(v,d,tk,toggle='') {
   const span=selectedSpan(tk),y0=+span.first.slice(0,4),y1=+span.last.slice(0,4),years=Array.from({length:Math.max(1,y1-y0+1)},(_,i)=>y0+i),from=+(S.from||span.first).slice(0,4),to=+(S.to||span.last).slice(0,4);
@@ -2228,7 +2230,7 @@ async function viewStrategy() {
     <section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>
       ${gateNotice(v,tk)}${switches}${periodPanel(tk, d, null, false, false)}${optimBanner(v)}</section>
     <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`${v.guru==='chande'?'Source interpretation and declared adaptation':'implemented interpretation of the'} ${v.book === 'stc9' ? 'course' : 'book'}, ${srcOf(v)}`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(cl)}</section>
-    <section class="box" data-result-box>${sides?`<div class="side-bar"><b>Trades shown</b>${sideToggle(sides,side,d)}<small>${side?`The ${side} trades of this same test, not a new test with ${side==='long'?'shorting':'buying'} switched off. Downloads hold both sides.`:'This strategy trades both ways. Choose one side to see it alone.'}</small></div>`:''}${tilesHTML(tiles)}${variantRow(v,tk)}
+    <section class="box" data-result-box>${sides?`<div class="side-bar"><b>Trades shown</b>${sideToggle(sides,side,d)}<small>${side?`The ${side} trades of this same test, not a new test with ${side==='long'?'shorting':'buying'} switched off. ${S.report_mode==='compound'?'Each side is compounded on its own, so the two do not add up to Both. ':''}Downloads hold both sides.`:'This strategy trades both ways. Choose one side to see it alone.'}</small></div>`:''}${tilesHTML(tiles)}${variantRow(v,tk)}
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
     <section class="box" data-price-box data-strategy-report><div class="box-h">Signals <span class="legend"><span><i class="mk up"></i>Buy / cover</span><span><i class="mk ex"></i>Sell / short</span><span><i class="zk win"></i>Win</span><span><i class="zk loss"></i>${unit?'Non-winning':'Loss'}</span><span><i class="zk open"></i>Open</span></span></div>
       <div class="px-bar"><div class="pxread" id="pxread"></div><div class="px-tools"><span class="join sm"><button type="button" class="join-item" id="px-prev" aria-label="Previous trade" title="Previous trade">◀</button><button type="button" class="join-item" id="px-next" aria-label="Next trade" title="Next trade">▶</button></span><span class="join sm">${[["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]].map(([k, t]) => `<button class="join-item ${TF === k ? "active" : ""}" data-tf="${k}">${t}</button>`).join("")}</span><span class="join sm"><button class="join-item" id="px3">3Y</button><button class="join-item active" id="px1">1Y</button><button class="join-item" id="pxall">All</button></span><button type="button" class="ibtn ibtn-text" id="px-full" aria-pressed="false">Full screen</button></div></div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-px">Download PNG</button></div>
@@ -2678,7 +2680,7 @@ async function initializeRuntime(account) {
     const cat=[...connorsCat.map(v=>({...v,api:'connors',guru:BOOK[v.book]?.guru.id||'connors'})),...rossCat.map(v=>({...v,api:'ross',guru:'ross'})),...chandeCat.map(v=>({...v,api:'chande',guru:'chande'})),...pristineCat.map(v=>({...v,api:'pristine',guru:'pristine'}))]; // guru = the book's author; api = the engine namespace that serves it
     TICK_ALL_IN=tk;tk.forEach(t=>{if(!LABEL[t.ticker])LABEL[t.ticker]=t.symbol||t.ticker.split(':').at(-1);});
     TICKERS = TICK_IN = tk.filter(t => IN_INDICES.includes(t.ticker)); GURUS_API = gurus;
-    ALLCAT = cat.map((v, i) => ({ ...v, ...(({rules, added}) => ({rules, added_rules: added}))(bookRules(v.rules)), ord: i, book: v.book || 'stc9', style: v.group.split(' · ')[0] })); CAT = marketCat();
+    ALLCAT = cat.map((v, i) => ({ ...v, ...(({rules, added}) => ({rules, added_rules: added, recorded_rules: v.rules}))(bookRules(v.rules)), ord: i, book: v.book || 'stc9', style: v.group.split(' · ')[0] })); CAT = marketCat();
     Object.values(BOOK).forEach(b => { if (CAT.some(v => v.book === b.id)) b.live = true; });
     applyBaskets(baskets,'in');
     await showRoute();

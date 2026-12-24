@@ -1,18 +1,18 @@
 /* Research catalogue (14 Dec 2026, user: replace the share numbers with a structured catalogue, category by category, counted in BOOKS).
    Page data: data/research-catalogue.json, written by authors/catalog-1214/build_catalogue_json.py from the Book Record catalogue
-   (categories, books, share paths) and match_v2.py (each book's status from the live catalogue and the share audit). The generator
+   (categories, books, share paths; each book counts once, in its first started category, plus the books we converted that it does not list) and match_v2.py (each book's status from the live catalogue and the share audit). The generator
    stops if a category's statuses do not add up to its book count; the functions here recount every number in the browser. */
 
 /** done = counts as finished (user, 14 Dec 2026: finished = converted + read, no proper rules); next = what the work does with it */
 export interface CatBucket { key: string; label: string; done: boolean; explain: string; next?: string }
 export type Counts = Record<string, number>;
 export interface CatSub { key: string; n: number; counts?: Counts }
-export interface CatGroup { key: string; n: number; started: boolean; counts?: Counts; subs: CatSub[] }
-/** one book: Book Record id, group, title, authors, year, subcategories, share path, status bucket, evidence, note, catalogue book id, identical copies */
-export interface CatBook { id: string; g: string; t: string; a: string; y: string; s: string[]; p: string; b: string; e: string; n: string; cb: string; c: number }
+export interface CatGroup { key: string; n: number; /** of n: converted books Book Record does not list */ ours?: number; started: boolean; counts?: Counts; subs: CatSub[] }
+/** one book: Book Record id, group, title, authors, year, subcategories, share path, status bucket, evidence, note, catalogue book id, identical copies; o = one of our own, not in Book Record (book, or course or manual) */
+export interface CatBook { id: string; g: string; t: string; a: string; y: string; s: string[]; p: string; b: string; e: string; n: string; cb: string; c: number; o?: string }
 export interface Catalogue {
   schema: number; generated_at: string;
-  source: { name: string; url: string; catalogue_generated: string; books: number };
+  source: { name: string; url: string; catalogue_generated: string; books: number; ours?: number; other?: { article: number; code: number } };
   buckets: CatBucket[]; groups: CatGroup[]; books: CatBook[];
 }
 
