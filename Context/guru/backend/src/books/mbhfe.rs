@@ -141,10 +141,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "F|Book's RS: (2 x (1-wk RS + 5-wk RS + 8-wk RS + 13-wk RS) + (26-wk RS + 40-wk RS + 52-wk RS)) / 11 (p.148)"],
            "Figure 4.1: drawdown cut from 54% to 12.2%, reliability ~80% (p.148).", None),
         // ---- Ch 4 · sentiment / employment
-        nd("mbhfe_consumer_sentiment", "Consumer sentiment 99.5 (Spreadsheets 4.4-4.5)", "Ch 4 · Sentiment",
-           "monthly University of Michigan Consumer Sentiment Index - not in the vault",
-           &["E|\"Buy S&P when the consumer sentiment index is > 99.5.\" (Spreadsheet 4.4, p.140) / \"< 99.5\" (Spreadsheet 4.5, p.142); exit on the opposite reading"],
-           "", claim("", "", "", "", "S&P 1/31/51-12/31/97: 14.2% a.r. (<= 99.5) vs -2.5% (> 99.5)")),
+        StrategyDef { needs_series: &["BOU_UMCSENT"], ..d("mbhfe_consumer_sentiment", "Consumer sentiment 99.5 (Spreadsheets 4.4-4.5)", "Ch 4 · Sentiment", "Long", Live, &[],
+           &["E|\"Buy S&P when the consumer sentiment index is ≤ 99.5. Exit when > 99.5.\" (Spreadsheet 4.5, p.142, default)",
+             "E|\"Buy S&P when the consumer sentiment index is > 99.5.\" (Spreadsheet 4.4, p.140, option)",
+             "X|4.5: exit when the index is > 99.5; 4.4: exit when it is 99.5 or less."],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. 99.5 itself buys in 4.5 (heading, rule and prose: below or equal). Unstated in the book, our choice: (1) a month without a survey keeps the last reading (before 1978 the survey was not monthly). Declared adaptations: each month's final figure is dated the 1st of the following month, a nominal date chosen to be cautious (Michigan release dates were not checked), so this card trades about one month after the book. Data from November 1952 (the book's tables start in January 1957) to 2020-09-04. Price only, no dividends, no interest while out, no costs. The book fills at the month-end close, this card at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). The University of Michigan's own file agrees with all 679 months (FRED copies it, so this checks transcription only). Outside the engine, with the book's own timing, all 7 printed entry and all 7 printed exit months of each spreadsheet come out, and the 4.5 trades add to the printed 551.9%.",
+           claim("", "", "", "", "S&P 1/31/57-12/31/97: 14.2% a.r. while long, 91% of days (99.5 or less, 4.5) vs -2.5%, 7% of days (above 99.5, 4.4)")) },
         nd("mbhfe_help_wanted", "Help Wanted Index ROC (Spreadsheets 4.6-4.7)", "Ch 4 · Sentiment",
            "monthly Help Wanted Advertising Index - not in the vault",
            &["E|\"When the 17-month Rate of Change in the Help Wanted Advertising Index is less than or equal to -21 percent\" buy the S&P (Spreadsheet 4.6, p.142)",
@@ -226,6 +228,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
     if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_consumer_sentiment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 4.5 (99.5 or less, default; a tie buys); 1 = 4.4 (above 99.5)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_capacity_util" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.10 (81.5% or less, default; a tie buys); 1 = 2.11 (above 88.5%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_cpi_gdp" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.16 (both at or below 3.2% and 4%, default); 1 = 2.17 (both above)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if id == "mbhfe_ind_production" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.12 (12-month change 5.6% or less, default); 1 = 2.13 (above 7.0%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
@@ -311,6 +314,7 @@ type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
         "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
+        "mbhfe_consumer_sentiment" => Some(("BOU_UMCSENT", |v| v <= 99.5, |v| v > 99.5)),
         "mbhfe_capacity_util" => Some(("BOU_CUMFN", |v| v <= 81.5, |v| v > 81.5)),
         "mbhfe_ind_production" => Some(("BOU_INDPRO12", |v| v <= 5.6, |v| v > 5.6)),
         "mbhfe_unemployment" => Some(("BOU_UNEMP29", |v| v > 0., |v| v < 0.)),
@@ -387,6 +391,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if let Some((series, mut buy, mut sell)) = gauge(id) {
         // Spreadsheet 2.15 is 2.14 the other way round.
+        if id == "mbhfe_consumer_sentiment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
         if id == "mbhfe_unemployment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
         if id == "mbhfe_capacity_util" && g("model") >= 0.5 { (buy, sell) = (|v| v > 88.5, |v| v < 88.5); }
         if id == "mbhfe_ind_production" && g("model") >= 0.5 { (buy, sell) = (|v| v > 7., |v| v < 7.); }
@@ -520,6 +525,8 @@ mod tests {
             ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.0, 0), ("mbhfe_ind_production", "BOU_INDPRO12", 1., 7.01, 1),
             ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.5, 1), ("mbhfe_capacity_util", "BOU_CUMFN", 0., 81.51, 0),
             ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.5, 0), ("mbhfe_capacity_util", "BOU_CUMFN", 1., 88.51, 1),
+            ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 0., 99.5, 1), ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 0., 99.51, 0),
+            ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 1., 99.5, 0), ("mbhfe_consumer_sentiment", "BOU_UMCSENT", 1., 99.51, 1),
         ] {
             x.extra.insert(series.into(), vec![value; 15]);
             assert_eq!(run(id, &x, 0, 14, &Params::from([("model".into(), model)])).unwrap().len(), trades, "{id} {model} {value}");
