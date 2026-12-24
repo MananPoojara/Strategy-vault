@@ -735,7 +735,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                     return issue("not_testable", format!("Not published on {}. Multi-ETF rotation: runs only in the SPY context (SPY is the calendar and benchmark; the rule holds the ETFs named in its trades). Open it on SPY for the results.", row.ticker));
                 }
                 if let Some(h)=crate::futures::held(def.id,&row.ticker) {return issue("not_testable",format!("Not published on {}: {h}. {}",row.ticker,g.reason));} // lane F1C (#240): a held market says why
-                if matches!(def.id,"mkits_dax_disparity"|"mkits_yen_fut_vol") { // R4 #645.4: percentage rules, not fixed amounts
+                if matches!(def.id,"mkits_dax_disparity"|"mkits_yen_fut_vol"|"mkits_yen_fut_reg") { // R4 #645.4: percentage rules, not fixed amounts
                     return issue("not_testable", format!("Not published on {}: this percentage rule is written for one futures contract and reads its unadjusted prices and its companion series; it is run only on {}. {}", row.ticker, allowed.join(", "), g.reason));
                 }
                 if def.id=="ch_ntt_to_buy" { // the NYSE-breadth parent: say that the published NSE twin exists (R4 #306/#340)

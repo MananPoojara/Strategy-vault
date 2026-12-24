@@ -94,7 +94,7 @@ const MERGE: &[(&[&str], &str)] = &[
     (&["atm10_one_pct", "atm10_fut_one_pct"], "1-percent strategy"),
     (&["jb30d_rev_buy_fpo", "jb30d_rev_sell_fpo", "jb30d_rev_buy_stop", "jb30d_rev_buy_3pc"], "Reversal-up with trigger"),
     (&["mkits_euro_ma", "mkits_euro_ma_im"], "Euro classic MA system"),
-    (&["mkits_yen_vol", "mkits_yen_fut_vol"], "Yen"),
+    (&["mkits_yen_vol", "mkits_yen_fut_vol", "mkits_yen_fut_reg"], "Yen"),
     (&["rwmts_bb_fade", "rwmts_bb200", "rwmts_bb_adx"], "Bollinger band fade with 20-day MA exit"),
     (&["dmst2_noisechannel", "dmst2_noisechannel2"], "Noise Channel Breakout"),
     // Q390 re-check batch 2
