@@ -100,6 +100,43 @@ mod tests {
         }
     }
     #[test]
+    fn late_start_ftrut() { // R4 #683 (4): the three late_start tests fail when the grid starts at the first held minute
+        let p = crate::connors::Params::new();
+        // 09:17 and 09:20 are different 5-minute candles from 09:15, so the order placed after the first one fills
+        let days: Vec<String> = (1..=12).map(|d| format!("2011-03-{d:02}")).collect();
+        let r: Vec<_> = days.iter().map(|d| nifty(d, 100., 110., 90., 100.)).collect();
+        let (wide, narrow) = (["09:15,100,110,90,100"], ["09:15,100,101,99,100"]);
+        let late = ["09:17,100,100,100,100", "09:20,100,105,100,104"];
+        let mut m: Vec<(&str, &[&str])> = days[..10].iter().map(|d| (d.as_str(), &wide[..])).collect();
+        m.push((&days[10], &narrow));
+        m.push((&days[11], &late));
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(minutes("ftlate", &m));
+        assert_eq!(crate::books::ftrut::run("ftrut_atr_open", &x, 11, 11, &p).unwrap().len(), 1);
+    }
+    #[test]
+    fn late_start_ifp() {
+        let p = crate::connors::Params::new();
+        // the day starts 11:00, so its 12:00 candle is past the five entry candles counted from 09:15
+        let flat: Vec<String> = (0..12).map(|q| { let m = 555 + 30 * q; format!("{:02}:{:02},100,101,99,100", m / 60, m % 60) }).collect();
+        let flat: Vec<&str> = flat.iter().map(String::as_str).collect();
+        let late = ["11:00,100,100,100,100", "12:00,100,102,100,102", "14:00,102,102,102,102"];
+        let d = ["2011-03-01", "2011-03-02", "2011-03-03", "2011-03-04"];
+        let r: Vec<_> = d.iter().map(|d| nifty(d, 100., 110., 99., 100.)).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(minutes("ifplate", &[(d[0], &flat), (d[1], &flat), (d[2], &flat), (d[3], &late)]));
+        assert_eq!(crate::books::ifp::run("ifp_es30", &x, 0, 3, &p).unwrap().len(), 0);
+    }
+    #[test]
+    fn late_start_utz() {
+        let p = crate::connors::Params::new();
+        // the day starts 09:40; zone 1 is 09:45-10:15, so 09:50 trades the 09:15-09:45 levels
+        let r = vec![nifty("2011-03-01", 101., 110., 90., 101.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.minutes = Some(minutes("utzlate", &[("2011-03-01", &["09:40,101,102,100,101", "09:50,101,103,101,102", "10:14,102,102,102,102"])]));
+        assert_eq!(crate::books::utz::run("utz_zones", &x, 0, 0, &p).unwrap().len(), 1);
+    }
+    #[test]
     fn ftrut_gap_day_cut_off_is_the_clock_not_the_candle_count() { // R4 #662 / #672: 2nd held candle, but late on the clock
         let days: Vec<String> = (1..=12).map(|d| format!("2011-03-{d:02}")).collect();
         for (quiet, trades) in [("14:00", 1), ("14:46", 0)] {
