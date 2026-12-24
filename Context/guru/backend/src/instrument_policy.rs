@@ -1794,7 +1794,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- Lane A newsletters block (26 Oct 2026, lane B): held Live rules
         // "wmny_nhnl_ratio"|"wmny_nhnl_cci": admitted by lane F3 (R4 #294 (2)): Norgate Nasdaq new highs/lows (#NASHI/#NASLO, 2005-10-27..2020-09-04)
         // "wmny_pct_nh": admitted by lane PB batch 2 (NYSE new highs/lows from Norgate; gate list US indices/ETFs)
-        "wmny_bond_band"=>"Held: needs data the vault does not have. The switch (WM2004 p.61-63) is driven by Treasury-bond futures high/low/close prices; the vault holds no bond futures history, and a stock index cannot stand in for bond prices.",
         // ---- end Lane A newsletters held
         // ---- Lane A vendor1 block (26 Oct 2026, lane B): held Live rules
         "gunsl_gunslinger"=>"Held: the entry stops are tomorrow's open plus or minus 0.81 x (range plus or minus 'thrustTax' 0.6), and thrustTax is a fixed price amount in the vendor code (Gunslinger Code.txt) with no market named. On indices, ETFs and stocks a fixed 0.6 means something different on each instrument, so the vault's accuracy gate blocks it everywhere; publishing needs your decision on how to scale it.",
@@ -2723,17 +2722,6 @@ mod tests {
         for id in ["cfwtab_rangeleader","krgann_pro","tscb2_balloon"] /* astk3_outside admitted: lane R2A, R4 #297 */ {assert!(!all.iter().any(|d|d.id==id && lanec2_reviewed(d)),"{id}");}
     }
     // ---- end Lane C2 singles block ----
-    // ---- Lane A newsletters held (2026-10-26, lane B) ----
-    #[test]
-    fn la_newsletters_held_rules_have_plain_card_reasons() {
-        use crate::books::{rcmm, wmny};
-        let all:Vec<StrategyDef>=rcmm::catalogue().into_iter().chain(wmny::catalogue()).collect();
-        for id in ["wmny_bond_band"] { // wmny_pct_nh: admitted by lane PB batch 2; rcmm_20/55: multi-unit account since lane K43; wmny_nhnl_*: admitted by lane F3 (#294 (2))
-            let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
-            assert!(d.status==crate::connors::Status::Live && !reviewed_cash_rule(d) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
-        }
-    }
-    // ---- end Lane A newsletters held ----
     // ---- Lane A newsletters block (2026-10-26, lane B) ----
     #[test]
     fn la_newsletters_review_admits_exact_ids() {

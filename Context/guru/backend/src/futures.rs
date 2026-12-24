@@ -262,6 +262,13 @@ pub fn load_tbond(dir: &std::path::Path) -> Option<BTreeMap<String, f64>> {
     Some(rows?.into_iter().map(|r| (r.date, r.close)).collect())
 }
 
+/// K6 (wmny_bond_band): the same contract's back-adjusted high and low, for a weekly ATR.
+pub const TBOND_HL: [&str; 2] = ["TBOND_CCB_HIGH", "TBOND_CCB_LOW"];
+pub fn load_tbond_hl(dir: &std::path::Path) -> Vec<(&'static str, BTreeMap<String, f64>)> {
+    let rows = read(&dir.join("&ZB_CCB.csv")).unwrap_or_default();
+    vec![(TBOND_HL[0], rows.iter().map(|r| (r.date.clone(), r.high)).collect()), (TBOND_HL[1], rows.iter().map(|r| (r.date.clone(), r.low)).collect())]
+}
+
 /// R4 #331 (audit authors/rev/ZB-OPEN.md, lane PF): the shared label for Norgate &ZB cards that read or fill at the open.
 /// Text only: appended to the card notes (main.rs catalogue); no calculation reads it. Lanes adding &ZB open-readers (e.g. F1D)
 /// add a row to ZB_OPEN_CARDS.
