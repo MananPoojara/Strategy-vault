@@ -3,6 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 230,
   author: { id: 'hirsch', name: 'Yale & Jeffrey Hirsch', tagline: 'Stock Trader’s Almanac · calendar and seasonal rules', books: [
+    { id: "hirsld", sourceIds: [], readerPaths: [], title: "Don't Sell Stocks on Monday", year: 1986, blurb: "Yale Hirsch · the Labor Day week rule: buy after a rising week, hold thirty days" },
     { id: "hsta25", sourceIds: [], title: "Stock Trader's Almanac 2025", year: 2025, blurb: "Hirsch · the Thanksgiving to Santa Claus rally trade" },
     { id: "hca13", sourceIds: [], title: "Commodity Trader's Almanac 2013", year: 2012, blurb: "Hirsch & Person · one card holding the thirty-seven dated seasonal trades of the month-by-month text as its rule list (p.trade picks one), each with its own printed record (euro, silver, cocoa, bonds, pound, copper, coffee, sugar and more)" },
     { id: "hcta12", sourceIds: [], title: "Commodity Trader's Almanac 2012", year: 2012, blurb: "Hirsch & Person · the January short S&P 500 trade: 2nd trading day, hold 12 days" },
@@ -32,6 +33,7 @@ export default {
     "confidence": "high"
   },
   sourceReview: {
+    "hirsld": {"type":"book","people":["Yale Hirsch"]},
     "hsta25": {"type":"book","people":["Jeffrey A. Hirsch"]},
     "hca13": {"type":"book","people":["Jeffrey A. Hirsch","John L. Person"]},
     "hcta12": {"type":"book","people":["Jeffrey A. Hirsch","John L. Person"]},
