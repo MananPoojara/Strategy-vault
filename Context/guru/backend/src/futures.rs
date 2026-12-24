@@ -211,17 +211,21 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // lane K1 (R4 #643): Dow/gold ratio, so mpts_crb_gold reads spot gold as DJ_INDUSTRIAL / ratio
     ("#DJIXAU", "DOW_GOLD_RATIO"),
     // lane K6: Value Line Geometric for Aronson input 8 (dates rewritten yyyymmdd; folder ADDED_INDICES)
-    ("$VLIC", "VALUE_LINE_GEOM")];
+    ("$VLIC", "VALUE_LINE_GEOM"),
+    // lane K6: the indices Ruggiero ch.1 reads as second data (folder ADDED_INDICES)
+    ("$XAU", "XAU_INDEX"), ("$UTY", "PHLX_UTILITY"), ("$XOI", "XOI_INDEX")];
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
-pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH")];
+pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH"), ("$XAU", "XAU_HIGH")];
+/// Lane K6: XAU lows, for the true range in Ruggiero GA rule 1909.
+pub const INDEX_LOWS: &[(&str, &str)] = &[("$XAU", "XAU_LOW")];
 pub fn load_index_highs(dir: &std::path::Path) -> BTreeMap<(String, String), BTreeMap<String, f64>> {
     let mut out = BTreeMap::new();
-    for (file, name) in INDEX_HIGHS {
-        let Ok(text) = std::fs::read_to_string(dir.join(format!("{file}.csv"))) else { eprintln!("warning: index {file} highs not loaded from {}", dir.display()); continue };
+    for ((file, name), column) in INDEX_HIGHS.iter().map(|x| (x, "High")).chain(INDEX_LOWS.iter().map(|x| (x, "Low"))) {
+        let Ok(text) = std::fs::read_to_string(dir.join(format!("{file}.csv"))).or_else(|_| std::fs::read_to_string(dir.with_file_name(ADDED_INDICES).join(format!("{file}.csv")))) else { eprintln!("warning: index {file} highs not loaded from {}", dir.display()); continue };
         let mut lines = text.lines();
         let head = crate::parse_csv_fields(lines.next().unwrap_or(""));
-        let (Some(di), Some(hi)) = (head.iter().position(|h| h == "Date"), head.iter().position(|h| h == "High")) else { continue };
+        let (Some(di), Some(hi)) = (head.iter().position(|h| h == "Date"), head.iter().position(|h| h == column)) else { continue };
         let m: BTreeMap<String, f64> = lines.filter_map(|l| {
             let f = crate::parse_csv_fields(l);
             let d = f.get(di)?;
@@ -518,7 +522,7 @@ const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
     "hcta_crude_oil_feb_long", "hcta_crude_oil_apr_long" /* lane D2: Almanac crude seasonals hold across 2020-04-20 */,
     "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */,
-    "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */];
+    "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_xoi_div", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */];
 /// The first bar whose unadjusted open/high/low/close is <= 0, for a POSITIVE_RAW_ONLY card on a futures context.
 pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
     if !(POSITIVE_RAW_ONLY.contains(&id) || crate::books::jmtwc::is_card(id)) { return None; } // lane K1: all jmtwc cards on &CL end 2020-04-17
@@ -1455,7 +1459,8 @@ const CARDS_F2: &[(&str, &str, &str)] = &[("lebsp_piranha", "&SP", LEB_PIR), ("p
 const CARDS_C1: &[(&str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "Toby Crabel, Day Trading with Short Term Price Patterns and Opening Range Breakout (Traders Press 1990) pp.191-204, Tables E, G-L (T-bonds 1978-87, open +/-8 tics, exit on the close, no stops): run on the Norgate T-bond continuous contract only, from 1979-01-02 (R4 #340/#367 (2); declared adaptation, UNVERIFIED)")];
 const TB2_WHY: &str = "Norgate's T-bond bars of 1978 are flat or zero-volume on a fifth of the days (an ORB cannot trigger on them), so the run starts 1979-01-02; the book's window is 1978-87";
 /// Lane K4 (24 Dec 2026): Ruggiero, Cybernetic Trading Strategies, intermarket and GA rules on the printed futures.
-const CARDS_K4RG: &[(&str, &str, &str)] = &[("rgc_mon_tb26", "&SP", RGC_MON), ("rgc_cl_dx_ma40", "&CL", RGC_CL), ("rgc_cl_dx_corr", "&CL", RGC_CL), ("rgc_cl_dx_div", "&CL", RGC_CL), ("rgc_tb_ed_div", "&ZB", RGC_TB), ("rgc_tb_hg_div", "&ZB", RGC_TB), ("rgc_ga1197", "&ZB", RGC_TB), ("rgc_ga2329", "&ZB", RGC_TB)];
+const CARDS_K4RG: &[(&str, &str, &str)] = &[("rgc_mon_tb26", "&SP", RGC_MON), ("rgc_cl_dx_ma40", "&CL", RGC_CL), ("rgc_cl_dx_corr", "&CL", RGC_CL), ("rgc_cl_dx_div", "&CL", RGC_CL), ("rgc_tb_ed_div", "&ZB", RGC_TB), ("rgc_tb_hg_div", "&ZB", RGC_TB), ("rgc_ga1197", "&ZB", RGC_TB), ("rgc_ga1909", "&ZB", RGC_TB), ("rgc_ga2329", "&ZB", RGC_TB), ("rgc_tb_xau_div", "&ZB", RGC_IX), ("rgc_tb_uty_div", "&ZB", RGC_IX), ("rgc_cl_xoi_div", "&CL", RGC_IX), ("rgc_gc_xau_dm", "&GC", RGC_IX), ("rgc_6j_tb_mom", "&6J", RGC_IX)];
+const RGC_IX: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33-38: one Norgate continuous contract signalled by an index or a second contract, joined by date.";
 const RGC_MON: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.120-122: Monday trades in S&P 500 futures filtered by T-bond futures; both Norgate continuous contracts, back-adjusted, joined by date.";
 const RGC_CL: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.30-37, p.120: crude oil futures signalled by the Dollar Index; both Norgate continuous contracts, back-adjusted, joined by date.";
 const RGC_TB: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33, p.304-305: T-bond futures signalled by their own bars and by Eurodollar or copper futures; Norgate continuous contracts, back-adjusted, joined by date.";

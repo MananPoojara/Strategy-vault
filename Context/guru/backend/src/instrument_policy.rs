@@ -1834,7 +1834,13 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "rgc_cl_dx_div"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.36); the card runs on the crude oil contract only.",
         "rgc_tb_ed_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
         "rgc_tb_hg_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
+        "rgc_tb_xau_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
+        "rgc_tb_uty_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.34); the card runs on the T-bond contract only.",
+        "rgc_cl_xoi_div"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.37); the card runs on the crude oil contract only.",
+        "rgc_gc_xau_dm"=>"Held: futures model. Ruggiero tests it on gold futures (p.35); the card runs on the gold contract only.",
+        "rgc_6j_tb_mom"=>"Held: futures model. Ruggiero tests it on Japanese yen futures (p.37); the card runs on the Japanese yen contract only.",
         "rgc_ga1197"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
+        "rgc_ga1909"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
         "rgc_ga2329"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
         "lg3k_tb_rev"=>"Held: T-bond futures. Gettess gives the 120%-of-one-day range setting for T-Bond futures only (The $3000 Secret, p.16); the card runs on the T-bond futures contract only.",
         // "ch_bta2_ma1011_anti": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
