@@ -12,9 +12,12 @@ use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 pub const BOOK: &str = "rgcts";
 /// Table 1.12 trades Eastman Kodak only; Norgate's later ticker for the delisted company.
 pub const KODAK: &str = "rgc_kodak_silver";
+/// Ruggiero p.40: U.S. Life Corporation against T-Bonds; the Norgate file is USH-199706.
+pub const USLIFE: &str = "rgc_uslife_tbond";
+const USLIFE_NOTE: &str = "[Printed lengths on the book's stock; 3 counted unstated choices (R4 #339); unverified] Printed (p.40): divergence between U.S. Life Corporation (22-day average) and T-Bonds (28-day average), two positively correlated markets: more than $31.00 a share, 73% winning. No test period is printed, so the figure cannot be checked. Read in the book's divergence form (p.33-34): buy at the next open when U.S. Life is below its average and T-Bonds are above theirs; sell when the reverse; stop and reverse. Runs on U.S. Life only (USH-199706, S&P 500 current and past basket, to 17 June 1997; acquired by American General); T-Bonds from 1977. Choices: (1) the form of the divergence rule (page 40 prints only the two lengths); (2) both sides traded; (3) the Norgate &ZB back-adjusted continuous contract for T-Bonds, joined by date.";
 const KODAK_NOTE: &str = "[Printed rule on the book's stock; 2 counted unstated choices (R4 #339); unverified] Printed (pp.39-40): if Kodak is less than Kodak[18] and silver is less than silver[48], buy at open; if both are more, sell at open; stop and reverse. Read as each close against its own close 18 (Kodak) and 48 (silver) sessions earlier. Runs on Eastman Kodak only (EKDKQ, S&P 500 current and past basket); any other stock gives no trades. Declared choices: (1) cash silver is not held, so the Norgate &SI continuous futures contract (back-adjusted) stands in, joined by date; (2) the Eastman Chemical spin-off (ex 4 January 1994) is not adjusted (no distribution value is held; the unadjusted gap would add about $13 to the window result below): the position is closed at the 3 January close and no new signal is taken until 18 sessions after. Table 1.12, 29 July 1980 - 22 April 1994, one share, no costs: book $117.87 net (long $64.91, short $52.97), 70% winners, $0.74 a trade, drawdown $16.56; the same window on Norgate Kodak closes gives about $27, 66% winners, drawdown $32 (not reproduced). The table's own average trade ($0.74 on $117.87) implies about 159 trades; 18 and 48 give about 85. 48 is also outside the 10-40 day range the page says it tested. Possibly a misprint; the printed values are kept. The book counts one share; the account here puts everything in each trade, and the short held in 2009 is wiped out when Kodak more than doubles, so a run over 2009 stops trading there.";
 /// Admitted ids (authors/ruggiero/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["rgc_fund_djia", "rgc_cdow_mon_long", "rgc_tdom17_long", "rgc_tdom2_short", "rgc_cbo20", "rgc_volbo", "rgc_cbo17_10", "rgc_mom_first", "rgc_elliott", "rgc_ga1723", "rgc_cdow_fri_short", "rgc_dow_oc", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short", "rgc_dowm_thu_jul_long", "rgc_runaway_gap", "rgc_runaway_gap_f5", KODAK /* intraday wave 2b: daily bars decide every trade */];
+pub const REVIEWED: &[&str] = &["rgc_fund_djia", "rgc_uslife_tbond", "rgc_cdow_mon_long", "rgc_tdom17_long", "rgc_tdom2_short", "rgc_cbo20", "rgc_volbo", "rgc_cbo17_10", "rgc_mom_first", "rgc_elliott", "rgc_ga1723", "rgc_cdow_fri_short", "rgc_dow_oc", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short", "rgc_dowm_thu_jul_long", "rgc_runaway_gap", "rgc_runaway_gap_f5", KODAK /* intraday wave 2b: daily bars decide every trade */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FUT: &str = "needs the book's futures/intermarket series (T-Bond, Eurodollar, T-Bill, Dollar index, CRB, XAU, XOI, UTY, gold, crude, D-Mark, Yen, silver, Kodak etc.) - none is in the vault (only NIFTY indices, SPX/NDX/DJI, VIX/India VIX, NSE breadth)";
@@ -87,7 +90,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|T-Bond/Eurodollar divergence 24/32 (Table 1.6), T-Bond/XAU 6/34 (Table 1.7), CRB 10/16, T-Bond/UTY 8/24 (Table 1.8) with 12-day correlation > .5 filter (Table 8.2)",
               "E|GA-evolved rules using Eurodollars and XAU (generations 1197, 1909, 2329; Table 20.6)"],
             "Tables 1.6-1.8, 8.2, 20.5."),
-        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the stock models' instruments (U.S. Life, Pegasus Gold; p.38-40) and the gold / CRB futures model of Tables 8.7-8.8 (only cash CRB from 1994 held). The Kodak/silver, Dollar/crude, XOI/crude, XAU/gold and Yen/T-Bond models run as their own cards"),
+        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the Pegasus Gold stock model's instrument (p.40) and the gold / CRB futures model of Tables 8.7-8.8 (only cash CRB from 1994 held). The Kodak/silver, Dollar/crude, XOI/crude, XAU/gold and Yen/T-Bond models run as their own cards"),
             &["E|Crude vs Dollar index 40-day MA (Table 1.3) and divergence 12/18 (Table 1.10); crude/XOI 2/16; Dollar 40-day correlation < -.5 filter (Table 8.1)",
               "E|Gold: XAU > XAverage(XAU,12), gold < XAverage(gold,10), D-Mark > XAverage(D-Mark,20) buy at open; reverse to sell (Table 1.9)",
               "E|Yen/T-Bond 34-day difference divergence (Table 1.11); Kodak/silver 18/48 momentum divergence (Table 1.12); US Life 22/28; Pegasus 12/30",
@@ -98,6 +101,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|Stop and reverse (p.39-40: the book's divergence models)",
               "A|[Declared readings, lane K4] (1) Norgate &SI back-adjusted continuous contract for cash silver, joined by date. (2) Flat from the eve of the 1994 Eastman Chemical spin-off until 18 sessions after."],
             KODAK_NOTE),
+        mk(USLIFE, "U.S. Life against T-Bonds, 22 and 28 day divergence", "Ch. 1 · Intermarket stocks", "Long/Short", live,
+            &["E|\"Using divergence measured by a 22-day moving average for U.S. Life and a 28-day moving average for T-Bonds\" (p.40): buy at the next open when U.S. Life closes below its 22-day average and T-Bonds close above their 28-day average; sell when the reverse",
+              "X|Stop and reverse (the book's divergence models)",
+              "A|[Declared readings, lane K4] (1) The divergence rule in the form printed for the futures pairs (p.33-34). (2) Both sides are traded. (3) Norgate &ZB back-adjusted continuous contract for T-Bonds, joined by date."],
+            USLIFE_NOTE),
         // ---------------- Chapter 1 and 8: intermarket models on the printed futures ----------------
         mk("rgc_cl_dx_ma40", "Crude oil against the Dollar Index 40-day average", "Ch. 1 · Intermarket crude", "Long/Short", live,
             &["E|Buy crude when the Dollar Index is below its 40-day moving average, sell when it is above (p.30; Table 1.3)",
@@ -267,6 +275,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgc_mon_tb26" => ("rgc_calendar", "Calendar effects (S&P500)", "Monday with T-Bonds above average"),
         "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index 40-day"),
         KODAK => ("rgc_intermarket", "Intermarket analysis", "Kodak / Silver divergence"),
+        USLIFE => ("rgc_intermarket", "Intermarket analysis", "U.S. Life / T-Bond divergence"),
         "rgc_cl_dx_div" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index divergence"),
         "rgc_tb_ed_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Eurodollar divergence"),
         "rgc_tb_hg_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Copper divergence"),
@@ -321,6 +330,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
         "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
         KODAK => vec![p("len1", "Kodak lookback", 18., 2., 60., 1.), p("len2", "Silver lookback", 48., 2., 60., 1.)],
+        USLIFE => vec![p("len1", "U.S. Life average", 22., 2., 60., 1.), p("len2", "T-Bond average", 28., 2., 60., 1.)],
         "rgc_cl_dx_div" => vec![p("len1", "Crude average", 12., 2., 60., 1.), p("len2", "Dollar Index average", 18., 2., 60., 1.)],
         "rgc_tb_ed_div" => vec![p("len1", "T-Bond average", 24., 2., 60., 1.), p("len2", "Eurodollar average", 32., 2., 60., 1.)],
         "rgc_tb_hg_div" => vec![p("len1", "T-Bond average", 8., 2., 60., 1.), p("len2", "Copper average", 10., 2., 60., 1.)],
@@ -625,6 +635,8 @@ fn index_models(id: &str, x: &Ctx, to: usize, g: &dyn Fn(&str) -> f64) -> Option
         "rgc_tb_xau_div" => pair(own(sma(&x.c, u("len1"))), side(index("XAU_INDEX"), &|v| sma(v, u("len2"))), -1),
         "rgc_tb_uty_div" => pair(own(sma(&x.c, u("len1"))), side(index("PHLX_UTILITY"), &|v| sma(v, u("len2"))), 1),
         "rgc_cl_xoi_div" => pair(own(sma(&x.c, u("len1"))), side(index("XOI_INDEX"), &|v| sma(v, u("len2"))), 1),
+        USLIFE if !x.r.first().is_some_and(|r| r.ticker.rsplit(':').next() == Some("USH-199706")) => vec![0; to + 1],
+        USLIFE => pair(own(sma(&x.c, u("len1"))), side(future("&ZB"), &|v| sma(v, u("len2"))), 1),
         "rgc_gc_xau_dm" => {
             let xau = side(index("XAU_INDEX"), &|v| xavg(v, u("len1")));
             let dm = side(future("&6E"), &|v| xavg(v, u("len3")));
