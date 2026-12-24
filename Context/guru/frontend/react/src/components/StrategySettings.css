@@ -87,3 +87,10 @@
 .strategy-settings-status { align-self: center; color: var(--ink2); font-size: 12px; }
 @media (max-width: 720px) { .bt-form { grid-template-columns: minmax(0, 1fr); padding-inline: 18px; } .bt-section, .bt-section.bt-third, .bt-section.bt-two-thirds { grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr); }
   .strategy-settings-dialog:has(.bt-form) > * { padding-inline: 18px !important; } .strategy-settings-actions { flex-wrap: wrap; } .strategy-settings-status { flex-basis: 100%; order: -1; } }
+.bt-section.bt-costs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 18px; } .bt-costs .bt-input { padding-inline: 10px; }
+@media (max-width: 720px) { .bt-section.bt-costs { grid-template-columns: minmax(0, 1fr); } }
+.bt-seg { display: flex; box-sizing: border-box; height: 38px; padding: 3px; gap: 3px; border: 1px solid var(--steel); border-radius: 9px; background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.bt-seg button { flex: 1 1 auto; min-width: 0; padding: 0 8px; border: 0; border-radius: 6px; background: none; color: var(--ink2); font: 600 13px var(--font); white-space: nowrap; cursor: pointer; transition: background-color .16s, color .16s; }
+.bt-seg button:hover { color: var(--ink); } .bt-seg button[aria-pressed="true"] { background: var(--blue); color: #fff; }
+.bt-seg button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.bt-note { grid-column: 1 / -1; margin: 0; color: var(--ink2); font-size: 12px; }

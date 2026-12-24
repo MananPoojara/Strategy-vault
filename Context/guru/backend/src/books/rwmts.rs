@@ -10,6 +10,7 @@
 //! defines as "Cash S&P 500 Index x 50" (Table 3.1 note b): $2,500 = 50 index points. India = the same rules on the
 //! Indian index (instrument swap only); the point amounts are then a labelled parameter, not a re-scaled threshold.
 use crate::connors::{dmi, rsi, sma, true_range, wilder, Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::plots::{self, PRICE};
 
 pub const BOOK: &str = "rwmts";
 /// Admitted ids (authors/weissman/admission/SOURCE-CONTRACT.md). Held: macd_pt_sl ($2,500 per E-mini contract; fails the
@@ -166,6 +167,12 @@ fn no_lv(_: usize, _: &Pos) -> (Option<f64>, Option<f64>) { (None, None) }
 /// Donchian channel stop-and-reverse at the prior n-bar high / low (HiLevel(@,n)[-1], LoLevel(@,n)[-1]), touch = fill,
 /// gap = open. Optional percentage stop from entry; after it the system is flat until the next channel touch.
 fn channel_sim(x: &Ctx, from: usize, to: usize, n: usize, stop_pct: Option<f64>) -> Vec<Trade> {
+    // drawn on the day the level was working: the high / low of the n days before it
+    if plots::on() {
+        let at = |f: fn(&Ctx, usize, usize) -> f64| -> Vec<f64> { (0..=to).map(|t| if t < n.max(1) { f64::NAN } else { f(x, t - 1, n) }).collect() };
+        plots::line(PRICE, || format!("{n}-day high (buy)"), &at(hi_n));
+        plots::line(PRICE, || format!("{n}-day low (sell short)"), &at(lo_n));
+    }
     let mut b = Book::new();
     for t in from.max(n) + 1..=to {
         let (hi, lo) = (hi_n(x, t - 1, n), lo_n(x, t - 1, n));
@@ -637,6 +644,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sk = sma(&fast_k(x, n), 3);
             let sdv = sma(&sk, 3);
             let (lo, hi, xl, xs) = (g("lo"), g("hi"), g("xl"), g("xs"));
+            plots::line("Stochastic", || format!("Slow %D({n})"), &sdv);
+            plots::level("Stochastic", "Buy below", lo, 1);
+            plots::level("Stochastic", "Sell short above", hi, -1);
+            plots::lag(1);
             sim(x, from, to, &|s| if sdv[s] < lo { 1 } else if sdv[s] > hi { -1 } else { 0 },
                 &|s, q| if (q.dir > 0.0 && sdv[s] > xl) || (q.dir < 0.0 && sdv[s] < xs) { Some("SD exit level") } else { None }, &pct_stop(g("stop")))
         }
@@ -656,6 +667,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let up = |i: usize| m[i] + k * s[i];
             let dn = |i: usize| m[i] - k * s[i];
             let cross = g("cross").round() >= 1.0;
+            if plots::on() {
+                plots::line(PRICE, || format!("Upper band ({n}, {k})"), &(0..c.len()).map(up).collect::<Vec<_>>());
+                plots::line(PRICE, || format!("SMA({n})"), &m);
+                plots::line(PRICE, || format!("Lower band ({n}, {k})"), &(0..c.len()).map(dn).collect::<Vec<_>>());
+                plots::lag(1);
+            }
             sim_ep6(x, from, to, &|i| {
                 if cross { if xbelow(c, dn, i) { 1 } else if xabove(c, up, i) { -1 } else { 0 } }
                 else if c[i] < dn(i) { 1 } else if c[i] > up(i) { -1 } else { 0 }
@@ -673,6 +690,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "rwmts_ma2x" => {
             let (f, sl) = (sma(c, u("fast")), sma(c, u("slow")));
+            plots::line(PRICE, || format!("SMA({})", u("fast")), &f);
+            plots::line(PRICE, || format!("SMA({})", u("slow")), &sl);
+            plots::lag(1);
             sim(x, from, to, &|s| if xabove(&f, |i| sl[i], s) { 1 } else if xbelow(&f, |i| sl[i], s) { -1 } else { 0 }, &no_cx, &no_lv)
         }
         "rwmts_ichi2" => {
@@ -702,6 +722,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let dd: Vec<f64> = pd.iter().zip(&md).map(|(a, b)| a - b).collect();
             let l = g("lvl");
             let adx = if id == "rwmts_dmi_adx" { Some((dmi(x.r, u("adx_n")).1, g("adx"))) } else { None };
+            plots::line("DMI", || format!("+DI minus -DI ({})", u("n")), &dd);
+            plots::level("DMI", "Buy above", l, 1);
+            plots::level("DMI", "Sell short below", -l, -1);
+            if let Some((a, th)) = &adx {
+                plots::line("ADX", || format!("ADX({})", u("adx_n")), a);
+                plots::level("ADX", "Trade only above", *th, 0);
+            }
+            plots::lag(1);
             let ok = |s: usize| adx.as_ref().map_or(true, |(a, th)| a[s] > *th);
             let weak = |s: usize| adx.as_ref().map_or(false, |(a, th)| a[s] < *th);
             sim(x, from, to, &|s| if xabove(&dd, |_| l, s) && ok(s) { 1 } else if xbelow(&dd, |_| -l, s) && ok(s) { -1 } else { 0 },
