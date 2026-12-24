@@ -33,4 +33,3 @@
 :root { --plot0: #2f6fb7; --plot1: #c27a1a; --plot2: #14808a; --plot3: #5d6675; }
 .indicator-swatch-plot0 { background: var(--plot0); } .indicator-swatch-plot1 { background: var(--plot1); }
 .indicator-swatch-plot2 { background: var(--plot2); } .indicator-swatch-plot3 { background: var(--plot3); }
-.px-why { display: block; margin-top: 4px; font-weight: 500; }

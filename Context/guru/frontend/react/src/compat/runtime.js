@@ -2196,7 +2196,7 @@ async function viewStrategy() {
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
     <section class="box" data-price-box data-strategy-report><div class="box-h">Price &amp; Signals <span class="legend"><span><i class="mk up"></i>Buy / cover</span><span><i class="mk ex"></i>Sell / short</span><span><i class="zk win"></i>Win</span><span><i class="zk loss"></i>${unit?'Non-winning':'Loss'}</span><span><i class="zk open"></i>Open</span></span></div>
       <div class="px-bar"><div class="pxread" id="pxread"></div><div class="px-tools"><span class="join sm"><button type="button" class="join-item" id="px-prev" aria-label="Previous trade" title="Previous trade">◀</button><button type="button" class="join-item" id="px-next" aria-label="Next trade" title="Next trade">▶</button></span><span class="join sm">${[["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]].map(([k, t]) => `<button class="join-item ${TF === k ? "active" : ""}" data-tf="${k}">${t}</button>`).join("")}</span><span class="join sm"><button class="join-item active" id="px3">3Y</button><button class="join-item" id="px1">1Y</button><button class="join-item" id="pxall">All</button></span><button type="button" class="ibtn ibtn-text" id="px-full" aria-pressed="false">Full screen</button></div></div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-px">Download PNG</button></div>
-      ${d.trades_page?`<p class="rnote">No trade markers for a run of ${d.trades_page.total.toLocaleString('en-US')} trades; see the tradesheet.</p>`:''}<p class="px-trade" id="px-trade" role="status" hidden></p><div class="lwc px" id="c-px"></div>${indicatorControlsHTML(STRAT.indicators,true)}</section>
+      ${d.trades_page?`<p class="rnote">No trade markers for a run of ${d.trades_page.total.toLocaleString('en-US')} trades; see the tradesheet.</p>`:''}<div class="lwc px" id="c-px"></div>${indicatorControlsHTML(STRAT.indicators,true)}</section>
     ${costRow(!!(account||unit))}
     ${VaultUI.tradeHTML(shown,`${spotWord(v)} Tradesheet - ${run}`,sideToggle(sides,side,d)+futureSpot(v,tk))}
     ${VaultUI.detailHTML(d,metricsBar(v,d,tk,sideToggle(sides,side,d))+(sides?sideLine({long:sideReturn('long').value,short:sideReturn('short').value}):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)}))}
@@ -2287,12 +2287,11 @@ async function drawSignals(tf) {
     vs.setData(px.d.flatMap((t, i) => px.v[i] > 0 ? [{ time: t, value: px.v[i], color: rgba_(px.c[i] >= px.o[i] ? cv('--green') : cv('--red'), .35) }] : [])); }
   // daily index -> candle index (a weekly/monthly candle is dated on the last trading day of its period)
   const barOf = new Array(d.dates.length); for (let i = 0, b = 0; i < d.dates.length; i++) { while (b < px.d.length - 1 && px.d[b] < d.dates[i]) b++; barOf[i] = b; }
-  const n = px.d.length, perBar = {};
+  const n = px.d.length;
   // trade zones: a solid translucent band from the entry candle to the exit candle (green = win, red = loss, grey = still open),
   // drawn on an overlay so it stays one block at any zoom; one return label per trade, skipped where labels would collide
   const unit=unitFor({...snapshot,state:S,params:snapshot.indicatorParameters}),unitSignals=unit?unitPriceSignals(d,unit,barOf):null;
   const zones = unitSignals?unitSignals.zones:d.trades.map(t => ({ a: barOf[t.legs[0][0]], b: t.open ? n - 1 : barOf[t.exit_i], t }));
-  d.trades.forEach(t => { const a = barOf[t.legs[0][0]]; (perBar[a] ||= { in: [], out: [] }).in.push(t); if (!t.open) (perBar[barOf[t.exit_i]] ||= { in: [], out: [] }).out.push(t); });
   // Arrow color denotes the action. Return colors remain in the independent trade shading.
   const arrows = TRUST.actionMarkers(d.trades,px.d,barOf,{buy:cv('--green'),sell:cv('--red')});
   arrows.sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0)); cs.setMarkers(arrows);
@@ -2330,33 +2329,29 @@ async function drawSignals(tf) {
   const at = {}; px.d.forEach((t, i) => at[t] = i); const f = x => x.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const what = { D: '', W: 'Week to ', M: 'Month to ' }[tf];
   const vol = x => x > 0 ? ` · Vol ${Intl.NumberFormat('en-IN',{notation:'compact',maximumFractionDigits:1}).format(x)}` : '';
-  const line = (b, extra = '') => { const chg = b ? px.c[b] / px.c[b - 1] - 1 : 0; $('#pxread').innerHTML = `<b>${esc(LABEL[snapshot.tk]||snapshot.tk)}</b> ${what}${px.d[b].split('-').reverse().join('/')} · O ${f(px.o[b])} · H ${f(px.h[b])} · L ${f(px.l[b])} · C <b>${f(px.c[b])}</b> <span class="${cls(chg)}">${pct(chg, 2, true)}</span>${vol(px.v?.[b])}${extra}`; };
+  const model=buildStrategyIndicators({id:STRAT.v.id,book:STRAT.v.book,ticker:STRAT.tk,prices:STRAT.px,fullHistory:STRAT.px?.full_history===true,parameters:STRAT.indicatorParameters,displayDates:px.d,sourceReport:STRAT.d,rules:STRAT.state.p?[]:STRAT.v.rules});
+  // The indicator values on the candle being read, after its prices (user 24 Dec 2026).
+  const readings = b => (model.series || []).flatMap(x => { const v = x.points[b]?.value; return v == null ? [] : [` · ${esc(x.label)} <b>${v.toLocaleString(isUS() ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: plotDecimals(v) })}</b>`]; }).join('');
+  const line = b => { const chg = b ? px.c[b] / px.c[b - 1] - 1 : 0; $('#pxread').innerHTML = `<b>${esc(LABEL[snapshot.tk]||snapshot.tk)}</b> ${what}${px.d[b].split('-').reverse().join('/')} · O ${f(px.o[b])} · H ${f(px.h[b])} · L ${f(px.l[b])} · C <b>${f(px.c[b])}</b> <span class="${cls(chg)}">${pct(chg, 2, true)}</span>${vol(px.v?.[b])}${readings(b)}`; };
   line(n - 1);
   // One selected trade, shared by the tradesheet rows, < >, and a click on a trade's band (as on Signals, user 23 Dec 2026).
   const total = STRAT.shown.trades.length;
-  const selectedText = i => { const t = STRAT.shown.trades[i], ret = unitSignals ? unitSignals.annotation(t).return : t.ret; return `<b>Trade ${i + 1} of ${total}</b> ${t.dir < 0 ? 'Short' : 'Long'} · Entry ${t.entry.split('-').reverse().join('/')} at ${f(t.avg_px ?? t.legs[0][1])} · ${t.open ? 'Still open' : `Exit ${t.exit.split('-').reverse().join('/')} at ${f(t.exit_px)}`} · <b class="${cls(ret)}">${pct(ret, 2, true)}</b>${t.reason && !t.open ? ` · ${esc(t.reason)}` : ''}`; };
+  // Scrolling to the chart can put it under a still mouse; the line stays on the picked trade until the pointer really moves.
+  let held = false; el.onpointermove = e => { if (e.movementX || e.movementY) held = false; }; el.onpointerdown = () => { held = false; };
   const showTrade = (i, move = true) => {
     const t = STRAT.shown.trades[i]; if (!t) return; const a = barOf[t.legs[0][0]], b = t.open ? n - 1 : barOf[t.exit_i], blue = '#2563eb', long = t.dir > 0;
     const pick = (bar, buy) => ({ time: px.d[bar], position: buy ? 'belowBar' : 'aboveBar', color: blue, shape: buy ? 'arrowUp' : 'arrowDown', size: 2, text: `${buy ? 'Buy' : 'Sell'} ◄ Selected` });
     const own = [pick(a, long), ...(t.open ? [] : [pick(b, !long)])];
     cs.setMarkers([...arrows.filter(m => !own.some(o => o.time === m.time && o.shape === m.shape)), ...own].sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0)));
     if (move) { const pad = Math.max(20, Math.round((b - a) * .4)); ch.timeScale().setVisibleLogicalRange({ from: a - pad, to: b + pad }); document.querySelectorAll('#px3,#px1,#pxall').forEach(x => x.classList.remove('active')); relabel(); }
-    line(b); const info = $('#px-trade'); info.hidden = false; info.innerHTML = selectedText(i) + entryWhy(STRAT.d, STRAT.shown.trades[i]); ends();
+    held = true; line(a); ends();
   };
   const ends = () => { const i = STRAT.selected ?? total; $('#px-prev').disabled = !total || i <= 0; $('#px-next').disabled = !total || i >= total - 1; };
   const step = by => selectTrade(Math.max(0, Math.min(total - 1, (STRAT.selected ?? total) + by)));
   $('#px-prev').onclick = () => step(-1); $('#px-next').onclick = () => step(1); ends();
   STRAT.showTrade = showTrade; if (STRAT.selected != null) showTrade(STRAT.selected);
   ch.subscribeClick(p => { const b = p.time ? at[p.time] : undefined, i = b === undefined ? -1 : zones.findIndex(z => z.a <= b && b <= z.b); if (i >= 0) selectTrade(i, { move: false }); });
-  ch.subscribeCrosshairMove(p => { const b = p.time ? at[p.time] : undefined; if (b === undefined) return;
-    let tradeTxt;
-    if (tf === 'D') { const tr = unitSignals?unitSignals.positionAt(b):d.trades.find(t => barOf[t.legs[0][0]] <= b && b <= (t.open ? n - 1 : barOf[t.exit_i])); tradeTxt = tr ? `in trade ${tr.entry} to ${tr.open ? unitSignals?'open mark '+tr.exit:'open' : tr.exit}: <b class="${unitSignals?unitSignals.annotation(tr).outcome==='win'?'pos':unitSignals.annotation(tr).outcome==='open'?'':'neg':cls(tr.ret)}">${pct(unitSignals?unitSignals.annotation(tr).return:tr.ret, 2, true)}</b>${tr.legs.length > 1 ? ` (${tr.legs.length} pieces)` : ''}` : '<span class="muted">no position</span>'; }
-    else { const g = perBar[b],closedSum=unitSignals&&g?.out.length?unitSignals.closedReturnSum(g.out):null;
-      const returns=g?.out.length?unitSignals?`: Closed return sum <b class="${closedSum>0?'pos':'neg'}">${pct(closedSum,2,true)}</b>`:`: <b class="${cls(g.out.reduce((a, t) => a * (1 + t.ret), 1) - 1)}">${pct(g.out.reduce((a, t) => a * (1 + t.ret), 1) - 1, 2, true)}</b> combined`:'';
-      tradeTxt = g ? `${g.in.length} entr${g.in.length === 1 ? 'y' : 'ies'} · ${g.out.length} exit${g.out.length === 1 ? '' : 's'}${returns}` : '<span class="muted">no trades in this candle</span>'; }
-    if (d.trades_page) tradeTxt = '<span class="muted">trades not drawn for this run; see the tradesheet</span>';
-    line(b, ` · ${tradeTxt}`); });
-  const model=buildStrategyIndicators({id:STRAT.v.id,book:STRAT.v.book,ticker:STRAT.tk,prices:STRAT.px,fullHistory:STRAT.px?.full_history===true,parameters:STRAT.indicatorParameters,displayDates:px.d,sourceReport:STRAT.d,rules:STRAT.state.p?[]:STRAT.v.rules});
+  ch.subscribeCrosshairMove(p => { const b = p.time ? at[p.time] : undefined; if (b !== undefined && !held) line(b); });
   INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
 }
 const ROWS_PER_PAGE = 10;
@@ -2372,7 +2367,6 @@ function showTradeRows(page) {
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-rows-page]'); if (!b || b.disabled) return; const name = b.getAttribute('aria-label'); showTradeRows(+b.dataset.rowsPage); [...document.querySelectorAll('[data-rows-page]')].find(x => x.getAttribute('aria-label') === name && !x.disabled)?.focus({ preventScroll: true }); });
 /** The indicator readings that decided this trade, in the engine's own numbers. */
 const readingText = r => r.items.map(x => `${x.label} ${x.value.toLocaleString(isUS() ? 'en-US' : 'en-IN', { maximumFractionDigits: plotDecimals(x.value) })}${x.rule ? ` (${x.rule})` : ''}`).join(' · ');
-function entryWhy(d, t) { const r = entryReading(d, t); return r ? `<span class="px-why">Decided on ${r.date.split('-').reverse().join('/')}: ${esc(readingText(r))}</span>` : ''; }
 function selectTrade(i, { move = true, scroll = false } = {}) {
   if (!STRAT?.showTrade) return; STRAT.selected = i;
   document.querySelectorAll('[data-trade]').forEach(r => { const on = +r.dataset.trade === i; r.classList.toggle('picked', on); r.setAttribute('aria-selected', on); });
