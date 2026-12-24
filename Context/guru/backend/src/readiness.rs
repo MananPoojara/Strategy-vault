@@ -712,6 +712,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::vidpt::PAIR { // lane K5
                     return issue("not_testable", format!("Not published on {}. The cointegration pairs rule holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
+                if def.id==books::revdk::DOW { // lane K4
+                    return issue("not_testable", format!("Not published on {}. The five Dow pairs hold actual stocks and run only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id==books::revdk::PAIR { // lane K4
                     return issue("not_testable", format!("Not published on {}. The Royal Dutch / Shell pair holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
