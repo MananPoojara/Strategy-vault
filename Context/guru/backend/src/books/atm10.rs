@@ -40,9 +40,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Adapted (R4 #340, lead 23 Nov 2026), UNVERIFIED: the book trades QQQQ (Nasdaq-100 ETF); the rule is a pure percentage timing rule, so it runs on the NIFTY 50 / NIFTYBANK FUTURES (the tradable instrument, not the cash index): daily bars from the FUT1 1-minute series (lane DI, before 15:30 IST, nearest-expiry continuous, NOT back-adjusted: a roll day's close-to-close change includes the roll basis, so some 'down days' and gaps are roll artefacts). Same code and readings as atm10_one_pct (on the day after the signal the open check, the 1% stop and the 1% target are walked on the FUT1 1-minute bars, R4 #175/#240: the first minute that reaches either level decides, a stop fills at min(minute open, stop), a target at max(minute open, target); a single minute spanning both levels would take the stop first [B], and none occurs in the data; 6.6% of NIFTY 50 and 4.0% of NIFTYBANK trades had both levels inside the daily bar, so the daily-bar order would have mattered there); no costs; the book's QQQQ table is not comparable."],
           "Same rule as atm10_one_pct on NIFTY futures daily bars (see the adaptation line). Unverified.", None),
         d("atm10_weak_rotation", "Weak-stock rotation (Dow 30) · buy the 5 biggest 14-day decliners, hold >= 5 days", "TSL Mar 2010 p.44-47 (Knapp)", "Long",
-          NeedsData("the 30 Dow stocks (daily cross-sectional ranking of 14-day percentage change); the engine runs one instrument at a time"),
+          Live,
           &["E|\"1. Go long tomorrow at the open the five stocks that made the largest percentage declines over the past 14 days. 2. Hold the stocks at least five days.\"", "X|\"3. Sell tomorrow at the open when a stock is no longer among the five biggest percentage decliners over the past 14 days.\""],
-          "Book: Dow 30 12/1999-11/2009, 1,820 trades, 55.44%, +0.44%/trade, +176.65%.", c("1,820", "55.44%", "+0.44%", "8.22 days", "Dow 30 12/1999-11/2009")),
+          "Book: Dow 30 12/1999-11/2009, 1,820 trades, 55.44%, +0.44%/trade, +176.65%. [Declared, not from the book] A fifth of equity per stock, only falling stocks qualify, day of purchase is holding day 1, no costs; universe = every stock ever in the Dow 30 (p.members = 1: the 2020 members).", c("1,820", "55.44%", "+0.44%", "8.22 days", "Dow 30 12/1999-11/2009")),
         d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, 30-day SMA with $ stops, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
           NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive; Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 system: $1,000 stop and $15,000 target are futures dollars; VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
           &["E|e.g. System design part 11 (Apr 2010): \"low[0]<low[1] and low[1]<low[2] and low[2]<low[3] and close<open and close<close[2] and close[1]<close[3] ... Then buy today on the close\""],
@@ -64,7 +64,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("add_k", "Add every x ATR above the last entry", 3., 0.5, 6., 0.5), p("stop_k", "Stop x ATR below the last entry", 6., 1., 10., 0.5), p("atr_n", "ATR length", 10., 5., 30., 1.),
             p("max", "Maximum entries", 4., 1., 8., 1.), p("w", "Weight per entry (fraction of equity)", 0.03, 0.01, 1., 0.01)],
         "atm10_one_pct" | "atm10_fut_one_pct" => vec![p("drop", "Down-day size %", 1., 0.25, 5., 0.25), p("tgt", "Target % above the entry close", 1., 0.25, 5., 0.25), p("stop", "Stop % below the entry close", 1., 0.25, 5., 0.25), p("tgt_first", "1 = target before stop when both trade in one bar (the daily card) / in one minute (the futures card; the futures card reads the order from the minute path otherwise)", 0., 0., 1., 1.)],
-        "atm10_weak_rotation" | "atm10_not_testable" => vec![],
+        "atm10_weak_rotation" => vec![ParamDef { key: "members", label: "Universe: 0 = every stock ever in the Dow 30 (default, #239), 1 = the 2020 members only (survivorship bias)", def: 0., min: 0., max: 1., step: 1. }],
+        "atm10_not_testable" => vec![],
         _ => return None,
     })
 }
