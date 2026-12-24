@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 2001,
   author: { id: "clasing", name: "Henry K. Clasing Jr.", tagline: "Market Barometer: trend breadth of large stocks, traded on the Dow (survivor sample, unverified)", books: [
-    { id: "clmkb", sourceIds: [], title: "The Dow Jones-Irwin Guide to Put and Call Options", blurb: "Clasing · buy the Dow Industrials at the first improvement after fewer than 15% of 100 large stocks are in uptrends and more than half in downtrends; sell when uptrends drop back below 40% (pp.93-104). The six printed trades come back one for one, each late. · weekly and daily cycle oscillators on any series" }] },
+    { id: "clmkb", sourceIds: [], title: "The Dow Jones-Irwin Guide to Put and Call Options", blurb: "Clasing · buy the Dow Industrials at the first improvement after fewer than 15% of 100 large stocks are in uptrends and more than half in downtrends; sell when uptrends drop back below 40% (pp.93-104). The six printed trades come back one for one, each late. Also two advised cycle oscillators (weekly and daily, pp.106-107): no printed result, unverified" }] },
   identities: ["Henry K. Clasing Jr.", "Henry Clasing"],
   profile: {
     "kind": "person",
