@@ -25,6 +25,8 @@ const RULES: &[&str] = &[
     "F|\"You will never buy the same stock a second time when you are in it\" (p.9); deck: \"Never, ever add to an already existing stock position\"",
 ];
 
+const PORT_NOTE: &str = "Course result (10 slots, US stocks 1/1995-3/2006): average compounded annual return 100.4% (deck slide 3); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) the Liquidity Filter's benchmark is the SPX close x the file's volume (the course says S&P 500 x NYSE volume). Volume filter printed in the course: applied. No price filter is printed.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let d = |id, name, status, rules, notes, claim| StrategyDef {
@@ -39,9 +41,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
                   "The limit is live on the next day only; a later setup places a new order. p.limit = the Variations sheet's 4-10% entries [labelled; default 8 = the rule]. ",
                   "Book results are portfolio-level (10/15/20 slots, highest HV(100) first) on US stocks 1995-2006 and cannot be checked: no US stock data in the vault."),
           claim("thousands (US universe)", "nearly 80%", "15.27% per winning trade", "about 8 days", "1/3/1995-3/31/2006 US stocks: portfolio-10 average compounded annual return 100.4% (deck slide 3); ~16% of limit orders filled (Guidebook p.11)")),
-        d("prap2_portfolio", "Raptor-II portfolio (10 / 15 / 20 slots)", NeedsData("the whole US stock universe 1995-2006 on one equity curve with highest-HV(100) tie-break; the engine backtests one ticker per run and holds no US stocks"),
-          &["F|\"Divide your account into 10 slots ... If there are more Raptor II Portfolio stock candidates available than open slots allowed, then only place orders on stocks with the highest 100-day Historical Volatility.\" (deck slides 9, 30, 33: 10 / 15 / 20 slots)"],
-          "Portfolio layer of prap2_raptor2.", None),
+        d("prap2_portfolio", "Raptor-II portfolio (10 / 15 / 20 slots)", Live,
+          &["F|\"Divide your account into 10 slots ... If there are more Raptor II Portfolio stock candidates available than open slots allowed, then only place orders on stocks with the highest 100-day Historical Volatility.\" (deck slides 9, 30, 33: 10 / 15 / 20 slots)",
+            "F|Rules 1-7 of the Raptor-II card at a close (Guidebook p.5)",
+            "E|\"tomorrow you will place a limit buy order 8% below today's close.\" One slot per stock, one tenth (fifteenth, twentieth) of the account; filled at the lower of the open and the limit",
+            "X|\"wait for the 2 period RSI to close above 70 ... exit on the next morning's open.\" (Guidebook p.9; closes after the fill day)"],
+          PORT_NOTE, None),
         d("prap2_options", "Raptor-II with call options / spreads", NotTestable("needs option chains (near-month calls, bull-call and bull-put spreads; strike choice partly discretionary: \"you can either guesstimate where you want to buy the options\")"),
           &["E|\"focus on the near month options that are closest to yesterday's closing price ... buy the 50 calls if the stock hits 46 today\" (Guidebook p.14)", "E|Bull-call spread, bull-put spread (deck slides 26-28)"],
           "Options overlay; not testable.", None),
@@ -52,17 +57,21 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     let f = |v| Some(("prap2", "Raptor-II", v));
     match id {
         "prap2_raptor2" => f("Single stock"),
-        "prap2_portfolio" => f("Portfolio · needs a universe"),
+        "prap2_portfolio" => f("Portfolio · 10 / 15 / 20 slots"),
         "prap2_options" => f("Options · not testable"),
         _ => None,
     }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == "prap2_portfolio" {
+        return Some(vec![p("slots", "Slots: 10, 15 or 20", 10., 10., 20., 5.),
+                         p("members", "Universe: 0 = every stock ever in the index (us_sp500_past, default, #239), 1 = today's members only (us_sp500, labelled option)", 0., 0., 1., 1.)]);
+    }
     if id != "prap2_raptor2" {
         return None;
     }
-    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![
         p("trend", "Close above N-day SMA", 200., 100., 300., 50.),
         p("pull_ma", "Close below N-day SMA", 20., 5., 50., 5.),
