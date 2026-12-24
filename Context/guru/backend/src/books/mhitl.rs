@@ -9,7 +9,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE_COMMON: &str = "[Printed pattern with a printed target and stop; unverified] Daily bars, one position at a time, entry at the next day's open, exit at the entry price x (1 +/- target) as a limit and x (1 -/+ stop) as a stop. 4 unstated choices (R4 #339), each a labelled reading: (1) the exits work from the bar after the entry bar (the code issues them under 'if marketposition', as in the Active Trader code of the same author); (2) a bar that opens through a level fills at the open, and a bar whose range holds both levels takes the stop first (the book is silent); (3) no commission or slippage (the book reports none); (4) a signal while a position is open is ignored (p.32). The book tests single US stocks (MSFT, INTC, AT&T, AAPL) on 1990-2000 data, run here on the indices, ETFs and stocks of the vault, US and India, as a declared application; the book results are kept apart from ours.";
 
-const NOTE_CLOSE: &str = "[Printed pattern with printed EasyLanguage and per-stock target and stop; unverified] Daily bars, one position at a time, buy at the signal bar's close, exit at the entry price x (1 + target) as a limit and x (1 - stop) as a stop, both working from the next bar. 4 unstated choices (R4 #339): (1) the default percentages: the book prints one target and stop per stock, this card uses the MSFT row, as the Gamma and N-V cards do; (2) a bar that opens through a level fills at the open, and a bar whose range holds both levels takes the stop first; (3) no commission or slippage (the book reports none); (4) a signal while a position is open is ignored (p.32). The book tests single US stocks on 1990-2000 data; runs on the indices, ETFs and stocks of the vault, US and India, are a declared application.";
+const NOTE_CLOSE: &str = "[Printed pattern with printed EasyLanguage and per-stock target and stop; unverified] Daily bars, one position at a time, buy at the signal bar's close, exit at the entry price x (1 + target) as a limit and x (1 - stop) as a stop, working from the second bar after the signal bar: the printed code issues them under \"if marketposition = 1\", and while the signal bar is calculated the position is still flat (p.116). 4 unstated choices (R4 #339): (1) the default percentages: the book prints one target and stop per stock, this card uses the MSFT row, as the Gamma and N-V cards do; (2) a bar that opens through a level fills at the open, and a bar whose range holds both levels takes the stop first; (3) no commission or slippage (the book reports none); (4) a signal while a position is open is ignored (p.32). The book tests single US stocks on 1990-2000 data; runs on the indices, ETFs and stocks of the vault, US and India, are a declared application.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules: &'static [&'static str], notes: &'static str| StrategyDef { id, name, group: "Harris Tecniche Avanzate · Ch.15 pattern library", session: 0, dir, status: Status::Live,
@@ -79,7 +79,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !fill.is_finite() { continue; }
         let (tp, sp) = (fill * (1. + dir * tgt / 100.), fill * (1. - dir * stp / 100.));
         let t = Trade { dir, legs: vec![Leg { i: k, px: fill, w: 1. }], exit_i: k, exit_px: fill, reason: String::new(), entry_kind: if at_close { "close" } else { "open" }, signal_i: i, open: false, exits: vec![] };
-        cur = Some((t, tp, sp, k + 1));
+        // R4 #626: after a signal-close entry the printed code issues the exits only at the next bar's close, so they work from signal + 2
+        cur = Some((t, tp, sp, k + if at_close { 2 } else { 1 }));
     }
     if let Some((mut t, ..)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     Some(out)
@@ -97,11 +98,11 @@ mod tests {
     use crate::Row;
     fn rows(b: &[(f64, f64, f64, f64)]) -> Vec<Row> { b.iter().enumerate().map(|(i, v)| Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: v.0, high: v.1, low: v.2, close: v.3, volume: None }).collect() }
     #[test]
-    fn down5c_and_obb_buy_the_signal_close_and_exit_from_the_next_bar() {
+    fn down5c_and_obb_buy_the_signal_close_and_exit_from_the_second_bar_after() {
         let flat = |v: f64| (v, v, v, v);
-        let r = rows(&[flat(104.), flat(103.), flat(102.), flat(101.), (100., 110., 90., 100.), (100., 103., 99., 101.)]);
-        let t = run("mhi_down5c", &Ctx::new(&r, &r, &[]), 0, 5, &Params::new()).unwrap();
-        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].exit_px, t[0].entry_kind), (1, 4, 5, 102., "close"));
+        let r = rows(&[flat(104.), flat(103.), flat(102.), flat(101.), (100., 110., 90., 100.), (100., 103., 99., 101.), (101., 103., 100., 101.)]);
+        let t = run("mhi_down5c", &Ctx::new(&r, &r, &[]), 0, 6, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].exit_px, t[0].entry_kind), (1, 4, 6, 102., "close"));
         // h0 > h1 > h2 > l0 > l2 > l1, signal on the last bar: bought at that close and still open
         let r = rows(&[flat(1.), (10., 11., 9., 10.), (10., 12., 8., 10.), (10., 13., 10., 12.)]);
         let t = run("mhi_obb", &Ctx::new(&r, &r, &[]), 0, 3, &Params::new()).unwrap();
