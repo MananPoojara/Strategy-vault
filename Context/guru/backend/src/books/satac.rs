@@ -49,7 +49,11 @@ pub(crate) fn month_ends(x: &Ctx, to: usize) -> Vec<usize> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
     let frb = FRB.iter().find(|f| f.0 == id);
     if (id != ID && frb.is_none()) || from > to || to >= x.c.len() { return None; }
-    let rates = match frb { Some(f) => Some((x.series(f.2[0])?, x.series(f.2[1])?)), None => None };
+    let rates = match frb.map(|f| (x.series(f.2[0]), x.series(f.2[1]))) {
+        Some((Some(usd), Some(other))) => Some((usd, other)),
+        Some(_) => return Some(vec![]), // no rate loaded, no trades
+        None => None,
+    };
     let me = month_ends(x, to);
     let mut out = vec![];
     // the final bar is a month end only when the next bar (not loaded) is in another month: it is treated as the open mark instead
