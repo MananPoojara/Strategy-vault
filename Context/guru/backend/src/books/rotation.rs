@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -39,6 +39,10 @@ fn universe(x: &Ctx, data: &BTreeMap<String, Vec<Row>>, names: &[&'static str]) 
     let (mut o, mut c) = (vec![], vec![]);
     for n in names {
         if *n == BILLS { let b = bills(x).ok_or("needs_data: the bill leg needs the FRED DTB3 series, which is not loaded")?; o.push(b.clone()); c.push(b); continue; }
+        // lane K4: a fund absent from the price file may come as the extra series ETF_<T>.Open / .Close (books/vinphf.rs)
+        if !data.contains_key(*n) {
+            if let (Some(eo), Some(ec)) = (x.extra.get(&format!("ETF_{n}.Open")), x.extra.get(&format!("ETF_{n}.Close"))) { o.push(eo.clone()); c.push(ec.clone()); continue; }
+        }
         let rows = data.get(*n).ok_or_else(|| format!("needs_data: the rotation universe needs {n}, which is not in the loaded price file"))?;
         let m: BTreeMap<&str, &Row> = rows.iter().map(|r| (r.date.as_str(), r)).collect();
         o.push(x.r.iter().map(|r| m.get(r.date.as_str()).map_or(f64::NAN, |v| v.open)).collect());
@@ -99,6 +103,17 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
     let me: Vec<usize> = (0..n).filter(|&k| month_end(x, k)).collect();
     let name = |a: usize| u.names[a];
     match id {
+        "vinphf_top2" | "vinphf_sma200" => {
+            let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            for (k, hold) in super::vinphf::decisions(id, &dates, &u.c) {
+                if next && k + 1 >= n { continue; }
+                let w = 1. / hold.len() as f64;
+                let why = if id == "vinphf_top2" { "one of the two best of the previous quarter" } else { "above its 200-day average at the quarter date" };
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, w)).collect(), why: why.into() });
+            }
+            (ev, false)
+        }
         // u = [SPY, TBILL]: target weights at each revision (books/rubpi.rs)
         "rubpi_floor0" => {
             let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
@@ -611,6 +626,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
             "fkpp_permanent" | "fkpp_permanent_yearly" => vec!["SPY", "TLT", "GLD", BILLS],
             "gaa_6040" => vec!["SPY", "IEF"],
+            "vinphf_top2" | "vinphf_sma200" => super::vinphf::FUNDS.to_vec(),
             "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
@@ -629,7 +645,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: if id == "hbiab_sector_portfolio" { SLOTS_BASIS } else { BASIS } })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" => super::vinphf::BASIS, _ => BASIS } })
     })())
 }
 
