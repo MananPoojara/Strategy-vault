@@ -1241,6 +1241,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="rvsw_swing_chart" {return requirement("index_or_etf",&["index","etf"],"Rivalland, Marc Rivalland on Swing Trading, modified Gann swing chart, equity-percent version (pp.43-59, 78-79, 208): a swing-trading rule on daily index or large stock bars; run on actual indices and index ETFs as a declared adaptation of the Rio Tinto and NASDAQ 100 examples.");} // lane K3 D044396
     if def.id=="ndbrm_prime_reversal" {return index("Ned Davis, Being Right or Making Money chart 4-8 times the Dow Jones Industrials with the prime rate; runs on indices only: the Dow, with the S&P 500 index as a declared application and the NASDAQ-100 as a labelled adaptation (R4 #750)");}
     if def.id==crate::books::mrbpw::JL {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Fig. 8.1 (printed p.12): July Fourth to Labor Day on the Dow Jones Industrials from 1897; SPX is a declared application");} // lane K1
+    if def.id=="ndbrm_cpi_smoothing" {return index("Ned Davis, Being Right or Making Money charts 2-23 and 3-5 time the Dow Jones Industrials with CPI inflation; runs on the Dow and, as a declared application, the S&P 500; the Nasdaq 100 is a labelled adaptation");}
     if def.id=="mrbpw_five_pct" {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Ch20 five percent penetration method (pdf p.33): a trend rule for the Dow Jones Industrials; run on actual indices and index ETFs as a declared application (the book period 1897-1939 is not the vault period).");} // lane K3 D013826
     if def.id=="dnsds_darvas_box" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Donnelly, Secrets of the Darvas Trading System, Ch4 traditional Darvas box (pdf pp.40-44): the book applies it to a single stock chart (ISRG 2005-06); run on index, ETF and stock daily bars as a declared application.");} // lane K3 D041917
     if def.id=="cgscy_yield_curve" {return requirement("etf",&["etf"],"Coghlan, Strategic Cycle Investing, yield-curve rule (pdf p.316): the asset is a bond, so it runs on the Treasury ETFs (TLT, IEF) from the held FRED DGS10 and DTB3 yields; an equity index or stock is a different asset class.");} // lane K3 D015912
@@ -2131,6 +2132,12 @@ mod tests {
                     assert_eq!(policy(d).requirement,"etf_or_stock");
                     for t in ["SPX","NDX","DJI"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
+                    continue;
+                }
+                if d.id=="ndbrm_cpi_smoothing" { // charts 2-23 / 3-5: the Dow; SPX is the declared application
+                    assert_eq!(policy(d).requirement,"index");
+                    for t in ["SPY","QQQ","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
+                    assert_eq!(crate::gate::get(d.id).unwrap().allowed,Some(&["DJI","SPX","NDX","Dow Jones Industrial Average (Norgate $DJI 1896-2020)"][..]));
                     continue;
                 }
                 if d.id=="ndbrm_prime_reversal" { // chart 4-8: the Dow; SPX is the declared application
