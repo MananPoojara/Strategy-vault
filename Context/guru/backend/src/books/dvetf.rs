@@ -1,6 +1,6 @@
 //! David Vomund, "ETF Trading Strategies Revealed" (Marketplace Books, 2007).
 //! The four style rotations of chapters 4-5 (R4 #648, lane K4) run on the rotation account (books/rotation.rs); this file holds
-//! their decisions. Reference: authors/code-1123/k4dvetf/. Sector models still need data.
+//! their decisions. Reference: authors/code-1123/k4dvetf/. The two iShares sector models (R4 #663) run here too.
 //! Source: library/dvetf/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -8,20 +8,29 @@ pub const BOOK: &str = "dvetf";
 
 const SERIES: &[&str] = &["ETF_IJS.Open", "ETF_IJS.Close", "ETF_IJT.Open", "ETF_IJT.Close"];
 const STYLE_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM"];
+/// Table 8 (p. 30), ITF and IGW under today's tickers JPXN and SOXX (R4 #663). The last five are the international funds.
+const SECTOR_FUNDS: &[&str] = &["ICF", "IYM", "IYC", "IYK", "IYE", "IYF", "IYG", "IYH", "IYJ", "IYR", "IYW", "IYZ", "IDU", "IGE", "IGN", "SOXX", "IGV", "IGM", "IBB", "EZU", "IEV", "EPP", "JPXN", "ILF"];
+const INTERNATIONAL: usize = 5;
+macro_rules! etf { ($($t:literal)*) => { &[$(concat!("ETF_", $t, ".Open"), concat!("ETF_", $t, ".Close")),*] } }
+/// EZU and EPP are in the vault's price file.
+const SECTOR_SERIES: &[&str] = etf!("ICF" "IYM" "IYC" "IYK" "IYE" "IYF" "IYG" "IYH" "IYJ" "IYR" "IYW" "IYZ" "IDU" "IGE" "IGN" "SOXX" "IGV" "IGM" "IBB" "IEV" "JPXN" "ILF");
+pub const SECTOR_BASIS: &str = "Rotation account over the 24 iShares sector and regional ETFs of the book's Table 8 (ITF as JPXN, IGW as SOXX): EZU and EPP from the vault's US price file, the others from separate US ETF price files that end 4 September 2020; split-adjusted, price only, as the book (dividends excluded). SPY supplies the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the fund named in its reason. Trades at the close of the day of the signal, as the book. Costs are the vault's fee and slippage setting (the book charged $17 a trade).";
 const BOND_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM", "TLT"];
 const INTL_FUNDS: &[&str] = &["DIA", "QQQ", "SPY", "MDY", "IJS", "IJT", "IWM", "EEM", "EFA"];
 pub const BASIS: &str = "Rotation account over the book's style ETFs (QQQ for QQQQ): IJS and IJT from separate US ETF price files, the others from the vault's US price file; split-adjusted, price only, as the book (dividends excluded). SPY also supplies the trading calendar and the buy-and-hold benchmark; the chart's price line is SPY's, while each trade's prices are those of the fund named in its reason. Trades at the close of the day of the signal, as the book. Costs are the vault's fee and slippage setting (the book charged $17 a trade). A trade is one holding between two year ends: every year end closes and reopens both holdings in equal money.";
 
 #[derive(Clone, Copy, PartialEq)]
 enum When { Month, Week, Fortnight }
-/// (names, when the report is run, a holding is kept while ranked in the top K, weighted score)
-struct Card { id: &'static str, funds: &'static [&'static str], when: When, top: usize, weighted: bool }
+/// (names, when the report is run, a holding is kept while ranked in the top K (0 = top half), weighted score, sector model)
+struct Card { id: &'static str, funds: &'static [&'static str], when: When, top: usize, weighted: bool, sector: bool }
 const CARDS: &[Card] = &[
-    Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false },
-    Card { id: "dvetf_style_weekly", funds: STYLE_FUNDS, when: When::Week, top: 3, weighted: true },
-    Card { id: "dvetf_style_index", funds: STYLE_FUNDS, when: When::Fortnight, top: 3, weighted: true },
-    Card { id: "dvetf_style_bond", funds: BOND_FUNDS, when: When::Fortnight, top: 4, weighted: true },
-    Card { id: "dvetf_style_intl", funds: INTL_FUNDS, when: When::Fortnight, top: 4, weighted: true },
+    Card { id: "dvetf_basic_rotation", funds: STYLE_FUNDS, when: When::Month, top: 3, weighted: false, sector: false },
+    Card { id: "dvetf_style_weekly", funds: STYLE_FUNDS, when: When::Week, top: 3, weighted: true, sector: false },
+    Card { id: "dvetf_style_index", funds: STYLE_FUNDS, when: When::Fortnight, top: 3, weighted: true, sector: false },
+    Card { id: "dvetf_style_bond", funds: BOND_FUNDS, when: When::Fortnight, top: 4, weighted: true, sector: false },
+    Card { id: "dvetf_style_intl", funds: INTL_FUNDS, when: When::Fortnight, top: 4, weighted: true, sector: false },
+    Card { id: "dvetf_ishares_sectors_rs", funds: SECTOR_FUNDS, when: When::Fortnight, top: 0, weighted: true, sector: true },
+    Card { id: "dvetf_sector_1y", funds: SECTOR_FUNDS, when: When::Month, top: 2, weighted: false, sector: true },
 ];
 fn card(id: &str) -> Option<&'static Card> { CARDS.iter().find(|c| c.id == id) }
 pub fn funds(id: &str) -> Option<&'static [&'static str]> { card(id).map(|c| c.funds) }
@@ -41,6 +50,11 @@ fn decides(dates: &[&str], k: usize, when: When) -> bool {
     k + 1 < dates.len() && week(dates[k]) != week(dates[k + 1]) && (when == When::Week || week(dates[k]).rem_euclid(2) == 0)
 }
 
+/// Chapter 8's one-year return: 240 trading days, the report of Figure 20.
+fn year_return(c: &[f64], k: usize) -> Option<f64> {
+    (k >= 240 && c[k] > 0. && c[k - 240] > 0.).then(|| c[k] / c[k - 240] - 1.)
+}
+
 /// What the account does at a bar: hold these two funds (indices into the card's list), or, with `rebalance`, sell everything first.
 pub struct Step { pub k: usize, pub rebalance: bool, pub hold: Vec<usize> }
 
@@ -51,16 +65,20 @@ pub fn plan(id: &str, dates: &[&str], closes: &[Vec<f64>], from: usize, to: usiz
     let mut out = Vec::new();
     for k in from..=to.min(dates.len().saturating_sub(1)) {
         if decides(dates, k, c.when) {
-            if let Some(s) = closes.iter().map(|v| score(v, k, c.weighted)).collect::<Option<Vec<_>>>() {
-                let mut order: Vec<usize> = (0..s.len()).collect();
-                order.sort_by(|&a, &b| s[b].total_cmp(&s[a]).then(c.funds[a].cmp(c.funds[b])));
-                held.retain(|a| order.iter().position(|o| o == a).is_some_and(|r| r < c.top));
+            // style cards rank when the whole list can be scored; the sector test starts in 2002, international funds from 2003 (p. 29)
+            let s: Vec<Option<f64>> = closes.iter().enumerate().map(|(i, v)| if c.sector && i + INTERNATIONAL >= c.funds.len() && dates[k] < "2003" { None }
+                else if c.sector && !c.weighted { year_return(v, k) } else { score(v, k, c.weighted) }).collect();
+            let mut order: Vec<usize> = (0..s.len()).filter(|&a| s[a].is_some()).collect();
+            if if c.sector { dates[k] >= "2002" && order.len() >= 2 } else { order.len() == s.len() } {
+                order.sort_by(|&a, &b| s[b].unwrap().total_cmp(&s[a].unwrap()).then(c.funds[a].cmp(c.funds[b])));
+                let top = if c.top == 0 { order.len() / 2 } else { c.top };
+                held.retain(|a| order.iter().position(|o| o == a).is_some_and(|r| r < top));
                 for a in order { if held.len() < 2 && !held.contains(&a) { held.push(a); } }
                 out.push(Step { k, rebalance: false, hold: held.clone() });
             }
         }
-        // equal money again at each year end (p.22)
-        if !held.is_empty() && k < to && k + 1 < dates.len() && dates[k][..4] != dates[k + 1][..4] {
+        // equal money again at each year end (p.22, p.30; chapter 8 states none)
+        if !(c.sector && c.when == When::Month) && !held.is_empty() && k < to && k + 1 < dates.len() && dates[k][..4] != dates[k + 1][..4] {
             out.push(Step { k, rebalance: true, hold: Vec::new() });
             out.push(Step { k, rebalance: false, hold: held.clone() });
         }
@@ -75,6 +93,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         book: BOOK, rules, notes, claim: None,
     };
     let live = |mut s: StrategyDef| { s.status = Live; s.needs_series = SERIES; s };
+    let sector = |mut s: StrategyDef| { s.status = Live; s.needs_series = SECTOR_SERIES; s };
     use Status::*;
     let g4 = "Ch. 4 Market Rotation Strategy";
     vec![
@@ -103,19 +122,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
           NeedsData("daily NAVs of the 41 Fidelity Select sector funds from 1998"),
           &["E|top two by the weighted 120-day RS, held while in the top twenty, every two weeks; fills at the report day's close (p. 28)"],
           "Book: 1998-Mar 2006 AROI 26.30%, 3 3/4 round trips/yr (Table 7, p. 29)."),
-        d("dvetf_ishares_sectors_rs", "Style Index model on iShares sector/international ETFs", "Ch. 6 Sector ETF Rotation Using Style Index Model",
-          NeedsData("the 24 iShares sector and regional ETFs of Table 8 from 2002"),
-          &["E|top two, held while in the top half (9 of 19 in 2002, 12 after); fills at the report day's close (p. 30)"],
-          "Book: 2002-Mar 2006 AROI 20.04%, 5 round trips/yr (Table 9, p. 30)."),
+        sector(d("dvetf_ishares_sectors_rs", "Style Index model on iShares sector/international ETFs", "Ch. 6 Sector ETF Rotation Using Style Index Model",
+          NeedsData(""),
+          &["E|the Style Index report every other week on the ETFs of Table 8; the two highest in equal money (p. 29, p. 30)",
+            "X|\"In 2002, there were ninteen ETF choices so the portfolio holdings must remain in the top nine places\"; \"After 2002, the international funds were added, so the current holdings needed to be in the top twelve places.\" (p. 30): a holding below the top half is sold and the highest-rated ETF not held is bought",
+            "F|\"the closing prices at the end of the week\"; equal positions again at the end of each year; dividends not factored in (p. 30)"], "[Unverified] Own run from 2002, against the book's Table 9: 2002 -37.63% (book -25.43%), 2003 +61.79% (+82.73%), 2004 +13.33% (+6.26%), 2005 +29.64% (+35.74%), 2006 to 31 March +10.98% (+10.94%). Two funds changed the index they follow after the book's test period (2002 to March 2006): IGW (now SOXX) on 15 October 2010, ITF (now JPXN) in September 2015; the same shares are held through. A fund is ranked from the first report day on which it has 120 days of prices; the international funds from 2003, as the book; so the top half is half of whatever is ranked. Four choices are ours: (1) the report calendar: every other Friday, counted from the book's printed report of 6 January 2006; (2) 30 trading days per quarter; (3) the year-end rebalance at the year's last close; (4) when two holdings are sold on one report their proceeds are pooled and split equally. Price data end 4 September 2020. Price only.")),
         d("dvetf_lookback_research", "Look-back study: rotate to best 2 every 22 days", "Ch. 7 Sector ETF Rotation Research",
           NeedsData("Fidelity sector funds from 1995 and the Table 8 iShares ETFs from 2002"),
           &["E|\"Every twenty-two business days ... the two best performing sector funds were bought and held for twenty-two days\" (p. 31)"],
           "Book: Fidelity 1m 9.86%, 3m 15.90%, 6m 16.81%, 1y 19.79%, 1.5y 15.66% (Table 10, p. 31); iShares 7.47/8.39/13.97/23.21/15.10% (Table 11, p. 32)."),
-        d("dvetf_sector_1y", "Sector ETF Trading Model (1-year return, top 2, monthly)", "Ch. 8 Sector ETF Trading Model",
-          NeedsData("the 24 iShares sector and regional ETFs of Table 8 from 2001"),
+        sector(d("dvetf_sector_1y", "Sector ETF Trading Model (1-year return, top 2, monthly)", "Ch. 8 Sector ETF Trading Model",
+          NeedsData(""),
           &["E|\"At the start of every month, we calculate a one-year return ... The two best performing ETFs are purchased with equal dollar amounts\" (p. 32)",
-            "X|\"If a holding is no longer one of the two best performers, then it is sold and replaced by the best performing ETF\" (p. 32)"],
-          "Book: 2002-Mar 2006 AROI 17.20%, 8 1/4 round trips/yr, avg hold 78 days (Table 12, p. 34)."),
+            "X|\"If a holding is no longer one of the two best performers, then it is sold and replaced by the best performing ETF. We do not double into an existing position.\" (p. 32)"], "[Unverified] Own run from 2002, against the book's Table 12: 2002 -12.07% (book -11.09%), 2003 +39.83% (+40.57%), 2004 +6.94% (+6.31%), 2005 +34.82% (+33.22%), 2006 to 31 March +11.37% (+11.19%). Two funds changed the index they follow after the book's test period (2002 to March 2006): IGW (now SOXX) on 15 October 2010, ITF (now JPXN) in September 2015; the same shares are held through. A fund is ranked from the first month in which it has a year of prices; the international funds from 2003, as the book says of its sector ETF test (p. 29). Chapter 8 states no year-end rebalance and none is made. Three choices are ours: (1) the close of the month's first trading day; (2) one year = 240 trading days, the report in Figure 20; (3) when two holdings are sold on one report their proceeds are pooled and split equally. Price data end 4 September 2020. Price only.")),
         d("dvetf_raschke_swings", "Raschke ETF swing/pullback trading", "Ch. 2 Valuable Advice from Linda Bradford Raschke",
           NotTestable("chart patterns, swings, divergences and trend side chosen by eye; the 8-bar time stop is paired with an unspecified fixed stop"),
           &["E|\"I trade the basic chart patterns like the triangle. I trade breakouts, and I trade pullbacks after breakouts\" (p. 7)",
@@ -134,7 +153,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "dvetf_style_weekly" => ("dvetf_style", "Vomund style rotation", "weekly"),
         "dvetf_style_intl" => ("dvetf_style", "Vomund style rotation", "with EEM and EFA"),
         "dvetf_style_bond" => ("dvetf_style", "Vomund style rotation", "with a bond fund"),
-        "dvetf_fidelity_sectors" | "dvetf_ishares_sectors_rs" | "dvetf_lookback_research" | "dvetf_sector_1y" => ("dvetf_sector", "Vomund sector rotation", "needs data"),
+        "dvetf_ishares_sectors_rs" => ("dvetf_sector", "Vomund sector rotation", "Style Index score, every other week"),
+        "dvetf_sector_1y" => ("dvetf_sector", "Vomund sector rotation", "one-year return, monthly"),
+        "dvetf_fidelity_sectors" | "dvetf_lookback_research" => ("dvetf_sector", "Vomund sector rotation", "needs data"),
         "dvetf_raschke_swings" | "dvetf_palmquist_pullback" => ("dvetf_chart", "ETF chart trading (interviews)", "not testable"),
         _ => return None,
     })
