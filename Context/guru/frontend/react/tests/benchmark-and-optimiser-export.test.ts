@@ -71,7 +71,7 @@ it('optimiser trades export carries the Net Profit display and report link of th
   expect(sent.d).toBe(d);
   expect(sent.display.value).toBeCloseTo(0.05, 12);
   expect(sent.display).not.toBe(defaultDisplay);
-  expect(sent.url).toBe('http://vault/app/#/s/cr2?tk=NIFTY+50&from=2010-01-01&to=&cost=5&report_mode=fixed&p=len%3D3&slippage=2&rollover=0');
+  expect(sent.url).toBe('http://vault/app/#/s/cr2?tk=NIFTY+50&from=2010-01-01&to=&cost=5&report_mode=fixed&p=len%3D3&slip=0.04&slip_on=1&roll_on=0');
   // snapshotContext writes the run's own link into the Metadata sheet
   expect(part('function snapshotContext(', ' const filePart=')).toContain('url:run.url||location.href');
 });

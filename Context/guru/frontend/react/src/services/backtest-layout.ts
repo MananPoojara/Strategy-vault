@@ -8,8 +8,7 @@ interface Run {dates?: string[]; equity?: number[]; trades?: Trade[]; trades_pag
 const fin = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const netOf = (t: Trade) => Object.hasOwn(t, "ret_full_precision") ? t.ret_full_precision : t.ret;
 
-export interface RuleColumn {title: "Setup" | "Entry" | "Exit" | "Filter"; items: string[]}
-const FILTER = /\b(historical volatility|HV ?\(?\d*|liquid\w*|average (daily )?volume|volume filter|penny|minimum price|price (is )?(above|over|at least) \$|ADX|filter)\b/i;
+export interface RuleColumn {title: "Setup" | "Entry" | "Exit"; items: string[]}
 /** Hides page/slide numbers and AmiBroker code; the recorded wording is kept in the Rules (i) window. */
 export const plainRule = (rule: string) => {
   const text = rule.replace(/\s*\((?:AFL|AmiBroker)\b[^()]*(?:\([^()]*\)[^()]*)*\)/gi, "")
@@ -19,14 +18,14 @@ export const plainRule = (rule: string) => {
   return text || rule;
 };
 export function ruleColumns(rules: string[] = []): RuleColumn[] {
-  const out: Record<RuleColumn["title"], string[]> = {Setup: [], Entry: [], Exit: [], Filter: []};
+  const out: Record<RuleColumn["title"], string[]> = {Setup: [], Entry: [], Exit: []};
   for (const raw of rules) {
     const cut = raw.indexOf("|"), tag = raw.slice(0, cut), text = raw.slice(cut + 1);
-    if (tag === "F") out[FILTER.test(text) ? "Filter" : "Setup"].push(text);
+    if (tag === "F") out.Setup.push(text); // as recorded and verified: no guess from the words which of them is a "filter" (user 24 Dec 2026)
     else if (tag === "X") out.Exit.push(text);
     else out.Entry.push(tag === "A" ? `Scale-in: ${text}` : text);
   }
-  return (["Setup", "Entry", "Exit", "Filter"] as const).map(title => ({title, items: out[title]}));
+  return (["Setup", "Entry", "Exit"] as const).map(title => ({title, items: out[title]}));
 }
 /** One or two lines from the recorded first entry and exit rules. */
 export function ruleSummary(rules: string[] = []): string {
