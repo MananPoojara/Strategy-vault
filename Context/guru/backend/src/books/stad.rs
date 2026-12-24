@@ -21,8 +21,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "stad";
 /// Admitted ids (authors/stad/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["stad1_maco", "stad1_macdbo", "stad1_tf", "stad1_sr", "stad1_pivot", "stad1_chbo", "stad2_adxdiff", "stad2_hs", "stad2_addiv", "stad2_ccibb", "stad2_pctchan", "stad2_stats3", "stad3_bdsr", "stad3_engulf", "stad3_ochist", "stad3_bb", "stad3_varzones", "stad3_sdv", "stad3_volclus", "stad4_dmiadx", "stad4_keltner", "stad4_linreg", "stad4_cc", "stad4_3xa", "stad4_dmacv", "stad4_pricedist", "stad4_momret", "stad7_vix", "stad3_mmmw", "stad2_stats2" /* intraday wave 2b: daily bars decide every trade */, "stad4_spread_up", "stad4_spread_dn" /* lane K54: EP4 second series, decision #229 */]; // stad10_mwt: held, lead decision 199 (MWT_HELD)
-const MWT_HELD: &str = "the system's StopLoss_Amount 1500 (Vol 10 p.13) is an S&P-futures dollar stop over a 9/95-8/99 test (and an NDX test), a window in which the S&P contract changed from $500 to $250 a point (Nov 1997): $1,500 is 3 points before and 6 after, so no single exact point amount exists (decisions #196(2)/#202, lane K58), and a cash index cannot substitute for futures prices (lead decisions 167, 199). Held until continuous futures data exist";
+pub const REVIEWED: &[&str] = &["stad1_maco", "stad1_macdbo", "stad1_tf", "stad1_sr", "stad1_pivot", "stad1_chbo", "stad2_adxdiff", "stad2_hs", "stad2_addiv", "stad2_ccibb", "stad2_pctchan", "stad2_stats3", "stad3_bdsr", "stad3_engulf", "stad3_ochist", "stad3_bb", "stad3_varzones", "stad3_sdv", "stad3_volclus", "stad4_dmiadx", "stad4_keltner", "stad4_linreg", "stad4_cc", "stad4_3xa", "stad4_dmacv", "stad4_pricedist", "stad4_momret", "stad7_vix", "stad3_mmmw", "stad2_stats2" /* intraday wave 2b: daily bars decide every trade */, "stad4_spread_up", "stad4_spread_dn" /* lane K54: EP4 second series, decision #229 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ TradeStation functions
@@ -541,12 +540,12 @@ fn defs() -> Vec<Def> {
       "Vol 1 ch.2 p.35-42. Volatility = TradeStation Volatility function (Wilder-smoothed true range). Bands start on BarNumber 1 = first bar after MaxBarsBack (18). Book report is a figure (54% losing trades).",
       ("stad_tf", "Trend Follower", "Vol 1")),
     Def { series: &["BENCH.C"], ..d("stad1_spread", "Spread (traded market vs the S&P 500, 10-day % change)", "Vol 1 · Support/Resistance", "Long/Short", Live,
-      &["F|PctChange1 = (Close - Close[Length]) / Close[Length] * 100 for Data1 and the same for Data2 (Length 10; the variable keeps its value when Close[Length] = 0); Spread = PctChange1 / PctChange2 * 100 when PctChange2 <> 0 (Vol 1 p.46-47 code)",
+      &["F|PctChange1 = (Close / Close[Length]) * 100 for Data1 and the same for Data2 (Length 10; the variable keeps its value when Close[Length] = 0); Spread = PctChange1 / PctChange2 * 100 when PctChange2 <> 0 (Vol 1 p.46 code). The prose of p.45 subtracts 1 before multiplying, for both changes and the spread; the printed code, which its levels of 92 and 108 fit, is run",
         "E|\"If Spread < OSLevel (92) then Buy this bar at Close\"; \"If Spread > OBLevel (108) then Sell this bar at Close\" (p.46-47); no multiple entries in the same direction (p.48), so a sell while long reverses",
         "X|If PositionProfit > 0: long ExitLong next bar at Lowest(Low,TrailBar 6) - ExtraMeasure (0) stop; short ExitShort next bar at Highest(High,6) + ExtraMeasure stop (the prose says 'lowest low' for both, the code's mirror wins; p.46-47)",
         "X|If BarsSinceEntry > 6 and PositionProfit < LowProf ($100): exit this bar at Close (stale position, p.47)",
         "A|[Declared readings] (1) Data2: the book's example is the Dow (p.44); here BENCH.C = the S&P 500 close on the traded dates, the benchmark itself refused. (2) PositionProfit in dollars needs a share count the book does not print: 100 shares (STAD's 100-share unit), so LowProf = $1.00 a share; only dollar-priced US ETFs without splits run (DIA, IWM, MDY, QQQ; gate allowed list). (3) The money-management stop's 'appropriate dollar amount' (p.48) is not given and is not modelled. Fills at the close / next bar and PositionProfit read before the bar's own fills are engine conventions, not counted."],
-      "Vol 1 ch.3 p.44-50 (EasyLanguage 'Spread System'; Figure 3-2 is a report image with no numbers in the text). Lane H3 (19 Nov 2026): re-decided from needs-data after the EP4 benchmark series (stad4_spread_up/_dn, decision #229) made Data2 available; independent reference authors/held-1119/H3/h3_ref.py.",
+      "Vol 1 ch.3 p.44-50 (EasyLanguage 'Spread System'; Figure 3-2 is a report image with no numbers in the text). With the printed formula (R4 #717) the rule trades rarely at 92 / 108: never on DIA (its 10-day ratio to the S&P 500 has stayed inside the band), 5 trades on MDY, 8 on IWM, 51 on QQQ. Lane H3 (19 Nov 2026): re-decided from needs-data after the EP4 benchmark series (stad4_spread_up/_dn, decision #229) made Data2 available; independent reference authors/held-1119/H3/h3_ref.py.",
       ("stad_spread", "Spread", "Vol 1")) },
     d("stad1_sr", "Support and Resistance Levels", "Vol 1 · Support/Resistance", "Long/Short", Live,
       &["F|Swing high/low strength 5 (>= 5 bars before, > 5 bars after); keep the last 3; SwingHAvg / SwingLAvg = their averages; HighestHi / LowestLo of the stored swings (p.52-53 code; arrays start at 0)",
@@ -594,7 +593,7 @@ fn defs() -> Vec<Def> {
         "F|Condition1: alternating order SH0 > SL0 > SH1 > SL1 > SH2 (bar numbers); Condition2: head SH1 above both shoulders SH2, SH0; Condition3: SL0 < SH2 and SL1 < SH0; Condition4: |SL0 - SL1| / (SH1 - min(SL0,SL1)) < .1 (true if the denominator is 0); each swing high used once",
         "E|Neckline = trend line through SL1 and SL0; if Close crosses under the neckline: sell next bar at open (once per neckline)",
         "E|Bottom: the book says the H&S Bottom code 'exactly mirrors' the Top code and does not print it; mirrored here (buy when Close crosses over the neckline of the swing highs)",
-        "X|First bar short: StopPrice = High + Average(Range,4); each bar ExitShort at StopPrice stop, then StopPrice -= .3*(StopPrice - High); long mirror"],
+        "X|First bar short: StopPrice = High + Average(Range,4); each bar ExitShort at StopPrice stop, then StopPrice -= .3*(StopPrice - High); long mirror. The prose p.21 says divide the 4-bar range by 4 and step by a third, and a margin note says swing strength 2; the printed code (p.22, p.27) uses the full Average(Range,4), .3 and strength 5 - code wins"],
       "Vol 2 ch.2 p.19-29. Uses the corrected main-system inputs (p.22 note). Book report: 12 trades, 5 winners, win/loss ratio 3.2 (symbol not printed).", ("stad_hs", "Head and Shoulders", "Vol 2")),
     Def { needs_volume: true, ..d("stad2_obv", "On Balance Volume New Highs/New Lows", "Vol 2 · Trending", "Long", Live,
       &["F|OBVNewHigh = OBV >= Highest(OBV,15); OBVNewLow = OBV <= Lowest(OBV,15) (code p.31)",
@@ -760,7 +759,7 @@ fn defs() -> Vec<Def> {
       &["F|Avg1/2/3 = XAverage(Close,6/12/28) (code p.58)",
         "E|Avg1 crosses over Avg2 and Avg2 > Avg3: buy next bar at open; Avg1 crosses under Avg2 and Avg2 < Avg3: sell next bar at open",
         "X|Avg1 < Avg2: ExitLong next bar at open; Avg1 > Avg2: ExitShort next bar at open",
-        "X|Long StopPrice: first bar Low - Average(Range,4), then += (Low - StopPrice)/4; short: High + Average(Range,4), then -= (StopPrice - High)/3 (as printed, incl. the bold short block)"],
+        "X|Long StopPrice: first bar Low - Average(Range,4), then += (Low - StopPrice)/4; short: High + Average(Range,4), then -= (StopPrice - High)/3 (as printed, incl. the bold short block; the prose p.57/p.59 says /4 for the short stop too, the printed code p.58 has /3)"],
       "Vol 4 ch.2 p.57-62.", ("stad_3xa", "Three XAverages", "Vol 4")),
     Def { series: &["BENCH.C"], ..d("stad4_spread_up", "Spread System Beta Up (stock vs the S&P 500)", "Vol 4 · Support/Resistance", "Long", Live,
       &["F|Data2 = the S&P 500 index (p.64: 'the percent change of the traded stock and of the S&P 500 Index of the last 10 days'); Inputs Price1(Close), Price2(Close of Data2), Len(10) (p.65 code)",
@@ -795,7 +794,7 @@ fn defs() -> Vec<Def> {
       ("stad_vix", "S&P 500 Implied Volatility", "Vol 7")) },
     // ================= Volume 10 (1999)
     d("stad10_mwt", "JK Monday We Trade (Joe Krutsinger)", "Vol 10 · Stock indices", "Long/Short", Live,
-      &["E|If DayOfWeek(Date) = Friday and Close > Average(Close,2): buy next bar at market (Monday's open, or Tuesday's if Monday is closed) (Vol 10 p.13 code; strategy input Length 2)",
+      &["E|If DayOfWeek(Date) = Friday and Close > Average(Close,2): buy next bar at market (Monday's open, or Tuesday's if Monday is closed) (Vol 10 p.13; the printed code line says Length(5), the inputs table and both prose sentences say 2: 2 is used, 5 can be set)",
         "E|If Friday and Close <= Average(Close,2): sell short next bar at market",
         "X|SetExitOnClose: exit at the close of the entry day",
         "X|SetStopLoss StopLoss_Amount $1,500 per position (strategy input): with one S&P 500 contract at $500/point = 3 index points from the entry, active intraday (params stop_usd, pt_usd; stop_usd = 0 turns it off, as in Joe Krutsinger's NASDAQ test)"],
@@ -990,7 +989,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (len, tb) = (u("len"), u("trail"));
             let (ob, os, extra, lowprof) = (g("ob"), g("os"), g("extra"), g("lowprof") / g("shares").max(1.0));
             let pct = |v: &[f64]| { let mut out = vec![f64::NAN; n]; let mut cur = 0.0; // a variable keeps its value when Close[Len] = 0
-                for i in s0 + len..n { if v[i - len] != 0.0 { cur = (v[i] - v[i - len]) / v[i - len] * 100.0; } out[i] = cur; } out };
+                for i in s0 + len..n { if v[i - len] != 0.0 { cur = v[i] / v[i - len] * 100.0; } out[i] = cur; } out };
             let (p1, p2) = (pct(c), pct(m));
             let mut sp = vec![f64::NAN; n]; let mut cur = f64::NAN; // Spread keeps its value when PctChange2 = 0
             for i in s0 + len..n { if p2[i] != 0.0 { cur = p1[i] / p2[i] * 100.0; } sp[i] = cur; }
@@ -998,10 +997,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if sp[i] < os { now.push(o(A::Buy, P::Mkt, "Spread Buy")); }
                 if sp[i] > ob { now.push(o(A::Sell, P::Mkt, "Spread Sell")); }
                 let pp = st.profit_pts(c[i]);
-                if pp > 0.0 {
-                    nx.push(o(A::Xl, P::Stop(lowest(l, tb, i) - extra), "LongTrail Stop"));
-                    nx.push(o(A::Xs, P::Stop(highest(h, tb, i) + extra), "ShortTrail Stop"));
-                }
+                // p.46: "If MarketPosition = 1 / = -1", read before this bar's close fills (R4 #724): after a reversal no stop for the new side
+                if pp > 0.0 && st.pos == 1 { nx.push(o(A::Xl, P::Stop(lowest(l, tb, i) - extra), "LongTrail Stop")); }
+                if pp > 0.0 && st.pos == -1 { nx.push(o(A::Xs, P::Stop(highest(h, tb, i) + extra), "ShortTrail Stop")); }
                 if st.pos != 0 && i as i64 - st.entry_i as i64 > 6 && pp < lowprof {
                     now.push(o(if st.pos == 1 { A::Xl } else { A::Xs }, P::Mkt, "Stale position"));
                 }
@@ -1689,7 +1687,7 @@ mod tests {
     }
     #[test]
     fn spread_buys_below_92_and_exits_a_stale_position_on_the_close() {
-        // lane H3: the stock gains 0.1 a bar (+0.1% of 100), the S&P 1% a bar: Spread ~ 1 < 92, buy at the close of the first bar
+        // lane H3: the stock gains 0.1 a bar (10-bar ratio ~101), the S&P 1% a bar (~110.5): Spread ~ 91.4 < 92, buy at the close of the first bar
         // evaluated (MaxBarsBack = Length 10). Profit stays under LowProf $100 / 100 shares = 1.0 a share, so on BarsSinceEntry 7 (bar 17) it exits on the close.
         let r: Vec<Row> = (0..30).map(|i| { let c = 100.0 + 0.1 * i as f64;
             Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: c, high: c + 1.0, low: c - 1.0, close: c, volume: None } }).collect();
@@ -1699,6 +1697,22 @@ mod tests {
         assert_eq!((ts[0].dir, ts[0].legs[0].i, ts[0].legs[0].px), (1.0, 10, r[10].close));
         assert_eq!((ts[0].exit_i, ts[0].exit_px), (17, r[17].close));
         assert!(run("stad1_spread", &Ctx::new(&r, &r, &[]), 0, 29, &Params::new()).unwrap().is_empty());
+        // R4 #717: ratios, not changes. Stock +0.5% a bar (10-bar ratio 105.1), S&P +0.1% (101.0): Spread 104, no trade (change / change would be 509: a sell)
+        let r: Vec<Row> = (0..30).map(|i| { let c = 100.0 * 1.005f64.powi(i);
+            Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: c, high: c + 1.0, low: c - 1.0, close: c, volume: None } }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("BENCH.C".into(), (0..30).map(|i| 1000.0 * 1.001f64.powi(i)).collect());
+        assert!(run("stad1_spread", &x, 0, 29, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn spread_reversal_at_the_close_places_no_stop_for_the_new_side() {
+        // flat index, so Spread = stock close / close 10 bars ago: buy at 90 on bar 10, reverse at 109 on bar 12; bar 13 trades above the 6-bar high
+        let r: Vec<Row> = (0..14).map(|i| { let c = match i { 10 => 90.0, 11 => 95.0, 12 => 109.0, 13 => 109.5, _ => 100.0 };
+            Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: if i == 13 { 109.0 } else { c }, high: c + 1.0, low: c - 1.0, close: c, volume: None } }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("BENCH.C".into(), vec![1000.0; 14]);
+        let ts = run("stad1_spread", &x, 0, 13, &Params::new()).unwrap();
+        assert_eq!((ts.len(), ts[1].dir, ts[1].legs[0].px, ts[1].reason.as_str()), (2, -1.0, 109.0, "open"));
     }
     #[test]
     fn spread_beta_down_sells_a_stop_at_the_low_after_the_index_change_falls() {

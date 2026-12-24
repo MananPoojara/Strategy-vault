@@ -1186,6 +1186,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::vtiss::BOOK {return index("Van Tharp Institute swing course notes (Channeling, Overreaction): the notes trade ten index ETFs (SPY, QQQ, DIA, MDY, IWM, EFA, ILF, EEM, EPP, IEV); run on actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 catalogue-1214 D000860
     if def.id=="lkqts_rate_timing" {return requirement("index_or_etf",&["index","etf"],"Kestner, Quantitative Trading Strategies (pp.292-296): monthly timing of the S&P 500 with Treasury yields; run on US index or ETF only.");} // lane K1
     if def.id=="apta_monetary" {return requirement("index_or_etf",&["index","etf"],"Appel, Intermediate Monetary Filter (pp.36-39): the rule moves in and out of the Nasdaq Composite on the trend of 3- and 5-year Treasury yields; other indices and ETFs are a declared application.");} // lane K1
+    if def.book==crate::books::brussee::BOOK {return index("Brussee, Getting Started in Investment Analysis (PDF pp.138-139): the S&P 500 price/dividend ratio decides holding the S&P 500; S&P 500 only");}
     if def.book==crate::books::clasing::BOOK {return requirement("index_or_etf",&["index","etf"],"Clasing, Market Barometer (printed pp.93-104): the rule buys the Dow Jones Industrial Average from the breadth of 100 large NYSE stocks; runs on other indices and ETFs are a declared application, unverified.");} // lane K1 D056695
     if def.book==crate::books::jlmf::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"Langham, Cyclical Market Forecasting (Uranus-Saturn aspect zones): the book forecasts the Dow Jones; run on index and ETF closes, India indices as a declared adaptation (R4 #340); UNVERIFIED");p.market_adaptation=true;return p;} // lane K3 catalogue-1214 D056208
     if def.book==crate::books::cmtl1::BOOK {let mut p=requirement("index_or_etf",&["index","etf"],"CMT Level I, Kaufman point-and-figure 3-box reversal (daily highs and lows): run on index and ETF closes, India indices as a declared adaptation (R4 #340); the book tests futures 2000-2010 (not reproduced); UNVERIFIED");p.market_adaptation=true;return p;} // lane K3 catalogue-1214 D041907
@@ -3540,7 +3541,7 @@ mod tests {
         use crate::books::{jbeft,jbhsms,jbsmsw,jbtifm,jbtywr};
         let cat:Vec<StrategyDef>=jbsmsw::catalogue().into_iter().chain(jbhsms::catalogue()).chain(jbeft::catalogue()).chain(jbtywr::catalogue()).chain(jbtifm::catalogue()).chain(crate::books::jbhpp::catalogue()).collect();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)).map(|d|d.id).collect();
-        assert_eq!(admitted.len(),2+21+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
+        assert_eq!(admitted.len(),2+22+3+2+3+2+1+1+1,"{admitted:?}"); // + jbeft_oc_osc, admitted by the intraday EP block (lane K45); + jbhsms_stk_nem (lane K58, D1-33)
         assert!(cat.iter().filter(|d|reviewed_cash_rule(d)).all(|d|d.status==Status::Live));
         let us=NativeEvidence::us_test_fixture();let ind=NativeEvidence::india_test_fixture();
         for d in cat.iter().filter(|d|reviewed_cash_rule(d) && !intraday_p1(d)) { // the EP minute rule: intraday_ep::ep_admission_and_tickers
@@ -3553,7 +3554,7 @@ mod tests {
             assert!(!reviewed_cash_rule(&def(d.id,"jb624")));
         }
         // Held: not a complete rule, needs data we do not have, or a duplicate of another module.
-        for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027","jbhsms_stk_sunw",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
+        for id in ["jbsmsw_add","jbsmsw_3610_parabolic","jbsmsw_dca_mom42","jbsmsw_dca_biq","jbhsms_sp_1027",/* jbhsms_stk_nem: admitted by K58 (D1-33, short as printed) */"jbhsms_fri_mon","jbhsms_mac","jbhsms_ma200",
             "jbtywr_lumber","jbtifm_jb_gap","jbtifm_dual_orbit","jbtifm_add","jbeft_dow_fm82","jbeft_parabolic","jbeft_mom_ma","jbeft_mom_rise_fall","jbeft_channel_break","jbeft_range_breakout","jbeft_3_3_channel","jbeft_dsi","jbeft_add"] {
             let d=cat.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id}"));
             assert!(!reviewed_cash_rule(d),"{id}");assert!(d.status!=Status::Live,"{id}");
