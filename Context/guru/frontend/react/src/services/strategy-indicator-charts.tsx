@@ -4,17 +4,7 @@ import { plotDecimals } from "./run-plots";
 import type { IndicatorPoint, StrategyIndicator, StrategyIndicators } from "./strategy-indicators";
 
 export function indicatorControlsHTML(result: StrategyIndicators, collapsible = false): string {
-  const controls = <StrategyIndicatorControls result={result} />;
-  return renderToStaticMarkup(collapsible && result.status === "ready" ? (
-    <details className="indicator-disclosure" data-indicator-disclosure open>
-      <summary>
-        <strong>Indicators</strong>
-        <span>{result.series.map(series => series.label).join(" · ")}</span>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
-      </summary>
-      {controls}
-    </details>
-  ) : controls);
+  return renderToStaticMarkup(<StrategyIndicatorControls result={result} collapsible={collapsible} />);
 }
 
 type LogicalRange = { from: number; to: number } | null;
@@ -85,7 +75,6 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
   };
   const series = new Map<string, { definition: StrategyIndicator; line: LineSeries; chart: IndicatorChart; pane: HTMLElement | null; element: HTMLElement | null; values: Map<string, number | null> }>();
   const paneCharts: IndicatorChart[] = [], paneOf = new Map<string, IndicatorChart>();
-  const disclosure = root.closest<HTMLDetailsElement>("details[data-indicator-disclosure]");
   const preferences = new Map<string, boolean>();
   let disposed = false, synchronizingRange = false, synchronizingCrosshair = false;
   const lineColor = (definition: StrategyIndicator) => definition.color != null ? color(`--plot${definition.color}`, colors.trend) : definition.key === "upper" ? colors.reference
@@ -171,11 +160,10 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
   const applyVisibility = (key: string) => {
     if (disposed) return;
     const state = series.get(key); if (!state) return;
-    const visible = preferences.get(key) === true && (!disclosure || disclosure.open)
-      && state.definition.points.some(point => point.value !== null);
+    const visible = preferences.get(key) === true && state.definition.points.some(point => point.value !== null);
     state.line.applyOptions({ visible });
     if (state.pane) state.pane.hidden = ![...series.values()].some(s => s.pane === state.pane && preferences.get(s.definition.key) === true
-      && (!disclosure || disclosure.open) && s.definition.points.some(point => point.value !== null));
+      && s.definition.points.some(point => point.value !== null));
   };
   const setVisible = (key: string, visible: boolean) => {
     if (disposed || !series.has(key)) return;
@@ -192,20 +180,11 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
     }
   };
   root.addEventListener("change", change);
-  const disclosureChanged = () => {
-    for (const key of series.keys()) applyVisibility(key);
-    resize();
-  };
-  if (disclosure) {
-    disclosure.addEventListener("toggle", disclosureChanged);
-    disclosureChanged();
-  }
   return {
     setVisible,
     dispose() {
       if (disposed) return; disposed = true;
       root.removeEventListener("change", change); observer?.disconnect();
-      disclosure?.removeEventListener("toggle", disclosureChanged);
       for (const state of rangeListeners) state.chart.timeScale().unsubscribeVisibleLogicalRangeChange(state.listener);
       for (const state of crosshairListeners) state.chart.unsubscribeCrosshairMove(state.listener);
       for (const state of series.values()) if (state.chart === chart) chart.removeSeries(state.line);

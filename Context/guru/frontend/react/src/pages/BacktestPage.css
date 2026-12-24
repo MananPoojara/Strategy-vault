@@ -4,7 +4,7 @@
 [data-settings-box] .period {display:flex;flex-wrap:wrap;margin:0;padding:0;border:0!important;background:none!important;box-shadow:none;align-items:flex-end;gap:10px 8px;}
 .rule-summary {margin:0 0 14px;padding:11px 14px;border:1px solid var(--rule);border-left:3px solid var(--blue);border-radius:8px;background:color-mix(in srgb,var(--blue) 5%,var(--card));font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
 .rule-summary b {margin-right:6px;}
-.rgrid.crit.crit4 {grid-template-columns:repeat(4,minmax(0,1fr));gap:0;}
+.rgrid.crit.crit4 {grid-template-columns:repeat(var(--cols,4),minmax(0,1fr));gap:0;}
 .rgrid.crit.crit4 .rcol {padding:4px 18px 6px;border-left:1px solid var(--rule);overflow-wrap:anywhere;}
 .rgrid.crit.crit4 .rcol:first-child {padding-left:0;border-left:0;}
 .rgrid.crit.crit4 .rcol ul {max-height:260px;overflow:auto;}
@@ -188,3 +188,5 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 @media (max-width:900px) {:root:root:has([data-settings-box]) .page .side-metrics .so-table {table-layout:auto;width:max-content;min-width:100%;} :root:root:has([data-settings-box]) .page .side-metrics .so-table td:first-child {box-shadow:1px 0 0 var(--steel);}}
 :root:root:has([data-settings-box]) .page .side-toggle .active small {color:inherit;opacity:.8;}
 :root:root:has([data-settings-box]) .page #tradesheet .ts-ind {white-space:normal;min-width:130px;max-width:170px;}
+[data-price-box] .lwc.px {height:560px;} @media (max-width:640px) {[data-price-box] .lwc.px {height:420px;}} [data-price-box]:fullscreen .lwc.px {height:calc(100vh - 190px);}
+.heat-years {margin-top:10px;padding:0;border:0;background:none;color:var(--blue);font:600 12.5px var(--font);cursor:pointer;text-decoration:underline;text-underline-offset:3px;} .heat-years:focus-visible {outline:2px solid var(--blue);outline-offset:3px;} @media print {.heat-years {display:none;}}

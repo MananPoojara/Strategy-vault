@@ -12,6 +12,7 @@ mod spread; // lane P1: two-leg spread positions
 mod jobs;
 mod summary_store; // PERF item 1 (1 Dec 2026): precomputed default summaries served from the release's capture files
 mod connors;
+mod carry;
 mod plots; // user 24 Dec 2026: indicator lines a strategy decided on, handed over for the backtest page
 mod family_split; // R4 #386 / Q390: family grouping split for families of distinct printed systems
 mod readiness;
@@ -439,6 +440,7 @@ fn equity_curve(close: &[f64], trades: &[Trade], from: usize, to: usize, cost: f
                     v -= l.w * cost;
                 }
             }
+            if cost != 0.0 { v -= carry::charge(t, k); }
             equity[k - from] = e0 * (1.0 + v);
         }
         cur = equity[t.exit_i - from];
@@ -1668,6 +1670,11 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let _plots = plots::scope();
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
     let run = apply_trade_filters(ctx,run,trade_filters(q)?,costs.side_rate())?;
+    // Rollover (carry.rs): the finished trades are priced again with it. Runs on their own account, and futures prices, do not take it.
+    let carry=carry::parse(q)?;
+    let carried=carry.is_some()&&run.source_account.is_none()&&run.bandy_account.is_none()&&run.unit_exposure_report.is_none()&&run.option_account.is_none()&&run.fut_marks.is_none()&&futures::ctx_market(ctx).is_none();
+    let _carry=carry.filter(|_|carried).map(|rates|carry::scope(ctx.r.iter().map(|r|day_number(&r.date)).collect(),rates));
+    let run=if carried {let (a,b)=(run.from,run.to);normalized_run(ctx,run.trades,a,b,costs.side_rate())?} else {run};
     let to=run.to; // earlier than requested only when the account was wiped out (ruin_json)
     if run.unit_exposure_report.is_some() {
         let mut output=unit_exposure_detail::render(ctx,&run,costs)?;output.pop();let _=write!(output,",\"provenance\":{}{}}}",source_provenance(st,q),auto.json());return Ok(output);
@@ -1730,6 +1737,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
         Some(row)
     }));
     o.push_str(&plots::json(from,to,num));
+    if let Some((l,s))=carry {let _=write!(o,",\"carry\":{{\"long_bps\":{},\"short_bps\":{},\"applied\":{carried}}}",num(l),num(s));}
     if let Some((offset,limit))=page {let _=write!(o,",\"trades_page\":{{\"offset\":{offset},\"limit\":{limit},\"total\":{},\"cap\":{TRADE_CAP}}}",run.trades.len());}
     if let Some(d)=&diagnostics.kestner_next {
         let qualified=q.get("ticker").filter(|key|st.baskets.native_evidence(key).is_some()).ok_or("needs_data: Kestner report requires the actual server-qualified stock identity")?;
