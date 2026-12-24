@@ -782,7 +782,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_basic", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1657,7 +1657,8 @@ fn daragan_td(c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
         let sig = (w.iter().enumerate().map(|(i, p)| (p - aa - bb * (i + 1) as f64).powi(2)).sum::<f64>() / nf).sqrt();
         let fit = aa + bb * nf;
         t[j] = bb / fit * 100.;
-        if sig > 0. { d[j] = (w[n - 1] - fit) / sig; }
+        // a flat window has no deviation (0/0): its rounding noise must not enter the day's normalisation
+        if sig > 0. && w.iter().any(|p| *p != w[0]) { d[j] = (w[n - 1] - fit) / sig; }
     }
     (t, d)
 }
@@ -1668,7 +1669,8 @@ fn zscores(v: &[f64]) -> Vec<f64> {
     let sd = (f.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / f.len() as f64).sqrt();
     v.iter().map(|x| if sd > 0. { (x - mu) / sd } else { f64::NAN }).collect()
 }
-fn dgstt(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+/// `basic` = STTA ch.5: no level of selection, the two smallest CLO1/CLO0 are bought even if they rose (p.31).
+fn dgstt(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params, basic: bool) -> Vec<P5> {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let level = 1. - p.get("drop").copied().unwrap_or(10.).clamp(0., 50.) / 100.;
     let td: Vec<[Vec<f64>; 4]> = (0..na).map(|a| {
@@ -1688,11 +1690,11 @@ fn dgstt(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
         let mut cand: Vec<(f64, usize)> = (0..na).filter(|&a| ((z[0][a] < -1. && z[1][a] < -1.) || (z[2][a] < -1. && z[3][a] < -1.)) && m.can_buy(a, t) && m.has(a, t0))
             .map(|a| (u.c[a][t] / u.c[a][t0], a)).collect();
         cand.sort_by(|p, q| p.0.total_cmp(&q.0).then(u.names[p.1].cmp(u.names[q.1])));
-        if cand.len() < 2 || !(cand[0].0 < level && cand[1].0 < level) { continue; }
+        if cand.len() < 2 || !(basic || (cand[0].0 < level && cand[1].0 < level)) { continue; }
         for &(r, a) in &cand[..2] {
             let (xi, gone) = m.exit_at(a, (t + 3).min(n));
             plans.push(P5 { a, dir: 1., i: t, io: false, x: xi, xo: !gone, sleeve: t % 3, size: 0., legs: 2,
-                why: format!("potentially bullish on {} (T-D cell 13 in the 16 or 32 day frame), fell {} on day 1, one of the two largest drops of the {} listed", x.r[t0].date, pct(r - 1.), cand.len()),
+                why: format!("potentially bullish on {} (T-D cell 13 in the 16 or 32 day frame), {} on day 1, one of the two lowest closes to the previous close of the {} listed", x.r[t0].date, pct(r - 1.), cand.len()),
                 xwhy: if gone { "the stock's price file ends".into() } else { "sold at the open of day 4".into() } });
         }
     }
@@ -2076,7 +2078,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             }
             "lomk_contrarian_weekly" => (contrarian(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
+            "dgstt_basic" | "dgstt_low_risk" => (dgstt(x, &m, from, to, p, id == "dgstt_basic"), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
@@ -2443,10 +2445,10 @@ mod tests {
         assert_eq!(key(momentum(&x, &m, 0, n - 1, &mom), cut - 1), key(momentum(&x2, &m2, 0, cut - 1, &mom), cut - 1));
         let p = Params::new();
         let pd = Params::from([("drop".to_string(), 0.)]); // any decline on day 1, so this small random basket has picks
-        assert_eq!(key(dgstt(&x, &m, 0, n - 1, &pd), cut - 4), key(dgstt(&x2, &m2, 0, cut - 1, &pd), cut - 4));
+        assert_eq!(key(dgstt(&x, &m, 0, n - 1, &pd, false), cut - 4), key(dgstt(&x2, &m2, 0, cut - 1, &pd, false), cut - 4));
         assert_eq!(key(alpha_wmr(&x, &m, 0, n - 1, &p)(&Default::default()), cut - 1), key(alpha_wmr(&x2, &m2, 0, cut - 1, &p)(&Default::default()), cut - 1));
         assert_eq!(key(hmrw(&x, &m, 0, n - 1, &p)(&Default::default()), cut - 6), key(hmrw(&x2, &m2, 0, cut - 1, &p)(&Default::default()), cut - 6));
-        for (nm, v) in [("momentum", momentum(&x, &m, 0, n - 1, &mom)), ("dgstt", dgstt(&x, &m, 0, n - 1, &pd)), ("alpha", alpha_wmr(&x, &m, 0, n - 1, &p)(&Default::default()))] { assert!(v.iter().filter(|q| q.i < cut - 4).count() > 0, "{nm} made no decision"); }
+        for (nm, v) in [("momentum", momentum(&x, &m, 0, n - 1, &mom)), ("dgstt", dgstt(&x, &m, 0, n - 1, &pd, false)), ("alpha", alpha_wmr(&x, &m, 0, n - 1, &p)(&Default::default()))] { assert!(v.iter().filter(|q| q.i < cut - 4).count() > 0, "{nm} made no decision"); }
     }
     #[test]
     fn ep5_a_chosen_stock_without_a_fill_bar_leaves_its_share_in_cash() {
