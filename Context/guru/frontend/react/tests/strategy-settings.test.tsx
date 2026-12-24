@@ -105,7 +105,7 @@ it('the popup lists every setting first and the parameters last (user 23 Dec 202
   Object.assign(globalThis, {IS_REACT_ACT_ENVIRONMENT: true});
   const onApply = vi.fn();
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
-  const backtest = {currency: '₹', equity: 1e6, sizeMode: 'fixed' as const, sizePct: 100, alloc: 1e6, brokerage: 0, slippage: 0, rollover: 0, deadStock: false, penny: 0, maxPositions: 1, basket: false};
+  const backtest = {currency: '₹', equity: 1e6, sizeMode: 'fixed' as const, sizePct: 100, alloc: 1e6, brokerage: 0, slippage: 0.3, rollLong: 1, rollShort: 0.5, deadStock: false, penny: 0, maxPositions: 1, basket: false};
   const settings = {params: [{key: 'rsi', label: 'RSI under', def: 10, value: 10}], assumptions: [] as [string, string][], backtest};
   await act(async () => root!.render(<StrategySettings onApply={onApply} settings={settings} />));
   await act(async () => host!.querySelector<HTMLButtonElement>('[aria-label="Backtest settings"]')!.click());

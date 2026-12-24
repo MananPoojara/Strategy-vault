@@ -4,6 +4,7 @@ import {sourceAccountCopy,type SourceAccountView} from "../services/source-accou
 import type {ReturnDisplayMode} from "../services/return-display";
 import {PRISTINE_CLOSED_BASIS} from '../services/pristine-presenter';
 import {UNIT_CLOSED_BASIS} from '../services/unit-exposure-presenter';
+import {paramText, paramView} from "../services/param-labels";
 import "./StrategySettings.css";
 
 export interface StrategyParameter {key: string; label: string; def: number; min?: number; max?: number; step?: number; value: number}
@@ -18,13 +19,15 @@ export interface StrategySettingsModel {
 }
 export interface BacktestSettings {
   currency: string; equity: number; sizeMode: ReturnDisplayMode; sizePct: number; alloc: number;
-  /** % per side */ brokerage: number; /** bps per side */ slippage: number; /** bps per actual futures roll */ rollover: number; deadStock: boolean; penny: number;
+  /** % per side */ brokerage: number; /** % per trade, both sides together */ slippage: number; /** % per 30 days held */ rollLong: number; rollShort: number; deadStock: boolean; penny: number;
   maxPositions: number; basket: boolean;
 }
-type Draft = Record<"equity" | "sizeMode" | "sizePct" | "alloc" | "maxPos" | "brokerage" | "slippage" | "rollover" | "deadStock" | "penny", string>;
+type Draft = Record<"equity" | "sizeMode" | "sizePct" | "alloc" | "maxPos" | "brokerage" | "slippage" | "rollLong" | "rollShort" | "deadStock" | "penny", string>;
 const draftOf = (b: BacktestSettings): Draft => ({equity: String(b.equity), sizeMode: b.sizeMode, sizePct: String(b.sizePct), alloc: String(b.alloc), maxPos: String(b.maxPositions),
-  brokerage: String(b.brokerage), slippage: String(b.slippage), rollover: "0", deadStock: b.deadStock ? "1" : "0", penny: String(b.penny)});
-const BOOK_DRAFT = (b: BacktestSettings): Draft => ({...draftOf(b), sizeMode: "fixed", sizePct: "100", alloc: String(b.equity), brokerage: "0", slippage: "0", rollover: "0", deadStock: "0", penny: "0"});
+  brokerage: String(b.brokerage), slippage: String(b.slippage), rollLong: String(b.rollLong), rollShort: String(b.rollShort), deadStock: b.deadStock ? "1" : "0", penny: String(b.penny)});
+/** The desk's own rates, as on Signals (user 24 Dec 2026). */
+const DEFAULT_COSTS = {slippage: "0.3", rollLong: "1", rollShort: "0.5"};
+const BOOK_DRAFT = (b: BacktestSettings): Draft => ({...draftOf(b), sizeMode: "fixed", sizePct: "100", alloc: String(b.equity), brokerage: "0", ...DEFAULT_COSTS, deadStock: "0", penny: "0"});
 const num = (raw: string, lo: number, hi: number, open = false) => raw.trim() !== "" && Number.isFinite(+raw) && (open ? +raw > lo : +raw >= lo) && +raw <= hi;
 /** The first problem in a draft, by field; empty when every value can be run. */
 export function draftErrors(d: Draft): Partial<Record<keyof Draft, string>> {
@@ -34,8 +37,8 @@ export function draftErrors(d: Draft): Partial<Record<keyof Draft, string>> {
   if (d.sizeMode === "fixed" && !num(d.alloc, 0, 1e12, true)) e.alloc = "Enter an amount above 0.";
   else if (d.sizeMode === "fixed" && !e.equity && +d.alloc > +d.equity) e.alloc = "At most the initial equity (no borrowing).";
   if (!num(d.brokerage, 0, 5)) e.brokerage = "Enter 0 to 5%.";
-  if (!num(d.slippage, 0, 500)) e.slippage = "Enter 0 to 500 bps.";
-  if (!num(d.rollover, 0, 500)) e.rollover = "Enter 0 to 500 bps.";
+  if (!num(d.slippage, 0, 10)) e.slippage = "Enter 0 to 10%.";
+  for (const k of ["rollLong", "rollShort"] as const) if (!num(d[k], 0, 50)) e[k] = "Enter 0 to 50%.";
   if (!num(d.penny, 0, 1e6)) e.penny = "Enter a price of 0 or more.";
   if (!num(d.maxPos, 1, 100) || !Number.isInteger(+d.maxPos)) e.maxPos = "Enter a whole number from 1 to 100.";
   return e;
@@ -43,9 +46,9 @@ export function draftErrors(d: Draft): Partial<Record<keyof Draft, string>> {
 /** URL-state keys of a draft. Brokerage is stored as the engine's fee in bps per side; open positions apply to basket runs only. */
 export function draftPatch(d: Draft, basket = false): Record<string, string> {
   return {...(basket ? {max_positions: String(+d.maxPos), position_choice: ["10", "20"].includes(String(+d.maxPos)) ? String(+d.maxPos) : "custom"} : {}), report_mode: d.sizeMode, equity: String(+d.equity), size_pct: String(+d.sizePct), alloc: String(+d.alloc),
-    cost: String(+(+d.brokerage * 100).toFixed(6)), slippage: String(+d.slippage), rollover: "0", dead_stock: d.deadStock, penny: String(+d.penny)};
+    cost: String(+(+d.brokerage * 100).toFixed(6)), slip: String(+d.slippage), roll_long: String(+d.rollLong), roll_short: String(+d.rollShort), dead_stock: d.deadStock, penny: String(+d.penny)};
 }
-const RERUN: (keyof Draft)[] = ["maxPos", "brokerage", "slippage", "rollover", "deadStock", "penny"];
+const RERUN: (keyof Draft)[] = ["maxPos", "brokerage", "slippage", "rollLong", "rollShort", "deadStock", "penny"];
 const valid = (p: StrategyParameter, raw: string) => raw.trim() !== "" && Number.isFinite(+raw)
   && (p.min === undefined || +raw >= p.min) && (p.max === undefined || +raw <= p.max);
 /** Same encoding as the optimizer's Apply: every key when any differs from the book, empty for the book rule. */
@@ -167,12 +170,15 @@ export function StrategySettings({mode = "fixed", onApply, disabledReason, sourc
             {!params.length && <p className="bt-locked">This rule has no adjustable settings; it runs exactly as written in the book.</p>}
             {params.map(p => {
               const raw = values[p.key] ?? "", ok = valid(p, raw), changed = ok && +raw !== p.def;
-              return <div key={p.key} data-param={p.key} className={`bt-row${ok ? "" : " bad"}${changed ? " changed" : ""}`}>
-                <label htmlFor={`${id}-p-${p.key}`}>{p.label}</label>
-                <span className="bt-input"><input id={`${id}-p-${p.key}`} type="number" value={raw} min={p.min} max={p.max} step={p.step || "any"}
-                  aria-invalid={!ok || undefined} onChange={event => setValues(v => ({...v, [p.key]: event.target.value}))} /></span>
+              const {name, choices} = paramView(p), long = choices && choices.reduce((n, c) => n + c.text.length, 0) > 34, set = (v: string) => setValues(x => ({...x, [p.key]: v}));
+              return <div key={p.key} data-param={p.key} className={`bt-row${ok ? "" : " bad"}${changed ? " changed" : ""}`} title={name === p.label ? undefined : p.label}>
+                <label id={`${id}-l-${p.key}`} htmlFor={choices && !long ? undefined : `${id}-p-${p.key}`}>{name}</label>
+                {choices && long ? <select id={`${id}-p-${p.key}`} value={raw} onChange={event => set(event.target.value)}>{choices.map(c => <option key={c.value} value={c.value}>{c.text}</option>)}</select>
+                : choices ? <span className="bt-seg" role="group" aria-labelledby={`${id}-l-${p.key}`}>{choices.map(c => <button key={c.value} type="button" aria-pressed={+raw === c.value} onClick={() => set(String(c.value))}>{c.text}</button>)}</span>
+                : <span className="bt-input"><input id={`${id}-p-${p.key}`} type="number" value={raw} min={p.min} max={p.max} step={p.step || "any"}
+                  aria-invalid={!ok || undefined} onChange={event => set(event.target.value)} /></span>}
                 <small>{!ok ? <span role="alert">Enter a number{p.min !== undefined && p.max !== undefined ? ` from ${p.min} to ${p.max}` : ""}</span>
-                  : changed ? <><b>Changed</b> · book default {p.def}</> : `Book default ${p.def}`}</small>
+                  : changed ? <><b>Changed</b> · book default {paramText(p, p.def)}</> : `Book default ${paramText(p, p.def)}`}</small>
               </div>;
             })}
             </>} /> : <>
@@ -245,11 +251,13 @@ function BacktestForm({id, bt, draft, errors, set, paramRows}: {id: string; bt: 
         : row("alloc", "Amount per trade", money(draft.alloc) + "up to the initial equity", input("alloc", {min: 1, unit: "cur"}))}
       {sizing && <p className="bt-locked">{sizing}</p>}
     </fieldset>
-    <fieldset className="bt-section">
+    <fieldset className="bt-section bt-costs">
       <legend>Costs</legend>
       {row("brokerage", "Brokerage", "On the traded value, at entry and exit.", input("brokerage", {min: 0, max: 5, step: 0.01, unit: "% per side"}))}
-      {row("slippage", "Slippage", "Fills worse than the rule's price. 100 bps = 1%.", input("slippage", {min: 0, max: 500, step: 0.1, unit: "bps per side"}))}
-      {row("rollover", "Rollover", "Not available: no futures roll dates loaded.", input("rollover", {unit: "bps per roll", disabled: true}))}
+      {row("slippage", "Slippage", "Charged once per trade: half at entry, half at exit.", input("slippage", {min: 0, max: 10, step: 0.05, unit: "% per trade"}))}
+      {row("rollLong", "Rollover cost, long", "Days held ÷ 30 × this rate. Spot runs only.", input("rollLong", {min: 0, max: 50, step: 0.1, unit: "% per 30 days", disabled: bt.basket}))}
+      {row("rollShort", "Rollover cost, short", "Days held ÷ 30 × this rate. Also a cost.", input("rollShort", {min: 0, max: 50, step: 0.1, unit: "% per 30 days", disabled: bt.basket}))}
+      <p className="bt-note">The Slippage and Rollover buttons above the tradesheet switch these amounts on and off.</p>
     </fieldset>
     <fieldset className="bt-section bt-third">
       <legend>Open positions</legend>

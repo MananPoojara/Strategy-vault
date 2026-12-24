@@ -35,35 +35,25 @@ function mockLine() { return { setData: vi.fn(), applyOptions: vi.fn(), createPr
 afterEach(() => { document.body.innerHTML = ""; vi.restoreAllMocks(); });
 
 describe("strategy indicator companion charts", () => {
-  it('starts the main-chart disclosure open (user sheet, 23 Dec 2026) without hiding the visual-guide controls', () => {
+  it('starts the switches folded (user 24 Dec 2026) with the indicator panes outside the fold', () => {
     const host=document.createElement('div');host.innerHTML=indicatorControlsHTML(result(),true);
     const details=host.querySelector('details')!;
-    expect(details.open).toBe(true);
+    expect(details.open).toBe(false);
+    expect(details.querySelector('[data-indicator-toggle]')).not.toBeNull();
+    expect(host.querySelectorAll('[data-indicator-pane]').length).toBeGreaterThan(0);expect(details.querySelector('[data-indicator-pane]')).toBeNull();
     expect(details.querySelector('summary')?.textContent).toContain('Indicators');
     expect(details.querySelector('summary')?.textContent).toContain('+DI(2)');
     expect(indicatorControlsHTML(result())).not.toContain('<details');
     expect(indicatorControlsHTML({status:'unavailable',series:[],note:'Required history unavailable'},true)).not.toContain('<details');
   });
-  it('collapses overlays and panes, restores checkbox choices and resizes charts on expansion', () => {
+  it('keeps every line visible while the switches are folded', () => {
     const host=document.createElement('div');host.innerHTML=indicatorControlsHTML(result(),true);document.body.append(host);
-    const details=host.querySelector('details')!,root=host.querySelector<HTMLElement>('[data-strategy-indicators]')!;details.open=false;
-    const price=mockChart(),panes=[mockChart(),mockChart()];let next=0;
+    const root=host.querySelector<HTMLElement>('[data-strategy-indicators]')!,price=mockChart(),panes=[mockChart(),mockChart()];let next=0;
     const controller=mountStrategyIndicators({root,chart:price.chart,result:result(),library:{createChart:()=>panes[next++].chart}});
-    expect(price.lines[0].applyOptions).toHaveBeenLastCalledWith({visible:false});
-    expect(panes[0].lines[0].applyOptions).toHaveBeenLastCalledWith({visible:false});
-    details.open=true;details.dispatchEvent(new Event('toggle'));
-    expect(price.lines[0].applyOptions).toHaveBeenLastCalledWith({visible:true});
-    expect(panes[0].chart.resize).toHaveBeenCalled();
+    for(const line of [price.lines[0],panes[0].lines[0],panes[1].lines[0]])expect(line.applyOptions).not.toHaveBeenCalledWith({visible:false});
     controller.setVisible('rsi',false);
-    details.open=false;details.dispatchEvent(new Event('toggle'));
-    details.open=true;details.dispatchEvent(new Event('toggle'));
-    expect(root.querySelector<HTMLInputElement>('[data-indicator-toggle="rsi"]')!.checked).toBe(false);
     expect(panes[0].lines[0].applyOptions).toHaveBeenLastCalledWith({visible:false});
-    expect(panes[1].lines[0].applyOptions).toHaveBeenLastCalledWith({visible:true});
-    controller.dispose();const calls=panes[1].lines[0].applyOptions.mock.calls.length;
-    details.open=false;details.dispatchEvent(new Event('toggle'));
-    expect(panes[1].lines[0].applyOptions).toHaveBeenCalledTimes(calls);
-    expect(price.chart.remove).not.toHaveBeenCalled();
+    controller.dispose();expect(price.chart.remove).not.toHaveBeenCalled();
   });
   it('distinguishes fast/slow, MACD/signal and upper/lower lines with the active theme palette',()=>{
     const model=result();model.series=['fast','slow','macd','macd-signal','upper','lower'].map(key=>({...model.series[0],key}));
