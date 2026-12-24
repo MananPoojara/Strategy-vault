@@ -695,13 +695,30 @@ pub const ANCHOR_IN: &str = "NIFTY 50";
 pub const ATM04_18: &[(&str, &str)] = &[("AAPL", "AAPL"), ("BA", "BA"), ("C", "C"), ("CAT", "CAT"), ("CSCO", "CSCO"), ("DIS", "DIS"), ("GM", "MTLQQ-201103"), ("HPQ", "HPQ"),
     ("IBM", "IBM"), ("INTC", "INTC"), ("IP", "IP"), ("JPM", "JPM"), ("KO", "KO"), ("MSFT", "MSFT"), ("S", "S-200503"), ("SBUX", "SBUX"), ("T", "T-200511"), ("WMT", "WMT")];
 
+/// Active Trader Mar 2010 p.45: the 30 stocks of Knapp's own test (the Dow of November 2009) as (printed symbol, vault file in
+/// us_dow30_past): AA is now HWM, KFT MDLZ, UTX RTX; DD is the du Pont file that ends in 2017.
+pub const KNAPP_30: &[(&str, &str)] = &[("AA", "HWM"), ("AXP", "AXP"), ("BA", "BA"), ("BAC", "BAC"), ("CAT", "CAT"), ("CSCO", "CSCO"), ("CVX", "CVX"), ("DD", "DD-201708"),
+    ("DIS", "DIS"), ("GE", "GE"), ("HD", "HD"), ("HPQ", "HPQ"), ("IBM", "IBM"), ("INTC", "INTC"), ("JNJ", "JNJ"), ("JPM", "JPM"), ("KFT", "MDLZ"), ("KO", "KO"), ("MCD", "MCD"),
+    ("MMM", "MMM"), ("MRK", "MRK"), ("MSFT", "MSFT"), ("PFE", "PFE"), ("PG", "PG"), ("T", "T"), ("TRV", "TRV"), ("UTX", "RTX"), ("VZ", "VZ"), ("WMT", "WMT"), ("XOM", "XOM")];
+
+/// The fixed list of named stocks a rule trades in this run, if it has one.
+fn named_list(id: &str, p: &Params) -> Option<&'static [(&'static str, &'static str)]> {
+    match id {
+        "atm04_mtpg" => Some(ATM04_18),
+        "atm10_weak_rotation" if p.get("members").copied().unwrap_or(0.) < 0.5 => Some(KNAPP_30),
+        _ => None,
+    }
+}
+
 /// The basket a rule ranks in the engine's anchor context (None: no home there; India is withheld, #239 (2)).
 /// US default: every stock ever in the index (`_past`); p.members = 1: today's members only (labelled option).
 pub fn basket_for(id: &str, anchor: &str, p: &Params) -> Option<&'static str> {
     let today = p.get("members").copied().unwrap_or(0.) >= 0.5;
     match (id, anchor) {
         ("atm04_mtpg", ANCHOR) => Some("us_sp500_past"),
-        ("atm10_weak_rotation" | "ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
+        // 0 = the book's printed 30 (read from the past-members files), 1 = every past Dow stock, 2 = the 2020 members
+        ("atm10_weak_rotation", ANCHOR) => Some(if p.get("members").copied().unwrap_or(0.) >= 1.5 { "us_dow30" } else { "us_dow30_past" }),
+        ("ggth_momentum" | "rothbb_dow_losers5", ANCHOR) => Some(if today { "us_dow30" } else { "us_dow30_past" }),
         (_, ANCHOR) => Some(if today { "us_sp500" } else { "us_sp500_past" }),
         _ => None,
     }
@@ -772,7 +789,8 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
     static CACHE: std::sync::Mutex<BTreeMap<String, std::sync::Arc<Members>>> = std::sync::Mutex::new(BTreeMap::new());
     let anchor = x.r[0].ticker.as_str();
     let basket = basket_for(id, anchor, p).ok_or_else(|| format!("not_testable: this basket rule has no stock basket in the {anchor} context"))?;
-    let named = id == "atm04_mtpg";
+    let list_named = named_list(id, p);
+    let named = list_named.is_some();
     let dir = std::env::var("VAULT_BASKET_DATA_DIR").map_err(|_| format!("needs_data: the {basket} stock basket is not loaded in this engine"))?;
     // the calendar's identity: every date (FNV-1a), not only its length and ends
     let cal = x.r.iter().flat_map(|r| r.date.bytes()).fold(0xcbf29ce484222325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100000001b3));
@@ -784,9 +802,9 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
     if list.is_empty() { return Err(format!("needs_data: the {basket} stock basket is not in this engine's basket data")); }
     // stock by stock: each file's rows are aligned and dropped before the next is read (bounded memory)
     let (mut mm, pos) = (Members::empty(), Members::dates(x));
-    if named {
-        for (sym, file) in ATM04_18 {
-            let m = list.iter().find(|m| m.symbol == *file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {basket} files; the rule's 18-stock portfolio is incomplete"))?;
+    if let Some(names) = list_named {
+        for (sym, file) in names {
+            let m = list.iter().find(|m| m.symbol == *file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {basket} files; the rule's named stock list is incomplete"))?;
             let rs = cat.rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
             mm.add(&pos, if sym == file { sym.to_string() } else { format!("{sym} ({file})") }, &rs);
         }
@@ -802,7 +820,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         }
     }
     let m = std::sync::Arc::new(mm);
-    if named && m.len() != ATM04_18.len() { return Err("needs_data: a stock of the 18-stock portfolio has no bar on this calendar".into()); }
+    if list_named.is_some_and(|l| m.len() != l.len()) { return Err("needs_data: a stock of the named list has no bar on this calendar".into()); }
     cache.insert(key, m.clone());
     Ok(m)
 }
@@ -994,8 +1012,8 @@ fn haller(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
 }
 
 /// Knapp, weak-stock rotation (Active Trader, Mar 2010 p.44-47): decided at each close, filled at the next open. Hold the five stocks with the
-/// largest 14-bar percentage declines; a stock is sold once it has been held five days and is no longer among the five. A fifth of equity each.
-fn weak_rotation(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
+/// largest 14-bar percentage declines; a stock is sold once it has been held five days and is no longer among the five. w x equity each (the article: 15 percent).
+fn weak_rotation(x: &Ctx, m: &Members, from: usize, to: usize, w: f64) -> Vec<P5> {
     let (n, u) = (x.r.len(), &m.u);
     let chg: Vec<Vec<f64>> = (0..m.len()).map(|a| m.own(a, &u.c[a], |c| (0..c.len()).map(|i| if i >= 14 { c[i] / c[i - 14] - 1. } else { f64::NAN }).collect())).collect();
     let mut plans: Vec<P5> = vec![];
@@ -1017,7 +1035,7 @@ fn weak_rotation(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
             if held.len() >= 5 { break; }
             if held.iter().any(|h| h.1 == a) || !m.can_buy(a, e) { continue; }
             held.push((plans.len(), a));
-            plans.push(P5 { a, dir: 1., i: e, io: true, x: usize::MAX, xo: false, sleeve: 0, size: 0.2, legs: 5, why: format!("one of the five largest 14-day declines at {}: {:.2}%", x.r[k].date, 100. * chg[a][k]), xwhy: "still held at the last bar (marked at its close)".into() });
+            plans.push(P5 { a, dir: 1., i: e, io: true, x: usize::MAX, xo: false, sleeve: 0, size: w, legs: 5, why: format!("one of the five largest 14-day declines at {}: {:.2}%", x.r[k].date, 100. * chg[a][k]), xwhy: "still held at the last bar (marked at its close)".into() });
         }
     }
     plans
@@ -1804,7 +1822,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None }),
             // Chan Example 7.7: at each month end rank by the return of the same month one year earlier than the month about to be held
             "ecqt_yoy_seasonal" => (momentum(x, &m, from, to, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 11, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "atm10_weak_rotation" => (weak_rotation(x, &m, from, to), Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "atm10_weak_rotation" => (weak_rotation(x, &m, from, to, p.get("w").copied().unwrap_or(0.15).clamp(0.15, 0.2)), Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
             "ggth_momentum" => {
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
                 (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
