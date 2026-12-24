@@ -70,6 +70,15 @@ fn read_block(path: &std::path::Path, off: u64, n: usize) -> Option<Vec<u8>> {
     Some(buf)
 }
 
+/// R4 #658: (is every minute price of the day a whole number, how far outside the daily range a bar may lie). Nine NIFTY 50 days of
+/// 2009-2010 carry rounded minutes, so there 0.5 point is rounding, not a bad tick. (The FUT1 lift is taken off before the test.)
+fn slack(date: &str, m: &[Bar1], hi: f64) -> (bool, f64) {
+    let sh = crate::fut1::minute_shift(date);
+    let int = |v: f64| (v - sh - (v - sh).round()).abs() < 1e-6;
+    let whole = m.len() >= 300 && m.iter().all(|b| int(b.o) && int(b.h) && int(b.l) && int(b.c)); // R4 #692: a short all-integer day gets no slack
+    (whole, if whole { 0.5 } else { 0.0 } + 1e-9 * hi.abs())
+}
+
 impl Minutes {
     /// The minute file this series was read from (R4 #416: the FUT1.days.csv expiry table sits next to it).
     pub fn file(&self) -> &std::path::Path { &self.path }
@@ -89,8 +98,10 @@ impl Minutes {
     pub fn with_daily(mut self, rows: &[crate::Row]) -> Minutes { self.range = rows.iter().map(|r| (r.date.clone(), (r.low, r.high))).collect(); self }
     fn read_through_daily(&self, date: &str, m: Vec<Bar1>) -> Option<Vec<Bar1>> {
         let Some(&(lo, hi)) = self.range.get(date) else { return Some(m) };
-        let eps = 1e-9 * hi.abs();
-        let keep: Vec<Bar1> = m.iter().filter(|b| b.l >= lo - eps && b.h <= hi + eps).cloned().collect();
+        let (whole, tol) = slack(date, &m, hi);
+        let cut = |v: f64| v.max(lo).min(hi);
+        let keep: Vec<Bar1> = m.iter().filter(|b| b.l >= lo - tol && b.h <= hi + tol)
+            .map(|&b| if whole { Bar1 { o: cut(b.o), h: cut(b.h), l: cut(b.l), c: cut(b.c), ..b } } else { b }).collect();
         if (m.len() - keep.len()) * 10 > m.len() { None } else { Some(keep) }
     }
     pub fn first(&self) -> &str { self.idx.keys().next().map_or("", |s| s.as_str()) }
@@ -110,8 +121,8 @@ impl Minutes {
     pub fn opening_minute_dropped(&self, date: &str) -> bool {
         let Some(&(lo, hi)) = self.range.get(date) else { return false };
         let Some(m) = self.day_raw(date) else { return false };
-        let eps = 1e-9 * hi.abs();
-        m.first().map_or(false, |b| b.l < lo - eps || b.h > hi + eps)
+        let tol = slack(date, &m, hi).1;
+        m.first().map_or(false, |b| b.l < lo - tol || b.h > hi + tol)
     }
     /// R4 #634 (1): whether `date`'s session is whole in this file (see `session_complete`).
     pub fn complete_day(&self, ticker: &str, date: &str) -> bool { self.day_raw(date).map_or(false, |m| session_complete(!ticker.starts_with("NIFTY"), date, &m)) }
@@ -665,6 +676,25 @@ mod q18_daily_range_tests {
         assert!(m.day("2026-01-05").is_none()); // 2 of 12 outside: more than a tenth
         assert_eq!(m.day("2026-01-06").unwrap().len(), 10);
         assert!(m.day("2026-01-07").is_none());
+    }
+    #[test]
+    fn whole_number_days_allow_half_a_point_of_rounding() { // R4 #658, #692
+        // n bars from 09:55, the first one `first`, the rest flat at 5200
+        let day = |n: usize, first: &str| -> Vec<String> {
+            (0..n).map(|k| { let t = 595 + k; format!("{:02}:{:02},{}", t / 60, t % 60, if k == 0 { first } else { "5200,5201,5200,5200" }) }).collect()
+        };
+        let (whole, paise, short) = (day(300, "5200,5222,5199,5200"), day(300, "5200.05,5222,5199,5200"), day(299, "5200,5222,5199,5200"));
+        let v = |d: &'static str, x: &[String]| (d, x.iter().map(|l| &*Box::leak(l.clone().into_boxed_str())).collect::<Vec<&'static str>>());
+        let days = [v("2009-12-31", &whole), v("2010-01-04", &paise), v("2010-01-05", &whole), v("2010-01-06", &whole), v("2010-01-07", &short)];
+        let days: Vec<(&str, &[&str])> = days.iter().map(|(d, l)| (*d, &l[..])).collect();
+        let m = load("q658", &days).with_daily(&[row("2009-12-31", 5199., 5221.85), row("2010-01-04", 5199., 5221.85),
+            row("2010-01-05", 5199., 5221.5), row("2010-01-06", 5199., 5221.49999), row("2010-01-07", 5199., 5221.85)]);
+        let d = m.day("2009-12-31").unwrap();
+        assert!(d.len() == 300 && d[0].h == 5221.85 && d[0].o == 5200. && !m.opening_minute_dropped("2009-12-31"));
+        assert!(m.day("2010-01-04").unwrap().len() == 299 && m.opening_minute_dropped("2010-01-04")); // paise day: no slack
+        assert!(m.day("2010-01-05").unwrap()[0].h == 5221.5); // exactly 0.5 above: kept
+        assert!(m.day("2010-01-06").unwrap().len() == 299); // 0.50001 above: dropped (the float allowance is 1e-9 of the high, about 0.000005)
+        assert!(m.day("2010-01-07").unwrap().len() == 298); // 299 bars: not a whole-number day
     }
     #[test]
     fn opening_minute_dropped_only_when_the_first_minute_is_outside_the_daily_range() {
