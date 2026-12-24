@@ -289,9 +289,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|Weekly Nasdaq Composite close / NYSE Index close; ten-week simple average of the ratio (p.31)", "E|Ratio above its ten-week average = Nasdaq leads = invested (p.31)", "X|Ratio below its average = out; trades at the week's close (Table 2.1, p.32)"],
             "Lane F3 (R4 #294 (2)): the Nasdaq Composite and NYSE Composite closes come from the Norgate US indices (snapshot 8 Sep 2020, data to 2020-09-04). Each Monday-Friday week's last bar: ratio = Nasdaq Composite / NYSE Index close (Step 2, p.31), its average = the mean of the last ten weekly ratios (Step 3); above the average = buy (or stay) at that week's close, below = sell at that week's close (Step 4, Table 2.1 p.32); a ratio exactly equal to its average keeps the position [book silent]. The book trades the Nasdaq Composite, the S&P 500 and the NYSE Index (Table 2.1); runs on other US indices, ETFs and stocks are a declared application.",
             c("130", "54.6%", "+3.4%", "54.9% invested", "Nasdaq Composite 4/8/1971-12/12/2003")),
-        d("apta_monetary", "Intermediate Monetary Filter (3- to 5-year note yields)", "Ch 2 · Market mood indicators", NeedsData("weekly yields of the 3-year and 5-year US Treasury notes (not in the vault)"), &[], false,
-            &["F|Average the weekly 3-year and 5-year Treasury note yields (p.37)", "E|Average lower than 33 weeks earlier = favourable = invested (p.37)", "X|Average higher than 33 weeks earlier = out (p.37)"],
-            "Needs series UST3Y, UST5Y (weekly). Combined with the RS indicator: 88 trades, 61.4% (p.39).",
+        d("apta_monetary", "Intermediate Monetary Filter (3- and 5-year note yields)", "Ch 2 · Market mood indicators", Live, &["DGS3", "DGS5"], false,
+            &["F|Weekly yield = the average of the week's daily 3-year and 5-year Treasury note yields, the two then averaged (p.37; the p.38-39 sample weeks equal FRED DGS3/DGS5 weekly means; the p.37 table prints other 5-year values for 26 Dec 2003 and 2 Jan 2004)",
+              "E|Average lower than 33 weeks earlier = rate trend favourable = invested (p.37)",
+              "X|Average higher than 33 weeks earlier = unfavourable (p.37; step 4 there says only \"neutral\"): in cash, as the p.39 table (52.7% invested) implies",
+              "F|R4 #372: Friday's yield is usable from the close of the next day, so the order fills at the close of the first bar of the following week"],
+            "US only. Weekly means use the yield prints on the instrument's own trading days. Data check on the Nasdaq Composite, 4/8/1971-12/12/2003 (independent script): 36 trades, 63.9% profitable, average +12.6% against 36, 63.9%, +13.2% printed. [Unstated choices, honest count 4] (1) the weekly value is the mean of the daily prints; (2) the order fills at the close of the first bar of the next week; (3) an average equal to the one 33 weeks earlier keeps the position; (4) unfavourable means cash. Engine conventions: yield history before the instrument's first bar is not used (first signal after 33 weeks of its own data), the first week may be partial, and a run starts flat. The combined rule with the Nasdaq/NYSE ratio (p.39) is not coded.",
             c("36", "63.9%", "+13.2%", "52.7% invested", "Nasdaq Composite 4/8/1971-12/12/2003")),
         d("apta_rs_funds", "Relative strength mutual fund selection", "Ch 1 · No-frills investment strategy", NeedsData("quarterly returns and volatility rankings of a mutual fund universe (not in the vault)"), &[], false,
             &["F|Rank funds of similar volatility by quarterly performance (p.18-19)", "E|Buy several funds in the top decile; rerank quarterly (p.18-21)"], "Fund universe needed.", None),
@@ -393,6 +396,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apta_mrv" => vec![p("avg_n", "Weeks in average", 10., 5., 20., 1.), p("lo", "Average must reach %", 3., 2., 4., 0.25), p("hi", "Not above %", 6., 4., 8., 0.5),
             p("drop", "Buy after a decline from the peak of", 0.5, 0.25, 1., 0.25), p("hold", "Hold weeks [book silent]", 52., 5., 52., 1.)],
         "apta_nasdaq_nyse_rs" => vec![p("n", "Weeks in the ratio's average", 10., 4., 30., 1.)],
+        "apta_monetary" => vec![],
         "apta_macd" => vec![p("bf", "Buy MACD fast EMA", 12., 6., 13., 1.), p("bs", "Buy MACD slow EMA", 26., 19., 26., 1.), p("bsig", "Buy signal line EMA", 9., 6., 9., 1.),
             p("sf", "Sell MACD fast EMA", 19., 12., 19., 1.), p("ss", "Sell MACD slow EMA", 39., 26., 39., 1.), p("ssig", "Sell signal line EMA", 9., 6., 9., 1.),
             p("stop", "MACD stop (1 on, 0 off)", 1., 0., 1., 1.), p("tf", "Bars: 0 daily, 1 weekly, 2 monthly", 0., 0., 2., 1.)],
@@ -617,6 +621,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 else { None }
             })
         }
+        "apta_monetary" => {
+            // lane K1: weekly mean of the 3- and 5-year yields against 33 weeks earlier (p.37); R4 #372 fill on the next week's first close
+            let (Some(y3), Some(y5)) = (x.series("DGS3"), x.series("DGS5")) else { return None };
+            let wk = bars(x, 1);
+            let (mut avg, mut at) = (vec![], vec![]);
+            for (k, &i) in wk.iter().enumerate() {
+                let start = if k == 0 { 0 } else { wk[k - 1] + 1 };
+                let v: Vec<f64> = (start..=i).filter(|&j| y3[j].is_finite() && y5[j].is_finite()).map(|j| (y3[j] + y5[j]) / 2.).collect();
+                if !v.is_empty() && i + 1 < x.r.len() { avg.push(v.iter().sum::<f64>() / v.len() as f64); at.push(i + 1); }
+            }
+            run_long(x, &at, from, to, |k, _, h| {
+                if k < 33 { None }
+                else if !h && avg[k] < avg[k - 33] - 1e-9 { Some("3/5-year yield average below 33 weeks earlier: buy".into()) }
+                else if h && avg[k] > avg[k - 33] + 1e-9 { Some("3/5-year yield average above 33 weeks earlier: sell".into()) }
+                else { None }
+            })
+        }
         "apta_macd" => macd_run(x, from, to, &Macd {
             buy: (u("bf"), u("bs"), u("bsig")), sell: (u("sf"), u("ss"), u("ssig")),
             both_above: false, sell_on_buy: false, stop: g("stop") > 0.5, tf: g("tf").round().clamp(0., 2.) as u8,
@@ -627,6 +648,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn apta_monetary_33_weeks_tie_and_next_week_fill() {
+        // one bar a week; average yield 6 in week 0, then 5, then 6 from week 36
+        // 40 Fridays from 5 Jan 2001
+        let friday = |k: usize| { let (mut m, mut d) = (1, 5 + 7 * k); for len in [31, 28, 31, 30, 31, 30, 31, 31, 30] { if d <= len { break; } d -= len; m += 1; } format!("2001-{m:02}-{d:02}") };
+        let r: Vec<crate::Row> = (0..40).map(|k| crate::Row { ticker: "SPX".into(), date: friday(k), open: 10., high: 10., low: 10., close: 10., volume: None }).collect();
+        let mut x = crate::books::Ctx::new(&r, &r, &[]);
+        let v: Vec<f64> = (0..40).map(|k| if k == 0 || k >= 36 { 6. } else { 5. }).collect();
+        x.extra.insert("DGS3".into(), v.iter().map(|y| y - 1.).collect());
+        x.extra.insert("DGS5".into(), v.iter().map(|y| y + 1.).collect());
+        let t = super::run("apta_monetary", &x, 0, 39, &Default::default()).unwrap();
+        // week 33 is below week 0: buy on week 34's bar; week 34 ties week 1: hold; week 36 is higher: sell on week 37's bar
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].open), (1, 34, 37, false));
+    }
     #[test]
     fn f3_nasdaq_nyse_rs_weekly_ratio_vs_ten_week_average() {
         // 12 Fridays; Nasdaq/NYSE ratio flat at 1 for ten weeks, then up (buy at week 11's close), then down (sell at week 12's)
