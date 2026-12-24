@@ -28,14 +28,17 @@ fn cl(t: &'static str, w: &'static str, a: &'static str, d: &'static str, p: &'s
 
 const PAIR_EMA_NOTE: &str = "[Unverified] TSL Feb 2002 pp.58-59: long the stronger and short the weaker stock of a pair by the 9-day EMA of their price ratio, stop-and-reverse. Three of the four printed pairs run: HAL/SLB, DELL/CPQ and BGEN/HGSI; NOK/ERICY is left out (Nokia is not held). Each pair owns a third of the account. Declared adaptation: the book risks 2% of equity per stock (shares = 2% / ATR9) on an account that may borrow; here the two legs keep the book's share ratio but together use only the pair's money (no margin). Unstated, our choices (2): fill at the next day's open ('on the next trading day'); prices adjusted for splits as held. CPQ ends May 2002, after which that third stays in cash; HGSI starts December 1993. Costs as set in the app. The book's 962 trades (45.8% winners, +65%) are on four pairs and are not reproduced.";
 
+const PAIR_RANK_NOTE: &str = "[Unverified] TSL Jan 2002 pp.64-65: every day long the weakest and short the strongest of ten semiconductor stocks by 5-day rate of change, if neither is already in a pair; six days. Nine of the ten printed semiconductor stocks run (KYO is not held); a stock leaves the ranking when its price file ends (NVLS 2012, LLTC 2017). Declared adaptation: the book risks a percentage of equity per trade with no stop, which fixes no size; here each leg is a tenth of equity (one fifth per pair, ten stocks allow five pairs), no margin. Unstated, our choices (2): out at the open six trading days after entry (a stock is free again from that open); equal ROC goes to the first name in the list. Split-adjusted prices; costs as set in the app. The book's 783 trades and +88% are not reproduced.";
+const PAIR_TREND_NOTE: &str = "[Unverified] TSL Apr 2002 pp.62-63: the Jan 2002 pair trade, reversed (long the strongest, short the weakest) while the 80-day average of the Nasdaq 100 is below its value 11 days ago. Nine of the ten printed semiconductor stocks run (KYO is not held); a stock leaves the ranking when its price file ends (NVLS 2012, LLTC 2017). Declared adaptation: the book risks a percentage of equity per trade with no stop, which fixes no size; here each leg is a tenth of equity (one fifth per pair, ten stocks allow five pairs), no margin. Unstated, our choices (2): out at the open six trading days after entry (a stock is free again from that open); equal ROC goes to the first name in the list. Split-adjusted prices; costs as set in the app. The book's 1,552 trades and +114% are not reproduced.";
+
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
-    const MULTI: &str = "multi-instrument position: the column holds a long and a short stock at the same time in one account (pair / cross-section of a stock group); the vault engine runs one ticker per request and a Trade has one instrument";
     vec![
         def!("atm02_pair_rank", "Pair-trade system: long weakest / short strongest of 10 semis (Jan 2002 TSL)", "Trading System Lab · Jan 2002", "Long/Short",
-            NeedsData(MULTI), &["E|\"1. Go long tomorrow the stock with the lowest rate of change over the last five days. 2. Go short tomorrow the stock with the highest rate of change over the last five days.\" ROC = close today / close five days ago (TSL Jan 2002 p.64)",
+            Live, &["E|\"1. Go long tomorrow the stock with the lowest rate of change over the last five days. 2. Go short tomorrow the stock with the highest rate of change over the last five days.\" ROC = close today / close five days ago (TSL Jan 2002 p.64)",
               "X|\"4. Exit all trades after six days.\" (TSL Jan 2002 p.64)"],
-            "Book: ADI, AMAT, INTC, KLAC, KYO, LLTC, MXIM, NVLS, TXN, XLNX, Mar 1992-Oct 2001, 4% risk: 783 trades, avg $113. India would need a 10-stock NSE sector basket traded as one portfolio.", None),
+            PAIR_RANK_NOTE,
+            cl("783", "81.0% (as printed)", "$113", "6.9 days", "10 semis 3/1992-10/2001")),
         def!("atm02_pair_ema", "Pair trade II: 9-day EMA of the A/B price ratio, stop-and-reverse (Feb 2002 TSL)", "Trading System Lab · Feb 2002", "Long/Short",
             Live, &["F|\"The relative strength of the stocks is measured by the nine-day exponential moving average of the ratio of the price of stocks A and B\" (TSL Feb 2002 p.58)",
               "E|\"1. Go long market A and short market B on the next trading day if the nine-day average relative strength of the current trading day is higher than the nine-day average relative strength of nine days ago. 2. Go short market A and long market B ... lower\" (TSL Feb 2002 p.58)",
@@ -54,10 +57,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Book: 30 Nasdaq-100 stocks, Sep 1992-Apr 2002, 5% risk: 4,157 trades, 39.7% winners, avg $26, 5.6 days.",
             cl("4,157", "39.7%", "$26", "5.6 days", "30 Nasdaq-100 stocks 9/1992-4/2002")),
         def!("atm02_pair_trend", "Pair-trade system III: trend-dependent rank pair (Apr 2002 TSL)", "Trading System Lab · Apr 2002", "Long/Short",
-            NeedsData(MULTI), &["F|\"The general trend is defined by an 80-day moving average of the Nasdaq 100 index. If the average is above its value 11 days ago, the trend is considered to be up\" (TSL Apr 2002 p.62)",
+            Live, &["F|\"The general trend is defined by an 80-day moving average of the Nasdaq 100 index. If the average is above its value 11 days ago, the trend is considered to be up\" (TSL Apr 2002 p.62)",
               "E|\"2a. If up: Go long the stock with the lowest ROC over the last five days. Go short the stock with the highest ROC ... 2b. If down: Go long the stock with the highest ROC ... Go short the stock with the lowest ROC\" (TSL Apr 2002 p.62)",
               "X|\"4. Exit all trades after six days.\" (TSL Apr 2002 p.62)"],
-            "Book: same 10 semiconductor stocks, Jun 1992-Dec 2001, 3% risk: 1,552 trades, 51.5% winners.", None),
+            PAIR_TREND_NOTE,
+            cl("1,552", "51.5%", "$73", "6.5 days", "10 semis 6/1992-12/2001")),
         def!("atm02_pristine", "Pristine variation: three down bars pullback (May 2002 TSL)", "Trading System Lab · May 2002", "Long", Live,
             &["F|\"1. Setup: Look for three consecutive down bars with closes lower than their opens and successively lower highs.\" (TSL May 2002 p.44 (issue PDF; djvu clipping p.70)) - each high below the previous bar's high",
               "E|\"2. Entry: Go long on a move above the last (and lowest) of the three down bars.\" (TSL May 2002 p.44 (issue PDF; djvu clipping p.70)) - buy stop at its high, the next day only [reading]",
