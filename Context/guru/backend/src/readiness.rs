@@ -76,7 +76,7 @@ const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
     crate::second::param_series(def.id,p,&mut required); // EP4 (K51): the XMKT column a parameter picks
-    if def.id=="rbmm_all_seasons" {let other=if p.get("commodity").is_some_and(|v|*v>=0.5){"ETF_DBC"}else{"ETF_GSG"};required.retain(|n|!n.starts_with(other));} // K4: only the chosen commodity fund sets the dates
+    if crate::books::fixmix::has(def.id) {let held=crate::books::fixmix::funds(def.id,p);required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K4: only the funds of the chosen mix set the dates
     if p.get("src").is_some_and(|v| v.round()==1.0) && (def.id.starts_with("otvt_cvr1") || def.id.starts_with("ptjmt_cvr")) {
         required.extend(["VXO_OHLC.Open","VXO_OHLC.High","VXO_OHLC.Low","VXO_OHLC.Close"]);
     }
