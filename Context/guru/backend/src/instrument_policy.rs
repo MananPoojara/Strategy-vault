@@ -1642,6 +1642,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
     let p=policy(def);let selected=selected_type(ticker,native_stock);
     if let Some(issue)=tradable_check_issue(def,ticker,native_stock){return Some(issue);} // decisions #177/#179
+    if def.id=="ndbrm_nasdaq_ad" && ticker!=crate::futures::COMP_TICKER {return Some(Issue{status:"needs_data",note:"Ned Davis chart 2-30 (p.47) times the NASDAQ Composite with NASDAQ breadth: runs on the Nasdaq Composite (Norgate $COMP) only.".into()});}
     if ticker==crate::futures::COMP_TICKER {return (!crate::futures::COMP_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Appel's close-only Nasdaq Composite systems only (Technical Analysis p.59-61, lane U4): Norgate's $COMP open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane U4 (Q30)
     if ticker==crate::futures::SPX_TICKER {return (!crate::futures::SPX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Masonson's close-fill S&P 500 1950-1995 seasonal and presidential-cycle systems (All About Market Timing, R4 #394) and Hirsch's Labor Day week table only: Norgate's $SPX is the price index and its open/high/low equal the close in the early years, and no other card is reviewed on it. No results are published.")});} // lane I2
     if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close cards reviewed on it only (the Kirkpatrick seasonal kpss cards, lane K2, R4 #394, the Brock-Lakonishok-LeBaron bllstr cards, Q426d, Hirsch's Labor Day week table, and the Clasing card, lane K1): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
@@ -2078,6 +2079,11 @@ mod tests {
                     assert_eq!(policy(d).requirement,"etf_or_stock");
                     for t in ["SPX","NDX","DJI"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
+                    continue;
+                }
+                if d.id=="ndbrm_nasdaq_ad" { // NASDAQ breadth times the NASDAQ Composite only
+                    for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
+                    assert!(check(d,crate::futures::COMP_TICKER,false).is_none());
                     continue;
                 }
                 if d.id=="atm01_beta" { // R4 #442: stock-only rule (beta against the market index): refused on indices and ETFs, admitted on actual stocks

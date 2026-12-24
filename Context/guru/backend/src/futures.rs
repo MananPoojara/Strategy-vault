@@ -209,7 +209,9 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // lane H3b: the Dow Jones Transportation Average close for Aronson Table 8.2 input 4 (SOURCES norgate-us-indices-20200908-h3b)
     ("$DJT", "DJ_TRANSPORT"),
     // lane K1 (R4 #643): Dow/gold ratio, so mpts_crb_gold reads spot gold as DJ_INDUSTRIAL / ratio
-    ("#DJIXAU", "DOW_GOLD_RATIO"), ("$CRB", "CRB_INDEX")];
+    ("#DJIXAU", "DOW_GOLD_RATIO"), ("$CRB", "CRB_INDEX"),
+    // NASDAQ breadth 1978-2020 for ndbrm_nasdaq_ad
+    ("#NASADV", "NASDAQ_ADVANCES"), ("#NASDEC", "NASDAQ_DECLINES")];
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
 pub const INDEX_HIGHS: &[(&str, &str)] = &[("$DJI", "DJ_IND_HIGH"), ("$DJT", "DJ_TRANS_HIGH"), ("$DJU", "DJ_UTIL_HIGH")];
@@ -403,7 +405,7 @@ pub fn load_nya(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { 
 /// Analysis (2005) p.59-61 trades the Nasdaq Composite (Triple Momentum, 15-day ROC). Close is real throughout; Norgate's open/high/low
 /// equal the close in the early years, so only these close-only cards are admitted (instrument_policy::check).
 pub const COMP_TICKER: &str = "Nasdaq Composite (Norgate $COMP)";
-pub const COMP_CARDS: &[&str] = &["apta_roc15", "apta_triple_mom",
+pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, "apta_roc15", "apta_triple_mom",
     // lane I2 (R4 #394): Masonson's Nasdaq Composite 1971-2002 moving-average SAR tests (All About Market Timing p.143-145), fills at the close
     "masmt_ma20_sar", "masmt_ma25w_sar",
     "kpss_ndx_nov_jun" /* lane K2, R4 #394: Kirkpatrick Table 8.4 OTC/NDX 1971-2007, close-to-close */,
