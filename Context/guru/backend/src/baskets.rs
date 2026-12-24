@@ -104,16 +104,14 @@ pub(crate) fn valid_date(value:&str)->bool{
 /// R4 #755: spin-offs and other distributions. The stored files stay untouched; the loader multiplies the bars before an
 /// ex-date by that event's factor (1 - value handed out per share / the parent's last close before the ex-date).
 /// Columns: ticker, ex_date, kind, ratio, child, child_price, factor, source1, source2.
-const DISTRIBUTIONS:&str=include_str!("us_distributions.tsv");
+#[path="us_distributions.rs"] mod distribution_table;
 fn distributions()->&'static BTreeMap<String,Vec<(String,f64)>>{
     static MAP:std::sync::OnceLock<BTreeMap<String,Vec<(String,f64)>>>=std::sync::OnceLock::new();
     MAP.get_or_init(||{
         let mut map:BTreeMap<String,Vec<(String,f64)>>=BTreeMap::new();
-        for line in DISTRIBUTIONS.lines().skip(1){
-            let f:Vec<&str>=line.split('\t').collect();
-            let factor:f64=f[6].parse().expect("distribution factor");
-            assert!(f.len()==9&&valid_date(f[1])&&factor>0.&&factor<1.,"bad distribution line: {line}");
-            map.entry(f[0].into()).or_default().push((f[1].into(),factor));
+        for &(ticker,ex,factor,_) in distribution_table::DISTRIBUTIONS{
+            assert!(valid_date(ex)&&factor>0.&&factor<1.,"bad distribution: {ticker} {ex}");
+            map.entry(ticker.into()).or_default().push((ex.into(),factor));
         }
         map
     })
