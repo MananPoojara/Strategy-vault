@@ -177,6 +177,13 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 /* Long / short (user 24 Dec 2026) */
 .side-bar {display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin:0 0 16px;font-size:12.8px;color:var(--ink2);} .side-bar small {font-size:12.5px;}
 .side-toggle small {margin-left:2px;font-size:11px;opacity:.75;font-variant-numeric:tabular-nums;}
-.side-compare {margin:0 0 20px;} .side-compare p {margin:0 0 10px;font-size:14px;color:var(--ink2);} .side-compare .on {background:var(--blue-soft);}
+.side-line {margin:0 0 12px;font-size:14px;color:var(--ink2);}
+:root:root:has([data-settings-box]) .side-metrics .so-table :is(th,td) {white-space:nowrap;} :root:root:has([data-settings-box]) .side-metrics .so-table th.grp {text-align:center;font-size:14px;color:var(--ink);}
+:root:root:has([data-settings-box]) .side-metrics .so-table :is(.grp,.first) {border-left:1px solid var(--steel);} :root:root:has([data-settings-box]) .side-metrics .so-table .on {background:var(--blue-soft);}
+:root:root:has([data-settings-box]) .side-metrics .so-table :is(th[rowspan],td:first-child) {position:sticky;left:0;z-index:1;background:var(--card);} .side-metrics + .cap {margin-top:10px;}
 :root:root:has([data-settings-box]) .page .side-note {margin:14px 0;padding:10px 14px;border:1px solid var(--steel);border-radius:10px;background:var(--card);color:var(--ink2);font-size:13px;}
 :root:root:has([data-settings-box]) .page .metric b.both-only {font-size:14px;font-weight:600;color:var(--ink3);}
+:root:root:has([data-settings-box]) .page .side-metrics .so-table {overflow:visible;}
+:root:root:has([data-settings-box]) .page .side-metrics {max-height:none;overflow-x:auto;overflow-y:hidden;}
+:root:root:has([data-settings-box]) .page .side-toggle .join-item.active:hover {background:var(--blue);color:#fff;}
+@media (max-width:900px) {:root:root:has([data-settings-box]) .page .side-metrics .so-table {table-layout:auto;width:max-content;min-width:100%;} :root:root:has([data-settings-box]) .page .side-metrics .so-table td:first-child {box-shadow:1px 0 0 var(--steel);}}
