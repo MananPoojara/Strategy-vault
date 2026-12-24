@@ -37,6 +37,7 @@ mod pristine_transport;
 mod pristine_http;
 mod pristine_api;
 mod intraday; // intraday phase 1: real 1-minute bars (one day at a time)
+mod nyse_early; // R4 #737: official NYSE early closes
 mod intraday_w2b; // ---- intraday wave 2b block: more same-day rules on 1-minute bars ---- end intraday wave 2b block ----
 mod intraday_w3; // intraday wave 3 (K24): TD Demand Line break on 1-minute bars
 mod intraday_ep; // intraday EP1/EP2 (K39): N-minute bars from the 1-minute file
