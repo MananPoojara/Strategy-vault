@@ -25,11 +25,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit on the first profitable open. Exit on stop loss set at $-1500.00. Exit on a signal in the opposite direction.\" (p8); \"If: MarketPosition=1 and open next bar > entryprice / Then exit next bar at market / Money Management Stop = $1500\" (p9)",
             "F|\"The general rule however is only take signals from the above system when bonds make a five day high\" (p9)"],
           "[Adapted: 1 reading, R4 #297; lane PF, 14 Nov 2026] SPI 1989-2000, $40 commission, one contract (p9); results printed as images (unverified). The $1,500 stop is 60 SPI points ('The tick value of the SPI is set at $25 per point', p.9). Reading: the printed 'low[5]-high[1]>0 and DayOfWeek(date)=5 or DayOfWeek(date)=1' requires the setup on both days (signals on Friday and Monday bars, trades on Monday and Tuesday: 'd1=5 ... will give Mondays performance'). The bond filter ('only take signals ... when bonds make a five day high') is not in the default: the article's tested system could not include it; p.bond = 3 / 10 applies it as a labelled option (3-year / 10-year SFE bonds, Norgate &YYT / &YXT: the bond's close on the signal bar above its 4 closes before; review PF2 M29). A buy stop at the next open + (low[5] - high[1]); exit at the first later open above the entry; 'exit on a signal in the opposite direction' has no coded short side. Runs only on Norgate continuous SPI (&YAP, back-adjusted), published 1983-02-16..1991-12-31 (R4 #333); 0 of 64 trades there fill the entry stop and the money stop on one bar (#240).", None),
-        d("dgnl_spi_12_10", "SPI 12-day high / 10-day low breakout (A Gibbs)", "Gibbs · SPI systems", "Long/Short", Status::Live,
+        d("dgnl_spi_12_10", "SPI 12-day high / 10-day low breakout (A Gibbs)", "Gibbs · SPI systems", "Long", Status::Live,
           &["E|\"buy the next day on open if the SPI makes a 12-day high and to sell the next day on open if a 10-day low in the SPI is made\" (01/09/2000 p5-6, 'Testing SPI Breakouts')",
             "X|\"A stop loss of $1500 will be used and commission costs will be set to $40\" (p5)",
             "F|Variants: enter on any day except Tuesday (p6); buy/sell on 10-year bond 12-day high / 10-day low instead of the SPI's (p7, needs SFE 10-year bond futures)"],
-          "[Adapted: 2 unstated details, R4 #297; lane PF, 14 Nov 2026] SPI since 1983 (p5); 12/10 are stated as the optimised inputs; results only in images (unverified). Runs only on Norgate continuous SPI (&YAP, back-adjusted), published 1983-02-16..1991-12-31 (R4 #333: the &YAP open changes in Jan 1992 and every entry is at the open). Unstated in the article: (1) 'makes a 12-day high': today's high is the highest high of the last 12 bars (10-day low: today's low is the lowest of the last 10); (2) 'sell': a reversal to short (the system is in the market both ways). A same-direction signal while in that position is ignored; both on one bar: no change. $1,500 money stop = 60 points from the entry (the article's $25 per point), from the entry day, at the stop or the open if gapped; after a stop the system waits for the next signal. No costs (the article charged $40).", None),
+          "[Adapted: 2 unstated details, R4 #297; lane PF, 14 Nov 2026] SPI since 1983 (p5); 12/10 are stated as the optimised inputs; results only in images (unverified). Runs only on Norgate continuous SPI (&YAP, back-adjusted), published 1983-02-16..1991-12-31 (R4 #333: the &YAP open changes in Jan 1992 and every entry is at the open). Unstated in the article: (1) 'makes a 12-day high': today's high is the highest high of the last 12 bars (10-day low: today's low is the lowest of the last 10); (2) 'sell': the 10-day low closes the long and the card is long only (R4 #723; the article's printed report shows All Trades 109 = Long Trades 109); side = 0 reverses to short instead. A same-direction signal while in that position is ignored; both on one bar: no change. $1,500 money stop = 60 points from the entry (the article's $25 per point), from the entry day, at the stop or the open if gapped; after a stop the system waits for the next signal. No costs (the article charged $40).", None),
         d("dgnl_spi_dom", "SPI day-of-month seasonal trades (A Gibbs)", "Gibbs · SPI systems", "Long/Short", Status::Live,
           &["E|Long \"Buy on Open\" when ((Month=3 and DayOfMonth=1) or DayOfMonth=31) or (Month=4 and DayOfMonth=30) or ((Month=6 and DayOfMonth=1) or DayOfMonth=30) or (Month=8 and DayOfMonth=1 or DayOfMonth=31) or (Month=9 and DayOfMonth=30) or (Month=10 and DayOfMonth=30) or (Month=11 and DayOfMonth=30); Short when \"DayOfMonth(date)=8 and Month(date)=5 or Month(date)=6 or Month(date)=8 or Month(date)=9 or Month(date)=10 or Month(date)=12\" (08/09/2000 p22 'Rules for Day of the Month SPI Daily')",
             "X|\"Exit on First Profitable open: MarketPosition=1 and open next>entryprice / Exit next bar at market\" (short: mirror); \"uses a money management stop of $1500\" (p21)"],
@@ -109,7 +109,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             ParamDef { key: "hold", label: "Extra days held (0 = out at the same close)", def: 0., min: 0., max: 3., step: 1. },
             ParamDef { key: "bond", label: "Bond 5-day-high filter: 0 none, 3 = 3-year, 10 = 10-year", def: 0., min: 0., max: 10., step: 1. }]),
         "dgnl_spi_12_10" => Some(vec![ParamDef { key: "stop", label: "Money stop in SPI points ($1,500 at $25)", def: 60., min: 10., max: 200., step: 5. },
-            ParamDef { key: "hi", label: "Buy on an N-day high", def: 12., min: 2., max: 60., step: 1. }, ParamDef { key: "lo", label: "Sell on an N-day low", def: 10., min: 2., max: 60., step: 1. }]),
+            ParamDef { key: "hi", label: "Buy on an N-day high", def: 12., min: 2., max: 60., step: 1. }, ParamDef { key: "lo", label: "Sell on an N-day low", def: 10., min: 2., max: 60., step: 1. },
+            ParamDef { key: "side", label: "1 = long only, the 10-day low closes the long; 0 = it also reverses to short", def: 1., min: 0., max: 1., step: 1. }]),
         _ => None,
     }
 }
@@ -199,6 +200,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
     }
     if let Some((d, e, ep)) = pos { out.push(super::rbtie::mk(d as f64, e, ep, ek, to, c[to], "open", true, to)); }
+    if id == "dgnl_spi_12_10" && p.get("side").copied().unwrap_or(1.) >= 0.5 { // R4 #723: positions never overlap, so long only = the longs of the reversing run
+        out.retain(|t| t.dir > 0.);
+        for t in &mut out { if t.reason == "reversed at the open" { t.reason = "sell signal at the open".into(); } }
+    }
     Some(out)
 }
 
