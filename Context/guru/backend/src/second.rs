@@ -156,7 +156,7 @@ fn legacy(x: &Ctx) -> Vec<(String, &'static str, Kind)> {
 
 /// Names only EP4 builds: always from the engine's price file, so a same-named extra_data file cannot bypass the
 /// benchmark-against-itself rule or the 5% count (hfm's LEADER/FOLLOWER keep their old extra_data precedence).
-const OWN: [&str; 16] = ["FCE_RAW", "DX_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
+const OWN: [&str; 17] = ["DGS10_CARRIED", "FCE_RAW", "DX_RAW", "FCE_CLOSE", "DX_CLOSE", "SPX_CLOSE", "STR_DATA2", "BENCH_HV100", "XMKT.C2", "XMKT.C3", "XMKT.C4", "XMKT.C5", "BENCH.H", "BENCH.L", "BENCH.C", "SPY.C", "SPY.V"];
 /// K52: benchmark (SPX / NIFTY 50) high, low and close on the traded instrument's dates; SPY close and volume beside QQQ.
 const BENCH: [(&str, Field); 3] = [("BENCH.H", Field::H), ("BENCH.L", Field::L), ("BENCH.C", Field::C)];
 const PAIR: [(&str, Field); 2] = [("SPY.C", Field::C), ("SPY.V", Field::V)];
@@ -169,6 +169,12 @@ pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
         let Some(raw) = crate::books::rotation::RAW_CLOSE.get().and_then(|m| m.get(sym)) else { continue };
         let v: Vec<f64> = ctx.r.iter().map(|r| raw.range(..=r.date.clone()).next_back().map_or(f64::NAN, |x| *x.1)).collect();
         ctx.extra.insert(name.into(), v);
+    }
+    // Bond-market holidays: the last published yield, 5 bars at most (a longer hole stays a gap)
+    if let Some(y) = ctx.extra.get("DGS10") {
+        let (mut last, mut age) = (f64::NAN, 0);
+        let v: Vec<f64> = y.iter().map(|&v| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 { last } else { f64::NAN } }).collect();
+        ctx.extra.insert("DGS10_CARRIED".into(), v);
     }
     for (name, sym, kind) in legacy(ctx) {
         if ctx.extra.contains_key(&name) { continue; }
@@ -375,5 +381,18 @@ mod tests {
         assert_eq!(x.extra["SPX_CLOSE"], b.iter().map(|r| r.close).collect::<Vec<_>>());
         assert!(x.extra["BENCH_HV100"].iter().all(|v| v.is_nan())); // 28 bars < 100: no HV yet, nothing invented
         assert!(!x.extra.contains_key("LEADER_CLOSE")); // NDX not in this file
+    }
+
+    #[test]
+    fn inject_carries_the_yield_over_a_holiday_but_not_over_a_long_hole() {
+        let a = rows("IWM", &(1..=10).collect::<Vec<u32>>());
+        let mut x = Ctx::new(&a, &[], &[]);
+        let mut y = vec![f64::NAN; 10];
+        (y[0], y[2]) = (4., 5.);
+        x.extra.insert("DGS10".into(), y);
+        inject(&mut x, &BTreeMap::new());
+        let c = &x.extra["DGS10_CARRIED"];
+        assert_eq!(c[..8], [4., 4., 5., 5., 5., 5., 5., 5.]);
+        assert!(c[8].is_nan() && c[9].is_nan());
     }
 }

@@ -307,8 +307,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Long: the yen/10-year-yield disparity momentum oscillator turns down from above 70 with the short average above the long, or a low-volatility upper-band breakout, or a disparity reversal with a falling Dollar Index (App. A.8 pp.350-352)",
             "E|Short: the mirror conditions (same pages)",
             "X|Sell / cover: close beyond the opposite 10-day Bollinger band (2.5 standard deviations), or the oscillator turning against the MACD, or the disparity turning"],
-          "No results printed. MetaStock code of App. A.8 pp.350-352, daily yen futures. Signals read the unadjusted yen and dollar index futures prices (percentage rules); fills and profit are those of the contract held. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day. Choices the page does not state: (1) orders fill at the next open; (2) an opposite signal reverses the position; (3) after an exit, an entry true on the same bar opens at once; (4) long wins if both are true. Table 17.2 is for the spot USD/JPY pair, not this system. No costs.",
-          &["DX_CLOSE", "DX_RAW", "SPX_CLOSE", "DGS10"], false, None),
+          "No results printed. MetaStock code of App. A.8 pp.350-352, daily yen futures. Signals read the unadjusted yen and dollar index futures prices (percentage rules); fills and profit are those of the contract held. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day, the last value carried over bond-market holidays. Choices the page does not state: (1) orders fill at the next open; (2) an opposite signal reverses the position; (3) after an exit, an entry true on the same bar opens at once; (4) long wins if both are true. Table 17.2 is for the spot USD/JPY pair, not this system. No costs.",
+          &["DX_CLOSE", "DX_RAW", "SPX_CLOSE", "DGS10_CARRIED"], false, None),
         nd("mkits_yen_reg", "Yen (USD/JPY) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", NEED_YEN,
            &["E|Regression divergence vs DXY, TNX disparity (OPT1 MA period not printed) (App. A.8 pp.352-355)"]),
         nd("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", NEED_EURO,
@@ -492,7 +492,7 @@ fn unadjusted(x: &Ctx) -> Option<Vec<crate::Row>> {
 /// App. A.8 pp.350-352 "Yen Futures Daily Intermarket Volatility System", the MetaStock code term by term
 /// (SEC1 = S&P 500, SEC2 = dollar index, SEC3 = 10-year yield; the yield is the previous bar's print).
 fn yen_fut_vol(x: &Ctx, from: usize, to: usize, adjusted: bool) -> Vec<Trade> {
-    let (Some(spx), Some(dxy), Some(y)) = (x.extra.get("SPX_CLOSE"), x.extra.get(if adjusted { "DX_CLOSE" } else { "DX_RAW" }), x.extra.get("DGS10")) else { return vec![] };
+    let (Some(spx), Some(dxy), Some(y)) = (x.extra.get("SPX_CLOSE"), x.extra.get(if adjusted { "DX_CLOSE" } else { "DX_RAW" }), x.extra.get("DGS10_CARRIED")) else { return vec![] };
     let raw = if adjusted { None } else { let Some(r) = unadjusted(x) else { return vec![] }; Some(r) };
     let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
     let s = own.as_ref().unwrap_or(x);
