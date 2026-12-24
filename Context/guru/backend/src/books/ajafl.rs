@@ -141,4 +141,11 @@ mod tests {
     fn defaults_are_the_printed_settings() {
         assert_eq!(params(ID).unwrap().iter().map(|p| p.def).collect::<Vec<_>>(), vec![30., 6., 10., 12.]);
     }
+    #[test]
+    fn a_close_two_percent_over_the_top_band_buys_at_the_next_open() {
+        let close = |i: usize| if i < 25 { 100. } else { 110. };
+        let r: Vec<crate::Row> = (0..28).map(|i| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: close(i), high: close(i), low: close(i), close: close(i), volume: Some(1.) }).collect();
+        let t = run(BB, &Ctx::new(&r, &r, &[]), 0, 27, &Params::default()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i), (1, 26));
+    }
 }
