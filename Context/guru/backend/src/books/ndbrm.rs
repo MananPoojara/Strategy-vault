@@ -6,7 +6,7 @@ use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Tra
 
 pub const BOOK: &str = "ndbrm";
 /// Admitted ids (authors/ndavis/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse", "ndbrm_nasdaq_ad", "ndbrm_cpi_smoothing"];
+pub const REVIEWED: &[&str] = &["ndbrm_spx_reversals", "ndbrm_trin40", "ndbrm_trin40_nse", "ndbrm_ad_line_nse", "ndbrm_nasdaq_ad", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_TR: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
@@ -59,9 +59,13 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
             "E|\"Crosses Below Smoothing = Buy\" (chart 2-23, pdf p.57): the Consumer Price Index year-to-year change under its six-month smoothing at a month end; long at the next session's open",
             "X|\"Crosses Above Smoothing by 0.6% = Sell\" (pdf p.57; chart 3-5, pdf p.92): to cash at the next session's open",
         ], CPI_NOTE, claim("", "80% profitable long trades", "Gain/annum 12.0% (buy&hold 7.4%)", "", "Chart 2-23, Dow Jones Industrials, monthly, 2/1966-3/2000")),
-        d("ndbrm_macro_reversals", "Rate, prime, inflation, liquidity and CRB signals", "Ch 2-4 · Monetary/economic indicators", "Long", NeedsData("bond yields, prime rate, NAPM, M3/industrial production, CRB index histories"), &[], &[
-            "E|Bond yield reversals: 'Falls By 8.7% From A Weekly Peak = Buy, Rises By 11.7% From A Weekly Low = Sell' (chart 4-7); prime rate 'Falls by 3.9% = Buy, Rises By 7.5% = Sell' (charts 2-25, 4-8); NAPM price index declines 7 / rises 22 points (chart 2-22); liquidity growth above 1 / below -2.6 (chart 2-27); CRB momentum below 96 / above 108.2 (chart 4-9); Aaa yield momentum brackets (chart 3-4)"],
-            "All need non-price macro series. CPI inflation against its smoothing (chart 2-23) has its own card.", None),
+        d("ndbrm_prime_reversal", "Prime rate reversals (-3.9% from a peak buy / +7.5% from a low sell)", "Ch 4 · Nine-indicator model (tape)", "Long", Live, &["BOU_PRIME"], &[
+            "E|\"The indicator turns bullish when the prime rate falls 3.9% from a peak\" (pdf p.109, printed p.92, chart 4-8): long at the next session's open after the month",
+            "X|\"and bearish when it rises 7.5% from a low\" (pdf p.109, printed p.92): to cash at the next session's open after the month",
+        ], PRIME_NOTE, claim("", "94% profitable long trades", "Gain/annum 12.0% (buy&hold 7.9%)", "", "Chart 4-8, Dow Jones Industrials, monthly, 4/1954-4/2000")),
+        d("ndbrm_macro_reversals", "Rate, prime, inflation, liquidity and CRB signals", "Ch 2-4 · Monetary/economic indicators", "Long", NeedsData("NDR composite bond yield, NAPM price index, liquidity (M3) growth; the prime rate reversals have their own card"), &[], &[
+            "E|Bond yield reversals: 'Falls By 8.7% From A Weekly Peak = Buy, Rises By 11.7% From A Weekly Low = Sell' (chart 4-7); NAPM price index declines 7 / rises 22 points (chart 2-22); liquidity growth above 1 / below -2.6 (chart 2-27); CRB momentum below 96 / above 108.2 (chart 4-9); Aaa yield momentum brackets (chart 3-4)"],
+            "The CRB momentum levels (chart 4-9) come with a table of returns by zone, not a traded result; CPI against its smoothing has its own card.", None),
         d("ndbrm_sentiment", "Sentiment indicators (advisors, put/call, DSI, AAII, Rydex, fund cash)", "Ch 2, 7 · Sentiment", "Long", NeedsData("Investors Intelligence, AAII, DSI, CBOE put/call, Rydex and ICI fund data"), &[], &[
             "E|e.g. 'Buy When Bulls/(Bulls+Bears) = 51 / Sell When ... = 81' with monetary conditions (chart 2-32); dynamic brackets 'Extremes can only be known for certain in hindsight' (chart 2-33)"],
             "Several brackets are hindsight-defined (not testable even with data).", None),
@@ -86,7 +90,7 @@ Chart 4-3 note 'An 8.4% Rise From 4/14/2000 Low of 1356.56 = 1470.51' confirms t
     ]
 }
 
-const CPI_NOTE: &str = "UNVERIFIED: the book prints, on the Dow, February 1966 to March 2000 (chart 2-23, pdf p.57; also chart 3-5, pdf p.92), 12.0% a year against 7.4% for buy and hold and 80% profitable trades. Ours on Dow Jones Industrial Average (Norgate $DJI 1896-2020) over the same dates, price only, no costs, dividends or interest on cash: 8.6% a year against 7.4%, 8 of 11 closed trades profitable (73%), so the printed figures are not reproduced. Over the whole file, March 1949 to September 2020: +17,574% compounded against +15,848% for buy and hold, largest drawdown 37.9% against 53.8%. Unstated choices: (1) the six-month smoothing is the simple average of the last six month-end readings (it gives the printed 2.9% at March 2000 and 3.0% at April 2000); (2) 0.6% is 0.6 percentage points above that average; (3) the card is flat until the first buy. Declared rule: a CPI figure is used only from its release date (FRED CPIAUCNS, not seasonally adjusted), and the month-end reading is compared once the month has ended, filled at the next session's open. In the Dow file that open repeats the previous close on most days until 1994. SPX is a declared application.";
+const CPI_NOTE: &str = "UNVERIFIED: the book prints, on the Dow, February 1966 to March 2000 (chart 2-23, pdf p.57; also chart 3-5, pdf p.92), 12.0% a year against 7.4% for buy and hold and 80% profitable trades. Ours on Dow Jones Industrial Average (Norgate $DJI 1896-2020) over the same dates, price only, no costs, dividends or interest on cash: 8.6% a year against 7.4%, 8 of 11 closed trades profitable (73%), so the printed figures are not reproduced. Over the whole file, March 1949 to September 2020: +17,574% compounded against +15,848% for buy and hold, largest drawdown 37.9% against 53.8%. Unstated choices: (1) the six-month smoothing is the simple average of the last six month-end readings (it gives the printed 2.9% at March 2000 and 3.0% at April 2000); (2) 0.6% is 0.6 percentage points above that average; (3) the card is flat until the first buy. Declared rule: a CPI figure is used only from its release date (FRED CPIAUCNS, not seasonally adjusted), and the month-end reading is compared once the month has ended, filled at the next session's open. In the Dow file that open repeats the previous close on most days until 1994. SPX is a declared application and NDX a labelled adaptation: the book shows neither. CPI is used only from its release date.";
 
 /// Chart 2-23: the CPI year-to-year change known at each month end against the mean of the last six month-end readings.
 /// A month counts only once a bar of the next month exists.
@@ -106,6 +110,28 @@ fn cpi_targets(month: &[&str], cpi: &[f64]) -> Vec<i8> {
     tgt
 }
 
+const PRIME_NOTE: &str = "UNVERIFIED: the book prints, on the Dow, April 1954 to April 2000 (chart 4-8, pdf p.109, printed p.92; also chart 2-25, pdf p.59, printed p.42), 12.0% a year against 7.9% for buy and hold and 94% profitable long trades, with commercial paper while out. The page says 'Real time since November 1987': earlier signals are a back-test, and Schwager, who prints the same chart, says 3.9 and 7.5 were optimised with hindsight. Ours on Dow Jones Industrial Average (Norgate $DJI 1896-2020), from August 1955 (the prime rate file starts there) to April 2000, price only, no costs, dividends or interest: 8.1% a year against 7.3%, 13 of 15 closed trades profitable (87%), so the printed figures are not reproduced. Over the whole file to September 2020 it trails buy and hold (5.8% against 6.5% a year) with a largest drawdown of 57.8% against 53.8%. Four unstated choices: (1) the monthly average prime rate is averaged over the Dow's trading days of the month. (2) 3.9% and 7.5% are changes relative to the rate, not percentage points. (3) The peak and the low are measured since the last switch, tracking restarting at the switch month's average. (4) The card is flat until the first buy (invested from the start it would have one more trade, August to December 1955, +5.9%, 14 of 16 winners). Declared rule: a prime rate is used only from its release date (FRED DPRIME, one business day later). The book's latest signal is stamped with the month-end close; the card fills at the next session's open. In the Dow file that open repeats the previous close on most days until 1994, so 26 of the 30 fills to April 2000 equal the month-end close. Declared applications: SPX trails buy and hold from 1983 to April 2000 (10.2% against 14.6% a year). NDX is a labelled adaptation (the signal is an interest rate alone): 1990-2026 it has 6 holdings, +1,849% against +12,834% for buy and hold, largest drawdown 76.6% against 83.0%.";
+
+/// Chart 4-8: the monthly average prime (over the month's trading days) against its peak / low since the last switch.
+/// A month counts only once a bar of the next month exists.
+fn prime_targets(month: &[&str], rate: &[f64]) -> Vec<i8> {
+    let n = month.len();
+    let (mut tgt, mut state, mut sum, mut k) = (vec![0i8; n], 0i8, 0.0, 0.0);
+    let (mut peak, mut low) = (f64::NEG_INFINITY, f64::INFINITY);
+    for i in 0..n {
+        if rate[i].is_finite() { sum += rate[i]; k += 1.0; }
+        if i + 1 < n && month[i + 1] != month[i] && k > 0.0 {
+            let m: f64 = sum / k;
+            (sum, k) = (0.0, 0.0);
+            (peak, low) = (peak.max(m), low.min(m));
+            if state != 1 && m <= peak * (1.0 - 0.039) + 1e-9 { state = 1; low = m; }
+            else if state != -1 && m >= low * 1.075 - 1e-9 { state = -1; peak = m; }
+        }
+        tgt[i] = (state == 1) as i8;
+    }
+    tgt
+}
+
 #[cfg(test)]
 mod cpi_tests {
     #[test]
@@ -113,6 +139,15 @@ mod cpi_tests {
         let month = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10"];
         // 2.0 under the six-month average buys at month 6; 2.5 is above the average but inside the band; 3.5 sells
         assert_eq!(super::cpi_targets(&month, &[3.0, 3.0, 3.0, 3.0, 3.0, 2.0, 2.5, 3.5, 3.5, 3.5]), vec![0, 0, 0, 0, 0, 1, 1, 0, 0, 0]);
+    }
+}
+
+#[cfg(test)]
+mod prime_tests {
+    #[test]
+    fn prime_reversal_buys_the_fall_and_sells_the_rise() {
+        let month = ["2000-01", "2000-02", "2000-03", "2000-04", "2000-05"];
+        assert_eq!(super::prime_targets(&month, &[8.0, 7.6, 7.6, 8.2, 8.2]), vec![0, 1, 1, 0, 0]);
     }
 }
 
@@ -125,6 +160,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ndbrm_ad_line_nse" => ("ndbrm_tape", "NDR tape indicators", "A/D line vs 25-day MA · NSE"),
         "ndbrm_new_highs_lows" | "ndbrm_member_short" | "ndbrm_nine_model" => ("ndbrm_model", "NDR nine-indicator model", ""),
         "ndbrm_cpi_smoothing" => ("ndbrm_cpi", "NDR CPI smoothing", ""),
+        "ndbrm_prime_reversal" => ("ndbrm_prime", "NDR prime rate reversals", ""),
         "ndbrm_macro_reversals" | "ndbrm_sentiment" | "ndbrm_valuation_zones" => ("ndbrm_external", "NDR external indicators", ""),
         "ndbrm_bond_model" => ("ndbrm_bond", "NDR bond model", ""),
         "ndbrm_ma_slope" | "ndbrm_thrust" | "ndbrm_techno_ranks" => ("ndbrm_other", "NDR other", ""),
@@ -136,6 +172,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
         "ndbrm_cpi_smoothing" => Some(vec![]),
+        "ndbrm_prime_reversal" => Some(vec![]),
         "ndbrm_spx_reversals" => Some(vec![
             p("up", "Buy: rise from the low weekly close (%)", 8.4, 2.0, 20.0, 0.2),
             p("down", "Sell: fall from the high weekly close (%)", 7.2, 2.0, 20.0, 0.2),
@@ -191,6 +228,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         let Some(cpi) = x.series("CPIAUCNS_yoy_release") else { return Some(vec![]) };
         let month: Vec<&str> = x.r.iter().map(|r| &r.date[..7]).collect();
         return Some(crate::books::rbtie::target_trades(x, &cpi_targets(&month, cpi), from.max(1), to, true, "CPI inflation 0.6 points above its six-month average"));
+    }
+    if id == "ndbrm_prime_reversal" {
+        let Some(pr) = x.series("BOU_PRIME") else { return Some(vec![]) };
+        let month: Vec<&str> = x.r.iter().map(|r| &r.date[..7]).collect();
+        return Some(crate::books::rbtie::target_trades(x, &prime_targets(&month, pr), from.max(1), to, true, "prime rate 7.5% above its low"));
     }
     let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
     match id {
