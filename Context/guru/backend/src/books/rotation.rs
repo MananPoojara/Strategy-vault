@@ -16,8 +16,8 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_intl", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -79,6 +79,17 @@ impl U {
 /// A rebalance at bar k (at the open or the close): hold these assets (weights used only in reweight mode).
 struct Ev { k: usize, open: bool, hold: Vec<(usize, f64)>, why: String }
 
+/// Appel's 10% rule on (bar, growth/value ratio) month ends: (bar, 0 growth / 1 value, ratio, the trough or peak it moved off; None at the start).
+fn growth_value_switches(m: &[(usize, f64)]) -> Vec<(usize, usize, f64, Option<f64>)> {
+    let (mut out, mut held, mut ext) = (vec![], 1, f64::NAN);
+    for &(k, r) in m {
+        if out.is_empty() { out.push((k, held, r, None)); ext = r; continue; }
+        ext = if held == 1 { ext.min(r) } else { ext.max(r) };
+        if (held == 1 && r >= ext * 1.1) || (held == 0 && r <= ext * 0.9) { out.push((k, 1 - held, r, Some(ext))); held = 1 - held; ext = r; }
+    }
+    out
+}
+
 fn month_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && x.r[k].date[..7] != x.r[k + 1].date[..7] }
 fn year_end(x: &Ctx, k: usize) -> bool { k + 1 < x.r.len() && x.r[k].date[..4] != x.r[k + 1].date[..4] }
 fn sd(v: &[f64]) -> f64 { let m = v.iter().sum::<f64>() / v.len() as f64; (v.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (v.len() - 1) as f64).sqrt() }
@@ -115,7 +126,16 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
-        "dvetf_basic_rotation" | "dvetf_style_weekly" | "dvetf_style_index" | "dvetf_style_intl" => {
+        "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => {
+            let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            for k in super::fixmix::decisions(&dates, |k| u.all(&[k]), from) {
+                if next && k + 1 >= n { continue; }
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: super::fixmix::weights(id, p).into_iter().enumerate().collect(), why: "brought to the fixed weight".into() });
+            }
+            (ev, false)
+        }
+        "dvetf_basic_rotation" | "dvetf_style_weekly" | "dvetf_style_index" | "dvetf_style_bond" | "dvetf_style_intl" | "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => {
             let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
             for s in super::dvetf::plan(id, &dates, &u.c, from, to) {
                 let why = if s.rebalance { "rebalance" } else { "one of the two held from the relative strength report" };
@@ -354,6 +374,52 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k: f, open: true, hold: vec![(a, 1.)], why: format!("{} held (SPY month-end {:.2} {} its 10-month average {:.2}; decided at the month-end close, filled at the open of the second trading day of the next month)", name(a), u.c[0][k], if a == 0 { "above" } else { "at or below" }, ma) });
             }
             (ev, true)
+        }
+        "maetf_growth_value" => {
+            // u = [growth, value]. Signal: month-end ratio of the dividend-adjusted closes; start in value (p.189), 10% off the trough or peak switches
+            let (Some(g), Some(v)) = (x.extra.get(&format!("ADJ_{}", name(0))), x.extra.get(&format!("ADJ_{}", name(1)))) else { return (ev, false) };
+            let m: Vec<(usize, f64)> = me.iter().filter(|&&k| u.all(&[k]) && g[k].is_finite() && v[k].is_finite()).map(|&k| (k, g[k] / v[k])).collect();
+            let sw = growth_value_switches(&m);
+            // every month end carries the side in force, so a window opening mid-trend buys it at once
+            for &(k, _) in &m {
+                let Some(&(_, a, ratio, moved)) = sw.iter().rev().find(|s| s.0 <= k) else { continue };
+                let why = match moved { None => format!("{} held: the start, in value", name(a)), Some(e) => format!("{} held: {}/{} total-return ratio {ratio:.4}, 10% off its {} {e:.4}", name(a), name(0), name(1), if a == 0 { "trough" } else { "peak" }) };
+                ev.push(Ev { k, open: false, hold: vec![(a, 1.)], why });
+            }
+            (ev, true)
+        }
+        "maetf_ultimate" => {
+            // u = [AGG, ICF, EFA, SPY, TBILL, IWM, IWF, IWD, IWO, IWN]. The signals are the four separate cards' own events (books/maetf.rs)
+            let part = |ks: &[usize]| U { names: ks.iter().map(|&a| u.names[a]).collect(), o: ks.iter().map(|&a| u.o[a].clone()).collect(), c: ks.iter().map(|&a| u.c[a].clone()).collect() };
+            let sig = |card: &str, ks: &[usize]| events(card, x, &part(ks), from, to, p).0;
+            let (eafe, size, large, small) = (sig("maetf_eafe_sp", &[2, 3]), sig("maetf_small_large", &[5, 3]), sig("maetf_growth_value", &[6, 7]), sig("maetf_growth_value", &[8, 9]));
+            let Some(rates) = super::maetf::rate_positions("maetf_composite_rates", x, to) else { return (ev, false) };
+            let at = |e: &[Ev], k: usize| e.iter().take_while(|e| e.k <= k).last().map(|e| e.hold[0].0);
+            let equity_only = p.get("mix").copied().unwrap_or(0.) >= 0.5;
+            // (slot in eafe [EFA, SPY], size [IWM, SPY], large and small [growth, value]) at the close of bar k
+            let state = |k: usize| Some((at(&eafe, k)?, at(&size, k)?, at(&large, k)?, at(&small, k)?));
+            let target = |(e, s, l, m): (usize, usize, usize, usize), stocks: i8| {
+                let world = if e == 0 { 2 } else if stocks == 1 { 3 } else { 4 };
+                // growth only when it leads in both pairs (p.228-229)
+                let style = if s == 0 { 8 } else { 6 } + usize::from(l == 1 || m == 1);
+                if equity_only { vec![1, world, style] } else { vec![0, 1, world, style] }
+            };
+            let mut held: Vec<usize> = vec![];
+            let mut put = |k: usize, open: bool, t: Vec<usize>, held: &mut Vec<usize>| {
+                let w = 1. / t.len() as f64;
+                let why = format!("{} at {:.0}% each", t.iter().map(|&a| name(a)).collect::<Vec<_>>().join(", "), w * 100.);
+                ev.push(Ev { k, open, hold: t.iter().map(|&a| (a, w)).collect(), why });
+                *held = t;
+            };
+            for k in from..=to {
+                if !held.is_empty() && rates[k] != rates[k - 1] {
+                    if let Some(s) = state(k - 1) { let t = target(s, rates[k]); if t != held { put(k, true, t, &mut held); } }
+                }
+                let Some(s) = state(k) else { continue };
+                let t = target(s, rates[k]);
+                if (held.is_empty() && t.iter().all(|&a| ok(u.c[a][k]))) || (!held.is_empty() && (t != held || year_end(x, k))) { put(k, false, t, &mut held); }
+            }
+            (ev, false)
         }
         "maetf_eafe_sp" => {
             // u = [EFA, SPY]: month-end ratio R = EFA / SPY; start in SPY; to EFA when R is more than 15% above its trough, back to SPY when R is 15% or more below its peak
@@ -670,6 +736,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let names: Vec<&'static str> = match id {
             "stv7_sell_in_may" => vec!["SPY", if p.get("sector").copied().unwrap_or(0.) >= 0.5 { "XLV" } else { "XLP" }],
             "maetf_small_large" | "ftfed_small_large" | "sglr_jan_small" => vec!["IWM", "SPY"],
+            "maetf_growth_value" => if p.get("size").copied().unwrap_or(0.) >= 0.5 { vec!["IWF", "IWD"] } else { vec!["IWO", "IWN"] },
             "gadm_gem" | "gadm_abs_acwi" => vec!["SPY", "EFA", "AGG"],
             "gadm_rel_acwi" => vec!["SPY", "EFA"],
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
@@ -677,12 +744,14 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gaa_6040" => vec!["SPY", "IEF"],
             "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::FUNDS.to_vec(),
             "apbtm3m_top2" | "apbtm3m_definitive" => super::apbtm3m::funds(id).to_vec(),
+            "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::funds(id, p),
             "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
             "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
             "gadm_abs_sp500" => vec!["SPY", "AGG"],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
+            "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
             "alpha_rising_assets" => RISING.to_vec(),
             "alpha_dyn_treasuries" => TREASURY.to_vec(),
             "fgitc_rotation" => COUNTRIES.to_vec(),
@@ -702,7 +771,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS } })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::basis(id), "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => super::dvetf::SECTOR_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS } })
     })())
 }
 
@@ -713,7 +782,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -943,9 +1012,10 @@ fn simulate5(m: &Members, plans: &[P5], b: &Book5, from: usize, to: usize, cost:
         prev = v;
     }
     for (j, amt, p0) in open { let px = m.mark(plans[j].a, to); close(j, amt, p0, to, px, false, true, &mut trades, &mut alloc); }
-    let mut order: Vec<usize> = (0..trades.len()).collect();
-    order.sort_by(|&a, &b| (trades[a].legs[0].i, trades[a].exit_i, &trades[a].reason).cmp(&(trades[b].legs[0].i, trades[b].exit_i, &trades[b].reason)));
-    Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq, skipped))
+    let mut both: Vec<(Trade, f64)> = trades.into_iter().zip(alloc).collect();
+    both.sort_by(|(a, _), (b, _)| (a.legs[0].i, a.exit_i, &a.reason).cmp(&(b.legs[0].i, b.exit_i, &b.reason)));
+    let (trades, alloc) = both.into_iter().unzip();
+    Ok((trades, alloc, eq, skipped))
 }
 
 fn pint(p: &Params, k: &str, d: f64, lo: f64, hi: f64) -> usize { p.get(k).copied().unwrap_or(d).round().clamp(lo, hi) as usize }
@@ -1775,6 +1845,52 @@ fn jansen_mr(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5
     plans
 }
 
+/// Lo-MacKinlay eq. 5.3.1: at each week's last close, weight -(1/N)(last week's return - the equal-weighted mean); long and short are each half of equity.
+/// Lo and MacKinlay's week (pdf p.132 footnote 4): Wednesday's close, Thursday's when the market is closed on Wednesday, else Tuesday's.
+/// `days` are day numbers in order. A week whose Wednesday is not yet in the data has no bar.
+fn wednesday_weeks(days: &[i64]) -> Vec<usize> {
+    let week = |d: i64| (d + 3).div_euclid(7);
+    let mut out = vec![];
+    for k in 0..days.len() {
+        if k > 0 && week(days[k - 1]) == week(days[k]) { continue; }
+        let w = week(days[k]);
+        let pick = [2, 3, 1].iter().find_map(|&wd| (k..days.len()).take_while(|&j| week(days[j]) == w).find(|&j| (days[j] + 3).rem_euclid(7) == wd));
+        let wednesday = w * 7 - 1;
+        if let Some(j) = pick { if days[days.len() - 1] >= wednesday { out.push(j); } }
+    }
+    out
+}
+
+/// Old Mirant (cancelled) and new Mirant in one file; 5-10 Jan 2006 carry the old shares' factor 15.362 on the new shares' prices
+/// (21.96 -> 367.23 -> 24.98). A wrong series, left out (R4 #666).
+const LOMK_BAD_SERIES: &str = "MIR-201012";
+
+fn contrarian(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
+    let (n, u, lag) = (x.r.len(), &m.u, pint(p, "lag", 1., 1., 4.));
+    let wk = wednesday_weeks(&x.r.iter().map(|r| crate::day_number(&r.date)).collect::<Vec<_>>());
+    let mut plans = vec![];
+    for q in lag..wk.len() {
+        let (k, a0, a1) = (wk[q], wk[q - lag], wk[q - lag + 1]);
+        if k > to { break; }
+        if k < from { continue; }
+        let r: Vec<(usize, f64)> = (0..m.len()).filter(|&a| m.u.names[a] != LOMK_BAD_SERIES && m.has(a, a0) && m.has(a, a1) && m.can_buy(a, k)).map(|a| (a, u.c[a][a1] / u.c[a][a0] - 1.)).collect();
+        if r.len() < 2 { continue; }
+        let mean = r.iter().map(|v| v.1).sum::<f64>() / r.len() as f64;
+        let side: f64 = r.iter().map(|v| (v.1 - mean).abs()).sum::<f64>() / 2.; // the two sides are equal because the gaps sum to zero
+        if !(side > 0.) { continue; }
+        let xe = wk.get(q + 1).copied().unwrap_or(n);
+        let legs = r.len();
+        for (a, ri) in r {
+            if ri == mean { continue; }
+            let (xi, gone) = m.exit_at(a, xe);
+            plans.push(P5 { a, dir: if ri < mean { 1. } else { -1. }, i: k, io: false, x: xi, xo: false, sleeve: 0, size: 0.5 * (ri - mean).abs() / side, legs,
+                why: format!("week to {}: return {} against the market's {}", x.r[a1].date, pct(ri), pct(mean)),
+                xwhy: if gone { "the stock's price file ends".into() } else { "weekly re-formation".into() } });
+        }
+    }
+    plans
+}
+
 fn atm04(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params, unfunded: &std::collections::BTreeSet<(usize, usize)>) -> Vec<P5> {
     let (n, u, na) = (x.r.len(), &m.u, m.len());
     let losers = p.get("losers").copied().unwrap_or(0.) >= 0.5;
@@ -1860,6 +1976,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
                 (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
             }
+            "lomk_contrarian_weekly" => (contrarian(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
@@ -1882,7 +1999,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             _ => return Err("not_testable: unknown basket rule".into()),
         };
         let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
-        let (_, _, gross, _) = simulate5(&m, &plans, &book, from, to, 0.)?;
+        let gross = if cost == 0. { equity.clone() } else { simulate5(&m, &plans, &book, from, to, 0.)?.2 };
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: BASKET_MODEL, basis: if id == "atm10_weak_rotation" { KNAPP_BASIS } else { BASKET_BASIS } })
     })())
 }
@@ -1896,6 +2013,34 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn lomk_weeks_are_wednesday_to_wednesday_and_the_weights_sum_to_zero() {
+        // Jan 2001 from Tue 2nd; Wed 10th is missing (Thursday stands in), week of the 22nd has Mon and Tue only and the data go on
+        let dates = ["2001-01-02", "2001-01-03", "2001-01-04", "2001-01-09", "2001-01-11", "2001-01-17", "2001-01-23", "2001-01-31", "2001-02-05"];
+        let days: Vec<i64> = dates.iter().map(|d| crate::day_number(d)).collect();
+        assert_eq!(wednesday_weeks(&days), [1, 4, 5, 6, 7]); // the week of 5 Feb has no Wednesday yet
+        let rows = |t: &str, c: [f64; 9]| dates.iter().zip(c).map(|(d, c)| Row { ticker: t.into(), date: d.to_string(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
+        let spy = rows("SPY", [100.; 9]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let px = |last: f64| [10., 10., 10., 10., last, last, last, last, last]; // bar 4 closes the only week with a move
+        let m = Members::new(&x, vec![("A".into(), rows("A", px(13.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(8.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
+        // returns +30%, 0, -20% around a mean of +3.33%: unequal gaps, so equal weights would fail
+        let check = |pl: Vec<P5>, bar: usize| {
+            assert_eq!(pl.iter().map(|p| (p.a, p.dir, p.i)).collect::<Vec<_>>(), [(0, -1., bar), (1, 1., bar), (2, 1., bar)]); // the bad series is left out
+            assert!(pl.iter().zip([0.5, 0.0625, 0.4375]).all(|(p, w)| (p.size - w).abs() < 1e-12));
+        };
+        check(contrarian(&x, &m, 0, 4, &Params::new()), 4);
+        let lag2 = Params::from([("lag".to_string(), 2.)]);
+        check(contrarian(&x, &m, 5, 8, &lag2), 5); // signal two weeks back, plans after `from` are still made
+        assert!(contrarian(&x, &m, 6, 8, &lag2).is_empty());
+    }
+    #[test]
+    fn appel_growth_value_ten_percent_rule() {
+        // the book's figure 9.5 readings: 2.0 start, 2.14 no switch, 2.25 switches, 2.05 no, 2.0 switches back, 1.75 low, 1.93 switches
+        let m: Vec<(usize, f64)> = [2.0, 2.14, 2.25, 2.05, 2.0, 1.75, 1.93].into_iter().enumerate().collect();
+        let got: Vec<(usize, usize)> = growth_value_switches(&m).iter().map(|s| (s.0, s.1)).collect();
+        assert_eq!(got, [(0, 1), (2, 0), (4, 1), (6, 0)]);
+    }
     fn rows(t: &str, closes: &[f64]) -> Vec<Row> {
         // 28 bars a month from January 2001
         closes.iter().enumerate().map(|(d, &c)| { let m = d / 28; Row { ticker: t.into(), date: format!("{}-{:02}-{:02}", 2001 + m / 12, m % 12 + 1, d % 28 + 1), open: c, high: c, low: c, close: c, volume: None } }).collect()

@@ -69,13 +69,15 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K2 (24 Dec 2026): hbqts_fvx takes the last DGS5 print on a bond-market holiday (AmiBroker Foreign() default).
 // K2 (24 Dec 2026): phbt_vix_bb_weekly takes the last VXO close of each week, so a day without one is not a gap.
 // K1 (24 Dec 2026): apta_monetary averages the yield prints a week has (apta.rs), so a bond-market holiday carries no information.
-const GAP_FIXED_WINDOW:&[&str]=&["phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold"];
+// K4 (24 Dec 2026): maetf_ultimate averages DGS10/DTB3 by month like maetf_composite_rates (R4 #372), so a bond-market holiday carries no information.
+const GAP_FIXED_WINDOW:&[&str]=&["maetf_ultimate","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
     crate::second::param_series(def.id,p,&mut required); // EP4 (K51): the XMKT column a parameter picks
+    if crate::books::fixmix::has(def.id) {let held=crate::books::fixmix::funds(def.id,p);required.retain(|n|n.strip_prefix("ETF_").is_none_or(|t|held.iter().any(|h|t.split('.').next()==Some(h))));} // K4: only the funds of the chosen mix set the dates
     if p.get("src").is_some_and(|v| v.round()==1.0) && (def.id.starts_with("otvt_cvr1") || def.id.starts_with("ptjmt_cvr")) {
         required.extend(["VXO_OHLC.Open","VXO_OHLC.High","VXO_OHLC.Low","VXO_OHLC.Close"]);
     }
@@ -184,6 +186,14 @@ pub fn auto_start(ctx:&Ctx,from:usize,to:usize,requested:&str,refuse:impl Fn(usi
 #[cfg(test)]
 mod adr191_gap_tests {
     use super::*;
+    #[test]
+    fn a_fixed_mix_requires_only_the_funds_it_holds() {
+        let id=crate::books::fixmix::MODEL_MIX;
+        let def=books::fixmix::catalogue().into_iter().find(|d|d.id==id).unwrap();
+        let need=required_series(&def,&Params::new(),false);
+        assert!(!need.iter().any(|n|n.starts_with("ETF_IJR")));
+        for n in ["ETF_IJH.Close","ETF_IWC.Close","ETF_BIL.Close"] {assert!(need.contains(&n),"{n}");}
+    }
     #[test]
     fn a_missing_breadth_day_does_not_block_adr191_but_still_blocks_adline() {
         let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"DJI".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
