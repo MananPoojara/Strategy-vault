@@ -193,7 +193,7 @@ fn monthly(x: &Ctx, from: usize, to: usize, w: impl Fn(i64, u32) -> f64, why: &s
 /// The printed leverage cards (pp.110, 122-124). Each runs on its own margin account, `margin_account`.
 pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal"];
 /// Cards that never borrow but hold printed T-bill cash (lead 22:55): same account, DTB3 on the idle part. Not on Indian tickers (US bills).
-pub const CASH: &[&str] = &["masmt_vakkur_switch"];
+pub const CASH: &[&str] = &["masmt_vakkur_switch", "masmt_pres_best2", "masmt_pres_worst2"];
 const CASH_BASIS: &str = "Cash account. The idle part of the account earns the last 3-month T-bill rate (FRED DTB3) dated before the day, actual/360; no rate is held before 1954 or after the series ends, and cash earns 0 there. Indian tickers: cash earns 0.";
 const MARGIN_MODEL: &str = "margin_account_v1";
 const MARGIN_BASIS: &str = "Margin account (R4 #727). A leveraged month holds the position's share times the account value at the month-end close and is reset at the next month end. The borrowed part pays the US bank prime rate (DPRIME; the book prints no margin rate); idle cash earns the 3-month T-bill (DTB3; the book keeps cash in T-bills). Both rates are the last one dated on an earlier trading day, accrued on calendar days / 360. The run starts where both rates are held (August 1955) and ends where they end. Each month is closed and reopened, so fees are charged on the whole position every month and costs weigh heavily.";
@@ -378,11 +378,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("masmt_pres_best2", "Pre-election and election years only", "Ch 8 · Vakkur's Leveraged Strategies (Table 8-3)", "Long", Live,
             &["E|\"investing only during the best performing two presidential cycle years - the pre-election and election years\" (p.122)",
               "X|\"and remaining in cash for the other two years\" (p.122)",
+              "F|[Read] Cash earns the 3-month T-bill rate (DTB3) where held (from 1954; not on Indian tickers), as Table 8-3 gives its cash line a return.",
               "F|Pre-election year = year before a US presidential election (1987, 1991, ...), election year = divisible by 4 (p.120). Invested from the December close of the midterm year to the December close of the election year."],
             "S&P 1950-1995: $10,000 -> $733,605 (10.0%/yr, max annual loss -18.7%). Freeburg DJIA 1886-2001: 5.9%/yr vs 5.2% (p.126). US cycle kept on NIFTY (instrument swap only).",
             claim("", "", "$10,000 -> $733,605 (10.0%/yr)", "2 years", "S&P 500 1950-1995")),
         d("masmt_pres_worst2", "Post-election and midterm years only", "Ch 8 · Table 8-3", "Long", Live,
-            &["E|\"investing only in the worst two performing presidential cycle years - the postelection and midterm election years\" (p.122)", "X|Cash in the pre-election and election years"],
+            &["E|\"investing only in the worst two performing presidential cycle years - the postelection and midterm election years\" (p.122)", "X|Cash in the pre-election and election years", "F|[Read] Cash earns the 3-month T-bill rate (DTB3) where held (from 1954; not on Indian tickers), as in Table 8-3."],
             "Contrast. S&P 1950-1995: $10,000 -> $56,297 (3.9%/yr).", claim("", "", "$10,000 -> $56,297 (3.9%/yr)", "2 years", "S&P 500 1950-1995")),
         d("masmt_pres_lev2", "Presidential 2:1 leverage", "Ch 8 · Table 8-3", "Long", Live,
             &["E|\"This strategy used 50 percent margin in the pre-election year, invested funds with no margin in the election year, and was 100 percent in cash for the other two years\" (p.122-124)",
