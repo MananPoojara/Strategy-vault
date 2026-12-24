@@ -105,12 +105,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "X|\"Exit when fast CPI ROC > slow CPI ROC.\" (Spreadsheet 2.18, p.87); the text p.86 counts fast 'above or equal' to slow as the cautious side, so a tie also exits"],
            "Monthly: at each month-end close the latest released CPI figure decides; fills at the next open (the Norgate $SPX file has no separate open before 1962, so those fills are at the next trading day's close). Unstated in the book, our choices: (1) the past-13-month average includes the current month; (2) CPI = BLS CPI-U, not seasonally adjusted (CPIAUCNS); (3) October 2025 CPI was never published: months are counted by the calendar, and every month whose averages need it (November 2025 to November 2027; September 2026 is blocked too, through the 6-month leg's CPI 11 months earlier) gives no signal, so the position is kept; the first usable figure after the gap is December 2027. Declared adaptations: the book uses the month's own CPI at that month-end, before it is published, so this card trades about one month later; first-release values (ALFRED vintages; January and February 1949 from the April 1949 vintage). Release dates before 1994 rest on ALFRED alone: dating them one day later changes 8 of 43 trades, all before 1968. The card starts with the January 1949 figure, released in March 1949; the book's table starts in 1943. The value stored is fast ROC minus slow ROC in %.",
            claim("", "", "", "", "S&P 1/29/43-12/31/97: 13.2% a year while long (sum of trade returns / years in trades), long 64% of days (Spreadsheet 2.18, p.87); 1.0% for fast > slow (2.19, p.88)")) },
-        nd("mbhfe_crb_roc", "CRB index 12-month ROC (Spreadsheets 2.20-2.22)", "Ch 2 · Economic gauges",
-           "monthly CRB index - not in the vault",
-           &["E|\"Buy S&P when the 12-month rate of change of the CRB Index < -1%. Exit when > -1%.\" (Spreadsheet 2.20, p.88)",
-             "E|\"Buy S&P when 5% > 12-month rate of change of the CRB Index < -1. Exit when CRB Index is outside this range.\" (Spreadsheet 2.21, p.90)",
-             "E|\"Buy S&P when the 12-month rate of change of the CRB Index > 5%. Exit when < 5%.\" (Spreadsheet 2.22, p.90)"],
-           "", claim("", "", "", "", "S&P 1/31/77-12/31/97: 21.5% / 21.2% / -4.8% a.r.")),
+        StrategyDef { needs_series: &["CRB_INDEX"], ..d("mbhfe_crb_roc", "CRB index 12-month ROC (Spreadsheets 2.20-2.22)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the 12-month rate of change of the CRB Index < -1%. Exit when > -1%.\" (Spreadsheet 2.20, p.88; default)",
+             "E|[Option] \"Buy S&P when 5% > 12-month rate of change of the CRB Index < -1. Exit when CRB Index is outside this range.\" (Spreadsheet 2.21, p.90; its title reads 5% > ROC > -1%, which is what runs)",
+             "E|[Option] \"Buy S&P when the 12-month rate of change of the CRB Index > 5%. Exit when < 5%.\" (Spreadsheet 2.22, p.90; the book's weak side)",
+             "X|\"Exit when > -1%.\" (2.20); \"Exit when CRB Index is outside this range\" (2.21); \"Exit when < 5%.\" (2.22)"],
+           "Monthly: decided at each month's last close, filled at the next open (the Norgate $SPX file has no separate open before 1962). Unstated in the book, our choices: (1) the monthly CRB value is the month's last close (not a monthly average); (2) a value equal to a level keeps the position. Declared adaptation: the held series is today's Refinitiv/CoreCommodity CRB index (Norgate $CRB) from 1994, so the first decision is January 1995; the book's 1977-1997 results are not reproduced.",
+           claim("10", "9 / 1", "+201.44% (sum of trade changes; 21.5% a year while invested)", "-", "S&P 500 1/31/77-12/31/97 (Spreadsheet 2.20; 43% of days invested)")) },
         nd("mbhfe_sensitive_materials", "Sensitive Materials Index 18-month ROC 18% (Spreadsheets 2.23-2.24)", "Ch 2 · Economic gauges",
            "monthly Sensitive Materials Index - not in the vault",
            &["E|\"Buy S&P when the 18-month rate of change of the Sensitive Materials Index close is < 18%. Exit when > 18%.\" (Spreadsheet 2.23, p.92)"],
@@ -149,7 +150,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         StrategyDef { needs_series: &["DGS30", "DTB3", "DJ_UTILITY"], ..d("mbhfe_bond_bill_utility", "Bond-Bill-Utility bond model (Spreadsheet 8.1)", "Ch 8 · Bonds", "Long", Live, &[],
            &["E|\"you buy bonds when the 30-year government bond yield is below its 10-week moving average and either (a) the 3-month government T-bill yield is below its 38-week moving average, or (b) the Dow Jones Utility Average Index is above its 10-week moving average.\" (p.300)",
              "X|Exit the bond total return index and hold T-bills when the conditions fail (Spreadsheet 8.1, p.301)"],
-           "Weekly: each week's last value of FRED DGS30, FRED DTB3 and the Dow Jones Utility Average (Norgate $DJU); long while the rule holds, else flat. Unstated in the book, our choices: (1) simple averages that include the current week; (2) a week's value is its last published daily print; (3) a week missing an input keeps the position. Publication lag (declared, R4 #372): a FRED rate is public the next business day, so the week-end state is used from the close of the next trading day and fills at the following open. Declared adaptations: the book holds a bond total-return index built from the Dow Jones 20 Bond index (not held) and earns T-bill interest while out; this card holds the US T-Bond futures contract (Norgate &ZB, from 1977) and earns nothing while out, so its returns are not the book's. The printed weekly table (1943-1997) is compared only from 1978.",
+           "Weekly: each week's last value of FRED DGS30, FRED DTB3 and the Dow Jones Utility Average (Norgate $DJU); long while the rule holds, else flat. Unstated in the book, our choices: (1) simple averages that include the current week; (2) a week's value is its last published daily print; (3) a week missing an input keeps the position; (4) the bill yield is the FRED DTB3 secondary-market (discount-basis) rate. No 30-year yield was issued between 19 February 2002 and 8 February 2006, yet FRED's DGS30 file carries a value on every business day there; those official values are used. Publication lag (declared, R4 #372): a FRED rate is public the next business day, so the week-end state is used from the close of the next trading day and fills at the following open. Declared adaptations: the book holds a bond total-return index built from the Dow Jones 20 Bond index (not held) and earns T-bill interest while out; this card holds the US T-Bond futures contract (Norgate &ZB, from 10 March 1978; the weekly averages start with its first week, so the first trade is on 30 January 1979) and earns nothing while out, so its returns are not the book's. The printed weekly table (1943-1997) is compared only from 1978.",
            claim("", "", "", "", "1/2/43-12/31/97, bond total return with T-bills: 8.72% compound a year, maximum drawdown 3.2% (bonds held throughout: 5.71%, 21.1%) (Spreadsheet 8.1, p.307)")) },
         nd("mbhfe_gold_system", "Gold system: GMI, gold and silver over their MAs (Spreadsheet 8.2)", "Ch 8 · Gold",
            "weekly Barron's Gold Mining Index, gold and silver prices - not in the vault",
@@ -222,6 +223,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
+        "mbhfe_crb_roc" => Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.20 (ROC below -1%, default); 1 = 2.21 (between -1% and 5%); 2 = 2.22 (above 5%)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 }]),
         "mbhfe_bond_bill_utility" => Some(vec![
             ParamDef { key: "fill", label: "[Options, not the default] 1 = fill at the next open after the week-end (looks one day ahead on the rates, R4 #372); 2 = fill at the week-end close as the printed table does (looks further ahead)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 },
         ]),
@@ -305,6 +307,19 @@ fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     }
 }
 
+/// At each month's last bar: percent change of the month's last value against the one 12 month-ends earlier; NaN elsewhere.
+fn yearly_change(x: &Ctx, v: &[f64]) -> Vec<f64> {
+    let (mut out, mut months, mut start) = (vec![f64::NAN; x.r.len()], vec![], 0);
+    for i in 0..x.r.len().saturating_sub(1) {
+        if x.r[i].date[..7] != x.r[i + 1].date[..7] {
+            months.push((start..=i).rev().map(|j| v[j]).find(|q| q.is_finite()).unwrap_or(f64::NAN));
+            start = i + 1;
+            if months.len() > 12 { out[i] = (months[months.len() - 1] / months[months.len() - 13] - 1.0) * 100.0; }
+        }
+    }
+    out
+}
+
 /// State at each month's last close (the value released by then), held until the next month-end; neither level (or no value) keeps it.
 fn gauge_targets(x: &Ctx, v: &[f64], buy: Level, sell: Level) -> Vec<i8> {
     let mut state = 0i8;
@@ -355,6 +370,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if let Some((series, buy, sell)) = gauge(id) {
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
+    }
+    if id == "mbhfe_crb_roc" {
+        let Some(crb) = x.series("CRB_INDEX") else { return Some(vec![]) };
+        let (buy, sell): (Level, Level) = match g("model").round() as i32 {
+            1 => (|v| v > -1. && v < 5., |v| v < -1. || v > 5.),
+            2 => (|v| v > 5., |v| v < 5.),
+            _ => (|v| v < -1., |v| v > -1.),
+        };
+        return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, &yearly_change(x, crb), buy, sell), from, to, true, "gauge turned"));
     }
     if id == "mbhfe_bond_bill_utility" {
         let (Some(y), Some(t), Some(u)) = (x.series("DGS30"), x.series("DTB3"), x.series("DJ_UTILITY")) else { return Some(vec![]) };
@@ -435,6 +459,15 @@ mod tests {
         v[5] = -1.0; v[8] = 0.0; v[11] = 1.0; v[14] = -1.0; // v[8] a tie exits; last bar: month not known to be over
         let (_, buy, sell) = gauge("mbhfe_cpi_fast_slow").unwrap();
         assert_eq!(gauge_targets(&x, &v, buy, sell), [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    #[test]
+    fn crb_change_compares_with_the_same_month_a_year_earlier() {
+        // one bar a month, 15 months: value 100, then 98 from month 12 on
+        let r: Vec<Row> = (0..15).map(|i| Row { ticker: "T".into(), date: format!("{}-{:02}-28", 2000 + i / 12, i % 12 + 1), open: 1.0, high: 1.0, low: 1.0, close: 1.0, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let v: Vec<f64> = (0..15).map(|i| if i < 12 { 100.0 } else { 98.0 }).collect();
+        let got = yearly_change(&x, &v);
+        assert!(got[11].is_nan() && (got[12] + 2.0).abs() < 1e-9 && got[14].is_nan());
     }
     #[test]
     fn gauge_missing_month_keeps_tie_exits_and_late_start_waits() {
