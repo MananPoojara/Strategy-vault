@@ -33,36 +33,54 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 const BAR: u16 = 15;
 
+/// Entry at the close of minute `em`, exit (or mark) at the close of minute `xm`: registered for MAE/MFE (R4 #725).
+fn at_closes(ticker: &str, t: Trade, em: u16, xm: u16) -> Trade {
+    use crate::intraday_ep::Fill;
+    crate::intraday::filled(ticker, t, (em, Fill::Close), (xm, Fill::Close))
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (nrun, hold, lim) = (g("run", 8.) as usize, g("hold", 4.) as usize, g("lim", 0.1176) / 100.);
     let mut out = Vec::new();
-    let mut pos: Option<(f64, usize, usize)> = None; // (entry, entry day index, bars held)
-    let mut last: Option<(usize, f64)> = None;
+    let mut pos: Option<(f64, usize, usize, u16)> = None; // (entry, entry day index, bars held, entry minute)
+    let mut last: Option<(usize, f64, u16)> = None;
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
         let m0 = crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date); // grid from the session open (R4 #662)
-        let mut cs: Vec<(f64, f64)> = vec![]; // (open, close)
+        let mut cs: Vec<(f64, f64, u16)> = vec![]; // (open, close, minute of the close)
         let mut kk: Vec<u16> = vec![];
         for z in b.iter() {
             let q = z.m.saturating_sub(m0) / BAR;
-            if kk.last() == Some(&q) { cs.last_mut().unwrap().1 = z.c; } else { kk.push(q); cs.push((z.o, z.c)); }
+            if kk.last() == Some(&q) { let n = cs.last_mut().unwrap(); (n.1, n.2) = (z.c, z.m); } else { kk.push(q); cs.push((z.o, z.c, z.m)); }
         }
         let mut run = 0usize;
-        for &(o, c) in cs.iter() {
-            if let Some((en, ej, held)) = pos.as_mut() {
+        for &(o, c, m) in cs.iter() {
+            if let Some((en, ej, held, em)) = pos.as_mut() {
                 *held += 1;
-                if *held == hold { let (en, ej) = (*en, *ej); out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: j, exit_px: c, reason: "one hour".into(), entry_kind: "close", signal_i: ej, open: false, exits: vec![] }); pos = None; }
+                if *held == hold { let (en, ej, em) = (*en, *ej, *em); out.push(at_closes(&x.r[ej].ticker, Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: j, exit_px: c, reason: "one hour".into(), entry_kind: "close", signal_i: ej, open: false, exits: vec![] }, em, m)); pos = None; }
             }
             if (c - o).abs() < lim * o { run += 1; } else { run = 0; }
-            if run == nrun { run = 0; if pos.is_none() { pos = Some((c, j, 0)); } }
+            if run == nrun { run = 0; if pos.is_none() { pos = Some((c, j, 0, m)); } }
         }
-        last = Some((j, cs.last().map(|v| v.1).unwrap_or(0.)));
+        last = cs.last().map(|v| (j, v.1, v.2));
     }
-    if let (Some((en, ej, _)), Some((lj, lc))) = (pos, last) {
-        out.push(Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: lj, exit_px: lc, reason: "open".into(), entry_kind: "close", signal_i: ej, open: true, exits: vec![] });
+    if let (Some((en, ej, _, em)), Some((lj, lc, lm))) = (pos, last) {
+        out.push(at_closes(&x.r[ej].ticker, Trade { dir: 1., legs: vec![Leg { i: ej, px: en, w: 1.0 }], exit_i: lj, exit_px: lc, reason: "open".into(), entry_kind: "close", signal_i: ej, open: true, exits: vec![] }, em, lm));
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn the_one_hour_trade_registers_the_minutes_of_its_two_closes() {
+        let _s = crate::intraday::fill_scope();
+        let t = Trade { dir: 1., legs: vec![Leg { i: 3, px: 10.0, w: 1.0 }], exit_i: 3, exit_px: 11.0, reason: "one hour".into(), entry_kind: "close", signal_i: 3, open: false, exits: vec![] };
+        let t = at_closes("T", t, 689, 749);
+        assert_eq!(crate::intraday::fill_minutes("T", &t), Some((689, 749, true)));
+    }
 }
