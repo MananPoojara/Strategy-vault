@@ -41,7 +41,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy when the Dow 30 index closes 2 percent above the lowest point of the market decline, and the Dow Transports are 4 percent above the lowest point of the market decline, and the Dow Utilities are 8 percent above the lowest point of the decline.\" (p.191)",
             "X|\"Sell, move to cash, and liquidate the fund when the Dow is 2 percent below the highest high of the up move at the same time Transports are 4 percent below and the Utilities 8 percent below.\" (p.191)",
             "F|Option, the Fabian formula (p.190): buy when the fund closes the week above its 39-week average and the Dow Industrials or Utilities are above theirs; sell on the mirror."],
-            notes: "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339)] The 'fund' is the chosen US index fund or index; signals use the Norgate $DJI, $DJT and $DJU closes, held to 2020-09-04, where the test ends. Choices: (1) signals and fills on the week's last close (p.191 suggests acting around Friday's close); (2) 'lowest point' and 'highest high' are weekly closes since the last opposite signal; (3) all three averages must qualify in the same week; (4) the 39-week average is a simple average. UNVERIFIED: the printed 1929-1993 figure cannot be reproduced on the held data." },
+            notes: "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339)] The 'fund' is the chosen US index fund or index; signals use the Norgate $DJI, $DJT and $DJU closes, held to 2020-09-04, where the test ends. Choices: (1) signals and fills on the week's last close (p.191 suggests acting around Friday's close); (2) 'lowest point' and 'highest high' are weekly closes since the last opposite signal; (3) all three averages must qualify in the same week; (4) the 39-week average is a simple average. No starting position is printed, so none is assumed: no trade before a flat and an invested start agree. First such week on the data used (2/4/8 / Fabian): DJI 1970-05-01 / 1970-09-25, SPX 1983-10-21 / 1983-09-30, NDX 1990-08-24 / 1991-01-04, SPY 1993-04-16 / 1993-10-22, DIA 1998-03-20 / 1998-10-16, QQQ 1999-09-24 / 1999-12-03, IWM 2000-08-11 / 2001-02-23. Choice (1) matters: p.191 advises Thursday closes for the signals, and with Thursday-ended weeks DJI from 1985-11-15 gives 9.1x (32 trades) against 11.8x (30 trades). UNVERIFIED: 1929-1993 on the held $DJI (price only, no dividends) gives $10,000 -> $366,000 against the printed $11.7 million." },
         sd!("lwrsr_sentiment_options", "Fade the crowd with individual stock sentiment; put writing", "Ch 9 · Sentiment", "Long/Short",
             NeedsData("Needs per-stock sentiment polls and option prices."), &[], "", None),
     ]
@@ -73,21 +73,27 @@ fn month_end(x: &Ctx, i: usize, m: &str) -> bool { i + 1 < x.r.len() && &x.r[i].
 /// Position after each week's last close. Freeburg: all three averages 2/4/8% off their extreme together; Fabian: 39-week averages.
 fn weekly_state(weeks: &[[f64; 4]], fabian: bool) -> Vec<i8> {
     const PCT: [f64; 3] = [0.02, 0.04, 0.08];
-    let (mut st, mut ext) = (0i8, [f64::NAN; 3]);
+    // The page gives no starting position (R4 #678): run one flat and one invested start, and take no position before the
+    // first week in which both hold the same position and the same lowest / highest closes; from there the start no longer counts.
+    let mut run = [(0i8, [f64::NAN; 3]), (1i8, [f64::NAN; 3])];
+    let mut agreed = false;
     (0..weeks.len()).map(|w| {
-        if fabian {
-            if w >= 38 {
-                let above: [i8; 4] = std::array::from_fn(|k| { let m = weeks[w - 38..=w].iter().map(|v| v[k]).sum::<f64>() / 39.; (weeks[w][k] > m) as i8 - (weeks[w][k] < m) as i8 });
-                // 0 = Industrials, 2 = Utilities, 3 = the fund itself
-                if above[3] > 0 && (above[0] > 0 || above[2] > 0) { st = 1; } else if above[3] < 0 && (above[0] < 0 || above[2] < 0) { st = 0; }
+        for (st, ext) in run.iter_mut() {
+            if fabian {
+                if w >= 38 {
+                    let above: [i8; 4] = std::array::from_fn(|k| { let m = weeks[w - 38..=w].iter().map(|v| v[k]).sum::<f64>() / 39.; (weeks[w][k] > m) as i8 - (weeks[w][k] < m) as i8 });
+                    // 0 = Industrials, 2 = Utilities, 3 = the fund itself
+                    if above[3] > 0 && (above[0] > 0 || above[2] > 0) { *st = 1; } else if above[3] < 0 && (above[0] < 0 || above[2] < 0) { *st = 0; }
+                }
+                continue;
             }
-            return st;
+            let v = [weeks[w][0], weeks[w][1], weeks[w][2]];
+            for k in 0..3 { ext[k] = if *st == 0 { ext[k].min(v[k]) } else { ext[k].max(v[k]) }; }
+            let turn = (0..3).all(|k| if *st == 0 { v[k] >= ext[k] * (1. + PCT[k]) } else { v[k] <= ext[k] * (1. - PCT[k]) });
+            if turn { *st = 1 - *st; *ext = v; }
         }
-        let v = [weeks[w][0], weeks[w][1], weeks[w][2]];
-        for k in 0..3 { ext[k] = if st == 0 { ext[k].min(v[k]) } else { ext[k].max(v[k]) }; }
-        let turn = (0..3).all(|k| if st == 0 { v[k] >= ext[k] * (1. + PCT[k]) } else { v[k] <= ext[k] * (1. - PCT[k]) });
-        if turn { st = 1 - st; ext = v; }
-        st
+        agreed |= run[0].0 == run[1].0 && (fabian || run[0].1 == run[1].1);
+        if agreed { run[0].0 } else { 0 }
     }).collect()
 }
 
@@ -140,5 +146,7 @@ mod fund_tests {
         // week 2: Industrials +3%, Transports +5%, Utilities only +5% (needs 8%); week 3 all qualify; week 4 all fall past 2/4/8%
         let w = [[100., 100., 100., 1.], [103., 105., 105., 1.], [103., 105., 109., 1.], [100., 100., 100., 1.]];
         assert_eq!(super::weekly_state(&w, false), vec![0, 0, 1, 0]);
+        // the invested start is long from week 1, the flat one is not: no position until they agree
+        assert_eq!(super::weekly_state(&w[..2], false), vec![0, 0]);
     }
 }
