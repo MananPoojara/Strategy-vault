@@ -849,7 +849,7 @@ fn defs_b() -> Vec<Def> {
       &["F|DMA = Average(Close,5)[5] (Vol 9 p.13-14 code)",
         "F|Close crosses above DMA and MRO(Close crosses below DMA, SetupQ2=5, 1) <> -1 and MRO(Close crosses above DMA,50,2) - MRO(Close crosses below DMA,5,1) <= SetupQ1(3): BuySetup, BuyPrice = High, BuyCount = 0 (sell mirror, SellPrice = Low)",
         "E|BuySetup and BuyCount <= EntrySetup(4): if long then BuySetup = False else BuyCount +1 and Buy next bar at BuyPrice + 1 point stop; otherwise BuySetup = False",
-        "E|SellSetup mirror: Sell next bar at SellPrice + 1 point stop (as printed in the code listing; the explanation says - 1 point - code wins)",
+        "E|SellSetup mirror: Sell next bar at SellPrice - 1 point stop (rule p.12, Short Entry block and explanation p.16; the full listing p.14 prints + 1, which contradicts them)",
         "X|DMA Stop: ExitLong next bar at DMA - 1 point stop; ExitShort at DMA + 1 point stop",
         "X|Trailing Stop LX/SX: ExitLong next bar at LowestFC(Low,5) stop; ExitShort at HighestFC(High,5) stop (every bar)"],
       "Vol 9 ch.1 p.11-27 (idea of Joe DiNapoli). Book (optimised): Sears long-only 33 trades 45%; British Pound 97 trades 43%.", ("stad9_dyf", "Double Your Fun", "Vol 9")),
@@ -1873,7 +1873,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if xa[i] && mro(&xb, i, q2, 1) != -1 && mro(&xa, i, 50, 2) - mro(&xb, i, q2, 1) <= q1 { bs = true; bp = h[i]; bc = 0.0; }
                 if xb[i] && mro(&xa, i, q2, 1) != -1 && mro(&xb, i, 50, 2) - mro(&xa, i, q2, 1) <= q1 { ss = true; sp = l[i]; sc = 0.0; }
                 if bs && bc <= es { if st.pos == 1 { bs = false; } else { bc += 1.0; nx.push(o(A::Buy, P::Stop(bp + pt), "DYF Buy")); } } else { bs = false; }
-                if ss && sc <= es { if st.pos == -1 { ss = false; } else { sc += 1.0; nx.push(o(A::Sell, P::Stop(sp + pt), "DYF Sell")); } } else { ss = false; }
+                if ss && sc <= es { if st.pos == -1 { ss = false; } else { sc += 1.0; nx.push(o(A::Sell, P::Stop(sp - pt), "DYF Sell")); } } else { ss = false; }
                 if st.pos == 1 { nx.push(o(A::Xl, P::Stop(dma[i] - pt), "DMA Stop")); }
                 if st.pos == -1 { nx.push(o(A::Xs, P::Stop(dma[i] + pt), "DMA Stop")); }
                 nx.push(o(A::Xl, P::Stop(lowest(l, trl, i)), "Trl")); nx.push(o(A::Xs, P::Stop(highest(h, trl, i)), "Trl"));
@@ -2669,6 +2669,17 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1000.0) }).collect()
+    }
+    /// R4 #721: STAD9 Double Your Fun sells one point below the setup bar's low.
+    #[test]
+    fn dyf_short_entry_stands_one_point_below_the_setup_low() {
+        let mut v = vec![(100., 100., 100., 100.); 60];
+        v.extend([(100., 100., 99., 99.), (99., 101.5, 99., 101.), (101., 101., 99.5, 100.), (100., 100.2, 99., 99.2)]);
+        let r = rows(&v);
+        let p: Params = [("avglen".to_string(), 2.0), ("disp".to_string(), 0.0)].into_iter().collect();
+        let t = run("stad9_dyf", &Ctx::new(&r, &r, &[]), 0, 63, &p).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i), (-1.0, 63));
+        assert!((t[0].legs[0].px - 99.49).abs() < 1e-9, "{}", t[0].legs[0].px);
     }
     /// Lane M2: STAD5 Intermarket I on a hand-made yield series.
     #[test]
