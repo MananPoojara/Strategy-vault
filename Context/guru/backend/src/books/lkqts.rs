@@ -936,8 +936,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Not Kestner's own rule; reported as a fixed-level method. Fills at the close.", None)},
         sd!("lkqts_headley_vix", "Price Headley VIX Bollinger method (reported)", G10, "Long", NotTestable("the book quotes only the entry (VIX crossed below its upper 21-day 2-sd band five days ago and S&P 100 close > 10-day MA); no exit is given"),
             ["E|p.299"], "", None),
-        sd!("lkqts_rate_timing", "Monthly timing with 1-year / 10-year Treasury yields (19 rules of Fig. 10.3)", G10, "Long", NeedsData("monthly 1-year and 10-year US Treasury yields (India: RBI/NSE G-sec yields) and the S&P 500 total-return index with T-bill cash returns"),
-            ["E|e.g. \"10 year yields<3 month average\" -> $6,819 from $100 (1970-2001), 50% invested (Fig. 10.3, p.296)"], "", None),
+        StrategyDef { needs_series: &["DGS1", "DGS10"], ..sd!("lkqts_rate_timing", "Monthly timing with 1-year / 10-year Treasury yields (Fig. 10.3)", G10, "Long", Live,
+            ["E|Invested for the next month when the 10-year yield at the month end is below its 3-month average (Fig. 10.3, p.296: $100 -> $6,819, 1970-2001, 50% invested)",
+             "X|Otherwise in cash (p.294-295)",
+             "F|Parameters give the other yield rules of Fig. 10.3: yield 1 = 10-year, 2 = 1-year, 3 = both yields falling and the index rising; months 3, 6 or 12; test 1 = against the average, 2 = against the value n months ago",
+             "F|A day's yield is known only the next day, so the fill is at the close of the first trading day of the new month (the book uses the month-end close)",
+             "F|The book's lead over buy and hold comes with the S&P 500 total-return index and T-bill interest in cash. Here (price index, no cash interest) the default rule ends BELOW buy and hold: $100 -> $575 against $830 (1983-2001); +1,402% against +5,366% (1983 - Nov 2026, 92 trades)"],
+            "US only. [Unstated choices, honest count 3 (R4 #400/#408)] (1) the yield is the month-end value, not the month's average (checked on dates only: month-end values give the 12 printed percent-invested figures within 1.8 points over 1970-2001, monthly averages within 3.6, both with the current month in the average); (2) the average includes the current month (the data does not decide this: summed gap 7.5 points over the 12 figures with it, 8.3 without); (3) constant-maturity FRED DGS1 and DGS10 stand for the one-year bill and ten-year note yields. The fill one day after the month end is the engine-wide publication rule (R4 #372): declared, not counted (R4 #343).",
+            cl("-", "-", "$100 -> $6,819", "50% invested", "S&P 500 TR 1970-2001")) },
     ];
     for (id, name, rule, claim) in [
         ("lkqts_m_sma12", "Monthly: SPX > 12-month average", "E|Invested when the month-end close > the average of the last 12 month-end closes (Fig. 10.3)", ("$4,123", "76%")),
@@ -1022,6 +1028,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lkqts_vixscore" => vec![p("n", "Average / sigma days", 120., 40., 250., 10.), p("hi", "Buy above score", 2., 0.5, 4., 0.25), p("lo", "Exit below score", -2., -4., 0., 0.25)],
         "lkqts_gross_vix" => vec![p("hi", "Buy on VIX cross above", 30., 15., 50., 1.), p("lo", "Exit on VIX drop below", 20., 10., 30., 1.)],
         "lkqts_m_sma12" | "lkqts_m_sma6" | "lkqts_m_sma3" | "lkqts_m_mom12" | "lkqts_m_mom6" | "lkqts_m_mom3" => vec![],
+        "lkqts_rate_timing" => vec![ParamDef { key: "yield", label: "Yield rule: 1 ten-year, 2 one-year, 3 both and index", def: 1., min: 1., max: 3., step: 1. }, ParamDef { key: "n", label: "Months (book: 3, 6 or 12)", def: 3., min: 3., max: 12., step: 3. }, ParamDef { key: "test", label: "1 against average, 2 against n months ago", def: 1., min: 1., max: 2., step: 1. }],
         "lkqts_nvb_entry" => vec![p("num", "num (sigma multiple)", 1.0, 0.5, 3., 0.25), p("x_min", "Shortest change (days)", 5., 2., 10., 1.), p("x_max", "Longest change (days)", 20., 10., 40., 1.)],
         "lkqts_nvb_trail" => vec![p("num", "num (sigma multiple)", 1.0, 0.5, 3., 0.25), p("x_min", "Shortest change (days)", 5., 2., 10., 1.), p("x_max", "Longest change (days)", 20., 10., 40., 1.), p("trail", "Trailing stop, sigma multiples", 2., 0.5, 5., 0.5)],
         _ => return None,
@@ -1388,6 +1395,27 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     else if pos > 0 && v[i - 1] >= lo && v[i] < lo { Some((0, "VIX dropped below 20")) } else { None }
                 })
             }
+        }
+        "lkqts_rate_timing" => {
+            let (which, k, ago) = (u("yield"), u("n"), u("test") == 2);
+            let (y1, y10) = (x.series("DGS1")?, x.series("DGS10")?);
+            let month = |i: usize| &x.r[i].date[..7];
+            // per completed month: (bar after its last session, index close, 1-year, 10-year); a day without a yield keeps the last one
+            let (mut m, mut last) = (Vec::new(), [f64::NAN; 2]);
+            for i in 0..n.saturating_sub(1) {
+                if y1[i].is_finite() { last[0] = y1[i]; }
+                if y10[i].is_finite() { last[1] = y10[i]; }
+                if month(i) != month(i + 1) { m.push((i + 1, c[i], last[0], last[1])); }
+            }
+            let mut want = vec![None::<bool>; n];
+            for j in k..m.len() {
+                let vs = |f: &dyn Fn(usize) -> f64| if ago { f(j - k) } else { (j + 1 - k..=j).map(f).sum::<f64>() / k as f64 };
+                let (one, ten) = (|q: usize| m[q].2, |q: usize| m[q].3);
+                let falls = |f: &dyn Fn(usize) -> f64| f(j) < vs(f);
+                let px = |q: usize| m[q].1;
+                want[m[j].0] = Some(match which { 1 => falls(&ten), 2 => falls(&one), _ => px(j) > vs(&px) && falls(&one) && falls(&ten) });
+            }
+            run_target(x, from, to, Fill::Close, |i, _, _| want[i].map(|w| if w { (1, "month-end signal on") } else { (0, "month-end signal off") }))
         }
         s if s.starts_with("lkqts_m_") => {
             let k: usize = if s.ends_with("12") { 12 } else if s.ends_with('6') { 6 } else { 3 };
