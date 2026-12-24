@@ -712,6 +712,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::vidpt::PAIR { // lane K5
                     return issue("not_testable", format!("Not published on {}. The cointegration pairs rule holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
+                if def.id==books::revdk::PAIR { // lane K4
+                    return issue("not_testable", format!("Not published on {}. The Royal Dutch / Shell pair holds two actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id==books::aqfin::PAIR { // lane K5
                     return issue("not_testable", format!("Not published on {}. The voting / non-voting pairs rule holds two actual share classes and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the two stocks). Open it on SPY for the results.", row.ticker));
                 }
@@ -734,8 +737,8 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id=="ch_ntt_to_buy" { // the NYSE-breadth parent: say that the published NSE twin exists (R4 #306/#340)
                     return issue("not_testable", format!("Not published on {}: Chande & Kroll's thrust-oscillator buy reads NYSE breadth and runs on the US indices and ETFs {} (R4 #306). The NSE-breadth twin card ch_ntt_to_buy_nse runs the same rule on the real NSE breadth held in the vault and is published (R4 #340, labelled declared adaptation, UNVERIFIED).", row.ticker, allowed.join(", ")));
                 }
-                if def.id==books::brussee::ID { // R4 #730: the S&P 500 price over S&P 500 dividends
-                    return issue("not_testable", format!("Not published on {}. The rule divides the S&P 500's price by its dividends, so on any other price the figure means nothing: it runs only on SPX and on S&P 500 Index (Norgate $SPX).", row.ticker));
+                if matches!(def.id,books::brussee::ID|books::gibson::ID|"mbsot_nhnl_tbill"|"mbsot_trim_yield") { // R4 #730: the S&P 500 price over S&P 500 dividends or earnings
+                    return issue("not_testable", format!("Not published on {}. The rule divides the S&P 500's price by its dividends or earnings, so on any other price the figure means nothing: it runs only on SPX and on S&P 500 Index (Norgate $SPX).", row.ticker));
                 }
                 if def.id=="mpts_crb_gold" { // lane K1: the CRB leg is the instrument itself
                     return issue("not_testable", format!("Not published on {}: the rule compares the CRB index with its own average and trades it, so it runs on {} only. {}", row.ticker, allowed.join(", "), g.reason));
