@@ -1657,7 +1657,12 @@ pub fn selected_type(ticker:&str,native_stock:bool)->&'static str {
         _ => "unknown",
     }
 }
+/// Ruggiero's Kodak/silver model is one stock: any other symbol would be an empty run.
+fn kodak_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
+    (def.id==crate::books::rgcts::KODAK && !ticker.rsplit(':').next().unwrap_or(ticker).starts_with("EKDKQ")).then(||Issue{status:"needs_data",note:"This card runs on Eastman Kodak only: choose EKDKQ.".into()})
+}
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if let Some(issue)=kodak_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
@@ -1715,6 +1720,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 /// request flag or a ticker spelling. USD compatibility does not certify the
 /// source's historical adjusted-price basis or its original execution ticks.
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
+    if let Some(issue)=kodak_issue(def,ticker){return Some(issue);}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,true){return Some(issue);} // options phase 2
@@ -2122,7 +2128,7 @@ mod tests {
                 }
                 if d.id==crate::books::rgcts::KODAK { // Table 1.12 is one stock (Eastman Kodak)
                     assert_eq!(policy(d).requirement,"individual_stock");
-                    for t in ["SPY","SPX","NIFTY 50"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
+                    for t in ["SPY","SPX","NIFTY 50","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
                     assert!(check(d,"EKDKQ-201309",true).is_none());
                     continue;
                 }
