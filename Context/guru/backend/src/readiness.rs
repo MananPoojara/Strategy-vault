@@ -696,6 +696,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id==books::ecqt::PAIR { // lane P1
                     return issue("not_testable", format!("Not published on {}. Chan's GLD/GDX pair holds both ETFs and runs only in the GLD context (GDX is the second leg). Open it on GLD for the results.", row.ticker));
                 }
+                if def.id==books::xingpairs::ID { // lane K2
+                    return issue("not_testable", format!("Not published on {}. The six-pair rule holds actual stocks and runs only on the SPY calendar (SPY is the calendar and the benchmark, the trades are the stocks). Open it on SPY for the results.", row.ticker));
+                }
                 if def.id=="hmdma_pep_ko" { // lane K2: two actual stocks on the SPY calendar
                     return issue("not_testable", format!("Not published on {}. The PEP / KO pairs trade holds two actual stocks and runs only on the SPY calendar; the index is the calendar and the benchmark, never a stand-in for the stocks.", row.ticker));
                 }
