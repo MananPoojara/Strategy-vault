@@ -153,10 +153,11 @@ fn defs() -> Vec<S> {
             rules: &["E|\"Long Entry: c > Average(c,20) and close of Data2[1] < BollingerBand(c,21,-1.5)[1] and close of Data2 > BollingerBand(c,21,-1.5)\" (200102 PDF 20, p.45)",
                      "X|\"Long Exit: BarsSinceEntry=12 or (BarsSinceEntry = 5 and PositionProfit < 0) or close of Data2 > BollingerBand(c,21,1.5)\"; shorts mirror"],
             notes: "Weekly bars; Data2 = Consensus % bulls.", claim: crate::connors::claim("", "60%", "$-912", "", "S&P 500 weekly 4/23/1982-12/1/2000, net $-4,560") },
-        S { id: "ftm_rg_reportday", name: "Ruggiero report-day volume system (10-yr T-note)", group: G_ND, dir: "Long/Short",
-            status: NeedsData("US unemployment-report release calendar and 10-yr T-note futures"), vix: false,
-            rules: &["E|\"If Volume>Average(Volume,20) and Close<Close[5] then buy at the next open\" (day before the unemployment report) (200206 PDF 53, p.53)", "X|\"If DaysSinceEntry>3 then Exitlong at yesterdays low - 0.03125 stop\""],
-            notes: "Also: buy the morning after the two-year note auction if the 10-yr closes above its 40-day average, exit 8 days later (needs auction calendar).", claim: crate::connors::claim("124", "57.26%", "$286.65", "", "10-yr T-note 1/1990-3/8/2002") },
+        S { id: "ftm_rg_reportday", name: "Ruggiero jobs-report volume system (bond futures)", group: G_ND, dir: "Long/Short", status: Live, vix: false,
+            rules: &["E|\"If Volume>Average(Volume,20) and Close<Close[5] then buy at the next open\"; \"If Volume>Average(Volume,20) and Close>Close[5] then sell at then next open\", on the day before the US unemployment report (200206 PDF 52-53, p.52-53)",
+                     "X|\"If DaysSinceEntry>3 then Exitlong at yesterdays low - 0.03125 stop\"; \"If DaysSinceEntry>3 then Exitshort at yesterdays high + 0.03125 stop\" (p.53)"],
+            notes: "Norgate continuous 30-year T-bond (&ZB, default) and 10-year T-note (&ZN), back-adjusted daily bars, ends 2020-09-11. The article says bond futures and does not name the contract. Card-specific unstated choices (3): (1) the market: &ZB is the default because its win rate and average trade are nearer the print (&ZN is nearer on the trade count); (2) DaysSinceEntry = trading days after the entry day, so the first stop works on the fifth day after entry; (3) \"yesterday\" in the stop level is the bar before the one the stop works on (one bar earlier gives 48.33% instead of 53.33% winners on &ZB in the 1990-2002 reference). TradeStation conventions: an opposite signal reverses at the open, a same-side signal is ignored, a gap through the stop fills at the open. Release dates: BLS Employment Situation 1990-2020 (ALFRED, spot-checked against FRASER). For June 1997 ALFRED says 3 July and FRASER 9 July; 3 July is used (bond volume and range agree). The signal is taken on the last trading day before a release date; the calendar is published in advance. NOT REPRODUCED: the article prints 124 trades, 57.26% winners, $286.65 average for 1/1990-3/8/2002; over that period this card's own run gives 59 trades, 54.24%, $346.94 on &ZB and 81 trades, 51.85%, $183.46 on &ZN with the default. With the default the article's other statements also fail (longs better than shorts, 2000 profitable). Option \"release day, entry the next morning\" is our reading of the printed result, not the page's rule: 128 trades, 60.16%, $330.12 on &ZB and 127, 59.84%, $241.63 on &ZN. It fits longs over shorts and the long win rate, but on &ZB the year 2000 loses $1,188 (printed: profitable); on &ZN it gains $500 with 8 winning years (printed 9). No reading fits everything. Not coded: the two-year-note auction rule on p.53 (printed 83 trades, 69.88% winners); auction dates are not held.",
+            claim: crate::connors::claim("124", "57.26%", "$286.65", "", "bond futures 1/1990-3/8/2002") },
         S { id: "ftm_rg_cot", name: "Ruggiero COT commercials model (S&P)", group: G_ND, dir: "Long", status: Live, vix: false,
             rules: &["F|\"Inputs: LookBack(50),Lev(0.80); NetCom = Open of Data2 - High of Data2; COTVal = (NetCom - Lowest(NetCom,LookBack)) / (Highest(NetCom,LookBack) - Lowest(NetCom,LookBack))\" (200204 PDF 59, p.59); the open of Data2 is the commercial long, the high the commercial short",
                      "E|\"If COTVal > Lev and close < close[3] then buy at open\" (weekly bars, p.59)",
@@ -201,7 +202,7 @@ fn defs() -> Vec<S> {
 
 pub fn catalogue() -> Vec<StrategyDef> {
     defs().into_iter().map(|s| StrategyDef { id: s.id, name: s.name, group: s.group, session: 0, dir: s.dir, status: s.status,
-        needs_volume: false, needs_vix: s.vix, needs_series: if s.id == "ftm_rg_cot" { &["COT_138741.CommLong", "COT_138741.CommShort"] } else { &[] }, book: BOOK, rules: s.rules, notes: s.notes, claim: s.claim }).collect()
+        needs_volume: s.id == "ftm_rg_reportday", needs_vix: s.vix, needs_series: match s.id { "ftm_rg_cot" => &["COT_138741.CommLong", "COT_138741.CommShort"], "ftm_rg_reportday" => &["EMPSIT"], _ => &[] }, book: BOOK, rules: s.rules, notes: s.notes, claim: s.claim }).collect()
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -250,6 +251,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ftm_rg_dip" => vec![p("lb", "Look-back (consecutive down closes)", 2., 1., 5., 1.), p("ent", "Entry stop: open + k x Average(Range,3)", 0.4, 0., 1.5, 0.1),
                              p("ext", "Exit stop: open - k x Average(Range,3)", 0.6, 0., 1.5, 0.1), p("rng", "Range average length", 3., 1., 10., 1.)],
         "ftm_rg_cot" => vec![p("lb", "LookBack: weekly COT values", 50., 10., 104., 1.), p("lev", "Lev: buy when COTVal is above", 0.80, 0.5, 0.95, 0.05), p("xit", "Exit when COTVal is below", 0.40, 0.1, 0.7, 0.05), p("back", "Close compared with N weekly bars back", 3., 1., 8., 1.)],
+        "ftm_rg_reportday" => vec![p("after", "0 = signal the day before the release, entry the release morning (the page's text, default); 1 = [our reading of the printed result, not the page's rule] signal on the release day, entry the next morning", 0., 0., 1., 1.)],
         "ftm_rg_intermarket" => vec![p("a", "10-year note average (days)", 4., 2., 20., 1.), p("b", "Silver average (days)", 28., 5., 60., 1.)],
         "ftm_rg_feedback" => vec![p("n", "Channel length (bars)", 20., 5., 60., 1.), p("lb", "Feedback look-back LB (bars)", 20., 10., 100., 5.),
                                   p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5)],
@@ -298,6 +300,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "ftm_rg_dip" => dip(x, from, to, u("lb").max(1), g("ent"), g("ext"), u("rng").max(1)),
         "ftm_rg_cot" => rg_cot(x, from, to, u("lb").max(2), g("lev"), g("xit"), u("back").max(1)),
         "ftm_rg_intermarket" => rg_silver_note(x, from, to, u("a").max(1), u("b").max(1)),
+        "ftm_rg_reportday" => rg_reportday(x, from, to, g("after") >= 0.5),
         "ftm_rg_feedback" => {
             // R4 #428: MinMove = the instrument's own tick (the card text); on a Norgate futures context the market's tick replaces the NSE default 0.05 unless the user changed it
             let tick = match crate::futures::ctx_market(x) { Some(m) if (g("tick") - 0.05).abs() < 1e-12 => m.tick, _ => g("tick") };
@@ -637,6 +640,41 @@ mod tests {
     fn rows(n: usize) -> Vec<Row> {
         (0..n).map(|i| Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 300, 1 + (i / 25) % 12, 1 + i % 25), open: 100., high: 101., low: 99., close: 100., volume: None }).collect()
     }
+    /// Lane K1 (#629): a buy the day before a report on rising volume and a lower close, stopped out from the fifth day after entry.
+    #[test]
+    fn rg_reportday_enters_on_the_report_morning_and_stops_from_the_fifth_day() {
+        let mut r = rows(40);
+        r.iter_mut().for_each(|q| q.volume = Some(10.));
+        r[25].volume = Some(20.); r[25].close = 99.;
+        r[31].low = 97.;
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("EMPSIT".into(), (0..40).map(|i| if i < 26 { 1. } else { 2. }).collect()); // report on bar 26
+        let t = rg_reportday(&x, 0, 39, false);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (26, 31, 99. - 0.03125));
+        assert_eq!(rg_reportday(&x, 0, 39, true).len(), 0); // bar 26 has no high volume
+    }
+    #[test]
+    fn rg_reportday_short_reversal_gap_stop_and_series_end() {
+        let feed = |edit: &dyn Fn(&mut Vec<Row>), reports: &[usize], end: usize| {
+            let mut r = rows(50);
+            r.iter_mut().for_each(|q| q.volume = Some(10.));
+            edit(&mut r);
+            let mut x = Ctx::new(&r, &r, &[]);
+            x.extra.insert("EMPSIT".into(), (0..50).map(|i| if i >= end { f64::NAN } else { reports.iter().filter(|&&d| d <= i).count() as f64 }).collect());
+            rg_reportday(&x, 0, 49, false).iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect::<Vec<_>>()
+        };
+        let up = |r: &mut Vec<Row>| { r[25].volume = Some(20.); r[25].close = 101.; };
+        // short on the report morning, then a gap above the stop: filled at the open
+        let t = feed(&|r| { up(r); r[31].open = 105.; r[31].high = 106.; }, &[26], 50);
+        assert_eq!(t, vec![(-1.0, 26, 31, 105.)]);
+        // an opposite signal reverses at the open
+        let t = feed(&|r| { up(r); r[28].volume = Some(30.); r[28].close = 98.; }, &[26, 29], 50);
+        assert_eq!((t[0].0, t[0].1, t[0].2), (-1.0, 26, 29));
+        assert_eq!((t[1].0, t[1].1), (1.0, 29));
+        // no release after the series ends
+        assert!(feed(&up, &[26], 20).is_empty());
+    }
     /// Lane M3: Ruggiero's COT rule on 14 hand-made weeks of 5 bars (2001-01-01 is a Monday).
     #[test]
     fn rg_cot_buys_at_the_next_weekly_open_when_cotval_is_high_and_exits_when_low() {
@@ -771,6 +809,36 @@ fn rg_cot(x: &Ctx, from: usize, to: usize, lb: usize, lev: f64, xit: f64, back: 
         }
     }
     if let Some((e, ep)) = cur { out.push(super::rbtie::mk(1., e, ep, "open", to, x.c[to], "open", true, to)); }
+    out
+}
+
+/// R4 #629: EMPSIT.csv is release-keyed, so each bar carries the latest report date; a change on the next bar = report before it.
+fn rg_reportday(x: &Ctx, from: usize, to: usize, after: bool) -> Vec<Trade> {
+    let Some(rel) = x.series("EMPSIT") else { return vec![] };
+    let vol: Vec<f64> = x.r.iter().map(|r| r.volume.unwrap_or(f64::NAN)).collect();
+    let (mut out, mut cur, mut pend) = (vec![], None::<(f64, usize, f64)>, 0.0);
+    for i in from..=to {
+        if pend != 0.0 && cur.map_or(true, |c| c.0 != pend) {
+            if let Some((d, e, ep)) = cur.take() { out.push(super::rbtie::mk(d, e, ep, "open", i, x.o[i], "reverse at the open", false, i - 1)); }
+            cur = Some((pend, i, x.o[i]));
+        }
+        pend = 0.0;
+        if let Some((d, e, ep)) = cur {
+            if i > e + 4 {
+                let lv = if d > 0.0 { x.l[i - 1] - 0.03125 } else { x.h[i - 1] + 0.03125 };
+                if if d > 0.0 { x.l[i] <= lv } else { x.h[i] >= lv } {
+                    let px = if d > 0.0 { x.o[i].min(lv) } else { x.o[i].max(lv) };
+                    out.push(super::rbtie::mk(d, e, ep, "open", i, px, "stop", false, i - 1));
+                    cur = None;
+                }
+            }
+        }
+        if i == to { break; }
+        let j = if after { i } else { i + 1 }; // the bar that must be the first one to carry a new report
+        if i < 19 || !rel[j].is_finite() || rel[j] == rel[j - 1] { continue; } // NaN before: the first release counts
+        if vol[i] > mean(&vol[i - 19..=i]) { pend = if x.c[i] < x.c[i - 5] { 1.0 } else if x.c[i] > x.c[i - 5] { -1.0 } else { 0.0 }; }
+    }
+    if let Some((d, e, ep)) = cur { out.push(super::rbtie::mk(d, e, ep, "open", to, x.c[to], "open", true, to)); }
     out
 }
 
