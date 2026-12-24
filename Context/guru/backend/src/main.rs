@@ -12,6 +12,7 @@ mod spread; // lane P1: two-leg spread positions
 mod jobs;
 mod summary_store; // PERF item 1 (1 Dec 2026): precomputed default summaries served from the release's capture files
 mod connors;
+mod plots; // user 24 Dec 2026: indicator lines a strategy decided on, handed over for the backtest page
 mod family_split; // R4 #386 / Q390: family grouping split for families of distinct printed systems
 mod readiness;
 mod gate;
@@ -1664,6 +1665,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let (from,to,auto)=admit(ctx,def,from,to,&p,&selected,st,q).map_err(|issue|format!("{}: {}", issue.status, issue.note))?;
     costs.ensure_rollover()?;
     let from = window_start(ctx, def, from).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to))?;
+    let _plots = plots::scope();
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
     let run = apply_trade_filters(ctx,run,trade_filters(q)?,costs.side_rate())?;
     let to=run.to; // earlier than requested only when the account was wiped out (ruin_json)
@@ -1727,6 +1729,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
         if books::lkqts::stock_research_profile(id) {row.pop();let _=write!(row,",\"execution_clock\":{}}}",kestner_execution_clock(ctx,id,t,&diagnostics));}
         Some(row)
     }));
+    o.push_str(&plots::json(from,to,num));
     if let Some((offset,limit))=page {let _=write!(o,",\"trades_page\":{{\"offset\":{offset},\"limit\":{limit},\"total\":{},\"cap\":{TRADE_CAP}}}",run.trades.len());}
     if let Some(d)=&diagnostics.kestner_next {
         let qualified=q.get("ticker").filter(|key|st.baskets.native_evidence(key).is_some()).ok_or("needs_data: Kestner report requires the actual server-qualified stock identity")?;

@@ -41,6 +41,7 @@ import {catalogueMethodLabel,kestnerSourceAssessment} from '../services/kestner-
 import {makeRuleVisualModel} from '../services/rule-evidence';
 import {strategyMetricRows,extendedRisk,worstDrawdowns} from '../services/desk-stats';
 import {plainRule,niceTicks,drawPoints,ruleColumns,ruleSummary,grossClosedReturn,bookedAccount,underwater,monthExtremes,bracketPct,compareTable} from '../services/backtest-layout';
+import {entryReading,plotDecimals} from '../services/run-plots';
 import {buildStrategyIndicators} from '../services/strategy-indicators';
 import {isKestnerVisualMethod,kestnerReportLogicalRange} from '../services/kestner-visual';
 import {installPicker} from '../services/picker';
@@ -166,7 +167,8 @@ window.VaultUI=(()=>{
   const cell=(row,i,t)=>escText(i===11?slipCell(t):tradelistCell(i,row[i],us));
   const cols=TRADE_COLS.map((k,i)=>[k,i]).filter(([,i])=>show[i]);
   const exitTitle=(t,why)=>[why,tradeExitCheck(t)?.text,fin(t.at_exit?.rsi2)?`RSI(2) at exit ${t.at_exit.rsi2.toFixed(1)}`:''].filter(Boolean).join(' · ');
-  return `<table class="tbl tl" id="tradesheet"><thead><tr>${cols.map(([k,i])=>`<th class="${TS_NUM.includes(i)?'n':''}">${escText(k)}</th>${i===11?'<th class="n">Rollover</th>':''}`).join('')}</tr></thead><tbody>${rows.map((row,tradeIndex)=>{const t=d.trades[tradeIndex];return `<tr${d.kind==='basket'?'':` data-trade="${tradeIndex}" tabindex="0" aria-selected="false" title="Show this trade on the chart"`}>${cols.map(([,i])=>i===16?`<td class="ts-reason" title="${escText(exitTitle(t,row[i]))}">${cell(row,i,t)}</td>`:`<td class="${tradelistClass(i,row[i])}">${cell(row,i,t)}</td>${i===11?'<td class="n" title="No futures roll dates are loaded, so no roll cost is charged">—</td>':''}`).join('')}</tr>`;}).reverse().join('')}</tbody></table>`;}
+  const lines=d.plots?.lines||[],reading=t=>{const r=entryReading(d,t);return `<td class="n ts-ind" title="${r?escText(readingText(r)):''}">${r?r.items.map(x=>x.value.toLocaleString(us?'en-US':'en-IN',{maximumFractionDigits:plotDecimals(x.value)})).join(' / '):'—'}</td>`;};
+  return `<table class="tbl tl" id="tradesheet"><thead><tr>${cols.map(([k,i])=>`<th class="${TS_NUM.includes(i)?'n':''}">${escText(k)}</th>${i===11?'<th class="n">Rollover</th>':''}`).join('')}${lines.length?`<th class="n ts-ind" title="When the entry was decided: ${lines.map(l=>escText(l.label)).join(' / ')}">${lines.length===1?escText(lines[0].label):'Indicators'} At Entry</th>`:''}</tr></thead><tbody>${rows.map((row,tradeIndex)=>{const t=d.trades[tradeIndex];return `<tr${d.kind==='basket'?'':` data-trade="${tradeIndex}" tabindex="0" aria-selected="false" title="Show this trade on the chart"`}>${cols.map(([,i])=>i===16?`<td class="ts-reason" title="${escText(exitTitle(t,row[i]))}">${cell(row,i,t)}</td>`:`<td class="${tradelistClass(i,row[i])}">${cell(row,i,t)}</td>${i===11?'<td class="n" title="No futures roll dates are loaded, so no roll cost is charged">—</td>':''}`).join('')}${lines.length?reading(t):''}</tr>`;}).reverse().join('')}</tbody></table>`;}
  function equityNavigator(ch,d){
   // Range brush: one window over a mini equity line; drag the window to move, drag either edge to resize, double-click for all.
   const box=document.getElementById('equity-navigator');if(!box)return;const win=box.querySelector('.rb-win'),out=box.querySelector('output'),line=box.querySelector('polyline'),n=d.dates.length;
@@ -2339,7 +2341,7 @@ async function drawSignals(tf) {
     const own = [pick(a, long), ...(t.open ? [] : [pick(b, !long)])];
     cs.setMarkers([...arrows.filter(m => !own.some(o => o.time === m.time && o.shape === m.shape)), ...own].sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0)));
     if (move) { const pad = Math.max(20, Math.round((b - a) * .4)); ch.timeScale().setVisibleLogicalRange({ from: a - pad, to: b + pad }); document.querySelectorAll('#px3,#px1,#pxall').forEach(x => x.classList.remove('active')); relabel(); }
-    line(b); const info = $('#px-trade'); info.hidden = false; info.innerHTML = selectedText(i); ends();
+    line(b); const info = $('#px-trade'); info.hidden = false; info.innerHTML = selectedText(i) + entryWhy(STRAT.d, STRAT.shown.trades[i]); ends();
   };
   const ends = () => { const i = STRAT.selected ?? total; $('#px-prev').disabled = !total || i <= 0; $('#px-next').disabled = !total || i >= total - 1; };
   const step = by => selectTrade(Math.max(0, Math.min(total - 1, (STRAT.selected ?? total) + by)));
@@ -2368,6 +2370,9 @@ function showTradeRows(page) {
   nav.innerHTML = `${b(1, '«', 'First page', page === 1)}${b(page - 1, '‹', 'Previous page', page === 1)}<span role="status">Page ${page} of ${last}${STRAT?.d.trades_page ? ' of the loaded trades' : ''}</span>${b(page + 1, '›', 'Next page', page === last)}${b(last, '»', 'Last page', page === last)}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest?.('[data-rows-page]'); if (!b || b.disabled) return; const name = b.getAttribute('aria-label'); showTradeRows(+b.dataset.rowsPage); [...document.querySelectorAll('[data-rows-page]')].find(x => x.getAttribute('aria-label') === name && !x.disabled)?.focus({ preventScroll: true }); });
+/** The indicator readings that decided this trade, in the engine's own numbers. */
+const readingText = r => r.items.map(x => `${x.label} ${x.value.toLocaleString(isUS() ? 'en-US' : 'en-IN', { maximumFractionDigits: plotDecimals(x.value) })}${x.rule ? ` (${x.rule})` : ''}`).join(' · ');
+function entryWhy(d, t) { const r = entryReading(d, t); return r ? `<span class="px-why">Decided on ${r.date.split('-').reverse().join('/')}: ${esc(readingText(r))}</span>` : ''; }
 function selectTrade(i, { move = true, scroll = false } = {}) {
   if (!STRAT?.showTrade) return; STRAT.selected = i;
   document.querySelectorAll('[data-trade]').forEach(r => { const on = +r.dataset.trade === i; r.classList.toggle('picked', on); r.setAttribute('aria-selected', on); });

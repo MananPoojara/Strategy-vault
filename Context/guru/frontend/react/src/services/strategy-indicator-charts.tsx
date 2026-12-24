@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { StrategyIndicatorControls } from "../components/StrategyIndicatorControls";
+import { plotDecimals } from "./run-plots";
 import type { IndicatorPoint, StrategyIndicator, StrategyIndicators } from "./strategy-indicators";
 
 export function indicatorControlsHTML(result: StrategyIndicators, collapsible = false): string {
@@ -83,27 +84,32 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
     reference: color("--ink3", "#8b8d93"), ...options.colors,
   };
   const series = new Map<string, { definition: StrategyIndicator; line: LineSeries; chart: IndicatorChart; pane: HTMLElement | null; element: HTMLElement | null; values: Map<string, number | null> }>();
-  const paneCharts: IndicatorChart[] = [];
+  const paneCharts: IndicatorChart[] = [], paneOf = new Map<string, IndicatorChart>();
   const disclosure = root.closest<HTMLDetailsElement>("details[data-indicator-disclosure]");
   const preferences = new Map<string, boolean>();
   let disposed = false, synchronizingRange = false, synchronizingCrosshair = false;
-  const lineColor = (definition: StrategyIndicator) => definition.key === "upper" ? colors.reference
+  const lineColor = (definition: StrategyIndicator) => definition.color != null ? color(`--plot${definition.color}`, colors.trend) : definition.key === "upper" ? colors.reference
     : definition.key === "lower" ? colors.di
     : ["ma", "slow", "macd-signal", "slow-rsi", "percent-b", "rsi-sum", "dema-second"].includes(definition.key)
       ? colors.ma : definition.kind === "di" ? colors.di : definition.kind === "sma" ? colors.trend : colors.rsi;
+  // A shared pane stays open while any of its lines is shown.
+  const hidePane = (definition: StrategyIndicator, pane: HTMLElement | null) => { if (pane && !definition.pane) pane.hidden = true; };
   for (const definition of result.series) {
-    const element = definition.placement === "pane" ? root.querySelector<HTMLElement>(`[data-indicator-pane="${definition.key}"]`) : null;
-    const pane = definition.placement === "pane" ? root.querySelector<HTMLElement>(`[data-indicator-pane-wrap="${definition.key}"]`) : null;
+    const paneKey = definition.pane ?? definition.key;
+    const element = definition.placement === "pane" ? root.querySelector<HTMLElement>(`[data-indicator-pane="${paneKey}"]`) : null;
+    const pane = definition.placement === "pane" ? root.querySelector<HTMLElement>(`[data-indicator-pane-wrap="${paneKey}"]`) : null;
     if (definition.placement === "pane" && !element) continue;
-    const ownChart = element ? library.createChart(element, {
+    const shared = element ? paneOf.get(paneKey) : undefined;
+    const ownChart = shared ?? (element ? library.createChart(element, {
       ...options.chartOptions, width: element.clientWidth || root.clientWidth || 600,
       height: element.clientHeight || 145,
       rightPriceScale: { borderColor: color("--steel", "#b9b9ba"), minimumWidth: 60 },
-    }) : chart;
-    if (element) paneCharts.push(ownChart);
+    }) : chart);
+    if (element && !shared) { paneCharts.push(ownChart); paneOf.set(paneKey, ownChart); }
+    const digits = definition.color == null ? 2 : plotDecimals(definition.points.reduce((m, p) => Math.max(m, Math.abs(p.value ?? 0)), 0));
     const line = ownChart.addLineSeries({ color: lineColor(definition), lineWidth: 2,
       priceLineVisible: false, lastValueVisible: false,
-      crosshairMarkerVisible: true, priceFormat: { type: "price", precision: 2, minMove: 0.01 } });
+      crosshairMarkerVisible: true, priceFormat: { type: "price", precision: digits, minMove: 10 ** -digits } });
     line.setData(definition.points.map(({ time, value }) => value === null ? { time } : { time, value }));
     for (const threshold of definition.thresholds) line.createPriceLine({
       price: threshold.value, color: colors[threshold.kind], lineWidth: 1,
@@ -113,8 +119,8 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
       values: new Map(definition.points.map(({ time, value }) => [time, value])) });
     const toggle = root.querySelector<HTMLInputElement>(`[data-indicator-toggle="${definition.key}"]`);
     preferences.set(definition.key, toggle ? toggle.checked : true);
-    if (toggle && !toggle.checked) { line.applyOptions({ visible: false }); if (pane) pane.hidden = true; }
-    if (!definition.points.some((point) => point.value !== null)) { line.applyOptions({ visible: false }); if (pane) pane.hidden = true; }
+    if (toggle && !toggle.checked) { line.applyOptions({ visible: false }); hidePane(definition, pane); }
+    if (!definition.points.some((point) => point.value !== null)) { line.applyOptions({ visible: false }); hidePane(definition, pane); }
   }
   const allCharts = [chart, ...paneCharts];
   const rangeListeners = allCharts.map((ownChart) => {
@@ -137,7 +143,7 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
         for (const [key, state] of series) {
           const value = date ? state.values.get(date) : undefined;
           const output = root.querySelector<HTMLOutputElement>(`[data-indicator-value="${key}"]`);
-          if (output) output.textContent = value == null ? "" : value.toFixed(2);
+          if (output) output.textContent = value == null ? "" : value.toFixed(state.definition.color == null ? 2 : plotDecimals(value));
           if (state.chart !== ownChart && state.chart !== chart) {
             if (date && value != null) state.chart.setCrosshairPosition?.(value, date, state.line);
             else state.chart.clearCrosshairPosition?.();
@@ -168,7 +174,8 @@ export function mountStrategyIndicators(options: IndicatorMount): IndicatorContr
     const visible = preferences.get(key) === true && (!disclosure || disclosure.open)
       && state.definition.points.some(point => point.value !== null);
     state.line.applyOptions({ visible });
-    if (state.pane) state.pane.hidden = !visible;
+    if (state.pane) state.pane.hidden = ![...series.values()].some(s => s.pane === state.pane && preferences.get(s.definition.key) === true
+      && (!disclosure || disclosure.open) && s.definition.points.some(point => point.value !== null));
   };
   const setVisible = (key: string, visible: boolean) => {
     if (disposed || !series.has(key)) return;
