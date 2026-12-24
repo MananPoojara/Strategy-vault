@@ -102,11 +102,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mm, bb): (Vec<Bar1>, Vec<crate::intraday_ep::BarN>) = if dir > 0.0 { (m.clone(), bars.clone()) } else {
                 (m.iter().map(|z| Bar1 { m: z.m, o: -z.o, h: -z.l, l: -z.h, c: -z.c }).collect(),
                  bars.iter().map(|z| crate::intraday_ep::BarN { s: z.s, e: z.e, o: -z.o, h: -z.l, l: -z.h, c: -z.c, a: z.a, b: z.b }).collect()) };
-            for (_, ep, ex) in day_long(&mm, &mv, &bb, drive, pb, tick, base) {
+            for (ei, ep, ex) in day_long(&mm, &mv, &bb, drive, pb, tick, base) {
+                let last = ex.last().map(|e| (e.0, e.1));
                 let ex: Vec<(f64, f64)> = ex.iter().map(|e| (dir * e.1, e.2)).collect();
                 let w: f64 = ex.iter().map(|e| e.1).sum();
                 let px = ex.iter().map(|e| e.0 * e.1).sum::<f64>() / w;
-                out.push((dir, Trade { dir, legs: vec![Leg { i, px: dir * ep, w: 1.0 }], exit_i: i, exit_px: px, reason: "pullback".into(), entry_kind: "close", signal_i: i, open: false, exits: vec![] }));
+                let t = Trade { dir, legs: vec![Leg { i, px: dir * ep, w: 1.0 }], exit_i: i, exit_px: px, reason: "pullback".into(), entry_kind: "close", signal_i: i, open: false, exits: vec![] };
+                let t = match last {
+                    Some((k, p)) => {
+                        let xat = crate::intraday::bar_at(&mm[k..=k], p, k + 1 == mm.len() && p == mm[k].c);
+                        crate::intraday::filled_on(true, &r.ticker, t, (mm[ei].m, crate::intraday_ep::Fill::Close), xat)
+                    }
+                    None => t,
+                };
+                out.push((dir, t));
             }
         }
     }

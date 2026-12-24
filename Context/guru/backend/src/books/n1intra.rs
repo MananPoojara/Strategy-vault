@@ -86,7 +86,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 /// One bar of the continuous series: daily row, stamp, OHLC, its minutes, first/last bar of its day, session open minute.
 /// (pub(crate) since lane K55, which reuses the series for books/jbcdt.rs, jbudt.rs and stad.rs; no change here.)
+use crate::intraday_ep::Fill;
 pub(crate) struct Bn { pub i: usize, pub s: u16, pub o: f64, pub h: f64, pub l: f64, pub c: f64, pub m: Vec<Bar1>, pub first: bool, pub last: bool, pub open: u16, pub close: u16 }
+
+impl Bn {
+    /// R4 #600: minute of a fill at this bar's open / close.
+    pub(crate) fn at_open(&self) -> (u16, Fill) { (self.m[0].m, Fill::Open) }
+    pub(crate) fn at_close(&self) -> (u16, Fill) { (self.m[self.m.len() - 1].m, Fill::Close) }
+}
 
 pub(crate) fn series(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<Bn> {
     let mut out = vec![];
@@ -113,17 +120,18 @@ fn adx(b: &[Bn], n: usize) -> Vec<f64> {
     wilder(&dx, n)
 }
 
-fn out_trade(p: (f64, usize, f64), xi: usize, xp: f64, why: &str, kind: &'static str) -> Trade { day_trade(p.0, p.1, p.2, xi, xp, why, kind, false) }
+type Held = (f64, usize, f64, (u16, Fill)); // dir, entry day, entry px, entry minute
+fn out_trade(x: &Ctx, p: Held, xi: usize, xp: f64, why: &str, kind: &'static str, at: (u16, Fill)) -> Trade { crate::intraday::filled(&x.r[p.1].ticker, day_trade(p.0, p.1, p.2, xi, xp, why, kind, false), p.3, at) }
 
 /// Octane: yesterday's floor pivot from the running high/low (updated only while ADX > adx_min, as printed), one trade a
 /// day at the next bar's open when a bar inside the window closes beyond R1 / S1; out at the day's last close.
 fn octane(x: &Ctx, from: usize, to: usize, n: usize, amin: f64) -> Vec<Trade> {
     let b = series(x, from, to, 5);
     let a = adx(&b, n);
-    let (mut out, mut ht, mut lt, mut lv, mut tc, mut pend, mut pos) = (vec![], 0.0, 0.0, None::<(f64, f64)>, 0, 0.0, None::<(f64, usize, f64)>);
+    let (mut out, mut ht, mut lt, mut lv, mut tc, mut pend, mut pos) = (vec![], 0.0, 0.0, None::<(f64, f64)>, 0, 0.0, None::<Held>);
     for k in 0..b.len() {
         let z = &b[k];
-        if pend != 0.0 { pos = Some((pend, z.i, z.o)); pend = 0.0; }
+        if pend != 0.0 { pos = Some((pend, z.i, z.o, z.at_open())); pend = 0.0; }
         if z.first {
             if k > 0 { let pv = (ht + lt + b[k - 1].c) / 3.0; lv = Some((2.0 * pv - lt, 2.0 * pv - ht)); }
             ht = z.h; lt = z.l; tc = 0;
@@ -137,7 +145,7 @@ fn octane(x: &Ctx, from: usize, to: usize, n: usize, amin: f64) -> Vec<Trade> {
                 if z.c > r1 && d != 1.0 { pend = 1.0; tc += 1; } else if z.c < s1 && d != -1.0 { pend = -1.0; tc += 1; }
             }
         }
-        if z.last { if let Some(p) = pos.take() { out.push(out_trade(p, z.i, z.c, "end of day", "open")); } }
+        if z.last { if let Some(p) = pos.take() { out.push(out_trade(x, p, z.i, z.c, "end of day", "open", z.at_close())); } }
     }
     out
 }
@@ -147,16 +155,16 @@ fn octane(x: &Ctx, from: usize, to: usize, n: usize, amin: f64) -> Vec<Trade> {
 /// bar; out at the day's last close.
 fn gforce(x: &Ctx, from: usize, to: usize, spike: f64, lk: usize, slm: f64) -> Vec<Trade> {
     let b = series(x, from, to, 10);
-    let (mut out, mut pos, mut pend, mut stop, mut dop) = (vec![], None::<(f64, usize, f64)>, false, f64::NAN, 0.0);
+    let (mut out, mut pos, mut pend, mut stop, mut dop) = (vec![], None::<Held>, false, f64::NAN, 0.0);
     for k in 0..b.len() {
         let z = &b[k];
         if z.first { pend = false; stop = f64::NAN; dop = z.o; }
-        if pend { pos = Some((1.0, z.i, z.o)); pend = false; }
+        if pend { pos = Some((1.0, z.i, z.o, z.at_open())); pend = false; }
         if let (Some(p), true) = (pos, stop.is_finite()) {
-            if let Some(q) = z.m.iter().find(|q| q.l <= stop) { out.push(out_trade(p, z.i, q.o.min(stop), "stop", "open")); pos = None; }
+            if let Some(q) = z.m.iter().find(|q| q.l <= stop) { let px = q.o.min(stop); out.push(out_trade(x, p, z.i, px, "stop", "open", (q.m, Fill::level(q, px)))); pos = None; }
         }
         stop = f64::NAN;
-        if z.last { if let Some(p) = pos.take() { out.push(out_trade(p, z.i, z.c, "end of day", "open")); } continue; }
+        if z.last { if let Some(p) = pos.take() { out.push(out_trade(x, p, z.i, z.c, "end of day", "open", z.at_close())); } continue; }
         if k + 1 < lk.max(13) { continue; }
         // as printed: AvLo and the Spike's average range use LkBck; Lowest(Low,13) and the stop's Average(Range,13) are fixed 13
         let avg = |n: usize, f: &dyn Fn(&Bn) -> f64| b[k + 1 - n..=k].iter().map(|q| f(q)).sum::<f64>() / n as f64;
@@ -188,15 +196,15 @@ fn ifp(x: &Ctx, from: usize, to: usize, nc: usize, nx: usize, na: usize, amax: f
     let b = series(x, from, to, 30);
     let (cc, a) = (cci(&b, nc), adx(&b, na));
     let xa = super::atm03::xavg(&b.iter().map(|z| z.c).collect::<Vec<_>>(), nx);
-    let (mut out, mut pos, mut lim, mut dop) = (vec![], None::<(f64, usize, f64)>, None::<(f64, f64)>, 0.0);
+    let (mut out, mut pos, mut lim, mut dop) = (vec![], None::<Held>, None::<(f64, f64)>, 0.0);
     for k in 0..b.len() {
         let z = &b[k];
         if z.first { dop = z.o; }
         if let Some((d, lv)) = lim.take() {
             if let Some(q) = z.m.iter().find(|q| if d > 0.0 { q.l <= lv } else { q.h >= lv }) {
                 let px = if d > 0.0 { q.o.min(lv) } else { q.o.max(lv) };
-                if let Some(p) = pos.filter(|p| p.0 != d) { out.push(out_trade(p, z.i, px, "reverse", "limit")); pos = None; }
-                if pos.is_none() { pos = Some((d, z.i, px)); }
+                if let Some(p) = pos.filter(|p| p.0 != d) { out.push(out_trade(x, p, z.i, px, "reverse", "limit", (q.m, Fill::level(q, px)))); pos = None; }
+                if pos.is_none() { pos = Some((d, z.i, px, (q.m, Fill::level(q, px)))); }
             }
         }
         if k >= 1 && cc[k - 1].is_finite() && a[k].is_finite() && z.s >= z.open && z.s <= z.open + 150 && !z.last {
@@ -204,8 +212,8 @@ fn ifp(x: &Ctx, from: usize, to: usize, nc: usize, nx: usize, na: usize, amax: f
             if z.c > dop && cc[k] > 0.0 && cc[k - 1] <= 0.0 && z.c > xa[k] && a[k] < amax && d != 1.0 { lim = Some((1.0, z.c)); }
             if z.c < dop && cc[k] < 0.0 && cc[k - 1] >= 0.0 && z.c < xa[k] && a[k] < amax && d != -1.0 { lim = Some((-1.0, z.c)); }
         }
-        if let Some(p) = pos { if cc[k].is_finite() && ((p.0 > 0.0 && cc[k] < 0.0) || (p.0 < 0.0 && cc[k] > 0.0)) { out.push(out_trade(p, z.i, z.c, "cci exit", "limit")); pos = None; } }
-        if z.last { if let Some(p) = pos.take() { out.push(out_trade(p, z.i, z.c, "end of day", "limit")); } lim = None; }
+        if let Some(p) = pos { if cc[k].is_finite() && ((p.0 > 0.0 && cc[k] < 0.0) || (p.0 < 0.0 && cc[k] > 0.0)) { out.push(out_trade(x, p, z.i, z.c, "cci exit", "limit", z.at_close())); pos = None; } }
+        if z.last { if let Some(p) = pos.take() { out.push(out_trade(x, p, z.i, z.c, "end of day", "limit", z.at_close())); } lim = None; }
     }
     out
 }
@@ -277,17 +285,19 @@ fn andy60(x: &Ctx, from: usize, to: usize, rng: f64, tgt: f64) -> Vec<Trade> {
                 Some((d, _)) => vec![if d > 0.0 { Ord { up: true, lv: th - tgt * f, tag: 0 } } else { Ord { up: false, lv: tl + tgt * f, tag: 0 } }] }
         };
         let fill = |s: &mut Ae, tag: u8, px: f64| { if tag == 0 { s.exit = Some(px); } else { s.pos = Some((if tag == 1 { 1.0 } else { -1.0 }, px)); s.done = true; } };
-        let (mut st, mut closed) = (Ae { pos: None, done: false, exit: None }, None::<(f64, &str)>);
+        let (mut st, mut closed) = (Ae { pos: None, done: false, exit: None }, None::<(f64, &str, (u16, Fill))>);
+        let mut em = None::<(u16, Fill)>;
         for q in &m {
-            if q.m >= 810 { if st.pos.is_some() && st.exit.is_none() { closed = Some((q.o, "time stop")); } break; }
+            if q.m >= 810 { if st.pos.is_some() && st.exit.is_none() { closed = Some((q.o, "time stop", (q.m, Fill::Open))); } break; }
             if q.m < 630 || (q.m >= 690 && st.pos.is_none()) { continue; }
             let adv = st.pos.map_or(false, |p| p.0 < 0.0);
             minute(q, &mut st, &orders, &fill, adv); // ambiguity: counted by the reference
-            if let Some(px) = st.exit { closed = Some((px, "target")); break; }
+            if em.is_none() { em = st.pos.map(|p| (q.m, Fill::level(q, p.1))); }
+            if let Some(px) = st.exit { closed = Some((px, "target", (q.m, Fill::level(q, px)))); break; }
         }
         let Some((d, ep)) = st.pos else { continue };
-        let (xp, why) = closed.unwrap_or((m[m.len() - 1].c, "end of day"));
-        out.push(day_trade(d, i, ep, i, xp, why, "limit", false));
+        let (xp, why, at) = closed.unwrap_or((m[m.len() - 1].c, "end of day", (m[m.len() - 1].m, Fill::Close)));
+        out.push(out_trade(x, (d, i, ep, em.unwrap()), i, xp, why, "limit", at));
     }
     out
 }

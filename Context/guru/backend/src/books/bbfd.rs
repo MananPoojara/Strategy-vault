@@ -47,16 +47,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let fill = if dir > 0.0 { fb.o[j].max(level) } else { fb.o[j].min(level) };
                     let (sl, tp) = (fill * (1.0 - dir * stp), fill * (1.0 + dir * tgt));
                     let (mut xp, mut why) = (fb.o[a2], "1:30 PM");
+                    let mut xk = a2;
                     for k in j + 1..a2 {
                         if dir > 0.0 {
-                            if fb.l[k] <= sl { xp = fb.o[k].min(sl); why = "stop"; break; }
-                            if fb.h[k] >= tp { xp = fb.o[k].max(tp); why = "target"; break; }
+                            if fb.l[k] <= sl { xp = fb.o[k].min(sl); why = "stop"; xk = k; break; }
+                            if fb.h[k] >= tp { xp = fb.o[k].max(tp); why = "target"; xk = k; break; }
                         } else {
-                            if fb.h[k] >= sl { xp = fb.o[k].max(sl); why = "stop"; break; }
-                            if fb.l[k] <= tp { xp = fb.o[k].min(tp); why = "target"; break; }
+                            if fb.h[k] >= sl { xp = fb.o[k].max(sl); why = "stop"; xk = k; break; }
+                            if fb.l[k] <= tp { xp = fb.o[k].min(tp); why = "target"; xk = k; break; }
                         }
                     }
-                    out.push(crate::intraday::day_trade(dir, d, fill, d, xp, why, "close", false));
+                    out.push(fb.emit(crate::intraday::day_trade(dir, d, fill, d, xp, why, "close", false), j, false, xk, false));
                 }
             }
         }

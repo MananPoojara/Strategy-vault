@@ -49,10 +49,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if cur.is_some_and(|(cd, ..)| cd == d) { continue; }
         let j = i + 1;
         let fill = fb.o[j];
-        if let Some((cd, ei, ef)) = cur.take() { out.push(crate::intraday::day_trade(cd, fb.day[ei], ef, fb.day[j], fill, "reverse", "open", false)); }
+        if let Some((cd, ei, ef)) = cur.take() { out.push(fb.emit(crate::intraday::day_trade(cd, fb.day[ei], ef, fb.day[j], fill, "reverse", "open", false), ei, false, j, false)); }
         cur = Some((d, j, fill));
     }
-    if let Some((cd, ei, ef)) = cur { out.push(crate::intraday::day_trade(cd, fb.day[ei], ef, fb.day[nb - 1], c[nb - 1], "open", "open", true)); }
+    if let Some((cd, ei, ef)) = cur { out.push(fb.emit(crate::intraday::day_trade(cd, fb.day[ei], ef, fb.day[nb - 1], c[nb - 1], "open", "open", true), ei, false, nb - 1, true)); }
     Some(out)
 }
 
