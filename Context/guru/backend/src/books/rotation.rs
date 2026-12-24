@@ -16,8 +16,8 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 /// Unadjusted futures closes (ticker -> date -> close), set once by main beside PRELOADED.
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
-pub const IDS: &[&str] = &["ggth_futures_mom", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen"]; // + lane K4 (24 Dec 2026, D080591, R4 #621): the two Vincent quarterly models (books/vinphf.rs) + + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+pub const IDS: &[&str] = &["ggth_futures_mom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -115,6 +115,16 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             }
             (ev, false)
         }
+        "apbtm3m_top2" => {
+            let next = p.get("fill").copied().unwrap_or(0.) >= 0.5;
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            let Some(adj) = super::apbtm3m::FUNDS.iter().map(|t| x.extra.get(&format!("ADJ_{t}")).map(|v| &v[..])).collect::<Option<Vec<_>>>() else { return (ev, false) };
+            for (k, hold) in super::apbtm3m::decisions(&dates, &adj) {
+                if next && k + 1 >= n { continue; }
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: hold.into_iter().map(|a| (a, 0.5)).collect(), why: "one of the two best total returns of the quarter".into() });
+            }
+            (ev, false)
+        }
         // u = [SPY, TBILL]: target weights at each revision (books/rubpi.rs)
         "rubpi_floor0" => {
             let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
@@ -122,6 +132,26 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 ev.push(Ev { k, open: false, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
             }
             (ev, false)
+        }
+        // Bandy QTS Fig 15.1 (p.200-201): score -ROC(C,5), only a positive score ranks; hold 2, a holding stays while ranked 5th or better
+        "hbqts_rotation" => {
+            let next = p.get("next_open").copied().unwrap_or(0.) >= 0.5; // book: Close, delay 0 (pp.36, 65-66, 131)
+            let mut held: Vec<usize> = vec![];
+            for k in from.max(5)..=to.saturating_sub(next as usize) {
+                if !u.all(&[k, k - 5]) { continue; }
+                let sc: Vec<f64> = (0..u.names.len()).map(|a| -ret(&u.c[a], k, 5)).collect();
+                let order: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a] > 0.).collect();
+                let mut want: Vec<usize> = held.iter().copied().filter(|a| order.iter().position(|b| b == a).is_some_and(|r| r < 5)).collect();
+                let new: Vec<usize> = order.iter().copied().filter(|a| !want.contains(a)).take(2 - want.len()).collect();
+                want.extend(new);
+                if want.len() == held.len() && want.iter().all(|a| held.contains(a)) { continue; }
+                // a missing next open skips this signal (as fgitc / stv7), it does not refuse the run
+                if next && held.iter().chain(&want).any(|&a| !ok(u.o[a][k + 1])) { continue; }
+                let why = format!("bought on the 5-day fall to {} ({})", x.r[k].date, want.iter().filter(|a| !held.contains(a)).map(|&a| format!("{} {}", name(a), pct(-sc[a]))).collect::<Vec<_>>().join(", "));
+                ev.push(Ev { k: k + next as usize, open: next, hold: want.iter().map(|&a| (a, 0.5)).collect(), why });
+                held = want;
+            }
+            (ev, true)
         }
         "stv7_sell_in_may" => {
             // u = [SPY, XLP or XLV]: buy the sector at April's last close, SPY at October's last close
@@ -452,7 +482,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
 struct Pos { a: usize, i: usize, px: f64, alloc: f64, open_fill: bool, why: String }
 
 /// Daily account from the rebalances: (trades, allocation at entry, equity per bar from..=to).
-fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
+fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>), String> {
     let mut ev = ev.iter().filter(|e| e.k >= from && e.k <= to).peekable();
     let (mut cash, mut pos, mut trades, mut alloc, mut eq) = (1.0f64, Vec::<Pos>::new(), vec![], vec![], vec![]);
     let gap = |a: usize, k: usize| format!("needs_data: {} has no price on {} while held; no price is carried or filled in", u.names[a], x.r[k].date);
@@ -476,10 +506,12 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost:
             }
             let new: Vec<(usize, f64)> = e.hold.iter().copied().filter(|h| !pos.iter().any(|p| p.a == h.0)).collect();
             let (pool, count) = (cash, new.len() as f64);
+            // slot > 0: each buy is that fraction of account equity, capped by free cash (no rebalancing)
+            let equity = cash + pos.iter().map(|p| p.alloc * px(p.a) / p.px).sum::<f64>();
             for (a, w) in new {
                 if !ok(px(a)) { return Err(gap(a, k)); }
                 // keep mode: the free cash (a sold holding's proceeds) is split equally among the newcomers
-                let amount = if keep { pool / count } else { pool * w };
+                let amount = if slot > 0. { (slot * equity).min(cash) } else if keep { pool / count } else { pool * w };
                 cash -= amount;
                 pos.push(Pos { a, i: k, px: px(a), alloc: amount, open_fill: e.open, why: e.why.clone() });
             }
@@ -496,6 +528,21 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, from: usize, to: usize, cost:
     let mut order: Vec<usize> = (0..trades.len()).collect();
     order.sort_by_key(|&j| (trades[j].legs[0].i, trades[j].exit_i, trades[j].reason.clone()));
     Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq))
+}
+
+/// Bandy QTS Fig 15.1: replace the generic exit text with why the fund left, using the exit signal bar's numbers.
+fn rotation_exit_reasons(x: &Ctx, u: &U, trades: &mut [Trade]) {
+    for t in trades.iter_mut().filter(|t| !t.open) {
+        let k = t.signal_i;
+        let Some(a) = (0..u.names.len()).find(|&a| t.reason.starts_with(&format!("{}:", u.names[a]))) else { continue };
+        let sc: Vec<f64> = (0..u.names.len()).map(|b| -ret(&u.c[b], k, 5)).collect();
+        let why = if sc[a] > 0. {
+            format!("sold: ranked {} of the funds that fell on {} (kept only to 5th), 5-day change {}", u.rank(&sc).iter().position(|&b| b == a).unwrap() + 1, x.r[k].date, pct(-sc[a]))
+        } else {
+            format!("sold: 5-day change {} on {} is no longer negative", pct(-sc[a]), x.r[k].date)
+        };
+        if let Some(i) = t.reason.rfind("; sold:") { t.reason = format!("{}; {}", &t.reason[..i], why); }
+    }
 }
 
 /// Bandy, Introduction to AmiBroker pp.497-501 (BacktestExample): each ETF's SMA5/SMA20 cross, at most 3 holdings, each a third of
@@ -591,6 +638,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "fkpp_permanent" | "fkpp_permanent_yearly" => vec!["SPY", "TLT", "GLD", BILLS],
             "gaa_6040" => vec!["SPY", "IEF"],
             "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::FUNDS.to_vec(),
+            "apbtm3m_top2" => super::apbtm3m::FUNDS.to_vec(),
             "rubpi_floor0" => vec!["SPY", BILLS],
             "fasi_6040" => vec!["SPY", "AGG"],
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
@@ -604,11 +652,18 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             _ => SECTORS.to_vec(),
         };
         let u = universe(x, data, &names)?;
+        if id == "apbtm3m_top2" {
+            let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+            if let Some(adj) = super::apbtm3m::FUNDS.iter().map(|t| x.extra.get(&format!("ADJ_{t}")).map(|v| &v[..])).collect::<Option<Vec<_>>>() {
+                if let Some((k, f)) = super::apbtm3m::gap(&dates, &adj, from, to) { return Err(format!("needs_data: no dividend-adjusted close to rank {} at the quarter end {}; nothing is filled in", super::apbtm3m::FUNDS[f], dates[k])); }
+            }
+        }
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
-        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, from, to, cost), None => slots(x, &u, from, to, cost) };
-        let (trades, alloc, equity) = sim(cost)?;
+        let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, if id == "hbqts_rotation" { 0.5 } else { 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
+        let (mut trades, alloc, equity) = sim(cost)?;
+        if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
-        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, _ => BASIS } })
+        Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, _ => BASIS } })
     })())
 }
 
@@ -1953,6 +2008,26 @@ mod tests {
         let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.open)).collect();
         assert_eq!(got, vec![("XLB", 25, 30, false), ("XLE", 25, 39, true), ("XLF", 25, 39, true)]);
         assert!((a.equity[39] - (2. / 3. + 50. / 330.)).abs() < 1e-12 && a.basis == SLOTS_BASIS);
+    }
+    #[test]
+    fn hbqts_rotation_keeps_to_rank_5_sells_a_zero_score_and_fills_at_the_signal_close() {
+        // flat 100. Bar 10: XLB -10%, XLE -5%, bought at that close. Bar 12: XLF -20%, XLI -15% push them to ranks 3 and 4: kept.
+        // Bar 15: XLB and XLE show a 0% 5-day change: sold, XLF and XLI bought. Bar 17: those show 0% and are sold.
+        let spy = rows("SPY", &vec![100.; 30]);
+        let mut data = BTreeMap::from([("SPY".to_string(), spy.clone())]);
+        for s in SECTORS {
+            let (from, px) = match *s { "XLB" => (10, 90.), "XLE" => (10, 95.), "XLF" => (12, 80.), "XLI" => (12, 85.), _ => (99, 100.) };
+            data.insert(s.to_string(), rows(s, &(0..30).map(|k| if k >= from { px } else { 100. }).collect::<Vec<_>>()));
+        }
+        let x = Ctx::new(&spy, &spy, &[]);
+        let a = account("hbqts_rotation", &x, 0, 29, 0., &Params::new(), Some(&data)).unwrap().unwrap();
+        let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.signal_i)).collect();
+        assert_eq!(got, vec![("XLB", 10, 15, 15), ("XLE", 10, 15, 15), ("XLF", 15, 17, 17), ("XLI", 15, 17, 17)]);
+        assert_eq!(a.alloc[0], 0.5);
+        assert!(a.trades[0].reason.contains("is no longer negative"), "{}", a.trades[0].reason);
+        let next = [("next_open".to_string(), 1.)].into_iter().collect();
+        let b = account("hbqts_rotation", &x, 0, 29, 0., &next, Some(&data)).unwrap().unwrap();
+        assert_eq!((b.trades[0].legs[0].i, b.trades[0].exit_i, b.trades[0].signal_i), (11, 16, 15));
     }
     // ---------------------------------------------------------------- EP5 (lane K56)
     fn basket(n: usize, px: impl Fn(usize, usize) -> f64, k: usize) -> (Vec<Row>, Vec<(String, Vec<Row>)>) {
