@@ -535,6 +535,7 @@ pub fn jb_g3_reviewed(def:&StrategyDef)->bool {
         || (def.book==crate::books::jbtifm::BOOK && crate::books::jbtifm::reviewed_daily(def.id))
         || (def.book==crate::books::jbhpp::BOOK && crate::books::jbhpp::reviewed_daily(def.id))
 }
+fn t2w_money_flow(def:&StrategyDef)->bool {def.book=="t2w" && matches!(def.id,"t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")}
 fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && crate::books::jbhsms::gap_rule(def.id)}
 macro_rules! JBSMSW_LABEL {()=>{"The book applies these methods to individual stocks; index and ETF runs (US and India) are a declared application, not the authors' test."}}
 macro_rules! JBHSMS_KD_LABEL {()=>{"Calendar trade printed for one market (S&P futures, the Dow or one US stock); the same dates on any other index, ETF or stock (US and India) are a declared application, not the author's test."}}
@@ -686,7 +687,9 @@ pub fn policy(def:&StrategyDef)->Policy {
         p.requirement="index_etf_or_stock";p.allowed_types=&["index","etf","individual_stock"];
         p.preferred_basket=Some("nifty50");p.market_adaptation=true;
     }
+    if t2w_money_flow(def) {p=stock("Swing Traders Edge / RVT manuals: a US stock-universe method with a dollar money-flow floor (R4 #759).");}
     p.native_currency_constraint=match (def.book,def.id) {
+        ("t2w","t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")=>Some("The manual requires 20-day money flow above a fixed US dollar amount (STE $4,000,000; RVT $5,000,000) on US stocks. A dollar amount is not converted to rupees (R4 #759.1)."),
         ("afactor","afactor_baseline"|"afactor_spx_down")=>Some("Alvarez Factor workbook p.13 filters the previous stock close above USD 10. The runner compares a literal price parameter with the INR close, which is not the same economic filter."),
         ("jc5dm","jc5dm_long")=>Some("Five Day Momentum p.10 requires the US stock price above USD 50 and pp.11-12 use a 1/16 USD stock tick. The runner's literal values do not establish an INR threshold or the actual NSE stock tick."),
         ("jc5dm","jc5dm_short")=>Some("Five Day Momentum p.10 requires the US stock price above USD 40 and pp.11-12 use a 1/16 USD stock tick. The runner's literal values do not establish an INR threshold or the actual NSE stock tick."),
@@ -705,7 +708,7 @@ pub fn policy(def:&StrategyDef)->Policy {
 /// User decision 2026-10-21: stock rules whose only stock hold was the book's USD price filter run on US stocks
 /// (the filter is applied in USD as printed); Indian stocks stay held.
 pub fn usd_price_rule_on_us_stock(def:&StrategyDef,market:Market)->bool {
-    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def))
+    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def) || t2w_money_flow(def))
 }
 /// The R3/R4 Low Priced rules ARE the USD 1-15 band: they run on US stocks only (refusal text for every other instrument).
 pub const R3R4_LOWPRICE_HELD:&str="R3/R4 Low Priced Rules are defined by the stock closing above USD 1 and below USD 15: the dollar price band is the strategy itself, so it runs only on actual US stocks. It stays held on Indian stocks (an INR 1-15 band would be a different strategy, not the book's) and on indices/ETFs. No results are published.";
@@ -1242,6 +1245,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="rvsw_swing_chart" {return requirement("index_or_etf",&["index","etf"],"Rivalland, Marc Rivalland on Swing Trading, modified Gann swing chart, equity-percent version (pp.43-59, 78-79, 208): a swing-trading rule on daily index or large stock bars; run on actual indices and index ETFs as a declared adaptation of the Rio Tinto and NASDAQ 100 examples.");} // lane K3 D044396
     if def.id=="ndbrm_prime_reversal" {return index("Ned Davis, Being Right or Making Money chart 4-8 times the Dow Jones Industrials with the prime rate; runs on indices only: the Dow, with the S&P 500 index as a declared application and the NASDAQ-100 as a labelled adaptation (R4 #750)");}
     if def.id==crate::books::mrbpw::JL {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Fig. 8.1 (printed p.12): July Fourth to Labor Day on the Dow Jones Industrials from 1897; SPX is a declared application");} // lane K1
+    if def.id=="ndbrm_cpi_smoothing" {return index("Ned Davis, Being Right or Making Money charts 2-23 and 3-5 time the Dow Jones Industrials with CPI inflation; runs on the Dow and, as a declared application, the S&P 500; the Nasdaq 100 is a labelled adaptation");}
     if def.id=="mrbpw_five_pct" {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Ch20 five percent penetration method (pdf p.33): a trend rule for the Dow Jones Industrials; run on actual indices and index ETFs as a declared application (the book period 1897-1939 is not the vault period).");} // lane K3 D013826
     if def.id=="dnsds_darvas_box" {return requirement("index_etf_or_stock",&["index","etf","individual_stock"],"Donnelly, Secrets of the Darvas Trading System, Ch4 traditional Darvas box (pdf pp.40-44): the book applies it to a single stock chart (ISRG 2005-06); run on index, ETF and stock daily bars as a declared application.");} // lane K3 D041917
     if def.id=="cgscy_yield_curve" {return requirement("etf",&["etf"],"Coghlan, Strategic Cycle Investing, yield-curve rule (pdf p.316): the asset is a bond, so it runs on the Treasury ETFs (TLT, IEF) from the held FRED DGS10 and DTB3 yields; an equity index or stock is a different asset class.");} // lane K3 D015912
@@ -1868,6 +1872,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
+        "rgc_cot"=>"Held: futures model. Ruggiero prints COT settings for T-bond and coffee futures only (p.90-91).",
         "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
         "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",
         "rgc_cl_dx_corr"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.119-120); the card runs on the crude oil contract only.",
@@ -2132,6 +2137,12 @@ mod tests {
                     assert_eq!(policy(d).requirement,"etf_or_stock");
                     for t in ["SPX","NDX","DJI"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"SPY",false).is_none() && check(d,"AAPL",true).is_none());
+                    continue;
+                }
+                if d.id=="ndbrm_cpi_smoothing" { // charts 2-23 / 3-5: the Dow; SPX is the declared application
+                    assert_eq!(policy(d).requirement,"index");
+                    for t in ["SPY","QQQ","AAPL"] {assert!(check(d,t,t=="AAPL").is_some(),"{} {t}",d.id);}
+                    assert_eq!(crate::gate::get(d.id).unwrap().allowed,Some(&["DJI","SPX","NDX","Dow Jones Industrial Average (Norgate $DJI 1896-2020)"][..]));
                     continue;
                 }
                 if d.id=="ndbrm_prime_reversal" { // chart 4-8: the Dow; SPX is the declared application
@@ -4508,4 +4519,10 @@ mod nthex_tests {
         }
         assert!(super::check(card("mahrs_muni_stop"), crate::futures::NTHEX_TICKER, false).is_some());
     }
+}
+#[cfg(test)]
+#[test]
+fn ste_per_stock_runs_on_us_stocks_only() {
+    let d=crate::books::t2w::catalogue().into_iter().find(|d|d.id=="t2w_ste").unwrap();
+    for t in ["SPY","SPX","NIFTY 50","RELIANCE"] {assert!(check(&d,t,t=="RELIANCE").is_some(),"{t}");}
 }
