@@ -68,6 +68,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K2 (24 Dec 2026): rgt_cbo_dollar sends no entry order while its Dollar Index window has a missing day.
 // K2 (24 Dec 2026): hbqts_fvx takes the last DGS5 print on a bond-market holiday (AmiBroker Foreign() default).
 const GAP_FIXED_WINDOW:&[&str]=&["hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates"];
+// K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
+const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
 fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static str> {
     let mut required=if minute_path {vec![]} else {def.needs_series.to_vec()};
@@ -756,6 +758,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         if def.id=="hbqts_diffusion" { return issue("not_testable","This rule reads the advance-decline counts of the current S&P 500 stocks; there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy)."); }
         return issue("not_testable","This rule reads US published series (FRED Treasury yields, or the NYSE advance-decline counts); there is no Indian equivalent in the source, so it runs on US instruments only (instrument policy).");
     }
+    if def.id=="rhvix_gld_vix" && crate::books::tselhs::india(ctx) { // K2 (lead 05:36)
+        return issue("not_testable","The GLD / VIX ratio divides a US-dollar gold fund price by the CBOE VIX, and its levels 2.75 and 6.25 belong to that pair; it is not run on Indian instruments. Use SPX or SPY.");
+    }
     let required=india_vxo_close(def,ctx,required_series(def,p,minute_path));
     if let Some(i)=crate::second::pair_issue(ctx,def.id,&required,p) {return Some(i);} // EP4 (#223 (7), #225): self-comparison, AccuTrack pair
     let missing=ctx.missing(&required);
@@ -790,7 +795,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         let Some(start)=ctx.vix.first else { return issue("needs_data","VIX data required: this strategy needs the daily volatility index (VIX) for this market, and that history is not loaded yet, so no backtest is shown. US markets: CBOE VIX data is pending and will be added. India: India VIX is used with NIFTY 50.") };
         if from < start { return issue("needs_data",format!("Required volatility-index data begins on {}. The selected period includes earlier days with no data; choose a fully covered period.",ctx.r[start].date)); }
         if start > to { return issue("needs_data","The selected period ends before the required volatility-index data begins. Choose another period."); }
-        if let Some(i)=(from.max(start)..=to).find(|&i| !ctx.vix.has_bar(i)) {
+        if let Some(i)=(from.max(start)..=to).find(|&i| !ctx.vix.has_bar(i) && !VIX_GAP_CARRY.contains(&def.id)) {
             return issue("needs_data",format!("Required volatility-index data is missing on {}. Results are withheld for this period.",ctx.r[i].date));
         }
     }
