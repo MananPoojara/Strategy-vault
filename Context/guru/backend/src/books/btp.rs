@@ -844,7 +844,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if adx[w] < lvl {
                     armed = true; // re-arm once ADX is back under the level
                 }
-                if armed && adx[w - 1] > lvl && adx[w] < adx[w - 1] && crate::baskets::stored_price(&x.r[last[w]], wk[w].close) > minp {
+                if armed && adx[w - 1] > lvl && adx[w] < adx[w - 1] && wk[w].close > minp {
                     armed = false;
                     let i = last[w];
                     orders.push(ord(-1.0, Fill::Close, i, i, i, c[i] * stop));

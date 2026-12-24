@@ -216,6 +216,13 @@ impl Catalogue {
     /// Basket admission uses the verified file's actual dates. Metadata dates
     /// remain strict on all existing single-symbol and precision-domain paths.
     pub fn basket_rows(&self,key:&str)->Result<Vec<Row>,String>{self.read_rows(key,false)}
+    /// The read of the ranked basket cards only: bars before a spin-off are scaled (R4 #780.4). Every other reader,
+    /// single-stock runs included, gets the stored bars from `rows`.
+    pub(crate) fn ranking_rows(&self,key:&str)->Result<Vec<Row>,String>{
+        let mut rows=self.rows(key)?;
+        adjust_distributions(&mut rows,self.entries[key].evidence.market());
+        Ok(rows)
+    }
     fn read_rows(&self,key:&str,strict_coverage:bool)->Result<Vec<Row>,String>{
         let entry=self.entries.get(key).ok_or("Unknown qualified basket symbol")?;
         let path=self.root.join(&entry.path).canonicalize().map_err(|_|"Native source CSV unavailable")?;
@@ -224,8 +231,7 @@ impl Catalogue {
         let bytes=std::fs::read(path).map_err(|_|"Native source CSV unavailable")?;
         if sha256_hex(&bytes)?!=entry.csv_sha{return Err("Native source SHA-256 mismatch; data changed after whitelist generation".into());}
         let text=std::str::from_utf8(&bytes).map_err(|_|"Native source CSV is not UTF-8")?;
-        let mut rows=parse_rows(text,&entry.symbol)?;
-        adjust_distributions(&mut rows,entry.evidence.market());
+        let rows=parse_rows(text,&entry.symbol)?;
         if strict_coverage && (rows.len()!=entry.bars||rows.first().unwrap().date!=entry.first||rows.last().unwrap().date!=entry.last){return Err("Native source coverage disagrees with the whitelist".into());}
         Ok(rows)
     }
@@ -411,6 +417,17 @@ mod tests {
             fs::write(f.0.join("index.csv"),index.replace("current_snapshot","point_in_time").replace("current_plus_past_snapshot","point_in_time")).unwrap();assert!(Catalogue::load(&f.0).is_err());
         }
         let f=fixture();let index=fs::read_to_string(f.0.join("index.csv")).unwrap();fs::write(f.0.join("index.csv"),index.replace("nifty50,","us_sp500,")).unwrap();assert!(Catalogue::load(&f.0).is_err(),"Legacy untyped US manifest cannot inherit INR stock evidence");
+    }
+    #[test]
+    fn only_the_ranking_read_is_distribution_adjusted(){
+        let f=fixture();let index=us_index(&f,"us_sp500","SSP");
+        let quote=fs::read_to_string(f.0.join("quote.csv")).unwrap();let moved=quote.replace("2020-","2000-");
+        let index=index.replace("2020-","2000-").replace(&sha256_hex(quote.as_bytes()).unwrap(),&sha256_hex(moved.as_bytes()).unwrap());
+        fs::write(f.0.join("quote.csv"),moved).unwrap();fs::write(f.0.join("index.csv"),index).unwrap();
+        let c=Catalogue::load(&f.0).unwrap();let key="basket:us_sp500:SSP";
+        let (stored,ranked)=(c.rows(key).unwrap(),c.ranking_rows(key).unwrap());
+        assert_eq!(ranked[0].close,stored[0].close*distribution_factor("SSP",&stored[0].date));
+        assert!(ranked[0].close<stored[0].close);
     }
     #[test]
     fn source_metadata_and_dates_are_not_silently_repaired(){

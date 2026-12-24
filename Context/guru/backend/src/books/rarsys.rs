@@ -251,7 +251,7 @@ fn run_ste(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let (ma200, ma5) = (sma(&x.c, 200), sma(&x.c, 5));
     let adx = dmi(x.r, 10).1;
     let hv = hv_ddof(&x.c, 100, if g("hv_sample", 0.) >= 0.5 { 1. } else { 0. });
-    let cv: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect();
+    let cv: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v * r.close)).collect();
     let mf = sma(&cv, 20);
     let c = &x.c;
     let sig = |i: usize| i >= 4 && c[i] > ma200[i] && c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && c[i - 3] < c[i - 4]

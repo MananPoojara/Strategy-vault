@@ -94,11 +94,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut t = start;
     while t + 1 <= to {
         let ok = match id {
-            "bfsg_crash" => crate::baskets::stored_price(&x.r[t], c[t]) > g("min_price") && avg_vol(&vol, t, 21).map_or(false, |v| v >= g("min_vol")) && x.hv100[t] >= g("hv") && cr[t] >= g("crsi"),
+            "bfsg_crash" => c[t] > g("min_price") && avg_vol(&vol, t, 21).map_or(false, |v| v >= g("min_vol")) && x.hv100[t] >= g("hv") && cr[t] >= g("crsi"),
             "bfsg_newhighs" => {
                 let mut hit = false;
                 for k in t + 1 - g("days").round() as usize..=t { if h[k] > h[k - 252..k].iter().cloned().fold(f64::MIN, f64::max) { hit = true; break; } }
-                crate::baskets::stored_price(&x.r[t], c[t]) > g("min_price") && avg_vol(&vol, t, 21).map_or(false, |v| v > g("min_vol")) && hit && cr[t] < g("crsi")
+                c[t] > g("min_price") && avg_vol(&vol, t, 21).map_or(false, |v| v > g("min_vol")) && hit && cr[t] < g("crsi")
             }
             _ => cr[t] < g("crsi") && o[t + 1] < c[t] && avg_vol(&vol, t, 20).map_or(true, |v| v >= g("min_vol")),
         };

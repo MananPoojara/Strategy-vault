@@ -44,7 +44,7 @@ pub(crate) fn ste_setup(x: &Ctx, mf: &[f64], i: usize, (down, adx, hv, min_mf): 
 
 /// SMA(n) of close x volume. These cards run on US stocks only (instrument_policy), and split-adjusted price x volume is real dollar volume (R4 #759.1).
 fn money_flow_usd(x: &Ctx, n: usize) -> Option<Vec<f64>> {
-    let v: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect();
+    let v: Vec<f64> = x.r.iter().map(|r| r.volume.map_or(f64::NAN, |v| v * r.close)).collect();
     Some(sma(&v, n))
 }
 /// Price at which tomorrow's RSI(n) equals `target` (close below today's), by inverting Wilder's RSI.

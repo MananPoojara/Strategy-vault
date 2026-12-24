@@ -202,7 +202,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             continue;
         }
         if let Some(hv) = &hv {
-            if !(crate::baskets::stored_price(&x.r[k], x.c[k]) > g("price_min") && hv[k] >= g("hv_min")) {
+            if !(x.c[k] > g("price_min") && hv[k] >= g("hv_min")) {
                 continue;
             }
         }

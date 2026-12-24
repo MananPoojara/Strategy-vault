@@ -35,7 +35,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if (id != UP && id != DN) || from >= to || to >= x.c.len() { return None; }
     let n = super::jb624::getp(id, p, "n").round().max(1.) as usize;
     let vol = |i: usize| x.r[i].volume.unwrap_or(0.);
-    let liquid = |i: usize| (i.saturating_sub(2)..=i).all(|k| crate::baskets::stored_price(&x.r[k], x.c[k] * vol(k)) >= 5_000_000. && vol(k) >= 100_000.);
+    let liquid = |i: usize| (i.saturating_sub(2)..=i).all(|k| x.c[k] * vol(k) >= 5_000_000. && vol(k) >= 100_000.);
     let mut out = Vec::new();
     let mut busy = 0usize; // first bar a new trade may enter on
     for t in from.max(2)..to {

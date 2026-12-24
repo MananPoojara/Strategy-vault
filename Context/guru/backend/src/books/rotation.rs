@@ -932,7 +932,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         mm.want9 = id.starts_with("atm02_");
         for &(sym, home, file) in named {
             let m = cat.members(home).into_iter().find(|m| m.symbol == file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {home} files; the rule's stock list is incomplete"))?;
-            let rs = cat.rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
+            let rs = cat.ranking_rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
             mm.add(&pos, if sym == file { sym.to_string() } else { format!("{sym} ({file})") }, &rs);
         }
     } else {
@@ -942,7 +942,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         // rule of a summary ~19 s behind this mutex (cold minus warm run of the slowest rule); on 8 cores the load takes ~5 s.
         let workers = crate::summary_workers().max(1);
         for chunk in list.chunks(8 * workers) {
-            let got = crate::ordered_parallel_map(chunk.len(), workers, |k| cat.rows(&chunk[k].key));
+            let got = crate::ordered_parallel_map(chunk.len(), workers, |k| cat.ranking_rows(&chunk[k].key));
             for (m, rs) in chunk.iter().zip(got) { let rs = rs.map_err(|e| format!("needs_data: {}: {e}", m.symbol))?; mm.add(&pos, m.symbol.clone(), &rs); }
         }
     }
@@ -1663,7 +1663,7 @@ fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result
     for chunk in list.chunks(8 * workers) {
         let got = crate::ordered_parallel_map(chunk.len(), workers, |k| -> Result<Option<(usize, Vec<Order>, Vec<usize>)>, String> {
             let Some(&a) = index.get(chunk[k].symbol.as_str()) else { return Ok(None) };
-            let mut rows = cat.rows(&chunk[k].key).map_err(|e| format!("needs_data: {}: {e}", chunk[k].symbol))?;
+            let mut rows = cat.ranking_rows(&chunk[k].key).map_err(|e| format!("needs_data: {}: {e}", chunk[k].symbol))?;
             rows.retain(|r| pos.contains_key(r.date.as_str()));
             let s = Ctx::new(&rows, &[], &[]);
             let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect::<Vec<_>>(), 20);
