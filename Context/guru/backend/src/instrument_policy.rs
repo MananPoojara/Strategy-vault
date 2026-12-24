@@ -1801,7 +1801,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "bfm2c_es"=>"Held: the code itself is reproduced exactly (0 differences on every US and India window), but run on SPY for the guide's own test period 1/1/98-6/25/02 it does not reproduce the User's Guide result for the E-mini S&P (MiniMaxIIv2UG.pdf, Fig. 1, printed p.13): 246 trades, 38.2% winners, net -$6,524 after $75 per trade, profit factor 0.93, against the printed 242 trades, 47.93% winners, net +$42,450, profit factor 1.58. Same situation as the Nasdaq version, which is already Not testable.",
         // ---- end Lane A vendor2 held
         // ---- Lane A elmtrader block (26 Oct 2026, lane B): held Live rules
-        "mstt_kaeppel_ma_9_50_80"=>"Held: not yet re-checked. The Kaeppel 9/50/80 system (Trading Tech. Systems and Indicators for MetaStock, p.25, Equis Traders' Tips) prints Close Long as the 9/50 down-cross with the close still above the 80-day average, so a short entry below the 80-day average comes while the long is open. MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single), and the engine now does that, but this card is not in the reviewed list of its book and has no independent check under that rule yet.",
         // ---- end Lane A elmtrader held
         // ---- Guppy MetaStock Formula Index block (26 Oct 2026, lane B): held Live rules
         // ---- end Guppy MetaStock Formula Index held
@@ -2806,12 +2805,8 @@ mod tests {
     // ---- Lane A elmtrader held (2026-10-26, lane B) ----
     #[test]
     fn la_elmtrader_held_rules_have_plain_card_reasons() {
-        use crate::books::{bcsts, elmts4, mstt};
-        let all:Vec<StrategyDef>=bcsts::catalogue().into_iter().chain(elmts4::catalogue()).chain(mstt::catalogue()).collect();
-        for id in ["mstt_kaeppel_ma_9_50_80"] {
-            let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
-            assert!(d.status==crate::connors::Status::Live && !reviewed_cash_rule(d) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
-        }
+        use crate::books::{bcsts, elmts4};
+        let all:Vec<StrategyDef>=bcsts::catalogue().into_iter().chain(elmts4::catalogue()).collect();
         // lane R2E (R4 #297): the bcsts Latch same-bar rule is a labelled reading; admitted by bcsts::ADMISSION
         for id in ["bcsts_a2", "bcsts_a4", "bcsts_a11"] {
             let d=all.iter().find(|d|d.id==id).unwrap();

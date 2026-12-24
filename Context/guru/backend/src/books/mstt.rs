@@ -30,7 +30,9 @@ pub const REVIEWED_LANEA: &[&str] = &["mstt_4_d_reversal_ob_os", "mstt_ob_os", "
     "mstt_sto_cci_di_chris_smith", "mstt_sto_90_10", "mstt_sto_of_rsi_14", "mstt_sto_of_rsi_8_5", "mstt_td_range_expansion_index",
     "mstt_variable_macd",
     // lane K1 (24 Nov 2026, Q387, R4 #297/#339/#343): opt1 = opt2 = 23, the middle of the printed ranges 5-40; independent check authors/conv-1123/K1/mstt2_ref.py
-    "mstt_cci_ma_cross", "mstt_konstenius"];
+    "mstt_cci_ma_cross", "mstt_konstenius",
+    // lane K6 (24 Dec 2026): the reversal of p.25 under the System Tester order (#184); independent check authors/conv-1123/K6/kaeppel_ref.py
+    "mstt_kaeppel_ma_9_50_80"];
 pub fn reviewed_lanea(id: &str) -> bool { REVIEWED_LANEA.contains(&id) }
 const CONV: &str = "One position at a time; MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single): an opposite Enter closes the open position and opens the other side at the same fill, checked before the Close formula (from the bar after a close-filled entry); p.reverse = 0 = the earlier reading (the opposite Enter is ignored while a position is open); no same-direction re-entry on the exit bar; parameter side = 1/-1 runs one side alone. Indicators: MetaStock definitions (library/msws/README.md). India: runs on NIFTY 50 / indices instead of the stocks and futures it was written for (instrument swap only); price-point, price-level and volume-unit constants are applied literally. Window on WallStreet syntax, read as the formulas intend: prev(x,k) = x k bars ago (Ref(x,-k)), not MetaStock's own argument-less recursive PREV; Std(x,n,k) = k x the n-bar standard deviation (MetaStock's Stdev takes 2 arguments); Sqr = square root.";
 pub static MSTT: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
