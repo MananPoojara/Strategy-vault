@@ -149,13 +149,11 @@ const G11: &str = "Ch.11 Gold systems (GLD/gold)";
 const NEED_GOLD_XAU: &str = "not coded yet: the Philadelphia Gold & Silver Index (XAU) is held (Norgate $XAU, R4 #643), and the rule can be run on GLD like the other Katsanos gold cards";
 const NEED_T2108: &str = "needs T2108 (Worden/Telechart % of NYSE stocks above their 40-day MA) daily; the vault's NYSE breadth (advances/declines/volumes) is not T2108";
 const NEED_ES: &str = "needs 15-minute S&P 500 e-mini (ES) bars and 15-minute Euro Stoxx 50 futures (FESX) bars; the vault holds only daily Norgate &ES/&FESX and 1-minute SPX/SPY/NIFTY/BANKNIFTY cash series, no 15-minute futures bars";
-const NEED_STOXX: &str = "needs Euro Stoxx 50 futures (FESX) / index (STOXX50E) daily closes; not in the vault";
 const NEED_DAXSTK: &str = "needs the 10 DAX component stocks (ALV, BAS, BAY, DAI, DBK, DTE, EOA, SIE, RWE, SAP) and CAC 40 futures closes; not in the vault";
 const NEED_FTSE: &str = "needs the S&P Bank Index (BIX) daily closes, which are not held. The other inputs are held or have a futures stand-in: Amex Oil Index (Norgate $XOI, from 1997), FTSE 100 and CAC 40 futures (&LFT, &FCE). The KBW Bank Index ($BKX) is held but is a different index from BIX";
 const NEED_OIL: &str = "needs an oil-stock universe with volume and the XOI index closes, not in the vault (Norgate &CL crude futures and the S&P 500 are held)";
 const NEED_GSTK: &str = "needs a gold-stock universe with volume, gold (XGLD) and XAU closes; not in the vault";
 const NEED_YEN: &str = "needs USD/JPY (or yen futures) daily OHLC, the Dollar Index (DXY) and 10-year Treasury yield (TNX) closes (S&P 500 alone is in the vault)";
-const NEED_EURO: &str = "needs the CRB Index and 10-year Treasury yield (TNX) daily closes (book traded EUR/USD); not in the vault";
 const NN: &str = "not testable: NeuroShell-trained neural network; the trained weights/network are not printed (Appendix B gives only the training procedure), so the model cannot be reproduced exactly";
 
 const DAX_MA_RULES: &[&str] = &[
@@ -176,6 +174,25 @@ const EURO_MA_RULES: &[&str] = &[
     "X|Buy to cover: C>SAR(.04,.1)  (eq. 17.8)",
     "F|Orders: signals executed the same day at the close (p.282); one lot",
 ];
+const DAX_IM_RULES: &[&str] = &[
+    "F|CI:=ROC(C,39,%)/((HHV(H,40)-LLV(L,40))/(LLV(L,40)+.01)+.000001); SEC2 = Euro Stoxx 50 futures close; DIS = (C-Mov(C,10,S))/Mov(C,10,S)*100 for each; DIV2 = DIS(SEC2)-DIS(DAX)  (App. A.4 pp.329-331)",
+    "E|Long: (CI>30 AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND MOV(C,15,S)>MOV(C,20,S)) OR (ABS(CI)<25 AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND LLV(STOCH(40,3),2)<30 AND ROC(SEC2,1,%)>0 AND DIV2>0) {CONGESTION}",
+    "X|Sell: (HHV(CI,3)-CI>40) OR (ABS(CI)<20 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND HHV(STOCH(40,3),4)>85 AND STOCH(40,3)<75 AND DIV2<0) {CONGESTION}",
+    "E|Short: (CI<-30 AND ROC(CI,3,%)<0 AND DIV2<0 AND ROC(SEC2,2,%)<-.5 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND MOV(C,10,S)<MOV(C,20,S) AND MOV(C,2,S)<MOV(C,150,S)) OR (ABS(CI)<25 AND ROC(CI,3,%)<0 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND HHV(STOCH(40,3),2)>70 AND ROC(SEC2,1,%)<0 AND DIV2<0 AND MOV(SEC2,10,S)<MOV(SEC2,20,S)) {CONGESTION}",
+    "X|Buy to cover: LLV(CI,3)-CI<-40 OR (CROSS(MACD(),MOV(MACD(),7,E)) AND C>MOV(C,7,E))",
+    "X|Time exit: 60 bars (Table 13.2, p.210)",
+    "F|Orders: next day at the open (App. A.4 p.327); one contract, points test",
+];
+const DAX_IM_NOTE: &str = "Book: DAX futures, out-of-sample 19-Jan-2004..2-Nov-2007 (Table 13.2 p.210, intermarket column). Code of App. A.4 pp.329-331; the second series is Euro Stoxx 50 futures (the code's STXEc1), from March 1999. Same base system, time exit and reversal reading as mkits_dax_ma. Signals read the unadjusted futures prices of both (percentage rules); fills and profit are those of the DAX contract held; basis=1 reads the back-adjusted series.";
+const EURO_IM_RULES: &[&str] = &[
+    "F|MA = 10-day simple MA of the close; PC:=Log(MOV(C,10,S)/Ref(MOV(C,10,S),-1)); FILT:=Stdev(PC,20); CI:=ROC(C,39,%)/((HHV(H,40)-LLV(L,40))/(LLV(L,40)+.01)+.000001); CI:=Mov(CI,7,E)",
+    "E|Long: MOV(C,10,S)>LLV(MOV(C,10,S),3)+.7*FILT AND C>SAR(.04,.1) AND CRB>MOV(CRB,35,S) AND TNX<MOV(TNX,5,S) AND ABS(CI)>40 AND CI>LLV(CI,3)+3  (App. A.8 p.355)",
+    "X|Sell: C<SAR(.04,.1)",
+    "E|Short: MOV(C,10,S)<HHV(MOV(C,10,S),3)-.7*FILT AND C<SAR(.04,.1) AND CRB<MOV(CRB,35,S) AND TNX>MOV(TNX,5,S) AND ABS(CI)>40 AND CI<HHV(CI,3)-3",
+    "X|Buy to cover: C>SAR(.04,.1)",
+    "F|Orders: signals executed the same day at the close (p.282); one lot",
+];
+const EURO_IM_NOTE: &str = "Book: EUR/USD, 5 years to January 2008 (Table 17.6 p.284: 38 trades, 58% winners). Adapted: Euro FX futures (6E) in place of spot EUR/USD; the 10-year yield is the FRED DGS10 series (not the CBOE TNX quote), read one day late because it is published after the day. CRB = Norgate $CRB index, one source, from 1994 to 11-Sep-2020. Signals read the unadjusted futures price (percentage rules); fills and profit are those of the contract held; basis=1 reads the back-adjusted series.";
 const RS_FUT_RULES: &[&str] = &[
     "F|SEC2 = S&P 500 (.SPX) close; RS:=Mov((C/SEC2),150,E)  (App. A.7 p.342)",
     "E|entrytrigger:= RS>Mov(RS,120,E) AND ROC(Mov(C,25,E),2,%)>0 AND LinRegSlope(RS,20)>0 AND Correl(C,SEC2,130,0)<.5 AND Stoch(100,3)<80 AND RS>Ref(HHV(RS,250),-20)",
@@ -336,8 +353,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Sell / cover: the four printed conditions each (divergence, trend reversal, trend, congestion or intermarket); time exit 80 bars (Table 13.1)"],
           "MetaStock code of App. A.4 pp.327-329, daily DAX futures, fills at the next open (the book's one-day delay); without the book's 0.08-point commission. Signals read the unadjusted DAX and CAC 40 futures prices, which the book's price levels match (its buy-and-hold 3,724 points = unadjusted 3,726, not back-adjusted 3,112); fills and profit are those of the contract held. Derived figures for the book's window: whole-history run, entries counted inside the window, 20 trades, 75% winners and 4,155 points; run started and ended on the window, 20 trades, 80% and 4,374 points; printed 22, 77.3% and about 4,894 (derived from EUR 122,350). The same whole-history trades with the roll gaps counted give 20, 80% and 4,582 (derived); the rest of the gap is not explained; after November 2007 it LOSES: 82 trades, 1,066 points. Choices the page does not state: (1) an opposite signal reverses the position; (2) after an exit, an entry true on the same bar opens at once; (3) long wins if both are true; (4) the 80 bars count from the entry bar's open. Where the book's text differs from its code (divergence above 2, 35-day CI, the third cover rule) the code is used; p.205 says the test starts in March 2003, Table 13.1 says 19 January 2004.",
           &["FCE_CLOSE", "FCE_RAW"], false, Some(Claim { trades: "22", win: "77.3%", avg: "win EUR 7,692, loss EUR 1,682 (profit factor 15.55)", hold: "32 bars", period: "1/19/04-11/2/07, DAX futures" })),
-        nd("mkits_dax_ma_im", "DAX Intermarket Enhanced MA Crossover System (Euro Stoxx)", "Ch.13 DAX futures", "Long/Short", NEED_STOXX,
-           &["E|DAX MA crossover plus Euro Stoxx disparity/ROC filters (App. A.4 pp.329-331; Table 13.2)"]),
+        d("mkits_dax_ma_im", "DAX Intermarket Enhanced MA Crossover System (Euro Stoxx)", "Ch.13 DAX futures", "Long/Short", Status::Live, DAX_IM_RULES, DAX_IM_NOTE,
+          &["STX_RAW", "STX_CLOSE"], false, None),
         nd("mkits_dax_stocks", "DAX component stocks disparity system (Tradesim)", "Ch.13 DAX futures", "Long", NEED_DAXSTK,
            &["E|Disparity system on 10 DAX stocks, long only, 50-bar time stop, stop HHV(C,3)-2.2*ATR(10) (App. A.4 pp.331-332)"]),
         nd("mkits_ftse", "FTSE intermarket regression system (CAC, XOI, BIX)", "Ch.14 FTSE", "Long/Short", NEED_FTSE,
@@ -356,8 +373,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["DX_CLOSE", "DX_RAW", "SPX_CLOSE", "DGS10_CARRIED"], false, None),
         nd("mkits_yen_reg", "Yen (USD/JPY) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", NEED_YEN,
            &["E|Regression divergence vs DXY, TNX disparity (OPT1 MA period not printed) (App. A.8 pp.352-355)"]),
-        nd("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", NEED_EURO,
-           &["E|Classic MA system + CRB>MOV(CRB,35,S) AND TNX<MOV(TNX,5,S) for longs (reverse for shorts) (App. A.8 p.355; Table 17.6: 38 trades, 58% win)"]),
+        d("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", Status::Live, EURO_IM_RULES, EURO_IM_NOTE,
+          &["CRB_CARRIED", "DGS10_CARRIED"], false, None),
     ]);
     v.push(d("mkits_rect", "Rectangle breakout exploration (Appendix C)", "App. C Rectangles", "Long", Status::Live, RECT_RULES, RECT_NOTE, &[], true, None));
     v.push(d("mkits_ftse_nn", "FTSE neural network systems (5 NeuroShell nets)", "Ch.14 FTSE", "Long/Short", Status::NotTestable(NN),
@@ -370,14 +387,16 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "mkits_dax_ma" => ("mkits_dax", "Katsanos DAX systems", "MA crossover (single market)"),
         "mkits_dax_disparity" => ("mkits_dax", "Katsanos DAX systems", "Intermarket disparity (CAC 40)"),
-        "mkits_dax_ma_im" | "mkits_dax_stocks" => ("mkits_dax", "Katsanos DAX systems", "Intermarket - data missing"),
+        "mkits_dax_ma_im" => ("mkits_dax", "Katsanos DAX systems", "MA crossover + Euro Stoxx filter"),
+        "mkits_dax_stocks" => ("mkits_dax", "Katsanos DAX systems", "Intermarket - data missing"),
         "mkits_euro_ma" => ("mkits_fx", "Katsanos forex systems", "Euro classic MA (single market)"),
+        "mkits_euro_ma_im" => ("mkits_fx", "Katsanos forex systems", "Euro MA + CRB and 10-year yield filter"),
         "mkits_rect" => ("mkits_rect", "Katsanos rectangle breakout (App. C)", "Long · causal 5% ZigZag pivots"),
         "mkits_rs_fut" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test I (no volume)"),
         "mkits_rs_etf" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test II (VFI)"),
         x if x.starts_with("mkits_gold_") => ("mkits_gold", "Katsanos gold intermarket systems", "Gold (GLD) vs XAU / dollar index / silver"),
         "mkits_yen_fut_vol" => ("mkits_fx", "Katsanos forex systems", "Daily volatility system (yen futures)"),
-        x if x.starts_with("mkits_yen") || x == "mkits_euro_ma_im" => ("mkits_fx", "Katsanos forex systems", "Intermarket - data missing"),
+        x if x.starts_with("mkits_yen") => ("mkits_fx", "Katsanos forex systems", "Intermarket - data missing"),
         _ => ("mkits_other", "Katsanos other intermarket systems", "Data missing / not testable"),
     })
 }
@@ -387,7 +406,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     match id {
         "mkits_yen_fut_vol" => Some(vec![p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
-        "mkits_dax_ma" => Some(vec![
+        "mkits_dax_ma" | "mkits_dax_ma_im" => Some(vec![
             p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.),
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
             p("ci_trend", "CI trend threshold (long >, short < minus)", 30., 20., 40., 5.),
@@ -406,6 +425,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("time_exit", "Time exit bars (0 = off)", 60., 0., 120., 10.),
             p("reverse", "Opposite entry signal while in a trade: 1 = reverses the position at the next open (default, user decision 1 Dec 2026, p.203); 0 = ignored (old reading)", 1., 0., 1., 1.),
         ]),
+        "mkits_euro_ma_im" => params("mkits_euro_ma").map(|mut v| { v.push(p("basis", "Signal prices: 0 unadjusted, 1 back-adjusted", 0., 0., 1., 1.)); v }),
         "mkits_euro_ma" => Some(vec![
             p("ma", "MA bars", 10., 5., 20., 1.),
             p("filt_n", "Filter std-dev bars", 20., 10., 40., 5.),
@@ -671,7 +691,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     match id {
         "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"), u("basis") == 1)),
         "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to, u("basis") == 1)),
-        "mkits_dax_ma" => {
+        "mkits_dax_ma" | "mkits_dax_ma_im" => {
+            // the intermarket card adds Euro Stoxx conditions (App. A.4 pp.329-331) to some of the same terms
+            let sec = if id == "mkits_dax_ma_im" { match x.extra.get(if u("basis") == 1 { "STX_CLOSE" } else { "STX_RAW" }) { Some(v) => Some(v), None => return Some(vec![]) } } else { None };
             // R4 #647: signals on the unadjusted futures price where the context has one (basis 1 = the old back-adjusted way)
             let raw = (u("basis") != 1).then(|| unadjusted(x)).flatten();
             let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
@@ -688,18 +710,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let c7 = ema(&sg.c, 7);
             let (tr, cg, cge, rv) = (g("ci_trend"), g("ci_cong"), g("ci_cong_exit"), g("ci_rev"));
             let (sb, shi, sl, ss) = (g("st_buy"), g("st_sell_hi"), g("st_sell"), g("st_short"));
+            // (ROC1, ROC2, SEC2 10-MA < 20-MA, DIV2) of the second market
+            let im = sec.map(|v| {
+                let dis = |v: &[f64]| -> Vec<f64> { let m = sma(v, 10); (0..n).map(|i| (v[i] - m[i]) / m[i] * 100.0).collect() };
+                let (d1, d2) = (dis(&sg.c), dis(v));
+                let (m10, m20) = (sma(v, 10), sma(v, 20));
+                (roc(v, 1), roc(v, 2), (0..n).map(|i| m10[i] < m20[i]).collect::<Vec<bool>>(), (0..n).map(|i| d2[i] - d1[i]).collect::<Vec<f64>>())
+            });
             let entry = |t: usize| {
                 let up = s5[t] > s5m[t];
                 let dn = s5[t] < s5m[t];
-                if (ci[t] > tr && up && mfl[t] > ms[t]) || (ci[t].abs() < cg && up && ll_s40_2[t] < sb) { return 1.0; }
-                if (ci[t] < -tr && roc_ci3[t] < 0.0 && dn && mfs[t] < ms[t] && m2[t] < mb[t])
-                    || (ci[t].abs() < cg && roc_ci3[t] < 0.0 && dn && hh_s40_2[t] > ss) { return -1.0; }
+                if (ci[t] > tr && up && mfl[t] > ms[t]) || (ci[t].abs() < cg && up && ll_s40_2[t] < sb && im.as_ref().map_or(true, |m| m.0[t] > 0.0 && m.3[t] > 0.0)) { return 1.0; }
+                if (ci[t] < -tr && roc_ci3[t] < 0.0 && dn && mfs[t] < ms[t] && m2[t] < mb[t] && im.as_ref().map_or(true, |m| m.3[t] < 0.0 && m.1[t] < -0.5))
+                    || (ci[t].abs() < cg && roc_ci3[t] < 0.0 && dn && hh_s40_2[t] > ss && im.as_ref().map_or(true, |m| m.0[t] < 0.0 && m.3[t] < 0.0 && m.2[t])) { return -1.0; }
                 0.0
             };
             let exit = |t: usize, d: f64| -> Option<&'static str> {
                 if d > 0.0 {
                     if hh_ci3[t] - ci[t] > rv { return Some("CI fell 40 (trend reversal)"); }
-                    if ci[t].abs() < cge && s5[t] < s5m[t] && hh_s40_4[t] > shi && s40[t] < sl { return Some("congestion stochastic sell"); }
+                    if ci[t].abs() < cge && s5[t] < s5m[t] && hh_s40_4[t] > shi && s40[t] < sl && im.as_ref().map_or(true, |m| m.3[t] < 0.0) { return Some("congestion stochastic sell"); }
                 } else {
                     if ll_ci3[t] - ci[t] < -rv { return Some("CI rose 40 (trend reversal)"); }
                     if cross(&mac, &mac7, t) && sg.c[t] > c7[t] { return Some("MACD crossed its 7-day EMA, close > 7-day EMA"); }
@@ -708,28 +737,40 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             };
             Some(if g("reverse") > 0.5 { next_open_reverse(x, from, to, u("time_exit"), entry, exit) } else { next_open(x, from, to, u("time_exit"), entry, exit) })
         }
-        "mkits_euro_ma" => {
+        "mkits_euro_ma" | "mkits_euro_ma_im" => {
+            let im = id == "mkits_euro_ma_im";
+            // the intermarket card: signals on unadjusted prices (percentage rules), CRB and yesterday's 10-year yield as filters
+            let raw = (im && u("basis") != 1).then(|| unadjusted(x)).flatten();
+            let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
+            let sg = own.as_ref().unwrap_or(x);
+            let gate = if im {
+                let (Some(crb), Some(y)) = (x.extra.get("CRB_CARRIED"), x.extra.get("DGS10_CARRIED")) else { return Some(vec![]) };
+                let tnx: Vec<f64> = (0..n).map(|i| if i > 0 { y[i - 1] } else { f64::NAN }).collect();
+                let (cm, tm) = (sma(crb, 35), sma(&tnx, 5));
+                // two-decimal inputs: a value equal to its average is a tie, not a rounding-noise signal
+                Some((0..n).map(|i| (crb[i] > cm[i] + 1e-9 && tnx[i] < tm[i] - 1e-9, crb[i] < cm[i] - 1e-9 && tnx[i] > tm[i] + 1e-9)).collect::<Vec<_>>())
+            } else { None };
             let mn = u("ma").max(1);
-            let ma = sma(&x.c, mn);
+            let ma = sma(&sg.c, mn);
             let pc: Vec<f64> = (0..n).map(|i| if i > 0 { (ma[i] / ma[i - 1]).ln() } else { f64::NAN }).collect();
             let filt = stdev(&pc, u("filt_n").max(1));
-            let ci = ema(&ci(x, u("ci_n").max(2)), u("ci_smooth").max(1));
+            let ci = ema(&ci(sg, u("ci_n").max(2)), u("ci_smooth").max(1));
             let (llma, hhma, llci, hhci) = (llv(&ma, 3), hhv(&ma, 3), llv(&ci, 3), hhv(&ci, 3));
-            let sr = sar(&x.h, &x.l, g("sar_step"), g("sar_max"));
+            let sr = sar(&sg.h, &sg.l, g("sar_step"), g("sar_max"));
             let (k, cmin, turn) = (g("filt_k"), g("ci_min"), g("ci_turn"));
             let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
             for t in from..=to {
                 if let Some(tr) = cur.as_ref() {
-                    let stop = if tr.dir > 0.0 { x.c[t] < sr[t] } else { x.c[t] > sr[t] };
+                    let stop = if tr.dir > 0.0 { sg.c[t] < sr[t] } else { sg.c[t] > sr[t] };
                     if stop && t > tr.legs[0].i {
                         out.push(close_out(cur.take().unwrap(), t, x.c[t], t, "close crossed Parabolic SAR(.04,.1)"));
                     }
                 }
                 if cur.is_none() && t < to {
                     let trend = ci[t].abs() > cmin;
-                    if ma[t] > llma[t] + k * filt[t] && x.c[t] > sr[t] && trend && ci[t] > llci[t] + turn {
+                    if ma[t] > llma[t] + k * filt[t] && sg.c[t] > sr[t] && trend && ci[t] > llci[t] + turn && gate.as_ref().map_or(true, |v| v[t].0) {
                         cur = Some(new_trade(1.0, t, x.c[t], t, "close"));
-                    } else if ma[t] < hhma[t] - k * filt[t] && x.c[t] < sr[t] && trend && ci[t] < hhci[t] - turn {
+                    } else if ma[t] < hhma[t] - k * filt[t] && sg.c[t] < sr[t] && trend && ci[t] < hhci[t] - turn && gate.as_ref().map_or(true, |v| v[t].1) {
                         cur = Some(new_trade(-1.0, t, x.c[t], t, "close"));
                     }
                 }
@@ -1142,7 +1183,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 17);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 19);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }
