@@ -5,7 +5,8 @@ Rows are labelled with the expiry dates of days.csv (the exchange re-dates a con
 Nightly (R4 #703): run with out dir = the intraday dir. The bhavcopies are read only when days.csv holds an expiry the file does not know; a file
 is rewritten only to ADD rows (temp file + rename; the newest row's new expiry may be re-dated by a few days). If an older row would change,
 a pair is missing or the file cannot be built, it stays as it is, an "ALERT" line is printed and the exit code is 1.
-"ALERT" (exit 0) also when the last pair's new contract expires within 7 days (5 sessions) or has expired: the FUT1 data needs restaging."""
+"ALERT" (exit 0) also when 8 weekdays or fewer are left until the last pair's new contract expires (at least 5 trading sessions with up to 3 NSE
+holidays in them; R4 #732), or it has expired: the FUT1 data needs restaging."""
 import csv, os, sys, datetime as dt
 SRC, INTRA, OUT = sys.argv[1:4]
 D = dt.date.fromisoformat
@@ -29,7 +30,10 @@ for t, sym in (('NIFTY_50', 'NIFTY'), ('NIFTYBANK', 'BANKNIFTY')):
     path = f'{OUT}/{t}.FUT1.rolls.csv'
     old = list(csv.reader(open(path))) if os.path.exists(path) else []
     def stale(end):
-        if D(end) - dt.date.today() <= dt.timedelta(7): print('ALERT', t, 'the last pair runs out on', end, '- restage the FUT1 files and run build_rolls.py')
+        # shortcut: no NSE holiday calendar here; 8 weekdays keep >= 5 sessions while no more than 3 of them are holidays
+        now = dt.date.today()
+        left = sum((now + dt.timedelta(k)).weekday() < 5 for k in range(1, (D(end) - now).days + 1))
+        if left <= 8: print('ALERT', t, 'the last pair runs out on', end, f'({left} weekdays left) - restage the FUT1 files and run build_rolls.py')
     if len(old) > 1 and set(held) <= {x for r in old[1:] for x in r[1:3]}:
         stale(old[-1][2]); continue
     label = lambda x: next((h for h in held if near(h, x)), x)
