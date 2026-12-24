@@ -252,9 +252,12 @@ const GOLD_DXY_DEFS: &[(&str, &str, &str, &[&str], &str)] = &[
 ];
 
 // ---------------------------------------------------------------- Appendix A.2 gold vs XAU / silver (lane K2, 24 Dec 2026, R4 #643)
-macro_rules! xau { () => { "[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176); XAU = Norgate $XAU closes (data end 2020-09-11). Orders at the next day's open, no stops (p.302); long and short, one position at a time, a long signal is taken first. " } }
+macro_rules! xau { () => { "[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176); XAU = Norgate $XAU closes (data end 2020-09-11). Orders at the next day's open, no stops (p.302); long and short, one position at a time. " } }
 macro_rules! dxr { () => { "Dollar index = Norgate &DX futures, UNADJUSTED close (R4 #340 stand-in for the cash DXY; R4 #641). " } }
 macro_rules! sir { () => { "Silver = Norgate &SI futures, UNADJUSTED close (R4 #340 stand-in: the book joins the World Silver Index x10 to SLV, p.176, neither is held). " } }
+// R4 #654: project conventions (labelled, not counted), then the two signal-order choices every card counts
+macro_rules! conv { () => { " Project conventions, not printed: Stoch(k,3) is slowed as 3-bar sum(C-LLV)/3-bar sum(HHV-LLV). The momentum oscillator takes the ratio first and multiplies by 100 after, so it is exactly 100 at a window high and IM<REF(IM,-1) is not decided by rounding." } }
+macro_rules! order { ($a:literal, $b:literal) => { concat!(" (", $a, ") long is checked before short when both are true on one bar (the printed DIVERG conditions have opposite signs, so this cannot arise); (", $b, ") while a trade is open, and on its exit bar, an opposite or new entry signal is ignored (no reversal, no same-bar re-entry).") } }
 const GOLD_XAU_DEFS: &[(&str, &str, &[&str], &str, &[&str])] = &[
     ("mkits_gold_regdiv", "Gold: Regression Divergence (XAU)", &[
         "F|RS1:=ROC(C,12,%), RS2:=ROC(XAU,12,%); 400-day regression of RS1 on RS2; DIVERG:=Mov(PRED-RS1,3,E); IM = 200-day momentum oscillator of DIVERG (pp.302-303)",
@@ -262,42 +265,42 @@ const GOLD_XAU_DEFS: &[(&str, &str, &[&str], &str, &[&str])] = &[
         "X|Sell: DIVERG<0 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND LLV(IM,4)<15 AND IM>REF(IM,-1)",
         "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND ALERT(CROSS(IM,8),4) AND ROC(XAU,2,%)<0",
         "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND HHV(IM,4)>80 AND IM<REF(IM,-1); time exit 50 bars (Table 11.1)",
-    ], concat!(xau!(), "] Book Table 11.1 p.176 (Regression, XAU, 1 Dec 1995-21 Aug 2007): 31 trades, 81%, +$621,084. Not reproduced: about 617 bars are needed before the first signal (p.177), so on GLD the signals start in 2007. Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) the printed code leaves the cover level as OPT6, read as 80 from Table 11.1."), XAU_ONLY),
+    ], concat!(xau!(), "] Book Table 11.1 p.176 (Regression, XAU, 1 Dec 1995-21 Aug 2007): 31 trades, 81%, +$621,084. Not reproduced: about 617 bars are needed before the first signal (p.177), so on GLD the signals start in 2007.", " Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) the printed code leaves the cover level as OPT6, read as 80 from Table 11.1;", order!("3","4"), conv!()), XAU_ONLY),
     ("mkits_gold_bb_xau", "Gold: Bollinger Band divergence (XAU)", &[
         "F|BOL(x):=1+(x-Mov(x,100,S)+2*Stdev(x,100))/(4*Stdev(x,100)); DIVERG:=Mov((BOL(XAU)-BOL(C))/BOL(C)*100,3,E); IM = 200-day momentum oscillator of DIVERG (pp.310-312)",
         "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND IM<REF(IM,-1) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND ROC(XAU,2,%)>0",
         "X|Sell: ((DIVERG<-5 AND DIVERG>REF(DIVERG,-1)) OR (LLV(IM,4)<30 AND IM>REF(IM,-1))) AND STOCH(5,3)<MOV(STOCH(5,3),3,S)",
         "E|Short: DIVERG<-10 AND ALERT(CROSS(IM,5),3) AND IM>REF(IM,-1) AND STOCH(5,3)<MOV(STOCH(5,3),3,S) AND ROC(XAU,2,%)<0",
         "X|Cover: ALERT(DIVERG>0,3) AND HHV(IM,3)>50 AND STOCH(5,3)>MOV(STOCH(5,3),3,S); time exit 50 bars (Table 11.2)",
-    ], concat!(xau!(), "] Book Table 11.2 p.177 (BB, XAU, 1995-2007): 16 trades, 81%, +$179,543. Not reproduced: the window here starts later. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_ONLY),
+    ], concat!(xau!(), "] Book Table 11.2 p.177 (BB, XAU, 1995-2007): 16 trades, 81%, +$179,543. Not reproduced: the window here starts later.", " Stdev is the population standard deviation. Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar;", order!("2","3"), conv!()), XAU_ONLY),
     ("mkits_gold_mreg", "Gold: Multiple Regression Divergence (XAU-SLV-DXY)", &[
         "F|PRED:=.16+.2*ROC(XAU,11)+.175*ROC(SILVER,11)-.5*ROC(DXY,11); DIVERG:=Mov((PRED-ROC(C,11))*10,3,E); IM = 300-day momentum oscillator of DIVERG (pp.314-316)",
         "E|Buy: DIVERG>1 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
         "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<14",
         "E|Short: DIVERG<-4 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,7),4) AND IM>1.2*REF(IM,-2)",
         "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>60 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
-    ], concat!(xau!(), sir!(), dxr!(), "] Book Table 11.3 p.178 (multiple regression, 1995-2007): 38 trades, 84%, +$1,263,992. The coefficients are the book's, chosen by optimisation on that period (p.181). Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_SI_DX),
+    ], concat!(xau!(), sir!(), dxr!(), "] Book Table 11.3 p.178 (multiple regression, 1995-2007): 38 trades, 84%, +$1,263,992. The coefficients are the book's, chosen by optimisation on that period (p.181). Not reproduced.", " Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) the silver coefficient is .175 as in the printed code (p.315) and Table 11.4, against .21 in Eq. 11.1 (p.183);", order!("3","4"), conv!()), XAU_SI_DX),
     ("mkits_gold_lrs2_slv", "Gold: Double LRS divergence (SLV-DXY)", &[
         "F|SEC1 = silver, SEC2 = dollar index; LRS of each (20, 30) and of gold (20) as % slopes, weighted by 300-day partial correlations and Stdev/Mov; DIVERG:=Mov(d,3,E); IM = 200-day momentum oscillator (pp.316-318)",
         "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
         "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<7",
         "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,5),4) AND IM>REF(IM,-2)",
         "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>55 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
-    ], concat!("[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176). Orders at the next day's open, no stops (p.302); long and short, one position at a time, a long signal is taken first. ", sir!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, SLV-DXY, 1995-2007): 23 trades, 65%, +$476,181. The table prints a buy level of 75, the code 70; the code is followed. Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), SI_DX),
+    ], concat!("[Adapted: GLD from 2004-11-18 only (the book appends gold bullion divided by 10 back to 1992, p.176). Orders at the next day's open, no stops (p.302); long and short, one position at a time. ", sir!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, SLV-DXY, 1995-2007): 23 trades, 65%, +$476,181. The table prints a buy level of 75, the code 70; the code is followed. Not reproduced.", " Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar;", order!("2","3"), conv!()), SI_DX),
     ("mkits_gold_lrs2_xau", "Gold: Double LRS divergence (XAU-DXY)", &[
         "F|SEC1 = XAU, SEC2 = dollar index; LRS of each (20, 30) and of gold (20) as % slopes, weighted by 300-day partial correlations and Stdev/Mov; DIVERG:=Mov(d,3,E); IM = 300-day momentum oscillator (pp.318-320)",
         "E|Buy: DIVERG>0 AND ALERT(CROSS(70,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S)",
         "X|Sell: STOCH(15,3)<MOV(STOCH(15,3),5,S) AND HHV(STOCH(15,3),3)>80 AND LLV(IM,4)<10",
         "E|Short: DIVERG<-1 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,15),4) AND IM>REF(IM,-2)",
         "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>70 AND IM<REF(IM,-1); time exit 50 bars (Table 11.3)",
-    ], concat!(xau!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, XAU-DXY, 1995-2007): 33 trades, 61%, +$370,418. Not reproduced. One choice the book leaves open: the time exit is taken at the open 50 bars after the entry bar."), XAU_DX),
+    ], concat!(xau!(), dxr!(), "] Book Table 11.3 p.178 (LRS double, XAU-DXY, 1995-2007): 33 trades, 61%, +$370,418. Not reproduced.", " Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar;", order!("2","3"), conv!()), XAU_DX),
     ("mkits_gold_reg2", "Gold: Double Regression divergence (XAU-DXY)", &[
         "F|500-day two-factor regression of ROC(C,11) on ROC(XAU,11) and ROC(DXY,11) (b2 uses Sqrt as printed); DIVERG:=Mov((PRED-ROC(C,11))*10,3,E); IM = 200-day momentum oscillator of DIVERG (pp.320-323)",
         "E|Buy: DIVERG>1 AND ALERT(CROSS(80,IM),4) AND STOCH(5,3)>MOV(STOCH(5,3),3,S) AND R2>.46 AND (ADX(18)<28 OR LinRegSlope(ADX(18),5)<0)",
         "X|Sell: (STOCH(15,3)<MOV(STOCH(15,3),5,S) AND LLV(IM,4)<15) OR (DIVERG<-25 AND ALERT(CROSS(MOV(STOCH(15,3),4,S),STOCH(15,3)),3) AND ALERT(CROSS(MOV(STOCH(50,3),4,S),STOCH(50,3)),3) AND HHV(STOCH(50,3),3)>80)",
         "E|Short: DIVERG<-4 AND STOCH(5,3)<MOV(STOCH(5,3),5,S) AND ALERT(CROSS(IM,5),4) AND IM>REF(IM,-2)",
         "X|Cover: ALERT(DIVERG>0,3) AND STOCH(5,3)>MOV(STOCH(5,3),5,S) AND HHV(IM,4)>55 AND IM<REF(IM,-1); time exit 50 bars (p.180)",
-    ], concat!(xau!(), dxr!(), "] The book prints the complete code but no result for this system (R4 #606). Two choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) its length is not in a results table, 50 is taken from the general rule (p.180)."), XAU_DX),
+    ], concat!(xau!(), dxr!(), "]", " No results printed (R4 #606): the book has the complete code only. Choices the book leaves open: (1) the time exit is taken at the open 50 bars after the entry bar; (2) its length is not in a results table, 50 is taken from the general rule (p.180);", order!("3","4"), conv!()), XAU_DX),
 ];
 const XAU_ONLY: &[&str] = &["XAU"];
 const XAU_DX: &[&str] = &["XAU", "DX_RAW"];
