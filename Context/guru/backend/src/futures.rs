@@ -444,6 +444,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+    "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
     "hassett_pe_average" /* K1: the average starts 1928; the vault S&P starts 1983 */,
