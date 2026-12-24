@@ -4,6 +4,7 @@
 //! trades are not coded: the G Channel formula exists only in the compiled ELA. Excerpt authors/titles-1030/R3w/bands_paintbars.txt.
 //! Lane K5 (titles loop, 31 Oct 2026); independent check authors/rjhall/admission/k5_ref.py (header).
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::plots;
 
 /// Admitted ids (authors/rjhall/admission/k5_ref.py (header)).
 pub const REVIEWED: &[&str] = &["rjhtb_paint"];
@@ -33,6 +34,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let s = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
     let (rs, up, dn) = (x.rsi_n(g("n").round().max(1.) as usize), g("up"), g("dn"));
+    plots::line("RSI", || format!("RSI({})", g("n").round().max(1.)), &rs);
+    plots::level("RSI", "Buy above", up, 1);
+    plots::level("RSI", "Sell short below", dn, -1);
+    plots::lag(1);
     let (o, c) = (&x.o, &x.c);
     let mk = |d: f64, e: usize, xi: usize, xp: f64, sig: usize, why: &str, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: o[e], w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: sig, open, exits: vec![] };
     let (mut out, mut cur) = (vec![], None::<(f64, usize)>);

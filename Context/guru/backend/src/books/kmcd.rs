@@ -2,6 +2,7 @@
 //! 11-trade backtest (May 2002 - May 2003, quotes near 1.46-1.64, a pound-dollar series). Research share `USB HDD 1/TRADING KNOWLEDGE-2/_InvesTools.com/2006 Mega Event Manuals/07 - Currency Trader Online by Darren Kimoto.pdf`.
 //! Book id `kmcd`. Lane K1 (25 Nov 2026, R4 #398 tier 6): run on the Norgate British pound continuous contract (&6B), signals at a close filled at the next close (R4 #374). Reference authors/code-1123/ref/kmcd_ref.py.
 use super::tselhs::Book;
+use crate::plots::{self, PRICE};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 const ID: &str = "kmcd_macd_ema21";
@@ -32,6 +33,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (e, f, s) = (ema(c, g("ma")), ema(c, g("fast")), ema(c, g("slow")));
     let macd: Vec<f64> = f.iter().zip(&s).map(|(a, b)| a - b).collect();
     let sig = ema(&macd, g("sig"));
+    plots::line(PRICE, || format!("EMA({})", g("ma")), &e);
+    plots::line("MACD", || format!("MACD({}, {})", g("fast"), g("slow")), &macd);
+    plots::line("MACD", || format!("Signal({})", g("sig")), &sig);
+    plots::lag(1);
     let warm = g("slow").max(g("ma")) + g("sig");
     let mut pos = Book::new();
     let mut pend = 0.0f64; // +1 / -1 reverse into, 2 = exit only

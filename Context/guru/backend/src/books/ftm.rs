@@ -6,6 +6,7 @@
 //! Systems were tested in the magazine on futures or US stocks; here they run on the selected index (instrument swap
 //! only). Dollar figures in claims are as printed (per futures contract). No costs are deducted in the engine.
 use crate::connors::{rsi, sma, true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::plots;
 use std::collections::BTreeMap;
 
 pub const BOOK: &str = "ftm";
@@ -370,6 +371,10 @@ fn carr(x: &Ctx, from: usize, to: usize, sys: i64, g: &dyn Fn(&str) -> f64, u: &
         sys => {
             let k = u("n");
             let v: Vec<f64> = (0..n).map(|i| if i < k { nan } else if sys == 4 { 100. * (c[i] / c[i - k] - 1.) } else { c[i] - c[i - k] }).collect();
+            let name = if sys == 4 { "ROC" } else { "Momentum" };
+            plots::line(name, || format!("{name}({k})"), &v);
+            plots::level(name, "Buy above, sell short below", 0., 0);
+            plots::lag(1);
             (0..n).map(|i| if up(&v, i, 0.) { 1 } else if dn(&v, i, 0.) { -1 } else { 0 }).collect()
         }
     };

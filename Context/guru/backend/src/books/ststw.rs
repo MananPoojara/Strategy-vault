@@ -282,9 +282,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ststw_overnight" => (from..to)
             .map(|i| Trade { exit_i: i + 1, exit_px: x.o[i + 1], signal_i: i + 1, reason: "next open".into(), ..trade(1.0, i, c[i], "close") })
             .collect(),
-        "ststw_intraday" => (from..=to)
+        "ststw_intraday" => { crate::plots::none(); (from..=to)
             .map(|i| Trade { exit_px: c[i], reason: "same-day close".into(), ..trade(1.0, i, x.o[i], "open") })
-            .collect(),
+            .collect() }
         "ststw_rsi2_under5" => {
             let (ma, rs, xm, lo) = (x.sma_n(u("trend")), x.rsi_n(u("rsi_n").max(2)), x.sma_n(u("exit_ma")), g("entry"));
             close(1.0, &|i| above(c[i], ma[i]) && rs[i] < lo, &|i| above(c[i], xm[i]).then(|| format!("Close > {}-day SMA", u("exit_ma"))))
