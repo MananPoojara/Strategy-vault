@@ -145,7 +145,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 /// through one: unknown order, no trade); out on the close. The long card keeps the upside trades, the short card the
 /// downside ones. Days without minute data make no trade.
 fn trap_minutes(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_ref: bool) -> Vec<Trade> {
-    use crate::intraday::{day_trade, stop_entry_day, Level};
+    use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
     if x.minutes.is_none() { return vec![]; }
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = vec![];
@@ -154,9 +154,9 @@ fn trap_minutes(x: &Ctx, from: usize, to: usize, short: bool, tick: f64, true_re
         if !(o[i] <= hi && o[i] >= lo) { continue; }
         let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
         let lv = [Level { up: true, px: hi + tick }, Level { up: false, px: lo - tick }];
-        let Some((k, px, _)) = stop_entry_day(&b, 0, &lv, &|_, _| None) else { continue };
+        let Some((k, px, _, a, xa)) = stop_entry_day_at(&b, 0, &lv, &|_, _| None) else { continue };
         if (k == 1) != short { continue; }
-        out.push(day_trade(if short { -1. } else { 1. }, i, px, i, c[i], "Close of the entry day", "stop", false));
+        out.push(filled(&x.r[i].ticker, day_trade(if short { -1. } else { 1. }, i, px, i, c[i], "Close of the entry day", "stop", false), a, xa));
     }
     out
 }

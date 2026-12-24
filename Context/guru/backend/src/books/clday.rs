@@ -71,7 +71,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if !armed || k + 1 < look { continue; }
                 let level = Level { up: false, px: bars[k + 1 - look..=k].iter().map(|b| b.l).fold(f64::MAX, f64::min) };
                 if let Some(m) = bars[k + 1].minutes.iter().find(|m| m.l <= level.px) {
-                    out.push(day_trade(-1.0, day, fill_px(m, level), day, bars[z - 1].c, "closed at the end of the day", "stop", false));
+                    let (px, end) = (fill_px(m, level), bars[z - 1].minutes[bars[z - 1].minutes.len() - 1].m);
+                    out.push(crate::intraday::filled(&x.r[day].ticker, day_trade(-1.0, day, px, day, bars[z - 1].c, "closed at the end of the day", "stop", false), (m.m, crate::intraday_ep::Fill::level(m, px)), (end, crate::intraday_ep::Fill::Close)));
                     break;
                 }
             }

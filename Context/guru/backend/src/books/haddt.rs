@@ -41,9 +41,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 #[derive(Clone, Debug)]
-struct Pos { d: f64, ep: f64, stop: f64, t: u32 }
+struct Pos { d: f64, ep: f64, stop: f64, t: u32, at: (u16, crate::intraday_ep::Fill) }
 #[derive(Clone)]
-struct W { bl: f64, sl: f64, turns: u32, pos: Option<Pos>, out: Vec<(Pos, f64, bool)> }
+struct W { bl: f64, sl: f64, turns: u32, pos: Option<Pos>, out: Vec<(Pos, f64, bool, (u16, crate::intraday_ep::Fill))> }
 
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
     if !lv.is_finite() { return None; }
@@ -58,11 +58,11 @@ fn walk(s: &mut W, segs: &[Seg]) -> Vec<Ev> {
         for _ in 0..6 {
             if let Some(q) = s.pos.clone() {
                 if let Some(px) = reach(&g, q.stop, q.d < 0.0) {
-                    s.out.push((q.clone(), px, false));
+                    s.out.push((q.clone(), px, false, ep6::at(px)));
                     s.pos = None;
                     ev.push(Ev { k: 1, px, up: q.d < 0.0 });
                     if q.t < s.turns {
-                        s.pos = Some(Pos { d: -q.d, ep: px, stop: q.ep, t: q.t + 1 });
+                        s.pos = Some(Pos { d: -q.d, ep: px, stop: q.ep, t: q.t + 1, at: ep6::at(px) });
                         ev.push(Ev { k: 0, px, up: q.d < 0.0 });
                         g = Seg { a: px, b: g.b, gap: false };
                         continue;
@@ -73,7 +73,7 @@ fn walk(s: &mut W, segs: &[Seg]) -> Vec<Ev> {
             if s.bl.is_nan() { break; }
             let (u, d) = (reach(&g, s.bl, true), reach(&g, s.sl, false));
             let (dir, px) = match (u, d) { (Some(p), _) => (1.0, p), (None, Some(p)) => (-1.0, p), _ => break };
-            s.pos = Some(Pos { d: dir, ep: px, stop: if dir > 0.0 { s.sl } else { s.bl }, t: 0 });
+            s.pos = Some(Pos { d: dir, ep: px, stop: if dir > 0.0 { s.sl } else { s.bl }, t: 0, at: ep6::at(px) });
             s.bl = f64::NAN;
             ev.push(Ev { k: 0, px, up: dir > 0.0 });
             g = Seg { a: px, b: g.b, gap: false };
@@ -114,8 +114,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for o in s.out[n0..].iter_mut() { o.2 = amb; }
             prev = b.c;
         }
-        for (q, px, a) in std::mem::take(&mut s.out) { let mut z = day_trade(q.d, i, q.ep, i, px, "stop", "stop", false); if a { z.reason.push_str(super::as51ts::AMB); } out.push(z); }
-        if let Some(q) = s.pos.take() { out.push(day_trade(q.d, i, q.ep, i, m.last().unwrap().c, "close", "stop", false)); }
+        for (q, px, a, x_at) in std::mem::take(&mut s.out) { let mut z = day_trade(q.d, i, q.ep, i, px, "stop", "stop", false); if a { z.reason.push_str(super::as51ts::AMB); } out.push(crate::intraday::filled(&x.r[i].ticker, z, q.at, x_at)); }
+        if let Some(q) = s.pos.take() { let z = m.last().unwrap(); out.push(crate::intraday::filled(&x.r[i].ticker, day_trade(q.d, i, q.ep, i, z.c, "close", "stop", false), q.at, (z.m, crate::intraday_ep::Fill::Close))); }
     }
     Some(out)
 }

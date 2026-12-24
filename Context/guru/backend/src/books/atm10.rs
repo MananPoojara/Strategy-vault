@@ -199,7 +199,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 };
                 out.push(done(t, map[j], px, map[j], why));
             }
-            out
+            crate::books::sprfs::fut_fills(x, out)
         }
         _ => return None,
     })

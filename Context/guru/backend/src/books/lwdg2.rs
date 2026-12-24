@@ -143,7 +143,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }),
         // ---- intraday wave 1: real 1-minute path (default path = 1, reverse = 0)
         "lwdg2_0105" if g("path") >= 0.5 && g("reverse") == 0.0 => {
-            use crate::intraday::{day_trade, stop_entry_day, Level};
+            use crate::intraday::{day_trade, filled, stop_entry_day_at, Level};
             let Some(mm) = x.minutes else { return Some(vec![]) };
             let k = g("pct");
             let mut out = vec![];
@@ -152,8 +152,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let Some(b) = mm.day(&x.r[i].date) else { continue };
                 let d = k * c[i - 1];
                 let lv = [Level { up: true, px: c[i - 1] + d }, Level { up: false, px: c[i - 1] - d }];
-                let Some((e, px, _)) = stop_entry_day(&b, 0, &lv, &|_, _| None) else { continue };
-                out.push(day_trade(if e == 0 { 1.0 } else { -1.0 }, i, px, i, c[i], "exit on the close", "stop", false));
+                let Some((e, px, _, a, xa)) = stop_entry_day_at(&b, 0, &lv, &|_, _| None) else { continue };
+                out.push(filled(&x.r[i].ticker, day_trade(if e == 0 { 1.0 } else { -1.0 }, i, px, i, c[i], "exit on the close", "stop", false), a, xa));
             }
             out
         }

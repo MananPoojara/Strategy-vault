@@ -25,8 +25,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == IDS[3]).then(|| vec![ParamDef { key: "pct", label: "Range fraction added to the open (%, 10 per the manual)", def: 10., min: 1., max: 50., step: 1. }])
         .or_else(|| IDS.contains(&id).then(Vec::new))
 }
-#[derive(Clone, Copy)]
-struct D { i: usize, o: f64, h: f64, l: f64, c: f64 }
+#[derive(Clone)]
+struct D { i: usize, o: f64, h: f64, l: f64, c: f64, m: Vec<crate::intraday::Bar1> }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !IDS.contains(&id) || to >= x.c.len() || from > to { return None; }
     let pct = *p.get("pct").unwrap_or(&10.0) / 100.0;
@@ -35,7 +35,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for i in from..=to {
             let Some((m, _)) = f.fut_day(&x.r[i].date) else { continue };
             if m.is_empty() { continue; }
-            d.push(D { i, o: m[0].o, h: m.iter().map(|b| b.h).fold(f64::MIN, f64::max), l: m.iter().map(|b| b.l).fold(f64::MAX, f64::min), c: m[m.len() - 1].c });
+            d.push(D { i, o: m[0].o, h: m.iter().map(|b| b.h).fold(f64::MIN, f64::max), l: m.iter().map(|b| b.l).fold(f64::MAX, f64::min), c: m[m.len() - 1].c, m });
         }
     }
     let mut out = vec![];
@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let hit = if dir > 0.0 { z.h >= lv } else { z.l <= lv };
         if !hit { return; }
         let px = if dir > 0.0 { z.o.max(lv) } else { z.o.min(lv) };
-        out.push(crate::intraday::day_trade(dir, z.i, px, z.i, z.c, "exit on the close (MOC)", "limit", false));
+        out.push(crate::intraday::emit_on(&x.r[z.i].ticker, crate::intraday::day_trade(dir, z.i, px, z.i, z.c, "exit on the close (MOC)", "limit", false), &z.m, false, &z.m, true));
     };
     for k in 2..d.len() {
         let (y, t, z) = (&d[k - 2], &d[k - 1], &d[k]); // yesterday, today, tomorrow (the trade day)
