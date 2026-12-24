@@ -67,5 +67,5 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && def.id == ID,
     label: "Eng's swing chart (Advanced Trading Systems and Techniques, Ch.12) is a general chart technique for stocks, options and futures; it runs on daily index, ETF and stock bars as a declared application, as a position-management rule used here as an entry and exit system",
-    basis: "Eng, Advanced Trading Systems and Techniques, Ch.12 printed p.313-321; UNVERIFIED (no results printed)",
+    basis: "Eng, Advanced Trading Systems and Techniques, Ch.12 printed p.313-321; UNVERIFIED (only worked examples printed, p.324-331; not comparable)",
 };

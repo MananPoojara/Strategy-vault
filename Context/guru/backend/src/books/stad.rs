@@ -539,7 +539,7 @@ fn defs() -> Vec<Def> {
         "X|Long: ExitLong next bar at BotBand stop; short: ExitShort next bar at TopBand stop"],
       "Vol 1 ch.2 p.35-42. Volatility = TradeStation Volatility function (Wilder-smoothed true range). Bands start on BarNumber 1 = first bar after MaxBarsBack (18). Book report is a figure (54% losing trades).",
       ("stad_tf", "Trend Follower", "Vol 1")),
-    Def { series: &["BENCH.C"], ..d("stad1_spread", "Spread (traded market vs the S&P 500, 10-day % change)", "Vol 1 · Support/Resistance", "Long/Short", Live,
+    Def { series: &["BENCH.C"], ..d("stad1_spread", "Spread (traded market vs the S&P 500, close / close 10 days earlier x 100)", "Vol 1 · Support/Resistance", "Long/Short", Live,
       &["F|PctChange1 = (Close / Close[Length]) * 100 for Data1 and the same for Data2 (Length 10; the variable keeps its value when Close[Length] = 0); Spread = PctChange1 / PctChange2 * 100 when PctChange2 <> 0 (Vol 1 p.46 code). The prose of p.45 subtracts 1 before multiplying, for both changes and the spread; the printed code, which its levels of 92 and 108 fit, is run",
         "E|\"If Spread < OSLevel (92) then Buy this bar at Close\"; \"If Spread > OBLevel (108) then Sell this bar at Close\" (p.46-47); no multiple entries in the same direction (p.48), so a sell while long reverses",
         "X|If PositionProfit > 0: long ExitLong next bar at Lowest(Low,TrailBar 6) - ExtraMeasure (0) stop; short ExitShort next bar at Highest(High,6) + ExtraMeasure stop (the prose says 'lowest low' for both, the code's mirror wins; p.46-47)",
