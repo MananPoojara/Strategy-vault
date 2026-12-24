@@ -5,6 +5,8 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "revdk";
 const ID: &str = "revdk_gap_fade";
+const CC: &str = "revdk_close_fade";
+const CC_NOTE: &str = "[Printed rule, 2 counted unstated choices confirmed by the printed table (R4 #339)] Printed (pp.493-497): the gap fade on the close-to-close return with the same 2.5% threshold, one share of each of the 30 Dow stocks, positions held overnight (Figure 10-15 Total Overnight Exposure). Counted choices: (1) a close more than 2.5% below (above) the previous close is bought (sold) at that close; (2) the position is closed at the next day's close. Reproduced on Norgate closes for January 1998 to December 1999: long and short position counts of Table 10-9 and dollar profits within 0.04 on IBM (15.09 / -18.47 against 15.12 / -18.48), GE, XOM, CAT and HWP (after the later splits). Not every row agrees (J.P. Morgan's old shares are not held; MO, DIS, PG, INTC differ by up to 2.1 dollars on a side), and the book's total of +32.71 on 3,395 positions is not recomputed. The book's Dow 30 of 1998-99 is not held as dated membership: each US stock runs on its own.";
 /// Ch.10 Royal Dutch / Shell ratio pair (printed pp.474-480), R4 #729. Runs on the two-leg spread account on the SPY calendar.
 /// Data: extra_data/us/RDSH.csv (scripts/reverre_rdsh.py). Reference authors/code-1123/k4rdsh/ref.py.
 pub const PAIR: &str = "revdk_rdsc_pair";
@@ -42,22 +44,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ] }, StrategyDef { id: DOW, name: "Reverre: five Dow stock pairs picked in late 1999, traded from December 1999 by the Royal Dutch / Shell rule", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: DOW_NOTE, claim: None, rules: &[
         "E|\"we decide to trade systematically the five first pairs ... the same way we traded SC/RD ... threshold at 1.5 standard deviations\" (p.481)",
         "X|closed at the next day's close (p.478)",
+    ] }, StrategyDef { id: CC, name: "Reverre: fade a 2.5% close-to-close move, out at the next close", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: CC_NOTE, claim: None, rules: &[
+        "E|\"we trade the close-to-close return as opposed to the close-to-open return ... we consider still a 2.5 percent threshold\" (p.493): buy at the close after a fall of more than 2.5%, sell after a rise of more than 2.5%",
+        "X|closed at the next day's close (overnight exposure, Figure 10-15)",
     ] }, StrategyDef { id: ID, name: "Reverre: fade a 2.5% gap from the previous close, close the same day", group: "The Complete Arbitrage Deskbook", dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
         "E|\"place a buy limit order 2.5 percent below and a sell limit order 2.5 percent above the previous close\" (p.486-490, Tables 10-7 and 10-8): filled at the open when the open is beyond the limit; at most one executes",
         "X|the position is closed the same day at the close (no overnight risk)",
     ] }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == PAIR { return Some(("revdk", "Royal Dutch / Shell pair", "z-score of the price gap, one-day hold")); } if id == DOW { return Some(("revdk", "Dow stock pairs", "five pairs picked in 1999")); } (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == PAIR { return Some(("revdk", "Royal Dutch / Shell pair", "z-score of the price gap, one-day hold")); } if id == DOW { return Some(("revdk", "Dow stock pairs", "five pairs picked in 1999")); } if id == CC { return Some(("revdk_cc", "Close-to-close fade", "2.5% move, one day")); } (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if is_pair(id) { return Some(vec![p("z", "Entry threshold, standard deviations (printed 1.5; Fig 10-4 shows 0.25 to 3)", 1.5, 0.25, 3., 0.25), p("lb", "Days of the ratio average, the gap average and its deviation (printed 30)", 30., 5., 100., 5.)]); }
+    if id == CC { return Some(vec![p("pct", "Close-to-close move that is faded, % (printed 2.5; Fig 10-14 shows 0.5 to 12)", 2.5, 0.5, 12., 0.5)]); }
     if id != ID { return None; }
     Some(vec![p("pct", "Distance of the limits from the previous close, % (printed 2.5; also 1 and 2)", 2.5, 0.5, 10., 0.1), p("intraday", "0 = the limits fill at the open only (the book); 1 = a limit touched later in the day also fills at its level (labelled option)", 0., 0., 1., 1.)])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
+    if (id != ID && id != CC) || from >= to || to >= x.r.len() { return None; }
     let k = p.get("pct").copied().unwrap_or(2.5) / 100.;
+    if id == CC { return Some(close_fade(&x.c, from.max(1), to, k)); }
     let intraday = p.get("intraday").copied().unwrap_or(0.) >= 0.5; // labelled option: a limit touched later in the day also fills, at its level
     let cut = x.r.first().and_then(|r| match r.ticker.as_str() { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None });
     let mut out = Vec::new();
@@ -78,6 +85,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         out.push(tr);
     }
     Some(out)
+}
+
+fn close_fade(c: &[f64], from: usize, to: usize, k: f64) -> Vec<Trade> {
+    (from..=to).filter_map(|t| {
+        let r = c[t] / c[t - 1] - 1.;
+        if !(r.abs() > k) { return None; }
+        let open = t == to;
+        let xi = if open { t } else { t + 1 };
+        let mut tr = crate::books::lg3k::tr(if r < 0. { 1. } else { -1. }, t, c[t], xi, c[xi], if open { "still open at the last bar" } else { "closed at the next day's close" }, "close", open);
+        tr.signal_i = t;
+        Some(tr)
+    }).collect()
 }
 
 pub fn is_pair(id: &str) -> bool { id == PAIR || id == DOW }
