@@ -10,6 +10,7 @@ pub const BOOK: &str = "wmny";
 /// Admitted ids (authors/newsletters/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["wmny_belt_hold", "wmny_lazy_year", "wmny_engulf", "wmny_zscore", "wmny_candle_short", "wmny_trend_rsi21", "wmny_trend_rsi_ma", "wmny_trend_srsi", "wmny_trend_srsi_ma", "wmny_willr", "wmny_dji_5_21m",
     "wmny_nhnl_ratio", "wmny_nhnl_cci" /* lane F3 (13 Nov 2026, R4 #294 (2)): Norgate #NASHI/#NASLO, independent reference titles-1030/F3w */, "wmny_pct_nh" /* lane PB batch 2: NYSE new highs/lows from Norgate #NYSEHI/#NYSELO; ref authors/pb/w/pb_ref4.py */,
+    "wmny_bond_band" /* lane K6 (24 Dec 2026): Norgate &ZB held; ref authors/conv-1123/K6 */,
     "wmny_nhnl_ratio_nse", "wmny_nhnl_cci_nse", "wmny_pct_nh_nse" /* lane CV6 (R4 #340 / #347 / #365): NSE new highs / lows twins */];
 /// Lane CV6: the NSE counts (extra_data/india NSE_NHNL.csv: stocks at a new 52-week high / low, 2019-10-16 on).
 pub const NHNL_NSE: &[&str] = &["NSE_NHNL.NH", "NSE_NHNL.NL"];
@@ -121,11 +122,11 @@ fn base_catalogue() -> Vec<StrategyDef> {
             "E|\"The best signals come when the indicator crosses ... from below to above 30\" (\"flashed a buy signal on August 19 when it crossed back above 30\")",
             "X|\"crosses from above to below 70\" (\"flashed a sell signal by slipping through the key 70% mark\"; a decline before reaching 70 gives no sell: \"it has no ability to register a sell signal\")"],
           "Series: NYSE_NEW_HIGHS / NYSE_NEW_LOWS = daily NYSE 52-week new highs / new lows from Norgate (#NYSEHI/#NYSELO 1932-2020-09-04, lane PB); the exchange is not named (examples: S&P 500, Nasdaq) [B]. A day with no new highs and no new lows has no ratio, so the 10-day average is undefined for 10 days [B]. Fills at the close [B]. NYSE breadth: runs on the US indices and ETFs SPX, SPY, DJI, DIA, NDX, QQQ only (R4 #306); results end 2020-09-04.", None),
-        d("wmny_bond_band", "Bonds above Wilder volatility-band average: own the S&P 500 (Blackman / Williams)", "WM2004 p.61-63 · Are Stocks And Bonds Recoupling?", "Long", Live, false, &["TBOND_FUT_HIGH", "TBOND_FUT_LOW", "TBOND_FUT_CLOSE"],
+        d("wmny_bond_band", "Bonds above Wilder volatility-band average: own the S&P 500 (Blackman / Williams)", "WM2004 p.61-63 · Are Stocks And Bonds Recoupling?", "Long", Live, false, &[crate::futures::TBOND_SERIES],
           &["F|x:=Input(\"MA Periods\",2,1000,10); z:=Input(\"VolatilityFactor\",1,5,2.5); LowerB:=(Ref(LLV(C,7),-1)+(Ref(ATR(7),-1)*z)); UpperB:=(Ref(HHV(C,7),-1)-(Ref(ATR(7),-1)*z)); Mov((LowerB+UpperB)/2,x,S) (weekly T-bond chart)",
             "E|\"buying the S&P 500 index when bonds move above the volatility band\"", "X|\"and exiting when bonds move below the magenta line\""],
-          "Weekly bars (Monday-Sunday) built from TBOND_FUT_* daily continuous 30-year T-bond futures; signal at the week's last close, S&P traded at that close [B]. Not in the vault: data gap.",
-          c("3 (since 4/2003)", "n/a", "", "", "weekly SPX vs T-bonds, 'only three trades'")),
+          "SPX is the index the article names; SPY is its ETF stand-in. Costs are not deducted. Results end 2020-09-11. Four unstated choices (#339), each a reading: (1) bonds = Norgate 30-year T-bond future &ZB, back-adjusted; the article's chart is an unnamed vendor's continuous series with a jump at a contract change, and with unadjusted &ZB there are 128 trades against 120 on SPX, and 6 entries against the printed three between April 2003 and the article; (2) weekly bars Monday-Sunday, signal at the last bond close of the week; (3) fill at the S&P close of that same day; (4) the one band-average line serves both entry and exit and is read as a state (in while the week closes above it, out when it closes below), not as a cross. The ATR term cancels out of the printed formula, (LLV + z x ATR + HHV - z x ATR) / 2 = (LLV + HHV) / 2, so there is no volatility-factor control. The article prints \"Since only three trades have been generated so far\" and, under Figure 1, \"From April 2003, the old relationship appears to be returning to normal\"; it prints no dates or returns: UNVERIFIED.",
+          c("three (no dates printed)", "n/a", "", "", "weekly SPX vs T-bonds, 'only three trades'")),
         d("wmny_not_testable", "Other Working Money 2000-2004 rules seen but not testable", "WM 2000-2004", "Long/Short", NotTestable("discretionary trend/pattern judgement, missing parameters or no exit (see README)"), false, &[],
           &["E|Moody 50/150/5/10/15 EMA retracements (\"series of higher lows and higher highs\" unquantified, stop \"just beyond\")",
             "E|Peterson %R entry + close < SMA(n) exit (n not printed); Peterson CCI alone (thresholds not printed)",
@@ -140,7 +141,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "wmny_belt_hold" | "wmny_engulf" | "wmny_candle_short" => ("wmny_candles", "Working Money · candlestick systems", v),
         "wmny_trend_rsi21" | "wmny_trend_rsi_ma" | "wmny_trend_srsi" | "wmny_trend_srsi_ma" => ("wmny_trendilator", "Working Money · Trendilator (Blackman)", v),
-        "wmny_nhnl_ratio" | "wmny_nhnl_cci" | "wmny_nhnl_ratio_nse" | "wmny_nhnl_cci_nse" | "wmny_pct_nh_nse" | "wmny_pct_nh" | "wmny_bond_band" => ("wmny_breadth", "Working Money · breadth / intermarket (data gap)", v),
+        "wmny_nhnl_ratio" | "wmny_nhnl_cci" | "wmny_nhnl_ratio_nse" | "wmny_nhnl_cci_nse" | "wmny_pct_nh_nse" | "wmny_pct_nh" | "wmny_bond_band" => ("wmny_breadth", "Working Money · breadth / intermarket", v),
         "wmny_lazy_year" | "wmny_dji_5_21m" | "wmny_zscore" | "wmny_willr" | "wmny_pullback" => ("wmny_timing", "Working Money · timing systems", v),
         "wmny_not_testable" => ("wmny_other", "Working Money · not testable", v),
         _ => return None,
@@ -168,7 +169,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "wmny_nhnl_cci" => vec![p("opt1", "CCI length (long)", 6., 3., 30., 1.), p("opt2", "CCI length (short)", 6., 3., 30., 1.), p("opt4", "Long alert bars", 9., 1., 20., 1.), p("opt5", "Long: CCI below", -140., -300., 0., 10.), p("opt6", "Short alert bars", 4., 1., 20., 1.),
             p("opt7", "Short: CCI above", 30., -100., 300., 10.), p("opt8", "Close long: CCI above", 180., 0., 300., 10.), p("opt9", "Close short: CCI below", -130., -300., 0., 10.)],
         "wmny_pct_nh" => vec![p("n", "SMA length", 10., 2., 30., 1.), p("lo", "Buy cross above (%)", 30., 5., 50., 1.), p("hi", "Sell cross below (%)", 70., 50., 95., 1.)],
-        "wmny_bond_band" => vec![p("x", "MA periods (weeks)", 10., 2., 50., 1.), p("z", "Volatility factor", 2.5, 1., 5., 0.1), p("k", "LLV/HHV/ATR length", 7., 3., 20., 1.)],
+        "wmny_bond_band" => vec![p("x", "MA periods (weeks)", 10., 2., 50., 1.), p("k", "LLV/HHV length", 7., 3., 20., 1.)],
         _ => return None,
     })
 }
@@ -410,21 +411,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             by_close(x, from, to, |i, pos| if pos == 0 && up(&m, &lo, i) { Some(1) } else if pos == 1 && up(&hi, &m, i) { Some(0) } else { None })
         }
         "wmny_bond_band" => {
-            let (Some(bh), Some(bl), Some(bc)) = (x.series("TBOND_FUT_HIGH"), x.series("TBOND_FUT_LOW"), x.series("TBOND_FUT_CLOSE")) else { return Some(vec![]) };
-            // weekly bond bars (Monday-Sunday), last daily index of each week
-            let mut wk: Vec<(usize, f64, f64, f64)> = vec![];
+            let Some(bc) = x.series(crate::futures::TBOND_SERIES) else { return Some(vec![]) };
+            // weekly bond closes (Monday-Sunday) with the last daily index of each week
+            let mut wk: Vec<(usize, f64)> = vec![];
             let mut key = i64::MIN;
             for i in 0..n {
                 let dn = day_num(&x.r[i].date);
                 let k = dn - (crate::books::atm03::weekday(dn) + 6) % 7;
                 if bc[i].is_nan() { continue; }
-                if k != key { wk.push((i, bh[i], bl[i], bc[i])); key = k; } else { let w = wk.last_mut().unwrap(); w.0 = i; w.1 = w.1.max(bh[i]); w.2 = w.2.min(bl[i]); w.3 = bc[i]; }
+                if k != key { wk.push((i, bc[i])); key = k; } else { *wk.last_mut().unwrap() = (i, bc[i]); }
             }
-            let rows: Vec<crate::Row> = wk.iter().map(|w| crate::Row { ticker: String::new(), date: String::new(), open: w.3, high: w.1, low: w.2, close: w.3, volume: None }).collect();
             let k = u("k");
-            let wa = atr(&rows, k);
-            let wc: Vec<f64> = wk.iter().map(|w| w.3).collect();
-            let mid: Vec<f64> = (0..wk.len()).map(|j| if j == 0 { f64::NAN } else { (ll(&wc, j - 1, k) + wa[j - 1] * g("z") + hh(&wc, j - 1, k) - wa[j - 1] * g("z")) / 2. }).collect();
+            let wc: Vec<f64> = wk.iter().map(|w| w.1).collect();
+            // the printed ATR term cancels: (LLV + z*ATR + HHV - z*ATR) / 2
+            let mid: Vec<f64> = (0..wk.len()).map(|j| if j == 0 { f64::NAN } else { (ll(&wc, j - 1, k) + hh(&wc, j - 1, k)) / 2. }).collect();
             let band = sma(&mid, u("x"));
             let (mut out, mut cur) = (vec![], None::<Trade>);
             for j in 1..wk.len() {

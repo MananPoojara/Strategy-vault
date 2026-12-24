@@ -1,6 +1,6 @@
 //! Jeremy J. Siegel, Stocks for the Long Run (3rd ed., McGraw-Hill 2002; "4th ed." in the queue).
-//! Ch 17 (200-day moving average with a 1% band) is Live; Ch 18 calendar anomalies are statistics or
-//! already in the vault. Page refs are printed pages (PDF page = printed + 34). Sources: library/sglr/.
+//! Ch 17 (200-day moving average with a 1% band) and Ch 18's January small-stock switch are Live; the
+//! other calendar anomalies are statistics or already in the vault. Page refs are printed pages (PDF page = printed + 34). Sources: library/sglr/.
 use crate::books::apta::run_long;
 use crate::connors::{claim, sma, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -35,8 +35,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"By buying small stocks at the end of December and transferring them back to the S&P 500 Index at the end of January, your accumulation would grow to $58,173, or a 15.5 percent annual rate of return\" (p.300)",
               "X|\"transferring them back to the S&P 500 Index at the end of January\" (p.300): the small-stock holding is sold and the S&P 500 bought at January's last close.",
               "F|\"End\" of a month is read as its last trading day's close. The account waits in cash until the first such switch in the run.",
-              "F|Stand-ins: the IWM fund (Russell 2000) for the book's small-stock index, SPY for the S&P 500. Price only: the book's figures include dividends."],
-            "Fig 18-1, 1926-2001, small-stock index with dividends. The funds start in May 2000, so the book's result is not reproduced; the book itself notes the excess was largely in the first half of January.",
+              "F|Stand-ins: the IWM fund (Russell 2000) for the book's small-stock index, SPY for the S&P 500. Price only: the book's figures include dividends.",
+              "F|[R4 #339: 2 unstated choices] month end = the last trading day's close; cash until the first switch."],
+            "Fig 18-1, 1926-2001, small-stock index with dividends. The funds start in May 2000, so the book's result is not reproduced; the book itself notes the excess was largely in the first half of January (p.302).",
             claim("", "", "15.5%/yr", "1 month small stocks, 11 months S&P", "1926-2001")),
         d("sglr_calendar_stats", "Calendar anomaly statistics", "Ch 18 · Monthly, intramonth, day-of-week and holiday returns", NotTestable("statistics with no entry/exit rule (Table 18-2, Fig 18-2, 18-5); holiday and weekday rules are in hsta_holidays / hsta_weekdays"),
             &["F|First half of month, last day of month, days of the week, day before holiday averages (Table 18-2, p.311)"], "", None),
