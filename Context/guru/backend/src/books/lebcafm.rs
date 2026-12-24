@@ -483,21 +483,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 // session-aligned), one continuous series across days (EP2); orders inside a bar walked by the K46 minute walker
 // (n1intra::minute). Amounts in S&P index points: SPX only. Independent check: authors/titles-1030/K57w/k57_ref.py.
 use super::n1intra::{minute, series, Ord};
-use crate::intraday::day_trade;
+use crate::intraday::{day_trade, filled, At};
+use crate::intraday_ep6::{at, now};
 
 /// A position: direction, entry price, entry day row, stop, target, break-even reached.
 #[derive(Clone, Copy)]
-struct Dp { d: f64, ep: f64, ei: usize, stop: f64, tgt: f64, be: bool }
+struct Dp { d: f64, ep: f64, ei: usize, stop: f64, tgt: f64, be: bool, at: At }
 /// Walker state: the position and the exits filled in the current bar (position, price, reason).
 #[derive(Clone, Default)]
-struct Ds { pos: Option<Dp>, done: Vec<(Dp, f64, &'static str)> }
+struct Ds { pos: Option<Dp>, done: Vec<(Dp, f64, &'static str, At)> }
 impl Ds {
-    fn walk(&mut self, z: &super::n1intra::Bn, orders: &dyn Fn(&Ds) -> Vec<Ord>, fill: &dyn Fn(&mut Ds, u8, f64), out: &mut Vec<Trade>) {
-        for q in &z.m { let adv = self.pos.map_or(false, |p| p.d < 0.0); minute(q, self, orders, fill, adv); } // ambiguity: counted by the reference
-        for (p, px, why) in self.done.drain(..) { out.push(day_trade(p.d, p.ei, p.ep, z.i, px, why, "open", false)); }
+    fn walk(&mut self, tk: &str, z: &super::n1intra::Bn, orders: &dyn Fn(&Ds) -> Vec<Ord>, fill: &dyn Fn(&mut Ds, u8, f64), out: &mut Vec<Trade>) {
+        for q in &z.m { let adv = self.pos.map_or(false, |p| p.d < 0.0); now(q); minute(q, self, orders, fill, adv); } // ambiguity: counted by the reference
+        for (p, px, why, x) in self.done.drain(..) { out.push(filled(tk, day_trade(p.d, p.ei, p.ep, z.i, px, why, "open", false), p.at, x)); }
     }
-    fn finish(self, b: &[super::n1intra::Bn], mut out: Vec<Trade>) -> Vec<Trade> {
-        if let (Some(p), Some(z)) = (self.pos, b.last()) { out.push(day_trade(p.d, p.ei, p.ep, z.i, z.c, "open", "open", true)); }
+    fn finish(self, tk: &str, b: &[super::n1intra::Bn], mut out: Vec<Trade>) -> Vec<Trade> {
+        if let (Some(p), Some(z)) = (self.pos, b.last()) { out.push(filled(tk, day_trade(p.d, p.ei, p.ep, z.i, z.c, "open", "open", true), p.at, z.at_close())); }
         out
     }
 }
@@ -518,14 +519,14 @@ fn env_5_25(x: &Ctx, from: usize, to: usize, n: usize, pct: f64, be: f64, points
         let Some(mut p) = s.pos else { return };
         if t == 12 { p.be = true; p.stop = if p.d > 0.0 { p.stop.max(p.ep) } else { p.stop.min(p.ep) }; s.pos = Some(p); return; }
         s.pos = None;
-        s.done.push((p, px, if t == 11 { "target" } else if p.be { "break-even stop" } else { "initial stop" }));
+        s.done.push((p, px, if t == 11 { "target" } else if p.be { "break-even stop" } else { "initial stop" }, at(px)));
     };
     let (mut st, mut out) = (Ds::default(), vec![]);
     let (mut pend, mut armed, mut ext) = (None::<(f64, f64, f64)>, 0.0, 0.0);
     let (mut run_hi, mut run_lo) = (f64::NEG_INFINITY, f64::INFINITY); // extremes of the current run of closes beyond a band
     for (k, z) in b.iter().enumerate() {
-        if let Some((d, stop, tgt)) = pend.take() { st.pos = Some(Dp { d, ep: z.m[0].o, ei: z.i, stop, tgt, be: false }); }
-        st.walk(z, &orders, &fill, &mut out);
+        if let Some((d, stop, tgt)) = pend.take() { st.pos = Some(Dp { d, ep: z.m[0].o, ei: z.i, stop, tgt, be: false, at: z.at_open() }); }
+        st.walk(&x.r[0].ticker, z, &orders, &fill, &mut out);
         if !ma[k].is_finite() { continue; }
         let (u, l) = (ma[k] * (1.0 + pct), ma[k] * (1.0 - pct));
         if update { if let Some(p) = st.pos.as_mut() { p.tgt = if p.d > 0.0 { u } else { l }; } }
@@ -548,7 +549,7 @@ fn env_5_25(x: &Ctx, from: usize, to: usize, n: usize, pct: f64, be: f64, points
         if z.c >= l { run_lo = f64::INFINITY; }
         if sig != 0.0 && u - l >= wide && st.pos.is_none() { pend = Some((sig, ext, if sig > 0.0 { u } else { l })); }
     }
-    st.finish(&b, out)
+    st.finish(&x.r[0].ticker, &b, out)
 }
 
 /// Kane's %K hooks (p.209-210): slow %K = `sm`-bar simple average of fast %K(n) on 5-minute bars (Ch.2 p.131); a hook under
@@ -562,17 +563,17 @@ fn kane(x: &Ctx, from: usize, to: usize, n: usize, sm: usize, lo: f64, hi: f64, 
         if hh > ll { 100.0 * (b[k].c - ll) / (hh - ll) } else { 50.0 } }).collect();
     let sk = sma(&fast, sm);
     let orders = |s: &Ds| -> Vec<Ord> { s.pos.map_or(vec![], |p| vec![Ord { up: p.d < 0.0, lv: p.stop, tag: 10 }]) };
-    let fill = |s: &mut Ds, _: u8, px: f64| { if let Some(p) = s.pos.take() { s.done.push((p, px, "initial stop")); } };
+    let fill = |s: &mut Ds, _: u8, px: f64| { if let Some(p) = s.pos.take() { s.done.push((p, px, "initial stop", at(px))); } };
     let (mut st, mut out) = (Ds::default(), vec![]);
     let (mut pend, mut pend_exit, mut j) = (0.0, false, 0usize); // j = hourly bars completed so far
     for (k, z) in b.iter().enumerate() {
         if pend_exit || pend != 0.0 {
             let o = z.m[0].o;
-            if let Some(p) = st.pos.filter(|p| pend_exit || p.d != pend) { out.push(day_trade(p.d, p.ei, p.ep, z.i, o, "%K hook", "open", false)); st.pos = None; }
-            if pend != 0.0 && st.pos.is_none() { st.pos = Some(Dp { d: pend, ep: o, ei: z.i, stop: o - pend * stop, tgt: f64::NAN, be: false }); }
+            if let Some(p) = st.pos.filter(|p| pend_exit || p.d != pend) { out.push(filled(&x.r[0].ticker, day_trade(p.d, p.ei, p.ep, z.i, o, "%K hook", "open", false), p.at, z.at_open())); st.pos = None; }
+            if pend != 0.0 && st.pos.is_none() { st.pos = Some(Dp { d: pend, ep: o, ei: z.i, stop: o - pend * stop, tgt: f64::NAN, be: false, at: z.at_open() }); }
             (pend, pend_exit) = (0.0, false);
         }
-        st.walk(z, &orders, &fill, &mut out);
+        st.walk(&x.r[0].ticker, z, &orders, &fill, &mut out);
         while j < hb.len() && (hb[j].i < z.i || (hb[j].i == z.i && hb[j].s <= z.s)) { j += 1; }
         if k < 2 || !(sk[k].is_finite() && sk[k - 1].is_finite() && sk[k - 2].is_finite()) { continue; }
         let buy = sk[k - 1] < lo && sk[k] > sk[k - 1] && sk[k - 1] <= sk[k - 2];
@@ -585,7 +586,7 @@ fn kane(x: &Ctx, from: usize, to: usize, n: usize, sm: usize, lo: f64, hi: f64, 
         if (d > 0.0 && sell) || (d < 0.0 && buy) { pend_exit = true; }
         if buy && trend > 0.0 && d <= 0.0 { pend = 1.0; } else if sell && trend < 0.0 && d >= 0.0 { pend = -1.0; }
     }
-    st.finish(&b, out)
+    st.finish(&x.r[0].ticker, &b, out)
 }
 // ---- end intraday EP block
 

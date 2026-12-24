@@ -9,7 +9,8 @@
 //! Independent reference: authors/titles-1030/K53w/k53_ref.py (written from the same sources).
 use crate::books::n1intra::{minute, Ord};
 use crate::connors::{rsi, sma, wilder, Ctx, ParamDef, Params, StrategyDef, Trade};
-use crate::intraday::{day_trade, Bar1};
+use crate::intraday::{day_trade, filled, At, Bar1};
+use crate::intraday_ep6::{at, now, now_close};
 
 pub fn catalogue() -> Vec<StrategyDef> { vec![] }
 pub fn family_of(_: &str) -> Option<(&'static str, &'static str, &'static str)> { None }
@@ -68,29 +69,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 /// Minute-walker state: the position (dir, entry px, entry day row, kind), trades closed in the walk, the day row, a flag
 /// (or30: twice the range reached) and the orders placed for this bar.
 #[derive(Clone, Default)]
-struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize }
+struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str, At, At)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize }
 impl St {
     fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.0) }
     fn enter(&mut self, d: f64, px: f64, kind: &'static str) {
         if self.dir() == d { return; }
         self.exit(px, "reverse");
         self.ne += 1;
-        self.pos = Some((d, px, self.i, kind));
+        self.pos = Some((d, px, self.i, kind, at(px)));
         self.k = false;
         self.amb = false;
     }
-    fn exit(&mut self, px: f64, why: &'static str) { if let Some((d, ep, ei, k)) = self.pos.take() { self.nt += 1; self.na += self.amb as usize; self.done.push((d, ep, ei, self.i, px, why, k)); } }
+    fn exit(&mut self, px: f64, why: &'static str) { if let Some((d, ep, ei, k, a)) = self.pos.take() { self.nt += 1; self.na += self.amb as usize; self.done.push((d, ep, ei, self.i, px, why, k, a, at(px))); } }
     fn walk(&mut self, q: &Bar1, orders: &dyn Fn(&St) -> Vec<Ord>, fill: &dyn Fn(&mut St, u8, f64)) { let adv = self.dir() < 0.0;
         let (nt0, na0) = (self.nt, self.na);
+        now(q);
         // #175 (as k53_ref.py): a trade is ambiguous when a minute it lives in fills differently on the other path (counted, not used)
         if minute(q, self, orders, fill, adv) { self.na = na0 + (self.nt - nt0); self.amb = self.pos.is_some(); }
     }
-    fn flush(&mut self, out: &mut Vec<Trade>) {
-        for (d, ep, ei, xi, xp, why, k) in self.done.drain(..) { out.push(day_trade(d, ei, ep, xi, xp, why, k, false)); }
+    fn flush(&mut self, tk: &str, out: &mut Vec<Trade>) {
+        for (d, ep, ei, xi, xp, why, k, a, b) in self.done.drain(..) { out.push(filled(tk, day_trade(d, ei, ep, xi, xp, why, k, false), a, b)); }
     }
-    fn finish(&mut self, out: &mut Vec<Trade>, i: usize, px: f64) {
-        self.flush(out);
-        if let Some((d, ep, ei, k)) = self.pos.take() { self.nt += 1; self.na += self.amb as usize; out.push(day_trade(d, ei, ep, i, px, "open", k, true)); }
+    fn finish(&mut self, tk: &str, out: &mut Vec<Trade>, i: usize, px: f64, last: &Bar1) {
+        self.flush(tk, out);
+        if let Some((d, ep, ei, k, a)) = self.pos.take() { self.nt += 1; self.na += self.amb as usize; out.push(filled(tk, day_trade(d, ei, ep, i, px, "open", k, true), a, (last.m, crate::intraday_ep::Fill::Close))); }
     }
 }
 fn ord(up: bool, lv: f64, tag: u8) -> Ord { Ord { up, lv, tag } }
@@ -124,6 +126,7 @@ fn or30(x: &Ctx, from: usize, to: usize, last: u16) -> Vec<Trade> {
         let (mut st, mut n, mut done) = (St { i, ..St::default() }, 0, false);
         for (j, z) in b.iter().enumerate().skip(1) {
             if st.pos.is_some() { for q in &m[z.a..z.b] { st.walk(q, &orders, &fill); } if st.pos.is_none() { done = true; } }
+            now_close(&m[z.b - 1]);
             if j + 1 == b.len() { st.exit(z.c, "end of day (MOC)"); break; }
             let want = if z.c > h1 { 1.0 } else if z.c < l1 { -1.0 } else { 0.0 };
             let ok = z.e + last <= close;
@@ -135,7 +138,7 @@ fn or30(x: &Ctx, from: usize, to: usize, last: u16) -> Vec<Trade> {
                 _ => {}
             }
         }
-        st.flush(&mut out);
+        st.flush(&x.r[0].ticker, &mut out);
     }
     out
 }
@@ -154,10 +157,11 @@ fn idbo(x: &Ctx, from: usize, to: usize, init: u16) -> Vec<Trade> {
         for (j, z) in b.iter().enumerate() {
             if let Some((d, lv)) = stop.take() {
                 if st.dir() == d {
-                    if let crate::intraday::Touch::Hit { px, .. } = crate::intraday::first_touch(&m[z.a..z.b], 0, &[crate::intraday::Level { up: d < 0.0, px: lv }]) { st.exit(px, "stop (other side of the range)"); }
+                    if let crate::intraday::Touch::Hit { px, bar, .. } = crate::intraday::first_touch(&m[z.a..z.b], 0, &[crate::intraday::Level { up: d < 0.0, px: lv }]) { now(&m[z.a + bar]); st.exit(px, "stop (other side of the range)"); }
                 }
             }
             let mp = st.dir();
+            now_close(&m[z.b - 1]);
             if j + 1 == b.len() { st.exit(z.c, "end of day session"); break; }
             if z.e <= open + init {
                 if j == 0 { sh = z.h; sl = z.l; lf = true; sf = true; } else { sh = sh.max(z.h); sl = sl.min(z.l); }
@@ -169,7 +173,7 @@ fn idbo(x: &Ctx, from: usize, to: usize, init: u16) -> Vec<Trade> {
             if mp < 0.0 { sf = false; stop = Some((-1.0, sh)); }
             prev = z.c;
         }
-        st.flush(&mut out);
+        st.flush(&x.r[0].ticker, &mut out);
     }
     out
 }
@@ -191,7 +195,7 @@ fn fibret(x: &Ctx, from: usize, to: usize, start: u16, on: [bool; 3]) -> Vec<Tra
         st.i = z.i;
         st.live = std::mem::take(&mut next);
         for q in &z.m { st.walk(q, &orders, &fill); }
-        st.flush(&mut out);
+        st.flush(&x.r[0].ticker, &mut out);
         if z.first { nh = z.h; nl = z.l; nht = z.e; nlt = z.e; ntt = true; }
         let mp = st.dir();
         let c1 = z.e > z.open + start;
@@ -213,7 +217,7 @@ fn fibret(x: &Ctx, from: usize, to: usize, start: u16, on: [bool; 3]) -> Vec<Tra
         }
         mp1 = mp;
     }
-    if let Some(z) = bars.last() { st.finish(&mut out, z.i, z.c); }
+    if let Some(z) = bars.last() { st.finish(&x.r[0].ticker, &mut out, z.i, z.c, &z.m[z.m.len() - 1]); }
     out
 }
 
@@ -229,12 +233,13 @@ fn ma3(x: &Ctx, from: usize, to: usize, nf: usize, nm: usize, ns: usize) -> Vec<
         st.i = z.i;
         if s[k].is_nan() || m[k].is_nan() || f[k].is_nan() { continue; }
         let d = st.dir();
+        now_close(&z.m[z.m.len() - 1]);
         if (d > 0.0 && c[k] > s[k] && f[k] < m[k]) || (d < 0.0 && c[k] < s[k] && f[k] > m[k]) { st.exit(z.c, "exit (fast average back through the middle)"); }
         if c[k] > s[k] && f[k] > m[k] && f[k] > s[k] { st.enter(1.0, z.c, "close"); }
         if c[k] < s[k] && f[k] < m[k] && f[k] < s[k] { st.enter(-1.0, z.c, "close"); }
-        st.flush(&mut out);
+        st.flush(&x.r[0].ticker, &mut out);
     }
-    if let Some(z) = bars.last() { st.finish(&mut out, z.i, z.c); }
+    if let Some(z) = bars.last() { st.finish(&x.r[0].ticker, &mut out, z.i, z.c, &z.m[z.m.len() - 1]); }
     out
 }
 
@@ -248,16 +253,21 @@ fn stoops(x: &Ctx, from: usize, to: usize, gap: f64, early: f64, cap: f64, tick:
         let (d, lv) = if o[i] <= l[i - 1] - gap + 1e-9 { (1.0, l[i - 1] - early) } else if o[i] >= h[i - 1] + gap - 1e-9 { (-1.0, h[i - 1] + early) } else { continue };
         let Some(m) = crate::intraday_w2b::day(x, i) else { continue };
         let Some((px, stop, mut k, hit)) = stoops_fill(&m, d, lv, cap, tick) else { continue };
+        let a = (m[k].m, crate::intraday_ep::Fill::level(&m[k], px));
+        let mut xat = (m[k].m, crate::intraday_ep::Fill::Touch);
         let mut xp = if hit { Some(stop) } else { None };
         while xp.is_none() && k + 1 < m.len() {
             k += 1;
             let q = &m[k];
             if d * (q.o - stop) <= 0.0 { xp = Some(q.o); } else if d * ((if d > 0.0 { q.l } else { q.h }) - stop) <= 0.0 { xp = Some(stop); }
+            if let Some(v) = xp { xat = (q.m, crate::intraday_ep::Fill::level(q, v)); }
         }
-        if let Some(v) = xp { out.push(day_trade(d, i, px, i, v, "protective stop", "stop", false)); }
-        else if d * (c[i] - px) <= 0.0 { out.push(day_trade(d, i, px, i, c[i], "not profitable at the close", "stop", false)); }
-        else if i < to { out.push(day_trade(d, i, px, i + 1, o[i + 1], "exit on the next open", "stop", false)); }
-        else { out.push(day_trade(d, i, px, i, c[i], "open", "stop", true)); }
+        let close = (m[m.len() - 1].m, crate::intraday_ep::Fill::Close);
+        let (t, xat) = if let Some(v) = xp { (day_trade(d, i, px, i, v, "protective stop", "stop", false), xat) }
+        else if d * (c[i] - px) <= 0.0 { (day_trade(d, i, px, i, c[i], "not profitable at the close", "stop", false), close) }
+        else if i < to { (day_trade(d, i, px, i + 1, o[i + 1], "exit on the next open", "stop", false), (0, crate::intraday_ep::Fill::Open)) }
+        else { (day_trade(d, i, px, i, c[i], "open", "stop", true), close) };
+        out.push(filled(&x.r[i].ticker, t, a, xat));
     }
     out
 }
@@ -293,7 +303,7 @@ enum Sys { Chan(usize, usize, usize), RsiExt, StochCci(usize, usize), Seven(f64)
 fn rwmts(x: &Ctx, from: usize, to: usize, n: u16, sys: Sys, stp: f64) -> Vec<Trade> {
     let mut out = vec![];
     let bars = series(x, from, to, n);
-    if let Sys::Chan(ne, nx, tm) = sys { return chan(&bars, ne, nx, tm); }
+    if let Sys::Chan(ne, nx, tm) = sys { return chan(&x.r[0].ticker, &bars, ne, nx, tm); }
     let c: Vec<f64> = bars.iter().map(|b| b.c).collect();
     let nb = c.len();
     let (ri, ro, ma) = (rsi(&c, 9), rsi(&c, 14), sma(&c, 200));
@@ -342,13 +352,14 @@ fn rwmts(x: &Ctx, from: usize, to: usize, n: u16, sys: Sys, stp: f64) -> Vec<Tra
     for t in 1..nb {
         let (s, z) = (t - 1, &bars[t]);
         st.i = z.i;
+        now(&z.m[0]);
         if let Some((d, ..)) = st.pos { if let Some(why) = cx(s, d, ei) { st.exit(z.o, why); } }
         let e = ent(s);
         if e != 0.0 && st.dir() != e { st.enter(e, z.o, "open"); ei = t; }
         if st.pos.is_some() { for q in &z.m { st.walk(q, &orders, &fill); } }
-        st.flush(&mut out);
+        st.flush(&x.r[0].ticker, &mut out);
     }
-    if let Some(z) = bars.last() { st.finish(&mut out, z.i, z.c); }
+    if let Some(z) = bars.last() { st.finish(&x.r[0].ticker, &mut out, z.i, z.c, &z.m[z.m.len() - 1]); }
     out
 }
 
@@ -356,15 +367,16 @@ fn rwmts(x: &Ctx, from: usize, to: usize, n: u16, sys: Sys, stp: f64) -> Vec<Tra
 /// prior `ne`/`nx`-bar high/low (the current bar excluded), Short Entry and Long Exit at the prior low/high; a level order fills at
 /// the level in the first minute that touches it, at the open when the minute opens through it (n1intra::minute, minute order);
 /// flat is allowed, one position; time exit: BarsSinceEntry (entry bar = 1, #248 (2)) > `tm` at a bar's close -> next open.
-fn chan(bars: &[B], ne: usize, nx: usize, tm: usize) -> Vec<Trade> { chan_amb(bars, ne, nx, tm).0 }
+fn chan(tk: &str, bars: &[B], ne: usize, nx: usize, tm: usize) -> Vec<Trade> { chan_amb(tk, bars, ne, nx, tm).0 }
 /// chan plus the #175 count: (trades, trades, trades that touched an ambiguous minute).
-fn chan_amb(bars: &[B], ne: usize, nx: usize, tm: usize) -> (Vec<Trade>, usize, usize) {
+fn chan_amb(tk: &str, bars: &[B], ne: usize, nx: usize, tm: usize) -> (Vec<Trade>, usize, usize) {
     let mut out = vec![];
     let (mut st, mut ei) = (St::default(), 0usize);
     let ext = |t: usize, n: usize| (bars[t - n..t].iter().map(|b| b.h).fold(f64::MIN, f64::max), bars[t - n..t].iter().map(|b| b.l).fold(f64::MAX, f64::min));
     for t in ne.max(nx)..bars.len() {
         let z = &bars[t];
         st.i = z.i;
+        now(&z.m[0]);
         if st.pos.is_some() && t - ei > tm { st.exit(z.o, "time exit"); } // BarsSinceEntry at the close of bar t-1 = t-ei
         let ((eh, el), (xh, xl)) = (ext(t, ne), ext(t, nx));
         let orders = |s: &St| -> Vec<Ord> {
@@ -375,9 +387,9 @@ fn chan_amb(bars: &[B], ne: usize, nx: usize, tm: usize) -> (Vec<Trade>, usize, 
         let n0 = st.ne;
         for q in &z.m { st.walk(q, &orders, &fill); }
         if st.ne != n0 { ei = t; }
-        st.flush(&mut out);
+        st.flush(tk, &mut out);
     }
-    if let Some(z) = bars.last() { st.finish(&mut out, z.i, z.c); }
+    if let Some(z) = bars.last() { st.finish(tk, &mut out, z.i, z.c, &z.m[z.m.len() - 1]); }
     let (nt, na) = (st.nt, st.na);
     (out, nt, na)
 }
@@ -465,7 +477,7 @@ mod tests {
             let mut x = Ctx::new(&rows, &rows, &[]);
             x.minutes = Some(Box::leak(Box::new(crate::intraday::Minutes::load(&std::env::var("VAULT_M1_DIR").unwrap(), t).unwrap())));
             let from = rows.partition_point(|r| r.date.as_str() < x.minutes.unwrap().first());
-            let (_, nt, na) = chan_amb(&series(&x, from, rows.len() - 1, 120), 60, 32, 29);
+            let (_, nt, na) = chan_amb(&rows[0].ticker, &series(&x, from, rows.len() - 1, 120), 60, 32, 29);
             println!("CBAMB {t} trades {nt} ambiguous {na} ({:.2}%)", 100.0 * na as f64 / nt as f64);
         }
     }

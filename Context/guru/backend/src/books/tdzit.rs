@@ -33,7 +33,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 #[derive(Clone, Copy, Debug)]
 struct Pos { d: f64, ei: usize, ep: f64, stop: f64, tgt: f64, amb: bool }
 #[derive(Clone, Default)]
-struct W { pos: Option<Pos>, done: Vec<(Pos, f64, &'static str)> }
+struct W { pos: Option<Pos>, done: Vec<(Pos, f64, &'static str, (u16, crate::intraday_ep::Fill))> }
 
 fn reach(g: &Seg, lv: f64, up: bool) -> Option<f64> {
     if !lv.is_finite() { return None; }
@@ -50,7 +50,7 @@ fn walk(s: &mut W, segs: &[Seg], _i: usize) -> Vec<Ev> {
             let d = q.d;
             let hit = reach(&g, q.stop, d < 0.0).map(|px| ("stop", px, d < 0.0)).or_else(|| reach(&g, q.tgt, d > 0.0).map(|px| ("target", px, d > 0.0)));
             let Some((why, px, up)) = hit else { break };
-            s.done.push((q, px, why));
+            s.done.push((q, px, why, ep6::at(px)));
             s.pos = None;
             ev.push(Ev { k: 1, px, up });
             g = Seg { a: px, b: g.b, gap: false };
@@ -100,10 +100,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if rest.is_empty() || (ext - ep).abs() <= 0.0 { continue; }
         let d = if up_gap { -1.0 } else { 1.0 };
         let q = Pos { d, ei: i, ep, stop: ext, tgt: ep + d * r * (ext - ep).abs(), amb: false };
+        let e_at = (day[last].m, crate::intraday_ep::Fill::Close);
         let (amb, mut s) = ep6::walk_minutes(&rest, ep, W { pos: Some(q), done: vec![] }, &|st: &mut W, sg: &[Seg]| walk(st, sg, i));
         let note = |z: &mut Trade, amb: bool| if amb { z.reason.push_str(super::as51ts::AMB); };
-        for (q, px, why) in std::mem::take(&mut s.done) { let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "close", false); note(&mut z, amb || q.amb); out.push(z); }
-        if let Some(q) = s.pos { let mut z = day_trade(q.d, q.ei, q.ep, i, rest[rest.len() - 1].c, "square-off", "close", false); note(&mut z, amb || q.amb); out.push(z); }
+        for (q, px, why, x_at) in std::mem::take(&mut s.done) { let mut z = day_trade(q.d, q.ei, q.ep, i, px, why, "close", false); note(&mut z, amb || q.amb); out.push(crate::intraday::filled(&x.r[i].ticker, z, e_at, x_at)); }
+        if let Some(q) = s.pos { let mut z = day_trade(q.d, q.ei, q.ep, i, rest[rest.len() - 1].c, "square-off", "close", false); note(&mut z, amb || q.amb); out.push(crate::intraday::filled(&x.r[i].ticker, z, e_at, (rest[rest.len() - 1].m, crate::intraday_ep::Fill::Close))); }
     }
     Some(out)
 }

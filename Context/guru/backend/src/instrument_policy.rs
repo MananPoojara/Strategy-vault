@@ -698,6 +698,7 @@ pub fn policy(def:&StrategyDef)->Policy {
         _=>None,
     };
     if p.native_currency_constraint.is_some(){p.source_price_unit=Some("USD");}
+    p.source_basis=crate::fut1::day_note(def.id,p.source_basis); // R4 #674
     p
 }
 /// User decision 2026-10-21: stock rules whose only stock hold was the book's USD price filter run on US stocks

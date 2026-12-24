@@ -445,7 +445,7 @@ fn run_ts_ep6(x: &Ctx, from: usize, to: usize, mbb: usize, max_ent: usize, ep6: 
 
 /// State of the Pivot Points Intra-day walk: `done` = the resting orders already filled in this 60-minute bar.
 #[derive(Clone, Default)]
-struct Pv { pos: i8, legs: Vec<(usize, f64)>, tag: u8, done: u8, i: usize, sig: usize, closed: Vec<(i8, Vec<(usize, f64)>, f64, &'static str)> }
+struct Pv { pos: i8, legs: Vec<(usize, f64)>, tag: u8, done: u8, i: usize, sig: usize, at: Option<crate::intraday::At>, closed: Vec<(i8, Vec<(usize, f64)>, f64, &'static str, Option<crate::intraday::At>)> }
 const PV: [&str; 6] = ["Trail LX", "Trail SX", "Sell S3", "Sell S2", "Buy R2", "Buy R3"];
 
 /// Pivot Points Intra-day (Vol 1 p.65-70) on one series of 60-minute bars; each bar's orders are walked on its real
@@ -471,13 +471,14 @@ fn pivot_id(x: &Ctx, from: usize, to: usize, tb: usize) -> Vec<Trade> {
         let fill = |s: &mut Pv, t: u8, px: f64| {
             s.done |= 1 << t;
             let d: i8 = match t { 0 | 1 => 0, 2 | 3 => -1, _ => 1 };
-            if s.pos != 0 && s.pos != d { s.closed.push((s.pos, std::mem::take(&mut s.legs), px, PV[t as usize])); s.pos = 0; }
-            if d != 0 { if s.pos == 0 { s.tag = t; } s.pos = d; s.legs.push((s.i, px)); }
+            if s.pos != 0 && s.pos != d { s.closed.push((s.pos, std::mem::take(&mut s.legs), px, PV[t as usize], s.at)); s.pos = 0; }
+            if d != 0 { if s.pos == 0 { s.tag = t; s.at = Some(crate::intraday_ep6::at(px)); } s.pos = d; s.legs.push((s.i, px)); }
         };
         for q in &z.m {
             let adverse_high = st.pos < 0;
+            crate::intraday_ep6::now(q);
             minute(q, &mut st, &orders, &fill, adverse_high);
-            for (d, legs, px, why) in st.closed.drain(..) { out.push(mk(d, &legs, z.i, px, why, st.sig, false)); }
+            for (d, legs, px, why, a) in st.closed.drain(..) { out.push(crate::intraday::filled(&x.r[0].ticker, mk(d, &legs, z.i, px, why, st.sig, false), a.expect("position has an entry"), crate::intraday_ep6::at(px))); }
         }
         if z.first {
             let (piv, rg) = ((z.l + z.h + z.c) / 3.0, z.h - z.l);
@@ -493,7 +494,7 @@ fn pivot_id(x: &Ctx, from: usize, to: usize, tb: usize) -> Vec<Trade> {
         }
         if k + 1 >= tb { bo[0] = lowest(&l, tb, k); bo[1] = highest(&h, tb, k); }
     }
-    if let (true, Some(z)) = (st.pos != 0, b.last()) { out.push(mk(st.pos, &st.legs, z.i, z.c, "open", z.i, true)); }
+    if let (true, Some(z)) = (st.pos != 0, b.last()) { out.push(crate::intraday::filled(&x.r[0].ticker, mk(st.pos, &st.legs, z.i, z.c, "open", z.i, true), st.at.expect("open position has an entry"), (z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close))); }
     out
 }
 
@@ -1745,23 +1746,25 @@ fn idbf(x: &Ctx, from: usize, to: usize, rng: usize) -> Vec<Trade> {
         let (hd, ld) = (r[i - 1].high, r[i - 1].low);
         if !(hd < r[i - 2].high && ld > r[i - 2].low) { continue; } // InsideDay: the code places no order on other days
         let avg = (1..=rng).map(|k| tr(i - k)).sum::<f64>() / rng as f64;
-        let mut pos: Option<(f64, f64)> = None; // (dir, entry px)
+        let mut pos: Option<(f64, f64, crate::intraday::At)> = None; // (dir, entry px, entry minute)
         let (mut placed, mut lep, mut sep) = (false, None, None);
         let mut live: Option<(Level, bool)> = None; // the order working in this bar: (level, is exit)
         for (j, z) in b.iter().enumerate() {
             if let Some((lv, exit)) = live.take() {
-                if let Touch::Hit { px, .. } = first_touch(&m[z.a..z.b], 0, &[lv]) {
-                    if exit { let (d, ep) = pos.take().unwrap(); out.push(crate::intraday::day_trade(d, i, ep, i, px, "stop", "stop", false)); }
-                    else { pos = Some((if lv.up { 1.0 } else { -1.0 }, px)); }
+                if let Touch::Hit { px, bar, .. } = first_touch(&m[z.a..z.b], 0, &[lv]) {
+                    let q = &m[z.a + bar];
+                    let a = (q.m, crate::intraday_ep::Fill::level(q, px));
+                    if exit { let (d, ep, ea) = pos.take().unwrap(); out.push(crate::intraday::filled(&r[i].ticker, crate::intraday::day_trade(d, i, ep, i, px, "stop", "stop", false), ea, a)); }
+                    else { pos = Some((if lv.up { 1.0 } else { -1.0 }, px, a)); }
                 }
             }
             if !placed && z.l < ld { lep = Some(hd); placed = true; }
             if !placed && z.h > hd { sep = Some(ld); placed = true; }
             if j + 1 == b.len() {
-                if let Some((d, ep)) = pos.take() { out.push(crate::intraday::day_trade(d, i, ep, i, z.c, "end of day", "stop", false)); }
+                if let Some((d, ep, ea)) = pos.take() { out.push(crate::intraday::filled(&r[i].ticker, crate::intraday::day_trade(d, i, ep, i, z.c, "end of day", "stop", false), ea, (m[z.b - 1].m, crate::intraday_ep::Fill::Close))); }
             } else {
                 live = match pos {
-                    Some((d, _)) if d > 0.0 => Some((Level { up: false, px: ld - avg / 2.0 }, true)),
+                    Some((d, ..)) if d > 0.0 => Some((Level { up: false, px: ld - avg / 2.0 }, true)),
                     Some(_) => Some((Level { up: true, px: hd + avg / 2.0 }, true)),
                     None => lep.map(|v| (Level { up: true, px: v }, false)).or(sep.map(|v| (Level { up: false, px: v }, false))),
                 };
@@ -1780,17 +1783,17 @@ use super::n1intra::{minute, Ord};
 /// The strategy's position while a bar is walked: direction, units (daily row, fill, kind), fills used this bar (bit 1 exit,
 /// 2 buy, 4 sell, 8 entry-bar stop), the entry-bar stop level, the bar's daily row and the positions closed in this minute.
 #[derive(Clone, Default)]
-struct Tp { d: f64, legs: Vec<(usize, f64, &'static str)>, used: u8, eb: f64, i: usize, closed: Vec<(f64, Vec<(usize, f64, &'static str)>, f64, &'static str)> }
+struct Tp { d: f64, legs: Vec<(usize, f64, &'static str, crate::intraday::At)>, used: u8, eb: f64, i: usize, closed: Vec<(f64, Vec<(usize, f64, &'static str, crate::intraday::At)>, f64, &'static str)> }
 impl Tp {
     fn close_all(&mut self, px: f64, why: &'static str) {
         if self.d != 0.0 { let legs = std::mem::take(&mut self.legs); self.closed.push((self.d, legs, px, why)); self.d = 0.0; }
         self.eb = f64::NAN;
     }
     fn entry(&mut self, d: f64, px: f64, max: usize, kind: &'static str) {
-        if self.d == d { if self.legs.len() < max { self.legs.push((self.i, px, kind)); } return; }
+        if self.d == d { if self.legs.len() < max { self.legs.push((self.i, px, kind, crate::intraday_ep6::at(px))); } return; }
         self.close_all(px, "reverse");
         self.d = d;
-        self.legs.push((self.i, px, kind));
+        self.legs.push((self.i, px, kind, crate::intraday_ep6::at(px)));
     }
 }
 /// The orders placed at a bar's close for the next bar (NaN = none): exit stop and the direction it exits, entry stops.
@@ -1798,15 +1801,22 @@ impl Tp {
 struct Bo { xs: f64, xd: f64, buy: f64, sell: f64 }
 const NO: Bo = Bo { xs: f64::NAN, xd: 0.0, buy: f64::NAN, sell: f64::NAN };
 
-fn to_trades(out: &mut Vec<Trade>, st: &mut Tp, xi: usize) {
+/// R4 #600: registers the trade, and each leg as the one-leg trade the units account makes of it.
+fn register(tk: &str, t: Trade, legs: &[(usize, f64, &'static str, crate::intraday::At)], xa: crate::intraday::At) -> Trade {
+    for (k, l) in t.legs.iter().enumerate().skip(1) { crate::intraday::filled(tk, Trade { legs: vec![l.clone()], ..t.clone() }, legs[k].3, xa); }
+    crate::intraday::filled(tk, t, legs[0].3, xa)
+}
+
+fn to_trades(tk: &str, out: &mut Vec<Trade>, st: &mut Tp, xi: usize) {
     for (d, legs, px, why) in st.closed.drain(..) {
-        out.push(Trade { dir: d, legs: legs.iter().map(|&(i, px, _)| Leg { i, px, w: 1.0 }).collect(), exit_i: xi, exit_px: px, reason: why.into(),
-            entry_kind: legs[0].2, signal_i: xi, open: false, exits: vec![] });
+        let t = Trade { dir: d, legs: legs.iter().map(|&(i, px, ..)| Leg { i, px, w: 1.0 }).collect(), exit_i: xi, exit_px: px, reason: why.into(),
+            entry_kind: legs[0].2, signal_i: xi, open: false, exits: vec![] };
+        out.push(register(tk, t, &legs, crate::intraday_ep6::at(px)));
     }
 }
 
 /// Walks bar `z`'s minutes with orders `bo` (at most `max` units a position, `ebs` = entry-bar stop distance, 0 = none).
-fn walk_bar(z: &super::n1intra::Bn, st: &mut Tp, bo: Bo, max: usize, ebs: f64, out: &mut Vec<Trade>) {
+fn walk_bar(tk: &str, z: &super::n1intra::Bn, st: &mut Tp, bo: Bo, max: usize, ebs: f64, out: &mut Vec<Trade>) {
     st.i = z.i;
     st.used = 0;
     let orders = |s: &Tp| -> Vec<Ord> {
@@ -1829,8 +1839,9 @@ fn walk_bar(z: &super::n1intra::Bn, st: &mut Tp, bo: Bo, max: usize, ebs: f64, o
     };
     for q in &z.m {
         let adv = st.d < 0.0;
+        crate::intraday_ep6::now(q);
         minute(q, st, &orders, &fill, adv);
-        to_trades(out, st, z.i);
+        to_trades(tk, out, st, z.i);
     }
     st.eb = f64::NAN; // the entry-bar stop covers the entry bar only
 }
@@ -1843,10 +1854,11 @@ fn stop_price(bo: &mut Bo, sp: &mut f64, mp: f64, mpp: f64, z: &super::n1intra::
     if mp == -1.0 { bo.xs = *sp; bo.xd = -1.0; *sp -= (*sp - z.h) / 3.0; }
 }
 
-fn finish_open(mut out: Vec<Trade>, st: Tp, b: &[super::n1intra::Bn]) -> Vec<Trade> {
+fn finish_open(tk: &str, mut out: Vec<Trade>, st: Tp, b: &[super::n1intra::Bn]) -> Vec<Trade> {
     if st.d != 0.0 { if let Some(z) = b.last() {
-        out.push(Trade { dir: st.d, legs: st.legs.iter().map(|&(i, px, _)| Leg { i, px, w: 1.0 }).collect(), exit_i: z.i, exit_px: z.c, reason: "open".into(),
-            entry_kind: st.legs[0].2, signal_i: z.i, open: true, exits: vec![] });
+        let t = Trade { dir: st.d, legs: st.legs.iter().map(|&(i, px, ..)| Leg { i, px, w: 1.0 }).collect(), exit_i: z.i, exit_px: z.c, reason: "open".into(),
+            entry_kind: st.legs[0].2, signal_i: z.i, open: true, exits: vec![] };
+        out.push(register(tk, t, &st.legs, (z.m[z.m.len() - 1].m, crate::intraday_ep::Fill::Close)));
     } }
     out
 }
@@ -1862,7 +1874,7 @@ fn bullbeater(x: &Ctx, from: usize, to: usize, len: usize, sdev: f64, osold: f64
     let (mut out, mut st, mut bo, mut sp, mut mpp, mut v1) = (vec![], Tp { eb: f64::NAN, ..Tp::default() }, NO, f64::NAN, 0.0, None::<usize>);
     for k in 0..b.len() {
         let z = &b[k];
-        walk_bar(z, &mut st, bo, 1, 0.0, &mut out);
+        walk_bar(&x.r[0].ticker, z, &mut st, bo, 1, 0.0, &mut out);
         let rsi = r.push(z.c).unwrap_or(f64::NAN);
         let width = 2.0 * sdev * sd[k]; // TBB - BBB
         if width < 1.5 * ar4[k] { v1 = Some(k); }
@@ -1875,7 +1887,7 @@ fn bullbeater(x: &Ctx, from: usize, to: usize, len: usize, sdev: f64, osold: f64
         if ar4[k].is_finite() { stop_price(&mut bo, &mut sp, mp, mpp, z, ar4[k]); }
         mpp = mp;
     }
-    finish_open(out, st, &b)
+    finish_open(&x.r[0].ticker, out, st, &b)
 }
 
 fn opengap(x: &Ctx, from: usize, to: usize, ebs: f64) -> Vec<Trade> {
@@ -1886,7 +1898,7 @@ fn opengap(x: &Ctx, from: usize, to: usize, ebs: f64) -> Vec<Trade> {
     let (mut sosh, mut bosl) = (false, false);
     for k in 0..b.len() {
         let z = &b[k];
-        walk_bar(z, &mut st, bo, 4, ebs, &mut out);
+        walk_bar(&x.r[0].ticker, z, &mut st, bo, 4, ebs, &mut out);
         let mut at_close = 0.0;
         if z.first {
             sosh = false; bosl = false;
@@ -1911,9 +1923,9 @@ fn opengap(x: &Ctx, from: usize, to: usize, ebs: f64) -> Vec<Trade> {
         let mp = st.d;
         if ar4[k].is_finite() { stop_price(&mut bo, &mut sp, mp, mpp, z, ar4[k]); }
         mpp = mp;
-        if at_close != 0.0 { st.entry(at_close, z.c, 4, "close"); to_trades(&mut out, &mut st, z.i); }
+        if at_close != 0.0 { crate::intraday_ep6::now_close(&z.m[z.m.len() - 1]); st.entry(at_close, z.c, 4, "close"); to_trades(&x.r[0].ticker, &mut out, &mut st, z.i); }
     }
-    finish_open(out, st, &b)
+    finish_open(&x.r[0].ticker, out, st, &b)
 }
 // ---- end intraday EP block (K55)
 

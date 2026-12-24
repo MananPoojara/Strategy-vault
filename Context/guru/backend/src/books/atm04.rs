@@ -332,7 +332,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
             if rows.is_empty() { return Some(vec![]); }
             let y = Ctx::new(&rows, &rows, &[]);
-            crate::books::sprfs::remap(run("atm04_vomund", &y, 0, rows.len() - 1, p)?, &map)
+            crate::books::sprfs::fut_fills(x, crate::books::sprfs::remap(run("atm04_vomund", &y, 0, rows.len() - 1, p)?, &map))
         }
         "atm04_60min" => min60(x, from, to, g("third") >= 0.5), // intraday EP block (K39)
         "atm04_mtpg" | "atm04_lazy_gainer" | "atm04_oddball" | "atm04_other" => vec![],

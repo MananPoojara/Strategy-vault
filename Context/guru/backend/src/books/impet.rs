@@ -52,7 +52,7 @@ fn pick(z: &Bar1, v: &[Ord2]) -> Option<(Ord2, f64, bool)> {
     Some((**first, fill_px(z, first), false))
 }
 
-struct Pos { dir: f64, name: u8, ep: f64, hi: f64, lo: f64, amb: bool }
+struct Pos { dir: f64, name: u8, ep: f64, hi: f64, lo: f64, amb: bool, at: (u16, crate::intraday_ep::Fill) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     params(id)?;
@@ -77,27 +77,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut rsell, mut rbuy, mut ibuy, mut isell) = (0.0, 0.0, 0.0, 0.0);
         let mut pos: Option<Pos> = None;
         let mut orders: Vec<Ord2> = vec![];
-        let mut done: Vec<(Pos, f64, &'static str)> = vec![];
+        let mut done: Vec<(Pos, f64, &'static str, (u16, crate::intraday_ep::Fill))> = vec![];
         for (bi, b) in bars.iter().enumerate() {
             for k in b.a..b.b {
                 if orders.is_empty() { break; }
                 let z = &m[k];
                 let eligible: Vec<Ord2> = orders.iter().copied().filter(|o| o.name >= 5 || pos.as_ref().map_or(true, |q| o.dir != q.dir)).collect();
                 let Some((od, px, amb)) = pick(z, &eligible) else { continue };
+                let at = (z.m, crate::intraday_ep::Fill::level(z, px));
                 if od.name >= 5 {
-                    if let Some(q) = pos.take() { done.push((q, px, NAMES[od.name as usize])); }
+                    if let Some(q) = pos.take() { done.push((q, px, NAMES[od.name as usize], at)); }
                     orders.retain(|o| o.name < 5);
                 } else if let Some(q) = pos.take() {
-                    done.push((q, px, "reverse"));
-                    pos = Some(Pos { dir: od.dir, name: od.name, ep: px, hi: -999999.0, lo: 999999.0, amb });
-                } else { pos = Some(Pos { dir: od.dir, name: od.name, ep: px, hi: -999999.0, lo: 999999.0, amb }); }
+                    done.push((q, px, "reverse", at));
+                    pos = Some(Pos { dir: od.dir, name: od.name, ep: px, hi: -999999.0, lo: 999999.0, amb, at });
+                } else { pos = Some(Pos { dir: od.dir, name: od.name, ep: px, hi: -999999.0, lo: 999999.0, amb, at }); }
                 if od.name < 5 { entries += 1; } // the day's one trade: counted at the fill, so a position gone before the bar close still uses it
             }
             idh = idh.max(b.h); idl = idl.min(b.l);
             if let Some(q) = pos.as_mut() { q.hi = q.hi.max(b.h); q.lo = q.lo.min(b.l); }
             orders.clear();
             if bi + 1 == bars.len() {
-                if let Some(q) = pos.take() { done.push((q, m[b.b - 1].c, "close")); }
+                if let Some(q) = pos.take() { done.push((q, m[b.b - 1].c, "close", (m[b.b - 1].m, crate::intraday_ep::Fill::Close))); }
                 break;
             }
             let t = b.e;
@@ -127,9 +128,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 entries += 1;
             }
         }
-        for (q, xp, why) in done {
+        for (q, xp, why, at) in done {
             let why = if q.amb { format!("{why}, ambiguous minute") } else { why.to_string() };
-            out.push(day_trade(q.dir, i, q.ep, i, xp, &why, "stop", false));
+            out.push(crate::intraday::filled(&x.r[i].ticker, day_trade(q.dir, i, q.ep, i, xp, &why, "stop", false), q.at, at));
         }
     }
     Some(out)

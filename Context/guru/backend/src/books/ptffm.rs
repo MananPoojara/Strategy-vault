@@ -70,7 +70,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let sigs = core(&fb.o, &fb.c, win);
     let mut out: Vec<Trade> = vec![];
     for (d, ei, ef, xi, xf, open) in sigs {
-        out.push(crate::intraday::day_trade(d, fb.day[ei], ef, fb.day[xi], xf, if open { "open" } else { "opposite MACD cross" }, "open", open));
+        out.push(fb.emit(crate::intraday::day_trade(d, fb.day[ei], ef, fb.day[xi], xf, if open { "open" } else { "opposite MACD cross" }, "open", open), ei, false, xi, open));
     }
     Some(out)
 }

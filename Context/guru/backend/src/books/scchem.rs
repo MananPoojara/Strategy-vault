@@ -43,12 +43,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // the reduced series from a few days before the window (indicator history), (day index, bar close, high, low, last of day)
     let start = from.saturating_sub(10);
     let mut bars: Vec<(usize, f64, f64, f64)> = vec![];
+    let mut ends: Vec<u16> = vec![]; // R4 #600: the last minute of each bar (a close fill)
     let mut last_of_day: Vec<bool> = vec![];
     for i in start..=to {
-        let Some((open, close, _, v)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
+        let Some((open, close, m, v)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
         let tail = if x.r[i].ticker.starts_with("NIFTY") { 15 } else { 0 };
         let keep: Vec<_> = v.iter().filter(|b| b.s >= open + head && b.e <= close - if head == 0 { 0 } else { tail }).collect();
-        for (j, b) in keep.iter().enumerate() { bars.push((i, b.c, b.h, b.l)); last_of_day.push(j + 1 == keep.len()); }
+        for (j, b) in keep.iter().enumerate() { bars.push((i, b.c, b.h, b.l)); ends.push(m[b.b - 1].m); last_of_day.push(j + 1 == keep.len()); }
     }
     let n = bars.len();
     let fk: Vec<f64> = (0..n).map(|t| {
@@ -62,18 +63,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let closes: Vec<f64> = bars.iter().map(|b| b.1).collect();
     let ma = sma(&closes, man);
     let mut out = vec![];
-    let mut pos: Option<(f64, usize, f64)> = None; // dir, day index, entry px
+    let mut pos: Option<(f64, usize, f64, u16)> = None; // dir, day index, entry px, entry minute
+    let close_fill = |d: f64, ei: usize, ep: f64, em: u16, i: usize, c: f64, why: &str, xm: u16| {
+        let at = |m| (m, crate::intraday_ep::Fill::Close);
+        crate::intraday::filled(&x.r[ei].ticker, day_trade(d, ei, ep, i, c, why, "close", false), at(em), at(xm))
+    };
     for t in 1..n {
         let (i, c, ..) = bars[t];
         if i < from { continue; }
         if !last_of_day[t] && s[t].is_finite() && s[t - 1].is_finite() && ma[t].is_finite() {
             let want = if s[t] > 50. && s[t - 1] <= 50. && c > ma[t] { 1. } else if s[t] < 50. && s[t - 1] >= 50. && c < ma[t] { -1. } else { 0. };
             if want != 0. && pos.map_or(true, |q| q.0 != want) {
-                if let Some((d, ei, ep)) = pos.take() { out.push(day_trade(d, ei, ep, i, c, "reversed", "close", false)); }
-                pos = Some((want, i, c));
+                if let Some((d, ei, ep, em)) = pos.take() { out.push(close_fill(d, ei, ep, em, i, c, "reversed", ends[t])); }
+                pos = Some((want, i, c, ends[t]));
             }
         }
-        if last_of_day[t] { if let Some((d, ei, ep)) = pos.take() { out.push(day_trade(d, ei, ep, i, c, "end of day", "close", false)); } }
+        if last_of_day[t] { if let Some((d, ei, ep, em)) = pos.take() { out.push(close_fill(d, ei, ep, em, i, c, "end of day", ends[t])); } }
     }
     Some(out)
 }

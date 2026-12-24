@@ -58,16 +58,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut dirs = Vec::new();
         if long_ok { levels.push(Level { up: true, px: p1 * (1.0 + pct) }); dirs.push(1.0); }
         if short_ok { levels.push(Level { up: false, px: p1 * (1.0 - pct) }); dirs.push(-1.0); }
-        let (k, px) = match first_touch(&zone, 0, &levels) {
-            Touch::Hit { k, px, .. } => (k, px),
+        let (k, px, bar) = match first_touch(&zone, 0, &levels) {
+            Touch::Hit { k, px, bar } => (k, px, bar),
             Touch::Ambiguous { bar } => { // the level nearer the minute's open fills
                 let b = &zone[bar];
                 let k = if (b.o - levels[0].px).abs() <= (b.o - levels[1].px).abs() { 0 } else { 1 };
-                (k, crate::intraday::fill_px(b, levels[k]))
+                (k, crate::intraday::fill_px(b, levels[k]), bar)
             }
             Touch::None => continue,
         };
-        out.push(day_trade(dirs[k], i, px, i, zone[zone.len() - 1].c, "closed at the end of the middle zone", "stop", false));
+        let (b, z) = (&zone[bar], &zone[zone.len() - 1]);
+        out.push(crate::intraday::filled(ticker, day_trade(dirs[k], i, px, i, z.c, "closed at the end of the middle zone", "stop", false), (b.m, crate::intraday_ep::Fill::level(b, px)), (z.m, crate::intraday_ep::Fill::Close)));
     }
     Some(out)
 }
