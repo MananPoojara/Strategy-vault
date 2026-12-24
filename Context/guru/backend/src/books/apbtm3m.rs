@@ -1,11 +1,12 @@
 //! Gerald Appel and Marvin Appel, "Beating the Market, 3 Months at a Time" (FT Press 2008; D016338), chapter 4, pdf pp.77-82:
-//! each quarter the two of IWD, IVW, IWN, IJT and EFA with the best total return are held. Book id `apbtm3m`. Lane K4.
-//! Runs on the rotation account (books/rotation.rs); this file holds the quarter-end decisions. Reference: authors/code-1123/k4appel/.
+//! each quarter the two of IWD, IVW, IWN, IJT and EFA with the best total return are held. Chapter 9, pp.182-183: the
+//! Definitive Portfolio over ten funds (R4 #639, #649). Book id `apbtm3m`. Lane K4.
+//! Runs on the rotation account (books/rotation.rs); this file holds the quarter-end decisions. References: authors/code-1123/k4appel/, k4defport/.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "apbtm3m";
 pub const ID: &str = "apbtm3m_top2";
-/// Table 4.1's order. Trade prices: EFA from the US price file, the other four from extra_data/us/ETF_<T>.csv.
+/// Chapter 4's five funds, in Table 4.1's order. Trade prices: EFA from the US price file, the other four from extra_data/us/ETF_<T>.csv.
 pub const FUNDS: [&str; 5] = ["IWD", "IVW", "IWN", "IJT", "EFA"];
 /// Dividend-adjusted closes (extra_data/us/ADJ_<T>.csv), used for the ranking only.
 const SERIES: &[&str] = &["ETF_IWD.Open", "ETF_IWD.Close", "ETF_IVW.Open", "ETF_IVW.Close", "ETF_IWN.Open", "ETF_IWN.Close", "ETF_IJT.Open", "ETF_IJT.Close",
@@ -13,12 +14,12 @@ const SERIES: &[&str] = &["ETF_IWD.Open", "ETF_IWD.Close", "ETF_IVW.Open", "ETF_
 
 /// Chapter 9 (pdf pp.182-183): five domestic-and-EAFE funds (two held), three international (one held), AGG, a high-yield fund.
 pub const DEF: &str = "apbtm3m_definitive";
-pub const DEF_FUNDS: [&str; 10] = ["IJS", "IJT", "IWD", "IWF", "EFA", "EEM", "EWJ", "IEV", "AGG", "VWEHX"];
+pub const DEF_FUNDS: [&str; 10] = ["IJS", "IJT", "IWD", "IWF", "EFA", "EEM", "EWJ", "IEV", "AGG", "NTHEX"];
 const DEF_SERIES: &[&str] = &["ETF_IJS.Open", "ETF_IJS.Close", "ETF_IJT.Open", "ETF_IJT.Close", "ETF_IWD.Open", "ETF_IWD.Close", "ETF_IWF.Open", "ETF_IWF.Close",
-    "ETF_IEV.Open", "ETF_IEV.Close", "ETF_VWEHX.Open", "ETF_VWEHX.Close",
-    "ADJ_IJS", "ADJ_IJT", "ADJ_IWD", "ADJ_IWF", "ADJ_EFA", "ADJ_EEM", "ADJ_EWJ", "ADJ_IEV", "ADJ_AGG", "ADJ_VWEHX"];
-pub const DEF_BASIS: &str = "Rotation account over ten funds: EFA, EEM, EWJ and AGG from the vault's US price file, IJS, IJT, IWD, IWF, IEV and the mutual fund VWEHX (one price a day, its net asset value) from separate price files; all split-adjusted, price only. Dividends enter the decisions (dividend-adjusted closes) but not the account's returns. SPY supplies only the trading calendar and the buy-and-hold benchmark. Positions are valued every day at their own fund's close; no price is filled in or carried. Every quarter closes the positions and reopens them at the fixed weights; an unused high-yield eighth stays in cash at 0%. Costs: the vault fee and slippage setting is charged per side on each position (0 by default).";
-const DEF_NOTE: &str = "[Unverified] Chapter 9's whole portfolio, rebuilt every quarter end: 1/8 AGG; 1/8 a high-yield fund, only after a quarter in which its total return was positive; 28.125% each in the best two of IJS, IJT, IWD, IWF, EFA; 18.75% in the best of EEM, EWJ, IEV (pdf pp.182-183, printed pp.161-162). The book reports 14.7% a year with a 20% drawdown, 1979-2007, on index data the vault does not hold, so it is not compared. BELOW buy and hold: 31 Dec 2003 to 21 Dec 2026 the account makes +243.6% price only against +557.3% for SPY over the same dates, with a worst drawdown of -50.5% against -56.5%. Dividends and bond interest pick the funds but are NOT added to the returns, which matters much for the bond quarter of the money. Win rate 62.3% = 268 of 430 closed holdings (a fund kept for several quarters counts each quarter); 70.3% of 91 quarters were positive. 3 unstated choices: (1) the high-yield fund, which the book leaves to the reader: VWEHX (Vanguard High-Yield Corporate), taken for its long no-load history, not for its result; (2) total return is the ratio of dividend-adjusted closes; (3) the high-yield eighth is plain cash at 0% when its fund is out. Fills are at the quarter's last close (option: next session's open) and weights are reset each quarter (pdf pp.170, 173). Runs from 31 Dec 2003, the first quarter end with a full previous quarter for every fund (AGG starts Sep 2003).";
+    "ETF_IEV.Open", "ETF_IEV.Close", "ETF_NTHEX.Open", "ETF_NTHEX.Close",
+    "ADJ_IJS", "ADJ_IJT", "ADJ_IWD", "ADJ_IWF", "ADJ_EFA", "ADJ_EEM", "ADJ_EWJ", "ADJ_IEV", "ADJ_AGG", "ADJ_NTHEX"];
+pub const DEF_BASIS: &str = "Rotation account over ten funds: EFA, EEM, EWJ and AGG from the vault's US price file, IJS, IJT, IWD, IWF, IEV and the mutual fund Northeast Investors Trust, NTHEX (one price a day, its net asset value), from separate price files; all split-adjusted, price only. Dividends enter the decisions (dividend-adjusted closes) but not the account's returns. SPY supplies only the trading calendar and the buy-and-hold benchmark. The chart's price line is SPY's, while each trade's prices are those of the fund named in its reason. Positions are valued every day at their own fund's close; no price is filled in or carried. Every quarter closes the positions and reopens them at the fixed weights; an unused high-yield eighth stays in cash at 0%. Costs: the vault fee and slippage setting is charged per side on each position (0 by default).";
+const DEF_NOTE: &str = "[Unverified] Chapter 9's whole portfolio, rebuilt every quarter end: 1/8 AGG; 1/8 a high-yield fund, only after a quarter in which its total return was positive; 28.125% each in the best two of IJS, IJT, IWD, IWF, EFA; 18.75% in the best of EEM, EWJ, IEV (pdf pp.182-183, printed pp.161-162). The book reports 14.7% a year with a 20% drawdown, 1979-2007, on index data the vault does not hold, so it is not compared. The account here earns price changes only: distributions are used to rank the ETFs and to judge the high-yield fund, but are not added to the returns. A quarter of the money is in bonds whose return is mostly interest, so the account is understated. On that price-only basis it is BELOW buy and hold: 30 Sep 2003 to 21 Dec 2026, +298.0% against +631.8% for SPY, worst drawdown -49.7% against -56.5%. Second figure, computed by the lane: the same decisions on dividend-adjusted closes (distributions reinvested) give +549.8% with a worst drawdown of -48.3%; it is not comparable with the price-only SPY figure. Win rate 63.0% = 271 of 430 closed holdings (a fund kept for several quarters counts each quarter); 71.7% of 92 closed quarters were positive. The high-yield fund is Northeast Investors Trust (NTHEX), one of the three safest no-load funds named on pdf p.167. The same page says Vanguard High Yield has a minimum one-year holding period, which quarterly switching cannot respect, so that fund is not used; the book also found that timing these funds did not improve their returns. 4 unstated choices: (1) the high-yield fund, NTHEX; (2) total return is the ratio of dividend-adjusted closes; (3) the idle high-yield eighth earns 0% (cash itself is the book's, p.160); (4) the decision and the fill are both at the quarter's last close (the book says after the close, so this is one session early; option: the next session's open). The weights are restored every quarter (p.183: each chosen fund \"will represent 28.125%\"). The first decision is 30 Sep 2003, when every ranked fund and the high-yield fund have a full quarter and AGG has its first price.";
 
 /// The funds of a rule, in the order its asset indices refer to.
 pub fn funds(id: &str) -> &'static [&'static str] { if id == DEF { &DEF_FUNDS } else { &FUNDS } }
@@ -78,7 +79,8 @@ pub fn decisions(dates: &[&str], adj: &[&[f64]]) -> Vec<(usize, [usize; 2])> {
 
 /// Chapter 9: (signal bar, (index into DEF_FUNDS, weight)). Weights under 1 leave the high-yield eighth in cash.
 pub fn definitive(dates: &[&str], adj: &[&[f64]]) -> Vec<(usize, Vec<(usize, f64)>)> {
-    quarter_ends(dates).windows(2).filter(|w| adj.iter().all(|a| a[w[0]].is_finite() && a[w[1]].is_finite())).map(|w| {
+    // AGG (8) is always held, so it needs only a price at the decision; the others are judged on the quarter's return
+    quarter_ends(dates).windows(2).filter(|w| adj.iter().enumerate().all(|(f, a)| (f == 8 || a[w[0]].is_finite()) && a[w[1]].is_finite())).map(|w| {
         let ret = |f: usize| adj[f][w[1]] / adj[f][w[0]];
         let best = |r: std::ops::Range<usize>| { let mut v: Vec<usize> = r.collect(); v.sort_by(|&a, &b| ret(b).total_cmp(&ret(a))); v };
         let (home, abroad) = (best(0..5), best(5..8));
@@ -95,6 +97,8 @@ mod tests {
     fn definitive_weights_and_the_high_yield_quarter_rule() {
         let dates = ["2001-03-30", "2001-04-02", "2001-06-29", "2001-07-02", "2001-09-28", "2001-10-01"];
         let v: Vec<[f64; 6]> = (0..10).map(|f| { let up = 10. + f as f64 * 0.1; let y = if f == 9 { 9. } else { up }; [10., 10., up, up, y * up / 10., 1.] }).collect();
+        let mut v = v;
+        v[8][0] = f64::NAN; // AGG starting inside the first quarter does not delay the first decision
         let adj: Vec<&[f64]> = v.iter().map(|a| &a[..]).collect();
         let d = definitive(&dates, &adj);
         assert_eq!(d[0], (2, vec![(4, 0.28125), (3, 0.28125), (7, 0.1875), (8, 0.125), (9, 0.125)]));
