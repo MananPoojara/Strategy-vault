@@ -477,13 +477,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     }
 }
 
-fn new_trade(dir: f64, i: usize, px: f64, sig: usize, kind: &'static str) -> Trade {
+pub(crate) fn new_trade(dir: f64, i: usize, px: f64, sig: usize, kind: &'static str) -> Trade {
     Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: sig, open: false, exits: vec![] }
 }
-fn close_out(mut t: Trade, i: usize, px: f64, sig: usize, why: &str) -> Trade {
+pub(crate) fn close_out(mut t: Trade, i: usize, px: f64, sig: usize, why: &str) -> Trade {
     t.exit_i = i; t.exit_px = px; t.signal_i = sig; t.reason = why.into(); t
 }
-fn finish(cur: Option<Trade>, x: &Ctx, to: usize, out: &mut Vec<Trade>) {
+pub(crate) fn finish(cur: Option<Trade>, x: &Ctx, to: usize, out: &mut Vec<Trade>) {
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
 }
 
