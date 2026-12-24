@@ -13,6 +13,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "iStarter Expert Advisor: long above the 12 EMA with RSI(12) above 40, short on an 18-bar low break, 50/50 point stop and target", group: "Williams · MQL for Traders", session: 0, dir: "Long/Short", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, notes: NOTE, claim: None, rules: &[
             "E|fnOpenBuyLogic: `if( (Ask > dMovingAvg) && (dRelativeStrength > 40.0) ) { if( (iLastTradeType == OP_SELL) || (iLastTradeType == -1) ) iTradeSignal = iOpenBuySignal; }` with iMA(12, MODE_EMA, PRICE_CLOSE) and iRSI(12); fnOpenSellLogic: `if( Bid < dLowestValue )` over iLowest(MODE_LOW, 18), only after a buy or none (printed p.89).",
+            "F|RSI period: 12 in the complete listing (p.89, as run); the walkthrough prose says 14.",
             "X|fnCloseBuyLogic: RSI(12) < 40; fnCloseSellLogic: Bid above the highest of the last 18 bars; iStopLoss = 50 and iTakeProfit = 50 points (printed p.86-89).",
         ] }]
 }

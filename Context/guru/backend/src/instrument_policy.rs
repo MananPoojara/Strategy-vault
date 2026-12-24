@@ -1150,8 +1150,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=schwager_policy(def) {return p;}
     if let Some(p)=elder_policy(def) {return p;} // Elder block
     if let Some(p)=pring_policy(def) {return p;} // Pring block
-    if crate::books::rotation::is_rotation(def.id) {let mut p=etf(if def.id=="ggth_futures_mom"{crate::books::rotation::FUT_BASIS}else{ROTATION_BASIS});p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
-    if crate::books::rotation::is_basket(def.id) {let mut p=requirement("index_or_etf",&["index","etf"],BASKET_BASIS);p.market_adaptation=true;return p;} // lane K56 EP5 block
+    if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
+    if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if def.id==crate::books::hljei::ID {let mut p=requirement("etf",&["etf"],"Haugen & Lakonishok, The Incredible January Effect ch.5 (pdf pp.117-121): the Clark-Ziemba spread, long a small-cap leg and short the S&P 500, 15 December to 15 January; Value Line futures are not held, so the SPY context with IWM as the small-cap leg (declared adaptation, R4 #340), UNVERIFIED");p.market_adaptation=true;return p;} // lane K4 (hljei)
     if def.id==crate::books::dobf2::ID {let mut p=requirement(crate::books::dobf2::POLICY_KIND.0,crate::books::dobf2::POLICY_KIND.1,crate::books::dobf2::POLICY_BASIS);p.market_adaptation=true;return p;} // lane K4 (dobf2)
@@ -1306,8 +1306,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="jslcm_pivot" {return index("Jerry Stewart, The Laws of Charts and Men (registered section): a market-agnostic daily 3-bar pivot reversal with limit entries (the book shows a stock, an FX pair and says every chart works the same); run on the Nifty 50 and Bank Nifty daily index series as a declared adaptation (R4 #340/#381), prices are used as given (no point amounts are printed); UNVERIFIED (the book prints no results)");} // lane K2 18 Dec 2026 D044780
     if def.id=="aswrsi_trend" {return stock("Alton Swanson, Relative Strength Index (Zantrio 2014): RSI trend rule for stocks or currency pairs; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); percentages only, no fixed amount is read; UNVERIFIED (the book prints no results)");} // lane K3 14 Dec 2026 D080849
     if def.id=="stgdg_swing" {return stock("Kevin Brown, Definitive Guide to Swing Trading Stocks (SwingTraderGuide.com Rev 4.0): a stock-selection and swing system for individual stocks; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets); percentages only, no fixed dollar amount is read; UNVERIFIED (the book prints no results)");} // lane K3 14 Dec 2026 D037955
-    if def.book==crate::books::singst::BOOK {return stock("Singer red-green stop-entry reading (Stocks & Commodities V21:8, AmiBroker listing): the page backtests one stock (Real Media, TFSM); labelled adaptation of the printed entry (stop trigger, no close condition); run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554c
-    if def.book==crate::books::singrg::BOOK {return stock("Singer red-green strategy (Stocks & Commodities V21:8, AmiBroker listing): the page backtests one stock (Real Media, TFSM) and the rule is the author's daytrade on gapping stocks; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554
+    if def.book==crate::books::singst::BOOK {return stock("Singer High-Low stop-entry reading (Stocks & Commodities V21:8, AmiBroker listing 2): the page backtests one stock (Real Media, TFSM); labelled adaptation of the printed entry (stop trigger, no close condition); run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554c
+    if def.book==crate::books::singrg::BOOK {return stock("Singer High-Low strategy (Stocks & Commodities V21:8, AmiBroker listing 2): the page backtests one stock (Real Media, TFSM) and the rule is the author's daytrade on gapping stocks; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554
     if def.book==crate::books::trixsc::BOOK {return stock("TRIX system S&C (Omega Research Traders' Tips, Stocks & Commodities V15:8): the instrument is not stated; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554
     if def.book==crate::books::ehitl::BOOK {return stock("Ehlers instantaneous trendline (Stocks & Commodities V24:8, Traders' Tips strategy): the instrument is not stated; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554
     if def.book==crate::books::sarsi::BOOK {return stock("Self-adjusting RSI (Sepiashvili, Stocks & Commodities V24:2, Traders' Tips strategy): the instrument is not stated; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets), a declared adaptation (R4 #340); UNVERIFIED");} // lane K1 Q554
@@ -1595,6 +1595,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "ats" if id=="ats_cbp" => stock("Advanced Trading Strategies Chapter 11 selects momentum stocks from an IBD Relative Strength 98-99 scan (a cross-sectional stock ranking). Index prices are not stock substitutes for that selected population."),
         "ats" if member(id,&["ats_dvmtm","ats_cvr_equities","ats_15min_adx_breakout_equities"]) => connors_any!("Advanced Trading Strategies Chapters 13-14 and the equities ADX variant concern individual stocks. Volume, intraday data, currency-specific offsets and incomplete discretionary exits remain separate source/data requirements."),
         "lwrsr" if member(id,&["lwrsr_oct_apr","lwrsr_apr_oct"]) => index("The Right Stock at the Right Time Chapter 3, Table 3.2 printed pp.32-34, explicitly times the DJIA index. Nifty is a new index application, not the Dow's historical results."),
+        "lwrsr" if id=="lwrsr_fund_timing" => requirement("index_or_etf", &["index","etf"], "The Right Stock at the Right Time Ch.11 pp.189-191: a fund timed by the Dow Industrials, Transportation and Utilities averages; run on actual US index and index-fund closes with the Norgate $DJI, $DJT and $DJU closes (to 2020-09-04), a declared adaptation (R4 #340); UNVERIFIED (run outside the site on the held $DJI, $DJT and $DJU, the 1929-1993 results are far below the print)"),
         "lwrsr" if id=="lwrsr_stock_selection" => portfolio("The Right Stock at the Right Time Chapters 8-11 selects Dow/Utilities members using point-in-time fundamentals and portfolio rules. Present cash constituents do not supply these historical inputs."),
         "tfcyu" if id=="tfcyu_gartley" => stock("Yu, Trading Full Circle, Appendix A (Duddella, pdf p.239, 245-247): the daily Gartley pattern is shown on single US stocks (GE, AMZN, HPQ, GOOG); runs one US stock at a time on daily bars; ETFs and indices are not the book's market (R4 #474, lead 05:56 order)."),
         "fmi5" if id=="fmi5_reverse_scale_highs" => stock("Glett, The Five Minute Investor, Ch.7 pp.53-55 and Ch.9 pp.67-72: the Reverse Scale Strategy buys individual stocks on the 52-week highs list and reads the S&P 500 for the re-entry gate. Runs one US stock at a time on daily bars; ETFs and indices are not the author's market."),
@@ -1657,6 +1658,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if ticker==crate::futures::SPX_TICKER {return (!crate::futures::SPX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Masonson's close-fill S&P 500 1950-1995 seasonal and presidential-cycle systems (All About Market Timing, R4 #394) and Hirsch's Labor Day week table only: Norgate's $SPX is the price index and its open/high/low equal the close in the early years, and no other card is reviewed on it. No results are published.")});} // lane I2
     if ticker==crate::futures::DOW_TICKER {return (!crate::futures::dow_card(def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-to-close cards reviewed on it only (the Kirkpatrick seasonal kpss cards, lane K2, R4 #394, the Brock-Lakonishok-LeBaron bllstr cards, Q426d, Hirsch's Labor Day week table, and the Clasing card, lane K1): Norgate $DJI open/high/low equal the close in its early years, and no other card is reviewed on it. No results are published.")});} // lane K2
     if ticker==crate::futures::CRB_TICKER {return (def.id!="mpts_crb_gold").then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for Pring's CRB versus gold system only (Trading Systems Explained Ch.18, R4 #643). No results are published.")});}
+    if ticker==crate::futures::NTHEX_TICKER {return (!crate::futures::NTHEX_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is a high-yield mutual fund loaded for the two Appel fund-timing rules only. No results are published.")});}
     if ticker==crate::futures::NYA_TICKER {return (!crate::futures::NYA_CARDS.contains(&def.id)).then(||Issue{status:"needs_data",note:format!("{ticker} is loaded for the close-only NYSE Composite systems only (Holt, R4 #319; Appel & Hitschler, lane PF): Norgate's $NYA has real closes and volume, but its open/high/low equal the close before 1988-12-07, and no other card is reviewed on it. No results are published.")});} // lane PE
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,native_stock){return Some(issue);} // intraday phase 1
     if let Some(issue)=options_p2_symbol_issue(def,ticker,native_stock){return Some(issue);} // options phase 2
@@ -1805,7 +1807,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         // ---- Lane A newsletters block (26 Oct 2026, lane B): held Live rules
         // "wmny_nhnl_ratio"|"wmny_nhnl_cci": admitted by lane F3 (R4 #294 (2)): Norgate Nasdaq new highs/lows (#NASHI/#NASLO, 2005-10-27..2020-09-04)
         // "wmny_pct_nh": admitted by lane PB batch 2 (NYSE new highs/lows from Norgate; gate list US indices/ETFs)
-        "wmny_bond_band"=>"Held: needs data the vault does not have. The switch (WM2004 p.61-63) is driven by Treasury-bond futures high/low/close prices; the vault holds no bond futures history, and a stock index cannot stand in for bond prices.",
         // ---- end Lane A newsletters held
         // ---- Lane A vendor1 block (26 Oct 2026, lane B): held Live rules
         "gunsl_gunslinger"=>"Held: the entry stops are tomorrow's open plus or minus 0.81 x (range plus or minus 'thrustTax' 0.6), and thrustTax is a fixed price amount in the vendor code (Gunslinger Code.txt) with no market named. On indices, ETFs and stocks a fixed 0.6 means something different on each instrument, so the vault's accuracy gate blocks it everywhere; publishing needs your decision on how to scale it.",
@@ -1814,7 +1815,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "bfm2c_es"=>"Held: the code itself is reproduced exactly (0 differences on every US and India window), but run on SPY for the guide's own test period 1/1/98-6/25/02 it does not reproduce the User's Guide result for the E-mini S&P (MiniMaxIIv2UG.pdf, Fig. 1, printed p.13): 246 trades, 38.2% winners, net -$6,524 after $75 per trade, profit factor 0.93, against the printed 242 trades, 47.93% winners, net +$42,450, profit factor 1.58. Same situation as the Nasdaq version, which is already Not testable.",
         // ---- end Lane A vendor2 held
         // ---- Lane A elmtrader block (26 Oct 2026, lane B): held Live rules
-        "mstt_kaeppel_ma_9_50_80"=>"Held: not yet re-checked. The Kaeppel 9/50/80 system (Trading Tech. Systems and Indicators for MetaStock, p.25, Equis Traders' Tips) prints Close Long as the 9/50 down-cross with the close still above the 80-day average, so a short entry below the 80-day average comes while the long is open. MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single), and the engine now does that, but this card is not in the reviewed list of its book and has no independent check under that rule yet.",
         // ---- end Lane A elmtrader held
         // ---- Guppy MetaStock Formula Index block (26 Oct 2026, lane B): held Live rules
         // ---- end Guppy MetaStock Formula Index held
@@ -1839,6 +1839,20 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
+        "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
+        "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",
+        "rgc_cl_dx_corr"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.119-120); the card runs on the crude oil contract only.",
+        "rgc_cl_dx_div"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.36); the card runs on the crude oil contract only.",
+        "rgc_tb_ed_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
+        "rgc_tb_hg_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
+        "rgc_tb_xau_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.33); the card runs on the T-bond contract only.",
+        "rgc_tb_uty_div"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.34); the card runs on the T-bond contract only.",
+        "rgc_cl_xoi_div"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.37); the card runs on the crude oil contract only.",
+        "rgc_gc_xau_dm"=>"Held: futures model. Ruggiero tests it on gold futures (p.35); the card runs on the gold contract only.",
+        "rgc_6j_tb_mom"=>"Held: futures model. Ruggiero tests it on Japanese yen futures (p.37); the card runs on the Japanese yen contract only.",
+        "rgc_ga1197"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
+        "rgc_ga1909"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
+        "rgc_ga2329"=>"Held: futures model. Ruggiero tests it on T-bond futures (p.304); the card runs on the T-bond contract only.",
         "lg3k_tb_rev"=>"Held: T-bond futures. Gettess gives the 120%-of-one-day range setting for T-Bond futures only (The $3000 Secret, p.16); the card runs on the T-bond futures contract only.",
         // "ch_bta2_ma1011_anti": admitted SPX only by lane K58 (decision #202, books::chbta2::ADMISSION_SPX)
         "ch_bta2_ma1011_trend"=>"Held: the S&P cash index flatters this rule. Chande's $2,000 stop is 4 points of the S&P-500 contract ($500 a point, p.133-134), so the rule could run only on the S&P 500 index (SPX); decision #179's two-window check finds SPX better than the tradable SPY (points scaled) in both 2010-2020 and 1993-2026, because SPX daily open/high/low come from stale component prints. No result is published (lane K58).",
@@ -2740,17 +2754,6 @@ mod tests {
         for id in ["cfwtab_rangeleader","krgann_pro","tscb2_balloon"] /* astk3_outside admitted: lane R2A, R4 #297 */ {assert!(!all.iter().any(|d|d.id==id && lanec2_reviewed(d)),"{id}");}
     }
     // ---- end Lane C2 singles block ----
-    // ---- Lane A newsletters held (2026-10-26, lane B) ----
-    #[test]
-    fn la_newsletters_held_rules_have_plain_card_reasons() {
-        use crate::books::{rcmm, wmny};
-        let all:Vec<StrategyDef>=rcmm::catalogue().into_iter().chain(wmny::catalogue()).collect();
-        for id in ["wmny_bond_band"] { // wmny_pct_nh: admitted by lane PB batch 2; rcmm_20/55: multi-unit account since lane K43; wmny_nhnl_*: admitted by lane F3 (#294 (2))
-            let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
-            assert!(d.status==crate::connors::Status::Live && !reviewed_cash_rule(d) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
-        }
-    }
-    // ---- end Lane A newsletters held ----
     // ---- Lane A newsletters block (2026-10-26, lane B) ----
     #[test]
     fn la_newsletters_review_admits_exact_ids() {
@@ -2824,12 +2827,8 @@ mod tests {
     // ---- Lane A elmtrader held (2026-10-26, lane B) ----
     #[test]
     fn la_elmtrader_held_rules_have_plain_card_reasons() {
-        use crate::books::{bcsts, elmts4, mstt};
-        let all:Vec<StrategyDef>=bcsts::catalogue().into_iter().chain(elmts4::catalogue()).chain(mstt::catalogue()).collect();
-        for id in ["mstt_kaeppel_ma_9_50_80"] {
-            let d=all.iter().find(|d|d.id==id).unwrap_or_else(||panic!("{id} missing"));
-            assert!(d.status==crate::connors::Status::Live && !reviewed_cash_rule(d) && held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
-        }
+        use crate::books::{bcsts, elmts4};
+        let all:Vec<StrategyDef>=bcsts::catalogue().into_iter().chain(elmts4::catalogue()).collect();
         // lane R2E (R4 #297): the bcsts Latch same-bar rule is a labelled reading; admitted by bcsts::ADMISSION
         for id in ["bcsts_a2", "bcsts_a4", "bcsts_a11"] {
             let d=all.iter().find(|d|d.id==id).unwrap();
@@ -4448,5 +4447,19 @@ mod decision_179_tests {
         }
         let r=rows("SPY");let ctx=crate::connors::Ctx::new(&r,&r,&[]);
         assert!(crate::readiness::check(&ctx,find("hfm_news"),10,299,&crate::connors::Params::new()).is_none_or(|i|!i.note.contains("decision #17")));
+    }
+}
+
+#[cfg(test)]
+mod nthex_tests {
+    #[test]
+    fn the_high_yield_cards_run_on_nthex_only() {
+        let defs = crate::connors::catalogue();
+        let card = |id: &str| defs.iter().find(|d| d.id == id).unwrap();
+        for id in crate::futures::NTHEX_CARDS {
+            assert!(super::check(card(id), crate::futures::NTHEX_TICKER, false).is_none(), "{id}");
+            for t in ["SPX", "SPY"] { assert!(super::check(card(id), t, false).is_some(), "{id} {t}"); }
+        }
+        assert!(super::check(card("mahrs_muni_stop"), crate::futures::NTHEX_TICKER, false).is_some());
     }
 }
