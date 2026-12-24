@@ -535,6 +535,7 @@ pub fn jb_g3_reviewed(def:&StrategyDef)->bool {
         || (def.book==crate::books::jbtifm::BOOK && crate::books::jbtifm::reviewed_daily(def.id))
         || (def.book==crate::books::jbhpp::BOOK && crate::books::jbhpp::reviewed_daily(def.id))
 }
+fn t2w_money_flow(def:&StrategyDef)->bool {def.book=="t2w" && matches!(def.id,"t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")}
 fn jb_g3_gap(def:&StrategyDef)->bool {def.book==crate::books::jbhsms::BOOK && crate::books::jbhsms::gap_rule(def.id)}
 macro_rules! JBSMSW_LABEL {()=>{"The book applies these methods to individual stocks; index and ETF runs (US and India) are a declared application, not the authors' test."}}
 macro_rules! JBHSMS_KD_LABEL {()=>{"Calendar trade printed for one market (S&P futures, the Dow or one US stock); the same dates on any other index, ETF or stock (US and India) are a declared application, not the author's test."}}
@@ -686,7 +687,9 @@ pub fn policy(def:&StrategyDef)->Policy {
         p.requirement="index_etf_or_stock";p.allowed_types=&["index","etf","individual_stock"];
         p.preferred_basket=Some("nifty50");p.market_adaptation=true;
     }
+    if t2w_money_flow(def) {p=stock("Swing Traders Edge / RVT manuals: a US stock-universe method with a dollar money-flow floor (R4 #759).");}
     p.native_currency_constraint=match (def.book,def.id) {
+        ("t2w","t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")=>Some("The manual requires 20-day money flow above a fixed US dollar amount (STE $4,000,000; RVT $5,000,000) on US stocks. A dollar amount is not converted to rupees (R4 #759.1)."),
         ("afactor","afactor_baseline"|"afactor_spx_down")=>Some("Alvarez Factor workbook p.13 filters the previous stock close above USD 10. The runner compares a literal price parameter with the INR close, which is not the same economic filter."),
         ("jc5dm","jc5dm_long")=>Some("Five Day Momentum p.10 requires the US stock price above USD 50 and pp.11-12 use a 1/16 USD stock tick. The runner's literal values do not establish an INR threshold or the actual NSE stock tick."),
         ("jc5dm","jc5dm_short")=>Some("Five Day Momentum p.10 requires the US stock price above USD 40 and pp.11-12 use a 1/16 USD stock tick. The runner's literal values do not establish an INR threshold or the actual NSE stock tick."),
@@ -704,7 +707,7 @@ pub fn policy(def:&StrategyDef)->Policy {
 /// User decision 2026-10-21: stock rules whose only stock hold was the book's USD price filter run on US stocks
 /// (the filter is applied in USD as printed); Indian stocks stay held.
 pub fn usd_price_rule_on_us_stock(def:&StrategyDef,market:Market)->bool {
-    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def))
+    market==Market::UnitedStates && (matches!((def.book,def.id),("afactor","afactor_baseline"|"afactor_spx_down")|("r3r4","r3r4_lowprice"|"r3r4_lowprice_scale")) || jb_g3_gap(def) || cbp_us(def) || t2w_money_flow(def))
 }
 /// The R3/R4 Low Priced rules ARE the USD 1-15 band: they run on US stocks only (refusal text for every other instrument).
 pub const R3R4_LOWPRICE_HELD:&str="R3/R4 Low Priced Rules are defined by the stock closing above USD 1 and below USD 15: the dollar price band is the strategy itself, so it runs only on actual US stocks. It stays held on Indian stocks (an INR 1-15 band would be a different strategy, not the book's) and on indices/ETFs. No results are published.";
@@ -4515,4 +4518,10 @@ mod nthex_tests {
         }
         assert!(super::check(card("mahrs_muni_stop"), crate::futures::NTHEX_TICKER, false).is_some());
     }
+}
+#[cfg(test)]
+#[test]
+fn ste_per_stock_runs_on_us_stocks_only() {
+    let d=crate::books::t2w::catalogue().into_iter().find(|d|d.id=="t2w_ste").unwrap();
+    for t in ["SPY","SPX","NIFTY 50","RELIANCE"] {assert!(check(&d,t,t=="RELIANCE").is_some(),"{t}");}
 }
