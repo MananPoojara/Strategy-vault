@@ -614,9 +614,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"if e=3 and e <> e[1] then buy next bar at market\" (p.233): buy at the open after the first March close",
               "X|\"setproftarget(2000); setstoploss(4000)\": +40 / -80 cents from the entry price ($50 a cent, one contract)",
               "X|\"if month(date)=7 then sell next bar at market\": else out at the open after the first July close"],
-            "Book-literal code (p.233): it buys on the second March day, while p.183 says \"the first trading day in March\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs.",
+            "Book-literal code (p.233): it buys on the second March day, while p.183 says \"the first trading day in March\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs. After the book (2006-2020): 15 trades, net -$8,000.",
             cl("40", "70.0%", "$793 per contract", "", "1965-2005")),
-        sd!("acbff_bean_july", "Soybean seasonal · sell in July (Table 41.10)", g41, "Short", NeedsData("Needs November soybean futures (dollar target $4,000 / stop $5,000)."), &["E|first trading day of July sell short (App. p.233)", "X|$4,000 target, $5,000 stop, else out in November"], "", None),
+        sd!("acbff_bean_july", "Soybean seasonal · sell in July (Table 41.10)", g41, "Short", Live,
+            &["E|\"if e=7 and e <> e[1] then sell short next bar at market\" (p.233): sell short at the open after the first July close",
+              "X|\"setproftarget(4000); setstoploss(5000)\": +80 / -100 cents from the entry price ($50 a cent, one contract)",
+              "X|\"if month(date)=11 then buy to cover next bar at market\": else out at the open after the first November close"],
+            "Book-literal code (p.233): it sells on the second July day, while p.185 says \"the first trading day of July\". Declared adaptation: the Norgate back-adjusted continuous soybean contract stands for the November contract. No costs. After the book (2006-2020): 15 trades, net +$12,338.",
+            cl("40", "60.0%", "$792 per contract", "55 bars", "1965-2005")),
         // ---- not testable
         sd!("acbff_ch4_sp_range", "S&P range sell stop (Black Monday, Ch 4)", g4, "Short", NotTestable("Entry only (low minus previous range sell stop, p.12); the book gives no exit."), &["E|subtract the previous daily range from the low for a sell stop (p.12)"], "", None),
         sd!("acbff_walkforward", "Annual re-optimisation (Ch 23)", g4, "Long/Short", NotTestable("A parameter-selection procedure (best ROA over 600 (e,n,p,q) combinations per 5-year block), not a trading rule; the fixed-parameter rows (Tables 23.2/23.3) are acbff_three with those params."), &["F|optimise e 5-50, n 2-4, p 5/10, q 5-50 on the prior five years, trade the next year (p.88)"], "", None),
@@ -798,6 +803,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         return Some(crate::books::sprfs::remap(r?, &map));
     }
     if id == "acbff_bean_march" { return bean_season(x, from, to, 1.0, 3, 7, 40.0, 80.0); }
+    if id == "acbff_bean_july" { return bean_season(x, from, to, -1.0, 7, 11, 80.0, 100.0); }
     if id == "acbff_mega_1min" { return Some(mega_minutes(x, from, to)); } // lane K38: real 1-minute bars
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let on = crate::intraday_ep6::on(id, p) || FUT_MIN.with(|f| f.get()); // EP6 (#243, lane K63); lane I2: the futures minute walk
