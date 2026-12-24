@@ -2,9 +2,10 @@
 //! already hold: the VL4% model is `mbsot_zweig4`/`mzwws_four_percent` and the Hirsch Best Six Months is
 //! `hsta_best6`, so neither is re-coded. Page refs are printed pages (PDF page = printed + 28).
 //! Every fill is at the close of the signal day (Masonson's TradeStation tests: "All investments were
-//! made the same day as the moving average crossover signal was given", p.143). Cash earns nothing and
-//! margin costs nothing (the book's T-bill/margin assumptions are not modelled). Sources: library/masmt/.
+//! made the same day as the moving average crossover signal was given", p.143). Cash earns nothing, except
+//! on the five 2:1 cards, whose margin account (R4 #727) charges the prime rate and pays T-bills on cash. Sources: library/masmt/.
 use crate::books::apta::bars;
+use crate::release::days as days_of;
 use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "masmt";
@@ -187,6 +188,79 @@ fn monthly(x: &Ctx, from: usize, to: usize, w: impl Fn(i64, u32) -> f64, why: &s
     windows(x, from, to, win, why)
 }
 
+// ------------------------------------------------------------------ 2:1 cards (R4 #727)
+
+/// The printed leverage cards (pp.110, 122-124). Each runs on its own margin account, `margin_account`.
+pub const LEVERED: &[&str] = &["masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal"];
+const MARGIN_MODEL: &str = "margin_account_v1";
+const MARGIN_BASIS: &str = "Margin account (R4 #727). A leveraged month holds the position's share times the account value at the month-end close and is reset at the next month end. The borrowed part pays the US bank prime rate (DPRIME; the book prints no margin rate); idle cash earns the 3-month T-bill (DTB3; the book keeps cash in T-bills). Both rates are the last one dated on an earlier trading day, accrued on calendar days / 360. The run starts where both rates are held (August 1955) and ends where they end. Each month is closed and reopened, so fees are charged on the whole position every month and costs weigh heavily.";
+
+/// The rate on each bar: the latest value dated on an earlier bar (R4 #372 lag), at most ten bars old, else NaN.
+fn lagged(v: &[f64]) -> Vec<f64> {
+    let (mut last, mut at) = (f64::NAN, 0);
+    v.iter().enumerate().map(|(i, &r)| { let out = if i - at <= 10 { last } else { f64::NAN }; if r.is_finite() { (last, at) = (r / 100.0, i); } out }).collect()
+}
+
+/// Account value over bars from..=to: `trades` in entry order, leg weight = exposure as a multiple of the account.
+/// `days[k]` = calendar days from bar k-1 to k; `borrow`/`lend` = yearly rates as fractions.
+fn margin_equity(c: &[f64], days: &[f64], borrow: &[f64], lend: &[f64], trades: &[Trade], from: usize, to: usize, cost: f64) -> (Vec<f64>, Vec<f64>, Option<usize>) {
+    let mut eq = vec![1.0; to - from + 1];
+    let mut alloc = vec![0.0; trades.len()];
+    let (mut cur, mut next, mut n) = (1.0, from, 0);
+    let mut k = from;
+    while k <= to {
+        if k >= next && k > from { cur *= 1.0 + lend[k] * days[k] / 360.0; } // flat over this bar
+        if n < trades.len() && trades[n].legs[0].i == k {
+            let t = &trades[n];
+            let (w, e0) = (t.legs[0].w, cur);
+            alloc[n] = w * e0;
+            let mut interest = 0.0;
+            for j in k..=t.exit_i {
+                if j > k { interest += if w > 1.0 { -(w - 1.0) * borrow[j] } else { (1.0 - w) * lend[j] } * days[j] / 360.0; }
+                let px = if j == t.exit_i { t.exit_px } else { c[j] };
+                let fees = if j == t.exit_i { 2.0 * w * cost } else { w * cost };
+                eq[j - from] = e0 * (1.0 + w * t.dir * (px / t.legs[0].px - 1.0) + interest - fees);
+                if eq[j - from] <= 0.0 { eq[j - from..].fill(0.0); return (eq, alloc, Some(j)); }
+            }
+            cur = eq[t.exit_i - from];
+            k = t.exit_i;
+            next = k + 1;
+            n += 1;
+            // the next position may open on the same close
+            if n < trades.len() && trades[n].legs[0].i == k { continue; }
+        } else {
+            eq[k - from] = cur;
+        }
+        k += 1;
+    }
+    (eq, alloc, None)
+}
+
+/// The run of a 2:1 card (None = not one of them).
+pub fn margin_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params) -> Option<Result<(usize, usize, crate::options::Account), String>> {
+    if !LEVERED.contains(&id) { return None; }
+    let (Some(borrow), Some(lend)) = (x.extra.get("DPRIME"), x.extra.get("DTB3")) else { return Some(Err("needs_data: DPRIME and DTB3 (margin and T-bill rates)".into())) };
+    let (borrow, lend) = (lagged(borrow), lagged(lend));
+    let Some(start) = (from..=to).find(|&k| borrow[k].is_finite() && lend[k].is_finite()) else { return Some(Err("calculation_unavailable: the window ends before the margin and T-bill rates are held (August 1955)".into())) };
+    // the run also ends where the rates end (they stop before the newest prices)
+    let to = (start..=to).take_while(|&k| borrow[k].is_finite() && lend[k].is_finite()).last().unwrap_or(start);
+    let days: Vec<f64> = (0..=to).map(|k| if k == 0 { 0.0 } else { (days_of(&x.r[k].date) - days_of(&x.r[k - 1].date)) as f64 }).collect();
+    let trades = run_trades(id, x, start, to, p)?;
+    let (equity, alloc, ruin) = margin_equity(&x.c, &days, &borrow, &lend, &trades, start, to, cost);
+    let (gross, _, _) = margin_equity(&x.c, &days, &borrow, &lend, &trades, start, to, 0.0);
+    let (mut out, mut allocs) = (vec![], vec![]);
+    for (t, a) in trades.into_iter().zip(alloc) {
+        if a <= 0.0 { continue; }
+        let mut t = t;
+        if t.legs[0].w > 1.0 { t.reason = format!("{} · {}x, borrowing at prime", t.reason, t.legs[0].w); }
+        t.legs[0].w = 1.0;
+        if let Some(k) = ruin { if t.exit_i > k { t.exit_i = k; t.exit_px = x.c[k]; t.signal_i = k; t.open = false; t.reason = format!("{} · account wiped out", t.reason); } }
+        out.push(t);
+        allocs.push(a);
+    }
+    Some(Ok((start, to, crate::options::Account { trades: out, alloc: allocs, equity, gross, ruin, model: MARGIN_MODEL, basis: MARGIN_BASIS })))
+}
+
 // ------------------------------------------------------------------ catalogue
 
 const NDX6: &[&str] = &[
@@ -200,7 +274,7 @@ const NDX6: &[&str] = &[
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
     let d = |id, name, group, dir, status, rules, notes, claim| StrategyDef {
-        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim,
+        id, name, group, session: 0, dir, status, needs_volume: false, needs_vix: false, needs_series: if LEVERED.contains(&id) { &["DPRIME", "DTB3"] } else { &[] }, book: BOOK, rules, notes, claim,
     };
     let dup = |id, name, group, why, rules, notes| d(id, name, group, "Long", NotTestable(why), rules, notes, None);
     vec![
@@ -287,11 +361,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             claim("", "", "$10,000 -> $997,620 (10.8%/yr)", "", "S&P 500 1950-1995")),
         d("masmt_vakkur_lev_seasonal", "Vakkur 2:1 leverage in the best months", "Ch 7 · Vakkur Table 7-4", "Long", Live,
             &["E|\"5. Have a 2:1 leverage, where 50 percent is invested with margin (2:1 leverage) for the best six months. As defined in strategy number 4, 100 percent is invested in the next best three months, and 100 percent is in cash for the worst three months\" (p.110)",
-              "X|Cash in May, June and September (strategy 4's worst three months). Leverage = leg weight 2 per month (monthly rebalanced); margin interest not modelled (book silent)."],
+              "X|Cash in May, June and September (strategy 4's worst three months). 2:1 is reset at each month end; the borrowed part pays the prime rate (the book prints no margin rate), cash months earn the 3-month T-bill."],
             "S&P 1950-1995: $10,000 -> $1,839,958 (12.3%/yr), max annual loss -49.6%.",
             claim("", "", "$10,000 -> $1,839,958 (12.3%/yr)", "", "S&P 500 1950-1995")),
         d("masmt_vakkur_lev_all", "Vakkur 2:1 leverage all months", "Ch 7 · Vakkur Table 7-4", "Long", Live,
-            &["E|\"6. Invest in all months of the year with 2:1 leverage\" (p.110)", "X|No exit: each month is closed and re-opened at the month-end close (monthly rebalancing of the 2:1 position); margin interest not modelled."],
+            &["E|\"6. Invest in all months of the year with 2:1 leverage\" (p.110)", "X|No exit: each month is closed and re-opened at the month-end close (monthly rebalancing of the 2:1 position); the borrowed part pays the prime rate (the book prints no margin rate)."],
             "S&P 1950-1995: $10,000 -> $54,903 (3.9%/yr), max annual loss -70.6%.",
             claim("", "", "$10,000 -> $54,903 (3.9%/yr)", "", "S&P 500 1950-1995")),
         // ---- Ch 8 presidential cycle
@@ -306,7 +380,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Contrast. S&P 1950-1995: $10,000 -> $56,297 (3.9%/yr).", claim("", "", "$10,000 -> $56,297 (3.9%/yr)", "2 years", "S&P 500 1950-1995")),
         d("masmt_pres_lev2", "Presidential 2:1 leverage", "Ch 8 · Table 8-3", "Long", Live,
             &["E|\"This strategy used 50 percent margin in the pre-election year, invested funds with no margin in the election year, and was 100 percent in cash for the other two years\" (p.122-124)",
-              "X|Cash from the December close of the election year through the midterm year. Pre-election months at leg weight 2 (one trade per month), election year at weight 1. Margin interest not modelled."],
+              "X|Cash from the December close of the election year through the midterm year. Pre-election months at leg weight 2 (one trade per month), election year at weight 1. The borrowed part pays the prime rate (the book prints no margin rate), cash years earn the 3-month T-bill."],
             "S&P 1950-1995: $10,000 -> $1,272,369 (11.4%/yr), max annual loss -46.0%.", claim("", "", "$10,000 -> $1,272,369 (11.4%/yr)", "", "S&P 500 1950-1995")),
         d("masmt_pres_lbm", "Leveraged Best Months (LBM)", "Ch 8 · Table 8-3", "Long", Live,
             &["E|\"the best performing months (November to April) of the year were leveraged 2 to 1 (50 percent margin) in the pre-election and election years, 100 percent was invested during these same months in the postelection and midterm election years\" (p.124)",
@@ -368,7 +442,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "masmt_colby_oct27_sep5" => vec![p("long_day", "Long from this October day", 27.0, 1.0, 31.0, 1.0), p("short_day", "Short from this September day", 5.0, 1.0, 30.0, 1.0)],
         "masmt_ndr_oct1_may3" => vec![p("entry_day", "Enter on this October day", 1.0, 1.0, 31.0, 1.0), p("exit_day", "Exit on this May day", 3.0, 1.0, 31.0, 1.0)],
         "masmt_vakkur_switch" => vec![p("half", "Weight in Feb, Aug, Oct", 0.5, 0.0, 1.0, 0.25)],
-        "masmt_vakkur_lev_seasonal" | "masmt_vakkur_lev_all" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" => vec![p("lev", "Leverage in the leveraged months", 2.0, 1.0, 3.0, 0.5)],
+        "masmt_vakkur_lev_seasonal" | "masmt_vakkur_lev_all" | "masmt_pres_lev2" | "masmt_pres_lbm" | "masmt_pres_optimal" => vec![p("lev", "Leverage in the leveraged months", 2.0, 1.0, 2.0, 0.5)],
         "masmt_sept_avoid" | "masmt_colby_sept_short" | "masmt_vakkur_may_oct" | "masmt_pres_best2" | "masmt_pres_worst2" | "masmt_midterm_nov_apr" => vec![],
         _ => return None,
     })
@@ -577,3 +651,22 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Masonson reports these timing rules on the S&P 500, DJIA, Nasdaq and Value Line indices; runs on other indices, ETFs and single stocks (US and India; the US presidential and calendar months kept as printed) are a declared application, one unit per trade, fills at the signal-day close.",
     basis: "Leslie N. Masonson, All About Market Timing (McGraw-Hill 2004)",
 };
+
+#[cfg(test)]
+mod margin_tests {
+    use super::*;
+    #[test]
+    fn leverage_pays_on_the_borrowed_part_and_cash_earns() {
+        let t = |a: usize, b: usize, w: f64, c: &[f64]| Trade { dir: 1.0, legs: vec![Leg { i: a, px: c[a], w }], exit_i: b, exit_px: c[b], reason: String::new(), entry_kind: "close", signal_i: b, open: false, exits: vec![] };
+        let c = [100.0, 100.0, 110.0, 99.0, 99.0];
+        let (days, b, l) = ([36.0; 5], [0.1; 5], [0.05; 5]);
+        let (eq, alloc, ruin) = margin_equity(&c, &days, &b, &l, &[t(1, 2, 2.0, &c), t(2, 3, 1.0, &c)], 0, 4, 0.0);
+        let near = |x: f64, y: f64| assert!((x - y).abs() < 1e-12, "{x} {y}");
+        near(eq[1], 1.005); // one flat bar at the T-bill rate
+        near(eq[2], 1.005 * (1.0 + 0.2 - 0.01)); // 2x the move, one bar of 10% on the borrowed half
+        near(eq[3], eq[2] * 0.9); near(eq[4], eq[3] * 1.005);
+        near(alloc[0], 2.01); assert!(ruin.is_none());
+        near(margin_equity(&c, &days, &b, &l, &[t(1, 2, 2.0, &c)], 0, 2, 0.001).0[2], 1.005 * (1.0 + 0.2 - 0.01 - 0.004));
+        assert_eq!(lagged(&[5.0, f64::NAN, 4.0]).iter().map(|v| if v.is_nan() { -1.0 } else { *v }).collect::<Vec<_>>(), vec![-1.0, 0.05, 0.05]);
+    }
+}
