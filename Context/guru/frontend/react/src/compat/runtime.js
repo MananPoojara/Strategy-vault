@@ -1212,8 +1212,9 @@ async function pristineOwnerRows(group,url,definitions,kind){
 const ENGINE=engineCalls(2),PAINT=createPaint();
 // Q519 item 2: a summary is a background job on the engine (start, then poll progress), so no request is held open past the gateway's 120 s; a stored default or a
 // finished identical job answers the start call at once (HTTP 200), everything else returns 202 with done/total and elapsed seconds. The final body is exactly the synchronous body.
+// No extra parameter here: the engine answers from its prepared results only when the request matches exactly (a `_t` stamp made every visit recalculate).
 async function summaryJobFetch(url,init){
-  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}&_t=${Date.now()}`,init);
+  const sep=url.includes('?')?'&':'?',signal=init&&init.signal,call=job=>fetch(`${url}${sep}job=${encodeURIComponent(job)}`,{...init,cache:'no-store'});
   let response=await call('start');
   for(let polls=0;response.status===202||response.status===404;polls++){
     if(response.status===404){if(polls>3)return response;response=await call('start');continue;}
@@ -2028,7 +2029,7 @@ const BASKET_RUNS=new Map();
 // Q511 (A)(2): a basket run is a background job on the engine: start it, then poll its progress (shown in the page loader) until the result,
 // which is exactly what a synchronous request returns. The engine answers a stored default run (or a finished identical job) at once (HTTP 200).
 async function basketJob(base,signal){
-  const call=async job=>{const response=await fetch(base+'&job='+encodeURIComponent(job)+'&_t='+Date.now(),{signal});if(!response.ok&&response.status!==404)throw Error(await response.text());return response;};
+  const call=async job=>{const response=await fetch(base+'&job='+encodeURIComponent(job),{signal,cache:'no-store'});if(!response.ok&&response.status!==404)throw Error(await response.text());return response;};
   let response=await call('start');
   for(let polls=0;response.status===202||response.status===404;polls++){
     if(response.status===404){if(polls>3)throw Error('The basket job was lost; run it again.');response=await call('start');continue;}
@@ -2679,7 +2680,7 @@ async function initializeRuntime(account) {
     const cat=[...connorsCat.map(v=>({...v,api:'connors',guru:BOOK[v.book]?.guru.id||'connors'})),...rossCat.map(v=>({...v,api:'ross',guru:'ross'})),...chandeCat.map(v=>({...v,api:'chande',guru:'chande'})),...pristineCat.map(v=>({...v,api:'pristine',guru:'pristine'}))]; // guru = the book's author; api = the engine namespace that serves it
     TICK_ALL_IN=tk;tk.forEach(t=>{if(!LABEL[t.ticker])LABEL[t.ticker]=t.symbol||t.ticker.split(':').at(-1);});
     TICKERS = TICK_IN = tk.filter(t => IN_INDICES.includes(t.ticker)); GURUS_API = gurus;
-    ALLCAT = cat.map((v, i) => ({ ...v, ...(({rules, added}) => ({rules, added_rules: added}))(bookRules(v.rules)), ord: i, book: v.book || 'stc9', style: v.group.split(' · ')[0] })); CAT = marketCat();
+    ALLCAT = cat.map((v, i) => ({ ...v, ...(({rules, added}) => ({rules, added_rules: added, recorded_rules: v.rules}))(bookRules(v.rules)), ord: i, book: v.book || 'stc9', style: v.group.split(' · ')[0] })); CAT = marketCat();
     Object.values(BOOK).forEach(b => { if (CAT.some(v => v.book === b.id)) b.live = true; });
     applyBaskets(baskets,'in');
     await showRoute();

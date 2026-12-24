@@ -1,4 +1,5 @@
 import {expect,it} from 'vitest';
+import {readFileSync} from 'node:fs';
 import {libraryProgress,definitionSignature,reasonLabel} from '../src/services/library-progress';
 import {identifiedAuthorCount,authorIdentities} from '../src/services/author-identities';
 const defs = [
@@ -68,4 +69,15 @@ it('gives each held strategy of a shared family its own reason, not the first ma
  const p=libraryProgress(mixed,{...snapshot,catalogue_variant_ids:mixed.map(v=>v.id),catalogue_rule_signatures:Object.fromEntries(mixed.map(v=>[v.id,definitionSignature(v)]))});
  expect(p.book('qmm').reason).toBe('No backtest is published yet for its 1 strategy: Rules not fully defined + Needs option prices (1). Each strategy page gives the exact reason.');
  expect(p.book('bats').reason).toContain(': Needs intraday data (1).');
+});
+it('stays current when the page moves our own notes out of the shown rules (24 Dec 2026: every count read "Checking")',()=>{
+ const recorded=defs.map(v=>({...v,rules:['E|Buy the close','A|Our note']}));
+ const signed={...snapshot,catalogue_rule_signatures:Object.fromEntries(recorded.map(v=>[v.id,definitionSignature(v)]))};
+ const shown=recorded.map(v=>({...v,rules:['E|Buy the close'],recorded_rules:v.rules}));
+ expect(libraryProgress(shown,signed).current).toBe(true);
+ expect(libraryProgress(shown.map(v=>({...v,recorded_rules:['E|Changed']})),signed).current).toBe(false);
+});
+it('the runtime keeps the recorded rules, and engine jobs carry no time stamp (it defeats the prepared answers)',()=>{
+ const runtime=readFileSync('src/compat/runtime.js','utf8');
+ expect(runtime).toContain('recorded_rules: v.rules');expect(runtime).not.toMatch(/[?&]_t=/);
 });
