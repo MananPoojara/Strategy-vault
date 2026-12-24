@@ -1209,7 +1209,7 @@ pub fn raw_signals_note(id: &str, old: &'static str) -> &'static str {
     if !RATIO_CARDS.contains(&id) { return old; }
     static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
     C.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_insert_with(|| {
-        let skip = if id == "w59tw_bci" { " By default, days with a back-adjusted price of zero or less are skipped: about 40% of T-bond and half of soybean days in 1984-2000." } else { "" };
+        let skip = if id == "w59tw_bci" { " By default, days with a back-adjusted price of zero or less are skipped: in 1984-2000 that is 1,701 of 4,286 T-bond days and 2,106 of 4,293 soybean days." } else { "" };
         Box::leak(format!("{old} {RAW_SIGNALS_NOTE}{skip}").into_boxed_str())
     })
 }
