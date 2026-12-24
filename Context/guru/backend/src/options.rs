@@ -288,7 +288,9 @@ pub const RULES: &[&str] = &["oiss_short_put", "oiss_short_call", "oiss_plus_thr
 /// per unit of the underlying, notional = that equity); its value moves with its own daily P&L / s0. Costs: `cost`
 /// per side of the position's notional (the vault's user cost setting; 0 by default, books give none). If equity
 /// reaches 0 the account is wiped out: later positions are dropped and open ones end that day.
-pub fn account(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64) -> Account {
+pub fn account(pos: Vec<Pos>, from: usize, to: usize, cost: f64) -> Account { account_frac(pos, from, to, cost, 1.0) }
+/// As `account`, each position sized at `frac` of the equity (several pairs held side by side).
+pub fn account_frac(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64, frac: f64) -> Account {
     pos.retain(|p| p.entry_i >= from && p.exit_i <= to && p.exit_i >= p.entry_i && p.pnl.len() == p.exit_i - p.entry_i + 1 && p.pnl.iter().all(|v| v.is_finite()) && p.s0 > 0.0);
     pos.sort_by_key(|p| (p.entry_i, p.exit_i));
     let run = |cost: f64, pos: &[Pos]| {
@@ -309,9 +311,9 @@ pub fn account(mut pos: Vec<Pos>, from: usize, to: usize, cost: f64) -> Account 
             let mut e2 = e;
             for (j, p) in pos.iter().enumerate() {
                 if p.entry_i == k && e > 0.0 {
-                    alloc[j] = e;
-                    let v = e * (p.pnl.last().copied().unwrap_or(0.0) / p.s0 - 2.0 * cost);
-                    if p.exit_i == k { cash += v; e2 += v; } else { e2 += e * (p.pnl[0] / p.s0 - cost); }
+                    alloc[j] = e * frac;
+                    let v = alloc[j] * (p.pnl.last().copied().unwrap_or(0.0) / p.s0 - 2.0 * cost);
+                    if p.exit_i == k { cash += v; e2 += v; } else { e2 += alloc[j] * (p.pnl[0] / p.s0 - cost); }
                 }
             }
             eq[k - from] = e2;
@@ -345,6 +347,13 @@ mod tests {
 
     fn pos(e: usize, x: usize, pnl: &[f64]) -> Pos {
         Pos { dir: 1.0, s0: 100.0, entry_i: e, exit_i: x, pnl: pnl.to_vec(), reason: String::new(), open: false }
+    }
+
+    #[test]
+    fn a_fraction_scales_profit_and_cost_alike() {
+        let a = account_frac(vec![pos(0, 1, &[0.0, 10.0])], 0, 1, 0.01, 0.2);
+        assert!((a.equity[1] - (1.0 + 0.2 * 0.08)).abs() < 1e-12, "{:?}", a.equity);
+        assert_eq!(a.alloc, vec![0.2]);
     }
 
     #[test]
