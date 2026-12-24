@@ -16,6 +16,8 @@ pub const DOW: &str = "revdk_dow_pairs";
 /// Table 10-6 p.485, numerator first (IBM over HWP as Fig 10-5 plots it); HWP, UTX, XON and CHV are today's HPQ, RTX, XOM and CVX.
 const DOW_PAIRS: [(&str, &str); 5] = [("MO", "IBM"), ("IBM", "HPQ"), ("RTX", "DIS"), ("MO", "GT"), ("XOM", "CVX")];
 const DOW_FROM: &str = "1999-12-01"; // the pairs were picked on Aug-Nov 1999 correlations: trading earlier would look ahead
+/// One-day falls over 10% that are distributions (ex-date; Kraft, Philip Morris Int., Agilent, HP Enterprise, Carrier + Otis). No value is held, so nothing is adjusted.
+const SPUN: [(&str, &str); 5] = [("MO", "2007-04-02"), ("MO", "2008-03-31"), ("HPQ", "2000-06-05"), ("HPQ", "2015-11-02"), ("RTX", "2020-04-03")];
 fn dow_key(sym: &str) -> String { format!("DOWP.{sym}") }
 pub fn dow_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std::collections::BTreeMap<String, f64>)> {
     let mut out = Vec::new();
@@ -30,7 +32,7 @@ pub fn dow_series(cat: &crate::baskets::Catalogue) -> Vec<((String, String), std
     out
 }
 
-const DOW_NOTE: &str = "[Declared adaptation + 2 counted unstated choices (R4 #339); unverified] Printed (pp.481-486): the five most correlated pairs of Dow stocks of August-November 1999 (MO/IBM 0.95, HWP/IBM 0.93, UTX/DIS 0.92, MO/GT 0.91, XON/CHV 0.90), each traded as the Royal Dutch / Shell pair: 30-day ratio average, gap D = A - MA30(A/B) x B, z beyond 1.5 on a 30-day window, hedge fixed at MA30, closed at the next close. Adaptation: the book trades December 1997 to November 1999, before and while the pairs were picked (its footnote 20 calls this slightly inconsistent); here they are traded only from 1 December 1999, so Table 10-6 is not a check of this run. Unstated (counted): which stock of a pair is the numerator (as listed, IBM over HWP as Fig 10-5 plots it); a fifth of the account on each pair (the book adds dollar profits). Data: Norgate closes of the S&P 500 past-member files (price only, end September 2020): HPQ = HWP, RTX = UTX, XOM = XON (Exxon Mobil), CVX = CHV; spin-off and split adjustments scale a series and leave z and the returns unchanged. Name check on our closes, August-November 1999 price correlation: 0.94, 0.87, 0.74, 0.92, 0.87 against the printed 0.95, 0.93, 0.92, 0.91, 0.90. On the book's own window our data do not reproduce Table 10-6. Costs: at 10 basis points per side on each leg the December 1999 to September 2020 account goes from +28% to -92% (about 7,000 one-day trades), and short borrow is not charged.";
+const DOW_NOTE: &str = "[Declared adaptation + 4 counted unstated choices (R4 #339); unverified; trading costs decide the result] Printed (pp.481-486): the five most correlated pairs of Dow stocks of August-November 1999 (MO/IBM 0.95, HWP/IBM 0.93, UTX/DIS 0.92, MO/GT 0.91, XON/CHV 0.90), each traded as the Royal Dutch / Shell pair: 30-day ratio average, gap D = A - MA30(A/B) x B, z beyond 1.5 on a 30-day window, hedge fixed at MA30, closed at the next close. Adaptation: the book trades December 1997 to November 1999, before and while the pairs were picked (its footnote 20 calls this slightly inconsistent); here they are traded only from 1 December 1999, so Table 10-6 is not a check of this run. Unstated (counted): which stock of a pair is the numerator (as listed, IBM over HWP as Fig 10-5 plots it); a fifth of the account on each pair (the book adds dollar profits); signals on consecutive days each open a position; no position in a pair from the eve of a spin-off of a member until 59 sessions after it (no distribution value is held, so none is invented): Kraft 2 April 2007 and Philip Morris International 31 March 2008 (MO pairs), Agilent 5 June 2000 and HP Enterprise 2 November 2015 (IBM/HPQ), Carrier and Otis 3 April 2020 (UTX/DIS). These are the one-day falls over 10% of a member that are distributions. Data: Norgate closes of the S&P 500 past-member files (price only, end September 2020): HPQ = HWP, RTX = UTX, XOM = XON (Exxon Mobil), CVX = CHV; split adjustments scale a series and leave z and the returns unchanged (spin-offs are not adjusted, see above). Name check on our closes, August-November 1999 price correlation: 0.94, 0.87, 0.74, 0.92, 0.87 against the printed 0.95, 0.93, 0.92, 0.91, 0.90. On the book's own window our data do not reproduce Table 10-6. Costs: at 10 basis points per side on each leg the December 1999 to September 2020 account goes from +13% to -93% (6,912 one-day trades), and short borrow is not charged.";
 
 const PAIR_NOTE: &str = "[Printed rule on the book's two ADRs; 1 counted unstated choice (R4 #339); unverified: the two-year totals are not reproduced] Printed (pp.474-480): ratio = Shell close / Royal Dutch close; D = SC - MA30(ratio) x RD; z = (D - MA30(D)) / 30-day standard deviation of D; z above +1.5 sells 1 SC and buys MA30(ratio) shares of RD at the close, z below -1.5 the opposite; closed at the next day's close. The averages include the signal day and the deviation is the sample one: both follow from Table 10-4, whose six printed rows (17 to 24 July 1998) are reproduced to 4 decimals, and the worked trade of 17 July 1998 (profit 0.1344 per SC share) is reproduced. NOT reproduced: the printed totals for June 1998 to June 2000 (118 positions, $20.57, long $8.74, short $11.83, 69.5% winners, best 2.6%, worst -2%); this card gives 121 positions, $18.84, long $9.43, short $9.41, 68.6%, best 2.53%, worst -2.05% on those dates (best and worst here are the profit over the Shell price, as in the book; the trade table divides by both legs, so its best is 1.27%) (from 1 July 1998: long $8.74 exactly, short $9.41). Data: Royal Dutch = Norgate RDS.A, Shell = Norgate RDS.B x 0.862, equal to every printed price; the file runs 1957 to 19 July 2005 (the unification), so the card also shows years outside the book's test. The RD quantity is the ratio rounded to 4 decimals, as the book trades it (0.7698). Unstated choice: (1) signals on consecutive days each open a position (the earlier one closes at the same close). A date on which SPY, RD or SC has no close gives no signal and no fill (SPY is the calendar from 1993). Costs: the figures above are before costs; at 10 basis points per side on each leg the June 1998 to June 2000 result is about zero (-0.7% against +26.5%), and short borrow is not charged.";
 
@@ -52,7 +54,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "X|the position is closed the same day at the close (no overnight risk)",
     ] }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == PAIR { return Some(("revdk_rdsc", "Royal Dutch / Shell pair", "z-score of the price gap, one-day hold")); } if id == DOW { return Some(("revdk_dow", "Dow stock pairs", "five pairs picked in 1999")); } if id == CC { return Some(("revdk_cc", "Close-to-close fade", "2.5% move, one day")); } (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { if id == PAIR { return Some(("revdk_pairs", "Ratio-gap pair trading", "Royal Dutch / Shell, z-score of the price gap, one-day hold")); } if id == DOW { return Some(("revdk_pairs", "Ratio-gap pair trading", "five Dow pairs picked in 1999")); } if id == CC { return Some(("revdk_cc", "Close-to-close fade", "2.5% move, one day")); } (id == ID).then_some(("revdk", "Gap fade", "Limit orders 2.5% from the previous close, out at the close")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if is_pair(id) { return Some(vec![p("z", "Entry threshold, standard deviations (printed 1.5; Fig 10-4 shows 0.25 to 3)", 1.5, 0.25, 3., 0.25), p("lb", "Days of the ratio average, the gap average and its deviation (printed 30)", 30., 5., 100., 5.)]); }
@@ -110,7 +112,7 @@ fn pair(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::option
     }
     let miss = || "needs_data: the Royal Dutch and Shell prices (extra_data/us/RDSH.csv) are not loaded in this engine; no price is filled in".to_string();
     let (rd, sc) = (x.series(RD).ok_or_else(miss)?, x.series(SC).ok_or_else(miss)?);
-    ratio_pair(x, from, to, p, (sc, "Shell"), (rd, "Royal Dutch"), true, "")
+    ratio_pair(x, from, to, p, (sc, "Shell"), (rd, "Royal Dutch"), true, "", &[])
 }
 
 fn dow(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options::Pos>, String> {
@@ -120,13 +122,14 @@ fn dow(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::options
     let get = |s: &str| x.series(&dow_key(s)).ok_or_else(|| format!("needs_data: the {s} stock prices are not loaded in this engine; no price is filled in"));
     let mut out = Vec::new();
     for (a, b) in DOW_PAIRS {
-        out.extend(ratio_pair(x, from, to, p, (get(a)?, a), (get(b)?, b), false, DOW_FROM)?);
+        let ex: Vec<&str> = SPUN.iter().filter(|(t, _)| *t == a || *t == b).map(|(_, d)| *d).collect();
+        out.extend(ratio_pair(x, from, to, p, (get(a)?, a), (get(b)?, b), false, DOW_FROM, &ex)?);
     }
     Ok(out)
 }
 
 /// The book's pair rule: one share of `sc` against MA(sc/rd) shares of `rd`, signals from date `first`.
-fn ratio_pair(x: &Ctx, from: usize, to: usize, p: &Params, (sc, na): (&[f64], &str), (rd, nb): (&[f64], &str), printed: bool, first: &str) -> Result<Vec<crate::options::Pos>, String> {
+fn ratio_pair(x: &Ctx, from: usize, to: usize, p: &Params, (sc, na): (&[f64], &str), (rd, nb): (&[f64], &str), printed: bool, first: &str, ex_dates: &[&str]) -> Result<Vec<crate::options::Pos>, String> {
     let lb = p.get("lb").copied().unwrap_or(30.).round().max(2.) as usize;
     let thr = p.get("z").copied().unwrap_or(1.5);
     let j = crate::spread::joint(&[rd, sc, &x.c]);
@@ -134,8 +137,10 @@ fn ratio_pair(x: &Ctx, from: usize, to: usize, p: &Params, (sc, na): (&[f64], &s
     let ratio: Vec<f64> = j.iter().map(|&i| sc[i] / rd[i]).collect();
     let ma: Vec<f64> = (0..j.len()).map(|k| if k + 1 < lb { f64::NAN } else { mean(&ratio[k + 1 - lb..=k]) }).collect();
     let gap: Vec<f64> = (0..j.len()).map(|k| sc[j[k]] - ma[k] * rd[j[k]]).collect();
+    let ex: Vec<usize> = ex_dates.iter().map(|d| j.partition_point(|&i| x.r[i].date.as_str() < *d)).collect();
     let mut out = Vec::new();
     for k in 2 * (lb - 1)..j.len() {
+        if ex.iter().any(|&q| k + 1 >= q && k < q + 2 * lb) { continue; } // no position from the eve of a distribution until the averages are clean (2 x lb - 1 sessions)
         let e = j[k];
         if e > to { break; }
         if e < from || x.r[e].date.as_str() < first { continue; }
