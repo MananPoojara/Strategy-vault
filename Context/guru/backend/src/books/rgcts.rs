@@ -10,8 +10,11 @@
 use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "rgcts";
+/// Table 1.12 trades Eastman Kodak only; Norgate's later ticker for the delisted company.
+pub const KODAK: &str = "rgc_kodak_silver";
+const KODAK_NOTE: &str = "[Printed rule on the book's stock; 2 counted unstated choices (R4 #339); unverified] Printed (pp.39-40): if Kodak is less than Kodak[18] and silver is less than silver[48], buy at open; if both are more, sell at open; stop and reverse. Read as each close against its own close 18 (Kodak) and 48 (silver) sessions earlier. Runs on Eastman Kodak only (EKDKQ, S&P 500 current and past basket); any other stock gives no trades. Declared choices: (1) cash silver is not held, so the Norgate &SI continuous futures contract (back-adjusted) stands in, joined by date; (2) the Eastman Chemical spin-off (ex 4 January 1994) is not adjusted (no distribution value is held; the unadjusted gap would add about $13 to the window result below): the position is closed at the 3 January close and no new signal is taken until 18 sessions after. Table 1.12, 29 July 1980 - 22 April 1994, one share, no costs: book $117.87 net (long $64.91, short $52.97), 70% winners, $0.74 a trade, drawdown $16.56; the same window on Norgate Kodak closes gives about $27, 66% winners, drawdown $32 (not reproduced). The table's own average trade ($0.74 on $117.87) implies about 159 trades; 18 and 48 give about 85. 48 is also outside the 10-40 day range the page says it tested. Possibly a misprint; the printed values are kept. The book counts one share; the account here puts everything in each trade, and the short held in 2009 is wiped out when Kodak more than doubles, so a run over 2009 stops trading there.";
 /// Admitted ids (authors/ruggiero/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["rgc_cdow_mon_long", "rgc_tdom17_long", "rgc_tdom2_short", "rgc_cbo20", "rgc_volbo", "rgc_cbo17_10", "rgc_mom_first", "rgc_elliott", "rgc_ga1723", "rgc_cdow_fri_short", "rgc_dow_oc", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short", "rgc_dowm_thu_jul_long", "rgc_runaway_gap", "rgc_runaway_gap_f5" /* intraday wave 2b: daily bars decide every trade */];
+pub const REVIEWED: &[&str] = &["rgc_cdow_mon_long", "rgc_tdom17_long", "rgc_tdom2_short", "rgc_cbo20", "rgc_volbo", "rgc_cbo17_10", "rgc_mom_first", "rgc_elliott", "rgc_ga1723", "rgc_cdow_fri_short", "rgc_dow_oc", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short", "rgc_dowm_thu_jul_long", "rgc_runaway_gap", "rgc_runaway_gap_f5", KODAK /* intraday wave 2b: daily bars decide every trade */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FUT: &str = "needs the book's futures/intermarket series (T-Bond, Eurodollar, T-Bill, Dollar index, CRB, XAU, XOI, UTY, gold, crude, D-Mark, Yen, silver, Kodak etc.) - none is in the vault (only NIFTY indices, SPX/NDX/DJI, VIX/India VIX, NSE breadth)";
@@ -84,12 +87,17 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|T-Bond/Eurodollar divergence 24/32 (Table 1.6), T-Bond/XAU 6/34 (Table 1.7), CRB 10/16, T-Bond/UTY 8/24 (Table 1.8) with 12-day correlation > .5 filter (Table 8.2)",
               "E|GA-evolved rules using Eurodollars and XAU (generations 1197, 1909, 2329; Table 20.6)"],
             "Tables 1.6-1.8, 8.2, 20.5."),
-        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the stock models' instruments (U.S. Life, Pegasus Gold, cash silver; p.38-40; Kodak is held as EKDKQ-201309) and the gold / CRB futures model of Tables 8.7-8.8 (only cash CRB from 1994 held). The Dollar/crude, XOI/crude, XAU/gold and Yen/T-Bond models run as their own cards"),
+        mk("rgc_im_commodities", "Gold, crude, Yen and stock intermarket models", "Ch. 1, 8 · Intermarket commodities and stocks", "Long/Short", Status::NeedsData("the stock models' instruments (U.S. Life, Pegasus Gold; p.38-40) and the gold / CRB futures model of Tables 8.7-8.8 (only cash CRB from 1994 held). The Kodak/silver, Dollar/crude, XOI/crude, XAU/gold and Yen/T-Bond models run as their own cards"),
             &["E|Crude vs Dollar index 40-day MA (Table 1.3) and divergence 12/18 (Table 1.10); crude/XOI 2/16; Dollar 40-day correlation < -.5 filter (Table 8.1)",
               "E|Gold: XAU > XAverage(XAU,12), gold < XAverage(gold,10), D-Mark > XAverage(D-Mark,20) buy at open; reverse to sell (Table 1.9)",
               "E|Yen/T-Bond 34-day difference divergence (Table 1.11); Kodak/silver 18/48 momentum divergence (Table 1.12); US Life 22/28; Pegasus 12/30",
               "E|Gold/CRB ratio 12/30 crossover with 24-day predictive correlation > .6, limit at XAverage(Close,80) (Table 8.7)"],
             "Tables 1.3, 1.9-1.12, 8.1, 8.8."),
+        mk(KODAK, "Kodak against silver, 18 and 48 day divergence", "Ch. 1 · Intermarket stocks", "Long/Short", live,
+            &["E|\"If Kodak is less than Kodak [Len1] and silver is less than silver [Len2], then buy at open\"; \"If Kodak is more than Kodak [Len1] and silver is more than silver [Len2], then sell at open\" (p.39); Len1 18, Len2 48 (p.40)",
+              "X|Stop and reverse (p.39-40: the book's divergence models)",
+              "A|[Declared readings, lane K4] (1) Norgate &SI back-adjusted continuous contract for cash silver, joined by date. (2) Flat from the eve of the 1994 Eastman Chemical spin-off until 18 sessions after."],
+            KODAK_NOTE),
         // ---------------- Chapter 1 and 8: intermarket models on the printed futures ----------------
         mk("rgc_cl_dx_ma40", "Crude oil against the Dollar Index 40-day average", "Ch. 1 · Intermarket crude", "Long/Short", live,
             &["E|Buy crude when the Dollar Index is below its 40-day moving average, sell when it is above (p.30; Table 1.3)",
@@ -258,6 +266,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgc_seasonal_sp" | "rgc_rb_seasonal" => ("rgc_calendar", "Calendar effects (S&P500)", "Not runnable"),
         "rgc_mon_tb26" => ("rgc_calendar", "Calendar effects (S&P500)", "Monday with T-Bonds above average"),
         "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index 40-day"),
+        KODAK => ("rgc_intermarket", "Intermarket analysis", "Kodak / Silver divergence"),
         "rgc_cl_dx_div" => ("rgc_intermarket", "Intermarket analysis", "Crude / Dollar Index divergence"),
         "rgc_tb_ed_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Eurodollar divergence"),
         "rgc_tb_hg_div" => ("rgc_intermarket", "Intermarket analysis", "T-Bond / Copper divergence"),
@@ -310,6 +319,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5)", 0., 0., 2., 1.)],
         "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
         "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
+        KODAK => vec![p("len1", "Kodak lookback", 18., 2., 60., 1.), p("len2", "Silver lookback", 48., 2., 60., 1.)],
         "rgc_cl_dx_div" => vec![p("len1", "Crude average", 12., 2., 60., 1.), p("len2", "Dollar Index average", 18., 2., 60., 1.)],
         "rgc_tb_ed_div" => vec![p("len1", "T-Bond average", 24., 2., 60., 1.), p("len2", "Eurodollar average", 32., 2., 60., 1.)],
         "rgc_tb_hg_div" => vec![p("len1", "T-Bond average", 8., 2., 60., 1.), p("len2", "Copper average", 10., 2., 60., 1.)],
@@ -514,6 +524,29 @@ fn xau_carried(x: &Ctx, to: usize) -> Option<(Vec<f64>, Vec<f64>)> {
     Some((close, atr))
 }
 
+fn kodak(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
+    if !x.r.first().is_some_and(|r| r.ticker.rsplit(':').next() == Some("EKDKQ-201309")) { return vec![]; }
+    let Some(m) = crate::futures::MARKETS.iter().find(|m| m.sym == "&SI") else { return vec![] };
+    let Some(rows) = crate::books::rotation::PRELOADED.get().and_then(|d| d.get(&crate::futures::ticker(m))) else { return vec![] };
+    let silver: std::collections::BTreeMap<&str, f64> = rows.iter().map(|r| (r.date.as_str(), r.close)).collect();
+    let dates: Vec<&str> = rows.iter().map(|r| r.date.as_str()).collect();
+    let (l1, l2) = (g("len1").round().max(1.) as usize, g("len2").round().max(1.) as usize);
+    let want: Vec<i8> = (0..=to).map(|i| {
+        let Some(&now) = silver.get(x.r[i].date.as_str()) else { return 0 };
+        let k = dates.partition_point(|d| *d < x.r[i].date.as_str());
+        if i < l1 || k < l2 { return 0; }
+        let (s, v) = (x.c[i] - x.c[i - l1], now - rows[k - l2].close);
+        if s < 0. && v < 0. { 1 } else if s > 0. && v > 0. { -1 } else { 0 }
+    }).collect();
+    // Eastman Chemical spin-off: flat from the eve until l1 sessions after the ex-date
+    let ex = x.r.partition_point(|r| r.date.as_str() < "1994-01-04");
+    if ex == 0 || ex >= x.r.len() || from >= ex + l1 || to < ex { return reverse(x, from, to, &want); }
+    let mut out = if from < ex - 1 { reverse(x, from, ex - 1, &want) } else { vec![] };
+    for t in out.iter_mut().filter(|t| t.open) { t.open = false; t.reason = "closed before the spin-off".into(); }
+    if to > ex + l1 { out.extend(reverse(x, ex + l1, to, &want)); }
+    out
+}
+
 /// Stop and reverse at the next open on the wanted side (0 = no new signal).
 fn reverse(x: &Ctx, from: usize, to: usize, want: &[i8]) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
@@ -661,6 +694,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     if id == "rgc_im_sp_tbond" { return Some(im_sp_tbond(x, from, to, p.get("lentr").copied().unwrap_or(16.), p.get("lenint").copied().unwrap_or(26.))); }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
+    if id == KODAK { return Some(kodak(x, from, to, &g)); }
     let second = match id { "rgc_cl_dx_ma40" | "rgc_cl_dx_corr" | "rgc_cl_dx_div" => Some("&DX"), "rgc_tb_ed_div" | "rgc_ga1197" | "rgc_ga1909" | "rgc_ga2329" => Some("&GE"), "rgc_tb_hg_div" => Some("&HG"), "rgc_mon_tb26" => Some("&ZB"), _ => None };
     if let Some(sym) = second { return Some(intermarket(id, sym, x, from, to, &g)); }
     if let Some(want) = index_models(id, x, to, &g) { return Some(reverse(x, from, to, &want)); }
