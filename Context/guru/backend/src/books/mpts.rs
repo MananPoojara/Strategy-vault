@@ -21,12 +21,11 @@ pub const BOOK: &str = "mpts";
 /// Admitted after the 2026-10-23 full reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
 /// The RS systems (Ch.20) read the per-ticker benchmark STR_DATA2 the engine aligns from its price file (lane K51, EP4, decision #223); Ch.17-19 need data.
 pub const REVIEWED: &[&str] = &["mpts_ma2d_long", "mpts_ma10m_ls", "mpts_ma10m_long", "mpts_ma_cmo", "mpts_posc_28_5", "mpts_posc_10_10",
-    "mpts_triple", "mpts_ma10w", "mpts_roc13w", "mpts_roc6w", "mpts_rs_10_26", "mpts_rs_3_10"];
+    "mpts_triple", "mpts_ma10w", "mpts_roc13w", "mpts_roc6w", "mpts_rs_10_26", "mpts_rs_3_10", "mpts_crb_gold"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const FILL: &str = "Fill at the close of the signal bar [Not from the book: the book never states fills; it used the MetaStock System Tester, whose default is the signal close, and its tables read 'Close MONTHLY' / weekly closes]. A close equal to the average gives no signal [declared]. No commission or cash interest in the vault default (book: none, except where a table says 1% / 4%).";
 const CP: &str = "3-month commercial paper yield (monthly) is not in the vault; the S&P side is available (SPX from 1983). The 12/12 rule (p.164: the inverted yield above its 12-month average and the S&P above its 12-month average) is the same two-leg rule as the live card mpasi_cp_sp_ma12 (Pring, All-Season Investor p.101), run on the Norgate S&P 500 and Eurodollar (100 minus the forward 3-month rate) contracts as a declared adaptation (R4 #340), so it is not coded twice; the 2/33 variant (p.168: buy when both series cross above their 2-month averages, sell when either crosses below its 33-month average; the book itself notes that a sell cannot be generated while both are already below their 33-month averages) leaves the signal-state handling open and stays held.";
-const CRB: &str = "the CRB Composite is not in the vault (spot gold is only held as Norgate &GC futures / GLD)";
 const BONDS: &str = "the CRB Spot Raw Industrials index is not in the vault (the bond leg could use Norgate &ZB from 1977)";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -98,10 +97,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Bullish when the inverted 3-month commercial paper yield is above its 12-month MA and the S&P Composite is above its 12-month MA (p.164)",
             "X|\"It remains positive until either series moves back below its average\" (p.164); variant 2/33: buy on the 2-month MAs, sell when either crosses below its 33-month MA (p.168)"],
           "Book (Table 17-1, 1960-1998?, monthly): 12/12 25 trades, 17 wins / 8 losses; 2/33 (Table 17-2): 29 trades 22/7.", None),
-        d("mpts_crb_gold", "CRB Composite vs spot gold (8/24 monthly, 26/45/65 weekly)", "Ch.18 · CRB Versus Gold", "Long/Short", NeedsData(CRB), &[],
-          &["E|\"buy when both gold is above its 24-month average and the CRB is above its 8-month MA and sell when either falls below its respective MA\" (p.174); 4-week MA of Friday closes as the monthly value (p.172-174)",
-            "E|Shorts when both are below their averages, covered when one turns positive (p.177); weekly 26/45/65 version (p.179-180)"],
-          "Table 18-1: 8/24 17 trades 12/5; Table 18-2 weekly 23/43/65 etc.", None),
+        d("mpts_crb_gold", "CRB Composite vs spot gold (8/24 monthly, 26/45/65 weekly)", "Ch.18 · CRB Versus Gold", "Long/Short", Live, &["DJ_INDUSTRIAL", "DOW_GOLD_RATIO"],
+          &["E|\"The rules for this system are buy when both gold is above its 24-month average and the CRB is above its 8-month MA\" (p.174); \"both series are calculated as 4-week moving averages for the last Friday of the month as opposed to a month-end close\" (p.172-174)",
+            "X|\"and sell when either falls below its respective MA.\" (p.174)",
+            "E|[Option] \"Short positions are initiated when both series are below their averages and covered when one of them goes positive.\" (p.177)",
+            "F|[Option] Weekly version, 26-week smoothing with 45-week (CRB) and 65-week (gold) averages (p.178-179, Table 18-2)"],
+          "Index series, not a tradable fund: the book reports its test on the CRB Composite itself (R4 #643). Declared adaptations: the held series is today's Refinitiv/CoreCommodity CRB index from 1994 (not the CRB Composite of the 1990s printing; nothing before 1994 is spliced on), so the 24-month average allows the first signal only at the end of December 1995 (first trade 1995-12-29); spot gold is derived as the Dow Jones Industrial Average divided by Norgate's Dow/Gold ratio (two decimals). Unstated in the book, our choices: (1) simple moving averages; (2) a week's value is its last close and a month is complete with its last Friday's week; (3) the weekly version is read as 45- and 65-week averages of a 26-week average, like the monthly one; (4) a value equal to its average keeps the position. Fills are at the close of the week that gives the signal. No commission by default (the book allowed .01% a round trip).",
+          crate::connors::claim("17", "12 / 5", "+316.35%", "-", "CRB Composite monthly 8/24, long only, a 25-year test (p.172; Table 18-1; the text on p.175 says 307%)")),
         d("mpts_bonds_crb", "Bonds vs commodities (9-month bond MA / 12-month CRB RM MA)", "Ch.19 · Bonds Versus Commodities", "Long/Short", NeedsData(BONDS), &[],
           &["E|\"The system is bullish when the trend of bond prices is up and commodities are down ... a 9-month MA crossover for bonds and a 12-month moving average for commodities. Sell signals are triggered when either series goes negative. Short signals develop when both are negative and covered when either goes positive\" (p.182-184)"],
           "Table 19-1: 9/12 59 trades 30/29 (1940s-1998).", None),
@@ -135,7 +137,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mpts_roc13w" => ("mpts_triple", "Pring Triple Indicator", "13-week ROC only"),
         "mpts_roc6w" => ("mpts_triple", "Pring Triple Indicator", "6-week ROC only"),
         "mpts_sp_cp_yield" => ("mpts_inter", "Pring intermarket", "S&P vs CP yield · data missing"),
-        "mpts_crb_gold" => ("mpts_inter", "Pring intermarket", "CRB vs gold · data missing"),
+        "mpts_crb_gold" => ("mpts_inter", "Pring intermarket", "CRB vs gold (8/24)"),
         "mpts_bonds_crb" => ("mpts_inter", "Pring intermarket", "Bonds vs commodities · data missing"),
         "mpts_rs_10_26" => ("mpts_rs", "Pring relative strength", "10/26 weeks"),
         "mpts_rs_3_10" => ("mpts_rs", "Pring relative strength", "3/10 weeks"),
@@ -147,6 +149,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "mpts_crb_gold" => vec![p("weekly", "1 = weekly version 26/45/65 (p.179); 0 = monthly 8/24", 0., 0., 1., 1.), p("short", "[Option] 1 = also sell short when both are below (p.177)", 0., 0., 1., 1.)],
         "mpts_ma2d_long" => vec![p("n", "MA length (days)", 2., 2., 65., 1.)],
         "mpts_ma10m_ls" | "mpts_ma10m_long" => vec![p("n", "MA length (months)", 10., 2., 36., 1.)],
         "mpts_ma_cmo" => vec![p("ma", "MA length (days)", 25., 5., 60., 1.), p("adv", "MA advanced by (days)", 5., 0., 10., 1.),
@@ -320,9 +323,51 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }).collect();
             run_states(x, from, to, &st, true, None, ["", &format!("a {f}-week (fast) average recrossed its slow average")])
         }
+        "mpts_crb_gold" => {
+            let (Some(dj), Some(ratio)) = (x.series("DJ_INDUSTRIAL"), x.series("DOW_GOLD_RATIO")) else { return Some(vec![]) };
+            let gold: Vec<f64> = dj.iter().zip(ratio).map(|(d, r)| if *r > 0. { d / r } else { f64::NAN }).collect();
+            let tgt = crb_gold_targets(x, &gold, g("weekly") > 0.5, g("short") > 0.5);
+            crate::books::rbtie::target_trades(x, &tgt, from, to, false, "a series fell below its average")
+        }
         "mpts_ma_cmo" => ma_cmo(x, from, to, u("ma"), g("adv").round().max(0.) as usize, u("cmo"), g("ob"), g("part").clamp(0., 1.)),
         _ => return None,
     })
+}
+
+/// Ch.18: the CRB (the context's close) and gold, each smoothed over 4 weekly closes and compared with its 8 / 24
+/// month-end values (weekly version: 26 weeks against 45 / 65 weekly values). Long while both are above; with
+/// `short`, short while both are below; else flat.
+fn crb_gold_targets(x: &Ctx, gold: &[f64], weekly: bool, short: bool) -> Vec<i8> {
+    let n = x.r.len();
+    let days = crate::books::ftm::days;
+    let week = |i: usize| (days(&x.r[i].date) + 3).div_euclid(7);
+    // the bar's week holds the last Friday of its month
+    let month_done = |i: usize| {
+        let d = &x.r[i].date;
+        let (y, m, dom): (i32, usize, i64) = (d[0..4].parse().unwrap(), d[5..7].parse().unwrap(), d[8..10].parse().unwrap());
+        let len = [31, if y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+        let friday = dom + 4 - (days(d) + 3).rem_euclid(7);
+        friday <= len && friday + 7 > len
+    };
+    let (s, nc, ng) = if weekly { (26, 45, 65) } else { (4, 8, 24) };
+    let mean = |v: &[f64], k: usize| if v.len() < k { f64::NAN } else { v[v.len() - k..].iter().sum::<f64>() / k as f64 };
+    let (mut wc, mut wg, mut pc, mut pg, mut start, mut state) = (vec![], vec![], vec![], vec![], 0, 0i8);
+    (0..n).map(|i| {
+        if i + 1 < n && week(i + 1) != week(i) {
+            for (to, from) in [(&mut wc, &x.c[..]), (&mut wg, gold)] { to.push((start..=i).rev().map(|j| from[j]).find(|v: &f64| v.is_finite()).unwrap_or(f64::NAN)); }
+            start = i + 1;
+            if weekly || month_done(i) {
+                let (c, g) = (mean(&wc, s), mean(&wg, s));
+                pc.push(c);
+                pg.push(g);
+                let (dc, dg) = (c - mean(&pc, nc), g - mean(&pg, ng));
+                if dc.is_finite() && dg.is_finite() && dc != 0. && dg != 0. {
+                    state = if dc > 0. && dg > 0. { 1 } else if short && dc < 0. && dg < 0. { -1 } else { 0 };
+                }
+            }
+        }
+        state
+    }).collect()
 }
 
 /// Ch.13 neutral-trend system: reversal on crosses of the advanced SMA, one partial exit on the CMO re-cross.
@@ -397,5 +442,22 @@ mod triple_dump {
                 }
             }
         }
+    }
+
+    #[test]
+    fn crb_gold_changes_only_when_a_month_is_complete_and_shorts_only_when_both_are_below() {
+        use crate::Row;
+        // one bar each Friday from 2000-01-07; CRB rises throughout, then falls; gold rises, then falls 20 weeks earlier
+        let date = |i: usize| { let (mut y, mut m, mut d) = (2000, 1, 7 + 7 * i); loop { let len = [31, if y % 4 == 0 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1]; if d <= len { break; } d -= len; m += 1; if m > 12 { m = 1; y += 1; } } format!("{y}-{m:02}-{d:02}") };
+        let r: Vec<Row> = (0..240).map(|i| { let c = if i < 180 { 100.0 + i as f64 } else { 280.0 - 3.0 * (i - 180) as f64 }; Row { ticker: "T".into(), date: date(i), open: c, high: c, low: c, close: c, volume: None } }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let gold: Vec<f64> = (0..240).map(|i| if i < 160 { 300.0 + i as f64 } else { 460.0 - 3.0 * (i - 160) as f64 }).collect();
+        let long = crb_gold_targets(&x, &gold, false, false);
+        let both = crb_gold_targets(&x, &gold, false, true);
+        assert!(long.iter().all(|&s| s >= 0));
+        assert_eq!((long[150], long[238]), (1, 0));
+        assert_eq!((both[150], both[238]), (1, -1));
+        assert!((160..238).any(|i| both[i] == 0)); // one below and one above: flat, not short
+        for i in 1..240 { if both[i] != both[i - 1] { assert_ne!(r[i].date[5..7], r[i + 1].date[5..7], "{}", r[i].date); } }
     }
 }
