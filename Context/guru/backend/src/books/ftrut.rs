@@ -74,7 +74,6 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let n = cs.len();
         let (mut pos, mut entry_ci, mut entry_px): (Option<(f64, u8)>, usize, f64) = (None, 0, 0.);
         let mut exits: Vec<(f64, f64)> = vec![]; // (price, fraction)
-        let (mut em, mut xm, mut xc) = (0u16, 0u16, false); // fill minutes for MAE/MFE (R4 #662 (4), #600 helper)
         let mut done = false;
         let mut hd = if can_buy { f64::MIN } else { f64::MAX };
         let mut place_entry = false;
@@ -84,18 +83,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let z = &b[ix];
                 if let Some((en, c)) = pos {
                     if ci > entry_ci {
-                        if c == 2 { if let Some(t) = t_lvl { let hit = if dir > 0. { z.l <= t } else { z.h >= t }; if hit { let f = if dir > 0. { z.o.min(t) } else { z.o.max(t) }; exits.push((f, 0.5)); xm = z.m; pos = Some((en, 1)); t_lvl = None; } } }
+                        if c == 2 { if let Some(t) = t_lvl { let hit = if dir > 0. { z.l <= t } else { z.h >= t }; if hit { let f = if dir > 0. { z.o.min(t) } else { z.o.max(t) }; exits.push((f, 0.5)); pos = Some((en, 1)); t_lvl = None; } } }
                         if let Some((en, c2)) = pos {
                             let guard = if dir > 0. { en - stp * en } else { en + stp * en };
                             let sp = match be { Some(v) if c2 == 1 => if dir > 0. { guard.max(v) } else { guard.min(v) }, _ => guard };
                             let hit = if dir > 0. { z.l <= sp } else { z.h >= sp };
-                            if hit { let f = if dir > 0. { z.o.min(sp) } else { z.o.max(sp) }; exits.push((f, 0.5 * c2 as f64)); xm = z.m; pos = None; done = true; }
+                            if hit { let f = if dir > 0. { z.o.min(sp) } else { z.o.max(sp) }; exits.push((f, 0.5 * c2 as f64)); pos = None; done = true; }
                         }
                     }
                 } else if place_entry && !done {
                     if (dir > 0. && z.h >= lv) || (dir < 0. && z.l <= lv) {
                         let f = if dir > 0. { z.o.max(lv) } else { z.o.min(lv) };
-                        pos = Some((f, 2)); em = z.m; entry_ci = ci; entry_px = f; place_entry = false; t_lvl = None; be = None;
+                        pos = Some((f, 2)); entry_ci = ci; entry_px = f; place_entry = false; t_lvl = None; be = None;
                     }
                 }
             }
@@ -108,13 +107,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 place_entry = places_entry(m0, kk[ci]);
             }
         }
-        if let Some((_, c)) = pos { exits.push((b[b.len() - 1].c, 0.5 * c as f64)); (xm, xc) = (b[b.len() - 1].m, true); }
+        if let Some((_, c)) = pos { exits.push((b[b.len() - 1].c, 0.5 * c as f64)); }
         if exits.is_empty() { continue; }
         let xp = exits.iter().map(|(px, f)| px * f).sum::<f64>();
-        let t = Trade { dir, legs: vec![Leg { i: j, px: entry_px, w: 1.0 }], exit_i: j, exit_px: xp, reason: if exits.len() > 1 { "scale-out".into() } else { "single exit".into() },
-            entry_kind: "stop", signal_i: j, open: false, exits: exits.iter().map(|&(px, f)| (j, px, f)).collect() };
-        crate::intraday::note_fill(&x.r[j].ticker, &t, (em, xm, xc));
-        out.push(t);
+        out.push(Trade { dir, legs: vec![Leg { i: j, px: entry_px, w: 1.0 }], exit_i: j, exit_px: xp, reason: if exits.len() > 1 { "scale-out".into() } else { "single exit".into() },
+            entry_kind: "stop", signal_i: j, open: false, exits: exits.iter().map(|&(px, f)| (j, px, f)).collect() });
     }
     Some(out)
 }

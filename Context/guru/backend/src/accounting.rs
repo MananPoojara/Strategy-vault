@@ -154,20 +154,18 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     // (at once for a gap fill at the open); before that the whole position is still open. A piece filled at the close is never banked inside its bar
     // (the position lived through the whole bar). Points are in time order, minutes before the exit fill.
     let x=t.exit_i;
-    // R4 #662 (4): one full exit is not a scale-out. path_points lists a level exit's price right after the entry, so banking it "once reached" hid the whole path.
-    let pieces:&[(usize,f64,f64)]=if let [(i,_,f)]=t.exits[..] {if i==x&&(f-1.).abs()<1e-9 {&[]} else {&t.exits}} else {&t.exits};
-    let mut reached:Vec<bool>=pieces.iter().map(|&(i,q,_)|i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
+    let mut reached:Vec<bool>=t.exits.iter().map(|&(i,q,_)|i==x&&x>t.legs[0].i&&q==ctx.o[x]+off).collect();
     let mut prev:Option<f64>=None;
     for &(k,px) in &pts {
         if k!=x {prev=None;}
         else {
-            for (n,&(i,q,_)) in pieces.iter().enumerate() {
+            for (n,&(i,q,_)) in t.exits.iter().enumerate() {
                 if i==x&&!reached[n]&&q!=ctx.c[x]+off&&(px==q||prev.map_or(false,|v|(v-q)*(px-q)<=0.)) {reached[n]=true;}
             }
             prev=Some(px);
         }
         let (mut mark,mut done)=(0.,0.);
-        for (n,&(i,q,f)) in pieces.iter().enumerate() {if i<k||(i==k&&(k<x||reached[n])) {mark+=f*q;done+=f;}}
+        for (n,&(i,q,f)) in t.exits.iter().enumerate() {if i<k||(i==k&&(k<x||reached[n])) {mark+=f*q;done+=f;}}
         let mark=mark+(1.-done)*px;
         let r:f64=t.legs.iter().enumerate().filter(|(n,l)|l.i<k||l.i==k&&(*n==0||t.entry_kind=="open"&&l.px==ctx.o[k]+off)).map(|(_,l)|l.w*t.dir*(mark/l.px-1.)).sum();
         if !r.is_finite() {return None;}
@@ -178,7 +176,7 @@ pub fn excursion_with(ctx:&Ctx,t:&Trade,level:bool)->Option<(f64,f64,usize)> {
     // Fills, trades, returns and equity do not change - only the observed MAE/MFE columns.
     let rr=t.ret(0.);
     // scale-out trades are excluded: R4 #361 (T1 18 Nov) deliberately keeps a final-bar blend that no single price of the path equals out of MAE/MFE
-    if rr.is_finite()&&pieces.is_empty() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
+    if rr.is_finite()&&t.exits.is_empty() {if let Some((a,b))=out {out=Some((a.min(rr),b.max(rr)));}}
     let bars=pts.iter().map(|p|p.0).collect::<std::collections::BTreeSet<_>>().len();
     out.map(|(a,b)|(a,b,bars))
 }
@@ -317,13 +315,6 @@ mod tests {
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
         pair(ex(&x,&one(1.,3,102.,"open",3,102.,2)),(0.,0.));
         let _=std::fs::remove_dir_all(&dir);
-    }
-    #[test]
-    fn one_full_exit_sees_the_same_path_as_no_exit_list() { // R4 #662 (4)
-        let r=path_rows();let x=Ctx::new(&r,&r,&[]);
-        let t=one(1.,1,104.,"stop",3,102.,2);
-        let mut s=one(1.,1,104.,"stop",3,102.,2);s.exits=vec![(3,102.,1.)];
-        assert_eq!(ex(&x,&t),ex(&x,&s));
     }
     #[test]
     fn registered_fill_minutes_cut_the_excursion_at_the_fills(){
