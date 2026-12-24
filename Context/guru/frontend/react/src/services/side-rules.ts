@@ -1,25 +1,29 @@
-// Strategies whose book prints separate long and short rules (user 24 Dec 2026: 1-2-3-4 first, others after it is approved).
-// The words are the book's; the group (F Setup, E Entry, X Exit) of each rule is the one recorded in the engine's rule list.
-export interface SideRules {source: string; /** what the vault adds, in plain words */ added: string; long: string[]; short: string[]}
-export const SIDE_RULES: Record<string, SideRules> = {
-  ats_1234: {
-    source: "Connors on Advanced Trading Strategies, chapter 8, PDF p.54 (For buys) and p.55 (For sells)",
-    added: "the book gives no exact exit, so both sides close after 10 bars unless the stop is hit first. You can change this in Backtest settings.",
-    long: [
-      "F|Identify a market whose 14-day ADX is greater than 30. The higher the ADX, the better.",
-      "F|The 14-day +DI reading must be greater than the 14-day -DI reading.",
-      "E|Wait for the market to have a 1-2-3 correction. This means that the market must make three consecutive intraday lower lows or any combination of two lower lows and an inside day.",
-      "E|On day four only, buy 1 tick (1/8 for equities) above the day-three high.",
-      "X|When filled, your initial protective stop should be near the day-three low.",
-      "X|As the position moves in your favor, you should trail your stops.",
-    ],
-    short: [
-      "F|ADX > 30. The higher the ADX, the better.",
-      "F|The -DI must be greater than the +DI.",
-      "E|Wait for a 1-2-3 rally. Three higher highs or any combination [of] two higher highs and an inside day.",
-      "E|On day four only, sell (short for equities) 1 tick (1/8) below the day-three low.",
-      "X|Your initial protective stop should be near the day-three high.",
-      "X|As the position moves in your favor, trail your stops.",
-    ],
-  },
-};
+// Strategies whose book prints separate long and short rules (user 24 Dec 2026).
+// The words are the book's. Strategies whose recorded lines already name their side need no entry here: see splitSides.
+export interface SideRules {source?: string; long: string[]; short: string[]}
+// One file per book: src/catalogue/side-rules/<book>.json, {strategy id: {source, long, short}}.
+// shortcut: all files ship with the page, load them per book when they pass about 300 KB together.
+export const SIDE_RULES: Record<string, SideRules> = Object.assign({}, ...Object.values(import.meta.glob<Record<string, SideRules>>("../catalogue/side-rules/*.json", {eager: true, import: "default"})));
+/** The two lists of a strategy that trades both ways, or null when it trades one way or its lines are not separated yet. */
+export const sideRules = (v: {id: string; dir?: string; rules?: string[]}): SideRules | null =>
+  SIDE_RULES[v.id] ?? (/both|\/|\bor\b|mirror/i.test(v.dir || "") ? splitSides(v.rules) : null);
+
+const Q = `^["“'(\\s]*`, re = (s: string) => new RegExp(Q + s, "i");
+const IN = {long: re("(enter long|long entr(y|ies)|go long|open long|buys?|longs?)\\b(?!-)"), short: re("(enter short|short entr(y|ies)|go short|open short|sell ?short|shorts?|sells?)\\b(?!-)")};
+const OUT = {long: re("((close|exit|sell) long|long exits?|longs?\\b|buys:|sell\\b(?! ?short))"), short: re("((close|exit|cover) shorts?|short exits?|shorts?\\b|sells:|cover\\b|buy ?to ?cover)")};
+const LONG_WORD = /\b(buys?|buying|longs?)\b(?!-)/i, SHORT_WORD = /\b(sells?|selling|sellshort|shorts?|cover|mirror\w*|revers\w+ for)\b(?!-)/i, BOTH_WAYS = re("(long entry and short exit|short entry and long exit)\\b");
+/** Long and short lists from recorded lines that each name one side ("Enter Long: …", "Close Short: …"). The words are not changed and a line
+ * that names no side goes to both. Null when any line speaks of both sides: such a strategy keeps its recorded list until its book is read. */
+export function splitSides(rules: string[] = []): SideRules | null {
+  const long: string[] = [], short: string[] = []; let inLong = 0, inShort = 0;
+  for (const raw of rules) {
+    const cut = raw.indexOf("|"), tag = raw.slice(0, cut), text = raw.slice(cut + 1), both = text.match(BOTH_WAYS);
+    if (both && tag === "E") { const l = /^long entry/i.test(both[1]); (l ? long : short).push(raw); (l ? short : long).push("X|" + text); l ? inLong++ : inShort++; continue; }
+    if (!LONG_WORD.test(text) && !SHORT_WORD.test(text)) { long.push(raw); short.push(raw); continue; }
+    const by = tag === "X" ? OUT : IN, s = by.short.exec(text), l = s ? null : by.long.exec(text), rest = text.slice((s || l)?.[0].length ?? 0);
+    if (l && !SHORT_WORD.test(rest)) { long.push(raw); if (tag === "E") inLong++; }
+    else if (s && !LONG_WORD.test(rest)) { short.push(raw); if (tag === "E") inShort++; }
+    else return null;
+  }
+  return inLong && inShort ? {long, short} : null;
+}

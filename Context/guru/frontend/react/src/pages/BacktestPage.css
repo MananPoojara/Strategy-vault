@@ -190,7 +190,7 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 :root:root:has([data-settings-box]) .page #tradesheet .ts-ind {white-space:normal;min-width:130px;max-width:170px;}
 [data-price-box] .lwc.px {height:560px;} @media (max-width:640px) {[data-price-box] .lwc.px {height:420px;}} [data-price-box]:fullscreen .lwc.px {height:calc(100vh - 190px);}
 .heat-years {margin-top:10px;padding:0;border:0;background:none;color:var(--blue);font:600 12.5px var(--font);cursor:pointer;text-decoration:underline;text-underline-offset:3px;} .heat-years:focus-visible {outline:2px solid var(--blue);outline-offset:3px;} @media print {.heat-years {display:none;}}
-.side-name {display:none;margin:0 0 10px;font:700 14px var(--font);} .side-added {margin:18px 0 0;padding-top:14px;border-top:1px solid var(--rule);font-size:13.5px;color:var(--ink2);} .side-added b {color:var(--ink);}
+.side-name {display:none;margin:0 0 10px;font:700 14px var(--font);}
 .rules-box .box-h .rule-sides {order:2;margin-left:auto;} :root:root:has([data-settings-box]) .rules-box .box-h .rule-sides + .rules-i[data-react-slot] {margin-left:16px;}
 :root:root:has([data-settings-box]) .page .rule-sides .join-item.active[data-rule-side="long"] {background:var(--green);border-color:var(--green);color:#fff;} :root:root:has([data-settings-box]) .page .rule-sides .join-item.active[data-rule-side="short"] {background:var(--red);border-color:var(--red);color:#fff;}
 @media print {[data-rules-of][hidden] {display:block !important;margin-top:18px;} .side-name {display:block;} .rule-sides {display:none !important;}}
