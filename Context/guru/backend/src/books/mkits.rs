@@ -307,8 +307,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Long: the yen/10-year-yield disparity momentum oscillator turns down from above 70 with the short average above the long, or a low-volatility upper-band breakout, or a disparity reversal with a falling Dollar Index (App. A.8 pp.350-352)",
             "E|Short: the mirror conditions (same pages)",
             "X|Sell / cover: close beyond the opposite 10-day Bollinger band (2.5 standard deviations), or the oscillator turning against the MACD, or the disparity turning"],
-          "MetaStock code of App. A.8 pp.350-352, daily yen futures. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day. Signals at the close, fills at the next open (the delay is not printed). The book prints no result for the futures version; its Table 17.2 is for the spot USD/JPY pair. No costs.",
-          &["DX_CLOSE", "SPX_CLOSE", "DGS10"], false, None),
+          "No results printed. MetaStock code of App. A.8 pp.350-352, daily yen futures. Signals read the unadjusted yen and dollar index futures prices (percentage rules); fills and profit are those of the contract held. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day. Choices the page does not state: (1) orders fill at the next open; (2) an opposite signal reverses the position; (3) after an exit, an entry true on the same bar opens at once; (4) long wins if both are true. Table 17.2 is for the spot USD/JPY pair, not this system. No costs.",
+          &["DX_CLOSE", "DX_RAW", "SPX_CLOSE", "DGS10"], false, None),
         nd("mkits_yen_reg", "Yen (USD/JPY) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", NEED_YEN,
            &["E|Regression divergence vs DXY, TNX disparity (OPT1 MA period not printed) (App. A.8 pp.352-355)"]),
         nd("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", NEED_EURO,
@@ -339,7 +339,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "mkits_yen_fut_vol" => Some(vec![]),
+        "mkits_yen_fut_vol" => Some(vec![p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_ma" => Some(vec![
             p("ci_n", "Congestion Index bars", 40., 20., 60., 5.),
@@ -491,9 +491,12 @@ fn unadjusted(x: &Ctx) -> Option<Vec<crate::Row>> {
 
 /// App. A.8 pp.350-352 "Yen Futures Daily Intermarket Volatility System", the MetaStock code term by term
 /// (SEC1 = S&P 500, SEC2 = dollar index, SEC3 = 10-year yield; the yield is the previous bar's print).
-fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
-    let (Some(spx), Some(dxy), Some(y)) = (x.extra.get("SPX_CLOSE"), x.extra.get("DX_CLOSE"), x.extra.get("DGS10")) else { return vec![] };
-    let (c, n) = (&x.c, x.c.len());
+fn yen_fut_vol(x: &Ctx, from: usize, to: usize, adjusted: bool) -> Vec<Trade> {
+    let (Some(spx), Some(dxy), Some(y)) = (x.extra.get("SPX_CLOSE"), x.extra.get(if adjusted { "DX_CLOSE" } else { "DX_RAW" }), x.extra.get("DGS10")) else { return vec![] };
+    let raw = if adjusted { None } else { let Some(r) = unadjusted(x) else { return vec![] }; Some(r) };
+    let own = raw.as_ref().map(|r| Ctx::new(r, r, &[]));
+    let s = own.as_ref().unwrap_or(x);
+    let (c, n) = (&s.c, s.c.len());
     let mut last = f64::NAN;
     let tnx: Vec<f64> = (0..n).map(|i| { if i > 0 && y[i - 1].is_finite() { last = y[i - 1]; } last }).collect();
     let map = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { (0..n).map(f).collect() };
@@ -505,7 +508,7 @@ fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (lo, hi) = (llv(&diverg, 200), hhv(&diverg, 200));
     let (num, den) = (sma(&map(&|i| diverg[i] - lo[i]), 3), sma(&map(&|i| hi[i] - lo[i]), 3));
     let im = map(&|i| num[i] * 100.0 / den[i]);
-    let adx = crate::connors::dmi(x.r, 15).1;
+    let adx = crate::connors::dmi(s.r, 15).1;
     let (sd15, c15) = (stdev(c, 15), sma(c, 15));
     let sdadx = map(&|i| sd15[i] / c15[i] * adx[i]);
     let dis = { let (e, t) = (ema(c, 10), ema(&tnx, 10)); ema(&map(&|i| -(tnx[i] - t[i]) / t[i] * 100.0 - (c[i] - e[i]) / e[i] * 100.0), 3) };
@@ -515,7 +518,7 @@ fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (top20, bot20) = (map(&|i| c20[i] + 1.8 * d20[i]), map(&|i| c20[i] - 1.8 * d20[i]));
     let mac = macd(c);
     let (mac7, mac9) = (ema(&mac, 7), ema(&mac, 9));
-    let (k10, k5) = (stoch(x, 10, 3), stoch(x, 5, 3));
+    let (k10, k5) = (stoch(s, 10, 3), stoch(s, 5, 3));
     let k10m = sma(&k10, 4);
     let (lv20, lv80) = (vec![20.0; n], vec![80.0; n]);
     let (r_spx, r_dxy) = (roc(spx, 1), roc(dxy, 4));
@@ -523,11 +526,11 @@ fn yen_fut_vol(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     // Alert(cond,3): true on any of the last three bars
     let alert = |t: usize, f: &dyn Fn(usize) -> bool| (t.saturating_sub(2)..=t).any(|i| f(i));
     let entry = |t: usize| -> f64 {
-        let long = (im_h[t] > 70.0 && im[t] < im_h[t] - 4.0 && c2[t] > c10[t] && (dis[t] > 0.0 || r_spx[t] < -2.0) && c[t] > x.o[t])
+        let long = (im_h[t] > 70.0 && im[t] < im_h[t] - 4.0 && c2[t] > c10[t] && (dis[t] > 0.0 || r_spx[t] < -2.0) && c[t] > s.o[t])
             || (sq[t] < 0.11 && cross(c, &top20, t) && dis[t] > 0.0)
             || (di_h[t] > 2.0 && dis[t] < di_h[t] && alert(t, &|i| cross(&k10, &lv20, i)) && k10[t] > k10m[t] && r_dxy[t] < 0.0);
         if long { return 1.0; }
-        let short = (im_l[t] < 30.0 && im[t] > im_l[t] + 4.0 && c2[t] < c10[t] && (dis[t] < 0.0 || r_spx[t] > 2.0) && c[t] < x.o[t])
+        let short = (im_l[t] < 30.0 && im[t] > im_l[t] + 4.0 && c2[t] < c10[t] && (dis[t] < 0.0 || r_spx[t] > 2.0) && c[t] < s.o[t])
             || (sq[t] < 0.11 && cross(&bot20, c, t) && (dis[t] < 0.0 || dxy[t] < x20[t]))
             || (di_l[t] < -2.0 && dis[t] > di_l[t] && alert(t, &|i| cross(&lv80, &k10, i)) && k10[t] < k10m[t] && r_dxy[t] > 0.0);
         if short { -1.0 } else { 0.0 }
@@ -614,7 +617,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let n = x.c.len();
     match id {
         "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"), u("basis") == 1)),
-        "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to)),
+        "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to, u("basis") == 1)),
         "mkits_dax_ma" => {
             let ci = ci(x, u("ci_n").max(2));
             let s5 = stoch(x, 5, 3);
