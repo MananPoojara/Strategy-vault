@@ -1202,7 +1202,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
 /// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
 pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci"];
 const RAW_SIGNALS: &str = "raw_signals";
-pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held.";
+pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held. The option changes every signal and order level, so the price step at a contract change can then move a signal or trigger a stop or target.";
 
 /// `old` with the raw_signals sentence appended for the ratio cards (cached: policy() returns &'static str).
 pub fn raw_signals_note(id: &str, old: &'static str) -> &'static str {
