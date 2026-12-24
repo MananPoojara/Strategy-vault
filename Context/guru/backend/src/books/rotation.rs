@@ -940,9 +940,10 @@ fn simulate5(m: &Members, plans: &[P5], b: &Book5, from: usize, to: usize, cost:
         prev = v;
     }
     for (j, amt, p0) in open { let px = m.mark(plans[j].a, to); close(j, amt, p0, to, px, false, true, &mut trades, &mut alloc); }
-    let mut order: Vec<usize> = (0..trades.len()).collect();
-    order.sort_by(|&a, &b| (trades[a].legs[0].i, trades[a].exit_i, &trades[a].reason).cmp(&(trades[b].legs[0].i, trades[b].exit_i, &trades[b].reason)));
-    Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq, skipped))
+    let mut both: Vec<(Trade, f64)> = trades.into_iter().zip(alloc).collect();
+    both.sort_by(|(a, _), (b, _)| (a.legs[0].i, a.exit_i, &a.reason).cmp(&(b.legs[0].i, b.exit_i, &b.reason)));
+    let (trades, alloc) = both.into_iter().unzip();
+    Ok((trades, alloc, eq, skipped))
 }
 
 fn pint(p: &Params, k: &str, d: f64, lo: f64, hi: f64) -> usize { p.get(k).copied().unwrap_or(d).round().clamp(lo, hi) as usize }
@@ -1743,14 +1744,34 @@ fn jansen_mr(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5
 }
 
 /// Lo-MacKinlay eq. 5.3.1: at each week's last close, weight -(1/N)(last week's return - the equal-weighted mean); long and short are each half of equity.
-fn contrarian(x: &Ctx, m: &Members, to: usize, p: &Params) -> Vec<P5> {
+/// Lo and MacKinlay's week (pdf p.132 footnote 4): Wednesday's close, Thursday's when the market is closed on Wednesday, else Tuesday's.
+/// `days` are day numbers in order. A week whose Wednesday is not yet in the data has no bar.
+fn wednesday_weeks(days: &[i64]) -> Vec<usize> {
+    let week = |d: i64| (d + 3).div_euclid(7);
+    let mut out = vec![];
+    for k in 0..days.len() {
+        if k > 0 && week(days[k - 1]) == week(days[k]) { continue; }
+        let w = week(days[k]);
+        let pick = [2, 3, 1].iter().find_map(|&wd| (k..days.len()).take_while(|&j| week(days[j]) == w).find(|&j| (days[j] + 3).rem_euclid(7) == wd));
+        let wednesday = w * 7 - 1;
+        if let Some(j) = pick { if days[days.len() - 1] >= wednesday { out.push(j); } }
+    }
+    out
+}
+
+/// Old Mirant (cancelled) and new Mirant in one file; 5-10 Jan 2006 carry the old shares' factor 15.362 on the new shares' prices
+/// (21.96 -> 367.23 -> 24.98). A wrong series, left out (R4 #666).
+const LOMK_BAD_SERIES: &str = "MIR-201012";
+
+fn contrarian(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     let (n, u, lag) = (x.r.len(), &m.u, pint(p, "lag", 1., 1., 4.));
-    let wk: Vec<usize> = (0..n.saturating_sub(1)).filter(|&k| week_end(x, k)).collect();
+    let wk = wednesday_weeks(&x.r.iter().map(|r| crate::day_number(&r.date)).collect::<Vec<_>>());
     let mut plans = vec![];
     for q in lag..wk.len() {
         let (k, a0, a1) = (wk[q], wk[q - lag], wk[q - lag + 1]);
         if k > to { break; }
-        let r: Vec<(usize, f64)> = (0..m.len()).filter(|&a| m.has(a, a0) && m.has(a, a1) && m.can_buy(a, k)).map(|a| (a, u.c[a][a1] / u.c[a][a0] - 1.)).collect();
+        if k < from { continue; }
+        let r: Vec<(usize, f64)> = (0..m.len()).filter(|&a| m.u.names[a] != LOMK_BAD_SERIES && m.has(a, a0) && m.has(a, a1) && m.can_buy(a, k)).map(|a| (a, u.c[a][a1] / u.c[a][a0] - 1.)).collect();
         if r.len() < 2 { continue; }
         let mean = r.iter().map(|v| v.1).sum::<f64>() / r.len() as f64;
         let side: f64 = r.iter().map(|v| (v.1 - mean).abs()).sum::<f64>() / 2.; // the two sides are equal because the gaps sum to zero
@@ -1761,7 +1782,7 @@ fn contrarian(x: &Ctx, m: &Members, to: usize, p: &Params) -> Vec<P5> {
             if ri == mean { continue; }
             let (xi, gone) = m.exit_at(a, xe);
             plans.push(P5 { a, dir: if ri < mean { 1. } else { -1. }, i: k, io: false, x: xi, xo: false, sleeve: 0, size: 0.5 * (ri - mean).abs() / side, legs,
-                why: format!("week-end {}: return {} against the market's {}", x.r[a1].date, pct(ri), pct(mean)),
+                why: format!("week to {}: return {} against the market's {}", x.r[a1].date, pct(ri), pct(mean)),
                 xwhy: if gone { "the stock's price file ends".into() } else { "weekly re-formation".into() } });
         }
     }
@@ -1850,7 +1871,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
                 (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
             }
-            "lomk_contrarian_weekly" => (contrarian(x, &m, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "lomk_contrarian_weekly" => (contrarian(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
             "dgstt_low_risk" => (dgstt(x, &m, from, to, p), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
             "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
@@ -1873,7 +1894,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             _ => return Err("not_testable: unknown basket rule".into()),
         };
         let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
-        let (_, _, gross, _) = simulate5(&m, &plans, &book, from, to, 0.)?;
+        let gross = if cost == 0. { equity.clone() } else { simulate5(&m, &plans, &book, from, to, 0.)?.2 };
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: BASKET_MODEL, basis: BASKET_BASIS })
     })())
 }
@@ -1887,6 +1908,23 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn lomk_weeks_are_wednesday_to_wednesday_and_the_weights_sum_to_zero() {
+        // Jan 2001 from Tue 2nd; Wed 10th is missing (Thursday stands in), week of the 22nd has Mon and Tue only and the data go on
+        let dates = ["2001-01-02", "2001-01-03", "2001-01-04", "2001-01-09", "2001-01-11", "2001-01-17", "2001-01-23", "2001-01-31", "2001-02-05"];
+        let days: Vec<i64> = dates.iter().map(|d| crate::day_number(d)).collect();
+        assert_eq!(wednesday_weeks(&days), [1, 4, 5, 6, 7]); // the week of 5 Feb has no Wednesday yet
+        let rows = |t: &str, c: [f64; 9]| dates.iter().zip(c).map(|(d, c)| Row { ticker: t.into(), date: d.to_string(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
+        let x = Ctx::new(&rows("SPY", [100.; 9]), &rows("SPY", [100.; 9]), &[]);
+        let px = |last: f64| [10., 10., 10., 10., last, last, last, last, last];
+        let m = Members::new(&x, vec![("A".into(), rows("A", px(11.))), ("B".into(), rows("B", px(10.))), ("C".into(), rows("C", px(9.))), (LOMK_BAD_SERIES.into(), rows("M", px(99.)))]);
+        let pl = contrarian(&x, &m, 0, 4, &Params::new());
+        let got: Vec<(usize, f64, f64)> = pl.iter().map(|p| (p.a, p.dir, p.size)).collect();
+        assert_eq!(got.len(), 2); // B is at the mean, the bad series is left out
+        assert_eq!((got[0].0, got[0].1, got[1].0, got[1].1), (0, -1., 2, 1.));
+        assert!((got[0].2 - 0.5).abs() < 1e-12 && (got[1].2 - 0.5).abs() < 1e-12);
+        assert!(contrarian(&x, &m, 5, 8, &Params::new()).iter().all(|p| p.i >= 5));
+    }
     #[test]
     fn appel_growth_value_ten_percent_rule() {
         // the book's figure 9.5 readings: 2.0 start, 2.14 no switch, 2.25 switches, 2.05 no, 2.0 switches back, 1.75 low, 1.93 switches
