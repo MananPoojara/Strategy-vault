@@ -6,7 +6,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "sbank";
 const ID: &str = "sbank_hl";
 
-const NOTE: &str = "[Declared readings] S&P BankBook Opening High-Low Rule (the manual's other signal, the Lesser Trend / K rule, is a swing-chart rule with discretionary overrides and is not coded). If the open is above the previous day's close, buy 1 contract at the high of the first 30-minute bar; if below, sell at its low; if within 0.20 points of the previous close, no trade that day (printed). A protective stop 10 points from the fill and a market-on-close exit (printed, Rules 2-3); after a 20-point profit the stop moves to the entry price and then trails 20 points (Rule 4); no new entry in the last 3/4 hour (Rule 5). One trade a day: the manual allows one signal from each designated close once per day and the Opening High-Low signal is that single level. Four numbered unstated choices (R4 #400): (1) the open is the first minute's open and the previous close the previous session's last minute close; (2) the 20-point trail follows the highest price reached (lowest for shorts): stop = max(entry, highest - 20 points) once the high is 20 points over the entry; (3) the stop and the trail are live from the minute after the fill minute and move with each minute's extreme for the next minute; (4) when a minute's open is through the entry level the fill is the open (stop-order convention). Declared adaptation (#340, not counted): S&P points become percentages of the price at the manual's 1,450 example (10 points 0.6897%, 20 points 1.3793%, 0.20 points 0.0138%); the 3:30 pm ET cut-off (45 minutes before the close) becomes 14:45 IST on NIFTY 50 and NIFTYBANK 1-minute bars; the first bar is 09:15-09:45.";
+const NOTE: &str = "[Declared readings] S&P BankBook Opening High-Low Rule (the manual's other signal, the Lesser Trend / K rule, is a swing-chart rule with discretionary overrides and is not coded). If the open is above the previous day's close, buy 1 contract at the high of the first 30-minute bar; if below, sell at its low; if within 0.20 points of the previous close, no trade that day (printed). A protective stop 10 points from the fill and a market-on-close exit (printed, Rules 2-3); after a 20-point profit the stop moves to the entry price and then trails 20 points (Rule 4); no new entry in the last 3/4 hour (Rule 5). One trade a day: the manual allows one signal from each designated close once per day and the Opening High-Low signal is that single level. Four numbered unstated choices (R4 #400): (1) the open is the first minute's open and the previous close the previous session's last minute close; (2) the 20-point trail follows the highest price reached (lowest for shorts): stop = max(entry, highest - 20 points) once the high is 20 points over the entry; (3) the stop and the trail are live from the minute after the fill minute and move with each minute's extreme for the next minute; (4) when a minute's open is through the entry level the fill is the open (stop-order convention). Declared adaptation (#340, not counted): S&P points become percentages of the price at the manual's 1,450 example (10 points 0.6897%, 20 points 1.3793%, 0.20 points 0.0138%); the 3:30 pm ET cut-off (45 minutes before the close) becomes 14:45 IST on NIFTY 50 and NIFTYBANK 1-minute bars; the first bar is 09:15-09:45. The clock times of the 09:15 open hold since 18 Oct 2010. Before that NSE opened at 09:55 (to 31 Dec 2009) and at 09:00 (4 Jan to 15 Oct 2010), and the first bar is the 30 minutes from that open (09:55-10:25, 09:00-09:30); the 14:45 last entry is a clock time on every day.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "S&P BankBook: opening high-low rule with 10-point stop and 20-point trail", group: "BankBook · S&P BankBook Day Trading System", session: 0,
@@ -31,7 +31,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 const FIRST: u16 = 30;   // minutes in the first bar
-const CUTOFF: u16 = 330; // 14:45 IST = 09:15 + 330 minutes: no new entry from here
+const LAST_ENTRY: u16 = 14 * 60 + 45; // clock time (R4 #662): no new entry from 14:45 IST
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
@@ -42,12 +42,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
-        let (m0, o) = (first.m, first.o);
+        let (m0, o) = (crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date), first.o); // grid from the session open (R4 #662)
         let pc = prev_close; prev_close = Some(b[b.len() - 1].c);
         let Some(pc) = pc else { continue };
         if (o - pc).abs() <= dead * pc { continue; }
         let long = o > pc;
-        let fb: Vec<_> = b.iter().filter(|z| z.m - m0 < FIRST).collect();
+        let fb: Vec<_> = b.iter().filter(|z| z.m.saturating_sub(m0) < FIRST).collect();
         if fb.is_empty() { continue; }
         let lvl = if long { fb.iter().fold(f64::MIN, |a, z| a.max(z.h)) } else { fb.iter().fold(f64::MAX, |a, z| a.min(z.l)) };
         let mut pos: Option<(f64, f64, usize)> = None; // (fill, stop, entry minute) with the running extreme in `ext`
@@ -56,7 +56,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let push = |out: &mut Vec<Trade>, en: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] });
         let mut done = false;
         for (ix, z) in b.iter().enumerate() {
-            if z.m - m0 < FIRST { continue; }
+            if z.m.saturating_sub(m0) < FIRST { continue; }
             if let Some((en, sp, ei)) = pos {
                 if ix > ei {
                     let hit = if long { z.l <= sp } else { z.h >= sp };
@@ -67,7 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 continue;
             }
-            if z.m - m0 >= CUTOFF { break; }
+            if z.m >= LAST_ENTRY { break; }
             let reached = if long { z.h >= lvl } else { z.l <= lvl };
             if reached {
                 let fill = if long { z.o.max(lvl) } else { z.o.min(lvl) };

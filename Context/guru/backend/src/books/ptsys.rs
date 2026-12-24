@@ -48,11 +48,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
-        let m0 = first.m;
+        let m0 = crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date); // grid from the session open (R4 #662)
         let mut cs: Vec<(u16, f64, f64, f64, f64)> = vec![]; // (start minute, o, h, l, c)
         for z in b.iter() {
-            let q = (z.m - m0) / bar;
-            if cs.last().map(|c| (c.0 - m0) / bar) == Some(q) { let c = cs.last_mut().unwrap(); c.2 = c.2.max(z.h); c.3 = c.3.min(z.l); c.4 = z.c; } else { cs.push((z.m, z.o, z.h, z.l, z.c)); }
+            let q = z.m.saturating_sub(m0) / bar;
+            if cs.last().map(|c| c.0.saturating_sub(m0) / bar) == Some(q) { let c = cs.last_mut().unwrap(); c.2 = c.2.max(z.h); c.3 = c.3.min(z.l); c.4 = z.c; } else { cs.push((z.m, z.o, z.h, z.l, z.c)); }
         }
         let n = cs.len();
         let (mut stoch_up, mut stoch_dn): (Option<usize>, Option<usize>) = (None, None); // candle of the latest qualifying SlowK cross

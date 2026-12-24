@@ -43,7 +43,9 @@ function canonical(value: unknown): unknown {
   return value;
 }
 export function definitionSignature(def: Definition) {
-  const input = def as unknown as Record<string, unknown>;
+  const shown = def as unknown as Record<string, unknown>;
+  // The page shows the rules without our own notes (book-rules.ts); the release signed the recorded ones.
+  const input: Record<string, unknown> = shown.recorded_rules ? {...shown, rules: shown.recorded_rules} : shown;
   return JSON.stringify(canonical(Object.fromEntries(signatureFields.filter(k => input[k] !== undefined).map(k => [k,input[k]]))));
 }
 /** Availability is an audited measured snapshot, never inferred from registration. */
