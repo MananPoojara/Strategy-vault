@@ -449,6 +449,7 @@ pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirs
     "hassett_pe_average" /* K1: the average starts 1928; the vault S&P starts 1983 */,
     "dent_decennial" /* K1: the print starts 1952; the vault S&P starts 1983 */,
     "sdytm_yield_15y_ma" /* K1: the yield timer needs the history from 1928 */,
+    "winston_ma15m" /* K1: the S&P history from 1928 */,
     "brussee_price_dividend" /* K1: the holdings before 1983 need the Norgate file */,
     "mbsot_trim_yield" /* K1: NYSE breadth from 1965, the book starts 1982; the vault S&P starts 1983 */,
     "mpts_sp_cp_yield" /* K1: Pring Table 17-1 is since 1960; the vault S&P starts 1983 */,
@@ -459,7 +460,7 @@ pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) {
 /// loader as $NYA / $COMP). Kirkpatrick's seasonal-pattern book (kpss) prints Dow results from 1900-1938; the vault's own DJI starts
 /// 1970. Closes are real; open/high/low equal the close in the early years, so only close-to-close cards are admitted (kpss, bllstr, Hirsch's Labor Day week).
 pub const DOW_TICKER: &str = "Dow Jones Industrial Average (Norgate $DJI 1896-2020)";
-pub fn dow_card(id: &str) -> bool { id == "stoken_dow_cycle" /* lane K6, R4 #748.2: Table 13-1 runs from 1896 */ || id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") || id == crate::books::clasing::ID /* K1 D056695: Clasing trades the Dow Industrials from 1953 */ /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ || id == crate::books::pspec::YEAR /* K1 R4 #746.1: Table 9.3 is a long-history year rule */ }
+pub fn dow_card(id: &str) -> bool { id == crate::books::mrbpw::JL /* K1 R4 #749.3: Merrill counts the Dow from 1897, close fills */ || id == "stoken_dow_cycle" /* lane K6, R4 #748.2: Table 13-1 runs from 1896 */ || id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") || id == crate::books::clasing::ID /* K1 D056695: Clasing trades the Dow Industrials from 1953 */ /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ || id == crate::books::pspec::YEAR /* K1 R4 #746.1: Table 9.3 is a long-history year rule */ }
 pub fn load_dow(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$DJI", DOW_TICKER, data) }
 /// Lane K1 (R4 #643): the CRB index as its own context, from Norgate $CRB (1994-01..2020-09, same directory and loader as $NYA).
 /// Pring (Trading Systems Explained Ch.18) tests on the CRB Composite itself; only mpts_crb_gold is admitted on it.
@@ -875,7 +876,7 @@ const CARDS_K6BR: &[(&str, &str, &str)] = &[("brosc_tss_sbs", "&GC", BROSC)];
 const CARDS_K6LG: &[(&str, &str, &str)] = &[("lgbat_merc_sag", "&GC", LGBAT)];
 const LLFX: &str = "Lazy Larry Forex (D042543), pp.10-14: the book works on any timeframe including daily (p.14) on spot forex pairs; run on the Norgate Euro FX (&6E), British pound (&6B), Swiss franc (&6S), Australian dollar (&6A) and Canadian dollar (&6C) continuous futures (back-adjusted daily bars; pip = 0.0001; R4 #381/#476 adaptation; lane K6, 20 Dec 2026).";
 const CARDS_K6LL: &[(&str, &str, &str)] = &[("llfx_ao_macd", "&6E", LLFX), ("llfx_ao_macd", "&6B", LLFX), ("llfx_ao_macd", "&6S", LLFX), ("llfx_ao_macd", "&6A", LLFX), ("llfx_ao_macd", "&6C", LLFX)];
-const CARDS_K6KH: &[(&str, &str, &str)] = &[("kahn_hlband", "&ZS", KAHNHL)];
+const CARDS_K6KH: &[(&str, &str, &str)] = &[("kahn_hlband", "&ZS", KAHNHL), ("tfg_cootner_soy", "&ZS", crate::books::tfg::SOY_NOTE)];
 const CARDS_K6LC: &[(&str, &str, &str)] = &[("lcgcm_envelope", "&6E", LCGCM), ("lcgcm_envelope", "&6B", LCGCM), ("lcgcm_envelope", "&6S", LCGCM), ("lcgcm_envelope", "&6J", LCGCM), ("lcgcm_envelope", "&6A", LCGCM), ("lcgcm_envelope", "&6C", LCGCM), ("lcgcm_hlband", "&6E", LCGCM), ("lcgcm_hlband", "&6B", LCGCM), ("lcgcm_hlband", "&6S", LCGCM), ("lcgcm_hlband", "&6J", LCGCM), ("lcgcm_hlband", "&6A", LCGCM), ("lcgcm_hlband", "&6C", LCGCM)];
 const CARDS_K6CB: &[(&str, &str, &str)] = &[("cbotsc_price_scalper", "&GC", CBOTSC), ("cbotsc_price_scalper", "&SI", CBOTSC), ("cbotsc_price_scalper", "&ZB", CBOTSC)];
 const HCA11: &str = "Hirsch & Person, Commodity Trader's Almanac 2011, dated seasonal trades: the card runs on the Norgate continuous contract of the market chosen as the instrument (a labelled adaptation of the contract month the line names; lane K3, 17 Dec 2026)";
