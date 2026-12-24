@@ -997,10 +997,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if sp[i] < os { now.push(o(A::Buy, P::Mkt, "Spread Buy")); }
                 if sp[i] > ob { now.push(o(A::Sell, P::Mkt, "Spread Sell")); }
                 let pp = st.profit_pts(c[i]);
-                if pp > 0.0 {
-                    nx.push(o(A::Xl, P::Stop(lowest(l, tb, i) - extra), "LongTrail Stop"));
-                    nx.push(o(A::Xs, P::Stop(highest(h, tb, i) + extra), "ShortTrail Stop"));
-                }
+                // p.46: "If MarketPosition = 1 / = -1", read before this bar's close fills (R4 #724): after a reversal no stop for the new side
+                if pp > 0.0 && st.pos == 1 { nx.push(o(A::Xl, P::Stop(lowest(l, tb, i) - extra), "LongTrail Stop")); }
+                if pp > 0.0 && st.pos == -1 { nx.push(o(A::Xs, P::Stop(highest(h, tb, i) + extra), "ShortTrail Stop")); }
                 if st.pos != 0 && i as i64 - st.entry_i as i64 > 6 && pp < lowprof {
                     now.push(o(if st.pos == 1 { A::Xl } else { A::Xs }, P::Mkt, "Stale position"));
                 }
@@ -1704,6 +1703,16 @@ mod tests {
         let mut x = Ctx::new(&r, &r, &[]);
         x.extra.insert("BENCH.C".into(), (0..30).map(|i| 1000.0 * 1.001f64.powi(i)).collect());
         assert!(run("stad1_spread", &x, 0, 29, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn spread_reversal_at_the_close_places_no_stop_for_the_new_side() {
+        // flat index, so Spread = stock close / close 10 bars ago: buy at 90 on bar 10, reverse at 109 on bar 12; bar 13 trades above the 6-bar high
+        let r: Vec<Row> = (0..14).map(|i| { let c = match i { 10 => 90.0, 11 => 95.0, 12 => 109.0, 13 => 109.5, _ => 100.0 };
+            Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: if i == 13 { 109.0 } else { c }, high: c + 1.0, low: c - 1.0, close: c, volume: None } }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("BENCH.C".into(), vec![1000.0; 14]);
+        let ts = run("stad1_spread", &x, 0, 13, &Params::new()).unwrap();
+        assert_eq!((ts.len(), ts[1].dir, ts[1].legs[0].px, ts[1].reason.as_str()), (2, -1.0, 109.0, "open"));
     }
     #[test]
     fn spread_beta_down_sells_a_stop_at_the_low_after_the_index_change_falls() {
