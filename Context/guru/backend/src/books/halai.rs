@@ -7,6 +7,8 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "halai";
 const ID: &str = "halai_range";
+const ROR: &str = "halai_ror";
+const ROR_NOTE: &str = "[UNVERIFIED; 3 labelled choices] Printed (Ch.7, printed pp.90-92; PDF pp.53-54, formula PDF p.104): rate of return = 200 x (52-week linear regression today - the same 26 weeks ago) / price; enter only at 40% or higher, sell below 25%. Choices: (1) signal at the week's close, fill at the next week's first open; (2) Chapter 7's 40/25 levels, not the 20% filter of the later newsletter indicator or the 30/20 of Appendix C; (3) the book first picks fundamentally sound, liquid blue chips: that selection is not coded. The book trades Australian shares and prints no results for this rule. Needs 78 weeks of history inside the run before the first signal.";
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + 3 counted unstated readings (#339/#400)] Printed (Ch.9, PDF pp.66-69; the book draws it on weekly SuperCharts of Australian shares): central cord = the 13-week line of linear regression, upper deviation = cord + 3 x the 13-week average true range, lower deviation = cord - 2.5 x the 13-week average true range, which does not retreat (Figure 9.7, PDF p.65; Appendix B, PDF p.104: while the cord is above the previous value the line is the larger of that value and cord - 2.5 x the average true range, otherwise it restarts at the cord) (true range = the largest of high-low, high-previous close, previous close-low); four zones: Sell (below the lower deviation: mandatory sell on a weekly close there), Buy/Hold (between the lower deviation and the cord: buy if the week closed there and above the previous week's close, 'during the following week at a price between the lower deviation and the central cord'), Profit Take/Hold (between the cord and the upper deviation: hold) and Profit Take (above the upper deviation: take profits on a weekly close there). Unstated, three readings: (1) the average true range is the simple mean of the last 13 weekly true ranges (the book says to average the true range over the same 13 weeks as the regression and does not give a smoothing; the book's newsletter version of Appendix A, an adaptive 13-52 week fit with a 2.618 times ATR(52) band, is a different indicator and not coded; this is a counted choice against the printed MetaStock function ATR(13), whose own smoothing the book does not state: a Wilder-smoothed average instead gives AAPL 2010-2020 13 trades +699 %, AAPL full 44 +29,132 %, RELIANCE 2010-2020 16 +48 %, RELIANCE full 38 +456 %, reviewer's figures); (2) the buy is a limit order at the central cord for the following week and fills on a touch of the cord: on the first day whose low reaches the cord, at the open if the open is at or below the cord, otherwise at the cord, and it is not filled if that price is below the lower deviation (the book says only 'at a price between the lower deviation and the central cord'); (3) sells and profit-takes decided at a weekly close are filled at the next week's open (the optional intraweek sells and the 10 percent a month optional profit take are not coded). Not counted as readings (R4 #493, the engine conventions): the regression value is the end of the least-squares line through the 13 weekly closes (the book's 'line of linear regression'), a week is Monday to Sunday, long only, one unit, no costs, no 2 percent risk sizing (a sizing rule the unit method does not give). The lower deviation starts (previous value 0, as MetaStock) at the first week of the selected period, so results depend on the start date. The share selection by fundamentals (Chapters 7-8) is not coded: the card is run on the Nifty 50 stocks as a declared adaptation of the book's Australian shares. The book prints results of only a few chart examples (IDT, Woolworths) and no trade list; printed, not compared: IDT central cord $3.08, lower deviation $2.10, close $2.70 (PDF p.74), no IDT data held.";
 
@@ -18,12 +20,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|The lower deviation does not retreat: while the cord is above its previous value it is the larger of that value and cord - 2.5 ATR, otherwise it restarts at the cord (PDF pp.65, 104)",
             "E|\"Buy the share if it has closed at the end of the week in this zone [Buy/Hold] and the closing price is higher than the previous week's closing price. The share must be purchased during the following week at a price between the lower deviation and the central cord.\" (PDF p.69)",
             "X|\"Sell Zone (Stop Loss): Mandatory Sell if the share price closes at the end of a week in this zone.\"; \"Profit Take Zone: Take profits if the share price closes at the end of the week in this zone.\" (PDF p.69)"],
-        notes: NOTE, claim: None }]
+        notes: NOTE, claim: None },
+    StrategyDef { id: ROR, name: "Hull Rate of Return: buy a share rising at 40% a year or more, sell below 25%", group: "Hull · Active Investing", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
+        rules: &[
+            "F|\"Annual rate of return = (11.67 - 9.06) / 12.37\": the 52-week linear regression today minus six months ago, over the current price, annualised (PDF p.53; 200*(LinearReg(C,52)-Ref(LinearReg(C,52),-26))/C, PDF p.104)",
+            "E|\"We can only enter at a RoR of 40% or higher.\" (PDF p.54)",
+            "X|\"If the rate of return fell below 25% then we would sell\" (PDF p.54)"],
+        notes: ROR_NOTE, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("halai_range", "Hull Range Indicator", "13-week regression line, bands 3 and 2.5 average true ranges")) }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id {
+    ID => Some(("halai_range", "Hull Range Indicator", "13-week regression line, bands 3 and 2.5 average true ranges")),
+    ROR => Some((ROR, "Hull Rate of Return", "52-week regression over 26 weeks, enter 40%, sell below 25%")),
+    _ => None,
+} }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    if id == ROR { return Some(vec![p("enter", "Enter at this rate of return, % a year (printed 40)", 40., 0., 200., 5.), p("hold", "Sell below this rate of return, % a year (printed 25)", 25., 0., 200., 5.)]); }
+    if id != ID { return None; }
     Some(vec![p("n", "Weeks of the regression and of the average true range (printed 13)", 13., 5., 52., 1.), p("up", "Upper deviation, times the average true range (printed 3)", 3., 1., 6., 0.25), p("dn", "Lower deviation, times the average true range (printed 2.5)", 2.5, 1., 6., 0.25)])
 }
 
@@ -39,7 +53,7 @@ fn lr_end(v: &[f64]) -> f64 {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != ID || from >= to || to >= x.r.len() { return None; }
+    if (id != ID && id != ROR) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (n, up, dn) = (g("n", 13.).round().max(5.) as usize, g("up", 3.), g("dn", 2.5));
     let wk = |i: usize| (crate::books::sctraub::days(&x.r[i].date) + 3).div_euclid(7);
@@ -51,6 +65,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mk = |e: usize, epx: f64, kind: &'static str, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: kind, signal_i: e, open, exits: vec![] };
     let mut out: Vec<Trade> = Vec::new();
     let mut pos: Option<(usize, f64, &'static str)> = None;
+    if id == ROR {
+        let (enter, hold) = (g("enter", 40.), g("hold", 25.));
+        let c: Vec<f64> = weeks.iter().map(|k| k.c).collect();
+        for w in 77..weeks.len() {
+            if weeks[w].last >= to { break; }
+            let ror = 200. * (lr_end(&c[w - 51..=w]) - lr_end(&c[w - 77..=w - 26])) / c[w];
+            let nf = weeks[w].last + 1;
+            if let Some((e, epx, k)) = pos {
+                if ror < hold { out.push(mk(e, epx, k, nf, x.o[nf], "rate of return below the hold level", false)); pos = None; }
+            } else if ror >= enter {
+                pos = Some((nf, x.o[nf], "open"));
+            }
+        }
+        if let Some((e, epx, k)) = pos { out.push(mk(e, epx, k, to, x.c[to], "open", true)); }
+        return Some(out);
+    }
     let mut line = 0.0f64; // the lower deviation of the week before (MetaStock PREV starts at 0)
     for w in n..weeks.len() {
         let cur = &weeks[w];
@@ -115,6 +145,18 @@ mod tests {
         let t = run(ID, &x, 0, rows.len() - 1, &p).unwrap();
         let got: Vec<(&str, f64, &str, bool)> = t.iter().map(|t| (rows[t.legs[0].i].date.as_str(), t.legs[0].px, rows[t.exit_i].date.as_str(), t.open)).collect();
         assert_eq!(got, [("2000-02-14", 105.0, "2000-04-10", false), ("2000-04-17", 109.0, "2000-05-15", false)]);
+    }
+    #[test]
+    fn rate_of_return_buys_a_steady_rise_and_sells_when_it_stops() {
+        // one bar a week: 100 weeks rising 1 a week (about 40%+ a year on a price near 100), then flat
+        let r: Vec<crate::Row> = (0..160).map(|i| {
+            let d = crate::books::sctraub::tests::bars(1200)[7 * i].clone();
+            let c = 40. + (i as f64).min(100.);
+            crate::Row { open: c, high: c, low: c, close: c, ..d }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ROR, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(!t.is_empty() && !t.last().unwrap().open, "bought while rising, sold after the flat stretch");
     }
     #[test]
     fn halai_runs() {
