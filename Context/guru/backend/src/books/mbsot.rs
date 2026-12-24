@@ -295,7 +295,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("mbsot_renshaw_divcon", "Renshaw Div/Con: S&P dividend yield turns down from a high", "Timing models · Breadth & momentum", "Long", Live, &["BOU_TB3M", "SHIL_DIV4Q"],
           &["E|\"First smooth the weekly S&P dividend yield with a 2 week EMA - if the high of the EMA was 3.5% or >, and current EMA is .25 < peak and EMA of 25 weeks ago is also .25 < peak then Buy.\" (Timing Models - 19). Long at the next session's open",
             "X|\"Exit longs when the raw S&P dividend yield is 3% or less and the 90 day T-bill rate climbs to a 75 week high.\" (p.19): to cash at the next session's open"],
-          DIVCON_NOTE, claim("12", "11 of 12", "", "", "since 1953: 17% GPA")),
+          DIVCON_NOTE, claim("12", "11 of 12", "", "", "since 1953: 17% GPA (buy and hold 10.6%), largest single loss 1%")),
         nd("mbsot_zweig_super", "Zweig Super Model, Vega timing system, Super Bull / Super Bear signals", "Timing models · Composite models",
            "not held or not loaded: discount rate, DJ20 bonds, PPI, P/E (prime rate, consumer installment debt and a Shiller dividend series are held)",
            &["E|Super model points: Fed indicator 4/2/1/0, prime rate 2/0, installment debt 2/0, 4% Value Line model 2/0; buy >= 6 points, sell <= 3 (Timing Models - 23..26)",
@@ -958,7 +958,7 @@ fn simple_prime_targets(dates: &[&str], pr: &[f64]) -> Vec<i8> {
     }).collect()
 }
 
-const DIVCON_NOTE: &str = "UNVERIFIED: the book prints 12 Div/Con trades since 1953, 11 of them winners, 17% a year. Ours on S&P 500 Index (Norgate $SPX), 1954-2020 (the T-bill series starts in 1954), is 8 holdings, 7 of them begun before 1995, all winners: the printed count is not reproduced. Price only, no costs, dividends or bill interest: +8,098% compounded against +13,532% for buy and hold, largest drawdown 27.1% against 56.8%, in the market about half the time; on SPX 1983-2026 it is 3 holdings, +543% against +4,895%. Unstated choices: (1) the weekly S&P dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over the week's last S&P close, smoothed with weight 2/3 on the new week; (2) the page does not say how far back the peak is: it is the highest smoothed yield since the last sale (since 1954 before the first), and .25 is a quarter of a percentage point; (3) the T-bill rate is FRED DTB3 (3-month discount rate) as published before the week's last session, and a 75-week high is the highest of the last 75 weekly values, this one included; (4) trades fill at the next session's open (before 1962 the file has no real opens). The book's Renshaw Composite, which adds the Renshaw Thrust, a 10-week average and stops, is not coded.";
+const DIVCON_NOTE: &str = "UNVERIFIED: the book prints 12 Div/Con trades since 1953, 11 of them winners, a largest single loss of 1% and 17% a year (buy and hold 10.6%). Ours on S&P 500 Index (Norgate $SPX), 1954-2020 (the T-bill series starts in 1954), is 11 holdings, 10 of them begun before 1995, 10 winners and one loss of 0.1%: close to the printed count, not equal to it. Price only, no costs, dividends or bill interest: +8,089% compounded against +13,532% for buy and hold, largest drawdown 27.1% against 56.8%, in the market about half the time; on SPX 1983-2026 it is 3 holdings, +543% against +4,895%. Unstated choices: (1) the weekly S&P dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over the week's last S&P close, smoothed with weight 2/3 on the new week; (2) the page does not say how far back the peak is: it is the highest smoothed yield of the last 52 weeks, and .25 is a quarter of a percentage point. The window was chosen with the printed counts in view. Holdings / winners by window: 30 or 40 weeks and since the last sale 8/8, 45 weeks 10/9, 52 weeks 11/10, 56 weeks 12/11 (not used: an arbitrary number), 60 weeks 14/12, 78 weeks 15/13, 104 weeks 18/15, 156 weeks 32/23, with compounded returns from +3,881% (156) to +9,773% (60). Since the last sale is the option 0; (3) the T-bill rate is FRED DTB3 (3-month discount rate) as published before the week's last session, and a 75-week high is the highest of the last 75 weekly values, this one included; (4) trades fill at the next session's open (before 1962 the file has no real opens). The book's Renshaw Composite, which adds the Renshaw Thrust, a 10-week average and stops, is not coded.";
 
 /// TM-19 on week-end bars: `bill` as for TM-20, yields in percent. The peak is the highest 2-week EMA of the last `window` weeks (R4 #769); 0 = since the last sale.
 fn divcon_targets(weeks: &[usize], c: &[f64], bill: &[f64], div: &[f64], window: usize) -> Vec<i8> {
@@ -1083,8 +1083,11 @@ mod tests {
         let div: Vec<f64> = (0..120).map(|i| if i < 40 { 4.0 } else if i < 80 { 3.5 } else { 2.9 }).collect();
         let bill: Vec<f64> = (0..120).map(|i| i as f64).collect();
         let w: Vec<usize> = (0..120).collect();
-        let t = divcon_targets(&w, &[100.0; 120], &bill, &div, 52);
-        assert_eq!(divcon_targets(&w, &[100.0; 120], &bill, &div, 0), t);
+        let t = divcon_targets(&w, &[100.0; 120], &bill, &div, 0);
+        // 52 weeks: the same up to the first sale; afterwards the old peak is still in the window, so it can buy back
+        let t52 = divcon_targets(&w, &[100.0; 120], &bill, &div, 52);
+        assert_eq!(t52[..81], t[..81]);
+        assert!(t52[81..].contains(&1));
         // a 30-week window has forgotten the 4% peak before the 25-week condition holds
         assert!(divcon_targets(&w, &[100.0; 120], &bill, &div, 30).iter().all(|&s| s == 0));
         assert_eq!((t.iter().position(|&s| s == 1), t[79], t[80]), (Some(65), 1, 0)); // 25 weeks after the first fall
