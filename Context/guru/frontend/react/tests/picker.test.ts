@@ -35,3 +35,16 @@ it('a choice still counts when the page redrew while the list was open', () => {
   document.querySelectorAll<HTMLElement>('.vpick li')[2].click();
   expect(redrawn.value).toBe('v1'); expect(change).toHaveBeenCalledOnce();
 });
+it('years open as a grid by decade: arrows move by row, typed digits find a year, the range is shaded', () => {
+  const opts = (on: number) => Array.from({length: 30}, (_, i) => 1997 + i).map(y => `<option ${y === on ? 'selected' : ''}>${y}</option>`).join('');
+  document.body.innerHTML = `<div data-settings-box><select data-metric-year="from">${opts(2000)}</select><select data-metric-year="to">${opts(2010)}</select></div>`;
+  const select = document.querySelector('select')!, change = vi.fn(); select.addEventListener('change', change);
+  select.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}));
+  expect(document.querySelector('.vpick input')).toBeNull(); expect(document.querySelectorAll('.vpick li').length).toBe(30);
+  expect(document.querySelector<HTMLElement>('.vpick li')!.style.gridColumnStart).toBe('8');
+  expect(document.querySelectorAll('.vpick li.in').length).toBe(11);
+  const on = () => document.querySelector('.vpick li.on')!.textContent;
+  key('ArrowDown'); expect(on()).toBe('2010'); key('ArrowLeft'); expect(on()).toBe('2009');
+  for (const d of '2015') key(d); expect(on()).toBe('2015');
+  key('Enter'); expect(select.value).toBe('2015'); expect(change).toHaveBeenCalledOnce();
+});

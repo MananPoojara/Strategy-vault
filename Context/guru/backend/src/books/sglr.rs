@@ -31,9 +31,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("sglr_no_september", "Every month except September", "Ch 18 · The September effect", NotTestable("duplicate: masmt_sept_avoid (out from the last August close to the first October day)"),
             &["E|\"if you put your money in the stock market every month except September, it would have been worth $1,548 at the end of 2001\" (p.309)"],
             "Fig 18-4: DJIA 1885-2001 ex dividends, $1 -> $1,548 without September vs $394 always invested, $0.25 September only.", None),
-        d("sglr_jan_small", "January small-stock switch", "Ch 18 · The January effect", NeedsData("a small-stock index (Ibbotson/CRSP small stocks) next to the S&P 500; the vault has no small-cap total-return series and the engine runs one instrument per strategy"),
-            &["E|\"By buying small stocks at the end of December and transferring them back to the S&P 500 Index at the end of January, your accumulation would grow to $58,173, or a 15.5 percent annual rate of return\" (p.300)"],
-            "Fig 18-1, 1926-2001.", claim("", "", "15.5%/yr", "1 month small stocks, 11 months S&P", "1926-2001")),
+        d("sglr_jan_small", "January small-stock switch: small stocks in January, S&P 500 the rest of the year", "Ch 18 · The January effect", Live,
+            &["E|\"By buying small stocks at the end of December and transferring them back to the S&P 500 Index at the end of January, your accumulation would grow to $58,173, or a 15.5 percent annual rate of return\" (p.300)",
+              "X|\"transferring them back to the S&P 500 Index at the end of January\" (p.300): the small-stock holding is sold and the S&P 500 bought at January's last close.",
+              "F|\"End\" of a month is read as its last trading day's close. The account waits in cash until the first such switch in the run.",
+              "F|Stand-ins: the IWM fund (Russell 2000) for the book's small-stock index, SPY for the S&P 500. Price only: the book's figures include dividends."],
+            "Fig 18-1, 1926-2001, small-stock index with dividends. The funds start in May 2000, so the book's result is not reproduced; the book itself notes the excess was largely in the first half of January.",
+            claim("", "", "15.5%/yr", "1 month small stocks, 11 months S&P", "1926-2001")),
         d("sglr_calendar_stats", "Calendar anomaly statistics", "Ch 18 · Monthly, intramonth, day-of-week and holiday returns", NotTestable("statistics with no entry/exit rule (Table 18-2, Fig 18-2, 18-5); holiday and weekday rules are in hsta_holidays / hsta_weekdays"),
             &["F|First half of month, last day of month, days of the week, day before holiday averages (Table 18-2, p.311)"], "", None),
         d("sglr_gordon", "Gordon: Dow above its 200-day average", "Ch 17 · Moving averages", NotTestable("duplicate: plain 200-day crossing = apta_ma200_dji"),
@@ -45,6 +49,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "sglr_dow_ma200_band" => ("sglr_ma", "Siegel 200-day MA with 1% band", "Dow"),
         "sglr_nasdaq_ma200_band" => ("sglr_ma", "Siegel 200-day MA with 1% band", "Nasdaq"),
+        "sglr_jan_small" => ("sglr_jan_small", "Siegel January small-stock switch", "IWM / SPY"),
         s if s.starts_with("sglr_") => ("sglr_cal", "Siegel calendar anomalies / notes", ""),
         _ => return None,
     })
@@ -53,6 +58,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(match id {
+        "sglr_jan_small" => vec![],
         "sglr_dow_ma200_band" | "sglr_nasdaq_ma200_band" => vec![p("n", "Moving average days", 200.0, 20.0, 300.0, 10.0), p("band", "Band around the average, %", 1.0, 0.0, 5.0, 0.25)],
         _ => return None,
     })
