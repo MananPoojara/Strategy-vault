@@ -2110,9 +2110,10 @@ function sideLine(totals) {
   return `<p class="side-line" data-side-line>${did('Long',totals.long)} · ${did('Short',totals.short)}</p>`;
 }
 const spotWord = v => isFutures(S.tk)||futureTwin(v).fut?'Future':'Spot';
+/** The other versions of this strategy; nothing for a strategy with one version (user 24 Dec 2026: no Long / Short / Book rule labels). */
 function variantRow(v,tk) {
-  const fam=CAT.filter(x=>x.family===v.family),dirs=[/long|both/i.test(v.dir)?'Long':'',/short|both/i.test(v.dir)?'Short':''].filter(Boolean),name=x=>(x.variant||'Book rule').split(' · ')[0];
-  return `<div class="variant-row" data-variants>${dirs.map(x=>`<span class="dir-badge ${x.toLowerCase()}">${x}</span>`).join('')}<span class="vgroup">${(fam.length?fam:[v]).map(x=>x.id===v.id?`<span class="vbtn active" aria-current="true" title="${esc(x.variant||x.name)}">${esc(name(x))}</span>`:`<a class="vbtn" href="${stratLink(x.id,tk)}" title="${esc(x.variant||x.name)}">${esc(name(x))}</a>`).join('')}</span></div>`;
+  const fam=CAT.filter(x=>x.family===v.family),name=x=>(x.variant||'Book rule').split(' · ')[0];
+  return fam.length<2?'':`<div class="variant-row" data-variants><span class="vgroup">${fam.map(x=>x.id===v.id?`<span class="vbtn active" aria-current="true" title="${esc(x.variant||x.name)}">${esc(name(x))}</span>`:`<a class="vbtn" href="${stratLink(x.id,tk)}" title="${esc(x.variant||x.name)}">${esc(name(x))}</a>`).join('')}</span></div>`;
 }
 function tilesHTML(tiles) {return `<div class="metrics perf-cards">${tiles.map(([k, x, f, i, c], n) => `<div class="metric"><span>${k}</span><b class="${c || ''}" data-tile="${n}">${f(x)}</b>${i?`<i${/^stopped at account ruin/.test(i)?' class="wrap" data-ruin-mark':''}>${i}</i>`:''}</div>`).join('')}</div>`;}
 const moneyTile = (label,x,sel) => [label,x,v=>moneyOf(v,sel),x==null?'':pct(x,2,true),cls(x)];
