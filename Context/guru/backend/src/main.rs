@@ -928,6 +928,7 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
 #[derive(Clone,Default)]
 struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>}
 impl Auto{
+    fn add_end(&mut self,n:Option<String>){if let Some(n)=n{self.end=Some(self.end.take().map_or(n.clone(),|e|format!("{e} {n}")));}}
     fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()||self.scale.is_some()}
     fn text(&self)->String{[&self.start,&self.end].into_iter().flatten().map(|n|format!("{n} ")).collect()}
     fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale)].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
@@ -1391,6 +1392,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         rows.push(format!("{{\"id\":\"{}\",\"stats\":{},\"spark\":[{}],\"costs\":{}}}", d.id, if run.unit_exposure_report.is_some(){unit_exposure_report::stats_json(&financial_stats(ctx,&run,costs))}else{stats_json(&financial_stats(ctx, &run, costs))}, spark.join(","),if run.unit_exposure_report.is_some(){unit_exposure_report::costs_json(costs)}else if run.bandy_account.is_some(){bandy_costs_json(costs)}else if run.source_account.is_some(){costs.source_account_json()}else{costs.json()}));
         if d.book==books::chande::BOOK {let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"experiment\":{}}}",experiment_json(d.id));}
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
+        let mut auto=auto;auto.add_end(fut1::hole_note(d.id,ctx,run.from,run.to,&run.trades));
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
     }
@@ -1779,6 +1781,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
         o.push_str("]}");
     }
     if selected.native(){let _=write!(o,",\"provenance\":{}",source_provenance(st,q));}
+    let mut auto=auto;auto.add_end(fut1::hole_note(id,ctx,run.from,run.to,&run.trades));
     o.push_str(&auto.json());o.push_str(&ruin_json(ctx,&run));
     if selected.native() || def.book==books::chande::BOOK {
         o.push_str(",\"ohlc\":{");
