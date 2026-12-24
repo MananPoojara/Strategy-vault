@@ -168,13 +168,13 @@ fn retrace(x: &Ctx, i: usize, n: usize, down: bool) -> bool {
     let mv = (i + 1 - n..=i).filter(|&k| if down { x.l[k] < x.l[k - 1] && x.h[k] < x.h[k - 1] } else { x.l[k] > x.l[k - 1] && x.h[k] > x.h[k - 1] }).count();
     mv == n || (ins == 1 && mv == n - 1)
 }
-fn weekday(date: &str) -> u32 { // 0 = Sunday .. 6 = Saturday (TradeStation DayOfWeek)
+pub(crate) fn weekday(date: &str) -> u32 { // 0 = Sunday .. 6 = Saturday (TradeStation DayOfWeek)
     let (y, m, d): (i64, i64, i64) = (date[..4].parse().unwrap_or(2000), date[5..7].parse().unwrap_or(1), date[8..10].parse().unwrap_or(1));
     let t = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
     let yy = if m < 3 { y - 1 } else { y };
     ((yy + yy / 4 - yy / 100 + yy / 400 + t[(m - 1) as usize] + d) % 7) as u32
 }
-fn day_number(date: &str) -> i64 { // days since 1970-01-01 (civil)
+pub(crate) fn day_number(date: &str) -> i64 { // days since 1970-01-01 (civil)
     let (y, m, d): (i64, i64, i64) = (date[..4].parse().unwrap_or(2000), date[5..7].parse().unwrap_or(1), date[8..10].parse().unwrap_or(1));
     let y2 = if m <= 2 { y - 1 } else { y };
     let era = y2.div_euclid(400);

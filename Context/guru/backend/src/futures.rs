@@ -407,17 +407,17 @@ pub const COMP_CARDS: &[&str] = &["apta_roc15", "apta_triple_mom",
 /// Lane I2 (R4 #394): the S&P 500 index back to 1928 as its own context, from Norgate $SPX (same directory and loader as $NYA / $COMP).
 /// Masonson's All About Market Timing (2004) tests its seasonal and presidential-cycle rules on the S&P 500 1950-1995 (p.100-126); the vault's
 /// own SPX starts in 1983. Norgate's $SPX is the price index (no dividends); its open/high/low equal the close in the early years, so only these
-/// close-fill cards are admitted (instrument_policy::check).
+/// close-fill cards are admitted (instrument_policy::check), plus Hirsch's Labor Day week card (Table 68, close fills, R4 #618).
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
-pub const SPX_CARDS: &[&str] = &["masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch",
+pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch",
     "mbhfe_upvol77" /* Q443 (K1, 28 Nov 2026): Norgate $SPX 1928+ with the NYSE breadth from 1965-03-01 */, "ftm2_rg_santa", "ftm2_rg_santa_up" /* lane K2, R4 #394: Ruggiero Futures Mag Feb 2002 pp.51-52, S&P 500 cash 1962-2001, fills at closes */];
 pub fn load_spx(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$SPX", SPX_TICKER, data) }
 pub fn load_comp(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$COMP", COMP_TICKER, data) }
 /// Lane K2 (24 Nov 2026, R4 #394): the long Dow history as its own context, from Norgate $DJI (1896-05-26..2020-09-04, same directory and
 /// loader as $NYA / $COMP). Kirkpatrick's seasonal-pattern book (kpss) prints Dow results from 1900-1938; the vault's own DJI starts
-/// 1970. Closes are real; open/high/low equal the close in the early years, so only the close-to-close kpss cards are admitted.
+/// 1970. Closes are real; open/high/low equal the close in the early years, so only close-to-close cards are admitted (kpss, bllstr, Hirsch's Labor Day week).
 pub const DOW_TICKER: &str = "Dow Jones Industrial Average (Norgate $DJI 1896-2020)";
-pub fn dow_card(id: &str) -> bool { (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ }
+pub fn dow_card(id: &str) -> bool { id == "hirsld_labor_week" /* lane K4, R4 #614 d: Table 68 is the Dow */ || (id.starts_with("kpss_") && !id.starts_with("kpss_ndx")) || id.starts_with("bllstr_") /* Q426d (K1, 28 Nov 2026): Brock-Lakonishok-LeBaron: close-only rules printed on DJIA 1897-1986 */ }
 pub fn load_dow(dir: &std::path::Path, data: &mut BTreeMap<String, Vec<Row>>) { load_index_ctx(dir, "$DJI", DOW_TICKER, data) }
 fn load_index_ctx(dir: &std::path::Path, file: &str, ticker: &str, data: &mut BTreeMap<String, Vec<Row>>) {
     let Some(rows) = read(&dir.join(format!("{file}.csv"))).filter(|r| !r.is_empty()) else { eprintln!("warning: index {file} context not loaded from {}", dir.display()); return };
@@ -1449,7 +1449,8 @@ const CARDS_K5BN: &[(&str, &str, &str)] = &[("bntnt_ftse_dec_jan", "&LFT", BNTNT
 const SWMAE: &str = "John Sweeney, Maximum Adverse Excursion (Wiley 1996) Appendix J pp.153-154: the crude oil trend trade (close against the close 12 and 60 days earlier) with the .31 MAE stop, on the Norgate continuous crude oil, a labelled adaptation (lane K5, 16 Dec 2026)";
 const CARDS_K5SW: &[(&str, &str, &str)] = &[("swmae_crude_trend", "&CL", SWMAE)];
 const DBWAT: &str = "Kevin J. Davey, Building Winning Algorithmic Trading Systems (2014) Appendix A Strategy 1: two lower closes buy / two higher closes sell short, stop and reverse, min(ssl1 x ATR(14), $2,000) stop; on the Norgate continuous Euro FX, a labelled choice of market (lane K5, 16 Dec 2026)";
-const CARDS_K5DB: &[(&str, &str, &str)] = &[("dbwat_baseline", "&6E", DBWAT)];
+const DBWAT_WF: &str = "Kevin J. Davey, Building Winning Algorithmic Trading Systems (2014) pp.117-119: walk-forward close-breakout fade with a dollar stop on E-mini S&P daily bars, the printed yearly X/Y/Z schedule from 2005 (lane K4, 24 Dec 2026)";
+const CARDS_K5DB: &[(&str, &str, &str)] = &[("dbwat_baseline", "&6E", DBWAT), ("dbwat_wfbo", "&ES", DBWAT_WF)];
 const JRSAS: &str = "Joe Ross, Trading Spreads and Seasonals (1999) ch.19 pp.184-188: the Moore Research date rules the book prints with 15-year records (buy September Swiss Franc 31 Jul to 22 Aug; short September Cocoa 24 Jul to 17 Aug), bare dates on the Norgate continuous contracts (lane K5, 16 Dec 2026)";
 const CARDS_K5JR: &[(&str, &str, &str)] = &[("jrsas_chf_sep", "&6S", JRSAS), ("jrsas_cocoa_sep", "&CC", JRSAS)];
 const BMTGR: &str = "David Bromley, The Ten Golden Rules of the Winning Traders (2006) pp.9-17, 90-91: the 20 day high / 10 day low rule and the 30/60 DMAC, both walked through on dated British Pound futures prices; on the Norgate continuous British Pound (lane K5, 16 Dec 2026)";
