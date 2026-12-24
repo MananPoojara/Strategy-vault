@@ -1,17 +1,19 @@
-//! Joe Ross, "Trading Spreads and Seasonals" (Ross Trading 1999; D014764), Chapter 21 "Seasonal Futures: Time Window" (book pp.190-192, pdf p.186-188; book page = pdf page + 4): the two outright Moore Research computer-optimised date rules the book prints with their 15-year records:
+//! Joe Ross, "Trading Spreads and Seasonals" (Ross Trading 1999; D014764), Chapter 21 "Seasonal Futures: Time Window" (book pp.188-192, pdf p.184-188; book page = pdf page + 4): the three outright Moore Research computer-optimised date rules the book prints with their 15-year records:
 //! "This trade calls for buying the September Swiss Franc on July 31, and selling it on August 22. This trade has 80% accuracy and has worked 12 out of 15 years" and "The trade calls for shorting September Cocoa ... an optimized entry date of 7/24 and with an optimized exit on 8/17 ... worked 13 out of 15 years, i.e., 86% accurate".
 //! Also the Italian edition "Spread trading e trading stagionale" (Edizioni Fabi, D001106): the same rules at its bk 186 (Swiss Franc) and bk 184 (cocoa); one card for both editions.
-//! Book id `jrsas`. Lane K5 (16 Dec 2026). Two cards on the Norgate continuous Swiss Franc (&6S) and cocoa (&CC) (futures.rs CARDS_K5JR). The third date trade (short November Soybeans 7/17 to 8/8, 13 of 15 years) is not run: a continuous soybean series is not the November contract in July.
+//! Book id `jrsas`. Lane K5 (16 Dec 2026). Three cards on the Norgate continuous Swiss Franc (&6S), cocoa (&CC) and soybeans (&ZS) (futures.rs CARDS_K5JR). The third, short November Soybeans 7/17 to 8/8 (book p.188, pdf p.184), was held back on 16 Dec and is coded under R4 #752 as a declared adaptation (#340): the series never holds the November contract in this window.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "jrsas";
 pub const CHF: &str = "jrsas_chf_sep";
 pub const COCOA: &str = "jrsas_cocoa_sep";
-pub fn reviewed(id: &str) -> bool { id == CHF || id == COCOA }
-fn spec(id: &str) -> Option<(f64, &'static str, &'static str)> { match id { CHF => Some((1., "07-31", "08-22")), COCOA => Some((-1., "07-24", "08-17")), _ => None } }
+pub const BEAN: &str = "jrsas_bean_nov";
+pub fn reviewed(id: &str) -> bool { spec(id).is_some() }
+fn spec(id: &str) -> Option<(f64, &'static str, &'static str)> { match id { CHF => Some((1., "07-31", "08-22")), COCOA => Some((-1., "07-24", "08-17")), BEAN => Some((-1., "07-17", "08-08")), _ => None } }
 
 const NOTE_CHF: &str = "[Printed Moore Research date rule; unverified] \"This trade calls for buying the September Swiss Franc on July 31, and selling it on August 22. This trade has 80% accuracy and has worked 12 out of 15 years\" (book p.192, pdf p.188; Italian edition D001106 bk 186). The book wraps the date in its own filters (a fundamental check, a 20-day window and a chart-pattern entry) which are discretionary; this card is the bare Moore date rule that the book quotes with its record. 3 unstated choices (R4 #339), each a labelled reading: (1) entry at the close of 31 July and exit at the close of 22 August, each the first session on or after the date; (2) the Norgate continuous Swiss Franc future is the September contract in this window (it is the front contract in July and August); (3) no costs, no stop. The 15 years of the printed record are not stated; the figures run here cover the whole Norgate history.";
 const NOTE_COCOA: &str = "[Printed Moore Research date rule; unverified] \"The trade calls for shorting September Cocoa ... an optimized entry date of 7/24 and with an optimized exit on 8/17 ... worked 13 out of 15 years, i.e., 86% accurate\" (book p.190, pdf p.186; Italian edition D001106 bk 184). Short from the close of 24 July to the close of 17 August. The book wraps the date in its own filters (fundamental check, 20-day window, chart-pattern entry) which are discretionary; this card is the bare date rule. 3 unstated choices (R4 #339), each a labelled reading: (1) entry and exit at the closes of the first session on or after each date; (2) the Norgate continuous cocoa is taken as the September contract in this window (after the July contract's delivery period, a roll choice Norgate makes); (3) no costs, no stop. The printed 15-year record is not reproduced.";
+const NOTE_BEAN: &str = "[Printed Moore Research date rule; unverified] \"short November Soybeans on 7/17 and exit on 8/8 ... worked in 13 out of 15 years\" (book p.188, pdf p.184). Short from the close of 17 July to the close of 8 August. 4 unstated choices (R4 #339), each a labelled reading: (1) entry and exit at the close; (2) a date with no session moves to the next session; (3) declared adaptation (R4 #340): the Norgate continuous soybean series stands in for the November contract, and it held November on none of the 43 trades (inferred from its month-end roll dates: August soybeans on 17 July, September on 8 August, a roll inside the trade); (4) no stop. Figures without costs. The printed 15 years are not stated.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let mk = |id, name, dir, rules: &'static [&'static str], notes| StrategyDef { id, name, group: "Ross · Trading Spreads and Seasonals · Moore date rules", session: 0, dir, status: Status::Live,
@@ -23,6 +25,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk(COCOA, "Moore date rule: short September Cocoa on 24 July, cover on 17 August", "Short", &[
             "E|\"The trade calls for shorting September Cocoa\" with \"an optimized entry date of 7/24\" (book p.190); \"worked 13 out of 15 years, i.e., 86% accurate\"",
             "X|\"an optimized exit on 8/17\""], NOTE_COCOA),
+        mk(BEAN, "Moore date rule: short November Soybeans on 17 July, cover on 8 August", "Short", &[
+            "E|\"short November Soybeans on 7/17\" (book p.188); the book quotes it as having \"worked in 13 out of 15 years\"",
+            "X|\"and exit on 8/8\""], NOTE_BEAN),
     ]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("jrsas_moore", "Ross · Moore date rules", "seasonal dates")) }
@@ -63,6 +68,8 @@ mod tests {
         let b = run(COCOA, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         assert!(a.len() > 5 && b.len() > 5 && a[0].dir == 1. && b[0].dir == -1.);
         for z in &a { assert!(x.r[z.legs[0].i].date[5..] >= *"07-31" && x.r[z.exit_i].date[5..] >= *"08-22" && z.exit_i > z.legs[0].i); }
+        let s = run(BEAN, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert!(s.len() > 5 && s[0].dir == -1. && s.iter().all(|z| x.r[z.legs[0].i].date[5..] >= *"07-17" && x.r[z.exit_i].date[5..] >= *"08-08"));
         assert!(run("jrsas_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
