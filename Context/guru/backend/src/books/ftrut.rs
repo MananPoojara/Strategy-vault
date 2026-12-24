@@ -35,7 +35,10 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 const BAR: u16 = 5;
-const CUTOFF: u16 = 330; // 14:45 IST = 09:15 + 330 minutes: candles ending from here place no entry order
+const LAST_ENTRY: u16 = 14 * 60 + 45; // clock time (R4 #662): candles ending from 14:45 IST place no entry order
+
+/// The 5-minute candle `q` of a grid starting at `m0` places an order only if it ENDS before the printed time.
+fn places_entry(m0: u16, q: u16) -> bool { m0 + BAR * (q + 1) < LAST_ENTRY }
 
 fn daily(x: &Ctx, j: usize) -> Option<(f64, f64, f64)> {
     let b: Vec<Bar1> = crate::intraday_w2b::day(x, j)?;
@@ -101,7 +104,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 t_lvl = if c == 2 && ((dir > 0. && hd > en + obj * en) || (dir < 0. && hd < en - obj * en)) { Some(if dir > 0. { hd - obj * en } else { hd + obj * en }) } else { None };
                 be = if c == 1 { Some(en) } else { None };
             } else if !done {
-                place_entry = BAR * (ci as u16 + 1) < CUTOFF;
+                place_entry = places_entry(m0, kk[ci]);
             }
         }
         if let Some((_, c)) = pos { exits.push((b[b.len() - 1].c, 0.5 * c as f64)); }
@@ -111,4 +114,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             entry_kind: "stop", signal_i: j, open: false, exits: exits.iter().map(|&(px, f)| (j, px, f)).collect() });
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::places_entry;
+    #[test]
+    fn last_order_candle_is_judged_on_the_clock() {
+        // last candle that may order ends 14:40 on 09:55 (2009), 09:00 (2010) and 09:15 grids; a late 09:19 grid ends 14:44
+        for (m0, q) in [(595, 56), (540, 67), (555, 64), (559, 64)] {
+            assert!(places_entry(m0, q) && !places_entry(m0, q + 1), "{m0}");
+        }
+    }
 }

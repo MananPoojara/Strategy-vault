@@ -76,6 +76,18 @@ mod tests {
     }
     fn row(d: &str, o: f64, h: f64, l: f64, c: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None } }
     #[test]
+    fn sbank_last_entry_is_the_clock_1445() { // R4 #662: a 2009 (09:55), a 2010 (09:00) and a late-start (09:19) day
+        for (date, open, touch, trades) in [("2009-03-02", "09:55", "14:44", 1), ("2009-03-02", "09:55", "14:45", 0),
+                                            ("2010-03-02", "09:00", "14:44", 1), ("2011-03-02", "09:19", "14:45", 0)] {
+            let r = vec![row("2009-03-01", 100., 100., 100., 100.), row(date, 101., 103., 100., 102.)];
+            let mut x = Ctx::new(&r, &r, &[]);
+            let (a, t) = (format!("{open},101,102,101,101"), format!("{touch},101,103,101,102"));
+            x.minutes = Some(minutes(&format!("sb{}{}", &open[..2], &touch[3..]), &[("2009-03-01", &["09:55,100,100,100,100"]), (date, &[&a, &t])]));
+            let got = crate::books::sbank::run("sbank_hl", &x, 0, 1, &crate::connors::Params::new()).unwrap();
+            assert_eq!(got.len(), trades, "{date} {open} {touch}");
+        }
+    }
+    #[test]
     fn news_reversal_minute_order_decides_the_stop() {
         // gap below yesterday's low 100: buy stop 100.01; stop at the open 99. Daily bar reaches both; the minutes say the
         // low (98.5) came before the fill, so the trade is not stopped and exits at the close.

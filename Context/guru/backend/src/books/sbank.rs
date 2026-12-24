@@ -31,7 +31,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 }
 
 const FIRST: u16 = 30;   // minutes in the first bar
-const CUTOFF: u16 = 330; // 14:45 IST = 09:15 + 330 minutes: no new entry from here
+const LAST_ENTRY: u16 = 14 * 60 + 45; // clock time (R4 #662): no new entry from 14:45 IST
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
@@ -67,7 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 continue;
             }
-            if z.m - m0 >= CUTOFF { break; }
+            if z.m >= LAST_ENTRY { break; }
             let reached = if long { z.h >= lvl } else { z.l <= lvl };
             if reached {
                 let fill = if long { z.o.max(lvl) } else { z.o.min(lvl) };
