@@ -85,11 +85,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
            &["E|\"Buy S&P when the Capacity Utilization Rate < 81.5%. Exit when > 81.5%.\" (Spreadsheet 2.10, p.78)",
              "E|\"Buy S&P when the Capacity Utilization Rate > 88.5%. Exit when < 88.5%.\" (Spreadsheet 2.11, p.78)"],
            "", claim("", "", "", "", "S&P 1/29/43-12/31/97: 20.4% a.r. (<= 81.5%) vs -6.3% (> 88.5%)")),
-        nd("mbhfe_ind_production", "Industrial production 12-month ROC (Spreadsheets 2.12-2.13)", "Ch 2 · Economic gauges",
-           "monthly Industrial Production Index - not in the vault",
-           &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%\" (Spreadsheet 2.12, p.80); exit when no longer true (Master spreadsheet p.363)",
-             "E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%\" (Spreadsheet 2.13, p.80)"],
-           "", claim("", "", "", "", "S&P 1/31/45-12/29/97: 13.2% a.r. (< 5.6%) vs 1.1% (> 7.0%)")),
+        StrategyDef { needs_series: &["BOU_INDPRO12"], ..d("mbhfe_ind_production", "Industrial production 12-month rate of change (Spreadsheets 2.12-2.13)", "Ch 2 · Economic gauges", "Long", Live, &[],
+           &["E|\"Buy S&P when the 12-month rate of change of the Industrial Production Index close < 5.6%. Exit when > 5.6%.\" (Spreadsheet 2.12, p.80; default); the text reads \"at 5.6 percent or less\"",
+             "E|[Option] \"Buy S&P when the 12-month rate of change of the Industrial Production Index close > 7.0%. Exit when < 7.0%.\" (Spreadsheet 2.13, p.81; the book's weak side)",
+             "X|\"Exit when > 5.6%.\" (2.12); \"Exit when < 7.0%.\" (2.13)"],
+           "Monthly: at each month-end close the latest released figure decides; fills at the next open. Unstated in the book, our choices: (1) the seasonally adjusted total index (FRED INDPRO); (2) the change is month against the same month a year earlier, both read from the same release; (3) in 2.13 a value of exactly 7.0 keeps the position. Declared adaptations: the book uses the month's own figure at that month-end, before it is published, so this card trades about one month later; each figure is the one ALFRED showed at the end of the following month, dated the 20th of that month. The value stored is the 12-month change in %. Eight months in 1950-1954 were not out by the following month-end and keep the position. Price only, no costs, data to 2020-09-04; the book fills at the month-end close, this card at the next open. First-release values have ALFRED as their only source (the Federal Reserve check covers today's values only). Against the printed lists, to 1997: 2.12 from 1967 14 trades against 12, 12.3% a year while long against 13.2%; 2.13 from 1950 14 trades against 21, 3.3% against 1.1%. For comparison, outside the engine, with the book's own timing and today's revised figures: 2.12 13 trades, 12.8%, 10 of the 12 printed entry months; 2.13 23 trades, 2.8%, 17 of 21. So the differences come largely from the publication lag and the revisions, though not wholly.",
+           claim("", "", "", "", "S&P 1/31/45-12/31/97: 13.2% a.r. while long, 43% of days (5.6% or less, 2.12) vs 1.1% (above 7.0%, 2.13)")) },
         StrategyDef { needs_series: &["BOU_UNEMP29"], ..d("mbhfe_unemployment", "Unemployment vs 29 months ago (Spreadsheets 2.14-2.15)", "Ch 2 · Economic gauges", "Long", Live, &[],
            &["E|\"Buy when current unemployment > that 29 months ago. Exit when current unemployment < unemployment rate 29 months ago.\" (Spreadsheet 2.14, p.82; default)",
              "E|[Option] \"Buy when current unemployment < that 29 months ago. Exit when current unemployment > unemployment rate 29 months ago.\" (Spreadsheet 2.15, p.83; the book's weak side)",
@@ -223,6 +224,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let hold = ParamDef { key: "hold", label: "Bars held (\"three months\")", def: 63.0, min: 21.0, max: 126.0, step: 1.0 };
     if id == "mbhfe_unemployment" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.14 (unemployment above 29 months ago, default); 1 = 2.15 (below)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
+    if id == "mbhfe_ind_production" { return Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.12 (12-month change 5.6% or less, default); 1 = 2.13 (above 7.0%)", def: 0.0, min: 0.0, max: 1.0, step: 1.0 }]); }
     if gauge(id).is_some() { return Some(vec![]); }
     match id {
         "mbhfe_crb_roc" => Some(vec![ParamDef { key: "model", label: "[Options] 0 = Spreadsheet 2.20 (ROC below -1%, default); 1 = 2.21 (between -1% and 5%); 2 = 2.22 (above 5%)", def: 0.0, min: 0.0, max: 2.0, step: 1.0 }]),
@@ -305,6 +307,7 @@ type Level = fn(f64) -> bool;
 fn gauge(id: &str) -> Option<(&'static str, Level, Level)> {
     match id {
         "mbhfe_cpi_fast_slow" => Some(("BOU_CPI_FASTSLOW", |v| v < 0., |v| v >= 0.)),
+        "mbhfe_ind_production" => Some(("BOU_INDPRO12", |v| v <= 5.6, |v| v > 5.6)),
         "mbhfe_unemployment" => Some(("BOU_UNEMP29", |v| v > 0., |v| v < 0.)),
         _ => None,
     }
@@ -373,6 +376,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if let Some((series, mut buy, mut sell)) = gauge(id) {
         // Spreadsheet 2.15 is 2.14 the other way round.
         if id == "mbhfe_unemployment" && g("model") >= 0.5 { std::mem::swap(&mut buy, &mut sell); }
+        if id == "mbhfe_ind_production" && g("model") >= 0.5 { (buy, sell) = (|v| v > 7., |v| v < 7.); }
         let Some(v) = x.series(series) else { return Some(vec![]) };
         return Some(crate::books::rbtie::target_trades(x, &gauge_targets(x, v, buy, sell), from, to, true, "gauge turned"));
     }
@@ -490,6 +494,9 @@ mod tests {
         // unemployment 2.15 is 2.14 swapped: the same values below zero buy it
         x.extra.insert("BOU_UNEMP29".into(), vec![-1.0; 15]);
         let n = |m: f64| run("mbhfe_unemployment", &x, 0, 14, &Params::from([("model".into(), m)])).unwrap().len();
+        assert_eq!((n(0.), n(1.)), (0, 1));
+        x.extra.insert("BOU_INDPRO12".into(), vec![8.0; 15]); // above 7.0: only the 2.13 option is long
+        let n = |m: f64| run("mbhfe_ind_production", &x, 0, 14, &Params::from([("model".into(), m)])).unwrap().len();
         assert_eq!((n(0.), n(1.)), (0, 1));
     }
 }
