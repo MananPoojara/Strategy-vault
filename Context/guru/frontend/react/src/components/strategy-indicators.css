@@ -7,7 +7,6 @@
 .indicator-disclosure > summary span { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--ink2); }
 .indicator-disclosure > summary svg { flex: 0 0 auto; }
 .indicator-disclosure[open] > summary svg { transform: rotate(90deg); }
-.indicator-disclosure > .strategy-indicators { margin-top: 0; border-top: 0; }
 .indicator-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 20px; padding-top: 12px; }
 .indicator-controls-label { color: var(--ink2); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
 .indicator-toggle { display: inline-flex; gap: 7px; align-items: center; font-size: 12px; cursor: pointer; }
@@ -30,3 +29,6 @@
   .indicator-pane-caption span { max-width: 68%; }
   .indicator-pane { height: 135px; }
 }
+:root { --plot0: #2f6fb7; --plot1: #c27a1a; --plot2: #14808a; --plot3: #5d6675; }
+.indicator-swatch-plot0 { background: var(--plot0); } .indicator-swatch-plot1 { background: var(--plot1); }
+.indicator-swatch-plot2 { background: var(--plot2); } .indicator-swatch-plot3 { background: var(--plot3); }

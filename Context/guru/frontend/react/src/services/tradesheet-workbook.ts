@@ -8,7 +8,7 @@
 export interface SheetTrade {
   dir?: number; entry: string; exit: string; open: boolean; avg_px?: number; exit_px?: number; reason?: string;
   ret?: number; ret_full_precision?: number;
-  accounting?: {symbol?: string; days_held?: number; gross_ret?: number; net_ret?: number; fee_ret?: number; slippage_ret?: number;
+  accounting?: {symbol?: string; days_held?: number; gross_ret?: number; net_ret?: number; fee_ret?: number; slippage_ret?: number; rollover_ret?: number;
     mae_ret_observed?: number | null; mfe_ret_observed?: number | null} | null;
 }
 export interface SheetInput {
@@ -16,7 +16,7 @@ export interface SheetInput {
   rules: {setup: string[]; entry: string[]; scaleIn: string[]; exit: string[]};
   period: {from: string; to: string};
   /** As the run used them. */
-  costs: {brokerageBps: number; slippageBps: number};
+  costs: {brokerageBps: number; slippageBps: number; /** % per 30 days held: long, short */ rollover?: [number, number]};
   filters: {deadStock: boolean; penny: number};
   account: {equity: number; compound: boolean; weight: number};
   trades: SheetTrade[];
@@ -76,16 +76,16 @@ export function basisStats(rets: number[], days: number[], years: number) {
 export function tradesheetSheet(input: SheetInput): TradesheetSheet {
   const rows: (SheetCell | null)[][] = [], merges: TradesheetSheet["merges"] = [], heights: Record<number, number> = {};
   const put = (r: number, c: number, cell: SheetCell | null) => { (rows[r] ||= [])[c] = cell; };
-  const charged = {slip: input.costs.slippageBps > 0, fee: input.costs.brokerageBps > 0};
-  const anyCost = charged.slip || charged.fee;
+  const charged = {slip: input.costs.slippageBps > 0, fee: input.costs.brokerageBps > 0, roll: Boolean(input.costs.rollover)};
+  const anyCost = charged.slip || charged.fee || charged.roll;
 
   // Trades in time order. Per trade: gross, slippage, brokerage and net as fractions of the position (the engine's ledger).
   const all = [...input.trades].sort((a, b) => a.entry.localeCompare(b.entry) || a.exit.localeCompare(b.exit)).map(t => {
     const a = t.accounting || {}, net = fin(t.ret_full_precision) ? t.ret_full_precision : fin(a.net_ret) ? a.net_ret : fin(t.ret) ? t.ret : NaN;
-    const fee = fin(a.fee_ret) ? a.fee_ret : 0, slip = fin(a.slippage_ret) ? a.slippage_ret : 0;
-    const gross = fin(a.gross_ret) ? a.gross_ret : net + fee + slip;
+    const fee = fin(a.fee_ret) ? a.fee_ret : 0, slip = fin(a.slippage_ret) ? a.slippage_ret : 0, roll = fin(a.rollover_ret) ? a.rollover_ret : 0;
+    const gross = fin(a.gross_ret) ? a.gross_ret : net + fee + slip + roll;
     const days = fin(a.days_held) ? a.days_held : dayNo(t.exit) - dayNo(t.entry);
-    return {t, net, fee, slip, gross, days, mae: a.mae_ret_observed ?? null, mfe: a.mfe_ret_observed ?? null, symbol: a.symbol || input.symbol};
+    return {t, net, fee, slip, roll, gross, days, mae: a.mae_ret_observed ?? null, mfe: a.mfe_ret_observed ?? null, symbol: a.symbol || input.symbol};
   });
   const closed = all.filter(x => !x.t.open && Number.isFinite(x.net));
 
@@ -99,7 +99,7 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
     ["Filter:", [`${input.symbol}, ${input.period.from} to ${input.period.to}`,
       input.filters.penny > 0 ? `Penny stock price: a trade is skipped when the close of the bar before its entry (the entry bar for a close fill) is at or below ${input.currency}${input.filters.penny}; the rule is not re-run` : "",
       input.filters.deadStock ? "Dead stock backtest: no entry on the last bar; an open trade is sold at the last close" : ""].filter(Boolean)],
-    ["Costs:", [`Slippage ${input.costs.slippageBps} bps per side · Brokerage ${+(input.costs.brokerageBps / 100).toFixed(4)}% per side`]],
+    ["Costs:", [`Slippage ${+(input.costs.slippageBps / 50).toFixed(4)}% per trade${input.costs.rollover ? ` · Rollover long ${input.costs.rollover[0]}%, short ${input.costs.rollover[1]}% per 30 days held` : ""} · Brokerage ${+(input.costs.brokerageBps / 100).toFixed(4)}% per side`]],
     ["Account:", [`Initial equity ${money(input.account.equity)} · ` + (input.account.compound
       ? `${+(input.account.weight * 100).toFixed(4)}% of equity per trade (compounding)`
       : `${money(input.account.weight * input.account.equity)} per trade (fixed amount)`)]],
@@ -112,8 +112,8 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
   });
 
   // Rows 10-29: Overall (from B) and Since 01-01-2011 (from the next free column), the columns following the costs.
-  const statCols: [string, "gross" | "slip" | "fee" | "net"][] = anyCost
-    ? [["Gross %", "gross"], ...(charged.slip ? [["Slippage %", "slip"]] as [string, "slip"][] : []), ...(charged.fee ? [["Brokerage %", "fee"]] as [string, "fee"][] : []), ["Net %", "net"]]
+  const statCols: [string, "gross" | "slip" | "roll" | "fee" | "net"][] = anyCost
+    ? [["Gross %", "gross"], ...(charged.slip ? [["Slippage %", "slip"]] as [string, "slip"][] : []), ...(charged.roll ? [["Rollover %", "roll"]] as [string, "roll"][] : []), ...(charged.fee ? [["Brokerage %", "fee"]] as [string, "fee"][] : []), ["Net %", "net"]]
     : [["Profit %", "net"]];
   const width = statCols.length + 2; // name column, the stat columns, Days
   const NAMES = ["Total Profit %", "Avg %", "Total Trades", "Win Ratio", "Win Avg", "Loss Avg", "Max Winner", "Max Looser", "Expectancy Ratio", "Monthly Thickness", "Risk Reward", "CAGR", "DD", "CAR/MDD"];
@@ -125,7 +125,7 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
     NAMES.forEach((name, k) => put(11 + k, c0, text(name, k === NAMES.length - 1 ? {...S.statName, fill: undefined} : S.statName)));
     statCols.forEach(([, key], k) => {
       const c = c0 + 1 + k, rets = list.map(x => x[key]);
-      if (key === "slip" || key === "fee") { // a cost: its total and average; the other rows do not apply
+      if (key === "slip" || key === "roll" || key === "fee") { // a cost: its total and average; the other rows do not apply
         put(11, c, num(rets.length ? sum(rets) : null, PCT, S.stat)); put(12, c, num(mean(rets), PCT, S.stat));
         for (let r = 13; r < 25; r++) put(r, c, text("", S.stat));
         return;
@@ -153,7 +153,7 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
   // Row 31 on: the trade list (oldest first) and the booked cumulative / peak / drawdown columns as formulas.
   const head: [string, number][] = [["Symbol", 14], ["Signal", 8], ["Entry Date", 11], ["Entry Price", 11], ["Exit Date", 11], ["Exit Price", 11],
     [anyCost ? "Gross P&L %" : "P&L %", 11], ["Days Held", 9], ...(charged.slip ? [["Slippage %", 10]] as [string, number][] : []),
-    ...(charged.fee ? [["Brokerage %", 11]] as [string, number][] : []), ...(anyCost ? [["Net P&L %", 11]] as [string, number][] : []),
+    ...(charged.roll ? [["Rollover %", 10]] as [string, number][] : []), ...(charged.fee ? [["Brokerage %", 11]] as [string, number][] : []), ...(anyCost ? [["Net P&L %", 11]] as [string, number][] : []),
     [`Net P&L (${input.currency})`, 14], [`Equity (${input.currency})`, 15], ["MAE %", 9], ["MFE %", 9], ["Exit Reason", 28]];
   const at = (h: string) => head.findIndex(([x]) => x === h);
   const H0 = 30, gross = colName(at(anyCost ? "Gross P&L %" : "P&L %")), net = colName(anyCost ? at("Net P&L %") : at("P&L %"));
@@ -172,8 +172,9 @@ export function tradesheetSheet(input: SheetInput): TradesheetSheet {
     c(anyCost ? "Gross P&L %" : "P&L %", num(anyCost ? x.gross : x.net, PCT, S.body, true));
     c("Days Held", t.open ? num(x.days, INT, S.body) : {v: x.days, t: "n", z: INT, s: S.body, f: `E${n}-C${n}`});
     if (charged.slip) c("Slippage %", num(x.slip, PCT, S.body));
+    if (charged.roll) c("Rollover %", num(x.roll, PCT, S.body));
     if (charged.fee) c("Brokerage %", num(x.fee, PCT, S.body));
-    if (anyCost) c("Net P&L %", {...num(x.net, PCT, S.body, true), f: `${gross}${n}${charged.slip ? `-${colName(at("Slippage %"))}${n}` : ""}${charged.fee ? `-${colName(at("Brokerage %"))}${n}` : ""}`});
+    if (anyCost) c("Net P&L %", {...num(x.net, PCT, S.body, true), f: `${gross}${n}${charged.slip ? `-${colName(at("Slippage %"))}${n}` : ""}${charged.roll ? `-${colName(at("Rollover %"))}${n}` : ""}${charged.fee ? `-${colName(at("Brokerage %"))}${n}` : ""}`});
     // Money from the account settings: a fixed amount, or the stated share of the equity before the trade.
     if (!t.open && Number.isFinite(x.net)) {
       const pnl = input.account.weight * (input.account.compound ? equity : input.account.equity) * x.net;
