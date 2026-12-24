@@ -109,7 +109,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
         }
         // Bandy QTS Fig 15.1 (p.200-201): score -ROC(C,5), only a positive score ranks; hold 2, a holding stays while ranked 5th or better
         "hbqts_rotation" => {
-            let next = p.get("next_open").copied().unwrap_or(1.) >= 0.5;
+            let next = p.get("next_open").copied().unwrap_or(0.) >= 0.5; // book: Close, delay 0 (pp.36, 65-66, 131)
             let mut held: Vec<usize> = vec![];
             for k in from.max(5)..=to.saturating_sub(next as usize) {
                 if !u.all(&[k, k - 5]) { continue; }
@@ -119,7 +119,9 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 let new: Vec<usize> = order.iter().copied().filter(|a| !want.contains(a)).take(2 - want.len()).collect();
                 want.extend(new);
                 if want.len() == held.len() && want.iter().all(|a| held.contains(a)) { continue; }
-                let why = format!("5-day change fell most on {} ({})", x.r[k].date, want.iter().map(|&a| format!("{} {}", name(a), pct(-sc[a]))).collect::<Vec<_>>().join(", "));
+                // a missing next open skips this signal (as fgitc / stv7), it does not refuse the run
+                if next && held.iter().chain(&want).any(|&a| !ok(u.o[a][k + 1])) { continue; }
+                let why = format!("bought on the 5-day fall to {} ({})", x.r[k].date, want.iter().filter(|a| !held.contains(a)).map(|&a| format!("{} {}", name(a), pct(-sc[a]))).collect::<Vec<_>>().join(", "));
                 ev.push(Ev { k: k + next as usize, open: next, hold: want.iter().map(|&a| (a, 0.5)).collect(), why });
                 held = want;
             }
@@ -502,6 +504,21 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
     Ok((order.iter().map(|&j| trades[j].clone()).collect(), order.iter().map(|&j| alloc[j]).collect(), eq))
 }
 
+/// Bandy QTS Fig 15.1: replace the generic exit text with why the fund left, using the exit signal bar's numbers.
+fn rotation_exit_reasons(x: &Ctx, u: &U, trades: &mut [Trade]) {
+    for t in trades.iter_mut().filter(|t| !t.open) {
+        let k = t.signal_i;
+        let Some(a) = (0..u.names.len()).find(|&a| t.reason.starts_with(&format!("{}:", u.names[a]))) else { continue };
+        let sc: Vec<f64> = (0..u.names.len()).map(|b| -ret(&u.c[b], k, 5)).collect();
+        let why = if sc[a] > 0. {
+            format!("sold: ranked {} of the funds that fell on {} (kept only to 5th), 5-day change {}", u.rank(&sc).iter().position(|&b| b == a).unwrap() + 1, x.r[k].date, pct(-sc[a]))
+        } else {
+            format!("sold: 5-day change {} on {} is no longer negative", pct(-sc[a]), x.r[k].date)
+        };
+        if let Some(i) = t.reason.rfind("; sold:") { t.reason = format!("{}; {}", &t.reason[..i], why); }
+    }
+}
+
 /// Bandy, Introduction to AmiBroker pp.497-501 (BacktestExample): each ETF's SMA5/SMA20 cross, at most 3 holdings, each a third of
 /// account equity, all at the signal bar's close. Sells first; several buys take slots in ticker order; a buy is skipped when the
 /// free cash is below a third of equity (p.498 "sufficient funds").
@@ -609,7 +626,8 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let u = universe(x, data, &names)?;
         let plan = (id != "hbiab_sector_portfolio").then(|| events(id, x, &u, from, to, p)); // the same plan for net and gross
         let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, if id == "hbqts_rotation" { 0.5 } else { 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
-        let (trades, alloc, equity) = sim(cost)?;
+        let (mut trades, alloc, equity) = sim(cost)?;
+        if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
         let (_, _, gross) = sim(0.)?;
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: if id == "hbiab_sector_portfolio" { SLOTS_BASIS } else { BASIS } })
     })())
@@ -1958,16 +1976,24 @@ mod tests {
         assert!((a.equity[39] - (2. / 3. + 50. / 330.)).abs() < 1e-12 && a.basis == SLOTS_BASIS);
     }
     #[test]
-    fn hbqts_rotation_buys_the_two_biggest_5_day_fallers_with_half_each_at_the_next_open() {
-        // flat 100; on bar 10 XLB falls 10% and XLE 5%: both bought at bar 11's open; by bar 15 the 5-day change is 0, both sold at bar 16
+    fn hbqts_rotation_keeps_to_rank_5_sells_a_zero_score_and_fills_at_the_signal_close() {
+        // flat 100. Bar 10: XLB -10%, XLE -5%, bought at that close. Bar 12: XLF -20%, XLI -15% push them to ranks 3 and 4: kept.
+        // Bar 15: XLB and XLE show a 0% 5-day change: sold, XLF and XLI bought. Bar 17: those show 0% and are sold.
         let spy = rows("SPY", &vec![100.; 30]);
         let mut data = BTreeMap::from([("SPY".to_string(), spy.clone())]);
-        for s in SECTORS { data.insert(s.to_string(), rows(s, &(0..30).map(|k| if k >= 10 && *s == "XLB" { 90. } else if k >= 10 && *s == "XLE" { 95. } else { 100. }).collect::<Vec<_>>())); }
+        for s in SECTORS {
+            let (from, px) = match *s { "XLB" => (10, 90.), "XLE" => (10, 95.), "XLF" => (12, 80.), "XLI" => (12, 85.), _ => (99, 100.) };
+            data.insert(s.to_string(), rows(s, &(0..30).map(|k| if k >= from { px } else { 100. }).collect::<Vec<_>>()));
+        }
         let x = Ctx::new(&spy, &spy, &[]);
         let a = account("hbqts_rotation", &x, 0, 29, 0., &Params::new(), Some(&data)).unwrap().unwrap();
         let got: Vec<_> = a.trades.iter().map(|t| (t.reason.split(':').next().unwrap(), t.legs[0].i, t.exit_i, t.signal_i)).collect();
-        assert_eq!(got, vec![("XLB", 11, 16, 15), ("XLE", 11, 16, 15)]);
-        assert_eq!(a.alloc, vec![0.5, 0.5]);
+        assert_eq!(got, vec![("XLB", 10, 15, 15), ("XLE", 10, 15, 15), ("XLF", 15, 17, 17), ("XLI", 15, 17, 17)]);
+        assert_eq!(a.alloc[0], 0.5);
+        assert!(a.trades[0].reason.contains("is no longer negative"), "{}", a.trades[0].reason);
+        let next = [("next_open".to_string(), 1.)].into_iter().collect();
+        let b = account("hbqts_rotation", &x, 0, 29, 0., &next, Some(&data)).unwrap().unwrap();
+        assert_eq!((b.trades[0].legs[0].i, b.trades[0].exit_i, b.trades[0].signal_i), (11, 16, 15));
     }
     // ---------------------------------------------------------------- EP5 (lane K56)
     fn basket(n: usize, px: impl Fn(usize, usize) -> f64, k: usize) -> (Vec<Row>, Vec<(String, Vec<Row>)>) {
