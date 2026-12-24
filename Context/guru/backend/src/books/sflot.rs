@@ -10,7 +10,7 @@ const ID: &str = "sflot_otf";
 const REF_PX: f64 = 965.;
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#380/#466) + 4 counted unstated choices] The book quotes S&P futures points in 1997 quotes (96500 = 965.00): 40/50/70/60 'points' are 0.40/0.50/0.70/0.60 index points at about 965, carried as price-relative amounts, scaled = points x previous close / 965 (the currn/trmz convention), index minutes only. \
-(1) 30-minute bars count from the session open; the three confirming bars are the first three; Up is the exact mirror. (2) Entries are taken from the 4th bar up to 12:00, one trade a day, the first bar whose range reaches the entry level (sell limit at previous-bar high - 70 points, filled at the level or the open when gapped through). (3) The buy stop (short) / sell stop (long) starts 60 points beyond the previous bar's high/low and works from the minute after the fill; it is then trailed to 60 points beyond the last completed 30-minute bar, moved only in the trade's favour, from the first minute of the next bar (\"always 5-8 ticks below the previous 30 minute bar's low\", PDF p.74, mirror p.75; the trailing stop for this setup, PDF p.91; 60 points is inside 5-8 ticks). The option \"Stop stays where first set\" is the earlier behaviour [labelled]. (4) No fixed profit target is printed: the position is closed at the session's last close (R4 #466). Not coded: \"If you get over 200 points in this trade, I highly suggest you lock in some profit\" (PDF p.91) names no level. Index series only.";
+As printed: any three consecutive 30-minute bars of the session can start the framing (PDF p.82), bar 3 is compared with the previous bar (pp.74-75), and no entry is taken once a bar has gone more than 5 ticks against the previous bar (\"Stop One Time Framing\"); Up is the exact mirror. Entries are taken on a later bar (sell limit at the previous bar's high - 70 points, filled at the level or the open when gapped through), with the buy stop (short) / sell stop (long) 60 points beyond that bar, working from the next minute. No fixed profit target is printed. Four counted unstated choices: (1) no entry from a bar starting 12:00 or later; (2) one trade a day; (3) the trailing stop (PDF pp.74-75, printed as 5-8 ticks beyond the previous bar) is set 60 points beyond each completed bar, only in the trade's favour (PDF p.91 prints 60 for the first stop only); (4) a position still open is closed at the session's last close (R4 #466). Bar clock from the session open. Index series only.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Floor traders One-Time Framing: three confirming 30-minute bars, enter 70 points from the previous bar's extreme, 60-point stop trailed bar by bar, out at the close", group: "Secrets of Floor Traders · One-time framing (p.89-102)", session: 0,
@@ -26,6 +26,20 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("lim", "Entry distance from the previous bar's extreme, points (printed 70)", 70., 20., 150., 10.), p("stop", "Stop beyond the previous bar's extreme, points (printed 60)", 60., 20., 150., 10.), p("fix", "Stop stays where first set (1) instead of trailing (0, printed) [labelled]", 0., 0., 1., 1.)])
+}
+
+// Framing direction once each (high, low) bar has closed: any three consecutive bars start it (PDF p.82), bar 3 against the previous bar (pp.74-75 rule 3),
+// and it stops when a bar goes more than 5 ticks against the previous one ("Stop One Time Framing").
+fn framing(b: &[(f64, f64)], k: f64) -> Vec<f64> {
+    let mut on = 0.;
+    (0..b.len()).map(|j| {
+        if j > 0 && ((on > 0. && b[j].1 < b[j - 1].1 - 0.50 * k) || (on < 0. && b[j].0 > b[j - 1].0 + 0.50 * k)) { on = 0.; }
+        if j >= 2 {
+            let ((h1, l1), (h2, l2), (h3, l3)) = (b[j - 2], b[j - 1], b[j]);
+            if l2 < l1 - 0.40 * k && h2 <= h1 && h3 <= h2 + 0.50 * k { on = -1.; } else if h2 > h1 + 0.40 * k && l2 >= l1 && l3 >= l2 - 0.50 * k { on = 1.; }
+        }
+        on
+    }).collect()
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -48,13 +62,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if s != slot { slot = s; bars.push((j, j, b.h, b.l)); } else { let t = bars.last_mut().unwrap(); t.1 = j; t.2 = t.2.max(b.h); t.3 = t.3.min(b.l); }
         }
         if bars.len() < 5 { continue; }
-        let (h1, l1, h2, l2, h3, l3) = (bars[0].2, bars[0].3, bars[1].2, bars[1].3, bars[2].2, bars[2].3);
-        let down = l2 < l1 - 0.40 * k && h2 <= h1 && h3 <= h1.max(h2) + 0.50 * k;
-        let up = h2 > h1 + 0.40 * k && l2 >= l1 && l3 >= l1.min(l2) - 0.50 * k;
-        let dir = if down { -1. } else if up { 1. } else { continue };
+        let state = framing(&bars.iter().map(|b| (b.2, b.3)).collect::<Vec<_>>(), k);
         let noon = 12 * 60;
         for b in 3..bars.len() {
             if mins[bars[b].0].m >= noon { break; }
+            let dir: f64 = state[b - 1];
+            if dir == 0. { continue; }
             let prev = if dir < 0. { bars[b - 1].2 } else { bars[b - 1].3 };
             let level = if dir < 0. { prev - lim * k } else { prev + lim * k };
             let beyond = if dir < 0. { stp * k } else { -stp * k };
@@ -81,6 +94,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn framing_starts_anywhere_uses_the_previous_bar_and_stops() {
+        // bar 3 low 997.8 is under bar 2's 999 by more than 5 ticks: no framing, although it is within 0.5 of bar 1's low
+        assert_eq!(framing(&[(1000., 998.), (1001., 999.), (1001., 997.8)], 1.), [0., 0., 0.]);
+        // starts at the second bar, then stops when a low breaks the previous low by more than 0.5
+        assert_eq!(framing(&[(1000., 990.), (999., 991.), (1000., 992.), (1001., 991.8), (1001., 991.)], 1.), [0., 0., 0., 1., 0.]);
+    }
     #[test]
     fn sflot_without_minutes_is_empty() {
         let r = super::super::sctraub::tests::bars(300);
