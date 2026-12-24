@@ -51,6 +51,12 @@ it("the vault's own words leave the rules and are kept apart", () => {
   expect(splitBookText("(rule: 1 = every day; 0 = average [Not from the book]), #5 above .80").book).toBe("(rule: 1 = every day), #5 above .80");
   expect(splitBookText("Stop at the open. p.path=0 = the old daily reading [Not from the book]. A minute counts.").book).toBe("Stop at the open. A minute counts.");
 });
+it("our notes leave the rules; book words, page quotes and the only exit line stay", () => {
+  expect(bookRules(["F|\"2. C > 200MA\"", "E|\"Buy the open\" (p.4) [Declared reading 2] average type: simple", "X|Exit the Monday close [reading: the table gives no order type]"])).toEqual({
+    rules: ["F|\"2. C > 200MA\"", "E|\"Buy the open\" (p.4)", "X|Exit the Monday close [reading: the table gives no order type]"], added: ["[Declared reading 2] average type: simple"]});
+  expect(bookRules(["E|Buy", "X|[Declared adaptation] The basic page prints no exit. Coded: a trailing stop"]).rules).toEqual(["E|Buy", "X|The book gives no exit rule."]);
+  expect(bookRules(["E|Buy (symmetrical system; vault reading: they reverse) at once", "X|Sell"])).toEqual({rules: ["E|Buy (symmetrical system) at once", "X|Sell"], added: ["vault reading: they reverse"]});
+});
 it("comparison, gross return and bracketed losses", () => {
   const rows = compareTable([{name: "A", value: 0.165, stats: {total_return: 0.1765, cagr: 0.02, max_dd: -0.1}, hold: {total: 1, cagr: 0.1, dd: -0.5}}, {name: "B", note: "no data"}], 1e6);
   const row = (k: string) => rows.find(r => r[0] === k)![1];

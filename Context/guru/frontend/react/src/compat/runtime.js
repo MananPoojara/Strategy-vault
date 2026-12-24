@@ -2085,10 +2085,11 @@ function rulesPanel(v) {
   const caveat = v.guru==='ross'&&v.status!=='live', sub = {Setup:'All must be true',Entry:caveat?'Source entry conditions; unresolved choices remain explicit':'When all of these happen on a bar’s close',Exit:caveat?'Source management; a complete automatic exit is not assumed':'How the trade is closed'};
   const cards = rules => { const cols = ruleColumns(rules).filter(c => c.items.length || c.title !== 'Setup');
     return `<div class="rgrid crit crit4" style="--cols:${cols.length}">${cols.map(({title, items}, n) => `<div class="rcol"><h4 title="${esc(sub[title])}">${n + 1}. ${title}</h4>${caveat&&items.length&&title!=='Setup' ? `<p class="rsub">${sub[title]}</p>` : ''}${items.length?`<ul>${items.map(r => `<li title="${esc(r)}">${esc(plainRule(r))}</li>`).join('')}</ul>`:`<p class="muted">None in this rule</p>`}</div>`).join('')}</div>`; };
+  const flag = /unverified/i.test((v.added_rules || []).join(' ')) ? '<p class="rsub" data-unverified>Some details are our reading of the book and are not verified. See “How this is calculated”.</p>' : '';
   const split = sideRules(v), shown = S.side === 'short' ? 'short' : 'long';
-  if (split) return ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('');
+  if (split) return ['long', 'short'].map(k => `<div data-rules-of="${k}" ${split.source ? `title="${esc(split.source)}"` : ''} ${k === shown ? '' : 'hidden'}><h3 class="side-name">${k === 'long' ? 'Long' : 'Short'}</h3>${cards(split[k])}</div>`).join('') + flag;
   const summary = ruleSummary(v.rules || []);
-  return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}`;
+  return `${summary?`<p class="rule-summary"><b>${esc(familyDisplayName(v))}</b> ${esc(summary)}</p>`:''}${cards(v.rules || [])}${flag}`;
 }
 // ---- Full backtest page sections (user sheet "Full Backtest Page Changes", 23 Dec 2026); single runs and baskets share them.
 const futureTwin = v => {const tag=' · NIFTY futures',fut=(v.variant||'').endsWith(tag),want=fut?v.variant.slice(0,-tag.length):(v.variant||'')+tag;return {fut,other:CAT.find(x=>x.family===v.family&&x.variant===want&&x.status==='live')};};
