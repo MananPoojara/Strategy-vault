@@ -42,12 +42,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let Some(first) = b.first() else { continue };
-        let (m0, o) = (first.m, first.o);
+        let (m0, o) = (crate::intraday::session_open(&x.r[j].ticker, &x.r[j].date), first.o); // grid from the session open (R4 #662)
         let pc = prev_close; prev_close = Some(b[b.len() - 1].c);
         let Some(pc) = pc else { continue };
         if (o - pc).abs() <= dead * pc { continue; }
         let long = o > pc;
-        let fb: Vec<_> = b.iter().filter(|z| z.m - m0 < FIRST).collect();
+        let fb: Vec<_> = b.iter().filter(|z| z.m.saturating_sub(m0) < FIRST).collect();
         if fb.is_empty() { continue; }
         let lvl = if long { fb.iter().fold(f64::MIN, |a, z| a.max(z.h)) } else { fb.iter().fold(f64::MAX, |a, z| a.min(z.l)) };
         let mut pos: Option<(f64, f64, usize)> = None; // (fill, stop, entry minute) with the running extreme in `ext`
@@ -56,7 +56,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let push = |out: &mut Vec<Trade>, en: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] });
         let mut done = false;
         for (ix, z) in b.iter().enumerate() {
-            if z.m - m0 < FIRST { continue; }
+            if z.m.saturating_sub(m0) < FIRST { continue; }
             if let Some((en, sp, ei)) = pos {
                 if ix > ei {
                     let hit = if long { z.l <= sp } else { z.h >= sp };
