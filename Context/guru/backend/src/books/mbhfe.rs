@@ -77,7 +77,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "Book (p.72-73, Spreadsheets 2.7/2.8, 1/29/43-12/31/97): 2.7 -7.5% a year, 14% invested, 12 trades; 2.8 19.1% a year, 63% invested. Runs on the held index / ETF price series from SPX 1983 (SPY 1993) with FRED daily rates (DTB3 from 1954, DGS30 from 1977-02-15, DGS10 from 1962); the book window starts 1943 on S&P monthly closes, so the printed trade list is compared only for its post-1983 segment and the card stays UNVERIFIED (R4 #368 (1), #370). Out of the market = flat with no interest (the printed table's cash leg is not simulated). Indices only (R4 #364 (2)); the India engine holds no US rates and refuses it.",
            claim("", "", "", "", "S&P 1/29/43-12/31/97: -7.5% a.r. (< 1.0) vs 19.1% (> 1.15) (p.72-73)")) },
         nd("mbhfe_monetary_composite", "Monetary composite (Spreadsheet 2.9)", "Ch 2 · Liquidity: monetary gauges",
-           "monthly T-bill yield, Dow Jones 20 Bond Average and 30-year Treasury yield - not in the vault",
+           "Dow Jones 20 Bond Average - not in the vault (the T-bill yield and, from 1977, the 30-year Treasury yield are held)",
            &["E|\"Buy S&P when 3-Month T-Bill Yield 12-Month ROC <= 6.0%, Dow Jones 20 Bond Average 12-Month ROC > -1.5%, and 30-Year Treasury Bond Rate 12-Month ROC < 9%. Exit when any of these is no longer true.\" (Spreadsheet 2.9, p.74)"],
            "", claim("", "", "", "", "S&P 1/43-12/97: 20.1% a.r. when invested")),
         StrategyDef { needs_series: &["BOU_CUMFN"], ..d("mbhfe_capacity_util", "Capacity utilization 81.5% / 88.5% (Spreadsheets 2.10-2.11)", "Ch 2 · Economic gauges", "Long", Live, &[],
