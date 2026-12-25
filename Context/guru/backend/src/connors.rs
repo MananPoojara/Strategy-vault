@@ -1827,8 +1827,9 @@ mod raw_signals_tests {
         let mut legs = vec![100.];
         for w in cycle.iter().cycle().take(200).collect::<Vec<_>>().windows(2) { let n = (w[1] - w[0]).abs().ceil() as usize; legs.extend((1..=n).map(|k| w[0] + (w[1] - w[0]) * k as f64 / n as f64)); }
         let waves: Vec<f64> = (0..1500).map(|i| 100. + 30. * (i as f64 / 9.).sin() + 8. * (i as f64 / 37.).sin()).collect();
-        for id in ["etfs_1234", "nktrd_ftse_december"] {
-            let path: &[f64] = if id == "etfs_1234" { &legs[..1500] } else { &waves };
+        // the same legs upside down, so the small swing is once a fall and once a rise
+        let flip: Vec<f64> = legs.iter().map(|c| 250. - c).collect();
+        for (id, path, peaks) in [("etfs_1234", &legs[..1500], true), ("etfs_1234", &flip[..1500], false), ("nktrd_ftse_december", &waves[..], false)] {
             let raw: Vec<Row> = path.iter().enumerate().map(|(i, &c)| { let d = chrono_day(i); Row { ticker: crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == "&SP").unwrap()), date: d, open: c, high: c + 0.2, low: c - 0.2, close: c, volume: None } }).collect();
             let adj: Vec<Row> = raw.iter().map(|r| Row { open: r.open + 50., high: r.high + 50., low: r.low + 50., close: r.close + 50., ..r.clone() }).collect();
             let mut x = Ctx::new(&adj, &adj, &[]);
@@ -1842,6 +1843,13 @@ mod raw_signals_tests {
             if id == "etfs_1234" { assert_ne!(view(run(id, &x, 0, 1499, &Params::new()).unwrap(), 50.), b, "{id}: default"); }
             assert!(!b.is_empty(), "{id}: no trades on the test series");
             assert_eq!(a, b, "{id}");
+            if id == "etfs_1234" {
+                // REV F5: the offset is read on the bar that set the extreme the small swing leaves (the peaks, or the troughs upside down), not on
+                // the confirming bar: stepping it on every other bar changes nothing
+                let ext = |i: usize| i == 0 || i + 1 == path.len() || ((path[i] - path[i - 1]) * (path[i + 1] - path[i]) < 0. && (path[i] > path[i - 1]) == peaks);
+                x.extra.insert("RAW.Close".into(), adj.iter().enumerate().map(|(i, r)| r.close - if ext(i) { 50. } else { 0. }).collect());
+                assert_eq!(view(run(id, &x, 0, 1499, &p).unwrap(), 50.), b, "{id}: stepping offset, peaks {peaks}");
+            }
         }
     }
     /// Calendar date of the i-th weekday from Monday 3 January 2000.
