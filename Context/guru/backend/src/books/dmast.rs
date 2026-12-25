@@ -151,8 +151,9 @@ const FAD1: &[PDef] = &[
     ("pctsw", "pctsw: 0 = Tosc in points, 1 = Tosc in percent of the EMA", 0., 0., 1., 1.),
     ("degree", "Polynomial degree (1 line … 6)", 1., 1., 6., 1.),
     ("ndays", "NDays, alpha = 2/(1+NDays)", 25., 5., 60., 1.),
-    ("dup", "dup, Tosc level for a buy", 0.325, 0.025, 3., 0.025),
-    ("ddn", "ddn, Tosc level (negative) for a sell", 0.525, 0.025, 3., 0.025),
+    ("dup", "dup, Tosc level for a buy (book's yen price points: 1 point = 0.01 on &6J)", 0.325, 0.025, 3., 0.025),
+    ("ddn", "ddn, Tosc level (negative) for a sell (book's yen price points: 1 point = 0.01 on &6J)", 0.525, 0.025, 3., 0.025),
+    ("fill", "Fill: 0 = fills at the signal close - not tradable (the program, default), 1 = next open", 0., 0., 1., 1.),
 ];
 const FAD2: &[PDef] = &[
     ("pctsw", "pctsw: 0 = Tosc in points, 1 = Tosc in percent of the EMA", 1., 0., 1., 1.),
@@ -199,7 +200,7 @@ fn table() -> Vec<S> {
                 "E|Sell (reverse to short) on the close if Tosc is less than -ddn.",
                 "X|Stop and reverse; no other exit.",
             ],
-            notes: "Code IV-10 defaults: pctsw=0, degree=1, NDays=25, dup=0.325, ddn=0.525 (delup/deldn=99 = disabled). Book market: Japanese Yen futures 1988-1998 (24 trades, 66.7% win, PF 8.47). pctsw=0 measures Tosc in price points, so on an index the default levels are tiny relative to price; this is the book's literal setting (the book recommends pctsw=1 for wide-ranging markets such as the S&P 500 — available as a parameter). MaxBarsBack 40 as the book states.",
+            notes: "The program fills at the close of the signal day, which cannot be traded (the close is needed to compute the signal); choose Fill = next open for a tradable version. Code IV-10 defaults: pctsw=0, degree=1, NDays=25, dup=0.325, ddn=0.525 (delup/deldn=99 = disabled). Book market: Japanese Yen futures 1988-1998 (24 trades, 66.7% win, PF 8.47). Runs on the Norgate yen continuous contract (&6J) only. The book's price unit is 100 x Norgate's, so dup and ddn are divided by 100 (data construction, not a rule choice). The printed table is a walk-forward splice with different parameters by year; this card holds the program's printed defaults, which are the last windows' optimum, over all years (so 1988-1997 results are partly in-sample). 1 labelled reading: (1) the printed defaults are used over all years instead of the walk-forward splice. Not the book's result: the printed defaults alone give 8 of the 24 printed trades; replaying the p. IV-4 walk-forward schedule gives 28 entries, 21 of the 24 on the same day and side (7 not printed; the 1988-92 row is our assumption, the page prints none); the defaults over the full history give 109 trades with 45.0% winners, against the book's 66.7% over 24 trades. With pctsw=1 the percent divides by the back-adjusted average, not by the traded price. MaxBarsBack 40 as the book states.",
             defs: FAD1, fam: ("dmast_poly", "Meyers polynomial trend systems", "Fading memory I (level)") },
         S { id: "dmast_fadmem2", name: "Fading Memory Polynomial II (Tosc swing) system", group: "V · Fading Memory Polynomial II", status: Live,
             rules: &[
@@ -258,7 +259,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let s = table().into_iter().find(|s| s.id == id && matches!(s.status, Status::Live))?;
     Some(s.defs.iter().map(|&(key, label, def, min, max, step)| ParamDef { key, label, def, min, max, step }).collect())
 }
-const INTS: &[&str] = &["pw", "n", "degree", "pctsw"];
+const INTS: &[&str] = &["pw", "n", "degree", "pctsw", "fill"];
 fn get(id: &str, p: &Params) -> Option<impl Fn(&str) -> f64> {
     let defs = params(id)?;
     for (k, v) in p {
@@ -305,9 +306,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (pctsw, deg) = (g("pctsw"), g("degree") as usize);
             let alf = 2. / (1. + g("ndays"));
             let cc = 1. - alf;
-            let (dup, ddn, delup, deldn) = if one { (g("dup"), g("ddn"), 99., 99.) } else { (99., 99., g("delup"), g("deldn")) };
+            // The book's JY price unit is 100 x the Norgate &6J quote (one of its points, $1,250, is 0.01 there), so the level
+            // thresholds (pctsw=0) are divided by 100; pctsw=1 levels are percents and stay.
+            let unit = if pctsw == 1. { 1. } else { 0.01 };
+            let (dup, ddn, delup, deldn) = if one { (g("dup") * unit, g("ddn") * unit, 99., 99.) } else { (99., 99., g("delup"), g("deldn")) };
             let (mut b, mut xma) = ([0f64; 7], 0.);
             let mut sw = Swing::new(false, delup, deldn, 0.);
+            let next_open = one && g("fill") == 1.;
+            let order = move |d, tag| if next_open { mkt(d, tag) } else { on_close(d, tag) };
             engine(x, from, to, 40, |i, cb, mp| {
                 let prc = c[i];
                 if cb == 1 { b = [0.; 7]; b[0] = prc / alf; xma = prc; sw = Swing::new(false, delup, deldn, 0.); return vec![]; }
@@ -320,8 +326,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if delup < 99. { sw.update(ratio, None); }
                 let mut o = vec![];
                 if dup != 99. {
-                    if mp <= 0 && ratio > dup { o.push(on_close(1, "Bdup")); }
-                    if mp >= 0 && ratio < -ddn { o.push(on_close(-1, "Sddn")); }
+                    if mp <= 0 && ratio > dup { o.push(order(1, "Bdup")); }
+                    if mp >= 0 && ratio < -ddn { o.push(order(-1, "Sddn")); }
                 }
                 if delup != 99. {
                     if mp <= 0 && sw.turned(1) { o.push(on_close(1, "B%Dxup")); }
