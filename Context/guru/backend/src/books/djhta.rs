@@ -26,7 +26,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
                      "X|\"After a Thursday close, all you had to do was enter your order for the coming Thursday (or Friday morning). You were always in the market.\" (p.126): stop and reverse"],
             notes: DUNN_NOTE, claim: None },
         nt("djhta_donchian", "Donchian 5- and 20-day moving average method", "Ch.8 Following the trend (p.126-128)",
-           "penetrations are counted in futures price units by price class (40 cents for commodities over 400, 'six price classes'), given in a 'condensed version', with weekday-dependent order timing; no unit exists for indices or stocks",
+           "Held (R4 #791). The rule (p.126-129, futures price units: cotton 0.10, 40 cents for wheat, soybeans and silver over 400) is complete except these choices that change trades, more than the limit of 4: (1) whether Rule A fires on any close beyond the average or only the crossing close; (2) whether a close under one unit on the other side ends an occasion; (3) the same question as (1) for Rules B and C; (4) which 60 sessions the Rule D comparison means; (5) whether the 25-session points include the current occasion's own closes; (6) how the 20-day window of Rule C is counted and restarted.",
            &["E|Rule A: act on closes that cross the 20-day average by one full unit more than the previous penetration; Rules B-D, supplemental timing rules (p.126-128)"]),
         nt("djhta_indicators", "Moving-average crossovers, MACD, DMI, RSI, stochastics, %R, momentum, CCI", "Ch.8-9 Indicators (p.131-183)",
            "indicator descriptions with typical readings, no settings plus exits; the DMI crossover with the extreme-point rule is Wilder's own system (wwnc_dmi), the stochastics chapter is Lane's description",
