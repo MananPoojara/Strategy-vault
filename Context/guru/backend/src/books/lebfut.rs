@@ -525,13 +525,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (pdi, mdi, adx) = dmi_ts(x, u("dmi_n"), start);
             let (af, asl) = (atr(x, u("a_fast")), atr(x, u("a_slow")));
             let (amin, ch, bea, be, biga) = (g("adx_min"), u("ch"), g("be_at"), g("be"), g("big_at"));
-            let mut mc = 0.;
+            let mut mc = f64::NEG_INFINITY; // back-adjusted prices can be negative
             sim(x, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if k < 1 { return v; }
                 if pos.mp == 0 && gt(adx[k], amin) && gt(pdi[k], mdi[k]) && !gt(pdi[k - 1], mdi[k - 1]) && gt(af[k], asl[k]) {
                     v.push(o(K::Buy, Ty::Open, 0., "Long Entry"));
-                    mc = 0.;
+                    mc = f64::NEG_INFINITY;
                 }
                 if pos.mp == 1 {
                     if c[k] > mc { mc = c[k]; }
