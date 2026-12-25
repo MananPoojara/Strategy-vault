@@ -443,7 +443,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// Lane I2 (R4 #394): the S&P 500 index back to 1928 as its own context, from Norgate $SPX (same directory and loader as $NYA / $COMP).
 /// Masonson's All About Market Timing (2004) tests its seasonal and presidential-cycle rules on the S&P 500 1950-1995 (p.100-126); the vault's
 /// own SPX starts in 1983. Norgate's $SPX is the price index (no dividends); it has no real opens before 1962 (open = close) and mostly repeats the
-/// previous close 1962-1981. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
+/// previous close from 1962 to about 2005. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
 pub const SPX_CARDS: &[&str] = &["mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
