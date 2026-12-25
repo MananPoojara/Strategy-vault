@@ -1573,7 +1573,16 @@ pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "at
 /// Cards whose percent or ratio rule is taken on the raw price of the contract held (R4 #423, #641), without changing their admission.
 pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope", "etfs_1234", "nktrd_ftse_december"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) || PERCENT_RAW_FUT_ONLY.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL_K4SV.contains(&id) || id.starts_with("ss_study_fresh_adx") || DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
+/// R4 #893 (7) (K4): price-only futures cards that also run on indices, ETFs and stocks as a labelled adaptation: (id, label naming the book's market).
+pub const DUAL_K4893: &[(&str, &str)] = &[
+    ("dtrdb_third_band", "DECLARED ADAPTATION (R4 #893 (7)): Downey's daily case studies are soybean, natural gas and silver futures (the preface names all asset classes); the same rule on daily index, ETF and stock bars."),
+    ("dunci_ma100", "DECLARED ADAPTATION (R4 #893 (7)): Dunsby et al. run the 100-day rule on commodity futures; the same rule on daily index, ETF and stock bars."),
+    ("ehcat_stoch_anticipation", "DECLARED ADAPTATION (R4 #893 (7)): Ehlers tests the rule on S&P 500 futures; the same rule on daily index, ETF and stock bars."),
+    ("hcsc_green_cross", "DECLARED ADAPTATION (R4 #893 (7)): the Harmonic Stock Clock book trades index futures; the same daily rule on index, ETF and stock bars."),
+    ("hxidx_3ma_delay", "DECLARED ADAPTATION (R4 #893 (7)): Hexton's examples are the FTSE 100 and individual UK shares; the same daily rule on index, ETF and stock bars."),
+];
+pub fn k4893_basis(id: &str) -> Option<&'static str> { DUAL_K4893.iter().find(|c| c.0 == id).map(|c| c.1) }
+pub fn is_dual(id: &str) -> bool { k4893_basis(id).is_some() || DUAL_K4SV.contains(&id) || id.starts_with("ss_study_fresh_adx") || DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "ctcn_goldfarb", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
