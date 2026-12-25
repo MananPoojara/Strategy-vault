@@ -345,7 +345,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (pct, pat) = (g("pct"), g("pattern") >= 0.5);
             sim_ep6(x, from, to, on, |i, st| {
                 if i + 1 >= n { return vec![]; }
-                let can = !pat || hc[i] - lc[i] < atr[i];
+                let can = !pat || crate::connors::dm_gt(atr[i], hc[i] - lc[i], c[i]);
                 let (stb, sts) = (o[i + 1] + pct * tr[i], o[i + 1] - pct * tr[i]);
                 let mut v = vec![];
                 if can && st.entries_today == 0 { v.push(entry(B, Stop, stb, "pattbuy")); v.push(entry(S, Stop, sts, "pattsell")); }
@@ -367,7 +367,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // the stop applies on every day after the entry day (orders built at a close are for the next bar)
                 if mp == B { v.push(exit(S, Stop, (o[j] - pct * rng[i]).max(lc[i]), "62% ORB / 4-close stop")); }
                 if mp == S { v.push(exit(B, Stop, (o[j] + pct * rng[i]).min(hc[i]), "62% ORB / 4-close stop")); }
-                if hc[i] - lc[i] < avg_rng[i] {
+                if crate::connors::dm_gt(avg_rng[i], hc[i] - lc[i], c[i]) {
                     if c[i] > c[j - tb] { v.push(entry(B, Stop, (o[j] + pct * rng[i]).max(hc[i]), "four-close buy")); }
                     if c[i] < c[j - tb] && !longs_only { v.push(entry(S, Stop, (o[j] - pct * rng[i]).min(lc[i]), "four-close sell")); }
                 }
@@ -377,8 +377,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "putg_daily_range" => sim(x, from, to, |i, _| {
             let mid = (h[i] + l[i]) / 2.0;
             let mut v = vec![];
-            if c[i] < o[i] && c[i] < mid { v.push(entry(B, Open, f64::NAN, "buy down close")); v.push(exit(S, Close, f64::NAN, "close")); }
-            if c[i] > o[i] && c[i] > mid && !longs_only { v.push(entry(S, Open, f64::NAN, "sell up close")); v.push(exit(B, Close, f64::NAN, "close")); }
+            if c[i] < o[i] && crate::connors::dm_gt(mid, c[i], c[i]) { v.push(entry(B, Open, f64::NAN, "buy down close")); v.push(exit(S, Close, f64::NAN, "close")); }
+            if c[i] > o[i] && crate::connors::dm_gt(c[i], mid, c[i]) && !longs_only { v.push(entry(S, Open, f64::NAN, "sell up close")); v.push(exit(B, Close, f64::NAN, "close")); }
             v
         }),
         // lead decision 199: "three ticks" = 3 ticks of the traded instrument (decision 57 / D1-01); p.tick > 0 sets the tick
@@ -405,7 +405,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mp = st.mp();
                 if mp == B { v.push(exit(S, Stop, o[j] - orb * rng[i], "0.5 ORB stop")); }
                 if mp == S { v.push(exit(B, Stop, o[j] + orb * rng[i], "0.5 ORB stop")); }
-                if i >= lb && j >= tb && (1..=lb).all(|k| rng[i] < rng[i - k]) {
+                if i >= lb && j >= tb && (1..=lb).all(|k| crate::connors::dm_gt(rng[i - k], rng[i], h[i])) {
                     if c[i] > c[j - tb] { v.push(entry(B, Stop, (o[j] + orb * rng[i]).max(h[i]), "narrow range buy")); }
                     if c[i] < c[j - tb] { v.push(entry(S, Stop, (o[j] - orb * rng[i]).min(l[i]), "narrow range sell")); }
                 }
