@@ -60,18 +60,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
         }
-        // zigzag with bar j
+        // zigzag with bar j; R4 #641: the percent is of the raw price of the bar that set the extreme (offset 0 off futures)
+        let off = crate::fut1::offset;
         let mut newp = false;
         if dir == 0 {
             if h[j] > hi { hi = h[j]; hi_i = j; } if l[j] < lo { lo = l[j]; lo_i = j; }
-            if h[j] - lo >= rev * lo && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
-            else if hi - l[j] >= rev * hi && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
+            if h[j] - lo >= rev * (lo - off(lo_i)) && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
+            else if hi - l[j] >= rev * (hi - off(hi_i)) && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
         } else if dir > 0 {
             if h[j] > hi { hi = h[j]; hi_i = j; }
-            if hi - l[j] >= rev * hi && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
+            if hi - l[j] >= rev * (hi - off(hi_i)) && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
         } else {
             if l[j] < lo { lo = l[j]; lo_i = j; }
-            if h[j] - lo >= rev * lo && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
+            if h[j] - lo >= rev * (lo - off(lo_i)) && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
         }
         if newp {
             ord = None;
