@@ -1150,7 +1150,6 @@ fn base_policy(def:&StrategyDef)->Policy {
         let mut p=requirement("declared_index_timing", &["index", "etf"], "Equis MS72PRFT.DTA record 93 and MetaStock 7.2 Chaikin example; R4 #353. Actual NIFTY 50 and SPY only, subject to history checks; other indices, ETFs, stocks and baskets remain unreviewed.");
         p.market_adaptation=true; return p;
     }
-    if def.id==crate::books::w59bci::ID {return requirement("futures",&["futures","individual_stock"],crate::futures::card_basis(def).unwrap_or_default());}
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
     if let Some(basis)=crate::futures::k4893_basis(def.id) {let mut p=requirement("index_etf_or_stock", &["index","etf","individual_stock"], basis);p.market_adaptation=true;return p;} // R4 #893 (7)
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
@@ -1703,10 +1702,10 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
-    if def.id==crate::books::w59bci::ID && native_stock && ticker!=crate::books::w59bci::IBM {return Some(Issue{status:"needs_data",note:format!("The book's one stock is IBM; {ticker} is not offered.")});}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
-    if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
+    // R4 #893 (7): these two had no futures route, and the cash admission gives them none
+    if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) && !matches!(def.id,"tywew_ema15_30"|"winston_ma15m") {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
     let p=policy(def);let selected=selected_type(ticker,native_stock);
     if let Some(issue)=tradable_check_issue(def,ticker,native_stock){return Some(issue);} // decisions #177/#179
     if def.id=="ndbrm_nasdaq_ad" && ticker!=crate::futures::COMP_TICKER {return Some(Issue{status:"needs_data",note:"Ned Davis chart 2-30 (p.47) times the NASDAQ Composite with NASDAQ breadth: runs on the Nasdaq Composite (Norgate $COMP) only.".into()});}
@@ -2219,10 +2218,17 @@ mod tests {
     /// The table is read at one position in each chain, so no strategy may match two entries, or an entry and a block
     /// that is still code (the chains would otherwise depend on the order).
     #[test]
-    fn w59_bci_admits_ibm_and_no_other_stock() {
+    fn w59_bci_admits_stocks_and_index_bars() { // R4 #893 (7)
         let d = crate::books::w59bci::catalogue().remove(0);
-        assert!(check(&d, "IBM", true).is_none());
-        assert!(check(&d, "AAPL", true).is_some());
+        for (t, stock) in [("IBM", true), ("AAPL", true), ("SPY", false), ("NIFTY 50", false)] { assert!(check(&d, t, stock).is_none(), "{t}"); }
+    }
+
+    #[test]
+    fn cash_admitted_index_and_etf_cards_get_no_futures() { // R4 #893 (7)
+        for d in crate::books::catalogue().into_iter().filter(|d| matches!(d.id, "tywew_ema15_30" | "winston_ma15m")) {
+            assert!(check(&d, "E-mini S&P 500 (Norgate &ES)", false).is_some(), "{}", d.id);
+            assert!(check(&d, "SPY", false).is_none(), "{}", d.id);
+        }
     }
 
     #[test]
