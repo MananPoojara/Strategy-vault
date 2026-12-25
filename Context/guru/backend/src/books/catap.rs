@@ -48,12 +48,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let mut out = Vec::new();
     for &(date, side, _, _, _) in ROWS {
         let i = x.r.partition_point(|r| r.date.as_str() < date);
-        if i + 5 > to || i >= n || i < from || x.r[i].date.as_str() > date_plus_7(date).as_str() { continue; }
+        if i >= to || i >= n || i < from || x.r[i].date.as_str() > date_plus_7(date).as_str() { continue; }
         let e = x.c[i];
         // the 1 point stop over the next five sessions (intraday high for a short, low for a long), filled at the stop
-        let hit = (i + 1..=i + 5).find(|&j| if side < 0.0 { x.h[j] >= e + 1.0 } else { x.l[j] <= e - 1.0 });
-        let (xi, xp, why) = match hit { Some(j) => (j, if side < 0.0 { e + 1.0 } else { e - 1.0 }, "1 point stop"), None => (i + 5, x.c[i + 5], "close 5 sessions later") };
-        out.push(Trade { dir: side, legs: vec![Leg { i, px: e, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: i, open: false, exits: vec![] });
+        let hit = (i + 1..=(i + 5).min(to)).find(|&j| if side < 0.0 { x.h[j] >= e + 1.0 } else { x.l[j] <= e - 1.0 });
+        // R4 #929: a window that ends inside the five sessions shows the trade open
+        let open = hit.is_none() && i + 5 > to;
+        let (xi, xp, why) = match hit { Some(j) => (j, if side < 0.0 { e + 1.0 } else { e - 1.0 }, "1 point stop"), None if open => (to, x.c[to], "open"), None => (i + 5, x.c[i + 5], "close 5 sessions later") };
+        out.push(Trade { dir: side, legs: vec![Leg { i, px: e, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] });
     }
     Some(out)
 }
@@ -84,6 +86,13 @@ mod tests {
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert!(t[0].dir < 0. && (t[0].exit_px - 58.0).abs() < 1e-9 && t[0].exit_i == 2 && (t[0].dir * (t[0].exit_px - t[0].legs[0].px) + 1.0).abs() < 1e-9);
+        // R4 #929: the window's end does not lose a stopped trade, and shows a running one open
+        let t = run(ID, &x, 0, 2, &Params::new()).unwrap();
+        assert!(t.len() == 1 && !t[0].open && t[0].exit_i == 2);
+        let mut r = r.clone();
+        r[2].high = 57.5;
+        let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 4, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].open && t[0].exit_i == 4);
         assert!(run("x", &x, 0, 5, &Params::new()).is_none());
     }
 }
