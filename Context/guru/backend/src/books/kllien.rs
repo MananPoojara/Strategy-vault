@@ -10,10 +10,10 @@ pub const BOOK: &str = "klhpt";
 pub const REVIEWED: &[&str] = &["klhpt_cci_right", "kldst_perfect_order", "klhpt_rsi_coaster"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const CCI_NOTE: &str = "[Declared readings] CCI(20) = (typical price - its 20-day average) / (0.015 x mean absolute deviation), typical price = (high + low + close) / 3. An excursion is a run of closes with CCI above +100 (short: below -100); the prior peak is the highest (lowest) CCI of the last finished excursion. In a later excursion the first close whose CCI is beyond that peak enters at the close; one entry per excursion. Stop = the signal candle's low (high); risk R = entry - stop (no trade if R = 0). Half is sold at entry + R, the stop on the rest then moves to the entry price from the next bar, and the rest is sold at entry + 2R. Limits fill at the level or a better open; stops at the level or a worse open; when a bar touches both the stop and a target the stop is taken first (the order inside the bar is unknown). Daily bars (the book: daily or hourly). [Unstated choices, honest count 8 (R4 #400/#408)] (1) the CCI(20) formula with typical price (H+L+C)/3 and 0.015 x mean absolute deviation; (2) an excursion is a run of closes beyond +100 (-100), the prior peak being that of the last finished excursion; (3) one entry per excursion; (4) the stop is the signal candle's low (high) and R = entry - stop; (5) half is sold at entry + R; (6) the stop on the rest moves to the entry price from the next bar; (7) limits fill at the level or a better open, stops at the level or a worse open; (8) when a bar touches both the stop and a target the stop is taken first .";
+const CCI_NOTE: &str = "[Declared readings] CCI(20) = (typical price - its 20-day average) / (0.015 x mean absolute deviation), typical price = (high + low + close) / 3. An excursion is a run of closes with CCI above +100 (short: below -100); the prior peak is the highest (lowest) CCI of the last finished excursion. In a later excursion the first close whose CCI is beyond that peak enters at the close; one entry per excursion. Stop = the signal candle's low (high); risk R = entry - stop (no trade if R = 0). Half is sold at entry + R, the stop on the rest then moves to the entry price from the next bar (the same day when the half fills at the open), and the rest is sold at entry + 2R. Limits fill at the level or a better open; stops at the level or a worse open; when a bar touches both the stop and a target the stop is taken first (the order inside the bar is unknown). Daily bars (the book: daily or hourly). [Unstated choices, honest count 8 (R4 #400/#408)] (1) the CCI(20) formula with typical price (H+L+C)/3 and 0.015 x mean absolute deviation; (2) an excursion is a run of closes beyond +100 (-100), the prior peak being that of the last finished excursion; (3) one entry per excursion; (4) the stop is the signal candle's low (high) and R = entry - stop; (5) half is sold at entry + R; (6) the stop on the rest moves to the entry price from the next bar, or the same day when the half fills at the open; (7) limits fill at the level or a better open, stops at the level or a worse open; (8) when a bar touches both the stop and a target the stop is taken first .";
 const PO_NOTE: &str = "[Declared readings] Perfect order up = 10-day > 20-day > 50-day > 100-day > 200-day simple averages of closes (down: the reverse). The formation day is the first close in perfect order. If the order holds on that close and the next four, and the 14-day ADX rose on the fourth (\"ADX pointing upward\"; the 'ideally greater than 20' wish is not applied), buy (sell) at the open of the fifth candle after the formation. Stop = the formation day's low (high), from the entry bar. Exit at the next open after the first close when the perfect order no longer holds (the book's examples exit 'when prices open'). One position at a time; a new trade needs a new formation. [Unstated choices, honest count 6 (R4 #400/#408)] (1) the formation day is the first close in perfect order; (2) 'ADX pointing upward' = the 14-day ADX rose on the fourth day; (3) the 'ideally greater than 20' wish is not applied; (4) the buy (sell) is at the open of the fifth candle after the formation; (5) the stop is the formation day's low (high); (6) the exit is the next open after the first close without the perfect order .";
 
-const RSIC_NOTE: &str = "[Declared readings] (1) RSI = Wilder's RSI of the close, length 14 (the text gives only the 70/30 levels). (2) The signal bar is the first close back through the level on a candle of the signal's colour: RSI of the previous close below 30 and RSI of this close above 30 on an up candle (close above open); short mirrored at 70. (3) The swing low (high) for the stop is the lowest low (highest high) from the first bar of the run of RSI readings beyond the level through the signal bar. (4) Entry at the next bar's open (Rule 3; the worked example's same-price re-entry is not used); a trade whose open is already at or beyond the stop has no risk and is not taken. The half target (50% of the entry-to-stop distance) and the stop are walked on the daily bar by the module's convention, the stop first when one bar holds both, resolved on real 1-minute bars where they exist (EP6); the breakeven stop works from the bar after the first target. The rest closes at the close of the bar on which RSI, having been beyond the opposite level since entry, comes back inside it, and a signal on that same bar enters at the next open. Wilder RSI; a signal while a position is open is not taken; a position open at the end is marked open. Book: currency pairs (daily and 4-hour charts); no result table is printed. [Unstated choices, honest count 7 (R4 #400/#408)] (1) RSI is Wilder's RSI of length 14; (2) the signal bar is the first close back through the level on a candle of the signal's colour; (3) the stop's swing low (high) runs from the first bar of the RSI run beyond the level through the signal bar; (4) entry at the next bar's open, and a trade with no risk is not taken; (5) the half target and the stop are walked on the daily bar with the stop first; (6) the breakeven stop works from the bar after the first target; (7) the rest closes when RSI comes back inside the opposite level, and a signal while a position is open is not taken . ";
+const RSIC_NOTE: &str = "[Declared readings] (1) RSI = Wilder's RSI of the close, length 14 (the text gives only the 70/30 levels). (2) The signal bar is the first close back through the level on a candle of the signal's colour: RSI of the previous close below 30 and RSI of this close above 30 on an up candle (close above open); short mirrored at 70. (3) The swing low (high) for the stop is the lowest low (highest high) from the first bar of the run of RSI readings beyond the level through the signal bar. (4) Entry at the next bar's open (Rule 3; the worked example's same-price re-entry is not used); a trade whose open is already at or beyond the stop has no risk and is not taken. The half target (50% of the entry-to-stop distance) and the stop are walked on the daily bar by the module's convention, the stop first when one bar holds both, resolved on real 1-minute bars where they exist (EP6); the breakeven stop works from the bar after the first target (the same day when the half fills at the open). The rest closes at the close of the bar on which RSI, having been beyond the opposite level since entry, comes back inside it, and a signal on that same bar enters at the next open. Wilder RSI; a signal while a position is open is not taken; a position open at the end is marked open. Book: currency pairs (daily and 4-hour charts); no result table is printed. [Unstated choices, honest count 7 (R4 #400/#408)] (1) RSI is Wilder's RSI of length 14; (2) the signal bar is the first close back through the level on a candle of the signal's colour; (3) the stop's swing low (high) runs from the first bar of the RSI run beyond the level through the signal bar; (4) entry at the next bar's open, and a trade with no risk is not taken; (5) the half target and the stop are walked on the daily bar with the stop first; (6) the breakeven stop works from the bar after the first target, or the same day when the half fills at the open; (7) the rest closes when RSI comes back inside the opposite level, and a signal while a position is open is not taken . ";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
@@ -99,8 +99,10 @@ struct Cci { done: bool, ex: Vec<(usize, f64, f64)>, closed: Option<(f64, &'stat
 /// it (at the level; on a gap segment at the gap's end).
 fn cci_walk(i: usize, o: f64, d: f64, e: f64, stop: f64, r: f64, done0: bool, z: &mut Cci, segs: &[crate::intraday_ep6::Seg]) -> Vec<crate::intraday_ep6::Ev> {
     use crate::intraday_ep6::Ev;
-    let s = if done0 { e } else { stop };
-    let why_s = if done0 { "breakeven stop after the first target" } else { "stop: signal candle" };
+    // R4 #910 (3): a half filled at the open is the day's first event, so break-even holds from it
+    let be = done0 || d * (o - (e + d * r)) >= 0.;
+    let s = if be { e } else { stop };
+    let why_s = if be { "breakeven stop after the first target" } else { "stop: signal candle" };
     let (t1, t2) = (e + d * r, e + d * 2. * r);
     let mut ev = vec![];
     let open = [crate::intraday_ep6::Seg { a: o, b: o, gap: false }];
@@ -138,14 +140,18 @@ fn run_cci_ep6(x: &Ctx, from: usize, to: usize, n: usize, lv: f64, on: bool) -> 
                 let (d, e) = (t.dir, t.legs[0].px);
                 let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
                 let conv = |z: &mut Cci| {
-                    let s = if done { e } else { stop };
+                    // R4 #910 (3): a half filled at the open is the day's first event, so break-even holds from it
+                    let be = done || d * (o - (e + d * r)) >= 0.;
+                    let s = if be { e } else { stop };
+                    if be && !done { z.ex.push((i, o, 0.5)); z.done = true; }
                     let beyond_stop = |p: f64| if d > 0. { p < s } else { p > s };
                     let reach = |tg: f64| if d > 0. { h >= tg } else { l <= tg };
                     let (t1, t2) = (e + d * r, e + d * 2. * r);
-                    if beyond_stop(o) { z.closed = Some((o, if done { "breakeven stop after the first target" } else { "stop: signal candle" })); }
-                    else if beyond_stop(if d > 0. { l } else { h }) { z.closed = Some((s, if done { "breakeven stop after the first target" } else { "stop: signal candle" })); }
+                    if beyond_stop(o) { z.closed = Some((o, if be { "breakeven stop after the first target" } else { "stop: signal candle" })); }
+                    else if z.done && d * (o - t2) >= 0. { z.closed = Some((o, "second target (2 x risk)")); }
+                    else if beyond_stop(if d > 0. { l } else { h }) { z.closed = Some((s, if be { "breakeven stop after the first target" } else { "stop: signal candle" })); }
                     else {
-                        if !done && reach(t1) { z.ex.push((i, if (d > 0. && o >= t1) || (d < 0. && o <= t1) { o } else { t1 }, 0.5)); z.done = true; }
+                        if !z.done && reach(t1) { z.ex.push((i, if (d > 0. && o >= t1) || (d < 0. && o <= t1) { o } else { t1 }, 0.5)); z.done = true; }
                         if z.done && reach(t2) { z.closed = Some((if (d > 0. && o >= t2) || (d < 0. && o <= t2) { o } else { t2 }, "second target (2 x risk)")); }
                     }
                 };
@@ -218,9 +224,9 @@ fn run_rsic(x: &Ctx, from: usize, to: usize, n: usize, hi: f64, tf: f64, on: boo
             // R4 #910: the half at its target fills at an open beyond it; the rest then meets the stop in force at the open
             let first = p.e + d * tf * p.risk;
             let gapped = !p.done && i > p.t.legs[0].i && d * (x.o[i] - first) >= 0.;
-            let (s, tgt) = (if p.done { p.e } else { p.stop }, if p.done || gapped { f64::NAN } else { first });
+            if gapped { p.ex.push((i, x.o[i], 0.5)); p.done = true; } // R4 #910 (3): break-even holds from this fill
+            let (s, tgt) = (if p.done { p.e } else { p.stop }, if p.done { f64::NAN } else { first });
             let at_entry = p.done;
-            if gapped { p.ex.push((i, x.o[i], 0.5)); p.done = true; }
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             let conv = || -> Option<(f64, &'static str)> {
                 let why = if at_entry { "breakeven stop after the first target" } else { "stop: swing" };
@@ -355,5 +361,36 @@ mod rsic_tests {
         assert_eq!(t0.exits.len(), 2, "half at the target, the rest at the RSI exit: {:?} {}", t0.exits, t0.reason);
         assert!((t0.exits[0].2 - 0.5).abs() < 1e-12 && (t0.exits[1].2 - 0.5).abs() < 1e-12);
         assert!(t0.reason.starts_with("RSI back inside"), "{}", t0.reason);
+        // R4 #910 (3): the day after entry opens past the half target and trades back to entry: both halves leave that day
+        let (i, e) = (sig + 1, b[sig + 1].0);
+        let (mut r, o) = (r.clone(), e + 20.0);
+        r[i] = Row { high: e + 0.1, low: e - 0.1, close: e, ..r[i].clone() }; // the half is not taken on the entry bar
+        r[i + 1] = Row { open: o, high: o, low: e - 1.0, close: e, ..r[i + 1].clone() };
+        let t = run_rsic(&Ctx::new(&r, &[], &[]), 1, r.len() - 1, 14, 70.0, 0.5, false);
+        assert_eq!(t[0].exits.iter().map(|v| (v.0, v.1)).collect::<Vec<_>>(), vec![(i + 1, o), (i + 1, e)]);
+    }
+}
+
+#[cfg(test)]
+mod be_tests {
+    use super::*;
+    use crate::Row;
+    fn walk(n: usize) -> Vec<Row> {
+        let mut st = 11u64;
+        (0..n).map(|i| { st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); let u = ((st >> 33) as f64) / (1u64 << 31) as f64;
+            let c = 1.10 + 0.08 * (i as f64 / 40.).sin() + 0.004 * (u - 0.5); let w = 0.0015 + 0.003 * u;
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: c + (0.5 - u) * 0.002, high: c + w, low: c - w, close: c, volume: None } }).collect()
+    }
+    /// R4 #910 (3): the day after entry opens past the first target and trades back through entry: half at the open, the rest at break-even.
+    #[test]
+    fn half_at_the_open_moves_the_stop_that_day() {
+        let mut r = walk(3000);
+        let run1 = |r: &[Row]| { let x = Ctx::new(r, &[], &[]); run_cci(&x, 1, r.len() - 1, 14, 100.) };
+        let z = run1(&r).into_iter().find(|t| t.dir > 0. && t.legs[0].i + 1 < r.len() && t.exit_i > t.legs[0].i && t.exits.iter().all(|v| v.0 > t.legs[0].i)).unwrap();
+        let (i, e) = (z.legs[0].i, z.legs[0].px);
+        let o = e + 1.5 * (e - r[i].low);
+        r[i + 1] = Row { open: o, high: o, low: e - 0.05, close: e - 0.04, ..r[i + 1].clone() };
+        let t = run1(&r).into_iter().find(|t| t.legs[0].i == i).unwrap();
+        assert_eq!(t.exits.iter().map(|v| (v.0, v.1, v.2)).collect::<Vec<_>>(), vec![(i + 1, o, 0.5), (i + 1, e, 0.5)]);
     }
 }
