@@ -72,7 +72,7 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K4 (24 Dec 2026): maetf_ultimate averages DGS10/DTB3 by month like maetf_composite_rates (R4 #372), so a bond-market holiday carries no information.
 // K6 (24 Dec 2026, R4 #727): the masmt 2:1 cards accrue DPRIME/DTB3 at the last print within ten bars (masmt.rs lagged), so a bond-market holiday carries no information.
 // K6 (25 Dec 2026): mzwws_double_barreled tests a ten-day A/D sum (fixed look-back).
-const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
+const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
@@ -102,6 +102,35 @@ fn fut_vol_of<'a>(ctx:&'a Ctx,def:&StrategyDef)->Option<&'a [f64]> {
 }
 fn minute_path(def:&StrategyDef,p:&Params)->bool {crate::instrument_policy::intraday_p1(def) && p.get("path").map_or(true,|v| *v>=0.5)}
 
+/// The END_SERIES entry of `def`, or the series the chosen setting makes the rule read instead.
+fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
+    let set=|k:&str|p.get(k).copied().unwrap_or(0.);
+    let vol=|field:&str|vec![format!("{}.{field}",if set("src")>=0.5 {"VXO_OHLC"} else {"VIX"})];
+    let pair=|a:&str,b:&str|vec![format!("PAIR.{a}.Close"),format!("PAIR.{b}.Close")];
+    match def.id {
+        "phbt_vix_bb"=>vol("Close"),
+        "phbt_vix45_weekly"=>vol(if set("basis")>=0.5 {"Close"} else {"High"}),
+        "aqfin_voting_pair"=>{let l=books::aqfin::PAIRS;let (a,b,_)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}
+        "vvqmm_pairs"=>books::vanvliet::PAIRS.iter().find(|t|ctx.r.first().is_some_and(|r|r.ticker==t.0)).map_or(vec![],|(_,_,l)|{let (a,b)=l[set("pair").round().clamp(0.,(l.len()-1) as f64) as usize];pair(a,b)}),
+        _=>END_SERIES.iter().filter(|e|e.0==def.id).flat_map(|e|e.1).map(|n|n.to_string()).collect(),
+    }
+}
+/// R4 #787: series a rule reads on its own (not in needs_series); the run ends at the earliest last real value of them.
+const END_SERIES:&[(&str,&[&str])]=&[
+    ("stad9_djnikkei",&["DJ_INDUSTRIAL"]),
+    ("revdk_dow_pairs",&["DOWP.CVX","DOWP.DIS","DOWP.GT","DOWP.HPQ","DOWP.IBM","DOWP.MO","DOWP.RTX","DOWP.XOM"]),
+    ("ecqt_gld_gdx_pair",&["GDX.Close"]),
+    ("corlsh_gmf_pair",&["PAIR.GM.Close","PAIR.F.Close"]),
+    ("pliuqt_zscore_pair",&["PAIR.GOOG.Close","PAIR.MSFT.Close"]),
+    ("hmdma_pep_ko",&["PAIR.PEP.Close","PAIR.KO.Close"]),
+    ("palpo_pairs_zscore",&["PAIR.PEP.Close","PAIR.KO.Close"]),
+    ("polesa_cal_amr",&["POLE.CAL.Close","POLE.AMR.Close"]),
+    ("revdk_rdsc_pair",&["RDSH.RD","RDSH.SC"]),
+    ("stkch_gap_fgu_long",&["OPEN60_HIGH"]),
+    ("stkch_gap_fgd_short",&["OPEN60_LOW"]),
+    ("stkch_gap_fgu_short",&["OPEN60_LOW"]),
+    ("ss_smart_money_index",&["OPEN60_CLOSE","LAST60_OPEN"]),
+];
 /// Auto-end (user request 2026-10-24, mirrors auto_start): when a required input (1-minute bars, option prices, a needed
 /// series, the VIX, real India VIX opens) ends before the requested end, the run ends on the last date that input
 /// covers, with a plain note. An end inside coverage is untouched; gaps inside the run are left to check / auto_start.
@@ -118,6 +147,9 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
     // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
     for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)).chain((def.id=="mzwws_super_model").then_some("VALUE_LINE_GEOM")) {
+        if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
+    }
+    for name in &end_series(ctx,def,p) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     if let Some(v)=fut_vol_of(ctx,def) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("futures volume figures for {ticker}")));}
@@ -226,6 +258,28 @@ mod adr191_gap_tests {
 }
 
 
+#[cfg(test)]
+mod end_series_tests {
+    use super::*;
+    #[test]
+    fn a_run_ends_with_the_shortest_series_the_rule_reads() {
+        let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"SPY".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);
+        let upto=|n:usize|{let mut v=vec![1.0;100];v[n+1..].fill(f64::NAN);v};
+        for (name,last) in [("PAIR.PEP.Close",60),("PAIR.KO.Close",40),("VIX.Close",50),("OPEN60_HIGH",30)] {ctx.extra.insert(name.into(),upto(last));}
+        for (def,end) in [(books::palomar::catalogue(),"palpo_pairs_zscore",40),(books::phbt::catalogue(),"phbt_vix_bb",50),(books::stkch::catalogue(),"stkch_gap_fgu_long",30)].map(|(c,id,end)|(c.into_iter().find(|d|d.id==id).unwrap(),end)) {
+            assert_eq!(auto_end(&ctx,&def,0,99,&Params::new()).0,end,"{}",def.id);
+        }
+        // a setting that switches the series switches the cap
+        for (name,last) in [("VXO_OHLC.Close",20),("VXO_OHLC.High",25),("PAIR.GEF.Close",70),("PAIR.GEF.B.Close",70),("PAIR.UAA.Close",45),("PAIR.UA.Close",46),("PAIR.XOM.Close",35),("PAIR.CVX.Close",36)] {ctx.extra.insert(name.into(),upto(last));}
+        let cases=[(books::phbt::catalogue(),"phbt_vix_bb","src",1.0,20),(books::phbt::catalogue(),"phbt_vix45_weekly","src",1.0,25),(books::phbt::catalogue(),"phbt_vix45_weekly","basis",1.0,50),
+            (books::aqfin::catalogue(),"aqfin_voting_pair","pair",0.0,70),(books::aqfin::catalogue(),"aqfin_voting_pair","pair",3.0,45),(books::vanvliet::catalogue(),"vvqmm_pairs","pair",0.0,40),(books::vanvliet::catalogue(),"vvqmm_pairs","pair",1.0,35)];
+        for (c,id,k,v,end) in cases {
+            let def=c.into_iter().find(|d|d.id==id).unwrap();
+            assert_eq!(auto_end(&ctx,&def,0,99,&Params::from([(k.to_string(),v)])).0,end,"{id} {k}={v}");
+        }
+    }
+}
 #[cfg(test)]
 mod super_model_end_tests {
     use super::*;
@@ -835,6 +889,14 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if def.id=="rhvix_gld_vix" && crate::books::tselhs::india(ctx) { // K2 (lead 05:36)
         return issue("not_testable","The GLD / VIX ratio divides a US-dollar gold fund price by the CBOE VIX, and its levels 2.75 and 6.25 belong to that pair; it is not run on Indian instruments. Use SPX or SPY.");
     }
+    // K6 (REV-1225-k6-gadm): the run starts at the chosen asset's first signal, not in cash on the years before it
+    if def.id=="gadm_appb_abs" && ctx.r.first().is_some_and(|r|r.ticker=="SPY") {
+        let asset=match p.get("asset").map_or(0.,|v|v.round()) as i64 {1=>"EFA",2=>"GLD",_=>"SPY"};
+        let first=crate::books::rotation::PRELOADED.get().and_then(|d|d.get(asset)).and_then(|r|r.first());
+        if let Some(k)=first.and_then(|f|crate::books::rotation::first_signal(&ctx.r.iter().map(|r|r.date.as_str()).collect::<Vec<_>>(),&f.date)) {
+            if ctx.r[from].date<ctx.r[k].date { return issue("needs_data",format!("{asset} has its first 12-month signal at the month-end close of {}",ctx.r[k].date)); }
+        }
+    }
     let required=india_vxo_close(def,ctx,required_series(def,p,minute_path));
     if let Some(i)=crate::second::pair_issue(ctx,def.id,&required,p) {return Some(i);} // EP4 (#223 (7), #225): self-comparison, AccuTrack pair
     let missing=ctx.missing(&required);
@@ -861,7 +923,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if let Some(i)=crate::second::carried_issue(ctx,&required,from,to) {return Some(i);} // EP4 (#223): >5% carried bars
     // VIX India block: say why a rule is held on Indian instruments before any VIX-coverage message
     if let Some(i)=ctx.r.first().and_then(|r|crate::instrument_policy::vix_india_held(def,&r.ticker,india(ctx))) {return Some(i);}
-    if def.id=="ats_cvr1" && crate::futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the source is VXO (the book's OEX volatility index), not the served CBOE VIX
+    if (def.id=="ats_cvr1" || def.id.starts_with("ptjmt_cvr4")) && crate::futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the source is VXO (the book's OEX volatility index), not the served CBOE VIX
         let Some(v)=ctx.series("VXO_OHLC.Close") else { return issue("needs_data","VXO data required: this context reads the CBOE OEX volatility index (VXO_OHLC), and it is not loaded.") };
         let first=v.iter().position(|x|x.is_finite());
         if first.map_or(true,|k|from<k) { return issue("needs_data",format!("Required volatility-index data (VXO) begins on {}. The selected period includes earlier days with no data; choose a fully covered period.",first.map_or("(none)".to_string(),|k|ctx.r[k].date.clone()))); }

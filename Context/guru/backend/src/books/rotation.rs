@@ -743,6 +743,11 @@ fn rank_futures(id: &str, x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Optio
     Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis })
 }
 
+/// K6 (REV-1225-k6-gadm): the bar at whose month-end close an asset first has a 12-month return (12th month end after the first one it trades in).
+pub fn first_signal(dates: &[&str], asset_first: &str) -> Option<usize> {
+    (0..dates.len().saturating_sub(1)).filter(|&k| dates[k + 1][..7] != dates[k][..7] && dates[k] >= asset_first).nth(12)
+}
+
 pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params, data: Option<&BTreeMap<String, Vec<Row>>>) -> Option<Result<crate::options::Account, String>> {
     if !is_rotation(id) { return None; }
     Some((|| {
@@ -2612,5 +2617,16 @@ mod tests {
         assert!(eq.iter().all(|v| v.is_finite()));
         assert!(eq[82] == eq[83] && eq[83] == eq[84]); // marked at its last real close; the stock due at 83 got no cash
         assert!(t.iter().all(|tr| tr.legs[0].i != 83));
+    }
+}
+
+#[cfg(test)]
+mod first_signal_test {
+    #[test]
+    fn twelfth_month_end_after_the_first_traded_month() {
+        let d: Vec<String> = (0..15).flat_map(|m| [format!("{}-{:02}-01", 2000 + m / 12, m % 12 + 1), format!("{}-{:02}-28", 2000 + m / 12, m % 12 + 1)]).collect();
+        let d: Vec<&str> = d.iter().map(|s| s.as_str()).collect();
+        assert_eq!(super::first_signal(&d, "2000-02-15").map(|k| d[k]), Some("2001-02-28"));
+        assert_eq!(super::first_signal(&d, "2001-01-01"), None);
     }
 }
