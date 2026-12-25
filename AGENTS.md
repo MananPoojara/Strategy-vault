@@ -13,6 +13,13 @@
 - Verify frontend changes with type checking, the React tests and appropriate real-browser checks. Do not change Rust strategy calculations as part of presentation work.
 - Keep verified source rules, declared adaptations, simulated results and book-reported figures clearly separate.
 
+## Protected user-requested features
+
+These were removed by accident when other branches were merged. Keep them when merging or rebasing, and do not ship a build whose guard test fails.
+
+- Graph **Play film** button and its two audio files (`src/pages/graph/vault-film.mp3`, `adrift.mp3`). Guard: `tests/book-film.test.ts`.
+- Graph **Open in Vault / Open in Strategy Vault** smooth switch (25 Dec 2026): `openReport` in `src/pages/graph/BookAtlas.tsx` finishes the view transition once the graph leaves the page (never waits for `requestAnimationFrame`, which froze clicks for 4 s), plus the `vt-open-vault` animation in `src/styles.css`. Guard: `tests/graph-open-vault.test.ts`.
+
 ## Lead and handoff
 
 - Claude is the active lead as of 16 November 2026, following the user's explicit handover from Codex. A later user instruction controls ownership. Only the active lead integrates and pushes; collaborators use separate worktrees and do not edit the lead's working tree.
