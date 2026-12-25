@@ -54,6 +54,14 @@ pub(crate) fn avg(v: &[f64], n: usize) -> Vec<f64> {
 fn gt(a: f64, b: f64) -> bool { a > b && a - b > 1e-9 * a.abs().max(b.abs()) }
 fn lt(a: f64, b: f64) -> bool { gt(b, a) }
 
+// R4 #911: a computed order price one rounding step beyond the price path is touched (1e-9 relative, as #895); the fill
+// stays the market's own price, never outside the bar. `through`: already passed at `at`; `along`: reached on the way to `to`.
+fn through(px: f64, at: f64, trig_up: bool) -> bool { (if trig_up { px - at } else { at - px }) <= 1e-9 * px.abs() }
+fn along(px: f64, at: f64, to: f64, trig_up: bool) -> Option<f64> {
+    let e = 1e-9 * px.abs();
+    if trig_up { (to > at && px > at && px <= to + e).then(|| px.min(to)) } else { (to <= at && px < at && px >= to - e).then(|| px.max(to)) }
+}
+
 #[derive(Clone)]
 struct St<'a> { x: &'a Ctx<'a>, pos: Option<Pos>, out: Vec<Trade>, stop: f64, ids: u64, entries_on_bar: usize, close_leg: bool, od: crate::intraday_ep6::Day } // od: EP6 (#243, lane K63) mark of the open position
 impl St<'_> {
@@ -107,13 +115,10 @@ impl St<'_> {
         for g in if first { &open[..] } else { segs } {
             let (mut at, to) = (g.a, g.b);
             loop {
-                let up = to > at;
                 let mut best: Option<(f64, f64, usize, bool)> = None; // (level, fill, index or MAX for the MM stop, rising)
                 let mut consider = |px: f64, k: usize, buy_side: bool, is_stop: bool| {
                     let trig_up = buy_side == is_stop;
-                    let hit = if first { ((trig_up && px <= at) || (!trig_up && px >= at)).then_some(at) }
-                        else if trig_up && up && px > at && px <= to { Some(px) }
-                        else if !trig_up && !up && px < at && px >= to { Some(px) } else { None };
+                    let hit = if first { through(px, at, trig_up).then_some(at) } else { along(px, at, to, trig_up) };
                     if let Some(f) = hit {
                         if best.map_or(true, |(b, _, _, _)| (f - at).abs() < (b - at).abs()) { best = Some((f, if g.gap && !first { to } else { f }, k, trig_up)); }
                     }
@@ -145,15 +150,12 @@ impl St<'_> {
         let mut first = true;
         for &to in path[1..].iter().filter(|v| v.is_finite()) {
             loop {
-                let up = to > at;
                 // candidates: (price, index in live or usize::MAX for the MM stop)
                 let mut best: Option<(f64, usize)> = None;
                 let mut consider = |px: f64, k: usize, buy_side: bool, is_stop: bool| {
                     // buy stop / sell limit trigger going up; sell stop / buy limit going down
                     let trig_up = buy_side == is_stop;
-                    let hit = if first && ((trig_up && px <= at) || (!trig_up && px >= at)) { Some(at) }
-                        else if trig_up && up && px > at && px <= to { Some(px) }
-                        else if !trig_up && !up && px < at && px >= to { Some(px) } else { None };
+                    let hit = if first && through(px, at, trig_up) { Some(at) } else { along(px, at, to, trig_up) };
                     if let Some(f) = hit {
                         let better = match best { None => true, Some((b, _)) => (f - at).abs() < (b - at).abs() };  // nearest to the current price fills first, so an order already through the open beats a later intrabar one
                         if better { best = Some((f, k)); }
@@ -716,6 +718,24 @@ mod tests {
         let (a, b) = (avg(&c, 4)[5], avg(&c, 6)[5]);
         assert!(a != b && !gt(a, b) && !lt(a, b), "{a} {b}");
         assert!(gt(1.4119, b) && lt(1.4117, b) && !gt(f64::NAN, b) && !lt(f64::NAN, b));
+    }
+    /// R4 #911: dinapoli5 KO / IBM, the f64 average misses an exact touch of the high or low by one rounding step
+    #[test]
+    fn a_level_one_rounding_step_beyond_the_bar_is_touched() {
+        // bar 1: open 100, low 99, high 101
+        let r = rows(&[("2024-01-01", 100., 100., 100., 100.), ("2024-01-02", 100., 101., 99., 100.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let fill = |dir: i8, ty: Ty, px: f64| sim(&x, 0, 1, 0.0, false, |_, _, _| vec![entry(dir, ty, px, "o")]).first().map(|t| t.legs[0].px);
+        let (hi, lo) = (101. * (1. + 1e-15), 99. * (1. - 1e-15));
+        assert!(hi > 101. && lo < 99.);
+        for (dir, ty, px, at) in [(-1, Ty::Limit, hi, 101.), (1, Ty::Stop, hi, 101.), (1, Ty::Limit, lo, 99.), (-1, Ty::Stop, lo, 99.)] {
+            assert_eq!(fill(dir, ty, px), Some(at), "{dir} {px}");
+        }
+        for (dir, ty, px) in [(-1, Ty::Limit, 101. + 1e-6 * 101.), (1, Ty::Stop, 101. + 1e-6 * 101.), (1, Ty::Limit, 99. - 1e-6 * 99.), (-1, Ty::Stop, 99. - 1e-6 * 99.)] {
+            assert_eq!(fill(dir, ty, px), None, "{dir} {px}");
+        }
+        // already through the open: a buy stop a hair above it fills at the open
+        assert_eq!(fill(1, Ty::Stop, 100. * (1. + 1e-15)), Some(100.));
     }
     #[test]
     fn dow_matches_tradestation() {
