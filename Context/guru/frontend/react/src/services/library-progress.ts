@@ -1,4 +1,4 @@
-import {ruleMark} from './library-progress-page';
+import {ruleMark} from './library-progress-page.ts';
 export type ProgressStatus = 'backtested' | 'in_progress' | 'not_backtested';
 export const progressLabels: Record<ProgressStatus, string> = {
   backtested: 'Backtested', in_progress: 'In progress', not_backtested: 'Not Backtested',
