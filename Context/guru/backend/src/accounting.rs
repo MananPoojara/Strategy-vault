@@ -63,7 +63,10 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
     // K8: a level named anywhere in any case ("Target 2X", "protective Stop") counts only when the price is neither the open nor the close of the exit bar
     let why=t.reason.to_ascii_lowercase();
     let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
-        ||xpx!=o(x)&&xpx!=c(x)&&LEVEL_WORDS.iter().any(|w|why.contains(w)));
+        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&LEVEL_WORDS.iter().any(|w|why.contains(w)));
+    // R4 #918: a stop is reached from the side the position is alive on, a target from the other. Some(true) = alive above the level; None = the reason names neither or both
+    let has=|words:&[&str]|words.iter().any(|w|why.contains(w));
+    let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.));
     // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
     let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
@@ -112,8 +115,11 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
         // minute whose open lies beyond px from the previous close; None = no minute path, the fill prices only
         // returns (minute, gap): gap = no minute traded at px, the minute opened beyond it (its whole range lies after a start fill)
         let minute=pday(k).and_then(|m|{
-            let (lo,mut p)=match start {Fill::At(px)=>{let (j,gap)=if t.entry_kind=="limit" {first_touch(&m,px,t.dir>0.,o(k)).or_else(||inside(&m,0,px))?} else {inside(&m,0,px)?};(if gap {j} else {j+1},vec![px])},_=>(0,vec![])};
-            let hi=match end {Fill::At(px)=>{let from=lo.saturating_sub(1);let j=match inside(&m,from,px) {Some(r)=>r.0,None if level=>nearest(&m,from,px)?,None=>return None};p.push(px);j.max(lo)},_=>m.len()};
+            let (lo,gapped,mut p)=match start {Fill::At(px)=>{let (j,gap)=if t.entry_kind=="limit" {first_touch(&m,px,t.dir>0.,o(k)).or_else(||inside(&m,0,px))?} else {inside(&m,0,px)?};(if gap {j} else {j+1},gap,vec![px])},_=>(0,false,vec![])};
+            let hi=match end {Fill::At(px)=>{let from=lo.saturating_sub(1);let j=match above {
+                // the first minute at or past the level ends the path (nothing past it was lived through); never reached = tick differences, the nearest minute
+                Some(a)=>{let (from,eps)=(if gapped {lo} else {from},1e-12*px.abs());match m.iter().skip(from).position(|b|if a {b.l<=px+eps} else {b.h>=px-eps}) {Some(i)=>from+i,None=>nearest(&m,from,px)?}}
+                None=>inside(&m,from,px)?.0};p.push(px);j.max(lo)},_=>m.len()};
             for b in &m[lo..hi] {p.push(b.l);p.push(b.h);}
             Some(p)
         });
@@ -466,6 +472,21 @@ mod tests {
         std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
         pair(ex(&x,&named("Stop, gapped: out on the open",one(1.,0,105.,"close",1,104.,1))),(104./105.-1.,106./105.-1.));
+        let _=std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_level_passed_before_the_first_kept_minute_counts_only_the_fill() { // R4 #918
+        let dir=std::env::temp_dir().join(format!("mae-918-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        // every minute above 103: a short stopped at 103 left before any of them; a later touch changes nothing
+        let day="2020-01-02,09:30,104,105,103.5,104.5\n2020-01-02,09:31,104.5,111,103,106\n";
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        let named=|why:&str,mut t:Trade|{t.reason=why.into();t};
+        pair(ex(&x,&named("N% stop",one(-1.,0,105.,"close",1,103.,0))),(1.-103./105.,1.-103./105.));
+        // no side to tell and no minute holds the level: the fill only
+        pair(ex(&x,&named("Reversal",one(-1.,0,105.,"close",1,102.,0))),(1.-102./105.,1.-102./105.));
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
