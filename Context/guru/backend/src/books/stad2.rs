@@ -1816,11 +1816,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut lr, mut sr) = (0.0, 0.0);
             run_ts(x, from, to, u("slow").max(u("fast")).max(rl) + 1, cfg(), |i, st, _now, nx| {
                 let e = st.entry_px;
-                let lc1 = c[i - 1] <= l[i - 1] + 0.25 * rg[i - 1]; let lc2 = c[i] >= h[i] - 0.25 * rg[i]; let lc3 = c[i] > fa[i] && c[i] > sa[i];
+                let lc1 = !crate::connors::dm_gt(c[i - 1], l[i - 1] + 0.25 * rg[i - 1], c[i - 1]); let lc2 = !crate::connors::dm_gt(h[i] - 0.25 * rg[i], c[i], c[i]); let lc3 = c[i] > fa[i] && c[i] > sa[i]; // R4 #924
                 if lc1 && lc2 && lc3 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(highest(h, 2, i) + pt), "2-Bar Reversal Long")); lr = lowest(l, rl, i) - pt; }
                 nx.push(o(A::Xl, P::Stop(lr), "LX1"));
                 if st.pos == 1 { nx.push(o(A::Xl, P::Lim(if tmode { e + 2.0 * (e - lr) } else { e + 2.0 * lr }), "LX2")); }
-                let sc1 = c[i - 1] >= h[i - 1] - 0.25 * rg[i - 1]; let sc2 = c[i] <= l[i] + 0.25 * rg[i]; let sc3 = c[i] < fa[i] && c[i] < sa[i];
+                let sc1 = !crate::connors::dm_gt(h[i - 1] - 0.25 * rg[i - 1], c[i - 1], c[i - 1]); let sc2 = !crate::connors::dm_gt(c[i], l[i] + 0.25 * rg[i], c[i]); let sc3 = c[i] < fa[i] && c[i] < sa[i];
                 if sc1 && sc2 && sc3 && st.pos != -1 { nx.push(o(A::Sell, P::Stop(lowest(l, 2, i) - pt), "2-Bar Reversal Short")); sr = highest(h, rl, i) + pt; }
                 nx.push(o(A::Xs, P::Stop(sr), "SX1"));
                 if st.pos == -1 { nx.push(o(A::Xs, P::Lim(if tmode { e - 2.0 * (sr - e) } else { e - 2.0 * sr }), "SX2")); }

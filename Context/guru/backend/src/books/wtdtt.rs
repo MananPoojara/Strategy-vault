@@ -181,8 +181,8 @@ fn periods(x: &Ctx, monthly: bool) -> (Vec<Per>, Vec<usize>) {
     (ps, pk)
 }
 
-fn top(p: &Per, f: f64, v: f64) -> bool { v >= p.h - f * p.r }
-fn bot(p: &Per, f: f64, v: f64) -> bool { v <= p.l + f * p.r }
+fn top(p: &Per, f: f64, v: f64) -> bool { !crate::connors::dm_gt(p.h - f * p.r, v, v) }
+fn bot(p: &Per, f: f64, v: f64) -> bool { !crate::connors::dm_gt(v, p.l + f * p.r, v) }
 fn inside(a: &Per, b: &Per) -> bool { a.h < b.h && a.l > b.l }
 fn outside(a: &Per, b: &Per) -> bool { a.h > b.h && a.l < b.l }
 fn centre(p: &Per, f: f64) -> bool { (p.o - (p.h + p.l) / 2.).abs() <= f * p.r }

@@ -234,34 +234,39 @@ fn signal(k: usize, x: &Ctx, i: usize) -> bool {
     let (o2, h2, l2, c2) = (x.o[i - 2], x.h[i - 2], x.l[i - 2], x.c[i - 2]);
     let (o3, l3, c3) = (x.o[i - 3], x.l[i - 3], x.c[i - 3]);
     let r = h - l;
+    // R4 #924: ratios and levels within 1e-9 are equal; the printed operator then decides (NaN = no range: false)
+    let gt = crate::connors::dm_gt;
+    let above = |v: f64, t: f64| gt(v, t, t);
+    let below = |v: f64, t: f64| gt(t, v, t);
+    let at_least = |v: f64, t: f64| v.is_finite() && !gt(t, v, t);
     match k {
-        0 => r > 2. * (o - c) && (c - l) / r >= 0.66 && (o - l) / r >= 0.66 && up(x, i),
-        1 => r > 2. * (o - c) && (c - l) / r > 0.66 && (o - l) / r > 0.66 && down(x, i),
-        2 => r > 2. * (o - c) && (h - c) / r > 0.66 && (h - o) / r > 0.66 && down(x, i),
-        3 => r > 2. * (o - c) && (h - c) / r >= 0.66 && (h - o) / r >= 0.66 && up(x, i),
-        4 => o2 > c2 * 1.01 && c > h1 && c > o && c > (o2 - c2) / 2. + c2 && down(x, i - 1),
+        0 => gt(r, 2. * (o - c), c) && at_least((c - l) / r, 0.66) && at_least((o - l) / r, 0.66) && up(x, i),
+        1 => gt(r, 2. * (o - c), c) && above((c - l) / r, 0.66) && above((o - l) / r, 0.66) && down(x, i),
+        2 => gt(r, 2. * (o - c), c) && above((h - c) / r, 0.66) && above((h - o) / r, 0.66) && down(x, i),
+        3 => gt(r, 2. * (o - c), c) && at_least((h - c) / r, 0.66) && at_least((h - o) / r, 0.66) && up(x, i),
+        4 => gt(o2, c2 * 1.01, o2) && c > h1 && c > o && gt(c, (o2 - c2) / 2. + c2, c) && down(x, i - 1),
         5 => c2 > o2 && o1 > h2 && c1 > h2 && c1 < o1 && c < l1 && c < o && up(x, i - 1),
-        6 => (o - c).abs() / r < 0.2 && c <= l + r * 0.2 && o <= l + r * 0.2 && up(x, i),
-        7 => (o - c).abs() / r < 0.2 && c >= h - r * 0.2 && o >= h - r * 0.2 && down(x, i),
-        8 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.5 && c > o && (c - o) / r > 0.5 && l > h1,
-        9 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && o > c && (o - c) / r > 0.5 && h < l1,
+        6 => below((o - c).abs() / r, 0.2) && !gt(c, l + r * 0.2, c) && !gt(o, l + r * 0.2, o) && up(x, i),
+        7 => below((o - c).abs() / r, 0.2) && !gt(h - r * 0.2, c, c) && !gt(h - r * 0.2, o, o) && down(x, i),
+        8 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.5) && c > o && above((c - o) / r, 0.5) && l > h1,
+        9 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && o > c && above((o - c) / r, 0.5) && h < l1,
         10 => c1 < o1 && c > o && o < c1 && c > o1,
         11 => c1 > o1 && c < o && o > c1 && c < o1,
-        12 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.5 && c > o && c <= o1 && c1 <= o && c - o < o1 - c1 && down(x, i - 1),
-        13 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && c < o && o <= c1 && o1 <= c && o - c < c1 - o1 && up(x, i - 1),
-        14 => c > o && r > 3. * (c - o) && (h - c) / r < 0.5 && (o - l) / r < 0.5 && down(x, i),
-        15 => o > c && r > 3. * (o - c) && (h - o) / r < 0.5 && (c - l) / r < 0.5 && up(x, i),
-        16 => o2 > c2 && o1 < c2 && (o1 - c1).abs() <= (h1 - l1) * 0.1 && c > o && o > c1 && (o - c1).abs() > c2 - o1 && down(x, i - 1),
-        17 => c2 > o2 && o1 > c2 && (o1 - c1).abs() <= (h1 - l1) * 0.1 && o > c && o < c1 && (o - c1).abs() > o1 - c2 && up(x, i - 1),
+        12 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.5) && c > o && c <= o1 && c1 <= o && gt(o1 - c1, c - o, c) && down(x, i - 1),
+        13 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && c < o && o <= c1 && o1 <= c && gt(c1 - o1, o - c, c) && up(x, i - 1),
+        14 => c > o && gt(r, 3. * (c - o), c) && below((h - c) / r, 0.5) && below((o - l) / r, 0.5) && down(x, i),
+        15 => o > c && gt(r, 3. * (o - c), c) && below((h - o) / r, 0.5) && below((c - l) / r, 0.5) && up(x, i),
+        16 => o2 > c2 && o1 < c2 && !gt((o1 - c1).abs(), (h1 - l1) * 0.1, c1) && c > o && o > c1 && gt((o - c1).abs(), c2 - o1, c) && down(x, i - 1),
+        17 => c2 > o2 && o1 > c2 && !gt((o1 - c1).abs(), (h1 - l1) * 0.1, c1) && o > c && o < c1 && gt((o - c1).abs(), o1 - c2, c) && up(x, i - 1),
         18 => o > o1 && o < c1 && o1 > o2 && o1 < c2 && c > o && c1 > o1 && c2 > o2 && down(x, i - 2),
         19 => o < o1 && o > c1 && o1 < o2 && o1 > c2 && c < o && c1 < o1 && c2 < o2 && up(x, i - 2),
         20 => o < o1 && o > c1 && o1 < o2 && o1 > c2 && c < o && c1 < o1 && c2 < o2 && up(x, i - 2),
         21 => o3 > c3 && o2 > c2 && o1 > c1 && l1 < l2 && l2 < l3 && o < c1 && c > o3,
-        22 => c1 < o1 && (o1 + c1) / 2. < c && o < c && o < c1 && c < o1,
-        23 => c1 > o1 && (c1 + o1) / 2. > c && o > c && o > c1 && c > o1 && up(x, i),
-        24 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && h == h1 && c < c1 && up(x, i - 1),
-        25 => c1 < o1 && (o1 - c1) / (h1 - l1) > 0.5 && l == l1 && c > c1 && down(x, i - 1),
-        26 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.2 && c > o && (c - o) / r > 0.2 && l > h1,
+        22 => c1 < o1 && gt(c, (o1 + c1) / 2., c) && o < c && o < c1 && c < o1,
+        23 => c1 > o1 && gt((c1 + o1) / 2., c, c) && o > c && o > c1 && c > o1 && up(x, i),
+        24 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && h == h1 && c < c1 && up(x, i - 1),
+        25 => c1 < o1 && above((o1 - c1) / (h1 - l1), 0.5) && l == l1 && c > c1 && down(x, i - 1),
+        26 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.2) && c > o && above((c - o) / r, 0.2) && l > h1,
         _ => false,
     }
 }
@@ -297,5 +302,13 @@ mod tests {
         // bar 13 is a hammer too but falls inside the open position
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].open), (12, 91., 22, false));
+    }
+    #[test]
+    fn a_close_exactly_at_the_midpoint_is_not_above_it() {
+        // midpoint of 100.02 and 100.00 is 100.01 exactly, binary gives 100.00999999999999
+        let r = |o: f64, c: f64| Row { ticker: "T".into(), date: "2024-01-01".into(), open: o, high: o.max(c) + 1., low: o.min(c) - 1., close: c, volume: None };
+        let met = |c: f64| { let rows = vec![r(100., 100.), r(100., 100.), r(100.02, 100.0), r(99.9, c)]; signal(22, &Ctx::new(&rows, &rows, &[]), 3) };
+        assert!(!met(100.01));
+        assert!(met(100.011));
     }
 }
