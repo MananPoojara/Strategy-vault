@@ -197,11 +197,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             Status::NotTestable("the printed code contradicts itself and the prose: TrendChanLong accumulates SellEntry-BuyEntry when flipping short->long (the short trade), exits read 'Lowest(High,20)+1 point', entry signs are missing/inverted and the functions are called with an extra argument; the exact run cannot be reconstructed"),
             &["E|After 10 trades, take shorts only when long-side equity rose over LLen=120 bars and short-side equity fell over SLen=180 bars (Table 10.2); MA-of-equity filter 130/150 (Table 10.4)"],
             "Tables 10.3, 10.5 (D-Mark)."),
-        mk("rgc_dark_cloud", "Dark cloud cover + 10-day RSI > 50 (gold)", "Ch. 14 · Candlesticks", "Short",
-            Status::NotTestable("the FuzzySmall function used by DarkCloud(15,1,1) is not printed (only FuzzyLong is, Table 14.2 p.199), and the dark cloud's midpoint comparison in Table 14.4 (p.202, 'FuzzyRange<') has lost its value in the print; CandleColor is defined in the text as the sign of close minus open (p.199). The CRB-correlation exit (Table 14.8) also needs CRB/gold data"),
-            &["E|If DC>.5 and RSI(close,10)>50 then sell at open; exitshort at highest(high,5) stop (Table 14.7)",
-              "X|Table 14.8 variant (p.205): 5-day-high stop when the 50-day gold/CRB correlation > .5; otherwise a limit exit. The code prints entryprice-1*average(range,10), the prose says -2 x average(range,10); the book does not settle which"],
-            "Table 14.7: gold 13 trades $150. Table 14.8: 12 trades, 75% win, $5,350 (no costs)."),
+        mk("rgc_dark_cloud", "Dark cloud cover + 10-day RSI > 50 (gold)", "Ch. 14 · Candlesticks", "Short", live,
+            &["E|Dark cloud (Table 14.4, printed p.202): a black candle after a white one, opening above the white candle's high and closing below the middle of its body",
+              "F|Strength = 1 - 'small body' membership of the white candle, must be above .5; small body is 1 at .3 x the 15-day average body or less, 0 at 1 x or more (so the white body must be above .65 x average). 10-day RSI above 50 (Table 14.7, p.204)",
+              "E|\"sell at open\": short at the next open",
+              "X|\"exitshort at highest(high,5) stop\": buy stop at the highest high of the previous 5 days, live from the entry day"],
+            "[Unstated choices 2] (1) FuzzySmall is called but not printed; read as the mirror of the printed FuzzyLong ramp; (2) the stop is live from the entry day (option: from the next day). Run on the Norgate gold continuous contract, back-adjusted. Printed, Comex gold 8/1/86-12/26/95, no costs: 13 trades, 4 wins, $150. Not run: the Table 14.8 variant, which needs the CRB index."),
         mk("rgc_nn_ml", "Neural network, machine induction and GA-evolution models", "Ch. 11, 17-20 · Advanced technologies", "Long/Short",
             Status::NotTestable("trained network weights / induced rules are not published; only the frameworks"), &["E|S&P500 intermarket neural network (Tables 18.7-18.11); C4.5/rough-set rules (ch. 19)"], ""),
         // ---------------- Chapter 13: Elliott Wave ----------------
@@ -303,7 +304,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "rgc_im_tbond" | "rgc_im_commodities" => ("rgc_intermarket", "Intermarket analysis", "Data missing"),
         "rgc_fund_djia" => ("rgc_fundamental", "Fundamental and COT models", "Prime, discount rate and long-bond timing"),
         "rgc_cot" => ("rgc_fundamental", "Fundamental and COT models", "COT commercials vs small traders"),
-        "rgc_classic_examples" | "rgc_dark_cloud" | "rgc_nn_ml" => ("rgc_other", "Other methods", "Not testable"),
+        "rgc_classic_examples" | "rgc_nn_ml" => ("rgc_other", "Other methods", "Not testable"),
+        "rgc_dark_cloud" => ("rgc_other", "Other methods", "Dark cloud cover (gold)"),
         _ => return None,
     })
 }
@@ -322,6 +324,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             if id == "rgc_runaway_gap_f5" { v.push(p("f5both", "5-day filter: 0 = long side only (Table 4.4), 1 = both sides (text p.74)", 0., 0., 1., 1.)); }
             v
         }
+        "rgc_dark_cloud" => vec![p("entryday", "Stop live on the entry day (1) or from the next day (0)", 1., 0., 1., 1.)],
         "rgc_cbo20" => vec![p("n", "Channel bars", 20., 5., 60., 1.), p("pt", "One point (price units)", 0.01, 0., 1., 0.01)],
         "rgc_volbo" => vec![p("k", "x 3-day average true range", 0.6, 0.2, 1.5, 0.05), p("atr", "ATR bars", 3., 1., 10., 1.)],
         "rgc_cbo17_10" => vec![p("entry", "Entry breakout bars", 17., 5., 60., 1.), p("exit", "Exit breakout bars", 10., 3., 40., 1.)],
@@ -844,6 +847,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     }
                 }
             }
+        }
+        "rgc_dark_cloud" => {
+            let (rsi, same_day) = (crate::connors::rsi(&x.c, 10), g("entryday") >= 0.5);
+            // (trade, entry bar)
+            let mut cur: Option<(Trade, usize)> = None;
+            for i in 15..=to {
+                if let Some((t, e)) = cur.take() {
+                    let stop = hh(&x.h, i - 1, 5);
+                    if (same_day || i > e) && x.h[i] >= stop { close(t, i, x.o[i].max(stop), "5-day-high stop", &mut out); }
+                    else { cur = Some((t, e)); }
+                }
+                if i == to || cur.is_some() || i + 1 < from { continue; }
+                let j = i - 1;
+                let avg = (j + 1 - 15..=j).map(|k| (x.c[k] - x.o[k]).abs()).sum::<f64>() / 15.;
+                let dark = x.c[i] < x.o[i] && x.c[j] > x.o[j] && x.o[i] > x.h[j] && x.c[i] < (x.o[j] + x.c[j]) / 2.;
+                if dark && (x.c[j] - x.o[j] - 0.3 * avg) / (0.7 * avg) > 0.5 && rsi[i] > 50. {
+                    let t = new_trade(-1., i + 1, x.o[i + 1], "open", i);
+                    // entered at the next bar: its stop is tested in that bar's turn
+                    cur = Some((t, i + 1));
+                }
+            }
+            finish(cur.map(|c| c.0), x, to, &mut out);
         }
         "rgc_cbo20" => {
             let (len, pt) = (u("n"), g("pt"));

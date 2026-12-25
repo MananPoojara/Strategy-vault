@@ -1898,6 +1898,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
         "rgc_cot"=>"Held: futures model. Ruggiero prints COT settings for T-bond and coffee futures only (p.90-91).",
         "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
+        "rgc_dark_cloud"=>"Held: futures model. Ruggiero tests it on Comex gold futures (p.202-204); the card runs on the gold contract only.",
         "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",
         "rgc_cl_dx_corr"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.119-120); the card runs on the crude oil contract only.",
         "rgc_cl_dx_div"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.36); the card runs on the crude oil contract only.",
