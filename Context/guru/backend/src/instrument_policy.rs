@@ -1875,6 +1875,7 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
         "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
+        "bscot_cot_ma"=>"Held: S&P 500 futures. Briese tests the large-speculator COT crossover on the futures contract (Table 9.1, p.101).",
         "rgc_cot"=>"Held: futures model. Ruggiero prints COT settings for T-bond and coffee futures only (p.90-91).",
         "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
         "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",

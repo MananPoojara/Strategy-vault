@@ -1,17 +1,17 @@
 //! Briese, "The Commitments of Traders Bible" (catalogue row D053738), Ch.9 The Trading Rules (printed pp.98-101, Table 9.1): two simple moving averages of the large-speculator (fund) COT Index on daily points, buy on the open after the fast average rises through the slow from below, reverse on the opposite cross, always in the market, no stop.
-//! Live on the one COT held (S&P 500, extra_data/us/COT_138741.csv, 1986-2021; report usable from its Friday ReleaseDate, R4 #372; the older rows without a release date are gaps), run on SPX. Book id `bscot`. Lane K2, 19 Dec 2026; recounted after REV-1219u (2 counted readings). Independent reference authors/conv-1123/K2/bscot/bscot_cmp.py.
+//! Live on the Norgate S&P 500 continuous contract (&SP) with the S&P 500 COT (extra_data/us/COT_138741.csv; each report used from its ReleaseDate, R4 #372; rows without one are gaps). Book id `bscot`. Lane K2 coded it, held on the trade count (REV-1219y); lane K4 (25 Dec 2026) re-read p.97-98: the printed window is about seven years from 2000. Reference: authors/code-1123/k4bscot/ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::target_trades;
 
 pub const BOOK: &str = "bscot";
 const ID: &str = "bscot_cot_ma";
-const SERIES: &[&str] = &["COT_138741.NonCommLong", "COT_138741.NonCommShort"];
+const SERIES: &[&str] = &["COT_138741.NonCommLong", "COT_138741.NonCommShort", "COT_138741.OpenInterest"];
 
-const NOTE: &str = "[HELD (REV-1219y, rule 0j-3): the book prints 137 S&P 500 trades in Table 9.1; both the daily and the weekly reading give several times that, so neither is the book's; no result is published] [Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339/#400)] Printed: moving averages of the large speculator (fund) COT Index on daily points of the weekly data, the fast rising through the slow from below is a buy on the next open, the reverse a sell, always in, no stop; the S&P 500 pair is 5 and 14 (best of the pairs tried, Table 9.1: $321,200 over 137 trades, window not stated, futures dollars). Counted: (1) the COT Index look-back is the book's own 36 months, 156 weekly reports (Ch.6: the original three years; the test does not repeat it); (2) the large speculators are the non-commercial reports, net = long minus short, spreading left out. Engine conventions, not counted (R4 #493): the index is 100 x (net - lowest net) / (highest net - lowest net) over the last 156 reports and gives no signal until 156 reports have been released; a report is usable from its ReleaseDate (R4 #372, the Friday release), so the first signal bar is that day and the order fills at the next open (the book's rule); a new report is a bar where the pair changes; averages are over trading days; the first cross sets the first position; run on SPX in index points (the book trades one futures contract, so its dollars are not comparable) over the years where the COT file carries release dates (Oct 1992 to Sep 2021).";
+const NOTE: &str = "[3 counted unstated choices (R4 #339); unverified] Printed (pp.97-101): two moving averages of the large-speculator COT Index on daily points of the weekly data, aligned to the day of each release; the fast rising through the slow is a buy on the next open, the reverse a sell short, always in, no stop; S&P 500 pair 5 and 14 (the best of the pairs tried). Counted: (1) the COT Index look-back is the book's 36 months of Ch.6, taken as 156 weekly reports; (2) the large speculators are the CFTC non-commercial traders, net = long minus short, spreads left out; (3) the moving averages are simple. Reports released on one day (1997, 2001, 2013) count once, as the latest of them. Declared, not counted: the book uses the futures-and-options combined report, held here is the futures-only report; Norgate back-adjusted continuous contract, not the book's own; from August 1995 its open is not the pit open; no commission or slippage beyond the run's settings. Table 9.1 prints $321,200 over 137 trades for about seven years from 2000. At $250 a point, 2000 to 2006 gives 145 trades and $62,525: the profit is NOT reproduced. The book itself says results before October 2000 are weak.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Briese COT crossover: fast over slow average of the large-speculator COT Index, always in the market", group: "Briese · The Commitments of Traders Bible (Ch.9)", session: 0,
-        dir: "Long/Short", status: Status::NotTestable("HELD: the rule is coded on the held S&P 500 COT, but the book's Table 9.1 prints 137 S&P 500 trades and both the daily and the weekly reading of the 5/14 averages give several times that; the reading was not found, so no result is published (R4 #484, REV-1219y)"), needs_volume: false, needs_vix: false, needs_series: SERIES, book: BOOK,
+        dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: SERIES, book: BOOK,
         rules: &[
             "F|\"I create two moving averages of the large speculator COT Index ... using daily data points, although the COT data changes only on a weekly basis\" (p.98); COT Index = (net - minimum net) / (maximum net - minimum net) over the look-back, three years in Ch.6",
             "E|\"Cover short and buy long on the open of the day following the faster COT moving average rising above the slower moving average from below\" (p.99)",
@@ -21,35 +21,41 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("bscot", "Briese COT crossover", "fast over slow average of the large-speculator COT Index")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    if true { return None; } // HELD (REV-1219y)
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("fast", "Fast average, days (5)", 5., 2., 30., 1.), p("slow", "Slow average, days (14)", 14., 3., 60., 1.), p("weeks", "COT Index look-back, weekly reports (156)", 156., 13., 260., 1.)])
 }
-pub fn index_only() -> &'static str { "Briese COT crossover on the S&P 500 COT: run on the actual S&P 500 index (SPX) only, since the COT held is the S&P 500 futures one; a declared adaptation (R4 #340); UNVERIFIED" }
-
-/// Daily position (+1/-1/0) from the COT Index averages; `net` is the per-bar net of the latest released report (NaN before any).
-pub fn targets(net: &[f64], fast: usize, slow: usize, weeks: usize) -> Vec<i8> {
-    let n = net.len();
-    let mut rep: Vec<f64> = vec![];
-    let mut idx = vec![f64::NAN; n];
-    for i in 0..n {
-        if !net[i].is_finite() { continue; }
-        if rep.last().map_or(true, |l| *l != net[i]) { rep.push(net[i]); }
+/// COT Index per bar. `rows` is (long, short, open interest) of the latest released report (NaN before any); a change in any of
+/// the three starts a new report, so a report with an unchanged net still counts in the look-back.
+pub fn cot_index(rows: &[[f64; 3]], weeks: usize) -> Vec<f64> {
+    let (mut rep, mut last): (Vec<f64>, _) = (vec![], None);
+    let mut idx = vec![f64::NAN; rows.len()];
+    for (i, row) in rows.iter().enumerate() {
+        if !row.iter().all(|v| v.is_finite()) { continue; }
+        let net = row[0] - row[1];
+        if last != Some(row) { last = Some(row); rep.push(net); }
         if rep.len() >= weeks {
             let w = &rep[rep.len() - weeks..];
             let (lo, hi) = w.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, v| (a.0.min(*v), a.1.max(*v)));
-            if hi > lo { idx[i] = 100.0 * (net[i] - lo) / (hi - lo); }
+            if hi > lo { idx[i] = 100.0 * (net - lo) / (hi - lo); }
         }
     }
+    idx
+}
+/// Daily position (+1/-1/0) from the COT Index averages.
+pub fn targets(rows: &[[f64; 3]], fast: usize, slow: usize, weeks: usize) -> Vec<i8> {
+    let n = rows.len();
+    let idx = cot_index(rows, weeks);
     let ma = |i: usize, m: usize| -> f64 { if i + 1 < m { return f64::NAN; } let w = &idx[i + 1 - m..=i]; if w.iter().all(|v| v.is_finite()) { w.iter().sum::<f64>() / m as f64 } else { f64::NAN } };
     let (mut st, mut pd) = (0i8, f64::NAN);
     let mut out = vec![0i8; n];
     for i in 0..n {
         let (f, s) = (ma(i, fast), ma(i, slow));
         if f.is_finite() && s.is_finite() {
-            if pd.is_finite() { if pd <= 0.0 && f > s { st = 1; } else if pd >= 0.0 && f < s { st = -1; } }
-            pd = f - s;
+            // equal averages are a touch, not a cross: snap float noise (a flat index gives exactly equal averages)
+            let d = if (f - s).abs() < 1e-9 { 0.0 } else { f - s };
+            if pd.is_finite() { if pd <= 0.0 && d > 0.0 { st = 1; } else if pd >= 0.0 && d < 0.0 { st = -1; } }
+            pd = d;
         } else { pd = f64::NAN; }
         out[i] = st;
     }
@@ -57,14 +63,12 @@ pub fn targets(net: &[f64], fast: usize, slow: usize, weeks: usize) -> Vec<i8> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    let _ = (id, x, from, to, p); // HELD (REV-1219y): no results published
-    if true { return None; }
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let (fast, slow, weeks) = (g("fast", 5.), g("slow", 14.), g("weeks", 156.));
-    let (Some(l), Some(s)) = (x.series(SERIES[0]), x.series(SERIES[1])) else { return Some(vec![]) };
-    let net: Vec<f64> = l.iter().zip(s).map(|(a, b)| a - b).collect();
-    let tgt = targets(&net, fast, slow, weeks);
+    let (l, s, oi) = (x.series(SERIES[0])?, x.series(SERIES[1])?, x.series(SERIES[2])?);
+    let rows: Vec<[f64; 3]> = (0..l.len()).map(|i| [l[i], s[i], oi[i]]).collect();
+    let tgt = targets(&rows, fast, slow, weeks);
     Some(target_trades(x, &tgt, from, to, true, "fast COT average crossed the slow"))
 }
 
@@ -75,10 +79,16 @@ mod tests {
     fn crosses_set_the_position_and_it_is_flat_before_the_first_one() {
         // weekly steps of 5 days: net rises, falls, rises again; the 2- and 3-day averages of the index cross down, then up
         let mut net = vec![];
-        for w in 0..40 { let v = if w < 10 { w as f64 } else if w < 22 { 20. - w as f64 } else { w as f64 - 24. }; for _ in 0..5 { net.push(v); } }
+        for w in 0..40 { let v = if w < 10 { w as f64 } else if w < 22 { 20. - w as f64 } else { w as f64 - 24. }; for _ in 0..5 { net.push([v, 0., w as f64]); } }
         let t = targets(&net, 2, 3, 5);
         assert_eq!(t[0], 0);
         let (d, u) = (t.iter().position(|v| *v == -1), t.iter().position(|v| *v == 1));
         assert!(d.is_some() && u.is_some() && d < u, "{d:?} {u:?}");
+    }
+    #[test]
+    fn a_report_with_an_unchanged_net_still_counts_in_the_look_back() {
+        // nets 0, 10, 10, 5 (open interest tells the two 10s apart): the last 3 reports are 10, 10, 5, so 5 is the low (0, not 50)
+        let rows = [[0., 0., 1.], [10., 0., 2.], [10., 0., 3.], [10., 0., 3.], [5., 0., 4.]];
+        assert_eq!(cot_index(&rows, 3)[4], 0.0);
     }
 }
