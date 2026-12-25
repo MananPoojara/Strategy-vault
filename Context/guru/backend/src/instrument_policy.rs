@@ -1692,7 +1692,12 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
     };
     (!ticker.rsplit(':').next().unwrap_or(ticker).starts_with(file)).then(||Issue{status:"needs_data",note:note.into()})
 }
+/// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
+pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
+    (def.id=="apwms_ma10_nyse" && !us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is the NYSE Composite, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
+}
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
@@ -1752,6 +1757,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 /// request flag or a ticker spelling. USD compatibility does not certify the
 /// source's historical adjusted-price basis or its original execution ticks.
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
+    if let Some(issue)=us_signal_only(def,ticker,evidence.market()==Market::UnitedStates){return Some(issue);}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
@@ -2196,7 +2202,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -3502,6 +3508,7 @@ mod tests {
         let mut admitted:Vec<&str>=all.iter().filter(|d|(crate::books::apta::ADMISSION.reviewed)(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
+            if d.id=="apwms_ma10_nyse" {continue;} // R4 #814: US only, own test in books/apwms.rs
             assert!(reviewed_cash_rule(d),"{}",d.id);assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246
