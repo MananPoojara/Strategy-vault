@@ -47,8 +47,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"1. Go long (and exit shorts) at tomorrow's open if today's closing price crosses above the 30-day SMA.\" (p.28)",
             "E|\"2. Sell short (and exit longs) at tomorrow's open if today's closing price crosses below the 30-day SMA.\" (p.28)",
             "X|\"3. Exit any trade if its open loss climbs to $1,000 per contract.\" (p.28)"],
-          "[2 counted unstated choices (R4 #339); unverified] (1) The $1,000 loss exit is a resting stop order from the entry day, $1,000 / $50 a cent = 20 cents from the entry price; a gap past it fills at the open. (2) 'Crosses above' is a close above the average after a close at or below it (below: mirrored). After a stop the system waits for the next cross. Norgate back-adjusted soybean continuous contract, not the article's own; the article's $50 round-turn cost is the run's commission setting, not built in. The article's window is 15 Dec 2004 to 15 Dec 2009: there this card makes 120 trades and +$43,462 after $50 a trade, against about 110 trades and $44,875 printed. Over 1977-2020 it makes $15,812 on 1,078 trades after $50 a trade: the printed result does not hold outside its window. Fills are daily bars: no minute data.", None),
-        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, 30-day SMA with $ stops, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
+          "[3 counted unstated choices (R4 #339); unverified] (1) The $1,000 loss exit is a resting stop order from the entry day, $1,000 / $50 a cent = 20 cents from the entry price; a gap past it fills at the open. (2) 'Crosses above' is a close above the average after a close at or below it (below: mirrored). (3) After a stop the system waits for the next cross; going back in the same direction at the next open instead gives 134 trades and $36,550 in the article's window. Data adaptation: Norgate back-adjusted soybean continuous contract, not the article's own; its prices go below zero in places, so entry and exit prices can look odd while the gains, which use differences only, are unaffected; the article's $50 round-turn cost is the run's commission setting, not built in. The article's window is 15 Dec 2004 to 15 Dec 2009: there this card makes 120 trades and +$43,462 after $50 a trade, against about 110 trades and $44,875 printed. The winners are the same, 29; the book has about 10 fewer losing trades, and the cause is not found. Over 1977-2020 it makes $15,812 on 1,078 trades after $50 a trade, about $15 a trade, profit factor 1.03 ($3,525 if the stop is not live on the entry day); 1990-1999 lose $19,675 and 2010-2020 lose $8,912. The printed result does not hold outside its window. Fills are daily bars: no minute data.", None),
+        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, optimised extensions of the 30-day soybean system, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
           NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive; Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; what stays held is the $15,000 profit target and the adding to winners and losers (values picked by optimising over $1,000-$25,000 and other ranges on the test data) and the combined version with a 20-day time exit (a mix of optimised values, p.30-31); VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
           &["E|e.g. System design part 11 (Apr 2010): \"low[0]<low[1] and low[1]<low[2] and low[2]<low[3] and close<open and close<close[2] and close[1]<close[3] ... Then buy today on the close\""],
           "See README. The original Turtle rules are already in the vault (covel); the June 2010 TSL breakout (85/20 channels) is atm03_ch100_20 with other lengths.", None),
@@ -79,7 +79,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let mut out = run_trades(id, x, from, to, p)?;
-    crate::books::relabel::apply(&mut out, p, params(id), &[("5 x ATR below entry", "{atr_k} x ATR below entry"), ("300 bars without an exit", "{idle} bars without an exit"), ("6 x ATR stop below", "{stop_k} x ATR stop below"), ("EMA20 crossed below EMA50", "EMA{fast} crossed below EMA{slow}"), ("more than 1% lower", "more than {drop}% lower"), ("1% stop", "{stop}% stop"), ("1% target", "{tgt}% target"), ("$1,000 loss stop", "${stop_usd} loss stop")]);
+    crate::books::relabel::apply(&mut out, p, params(id), &[("5 x ATR below entry", "{atr_k} x ATR below entry"), ("300 bars without an exit", "{idle} bars without an exit"), ("6 x ATR stop below", "{stop_k} x ATR stop below"), ("EMA20 crossed below EMA50", "EMA{fast} crossed below EMA{slow}"), ("more than 1% lower", "more than {drop}% lower"), ("1% stop", "{stop}% stop"), ("1% target", "{tgt}% target")]);
     Some(out)
 }
 
@@ -195,7 +195,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     let d = crate::futures::usd_points(x, t.legs[0].i, s)?;
                     if t.dir > 0. { stop_dn(x, j, t.legs[0].px - d) } else { stop_up(x, j, t.legs[0].px + d) }
                 });
-                if let Some(px) = hit { out.push(done(cur.take().unwrap(), j, px, j, "$1,000 loss stop")); }
+                if let Some(px) = hit { let why = if s == 1000. { "$1,000 loss stop".to_string() } else { format!("${s} loss stop") };
+                    out.push(done(cur.take().unwrap(), j, px, j, &why)); }
             }
             finish(&mut out, cur, x, to);
             out
