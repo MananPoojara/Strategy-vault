@@ -199,12 +199,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "fot08_3bar" => {
             let e3 = xavg(&xavg(&xavg(c, 9), 9), 9);
-            let tx: Vec<f64> = (0..n).map(|i| if i == 0 { 0. } else { 100. * (e3[i] / e3[i - 1] - 1.) }).collect();
+            // R4 #878: a percent change of a back-adjusted price <= 0 is meaningless: no setup on such bars
+            let ok: Vec<bool> = (0..n).map(|i| c[i] > 0. && e3[i] > 0. && (i == 0 || e3[i - 1] > 0.)).collect();
+            let tx: Vec<f64> = (0..n).map(|i| if i == 0 || !ok[i] { 0. } else { 100. * (e3[i] / e3[i - 1] - 1.) }).collect();
             let sg = xavg(&tx, 3);
             let up: Vec<bool> = (0..n).map(|i| tx[i] > sg[i]).collect();
             let (mut bt, mut st, mut bp, mut sp) = (false, false, f64::NAN, f64::NAN);
             orders(x, from, to, |t, pos| {
-                if t >= 5 {
+                if t >= 5 && (t - 3..=t).all(|j| ok[j]) {
                     if up[t - 3] && (t - 2..=t).all(|j| c[j] < o[j]) { bt = true; bp = h[t]; st = false; }
                     if !up[t - 3] && (t - 2..=t).all(|j| c[j] > o[j]) { st = true; sp = l[t]; bt = false; }
                 }
@@ -376,6 +378,10 @@ mod tests {
     fn fot08_systems_trade() {
         let r = super::super::ctm::tests::walk(4000);
         let x = Ctx::new(&r, &r, &[]);
+        // R4 #878: back-adjusted prices <= 0 give the three-bar card no setup
+        let neg: Vec<_> = r.iter().map(|b| crate::Row { open: b.open - 1e6, high: b.high - 1e6, low: b.low - 1e6, close: b.close - 1e6, ..b.clone() }).collect();
+        assert!(!run("fot08_3bar", &x, 0, 3999, &Params::new()).unwrap().is_empty());
+        assert!(run("fot08_3bar", &Ctx::new(&neg, &neg, &[]), 0, 3999, &Params::new()).unwrap().is_empty());
         for id in REVIEWED {
             let t = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
             assert!(!t.is_empty(), "{id}");
