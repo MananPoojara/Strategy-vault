@@ -166,7 +166,7 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
         // u = [SPY, TBILL]: target weights at each revision (books/rubpi.rs)
         "rubpi_floor0" => {
             let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
-            for (k, w, why) in super::rubpi::events(x, &u.c[0], &u.c[1], tb, from, to, p) {
+            for (k, w, why) in super::rubpi::events(x, &u.c[0], (!crate::connors::at_close(p)).then(|| (&u.o[0][..], &u.o[1][..])), &u.c[1], tb, from, to, p) {
                 let next = !crate::connors::at_close(p);
                 let Some(f) = (if next { crate::connors::next_real(x, k, n - 1) } else { Some(k) }) else { continue };
                 ev.push(Ev { k: f, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });

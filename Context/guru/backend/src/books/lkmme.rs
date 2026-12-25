@@ -93,6 +93,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     4 => { let q = pos.as_mut().unwrap(); q.state = 2; let nb = q.ep * (1.0 + q.d * 0.015); q.stop = if q.d > 0.0 { q.stop.max(nb) } else { q.stop.min(nb) }; }
                     _ => { let q = pos.as_mut().unwrap(); q.half = Some((k, px)); }
                 }
+                // R4 #893 (1): the sale's level can equal the level just passed (the lock sits on 2 1/2 percent); `inside` excludes a start point
+                if matches!(kd, 3 | 4) { if let Some(q) = pos.as_mut() { if q.half.is_none() && (q.ep * (1.0 + q.d * tgt) - lv).abs() <= 1e-9 * q.ep { q.half = Some((k, if sg.gap { b } else { lv })); } } }
                 a = lv;
             }
         }
@@ -136,6 +138,24 @@ mod tests {
         assert_eq!(t.len(), 2, "{t:?}"); // the gap below the stop also passes the short trigger: a short at the open
         // entry 101 * 1.0002; break-even zone reached (stop = entry), the gap down fills at the open 95
         assert!(t[0].dir == 1.0 && (t[0].legs[0].px - 101.0202).abs() < 1e-9 && (t[0].exit_px - 95.0).abs() < 1e-9 && t[0].reason == "stop", "{t:?}");
+    }
+    /// R4 #893 (1): the profit-lock level and the 2 1/2 percent sale are the same price; the lock must not cancel the sale.
+    #[test]
+    fn the_half_is_sold_on_the_move_that_locks_the_profit() {
+        let mut b: Vec<(f64, f64, f64, f64)> = (0..12).map(|_| (100.0, 101.0, 99.0, 100.0)).collect();
+        b.push((100.5, 104.0, 100.0, 103.8));
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, b.len() - 1, &Params::new()).unwrap();
+        assert!(t[0].exits.len() == 2 && (t[0].exits[0].1 - 101.0202 * 1.025).abs() < 1e-9, "{t:?}");
+        // through both levels on the opening gap: the sale fills at the open
+        let mut b: Vec<(f64, f64, f64, f64)> = (0..12).map(|_| (100.0, 101.0, 99.0, 100.0)).collect();
+        b.push((100.5, 101.5, 100.0, 101.2));
+        b.push((105.0, 106.0, 104.5, 105.5));
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, b.len() - 1, &Params::new()).unwrap();
+        assert!(t[0].exits.len() == 2 && (t[0].exits[0].1 - 105.0).abs() < 1e-9, "{t:?}");
     }
     /// K4_CSV=<csv> K4_T=<ticker> K4_DUMP=<out>: trades on one ticker, for authors/catalog-1214/k4/lkmme_ref.py.
     #[test]
