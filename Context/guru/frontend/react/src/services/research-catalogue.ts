@@ -9,7 +9,9 @@ export type Counts = Record<string, number>;
 export interface CatSub { key: string; n: number; counts?: Counts }
 export interface CatGroup { key: string; n: number; /** of n: converted books Book Record does not list */ ours?: number; started: boolean; counts?: Counts; subs: CatSub[] }
 /** one book: Book Record id, group, title, authors, year, subcategories, share path, status bucket, evidence, note, catalogue book id, identical copies; o = one of our own, not in Book Record (book, or course or manual) */
-export interface CatBook { id: string; g: string; t: string; a: string; y: string; s: string[]; p: string; b: string; e: string; n: string; cb: string; c: number; o?: string }
+export interface CatBook { id: string; g: string; t: string; a: string; y: string; s: string[]; p: string; b: string; e: string; n: string; cb: string; c: number; o?: string; r?: CatReply }
+/** Verifier exchange (user, 25 Dec 2026): rules = the verifier says the book has rules; text = Claude's reply, written at `at`; ask = it asks the verifier something */
+export interface CatReply { rules?: boolean; text?: string; at?: string; ask?: boolean }
 export interface Catalogue {
   schema: number; generated_at: string;
   source: { name: string; url: string; catalogue_generated: string; books: number; ours?: number; other?: { article: number; code: number } };
@@ -54,15 +56,18 @@ export function checkGroup(g: CatGroup, books: CatBook[], buckets: CatBucket[]) 
   return { books: mine, recount, total, adds: total === g.n && mine.length === g.n, sameAsFile, subs, uniqueIds: new Set(mine.map(b => b.id)).size === mine.length };
 }
 
-/** Search + filters for the book list: words match title, author, year or path; status is one bucket key, or "done" / "open"
- *  (every finished / every remaining bucket); subcategory is exact. Sorted by title. */
+/** Search + filters for the book list: words match title, author, year or path; status is one bucket key, "done" / "open"
+ *  (every finished / every remaining bucket), or "reply" / "vrules" (verifier exchange, see CatReply); subcategory is exact. Sorted by title. */
 export function filterBooks(books: CatBook[], buckets: CatBucket[], q: string, status: string, sub: string) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const keys = status === "done" ? doneKeys(buckets) : status === "open" ? openKeys(buckets) : status ? [status] : null;
-  return books.filter(b => (!keys || keys.includes(b.b)) && (!sub || b.s.includes(sub))
+  const talk = status === "reply" || status === "vrules";
+  const keys = talk ? null : status === "done" ? doneKeys(buckets) : status === "open" ? openKeys(buckets) : status ? [status] : null;
+  return books.filter(b => (!keys || keys.includes(b.b)) && (!talk || inTalk(b, status)) && (!sub || b.s.includes(sub))
     && words.every(w => `${b.t} ${b.a} ${b.y} ${b.p}`.toLowerCase().includes(w)))
     .sort((x, y) => x.t.localeCompare(y.t, "en"));
 }
+/** The two verifier entries of the status list; a book also keeps its own status, so these are not part of the category's sum. */
+export const inTalk = (b: CatBook, k: string) => (k === "reply" ? !!b.r?.text : !!b.r?.rules);
 export const pct = (n: number, of: number) => (of ? Math.round((1000 * n) / of) / 10 : 0);
 
 /** One author or co-author with every book of the catalogue that names them (Author view, user 25 Dec 2026: like Book Record). */
