@@ -121,7 +121,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"entered on +DI and -DI crossovers only when the ADX was rising. They exited when the ADX ticked down or when a reverse crossover occurred.\" (p.39)"]),
         nt("lebcafm_williams_r", "Williams %R rules", "Ch. 2 · Percent R p.115-116", "no exit rule is given",
             &["E|Buy when \"Percent R has reached 100. Five trading days have elapsed since the last 100 was hit. Percent R subsequently falls below 95.\" (p.115)"]),
-        nt("lebcafm_pnf", "Point-and-figure column reversal", "Ch. 2 · Point and Figure p.119-120", "box size is set once by hand ('a little rounding'), plotting method (close vs high/low) not stated",
+        nt("lebcafm_pnf", "Point-and-figure column reversal", "Ch. 2 · Point and Figure p.119-120", "held (R4 #826): at least 5 things the pages (p.119-120) leave open, limit 4: closes or high and low; when the box size is taken again (it decides the result: gold 752 trades if taken at each new column, 4,056 with one fixed box, 836 with a daily update); type of the 10-day average; how the chart starts and whether boxes are rounded; fill time. Given as a starting setting of a charting method, with no market and no result",
             &["E|\"buy whenever you start a new column of Xs and to reverse and go short whenever you start a new column of Os\"; box = half the difference of 10-day averages of highs and lows, three-box reversal (p.120)"]),
     ]);
     v.push(make("lebcafm_envelope", "Envelope breakout (Irwin & Uhrig values)", "Ch. 2 · Envelopes p.55-56", "Long/Short", Status::Live,
