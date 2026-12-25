@@ -34,14 +34,19 @@ pub const REVIEWED_LANEA: &[&str] = &["mstt_4_d_reversal_ob_os", "mstt_ob_os", "
     // lane K6 (24 Dec 2026): the reversal of p.25 under the System Tester order (#184); independent check authors/conv-1123/K6/kaeppel_ref.py
     "mstt_kaeppel_ma_9_50_80",
     // lane K3 (25 Dec 2026, R4 #800): printed Enter Long / Enter Short, reversal (#184); independent check authors/k3-p8-1225/bbf_ref.py
-    "mstt_bull_bear_fear"];
+    "mstt_bull_bear_fear",
+    // lane K2 (25 Dec 2026, R4 #802): independent reference authors/needs-data-1224/mstt-220/ref.py
+    "mstt_2_20_ema"];
 pub fn reviewed_lanea(id: &str) -> bool { REVIEWED_LANEA.contains(&id) }
 const CONV: &str = "One position at a time; MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single): an opposite Enter closes the open position and opens the other side at the same fill, checked before the Close formula (from the bar after a close-filled entry); p.reverse = 0 = the earlier reading (the opposite Enter is ignored while a position is open); no same-direction re-entry on the exit bar; parameter side = 1/-1 runs one side alone. Indicators: MetaStock definitions (library/msws/README.md). India: runs on NIFTY 50 / indices instead of the stocks and futures it was written for (instrument swap only); price-point, price-level and volume-unit constants are applied literally. Window on WallStreet syntax, read as the formulas intend: prev(x,k) = x k bars ago (Ref(x,-k)), not MetaStock's own argument-less recursive PREV; Std(x,n,k) = k x the n-bar standard deviation (MetaStock's Stdev takes 2 arguments); Sqr = square root.";
 pub static MSTT: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 pub fn catalogue() -> Vec<StrategyDef> { MSTT.catalogue() }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { MSTT.params(id) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    MSTT.params(id).map(|mut v| { if id == "mstt_2_20_ema" { v.push(crate::books::msws::FILL_PARAM); } v })
+}
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "mstt_konstenius" { return run_weekly(id, x, from, to, p); }
+    if id == "mstt_2_20_ema" { return MSTT.run_exec(id, x, from, to, p, Some(crate::books::msws::fill_exec(p, crate::books::msws::EXEC_NEXT_OPEN))); }
     MSTT.run(id, x, from, to, p)
 }
 
@@ -276,7 +281,7 @@ const SYS: &[Sys] = &[
     Sys { id: "mstt_cci_250", name: r##"Commodity Channel Index Buy & Sell Signals (CCI 14, -250/250)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "22", status: NotTestable("no exit: \"Close Long: When( enter your criteria here )\""), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
     Sys { id: "mstt_meyers_xau", name: r##"Bond fund / XAU system (Meyers)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "26", status: NotTestable("needs the XAU index as \"P\" and every threshold is an optimisation range (Opt1-Opt5); also uses Trough()/Peak() (zig-zag look-ahead)"), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
     Sys { id: "mstt_hv_example", name: r##"Historical Volatility Indicator example system (daily and weekly)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "27", status: NotTestable("Enter Long / Enter Short only, no exit; printed as \"just provides a basic example\""), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
-    Sys { id: "mstt_2_20_ema", name: r##"2/20-day EMA breakout system (Raschke)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "33", status: NotTestable("uses Peak(1, ..., 1) (zig-zag, look-ahead) for the breakout level"), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
+    Sys { id: "mstt_2_20_ema", name: r##"2/20-day EMA breakout system (Raschke)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "33", status: Live, f: [Some("Alert(Cross(Sum(L > Mov(C,20,E),2) = 2,.5),10) AND HIGH >= ValueWhen(1,Cross(Sum(L > Mov(C,20,E),2) = 2,.5),HHV(H,2)) + .001 AND BarsSince(Cross(Sum(L > Mov(C,20,E),2) = 2,.5)) < BarsSince(LOW <= Mov(C,20,E))"), Some("LOW <= Mov(C,20,E)"), Some("Alert(Cross(Sum(H < Mov(C,20,E),2) = 2,.5),10) AND LOW <= ValueWhen(1,Cross(Sum(H < Mov(C,20,E),2) = 2,.5),LLV(L,2)) - .001 AND BarsSince(Cross(Sum(H < Mov(C,20,E),2) = 2,.5)) < BarsSince(HIGH >= Mov(C,20,E))"), Some("HIGH >= Mov(C,20,E)")], exec: EXEC_NEXT_OPEN, notes: "Unverified declared application; adapted: 3 unstated details. (1) The page tests with trade price Close, delay 0: the signal uses that close, so the next day's open is the default here (p.fill = 1 gives the printed same close, not tradable). (2) The page prints Peak(1, cross x two-day high, 1), a zig-zag of a series that is zero except on the cross bar: it is read as the value at the latest cross, so no later bar is used. (3) Alert(cross,10) counts the cross bar and the 9 bars after it. The .001 ('10 ticks' for currencies) is kept as printed; the page says to change it for other markets." },
     Sys { id: "mstt_pathfinder", name: r##"The Pathfinder Trading System (Freeburg)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "35", status: NotTestable("duplicate of vault strategies nfgu_pathfinder / jkbwts_pathfinder (NeedsData: T-bond \"P\" and currency futures)"), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
     Sys { id: "mstt_bull_bear_fear", name: r##"Bull and Bear Fear System Test (Walter Downs)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "37", status: Live, f: [Some(r##"n := 12 {Time periods}; BullFear := (HHV(HIGH,n) - LLV(HIGH,n))/2 + LLV(HIGH,n); Cross(CLOSE,BullFear)"##), None, Some(r##"n := 12 {Time periods}; BearFear := (HHV(LOW,n) - LLV(LOW,n))/2 + LLV(LOW,n); Cross(BearFear,CLOSE)"##), None], exec: EXEC_NEXT_OPEN, notes: r##"One labelled choice (R4 #469 (a), #373): the signal is read at the close and filled at the next bar's open. The MetaStock System Tester default, a fill at the signal close, is not tradable and is not run."## },
     Sys { id: "mstt_volatility_system", name: r##"The Volatility System (Wilder, Cross of LLV/HHV +/- 3 ATR)"##, group: "Equis Traders' Tips (MetaStock)", family: ("mstt_equis", "Equis Traders' Tips systems"), page: "48", status: NotTestable("Enter Long / Enter Short only, no exit formulas"), f: [None, None, None, None], exec: EXEC_DEFAULT, notes: r##""## },
@@ -303,6 +308,19 @@ mod tests {
             let res = run(s.id, &x, 300, 1499, &Params::new());
             assert_eq!(res.is_some(), s.status == Status::Live, "{}", s.id);
             for t in res.unwrap_or_default() { assert!(t.legs[0].i >= 300 && t.exit_i <= 1499 && t.exit_i >= t.legs[0].i, "{}", s.id); }
+        }
+    }
+    #[test]
+    fn breakout_2_20_level_uses_no_later_bar() {
+        // the page's Peak of the cross spikes is read as the value at the latest cross: signals on a shortened history are the same
+        let r = rows(600);
+        let f = SYS.iter().find(|s| s.id == "mstt_2_20_ema").unwrap().f;
+        let sig = |r: &[crate::Row]| { let x = Ctx::new(r, r, &[]); let fl = |_: &str| None; crate::books::msws::signals(&mut crate::books::msws::Eng::new(&x, &fl), f, &[], 0).unwrap() };
+        let all = sig(&r);
+        assert!(all.el.iter().any(|v| *v) && all.es.iter().any(|v| *v));
+        for n in [301, 357, 420, 599] {
+            let cut = sig(&r[..n]);
+            assert_eq!((&cut.el[..], &cut.es[..]), (&all.el[..n], &all.es[..n]), "{n}");
         }
     }
     #[test]

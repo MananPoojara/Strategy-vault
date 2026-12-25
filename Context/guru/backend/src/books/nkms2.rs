@@ -37,7 +37,6 @@ const CONV: &str = "One position at a time; MetaStock System Tester reverses on 
 static NK: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 /// Records run by hand-written code (ValueWhen / PREV); only the `side` parameter; nkms2_impulse_meter also has `fill`.
 const HAND: &[&str] = &["nkms2_macd_histogram_1", "nkms2_macd_histogram_2", "nkms2_percentage_crossover_3pct", "nkms2_volatility_stop", "nkms2_swing_index" /* lane K74 */, IMPULSE_ID];
-const FILL_PARAM: ParamDef = ParamDef { key: "fill", label: "0 = next day's open (default); 1 = same-day close (the System Tester default, not tradable: the signal uses that close)", def: 0., min: 0., max: 1., step: 1. };
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let mut defs = NK.catalogue();
@@ -51,7 +50,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == CHAIKIN_ID { return Some(vec![]); }
     if HAND.contains(&id) || crate::books::b1ind::has(id) {
         SYS.iter().find(|s| s.id == id && s.status == Status::Live)?;
-        return Some(vec![ParamDef { key: "side", label: "Sides traded: 0 = both as stored, 1 = long side only, -1 = short side only", def: 0., min: -1., max: 1., step: 1. }, msws::REVERSE_PARAM]).map(|mut v| { if id == IMPULSE_ID { v.push(FILL_PARAM); } v });
+        return Some(vec![ParamDef { key: "side", label: "Sides traded: 0 = both as stored, 1 = long side only, -1 = short side only", def: 0., min: -1., max: 1., step: 1. }, msws::REVERSE_PARAM]).map(|mut v| { if id == IMPULSE_ID { v.push(msws::FILL_PARAM); } v });
     }
     NK.params(id)
 }
@@ -86,7 +85,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let e: [Option<String>; 4] = s.f.map(|f| f.map(crate::books::mslib::expand));
         msws::signals(&mut eng, [0, 1, 2, 3].map(|k| e[k].as_deref()), &map, side).ok()?
     };
-    let exec = if id == IMPULSE_ID && p.get("fill").copied() == Some(1.) { EXEC_DEFAULT } else { s.exec };
+    let exec = if id == IMPULSE_ID { msws::fill_exec(p, s.exec) } else { s.exec };
     Some(msws::simulate_conv(x, from, to, &sig, exec, msws::reverse_on(p)))
 }
 
