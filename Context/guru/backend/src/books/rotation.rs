@@ -168,8 +168,8 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
             for (k, w, why) in super::rubpi::events(x, &u.c[0], &u.c[1], tb, from, to, p) {
                 let next = !crate::connors::at_close(p);
-                if next && k + 1 >= n { continue; }
-                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
+                let Some(f) = (if next { crate::connors::next_real(x, k, n - 1) } else { Some(k) }) else { continue };
+                ev.push(Ev { k: f, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
             }
             (ev, false)
         }
@@ -604,7 +604,7 @@ fn simulate(x: &Ctx, u: &U, ev: &[Ev], keep: bool, slot: f64, from: usize, to: u
     // signal_i: the bar whose close decided the exit (the bar before a next-open fill)
     let close = |p: Pos, k: usize, px: f64, at_open: bool, open: bool, why: &str, trades: &mut Vec<Trade>, alloc: &mut Vec<f64>| {
         trades.push(Trade { dir: 1., legs: vec![Leg { i: p.i, px: p.px, w: 1. }], exit_i: k, exit_px: px, reason: format!("{}: {}; {}", u.names[p.a], p.why, why),
-            entry_kind: if p.open_fill { "open" } else { "close" }, signal_i: if at_open { k.saturating_sub(1).max(p.i) } else { k }, open, exits: vec![] });
+            entry_kind: if p.open_fill && u.names[p.a] != BILLS { "open" } else { "close" }, signal_i: if at_open { k.saturating_sub(1).max(p.i) } else { k }, open, exits: vec![] });
         alloc.push(p.alloc);
         p.alloc * (px / p.px - 2. * cost)
     };
@@ -796,6 +796,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
         let sim = |cost: f64| match &plan { Some((ev, keep)) => simulate(x, &u, ev, *keep, if id == "hbqts_rotation" { 0.5 } else { 0. }, from, to, cost), None => slots(x, &u, from, to, cost) };
         let (mut trades, alloc, equity) = sim(cost)?;
         if id == "hbqts_rotation" { rotation_exit_reasons(x, &u, &mut trades); }
+        if id == "rubpi_floor0" { for t in trades.iter_mut().filter(|t| !t.open) { while t.signal_i > t.legs[0].i && crate::connors::filler(x, t.signal_i) { t.signal_i -= 1; } } }
         let (_, _, gross) = sim(0.)?;
         Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis: match id { "hbiab_sector_portfolio" => SLOTS_BASIS, "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::BASIS, "apbtm3m_top2" => super::apbtm3m::BASIS, "apbtm3m_definitive" => super::apbtm3m::DEF_BASIS, "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::basis(id), "dvetf_ishares_sectors_rs" | "dvetf_sector_1y" => super::dvetf::SECTOR_BASIS, s if super::dvetf::funds(s).is_some() => super::dvetf::BASIS, _ => BASIS } })
     })())

@@ -44,7 +44,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let avg = |t: usize, n: usize, e: &Vec<f64>| if ew { e[t] } else { c[t + 1 - n..=t].iter().sum::<f64>() / n as f64 };
     let mut out: Vec<Trade> = Vec::new();
     let mut pos: Option<(usize, f64)> = None;
-    let close_out = |out: &mut Vec<Trade>, e: usize, d: f64, t: usize, why: &str, open: bool| out.push(Trade { dir: d, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: t, exit_px: c[t], reason: why.into(), entry_kind: "close", signal_i: if open { e } else { t }, open, exits: vec![] });
+    let close_out = |out: &mut Vec<Trade>, e: usize, d: f64, t: usize, why: &str, open: bool| out.push(crate::intraday::at_close(&x.r[t].ticker, Trade { dir: d, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: t, exit_px: c[t], reason: why.into(), entry_kind: "close", signal_i: if open { e - 1 } else { t - 1 }, open, exits: vec![] }));
     for t in from.max(s - 1) + 1..=to {
         // p.399: traded at the close of the day after the signal
         let (a, b) = (avg(t - 1, f, &ef), avg(t - 1, s, &es));

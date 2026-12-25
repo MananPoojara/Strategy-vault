@@ -52,31 +52,31 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (m, bf, bs) = (sma(c, n), sma(bc, nf), sma(bc, ns));
     let mkt = |i: usize| bf[i].is_finite() && bs[i].is_finite() && bc[i].is_finite() && bf[i] > bs[i] && bc[i] > bs[i];
     let mut out = Vec::new();
-    let mut cur: Option<(usize, f64, bool)> = None; // entry bar, entry price, trailing stop armed
+    let mut cur: Option<(usize, f64, bool, usize)> = None; // entry bar, entry price, trailing stop armed
     let close_fill = crate::connors::at_close(p);
     let kind = if close_fill { "close" } else { "open" };
-    let done = |e: usize, px: f64, i: usize, xp: f64, why: &str| Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: i, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: if close_fill { e } else { e - 1 }, open: false, exits: vec![] };
+    let done = |s: usize, e: usize, px: f64, i: usize, xp: f64, why: &str| Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: i, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: s, open: false, exits: vec![] };
     for i in from.max(1)..=to {
-        if let Some((e, px, armed)) = cur {
+        if let Some((e, px, armed, s)) = cur {
             if i < e { continue; } // filler bars before the fill
             let sl = px * (1. - stop);
-            if !armed && l[i] <= sl { out.push(done(e, px, i, sl.min(x.o[i]), "2% stop")); cur = None; continue; }
+            if !armed && l[i] <= sl { out.push(done(s, e, px, i, sl.min(x.o[i]), "2% stop")); cur = None; continue; }
             if armed && m[i].is_finite() && c[i] < m[i] {
                 let fill = if close_fill { Some((i, c[i])) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j])) };
-                if let Some((j, xp)) = fill { out.push(done(e, px, j, xp, "closed below the 10-day average")); cur = None; }
+                if let Some((j, xp)) = fill { out.push(done(i, e, px, j, xp, "closed below the 10-day average")); cur = None; }
                 continue;
             }
-            if !armed && m[i].is_finite() && h[i] >= m[i] * (1. + arm) { cur = Some((e, px, true)); }
+            if !armed && m[i].is_finite() && h[i] >= m[i] * (1. + arm) { cur = Some((e, px, true, s)); }
             continue;
         }
         if !m[i].is_finite() || !m[i - 1].is_finite() || !mkt(i) { continue; }
         let through = c[i] > m[i] && c[i - 1] <= m[i - 1];
         let bounce = l[i] <= m[i] && c[i] > m[i] && c[i - 1] > m[i - 1];
         if through || bounce {
-            cur = if close_fill { Some((i, c[i], false)) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j], false)) };
+            cur = if close_fill { Some((i, c[i], false, i)) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j], false, i)) };
         }
     }
-    if let Some((e, px, _)) = cur { let mut t = done(e, px, to, c[to], "open"); t.open = true; out.push(t); }
+    if let Some((e, px, _, s)) = cur { let mut t = done(s, e, px, to, c[to], "open"); t.open = true; out.push(t); }
     Some(out)
 }
 

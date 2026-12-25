@@ -33,14 +33,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (profit, yr) = (g("profit", 1.) / 100., g("range", 252.).round().max(5.) as usize);
     let (h, l, c, o) = (&x.h, &x.l, &x.c, &x.o);
     let mut out = Vec::new();
-    let mut pos: Option<(usize, f64, f64)> = None; // entry bar, entry price, target price
+    let mut pos: Option<(usize, f64, f64, usize)> = None; // entry bar, entry price, target price, signal bar
     let close_fill = crate::connors::at_close(p);
     let kind = if close_fill { "close" } else { "open" };
     for t in from.max(yr)..=to {
-        if let Some((e, ep, tp)) = pos {
+        if let Some((e, ep, tp, s)) = pos {
             if (t > e || (!close_fill && t == e)) && h[t] >= tp {
                 let px = o[t].max(tp);
-                out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: "profit target".into(), entry_kind: kind, signal_i: if close_fill { e } else { e - 1 }, open: false, exits: vec![] });
+                out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: "profit target".into(), entry_kind: kind, signal_i: s, open: false, exits: vec![] });
                 pos = None;
             }
         }
@@ -48,10 +48,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (hi, lo) = (h[t + 1 - yr..=t].iter().cloned().fold(f64::MIN, f64::max), l[t + 1 - yr..=t].iter().cloned().fold(f64::MAX, f64::min));
         if dow[t] < dow[t - 1] && c[t] < c[t - 1] && c[t] < (hi + lo) / 2. {
             let (e, px) = if close_fill { (t, c[t]) } else { match crate::connors::next_real(x, t, to) { Some(j) => (j, o[j]), None => continue } };
-            pos = Some((e, px, px * (1. + profit)));
+            pos = Some((e, px, px * (1. + profit), t));
         }
     }
-    if let Some((e, ep, _)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: kind, signal_i: if close_fill { e } else { e - 1 }, open: true, exits: vec![] }); }
+    if let Some((e, ep, _, s)) = pos { out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: to, exit_px: c[to], reason: "open".into(), entry_kind: kind, signal_i: s, open: true, exits: vec![] }); }
     Some(out)
 }
 

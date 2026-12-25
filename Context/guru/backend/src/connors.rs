@@ -1040,6 +1040,7 @@ const MT_IDS: &[&str] = &[
 /// The numbers each strategy's rules actually use. Defaults are the course values.
 pub fn params(id: &str) -> Vec<ParamDef> {
     let mut v = card_params(id);
+    if has_fill(id) && !v.iter().any(|p| p.key == "fill") { v.push(fill_param()); }
     if RATIO_CARDS.contains(&id) { v.push(ParamDef { key: RAW_SIGNALS, label: "Futures signal prices: 0 back-adjusted, 1 unadjusted", def: 0., min: 0., max: 1., step: 1. }); }
     v
 }
@@ -1261,17 +1262,27 @@ const RECOUNT: &[(&str, &str)] = &[
 ];
 pub fn fill_param() -> ParamDef { ParamDef { key: "fill", label: "0 = next open (default); 1 = signal close, not tradable", def: 0., min: 0., max: 1., step: 1. } }
 pub fn at_close(p: &Params) -> bool { p.get("fill").is_some_and(|v| *v >= 0.5) }
-pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice. Results quoted in this card's text were measured with fill = 1.";
+pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills. Older figures quoted in this card's text were measured at the signal close; those for earlier years on these three indices cannot be reproduced with either setting.";
+/// R4 #876 (1): trmom's entry is printed at the close; only the mid-range exit has no printed fill.
+const TRMOM_NOTE: &str = "FILLS (R4 #876): the entry is at the close because the book prints it ('we bought at the QQQ at the end of the day', printed p.252). The book prints no fill time for the mid-range exit, so by default it is filled at the next open; that is one counted choice (option fill = 1: at the signal close, not tradable). The gap exit is at the open. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills.";
+/// R4 #876 (6): these check their stop on the entry bar.
+const ENTRY_BAR_STOP: &[&str] = &["csgts_rule6", "ntrt_ma10_trend", "tamjc_engulf_ma24", "ttdms_dmi_adx"];
+fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) }
 pub fn next_open_note(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
-    if NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) { s = format!("{s} {NEXT_OPEN_NOTE}"); }
+    if has_fill(id) { s = format!("{s} {}", if id == "trmom_alert" { TRMOM_NOTE } else { NEXT_OPEN_NOTE }); }
+    if ENTRY_BAR_STOP.contains(&id) { s = format!("{s} A stop already passed at the opening price of the entry day fills at that open, so such a trade opens and closes at the same price."); }
     if let Some(r) = RECOUNT.iter().find(|r| r.0 == id) { s = format!("{s} Unstated choices counted one per item (R4 #866, lane count) {}. This replaces any lower count above.", r.1); }
     s
 }
 /// The first bar after `i`, up to `to`, that is not a filler bar (R4 #779).
 pub fn next_real(ctx: &Ctx, i: usize, to: usize) -> Option<usize> {
+    (i + 1..=to).find(|&j| !filler(ctx, j))
+}
+/// A carried-forward bar: no volume and all four prices equal to the previous close.
+pub fn filler(ctx: &Ctx, j: usize) -> bool {
     let (o, h, l, c) = (&ctx.o, &ctx.h, &ctx.l, &ctx.c);
-    (i + 1..=to).find(|&j| !(ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1]))
+    j > 0 && ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1]
 }
 /// Move fills made at a bar's close to the next real bar's open (filler bars skipped, R4 #779). A leg priced off another
 /// series (a T-bill cash leg) is not at the close and is left alone. No next bar: the entry is dropped, the exit stays open.
