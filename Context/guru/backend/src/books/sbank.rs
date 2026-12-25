@@ -53,14 +53,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut pos: Option<(f64, f64, usize)> = None; // (fill, stop, entry minute) with the running extreme in `ext`
         let mut ext: f64 = 0.;
         let dir = if long { 1. } else { -1. };
-        let push = |out: &mut Vec<Trade>, en: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] });
+        use crate::intraday_ep::Fill; // R4 #725: register the fill minutes
+        let push = |out: &mut Vec<Trade>, ei: usize, en: f64, xp: f64, why: &str, xm: (u16, Fill)| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "stop", signal_i: j, open: false, exits: vec![] }, (b[ei].m, Fill::level(&b[ei], en)), xm));
         let mut done = false;
         for (ix, z) in b.iter().enumerate() {
             if z.m.saturating_sub(m0) < FIRST { continue; }
             if let Some((en, sp, ei)) = pos {
                 if ix > ei {
                     let hit = if long { z.l <= sp } else { z.h >= sp };
-                    if hit { let fill = if long { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, en, fill, "stop"); pos = None; done = true; break; }
+                    if hit { let fill = if long { z.o.min(sp) } else { z.o.max(sp) }; push(&mut out, ei, en, fill, "stop", (z.m, Fill::level(z, fill))); pos = None; done = true; break; }
                     ext = if long { ext.max(z.h) } else { ext.min(z.l) };
                     let ns = if long { if ext >= en * (1. + trl) { en.max(ext - en * trl) } else { sp } } else if ext <= en * (1. - trl) { en.min(ext + en * trl) } else { sp };
                     pos = Some((en, if long { sp.max(ns) } else { sp.min(ns) }, ei));
@@ -75,7 +76,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 pos = Some((fill, if long { fill - stp * fill } else { fill + stp * fill }, ix));
             }
         }
-        if let (Some((en, _, _)), false) = (pos, done) { push(&mut out, en, b[b.len() - 1].c, "close"); }
+        if let (Some((en, _, ei)), false) = (pos, done) { push(&mut out, ei, en, b[b.len() - 1].c, "close", (b[b.len() - 1].m, Fill::Close)); }
     }
     Some(out)
 }

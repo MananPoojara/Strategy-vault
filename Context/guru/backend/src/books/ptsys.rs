@@ -57,16 +57,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let n = cs.len();
         let (mut stoch_up, mut stoch_dn): (Option<usize>, Option<usize>) = (None, None); // candle of the latest qualifying SlowK cross
         let mut pos: Option<(f64, f64, f64)> = None; // (dir, entry, stop)
+        let mut em = 0; // entry minute (R4 #725)
         let mut pend: Option<(f64, f64)> = None;      // entry next candle: (dir, initial stop)
-        let push = |out: &mut Vec<Trade>, d: f64, en: f64, xp: f64, why: &str| out.push(Trade { dir: d, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] });
+        use crate::intraday_ep::Fill; // entries fill at a candle open
+        let push = |out: &mut Vec<Trade>, d: f64, em: u16, en: f64, xp: f64, why: &str, xm: (u16, Fill)| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir: d, legs: vec![Leg { i: j, px: en, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: j, open: false, exits: vec![] }, (em, Fill::Open), xm));
         for (k, &(m, o, h, l, c)) in cs.iter().enumerate() {
             // fills on this candle
-            if let Some((d, stop0)) = pend.take() { pos = Some((d, o, stop0)); }
+            if let Some((d, stop0)) = pend.take() { pos = Some((d, o, stop0)); em = m; }
             if let Some((d, en, stop)) = pos {
                 let hit = if d > 0. { l <= stop } else { h >= stop };
                 if hit {
                     let xp = if d > 0. { stop.min(o) } else { stop.max(o) };
-                    push(&mut out, d, en, xp, "trailing stop"); pos = None;
+                    let z = b.iter().find(|z| z.m >= m && if d > 0. { z.l <= stop } else { z.h >= stop }).expect("the candle reached the stop");
+                    push(&mut out, d, em, en, xp, "trailing stop", (z.m, Fill::level(z, xp))); pos = None;
                 }
             }
             // indicators on this candle's close (the series continues across days)
@@ -89,7 +92,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mc_up, mc_dn) = (!pm.is_nan() && macd > sg && pm <= ps, !pm.is_nan() && macd < sg && pm >= ps);
             pm = macd; ps = sg;
             if k + 1 == n { // last candle of the day: flat at its close
-                if let Some((d, en, _)) = pos.take() { push(&mut out, d, en, c, "day end"); }
+                if let Some((d, en, _)) = pos.take() { push(&mut out, d, em, en, c, "day end", (b[b.len() - 1].m, Fill::Close)); }
                 break;
             }
             // trailing stop for the next candle: previous (this) candle's extreme, only in the trade's favour
