@@ -937,6 +937,13 @@ const CARDS_K1CB: &[(&str, &str, &str)] = &[
     ("ch_cbpb_dollar", "&6S", CBPB),
     ("ch_cbpb_dollar", "&ZN", CBPB),
     ("ch_cbpb_dollar", "&ZB", CBPB),
+    ("ch_cbpb_target", "&GE", CBPB),
+    ("ch_cbpb_target", "&6J", CBPB),
+    ("ch_cbpb_target", "&KC", CBPB),
+    ("ch_cbpb_target", "&SP", CBPB),
+    ("ch_cbpb_target", "&6S", CBPB),
+    ("ch_cbpb_target", "&ZN", CBPB),
+    ("ch_cbpb_target", "&ZB", CBPB),
 ];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
