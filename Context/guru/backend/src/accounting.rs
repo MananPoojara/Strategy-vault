@@ -67,11 +67,12 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
     // is not this instrument's (a pair spread, a basket stock): neither is a level by the new words
     let why=t.reason.to_ascii_lowercase().split(';').filter(|p|!p.contains("close filled")).collect::<Vec<_>>().join(";");
     let inbar=||{let (lo,hi)=(l(x),h(x));let tol=ctx.minutes.map_or(1e-9*hi.abs(),|m|m.tolerance(&ctx.r[x].date,(lo,hi)));fm.is_some()||xpx>=lo-tol&&xpx<=hi+tol};
+    let at=|p:f64|(xpx-p).abs()<=1e-9*p.abs(); // K5, REV-1226-k8-918: an open/close fill with rounding noise is no level exit
     // R4 #916: "reverse(d)" names a level only for the trade whose opposite entry, on this bar at this price, was a stop or limit order
     let rev=why.contains("reverse").then(||crate::intraday::reversed_by_stop(&ctx.r[e].ticker,t)).flatten();
     let gap=why.contains("gap filled"); // only the five resting-target cards (andgap, lgap, tlhf) write it
     let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
-        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&(rev.is_some()||gap||LEVEL_WORDS.iter().any(|w|why.contains(w)))&&inbar());
+        ||!at(o(x))&&!at(c(x))&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&(rev.is_some()||gap||LEVEL_WORDS.iter().any(|w|why.contains(w)))&&inbar());
     // R4 #918: a stop is reached from the side the position is alive on, a target from the other. Some(true) = alive above the level; None = the reason names neither or both
     let has=|words:&[&str]|words.iter().any(|w|why.contains(w));
     let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.))
@@ -352,6 +353,9 @@ mod tests {
         pair(lv(&stop(101.,"target")),(0.01,0.01));
         // other reasons keep the legacy reading even in level mode
         pair(lv(&stop(103.,"time (close)")),(100.5/100.-1.,108./100.-1.));
+        // a close fill with rounding noise, named by a later word of the reason, is still a close exit
+        let noisy=stop(103.+1e-10,"profit target");
+        assert_eq!(lv(&noisy),legacy(&noisy));
     }
     #[test]
     fn open_entry_counts_its_bar_and_open_exit_counts_only_the_open(){
