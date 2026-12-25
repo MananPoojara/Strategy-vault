@@ -75,3 +75,8 @@ it("gross return is withheld when only an unsized engine total exists for a size
   const d = {stats: {net_profit: 0.4}, gross_stats: {net_profit: 0.5}, trades: []}, total = (net: number) => strategyMetricRows(d, metricMoney(d, {value: net}, {}, false)).find(r => r[0] === "Total Return %")!.slice(1, 3);
   expect(total(0.1)).toEqual([null, 0.1]); expect(total(0.4)).toEqual([0.5, 0.4]);
 });
+it("Ctrl+P draws the charts of closed tabs before the browser prints", () => {
+  const key = runtime.slice(runtime.indexOf("// Ctrl+P:"), runtime.indexOf("addEventListener('afterprint',()=>{document.body.classList.remove('report-print')"));
+  expect(key.indexOf("await drawVisibleReportCharts()")).toBeGreaterThan(0);
+  expect(key.indexOf("window.print()")).toBeGreaterThan(key.indexOf("requestAnimationFrame"));
+});
