@@ -14,6 +14,8 @@ export interface Catalogue {
   schema: number; generated_at: string;
   source: { name: string; url: string; catalogue_generated: string; books: number; ours?: number; other?: { article: number; code: number } };
   buckets: CatBucket[]; groups: CatGroup[]; books: CatBook[];
+  /** books of the categories that have not started: no status yet, except our own converted ones */
+  queued?: (Pick<CatBook, "id" | "g" | "t" | "a" | "y" | "s" | "p"> & Partial<CatBook>)[];
 }
 
 let memo: Promise<Catalogue> | null = null;
@@ -62,3 +64,32 @@ export function filterBooks(books: CatBook[], buckets: CatBucket[], q: string, s
     .sort((x, y) => x.t.localeCompare(y.t, "en"));
 }
 export const pct = (n: number, of: number) => (of ? Math.round((1000 * n) / of) / 10 : 0);
+
+/** One author or co-author with every book of the catalogue that names them (Author view, user 25 Dec 2026: like Book Record). */
+export interface CatAuthor { key: string; name: string; letter: string; books: CatBook[] }
+export const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ", "0–9", "Other"];
+export const QUEUED = "queued";
+const bareName = (n: string) => n.replace(/\s*\(eds?\.?\)/gi, "").trim();
+/** Same person when only accents, punctuation, spacing, capitals or "(ed.)" differ; two different names are never joined. */
+const nameKey = (n: string) => n.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") || n;
+/** Book Record separates authors with ";". Our own books write a pair as "A B & C D"; a company name with "&" stays whole. */
+const creditsOf = (b: CatBook) => (b.o && /^[^,&;]+ \S+ & [^,&;]+ \S+$/.test(b.a) ? b.a.split(" & ") : b.a.split(";")).map(bareName).filter(n => n && n !== "?");
+export const allBooks = (d: Catalogue): CatBook[] => [...d.books, ...(d.queued ?? []).map(b => ({ b: QUEUED, e: "", n: "", cb: "", c: 0, ...b }))];
+/** Authors in name order (first name first, as Book Record), and the books that name nobody. */
+export function authorIndex(d: Catalogue): { authors: CatAuthor[]; unnamed: CatBook[] } {
+  const by = new Map<string, { names: Map<string, number>; books: Map<string, CatBook> }>(), unnamed: CatBook[] = [];
+  for (const b of allBooks(d)) {
+    const names = creditsOf(b);
+    if (!names.length) unnamed.push(b);
+    for (const n of names) {
+      const k = nameKey(n), x = by.get(k) ?? { names: new Map<string, number>(), books: new Map<string, CatBook>() };
+      x.names.set(n, (x.names.get(n) ?? 0) + 1); x.books.set(b.id, b); by.set(k, x);
+    }
+  }
+  const authors = [...by].map(([key, x]) => {
+    const first = key[0].toUpperCase();
+    return { key, name: [...x.names].sort((p, q) => q[1] - p[1])[0][0], letter: /[A-Z]/.test(first) ? first : /\d/.test(first) ? "0–9" : "Other",
+      books: [...x.books.values()].sort((p, q) => p.t.localeCompare(q.t, "en")) };
+  }).sort((p, q) => p.name.localeCompare(q.name, "en"));
+  return { authors, unnamed };
+}
