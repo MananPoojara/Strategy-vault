@@ -1,17 +1,17 @@
-//! Richard Anderson, Market Timing Models (Irwin, 1997). Every model is a monthly regression on
-//! macro / fundamental series the vault does not hold, so nothing is Live (no code is written for
-//! them: the rolling re-estimation has no data to run on). Zweig's Four Percent Model (p.174) is
+//! Richard Anderson, Market Timing Models (Irwin, 1997): monthly regressions on macro series. The stock model is
+//! coded; its inputs are monthly files read from the extra-data folder at run time. Zweig's Four Percent Model (p.174) is
 //! already in the vault as mbsot_zweig4. Source notes: library/ramtm/README.md.
 use crate::connors::{Claim, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use super::rbtie::target_trades;
 
 pub const BOOK: &str = "ramtm";
 
-const ND_STOCK: &str = "needs monthly S&P 500 dividend yield, CPI-U, Moody's Baa and Aaa yields, Fed free reserves, Ibbotson S&P 500 total-return and 1-month T-bill total-return indexes (Table 4-1, p.67); the Ibbotson series are not held, and Moody's yields are held from one source only (dividend yield, CPI and reserves are held)";
-const ND_DY: &str = "needs year-end S&P 500 dividend yield and S&P 500 total returns (Table 1-1, p.4); the book's total-return series is not held (a Shiller dividend series is)";
-const ND_BOND: &str = "needs long-term US government bond total returns (the traded asset), CPI, T-bill total-return index and S&P oil and gold stock indexes (pp.84-90); the bond total returns are not held (CPI is; $XOI from 1997 and $XAU from 1983 are other oil and gold indexes)";
-const ND_SIZE: &str = "needs small-stock vs large-stock total returns, CPI-U, 10-year and 1-year CMT yields, Moody's Baa/Aaa yields (Table 6-2, p.101); the small-stock total return is not held and Moody's yields are held from one source only (CPI and the CMT yields are held)";
-const ND_CAD: &str = "needs CAD/USD exchange rate, Canadian and US CPI, S&P oil stock index, Canadian T-bill rate (Table 7-1, p.114); the S&P oil stock index and Canadian CPI are not held (the Canadian T-bill rate and the Canadian dollar future are)";
-const ND_ALLOC: &str = "needs the stock and bond model forecasts above plus bond and T-bill returns (Ch.10, pp.145-168)";
+const NOTE_STOCK: &str = "Anderson's simulation (pp.137-139) re-estimates the Table 4-1 regression every month on all months since 1964 whose six-month result is known; this card does the same from December 1983 and holds the S&P 500 while the forecast is positive (chapter 8 strategy 1: fully in stocks if the probability of beating T-bills is above 50%), otherwise it is out. It reads nine files from the extra-data folder and reports needs data when one is missing. Unstated choices (4): (1) free reserves are taken one month older (the option on p.136, so no unpublished figure is used); (2) dividend = Shiller's quarterly four-quarter S&P dividend (SHIL_DIV4Q), months inside a quarter interpolated between quarter ends as Shiller does, so such a month uses a dividend up to two months ahead; (3) the month's decision is filled at the close of the first trading day of the next month; (4) strategy 1 of the three printed allocation rules. Declared: out of the market earns nothing (the book holds T-bills); the data end with the free-reserve series, so the card is flat from August 2013; #175 n/a: close-based. No result is printed for this allocation rule, so the card is unverified. US series: S&P 500 only.";
+const ND_DY: &str = "data held (Goyal-Welch dividend and S&P 500 total return); not coded yet";
+const ND_BOND: &str = "needs the S&P oil and gold stock indexes (pp.86-90), which are not held ($XOI from 1997 and $XAU from 1983 are other indexes); long government bond returns, CPI and T-bill returns are held";
+const ND_SIZE: &str = "data held (CPI, CMT yields, Moody's yields, $RUT against the S&P 500 as a declared proxy for small stocks); not coded yet";
+const ND_CAD: &str = "needs the S&P oil stock index (pp.111-114), which is not held; Canadian CPI is public but not fetched";
+const ND_ALLOC: &str = "needs the bond model forecast, which lacks the S&P oil and gold stock indexes (Ch.10, pp.145-168)";
 const NT_KERSCHNER: &str = "not testable: inputs are Kerschner's proprietary survey of normalized dividends and growth (pp.176-181)";
 const NT_GARZ: &str = "not testable: 14 indicators scored negative/neutral/positive; the scoring of each is not disclosed (pp.181-186)";
 
@@ -21,13 +21,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, claim,
     };
     vec![
-        make("ramtm_stock_model", "Stock market model (5-variable regression, stock weight = P)", "Ch 4 / Ch 9 · Stock market model", "Long", Status::NeedsData(ND_STOCK),
+        make("ramtm_stock_model", "Anderson stock market model: hold the S&P 500 while the forecast beats T-bills", "Ch 4 / Ch 9 · Stock market model", "Long", Status::Live,
             &["F|Forecast variable: six-month excess return (S6/S0) - (TB6/TB0), S&P 500 total return less 1-month T-bills (pp.62-63)",
               "F|Predictors: dividend yield d0/P0; 12-month CPI-U change (CPI-1/CPI-13)-1; 12-month change in Baa-Aaa spread; ln(P0/P-24) of the S&P 500; free reserves / 1,000 (pp.63-66)",
-              "F|Table 4-1 (1964-1993): constant -0.11; X-coefficients 0.07, -2.03, 0.09, -0.18, 0.05 (p.67)",
-              "E|Simulation: re-estimate monthly from 1964 through the prior month, \"the stock allocation was set equal to the forecast probability P\" that stocks beat T-bills; rest in T-bills (pp.137-139)"],
-            "Monthly asset allocation, not a daily rule. India: no NSE equivalents loaded (dividend yield, CPI, credit spread, free reserves).",
-            Some(Claim { trades: "monthly allocation", win: "-", avg: "14.2% CAGR (S&P 500 14.9%); SD 8.7% vs 15.5%; turnover 90%", hold: "-", period: "1984-1993 (Table 9-4, p.139)" })),
+              "F|Table 4-1 (1964-1993): constant -0.11; X-coefficients 0.07, -2.03, 0.09, -0.18, 0.05; R-squared 0.41 (p.67). The card re-estimates them monthly and does not use these fixed values",
+              "E|Buy when the month's forecast of the excess return turns positive (probability of beating T-bills above 50%, chapter 8 strategy 1)",
+              "X|Sell when the forecast turns zero or negative"],
+            NOTE_STOCK,
+            Some(Claim { trades: "monthly, weight = P (not this card's rule)", win: "-", avg: "14.2% CAGR (S&P 500 14.9%); SD 8.7% vs 15.5%; turnover 90%", hold: "-", period: "1984-1993 (Table 9-4, p.139)" })),
         make("ramtm_dy_single", "Single-variable dividend-yield model", "Ch 1 · Single predictor", "Long", Status::NeedsData(ND_DY),
             &["F|Year-end dividend yield of the S&P 500 regressed on the next year's total return (Table 1-1, pp.3-17)"],
             "Teaching example; the book itself warns its yield buckets are in-sample hindsight (p.5).", None),
@@ -48,15 +49,130 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if !id.starts_with("ramtm_") { return None; }
-    Some(("ramtm_models", "Anderson regression timing models", "Data missing / not testable"))
+    Some(("ramtm_models", "Anderson regression timing models", "Monthly macro regressions"))
 }
 pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
-pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
+
+/// Month number: year * 12 + month - 1.
+fn month(y: &str, m: &str) -> usize { y.parse::<usize>().unwrap_or(0) * 12 + m.parse::<usize>().unwrap_or(1) - 1 }
+
+/// Least squares by Gauss-Jordan on the normal equations (the regressors are not collinear).
+fn ols(rows: &[([f64; 6], f64)]) -> [f64; 6] {
+    let mut a = [[0.0; 7]; 6];
+    for (x, y) in rows {
+        for i in 0..6 {
+            for j in 0..6 { a[i][j] += x[i] * x[j]; }
+            a[i][6] += x[i] * y;
+        }
+    }
+    for i in 0..6 {
+        for r in 0..6 {
+            if r == i { continue; }
+            let f = a[r][i] / a[i][i];
+            for j in 0..7 { a[r][j] -= f * a[i][j]; }
+        }
+    }
+    std::array::from_fn(|i| a[i][6] / a[i][i])
+}
+
+/// Price (monthly average), dividend, CPI change over 12 months (percent), Aaa, Baa, excess reserves ($bn), borrowings ($mn), S&P total return, T-bill return.
+const FILES: [&str; 9] = ["SPCOMP_M", "SHIL_DIV4Q", "CPIAUCNS_yoy_release", "AAA_M", "BAA_M", "EXCRESNS_M", "BORROW_M", "SPTR_M", "RFREE_M"];
+
+/// Month -> value from `<dir>/<name>.csv` (columns Date and Value).
+fn read(dir: &std::path::Path, name: &str) -> Option<std::collections::BTreeMap<usize, f64>> {
+    let text = std::fs::read_to_string(dir.join(format!("{name}.csv"))).ok()?;
+    let mut lines = text.lines();
+    let head: Vec<&str> = lines.next()?.split(',').map(str::trim).collect();
+    let (d, v) = (head.iter().position(|h| *h == "Date")?, head.iter().position(|h| *h == "Value")?);
+    Some(lines.filter_map(|l| {
+        let f: Vec<&str> = l.split(',').collect();
+        let date = f.get(d)?;
+        Some((month(date.get(..4)?, date.get(5..7)?), f.get(v)?.trim().parse().ok()?))
+    }).collect())
+}
+
+/// (month, forecast six-month excess return) from December 1983, each fitted only on results known that month.
+/// Err names the first input file that is missing or unreadable.
+fn forecasts_from(dir: &std::path::Path) -> Result<Vec<(usize, f64)>, &'static str> {
+    let mut m = Vec::with_capacity(FILES.len());
+    for name in FILES { m.push(read(dir, name).filter(|v| !v.is_empty()).ok_or(name)?); }
+    let first = month("1962", "01");
+    let at = |k: usize, i: usize| m[k].get(&(first + i)).copied().unwrap_or(f64::NAN);
+    // the dividend is quarterly: the two quarter ends around the month, interpolated
+    let div = |i: usize| -> f64 {
+        let back = (first + i + 1) % 3;
+        if back == 0 { return at(1, i); }
+        let q = at(1, i - back);
+        q + (at(1, i + 3 - back) - q) * back as f64 / 3.0
+    };
+    let x = |i: usize| -> [f64; 6] {
+        [1.0, div(i) / at(0, i) * 100.0, at(2, i - 1) / 100.0, (at(4, i) - at(3, i)) - (at(4, i - 12) - at(3, i - 12)),
+         (at(0, i) / at(0, i - 24)).ln(), at(5, i - 1) - at(6, i - 1) / 1000.0]
+    };
+    let y = |i: usize| -> f64 {
+        (i + 1..=i + 6).map(|j| 1.0 + at(7, j)).product::<f64>() - (i + 1..=i + 6).map(|j| 1.0 + at(8, j)).product::<f64>()
+    };
+    let (from, start) = (month("1964", "01") - first, month("1983", "12") - first);
+    let end = m[0].keys().next_back().map_or(0, |k| (k + 1).saturating_sub(first));
+    Ok((start..end).map(|i| {
+        let train: Vec<_> = (from..=i - 6).map(|s| (x(s), y(s))).collect();
+        let f = ols(&train).iter().zip(x(i)).map(|(b, v)| b * v).sum::<f64>();
+        (first + i, f)
+    }).filter(|(_, f)| f.is_finite()).collect())
+}
+
+/// The forecasts from the engine's extra-data folder, read once.
+fn stock_forecasts() -> Result<&'static [(usize, f64)], &'static str> {
+    static F: std::sync::OnceLock<Result<Vec<(usize, f64)>, &'static str>> = std::sync::OnceLock::new();
+    let Some(dir) = super::kets::EXTRA_DIR.get() else { return Err(FILES[0]) };
+    F.get_or_init(|| forecasts_from(std::path::Path::new(dir))).as_ref().map(Vec::as_slice).map_err(|e| *e)
+}
+
+/// Why the card cannot run, if an input file is missing.
+pub fn input_issue(id: &str) -> Option<String> {
+    if id != "ramtm_stock_model" { return None; }
+    stock_forecasts().err().map(|f| format!("This rule reads monthly US series from the extra-data folder; {f}.csv is not there or has no values."))
+}
+
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
+    if id != "ramtm_stock_model" || from > to || to >= x.c.len() { return None; }
+    let f = stock_forecasts().unwrap_or(&[]); // missing files: no trades (readiness reports needs data)
+    // a month's decision applies from the first bar of the next month
+    let tgt: Vec<i8> = x.r.iter().map(|r| {
+        let m = month(&r.date[..4], &r.date[5..7]);
+        f.binary_search_by_key(&(m - 1), |v| v.0).map_or(0, |k| (f[k].1 > 0.0) as i8)
+    }).collect();
+    Some(target_trades(x, &tgt, from, to, false, "forecast not positive or data ended"))
+}
+
+pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
+    reviewed: |def: &crate::connors::StrategyDef| def.id == "ramtm_stock_model",
+    label: "Anderson forecasts the S&P 500 from US monthly series: S&P 500 index only; not ETFs, stocks, futures or NIFTY; one unit per trade, out of the market earns nothing",
+    basis: "Richard Anderson, Market Timing Models (Irwin, 1997), chapters 4, 8 and 9",
+};
 
 #[cfg(test)]
 mod tests {
     #[test]
-    fn nothing_is_live() {
-        assert!(super::catalogue().iter().all(|d| d.status != crate::connors::Status::Live));
+    fn walk_forward_forecasts() {
+        // synthetic inputs (no market data in Git), 1960-01 to 2000-12
+        let dir = std::env::temp_dir().join(format!("ramtm-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (k, name) in super::FILES.iter().enumerate() {
+            let k = k as f64;
+            let rows: String = (0..492).map(|i| {
+                let wave = (i as f64 * (0.07 + 0.013 * k)).sin();
+                let v = if k >= 7.0 { 0.01 * wave } else { 100.0 + 10.0 * k + 5.0 * wave + 0.01 * i as f64 };
+                format!("{}-{:02}-28,{v}\n", 1960 + i / 12, i % 12 + 1)
+            }).collect();
+            std::fs::write(dir.join(format!("{name}.csv")), format!("Date,Value\n{rows}")).unwrap();
+        }
+        let f = super::forecasts_from(&dir).unwrap();
+        assert_eq!((f[0].0, f[f.len() - 1].0), (1983 * 12 + 11, 2000 * 12 + 11));
+        assert!(f.windows(2).all(|w| w[1].0 == w[0].0 + 1));
+        std::fs::remove_file(dir.join("BAA_M.csv")).unwrap();
+        assert_eq!(super::forecasts_from(&dir), Err("BAA_M"));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(super::catalogue().iter().filter(|d| d.status == crate::connors::Status::Live).count(), 1);
     }
 }
