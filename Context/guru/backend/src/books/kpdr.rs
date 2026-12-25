@@ -1,7 +1,7 @@
 //! Jay Kaeppel, "Stock timing to the discount rates" (Technical Analysis of Stocks & Commodities V.8:1, Jan 1990, p.31-32; research share Trading Knowledge I/
 //! Stocks & Commodities DVD 11.26/VOLUMES/V08/C01/STOCTIM.PDF, text layer, read in full). Book id `kpdr`. Bullish signal: "11 previous cases when the Fed has cut
 //! the discount rate, following one or more hikes"; bearish signal: "whenever the discount rate has been hiked three times in a row (known as the 'three steps
-//! and a stumble' rule)". Lane K1 (23 Nov 2026, queue A807). Independent check authors/conv-1123/K1/kpdr_ref.py.
+//! and a stumble' rule)". Exit (R4 #925): Figure 1's first hike after the buy; three hikes is the option p.hikes = 3. Lane K1 (23 Nov 2026, queue A807). Independent check authors/conv-1123/K1/kpdr_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "kpdr";
@@ -11,27 +11,28 @@ pub const US_SERIES: &str = "BOU_DISCOUNT";
 pub const REVIEWED: &[&str] = &["kpdr_discount"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "The article uses the US Federal Reserve discount rate. Its Figure 1 (a picture, not in the text layer) prints S&P 500 trades 1954-1987 that buy on such a cut and sell on the NEXT hike; this card does not use that exit: it sells on the third hike in a row (the article's bearish signal), so Figure 1 is not compared. Figure 2 lists 11 cuts (1933-1984) with the S&P 500 higher 12 months later; Figure 3 lists 12 three-hike signals (1919-1989). UNVERIFIED. On US indices the card reads the held discount rate (extra_data BOU_DISCOUNT: FRED DISCOUNT to 2002; from 2003 the primary credit rate less 1.5 points, so that the change of definition is not counted as a hike), each value from its publication day (R4 #373); S&P 500 and DJIA are the article's market, other US indices are our application. [Declared adaptation, R4 #340] On NIFTY 50 and NIFTY BANK it reads the RBI repo-rate change list (2003-2026, extra_data RBI_REPO_RATE.ChangeBp, as as51_repo_rate): the RBI's policy rate, not a discount rate. [Declared readings, each an unstated detail] (1) The printed buy is read as: go long at the close of the bar AFTER the bar on which a cut is known, when the previous rate change was a hike (US: the publication day; India: the effective date, the announcement time not being in the data; AsOf event convention, R4 #372/#374); the printed sell signal (the third hike in a row) ends the long at the next bar's close the same way; this card takes no other exit from the article (Figure 1's first-hike sell is not used; the 12 months are an evaluation window; p.hold > 0 adds an exit after that many trading bars as an option). (2) India: a change dated on a non-trading day gives no signal and is not counted in a run of hikes; US: the publication is carried to the next trading bar. (3) Long or flat: the bearish signal is not traded short.";
+const NOTE: &str = "The article uses the US Federal Reserve discount rate. Its Figure 1 (a picture, not in the text layer) prints ten S&P 500 round trips 1954-1987, +305.38 points in all: buy the first cut after a hike, sell the first hike after the buy. That is this card's default. The figure's prices are the index closes of its dates (the day of the rate change); this card fills later, at the close of the bar after the rate is known. The three-hikes-in-a-row signal (Figure 3, 12 cases 1919-1989) is described as bearish with mixed results and is not an exit of the printed trades; p.hikes = 3 keeps it as an option. Figure 2 lists 11 cuts (1933-1984) with the S&P 500 higher 12 months later. The figure's short column is the change of the index while out, not a short trade. UNVERIFIED. On US indices the card reads the held discount rate (extra_data BOU_DISCOUNT: FRED DISCOUNT to 2002; from 2003 the primary credit rate less 1.5 points, so that the change of definition is not counted as a hike), each value from its publication day (R4 #373); S&P 500 and DJIA are the article's market, other US indices are our application. [Declared adaptation, R4 #340] On NIFTY 50 and NIFTY BANK it reads the RBI repo-rate change list (from 2003, extra_data RBI_REPO_RATE.ChangeBp, as as51_repo_rate): the RBI's policy rate, not a discount rate. [Declared readings, each an unstated detail] (1) The buy is read as: go long at the close of the bar AFTER the bar on which a cut is known, when the previous rate change was a hike (US: the publication day; India: the effective date, the announcement time not being in the data; AsOf event convention, R4 #372/#374); the sell ends the long at the next bar's close the same way; the 12 months are an evaluation window (p.hold > 0 adds an exit after that many trading bars as an option). (2) India: a change dated on a non-trading day gives no signal and is not counted; US: the publication is carried to the next trading bar. (3) Long or flat: no short trade.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: "kpdr_discount", name: "Buy a rate cut that follows a hike, sell the third hike in a row (discount rate on US indices, RBI repo rate on NSE indices, long/flat)",
+    vec![StrategyDef { id: "kpdr_discount", name: "Buy a rate cut that follows a hike, sell the next hike (discount rate on US indices, RBI repo rate on NSE indices, long/flat)",
         group: "Kaeppel discount-rate timing", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[SERIES, US_SERIES], book: "kpdr",
         rules: &[
             "F|\"One of the most useful interest rate measures is the Federal Reserve Board's (the Fed) discount rate\" (p.31); on NSE indices the RBI repo-rate changes instead",
             "E|\"there have been 11 previous cases when the Fed has cut the discount rate, following one or more hikes. In every case, the S&P 500 was higher 12 months later\" (Figure 2)",
-            "X|\"whenever the discount rate has been hiked three times in a row (known as the 'three steps and a stumble' rule), it was thought to be flashing a bearish signal for stock prices\" (Figure 3)"],
+            "X|Figure 1 \"Discount rate buy and sell signals\": each printed trade is sold at the first discount-rate hike after the buy (a table of 10 trades, 1954-1987)",
+            "F|Option p.hikes = 3, not an exit of the printed trades: \"whenever the discount rate has been hiked three times in a row (known as the 'three steps and a stumble' rule), it was thought to be flashing a bearish signal for stock prices\" (Figure 3)"],
         notes: NOTE, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { "kpdr_discount" => Some(("kpdr_discount", "Kaeppel discount-rate timing", "cut after hike buys, three hikes sell")), _ => None }
+    match id { "kpdr_discount" => Some(("kpdr_discount", "Kaeppel discount-rate timing", "cut after hike buys, next hike sells")), _ => None }
 }
 
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
-        "kpdr_discount" => Some(vec![p("hikes", "Hikes in a row that end the long (article 3)", 3., 2., 6., 1.),
-            p("hold", "Option: also exit after N trading bars (0 = only the printed sell signal; article's evaluation window is 12 months = 252)", 0., 0., 504., 21.)]),
+        "kpdr_discount" => Some(vec![p("hikes", "Hikes in a row that end the long (1 = Figure 1; 3 = three steps and a stumble)", 1., 1., 6., 1.),
+            p("hold", "Option: also exit after N trading bars (0 = only the hike sell signal; article's evaluation window is 12 months = 252)", 0., 0., 504., 21.)]),
         _ => None,
     }
 }
@@ -63,7 +64,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (buy_now, sell_now) = (act_buy, act_sell);
         if t < from { continue; }
         if let Some((e, ep)) = cur {
-            let why = if sell_now { Some("third hike in a row") } else if hold > 0 && t >= e + hold { Some("holding period over") } else { None };
+            let why = if sell_now { Some(if nh <= 1 { "discount or repo rate hike" } else { "hikes in a row" }) } else if hold > 0 && t >= e + hold { Some("holding period over") } else { None };
             if let Some(w) = why {
                 out.push(Trade { dir: 1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: c[t], reason: w.into(), entry_kind: "close", signal_i: t, open: false, exits: vec![] });
                 cur = None;
@@ -81,7 +82,7 @@ mod tests {
     use super::*;
     use crate::Row;
     #[test]
-    fn hike_then_cut_buys_and_third_hike_sells() {
+    fn hike_then_cut_buys_and_next_hike_sells() {
         let r: Vec<Row> = (0..30).map(|i| Row { ticker: "NIFTY 50".into(), date: format!("2010-01-{:02}", i + 1), open: 100. + i as f64, high: 100. + i as f64, low: 100. + i as f64, close: 100. + i as f64, volume: None }).collect();
         let mut x = Ctx::new(&r, &r, &[]);
         let mut bp = vec![f64::NAN; 30];
@@ -90,14 +91,16 @@ mod tests {
         x.extra.insert(SERIES.into(), bp);
         let t = run("kpdr_discount", &x, 0, 29, &Params::default()).unwrap();
         assert_eq!(t.len(), 1);
-        assert_eq!((t[0].legs[0].i, t[0].exit_i), (6, 15)); // acted on the bar after the event
+        assert_eq!((t[0].legs[0].i, t[0].exit_i), (6, 11)); // acted on the bar after the event
+        let three = Params::from([("hikes".to_string(), 3.)]);
+        assert_eq!(run("kpdr_discount", &x, 0, 29, &three).unwrap()[0].exit_i, 15);
         // US: the same moves as steps in the level
         let us: Vec<Row> = r.iter().cloned().map(|mut r| { r.ticker = "SPX".into(); r }).collect();
         let mut y = Ctx::new(&us, &us, &[]);
         let mut rate = 5.0;
         y.extra.insert(US_SERIES.into(), bp_steps.iter().map(|v| { if v.is_finite() { rate += v / 100.0; } rate }).collect());
         let u = run("kpdr_discount", &y, 0, 29, &Params::default()).unwrap();
-        assert_eq!((u.len(), u[0].legs[0].i, u[0].exit_i), (1, 6, 15));
+        assert_eq!((u.len(), u[0].legs[0].i, u[0].exit_i), (1, 6, 11));
         assert!(run("kpdr_x", &x, 0, 29, &Params::default()).is_none());
     }
 }
