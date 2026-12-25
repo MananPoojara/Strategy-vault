@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkGroup, countBooks, doneKeys, filterBooks, openKeys, sumOf, type CatBook, type CatBucket, type CatGroup } from "../src/services/research-catalogue";
+import { checkGroup, countBooks, doneKeys, filterBooks, openKeys, sumOf, type CatBook, type CatBucket, type CatGroup, authorIndex, type Catalogue } from "../src/services/research-catalogue";
 
 const buckets: CatBucket[] = [
   { key: "converted", label: "Converted", done: true, explain: "" },
@@ -39,4 +39,15 @@ describe("research catalogue counts", () => {
     expect(filterBooks(books, buckets, "gann cycles", "", "").map(b => b.id)).toEqual(["b4"]);
     expect(filterBooks(books, buckets, "research b3", "", "").map(b => b.id)).toEqual(["b3"]);
   });
+});
+
+it("Author view: every book is under each of its authors, spellings join, queued books and books without an author are kept", () => {
+  const b = (id: string, a: string, over = {}) => ({id, g: "G", t: "Book " + id, a, y: "", s: [], p: "", b: "converted", e: "", n: "", cb: "", c: 0, ...over});
+  const doc = {books: [b("1", "W. D. Gann; Joe Ross"), b("2", "W.D. Gann (ed.)"), b("3", "Dow Jones & Company"), b("4", "Lee Gettess & Peter Aan", {o: "book"}), b("5", ""), b("6", "Joe Ross; Joe Ross")],
+    queued: [{id: "7", g: "Q", t: "Book 7", a: "Øyvind Eitrheim; 3M", y: "", s: [], p: ""}]} as unknown as Catalogue;
+  const {authors, unnamed} = authorIndex(doc);
+  expect(authors.map(a => [a.name, a.letter, a.books.map(x => x.id).join()])).toEqual([["3M", "0–9", "7"], ["Dow Jones & Company", "D", "3"], ["Joe Ross", "J", "1,6"], ["Lee Gettess", "L", "4"],
+    ["Øyvind Eitrheim", "Other", "7"], ["Peter Aan", "P", "4"], ["W. D. Gann", "W", "1,2"]]);
+  expect(unnamed.map(x => x.id)).toEqual(["5"]); expect(authors[0].books[0].b).toBe("queued");
+  expect(new Set([...authors.flatMap(a => a.books), ...unnamed].map(x => x.id)).size).toBe(7);
 });
