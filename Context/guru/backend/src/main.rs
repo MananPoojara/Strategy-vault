@@ -844,7 +844,10 @@ impl SelectedContext<'_>{
                 }
                 for ((symbol,key),values) in &st.market_extra {
                     if is_vix_series(key)&&self.volatility_source(st).is_none(){continue;}
-                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));}
+                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){
+                        ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));
+                        if key=="DGS10"||key=="DTB3" {ctx.extra.insert(format!("{key}_PREV"),release::prior(rows.iter().map(|r|r.date.as_str()),values));}
+                    }
                 }
                 // EP4 (K51, #223): second series from the engine's own price file (NDX-SPX for hfm Ch.6 on US stocks, D1 CUD-06, unchanged)
                 if let Some(data)=books::rotation::PRELOADED.get() {second::inject(&mut ctx,data);}
@@ -2551,6 +2554,7 @@ fn main() {
                 if is_vix_series(key)&&volatility_source.is_none(){continue;}
                 if tk == "*" || tk == t {
                     c.extra.insert(key.clone(), release::column(key, rows.iter().map(|r| r.date.as_str()), m));
+                    if key == "DGS10" || key == "DTB3" { c.extra.insert(format!("{key}_PREV"), release::prior(rows.iter().map(|r| r.date.as_str()), m)); }
                 }
             }
             // lane IN2 (R4 #340): NIFTY / BANKNIFTY futures daily volume (days DI blanked stay NaN), read only by the cards that opt in (Ctx::fut_vol)
