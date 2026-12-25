@@ -848,13 +848,15 @@ impl Members {
         m
     }
     fn empty() -> Self { Members { u: U { names: vec![], o: vec![], c: vec![] }, dv: vec![], last: vec![], atr: vec![], atr9: vec![], want9: false } }
+    /// stock a's printed close on anchor bar k (the bars themselves are distribution-adjusted, R4 #755)
+    fn stored_close(&self, x: &Ctx, a: usize, k: usize) -> f64 { self.u.c[a][k] / crate::baskets::distribution_factor(self.u.names[a], &x.r[k].date) }
     fn dates<'a>(x: &'a Ctx) -> BTreeMap<&'a str, usize> { x.r.iter().enumerate().map(|(k, r)| (r.date.as_str(), k)).collect() }
     /// one stock's own rows, aligned to the anchor's dates (rows off the calendar are not used); a stock with no bar there is left out
     fn add(&mut self, pos: &BTreeMap<&str, usize>, name: String, rs: &[Row]) {
         let n = pos.len();
         let (mut oo, mut cc, mut vv) = (vec![f64::NAN; n], vec![f64::NAN; n], vec![f64::NAN; n]);
         let (mut hh, mut ll) = (vec![f64::NAN; n], vec![f64::NAN; n]);
-        for r in rs { if let Some(&k) = pos.get(r.date.as_str()) { oo[k] = r.open; cc[k] = r.close; hh[k] = r.high; ll[k] = r.low; vv[k] = r.volume.map_or(f64::NAN, |v| v * r.close); } }
+        for r in rs { if let Some(&k) = pos.get(r.date.as_str()) { oo[k] = r.open; cc[k] = r.close; hh[k] = r.high; ll[k] = r.low; vv[k] = r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close)); } }
         let Some(l) = cc.iter().rposition(|v| ok(*v)) else { return };
         // ATR20 on the stock's own bars: simple mean of the last 20 true ranges (true range against the stock's previous own close)
         let (mut aa, mut tr, mut prev) = (vec![f64::NAN; n], Vec::<f64>::new(), f64::NAN);
@@ -930,7 +932,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         mm.want9 = id.starts_with("atm02_");
         for &(sym, home, file) in named {
             let m = cat.members(home).into_iter().find(|m| m.symbol == file).ok_or_else(|| format!("needs_data: {sym} ({file}) is not in the {home} files; the rule's stock list is incomplete"))?;
-            let rs = cat.rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
+            let rs = cat.ranking_rows(&m.key).map_err(|e| format!("needs_data: {file}: {e}"))?;
             mm.add(&pos, if sym == file { sym.to_string() } else { format!("{sym} ({file})") }, &rs);
         }
     } else {
@@ -940,7 +942,7 @@ fn members(id: &str, x: &Ctx, p: &Params) -> Result<std::sync::Arc<Members>, Str
         // rule of a summary ~19 s behind this mutex (cold minus warm run of the slowest rule); on 8 cores the load takes ~5 s.
         let workers = crate::summary_workers().max(1);
         for chunk in list.chunks(8 * workers) {
-            let got = crate::ordered_parallel_map(chunk.len(), workers, |k| cat.rows(&chunk[k].key));
+            let got = crate::ordered_parallel_map(chunk.len(), workers, |k| cat.ranking_rows(&chunk[k].key));
             for (m, rs) in chunk.iter().zip(got) { let rs = rs.map_err(|e| format!("needs_data: {}: {e}", m.symbol))?; mm.add(&pos, m.symbol.clone(), &rs); }
         }
     }
@@ -1101,7 +1103,7 @@ fn haller(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
         let mut best: Option<(usize, f64)> = None;
         let mut cnt = 0usize;
         for a in 0..na {
-            if !(m.has(a, s) && m.has(a, b) && u.c[a][s] >= 10.) { continue; }
+            if !(m.has(a, s) && m.has(a, b) && m.stored_close(x, a, s) >= 10.) { continue; }
             cnt += 1;
             let sc = u.c[a][s] / u.c[a][b] - 1.;
             if best.map_or(true, |(ba, bs)| sc > bs || (sc == bs && u.names[a] < u.names[ba])) { best = Some((a, sc)); }
@@ -1181,7 +1183,7 @@ fn hnvmt(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
             l52.push(roll(a, &u.c[a], 252, |w| w.iter().copied().fold(f64::INFINITY, f64::min)));
             h52.push(roll(a, &u.c[a], 252, |w| w.iter().copied().fold(f64::NEG_INFINITY, f64::max)));
             l3.push(roll(a, &u.c[a], 63, |w| w.iter().copied().fold(f64::INFINITY, f64::min)));
-            let sh: Vec<f64> = (0..n).map(|k| m.dv[a][k] / u.c[a][k]).collect();
+            let sh: Vec<f64> = (0..n).map(|k| m.dv[a][k] / m.stored_close(x, a, k)).collect();
             av.push(roll(a, &sh, 63, |w| { let mut t = 0.; for v in w { t += v; } t / w.len() as f64 }));
         }
         (l52, h52, l3, av)
@@ -1197,7 +1199,7 @@ fn hnvmt(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
                 let (pr, l52, h52, l3, vol) = (u.c[a][k], low52[a][k], high52[a][k], low3[a][k], avgv[a][k]);
                 if !(l52.is_finite() && h52.is_finite() && l3.is_finite() && vol.is_finite() && l52 > 0. && l3 > 0.) { continue; }
                 let (mltp, gain) = (pr / l52, (pr - l3) / l3 * 100.);
-                if !(pr > 5. && vol > 10000. && mltp > 2. && gain >= 30.) { continue; }
+                if !(m.stored_close(x, a, k) > 5. && vol > 10000. && mltp > 2. && gain >= 30.) { continue; }
                 let lag = (h52 - if pr == h52 { pr - 0.02 } else { pr }) / h52;
                 list.push((a, lag, 3. * mltp / (2. * lag), gain, mltp));
             }
@@ -1652,7 +1654,7 @@ type Scan = (Vec<(usize, f64, f64, bool)>, Vec<bool>);
 /// held; an unfilled order leaves its slot empty that day. A second-unit order counts only for a stock whose first unit was
 /// bought the day before, and takes its own slot. Sold at the next open after the exit close.
 fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Params, slots: usize,
-               scan: &(dyn Fn(&[Row]) -> Scan + Sync), why: &dyn Fn(f64) -> String, exit_why: &str, exit_after: usize) -> Result<Vec<P5>, String> {
+               scan: &(dyn Fn(&[Row]) -> Scan + Sync), why: &dyn Fn(f64) -> String, exit_why: &str, exit_after: usize, strict: bool) -> Result<Vec<P5>, String> {
     let n = x.r.len();
     let dir = std::env::var("VAULT_BASKET_DATA_DIR").map_err(|_| "needs_data: the stock basket is not loaded in this engine".to_string())?;
     let cat = crate::baskets::Catalogue::load(std::path::Path::new(&dir)).map_err(|e| format!("needs_data: the stock basket is unavailable ({e})"))?;
@@ -1667,7 +1669,7 @@ fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Param
     for chunk in list.chunks(8 * workers) {
         let got = crate::ordered_parallel_map(chunk.len(), workers, |k| -> Result<Option<(usize, Vec<Order>, Vec<usize>)>, String> {
             let Some(&a) = index.get(chunk[k].symbol.as_str()) else { return Ok(None) };
-            let mut rows = cat.rows(&chunk[k].key).map_err(|e| format!("needs_data: {}: {e}", chunk[k].symbol))?;
+            let mut rows = cat.ranking_rows(&chunk[k].key).map_err(|e| format!("needs_data: {}: {e}", chunk[k].symbol))?;
             rows.retain(|r| pos.contains_key(r.date.as_str()));
             let (found, exit) = scan(&rows);
             let e = (0..rows.len()).filter(|&i| exit[i]).map(|i| pos[rows[i].date.as_str()]).collect();
@@ -1675,7 +1677,7 @@ fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Param
                 let k = pos[rows[i].date.as_str()];
                 if k + 1 >= n || k + 1 < from || k + 1 > to { return None; }
                 // the order is good for the next market day only
-                let fill = rows.get(i + 1).filter(|r| pos[r.date.as_str()] == k + 1 && r.low <= limit).map(|r| r.open.min(limit));
+                let fill = rows.get(i + 1).filter(|r| pos[r.date.as_str()] == k + 1 && (r.low < limit || (!strict && r.low == limit))).map(|r| r.open.min(limit));
                 Some((k + 1, rank, a, fill, second))
             }).collect();
             Ok(Some((a, o, e)))
@@ -1708,30 +1710,39 @@ fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Param
     Ok(plans)
 }
 
+/// Liquidity Filter on printed prices: it is dollar volume, and the basket bars are distribution-adjusted (R4 #755).
+fn printed_lf(rows: &[Row], spx: &[Row]) -> Vec<f64> {
+    let mut printed = rows.to_vec();
+    for r in &mut printed { r.close = crate::baskets::stored_price(r, r.close); }
+    crate::connors::liquidity_filter(&printed, spx)
+}
+
 /// Swing Traders Edge manual p.4-6: ten slots, ranked by the largest 4-day drop, limit 3% below the close.
 fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
     let scan = |rows: &[Row]| -> Scan {
         let s = Ctx::new(rows, &[], &[]);
-        let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| v * r.close)).collect::<Vec<_>>(), 20);
+        let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect::<Vec<_>>(), 20);
         let o = (4..rows.len()).filter(|&i| crate::books::t2w::ste_setup(&s, &mf, i, (4, 20., 20., 4_000_000.)))
             .map(|i| (i, (s.c[i - 4] - s.c[i]) / s.c[i - 4], s.c[i] * 0.97, false)).collect();
-        (o, (0..rows.len()).map(|i| s.c[i] >= s.ma5[i]).collect())
+        (o, // scaled bars (R4 #755) can miss an exact tie by one ulp (HWM 1996-09-27), hence the 1e-9
+        (0..rows.len()).map(|i| s.c[i] >= s.ma5[i] * (1. - 1e-9)).collect())
     };
     order_slots(x, m, "t2w_ste_portfolio", from, to, p, 10, &scan, &|drop| format!("(fell {:.2}% over 4 days); limit 3% below that close filled", drop * 100.),
-                "close at or above its 5-day SMA; sold at the next open", 0)
+                "close at or above its 5-day SMA; sold at the next open", 0, false)
 }
 
 /// R3/R4 Guide p.6 (rules 1-8) and p.9: base rules, 10 or 20 slots, highest 100-day HV first, limit 5% below the close.
 fn r3r4_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
     let spx = PRELOADED.get().and_then(|d| d.get("SPX")).ok_or("needs_data: the Liquidity Filter needs the SPX benchmark's close and volume, which are not loaded")?;
     let scan = |rows: &[Row]| -> Scan {
-        let s = Ctx::new(rows, spx, &[]);
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
         let trend = crate::connors::sma(&s.c, 200);
         let o = (4..rows.len()).filter(|&i| crate::books::r3r4::base_setup(&s, &trend, i)).map(|i| (i, s.hv100[i], s.c[i] * 0.95, false)).collect();
-        (o, (0..rows.len()).map(|i| s.c[i] > s.ma5[i]).collect())
+        (o, (0..rows.len()).map(|i| s.c[i] > s.ma5[i] * (1. + 1e-9)).collect())
     };
     order_slots(x, m, "r3r4_portfolio", from, to, p, pint(p, "slots", 10., 10., 20.), &scan, &|hv| format!("(HV(100) {hv:.1}); limit 5% below that close filled"),
-                "close above its 5-day SMA; sold at the next open", 0)
+                "close above its 5-day SMA; sold at the next open", 0, false)
 }
 
 /// Raptor deck and intro rules 2-10: 10, 20 or 50 slots, highest 100-day HV first, bought and sold at the next open.
@@ -1740,7 +1751,8 @@ fn prap1_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Resu
     let bench = crate::connors::hv_ddof(&spx.iter().map(|r| r.close).collect::<Vec<_>>(), 100, 0.);
     let bench: BTreeMap<&str, f64> = spx.iter().zip(bench).map(|(r, v)| (r.date.as_str(), v)).collect();
     let scan = |rows: &[Row]| -> Scan {
-        let s = Ctx::new(rows, spx, &[]);
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
         let (trend, ma2, hv) = (crate::connors::sma(&s.c, 200), crate::connors::sma(&s.c, 2), crate::connors::hv_ddof(&s.c, 100, 0.));
         let exit: Vec<bool> = (0..rows.len()).map(|i| s.rsi2[i] > 75.).collect();
         let (mut o, mut under) = (vec![], 0);
@@ -1754,14 +1766,15 @@ fn prap1_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Resu
         (o, exit)
     };
     order_slots(x, m, "prap1_portfolio", from, to, p, pint(p, "slots", 10., 10., 50.), &scan, &|hv| format!("(HV(100) {hv:.1}); bought at the open"),
-                "RSI(2) above 75; sold at the next open", 0)
+                "RSI(2) above 75; sold at the next open", 0, false)
 }
 
 /// Raptor-II Guidebook p.5-9, deck slides 9, 30, 33: 10, 15 or 20 slots, highest 100-day HV first, limit 8% below the close.
 fn prap2_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
     let spx = PRELOADED.get().and_then(|d| d.get("SPX")).ok_or("needs_data: the Liquidity Filter needs the SPX benchmark's close and volume, which are not loaded")?;
     let scan = |rows: &[Row]| -> Scan {
-        let s = Ctx::new(rows, spx, &[]);
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
         let (long, short, hv) = (crate::connors::sma(&s.c, 200), crate::connors::sma(&s.c, 20), crate::connors::hv_ddof(&s.c, 100, 0.));
         let o = (5..rows.len()).filter(|&i| {
             let c = &s.c;
@@ -1771,7 +1784,7 @@ fn prap2_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Resu
         (o, (0..rows.len()).map(|i| s.rsi2[i] > 70.).collect())
     };
     order_slots(x, m, "prap2_portfolio", from, to, p, pint(p, "slots", 10., 10., 20.), &scan, &|hv| format!("(HV(100) {hv:.1}); limit 8% below that close filled"),
-                "RSI(2) above 70; sold at the next open", 1)
+                "RSI(2) above 70; sold at the next open", 1, true)
 }
 
 /// Daragan, Short-Term Trading Analysis ch.2-6: least-squares trend T and deviation D over the last N closes, i = 1..N.
@@ -1871,7 +1884,7 @@ fn mscvc<'a>(x: &'a Ctx<'a>, m: &'a Members, from: usize, to: usize, p: &Params)
     let mut held: Vec<(usize, usize)> = vec![]; // (stock, plan)
     for t in from.saturating_sub(1)..to.min(n - 1) {
         // volume on day t (shares = dollar volume / close); a stock without a bar or a volume that day is not ranked
-        let mut r: Vec<(usize, f64)> = (0..na).filter(|&a| m.has(a, t) && ok(m.dv[a][t])).map(|a| (a, if dollars { m.dv[a][t] } else { m.dv[a][t] / u.c[a][t] })).collect();
+        let mut r: Vec<(usize, f64)> = (0..na).filter(|&a| m.has(a, t) && ok(m.dv[a][t])).map(|a| (a, if dollars { m.dv[a][t] } else { m.dv[a][t] / m.stored_close(x, a, t) })).collect();
         r.sort_by(|a, b| b.1.total_cmp(&a.1).then(u.names[a.0].cmp(u.names[b.0])));
         let top: Vec<(usize, usize)> = r.iter().take(top_n).enumerate().map(|(i, v)| (v.0, i + 1)).collect();
         let mut kept = vec![];
