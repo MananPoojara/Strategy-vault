@@ -1580,8 +1580,6 @@ pub const DUAL_K4893: &[(&str, &str)] = &[
     ("ibbb_donchian", "DECLARED ADAPTATION (R4 #893 (7)): Narang quotes Donchian's rule for 'a given market'; the same daily closing rule on index, ETF and stock bars."),
     ("ilmer_mom12", "DECLARED ADAPTATION (R4 #893 (7)): Ilmanen's 12-month rule is applied to commodity futures (the book says trend following worked in many asset classes); the same monthly rule on index, ETF and stock bars."),
     ("jcast_swing", "DECLARED ADAPTATION (R4 #893 (7)): Crane trades the Reaction swing on futures and says it works on stocks too; the same daily rule on index, ETF and stock bars."),
-    ("jcrtr_tr1", "DECLARED ADAPTATION (R4 #893 (7)): Crane says the pattern occurs in every market; the same daily rule on index, ETF and stock bars."),
-    ("jcrtr_tr2", "DECLARED ADAPTATION (R4 #893 (7)): Crane says the pattern occurs in every market; the same daily rule on index, ETF and stock bars."),
     ("jmtwc_hanging_man", "DECLARED ADAPTATION (R4 #893 (7)): Marwood tests the candlestick patterns on S&P 100 stocks and 21 futures/forex markets; the same daily pattern rule also on index and ETF bars; runs on NSE symbols are a declared India adaptation (R4 #340)."),
     ("jmtwc_hammer", "DECLARED ADAPTATION (R4 #893 (7)): Marwood tests the candlestick patterns on S&P 100 stocks and 21 futures/forex markets; the same daily pattern rule also on index and ETF bars; runs on NSE symbols are a declared India adaptation (R4 #340)."),
     ("jmtwc_inverted_hammer", "DECLARED ADAPTATION (R4 #893 (7)): Marwood tests the candlestick patterns on S&P 100 stocks and 21 futures/forex markets; the same daily pattern rule also on index and ETF bars; runs on NSE symbols are a declared India adaptation (R4 #340)."),
