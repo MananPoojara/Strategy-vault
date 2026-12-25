@@ -206,6 +206,8 @@ body.pdf-capture [data-rules-of][hidden] {display:block;margin-top:18px;} body.p
 :root:root:has([data-settings-box]) .page .report-card .box > .box-h::after {display:none;}
 .report-card .side-note {margin-top:0!important;}
 @media (max-width:640px) {.report-card .report-tabs {margin-inline:-16px;padding-inline:4px;}}
+/* Small screens: the tabs stand in rows of three, so none is off screen. */
+@media (max-width:800px) {.report-card .report-tabs {display:grid;grid-template-columns:repeat(3,1fr);} .report-card .report-tabs [role="tab"] {padding:13px 4px 11px;font-size:clamp(11.5px,3.2vw,14px);}}
 
 /* The PDF tool draws soft shadows as grey blocks at the page edge. */
 :root:root:has([data-settings-box]) body.pdf-capture .page .box {box-shadow:none;}

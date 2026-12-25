@@ -2164,12 +2164,12 @@ function underwaterParts(d,canMae,canBook) {
     <div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span>${isFutures(S.tk)?'':'<span><i class="sw-box yr-hold"></i>Buy &amp; hold</span>'}</span></div><div class="bkc" id="c-yr"></div></section>`];
 }
 let REPORT_TAB='equity';
-/** The sections below the results: charts and trades as tabs of one card, with metrics, compare and conclusions under it (CEO and user, 25 Dec 2026). */
+/** The sections below the results: charts and trades as tabs of one card, with metrics, detailed stats, compare and conclusions under it (CEO and user, 25 Dec 2026). */
 function reportSections(x) {
   const tabNote=x.note.replace('Everything below covers','This tab covers');
-  const tabs=[['equity','Equity Curve',x.equity],['drawdown','Drawdown & Risk',tabNote+x.underwater+x.worst+x.risk],['returns','Monthly & Yearly Returns',tabNote+x.yearly+x.monthly],['signals','Price & Signals',x.signals],['trades','Tradelist',x.trades]].filter(t=>t[2].trim());
+  const tabs=[['equity','Equity Curve',x.equity],['monthly','Month-On-Month',x.monthly&&tabNote+x.monthly],['returns','Yearly Returns',x.yearly&&tabNote+x.yearly],['drawdown','Drawdown',x.underwater&&tabNote+x.underwater],['signals','Price & Signals',x.signals],['trades','Tradelist',x.trades]].filter(t=>t[2].trim());
   const open=tabs.some(t=>t[0]===REPORT_TAB)?REPORT_TAB:'equity';
-  return `${x.costs}<section class="box report-card" data-report-card><div class="report-tabs" role="tablist" aria-label="Backtest report">${tabs.map(([id,name])=>`<button type="button" role="tab" id="report-tab-${id}" data-report-tab="${id}" aria-controls="report-panel-${id}" aria-selected="${id===open}" tabindex="${id===open?0:-1}">${esc(name)}</button>`).join('')}</div>${tabs.map(([id,,html])=>`<div class="report-panel" role="tabpanel" id="report-panel-${id}" aria-labelledby="report-tab-${id}" ${id===open?'':'hidden'}>${html}</div>`).join('')}</section>${x.metrics}${x.note}${x.compare}${x.conclusions}`;
+  return `${x.costs}<section class="box report-card" data-report-card><div class="report-tabs" role="tablist" aria-label="Backtest report">${tabs.map(([id,name])=>`<button type="button" role="tab" id="report-tab-${id}" data-report-tab="${id}" aria-controls="report-panel-${id}" aria-selected="${id===open}" tabindex="${id===open?0:-1}">${esc(name)}</button>`).join('')}</div>${tabs.map(([id,,html])=>`<div class="report-panel" role="tabpanel" id="report-panel-${id}" aria-labelledby="report-tab-${id}" ${id===open?'':'hidden'}>${html}</div>`).join('')}</section>${x.metrics}<h2 class="stats-head">Detailed Stats</h2>${x.note}${x.risk}${x.worst}${x.compare}${x.conclusions}`;
 }
 function showReportTab(id) {
   REPORT_TAB=id;
@@ -2521,6 +2521,9 @@ async function drawVisibleReportCharts(){
     if($('#cmp'))$('#cmp').onchange = e => bh.applyOptions({ visible: e.target.checked });
     $('#logs').onchange = e => ch.priceScale('right').applyOptions({ mode: e.target.checked ? L.PriceScaleMode.Logarithmic : L.PriceScaleMode.Normal });
   } });
+  // Before the price chart, which can wait for data: a browser print does not wait.
+  safe('drawdown', () => { const el=$('#c-dd');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;drawUnderwater('daily'); });
+  safe('years', () => { const el=$('#c-yr');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;const ys = periods(d, 4), yb = periods({ dates: d.dates, equity: d.bh }, 4); const items=Object.keys(ys).map(k => ({ label: k, a: ys[k], b: isFutures(STRAT.tk) ? undefined : yb[k] }));bkBars(el, items, {});el.dataset.reportWidth=String(el.clientWidth); });
   if(d.kind!=='basket'&&reportVisible($('#c-px'))&&!PXCH){
     const snapshot=STRAT,tf=TF;
     if(!SIGNAL_PENDING||SIGNAL_PENDING.snapshot!==snapshot||SIGNAL_PENDING.tf!==tf){
@@ -2530,9 +2533,7 @@ async function drawVisibleReportCharts(){
     await SIGNAL_PENDING.promise;
     if(snapshot!==STRAT)return;
   }
-  safe('drawdown', () => { const el=$('#c-dd');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;drawUnderwater('daily'); });
   safe('compare', () => void fillCompare(STRAT));
-  safe('years', () => { const el=$('#c-yr');if(!reportVisible(el)||el.dataset.reportWidth===String(el.clientWidth))return;const ys = periods(d, 4), yb = periods({ dates: d.dates, equity: d.bh }, 4); const items=Object.keys(ys).map(k => ({ label: k, a: ys[k], b: isFutures(STRAT.tk) ? undefined : yb[k] }));bkBars(el, items, {});el.dataset.reportWidth=String(el.clientWidth); });
   safe('draw', drawOnView);
   safe('fit', watchChartBoxes);
 }
@@ -2545,6 +2546,14 @@ function watchChartBoxes(){
 }
 addEventListener('resize',resizeVisibleReportCharts);
 addEventListener('beforeprint',()=>{document.body.classList.add('report-print');resizeVisibleReportCharts();});
+// Ctrl+P: the browser prints a chart blank when it was drawn in the same moment, so draw the closed tabs first, then print.
+addEventListener('keydown',async e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.key.toLowerCase()!=='p'||!document.querySelector('[data-report-card]'))return;
+  e.preventDefault();if(document.body.classList.contains('report-print'))return;
+  document.body.classList.add('report-print');
+  try{await drawVisibleReportCharts();resizeVisibleReportCharts();await new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done)));}catch(error){console.warn('print',error);}
+  window.print();
+});
 addEventListener('afterprint',()=>{document.body.classList.remove('report-print');resizeVisibleReportCharts();});
 
 // ---------------------------------------------------------------- render + motion
