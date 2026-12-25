@@ -15,7 +15,7 @@ pub const REVIEWED: &[&str] = &["jt_example_20d_breakout", "jt_luxor_daily", "jt
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const LUXOR_30M_GAP: &str = "needs 30-minute GBP/USD FOREX bars (GMT timestamps) for 21/10/2002-4/7/2008; the vault has daily bars only and no FX";
-const BB_PORTFOLIO_GAP: &str = "needs point-in-time S&P 500 / Nasdaq 100 / S&P 1500 / ASX constituents incl. delisted stocks (Norgate) and a 20-slot portfolio simulator with momentum ranking; NSE baskets are current-membership snapshots (survivorship bias) so not a substitute";
+const BB_PORTFOLIO_GAP: &str = "held: the printed program (App. 5.2) buys only stocks that are index members on that day and sells a stock when it leaves the index; membership dates are not held, so these two conditions cannot be applied (buying today's list of past members would pick stocks before they joined). Choices still to be settled if the data arrives: order of equal ranks, whether a slot sold at the open is free that open, the equity used to size a position, too little cash for a full position, the price of a delisting exit (R4 #846: five)";
 const BOM_ROT_GAP: &str = "needs daily data for the book's 26 world stock indices (Table 5.6) to rank by 252-day ROC; the vault has 6 (SPX, NDX, DJI, NIFTY 50, NIFTYBANK, NIFTYMIDCAP100)";
 
 pub fn catalogue() -> Vec<StrategyDef> {
