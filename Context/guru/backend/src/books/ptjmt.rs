@@ -138,10 +138,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         vx(d("ptjmt_cvr3", "CVR III · VIX 10% from its 10-day MA", "Connors VIX Reversal III", CVR3,
             note!(cvr "10-day MA = simple MA of the VIX close. The entry rules compare with TODAY's 10-day MA, as written (\"its 10-day moving average\"; only the exit says \"yesterday's\"), parameter 'Entry MA as of N days ago' = 0. [Not from the book] 1 = yesterday's MA, fitted to the ATS appendix list of this test: with today's MA 53 of its 75 listed entries appear, with yesterday's 71. Exit: first close after entry on which the VIX low (longs) / high (shorts) trades strictly below / above yesterday's 10-day MA (book \"below\" / \"above\"; a touch does not exit); no time cap (book avg bars in losers 5). Co-created with Dave Landry; same signal as Trading Connors VIX Reversals 'CVR 3'."),
             claim("75 (L 41 / S 34)", "72% (L 78% / S 65%)", "$1,609.00 per contract", "4 / 5 bars (win / loss)", P93), &[])),
-        vx(d("ptjmt_cvr4", "CVR IV · VIX open-to-close 1.50 points, out next open", "Connors VIX Reversal IV", CVR4,
-            note!(open "Thresholds are absolute VIX points (the book's VXO was 10-40; India VIX trades in a similar range, so the points are kept). The VIX close decides, so the default fill is the next open with the exit at the open after it (R4 #469a); the book's market-on-close entry is the option 'fills at the signal close - not tradable'. Book table by threshold: 1.50 pts 105 trades 58%, 1.75 81 62%, 2.0 58 64%, 2.25 45 69%, 2.50 32 72%; 'Long/Short Profits' are average $ per trade per side. Trades never overlap. Trading Connors VIX Reversals says CVR 4 'was removed in 1998'."),
+        vx(d("ptjmt_cvr4", "CVR IV · VIX open-to-close 1.50 points · next open, out the open after (book: signal close to next open)", "Connors VIX Reversal IV", CVR4,
+            note!(open "Thresholds are absolute VIX points (the book's VXO was 10-40). The VIX close decides, so the default fill is the next open with the exit at the open after it (R4 #469a); the book's market-on-close entry is the option 'fills at the signal close - not tradable'. Book table by threshold: 1.50 pts 105 trades 58%, 1.75 81 62%, 2.0 58 64%, 2.25 45 69%, 2.50 32 72%; 'Long/Short Profits' are average $ per trade per side. Trades never overlap. Trading Connors VIX Reversals says CVR 4 'was removed in 1998'."),
             claim("105", "58%", "$566 per trade (L $504 / S $665)", "overnight", "1993 - mid 1998, S&P 500 futures, threshold 1.50 points"), &[])),
-        vx(d("ptjmt_cvr4_friday", "CVR IV Friday-Monday · Friday signals only", "Connors VIX Reversal IV", CVR4F,
+        vx(d("ptjmt_cvr4_friday", "CVR IV Friday signals · next open (book: Friday close to Monday open)", "Connors VIX Reversal IV", CVR4F,
             note!(open "Bill Masciarelli's filter: only CVR IV signals on a calendar Friday (a holiday Friday gives no signal), the book's fill is Friday's close to Monday's open (option 'fill' = 1, not tradable); the default is Monday's open to the next open. Book table: 1.50 pts 29 trades 72%, 1.75 19 77%, 2.0 12 75%, 2.25 11 82%, 2.50 8 100%."),
             claim("29", "72%", "$690 per trade (L $765 / S $585)", "Friday close to Monday open", "1993 - mid 1998, S&P 500 futures, threshold 1.50 points"), &[])),
         vx(d("ptjmt_cvr5", "CVR V · VIX opens and closes in the range extreme", "Connors VIX Reversal V", CVR5,
@@ -195,7 +195,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         _ => return None,
     };
     if id.starts_with("ptjmt_cvr") {
-        v.push(p("src", "Volatility index: 0 = server VIX, 1 = VXO_OHLC (book's OEX VIX)", 0.0, 0.0, 1.0, 1.0));
+        let label = if id.starts_with("ptjmt_cvr4") { "Volatility index: no effect on &SP, VXO_OHLC (book's OEX VIX) is always used" } else { "Volatility index: 0 = server VIX, 1 = VXO_OHLC (book's OEX VIX)" };
+        v.push(p("src", label, 0.0, 0.0, 1.0, 1.0));
     }
     if !id.starts_with("ptjmt_cvr4") {
         v.push(p("restart", "Same-direction signal on the exit bar keeps the trade, count restarts (1) / exit and re-enter (0) [Not from the book]", 1.0, 0.0, 1.0, 1.0));
