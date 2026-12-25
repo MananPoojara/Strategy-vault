@@ -1557,8 +1557,8 @@ const WINDOW_Q430: &[(&str, &str, &str, &str, &str)] = &[("lg3k_tb_rev", "&ZB", 
 const WAGNER_WHY: &str = "on the whole Norgate history 7.4% of its trades enter and reach the $3,000 profit target in the same weekly bar (limit 5%, R4 #240); inside the book window 1988-04-08..1997-12-26 it is 0%, so only that window is published (R4 #431)";
 /// R4 #423 (Q433): cards whose percent-of-price levels are taken on the entry contract's raw price on a Norgate futures context (fut1::norgate_scope sets the offsets for them only).
 pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "ats_trin_thrust", "ats_padi", "ts247_long", "ts247_short", "ts247_oct_apr", "mhp_ftse_3_20040712", "mhp_ftse_10_20040730", "mhp_ftse_5_20040922", "mhp_ftse_5_20041019", "mhp_ftse_12_20040917", "mhp_ftse_3_20041007", "mhp_ftse_12_20040930", "mhp_ftse_12_20040728"];
-/// Futures-only cards (not dual) whose percent band is taken on the raw price of the contract held (R4 #423): lcgcm_envelope.
-pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope"];
+/// Cards whose percent or ratio rule is taken on the raw price of the contract held (R4 #423, #641), without changing their admission.
+pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope", "etfs_1234", "nktrd_ftse_december"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) || PERCENT_RAW_FUT_ONLY.contains(&id) }
 pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || crate::books::jmtwc::is_card(id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "ctcn_goldfarb", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
