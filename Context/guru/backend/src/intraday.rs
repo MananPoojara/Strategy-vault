@@ -398,7 +398,7 @@ pub fn session_complete(us: bool, date: &str, m: &[Bar1]) -> bool {
 /// MAE/MFE stop at the fill. A Trade carries no minute and has 400+ construction sites, so the card registers each trade here under
 /// (ticker, entry bar, entry price, exit bar, exit price, direction); accounting::path_points looks it up. (entry minute, exit minute,
 /// exit at that minute's close). Minute = start of the 1-minute bar. Trades with the same prices on one day share a key, so the registrations
-/// are kept in order (R4 #907 (2)); `set_twin` says which of them the ledger is reading, else the last one counts.
+/// are kept in order (R4 #907 (2)); `set_twin` says which of them the ledger is reading (its place holds for a trade list cut after the run), else the last one counts.
 type FillKey = (String, usize, u64, usize, u64, i8);
 // REV-1224-k3fix2: per thread and per run (the key has no card id). A run and its ledger are on one thread.
 thread_local! {
@@ -474,7 +474,7 @@ pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors
 }
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
     let (n, of) = TWIN.with(|t| t.get());
-    FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).and_then(|v| v.get(if of == v.len() { n } else { v.len() - 1 }).copied()))
+    FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).and_then(|v| v.get(if of == 0 { v.len() } else { n }).or(v.last()).copied()))
 }
 /// For each trade of one run: (its place among the trades with the same fill key, how many share it).
 pub fn twins(trades: &[crate::connors::Trade]) -> Vec<(usize, usize)> {
@@ -950,6 +950,9 @@ mod fill_tests {
         let got: Vec<_> = twins(&both).into_iter().zip(&both).map(|(w, t)| { set_twin(w); mins(t) }).collect();
         set_twin((0, 0));
         assert_eq!(got, [Some((600, 610, false)), Some((700, 710, false))]);
+        set_twin((0, 1)); // the list was cut after the run: the second twin is gone
+        assert_eq!(mins(&both[0]), Some((600, 610, false)));
+        set_twin((0, 0));
         assert_eq!(mins(&both[0]), Some((700, 710, false)), "without a place: the last one, as before");
     }
     #[test]

@@ -140,7 +140,7 @@ const FUT: &str = "Book: one-lot futures, equalized active daily continuation, 1
 const C4: &str = "Ch.4 · Volatility models";
 const C3: &str = "Ch.3/5/8 · RSI Trend";
 const C8: &str = "Ch.8 · Trend and mean-reversion systems";
-const ORB_NOTE: &str = "UNVERIFIED: the book shows two worked trades (Intel, 29 December 2010, pp.172-173; Altria, p.174) and prints no test result; the Altria trade enters at the open on a gap, which this card does not model. SPY 1-minute bars, 2000-01-03 to 2025-10-21 (labelled adaptation: one liquid US ETF). Four choices: (1) the range is the first 15 minutes (the author's example; left to the trader, p.172); (2) no gap filter, both directions; (3) one trade a day; (4) the start of the trail: here the half not waiting for its target trails the previous 15-minute bar from the bar after the breakout bar (pp.172-173). The other reading, trail only after half is covered (the Altria trade, p.174): 2,470 trades change, 54.8% winners, -62.1% compounded. The half waiting for its target keeps the stop at the other end of the range, and the trail is never looser than that stop; anything left is closed at the session's close (a day trading model, p.170). A trade's exit price is the average of its two halves. Engine conventions: a level touched counts as filled; if the entry minute reaches both stops, the one nearer its open is taken; if a later minute reaches target and stop, the stop is taken. 6 of 6,446 trades (0.09%) depend on these. 309 trades are on days with more than 5 missing minutes; without them 6,137 trades, 49.5% winners, average -0.010%, -47.9% compounded. Ours: 49.1% winners, average -0.013% a trade before costs, -57.4% compounded.";
+const ORB_NOTE: &str = "UNVERIFIED: the book shows two worked trades (Intel, 29 December 2010, pp.172-173; Altria, p.174) and prints no test result; the Altria trade enters at the open on a gap, which this card does not model. SPY 1-minute bars, 2000-01-03 to 2025-10-21 (labelled adaptation: one liquid US ETF). Four choices: (1) the range is the first 15 minutes (the author's example; left to the trader, p.172); (2) no gap filter, both directions; (3) one trade a day; (4) the start of the trail: here the half not waiting for its target trails the previous 15-minute bar from the bar after the breakout bar (pp.172-173). The other reading, trail only after half is covered (the Altria trade, p.174): 2,470 trades change, 54.8% winners, -62.1% compounded. The half waiting for its target keeps the stop at the other end of the range, and the trail is never looser than that stop; anything left is closed at the session's close (a day trading model, p.170). A trade's exit price is the average of its two halves. Engine conventions: a level touched counts as filled; if the entry minute reaches both stops, the one nearer its open is taken; after an entry at a minute's open (a gap) the stop is live in that minute; if a later minute reaches target and stop, the stop is taken. 6 of 6,446 trades (0.09%) depend on these. 309 trades are on days with more than 5 missing minutes; without them 6,137 trades, 49.5% winners, average -0.010%, -47.9% compounded. Ours: 49.1% winners, average -0.013% a trade before costs, -57.4% compounded.";
 const CD: &str = "Not testable · discretionary / intraday";
 
 macro_rules! def {
@@ -308,14 +308,15 @@ fn orb(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let mut half: [Option<(f64, u16, Fill, &str)>; 2] = [None, None];
         for k in 1..v.len() {
             for z in &m[v[k].a..v[k].b] {
-                let Some((d, _, k0, _, _)) = pos else {
+                if pos.is_none() {
                     let (up, dn) = (z.h >= buy - 1e-9, z.l <= sell + 1e-9);
                     if !up && !dn { continue; }
                     let d = if up && dn { if z.o >= buy { 1.0 } else if z.o <= sell { -1.0 } else if buy - z.o <= z.o - sell { 1.0 } else { -1.0 } } else if up { 1.0 } else { -1.0 };
                     let px = if d > 0.0 { z.o.max(buy) } else { z.o.min(sell) };
                     pos = Some((d, px, k, z.m, Fill::level(z, px)));
-                    continue;
-                };
+                    if px != z.o { continue; } // R4 #914: filled at the open (a gap): the stop is live in this minute
+                }
+                let Some((d, _, k0, _, _)) = pos else { continue };
                 let (o, hi, lo) = if d > 0.0 { (z.o, z.h, z.l) } else { (-z.o, -z.l, -z.h) };
                 let stop = if d > 0.0 { sell } else { -buy };
                 if half[1].is_none() {
