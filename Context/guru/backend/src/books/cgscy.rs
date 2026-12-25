@@ -5,7 +5,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "cgscy";
 const ID: &str = "cgscy_yield_curve";
 
-const NOTE: &str = "[4 counted unstated choices (#339/#400)] Printed (pdf p.316): stay in bonds as long as the yield curve is positive; go short as soon as short rates rise above long bond yields; the book reports the rule as effective over the postwar period (no trade count printed). Choices: (1) the rate pair is the FRED 10-year constant maturity yield (DGS10) minus the 3-month bill yield (DTB3), the pair vault-held for the book's long bond yield and short rate; (2) 'go short' is taken literally: the bond ETF is sold short while the curve is inverted (book-literal default); p.short = 0 goes flat instead (labelled option, the other reading of 'go short' as moving to short-term paper); (3) the curve is evaluated on the last trading day of each month from that day's yields and the position changes at the next open; (4) the bond is the Treasury ETF the card runs on (TLT, 20+ year, is the longest held; IEF is the 7-10 year). The curve is positive when the 10-year yield is above the 3-month yield; equal or missing yields keep the position. Bond ETF history starts 2002, so the sample is 2002-2025; the book's postwar sample is not reproduced. No costs.";
+const NOTE: &str = "[4 counted unstated choices (#339/#400)] Printed (pdf p.316): stay in bonds as long as the yield curve is positive; go short as soon as short rates rise above long bond yields; the book reports the rule as effective over the postwar period (no trade count printed). Choices: (1) the rate pair is the FRED 10-year constant maturity yield (DGS10) minus the 3-month bill yield (DTB3), the pair vault-held for the book's long bond yield and short rate; (2) 'go short' is taken literally: the bond ETF is sold short while the curve is inverted (book-literal default); p.short = 0 goes flat instead (labelled option, the other reading of 'go short' as moving to short-term paper); (3) the curve is evaluated on the last trading day of each month from the yields dated the trading day before (FRED posts a day's value on the next business day, R4 #861) and the position changes at the next open; (4) the bond is the Treasury ETF the card runs on (TLT, 20+ year, is the longest held; IEF is the 7-10 year). The curve is positive when the 10-year yield is above the 3-month yield; equal or missing yields keep the position. Bond ETF history starts 2002, so the sample is 2002-2025; the book's postwar sample is not reproduced. No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Yield curve rule: in bonds while the curve is positive, out when short rates exceed the long yield", group: "Yield-curve bond timing", session: 0,
@@ -31,10 +31,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut cur = 0i8;
     for i in 0..=to {
         let last = i == to || x.r[i + 1].date[..7] != x.r[i].date[..7];
-        if last && y10[i].is_finite() && y3[i].is_finite() {
-            if y10[i] > y3[i] { cur = 1; } else if y3[i] > y10[i] { cur = neg; }
+        // R4 #861: a yield dated t is published on the next business day, so the decision at close i reads bar i-1
+        if last && i > 0 && y10[i - 1].is_finite() && y3[i - 1].is_finite() {
+            if y10[i - 1] > y3[i - 1] { cur = 1; } else if y3[i - 1] > y10[i - 1] { cur = neg; }
         }
         tgt[i] = cur;
     }
     Some(super::rbtie::target_trades(x, &tgt, from, to, true, "yield curve sign at month end"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// R4 #861: a yield dated on the month-end bar is not known at that close.
+    #[test]
+    fn month_end_reads_the_yield_of_the_bar_before() {
+        let d = ["2000-01-28", "2000-01-31", "2000-02-01", "2000-02-29", "2000-03-01", "2000-03-02"];
+        let r: Vec<crate::Row> = d.iter().map(|d| crate::Row { ticker: "T".into(), date: d.to_string(), open: 100., high: 100., low: 100., close: 100., volume: Some(1000.) }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("DGS10".into(), vec![5.; 6]);
+        x.extra.insert("DTB3".into(), vec![4., 4., 4., 6., 4., 4.]); // inverted only on the February month-end bar
+        let t = run(ID, &x, 0, 5, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, 1., 2));
+    }
 }
