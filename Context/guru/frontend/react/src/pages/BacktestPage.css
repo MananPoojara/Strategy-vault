@@ -193,3 +193,16 @@ body:is(.pdf-capture,.report-print) [data-tradesheet-table] tr[hidden] {display:
 :root:root:has([data-settings-box]) .page .rule-sides .join-item.active[data-rule-side="long"] {background:var(--green);border-color:var(--green);color:#fff;} :root:root:has([data-settings-box]) .page .rule-sides .join-item.active[data-rule-side="short"] {background:var(--red);border-color:var(--red);color:#fff;}
 @media print {[data-rules-of][hidden] {display:block !important;margin-top:18px;} .side-name {display:block;} .rule-sides {display:none !important;}}
 body.pdf-capture [data-rules-of][hidden] {display:block;margin-top:18px;} body.pdf-capture .side-name {display:block;} body.pdf-capture .rule-sides {display:none;}
+
+/* One tabbed card for the whole report (CEO, 25 Dec 2026; one book on trial). The sections inside lose their own card. */
+:root:root:has([data-settings-box]) .page .report-card {padding-top:0;}
+.report-card .report-tabs {margin:0 -26px 22px;padding:0 14px;border-color:var(--steel);}
+.report-card .report-tabs [role="tab"] {font-size:14px;padding:18px 14px 15px;transition:color .16s;}
+.report-card .report-tabs [role="tab"], .report-card .report-tabs [role="tab"][aria-selected="true"] {background:none;font-weight:650;}
+.report-card .report-tabs [role="tab"][aria-selected="true"]::after {border-radius:3px;}
+:root:root:has([data-settings-box]) .page .report-card .box {margin:0;padding:0;border-radius:0;box-shadow:none;background:none;}
+:root:root:has([data-settings-box]) .page .report-card .box + .box, :root:root:has([data-settings-box]) .page .report-card .box + .two, :root:root:has([data-settings-box]) .page .report-card .two + .box {margin-top:34px;}
+:root:root:has([data-settings-box]) .page .report-card .box > .box-h::after {display:none;}
+.report-card .side-note {margin-top:0!important;}
+@media (max-width:640px) {.report-card .report-tabs {margin-inline:-16px;padding-inline:4px;}}
+html[data-mode="normal"] .report-card .concl-pair {display:none;} html[data-mode="normal"] .report-card .concl-pair + .box {margin-top:0!important;}

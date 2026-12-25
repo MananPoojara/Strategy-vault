@@ -19,14 +19,30 @@ async function mount(html: string, extra: Partial<ViewSnapshot> = {}) {
   await act(async () => root!.render(<StrategyPage snapshot={{revision: 1, html, loading: false, error: null, route: null, status: "Strategy", state: {}, home: null, reading: null, ...extra} as ViewSnapshot} />));
 }
 
+const NAMES = ["signals", "costs", "trades", "metrics", "equity", "note", "monthly", "underwater", "yearly", "risk", "worst", "compare", "conclusions"];
+const sections = (book: string, over = {}): string => {
+  const a = runtime.indexOf("const TABBED_BOOKS="), code = runtime.slice(a, runtime.indexOf("function showReportTab(", a));
+  return new Function("esc", `${code};return reportSections;`)((x: string) => x.replaceAll("&", "&amp;"))({book}, {...Object.fromEntries(NAMES.map(n => [n, `<i>${n}</i> `])), ...over});
+};
 it("sections follow the user's order (sheet 'Full Backtest Page Changes', points 5-28)", () => {
   const single = runtime.slice(runtime.indexOf("async function viewStrategy()"), runtime.indexOf("let RULE_VISUAL=null;"));
   const page = single.slice(single.lastIndexOf("data-settings-box"));
-  const order = ["data-settings-box", "rules-box", "bookLine(cl)", "tilesHTML(tiles)", "variantRow(v,tk)", "data-price-box", "costRow(", "VaultUI.tradeHTML(", "VaultUI.detailHTML(", "stats-head", "equityBox(", "monthBox(d)", "underwaterRow(", "VaultUI.riskHTML(", "VaultUI.worstHTML(", "VaultUI.benchmarkHTML(", "optimSection("];
+  const order = ["data-settings-box", "rules-box", "bookLine(cl)", "tilesHTML(tiles)", "variantRow(v,tk)", "reportSections("];
   const at = order.map(x => page.indexOf(x));
   expect(at.every(x => x >= 0)).toBe(true); expect(at).toEqual([...at].sort((a, b) => a - b));
+  expect(sections("rsi2").replace(/<[^>]+>/g, " ").trim().split(/\s+/)).toEqual(["signals", "costs", "trades", "metrics", "Detailed", "Stats", "equity", "note", "monthly", "underwater", "yearly", "risk", "worst", "compare", "conclusions"]);
 });
-it("every section is on the page at once, without tabs, and widgets stay where they are", async () => {
+it("a book on the tabbed page keeps every section once, one tab open, in one card", () => {
+  document.body.innerHTML = sections("ats");
+  const tabs = [...document.querySelectorAll('[role="tab"]')], panels = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+  expect(tabs.map(t => t.getAttribute("aria-controls"))).toEqual(panels.map(p => p.id));
+  expect(tabs.filter(t => t.getAttribute("aria-selected") === "true").map(t => t.textContent)).toEqual(["Equity Curve"]);
+  expect(panels.filter(p => !p.hidden).map(p => p.id)).toEqual(["report-panel-equity"]);
+  for (const name of NAMES.filter(x => x !== "note")) expect(document.body.textContent!.split(name + " ").length - 1, name).toBe(1);
+  document.body.innerHTML = sections("ats", {signals: "", conclusions: ""}); // a basket has neither
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(6); document.body.innerHTML = "";
+});
+it("outside the tabbed books every section is on the page at once, and widgets stay where they are", async () => {
   await mount('<section class="box"><div id="c-px"></div></section><section class="box" data-tradesheet></section><section class="box"><div id="c-eq"></div></section>');
   expect(host.querySelector('[role="tab"]')).toBeNull();
   expect([...host.querySelectorAll("section")].every(x => !x.hidden)).toBe(true);
