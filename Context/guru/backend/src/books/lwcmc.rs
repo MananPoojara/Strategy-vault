@@ -49,7 +49,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NeedsData("Needs daily futures for silver, gold, Swiss franc, pound, yen, cattle, bellies, copper, cocoa, sugar, soybeans, bean oil, wheat, corn, cotton, lumber, coffee, T-bonds."),
             &["E|Same 20/10 rules as lwcmc_turtle_20_10 (p.7.4-7.5)"]),
         off!("lwcmc_setup_channel_vstop", "Set-up market + 14-day channel or volatility-stop entry (Mock Turtle)", "Ch 7 · Trend identification", "Long/Short",
-            NeedsData("The entry is allowed only 'if the market has a bullish/bearish set up' (p.7.12): commercials >= 75% (<= 20%) on the COT index, advisors <= 25% (>= 75%), premium, accumulation, seasonal (p.10.7); needs CFTC COT and advisory sentiment, and the set-up is a judged cluster."),
+            NeedsData("The entry is allowed only 'if the market has a bullish/bearish set up' (p.7.12): commercials >= 75% (<= 20%) on the COT index, advisors <= 25% (>= 75%), premium, accumulation, seasonal (p.10.7); needs advisory sentiment (not held; CFTC COT is), and the set-up is a judged cluster."),
             &["F|\"If the Market has a Bullish Set up\" (p.7.12)", "E|\"Buy at the Highest High of the Last 14 Days\" (p.7.12); or the first daily close above the volatility stop: 7-day average true range x 2 added to the lowest close (p.7.16, 7.20)",
               "X|14-day low trailing stop (p.7.12) or a close below the volatility stop or a price target (p.7.20)"]),
         off!("lwcmc_sp_patterns", "Special bonus: 9 S&P sell patterns and 4 buy patterns (Genesis printouts)", "Ch 12 · Short-term trading patterns", "Long/Short",
