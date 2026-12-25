@@ -1150,6 +1150,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         let mut p=requirement("declared_index_timing", &["index", "etf"], "Equis MS72PRFT.DTA record 93 and MetaStock 7.2 Chaikin example; R4 #353. Actual NIFTY 50 and SPY only, subject to history checks; other indices, ETFs, stocks and baskets remain unreviewed.");
         p.market_adaptation=true; return p;
     }
+    if def.id==crate::books::w59bci::ID {return requirement("futures",&["futures","individual_stock"],crate::futures::card_basis(def).unwrap_or_default());}
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
     if intraday_p1(def) && intraday_w1_spx_id(def.id) {let mut p=requirement("declared_index_timing", &["index"], INTRADAY_W1_SPX_BASIS);p.market_adaptation=true;return p;} // intraday wave 1
@@ -1701,6 +1702,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
     if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
     if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
+    if def.id==crate::books::w59bci::ID && native_stock && ticker!=crate::books::w59bci::IBM {return Some(Issue{status:"needs_data",note:format!("The book's one stock is IBM; {ticker} is not offered.")});}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
     if crate::futures::is_dual(def.id) && crate::futures::is_futures(ticker) {return None;} // R4 #367 (2): futures contract admitted; readiness (futures::home) keeps it to the book's own market
