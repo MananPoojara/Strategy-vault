@@ -121,7 +121,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|DBS version 1b (p.168)",
             "X|\"Exit with a loss if the market moves the wrong way by 4%\"; \"small loss/breakeven ... at or after bar 30\"; \"trailing stop, after bar 30, if the market moves the wrong way by 4% or more and ends up below the regression line for the original average trade\" (y = 0.0023x, Fig. 10.1); \"limit order if the open profit exceeds 70%\"; \"profit if the trade lasts for more than 100 bars\" (p.172)",
             "X|Coded with the book's own exit template for the same rule list (directional slope code p.160): stop EntryPrice x 0.96; if BarsSinceEntry >= 30: stop at EntryPrice, and Highest(High, BarsSinceEntry) x 0.96 when that is below EntryPrice x (1 + 0.0023 x BarsSinceEntry); limit EntryPrice x 1.70; exit at the close when BarsSinceEntry > 100",
-        ], "Book Tables 10.8/10.9: S&P 500 PF 0.80 before, 0.83 after the exits (16 futures, 1980-Oct 1999). The DBS breakout stops remain."),
+        ], "Book Tables 10.8/10.9: S&P 500 PF 0.80 before, 0.83 after the exits (16 futures, 1980-Oct 1999). The DBS breakout stops remain. Order inside the day: on NDX 6.0 % of the trades (14 of 232, 2001 on) depend on whether the entry or the stop came first; results unchanged."),
         sd!("strtw_sdb", "Standard Deviation Breakout (long-term Bollinger)", "Ch 7 · Standard deviation breakout", "Long/Short", Live, false, &[
             "F|UpBand = XAverage(High, 60) + 2 x StdDev(High, 60); LoBand = XAverage(Low, 60) - 2 x StdDev(Low, 60) (p.112)",
             "E|Buy tomorrow at UpBand Stop; Sell tomorrow at LoBand Stop (p.112)",
@@ -144,7 +144,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|p.filter 0 = true range (default): no trade if the true range of the day exceeds AvgTrueRange(n) x multiplier; DBS 9 / 1.5, SDB 17 / 0.9, slope 11 / 1.7 (Table 13.1, p.245)",
             "F|p.filter 1 = ADX: no trade if ADX(n) of the day is below the trigger; DBS 11 / 25, SDB 14 / 21, slope 11 / 25 (Table 13.1, p.245)",
             "E|The parent's entries, when the filter passes (p.241-242)", "X|The parent's exits, never filtered",
-        ], "Unstated choices (3): (1) the book says \"the day of the breakout\"; a stop entry fills inside that day, so DBS and SDB read the day before the fill (no look-ahead); the directional slope enters at the weekly close and reads that day; (2) a blocked opposite breakout does not close the open position, which leaves by its own exits; (3) the filters are read on daily bars for the weekly system too. ADX and AvgTrueRange are the standard TradeStation ones. The printed S&P 500 rows (Tables 13.2 and 13.4: DBS profit factor 0.94 true range, 0.86 ADX, 1980-Oct 1999 futures) predate or differ from the run here, so the card is unverified."),
+        ], "Unstated choices (3): (1) the book says \"the day of the breakout\"; a stop entry fills inside that day, so DBS and SDB read the day before the fill (no look-ahead); the directional slope enters at the weekly close and reads that day; (2) a blocked opposite breakout does not close the open position, which leaves by its own exits; (3) the filters are read on daily bars for the weekly system too. ADX and AvgTrueRange are the standard TradeStation ones. The printed S&P 500 rows (Tables 13.2 and 13.4: DBS profit factor 0.94 true range, 0.86 ADX, 1980-Oct 1999 futures) predate or differ from the run here, so the card is unverified. Order inside the day: a system, filter and market where more than 5 % of the trades depend on it is refused. In short periods the share can be higher than over the whole history (SPY, DBS with ADX, 2008-2012: 15 %, 4 of 26 trades)."),
         sd!("strtw_random", "Random-entry studies (Black Jack exits, trend filters)", "Ch 11-12", "Long/Short",
             NotTestable("random-number entries (IntPortion(Random(5))); results are averages over 10-12 random runs per market"), false, &[
             "E|PositionGenerator = IntPortion(Random(5)): 3 = buy at close, 4 = sell at close (p.206)",
@@ -579,6 +579,50 @@ fn bj_entry<'a>(x: &'a Ctx<'a>, trend: Vec<i8>) -> impl FnMut(usize) -> Vec<(f64
 const VOL_FILTERS: [(&str, usize, f64, usize, f64); 3] =
     [("strtw_dbs_x", 9, 1.5, 11, 25.), ("strtw_sdb_x", 17, 0.9, 14, 21.), ("strtw_dirslope_x", 11, 1.7, 11, 25.)];
 
+/// R4 #809: market x option where more than 5 % of trades depend on the order inside one day (full history, needs-data-1224/strtw-vf).
+const ORDER_DEPENDENT: &[(&str, usize, usize, f64)] = &[
+    ("EWH", 0, 1, 8.5),
+    ("EWM", 0, 0, 7.6),
+    ("EWM", 0, 1, 7.6),
+    ("EWS", 0, 0, 5.7),
+    ("EWT", 0, 0, 5.0),
+    ("EWT", 0, 1, 5.3),
+    ("EWT", 1, 1, 7.4),
+    ("EWW", 0, 0, 6.1),
+    ("EWW", 0, 1, 11.1),
+    ("EWY", 0, 1, 6.8),
+    ("EWZ", 0, 0, 7.8),
+    ("EWZ", 0, 1, 7.0),
+    ("EWZ", 1, 0, 5.7),
+    ("EWZ", 1, 1, 7.7),
+    ("EZA", 0, 1, 9.0),
+    ("FXI", 0, 1, 6.4),
+    ("NDX", 0, 1, 6.3),
+    ("QQQ", 0, 0, 9.3),
+    ("QQQ", 0, 1, 13.0),
+    ("SMH", 0, 0, 15.6),
+    ("SMH", 0, 1, 11.4),
+    ("SMH", 1, 1, 6.9),
+    ("VNQ", 0, 0, 8.7),
+    ("VNQ", 0, 1, 8.5),
+    ("VNQ", 1, 1, 7.6),
+    ("XLB", 0, 0, 5.4),
+    ("XLB", 0, 1, 6.3),
+    ("XLE", 0, 0, 6.8),
+    ("XLE", 0, 1, 5.0),
+    ("XLF", 0, 0, 5.3),
+    ("XLF", 0, 1, 8.8),
+    ("XLF", 1, 1, 9.0),
+    ("XLK", 0, 0, 5.8),
+    ("XLK", 0, 1, 8.4),
+    ("XLU", 0, 1, 5.3),
+    ("XLY", 0, 1, 5.6),
+    ("NIFTY 50", 0, 1, 6.9),
+    ("NIFTYBANK", 0, 0, 7.5),
+    ("NIFTYBANK", 0, 1, 5.7),
+    ("NIFTYIT", 0, 1, 5.2),
+];
+
 /// Does bar i pass the chapter 13 filter?
 fn vol_pass(x: &Ctx, system: usize, adx: bool) -> Vec<bool> {
     let (_, tn, mult, an, level) = VOL_FILTERS[system];
@@ -590,7 +634,14 @@ fn vol_pass(x: &Ctx, system: usize, adx: bool) -> Vec<bool> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "strtw_lt_vol_filters" { return run_gated(id, x, from, to, p, &[]); }
     let system = (p.get("system").copied().unwrap_or(0.).round().max(0.) as usize).min(2);
-    let ok = vol_pass(x, system, p.get("filter").copied().unwrap_or(0.) > 0.5);
+    let adx = p.get("filter").copied().unwrap_or(0.) > 0.5;
+    let ticker = x.r.first().map_or("", |r| r.ticker.as_str());
+    if let Some(&(.., share)) = ORDER_DEPENDENT.iter().find(|&&(t, s, f, _)| t == ticker && s == system && f == adx as usize) {
+        crate::fut1::refuse(format!("not_testable: on {ticker} with {} and the {} filter, {share} % of the trades depend on whether the entry or the stop came first inside one day, which daily bars cannot show (limit 5 %); choose another system, filter or market",
+            ["the DBS system", "the SDB system", "the directional slope"][system], if adx { "ADX" } else { "true range" }));
+        return None;
+    }
+    let ok = vol_pass(x, system, adx);
     run_gated(VOL_FILTERS[system].0, x, from, to, &Params::default(), &ok)
 }
 
@@ -859,6 +910,13 @@ mod tests {
         assert_eq!(p.w1[7], 16.); // Monday 02-05: week of 01-29..02-02 closed at 16
         assert_eq!(p.w2[7], 11.);
         assert_eq!(p.m1[5], 14.); // Feb 1: January's last close (01-31) = 14
+    }
+    #[test]
+    fn order_dependent_market_option_is_refused() {
+        let r = vec![Row { ticker: "QQQ".into(), date: "2000-01-03".into(), open: 1., high: 1., low: 1., close: 1., volume: None }];
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run("strtw_lt_vol_filters", &x, 0, 0, &Params::default()).is_none());
+        assert!(crate::fut1::take_refusal().unwrap().contains("9.3 %"));
     }
     #[test]
     fn volatility_filter_blocks_wide_days_and_quiet_trends() {
