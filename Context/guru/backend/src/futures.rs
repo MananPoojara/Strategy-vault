@@ -281,6 +281,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, trades affected in 1999-12..2000-10 = open fills, or trades held through a stop/target check or pattern that reads
 /// the open, per ZB-OPEN.md; extra sentence when the card's SIGNAL reads the open).
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
     ("ch_bta2_adx_burst", 5, " 5 of its &ZB trades are held through those months and enter at the open; none leaves at one."),
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     ("pbwts_dow_oc", 43, " It trades the open every Monday-Friday it is set for; 43 of its &ZB trades fall in those months and enter at the open."), // Q455
