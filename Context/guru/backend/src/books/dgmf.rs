@@ -8,7 +8,7 @@ use crate::connors::{true_range, wilder, Ctx, Leg, ParamDef, Params, Status, Str
 
 pub const BOOK: &str = "dgmf";
 /// Admitted ids (authors/guppyf/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */];
+pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -251,6 +251,11 @@ fn defs() -> Vec<S> {
             rules: &["E|Buy:=O+((Ref(H,-1)-Ref(C,-1))*.7); Trade:= O<Ref(C,-1) AND H>Buy AND Ref(C,-1)<Ref(C,-2) AND Ref(C,-2)<Ref(C,-3) AND Ref(C,-3)<Ref(C,-4)",
                      "X|Sell:=C; Stop:=O; HitStop:= If(Trade AND Stop>=Sell,TRUE,FALSE); exit at Stop if HitStop else at Sell"],
             notes: "guppymsformulas.pdf p. 255-256. Same-day trade: buy stop at Buy, out at the close, or at the open price when the close is at/below the open. Commission:=21 / TradeAmt:=10000 not applied (the engine's cost settings apply). The print defines Sell:=C; Stop:=O; with the entry formula; the rule text shows them with the exit." },
+        S { id: "dgmf_rsi9_divergence", name: "Divergence Trading System, RSI(9) (Mike Arnoldi)", group: "Formula 22", dir: "Long/Short", status: Live, vol: false,
+            rules: &["E|Buy: If(RSI(9) >= HHV(RSI(9),19) AND CLOSE <HHV(CLOSE,19), 1,0) OR If(CLOSE <= LLV(CLOSE,19) AND RSI(9) > LLV(RSI(9),19), 1,0)",
+                     "E|Sell: If(CLOSE >= HHV(CLOSE,19) AND RSI(9)<HHV(RSI(9),19),1,0) OR If(RSI(9) <= LLV(RSI(9),19) AND CLOSE > LLV(CLOSE,19),1,0)",
+                     "X|Unstated 1 (the page prints no exit): the opposite signal closes a position", "X|Unstated 2: a Sell signal also opens a short, a Buy signal after it opens the long", "X|Unstated 3: fills at the next bar's open; option fill = 1 fills at the signal bar's close (the MetaStock System Tester default, not tradable: the signal uses that close)", "X|Unstated 4: one position at a time; a signal repeated while already in that direction is ignored"],
+            notes: "guppymsformulas.pdf p. 326. RSI(9) = Wilder RSI; HHV and LLV include today. The page allows any indicator in place of RSI(9); only the printed RSI(9) is run. The same formulas are reprinted on Civila p.18. A run that starts after the data begins (SPX from 2014) computes RSI, HHV and LLV on the earlier bars too and starts flat." },
         // ---- data gaps
         S { id: "dgmf_ipi", name: "Investor Preference Index system (Cyril Smith, TASC Dec 1997)", group: "Formula 4", dir: "Long", status: Live, vol: false,
             rules: &["F|(Sum(Mov(ROC(Log(C),24,%)-ROC(Log(P),24,%),15,S)-Mov(ROC(Log(C),24,%)-ROC(Log(P),24,%),38,S),54)+1)*100, C=S&P 500, P=NYSE index", "E|Enter Long C=HHV(C,26)", "X|Close Long Fml(\"Investor Preference Index\")<97.6 AND ROC(Fml(\"Investor Preference Index\"),2,$)<=(-.04)"],
@@ -275,7 +280,7 @@ fn defs() -> Vec<S> {
             rules: &["X|e.g. Chandelier: highest high since entry minus 3 ATR"], notes: "Not coded." },
         S { id: "dgmf_dbs_dup", name: "DBS-System (Pruitt / Stridsman dynamic breakout)", group: "Formula 9", dir: "Long/Short", status: NotTestable("Duplicate of strtw_dbs1a (the vault's Dynamic Break Out modules: strtw_dbs1a/1b/2a/2b and pbwts_dbs2); the collection's adaptive LookBack also relies on PREV/LastValue."), vol: false,
             rules: &["E|Enter Long: H > Ref(Fml(\"BuyBreak\"), -1)", "X|Close Long: L < Ref(Fml(\"BuyExit\"), -1)"], notes: "Skipped as duplicate." },
-        S { id: "dgmf_misc_nt", name: "DMTF Trading System (Krausz), Divergence trading system (Arnoldi), Anti Trigger (Raschke)", group: "Formulas 10, 8, 22", dir: "Long/Short", status: NotTestable("DMTF: its author says 'the close is not defined' and it calls unprinted Equis formulas; Divergence: buy/sell text is garbled by the two-column page and has no position rules; Anti Trigger: a state indicator whose stop lines are commented out."), vol: false,
+        S { id: "dgmf_misc_nt", name: "DMTF Trading System (Krausz), Anti Trigger (Raschke)", group: "Formulas 10, 8", dir: "Long/Short", status: NotTestable("DMTF: its author says 'the close is not defined' and it calls unprinted Equis formulas; Anti Trigger: a state indicator whose stop lines are commented out."), vol: false,
             rules: &["E|e.g. DMTF Enter Long: Fml(\"dynamic balance\")>Fml(\"dynamik balance point steps\") AND ..."], notes: "Not coded." },
         S { id: "dgmf_gmma", name: "Guppy Multiple Moving Average (GMMA) trading - Guppy's own method", group: "GMMA indicators/exploration; 'Better Trading with the GMMA' workbook", dir: "Long/Short", status: NotTestable("Guppy's GMMA rules are chart reading: 'compression', 'separation', 'bubble', 'enter when shortest of averages begin to turn up', 'stop on lower long term group' - no thresholds or formulas."), vol: false,
             rules: &["F|short group EMA 3,5,8,10,12,15; long group EMA 30,35,40,45,50,60", "E|'Conclusion: Enter when shortest of averages begin to turn up' (workbook slide 'GMMA Analysis steps')"], notes: "Not coded." },
@@ -331,6 +336,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_maas_rsi5" => vec![p("rsi", "RSI length", 5., 2., 14., 1.), p("hold", "Max bars", 10., 3., 20., 1.)],
         "dgmf_disp_ema" => vec![p("n", "EMA length", 50., 10., 100., 5.), p("disp", "Displacement", 15., 0., 30., 1.)],
         "dgmf_stoch_cross" => vec![p("buy", "Buy below", 36., 20., 50., 2.), p("sell", "Sell above", 52., 40., 70., 2.), p("w3", "Exit WMA level", 55., 40., 80., 5.)],
+        "dgmf_rsi9_divergence" => vec![p("rsi", "RSI length", 9., 5., 21., 2.), p("n", "Lookback bars", 19., 10., 40., 1.), crate::books::msws::FILL_PARAM],
         "dgmf_triple_ma" => vec![p("s", "Short MA", 25., 10., 50., 5.), p("m", "Medium MA", 75., 50., 150., 5.), p("l", "Long MA", 200., 100., 300., 10.)],
         "dgmf_williams_exp" => vec![],
         "dgmf_vbo_taylor" => vec![p("mult", "Range fraction", 0.7, 0.3, 1., 0.1)],
@@ -338,7 +344,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "dgmf_ipi" => vec![],
         _ => return None,
     };
-    if defs().iter().any(|s| s.id == id && s.dir == "Long/Short") { v.push(crate::books::msws::REVERSE_PARAM); }
+    // dgmf_rsi9_divergence has no Close formula: ignoring the opposite signal would never exit
+    if id != "dgmf_rsi9_divergence" && defs().iter().any(|s| s.id == id && s.dir == "Long/Short") { v.push(crate::books::msws::REVERSE_PARAM); }
     Some(v)
 }
 
@@ -590,6 +597,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let xl = bools(n, |i| i >= 2 && fin(ipi[i]) && fin(ipi[i - 2]) && ipi[i] < 97.6 && ipi[i] - ipi[i - 2] <= -0.04);
             (Sig { el, xl, es: no.clone(), xs: no.clone() }, close)
         }
+        "dgmf_rsi9_divergence" => {
+            let (r, k) = (rsi(c, u("rsi")), u("n"));
+            let (rh, rl, ch, cl) = (hhv(&r, k), llv(&r, k), hhv(c, k), llv(c, k));
+            let ok = |i: usize| fin(rh[i]) && fin(ch[i]);
+            let el = bools(n, |i| ok(i) && ((r[i] >= rh[i] && c[i] < ch[i]) || (c[i] <= cl[i] && r[i] > rl[i])));
+            let es = bools(n, |i| ok(i) && ((c[i] >= ch[i] && r[i] < rh[i]) || (r[i] <= rl[i] && c[i] > cl[i])));
+            (Sig { xl: no.clone(), xs: no.clone(), el, es }, { let nx = g("fill") != 1.; Exec { entry_open: nx, exit_open: nx, ..close } })
+        }
         "dgmf_triple_ma" => {
             let (s, m, lg) = (sma(c, u("s")), sma(c, u("m")), sma(c, u("l")));
             let el = bools(n, |i| cross(&s, &m, i) && fin(lg[i]) && lg[i] > m[i]);
@@ -652,6 +667,18 @@ mod tests {
         let s = Sig { el: vec![true, false, false, false], xl: vec![false; 4], es: vec![false; 4], xs: vec![false; 4] };
         let t = simulate(&x, 0, 3, &s, Exec { entry_open: true, exit_open: true, max_loss: Some(0.1), hold: None }, true);
         assert_eq!((t[0].exit_i, t[0].exit_px), (2, 90.));
+    }
+    #[test]
+    fn rsi9_divergence_signals_and_fills_next_open() {
+        // rise (Sell from bar 27, the first full window), crash, rally, lower close with a higher RSI (Buy at bar 42)
+        let mut c: Vec<f64> = (0..40).map(|i| 100. + i as f64).collect(); c.extend([100., 110., 99., 99.]);
+        let mut r = rows(&c); r[28].open = 128.5; r[43].open = 98.5; let x = Ctx::new(&r, &r, &[]);
+        let t = run("dgmf_rsi9_divergence", &x, 0, 43, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (-1., 28, 128.5, 43, 98.5));
+        assert_eq!((t[1].dir, t[1].legs[0].i, t[1].legs[0].px), (1., 43, 98.5));
+        let mut p = Params::new(); p.insert("fill".into(), 1.);
+        let t = run("dgmf_rsi9_divergence", &x, 0, 43, &p).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[1].legs[0].i), (27, 127., 42));
     }
     #[test]
     fn every_live_strategy_runs_and_non_live_do_not() {
