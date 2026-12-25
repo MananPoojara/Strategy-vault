@@ -1144,7 +1144,6 @@ const CLOSE_EXITS: &[(&str, &[&str])] = &[
     ("Tuesday close", &["ukalm_tue_reverses_mon"]),
     ("after the first three days of the month", &["cataldo_merrill_tom"]),
     ("back inside the Containment Zone", &["whqcci_quad"]),
-    ("back to previous decision point", &["fmirs_reverse_scale"]),
     ("calendar day 2 of the next month", &["dhankar_india_tom"]),
     ("close", &["ukalm_day_of_week"]),
     ("close below the lowest close", &["kbttm_donchian32"]),
@@ -1224,7 +1223,6 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     // R4 #866 (5)
     ("awovt_vix5", true, false),
     ("csgts_obv_monthly", true, true),
-    ("fmirs_reverse_scale", true, true),
     ("gibson_shen_spread", true, true),
     ("ks151_three_ma", true, true),
     ("ks151_two_ma", true, true),
@@ -1236,7 +1234,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("sdytm_real_15y_ma", true, false),
 ];
 /// Cards with stops or targets priced off the entry: the module itself fills at the next open (R4 #866).
-const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
+const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "fmirs_reverse_scale", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
 /// R4 #866 (5): choices counted one per item, where the card's own text counts them in bundles (authors/conv-1123/K7/838d/RECOUNT-25.tsv).
 const RECOUNT: &[(&str, &str)] = &[
     ("csgts_obv_monthly", "5: cross definition; rising/falling definition; OBV start; stop-and-reverse; fill"),
@@ -1286,7 +1284,7 @@ pub fn filler(ctx: &Ctx, j: usize) -> bool {
 }
 /// Move fills made at a bar's close to the next real bar's open (filler bars skipped, R4 #779). A leg priced off another
 /// series (a T-bill cash leg) is not at the close and is left alone. No next bar: the entry is dropped, the exit stays open.
-fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) {
+pub(crate) fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) {
     let (o, c) = (&ctx.o, &ctx.c);
     let next = |i: usize| next_real(ctx, i, to);
     t.retain_mut(|x| {

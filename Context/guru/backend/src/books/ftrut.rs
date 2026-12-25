@@ -40,6 +40,9 @@ const LAST_ENTRY: u16 = 14 * 60 + 45; // clock time (R4 #662): candles ending fr
 /// The 5-minute candle `q` of a grid starting at `m0` places an order only if it ENDS before the printed time.
 fn places_entry(m0: u16, q: u16) -> bool { m0 + BAR * (q + 1) < LAST_ENTRY }
 
+/// MAE/MFE count the minutes after this one; a fill at the minute's open held the whole minute.
+fn entry_minute(m: u16, at_open: bool) -> u16 { m.saturating_sub(u16::from(at_open)) }
+
 fn daily(x: &Ctx, j: usize) -> Option<(f64, f64, f64)> {
     let b: Vec<Bar1> = crate::intraday_w2b::day(x, j)?;
     let last = b.last()?;
@@ -95,7 +98,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 } else if place_entry && !done {
                     if (dir > 0. && z.h >= lv) || (dir < 0. && z.l <= lv) {
                         let f = if dir > 0. { z.o.max(lv) } else { z.o.min(lv) };
-                        pos = Some((f, 2)); em = z.m - u16::from(f == z.o); // filled at this minute's open: the whole minute was held
+                        pos = Some((f, 2)); em = entry_minute(z.m, f == z.o);
                         entry_ci = ci; entry_px = f; place_entry = false; t_lvl = None; be = None;
                     }
                 }
@@ -122,7 +125,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
-    use super::places_entry;
+    use super::{entry_minute, places_entry};
+    #[test]
+    fn a_fill_at_the_minutes_open_keeps_that_minute() {
+        assert_eq!((entry_minute(600, true), entry_minute(600, false), entry_minute(0, true)), (599, 600, 0));
+    }
     #[test]
     fn last_order_candle_is_judged_on_the_clock() {
         // last candle that may order ends 14:40 on 09:55 (2009), 09:00 (2010) and 09:15 grids; a late 09:19 grid ends 14:44

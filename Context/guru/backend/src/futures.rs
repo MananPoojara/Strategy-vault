@@ -281,6 +281,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
 /// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 19, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 0, " Its default entries fill at the next open."), // R4 #889
     ("ctcn_goldfarb", 73, " Every entry depends on which side of the pivot the day opened."),
     ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
     ("ch_bta2_adx_burst", 5, " 5 of its &ZB trades are held through those months and enter at the open; none leaves at one."),
@@ -446,6 +447,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 36, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 24, " Its default entries fill at the next open."), // R4 #889
     ("lebcafm_envelope", 45, " Its orders fill at the next open; 88 of its fills in 1999-12..2006-12 are at an open."),
     // lane K4: Ruggiero corn dates fill at the close by default
     ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
@@ -509,6 +511,7 @@ pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 th
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 24, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 44, " Its default entries fill at the next open."), // R4 #889
     ("lebcafm_envelope", 55, " Its orders fill at the next open; 108 of its fills in 1998-07..2005-12 are at an open."),
     ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
@@ -541,6 +544,7 @@ pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// 16-58% of days in every year from 1993 (under 15% to 1988; 15-27% in 1989-92). Closes-only cards (scnbps_cross, scpged_weekly) get none.
 pub const GE_OPEN_NOTE: &str = "On Norgate &GE (Eurodollar), from 1993 the open equals the previous close on 16-58% of days in every year (under 15% to 1988), while the close repeats the previous close on about half as many days (e.g. 2016: 44% against 15%), so most of it is the vendor's open, not tick size, and open fills and open-based levels from 1993 may not be true opening prices (labelled, R4 #336; the whole history is kept, as R4 #331).";
 pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 195, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 119, " Its default entries fill at the next open."), // R4 #889
     ("jaeg_ed_ma20", 608, " Its orders all fill at the next open; 1214 of its fills fall in those years."),
     ("lebfut_millennium", 200, " They have an entry or an exit from 1993 on (205 of its 302 trades); its stop entries and exits fill at the open when it gaps through, and its profit and time exits fill at the next open."), // lane I2 (R4 #392)
     ("ch_bta2_adx30", 85, " They are held through those years (a stop that the open gaps through fills at the open); 90 of their fills are at the open's price there."),
@@ -566,6 +570,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 47, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 38, " Its default entries fill at the next open."), // R4 #889
     ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
@@ -993,6 +998,9 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
 /// Also holds the &SP open-as-published caps (R4 #801), which are about the open, not a multiplier.
 const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
+    // R4 #889: Fresh ADX fills at the next open
+    ("ss_study_fresh_adx_buy", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("ss_study_fresh_adx_sell", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
     // R4 #801: the other &SP cards that enter or gap-fill at the open (rev/SP-OPEN-1225.md classes A, B, C); per contract, their other markets keep the whole history
     ("rgc_mon_tb26", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
     ("stad11_miser", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
@@ -1279,7 +1287,7 @@ const DAVEY_SOY: &str = "Kevin J. Davey, 'Improving both ends of a system', Acti
 const CARDS_ATM10S: &[(&str, &str, &str)] = &[("atm10_sma30_soy", "&ZS", DAVEY_SOY)];
 const CARDS_JAEG: &[(&str, &str, &str)] = &[("jaeg_ed_ma20", "&GE", "Jaeger, All About Hedge Funds (2003), ch.16 pdf pp.253-257: the 1-day versus 20-day moving-average system on 90-day Eurodollar futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's Bloomberg series).")];
 const CARDS_JBEFT: &[(&str, &str, &str)] = &[("jbeft_gold_kd", "&GC", "Jake Bernstein, Strategies for the Electronic Futures Trader (2000), Figure 4-1 p.62 (October gold key date): run on the Norgate continuous gold contract (R4 #293, #340, #423).")];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_K4MO).chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_ATM10S).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_K3G).chain(CARDS_K3BG).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_K4MO).chain(CARDS_FADX).chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_ATM10S).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_K3G).chain(CARDS_K3BG).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -1562,7 +1570,7 @@ pub const PERCENT_RAW: &[&str] = &["lebfut_bigdipper", "ptjmt_trin_thrusts", "at
 /// Cards whose percent or ratio rule is taken on the raw price of the contract held (R4 #423, #641), without changing their admission.
 pub const PERCENT_RAW_FUT_ONLY: &[&str] = &["lcgcm_envelope", "etfs_1234", "nktrd_ftse_december"];
 pub fn percent_raw(id: &str) -> bool { PERCENT_RAW.contains(&id) || PERCENT_RAW_FUT_ONLY.contains(&id) }
-pub fn is_dual(id: &str) -> bool { DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
+pub fn is_dual(id: &str) -> bool { id.starts_with("ss_study_fresh_adx") || DUAL.contains(&id) || DUAL_Q430.contains(&id) || PERCENT_RAW.contains(&id) || DUAL_Q455.contains(&id) || DUAL_Q463.contains(&id) || DUAL_P21.contains(&id) || DUAL_K1KZ.contains(&id) || DUAL_K4NK.contains(&id) || DUAL_K4MA.contains(&id) || DUAL_K4MO.contains(&id) || crate::books::jmtwc::is_card(id) }
 pub const DUAL_Q430: &[&str] = &["lebfut_bigdipper", "ctcn_goldfarb", "hfm_chadtp", "lwcmc_turtle_20_10", "ss_study_channel_2period_sar", "stwds_obv30_75", "btp_triple_day_pullback_adx25", "btp_triple_day_pullback_adx30"];
 /// Q455 (K3, R4 #430 (c), 30 Nov 2026): cards whose book prints results on S&P 500 / US T-bond futures, admitted to that Norgate contract
 /// (Q428 method: every existing admission is kept, DUAL). List authors/verify-1127/Q455-K3.tsv.
@@ -1868,6 +1876,9 @@ const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), (
 const ABELL_SP: &str = "Howard Abell, Spread Trading (Dearborn 1997) Ch.5 (Moore Research Center seasonal spreads, DjVu pp.69, 71, 94): the printed calendar spread on the two Norgate continuous contracts joined by exact date, one contract of each leg, a labelled adaptation of the printed contract months (R4 #293 (1), #474), lane K6.";
 const CARDS_K6A: &[(&str, &str, &str)] = &[("abellsp_zw_zc_0805", "&ZW", ABELL_SP), ("abellsp_si_gc_0111", "&SI", ABELL_SP)];
 const ATM00_MOORE: &str = "Steve Moore, Jerry Toepke and Nick Colley (Moore Research Center), 'Playing the seasonals', Active Trader, November 2000 p.37-41: the S&P 500 futures windows of Table 1, run on the Norgate continuous contract (the article measured the March contract).";
+/// R4 #882 (3): the Fresh ADX studies on the futures of Exhibits A.16/A.17 (22 of 25 held: no NYSE composite, D-mark or pork bellies).
+const FADX: &str = "Connors & Raschke, Street Smarts p.227 and Exhibits A.16/A.17 (Moore Research Center, 1986-1995): the Fresh ADX buy and sell studies on the printed futures; Norgate continuous contracts, back-adjusted.";
+const CARDS_FADX: &[(&str, &str, &str)] = &[("ss_study_fresh_adx_buy", "&SP", FADX), ("ss_study_fresh_adx_buy", "&ZB", FADX), ("ss_study_fresh_adx_buy", "&GE", FADX), ("ss_study_fresh_adx_buy", "&6S", FADX), ("ss_study_fresh_adx_buy", "&6B", FADX), ("ss_study_fresh_adx_buy", "&6J", FADX), ("ss_study_fresh_adx_buy", "&GC", FADX), ("ss_study_fresh_adx_buy", "&SI", FADX), ("ss_study_fresh_adx_buy", "&HG", FADX), ("ss_study_fresh_adx_buy", "&CL", FADX), ("ss_study_fresh_adx_buy", "&HO", FADX), ("ss_study_fresh_adx_buy", "&NG", FADX), ("ss_study_fresh_adx_buy", "&KC", FADX), ("ss_study_fresh_adx_buy", "&CC", FADX), ("ss_study_fresh_adx_buy", "&SB", FADX), ("ss_study_fresh_adx_buy", "&OJ", FADX), ("ss_study_fresh_adx_buy", "&ZW", FADX), ("ss_study_fresh_adx_buy", "&ZC", FADX), ("ss_study_fresh_adx_buy", "&ZS", FADX), ("ss_study_fresh_adx_buy", "&CT", FADX), ("ss_study_fresh_adx_buy", "&LE", FADX), ("ss_study_fresh_adx_buy", "&HE", FADX), ("ss_study_fresh_adx_sell", "&SP", FADX), ("ss_study_fresh_adx_sell", "&ZB", FADX), ("ss_study_fresh_adx_sell", "&GE", FADX), ("ss_study_fresh_adx_sell", "&6S", FADX), ("ss_study_fresh_adx_sell", "&6B", FADX), ("ss_study_fresh_adx_sell", "&6J", FADX), ("ss_study_fresh_adx_sell", "&GC", FADX), ("ss_study_fresh_adx_sell", "&SI", FADX), ("ss_study_fresh_adx_sell", "&HG", FADX), ("ss_study_fresh_adx_sell", "&CL", FADX), ("ss_study_fresh_adx_sell", "&HO", FADX), ("ss_study_fresh_adx_sell", "&NG", FADX), ("ss_study_fresh_adx_sell", "&KC", FADX), ("ss_study_fresh_adx_sell", "&CC", FADX), ("ss_study_fresh_adx_sell", "&SB", FADX), ("ss_study_fresh_adx_sell", "&OJ", FADX), ("ss_study_fresh_adx_sell", "&ZW", FADX), ("ss_study_fresh_adx_sell", "&ZC", FADX), ("ss_study_fresh_adx_sell", "&ZS", FADX), ("ss_study_fresh_adx_sell", "&CT", FADX), ("ss_study_fresh_adx_sell", "&LE", FADX), ("ss_study_fresh_adx_sell", "&HE", FADX)];
 const CARDS_K4MO: &[(&str, &str, &str)] = &[("atm00_moore_season", "&SP", ATM00_MOORE)];
 pub const DUAL_K4MO: &[&str] = &["atm00_moore_season"];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];

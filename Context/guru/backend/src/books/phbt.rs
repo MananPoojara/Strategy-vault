@@ -44,10 +44,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Book result Fig 3.5 p.43: 55 trades, 49% profitable, net 285.95 OEX points, OEX daily 01/02/1990-09/24/2001.", None),
         StrategyDef { needs_series: &["VXO_OHLC.Close"], ..mk("phbt_vix_bb_weekly", "Weekly VIX Bollinger reversal with price confirmation", "Ch. 11 · OEX options strategy", "Long/Short", Status::Live,
             &["E|\"when the VIX sees a close outside these Bollinger Bands followed by the next week's close back into the band, then you have a contrarian buy signal (if coming from above the upper band ...) or a sell signal (if coming from below the bottom band ...)\"; bands: 20 weeks, plus and minus one standard deviation (p.165).",
-              "E|\"only take such signals when accompanied by technical price confirmation ... buy if the close this week is above the high of the prior week, or sell if the close this week is below the low of last week\" (p.166). Entry at this week's close.",
-              "X|LONG: \"buy signals ... are held until a sell signal reversal occurs\" (p.166). SHORT: \"maximum profitability over all sell signals is achieved by closing the short at the end of the third week\" (p.166; one week is the option hold = 1).",
-              "F|Unstated choices (4): (1) a buy signal while long is ignored; (2) each sell signal is its own short and may overlap a long; (3) weekly VIX = the last VXO close of the Monday-Friday week; (4) \"end of the third week\" = three weeks after the signal close."],
-            "Printed (p.166), OEX points from 18 January 1991 to June 2001: buys 10 winners in 13 trades, 510.80; sells 11 of 16 profitable one week later, 7 of 16 after three weeks, 82.89. $OEX (1982-08 to 2020-09) is held in the Norgate index folder but not yet on the page (P39): the card runs on the S&P 500 (declared adaptation), with the weekly close of VXO (the VIX of the book's time). Our rebuild on S&P 500 cash: buys 10 winners in 11 trades (not 13), 841.5 points; sells 16 signals, 11 winners at one week (as printed), 8 at three weeks, 124.3 points. Unverified. next_open = 1 fills signals at the next day's open; the three-week exit stays on the close.", None) },
+              "E|\"only take such signals when accompanied by technical price confirmation ... buy if the close this week is above the high of the prior week, or sell if the close this week is below the low of last week\" (p.166). The signal is complete at this week's close; the default fills it at the next day's open.",
+              "X|LONG: \"buy signals ... are held until a sell signal reversal occurs\" (p.166; filled like an entry). SHORT: \"maximum profitability over all sell signals is achieved by closing the short at the end of the third week\" (p.166; one week is the option hold = 1).",
+              "F|Unstated choices (5): (1) a buy signal while long is ignored; (2) each sell signal is its own short and may overlap a long; (3) weekly VIX = the last VXO close of the Monday-Friday week; (4) \"end of the third week\" = three weeks after the signal close; (5) the fill: next day's open (the page prints no order, and the signal uses the week's close)."],
+            "Printed (p.166), OEX points from 18 January 1991 to June 2001: buys 10 winners in 13 trades, 510.80; sells 11 of 16 profitable one week later, 7 of 16 after three weeks, 82.89. $OEX (1982-08 to 2020-09) is held in the Norgate index folder but not yet on the page (P39): the card runs on the S&P 500 (declared adaptation), with the weekly close of VXO (the VIX of the book's time). Our own rebuild of that window on the S&P 500 (flat before 18 January 1991, signals before 15 June 2001): next open (default) buys 10 winners in 11 trades, 840.4 points; sells 11 of 16 profitable one week later, 8 of 16 after three weeks, 122.4. At the signal close: 10 of 11, 841.5; 11 of 16, 8 of 16, 124.3. Unverified, not reproduced. next_open = 0 fills at the signal close - not tradable; the three-week exit is on the close either way. On the SPX cash index the run starts in 2014, where its opens are real.", None) },
         mk("phbt_vix45_weekly", "Buy on weekly VIX spikes over 45, hold 35 weeks", "Ch. 3 · The CBOE Volatility Index", "Long", Status::Live,
             &["E|\"CBOE Volatility Index - Buy on weekly spikes over 45 percent\" (p.44). The week the VIX \"shot up above the 45 percent mark\" gives \"a buy signal on the end of the week's close\" (p.44); system label \"vix > 45\" (Fig 3.8 p.46).",
               "F|Spike = the week's highest VIX reading > 45 (basis = 0, default). Read from the book's own signals: Oct 1997 \"spike in the VIX ... to the 55 level that week\", Sep 1998 \"spiked over the 50 mark that week\", Sep 2001 \"reaching as high as 57.31\" (p.44-45) - intraday highs; the old VIX's weekly closes stayed under 45 in Oct 1997. basis = 1 = weekly close > 45 [non-default reading].",
@@ -145,7 +145,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ]),
         "phbt_vix_bb_weekly" => Some(vec![
             p("hold", "Short exit at the close N weeks after the sell signal", 3., 1., 8., 1.),
-            p("next_open", "Signal fills: 0 = this week's close (book), 1 = next open", 0., 0., 1., 1.),
+            p("next_open", "Signal fills: 1 = next day's open (default), 0 = fills at the signal close - not tradable", 1., 0., 1., 1.),
         ]),
         "phbt_vix45_weekly" => Some(vec![
             p("level", "VIX level", 45., 30., 60., 1.), p("hold", "Holding period (weeks)", 35., 5., 52., 1.),
@@ -535,11 +535,14 @@ mod tests {
         let week = |i: usize| (days(&r[i].date) + 3).div_euclid(7) - (days("2020-01-01") + 3).div_euclid(7);
         let v: Vec<f64> = (0..r.len()).map(|i| match week(i) { 23 => 40., w if w == 24 => 20., w => 19. + 2. * (w % 2) as f64 }).collect();
         let up: Vec<usize> = (0..r.len()).filter(|&i| week(i) == 24).collect();
+        let sig = *up.last().unwrap();
         for i in up { r[i].close = 103.; r[i].high = 104.; }
         let mut x = Ctx::new(&r, &[], &[]);
         x.extra.insert("VXO_OHLC.Close".into(), v);
         let t = run("phbt_vix_bb_weekly", &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert!(t.len() == 1 && t[0].dir > 0. && t[0].open && t[0].legs[0].px == 103., "{}", t.len());
+        assert!(t.len() == 1 && t[0].dir > 0. && t[0].open && t[0].legs[0].i == sig + 1 && t[0].legs[0].px == x.o[sig + 1], "{}", t.len());
+        let t = run("phbt_vix_bb_weekly", &x, 0, r.len() - 1, &Params::from([("next_open".to_string(), 0.)])).unwrap();
+        assert!(t.len() == 1 && t[0].legs[0].i == sig && t[0].legs[0].px == 103.);
     }
     #[test]
     fn pc_weekly80_buys_on_the_first_breakout_after_a_high_reading_and_leaves_under_the_average_after_the_minimum() {
