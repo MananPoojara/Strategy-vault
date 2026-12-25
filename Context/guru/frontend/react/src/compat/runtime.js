@@ -28,6 +28,7 @@ import {stockChoices,basketSpan,positionLimit,priceRecoveryPeriod} from '../serv
 import {identifiedAuthorCount} from '../services/author-identities';
 import {libraryTotals} from '../services/source-review';
 import {libraryProgress,reasonLabel} from '../services/library-progress';
+import {loadLibraryProgress} from '../services/library-progress-page';
 import {visibleBacktestCount,measuredWindow} from '../services/library-count-context';
 import {unavailableBookMethods} from '../services/unavailable-book-methods';
 import {libraryScope,inLibraryScope} from '../services/library-scope';
@@ -2645,7 +2646,7 @@ const usData=()=>US_DATA||(US_DATA=(async()=>{
 })());
 const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   const metadataFiles=['book-coverage.json','pristine-reading-index.json','book-file-index.json','book-categories.json','research-share-library.json','tharp-source-review.json','library-progress.json','research-share-review.json','covers/covers.json','book-summaries.json'];
-  const metadata=await Promise.all(metadataFiles.map(dataFile));
+  const metadata=await Promise.all(metadataFiles.map(file=>file==='library-progress.json'?loadLibraryProgress():dataFile(file)));
   if(metadata[0])BOOK_COVERAGE=metadata[0];
   try{const data=metadata[1];if(data){const entries=(data.entries||[]).map(b=>({...b,author_metadata:b.source_author,years_reported:b.year?[String(b.year)]:[]}));BOOK_COVERAGE.authors.pristine={id:'pristine',name:'Pristine Trading',source_titles:entries,catalogue_books:GURU.pristine.books.map(b=>({id:b.id,title:b.title,summary:b.blurb})),counts:{catalogue_books:3,source_title_candidates:entries.length,local_pdf_files:(data.counts?.source_locations||0)},note:'Three curated reading entries, plus related Pristine manuals and articles with their recorded author credits. Source-title candidates, document versions and split materials are not independently verified distinct authored books. Original source bytes were preserved. Selected TPM1 daily branches have separate source review; other sources, execution modes and original performance are not thereby certified.'};}}catch{}
   if(metadata[2])BOOK_FILE_INDEX=metadata[2];

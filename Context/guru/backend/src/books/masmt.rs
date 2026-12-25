@@ -10,7 +10,7 @@ use crate::connors::{claim, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 
 pub const BOOK: &str = "masmt";
 /// Admitted ids (authors/masonson/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr"];
+pub const REVIEWED: &[&str] = &["masmt_six_pct_weekly", "masmt_six_pct_daily", "masmt_vl4_20dma", "masmt_ma20_sar", "masmt_ma25w_sar", "masmt_ma50_200", "masmt_harding_bsm", "masmt_colby_oct27_sep5", "masmt_ndr_oct1_may3", "masmt_vakkur_switch", "masmt_sept_avoid", "masmt_colby_sept_short", "masmt_pres_best2", "masmt_pres_worst2", "masmt_midterm_nov_apr", "masmt_harding_sts"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ dates
@@ -51,6 +51,38 @@ fn close_at(mut t: Trade, x: &Ctx, i: usize, to: usize, why: &str) -> Trade {
     t.open = i > to;
     t.reason = if t.open { "open".into() } else { why.into() };
     t
+}
+
+/// Harding STS: from 16 October to 19 April buy while MACD says buy, from 20 April to 15 October sell while it says sell.
+fn harding_sts(x: &Ctx, from: usize, to: usize, zero: bool) -> Vec<Trade> {
+    let (m, sig) = crate::books::hsta::macd(&x.c, 12, 25, 9);
+    let (mut out, mut open): (Vec<Trade>, Option<Trade>) = (Vec::new(), None);
+    // a season counts only if its first bar on or after 16 October is inside the run and has a MACD
+    let (mut was_buying, mut season_in) = (true, false);
+    for i in 0..to {
+        let (_, mo, day) = ymd(&x.r[i].date);
+        let buying = (mo, day) >= (10, 16) || (mo, day) < (4, 20);
+        if buying && !was_buying { season_in = i >= from && sig[i].is_finite(); }
+        was_buying = buying;
+        let d = m[i] - if zero { 0.0 } else { sig[i] };
+        if !(sig[i].is_finite() && d.is_finite()) { continue; }
+        let px = x.r[i + 1].open;
+        if open.is_none() && buying && season_in && d > 0.0 {
+            let mut t = mk(1.0, x, i + 1, 1.0);
+            (t.legs[0].px, t.entry_kind, t.signal_i) = (px, "next open", i);
+            open = Some(t);
+        } else if !buying && d < 0.0 {
+            if let Some(mut t) = open.take() {
+                (t.exit_i, t.exit_px, t.signal_i, t.reason) = (i + 1, px, i, "MACD sell from 20 April".into());
+                out.push(t);
+            }
+        }
+    }
+    if let Some(mut t) = open {
+        (t.exit_i, t.exit_px, t.signal_i, t.open, t.reason) = (to, x.c[to], to, true, "open".into());
+        out.push(t);
+    }
+    out
 }
 
 /// Close-to-close windows (entry bar, exit bar or None = not yet known, direction, weight).
@@ -348,12 +380,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"and then sell on the fourth business day in May of the following year\" (p.115)",
               "F|p.106 states Harding's research used \"the next-to-last trading day of October\" for the entry: p.entry_ntl=1 selects it (not the default)."],
             "Near-duplicate of apta_six_best (exit on/before May 4). No printed result for the calendar-only version.", None),
-        d("masmt_harding_sts", "Harding Seasonal Timing Strategy (MACD)", "Ch 7 · Sy Harding's Street Smart Report", "Long",
-            NotTestable("the reported results (Table 7-3) come from Harding's revised MACD method, which is not given; MACD 12,25,9 is only chart advice (p.115)"),
+        d("masmt_harding_sts", "Harding Seasonal Timing Strategy (MACD)", "Ch 7 · Sy Harding's Street Smart Report", "Long", Live,
             &["E|\"buys on the first MACD buy signal that takes place (or is already in place) on or after October 16\" (p.108)",
               "X|\"the first MACD sell signal that takes place (or is already in place) on or after April 20\" (p.108)",
-              "F|Conclusions #3: MACD (12,25,9); \"In the April-June time frame look for a MACD crossover signal to the downside (below its '0' line)\" (p.115) - which line crosses what is not stated."],
-            "Printed: DJIA 1998-2002 +114.1% (Table 7-3); 1964-2002 15,172%. hsta_best6_macd is the Almanac's MACD version.", None),
+              "F|MACD = the 12-day average of closing prices minus the 25-day average (exponential averages); its signal line is the 9-day average of the MACD. A buy signal means MACD above the signal line, a sell signal below it. Filled at the next day's open.",
+              "F|Sell signals between 16 October and 19 April are ignored, as p.108 says. A season already under way when the data or the chosen start date begins is skipped: its October signal is not in the run.",
+              "F|Not modelled: interest on cash while out of the market (p.109), dividends, index-fund costs."],
+            "[Unstated choices 3] (1) 'buy/sell signal' is read as MACD against its signal line; the option 'zero line' buys above 0 and sells below 0 instead; (2) 12,25,9 is taken from p.115, which is advice for the Hirsch/Harding calendar strategy (the zero-line option borrows from the same passage, whose windows are April-June and October-December); (3) fill at the next open. Not compared with Table 7-3: p.108 says the 1999-2002 returns are the live newsletter portfolio in index funds, and the revised method is given only by hotline and web site (p.116). hsta_best6_macd is the Almanac's version (other dates and settings).", None),
         d("masmt_vakkur_may_oct", "Vakkur worst months (May-October)", "Ch 7 · Vakkur Table 7-4", "Long", Live,
             &["E|\"3. Invest during Hirsch's worst months using a May entry and an October exit date\" (p.110)",
               "X|[Read] Exit at the October month-end close (Vakkur's tests are monthly returns: invested from the April month-end close)."],
@@ -446,6 +479,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "masmt_ma50_200" => vec![p("fast", "Fast MA days", 50.0, 5.0, 100.0, 1.0), p("slow", "Slow MA days", 200.0, 50.0, 300.0, 5.0), sh(0.0), st()],
         "masmt_harding_bsm" => vec![p("entry_ntl", "Enter on the next-to-last (1) instead of the last (0) October day", 0.0, 0.0, 1.0, 1.0),
             p("exit_td", "Exit on this trading day of May", 4.0, 1.0, 10.0, 1.0)],
+        "masmt_harding_sts" => vec![p("zero", "1 = zero line: buy while MACD is above 0, sell while below (p.115)", 0.0, 0.0, 1.0, 1.0)],
         "masmt_colby_oct27_sep5" => vec![p("long_day", "Long from this October day", 27.0, 1.0, 31.0, 1.0), p("short_day", "Short from this September day", 5.0, 1.0, 30.0, 1.0)],
         "masmt_ndr_oct1_may3" => vec![p("entry_day", "Enter on this October day", 1.0, 1.0, 31.0, 1.0), p("exit_day", "Exit on this May day", 3.0, 1.0, 31.0, 1.0)],
         "masmt_vakkur_switch" => vec![p("half", "Weight in Feb, Aug, Oct", 0.5, 0.0, 1.0, 0.25)],
@@ -546,6 +580,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 .collect();
             windows(x, from, to, w, "May 3")
         }
+        "masmt_harding_sts" => harding_sts(x, from, to, g("zero") >= 0.5),
         "masmt_harding_bsm" => {
             let (ntl, td) = (g("entry_ntl") >= 0.5, u("exit_td"));
             let w = (y0..=y1)

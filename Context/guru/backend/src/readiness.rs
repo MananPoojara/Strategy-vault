@@ -72,7 +72,9 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K4 (24 Dec 2026): maetf_ultimate averages DGS10/DTB3 by month like maetf_composite_rates (R4 #372), so a bond-market holiday carries no information.
 // K6 (24 Dec 2026, R4 #727): the masmt 2:1 cards accrue DPRIME/DTB3 at the last print within ten bars (masmt.rs lagged), so a bond-market holiday carries no information.
 // K6 (25 Dec 2026): mzwws_double_barreled tests a ten-day A/D sum (fixed look-back).
-const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
+// K4 (25 Dec 2026, R4 #813): jctra carries the bond's last close over a day without a bond bar.
+// K8 (25 Dec 2026): apwms_ma10_nyse is a 10-day average; a day Norgate $NYA lacks blanks that window and the position is kept.
+const GAP_FIXED_WINDOW:&[&str]=&["jctra_intermarket_ma","jctra_intermarket_three","apwms_ma10_nyse","mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
@@ -305,9 +307,9 @@ mod gap_fixed_window_tests {
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             // a rotation card is checked in its only published context, SPY; stad5_im2 / mzwws_prime_rate (Q575) and nfgu_r2_metals (Q572) on their own instruments, futures with unadjusted bars
-            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
+            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
             let mut ctx=Ctx::new(&used,&used,&[]);
-            if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"nfgu_r2_metals"|"mbhfe_bond_bill_utility") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
+            if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three"|"nfgu_r2_metals"|"mbhfe_bond_bill_utility") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
@@ -318,15 +320,15 @@ mod gap_fixed_window_tests {
                 let mut v=vec![1.5;300];for k in 0..5 {v[k]=f64::NAN;}ctx.extra.insert(n.to_string(),v);
             }
             if !required_series(def,&Params::new(),false).is_empty() {
-                assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 5 trading day")),"{id} leading gap");
+                assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 5 trading day")),"{id} leading gap: {:?}",check(&ctx,def,0,299,&Params::new()).map(|i|i.note));
             }
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];for k in 290..300 {v[k]=f64::NAN;}ctx.extra.insert(n.to_string(),v);
             }
             if !required_series(def,&Params::new(),false).is_empty() {
                 assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 10 trading day")),"{id} trailing gap inside the window refuses");
-                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; lwpro_bond_opens runs only on &SP and rgt_cbo_dollar only on &6J; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests
-                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"rgc_tb_xau_div"|"rgc_tb_uty_div"|"rgc_cl_xoi_div"|"rgc_gc_xau_dm"|"rgc_ga1909") && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
+                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; lwpro_bond_opens runs only on &SP and rgt_cbo_dollar only on &6J; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests; jctra's &SP window ends 1995
+                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"rgc_tb_xau_div"|"rgc_tb_uty_div"|"rgc_cl_xoi_div"|"rgc_gc_xau_dm"|"rgc_ga1909"|"jctra_intermarket_ma"|"jctra_intermarket_three") && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
             }
         }
     }
@@ -389,7 +391,12 @@ mod chaikin_candidate_readiness_tests {
     }
 }
 
+/// A price row no result may be computed on.
+pub fn bad_bar(r: &crate::Row) -> bool { ![r.open,r.high,r.low,r.close].iter().all(|n| n.is_finite() && *n > 0.0) || r.low > r.high || r.open < r.low || r.open > r.high || r.close < r.low || r.close > r.high }
+
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    // R4 #814 (4): say why before the missing-series message (NYSE_COMP is not loaded for Indian data).
+    if crate::nse_holidays::is_india(ctx) { if let Some(issue)=crate::instrument_policy::us_signal_only(def,ctx.r.first().map_or("this instrument",|r|r.ticker.as_str()),false){return Some(issue);} }
     if matches!(def.id,"lbdt_swing_stoch") && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","Le Beau and Lucas trade 30-minute S&P futures; the card is run on the 1-minute bars of SPY resampled to 30-minute bars, and every other symbol is refused.".to_string());
     }
@@ -766,6 +773,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
             // Bernstein g1: the reviewed Friday-Monday system keeps its S&P points on SPX (instrument_policy limits it to SPX).
             let jb_spx=def.id=="jb624_fri_mon" && row.ticker=="SPX" && crate::instrument_policy::bernstein_g1_reviewed(def);
             if !allowed.contains(&row.ticker.as_str()) && !jb_spx {
+                if def.id=="sixpk_awesome" {
+                    return issue("not_testable",format!("Not published on {}. The +/-0.4 triggers are fixed S&P index points, so this rule runs on the S&P 500 index only.",row.ticker));
+                }
                 if def.book=="radge" && def.id=="radge_oc_long" {
                     return issue("not_testable",format!("This independently checked plain open-to-close research application is limited to NIFTY 50 and policy-qualified SPX prices. {} is outside that reviewed symbol scope; no result is published.",row.ticker));
                 }
@@ -855,7 +865,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         return issue("needs_data", "No usable trading range is covered by the required data. Choose another period.");
     }
     let futures=crate::futures::ctx_market(ctx).is_some(); // lane F1 (#293): back-adjusted bars may be negative; the unadjusted ones must be positive
-    if (futures && (from..=to).any(|i| crate::futures::invalid_bar(ctx,i))) || (!futures && ctx.r[from..=to].iter().any(|r| ![r.open,r.high,r.low,r.close].iter().all(|n| n.is_finite() && *n > 0.0) || r.low > r.high || r.open < r.low || r.open > r.high || r.close < r.low || r.close > r.high)) {
+    if (futures && (from..=to).any(|i| crate::futures::invalid_bar(ctx,i))) || (!futures && ctx.r[from..=to].iter().any(bad_bar)) {
         return issue("needs_data", "The selected period contains invalid or incomplete OHLC market prices. Results are withheld until the source data is corrected.");
     }
     if let Some(v)=fut_vol_of(ctx,def) { // lane IN2 (R4 #340): futures volume as the volume proxy; a day without a verified figure stays a gap (the rule then makes no entry on it)

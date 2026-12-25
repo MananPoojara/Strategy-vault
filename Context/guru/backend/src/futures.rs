@@ -463,10 +463,10 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// Lane I2 (R4 #394): the S&P 500 index back to 1928 as its own context, from Norgate $SPX (same directory and loader as $NYA / $COMP).
 /// Masonson's All About Market Timing (2004) tests its seasonal and presidential-cycle rules on the S&P 500 1950-1995 (p.100-126); the vault's
 /// own SPX starts in 1983. Norgate's $SPX is the price index (no dividends); it has no real opens before 1962 (open = close) and mostly repeats the
-/// previous close 1962-1981. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
+/// previous close from 1962 to about 2005. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
-pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+pub const SPX_CARDS: &[&str] = &["mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
     "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
@@ -771,7 +771,26 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// R4 #334 (lane PF): a card whose US$ rules need the contract's multiplier, on a contract where it is known only for a period
 /// (MARKETS NaN = unknown): only that period is published on that contract.
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
-const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
+/// Also holds the &SP open-as-published caps (R4 #801), which are about the open, not a multiplier.
+const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
+    // R4 #801: the other &SP cards that enter or gap-fill at the open (rev/SP-OPEN-1225.md classes A, B, C); per contract, their other markets keep the whole history
+    ("rgc_mon_tb26", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("stad11_miser", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("ehcat_stoch_anticipation", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_ma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_three", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("kzex_countertrend", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("tpl301_three_closes", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("utt302_chande_pb", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("w59tw_bci", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr1", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr2", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("pfwlk_ma50_break", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scabeldiv_sma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scmoore_sp", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    // R4 #801 (2): the SPI open changes only this contract; the card's index, ETF and stock pages keep the whole history
+    ("mjspt_3dma", "&YAP", "1983-02-16", "1991-12-31", crate::books::mhstp::YAP_WHY),
+    ("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
     ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("lwnl_tg_close", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_moy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_rx15", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("dmast_kalman_ghk", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_gap_failure_buy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_tdom17_long", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap_f5", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp1", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp2", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 const SCCHVID_WHY: &str = "the article's reference deviations (6 and 4 S&P points, 'a 10-year average' of 1980s weekly data) are used literally on the S&P contract (R4 #293 (4)); they belong to the article's period (to July 1991), and later the smoothing constant 0.15 x s10 / 4 exceeds 1 on more and more weeks, so only that period is published";
 const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 (R4 #323/#324: US$500 per index point 1985-11..1996-07; the start of the later US$1,000 contract is not established), and this card's $4,000 risk limit and $10,000 profit exit need it (R4 #334)";
@@ -895,7 +914,8 @@ const CARDS_K2FX: &[(&str, &str, &str)] = &[("yaotan_chf_trend", "&6S", YAOTAN)]
 const CARDS_K1PR: &[(&str, &str, &str)] = &[("mpipe_pound_system", "&6B", MPIPE)];
 const NC2: &str = "Meyers, Short Term Systems & Indicators v2.0 ch. XIII (Noise Channel2 Breakout, printed code p. XIII-8), printed for US Treasury Bond futures 1989-1998: the printed points and 1/32 tick are used as they stand on the Norgate continuous contract, back-adjusted (point offsets do not change under back-adjustment).";
 const CVR4N: &str = "Connors VIX Reversal IV (PTJ Market Timing pdf pp.17-19), tested in the book on S&P 500 futures day session 1993-mid 1998: the signal is the VIX close, so by default the entry is the next day-session open and the exit the open after it (the book's market-on-close entry is the option 'fills at the signal close - not tradable'), on the Norgate S&P 500 continuous contract (back-adjusted; % on the unadjusted entry price). On this market the volatility index is always the book's own (VXO, CBOE OEX); a day without a VXO bar gives no signal.";
-const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N)];
+const ASTMAN_JY: &str = "Meyers, Advanced Short-Term Systems & Indicators ch. IV p. IV-7 to IV-10: the Fading Memory Polynomial I system, stated on Japanese yen futures 1988-1998; run on the Norgate yen continuous contract (back-adjusted, price unit converted); unverified (lane K1, R4 #804)";
+const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const SASMA: &str = "Jamie Saettele, Sentiment in the Forex Market, Chapter 6 pp.109-112 (daily EURUSD single moving-average stop-and-reverse: buy 1 pip above the high when the close is above the 13-day SMA, sell 1 pip below the low when below; Table 6.1): run on the Norgate Euro FX (&6E, the book's pair), British pound (&6B), Swiss franc (&6S) and Japanese yen (&6J) continuous contracts (back-adjusted daily bars; R4 #471); a pip is 0.0001 of the future's quote.";
 const CARDS_K6SA: &[(&str, &str, &str)] = &[("sasma_sma_sar", "&6E", SASMA), ("sasma_sma_sar", "&6B", SASMA), ("sasma_sma_sar", "&6S", SASMA), ("sasma_sma_sar", "&6J", SASMA)];
