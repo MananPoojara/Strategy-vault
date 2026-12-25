@@ -456,10 +456,11 @@ pub fn session_series(m: &Minutes, ticker: &str, dates: &[&str]) -> [Vec<f64>; 4
     let mut out: [Vec<f64>; 4] = std::array::from_fn(|_| vec![f64::NAN; dates.len()]);
     for (i, d) in dates.iter().enumerate() {
         // the rejected NIFTY 50 minutes (R4 #285; intraday_w2b::day applies the same rule to every other minute rule)
-        if ticker == "NIFTY 50" && *d >= crate::intraday_w2b::NIFTY_BAD_FROM { continue; }
+        // only for LAST60_OPEN: the bad minutes are at 15:15-15:20, so the first-hour series stay good (lead 25 Dec 2026)
+        let bad = ticker == "NIFTY 50" && *d >= crate::intraday_w2b::NIFTY_BAD_FROM;
         let Some(b) = m.day(d) else { continue };
         let Some(last) = b.last().map(|z| z.m) else { continue };
-        if let Some(z) = b.iter().find(|z| z.m + 59 >= last) { out[3][i] = z.o; }
+        if let Some(z) = b.iter().find(|z| !bad && z.m + 59 >= last) { out[3][i] = z.o; }
         let so = session_open(ticker, d);
         if !b.iter().any(|z| z.m == so) { continue; }
         let w: Vec<&Bar1> = b.iter().filter(|z| z.m < so + 60).collect();
@@ -577,7 +578,7 @@ mod tests {
 
     #[test]
     fn session_series_skips_rejected_nifty_days() {
-        // R4 #285: NIFTY 50 minutes from intraday_w2b::NIFTY_BAD_FROM are rejected, as in every other minute rule
+        // R4 #285 with the lead's exemption: from NIFTY_BAD_FROM only the first-hour series are built
         let dir = std::env::temp_dir().join(format!("m1r285{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
@@ -591,7 +592,8 @@ mod tests {
         let m = Minutes::load(dir.to_str().unwrap(), "SPY").unwrap();
         let s = session_series(&m, "NIFTY 50", &["2026-08-10", "2026-08-11"]);
         assert_eq!(s[0][0], 12.);
-        assert!(s.iter().all(|v| v[1].is_nan()));
+        assert_eq!((s[0][1], s[1][1], s[2][1]), (12., 9., 11.));
+        assert!(s[3][1].is_nan());
         std::fs::remove_dir_all(dir).unwrap();
     }
     /// K75 check against the real files (by hand; K75w/series_cmp.py compares with library/intraday/build_session_series.py):
