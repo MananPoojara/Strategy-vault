@@ -1336,6 +1336,9 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usiz
         Some((first, _)) => from.max(ctx.r.partition_point(|r| r.date.as_str() < first.as_str())),
         None => from,
     };
+    if books::rbhetf::is_spread(d.id) && ctx.r.first().is_some_and(|r| r.ticker == futures::SPX_TICKER) { // R4 #922 (2): the book-market run starts when all eight indices and the VXO exist
+        return books::rbhetf::us_start(ctx).map(|f| from.max(f));
+    }
     if !d.needs_vix {
         return Some(from);
     }

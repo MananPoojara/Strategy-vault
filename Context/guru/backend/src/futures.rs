@@ -218,7 +218,9 @@ pub const INDEX_SERIES: &[(&str, &str)] = &[("$COMP", "NASDAQ_COMP"), ("$NYA", "
     // NASDAQ breadth 1978-2020 for ndbrm_nasdaq_ad
     ("#NASADV", "NASDAQ_ADVANCES"), ("#NASDEC", "NASDAQ_DECLINES"),
     // lane K6: Norgate NYSE advances / declines for the Hindenburg Omen (the NYSE_ADV file has missing days; folder ADDED_INDICES)
-    ("_NYSEADV", "NYSE_ADVANCES"), ("_NYSEDEC", "NYSE_DECLINES")];
+    ("_NYSEADV", "NYSE_ADVANCES"), ("_NYSEDEC", "NYSE_DECLINES"),
+    // lane K8 (R4 #922 (2)): Hanna's book-market indices (books::rbhetf::US_UNIVERSE; folder ADDED_INDICES)
+    ("$RUT", "RUSSELL_2000"), ("$NDX", "NASDAQ_100"), ("$SOX", "PHLX_SEMI"), ("$DRG", "ARCA_DRUG"), ("$BTK", "ARCA_BIOTECH"), ("$MID", "SP_MIDCAP400")];
 
 /// Lane PG (14 Nov 2026): daily HIGHS of the three Dow averages for stad7_dow (STAD Vol 7 Dow Theory: Data2-4 new highs).
 /// $DJT mirrored by lane PG (SOURCES norgate-us-indices-20200908-pg); $DJI (PF) and $DJU (PB) were already mirrored.
@@ -690,7 +692,7 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// previous close from 1962 to about 2005. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
-pub const SPX_CARDS: &[&str] = &["mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+pub const SPX_CARDS: &[&str] = &["rbhetf_s1", "rbhetf_s2", "rbhetf_s3", "rbhetf_s4" /* lane K8, R4 #922 (2): Hanna's book market */, "mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
     "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
