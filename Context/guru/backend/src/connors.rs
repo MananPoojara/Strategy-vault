@@ -1204,7 +1204,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
 /// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
 pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci"];
 const RAW_SIGNALS: &str = "raw_signals";
-const PCT_RAW_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures that percentage is taken on the unadjusted price of the contract held (R4 #641); every other rule, fills and profit stay on the back-adjusted series. The option raw_signals = 1 reads every signal and order level from the unadjusted prices instead, so the price step at a contract change can then move a signal or trigger a stop or target.";
+const PCT_RAW_NOTE: &str = "This rule uses a percentage of the price. On futures the swing size is read on the back-adjusted price by default; the option pct_unadj = 1 reads it on the unadjusted price of the contract held, with fills, stops, targets and profit unchanged. At the default settings &6E gives 30 trades by default and 37 with the option, &6J 40 and 84. The default stays because the book prints no test results and the 2 percent size is our own reading (R4 #862). On the yen future the roll adjustment is up to about twice the traded price, so 2 percent of the unadjusted price is a much smaller move and gives more trades. The option raw_signals = 1 instead reads every signal and order level from the unadjusted prices, so the price step at a contract change can then move a signal or trigger a stop or target.";
 pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held. The option changes every signal and order level, so the price step at a contract change can then move a signal or trigger a stop or target.";
 
 /// `old` with the raw_signals sentence appended for the ratio cards (cached: policy() returns &'static str).
@@ -1672,7 +1672,7 @@ mod raw_signals_tests {
     use super::*;
     /// R4 #641: with adjusted = raw + 50 a card that takes its percentages on the raw price gives the raw trades moved by 50.
     #[test]
-    fn percent_rules_read_the_raw_price_by_default() {
+    fn percent_rules_read_the_raw_price() {
         // etfs: 1-2-3-4 legs, with a 2.6 point wiggle that is a swing at 2 percent of the raw price and not of the adjusted one
         let cycle: [f64; 12] = [100., 120., 110., 135., 115., 100., 120., 110., 124., 121.4, 135., 115.];
         let mut legs = vec![100.];
@@ -1685,8 +1685,12 @@ mod raw_signals_tests {
             let mut x = Ctx::new(&adj, &adj, &[]);
             for (k, v) in [("RAW.Open", raw.iter().map(|r| r.open).collect::<Vec<_>>()), ("RAW.High", raw.iter().map(|r| r.high).collect()), ("RAW.Low", raw.iter().map(|r| r.low).collect()), ("RAW.Close", raw.iter().map(|r| r.close).collect())] { x.extra.insert(k.into(), v); }
             let y = Ctx::new(&raw, &raw, &[]);
+            let mut p = Params::new();
+            if id == "etfs_1234" { p.insert("pct_unadj".into(), 1.); }
             let view = |t: Vec<Trade>, off: f64| t.iter().map(|t| (t.legs[0].i, t.exit_i, t.dir > 0., ((t.legs[0].px - off) * 1e6).round(), ((t.exit_px - off) * 1e6).round())).collect::<Vec<_>>();
-            let (a, b) = (view(run(id, &x, 0, 1499, &Params::new()).unwrap(), 50.), view(run(id, &y, 0, 1499, &Params::new()).unwrap(), 0.));
+            let (a, b) = (view(run(id, &x, 0, 1499, &p).unwrap(), 50.), view(run(id, &y, 0, 1499, &p).unwrap(), 0.));
+            // R4 #862: etfs_1234 takes the adjusted price unless the option is set
+            if id == "etfs_1234" { assert_ne!(view(run(id, &x, 0, 1499, &Params::new()).unwrap(), 50.), b, "{id}: default"); }
             assert!(!b.is_empty(), "{id}: no trades on the test series");
             assert_eq!(a, b, "{id}");
         }
