@@ -302,7 +302,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
              "E|Vega: DJ20 bond average vs a year ago (6 points), prime rate 4, Value Line 4% 4 (sell on a 2% weekly decline); \"Buy signals: +8 Sell signals: +6 or lower\" (Timing Models - 27)"],
            "", claim("", "", "", "", "Super Model S&P since 1966: 14.6% vs 9.9%; Vega since 1962: 15% vs 10.9%")),
         nd("mbsot_bond_models", "Bond timing models (seasonals, economic gauges, 5-week sentiment, VAR7 bond system)", "Timing models · Bonds",
-           "not held: discount rate, Moody's AAA yields, DJ20 bond average, market sentiment polls (Treasury yields, prime rate and CPI are held)",
+           "not held: Dow Jones 20 bond average and market sentiment polls (discount rate, Treasury yields, prime rate and CPI are held; Moody's AAA yields are not installed)",
            &["E|VAR7: six components (prime rate, discount rate, yield curve, real bond yields, short- and intermediate-term DJ20 bond momentum); \"When the sum of all these component inputs reaches +1 or > from below it, Buy Bonds. When the sum reaches -1 or < from above it, Exit Bonds\" (Timing Models - 34-35, summary)"],
            "", claim("", "87% of buys", "", "", "since 1952: 9.6% GPA, max DD 5.4% (Timing Models - 35)")),
         nd("mbsot_gold_models", "Gold stock timing models (K-ratio SD bands, GMI-bullion-Swiss franc momentum)", "Timing models · Gold",
