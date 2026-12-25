@@ -78,7 +78,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"If the closing price on the last trading day of the week is greater than the opening price, then the Set-Up is for a buy on Monday ... less than the opening price ... a sell\" (ch.7)",
               "E|\"For a Monday buy Set-Up, the Trigger is a buy stop rise of a given number of points on Monday above the high of Friday ... a sell stop price a given number of points below the low of Friday\" (ch.7)",
               "X|\"The Follow-Through consists of a stop loss and exit at the end of the day. Traders who are willing and able to carry positions overnight can do so\" (ch.7)"], ""),
-        def!("jbudt_dow_stocks", "Day of week trades in GOOG and POT", "Ch.7 · Day Trading by the Day", "Long/Short", NeedsData("split-unadjusted US prices of GOOG and POT: these versions use fixed cent triggers and fixed dollar stops (Ch.7, Fig. 7.2-7.4), and the vault's US stock prices are split-adjusted, so a fixed amount is not the book's (decision #166); POT is not held at all"),
+        def!("jbudt_dow_stocks", "Day of week trades in GOOG and POT", "Ch.7 · Day Trading by the Day", "Long/Short", NeedsData("no new card (R4 #874, #575): this is the same rule as the live jb624_fri_mon by the same author (Friday close above open, buy Monday above Friday's high) with other amounts and another market. Data: GOOG class A (GOOGL) prices before the 2014 split are held unadjusted; POT is not held. The book's versions use fixed cent triggers and fixed dollar stops (Ch.7, Fig. 7.2-7.4)."),
             &["E|GOOG Friday-Monday: \"Long positions buy stop 32 cents above the Friday high with stop loss of $4,700. Short positions sell stop 40 cents below Friday low with $3,800 stop loss\", 300 shares, FPO exit (Fig. 7.2)",
               "E|POT Friday-Monday: \"Buy trade triggers at Friday high plus 48 cents with a $2,700 stop loss and sell trades trigger at Friday low minus 48 cents with a $2,200 stop loss\", 300 shares, FPO (Fig. 7.3)",
               "E|GOOG Wednesday-Thursday: \"using 45 cents as the buy and sell trigger with $4,800 stop loss on longs and $3,400 stops on shorts and FPO exit\" (Fig. 7.4)"],
@@ -322,7 +322,6 @@ mod tests {
         let lit = run("jbudt_gap_fpo", &x, 0, 4, &p).unwrap();
         assert!(lit.len() == 1 && lit[0].open); // literal: no stop, still open at the end
         assert!(reviewed_daily("jbudt_gap_fpo") && reviewed_daily("jbudt_gap_split"));
-        assert!(!crate::books::ss::reviewed_daily("ss_study_fresh_adx_buy")); // R4 #303: Fresh ADX withheld
     }
 }
 

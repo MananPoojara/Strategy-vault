@@ -19,7 +19,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some((ID, "Streetsmart Rule 6", "Trend continuation")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    reviewed(id).then(|| vec![ParamDef { key: "trail", label: "Allowance below the intramonth low of the higher-low stop, % (printed 5)", def: 5., min: 1., max: 15., step: 0.5 }])
+    reviewed(id).then(|| vec![ParamDef { key: "trail", label: "Allowance below the intramonth low of the higher-low stop, % (printed 5)", def: 5., min: 1., max: 15., step: 0.5 }, crate::connors::fill_param()])
 }
 
 /// Days since 1970-01-01 of "YYYY-MM-DD" (civil calendar).
@@ -51,6 +51,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (mut cur_lo, mut cur_hi) = (f64::MAX, f64::MIN);
     let mut out = vec![];
     let mut pos: Option<(Trade, f64, usize)> = None; // trade, stop, entry bar
+    let close_fill = crate::connors::at_close(p);
     for i in 0..=to {
         if i > 0 && wk[i] != wk[i - 1] { wc.push(c[i - 1]); }
         cur_lo = cur_lo.min(l[i]); cur_hi = cur_hi.max(h[i]);
@@ -58,7 +59,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if last_of_month { mcl.push(c[i]); mlo.push(cur_lo); mhi.push(cur_hi); }
         // exits of an open position (from the bar after the entry bar)
         if let Some((t, stop, ei)) = pos.as_mut() {
-            if i > *ei {
+            if i > *ei || (!close_fill && i == *ei) {
                 let d = t.dir;
                 let hit = if d > 0. { if l[i] < *stop { Some((o[i].min(*stop), "stop")) } else { None } } else if h[i] > *stop { Some((o[i].max(*stop), "stop")) } else { None };
                 let mut ex = hit.map(|(px, w)| (px, w.to_string()));
@@ -70,7 +71,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if (d > 0. && c[i] < lv) || (d < 0. && c[i] > lv) { ex = Some((c[i], "monthly higher-low stop".to_string())); }
                     }
                 }
-                if let Some((px, why)) = ex { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = why; out.push(pos.take().unwrap().0); }
+                if let Some((mut px, why)) = ex {
+                    let mut xi = Some(i);
+                    if !close_fill && why == "monthly higher-low stop" { xi = crate::connors::next_real(x, i, to); if let Some(j) = xi { px = o[j]; } }
+                    if let Some(j) = xi { t.exit_i = j; t.exit_px = px; t.signal_i = i; t.reason = why; out.push(pos.take().unwrap().0); }
+                }
             }
         }
         if last_of_month { cur_lo = f64::MAX; cur_hi = f64::MIN; }
@@ -101,8 +106,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let d = if up_rev && ok[0] { 1. } else if dn_rev && ok[1] { -1. } else { continue };
         let stop = if d > 0. { l[i] } else { h[i] };
-        let t = Trade { dir: d, legs: vec![Leg { i, px: c[i], w: 1. }], exit_i: i, exit_px: c[i], reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] };
-        pos = Some((t, stop, i));
+        let (e, px, kind) = if close_fill { (i, c[i], "close") } else { match crate::connors::next_real(x, i, to) { Some(j) => (j, o[j], "open"), None => continue } };
+        let t = Trade { dir: d, legs: vec![Leg { i: e, px, w: 1. }], exit_i: e, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] };
+        pos = Some((t, stop, e));
     }
     if let Some((mut t, ..)) = pos { t.exit_i = to; t.exit_px = c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
     Some(out)

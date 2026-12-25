@@ -21,7 +21,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { reviewed(id).then_some(("etfs", "Easy Trade Forex 1-2-3-4", "limit order at point 4")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    reviewed(id).then(|| vec![ParamDef { key: "swing", label: "Swing reversal (0.02 of price)", def: 0.02, min: 0.005, max: 0.1, step: 0.005 }, ParamDef { key: "tol", label: "Retracement tolerance (0.10 of the 1-2 move)", def: 0.10, min: 0.0, max: 0.2, step: 0.01 }, ParamDef { key: "be", label: "Stop to point 4 after this share of the 1-2 distance (0.25)", def: 0.25, min: 0.1, max: 1.0, step: 0.05 }])
+    reviewed(id).then(|| vec![ParamDef { key: "swing", label: "Swing reversal (0.02 of price)", def: 0.02, min: 0.005, max: 0.1, step: 0.005 }, ParamDef { key: "pct_unadj", label: "Futures swing percentage: 0 of the back-adjusted price, 1 of the unadjusted price", def: 0., min: 0., max: 1., step: 1. }, ParamDef { key: "tol", label: "Retracement tolerance (0.10 of the 1-2 move)", def: 0.10, min: 0.0, max: 0.2, step: 0.01 }, ParamDef { key: "be", label: "Stop to point 4 after this share of the 1-2 distance (0.25)", def: 0.25, min: 0.1, max: 1.0, step: 0.05 }])
 }
 
 struct Ord { d: f64, p4: f64, p2: f64, dist: f64, sig: usize }
@@ -60,18 +60,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
         }
-        // zigzag with bar j
+        // zigzag with bar j; R4 #862: pct_unadj = 1 takes the percent of the raw price of the bar that set the extreme (offset 0 off futures)
+        let off = |i: usize| if g("pct_unadj") >= 0.5 { crate::fut1::offset(i) } else { 0. };
         let mut newp = false;
         if dir == 0 {
             if h[j] > hi { hi = h[j]; hi_i = j; } if l[j] < lo { lo = l[j]; lo_i = j; }
-            if h[j] - lo >= rev * lo && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
-            else if hi - l[j] >= rev * hi && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
+            if h[j] - lo >= rev * (lo - off(lo_i)) && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
+            else if hi - l[j] >= rev * (hi - off(hi_i)) && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
         } else if dir > 0 {
             if h[j] > hi { hi = h[j]; hi_i = j; }
-            if hi - l[j] >= rev * hi && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
+            if hi - l[j] >= rev * (hi - off(hi_i)) && hi_i < j { piv.push((hi_i, hi, true)); dir = -1; lo = l[j]; lo_i = j; newp = true; }
         } else {
             if l[j] < lo { lo = l[j]; lo_i = j; }
-            if h[j] - lo >= rev * lo && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
+            if h[j] - lo >= rev * (lo - off(lo_i)) && lo_i < j { piv.push((lo_i, lo, false)); dir = 1; hi = h[j]; hi_i = j; newp = true; }
         }
         if newp {
             ord = None;

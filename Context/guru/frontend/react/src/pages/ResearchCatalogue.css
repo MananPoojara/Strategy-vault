@@ -5,7 +5,7 @@
 .rc-src { margin: 0; }
 .rc { --t-conv: var(--rp-ok); --t-held: var(--rp-held); --t-data: var(--rp-c2); --t-norule: color-mix(in srgb, var(--ink2) 60%, var(--rp-surface));
       --t-unread: var(--rp-c5); --t-rem: var(--rp-c6); --t-ed: var(--rp-c4); --t-chk: var(--rp-c1); --t-todo: color-mix(in srgb, var(--ink3) 28%, var(--rp-surface)); }
-.rc .t-conv { --c: var(--t-conv); } .rc .t-held { --c: var(--t-held); } .rc .t-data { --c: var(--t-data); } .rc .t-norule { --c: var(--t-norule); }
+.rc .t-conv { --c: var(--t-conv); } .rc .t-held { --c: var(--t-held); } .rc .t-data { --c: var(--t-data); } .rc .t-norule { --c: var(--t-norule); } .rc .t-verif { --c: color-mix(in srgb, var(--rp-ok) 45%, var(--t-norule)); }
 .rc .t-unread { --c: var(--t-unread); } .rc .t-rem { --c: var(--t-rem); } .rc .t-ed { --c: var(--t-ed); } .rc .t-chk { --c: var(--t-chk); } .rc .t-todo { --c: var(--t-todo); }
 
 .rc-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
@@ -83,6 +83,8 @@
 .rc-vdone.agree b { color: #2f8f5b; } .rc-vdone.disagree b { color: #c0392b; } .rc-vdone.unsure b { color: #b7791f; }
 .rc-vnote { display: block; margin-top: 2px; color: var(--ink2); }
 .rc-vnone { margin: 0; }
+.rc-reply { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--rp-line, #e2ddd3); border-radius: 6px; background: var(--rp-surface); font-size: 12.5px; color: var(--ink2); }
+.rc-reply b { color: var(--ink); } .rc-reply p { margin: 4px 0; color: var(--ink); white-space: pre-line; } .rc-reply small { font-size: 12px; }
 .rc-vbtn, .rc-vsave, .rc-vcancel { font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 7px; padding: 4px 11px; cursor: pointer; margin-top: 5px; }
 .rc-vbtn { color: var(--ink); background: var(--rp-surface); border: 1px solid var(--rp-line); }
 .rc-vbtn:hover { border-color: var(--ink2); }

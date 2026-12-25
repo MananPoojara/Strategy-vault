@@ -14,7 +14,7 @@ pub const BOOK: &str = "rgcts";
 pub const KODAK: &str = "rgc_kodak_silver";
 /// Ruggiero p.40: U.S. Life Corporation against T-Bonds; the Norgate file is USH-199706.
 pub const USLIFE: &str = "rgc_uslife_tbond";
-const USLIFE_NOTE: &str = "[Printed lengths on the book's stock; 3 counted unstated choices (R4 #339); unverified] Printed (p.40): divergence between U.S. Life Corporation (22-day average) and T-Bonds (28-day average), two positively correlated markets: more than $31.00 a share, 73% winning. No test period is printed, so the figure cannot be checked. Read in the book's divergence form (p.33-34): buy at the next open when U.S. Life is below its average and T-Bonds are above theirs; sell when the reverse; stop and reverse. Runs on U.S. Life only (USH-199706, S&P 500 current and past basket, to 17 June 1997; acquired by American General); T-Bonds from 1977. Choices: (1) the form of the divergence rule (page 40 prints only the two lengths); (2) both sides traded; (3) the Norgate &ZB back-adjusted continuous contract for T-Bonds, joined by date.";
+const USLIFE_NOTE: &str = "[Printed lengths on the book's stock; 3 counted unstated choices (R4 #339); unverified] Printed (p.40): divergence between U.S. Life Corporation (22-day average) and T-Bonds (28-day average), two positively correlated markets: more than $31.00 a share, 73% winning. No test period is printed, so the figure cannot be checked. The open is printed with the book's other divergence rules, not on this card's page. Read in the book's divergence form (p.33-34): buy at the next open when U.S. Life is below its average and T-Bonds are above theirs; sell when the reverse; stop and reverse. Runs on U.S. Life only (USH-199706, S&P 500 current and past basket, to 17 June 1997; acquired by American General); T-Bonds from 1977. Choices: (1) the form of the divergence rule (page 40 prints only the two lengths); (2) both sides traded; (3) the Norgate &ZB back-adjusted continuous contract for T-Bonds, joined by date.";
 const KODAK_NOTE: &str = "[Printed rule on the book's stock; 2 counted unstated choices (R4 #339); unverified] Printed (pp.39-40): if Kodak is less than Kodak[18] and silver is less than silver[48], buy at open; if both are more, sell at open; stop and reverse. Read as each close against its own close 18 (Kodak) and 48 (silver) sessions earlier. Runs on Eastman Kodak only (EKDKQ, S&P 500 current and past basket); any other stock gives no trades. Declared choices: (1) cash silver is not held, so the Norgate &SI continuous futures contract (back-adjusted) stands in, joined by date; (2) the Eastman Chemical spin-off (ex 4 January 1994) is not adjusted (no distribution value is held; the unadjusted gap would add about $13 to the window result below): the position is closed at the 3 January close and no new signal is taken until 18 sessions after. Table 1.12, 29 July 1980 - 22 April 1994, one share, no costs: book $117.87 net (long $64.91, short $52.97), 70% winners, $0.74 a trade, drawdown $16.56; the same window on Norgate Kodak closes gives about $27, 66% winners, drawdown $32 (not reproduced). The table's own average trade ($0.74 on $117.87) implies about 159 trades; 18 and 48 give about 85. 48 is also outside the 10-40 day range the page says it tested. Possibly a misprint; the printed values are kept. The book counts one share; the account here puts everything in each trade, and the short held in 2009 is wiped out when Kodak more than doubles, so a run over 2009 stops trading there.";
 /// Admitted ids (authors/ruggiero/admission/SOURCE-CONTRACT.md).
 pub const REVIEWED: &[&str] = &["rgc_fund_djia", "rgc_uslife_tbond", "rgc_cdow_mon_long", "rgc_tdom17_long", "rgc_tdom2_short", "rgc_cbo20", "rgc_volbo", "rgc_cbo17_10", "rgc_mom_first", "rgc_elliott", "rgc_ga1723", "rgc_cdow_fri_short", "rgc_dow_oc", "rgc_dowm_mon_dec_long", "rgc_dowm_thu_dec_short", "rgc_dowm_thu_jul_long", "rgc_runaway_gap", "rgc_runaway_gap_f5", KODAK /* intraday wave 2b: daily bars decide every trade */];
@@ -69,10 +69,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|After the close of trading day 2 of the month, sell short the next open (p.51)", "X|Cover at the open 2 bars after entry (Table 2.5: hold 2) [reading: 'days' counted as trading bars from the entry bar; the book does not say how the days are counted]"],
             "Table 2.5 (p.51): S&P500 4/21/82, Short, TDOM 2, hold 2: net $47,775.00, 55% win, avg $459.38."),
         mk("rgc_mon_tb26", "Buy Monday when T-Bonds are above their 26-day MA", "Ch. 2/8/9 · Intermarket Monday", "Long", live,
-            &["F|T-Bond futures close above its 26-day simple average at the last bar before Monday (p.50, p.120)", "E|Buy the S&P500 at Monday's open (p.120)", "X|Exit on the close (p.120)",
-              "F|Options from p.121-122: 20-day correlation of the two closes above .40 (Table 8.4); T-Bonds closed above their open on the signal day (Table 8.5)",
-              "A|[Declared readings, lane K4] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series."],
-            "Table 8.3 (p.121), 4/21/82-7/26/96, $50 costs: $89,100, 417 trades. Table 8.4: $88,200, 268. Table 8.5: $75,825, 244. The predictive-correlation and adaptive-stop variants (Tables 8.6, 9.7) are not run."),
+            &["F|Signal on a Friday bar: T-Bond futures close above its 26-day simple average (p.50, p.120; Table 9.6, p.138)", "E|Buy the S&P500 at the next bar's open: Monday, or Tuesday after a closed Monday; a closed Friday gives no trade (Table 9.6)", "X|Exit on the close (p.120)",
+              "F|Options from p.121-122: 20-day correlation of the two closes above .40 (Table 8.4); T-Bonds closed above their open on the signal day (Table 8.5); adaptive stop (Table 9.6): sell stop below the entry open, 2 points until more than 30 winners, then the average plus one standard deviation of the open-to-low move on winners, computed by the printed code literally",
+              "A|[Declared readings] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) The stop works on the entry day itself. (4) A touched stop fills at the stop price, no slippage."],
+            "Table 8.3 (p.121), 4/21/82-7/26/96, $50 costs: $89,100, 417 trades. Table 8.4: $88,200, 268. Table 8.5: $75,825, 244. Table 9.7 (adaptive stop): $92,950, 55% win, avg $224.52. The predictive-correlation variant (Table 8.6) is not run."),
         mk("rgc_seasonal_sp", "S&P500 day-of-year seasonal (avg return > .03%, 8-day hold)", "Ch. 2 · Mechanical seasonality", "Long",
             Status::NotTestable("the seasonal is not defined exactly: trading vs calendar day of year, how the 8-day 'seasonal return' and the '70 percent reliable' rate are computed, and the entry/exit prices are not stated"),
             &["F|S&P500 cash from 1960; wait 2,500 days; seasonal at least 70% reliable; 8-day hold; seasonal return >= .03%; S&P below its 6-day SMA (p.53)"],
@@ -331,7 +331,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "rgc_mom_first" => vec![p("lookback", "Oscillator high/low lookback", 32., 20., 40., 2.), p("stoplen", "Stop channel bars", 12., 2., 20., 2.),
             p("fast", "Fast SMA", 3., 2., 10., 1.), p("slow", "Slow SMA", 10., 5., 30., 1.)],
         "rgc_elliott" => vec![p("len", "Len (tested 20; code input 80)", 20., 20., 180., 10.), p("trig", "Trigger (tested .66; code input .7)", 0.66, 0.5, 1.0, 0.02)],
-        "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5)", 0., 0., 2., 1.)],
+        "rgc_mon_tb26" => vec![p("len", "T-Bond average", 26., 2., 60., 1.), p("filter", "Filter: 0 none, 1 correlation > .40 (Table 8.4), 2 T-Bonds up on the day (Table 8.5), 3 adaptive stop (Table 9.6)", 0., 0., 3., 1.)],
         "rgc_cl_dx_ma40" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.)],
         "rgc_cl_dx_corr" => vec![p("len", "Dollar Index average", 40., 5., 80., 1.), p("clen", "Correlation days", 40., 5., 80., 1.), p("thr", "Take signals below this correlation", -0.5, -1., 0., 0.05)],
         "rgc_cot" => vec![p("len", "COT index lookback, weekly reports", 78., 78., 208., 1.)],
@@ -439,6 +439,31 @@ fn im_sp_tbond(x: &Ctx, from: usize, to: usize, lentr: f64, lenint: f64) -> Vec<
     finish(cur, x, to, &mut out);
     out
 }
+/// rgc_mon_tb26 (p.120-122, Table 9.6 p.138): `bond(j)` is the T-Bond condition on bar j, `take(j)` the card's option filter.
+fn friday_bond(x: &Ctx, from: usize, to: usize, bond: &dyn Fn(usize) -> bool, take: &dyn Fn(usize) -> bool, adaptive: bool) -> Vec<Trade> {
+    let mut out = vec![];
+    // Table 9.6 as printed: AveWin and stdwin are never reset, the winner loop includes the still empty slot
+    let (mut wins, mut ave, mut sd): (Vec<f64>, f64, f64) = (vec![], 0., 0.);
+    // every bar from the start of the data, so the adaptive stop sees all earlier winners; trades from `from` on
+    for i in 1..=to {
+        let j = i - 1;
+        // R4 #853: the signal is the Friday bar (Table 9.6, DayOfWeek 5), the fill the next bar's open
+        let sig = weekday(&x.r[j].date) == 4 && bond(j);
+        let stop = adaptive.then(|| x.o[i] - if wins.len() > 30 { ave + sd } else { 2. });
+        if sig && take(j) && i >= from {
+            let (px, why) = stop.and_then(|p| sell_fill(x, i, p)).map_or((x.c[i], "open-to-close"), |p| (p, "adaptive stop"));
+            close(new_trade(1., i, x.o[i], "open", j), i, px, why, &mut out);
+        }
+        if sig && x.c[i] > x.o[i] { wins.push(x.o[i] - x.l[i]); }
+        let n = wins.len() as f64;
+        if wins.len() > 30 {
+            ave = (ave + wins.iter().sum::<f64>()) / n + 1.;
+            sd = ((sd + wins.iter().map(|v| (v - ave) * (v - ave)).sum::<f64>() + ave * ave) / (n + 1.)).sqrt();
+        }
+    }
+    out
+}
+
 /// Ruggiero ch.1/8/20 (lane K4, 24 Dec 2026): models that read a second Norgate continuous contract (Data2), joined by date.
 /// Averages of Data2 run on its own bars; a date without a Data2 bar gives no signal. TradeStation's carried Data2 bar is used
 /// only inside the correlation and the GA rules' look-backs.
@@ -495,12 +520,9 @@ fn intermarket(id: &str, sym: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(
         let za = avg2(u("len"));
         let zo = s.exact(crate::second::Field::O);
         let filter = g("filter").round() as i32;
-        for i in from.max(1)..=to {
-            let j = i - 1;
-            let ok = match filter { 1 => corr(j, 20) > 0.4, 2 => z[j] > zo[j], _ => true };
-            if weekday(&x.r[i].date) == 0 && z[j] > za[j] && ok { close(new_trade(1., i, x.o[i], "open", j), i, x.c[i], "open-to-close", &mut out); }
-        }
-        return out;
+        let bond = |j: usize| z[j] > za[j];
+        let take = |j: usize| match filter { 1 => corr(j, 20) > 0.4, 2 => z[j] > zo[j], _ => true };
+        return friday_bond(x, from, to, &bond, &take, filter == 3);
     }
     // stop and reverse at the next open
     let want: Vec<i8> = match id {
@@ -1020,6 +1042,34 @@ mod tests {
         let m = if mp < 10 { mp + 3 } else { mp - 9 };
         let y = yoe + era * 400 + if m <= 2 { 1 } else { 0 };
         format!("{y:04}-{m:02}-{d:02}")
+    }
+    #[test]
+    fn friday_signal_fills_the_next_bar() {
+        // weekdays only, Monday 2024-01-08 and Friday 2024-01-12 closed
+        let r: Vec<Row> = rows(21).into_iter().filter(|r| weekday(&r.date) < 5 && r.date != "2024-01-08" && r.date != "2024-01-12").collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = friday_bond(&x, 1, r.len() - 1, &|_| true, &|_| true, false);
+        // Friday 5th fills on Tuesday 9th; the closed Friday 12th gives nothing on Monday 15th
+        assert_eq!(ts.iter().map(|t| r[t.legs[0].i].date.as_str()).collect::<Vec<_>>(), ["2024-01-09"]);
+        // before 31 winners the stop is 2 points below the entry open
+        let mut r = r.clone();
+        r[5].low = 97.;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = friday_bond(&x, 1, r.len() - 1, &|_| true, &|_| true, true);
+        assert_eq!((ts[0].exit_px, ts[0].reason.as_str()), (98., "adaptive stop"));
+    }
+    #[test]
+    fn adaptive_stop_after_30_winners() {
+        // 40 weeks, every bar a 1-point dip and a higher close; the last Monday falls through any stop
+        let mut r: Vec<Row> = rows(280).into_iter().filter(|r| weekday(&r.date) < 5).collect();
+        for b in &mut r { b.close = 101.; }
+        r[195].low = 90.;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = friday_bond(&x, 1, 195, &|_| true, &|_| true, true);
+        let last = ts.last().unwrap();
+        // 38 winners by then: the printed average + standard deviation, computed separately
+        assert!((last.exit_px - 96.841_846_644_627).abs() < 1e-9, "{}", last.exit_px);
+        assert_eq!(last.reason, "adaptive stop");
     }
     #[test]
     fn weekday_and_tdom() {

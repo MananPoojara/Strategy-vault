@@ -69,14 +69,25 @@ pub fn catalogue() -> Vec<StrategyDef> {
           concat!("Adapted: 4 unstated details (R4 #297; honest count per R4 #400/#408). Unstated in the book: the moving-average length X (only 'anywhere from 25 to 50'); vault reading: 38, the middle of the stated range rounded up (p.x). ",
             "Y = 3 is the poster's own value (p.y). Module conventions (counted in the final sentence): 'moving average' = simple average of closes; signals at the close, filled at the next day's open as the club's TradeStation posts do; 'in a row' = the signal day and the Y-1 days before it. ",
             "The optional 'exit on Z ATR's for a quicker version' has no Z and is not coded. Source: TRADERCLUBFORUM.PDF, thread 'Moving Average Consecutive Close' (posted Oct 4 1998). Futures markets in the post; run on indices, ETFs and stocks (instrument swap). No results printed. [Unstated choices, honest count 4 (R4 #400/#408)] (1) X = 38; (2) signals at the close are filled at the next open; (3) 'in a row' = the signal day and the Y-1 days before it; (4) the optional Z exit is not coded."), None),
+        d("lebtcb_bean_gap", "Soybean opening gap (jonesse) · 1.5 cents, stop and reverse", "Traderclub Forum", "Long/Short", Status::Live,
+          &["E|\"Enter long: O >= Ref(C, -1) + 1.5\" / \"Enter short: O <= Ref(C, -1) - 1.5\" (forum, jonesse, Jul 9 2000)",
+            "E|\"delaying entry by one day improved results\": Delay = 1 enters on tomorrow's open (day 2); Delay = 0 enters on today's open (day 1) (same post)",
+            "X|\"No stops, no exits, reverse current position when entering long or short (always in the market).\" (same post)"],
+          concat!("Source: TRADERCLUBFORUM.PDF (PDF pages 665-666), post by jonesse of Jul 9 2000 (a system discussed on the Futuresource Trader's Forum). 1.5 = cents a bushel (about 3 points = $150 a trade in the post). An equal gap counts (>= and <=, as the posted code; > would give 2,193 trades next open against 2,489). ",
+            "Default: gap read at the open of day 1, filled at the open of day 2, the version the author prefers (p.same = 1 is the printed same-open version: not tradable, the open is read and filled at the same open). The gap is that of the contract held, so a contract change makes no false gap. ",
+            "[Unstated choices, honest count 4 (R4 #872)] (1) which of the two printed delays is the default (next open); (2) the Norgate back-adjusted continuous &ZS in place of one contract month (declared adaptation); ",
+            "(3) a new signal while an order waits is not ignored: each day's signal fills at the next open; (4) on a contract-change day the gap is that of the contract held. ",
+            "The post's test is one contract (November 2000, CSI, no costs, test start not given): same open about 160 points in 120 trades, next open about 280 points in 87 trades. The printed counts differ between the two delays; a one-day shift always gives equal counts, so our delay reading is not MetaStock's, whose rule is not printed. Not reproduced: our guessed window Nov 1999 - Jul 7 2000 gives 22 trades in both (next open -73 points, same open -81.5, not tradable); the start date is not printed, and data or start may be the cause. ",
+            "Whole history 1977-2020, no costs: next open 2,489 trades, -519 points (-581 in 1999-11 to 2007-12, where Norgate opens are unreliable, +62 outside); same open (not tradable: the open is read and filled at the same open) +1,607.5 points (-386.25 inside, +1,993.75 outside)."),
+          claim("87 (next open); 120 (same open)", "", "about 3 points ($150) per trade", "", "November 2000 soybean contract, CSI data, no commission or slippage: about 280 points (next open), about 160 (same open); max drawdown about 26 points")),
         d("lebtcb_cooper_5dm", "Jeff Cooper 'Five Day Momentum' setup (posted by Johan Ginyard)", "Traderclub Forum", "Long/Short", Status::NotTestable("entry only; the post gives no exit"),
           &["E|\"When ADX (14 days) > 35 and Stochastic(8 days) < 40 to go long (or > 60 to go short) then buy next bar when price exceeds highest price in the set up-bar\" (forum, J. Ginyard, Aug 28 1998)"],
           "No exit is stated; none is added.", None),
-        d("lebtcb_weekly_tse", "Weekly ADX-adaptive breakout for TSE stocks (Don M)", "Traderclub Forum", "Long", Status::NotTestable("the second exit's code is lost in the capture ('OR L2 AND L<ENTRYPRICE*.9)'); it also needs a 90-stock TSE universe on weekly bars"),
+        d("lebtcb_weekly_tse", "Weekly ADX-adaptive breakout for TSE stocks (Don M)", "Traderclub Forum", "Long", Status::NotTestable("held (R4 #852): the post leaves at least five choices open: the width of the short-term low; whether equal lows count; which earlier lows count (any in the history or only since entry); the lost condition in the damaged exit line ('OR L2 AND L<ENTRYPRICE*.9)'); filling the exit at the next open (six with no new order in the exit week). It returns if a clean copy of the post or the original SuperCharts settings give the pivot definition and the lost condition"),
           &["F|\"X IS AN INPUT CALCULATED AS FOLLOWS: @ROUND(150/ADX(14),0)\" (forum, Don M, Jan 4 2001)",
             "E|\"IF H=HIGHEST(H,X) AND L>AVERAGE(C,40) THEN BUY NEXT BAR AT CLOSE + .75*AVGTRUERANGE (45) STOP\" (weekly bars)",
             "X|\"EXIT WHEN : (BARSSINCEENTRY>25 AND L=LOWEST(L,3)) OR L2 AND L<ENTRYPRICE*.9)\"; prose: exit after 25 weeks on a 3-week low, below the last short-term low, or 10% below entry"],
-          "The 'short-term low' exit cannot be reconstructed from the garbled code, and no rule may be completed.", None),
+          "The code computes the trade but the choices above would be ours, not the author's (R4 #852). The author's 90 Toronto stocks are also not held.", None),
         d("lebtcb_atr_dip", "ATR dip-in-uptrend entry trigger (Bulletin #13)", "Bulletin #13", "Long", Status::NotTestable("an entry example only; the bulletin gives no exit"),
           &["E|\"If the close today is 2.0 ATRs greater than the 40 day moving average ... and the close today is 2 ATRs or more below the close seven days ago ... then buy tomorrow if the price rises 0.8 ATRs above todays low\" (Bulletin #13 'Average True Range (3rd Article)', Feb 11 1999)"],
           "No exit is given; none is added.", None),
@@ -92,6 +103,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "lebtcb_pgo" => ("lebtcb_pgo", "Pretty Good Oscillator (Johnson)", "89, +/-3, 0"),
         "lebtcb_atr_bands" => ("lebtcb_atr_bands", "ATR bands breakout (Nortwangler)", "90 / 3 (middle of the stated ranges)"),
         "lebtcb_ma_consec" => ("lebtcb_ma_consec", "MA consecutive close (Bonner)", "SMA 38 / 3 days"),
+        "lebtcb_bean_gap" => ("lebtcb_bean_gap", "Soybean opening gap (jonesse)", "1.5 cents, next open"),
         "lebtcb_cooper_5dm" => ("lebtcb_ideas", "Traderclub forum ideas (not testable)", "Cooper 5-day momentum"),
         "lebtcb_weekly_tse" => ("lebtcb_ideas", "Traderclub forum ideas (not testable)", "Weekly TSE breakout"),
         "lebtcb_atr_dip" => ("lebtcb_ideas", "Traderclub forum ideas (not testable)", "ATR dip trigger"),
@@ -112,6 +124,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lebtcb_atr_bands" => vec![p("ndays", "Ndays: EMA of the close and of TrueRange (post: 70-110; 90 = vault reading)", 90., 70., 110., 1.),
             p("bwidth", "BWidth: band width in EMA(TrueRange) units (post: 2-4; 3 = vault reading)", 3., 2., 4., 0.25)],
         "lebtcb_ma_consec" => vec![p("x", "X: SMA length (post: 25-50; 38 = vault reading)", 38., 25., 50., 1.), p("y", "Y: closes in a row (post: 3)", 3., 1., 10., 1.)],
+        "lebtcb_bean_gap" => vec![p("gap", "Opening gap against the previous close, cents a bushel (post: 1.5)", 1.5, 0.25, 10., 0.25),
+            p("same", "1 = fill at the signal day's open (the post's Delay = 0; not tradable: the open is read and filled at the same open); 0 = next day's open", 0., 0., 1., 1.)],
         "lebtcb_pgo" => vec![p("n", "PGO length (SMA of close, XAverage of TrueRange)", 89., 20., 200., 1.), p("thr", "Entry threshold (+/-)", 3., 1., 6., 0.25)],
         _ => return None,
     })
@@ -245,6 +259,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if k.clone().all(|j| x.c[j] > ma[j]) { Some(1) } else if k.into_iter().all(|j| x.c[j] < ma[j]) { Some(-1) } else { None }
             })
         }
+        "lebtcb_bean_gap" => {
+            // sar_open fills at the open of i + 1: the gap is read on day i (next open) or on day i + 1 itself (same open).
+            let (gap, off) = (g("gap") - 1e-9, usize::from(g("same") >= 0.5));
+            sar_open(x, from, to, |i, _| {
+                let s = i + off;
+                if s == 0 { return None; }
+                let d = x.o[s] - x.c[s - 1];
+                if d >= gap { Some(1) } else if d <= -gap { Some(-1) } else { None }
+            })
+        }
         "lebtcb_pgo" => {
             let (len, thr) = (u("n"), g("thr"));
             let (ma, xa) = (sma(&x.c, len), xavg(&tr, len));
@@ -281,6 +305,15 @@ mod tests {
         let got: Vec<(f64, usize, f64, usize, f64)> = t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect();
         assert_eq!(got, vec![(1., 1, 10.5, 2, 8.5), (-1., 2, 8.5, 4, 9.6), (1., 4, 9.6, 4, 9.8)]);
         assert!(t[2].open);
+    }
+    #[test]
+    fn bean_gap_hand_checked() {
+        // bar1 opens +1.5 (long), bar3 opens -1.5 (short), bar2 and bar4 open inside the threshold.
+        let r = rows(&[(100., 101., 99., 100.), (101.5, 103., 101., 102.), (103., 104., 102., 103.), (101.5, 102., 100., 101.), (101.25, 102., 100., 101.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let got = |p: Params| run("lebtcb_bean_gap", &x, 0, 4, &p).unwrap().iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px)).collect::<Vec<_>>();
+        assert_eq!(got(Params::new()), vec![(1., 2, 103.), (-1., 4, 101.25)]);
+        assert_eq!(got([("same".to_string(), 1.)].into_iter().collect()), vec![(1., 1, 101.5), (-1., 3, 101.5)]);
     }
     #[test]
     fn ma_consec_and_atr_bands_hand_checked() {
