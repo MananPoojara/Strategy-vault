@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("uldsp_bek", "BEK: outside bar near the moving average in a trend", "Section 3 · Entries", "Long/Short",
           "Held: 'at or near the moving average' and 'after a pause' are not defined; no entry price or exit (Section 3, BEK Trades).", &[]),
         d("uldsp_123", "123 entry: with-trend pullback, entry 1-3 ticks beyond the pullback low", "Section 3 · Entries", "Long/Short",
-          "Held: the pullback ('one or more bars that pull back') and the trend are not defined, and no exit is given (Section 3, 123 Entries).", &[]),
+          "Held: the pullback ('one or more bars that pull back') and the trend are not defined; a stop is printed ('On 1-2-3 trades, with the trend, use 3-5 ticks'), but the exit is judgement ('take off one or more at a given target price' after assessing the strength of the trend) (Sections 3 and 4).", &[]),
         d("uldsp_second_signal", "Second Signal: retest of a Trend Turn with RSI divergence", "Section 3 · Entries", "Long/Short",
           "Held: 'a bar similar to your entry signal' with 'RSI divergent' is shown on charts only ('Let me show it to you'); no exit (Section 3, Second Signal).", &[]),
         d("uldsp_20_20", "20/20 trade (Street Smarts 80-20 entry, 10-tick overshoot)", "Section 3 · Entries", "Long/Short",
