@@ -57,13 +57,17 @@ fn close_at(mut t: Trade, x: &Ctx, i: usize, to: usize, why: &str) -> Trade {
 fn harding_sts(x: &Ctx, from: usize, to: usize, zero: bool) -> Vec<Trade> {
     let (m, sig) = crate::books::hsta::macd(&x.c, 12, 25, 9);
     let (mut out, mut open): (Vec<Trade>, Option<Trade>) = (Vec::new(), None);
+    // a season counts only if its first bar on or after 16 October is inside the run and has a MACD
+    let (mut was_buying, mut season_in) = (true, false);
     for i in 0..to {
         let (_, mo, day) = ymd(&x.r[i].date);
         let buying = (mo, day) >= (10, 16) || (mo, day) < (4, 20);
+        if buying && !was_buying { season_in = i >= from && sig[i].is_finite(); }
+        was_buying = buying;
         let d = m[i] - if zero { 0.0 } else { sig[i] };
         if !(sig[i].is_finite() && d.is_finite()) { continue; }
         let px = x.r[i + 1].open;
-        if open.is_none() && buying && d > 0.0 && i + 1 >= from {
+        if open.is_none() && buying && season_in && d > 0.0 {
             let mut t = mk(1.0, x, i + 1, 1.0);
             (t.legs[0].px, t.entry_kind, t.signal_i) = (px, "next open", i);
             open = Some(t);
@@ -379,8 +383,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("masmt_harding_sts", "Harding Seasonal Timing Strategy (MACD)", "Ch 7 · Sy Harding's Street Smart Report", "Long", Live,
             &["E|\"buys on the first MACD buy signal that takes place (or is already in place) on or after October 16\" (p.108)",
               "X|\"the first MACD sell signal that takes place (or is already in place) on or after April 20\" (p.108)",
-              "F|MACD (12,25,9) on daily closes (p.115); filled at the next open."],
-            "Printed DJIA 1998-2002 +114.1% (Table 7-3) comes from Harding's revised MACD method, which the book does not give: not compared. [Unstated choices 2] (1) 'buy/sell signal' is read as MACD against its 9-day signal line; p.115 also says crossover above or below the '0' line, which is the option 'zero line'; (2) fill at the next open. hsta_best6_macd is the Almanac's version (other dates and settings).", None),
+              "F|MACD = the 12-day average of closing prices minus the 25-day average (exponential averages); its signal line is the 9-day average of the MACD. A buy signal means MACD above the signal line, a sell signal below it. Filled at the next day's open.",
+              "F|Sell signals between 16 October and 19 April are ignored, as p.108 says. A season already under way when the data or the chosen start date begins is skipped: its October signal is not in the run.",
+              "F|Not modelled: interest on cash while out of the market (p.109), dividends, index-fund costs."],
+            "[Unstated choices 3] (1) 'buy/sell signal' is read as MACD against its signal line; the option 'zero line' buys above 0 and sells below 0 instead; (2) 12,25,9 is taken from p.115, which is advice for the Hirsch/Harding calendar strategy (the zero-line option borrows from the same passage, whose windows are April-June and October-December); (3) fill at the next open. Not compared with Table 7-3: p.108 says the 1999-2002 returns are the live newsletter portfolio in index funds, and the revised method is given only by hotline and web site (p.116). hsta_best6_macd is the Almanac's version (other dates and settings).", None),
         d("masmt_vakkur_may_oct", "Vakkur worst months (May-October)", "Ch 7 · Vakkur Table 7-4", "Long", Live,
             &["E|\"3. Invest during Hirsch's worst months using a May entry and an October exit date\" (p.110)",
               "X|[Read] Exit at the October month-end close (Vakkur's tests are monthly returns: invested from the April month-end close)."],
