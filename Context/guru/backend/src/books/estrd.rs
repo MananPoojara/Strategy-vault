@@ -44,14 +44,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let atr = sma(&tr, 5);
     let lv_up = |cl: f64| ((cl / s + 1e-9).floor() + 1.) * s;
     let lv_dn = |cl: f64| (cl / s + 1e-9).floor() * s;
+    const E: f64 = 1e-9; // levels and rolled stops carry float noise; an exact touch must count
     let mut out = vec![];
     let mut t = from.max(21);
     while t < to {
         let prev = rc[t] - (c[t] - c[t - 1]); // yesterday's close in the quote of today's contract
         let (up, dn) = (lv_up(prev), lv_dn(prev));
         let slope = m20[t] - m20[t - 1];
-        let shorts = rh[t] >= up;
-        let longs = rl[t] <= dn && prev > dn;
+        let shorts = rh[t] >= up - E;
+        let longs = rl[t] <= dn + E && prev > dn + E;
         let short = shorts && slope <= flat * atr[t];
         let long = longs && slope >= -flat * atr[t];
         if shorts && longs { t += 1; continue; }
@@ -71,15 +72,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut waiting = false;
         let mut res: Option<(usize, f64, &str)> = None;
         for k in j..=to {
-            if (d > 0. && l[k] <= stop) || (d < 0. && h[k] >= stop) {
-                let gap = (d > 0. && o[k] <= stop) || (d < 0. && o[k] >= stop);
+            if (d > 0. && l[k] <= stop + E) || (d < 0. && h[k] >= stop - E) {
+                let gap = (d > 0. && o[k] <= stop + E) || (d < 0. && o[k] >= stop - E);
                 res = Some((k, if gap { o[k] } else { stop }, "stop")); break;
             }
             if k == j { continue; }
             if waiting {
-                if (d > 0. && rc[k] > tgt) || (d < 0. && rc[k] < tgt) { stop = tgt - (rc[k] - c[k]); tgt += d * s; waiting = false; }
+                if (d > 0. && rc[k] > tgt + E) || (d < 0. && rc[k] < tgt - E) { stop = tgt - (rc[k] - c[k]); tgt += d * s; waiting = false; }
                 else { res = Some((k, c[k], "level held")); break; }
-            } else if (d > 0. && rh[k] >= tgt) || (d < 0. && rl[k] <= tgt) { waiting = true; }
+            } else if (d > 0. && rh[k] >= tgt - E) || (d < 0. && rl[k] <= tgt + E) { waiting = true; }
         }
         match res {
             Some((k, px, why)) => { out.push(mk(d, j, ep, "open", k, px, why, false, t)); t = k.max(t + 1); }
@@ -104,6 +105,11 @@ mod tests {
         assert!(t.len() > 5 && t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.), "{}", t.len());
         assert!(t.iter().all(|z| z.exit_i >= z.legs[0].i));
         assert!(run("estrd_x", &x, 0, 5, &Params::new()).is_none());
+        // a high exactly on a level counts even where the level computes to 2.0500000000000003
+        let e: Vec<Row> = (0..40).map(|i| { let (h, l) = match i { 30 => (2.05, 2.044), 31 => (2.046, 2.043), _ => (2.046, 2.044) };
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: 2.045, high: h, low: l, close: 2.045, volume: None } }).collect();
+        let z = run("estrd_round_level", &Ctx::new(&e, &e, &[]), 0, 39, &Params::new()).unwrap();
+        assert!(z.iter().any(|t| t.signal_i == 30 && t.dir < 0.), "{}", z.len());
         // R4 #878: same raw prices, back-adjusted series shifted by a contract change at bar 2000; round levels must not move
         let off = |i: usize| if i < 2000 { 0.0137 } else { 0. };
         let adj: Vec<Row> = r.iter().enumerate().map(|(i, b)| Row { open: b.open - off(i), high: b.high - off(i), low: b.low - off(i), close: b.close - off(i), ..b.clone() }).collect();

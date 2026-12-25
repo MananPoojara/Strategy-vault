@@ -1213,7 +1213,12 @@ pub fn raw_signals_note(id: &str, old: &'static str) -> &'static str {
     static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
     C.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_insert_with(|| {
         let note = if crate::futures::PERCENT_RAW_FUT_ONLY.contains(&id) { PCT_RAW_NOTE } else { RAW_SIGNALS_NOTE };
-        let skip = if id == "w59tw_bci" { " By default, days with a back-adjusted price of zero or less are skipped: in 1984-2000 that is 1,701 of 4,286 T-bond days and 2,106 of 4,293 soybean days." } else { "" };
+        let skip = match id {
+            "w59tw_bci" => " By default, days with a back-adjusted price of zero or less are skipped: in 1984-2000 that is 1,701 of 4,286 T-bond days and 2,106 of 4,293 soybean days.",
+            "lsfb_clincher" => " Both price bases give the book's four printed Swiss franc signals of January-February 2007 (pdf pp.49, 51); over the whole &6S history the default gives 4,487 trades and the option 4,497, so the default stays (R4 #878).",
+            "fot08_3bar" => " On &ES from 14 July 2003 to 11 July 2008 the article prints 56 trades and 46.43% winners (Table 1); the default gives 55 trades and 45.45%, the option 54 and 46.30%, so the printed figures do not all favour one basis and the default stays (R4 #878).",
+            _ => "",
+        };
         Box::leak(format!("{old} {note}{skip}").into_boxed_str())
     })
 }
