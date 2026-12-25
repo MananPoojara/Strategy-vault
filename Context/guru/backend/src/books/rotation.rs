@@ -782,7 +782,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
 // signal bar only; fills are at the member's own open or close of the fill bar. A member with no bar on a day is not ranked or
 // traded that day; nothing is filled in. Rules: alpha, atm04, cjlmom, dgstt, gh52w, ggth (gregoriou), hmrw, jtwl modules.
 // Independent check: authors/titles-1030/K56w/k56_ref.py.
-pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "t2w_ste_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
+pub const BASKET_IDS: &[&str] = &["hbqts_portfolio_rank", "t2w_ste_portfolio", "r3r4_portfolio", "prap1_portfolio", "prap2_portfolio", "atm02_pair_ema", "atm02_pair_rank", "atm02_pair_trend", "lomk_contrarian_weekly", "alpha_weekly_mr", "atm04_mtpg", "atm10_weak_rotation", "cjlmom_r6", "brbthl_losers35", "dbthl_losers35", "ecqt_yoy_seasonal", "ckbtm_rs_triggers", "clsom_stocks_on_the_move", "dgstt_low_risk", "elgr_levy_rs27", "fqmom_ls_quintile", "ggth_momentum", "gh52w_52wh_6x6", "hltm_ultimate_weapon", "hmrw_sp500_rotation", "hnvmt_momentum_score", "jansen_mr_weekly", "jowws_rs50", "jtwl_jk", "jtwl_jk_skip", "falkfa_beta_arb", "kotok_rs10", "mscvc_top30_volume", "qmgv_fip_mom", "rothbb_dow_losers5", "tortor_52wk_range", "tortor_rs7", "zsjml_same_month"];
 pub fn is_basket(id: &str) -> bool { BASKET_IDS.contains(&id) }
 pub const BASKET_MODEL: &str = "basket_ranking_v1";
 pub const BASKET_BASIS: &str = "Basket ranking account (EP5, lane K56). The rule ranks the stocks of a vault US basket on the SPY calendar and holds the chosen stocks on one account. Universe (#239): every stock in the vault that was ever in the index (us_sp500_past / us_dow30_past: the current members and the former members with their own price files, e.g. old GM and Sears); membership dates are not known, so a stock is ranked whenever it has prices, also before it joined or after it left the index. p.members = 1 ranks today's list only (us_sp500 / us_dow30, the Norgate snapshot of 8 Sep 2020), a labelled option with survivorship bias. India: withheld, the NSE basket is the 2026 member list (#239 (2)). Prices are the vault's split-adjusted daily files, price only (no dividends). SPY supplies only the calendar and the buy-and-hold benchmark; each trade's prices are those of the stock named in its reason. A stock is ranked or traded only on days it has its own bar (a chosen stock without a bar on the fill day is not bought and its share of the vintage stays in cash; a slot entry the account cannot pay for is not bought and its slot stays open); a held stock with no bar on a day keeps its last real close in the equity line (a mark, never a fill), and an exit that falls on such a day happens at the stock's next real bar. A held stock whose file ends (a delisting, merger or rename) is sold at its last real close (a data-end convention, as the vault's basket portfolio). Idle cash that a rule puts in an ETF grows only between two consecutive days that both have the ETF's close. Shorts reserve their own principal (no leverage): a long/short vintage puts equal money on every leg. Costs: the vault fee and slippage setting per side on each position (0 by default). The run ends where the basket's price files end (11 Sep 2020).";
@@ -1646,17 +1646,23 @@ fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     plans
 }
 
-/// Swing Traders Edge manual p.4-6: ten slots. After each close, one next-day limit order (3% below the close) per empty slot, for the
-/// setups with the largest 4-day drop; an unfilled order leaves its slot empty that day. Sold at the open after a close >= its 5-day SMA.
-fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
+/// What one stock's file says: orders as (bar, rank, limit for the next day, second unit) and, per bar, whether its close meets
+/// the exit. A limit of infinity is a market order at the next open.
+type Scan = (Vec<(usize, f64, f64, bool)>, Vec<bool>);
+
+/// Ranked stock slots. After each close, one next-day limit order per empty slot, for the highest-ranked setups of stocks not
+/// held; an unfilled order leaves its slot empty that day. A second-unit order counts only for a stock whose first unit was
+/// bought the day before, and takes its own slot. Sold at the next open after the exit close.
+fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Params, slots: usize,
+               scan: &(dyn Fn(&[Row]) -> Scan + Sync), why: &dyn Fn(f64) -> String, exit_why: &str, exit_after: usize, strict: bool) -> Result<Vec<P5>, String> {
     let n = x.r.len();
     let dir = std::env::var("VAULT_BASKET_DATA_DIR").map_err(|_| "needs_data: the stock basket is not loaded in this engine".to_string())?;
     let cat = crate::baskets::Catalogue::load(std::path::Path::new(&dir)).map_err(|e| format!("needs_data: the stock basket is unavailable ({e})"))?;
-    let list = cat.members(basket_for("t2w_ste_portfolio", &x.r[0].ticker, p).unwrap_or("us_sp500_past"));
+    let list = cat.members(basket_for(id, &x.r[0].ticker, p).unwrap_or("us_sp500_past"));
     let index: BTreeMap<&str, usize> = (0..m.len()).map(|a| (m.u.names[a], a)).collect();
     let pos = Members::dates(x);
-    // per stock: (order day, 4-day drop, stock, limit, fill if the order trades) and the days whose close meets the exit
-    type Order = (usize, f64, usize, Option<f64>);
+    // (order day, rank, stock, fill if the order trades, second unit) and the days whose close meets the exit
+    type Order = (usize, f64, usize, Option<f64>, bool);
     let workers = crate::summary_workers().max(1);
     let mut orders: Vec<Order> = vec![];
     let mut exits: Vec<Vec<usize>> = vec![vec![]; m.len()];
@@ -1665,18 +1671,15 @@ fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result
             let Some(&a) = index.get(chunk[k].symbol.as_str()) else { return Ok(None) };
             let mut rows = cat.ranking_rows(&chunk[k].key).map_err(|e| format!("needs_data: {}: {e}", chunk[k].symbol))?;
             rows.retain(|r| pos.contains_key(r.date.as_str()));
-            let s = Ctx::new(&rows, &[], &[]);
-            let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect::<Vec<_>>(), 20);
-            let (mut o, mut e) = (vec![], vec![]);
-            for i in 0..rows.len() {
+            let (found, exit) = scan(&rows);
+            let e = (0..rows.len()).filter(|&i| exit[i]).map(|i| pos[rows[i].date.as_str()]).collect();
+            let o = found.into_iter().filter_map(|(i, rank, limit, second)| {
                 let k = pos[rows[i].date.as_str()];
-                if s.c[i] >= s.ma5[i] { e.push(k); }
-                if i < 4 || k + 1 >= n || k + 1 < from || k + 1 > to || !crate::books::t2w::ste_setup(&s, &mf, i, (4, 20., 20., 4_000_000.)) { continue; }
-                let limit = s.c[i] * 0.97;
+                if k + 1 >= n || k + 1 < from || k + 1 > to { return None; }
                 // the order is good for the next market day only
-                let fill = rows.get(i + 1).filter(|r| pos[r.date.as_str()] == k + 1 && r.low <= limit).map(|r| r.open.min(limit));
-                o.push((k + 1, (s.c[i - 4] - s.c[i]) / s.c[i - 4], a, fill));
-            }
+                let fill = rows.get(i + 1).filter(|r| pos[r.date.as_str()] == k + 1 && (r.low < limit || (!strict && r.low == limit))).map(|r| r.open.min(limit));
+                Some((k + 1, rank, a, fill, second))
+            }).collect();
             Ok(Some((a, o, e)))
         });
         for r in got { if let Some((a, o, e)) = r? { orders.extend(o); exits[a] = e; } }
@@ -1687,18 +1690,101 @@ fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result
     for day in orders.chunk_by(|p, q| p.0 == q.0) {
         let t = day[0].0;
         held.retain(|&j| plans[j].x > t || (plans[j].x == t && !plans[j].xo));
-        let free = 10 - held.len();
-        for &(_, drop, a, fill) in day.iter().filter(|o| !held.iter().any(|&j| plans[j].a == o.2)).take(free).collect::<Vec<_>>() {
+        let free = slots - held.len();
+        let eligible = |o: &&Order| {
+            let mut mine = held.iter().filter(|&&j| plans[j].a == o.2);
+            let (first, more) = (mine.next(), mine.next());
+            if o.4 { first.is_some_and(|&j| plans[j].i + 1 == t) && more.is_none() } else { first.is_none() }
+        };
+        for &(_, rank, a, fill, second) in day.iter().filter(eligible).take(free).collect::<Vec<_>>() {
             let Some(px) = fill else { continue };
             let e = &exits[a];
-            let (xi, gone) = match e.get(e.partition_point(|&k| k < t)) { Some(&k) => m.exit_at(a, k + 1), None => m.exit_at(a, n) };
+            let (xi, gone) = match e.get(e.partition_point(|&k| k < t + exit_after))  // exit_after 1: the fill day's close does not count
+             { Some(&k) => m.exit_at(a, k + 1), None => m.exit_at(a, n) };
             held.push(plans.len());
-            plans.push(P5 { px, a, dir: 1., i: t, io: false, x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 0.1, legs: 0,
-                why: format!("set up on {} (fell {:.2}% over 4 days); limit 3% below that close filled", x.r[t - 1].date, drop * 100.),
-                xwhy: if gone { "the stock's price file ends".into() } else { "close at or above its 5-day SMA; sold at the next open".into() } });
+            plans.push(P5 { px, a, dir: 1., i: t, io: false, x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 1. / slots as f64, legs: 0,
+                why: format!("{} {} {}", if second { "second entry, next day under the 2-day SMA on" } else { "set up on" }, x.r[t - 1].date, why(rank)),
+                xwhy: if gone { "the stock's price file ends".into() } else { exit_why.into() } });
         }
     }
     Ok(plans)
+}
+
+/// Liquidity Filter on printed prices: it is dollar volume, and the basket bars are distribution-adjusted (R4 #755).
+fn printed_lf(rows: &[Row], spx: &[Row]) -> Vec<f64> {
+    let mut printed = rows.to_vec();
+    for r in &mut printed { r.close = crate::baskets::stored_price(r, r.close); }
+    crate::connors::liquidity_filter(&printed, spx)
+}
+
+/// Swing Traders Edge manual p.4-6: ten slots, ranked by the largest 4-day drop, limit 3% below the close.
+fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
+    let scan = |rows: &[Row]| -> Scan {
+        let s = Ctx::new(rows, &[], &[]);
+        let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect::<Vec<_>>(), 20);
+        let o = (4..rows.len()).filter(|&i| crate::books::t2w::ste_setup(&s, &mf, i, (4, 20., 20., 4_000_000.)))
+            .map(|i| (i, (s.c[i - 4] - s.c[i]) / s.c[i - 4], s.c[i] * 0.97, false)).collect();
+        (o, // scaled bars (R4 #755) can miss an exact tie by one ulp (HWM 1996-09-27), hence the 1e-9
+        (0..rows.len()).map(|i| s.c[i] >= s.ma5[i] * (1. - 1e-9)).collect())
+    };
+    order_slots(x, m, "t2w_ste_portfolio", from, to, p, 10, &scan, &|drop| format!("(fell {:.2}% over 4 days); limit 3% below that close filled", drop * 100.),
+                "close at or above its 5-day SMA; sold at the next open", 0, false)
+}
+
+/// R3/R4 Guide p.6 (rules 1-8) and p.9: base rules, 10 or 20 slots, highest 100-day HV first, limit 5% below the close.
+fn r3r4_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
+    let spx = PRELOADED.get().and_then(|d| d.get("SPX")).ok_or("needs_data: the Liquidity Filter needs the SPX benchmark's close and volume, which are not loaded")?;
+    let scan = |rows: &[Row]| -> Scan {
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
+        let trend = crate::connors::sma(&s.c, 200);
+        let o = (4..rows.len()).filter(|&i| crate::books::r3r4::base_setup(&s, &trend, i)).map(|i| (i, s.hv100[i], s.c[i] * 0.95, false)).collect();
+        (o, (0..rows.len()).map(|i| s.c[i] > s.ma5[i] * (1. + 1e-9)).collect())
+    };
+    order_slots(x, m, "r3r4_portfolio", from, to, p, pint(p, "slots", 10., 10., 20.), &scan, &|hv| format!("(HV(100) {hv:.1}); limit 5% below that close filled"),
+                "close above its 5-day SMA; sold at the next open", 0, false)
+}
+
+/// Raptor deck and intro rules 2-10: 10, 20 or 50 slots, highest 100-day HV first, bought and sold at the next open.
+fn prap1_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
+    let spx = PRELOADED.get().and_then(|d| d.get("SPX")).ok_or("needs_data: the rules need the SPX benchmark's close and volume, which are not loaded")?;
+    let bench = crate::connors::hv_ddof(&spx.iter().map(|r| r.close).collect::<Vec<_>>(), 100, 0.);
+    let bench: BTreeMap<&str, f64> = spx.iter().zip(bench).map(|(r, v)| (r.date.as_str(), v)).collect();
+    let scan = |rows: &[Row]| -> Scan {
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
+        let (trend, ma2, hv) = (crate::connors::sma(&s.c, 200), crate::connors::sma(&s.c, 2), crate::connors::hv_ddof(&s.c, 100, 0.));
+        let exit: Vec<bool> = (0..rows.len()).map(|i| s.rsi2[i] > 75.).collect();
+        let (mut o, mut under) = (vec![], 0);
+        for i in 0..rows.len() {
+            under = if s.c[i] < ma2[i] { under + 1 } else { 0 };
+            let b = bench.get(rows[i].date.as_str()).copied().unwrap_or(f64::NAN);
+            if !(under == 5 && s.c[i] > trend[i] && s.rsi2[i] < 75. && s.adx10[i] > 35. && s.lf[i] > 300. && hv[i] >= 2. * b) { continue; }
+            o.push((i, hv[i], f64::INFINITY, false));
+            if i + 1 < rows.len() && !exit[i + 1] && s.c[i + 1] < ma2[i + 1] { o.push((i + 1, hv[i + 1], f64::INFINITY, true)); }
+        }
+        (o, exit)
+    };
+    order_slots(x, m, "prap1_portfolio", from, to, p, pint(p, "slots", 10., 10., 50.), &scan, &|hv| format!("(HV(100) {hv:.1}); bought at the open"),
+                "RSI(2) above 75; sold at the next open", 0, false)
+}
+
+/// Raptor-II Guidebook p.5-9, deck slides 9, 30, 33: 10, 15 or 20 slots, highest 100-day HV first, limit 8% below the close.
+fn prap2_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result<Vec<P5>, String> {
+    let spx = PRELOADED.get().and_then(|d| d.get("SPX")).ok_or("needs_data: the Liquidity Filter needs the SPX benchmark's close and volume, which are not loaded")?;
+    let scan = |rows: &[Row]| -> Scan {
+        let mut s = Ctx::new(rows, spx, &[]);
+        s.lf = printed_lf(rows, spx);
+        let (long, short, hv) = (crate::connors::sma(&s.c, 200), crate::connors::sma(&s.c, 20), crate::connors::hv_ddof(&s.c, 100, 0.));
+        let o = (5..rows.len()).filter(|&i| {
+            let c = &s.c;
+            c[i] > long[i] && c[i] < short[i] && s.rsi2[i] < 5. && s.adx10[i] > 20. && hv[i] > 20. && s.lf[i] > 3.
+                && (c[i] / c[i - 5] < 0.85 || c[i] / c[i - 2] < 0.925)
+        }).map(|i| (i, hv[i], s.c[i] * 0.92, false)).collect();
+        (o, (0..rows.len()).map(|i| s.rsi2[i] > 70.).collect())
+    };
+    order_slots(x, m, "prap2_portfolio", from, to, p, pint(p, "slots", 10., 10., 20.), &scan, &|hv| format!("(HV(100) {hv:.1}); limit 8% below that close filled"),
+                "RSI(2) above 70; sold at the next open", 1, true)
 }
 
 /// Daragan, Short-Term Trading Analysis ch.2-6: least-squares trend T and deviation D over the last N closes, i = 1..N.
@@ -2154,6 +2240,9 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         let mom = |j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool| Mom { j, k, high52, frac, count, entry_days, exit_days, skip_month, long_only: side, skip_recent: 0, annual: false };
         let (plans, book) = match id {
             "t2w_ste_portfolio" => (ste_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "r3r4_portfolio" => (r3r4_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "prap1_portfolio" => (prap1_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "prap2_portfolio" => (prap2_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
             "jtwl_jk" | "jtwl_jk_skip" => {
                 let (j, k, d) = (pint(p, "j", 6., 1., 12.), pint(p, "k", 6., 1., 12.), if id == "jtwl_jk_skip" { 5 } else { 0 });
                 (momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
