@@ -112,13 +112,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (d, lvl) = if x.o[i] < x.l[i - 1] { (1.0, x.l[i - 1] + pa) } else if x.o[i] > x.h[i - 1] { (-1.0, x.h[i - 1] - pa) } else { continue };
         // ---- intraday wave 2b block: real SPX 1-minute bars (path = 1, default)
         if getp(id, p, "path") >= 0.5 {
-            use crate::intraday::{stop_entry_day, Level};
+            use crate::intraday::{stop_entry_day_at, Level};
             let Some(mut b) = crate::intraday_w2b::day(x, i) else { continue };
             // R4 #897: a level equal to the minute's high or low is touched (float levels): relative tolerance 1e-9
             for z in &mut b { z.h += z.h * 1e-9; z.l -= z.l * 1e-9; }
-            let Some((_, px, st)) = stop_entry_day(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, f| Some(Level { up: d < 0.0, px: f - d * sl })) else { continue };
+            let Some((_, px, st, at, xat)) = stop_entry_day_at(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, f| Some(Level { up: d < 0.0, px: f - d * sl })) else { continue };
             let t = new_trade(d, i, px, "stop", i - 1);
-            out.push(match st { Some(xp) => finish(t, i, xp, i, "Stop loss ($2,500)"), None => finish(t, i, x.c[i], i, "End of day") });
+            let t = match st { Some(xp) => finish(t, i, xp, i, "Stop loss ($2,500)"), None => finish(t, i, x.c[i], i, "End of day") };
+            out.push(crate::intraday::filled(&x.r[i].ticker, t, at, xat)); // R4 #725
             continue;
         }
         // ---- end intraday wave 2b block ----

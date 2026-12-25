@@ -138,7 +138,7 @@ fn momentum(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64, daytrade: 
 /// stop 6.00 points under the system entry level (p.3: not from the fill) counts on later minutes [fill-minute convention as
 /// wave 1]; otherwise out on the official close. Days without minute data make no trade.
 fn daytrade_minutes(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64) -> Vec<Trade> {
-    use crate::intraday::{stop_entry_day, Level};
+    use crate::intraday::{filled, stop_entry_day_at, Level};
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = vec![];
     for i in from.max(n + 2)..=to {
@@ -147,11 +147,12 @@ fn daytrade_minutes(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64) ->
         let lv = c[i - 1] + tr;
         let Some(b) = crate::intraday_w2b::day(x, i) else { continue };
         let stop = |_: usize, _: f64| (stop_pts > 0.0).then(|| Level { up: false, px: lv - stop_pts });
-        let Some((_, px, st)) = stop_entry_day(&b, 0, &[Level { up: true, px: lv }], &stop) else { continue };
-        out.push(match st {
+        let Some((_, px, st, at, xat)) = stop_entry_day_at(&b, 0, &[Level { up: true, px: lv }], &stop) else { continue };
+        let t = match st {
             Some(xp) => trade(i, px, i, xp, "stop", "stop"),
             None => trade(i, px, i, c[i], "exit on the close", "stop"),
-        });
+        };
+        out.push(filled(&x.r[i].ticker, t, at, xat)); // R4 #725
     }
     out
 }

@@ -5,7 +5,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "rubpi";
 const ID: &str = "rubpi_floor0";
 
-const NOTE: &str = "[Declared readings, R4 #339/#554; unverified] Printed (pdf pp.357-377): each one-year policy starts with a 0% floor; the upside capture comes from Black-Scholes on the volatility relative to cash and is recalculated, with a new volatility estimate, before every trade; the S&P 500 share is delta x index / insured value and the rest is held in one-year T-bills; trade when the index return divided by the bill return since the last trade is close to 1.04 or 0.96, or after 32 trading days; if cash alone only just reaches the floor, hold 100% cash to the payoff date. Four choices the book leaves open: (1) the relative volatility is the standard deviation of the daily index-over-bill log returns of the trailing 504 trading days, annualised with 252 (the book says 'based on the last couple of years'; this measures its relative volatility of p.368 directly, so the cash volatility and correlation are not separate inputs); (2) 'close to 1.04 or 0.96' = the first close at or beyond them; (3) the plan restarts at each year's last close; (4) the 32-day clause fires on the 32nd trading day after the last trade (the book's printed dates are mostly 33 days apart, one is 32). The 0% floor is an aim and is not held: 14 of the 31 calendar years 1996-2026 end below zero, the worst 2020 at -1.32%. Data adaptations (#340): the bill leg is the held 3-month DTB3 bill index (actual/360), with the same print discounting the floor (the previous day's print is not yet out at the close), in place of the one-year bill; time to the payoff date is calendar days / 365; runs on SPY only; SPY closes carry no reinvested dividends, so results are below the book's S&P 500 fund. Trades at the close. In years with bill yields near zero there is almost no room for risk, so the plan sits in cash. The book assumes no costs; the engine's costs are charged on the whole position at each revision.";
+const NOTE: &str = "[Declared readings, R4 #339/#554; unverified] Printed (pdf pp.357-377): each one-year policy starts with a 0% floor; the upside capture comes from Black-Scholes on the volatility relative to cash and is recalculated, with a new volatility estimate, before every trade; the S&P 500 share is delta x index / insured value and the rest is held in one-year T-bills; trade when the index return divided by the bill return since the last trade is close to 1.04 or 0.96, or after 32 trading days; if cash alone only just reaches the floor, hold 100% cash to the payoff date. Four choices the book leaves open: (1) the relative volatility is the standard deviation of the daily index-over-bill log returns of the trailing 504 trading days, annualised with 252 (the book says 'based on the last couple of years'; this measures its relative volatility of p.368 directly, so the cash volatility and correlation are not separate inputs); (2) 'close to 1.04 or 0.96' = the first close at or beyond them; (3) the plan restarts at each year's last close; (4) the 32-day clause fires on the 32nd trading day after the last trade (the book's printed dates are mostly 33 days apart, one is 32). The 0% floor is an aim and is not held: 14 of the 31 calendar years 1996-2026 end below zero, the worst 2020 at -1.32%. Data adaptations (#340): the bill leg is the held 3-month DTB3 bill index (actual/360), with the same print discounting the floor (the previous day's print is not yet out at the close), in place of the one-year bill; time to the payoff date is calendar days / 365; runs on SPY only; SPY closes carry no reinvested dividends, so results are below the book's S&P 500 fund. The 4% and 32-day tests and the share use the account really held, from the fill prices (p.371). In years with bill yields near zero there is almost no room for risk, so the plan sits in cash. The book assumes no costs; the engine's costs are charged on the whole position at each revision.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Portfolio insurance: one-year 0% floor by dynamic replication (4% moves or 32 days)", group: "Portfolio insurance", session: 0,
@@ -50,7 +50,7 @@ fn mix(v: f64, pv: f64, sd: f64) -> f64 {
 
 /// Revisions as (bar, share in the index, reason); the rest of the account is in bills. `s` = index closes, `bill` = the bill index
 /// (rotation.rs bills()), `tb` = the raw DTB3 prints used to discount the floor. A revision at bar k uses nothing after k.
-pub fn events(x: &Ctx, s: &[f64], bill: &[f64], tb: &[f64], from: usize, to: usize, p: &Params) -> Vec<(usize, f64, String)> {
+pub fn events(x: &Ctx, s: &[f64], o: Option<(&[f64], &[f64])>, bill: &[f64], tb: &[f64], from: usize, to: usize, p: &Params) -> Vec<(usize, f64, String)> {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (n, mv, maxd) = (g("window", 504.).max(2.) as usize, g("move", 4.) / 100., g("days", 32.) as usize);
     let year_end = |i: usize| i + 1 < x.r.len() && x.r[i + 1].date[..4] != x.r[i].date[..4];
@@ -70,26 +70,37 @@ pub fn events(x: &Ctx, s: &[f64], bill: &[f64], tb: &[f64], from: usize, to: usi
         Some((mix(v, pv, sd * (days / 365.).sqrt()), v <= pv, sd))
     };
     let mut out = Vec::new();
-    let (mut v, mut w, mut last, mut end, mut live) = (1.0, 0.0, 0usize, 0i64, false);
+    // R4 #893 (3), p.371: the account really held. v = its value when the holdings (share w) were last traded, at prices sr / br;
+    // an order decided at one close is filled at the next real open (at the close itself when `o` is None).
+    let (mut v, mut w, mut sr, mut br, mut last, mut end, mut live, mut held) = (1.0, 0.0, 1.0, 1.0, 0usize, 0i64, false, false);
+    let mut pending: Option<(usize, f64)> = None;
     for k in from..=to {
-        let now = if live { v * (w * s[k] / s[last] + (1. - w) * bill[k] / bill[last]) } else { v };
-        if year_end(k) && k < to {
-            // restart: a new one-year policy from this close
-            end = crate::day_number(&format!("{}-12-31", &x.r[k + 1].date[..4]));
-            live = false;
-            if let Some((share, _, sd)) = target(k, 1., end) {
-                (v, w, last, live) = (1., share, k, true);
-                out.push((k, share, format!("new one-year policy, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.)));
-            }
-            continue;
+        if let (Some((f, share)), Some((so, bo))) = (pending, o) {
+            if f <= k { v *= if held { w * so[f] / sr + (1. - w) * bo[f] / br } else { 1. }; (w, sr, br, last, held, pending) = (share, so[f], bo[f], f, true, None); }
         }
-        if !live { continue; }
-        let ratio = (s[k] / s[last]) / (bill[k] / bill[last]);
-        let Some((share, stop, sd)) = target(k, now, end) else { continue };
-        if !(stop || ratio >= 1. + mv || ratio <= 1. - mv || k - last >= maxd) { continue; }
-        let share = if stop { 0. } else { share };
-        out.push((k, share, if stop { "stop-out: all cash until the payoff date".into() } else { format!("revision, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.) }));
-        (v, w, last, live) = (now, share, k, !stop);
+        if pending.is_some() { continue; }
+        let now = if held { v * (w * s[k] / sr + (1. - w) * bill[k] / br) } else { 1.0 };
+        let (order, why) = if year_end(k) && k < to {
+            // restart: a new one-year policy from this close, the account at this close = 1
+            end = crate::day_number(&format!("{}-12-31", &x.r[k + 1].date[..4]));
+            v /= now;
+            live = false;
+            let Some((share, _, sd)) = target(k, 1., end) else { continue };
+            live = true;
+            (share, format!("new one-year policy, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.))
+        } else {
+            if !live { continue; }
+            let ratio = (s[k] / sr) / (bill[k] / br);
+            let Some((share, stop, sd)) = target(k, now, end) else { continue };
+            if !(stop || ratio >= 1. + mv || ratio <= 1. - mv || k - last >= maxd) { continue; }
+            live = !stop;
+            if stop { (0., "stop-out: all cash until the payoff date".into()) } else { (share, format!("revision, volatility {:.1}%, {:.1}% in the index", sd * 100., share * 100.)) }
+        };
+        out.push((k, order, why));
+        match o {
+            None => { v *= if held { w * s[k] / sr + (1. - w) * bill[k] / br } else { 1. }; (w, sr, br, last, held) = (order, s[k], bill[k], k, true); }
+            Some(_) => match crate::connors::next_real(x, k, to) { Some(f) => pending = Some((f, order)), None => break },
+        }
     }
     out
 }
@@ -108,6 +119,20 @@ mod tests {
         let t = 49.0_f64 / 52.0;
         assert!((super::mix(1.039, 1.091_f64.powf(-t), 0.120 * t.sqrt()) - 0.835).abs() < 0.003);
         assert_eq!(super::mix(0.9, 0.91, 0.1), 0.0);
+    }
+    /// R4 #893 (3), p.371: the triggers and the share use the account really held, so "since the last trade" starts at the fill.
+    #[test]
+    fn a_move_is_measured_from_the_fill_not_from_the_signal_close() {
+        let rows: Vec<Row> = (0..720).map(|i| { let c = if i < 672 { 100. + 0.3 * (i % 2) as f64 } else { 110. + 0.3 * (i % 2) as f64 };
+            Row { ticker: "SPY".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 336, (i / 28) % 12 + 1, i % 28 + 1), open: c, high: c + 1., low: c - 1., close: c, volume: None } }).collect();
+        let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        x.extra.insert("DTB3".into(), vec![5.0; rows.len()]);
+        let data = std::collections::BTreeMap::from([("SPY".to_string(), rows.clone())]);
+        let acc = crate::books::rotation::account(super::ID, &x, 0, rows.len() - 1, 0., &crate::connors::Params::new(), Some(&data)).unwrap().unwrap();
+        let mut fills: Vec<usize> = acc.trades.iter().map(|t| t.legs[0].i).collect();
+        fills.sort();
+        fills.dedup();
+        assert!(fills[0] == 672 && fills[1] - fills[0] >= 32, "{fills:?}");
     }
     #[test]
     #[ignore]
@@ -132,7 +157,7 @@ mod tests {
         let data = std::collections::BTreeMap::from([("SPY".to_string(), rows.clone())]);
         let acc = crate::books::rotation::account(super::ID, &x, 0, rows.len() - 1, 0., &crate::connors::Params::new(), Some(&data)).unwrap().unwrap();
         let b = crate::books::rotation::bills(&x).unwrap();
-        let ev = super::events(&x, &x.c, &b, x.extra.get("DTB3").unwrap(), 0, rows.len() - 1, &crate::connors::Params::new());
+        let ev = super::events(&x, &x.c, Some((&x.o, &b)), &b, x.extra.get("DTB3").unwrap(), 0, rows.len() - 1, &crate::connors::Params::new());
         let mut o = String::new();
         for (k, w, why) in ev { o += &format!("W\t{}\t{:.6}\t{}\n", rows[k].date, w, why.starts_with("stop") as u8); }
         for (k, v) in acc.equity.iter().enumerate() { o += &format!("E\t{}\t{:.6}\n", rows[k].date, v); }

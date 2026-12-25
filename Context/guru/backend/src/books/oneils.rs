@@ -7,7 +7,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "oneils";
 const ID: &str = "oneils_short_50dma";
 
-const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts when the stock makes a new absolute high; (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The market follow-through-day and panic covers (p.83, 196-200) are market-level and not coded. The book prints hindsight model cases only, no backtest table.";
+const NOTE: &str = "[Stated rule, audit read D037876 rules_found; 4 counted unstated details (#339/#400, audit verdict wins #474)] (1) 'high volume / increased volume' break = volume above its own 50-day average; (2) a rally = a close above the 50-day average after a close below it, and the count restarts only when the stock makes a new absolute high: after a covered short the next high-volume break is shorted again, as the book says to keep watching a stock that stopped one out (pp.267-268); (3) 'former leader' = a rise of at least 100 percent from the lowest close in the 252 days before the peak to the peak close (the screen is a reading, the peak date itself is objective); (4) the general-market bear-trend filter is NOT applied (the book gives distribution days and follow-through days but no single on/off rule), so every qualifying break is shorted. Labelled, not counted: absolute peak = highest close so far; 5 months = 105 sessions; stop 7 percent (inside 'a little less than 8 percent') and target 20 percent (inside 20-30 percent) checked on the high and low of each later bar, a gap through a level fills at the open, stop first when one bar touches both; entry at the close of the breaking bar. The market follow-through-day and panic covers (p.83, 196-200) are market-level and not coded. The book prints hindsight model cases only, no backtest table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "O'Neil short sale: former leader breaks the 50-day average on volume after 3-4 rallies above it", group: "O'Neil · How to Make Money Selling Stocks Short", session: 0, dir: "Short", status: Status::Live,
@@ -65,7 +65,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         }
                         let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
                         if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits: vec![] }); }
-                        rallies = 0; broke = false; i = xi + 1; continue;
+                        i = xi + 1; continue; // R4 #893 (2), pp.267-268: the stock stays a candidate, the count starts again only at a new high
                     }
                 }
                 broke = true; // the first (or a later) break below the 50-day average
@@ -79,6 +79,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// R4 #893 (2), D037876 pp.267-268: after a trade the next high-volume break is shorted again; the rallies are not counted anew.
+    #[test]
+    fn a_second_short_needs_no_new_count() {
+        let c: Vec<f64> = (0..700).map(|i| if i <= 260 { 100. + i as f64 } else { let t = (i - 260) as f64; (360. - 0.35 * t) * (1. + 0.06 * (t * std::f64::consts::TAU / 40.).sin()) }).map(|v: f64| v.min(360.)).collect();
+        let r: Vec<crate::Row> = c.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("20{:02}-{:02}-{:02}", 10 + i / 336, (i / 28) % 12 + 1, i % 28 + 1), open: c, high: c * 1.001, low: c * 0.999, close: c, volume: Some(1000. + i as f64) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() >= 2 && t[1].signal_i - t[0].exit_i <= 40, "{:?}", t.iter().map(|t| (t.signal_i, t.exit_i)).collect::<Vec<_>>());
+    }
     /// REV-1216l: the former-leader rule is admitted on actual stocks only, never on an index or ETF.
     #[test]
     fn admitted_on_native_stocks_only() {
