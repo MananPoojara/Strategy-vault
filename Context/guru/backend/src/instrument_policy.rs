@@ -389,6 +389,12 @@ fn intraday_p1_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool)->Opt
     if crate::intraday_ep::K4_SPY.contains(&def.id) { // lane K4
         return Some(Issue{status:"needs_data",note:format!("This S&P future day trade runs on the tradable SPY 1-minute bars only; the SPX cash-index minutes are stale at the open and flatter it (comparison only), and {ticker} would need another session clock, so no result is published.")});
     }
+    if def.id=="ecqt_es_bb_5m" { // lane K3 (REV-1225-k3-ecqt F1)
+        return Some(Issue{status:"needs_data",note:format!("Chan's rule was written for the E-mini S&P (ES). SPY 5-minute bars stand in for it, and only SPY has been run; {ticker} would need its own run and another choice of stand-in, so no result is published.")});
+    }
+    if def.id=="rwtlc_orb_gap" { // lane K3
+        return Some(Issue{status:"needs_data",note:format!("Weissman shows this opening-range day trade on a US share. It has been run on SPY 1-minute bars only; {ticker} would need its own run, tick size and session clock, so no result is published.")});
+    }
     if crate::intraday_ep::spy_only(def.id) { // lane K53 (decision #229 (1))
         return Some(Issue{status:"needs_data",note:format!("This day-trade rule's 1-point risk and 1/8 entry offset are literal US-dollar amounts for a share price, and it needs real 1-minute bars. It runs on SPY only, an ETF that has never split (decision #229); {ticker} would need an invented conversion, so no result is published.")});
     }
@@ -1126,6 +1132,8 @@ fn joe_ross_policy(def:&StrategyDef)->Option<Policy> {
 const ROTATION_BASIS:&str="Rotation across several actual US ETFs (books::rotation, lane K28): the rule's own universe is read from the vault's US price file, SPY supplies the calendar and the benchmark, and each holding is the ETF named in its trade. It runs only on SPY; an index, another ETF or a stock cannot stand in for the universe, and India has no sector or multi-asset series in the vault (decision #11).";
 /// Lane K56 (5 Nov 2026, EP5): basket ranking rules rank the stocks of a vault basket and hold them on one account (books::rotation).
 const ECQT_PAIR_BASIS:&str="Chan's GLD/GDX pair (books::ecqt on the two-leg spread engine, lane P1): the book's own two ETFs, GLD (the vault's US price file, the run's context and benchmark) and GDX (Norgate US Equities snapshot, joined by exact date). It runs only on GLD; no other instrument or market stands in for the pair.";
+const ECQT_BB_BASIS:&str="Chan's ES mean-reversion rule (books::ecqt) on SPY 1-minute bars 2000-01..2025-10 built into 5-minute bars, as a declared stand-in for the E-mini S&P. Positions are held across sessions and overnight and there are no stops; every fill is at a bar's open. An own Python reference matched the engine trade for trade in two windows run separately (2000-2012: 12,025 trades; 2013-2025: 11,275).";
+const RWTLC_ORB_BASIS:&str="Weissman's opening-range breakout (books::rwtlc) on SPY 1-minute bars 2000-01..2025-10, one liquid US ETF in place of the book's Intel example. A day trade: entry on a stop, two halves exited separately, anything left at the close. An own Python reference matched the engine trade for trade.";
 const RBHETF_BASIS:&str="Hanna ETF Money Flow (books::rbhetf on the two-leg spread account, lane K3; R4 #392): the book trades eight US indices ranked by ReIS with the VXO; the vault holds five NSE indices and India VIX, so the run is on NIFTY 50 (the S&P 500 and the SPY leg) ranking NIFTY 50, NIFTY BANK, NIFTY IT, NIFTY MIDCAP 100 and NIFTY MIDCAP SELECT with India VIX as the VXO: a declared India adaptation (R4 #340). It runs only on NIFTY 50.";
 const PAIRS_BASIS:&str="Pairs trade of two actual stocks (books::vanvliet on the two-leg spread engine, lane P1; R4 #297): Kumiega & Van Vliet name no pair, so the vault declares same-sector pairs (US KO/PEP, option XOM/CVX; India HDFCBANK/ICICIBANK, option TCS/INFY: 'pair chosen by the vault'). The stocks' own daily files are joined by exact date with the SPY or NIFTY 50 calendar; the index or ETF is the calendar and the benchmark, never a stand-in for the stocks. A pair chosen by the vault instead of the authors' unnamed pair is a declared application.";
 const BASKET_BASIS:&str="Stock-basket ranking (books::rotation EP5, lane K56; user rule: rankings run on baskets, decision #20): the rule ranks the US stocks of a vault basket on the SPY calendar (default: every stock in the vault that was ever in the index, us_sp500_past / us_dow30_past, membership dates not known, decision #239; option: today's members; atm04_mtpg: the column's 18 named stocks) and each trade is one of those stocks. SPY is the calendar and the benchmark, never a stand-in for the stocks. India is withheld: the NSE basket is the 2026 member list, and a ranking over 20 years of today's members is dominated by survivorship bias (#239 (2)). A ranking on these baskets instead of the author's universe is a declared application.";
@@ -1145,6 +1153,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
     if intraday_p1(def) && intraday_w1_spx_id(def.id) {let mut p=requirement("declared_index_timing", &["index"], INTRADAY_W1_SPX_BASIS);p.market_adaptation=true;return p;} // intraday wave 1
+    if def.id=="ecqt_es_bb_5m" {let mut p=requirement("declared_index_timing", &["etf"], ECQT_BB_BASIS);p.market_adaptation=true;return p;} // lane K3 (F2)
+    if def.id=="rwtlc_orb_gap" {let mut p=requirement("declared_index_timing", &["etf"], RWTLC_ORB_BASIS);p.market_adaptation=true;return p;} // lane K3
     if intraday_p1(def) {let mut p=requirement("declared_index_timing", &["index","etf"], INTRADAY_P1_BASIS);p.market_adaptation=true;return p;} // intraday phase 1
     if options_p2(def) && def.book=="as51ts" {return requirement("options_underlying", &["index"], AS51_OPT_BASIS);} // lane F2: the book's own market (NIFTY weekly options)
     if options_p2(def) {let mut p=requirement("options_underlying", &["index","etf"], OPTIONS_P2_BASIS);p.market_adaptation=true;return p;} // options phase 2
@@ -1628,6 +1638,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "mpts" if id=="mpts_sp_cp_yield" => index("Pring, Trading Systems Explained (2003) Ch.17 pp.161-170 times the S&P Composite with the 3-month commercial paper yield; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
         "mzwws" if matches!(id,"mzwws_installment_debt"|"mzwws_monetary_model"|"mzwws_super_model"|"mzwws_double_barreled") => index("Zweig, Winning on Wall Street Ch.4 pp.64-69 (Tables 7-8) time the Zweig Unweighted Price Index and the S&P 500 with US consumer installment debt; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
         "mzwws" if id=="mzwws_prime_rate" => index("Zweig, Winning on Wall Street Ch.4 Tables 1-2 time the Zweig Unweighted Price Index and the S&P 500 with the US prime rate; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
+        "ramtm" if id=="ramtm_stock_model" => index("Anderson, Market Timing Models chapters 4 and 9 forecast the S&P 500 with US monthly series; S&P 500 index only (R4 #364 (2))."),
         "sgfun" if id=="sgfun_prime_dow" => index("Schwager, Fundamental Analysis Ch.33 pp.590-591 / Figure 33.9 times the Dow Jones Industrial Average with the US prime rate; index market-timing rule: runs on actual indices (DJIA where held, else SPX), not ETFs or stocks (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
         "mbhfe" if member(id,&["mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve"]) => index("Boucher, The Hedge Fund Edge Ch.2 p.64-73 (Spreadsheets 2.1-2.8) time the S&P 500 with US interest-rate gauges. Index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)); ETFs and single stocks are not tested by the book."),
         "mbhfe" if id=="mbhfe_cpi_fast_slow" => index("Boucher, The Hedge Fund Edge Ch.2 p.86-88 (Spreadsheets 2.18-2.19) time the S&P 500 with a US consumer-price gauge. Index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)); ETFs and single stocks are not tested by the book."),
@@ -1872,7 +1883,9 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
+        "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
+        "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
         "rgc_cot"=>"Held: futures model. Ruggiero prints COT settings for T-bond and coffee futures only (p.90-91).",
         "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
         "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",
@@ -3749,7 +3762,7 @@ mod tests {
         for id in ["ptjmt_cvr4","ptjmt_cvr4_friday"] {
             let d=cat.iter().find(|d|d.id==id).unwrap();
             assert!(!reviewed_cash_rule(d));
-            assert_eq!(policy(d).requirement,"source_review_required");
+            assert_eq!(policy(d).requirement,"futures");
             assert!(check(d,"SPY",false).is_some());
         }
     }
@@ -3772,7 +3785,7 @@ mod tests {
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
         // Held: discretionary, intraday, futures/COT data, or incomplete in the book.
-        for d in all.iter().filter(|d|!want.contains(&d.id)) {
+        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot") { // jb624_cot: commodity futures listing
             assert!(!reviewed_cash_rule(d));assert_eq!(policy(d).requirement,"source_review_required","{}",d.id);
         }
         assert!(!reviewed_cash_rule(&def("jb624_pop","jbudt")));
