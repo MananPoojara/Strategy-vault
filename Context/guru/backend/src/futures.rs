@@ -1003,7 +1003,9 @@ const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
     // R4 #801 (2): the SPI open changes only this contract; the card's index, ETF and stock pages keep the whole history
     ("mjspt_3dma", "&YAP", "1983-02-16", "1991-12-31", crate::books::mhstp::YAP_WHY),
     ("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
-    ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("lwnl_tg_close", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_moy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_rx15", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("dmast_kalman_ghk", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_gap_failure_buy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_tdom17_long", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap_f5", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp1", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp2", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
+    ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("lwnl_tg_close", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_moy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_rx15", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("dmast_kalman_ghk", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_gap_failure_buy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_tdom17_long", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap_f5", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp1", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp2", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY),
+    // K3 review of ctcn_goldfarb (R4 #801 (1)): the entry reads which side of the pivot the day opened
+    ("ctcn_goldfarb", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY)];
 const SCCHVID_WHY: &str = "the article's reference deviations (6 and 4 S&P points, 'a 10-year average' of 1980s weekly data) are used literally on the S&P contract (R4 #293 (4)); they belong to the article's period (to July 1991), and later the smoothing constant 0.15 x s10 / 4 exceeds 1 on more and more weeks, so only that period is published";
 const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 (R4 #323/#324: US$500 per index point 1985-11..1996-07; the start of the later US$1,000 contract is not established), and this card's $4,000 risk limit and $10,000 profit exit need it (R4 #334)";
 /// The published run period of a card on ticker `t`, if it is limited to the book's window (BOOK_WINDOW) or to a known multiplier (USD_WINDOW).
@@ -2154,6 +2156,11 @@ mod tests {
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].entry_kind), (1, 15, 20, "close"), "{t:?}");
         assert!(crate::books::mhstp::window("lwlts_bonds_channel_bstop").is_some_and(|w| w.1 == "1995-07-31"));
         TEST_ROWS.with(|t| t.borrow_mut().clear());
+    }
+    #[test]
+    fn goldfarb_sp_stops_at_the_open_change() {
+        assert_eq!(window("ctcn_goldfarb", "E-mini S&P 500 (Norgate &SP)"), Some(("1982-04-21", "1995-07-31")));
+        assert_eq!(window("ctcn_goldfarb", "US T-Bond (Norgate &ZB)"), None);
     }
     #[test]
     fn jk21_stops_at_the_sp_open_change() {
