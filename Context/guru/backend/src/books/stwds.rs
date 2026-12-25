@@ -62,7 +62,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d!("stwds_filter_12_10", "Filter rule x = 0.12, y = 0.10 (best mean 1987-96)", full, Status::Live, FILTER_R, false,
            Some(Claim { trades: "6 (4 long / 2 short)", win: "4 / 6", avg: "34.38% per trade; 14.4%/yr", hold: "411.7 days", period: "DJIA 1987-1996 (Table VI)" })),
         d!("stwds_cumwealth", "Recursive cumulative-wealth rule (follow yesterday's best rule)", "Table V-VI · Recursive rule",
-           Status::NotTestable("needs the full 7,846-rule universe, whose 'e' alternative-extrema rules, time-delay filter and band/hold combinations are not specified exactly (App. 1 gives counts, not the combination logic)"),
+           Status::NotTestable("held (R4 #808): App. 1 gives all 7,846 parameter values but the rule families are not fully defined: tie between equal-wealth rules; start of the wealth account and rules without enough history; whether the time delay counts the first signal day; channel width 'within x % of the low' (Sec. III) or x times the high (App. 1); percentage band on a negative OBV average; state after a holding period ends"),
            &["E|\"on each day ... we first determine the best-performing trading rule to date. That is, we find the rule with the greatest cumulative wealth ... and then follow the signal of that rule on the following day\" (p.18)"], false,
            Some(Claim { trades: "6,160", win: "2,476 / 6,160", avg: "0.26% per trade; 14.9%/yr", hold: "4.2 days", period: "DJIA 1897-1996 (Table V)" })),
     ]

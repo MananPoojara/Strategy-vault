@@ -1341,6 +1341,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
 /// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
 pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci"];
 const RAW_SIGNALS: &str = "raw_signals";
+const PCT_RAW_NOTE: &str = "This rule uses a percentage of the price. On futures the swing size is read on the back-adjusted price by default; the option pct_unadj = 1 reads it on the unadjusted price of the contract held, with fills, stops, targets and profit unchanged. At the default settings &6E gives 30 trades by default and 37 with the option, &6J 40 and 84. The default stays because the book prints no test results and the 2 percent size is our own reading (R4 #862). On the yen future the roll adjustment is up to about twice the traded price, so 2 percent of the unadjusted price is a much smaller move and gives more trades. The option raw_signals = 1 instead reads every signal and order level from the unadjusted prices, so the price step at a contract change can then move a signal or trigger a stop or target.";
 pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held. The option changes every signal and order level, so the price step at a contract change can then move a signal or trigger a stop or target.";
 
 /// `old` with the raw_signals sentence appended for the ratio cards (cached: policy() returns &'static str).
@@ -1348,8 +1349,9 @@ pub fn raw_signals_note(id: &str, old: &'static str) -> &'static str {
     if !RATIO_CARDS.contains(&id) { return old; }
     static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
     C.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_insert_with(|| {
+        let note = if crate::futures::PERCENT_RAW_FUT_ONLY.contains(&id) { PCT_RAW_NOTE } else { RAW_SIGNALS_NOTE };
         let skip = if id == "w59tw_bci" { " By default, days with a back-adjusted price of zero or less are skipped: in 1984-2000 that is 1,701 of 4,286 T-bond days and 2,106 of 4,293 soybean days." } else { "" };
-        Box::leak(format!("{old} {RAW_SIGNALS_NOTE}{skip}").into_boxed_str())
+        Box::leak(format!("{old} {note}{skip}").into_boxed_str())
     })
 }
 /// Signals on the unadjusted bars, then every price moved by that bar's (adjusted - unadjusted) close so fills are the held contract's.
@@ -1806,6 +1808,42 @@ mod close_exit_tests {
 #[cfg(test)]
 mod raw_signals_tests {
     use super::*;
+    /// R4 #641: with adjusted = raw + 50 a card that takes its percentages on the raw price gives the raw trades moved by 50.
+    #[test]
+    fn percent_rules_read_the_raw_price() {
+        // etfs: 1-2-3-4 legs, with a 2.6 point wiggle that is a swing at 2 percent of the raw price and not of the adjusted one
+        let cycle: [f64; 12] = [100., 120., 110., 135., 115., 100., 120., 110., 124., 121.4, 135., 115.];
+        let mut legs = vec![100.];
+        for w in cycle.iter().cycle().take(200).collect::<Vec<_>>().windows(2) { let n = (w[1] - w[0]).abs().ceil() as usize; legs.extend((1..=n).map(|k| w[0] + (w[1] - w[0]) * k as f64 / n as f64)); }
+        let waves: Vec<f64> = (0..1500).map(|i| 100. + 30. * (i as f64 / 9.).sin() + 8. * (i as f64 / 37.).sin()).collect();
+        for id in ["etfs_1234", "nktrd_ftse_december"] {
+            let path: &[f64] = if id == "etfs_1234" { &legs[..1500] } else { &waves };
+            let raw: Vec<Row> = path.iter().enumerate().map(|(i, &c)| { let d = chrono_day(i); Row { ticker: crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == "&SP").unwrap()), date: d, open: c, high: c + 0.2, low: c - 0.2, close: c, volume: None } }).collect();
+            let adj: Vec<Row> = raw.iter().map(|r| Row { open: r.open + 50., high: r.high + 50., low: r.low + 50., close: r.close + 50., ..r.clone() }).collect();
+            let mut x = Ctx::new(&adj, &adj, &[]);
+            for (k, v) in [("RAW.Open", raw.iter().map(|r| r.open).collect::<Vec<_>>()), ("RAW.High", raw.iter().map(|r| r.high).collect()), ("RAW.Low", raw.iter().map(|r| r.low).collect()), ("RAW.Close", raw.iter().map(|r| r.close).collect())] { x.extra.insert(k.into(), v); }
+            let y = Ctx::new(&raw, &raw, &[]);
+            let mut p = Params::new();
+            if id == "etfs_1234" { p.insert("pct_unadj".into(), 1.); }
+            let view = |t: Vec<Trade>, off: f64| t.iter().map(|t| (t.legs[0].i, t.exit_i, t.dir > 0., ((t.legs[0].px - off) * 1e6).round(), ((t.exit_px - off) * 1e6).round())).collect::<Vec<_>>();
+            let (a, b) = (view(run(id, &x, 0, 1499, &p).unwrap(), 50.), view(run(id, &y, 0, 1499, &p).unwrap(), 0.));
+            // R4 #862: etfs_1234 takes the adjusted price unless the option is set
+            if id == "etfs_1234" { assert_ne!(view(run(id, &x, 0, 1499, &Params::new()).unwrap(), 50.), b, "{id}: default"); }
+            assert!(!b.is_empty(), "{id}: no trades on the test series");
+            assert_eq!(a, b, "{id}");
+        }
+    }
+    /// Calendar date of the i-th weekday from Monday 3 January 2000.
+    fn chrono_day(i: usize) -> String {
+        let mut d = i / 5 * 7 + i % 5 + 2; // days after 1 January 2000
+        let mut y = 2000;
+        let leap = |y: usize| y % 4 == 0;
+        while d >= 365 + leap(y) as usize { d -= 365 + leap(y) as usize; y += 1; }
+        let ml = [31, 28 + leap(y) as usize, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+        let mut m = 0;
+        while d >= ml[m] { d -= ml[m]; m += 1; }
+        format!("{y:04}-{:02}-{:02}", m + 1, d + 1)
+    }
     /// A constant offset leaves rules on price differences alone, so a ratio card run with raw_signals on adjusted = raw + 50 gives the raw trades moved by 50.
     #[test]
     fn raw_signals_reads_raw_prices_and_fills_on_the_held_contract() {

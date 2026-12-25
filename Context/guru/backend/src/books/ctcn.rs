@@ -2,12 +2,12 @@
 //! Source: research drive "Trading Knowledge II/@NewsLetters-Mags/Commodity Futures Traders Club (CTCN) Issues 01 - 77
 //! (webtrading.com)/Commodity Traders Club News.rar" (one .doc with all issues); copy in Book-to-rust/Books/Commodity
 //! Traders Club News/. Page refs are issue number + contributor (the .doc has no page numbers). Most contributions are
-//! opinion; only the four complete mechanical rules below are Live. Instrument swap only: futures rules run on the index.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+//! opinion; only the complete mechanical rules below are Live. Instrument swap only: futures rules run on the index.
+use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ctcn";
 /// Admitted ids (authors/newsletters/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["ctcn_dc40", "ctcn_trident", "ctcn_gann1428", "ctcn_moon"];
+pub const REVIEWED: &[&str] = &["ctcn_dc40", "ctcn_trident", "ctcn_gann1428", "ctcn_moon", "ctcn_goldfarb"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 fn mk(dir: f64, i: usize, px: f64, sig: usize, kind: &'static str) -> Trade {
@@ -66,6 +66,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"Buy the open on the day of the full moon and sell and reverse on the open on the day of the new moon.\" (Issue 30, H. Uney; from Burton G. Pugh, Trader's Instruction Book, 1929)",
             "X|Reversal at the next opposite phase; \"there are no commissions, slide or stops\""],
           "Phase dates from Meeus (Astronomical Algorithms ch.49, main periodic terms, accuracy ~minutes) as UTC dates; a phase on a non-trading day acts on the next trading day's open (book silent). Book result (Feb 1996 pork bellies) 'in print copy' only.", None),
+        d("ctcn_goldfarb", "Pivot-point day trade with a 3/10-day oscillator filter (Stephen Goldfarb, after William Greenspan)", "Issue 39 · Computer Simulation", "Long/Short", Live,
+          &["F|\"Pivot point=(High + Low + Close)/3\"; \"Projected high=(2 X Pivot) - Low\"; \"Projected low=(2 X Pivot) - High\" (yesterday's bar; \"If today's prices were an inside day, I used the previous day's prices\")",
+            "F|\"an oscillator consisting of the three-day simple moving average of the close minus the ten-day simple moving average. If the average moved up from one day to the next, I considered that a 'Buy' mode\"; down = short",
+            "E|\"I entered long if the day's price opened below the pivot point and moved up through it\"; short mirrored",
+            "X|\"The targets were the day's projected high or low. If the price did not reach the target, I exited on the close. I placed no stops\""],
+          "[4 unstated choices] (1) an inside day is high <= and low >= the day before; (2) after two inside days in a row the day before is still used, not an older one; (3) an unchanged oscillator gives no trade; (4) 'if the average moved up' is read as the oscillator (3-day minus 10-day) rising, not either average alone or the oscillator being above zero. A touch of the pivot or target fills, as everywhere in the vault. The oscillator is read at yesterday's close (today's close is not known at entry). The open is below the pivot and the target above it (mirrored for shorts), so the order of the day's prices does not matter. The printed results are not reproduced on Norgate &ZB over his dates: short winners 219 against 202 printed, and 526 trades with the 0.20-point filter against 606 printed; the reason is not known (his data series is not named). On &SP the run ends 1995-07-31, where Norgate's open stops being the pit open. The author's own verdict: profits are negligible for the years tested, and costs would cut deeply into them (none are deducted here). He prints the period as about 10 1/2 years; July 1982 to January 1994 is 11 1/2. Every market other than T-Bonds (the other contracts, indices, ETFs, stocks) is a declared adaptation (R4 #340).",
+          claim("738", "58%", "about 15 points in total", "same day", "T-Bonds 07/1982 - 01/1994, no costs")),
         d("ctcn_thrust", "Thrust method for runaway markets (C.R., from Commodity Closeup)", "Issue 10", "Long/Short",
           NotTestable("entry only in a 'runaway' bull/bear market, which is a chart judgement, and no exit beyond the initial stop"),
           &["E|\"After the first down day, a buy stop is placed over the high of the down day ... lower the buy stop to just over the high of the next down day as long as prices retreat\" (Issue 10)"], "", None),
@@ -80,6 +87,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "ctcn_trident" => ("ctcn_trident", "Trident DP/TRP (CTCN)", ""),
         "ctcn_gann1428" => ("ctcn_gann1428", "14th/28th range (CTCN)", ""),
         "ctcn_moon" => ("ctcn_moon", "Moon phases (CTCN)", ""),
+        "ctcn_goldfarb" => ("ctcn_goldfarb", "Pivot day trade (CTCN)", ""),
         "ctcn_thrust" => ("ctcn_thrust", "Thrust method (CTCN)", ""),
         "ctcn_marcantel" => ("ctcn_marcantel", "Candlestick rules (CTCN)", ""),
         _ => return None,
@@ -93,6 +101,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ctcn_trident" => vec![p("k1", "#1 multiplier", 0.685, 0.3, 1., 0.005), p("k2", "#2 multiplier", 0.795, 0.3, 1., 0.005), p("k3", "#3 multiplier", 0.675, 0.3, 1., 0.005),
                                p("k4", "#4 multiplier", 0.795, 0.3, 1., 0.005), p("ext", "New N-day high/low", 4., 2., 10., 1.)],
         "ctcn_gann1428" => vec![p("d1", "First range day of the month", 14., 1., 28., 1.), p("d2", "Second range day of the month", 28., 1., 31., 1.)],
+        "ctcn_goldfarb" => vec![p("min_pts", "Skip if pivot-to-target is under this many price points (author's second test: 0.20)", 0., 0., 2., 0.05)],
         "ctcn_moon" => vec![p("flip", "1 = book (buy full / sell new); -1 = inverted", 1., -1., 1., 2.)],
         _ => return None,
     })
@@ -126,6 +135,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             reversal(x, from, to, &sig, true, "opposite Trident signal · next open")
         }
         "ctcn_gann1428" => gann(x, from, to, g("d1") as i64, g("d2") as i64),
+        "ctcn_goldfarb" => {
+            goldfarb(x, from, to, g("min_pts"))
+        }
         "ctcn_moon" => {
             let ph = moon_bars(x);
             let f = if g("flip") < 0. { -1 } else { 1 };
@@ -136,6 +148,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         _ => return None,
     })
+}
+
+/// Issue 39: day trade through yesterday's pivot in the direction of the 3/10 close oscillator; target or close, no stop.
+fn goldfarb(x: &Ctx, from: usize, to: usize, min_pts: f64) -> Vec<Trade> {
+    let osc = |t: usize| x.c[t - 2..=t].iter().sum::<f64>() / 3. - x.c[t - 9..=t].iter().sum::<f64>() / 10.;
+    let mut out = vec![];
+    for i in from.max(11)..=to {
+        let turn = osc(i - 1) - osc(i - 2);
+        if turn.abs() < 1e-9 { continue; }
+        let d = turn.signum();
+        let y = i - 1;
+        let s = if x.h[y] <= x.h[y - 1] && x.l[y] >= x.l[y - 1] { y - 1 } else { y };
+        let pivot = (x.h[s] + x.l[s] + x.c[s]) / 3.;
+        let target = 2. * pivot - if d > 0. { x.l[s] } else { x.h[s] };
+        // opened on the far side of the pivot, then traded back to it
+        if d * (pivot - x.o[i]) <= 1e-9 || d * ((if d > 0. { x.h[i] } else { x.l[i] }) - pivot) < -1e-9 { continue; }
+        if d * (target - pivot) < min_pts - 1e-9 { continue; }
+        let hit = d * ((if d > 0. { x.h[i] } else { x.l[i] }) - target) >= -1e-9;
+        out.push(fin(mk(d, i, pivot, y, "stop"), i, if hit { target } else { x.c[i] }, i, if hit { "projected target" } else { "close" }));
+    }
+    out
 }
 
 fn gann(x: &Ctx, from: usize, to: usize, d1: i64, d2: i64) -> Vec<Trade> {
@@ -214,6 +247,18 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let m = moon_bars(&x);
         assert_eq!(m, vec![0, 1, 0, 0, -1]); // Feb 5 is a Saturday -> Monday Feb 7
+    }
+    #[test]
+    fn goldfarb_long_through_the_pivot() {
+        // closes rise by a growing step, so the 3/10 oscillator is rising
+        let mut r: Vec<Row> = (0..11).map(|k| { let c = 100. + (k * k) as f64 / 10.; row(&format!("2001-01-{:02}", k + 1), c, c + 1., c - 1., c) }).collect();
+        // yesterday H 111, L 109, C 110 -> pivot 110, projected high 111
+        r.push(row("2001-01-12", 109., 110.5, 108., 110.2));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = goldfarb(&x, 0, 11, 0.);
+        assert_eq!(t.len(), 1);
+        assert_eq!((t[0].dir, t[0].legs[0].px, t[0].exit_px), (1., 110., 110.2));
+        assert!(goldfarb(&x, 0, 11, 1.5).is_empty()); // pivot-to-target is 1 point
     }
     #[test]
     fn gann_range_and_close_entries() {

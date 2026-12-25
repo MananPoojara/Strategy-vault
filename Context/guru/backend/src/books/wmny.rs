@@ -130,8 +130,8 @@ fn base_catalogue() -> Vec<StrategyDef> {
         d("wmny_not_testable", "Other Working Money 2000-2004 rules seen but not testable", "WM 2000-2004", "Long/Short", NotTestable("discretionary trend/pattern judgement, missing parameters or no exit (see README)"), false, &[],
           &["E|Moody 50/150/5/10/15 EMA retracements (\"series of higher lows and higher highs\" unquantified, stop \"just beyond\")",
             "E|Peterson %R entry + close < SMA(n) exit (n not printed); Peterson CCI alone (thresholds not printed)",
-            "E|Yamanaka engulfing test 1 (trend judged) and test 3 (\"$5 trailing stop\" reference not given)",
-            "E|Blackman P/E 5/21-month crossover (needs Shiller 10-year P/E; short side ditto); Teseo P&F 5/10 MA (box size not given)"],
+            "E|Yamanaka engulfing test 1 (trend judged) and test 3 (\"$5 trailing stop\": highest close or high, resting or at the close, how the 5 days are counted, sell fill, trading or calendar days)",
+            "E|Blackman P/E 5/21-month crossover (needs Shiller 10-year P/E; short side ditto); Teseo P&F 5/10 MA (box size only a chart setting, high/low or close boxes, unfinished column, signal time, fill price)"],
           "Duplicates of vault strategies were skipped: Merriman 100-day SMA = apta_ma100_dji; Zweig 4% weekly = mzwws/mbsot; Zweig prime rate = mzwws_prime_rate; Boucher T-bill = mbsot_monetary_models; Wu CCI +/-100 = rwmts_cci_trend; Weissman = rwmts.", None),
     ]
 }

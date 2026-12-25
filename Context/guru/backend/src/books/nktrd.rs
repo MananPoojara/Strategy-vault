@@ -50,7 +50,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let Some(i) = (from..=to).find(|&k| days(&x.r[k].date) >= w51) else { continue };
         if days(&x.r[i].date) >= jan5 || days(&x.r[i].date) >= w51 + 7 { continue; }
         let ep = x.c[i];
-        let stop = ep * (1.0 - stop_pct);
+        let off = crate::fut1::offset(i); // R4 #641: percent of the raw buying price (0 off futures)
+        let stop = (ep - off) * (1.0 - stop_pct) + off;
         let mut done = false;
         for k in i + 1..=to {
             if x.l[k] <= stop {
