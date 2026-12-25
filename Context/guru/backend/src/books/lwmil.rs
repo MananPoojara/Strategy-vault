@@ -1,7 +1,7 @@
 //! Larry Williams, "How I Made One Million Dollars ... Last Year ... Trading Commodities" (Windsor Books, 1973/74). Book id
 //! `lwmil`. Source (read in place; COPY PENDING): research drive "USB HDD 2/tRADING KNO-2/Larry Williams - How I Made One Million
 //! Dollars/How I made one million dollars  Larry R Williams.pdf" (image scan, 146 PDF pages = printed pp.1-130; every page
-//! image was read; printed p.108 is missing from the scan). One Live futures card (lwmil_momentum, R4 #798); see library/lwmil/README.md.
+//! image was read; printed p.108 is missing from the scan). One Live futures card (lwmil_momentum, R4 #798).
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "lwmil";
@@ -24,7 +24,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             rules: &["F|Momentum index = today's close minus the close 25 days ago (p.66)",
               "E|\"construct a 10-day moving average of the momentum index itself, taking it as a 'buy' signal when the momentum index crosses above its own 10-day moving average\" (p.67): long at the next open",
               "X|\"as a 'sell' signal when it falls below it\" (p.67): the long is closed and a short opened at the next open"],
-            notes: "Two unstated choices: (1) 25 days on every market (p.67 matches the period to each market's cycle and gives 25 for pork bellies, half of 50); (2) \"sell\" reverses to short, not only an exit. The book prints no test. The trend-line breaks of momentum are by eye and are not used.", claim: None },
+            notes: "Four unstated choices: (1) 25 days on every market (p.67 matches the period to each market's cycle and gives 25 for pork bellies, half of 50); (2) \"sell\" also goes short, not only an exit; (3) the 10-day average is a simple average; (4) days are trading bars, and a tie is no cross. The book prints no test. The trend-line breaks of momentum are by eye and are not used. pp.66-67 name only pork bellies (not held), so the market list is our choice; it includes cotton, orange juice and soybean meal, which the book discusses elsewhere.", claim: None },
         d("lwmil_moon", "Full moon buys / new moon sells (silver, wheat, corn, soybean oil), sugar declination", "Ch 8 · The great silver secret",
             NeedsData("Signals are \"on or about\" the moon phase with the exact purchase refined by the trader (p.93); pp.93-97 call the phases times to be on the lookout for reversals, not absolutes, with the author's own close stops. Also needs the commodity futures histories (re-check 3 Dec 2026: continuous contracts for several of them are now held; the judgement remains)."),
             &["E|\"A buy signal is forecast for Silver, Wheat, Corn and Soy Bean Oil whenever a full moon appears\"; sells at the new moon (p.93-94)"], "Results quoted: 15 of 18 silver signals, 22 corn signals 'no bad signals' (p.95)."),
