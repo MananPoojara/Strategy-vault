@@ -96,7 +96,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // R4 #893 (1): the sale's level can equal the level just passed (the lock sits on 2 1/2 percent); `inside` excludes a start point
                 if matches!(kd, 3 | 4) { if let Some(q) = pos.as_mut() { if q.half.is_none() && (q.ep * (1.0 + q.d * tgt) - lv).abs() <= 1e-9 * q.ep { q.half = Some((k, if sg.gap { b } else { lv })); } } }
                 // R4 #896 (1): a gap that passes the stop also passes the opposite trigger's level if it lies on the way: look again from the gap's start
-                a = if kd == 2 && sg.gap { sg.a } else { lv };
+                a = if kd == 2 && sg.gap { sg.a } else { seg.restart(lv) };
             }
         }
         // end of the bar

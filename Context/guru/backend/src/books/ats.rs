@@ -465,7 +465,7 @@ fn ats_walk(o: f64, d: f64, entry: bool, lvl: f64, stop: f64, tgf: &dyn Fn(f64) 
         loop {
             let seg = Seg { a, b: g.b, gap: g.gap };
             let Some(f) = z.filled else {
-                if (d > 0.0) == g.up() && seg.inside(lvl) { let px = g.fill(lvl); z.filled = Some(px); ev.push(Ev { k: 0, px, up: g.up() }); a = lvl; continue; }
+                if (d > 0.0) == g.up() && seg.inside(lvl) { let px = g.fill(lvl); z.filled = Some(px); ev.push(Ev { k: 0, px, up: g.up() }); a = g.restart(lvl); continue; }
                 break;
             };
             if z.stop.is_some() { break; }

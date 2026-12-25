@@ -50,6 +50,17 @@ pub(crate) fn avg(v: &[f64], n: usize) -> Vec<f64> {
     for i in n - 1..v.len() { out[i] = v[i + 1 - n..=i].iter().sum::<f64>() / n as f64; }
     out
 }
+// R4 #901: an average that differs from the other side only in the last floating-point digits is equal to it (no cross).
+fn gt(a: f64, b: f64) -> bool { a > b && a - b > 1e-9 * a.abs().max(b.abs()) }
+fn lt(a: f64, b: f64) -> bool { gt(b, a) }
+
+// R4 #911: a computed order price one rounding step beyond the price path is touched (1e-9 relative, as #895); the fill
+// stays the market's own price, never outside the bar. `through`: already passed at `at`; `along`: reached on the way to `to`.
+fn through(px: f64, at: f64, trig_up: bool) -> bool { (if trig_up { px - at } else { at - px }) <= 1e-9 * px.abs() }
+fn along(px: f64, at: f64, to: f64, trig_up: bool) -> Option<f64> {
+    let e = 1e-9 * px.abs();
+    if trig_up { (to > at && px > at && px <= to + e).then(|| px.min(to)) } else { (to <= at && px < at && px >= to - e).then(|| px.max(to)) }
+}
 
 #[derive(Clone)]
 struct St<'a> { x: &'a Ctx<'a>, pos: Option<Pos>, out: Vec<Trade>, stop: f64, ids: u64, entries_on_bar: usize, close_leg: bool, od: crate::intraday_ep6::Day } // od: EP6 (#243, lane K63) mark of the open position
@@ -104,13 +115,10 @@ impl St<'_> {
         for g in if first { &open[..] } else { segs } {
             let (mut at, to) = (g.a, g.b);
             loop {
-                let up = to > at;
                 let mut best: Option<(f64, f64, usize, bool)> = None; // (level, fill, index or MAX for the MM stop, rising)
                 let mut consider = |px: f64, k: usize, buy_side: bool, is_stop: bool| {
                     let trig_up = buy_side == is_stop;
-                    let hit = if first { ((trig_up && px <= at) || (!trig_up && px >= at)).then_some(at) }
-                        else if trig_up && up && px > at && px <= to { Some(px) }
-                        else if !trig_up && !up && px < at && px >= to { Some(px) } else { None };
+                    let hit = if first { through(px, at, trig_up).then_some(at) } else { along(px, at, to, trig_up) };
                     if let Some(f) = hit {
                         if best.map_or(true, |(b, _, _, _)| (f - at).abs() < (b - at).abs()) { best = Some((f, if g.gap && !first { to } else { f }, k, trig_up)); }
                     }
@@ -142,15 +150,12 @@ impl St<'_> {
         let mut first = true;
         for &to in path[1..].iter().filter(|v| v.is_finite()) {
             loop {
-                let up = to > at;
                 // candidates: (price, index in live or usize::MAX for the MM stop)
                 let mut best: Option<(f64, usize)> = None;
                 let mut consider = |px: f64, k: usize, buy_side: bool, is_stop: bool| {
                     // buy stop / sell limit trigger going up; sell stop / buy limit going down
                     let trig_up = buy_side == is_stop;
-                    let hit = if first && ((trig_up && px <= at) || (!trig_up && px >= at)) { Some(at) }
-                        else if trig_up && up && px > at && px <= to { Some(px) }
-                        else if !trig_up && !up && px < at && px >= to { Some(px) } else { None };
+                    let hit = if first && through(px, at, trig_up) { Some(at) } else { along(px, at, to, trig_up) };
                     if let Some(f) = hit {
                         let better = match best { None => true, Some((b, _)) => (f - at).abs() < (b - at).abs() };  // nearest to the current price fills first, so an order already through the open beats a later intrabar one
                         if better { best = Some((f, k)); }
@@ -241,8 +246,8 @@ fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool
         if eod && st.pos.is_some() { st.close(i, x.c[i], "End of day", i); }
         if i < to {
             let pid = st.pos.as_ref().map_or(0, |p| p.id);
-            // lane F1 (futures contexts only): like TradeStation without pyramiding, an entry on the side already held at the
-            // close is not sent for the next bar (elsewhere unchanged)
+            // lane F1 (futures contexts only): an entry on the side already held at the close is not sent for the next bar
+            // (elsewhere it is sent). Our choice, not from a source (R4 #911 (4)); cards where it matters carry HELD_SIDE.
             let fut = crate::futures::ctx_market(x).is_some();
             pending = rule(i, st.pos.as_ref(), st.entries_on_bar).into_iter()
                 .filter(|q| q.entry || st.pos.as_ref().is_some_and(|p| p.dir == q.dir))
@@ -260,6 +265,8 @@ fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool
 }
 
 // ------------------------------------------------------------------ catalogue
+
+pub(crate) const HELD_SIDE: &str = "A|Unstated in the source (our choice): on futures runs, an entry order on the side already held at the close is not sent for the next bar, so a position stopped out during that bar is not re-entered on it.";
 
 const FUT: &str = "Held for same-day order dependence (R4 #175/#240), not for missing data: &ZB daily bars are held but no bond minutes. See the status text.";
 
@@ -306,12 +313,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         // ---------------- futures-only systems: no data
         d("jkbwts_conner19", "Conner 19", "Currency / bond / commodity futures", "Long/Short", Live,
           &["E|If MRO(Close <= Close[1], 4, 1) = -1 then Buy tomorrow at Lowest(H,4) stop; if MRO(Close >= Close[1], 4, 1) = -1 then Sell tomorrow at Highest(L,4) stop (p.3)",
-            "X|If BarsSinceEntry > 0: ExitLong at entry-bar Low - 2 points stop / ExitShort at entry-bar High + 2 points stop; $1,000 MM stop (LX1/SX1 commented out)"],
+            "X|If BarsSinceEntry > 0: ExitLong at entry-bar Low - 2 points stop / ExitShort at entry-bar High + 2 points stop; $1,000 MM stop (LX1/SX1 commented out)", HELD_SIDE],
           concat!("p.2-3. Book: Japanese Yen CME daily 01/05/87-12/26/97: 95 trades, 32%, avg $786.97 (LX1/SX1 coded but not used; $1,000 MM stop, code note p.3). Runs on the Japanese Yen continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("95", "32%", "$786.97", "", "Japanese Yen 1/1987-12/1997 (p.2)")),
         d("jkbwts_ehrlich17", "Ehrlich17", "Currency / bond / commodity futures", "Long/Short", Live,
           &["E|If Low < Lowest(Low,13)[3] then buy tomorrow at Highest(High,3)[1] stop; if High > Highest(High,13)[3] then sell tomorrow at Lowest(Low,3)[1] stop (p.7)",
-            "X|$2,500 money management stop, $2,500 trailing stop"],
+            "X|$2,500 money management stop, $2,500 trailing stop", HELD_SIDE],
           concat!("p.6-7. Book: NY light crude oil daily 03/30/83-12/26/97: 49 trades, 63%, avg $690.51; code comment: $2,500 money management stop, $2,500 trailing stop, $55 commission deducted (p.7). Trailing stop reading (labelled): TS4 $ risk trailing = the best high (low) since entry, entry bar included, less (plus) $2,500, set at each close for the next bar. Runs end on 2020-04-17, the last day before a non-positive unadjusted price (NYMEX crude settled at -37.63 on 2020-04-20, where a % return has no base; R4 #316). Runs on the Crude Oil continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("49", "63%", "$690.51", "", "Crude oil 3/1983-12/1997 (p.6)")),
         d("jkbwts_fox31", "Fox31", "Currency / bond / commodity futures", "Long/Short", Live,
@@ -323,7 +330,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|ExitLong tomorrow at market if Average(C,9) < Average(C,18) (mirror for shorts)"],
           "The printed code reads 'data2' but the book does not say which market data2 is. Also Japanese Yen futures.", claim("119", "34%", "$869.79", "", "Japanese Yen 1/1987-12/1997 (p.10)")),
         d("jkbwts_kase30", "Kase30", "Currency / bond / commodity futures", "Long/Short", Live,
-          &["E|Average(C,4) crosses over Average(C,6): Buy Highest(High,2) + 1 point stop; crosses below: Sell Lowest(Low,2) - 1 point stop (p.15)", "X|$1,000 money management stop"],
+          &["E|Average(C,4) crosses over Average(C,6): Buy Highest(High,2) + 1 point stop; crosses below: Sell Lowest(Low,2) - 1 point stop (p.15)", "X|$1,000 money management stop", HELD_SIDE],
           concat!("p.14-15. Book: British Pound daily 01/02/85-12/26/97: 170 trades, 35%, avg $599.93; code comment: $1,000 money management stop, $55 commission (p.15). Runs on the British Pound continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("170", "35%", "$599.93", "", "British Pound 1/1985-12/1997 (p.14)")),
         d("jkbwts_one_night_stand", "One Night Stand", "Currency / bond / commodity futures", "Long/Short", Live,
@@ -332,11 +339,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           concat!("p.16-17. Book: Japanese Yen CME daily 01/05/87-12/26/97: 150 trades, 57%, avg $200.83; sheet: $1,000 money management stop (p.17). Krutsinger: designed for the currencies like the British Pound and the Japanese Yen (joe_krut.pdf); run on the tested Yen contract. Runs on the Japanese Yen continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("150", "57%", "$200.83", "1 day", "Japanese Yen 1/1987-12/1997 (p.16)")),
         d("jkbwts_ez_bonder", "EZ Bonder", "Currency / bond / commodity futures", "Long", Live,
-          &["E|Buy next bar at C + Range * 1 stop (p.21)", "X|If MarketPosition = 1 ExitLong next bar at C - Range * 1.8 stop; $1,000 MM stop"],
+          &["E|Buy next bar at C + Range * 1 stop (p.21)", "X|If MarketPosition = 1 ExitLong next bar at C - Range * 1.8 stop; $1,000 MM stop", HELD_SIDE],
           concat!("p.20-21. Book: Day T-Bonds daily 01/05/87-12/26/97: 189 trades, 37%, avg $255.35; sheet: $1,000 money management stop (the $500 $-risk trailing stop is not enabled, p.21). Norgate does not say which session its T-bond series is (labelled). Runs on the US T-Bond continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("189", "37%", "$255.35", "", "Day T-Bonds 1/1987-12/1997 (p.20)")),
         d("jkbwts_neeley31", "Neeley31", "Currency / bond / commodity futures", "Long/Short", Live,
-          &["E|RateOfChange(C,10) > 0: Buy next bar at H stop; < 0: Sell next bar at L stop (p.23)", "X|$3,000 MM stop"],
+          &["E|RateOfChange(C,10) > 0: Buy next bar at H stop; < 0: Sell next bar at L stop (p.23)", "X|$3,000 MM stop", HELD_SIDE],
           concat!("p.22-23. Book: Japanese Yen CME weekly 01/09/87-12/26/97: 28 trades, 39%, avg $3,753.04; sheet: $3,000 money management stop (p.23). Weekly bars are built from the daily contract (Monday-Sunday weeks); each fill is dated on the first trading day of the week whose range holds the fill price (a gap fill = the week's first open; an exit in the entry week no earlier than the entry); a stop level inside a gap between two days of the week is dated on the week's first day (labelled readings, R4 #316). Runs on the Japanese Yen continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("28", "39%", "$3,753.04", "", "Japanese Yen weekly 1/1987-12/1997 (p.22)")),
         d("jkbwts_detrend", "DeTrend (Jeff Roy DeTrend Oscillator)", "Currency / bond / commodity futures", "Long/Short", Live,
@@ -360,7 +367,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           concat!("p.32-33. Book: Japanese Yen CME daily 01/05/87-12/26/97: 475 trades, 39%, avg $25.74; sheet: the $4,000 money management stop is not enabled (p.33). Volume = the Norgate continuous series volume (the book read the CME contract file; labelled reading). Runs on the Japanese Yen continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("475", "39%", "$25.74", "", "Japanese Yen 1/1987-12/1997 (p.32)")),
         d("jkbwts_williams19", "Williams 19", "Currency / bond / commodity futures", "Long/Short", Live,
-          &["E|PH = ((H+L+C)/3*2)-L, PL = ((H+L+C)/3*2)-H; Buy next bar at Highest(PH,16)+1 point stop; Sell next bar at Lowest(PL,16)-1 point stop (p.35)", "X|Stop and reverse; no stops"],
+          &["E|PH = ((H+L+C)/3*2)-L, PL = ((H+L+C)/3*2)-H; Buy next bar at Highest(PH,16)+1 point stop; Sell next bar at Lowest(PL,16)-1 point stop (p.35)", "X|Stop and reverse; no stops", HELD_SIDE],
           concat!("p.34-35. Book: Japanese Yen CME daily 01/05/87-12/26/97: 87 trades, 39%, avg $842.99; sheet: no stops (p.35). Runs on the Japanese Yen continuous futures contract only (R4 #293): signals, indicators and point P&L on the back-adjusted series, % per trade on the unadjusted price of the contract held, $ amounts at the contract's $ per point (futures::MARKETS). ", "Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor."),
           claim("87", "39%", "$842.99", "", "Japanese Yen 1/1987-12/1997 (p.34)")),
     ]
@@ -480,8 +487,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, 0.0, false, |i, _, _| {
                 if i < 5 || !z[i - 5].is_finite() || !a[i - 3].is_finite() { return vec![]; }
                 let mut v = vec![];
-                if (a[i - 3] < b[i - 5] || b[i - 5] < z[i - 5]) && a[i] > b[i] && b[i] > z[i] { v.push(entry(1, Ty::Limit, a[i - 3], "Dinapoli5 buy limit")); }
-                if (a[i - 3] > b[i - 5] || b[i - 5] > z[i - 5]) && a[i] < b[i] && b[i] < z[i] { v.push(entry(-1, Ty::Limit, a[i - 3], "Dinapoli5 sell limit")); }
+                if (lt(a[i - 3], b[i - 5]) || lt(b[i - 5], z[i - 5])) && gt(a[i], b[i]) && gt(b[i], z[i]) { v.push(entry(1, Ty::Limit, a[i - 3], "Dinapoli5 buy limit")); }
+                if (gt(a[i - 3], b[i - 5]) || gt(b[i - 5], z[i - 5])) && lt(a[i], b[i]) && lt(b[i], z[i]) { v.push(entry(-1, Ty::Limit, a[i - 3], "Dinapoli5 sell limit")); }
                 v
             })
         }
@@ -511,9 +518,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, stop, false, |i, pos, _| {
                 let r = h[i] - l[i];
                 let mut v = vec![];
-                if on("jk1") && wd(i) == 1 && c[i] > ma[i] { v.push(entry(1, Ty::Stop, o[i + 1] + r / div, "JK1LE")); }
+                if on("jk1") && wd(i) == 1 && gt(c[i], ma[i]) { v.push(entry(1, Ty::Stop, o[i + 1] + r / div, "JK1LE")); }
                 if on("jk2") && wd(i) == 5 { v.push(entry(1, Ty::Mkt, 0.0, "JK2LE")); }
-                if on("jk3") && wd(i) == 3 && c[i] > ma[i] { v.push(exit(1, Ty::Stop, o[i + 1] - r / div, "JK3LX")); }
+                if on("jk3") && wd(i) == 3 && gt(c[i], ma[i]) { v.push(exit(1, Ty::Stop, o[i + 1] - r / div, "JK3LX")); }
                 if on("jk4") && wd(i) == 4 { v.push(exit(1, Ty::Mkt, 0.0, "JK4LX")); }
                 if pos.is_some_and(|p| i - p.i >= bse) { v.push(exit(1, Ty::Mkt, 0.0, "BSELX")); }
                 v
@@ -544,8 +551,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, stop, false, |i, _, _| {
                 if i < 1 || !b[i - 1].is_finite() || i + 1 < n { return vec![]; }
                 let mut v = vec![];
-                if a[i] > b[i] && a[i - 1] <= b[i - 1] { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Kase30 buy stop")); }
-                if a[i] < b[i] && a[i - 1] >= b[i - 1] { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Kase30 sell stop")); }
+                if gt(a[i], b[i]) && !gt(a[i - 1], b[i - 1]) { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Kase30 buy stop")); }
+                if lt(a[i], b[i]) && !lt(a[i - 1], b[i - 1]) { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Kase30 sell stop")); }
                 v
             })
         }
@@ -556,8 +563,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mut v = vec![];
                 if let Some(p) = pos { v.push(exit(p.dir, Ty::Mkt, 0.0, "Exit at market")); }
                 if b[i].is_finite() && wd(i) == 4 {
-                    if a[i] > b[i] { v.push(entry(1, Ty::Stop, h[i - 3..=i].iter().cloned().fold(f64::MIN, f64::max), "Thursday buy stop")); }
-                    if a[i] < b[i] { v.push(entry(-1, Ty::Stop, l[i - 7..=i].iter().cloned().fold(f64::MAX, f64::min), "Thursday sell stop")); }
+                    if gt(a[i], b[i]) { v.push(entry(1, Ty::Stop, h[i - 3..=i].iter().cloned().fold(f64::MIN, f64::max), "Thursday buy stop")); }
+                    if lt(a[i], b[i]) { v.push(entry(-1, Ty::Stop, l[i - 7..=i].iter().cloned().fold(f64::MAX, f64::min), "Thursday sell stop")); }
                 }
                 v
             })
@@ -579,7 +586,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let m = avg(&rv, n);
             sim(x, from, to, 0.0, false, |i, _, _| {
                 if !m[i].is_finite() { return vec![]; }
-                if rv[i] > m[i] { vec![entry(1, Ty::Stop, h[i], "B Williams19 buy stop")] } else if rv[i] < m[i] { vec![entry(-1, Ty::Stop, l[i], "B Williams19 sell stop")] } else { vec![] }
+                if gt(rv[i], m[i]) { vec![entry(1, Ty::Stop, h[i], "B Williams19 buy stop")] } else if lt(rv[i], m[i]) { vec![entry(-1, Ty::Stop, l[i], "B Williams19 sell stop")] } else { vec![] }
             })
         }
         "jkbwts_ehrlich17" => {
@@ -638,11 +645,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut last, mut lph, mut spl) = (1i8, 0.0f64, 999999.0f64);
             sim(x, from, to, 0.0, false, move |i, pos, _| {
                 if !m[i].is_finite() { return vec![]; }
-                let dt = c[i] - m[i];
                 let mp = pos.map_or(0, |p| p.dir);
                 let mut v = vec![];
-                if dt > th && last == -1 { v.push(entry(1, Ty::Mkt, 0.0, "DeTrend buy")); }
-                if dt < -th && last == 1 { v.push(entry(-1, Ty::Mkt, 0.0, "DeTrend sell")); }
+                if gt(c[i], m[i] + th) && last == -1 { v.push(entry(1, Ty::Mkt, 0.0, "DeTrend buy")); }
+                if lt(c[i], m[i] - th) && last == 1 { v.push(entry(-1, Ty::Mkt, 0.0, "DeTrend sell")); }
                 if mp == 0 && last == 1 { v.push(entry(1, Ty::Stop, lph, "Re-enter long at LongPositionHigh")); }
                 if mp == 0 && last == -1 { v.push(entry(-1, Ty::Stop, spl, "Re-enter short at ShortPositionLow")); }
                 if mp > 0 { last = 1; if h[i] > lph { lph = h[i]; } spl = 999999.0; }
@@ -706,6 +712,32 @@ mod tests {
         let ph = (1.01 + 0.99 + 1.) / 3. * 2. - 0.99;
         assert_eq!(tw.len(), 1); assert!((tw[0].legs[0].px - (ph + 0.0001)).abs() < 1e-12 && tw[0].legs[0].i == 17 && tw[0].dir == 1.);
         assert!(crate::futures::home("jkbwts_williams19", "SPY").is_some() && crate::futures::home("jkbwts_williams19", "Japanese Yen (Norgate &6J)").is_none());
+    }
+    /// R4 #901: &6B 1980-03-25, both Kase30 averages are exactly 1.4118 but differ in the last floating-point digit
+    #[test]
+    fn tied_averages_are_not_a_cross() {
+        let c = [1.4073, 1.4163, 1.4123, 1.4073, 1.4128, 1.4148];
+        let (a, b) = (avg(&c, 4)[5], avg(&c, 6)[5]);
+        assert!(a != b && !gt(a, b) && !lt(a, b), "{a} {b}");
+        assert!(gt(1.4119, b) && lt(1.4117, b) && !gt(f64::NAN, b) && !lt(f64::NAN, b));
+    }
+    /// R4 #911: dinapoli5 KO / IBM, the f64 average misses an exact touch of the high or low by one rounding step
+    #[test]
+    fn a_level_one_rounding_step_beyond_the_bar_is_touched() {
+        // bar 1: open 100, low 99, high 101
+        let r = rows(&[("2024-01-01", 100., 100., 100., 100.), ("2024-01-02", 100., 101., 99., 100.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let fill = |dir: i8, ty: Ty, px: f64| sim(&x, 0, 1, 0.0, false, |_, _, _| vec![entry(dir, ty, px, "o")]).first().map(|t| t.legs[0].px);
+        let (hi, lo) = (101. * (1. + 1e-15), 99. * (1. - 1e-15));
+        assert!(hi > 101. && lo < 99.);
+        for (dir, ty, px, at) in [(-1, Ty::Limit, hi, 101.), (1, Ty::Stop, hi, 101.), (1, Ty::Limit, lo, 99.), (-1, Ty::Stop, lo, 99.)] {
+            assert_eq!(fill(dir, ty, px), Some(at), "{dir} {px}");
+        }
+        for (dir, ty, px) in [(-1, Ty::Limit, 101. + 1e-6 * 101.), (1, Ty::Stop, 101. + 1e-6 * 101.), (1, Ty::Limit, 99. - 1e-6 * 99.), (-1, Ty::Stop, 99. - 1e-6 * 99.)] {
+            assert_eq!(fill(dir, ty, px), None, "{dir} {px}");
+        }
+        // already through the open: a buy stop a hair above it fills at the open
+        assert_eq!(fill(1, Ty::Stop, 100. * (1. + 1e-15)), Some(100.));
     }
     #[test]
     fn dow_matches_tradestation() {
