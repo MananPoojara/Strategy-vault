@@ -323,6 +323,8 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ch_bta2_pullback", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("eykpa_oops", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("ftm_rg_reportday", 5, " 5 of its order fills there are at the open's price."),
+    ("ftm_rg_rstoch", 11, " All of them enter and leave at the open."),
+    ("ftm_rg_monster", 2, " Both enter at the open."),
     ("jcast_swing", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("jcrtr_tr2", 3, ""),
     ("lebtc_25x25", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
@@ -408,6 +410,8 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ch_cbpb_target", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("ch_cbpb_trail", 4, " 4 of its order fills there are at the open's price."),
     ("ftm_rg_reportday", 6, " 6 of its order fills there are at the open's price."),
+    ("ftm_rg_rstoch", 11, " All of them enter and leave at the open."),
+    ("ftm_rg_monster", 2, " Both enter at the open."),
     ("jmtwc_bearish_engulfing", 9, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("jmtwc_bearish_harami", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("jmtwc_bearish_spinning_top", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
@@ -1856,8 +1860,9 @@ const CARDS_CV3: &[(&str, &str, &str)] = &[("jbsea_cmi_copper", "&HG", JBSEA), (
 const ABELL_SP: &str = "Howard Abell, Spread Trading (Dearborn 1997) Ch.5 (Moore Research Center seasonal spreads, DjVu pp.69, 71, 94): the printed calendar spread on the two Norgate continuous contracts joined by exact date, one contract of each leg, a labelled adaptation of the printed contract months (R4 #293 (1), #474), lane K6.";
 const CARDS_K6A: &[(&str, &str, &str)] = &[("abellsp_zw_zc_0805", "&ZW", ABELL_SP), ("abellsp_si_gc_0111", "&SI", ABELL_SP)];
 const CARDS_C6: &[(&str, &str, &str)] = &[("scmoore_crude", "&CL", MOORE), ("scmoore_sp", "&SP", MOORE), ("scmoore_zb", "&ZB", MOORE)];
+const FTMRD: &str = "Murray Ruggiero, Exploiting report day tendencies in Treasuries, Futures Magazine February 2001 p.56-58: unemployment-report day rules on the Norgate continuous bond futures, back-adjusted daily bars (#293 (1)), lane K1.";
 const BBU: &str = "Mark Boucher, The Hedge Fund Edge (1999) Ch.8 p.299-307, Spreadsheet 8.1 Bond-Bill-Utility model: the book holds a bond total-return index; this card holds the Norgate continuous US T-Bond futures, a declared adaptation.";
-const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2), ("mbhfe_bond_bill_utility", "&ZB", BBU)];
+const CARDS_M3: &[(&str, &str, &str)] = &[("stad5_im2", "&SP", STAD5I2), ("ftm_rg_cot", "&SP", FTMCOT), ("ftm_rg_reportday", "&ZB", FTMREL), ("ftm_rg_reportday", "&ZN", FTMREL), ("nfgu_r2_metals", "&SI", NFR2), ("mbhfe_bond_bill_utility", "&ZB", BBU), ("ftm_rg_rstoch", "&ZN", FTMRD), ("ftm_rg_rstoch", "&ZB", FTMRD), ("ftm_rg_monster", "&ZB", FTMRD), ("ftm_rg_monster", "&ZN", FTMRD)];
 const CARDS_D3: &[(&str, &str, &str)] = &[("stad9_djnikkei", "&NKD", STAD9N), ("stad12_shifty", "&CL", STAD12S), ("jkbwts_gettess30", "&SP", JKGT)];
 /// Lane R1-1116 (R4 #297/#339): Chan's two printed seasonal futures trades, each on its own Norgate continuous contract.
 const CARDS_R1: &[(&str, &str, &str)] = &[
