@@ -11,7 +11,7 @@ const REF_PX: f64 = 1350.;
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#380) + 4 counted unstated choices] The book trades the E-mini S&P in points (its examples are about 1,350 in 2008); the 6-point stop and 2-point target are carried as price-relative rules, scaled = points x previous close / 1,350 (#380), on index minutes only (#364). \
 (1) The printed window is 9:20-9:50 ET (p.13-14), the first three 10-minute bars around the US open; the NSE run uses the first three 10-minute bars after the 09:15 open, because the index minute series has no pre-open bar to start at 09:20 (the 5-minute variant on p.40 is not used). (2) The first setup of the day fixes the direction (later opposite closes are ignored); the trigger is a limit order at the range level that fills in any later minute (at the open when it opens through the level), until noon; setups and fills after 12:00 are not taken (p.40). \
-(3) One trade a day: the 'take the next trade after a stop' advice (p.41) and the split 2/4-point exit (p.42) are not coded; the target is the 2-point variant. (4) After the fill the target and stop work from the next minute; both inside one minute = the stop; a trade that has neither is closed at the day's last minute close (R4 #466: the book prints no day-end exit for a trade that reaches neither stop nor target, and this is a day-trade method). No parabolic-stop variant. Index series only.";
+(3) One trade a day: the 'take the next trade after a stop' advice (p.41) and the split 2/4-point exit (p.42) are not coded; the target is the 2-point variant. (4) After the fill the target and stop work from the next minute (from the fill minute itself when the entry filled at that minute's open, a gap); both inside one minute = the stop; a trade that has neither is closed at the day's last minute close (R4 #466: the book prints no day-end exit for a trade that reaches neither stop nor target, and this is a day-trade method). No parabolic-stop variant. Index series only.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "At The Open: first-30-minute range, 10-minute close outside it, limit entry on the retrace to the range level, 6-point stop, 2-point target", group: "DayTradeToWin · At the open trade", session: 0,
@@ -69,7 +69,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let ep = if dir > 0. { mins[f].o.min(level) } else { mins[f].o.max(level) };
         let (st, tg) = (ep - dir * stop, ep + dir * tgt);
         let mut done = None;
-        for b in &mins[f + 1..] {
+        // R4 #914: a fill at the minute's open (a gap) puts the whole minute after the entry
+        for b in &mins[f + usize::from(ep != mins[f].o)..] {
             let (hs, ht) = if dir > 0. { (b.l <= st, b.h >= tg) } else { (b.h >= st, b.l <= tg) };
             if hs { done = Some((if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); break; }
             if ht { done = Some((if dir > 0. { b.o.max(tg) } else { b.o.min(tg) }, "target")); break; }

@@ -8,7 +8,7 @@ use crate::intraday::{day_trade, session_open, Bar1};
 pub const BOOK: &str = "dkfer";
 const ID: &str = "dkfer_three_close";
 
-const NOTE: &str = "[4 counted unstated choices (R4 #339/#400)] (1) 'Today trades lower than yesterday' is read as a minute trading below yesterday's low (above yesterday's high for the short); the buy then fires in the first LATER minute whose high reaches yesterday's low, as a buy-stop: fill at max(open, yesterday's low) (the book gives no bar order within a day, so the minute series fixes it). (2) 'Today's low' is the lowest minute low before the fill minute; the tick is 0.05 index points (the NSE index tick). (3) 'The past 3 days' average trading range' is the mean of (high - low) for the three days ending yesterday. (4) After the fill the stop and target work from the next minute, stop before target inside one minute (open through a level fills at the open), and a trade that reaches neither is closed at the day's last minute close. The book prints a maximum duration of 3 bars (3 days) for the trade (p.26); the card shortens it to the entry day as a declared adaptation (R4 #340/#364: the minute engine runs it as a day trade), and the book's 'maximum risk stop for account protection' is not defined and is not applied. One trade a day. Run on index minute series only.";
+const NOTE: &str = "[4 counted unstated choices (R4 #339/#400)] (1) 'Today trades lower than yesterday' is read as a minute trading below yesterday's low (above yesterday's high for the short); the buy then fires in the first LATER minute whose high reaches yesterday's low, as a buy-stop: fill at max(open, yesterday's low) (the book gives no bar order within a day, so the minute series fixes it). (2) 'Today's low' is the lowest minute low before the fill minute; the tick is 0.05 index points (the NSE index tick). (3) 'The past 3 days' average trading range' is the mean of (high - low) for the three days ending yesterday. (4) After the fill the stop and target work from the next minute (from the fill minute itself when the entry filled at that minute's open, a gap), stop before target inside one minute (open through a level fills at the open), and a trade that reaches neither is closed at the day's last minute close. The book prints a maximum duration of 3 bars (3 days) for the trade (p.26); the card shortens it to the entry day as a declared adaptation (R4 #340/#364: the minute engine runs it as a day trade), and the book's 'maximum risk stop for account protection' is not defined and is not applied. One trade a day. Run on index minute series only.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Three same-direction closes: counter-trend entry back at yesterday's extreme, 1-tick stop beyond today's extreme, 3-day average range target", group: "Ferrera · Keys to Successful Speculation",
@@ -52,7 +52,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (st, tg) = (ext - dir * tick, ext + dir * avg);
         if !((dir > 0. && st < ep && tg > ep) || (dir < 0. && st > ep && tg < ep)) { continue; }
         let mut done = None;
-        for b in &mins[f + 1..] {
+        // R4 #914: a fill at the minute's open (a gap) puts the whole minute after the entry
+        for b in &mins[f + usize::from(ep != mins[f].o)..] {
             let (hs, ht) = if dir > 0. { (b.l <= st, b.h >= tg) } else { (b.h >= st, b.l <= tg) };
             if hs { done = Some((if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); break; }
             if ht { done = Some((if dir > 0. { b.o.max(tg) } else { b.o.min(tg) }, "target")); break; }
