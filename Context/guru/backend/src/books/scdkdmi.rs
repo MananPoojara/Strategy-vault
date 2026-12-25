@@ -99,7 +99,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (pd, md, adx) = if g("sum", 1.) > 0.5 { dmi_sum(x, n) } else { dmi(x, n) };
     Some(next_open(x, from, to, "DI reversal", |t, side| {
         if !(adx[t] >= thr) || !pd[t].is_finite() { return side; }
-        if pd[t] > md[t] { 1.0 } else if md[t] > pd[t] { -1.0 } else { side }
+        if crate::connors::di_gt(pd[t], md[t]) { 1.0 } else if crate::connors::di_gt(md[t], pd[t]) { -1.0 } else { side }
     }))
 }
 

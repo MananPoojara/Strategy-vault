@@ -171,6 +171,11 @@ pub fn dm_gt(a: f64, b: f64, price: f64) -> bool {
     a - b > 1e-9 * price.abs()
 }
 
+/// +DI above -DI. Sums that are equal in exact numbers (within 1e-9 of the larger) are greater on neither side (R4 #920 addendum 3).
+pub fn di_gt(a: f64, b: f64) -> bool {
+    a - b > 1e-9 * a.max(b)
+}
+
 /// Wilder directional system. Returns (+DI, ADX).
 /// +DM = up move if up > down and up > 0; -DM symmetric.
 /// +DI = 100*SMMA(+DM)/ATR, DX = 100*|+DI - -DI|/(+DI + -DI), ADX = SMMA(DX).
