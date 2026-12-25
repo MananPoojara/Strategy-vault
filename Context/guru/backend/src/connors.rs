@@ -1678,7 +1678,7 @@ mod raw_signals_tests {
         let mut legs = vec![100.];
         for w in cycle.iter().cycle().take(200).collect::<Vec<_>>().windows(2) { let n = (w[1] - w[0]).abs().ceil() as usize; legs.extend((1..=n).map(|k| w[0] + (w[1] - w[0]) * k as f64 / n as f64)); }
         let waves: Vec<f64> = (0..1500).map(|i| 100. + 30. * (i as f64 / 9.).sin() + 8. * (i as f64 / 37.).sin()).collect();
-        for id in ["etfs_1234"] {
+        for id in ["etfs_1234", "nktrd_ftse_december"] {
             let path: &[f64] = if id == "etfs_1234" { &legs[..1500] } else { &waves };
             let raw: Vec<Row> = path.iter().enumerate().map(|(i, &c)| { let d = chrono_day(i); Row { ticker: crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == "&SP").unwrap()), date: d, open: c, high: c + 0.2, low: c - 0.2, close: c, volume: None } }).collect();
             let adj: Vec<Row> = raw.iter().map(|r| Row { open: r.open + 50., high: r.high + 50., low: r.low + 50., close: r.close + 50., ..r.clone() }).collect();
