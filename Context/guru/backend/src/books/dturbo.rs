@@ -127,7 +127,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 exits: pieces.iter().map(|z| (z.0, z.1, w)).collect() };
             let last_close = t_.exits.last().is_some_and(|_| pieces[1].2 == "end of day");
             let t_ = fb.emit(t_, fill_bar, false, exit_bar.unwrap_or(k1), last_close);
-            if last_close { crate::intraday::note_close_lots(&fb.ticker, &t_, pieces.iter().filter(|z| z.2 == "end of day").count()); }
+            // both lots leaving on one order (R4 #824 review): neither is banked by an earlier touch of its price
+            crate::intraday::note_close_lots(&fb.ticker, &t_, pieces.iter().filter(|z| z.2 == pieces[1].2).count());
             if let Some(z) = trail_bar.and_then(|k| fb.m[k].first()) { crate::intraday::note_piece_minute(&fb.ticker, &t_, z.m); }
             out.push(t_);
         }
@@ -142,5 +143,45 @@ mod tests {
     fn defaults() {
         assert_eq!(params(ID).unwrap().iter().map(|p| p.def).collect::<Vec<_>>(), vec![10., 0.2, 10., 5., 5., 1300.]);
         assert!(params("x").is_none());
+    }
+    /// Three days (ATR 3, small last range, rising closes), then `today`: (minutes after 09:30, open, high, low, close) per 1-minute bar. Returns MAE, MFE, trail minute, entry.
+    fn day_turbo(today: &[[f64; 5]]) -> (f64, f64, Option<u16>, f64) {
+        use crate::{connors::Ctx, Row};
+        static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let dir = std::env::temp_dir().join(format!("dturbo-{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let flat = |h: f64, l: f64, c: f64| vec![[0.0, 1300.0, h, l, c]];
+        let days = [flat(1310.0, 1290.0, 1300.0), flat(1310.0, 1290.0, 1299.0), flat(1310.0, 1290.0, 1298.0), flat(1305.0, 1295.0, 1300.0), today.to_vec()];
+        let (mut csv, mut idx, mut rows) = (String::new(), String::from("Date,offset,bytes\n"), vec![]);
+        for (d, bars) in days.iter().enumerate() {
+            let date = format!("2020-01-0{}", d + 1);
+            let text: String = bars.iter().map(|b| format!("{date},09:{},{},{},{},{}\n", 30 + b[0] as u32, b[1], b[2], b[3], b[4])).collect();
+            idx += &format!("{date},{},{}\n", csv.len(), text.len());
+            csv += &text;
+            rows.push(Row { ticker: "TEST".into(), date, open: bars[0][1], high: bars.iter().fold(f64::MIN, |a, b| a.max(b[2])), low: bars.iter().fold(f64::MAX, |a, b| a.min(b[3])), close: bars.last().unwrap()[4], volume: None });
+        }
+        std::fs::write(dir.join("TEST.m1.csv"), csv).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"), idx).unwrap();
+        let mut x = Ctx::new(&rows, &rows, &[]);
+        x.minutes = crate::intraday::Minutes::load(dir.to_str().unwrap(), "TEST").map(|m| &*Box::leak(Box::new(m)));
+        let _scope = crate::intraday::fill_scope();
+        let p: Params = [("len".to_string(), 3.0)].into_iter().collect();
+        let t = run(ID, &x, 0, 4, &p).unwrap();
+        assert_eq!(t.len(), 1);
+        let e = crate::accounting::excursion(&x, &t[0]).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        (e.0, e.1, crate::intraday::piece_minute("TEST", &t[0]), t[0].legs[0].px)
+    }
+    #[test]
+    fn both_lots_stopped_together_are_not_banked_by_a_touch_before_the_stop_existed() {
+        // filled at 09:35; 09:36 (same 5-minute bar) falls to 1285, under the not yet placed stop; 09:40 stops both lots
+        let (mae, _, trail, ep) = day_turbo(&[[0.0, 1300.0, 1302.0, 1299.0, 1301.0], [5.0, 1301.0, 1304.0, 1301.0, 1304.0], [6.0, 1304.0, 1304.0, 1285.0, 1301.0], [10.0, 1301.0, 1301.0, 1292.0, 1296.0]]);
+        assert!(trail.is_none() && (mae - (1285.0 / ep - 1.0)).abs() < 1e-12, "{mae} {ep}");
+    }
+    #[test]
+    fn the_trail_order_counts_from_the_first_minute_of_its_bar() {
+        // 09:35 fills and runs past the 5-point trigger, so the trail order exists from 09:40
+        let (_, _, trail, _) = day_turbo(&[[0.0, 1300.0, 1302.0, 1299.0, 1301.0], [5.0, 1301.0, 1315.0, 1301.0, 1314.0], [10.0, 1314.0, 1314.0, 1305.0, 1306.0]]);
+        assert_eq!(trail, Some(9 * 60 + 40));
     }
 }
