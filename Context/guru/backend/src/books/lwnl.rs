@@ -400,7 +400,7 @@ fn catalogue_base() -> Vec<StrategyDef> {
               "E|Double inside days, inside day + lower open, inside day up close below the high 9 days ago, inside day after a down close (Aug 1991 p.2-3)",
               "E|Oops! by day of week (Dec 1991 p.2-3; Sep 1991 p.3), fake-out day (Sep 1991 p.2-3: exit taught at seminars)",
               "E|Monday buy / Friday sell at projected levels, Thursday/Friday sells (Apr 1994 p.2-3)",
-              "E|S&P December TDOM 23/2 with $1,250 stop (Nov 1995 p.3: entry order not stated), July TD4 (Jun 1996 p.3: entry not stated)",
+              "E|S&P December TDOM 23/2 with $1,250 stop (Nov 1995 p.3, no new card, R4 #874: day 2 long is the same condition as the live lwnl_dec97_td2_buy_1d, another stop and exit is an option (#575); day 23 cannot occur, December has at most 22 sessions), July TD4 (Jun 1996 p.3: entry not stated)",
               "E|September 1997 best S&P days (TD10/TD20 buys, TD3/TD17 sells, $2,750 stop: exit not stated)",
               "E|Best TDOM table (Jan 1995 p.3), Levin engulfing test (Dec 1997 p.1-2), two undisclosed S&P models (Jan 1997 p.2)"],
             "Truth #2 'buy new X-day highs' (Jun 1992 p.3) is lwlts_hh (S&P X=5, exit 5, no stop: p.hold=5, p.stop_usd=0)."),
