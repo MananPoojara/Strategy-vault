@@ -35,6 +35,7 @@ const reasonLabels: [RegExp, string][] = [
   [/\bTICK\b|_TICK\b/, 'Needs NYSE TICK data'],
   [/\bVIX|volatility-index/i, 'VIX data required'],
   [/fixed point or dollar|USD|price band/i, 'Fixed amounts set for another market'],
+  [/this card runs only on/, 'Runs only on other markets'],
   [/ranking|lowest-volatility|stock universe|portfolio|most liquid/i, 'Needs a stock universe or portfolio'],
   [/required data|data (?:is )?required|missing|unavailable|not loaded|not in the vault/i, 'Required data missing'],
 ];

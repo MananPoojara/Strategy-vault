@@ -4025,7 +4025,7 @@ mod tests {
         let nse=def("ch_ntt_to_buy_nse","chntt");assert!(reviewed_cash_rule(&nse)); // R4 #340 (lane N1): the NSE twin runs on the three Nifty indices
         for t in ["NIFTY 50","NIFTYBANK","NIFTYMIDCAP100"] {assert!(check(&nse,t,false).is_none(),"{t}");}
         assert!(crate::gate::get("ch_ntt_to_buy_nse").is_some_and(|g|g.allowed==Some(&["NIFTY 50","NIFTYBANK","NIFTYMIDCAP100"][..]))); // US tickers stay out through the gate list
-        // single stocks stay out through the gate list (readiness: "fixed point or dollar amounts set for NIFTY 50, ...")
+        // single stocks stay out through the gate list (readiness: "this card runs only on NIFTY 50, ...")
         assert!(crate::gate::get("ch_ntt_to_buy").is_some_and(|g|g.allowed==Some(&["SPX","SPY","DJI","DIA","NDX","QQQ"][..])));
         assert!(crate::gate::get("ch_ntt_to_buy_nse").is_some_and(|g|g.verdict=="unverified" && g.reason.contains("R4 #340")));
         assert!(check(&def("ch_65sma3cc","ch_bta"),"NIFTY 50",false).is_none());
