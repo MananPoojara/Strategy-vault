@@ -63,13 +63,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from.max(warm)..=to {
         if let Some((d, e, ep, st, l1, best)) = cur {
             let mut closed: Option<(f64, &str)> = None; // exit price of the remaining lot(s), reason
+            let stop = if l1.is_some() { if d > 0. { ep.max(best - dist) } else { ep.min(best + dist) } } else { st };
+            // R4 #910: an open at or past the target takes the half there, before the stop
+            let gap = l1.is_none() && d * (o[t] - (ep + d * dist)) >= 0.;
+            let l1 = if gap { Some((t, o[t])) } else { l1 };
             let mut nl1 = l1;
             let mut nbest = best;
-            let stop = if l1.is_some() { if d > 0. { ep.max(best - dist) } else { ep.min(best + dist) } } else { st };
             let hit = if d > 0. { l[t] <= stop } else { h[t] >= stop };
             if hit {
                 let fill = if d > 0. { o[t].min(stop) } else { o[t].max(stop) };
-                closed = Some((fill, if l1.is_some() { "trail" } else { "stop" }));
+                closed = Some((fill, if l1.is_some() && !gap { "trail" } else { "stop" }));
             } else if l1.is_none() {
                 let tgt = ep + d * dist;
                 if (d > 0. && h[t] >= tgt) || (d < 0. && l[t] <= tgt) {

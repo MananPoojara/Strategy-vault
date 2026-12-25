@@ -102,7 +102,8 @@ fn manage(b: &B, e: usize, open_entry: bool, xbar: usize, tgt: f64, stp: f64, de
     loop {
         if k > to.min(xbar) { open = true; let kk = to.min(xbar); finish(&mut exits, kk, b.c(kk), c1); break; }
         let (o, h, l, c) = (b.o(k), b.h(k), b.l(k), b.c(k));
-        if k > e && l <= stop { finish(&mut exits, k, if o <= stop { o } else { stop }, c1); break; }
+        if c1 && k > e && o >= target { exits.push((k, o, 0.5)); c1 = false; } // R4 #910: the half at its target fills at the open, before the stop
+            if k > e && l <= stop { finish(&mut exits, k, if o <= stop { o } else { stop }, c1); break; }
         if c1 && h >= target { exits.push((k, if o >= target { o } else { target }, 0.5)); c1 = false; }
         if k == xbar { finish(&mut exits, k, c, c1); break; }
         let days = k - e;

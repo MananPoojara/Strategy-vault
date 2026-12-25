@@ -127,6 +127,7 @@ fn m4_walk(x: &Ctx, n: &Ind, from: usize, to: usize, days: usize) -> (Vec<Trade>
         for b in j..=to {
             last = b;
             let tgt = s50[b - 1];
+            if !half && b > j && d * (o[b] - tgt) >= 0.0 { exits.push((b, o[b], 0.5)); half = true; end = b; } // R4 #910
             let hit = if d > 0.0 { l[b] <= stop } else { h[b] >= stop };
             if hit {
                 let px = if d > 0.0 { o[b].min(stop) } else { o[b].max(stop) };
@@ -205,6 +206,7 @@ fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usiz
         let (mut half, mut tight, mut last, mut closed, mut why) = (false, false, j, false, "open");
         for b in j..=to {
             last = b;
+            if !half && b > j && d * (o[b] - target) >= 0.0 { exits.push((b, o[b], 0.5)); half = true; } // R4 #910
             let hit = if d > 0.0 { l[b] <= stop } else { h[b] >= stop };
             if hit {
                 let px = if d > 0.0 { o[b].min(stop) } else { o[b].max(stop) };
@@ -287,6 +289,7 @@ fn m12_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usi
         let (mut half, mut tight, mut last, mut closed, mut why) = (false, false, j, false, "open");
         for b in j..=to {
             last = b;
+            if !half && b > j && d * (o[b] - target) >= 0.0 { exits.push((b, o[b], 0.5)); half = true; } // R4 #910
             if let Some(sv) = stop {
                 if if d > 0.0 { l[b] <= sv } else { h[b] >= sv } {
                     let px = if d > 0.0 { o[b].min(sv) } else { o[b].max(sv) };

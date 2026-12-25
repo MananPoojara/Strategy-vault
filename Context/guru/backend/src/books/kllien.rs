@@ -215,17 +215,22 @@ fn run_rsic(x: &Ctx, from: usize, to: usize, n: usize, hi: f64, tf: f64, on: boo
         }
         if let Some(mut p) = cur.take() {
             let d = p.t.dir;
-            let (s, tgt) = (if p.done { p.e } else { p.stop }, if p.done { f64::NAN } else { p.e + d * tf * p.risk });
+            // R4 #910: the half at its target fills at an open beyond it; the rest then meets the stop in force at the open
+            let first = p.e + d * tf * p.risk;
+            let gapped = !p.done && i > p.t.legs[0].i && d * (x.o[i] - first) >= 0.;
+            let (s, tgt) = (if p.done { p.e } else { p.stop }, if p.done || gapped { f64::NAN } else { first });
+            let at_entry = p.done;
+            if gapped { p.ex.push((i, x.o[i], 0.5)); p.done = true; }
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             let conv = || -> Option<(f64, &'static str)> {
-                let why = if p.done { "breakeven stop after the first target" } else { "stop: swing" };
+                let why = if at_entry { "breakeven stop after the first target" } else { "stop: swing" };
                 if (d > 0. && o <= s) || (d < 0. && o >= s) { return Some((o, why)); }
-                if (d > 0. && l <= s) || (d < 0. && h >= s) { return Some((s, why)); }
                 if tgt.is_finite() && ((d > 0. && o >= tgt) || (d < 0. && o <= tgt)) { return Some((o, "target")); }
+                if (d > 0. && l <= s) || (d < 0. && h >= s) { return Some((s, why)); }
                 if tgt.is_finite() && ((d > 0. && h >= tgt) || (d < 0. && l <= tgt)) { return Some((tgt, "target")); }
                 None
             };
-            let (res, day) = stop_target(x, i, d, s, tgt, on, (if p.done { "breakeven stop after the first target" } else { "stop: swing" }, "target"), conv);
+            let (res, day) = stop_target(x, i, d, s, tgt, on, (if at_entry { "breakeven stop after the first target" } else { "stop: swing" }, "target"), conv);
             p.od = p.od.worst(day);
             let mut dead = None;
             match res {

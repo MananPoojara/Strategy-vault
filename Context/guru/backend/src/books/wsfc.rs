@@ -67,7 +67,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut u1, mut u2): (Option<(usize, f64)>, Option<(usize, f64)>) = (None, None);
         for j in e..=to {
             // the stop in force at the bar's open first (it takes every unit still open), then unit 1's target
-            let hit = if d > 0. { o[j] <= stop || l[j] <= stop } else { o[j] >= stop || h[j] >= stop };
+            // R4 #910: unit 1's resting target fills at an open beyond it, before the stop takes the rest
+                if u1.is_none() && j > e && d * (o[j] - tgt) >= 0. { u1 = Some((j, o[j])); }
+                let hit = if d > 0. { o[j] <= stop || l[j] <= stop } else { o[j] >= stop || h[j] >= stop };
             if hit {
                 let gap = if d > 0. { o[j] <= stop } else { o[j] >= stop };
                 let px = if gap { o[j] } else { stop };
