@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CatBook } from "../services/research-catalogue";
+import type { CatBook, CatReply } from "../services/research-catalogue";
 
 /* User 21 Dec 2026: a verifier can check the books we marked "Coded, result held", "Rules need data" and "Read, no proper
    rules", and the page says which data a "needs data" book is waiting for. Checks are saved through the existing notes
@@ -12,6 +12,7 @@ const ASK: Record<string, { q: string; agree: string; disagree: string; need?: s
     need: "Data that would unlock it, or where we already have it" },
   read_no_rules: { q: "Do you agree the book has no complete trading rule?", agree: "Agree: no proper rules", disagree: "Disagree: it has rules (say which pages)" },
 };
+const ASK_REPLY = { q: "Do you agree with Claude's reply?", agree: "Agree", disagree: "Disagree (say why, with the page)", need: undefined };
 const VERDICT = { agree: "Agreed", disagree: "Disagreed", unsure: "Not sure" } as const;
 type Check = { v: keyof typeof VERDICT; note: string; need?: string; by: string; at: string };
 
@@ -51,8 +52,8 @@ export function NeedsSummary({ books }: { books: CatBook[] }) {
 
 const when = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? "" : d.toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); };
 
-export function VerifyBox({ id, status, me }: { id: string; status: string; me: { name: string; canWrite: boolean } | null }) {
-  const ask = ASK[status], key = `verify.${id}`;
+export function VerifyBox({ id, status, me, reply }: { id: string; status: string; me: { name: string; canWrite: boolean } | null; reply?: CatReply }) {
+  const ask = ASK[status] ?? (reply ? ASK_REPLY : undefined), key = `verify.${id}`;
   const [saved, setSaved] = useState<Check | null | undefined>(undefined);
   const [open, setOpen] = useState(false), [v, setV] = useState<Check["v"]>("agree"), [note, setNote] = useState(""), [need, setNeed] = useState("");
   const [msg, setMsg] = useState(""), [busy, setBusy] = useState(false);
@@ -63,7 +64,9 @@ export function VerifyBox({ id, status, me }: { id: string; status: string; me: 
     return () => { live = false; };
   }, [key]);
   if (!ask) return null;
-  const start = () => { setV(saved?.v ?? "agree"); setNote(saved?.note ?? ""); setNeed(saved?.need ?? ""); setMsg(""); setOpen(true); };
+  const answered = !!saved && !!reply?.at && +new Date(saved.at) > +new Date(reply.at), toAnswer = !!reply?.ask && !answered;
+  // an answer to a reply starts with an empty note, so the old note is not sent again as the answer (the server keeps its history)
+  const start = () => { setV(saved?.v ?? "agree"); setNote(toAnswer ? "" : saved?.note ?? ""); setNeed(saved?.need ?? ""); setMsg(""); setOpen(true); };
   const save = async () => {
     if (v !== "agree" && !note.trim()) { setMsg("Say why in the note."); return; }
     const body: Check = { v, note: note.trim(), ...(ask.need && need.trim() ? { need: need.trim() } : {}), by: me?.name || "", at: new Date().toISOString() };
@@ -84,7 +87,13 @@ export function VerifyBox({ id, status, me }: { id: string; status: string; me: 
           {saved.need ? <span className="rc-vnote">Data: {saved.need}</span> : null}
         </p>
       ) : saved === null ? <p className="rp-muted rp-small rc-vnone">Not verified yet</p> : null}
-      {!open && me?.canWrite && saved !== undefined && <button type="button" className="rc-vbtn" onClick={start}>{saved ? "Change check" : "Verify"}</button>}
+      {reply && saved !== undefined && (
+        <div className="rc-reply" data-rc-reply>
+          {reply.text ? <><b>Claude's reply</b>{reply.at ? ` · ${when(reply.at)}` : ""}<p>{reply.text}</p>{reply.ask && <small>{answered ? "The verifier has answered this reply." : "Waiting for the verifier to check again."}</small>}</>
+            : <small>Claude has not replied yet.</small>}
+        </div>
+      )}
+      {!open && me?.canWrite && saved !== undefined && <button type="button" className="rc-vbtn" onClick={start}>{toAnswer ? "Check again and answer" : saved ? "Change check" : "Verify"}</button>}
       {open && (
         <fieldset className="rc-vform">
           <legend>{ask.q}</legend>

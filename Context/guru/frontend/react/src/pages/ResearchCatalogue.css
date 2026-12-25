@@ -83,6 +83,8 @@
 .rc-vdone.agree b { color: #2f8f5b; } .rc-vdone.disagree b { color: #c0392b; } .rc-vdone.unsure b { color: #b7791f; }
 .rc-vnote { display: block; margin-top: 2px; color: var(--ink2); }
 .rc-vnone { margin: 0; }
+.rc-reply { margin: 6px 0; padding: 8px 10px; border: 1px solid var(--rp-line, #e2ddd3); border-radius: 6px; background: var(--rp-surface); font-size: 12.5px; color: var(--ink2); }
+.rc-reply b { color: var(--ink); } .rc-reply p { margin: 4px 0; color: var(--ink); white-space: pre-line; } .rc-reply small { font-size: 12px; }
 .rc-vbtn, .rc-vsave, .rc-vcancel { font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 7px; padding: 4px 11px; cursor: pointer; margin-top: 5px; }
 .rc-vbtn { color: var(--ink); background: var(--rp-surface); border: 1px solid var(--rp-line); }
 .rc-vbtn:hover { border-color: var(--ink2); }
