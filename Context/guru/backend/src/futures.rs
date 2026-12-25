@@ -281,6 +281,7 @@ pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open
 /// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
 /// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 19, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 0, " Its default entries fill at the next open."), // R4 #889
     ("ctcn_goldfarb", 73, " Every entry depends on which side of the pivot the day opened."),
     ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
     ("ch_bta2_adx_burst", 5, " 5 of its &ZB trades are held through those months and enter at the open; none leaves at one."),
@@ -446,6 +447,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 36, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 24, " Its default entries fill at the next open."), // R4 #889
     ("lebcafm_envelope", 45, " Its orders fill at the next open; 88 of its fills in 1999-12..2006-12 are at an open."),
     // lane K4: Ruggiero corn dates fill at the close by default
     ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
@@ -509,6 +511,7 @@ pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 th
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 24, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 44, " Its default entries fill at the next open."), // R4 #889
     ("lebcafm_envelope", 55, " Its orders fill at the next open; 108 of its fills in 1998-07..2005-12 are at an open."),
     ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
@@ -541,6 +544,7 @@ pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// 16-58% of days in every year from 1993 (under 15% to 1988; 15-27% in 1989-92). Closes-only cards (scnbps_cross, scpged_weekly) get none.
 pub const GE_OPEN_NOTE: &str = "On Norgate &GE (Eurodollar), from 1993 the open equals the previous close on 16-58% of days in every year (under 15% to 1988), while the close repeats the previous close on about half as many days (e.g. 2016: 44% against 15%), so most of it is the vendor's open, not tick size, and open fills and open-based levels from 1993 may not be true opening prices (labelled, R4 #336; the whole history is kept, as R4 #331).";
 pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 195, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 119, " Its default entries fill at the next open."), // R4 #889
     ("jaeg_ed_ma20", 608, " Its orders all fill at the next open; 1214 of its fills fall in those years."),
     ("lebfut_millennium", 200, " They have an entry or an exit from 1993 on (205 of its 302 trades); its stop entries and exits fill at the open when it gaps through, and its profit and time exits fill at the next open."), // lane I2 (R4 #392)
     ("ch_bta2_adx30", 85, " They are held through those years (a stop that the open gaps through fills at the open); 90 of their fills are at the open's price there."),
@@ -566,6 +570,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("ss_study_fresh_adx_buy", 47, " Its default entries fill at the next open."), ("ss_study_fresh_adx_sell", 38, " Its default entries fill at the next open."), // R4 #889
     ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
