@@ -76,7 +76,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_kicker", label: "Bearish Kicker", name: "Bearish Kicker: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"((C1>O1) AND ((C1-O1)/(H1-L1)>.5)) AND (O>C AND (O-C)/(H-L)>.5) AND H<L1\" (pdf p.72); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.72)",
+            "E|Our reading (pdf p.72 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.72); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.08%, S&P 100 stocks +0.48% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 38 trades, 44.7% won, mean +0.47%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: +0.61%). Our sign is the opposite of the book's: ours a gain (+0.47% pooled, 38 trades), the book a loss (-0.08%); not reproduced. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -104,7 +104,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_harami", label: "Bearish Harami", name: "Bearish Harami: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C1>O1) AND ((C1-O1)/(H1-L1)>.5) AND (C<O) AND (O<= C1) AND (O1<= C) AND ((O-C)<(C1-O1)) AND Uptrend1\" (pdf p.91); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.91)",
+            "E|Our reading (pdf p.91 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.91); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.07%, S&P 100 stocks -0.22% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 999 trades, 46.7% won, mean -0.21%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.19%). Size not reproduced: ours -0.21% against the book's -0.07%. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -118,7 +118,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_spinning_top", label: "Bearish Spinning Top", name: "Bearish Spinning Top: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"((O>C) AND ((H-L)>(3*(O-C))) AND (((H-O)/(H-L))<.5) AND (((C-L)/(H-L))<.5)) AND Uptrend\" (pdf p.101); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.101)",
+            "E|Our reading (pdf p.101 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.101); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.04%, S&P 100 stocks +0.10% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 500 trades, 44.6% won, mean -0.34%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.42%). Size not reproduced: ours -0.34% against the book's -0.04%. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -132,7 +132,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_abandoned_baby", label: "Bearish Abandoned Baby", name: "Bearish Abandoned Baby: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C2>O2) AND (O1>C2) AND (abs(O1-C1) <= ((H1-L1)*0.1)) AND (O>C) AND (O<C1) AND (abs(O-C1)) > (O1-C2) AND Uptrend1\" (pdf p.112); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.112)",
+            "E|Our reading (pdf p.112 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.112); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets +0.32%, S&P 100 stocks +0.13% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 82 trades, 47.6% won, mean +0.44%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: +0.62%). On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -174,7 +174,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_dark_cloud_cover", label: "Dark Cloud Cover", name: "Dark Cloud Cover: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C1>O1) AND ((C1+O1)/2)>C AND (O>C) AND (O>C1) AND (C>O1) AND Uptrend\" (pdf p.139); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.139)",
+            "E|Our reading (pdf p.139 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.139); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.53%, S&P 100 stocks -0.23% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 265 trades, 37.0% won, mean -0.78%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.90%). On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
