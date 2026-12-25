@@ -14,10 +14,10 @@ use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, 
 pub const BOOK: &str = "sixpk";
 pub const REVIEWED: &[&str] = &["sixpk_seb_classic", "sixpk_storsi", "sixpk_cmo3", "sixpk_masterblaster" /* lane B1, R4 #339 */, "sixpk_awesome" /* lane K7, R4 #802 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
-const READ: &str = "F|Adapted: 2 unstated details (lane R2B, 13 Nov 2026, R4 #297). Unstated in the source: (1) what 'the SMA confirms the direction of the signal' means; vault reading: buys only when the signal close is above the SMA, short sales only when it is below (labelled option sma_mode = 1: the SMA higher / lower than the day before); (2) when a cover fills ('Cover the long position if there is a close above ...'); vault reading: at the next open, like the entries ('Buy the opening after ...'); labelled option cover = 1: at that close. A cover signal is also the opposite entry signal, so when the filter allows it the position reverses at the same open. Flat at the start of the window; no order for the bar after the window; the open position at the window end is marked at the last close. No stop (p.3: 'Stops ... can and should be used', none given). The source prints no results.";
+const READ: &str = "F|Adapted. Unstated in the source: (1) what 'the SMA confirms the direction of the signal' means; vault reading: buys only when the signal close is above the SMA, short sales only when it is below (labelled option sma_mode = 1: the SMA higher / lower than the day before); (2) when a cover fills ('Cover the long position if there is a close above ...'); vault reading: at the next open, like the entries ('Buy the opening after ...'); labelled option cover = 1: at that close. A cover signal is also the opposite entry signal, so when the filter allows it the position reverses at the same open. Flat at the start of the window; no order for the bar after the window; the open position at the window end is marked at the last close. No stop (p.3: 'Stops ... can and should be used', none given). The result tables the source prints (60-minute E-mini S&P bars, 2004, optimised) are not compared with this daily run.";
 
 const T3: &str = "undefined indicator: T3osc = Mov(Fml(\"T3\") - Ref(Fml(\"T5\"),-1),3,S) uses MetaStock custom formulas T3 and T5 that the source never defines; the 34-SMA filter is also ambiguous";
-const NOTE: &str = "Written for the E-mini S&P (\"Mechanical Trading the E-Mini's\"); the coded cards (SEB Classic, StoRSI, CMO3; lane R2B, R4 #297) run on indices, ETFs and stocks as a declared application with the readings listed in their rules; the others stay held. p.3 'Additional Comments': \"Stops and additional exit criteria can and should be used\" (no stop given) and \"Any momentum oscillators can be substituted\" are generic advice, recorded but not rules.";
+const NOTE: &str = "Written for the E-mini S&P (\"Mechanical Trading the E-Mini's\"); SEB Classic, StoRSI, CMO3 and MasterBlaster run on indices, ETFs and stocks as a declared application with the readings listed in their rules; AWEsome runs on the S&P 500 index only, because its triggers are fixed S&P points; T3Osc is not coded (25 Dec 2026). p.3 'Additional Comments': \"Stops and additional exit criteria can and should be used\" (no stop given) and \"Any momentum oscillators can be substituted\" are generic advice, recorded but not rules.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, status, rules| StrategyDef { id, name, group: "Six-Pack pp.1-3", session: 0, dir: "Long/Short", status,
@@ -49,8 +49,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Initiate trades only if the 21 sma confirms the direction of the signal\"; AWE = Mov(Mov(C,3,S)-Mov(C,13,S),3,S)",
             "E|\"Buy the opening after the AWE closes below the trigger of '-.4'.\" / \"Sell short the opening after price closes above the trigger of '+.4'.\" (text says 'price', formula context says AWE)",
             "X|\"Cover the long position if there is a close above '+.4'.\" / \"Cover the short position if there is a close below '-.4'.\" (absolute E-mini points; no index scaling given)",
-            "F|The triggers are used unscaled, in the price points of whatever is run: 0.4 is large on a $20 stock and next to nothing on an index in the thousands.",
-            READ,
+            "F|Written for the E-mini S&P in index points, so it runs on the S&P 500 index only (SPX, from its first real opens in 2014).",
+            "F|The source's result table (PDF p.8): E-mini S&P, 60-minute bars, 23 Mar - 17 Sep 2004, optimised system, points only: 24 trades, 20 winners, +137.98 points (buy and hold 29.52). It is not compared: this run uses daily bars over other years, and the printed figures come from an optimised test.",
+            "F|Adapted: 3 unstated details. (1) What 'the 21 sma confirms the direction' means; vault reading: buys only when the signal close is above the SMA, short sales only when below (option sma_mode = 1: the SMA higher / lower than the day before). The one printed example does not fit either reading well: one chart buy has its close about 2 points below the average. (2) When a cover fills; vault reading: at the next open, like the entries (option cover = 1: at that close). (3) The short entry says 'price closes above +.4'; read as the AWE value. A cover signal is also the opposite entry signal, so the position reverses at the same open when the filter allows. Flat at the start of the window; the open position at its end is marked at the last close. No stop (p.3 gives none).",
         ]),
         d("sixpk_t3osc", "5 · T3Osc (T3 Oscillator)", Status::NotTestable(T3), &[
             "F|\"Initiate trades only if the 34 sma confirms the direction of the signal\"",
@@ -224,6 +225,16 @@ mod tests {
         let (a, e) = lr_ste(&w, 7, 8);
         assert!((a - 10. / 3.).abs() < 1e-9, "{a}");
         assert!(e > 0.);
+    }
+    #[test]
+    fn awesome_runs_on_the_sp500_index_only() {
+        let d = catalogue().into_iter().find(|d| d.id == "sixpk_awesome").unwrap();
+        for t in ["SPX", "SPY", "DJI", "NIFTY 50", "AAPL"] {
+            let r: Vec<crate::Row> = (0..600).map(|i| crate::Row { ticker: t.into(), date: format!("2020-{:04}", i), open: 100., high: 101., low: 99., close: 100., volume: None }).collect();
+            let x = Ctx::new(&r, &r, &[]);
+            let refused = crate::readiness::check(&x, &d, 0, 599, &Params::new()).is_some_and(|i| i.note.contains("S&P 500 index only"));
+            assert_eq!(refused, t != "SPX", "{t}");
+        }
     }
     #[test]
     fn entries_next_open_filtered_covers_reverse() {
