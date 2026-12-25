@@ -1221,7 +1221,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("tfmae_sma75", true, true),
     ("ukalm_six_macd", false, true),
 ];
-pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice.";
+pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice. Results quoted in this card's text were measured with fill = 1.";
 pub fn next_open_note(id: &str, notes: &str) -> String {
     if NEXT_OPEN.iter().any(|r| r.0 == id) { format!("{notes} {NEXT_OPEN_NOTE}") } else { notes.to_string() }
 }
