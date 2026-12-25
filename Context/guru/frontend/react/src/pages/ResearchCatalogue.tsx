@@ -3,14 +3,14 @@ import "./ResearchCatalogue.css";
 import { dataNeeded, NeedsSummary, VERIFY, VerifyBox } from "./CatalogueVerify";
 import { getAccount } from "../services/api";
 import { fmtDate } from "../services/research";
-import { allBooks, authorIndex, checkGroup, doneKeys, filterBooks, loadCatalogue, LETTERS, openKeys, pct, QUEUED, sumOf, type CatAuthor, type CatBook, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
+import { allBooks, authorIndex, checkGroup, doneKeys, filterBooks, inTalk, loadCatalogue, LETTERS, openKeys, pct, QUEUED, sumOf, type CatAuthor, type CatBook, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
 
 /* Research catalogue (14 Dec 2026). Lazy-loaded at the top of the Research share tab. Categories and books are the Book Record
    catalogue's; each book's status comes from the page data and every number is recounted here (see services/research-catalogue). */
 
 const num = (n: number) => n.toLocaleString("en-IN");
 const TONE: Record<string, string> = {
-  converted: "t-conv", coded_held: "t-held", rules_need_data: "t-data", read_no_rules: "t-norule", unreadable: "t-unread",
+  converted: "t-conv", coded_held: "t-held", rules_need_data: "t-data", read_no_rules: "t-norule", verified_no_rules: "t-verif", unreadable: "t-unread",
   rules_not_coded: "t-rem", awaiting_check: "t-chk", other_edition: "t-ed", not_reviewed: "t-todo", queued: "t-todo",
 };
 const PER = 50;
@@ -107,6 +107,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
   const rows = useMemo(() => filterBooks(chk.books, d.buckets, q, status, sub), [chk, d.buckets, q, status, sub]);
   useEffect(() => setPage(1), [q, status, sub]);
   const me = useMe();
+  const talk = ([["reply", "Claude's reply"], ["vrules", "Verifier says rules are there"]] as const).map(([k, l]) => [k, l, chk.books.filter(b => inTalk(b, k)).length] as const).filter(t => t[2] || t[0] === status);
   const done = sumOf(chk.recount, doneKeys(d.buckets)), open = sumOf(chk.recount, openKeys(d.buckets));
   const pages = Math.max(1, Math.ceil(rows.length / PER)), shown = rows.slice((page - 1) * PER, page * PER);
   return (
@@ -154,6 +155,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
         <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
           <option value="">Every status</option><option value="done">Finished ({num(done)})</option><option value="open">Remaining ({num(open)})</option>
           {d.buckets.map(b => <option key={b.key} value={b.key}>{b.label} ({num(chk.recount[b.key] ?? 0)})</option>)}
+          {talk.length > 0 && <optgroup label="Verifier and Claude">{talk.map(([k, l, n]) => <option key={k} value={k}>{l} ({num(n)})</option>)}</optgroup>}
         </select>
         <select value={sub} onChange={e => setSub(e.target.value)} aria-label="Subcategory">
           <option value="">Every subcategory</option>
@@ -219,7 +221,7 @@ function BookTable({ d, rows, me, showGroup = false }: { d: Catalogue; rows: Cat
           <tr key={b.id} data-book={b.id}>
             <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}{b.o ? ` · added by us (${b.o})` : ""}{showGroup ? ` · ${b.g}` : ""}</div></td>
             <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
-            <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || (b.b === QUEUED ? "This category has not started." : d.buckets.find(x => x.key === b.b)?.explain)}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{VERIFY.has(b.b) && <VerifyBox id={b.id} status={b.b} me={me} />}</td>
+            <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || (b.b === QUEUED ? "This category has not started." : d.buckets.find(x => x.key === b.b)?.explain)}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{(VERIFY.has(b.b) || b.r) && <VerifyBox id={b.id} status={b.b} me={me} reply={b.r} />}</td>
             <td className="rc-path">{b.p ? <><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></> : <span className="rp-muted">Not in Book Record</span>}</td>
           </tr>
         ))}
