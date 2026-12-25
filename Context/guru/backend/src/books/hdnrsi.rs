@@ -7,7 +7,7 @@ use crate::intraday::day_trade;
 pub const BOOK: &str = "hdnrsi";
 const ID: &str = "hdnrsi_mdrp";
 
-const NOTE: &str = "[5 counted unstated choices (#339/#400)] Printed: RSI(14) Wilder on closes; MDRP UP = a locked-in RSI trough (the RSI has hooked up) lower than a prior RSI trough while the close at the trough is higher; the entry is the market order once the formation is locked in; target = the close difference of the two troughs added to the highest close between them; stop 2 or 3 ticks away from the MDRP close; MDRP DOWN is the exact inverse (peaks, lowest close, subtracting); no time exit is printed, so a trade stays open until the stop or the target. Chosen: (1) an RSI trough (peak) is a bar whose RSI is below (above) both neighbours (a one-bar pivot, the 'hook'), confirmed on the next bar's close; (2) the prior trough is the most recent earlier trough within `lb` bars (default 15, the book's 'medium strength' limit; the book ranks 2-4 strong, 5-15 medium, over 16 weak and sets no maximum) that has the higher RSI and the lower close; (3) the fill is the next bar's open after the locking-in close (daily bars: the book names limit orders with no price); (4) the stop is `off` = 2 ticks of 0.01 below (above) the MDRP close (the book says 2 or 3 ticks). The Wilder RSI is seeded with the simple mean of the first 14 changes. The preferred 1:3 risk/reward and the 38.2% retracement filter are 'ideally'/'optional' in the book and are not applied; the exits are tested from the entry bar, stop first; the stop is taken at its level or the open when the bar opened through it; a signal is skipped when the next open is already beyond the target or the stop; the stop offset is an absolute 0.02 price units (2 cents), a negligible cushion on index-level prices (declared; the option `off` changes it); (5) one position at a time: a formation locking in at the close of the bar on which the previous trade ends is passed over. Daily bars of an index, ETF or stock are a declared application of a rule the book shows on futures at any timeframe (R4 #340); no costs.";
+const NOTE: &str = "[5 counted unstated choices (#339/#400)] Printed: RSI(14) Wilder on closes; MDRP UP = a locked-in RSI trough (the RSI has hooked up) lower than a prior RSI trough while the close at the trough is higher; the entry is the market order once the formation is locked in; target = the close difference of the two troughs added to the highest close between them; stop 2 or 3 ticks away from the MDRP close; MDRP DOWN is the exact inverse (peaks, lowest close, subtracting); no time exit is printed, so a trade stays open until the stop or the target. Chosen: (1) an RSI trough (peak) is a bar whose RSI is below (above) both neighbours (a one-bar pivot, the 'hook'), confirmed on the next bar's close; (2) the prior trough is the most recent earlier trough within `lb` bars (default 15, the book's 'medium strength' limit; the book ranks 2-4 strong, 5-15 medium, over 16 weak and sets no maximum) that has the higher RSI and the lower close; (3) the fill is the next bar's open after the locking-in close (daily bars: the book names limit orders with no price); (4) the stop is `off` = 2 ticks of 0.01 below (above) the MDRP close (the book says 2 or 3 ticks). The Wilder RSI is seeded with the simple mean of the first 14 changes. The preferred 1:3 risk/reward and the 38.2% retracement filter are 'ideally'/'optional' in the book and are not applied; the exits are tested from the entry bar; a day that opens at or beyond the target exits at that open, otherwise the stop is tested first; the stop is taken at its level or the open when the bar opened through it; a signal is skipped when the next open is already beyond the target or the stop; the stop offset is an absolute 0.02 price units (2 cents), a negligible cushion on index-level prices (declared; the option `off` changes it); (5) one position at a time: a formation locking in at the close of the bar on which the previous trade ends is passed over. Daily bars of an index, ETF or stock are a declared application of a rule the book shows on futures at any timeframe (R4 #340); no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Momentum Discrepancy Reversal Points (MDRP) with RSI(14): enter when locked in, target from the close difference, stop 2 ticks from the MDRP close", group: "RSI reversal points", session: 0,
@@ -39,6 +39,16 @@ fn wilder_rsi(c: &[f64], n: usize) -> Vec<f64> {
         out[i] = if al == 0. { 100. } else { 100. - 100. / (1. + ag / al) };
     }
     out
+}
+
+/// One held day (dir 1 long, -1 short). An open at or beyond the target fills the resting target order there;
+/// after that the stop is tested before the target.
+fn exit_fill(dir: f64, (o, h, l): (f64, f64, f64), stop: f64, target: f64) -> Option<(f64, &'static str)> {
+    let (worst, best) = if dir > 0. { (l, h) } else { (h, l) };
+    if (o - target) * dir >= 0. { Some((o, "target")) }
+    else if (worst - stop) * dir <= 0. { Some((if (o - stop) * dir < 0. { o } else { stop }, "stop")) }
+    else if (best - target) * dir >= 0. { Some((target, "target")) }
+    else { None }
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -76,10 +86,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if (target - ep) * dir <= 0. || (ep - stop) * dir <= 0. { continue; }
             let mut done: Option<(usize, f64, &str)> = None;
             for j in ei..=to {
-                let hit_stop = if dir > 0. { x.l[j] <= stop } else { x.h[j] >= stop };
-                let hit_tgt = if dir > 0. { x.h[j] >= target } else { x.l[j] <= target };
-                if hit_stop { done = Some((j, if dir > 0. { x.o[j].min(stop) } else { x.o[j].max(stop) }, "stop")); break; }
-                if hit_tgt { done = Some((j, if dir > 0. { x.o[j].max(target) } else { x.o[j].min(target) }, "target")); break; }
+                if let Some((xp, w)) = exit_fill(dir, (x.o[j], x.h[j], x.l[j]), stop, target) { done = Some((j, xp, w)); break; }
             }
             match done {
                 Some((j, xp, w)) => { out.push(day_trade(dir, ei, ep, j, xp, w, "open", false)); free_from = j + 1; }
@@ -94,6 +101,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn hdnrsi_open_beyond_target_before_stop() {
+        assert_eq!(exit_fill(1., (111., 112., 90.), 95., 110.), Some((111., "target")));
+        assert_eq!(exit_fill(-1., (89., 106., 88.), 105., 90.), Some((89., "target")));
+        assert_eq!(exit_fill(1., (100., 111., 94.), 95., 110.), Some((95., "stop")));
+        assert_eq!(exit_fill(1., (93., 111., 92.), 95., 110.), Some((93., "stop")));
+        assert_eq!(exit_fill(-1., (100., 101., 89.), 105., 90.), Some((90., "target")));
+        assert_eq!(exit_fill(1., (100., 101., 99.), 95., 110.), None);
+    }
     #[test]
     fn hdnrsi_rsi_and_runs() {
         let c: Vec<f64> = (0..40).map(|i| 100. + (i as f64 * 0.7).sin() * 5.).collect();
