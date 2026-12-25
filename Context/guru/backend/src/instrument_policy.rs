@@ -1152,6 +1152,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     }
     if def.id==crate::books::w59bci::ID {return requirement("futures",&["futures","individual_stock"],crate::futures::card_basis(def).unwrap_or_default());}
     if def.id=="scsaitta_volma" {return requirement("futures",&["futures","index"],SCSAITTA_BASIS);} // lane IN2 (R4 #340): the T-bond contract, plus the declared India index adaptation
+    if let Some(basis)=crate::futures::k4893_basis(def.id) {let mut p=requirement("index_etf_or_stock", &["index","etf","individual_stock"], basis);p.market_adaptation=true;return p;} // R4 #893 (7)
     if !crate::futures::is_dual(def.id) {if let Some(basis)=crate::futures::card_basis(def) {return requirement("futures",&["futures"],basis);}} // lane F1 (R4 #293): the named continuous contract
     if intraday_p1(def) && intraday_w1_spx_id(def.id) {let mut p=requirement("declared_index_timing", &["index"], INTRADAY_W1_SPX_BASIS);p.market_adaptation=true;return p;} // intraday wave 1
     if def.id=="ecqt_es_bb_5m" {let mut p=requirement("declared_index_timing", &["etf"], ECQT_BB_BASIS);p.market_adaptation=true;return p;} // lane K3 (F2)

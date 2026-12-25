@@ -26,7 +26,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID { return None; }
-    if from >= to || to >= x.r.len() || x.series("RAW.Close").is_none() { return Some(Vec::new()); }
+    if from >= to || to >= x.r.len() { return Some(Vec::new()); }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (n, k) = (g("days", 25.).round().max(2.) as usize, g("band", 3.));
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
