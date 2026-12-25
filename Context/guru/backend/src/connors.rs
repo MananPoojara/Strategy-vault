@@ -1233,7 +1233,23 @@ fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) 
     let next = |i: usize| (i + 1..=to).find(|&j| !filler(j));
     t.retain_mut(|x| {
         let traded = x.legs.iter().all(|g| g.px == c[g.i]);
-        if !traded { return true; }
+        if !traded {
+            // T-bill cash leg (fidmm): same switch day as the stock legs, its bill value kept, so the two never overlap
+            if entry {
+                for g in x.legs.iter_mut() {
+                    let Some(j) = next(g.i) else { return false };
+                    g.i = j;
+                }
+                x.entry_kind = "open";
+            }
+            if exit && !x.open {
+                match next(x.exit_i) {
+                    Some(j) => { x.signal_i = x.exit_i; x.exit_i = j; }
+                    None => { (x.open, x.reason, x.signal_i, x.exit_i) = (true, "open".into(), to, to); }
+                }
+            }
+            return x.legs.iter().all(|g| g.i <= x.exit_i);
+        }
         if entry {
             for g in x.legs.iter_mut() {
                 let Some(j) = next(g.i) else { return false };
@@ -1778,5 +1794,9 @@ mod next_open_tests {
         assert_eq!(t.len(), 2); // the entry signalled on the last bar has no next open
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].signal_i), (1, 11., 3, 13., 1)); // bar 2 is a filler
         assert_eq!((t[1].legs[0].px, t[1].open, t[1].exit_i, t[1].exit_px), (15., true, 4, 16.)); // exit on the last bar stays open
+        // a T-bill cash leg (own price) switches on the same day as the stock leg and keeps its value
+        let mut c = vec![Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 3, exit_px: 101., reason: "bills".into(), entry_kind: "close", signal_i: 3, open: false, exits: vec![] }];
+        next_open(&x, &mut c, 4, true, true);
+        assert_eq!((c[0].legs[0].i, c[0].legs[0].px, c[0].exit_i, c[0].exit_px), (1, 100., 4, 101.));
     }
 }
