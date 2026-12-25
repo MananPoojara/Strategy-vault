@@ -719,7 +719,7 @@ fn rank_futures(id: &str, x: &Ctx, data: &BTreeMap<String, Vec<Row>>, raw: Optio
     let m = Members::new(x, rows);
     let (j, k, count) = if id == "fzhci_xsmom" { (pint(p, "n", 12., 1., 24.), 1, 4) } else { let f = pint(p, "f", 6., 1., 24.); (f, f, 6) };
     let plans = momentum(x, &m, from, to, &Mom { j, k, high52: false, frac: 0., count, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false });
-    let book = Book5 { sleeves: k, prev_equity: false, cash_px: None };
+    let book = Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false };
     let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
     let (_, _, gross, _) = simulate5(&m, &plans, &book, from, to, 0.)?;
     Ok(crate::options::Account { trades, alloc, equity, gross, ruin: None, model: MODEL, basis })
@@ -985,7 +985,7 @@ pub fn futures_end(id: &str, x: &Ctx) -> Option<usize> {
 /// (0 = 1/legs of the sleeve's free cash, legs = the vintage's selected stocks, so a leg without a bar leaves its share in cash;
 /// f > 0 = f x equity, now or at the prior close).
 struct P5 { px: f64, a: usize, dir: f64, i: usize, io: bool, x: usize, xo: bool, sleeve: usize, size: f64, legs: usize, why: String, xwhy: String }
-struct Book5 { sleeves: usize, prev_equity: bool, cash_px: Option<Vec<f64>> }
+struct Book5 { sleeves: usize, prev_equity: bool, cash_px: Option<Vec<f64>>, pro_rata: bool }
 
 /// (trades, allocation at entry, equity per bar, plans that could not be funded)
 fn simulate5(m: &Members, plans: &[P5], b: &Book5, from: usize, to: usize, cost: f64) -> Result<(Vec<Trade>, Vec<f64>, Vec<f64>, Vec<usize>), String> {
@@ -1040,11 +1040,14 @@ fn simulate5(m: &Members, plans: &[P5], b: &Book5, from: usize, to: usize, cost:
             let js = by_entry.get(&(k, !at_open)); // no `continue` here: the late closes below run on bars without a buy too
             let now = cash.iter().sum::<f64>() + open.iter().map(|&(j, amt, p0)| { let p = &plans[j]; let px = px_of(p.a, k, at_open); value(p, amt, p0, if ok(px) { px } else { m.mark(p.a, k) }, 1.) }).sum::<f64>();
             let free = cash.clone();
+            // R4 #789.1: new legs that together cost more than the free cash all open at the same fraction (filling in order would be an accident of the list)
+            let need: f64 = js.into_iter().flatten().map(|&j| plans[j].size * if b.prev_equity { prev } else { now }).sum();
+            let scale = if b.pro_rata && need > free[0] * (1. + 1e-9) { free[0] / need } else { 1. };
             for &j in js.into_iter().flatten() {
                 let p = &plans[j];
                 let px = if p.px > 0. { p.px } else { px_of(p.a, k, at_open) }; // px: a limit order's own fill price
                 if !ok(px) { return Err(format!("needs_data: {} has no fill price on bar {k}; no price is filled in", u.names[p.a])); }
-                let amt = if p.size < 0. { free[p.sleeve] * -p.size } else if p.size > 0. { (p.size * if b.prev_equity { prev } else { now }).min(cash[p.sleeve]) } else { free[p.sleeve] / p.legs as f64 };
+                let amt = if p.size < 0. { free[p.sleeve] * -p.size } else if p.size > 0. { (scale * p.size * if b.prev_equity { prev } else { now }).min(cash[p.sleeve]) } else { free[p.sleeve] / p.legs as f64 };
                 if amt <= 1e-12 { skipped.push(j); continue; }
                 cash[p.sleeve] -= amt;
                 if cash[p.sleeve].abs() < 1e-12 { cash[p.sleeve] = 0.; }
@@ -1329,7 +1332,7 @@ fn clsom(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
         if !(x.c[w] > spy[w]) { continue; } // index filter: no new buys
         let now = cash + held.iter().map(|&(pi, amt, p0)| { let a = plans[pi].a; let px = u.o[a][e]; amt * (if ok(px) { px } else { m.mark(a, e) } / p0) }).sum::<f64>();
         for (r, &(a, s, below, gap)) in list.iter().enumerate().take(top) {
-            if below || gap || !m.can_buy(a, e) || held.iter().any(|h| plans[h.0].a == a) { continue; }
+            if below || gap || !m.live(a, w) || !m.live(a, e) || held.iter().any(|h| plans[h.0].a == a) { continue; }
             let atr = m.atr[a][w];
             if !(atr.is_finite() && atr > 0.) { continue; }
             let size = 0.001 * u.c[a][w] / atr;
@@ -2185,50 +2188,50 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         let side = p.get("long_only").copied().unwrap_or(0.) >= 0.5;
         let mom = |j: usize, k: usize, high52: bool, frac: f64, count: usize, entry_days: usize, exit_days: usize, skip_month: bool| Mom { j, k, high52, frac, count, entry_days, exit_days, skip_month, long_only: side, skip_recent: 0, annual: false };
         let (plans, book) = match id {
-            "t2w_ste_portfolio" => (ste_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "t2w_ste_portfolio" => (ste_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }),
             "jtwl_jk" | "jtwl_jk_skip" => {
                 let (j, k, d) = (pint(p, "j", 6., 1., 12.), pint(p, "k", 6., 1., 12.), if id == "jtwl_jk_skip" { 5 } else { 0 });
-                (momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
+                (momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false })
             }
-            "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); (momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None }) }
-            "brbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 36, k: 36, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "dbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 12, k: 60, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 5, prev_equity: false, cash_px: None }),
-            "fqmom_ls_quintile" => (momentum(x, &m, from, to, &Mom { j: 11, k: 1, high52: false, frac: 0.2, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: side, skip_recent: 1, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "clsom_stocks_on_the_move" => (clsom(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "hnvmt_momentum_score" => (hnvmt(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "hltm_ultimate_weapon" => (haller(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None }),
+            "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); (momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false }) }
+            "brbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 36, k: 36, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "dbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 12, k: 60, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 5, prev_equity: false, cash_px: None, pro_rata: false }),
+            "fqmom_ls_quintile" => (momentum(x, &m, from, to, &Mom { j: 11, k: 1, high52: false, frac: 0.2, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: side, skip_recent: 1, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "clsom_stocks_on_the_move" => (clsom(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "hnvmt_momentum_score" => (hnvmt(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "hltm_ultimate_weapon" => (haller(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "gh52w_52wh_6x6" => (momentum(x, &m, from, to, &mom(12, 6, true, 0.3, 0, 0, 0, false)), Book5 { sleeves: 6, prev_equity: false, cash_px: None, pro_rata: false }),
             // Chan Example 7.7: at each month end rank by the return of the same month one year earlier than the month about to be held
-            "ecqt_yoy_seasonal" => (momentum(x, &m, from, to, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 11, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "atm10_weak_rotation" => (weak_rotation(x, &m, from, to, p.get("w").copied().unwrap_or(0.15).clamp(0.15, 0.2)), Book5 { sleeves: 1, prev_equity: true, cash_px: None }),
+            "ecqt_yoy_seasonal" => (momentum(x, &m, from, to, &Mom { j: 1, k: 1, high52: false, frac: 0.1, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 11, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "atm10_weak_rotation" => (weak_rotation(x, &m, from, to, p.get("w").copied().unwrap_or(0.15).clamp(0.15, 0.2)), Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }),
             "ggth_momentum" => {
                 let (j, k) = (pint(p, "j", 12., 1., 12.), pint(p, "k", 6., 1., 12.));
-                (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None })
+                (momentum(x, &m, from, to, &mom(j, k, false, 0., pint(p, "n", 5., 1., 10.), 0, 0, true)), Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false })
             }
-            "lomk_contrarian_weekly" => (contrarian(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "dgstt_basic" | "dgstt_low_risk" => (dgstt(x, &m, from, to, p, id == "dgstt_basic"), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
-            "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "ckbtm_rs_triggers" => (ckbtm_ps(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "tortor_52wk_range" | "tortor_rs7" => (tortor(x, &m, from, to, id == "tortor_rs7"), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None }, from, to, cost, hmrw(x, &m, from, to, p))?,
-            "mscvc_top30_volume" => (mscvc(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
+            "lomk_contrarian_weekly" => (contrarian(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
+            "jansen_mr_weekly" => (jansen_mr(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "dgstt_basic" | "dgstt_low_risk" => (dgstt(x, &m, from, to, p, id == "dgstt_basic"), Book5 { sleeves: 3, prev_equity: false, cash_px: None, pro_rata: false }),
+            "jowws_rs50" => (jowws(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "kotok_rs10" => (kotok(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "elgr_levy_rs27" => (levy(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "rothbb_dow_losers5" => (rothbb(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "falkfa_beta_arb" => (falk(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true }),
+            "qmgv_fip_mom" => (qmgv(x, &m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "ckbtm_rs_triggers" => (ckbtm_ps(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "tortor_52wk_range" | "tortor_rs7" => (tortor(x, &m, from, to, id == "tortor_rs7"), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "zsjml_same_month" => (zsjml(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "hmrw_sp500_rotation" => funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }, from, to, cost, hmrw(x, &m, from, to, p))?,
+            "mscvc_top30_volume" => (mscvc(x, &m, from, to, p), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "alpha_weekly_mr" => {
                 // idle cash in SHY where the price file holds SHY (US); otherwise cash earns nothing
                 let shy = if anchor == ANCHOR { PRELOADED.get().and_then(|d| universe(x, d, &["SHY"]).ok()).map(|v| v.c[0].clone()) } else { None };
-                funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: shy }, from, to, cost, alpha_wmr(x, &m, from, to, p))?
+                funded(&m, Book5 { sleeves: 1, prev_equity: false, cash_px: shy, pro_rata: false }, from, to, cost, alpha_wmr(x, &m, from, to, p))?
             }
-            "hbqts_portfolio_rank" => (ma_rank(&m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "atm02_pair_ema" => (pair_ema(x, &m, from, to), Book5 { sleeves: 3, prev_equity: false, cash_px: None }),
-            "atm02_pair_rank" => (pair_roc(x, &m, from, to, None), Book5 { sleeves: 1, prev_equity: false, cash_px: None }),
-            "atm02_pair_trend" => { let up = ndx_trend(x)?; (pair_roc(x, &m, from, to, Some(&up)), Book5 { sleeves: 1, prev_equity: false, cash_px: None }) }
-            "atm04_mtpg" => funded(&m, Book5 { sleeves: 1, prev_equity: true, cash_px: None }, from, to, cost, |u| atm04(x, &m, from, to, p, u))?,
+            "hbqts_portfolio_rank" => (ma_rank(&m, from, to), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "atm02_pair_ema" => (pair_ema(x, &m, from, to), Book5 { sleeves: 3, prev_equity: false, cash_px: None, pro_rata: false }),
+            "atm02_pair_rank" => (pair_roc(x, &m, from, to, None), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
+            "atm02_pair_trend" => { let up = ndx_trend(x)?; (pair_roc(x, &m, from, to, Some(&up)), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }) }
+            "atm04_mtpg" => funded(&m, Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }, from, to, cost, |u| atm04(x, &m, from, to, p, u))?,
             _ => return Err("not_testable: unknown basket rule".into()),
         };
         let (trades, alloc, equity, _) = simulate5(&m, &plans, &book, from, to, cost)?;
@@ -2269,7 +2272,7 @@ mod tests {
         let m = Members::new(&x, vec![("A".into(), rows(6, &[2])), ("B".into(), rows(5, &[3, 4])), ("C".into(), rows(6, &[4, 5]))]);
         assert!(m.filler(0, 2) && !m.filler(0, 3) && m.filler(1, 4) && !m.live(2, 5));
         let plan = |a: usize, i: usize, xi: usize, sleeve: usize| P5 { px: 0., a, dir: 1., i, io: false, x: xi, xo: false, sleeve, size: 0., legs: 1, why: String::new(), xwhy: String::new() };
-        let book = Book5 { sleeves: 4, prev_equity: false, cash_px: None };
+        let book = Book5 { sleeves: 4, prev_equity: false, cash_px: None, pro_rata: false };
         // an order on a filler bar lapses; an exit on one moves to the next real bar
         let t = simulate5(&m, &[plan(0, 2, 5, 0), plan(0, 1, 2, 1)], &book, 0, 5, 0.).unwrap().0;
         assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 1, 3));
@@ -2283,6 +2286,13 @@ mod tests {
         // #784 (b): C's exit has no real bar left but its file is still running: left open
         let t = simulate5(&m, &[plan(2, 1, 4, 0)], &book, 0, 5, 0.).unwrap().0;
         assert!(t[0].open && t[0].reason.contains("left open"));
+        // #789.1: two legs of 80% each with 100% cash both open at 50%; without the flag the second takes the rest
+        let two = [plan(0, 1, 3, 0), plan(1, 1, 2, 0)].map(|p| P5 { size: 0.8, ..p });
+        for (pro_rata, want) in [(true, [0.5, 0.5]), (false, [0.8, 0.2])] {
+            let mut al = simulate5(&m, &two, &Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata }, 0, 5, 0.).unwrap().1;
+            al.sort_by(|a, b| b.total_cmp(a));
+            assert!(al.iter().zip(want).all(|(a, w)| (a - w).abs() < 1e-12), "{al:?}");
+        }
     }
     #[test]
     fn lomk_weeks_are_wednesday_to_wednesday_and_the_weights_sum_to_zero() {
@@ -2573,7 +2583,7 @@ mod tests {
         let m = Members::new(&x, mem);
         let c = Mom { j: 1, k: 3, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: false, skip_recent: 0, annual: false };
         let pl = momentum(&x, &m, 0, n - 1, &c);
-        let (t, al, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 3, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
+        let (t, al, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 3, prev_equity: false, cash_px: None, pro_rata: false }, 0, n - 1, 0.).unwrap();
         every_fill_is_a_real_bar(&m, &t);
         // first formation at month end 2 (bar 55): sleeve 1 of 3 = 1/3, half long S00, half short S03; exits 3 month ends later (bar 139)
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (55, 139));
@@ -2627,7 +2637,7 @@ mod tests {
         let x = Ctx::new(&spy, &spy, &[]);
         let m = Members::new(&x, mem);
         let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: true, long_only: false, skip_recent: 0, annual: false });
-        let (t, al, eq, skipped) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
+        let (t, al, eq, skipped) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }, 0, n - 1, 0.).unwrap();
         assert!(skipped.is_empty() && !pl.iter().any(|p| p.a == 3 && p.i == 83));
         let (j, tr) = t.iter().enumerate().find(|(_, tr)| tr.legs[0].i == 83).unwrap();
         assert!(tr.reason.starts_with("S00:") && (al[j] - 0.5).abs() < 1e-12);
@@ -2645,7 +2655,7 @@ mod tests {
         let pl = momentum(&x, &m, 0, n - 1, &Mom { j: 1, k: 1, high52: false, frac: 0., count: 1, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: false });
         assert!(!pl.iter().any(|p| p.a == 0 && p.i == 83)); // not ranked or bought on a day without its own bar
         assert_eq!(pl.iter().find(|p| p.a == 0 && p.i == 55).unwrap().x, 85); // its exit falls on its next real bar
-        let (t, _, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None }, 0, n - 1, 0.).unwrap();
+        let (t, _, eq, _) = simulate5(&m, &pl, &Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }, 0, n - 1, 0.).unwrap();
         every_fill_is_a_real_bar(&m, &t);
         assert!(eq.iter().all(|v| v.is_finite()));
         assert!(eq[82] == eq[83] && eq[83] == eq[84]); // marked at its last real close; the stock due at 83 got no cash
