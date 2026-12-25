@@ -305,6 +305,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lebfut_bigdipper", 5, " Its entry stop is set from the next open (reads the open); 5 of its trades are entered or held in those months (R4 #331, K3 Q439)."), // REV-1128a
     ("lg3k_tb_rev", 18, ""),
     ("lwicw_bond_month_day1", 11, ""), ("lwicw_bond_month_day1_gold", 7, ""), // lane F1D m6 (R4 #331), added at integration int-1114i2,
+    ("rjmil_bigtrend", 12, " 12 of its &ZB trades have a fill at the open in those months (19 fills): long entries and time exits fill at the open."),
     // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
     ("ch_cbpb_dollar", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("ch_cbpb_target", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
@@ -401,6 +402,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ftm2_rg_tnote_seas", 1, " It is the exit of 2 October 2000, which fills at the open; with the option fill=1 the 2000 opens of 2 February and 26 April fall in it too."),
     ("andro_andromeda", 3, " Its orders all fill at the next open; signals read closes only."),
     ("ltwr_waverider", 4, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH,
+    ("rjmil_bigtrend", 12, " 12 of its &ZN trades have a fill at the open in those months (20 fills): long entries and time exits fill at the open."),
     // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
     ("ch_cbpb_dollar", 9, " 9 of its order fills there are at the open's price."),
     ("ch_cbpb_target", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
@@ -512,6 +514,7 @@ pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ch_bta2_cbo_20tick", 31, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
     ("ch_bta2_pullback", 56, " They are held through those years (a stop that the open gaps through fills at the open); 57 of their fills are at the open's price there."),
     ("scabeldiv_sma", 22, " They are held through those years (a stop that the open gaps through fills at the open); 0 of their fills are at the open's price there."),
+    ("rjmil_bigtrend", 83, " 83 of its &ZW trades are held through those years; 116 of its fills in them are at an open (long entries and time exits)."),
     // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
     ("jb624_cot", 23, " 45 of its order fills there are at the open's price."),
     ("lwmil_momentum", 328, " 654 of its order fills there are at the open's price."),
@@ -758,7 +761,7 @@ pub fn invalid_bar(x: &Ctx, i: usize) -> bool {
 /// stays whole for every other card (raw_basis refuses a trade whose unadjusted entry price is not positive).
 /// Lane F1C (R4 #326): six Chande ch.5 systems on crude enter at the 2020-04-20 close (unadjusted -37.63), so on &CL their run
 /// ends 2020-04-17 (ch_bta2_adx30 does not trade there and keeps the whole series).
-const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
+const POSITIVE_RAW_ONLY: &[&str] = &["rjmil_bigtrend" /* lane K1 */, "dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
     "ch_bta2_adx_rising", "ch_bta2_pullback",
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
@@ -1116,8 +1119,9 @@ const CARDS_K2FX: &[(&str, &str, &str)] = &[("yaotan_chf_trend", "&6S", YAOTAN)]
 const CARDS_K1PR: &[(&str, &str, &str)] = &[("mpipe_pound_system", "&6B", MPIPE)];
 const NC2: &str = "Meyers, Short Term Systems & Indicators v2.0 ch. XIII (Noise Channel2 Breakout, printed code p. XIII-8), printed for US Treasury Bond futures 1989-1998: the printed points and 1/32 tick are used as they stand on the Norgate continuous contract, back-adjusted (point offsets do not change under back-adjustment).";
 const CVR4N: &str = "Connors VIX Reversal IV (PTJ Market Timing pdf pp.17-19), tested in the book on S&P 500 futures day session 1993-mid 1998: the signal is the VIX close, so by default the entry is the next day-session open and the exit the open after it (the book's market-on-close entry is the option 'fills at the signal close - not tradable'), on the Norgate S&P 500 continuous contract (back-adjusted; % on the unadjusted entry price). On this market the volatility index is always the book's own (VXO, CBOE OEX); a day without a VXO bar gives no signal.";
+const RJBT: &str = "Ryan Jones, The Secret to Making $1 Million, Advanced Course workbook, Big Trend code p.66 and results pp.67-71 (T-bonds, 10-year notes, crude oil, wheat)";
 const ASTMAN_JY: &str = "Meyers, Advanced Short-Term Systems & Indicators ch. IV p. IV-7 to IV-10: the Fading Memory Polynomial I system, stated on Japanese yen futures 1988-1998; run on the Norgate yen continuous contract (back-adjusted, price unit converted); unverified (lane K1, R4 #804)";
-const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY)];
+const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY), ("rjmil_bigtrend", "&ZB", RJBT), ("rjmil_bigtrend", "&ZN", RJBT), ("rjmil_bigtrend", "&CL", RJBT), ("rjmil_bigtrend", "&ZW", RJBT)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const SASMA: &str = "Jamie Saettele, Sentiment in the Forex Market, Chapter 6 pp.109-112 (daily EURUSD single moving-average stop-and-reverse: buy 1 pip above the high when the close is above the 13-day SMA, sell 1 pip below the low when below; Table 6.1): run on the Norgate Euro FX (&6E, the book's pair), British pound (&6B), Swiss franc (&6S) and Japanese yen (&6J) continuous contracts (back-adjusted daily bars; R4 #471); a pip is 0.0001 of the future's quote.";
 const CARDS_K6SA: &[(&str, &str, &str)] = &[("sasma_sma_sar", "&6E", SASMA), ("sasma_sma_sar", "&6B", SASMA), ("sasma_sma_sar", "&6S", SASMA), ("sasma_sma_sar", "&6J", SASMA)];
