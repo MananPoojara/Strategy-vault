@@ -54,10 +54,10 @@ fn trend_one(x: &Ctx, from: usize, to: usize, n: u16, bret: f64, bthr: f64, sret
         for (k, z) in bars.iter().enumerate() { b.push(B { i, o: z.o, h: z.h, l: z.l, c: z.c, last: k + 1 == len, m: m[z.a..z.b].to_vec() }); }
     }
     let mut out: Vec<Trade> = vec![];
-    let mut pos: Option<(f64, f64, usize, usize)> = None;
+    let mut pos: Option<(f64, f64, usize, usize, &'static str)> = None;
     let mut orders: Vec<(K, f64)> = vec![];
     let (mut hh, mut ll, mut hb, mut lb) = (f64::NEG_INFINITY, f64::INFINITY, 0usize, 0usize);
-    let close = |out: &mut Vec<Trade>, p: (f64, f64, usize, usize), k: usize, px: f64, why: &str| out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, b[k].i, px, why, "limit", false), &b[p.2].m, false, &b[k].m, false));
+    let close = |out: &mut Vec<Trade>, p: (f64, f64, usize, usize, &'static str), k: usize, px: f64, why: &str| out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, b[k].i, px, why, p.4, false), &b[p.2].m, false, &b[k].m, false));
     for k in 0..b.len() {
         let z = &b[k];
         // fills of the orders placed at the previous bar's close
@@ -77,8 +77,9 @@ fn trend_one(x: &Ctx, from: usize, to: usize, n: u16, bret: f64, bthr: f64, sret
             if let Some((kd, px)) = fill {
                 if let Some(p) = pos.take() { close(&mut out, p, k, px, match kd { K::Lx2 | K::Sx1 => "profit target (half the day's range)", K::Lx3 | K::Sx2 => "17 bars after entry at market", _ => "reversed by the opposite entry" }); }
                 match kd {
-                    K::Le => pos = Some((1.0, px, k, z.i)),
-                    K::Se | K::Lx3 => pos = Some((-1.0, px, k, z.i)),
+                    K::Le => pos = Some((1.0, px, k, z.i, "limit")),
+                    K::Se => pos = Some((-1.0, px, k, z.i, "limit")),
+                    K::Lx3 => pos = Some((-1.0, px, k, z.i, "open")), // "SellShort next bar at market"
                     _ => {}
                 }
             }
@@ -93,7 +94,7 @@ fn trend_one(x: &Ctx, from: usize, to: usize, n: u16, bret: f64, bthr: f64, sret
         let norm = if k >= 19 { b[k - 19..=k].iter().map(|v| v.h - v.l).sum::<f64>() / 20.0 } else { f64::NAN };
         let prev = if k > 0 { Some(&b[k - 1]) } else { None };
         let dir = pos.map_or(0.0, |p| p.0);
-        if let Some((d, ep, ek, _)) = pos {
+        if let Some((d, ep, ek, ..)) = pos {
             if d > 0.0 { orders.push((K::Lx2, ep + (hh - ll) * 0.5)); if k - ek > 16 { orders.push((K::Lx3, 0.0)); } }
             else { orders.push((K::Sx1, ep - (hh - ll) * 0.5)); if k - ek > 16 { orders.push((K::Sx2, 0.0)); } }
         }
@@ -108,7 +109,7 @@ fn trend_one(x: &Ctx, from: usize, to: usize, n: u16, bret: f64, bthr: f64, sret
             }
         }
     }
-    if let (Some(p), Some(z)) = (pos, b.last()) { out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, z.i, z.c, "open", "limit", true), &b[p.2].m, false, &z.m, true)); }
+    if let (Some(p), Some(z)) = (pos, b.last()) { out.push(crate::intraday::emit_on(&x.r[p.3].ticker, crate::intraday::day_trade(p.0, p.3, p.1, z.i, z.c, "open", p.4, true), &b[p.2].m, false, &z.m, true)); }
     out
 }
 
