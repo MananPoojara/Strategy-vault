@@ -7,16 +7,15 @@
 //! Lane R2B (13 Nov 2026, R4 #297: up to two unstated details, each a labelled reading): SEB Classic, StoRSI and CMO3 are coded
 //! with (1) "confirms the direction" read as the close above the SMA for buys / below it for shorts (option sma_mode = 1: the
 //! SMA rising / falling) and (2) the covers filled at the next open like the entries (option cover = 1: at the signal close).
-//! MasterBlaster (FibCMO precedence + the filter + cover fill = 3), AWEsome (fixed E-mini point triggers) and T3Osc (undefined
-//! formulas) stay held. Independent check: authors/titles-1030/R2Bw/r2b_ref.py.
+//! MasterBlaster was added by lane B1 (R4 #339) and AWEsome by lane K7 (R4 #802, triggers unscaled in price points);
+//! T3Osc (undefined formulas) stays held. Independent check: authors/titles-1030/R2Bw/r2b_ref.py.
 use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "sixpk";
-pub const REVIEWED: &[&str] = &["sixpk_seb_classic", "sixpk_storsi", "sixpk_cmo3", "sixpk_masterblaster" /* lane B1, R4 #339 */];
+pub const REVIEWED: &[&str] = &["sixpk_seb_classic", "sixpk_storsi", "sixpk_cmo3", "sixpk_masterblaster" /* lane B1, R4 #339 */, "sixpk_awesome" /* lane K7, R4 #802 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const READ: &str = "F|Adapted: 2 unstated details (lane R2B, 13 Nov 2026, R4 #297). Unstated in the source: (1) what 'the SMA confirms the direction of the signal' means; vault reading: buys only when the signal close is above the SMA, short sales only when it is below (labelled option sma_mode = 1: the SMA higher / lower than the day before); (2) when a cover fills ('Cover the long position if there is a close above ...'); vault reading: at the next open, like the entries ('Buy the opening after ...'); labelled option cover = 1: at that close. A cover signal is also the opposite entry signal, so when the filter allows it the position reverses at the same open. Flat at the start of the window; no order for the bar after the window; the open position at the window end is marked at the last close. No stop (p.3: 'Stops ... can and should be used', none given). The source prints no results.";
 
-const AMB: &str = "ambiguous filter: \"Initiate trades only if the 34 sma [21 sma] confirms the direction of the signal (the trend is your friend)\" does not say whether the close must be above/below the SMA or the SMA must be rising/falling, and the filter cannot be dropped; no code or example in the source resolves it";
 const T3: &str = "undefined indicator: T3osc = Mov(Fml(\"T3\") - Ref(Fml(\"T5\"),-1),3,S) uses MetaStock custom formulas T3 and T5 that the source never defines; the 34-SMA filter is also ambiguous";
 const NOTE: &str = "Written for the E-mini S&P (\"Mechanical Trading the E-Mini's\"); the coded cards (SEB Classic, StoRSI, CMO3; lane R2B, R4 #297) run on indices, ETFs and stocks as a declared application with the readings listed in their rules; the others stay held. p.3 'Additional Comments': \"Stops and additional exit criteria can and should be used\" (no stop given) and \"Any momentum oscillators can be substituted\" are generic advice, recorded but not rules.";
 
@@ -46,10 +45,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|SEB for the covers as for SEB Classic: lin. reg:8; 2 std. err.; 3sma. CMO(n) = 100 x (sum of up close changes - sum of down close changes) / (their total) over the last n changes (Chande, as CMO3 above); FibCMO is undefined when any of the three has no change",
             "F|Adapted: 4 unstated details (lane B1, 16 Nov 2026, R4 #339); UNVERIFIED. Unstated in the source: (1) what 'the SMA confirms the direction of the signal' means; vault reading: buys only when the signal close is above the 34-day SMA, short sales only when it is below (option sma_mode = 1: the SMA higher / lower than the day before); (2) when a cover fills; vault reading: at the next open, like the entries (option cover = 1: at the signal close); (3) the printed 'CMO3+CMO5+CMO8/3' read as the average (CMO3+CMO5+CMO8)/3, which keeps the +/-34 triggers on the CMO scale; (4) CMO(5) and CMO(8) as Chande's CMO over 5 and 8 changes (published definition https://www.investopedia.com/terms/c/chandemomentumoscillator.asp: CMO = (sH - sL) / (sH + sL) x 100 over N periods, sums of higher / lower closes; grep proof in authors/relax-339/B1/w/FORMULA-EVIDENCE.md).",
         ]),
-        d("sixpk_awesome", "4 · AWEsome (MovAvg Osc)", Status::NotTestable(AMB), &[
+        d("sixpk_awesome", "4 · AWEsome (MovAvg Osc)", Status::Live, &[
             "F|\"Initiate trades only if the 21 sma confirms the direction of the signal\"; AWE = Mov(Mov(C,3,S)-Mov(C,13,S),3,S)",
             "E|\"Buy the opening after the AWE closes below the trigger of '-.4'.\" / \"Sell short the opening after price closes above the trigger of '+.4'.\" (text says 'price', formula context says AWE)",
             "X|\"Cover the long position if there is a close above '+.4'.\" / \"Cover the short position if there is a close below '-.4'.\" (absolute E-mini points; no index scaling given)",
+            "F|The triggers are used unscaled, in the price points of whatever is run: 0.4 is large on a $20 stock and next to nothing on an index in the thousands.",
+            READ,
         ]),
         d("sixpk_t3osc", "5 · T3Osc (T3 Oscillator)", Status::NotTestable(T3), &[
             "F|\"Initiate trades only if the 34 sma confirms the direction of the signal\"",
@@ -73,16 +74,18 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "sixpk_storsi" => Some(("sixpk_storsi", "Six-Pack StoRSI 10/90", "21-SMA filter")),
         "sixpk_cmo3" => Some(("sixpk_cmo3", "Six-Pack CMO3 +/-21", "34-SMA filter")),
         "sixpk_masterblaster" => Some(("sixpk_masterblaster", "Six-Pack MasterBlaster", "34-SMA filter")),
+        "sixpk_awesome" => Some(("sixpk_awesome", "Six-Pack AWEsome +/-0.4", "21-SMA filter")),
         _ => id.starts_with("sixpk_").then_some(("sixpk_six_pack", "Six-Pack Trading System", "Not testable")),
     }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    let (f, trig) = match id { "sixpk_seb_classic" => (34., 0.), "sixpk_storsi" => (21., 10.), "sixpk_cmo3" => (34., 21.), "sixpk_masterblaster" => (34., 0.), _ => return None };
+    let (f, trig) = match id { "sixpk_seb_classic" => (34., 0.), "sixpk_storsi" => (21., 10.), "sixpk_cmo3" => (34., 21.), "sixpk_masterblaster" => (34., 0.), "sixpk_awesome" => (21., 0.4), _ => return None };
     let mut v = vec![p("sma", "Trend filter SMA, days (book)", f, 2., 200., 1.),
         p("sma_mode", "'SMA confirms the direction': 0 = close above (buys) / below (shorts) the SMA; 1 = SMA rising / falling", 0., 0., 1., 1.),
         p("cover", "Cover fill: 0 = next open (like the entries); 1 = the signal close", 0., 0., 1., 1.)];
-    if trig > 0. { v.push(p("trig", if id == "sixpk_storsi" { "Lower trigger (upper = 100 - trigger; book 10)" } else { "Trigger, +/- (book 21)" }, trig, 1., 49., 1.)); }
+    if id == "sixpk_awesome" { v.push(p("trig", "Trigger, +/- in price points (book .4)", trig, 0.1, 50., 0.1)); }
+    else if trig > 0. { v.push(p("trig", if id == "sixpk_storsi" { "Lower trigger (upper = 100 - trigger; book 10)" } else { "Trigger, +/- (book 21)" }, trig, 1., 49., 1.)); }
     Some(v)
 }
 
@@ -148,6 +151,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if u + d > 0. { let v = 100. * (u - d) / (u + d); (v < -t, v > t) } else { (false, false) }
             }).unzip()
         }
+        "sixpk_awesome" => {
+            let (a, b) = (sma(c, 3), sma(c, 13));
+            let awe = sma(&(0..n).map(|i| a[i] - b[i]).collect::<Vec<_>>(), 3);
+            let t = g("trig");
+            (0..n).map(|i| (awe[i] < -t, awe[i] > t)).unzip()
+        }
         "sixpk_masterblaster" => {
             let cmo = |i: usize, k: usize| -> f64 {
                 if i < k { return f64::NAN; }
@@ -196,7 +205,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     #[test]
-    fn three_coded_three_held() {
+    fn five_coded_one_held() {
         let c = super::catalogue();
         assert_eq!(c.len(), 6);
         for s in &c {
@@ -221,8 +230,8 @@ mod tests {
         let r: Vec<crate::Row> = (0..600).map(|i| { let t = i as f64; let c = 100. + 0.05 * t + 6. * (t / 9.).sin() + 2. * (t / 2.3).cos();
             crate::Row { ticker: "T".into(), date: format!("{:05}", i), open: c - 0.3 * (t / 1.7).sin(), high: c + 1., low: c - 1., close: c, volume: None } }).collect();
         let x = Ctx::new(&r, &r, &[]);
-        let ma = sma(&x.c, 34);
         for id in REVIEWED {
+            let ma = sma(&x.c, if *id == "sixpk_awesome" { 21 } else { 34 });
             let t = run(id, &x, 0, 599, &Params::new()).unwrap();
             assert!(t.len() > 4, "{id}");
             for z in &t {
