@@ -36,12 +36,13 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     (id == "jross40_bars").then_some(("jross40_bars", "Andy's E-mini Bar 40 Minutes", "two 40-minute trigger bars, 8-tick target, 20-tick stop"))
 }
 
-struct Pos { dir: f64, entry: f64, target: f64, stop: f64, from: usize }
+struct Pos { dir: f64, entry: f64, target: f64, stop: f64, from: usize, at: crate::intraday::At }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != "jross40_bars" { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (mr, tg, sp) = (g("minrange", 2.5), g("target", 2.), g("stop", 5.));
+    use crate::intraday_ep::Fill;
     let mut out = Vec::new();
     for j in from..=to.min(x.r.len().saturating_sub(1)) {
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
@@ -61,10 +62,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let mut pos: Option<Pos> = None;
         let mut done = vec![false; orders.len()]; // the filled order cancels its twin
-        let push = |out: &mut Vec<Trade>, q: &Pos, px: f64, why: &str| out.push(Trade { dir: q.dir, legs: vec![Leg { i: j, px: q.entry, w: 1.0 }], exit_i: j, exit_px: px, reason: why.into(), entry_kind: "limit", signal_i: j, open: false, exits: vec![] });
+        let push = |out: &mut Vec<Trade>, q: &Pos, px: f64, why: &str, xat: crate::intraday::At| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir: q.dir, legs: vec![Leg { i: j, px: q.entry, w: 1.0 }], exit_i: j, exit_px: px, reason: why.into(), entry_kind: "limit", signal_i: j, open: false, exits: vec![] }, q.at, xat)); // R4 #725
         for (ix, m) in b.iter().enumerate() {
             if m.m < m0 + BAR { continue; }
-            if m.m >= m0 + TIME_STOP { if let Some(q) = pos.take() { push(&mut out, &q, m.o, "time stop"); } break; }
+            if m.m >= m0 + TIME_STOP { if let Some(q) = pos.take() { push(&mut out, &q, m.o, "time stop", (m.m, Fill::Open)); } break; }
             // candidate levels this minute: (kind 0 entry long, 1 entry short, 2 target, 3 stop, level, up, order index)
             let mut cand: Vec<(u8, f64, bool, usize)> = vec![];
             for (oi, o) in orders.iter().enumerate() {
@@ -81,19 +82,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let c = *hit[0];
             let fp = fill_px(m, Level { up: c.2, px: c.1 });
             match c.0 {
-                2 | 3 => { if let Some(q) = pos.take() { push(&mut out, &q, fp, if c.0 == 2 { "target" } else { "stop" }); } }
+                2 | 3 => { if let Some(q) = pos.take() { push(&mut out, &q, fp, if c.0 == 2 { "target" } else { "stop" }, (m.m, Fill::level(m, fp))); } }
                 _ => {
                     let dir = if c.0 == 0 { 1.0 } else { -1.0 };
                     if pos.as_ref().is_some_and(|q| q.dir == dir) { done[c.3] = true; continue; } // no pyramiding (the order is used up)
-                    if let Some(q) = pos.take() { push(&mut out, &q, fp, "reversed"); }
+                    if let Some(q) = pos.take() { push(&mut out, &q, fp, "reversed", (m.m, Fill::level(m, fp))); }
                     done[c.3] = true;
                     let o = orders[c.3];
                     let (target, stop) = if dir > 0. { (o.4, fp - sp * o.6) } else { (o.5, fp + sp * o.6) };
-                    pos = Some(Pos { dir, entry: fp, target, stop, from: ix });
+                    pos = Some(Pos { dir, entry: fp, target, stop, from: ix, at: (m.m, Fill::level(m, fp)) });
                 }
             }
         }
-        if let Some(q) = pos.take() { let lc = b[b.len() - 1].c; push(&mut out, &q, lc, "day end"); }
+        if let Some(q) = pos.take() { let lc = b[b.len() - 1].c; push(&mut out, &q, lc, "day end", (b[b.len() - 1].m, Fill::Close)); }
     }
     Some(out)
 }
