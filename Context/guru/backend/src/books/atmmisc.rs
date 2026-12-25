@@ -32,9 +32,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           c("n/a", "~67%", "+1.0%", "", "AT 17-stock portfolio 8/1/1996-7/31/2006: +211%")),
         d("atmmisc_hlr", "Countertrend HLR · buy HLR(10) falls below 0.3, hold 10 days", "TSL Sep 2006 (binder TSL V2 p.22-23)", "Long", Live,
           &["E|\"1. Go long tomorrow when the HLR indicator falls below 0.3.\"", "X|\"2. Exit long after holding position 10 days.\"",
-            "A|HLR = (close - 10-day lowest low) / (10-day highest high - lowest low), today included: the text says \"based on 10-day highs and lows\" and the line plotted in figure 1 matches it",
-            "A|\"Falls below\" = the day the line crosses 0.3 from above; option: any day below"],
-          "Sale at the open ten bars after the entry open: that reading gives the three printed Microsoft trades of 1996 (+1.31%, +9.3%, +5.24%) as +1.24%, +9.41% and +5.32% after the article's 0.2% slippage a side. Book: 17 stocks 1995-2005. The same line is the 10-day fast stochastic %K / 100.",
+            "A|HLR = (close - 10-day lowest low) / (10-day highest high - lowest low), today included: Currency Trader Aug 2006 p.28 defines HLR as price's relative location within the high-low range of the past x bars; the column says \"based on 10-day highs and lows\"",
+            "A|\"Falls below\" = the day the line crosses 0.3 from above; option: any day below",
+            "A|Exit at the open of the tenth bar after the entry bar, as shown by the three printed Microsoft trades of 1996 (entries 1 Mar, 11 Apr, 6 May)",
+            "A|A new signal on the exit day counts"],
+          "The three printed Microsoft trades (+1.31%, +9.3%, +5.24%) come out as +1.24%, +9.41% and +5.32% with the article's 0.2% slippage a side. Book: 17 stocks 1995-2005. The same line is the 10-day fast stochastic %K / 100.",
           c("n/a", "51.46%", "+0.72%", "10 days", "17-stock AT portfolio 1995-2005: 2,056 trades, +98.09% (5% of equity per position)")),
     ]
 }
