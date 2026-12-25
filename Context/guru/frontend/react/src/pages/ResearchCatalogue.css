@@ -102,3 +102,19 @@
 .rc-books .rc-vsave { color: #fff; background: #6A2E5E; border-color: #6A2E5E; }
 .rc-books .rc-vsave:hover { background: #2B1530; }
 .rc-books .rc-vcancel { background: none; border: 0; box-shadow: none; }
+
+/* Category view | Author view (user 25 Dec 2026: like Book Record) */
+.rc-views { display: inline-flex; justify-self: start; border: 1px solid var(--rp-line); border-radius: 10px; overflow: hidden; background: var(--rp-surface); }
+.rp .rc-views button { padding: 9px 18px; border: 0; border-radius: 0; background: none; color: var(--ink); font-size: 14px; font-weight: 600; }
+.rp .rc-views button + button { border-left: 1px solid var(--rp-line); }
+.rp .rc-views button[aria-pressed="true"] { background: var(--blue); color: var(--rp-surface); }
+.rc-crumbs { display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; } .rp .rc-crumbs .rp-link { padding: 0; border: 0; background: none; color: var(--blue); }
+[data-author-view] h3:focus { outline: none; }
+.rc-letters { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 10px; }
+.rc-authors { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.rp :is(.rc-letters button, .rc-author) { border: 1px solid var(--rp-line); border-radius: var(--rp-radius); background: var(--rp-surface); color: var(--ink); transition: border-color .15s; }
+.rp :is(.rc-letters button, .rc-author):hover { border-color: var(--blue); }
+.rp .rc-letters button { display: grid; justify-items: center; gap: 4px; padding: 16px 8px; }
+.rc-letters b { font: 700 28px/1.1 var(--font-heading); color: var(--blue); } .rc-letters span, .rc-author span { font-size: 13px; color: var(--ink2); }
+.rp .rc-author { display: grid; align-content: space-between; gap: 8px; padding: 13px 15px; text-align: left; font-size: 14.5px; }
+.rc-author b { font-weight: 600; overflow-wrap: anywhere; } .rc-author em { font-style: normal; font-weight: 600; color: var(--rp-ok); }

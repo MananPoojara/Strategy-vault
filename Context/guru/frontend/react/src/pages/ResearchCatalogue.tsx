@@ -3,7 +3,7 @@ import "./ResearchCatalogue.css";
 import { dataNeeded, NeedsSummary, VERIFY, VerifyBox } from "./CatalogueVerify";
 import { getAccount } from "../services/api";
 import { fmtDate } from "../services/research";
-import { checkGroup, doneKeys, filterBooks, loadCatalogue, openKeys, pct, sumOf, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
+import { allBooks, authorIndex, checkGroup, doneKeys, filterBooks, loadCatalogue, LETTERS, openKeys, pct, QUEUED, sumOf, type CatAuthor, type CatBook, type CatBucket, type CatGroup, type Catalogue } from "../services/research-catalogue";
 
 /* Research catalogue (14 Dec 2026). Lazy-loaded at the top of the Research share tab. Categories and books are the Book Record
    catalogue's; each book's status comes from the page data and every number is recounted here (see services/research-catalogue). */
@@ -39,7 +39,7 @@ export function CopyPath({ path }: { path: string }) {
 
 export default function ResearchCatalogue() {
   const [d, setD] = useState<Catalogue | null>(null), [err, setErr] = useState("");
-  const [pick, setPick] = useState("");
+  const [pick, setPick] = useState(""), [view, setView] = useState<"category" | "author">("category");
   useEffect(() => { let live = true; loadCatalogue().then(c => live && setD(c), (e: Error) => live && setErr(e.message)); return () => { live = false; }; }, []);
   if (err) return <div className="rp-problem" role="alert">The catalogue could not be loaded: {err}</div>;
   if (!d) return <p className="rp-loading">Loading the catalogue…</p>;
@@ -52,11 +52,16 @@ export default function ResearchCatalogue() {
         Categories from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
         <b>{num(d.source.books + (d.source.ours ?? 0))}</b> books in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
       </p>
+      <div className="rc-views" role="group" aria-label="Show the books by">
+        {(["category", "author"] as const).map(v => <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>{v === "category" ? "Category view" : "Author view"}</button>)}
+      </div>
+      {view === "author" ? <AuthorView d={d} /> : <>
       <div className="rc-groups" role="list">
         {d.groups.map(x => <GroupCard key={x.key} g={x} buckets={d.buckets} on={x.key === g.key} pick={() => setPick(x.key)} />)}
       </div>
       {g.started ? <GroupDetail key={g.key} d={d} g={g} /> : <Queued g={g} first={first} />}
       <p className="rp-small rp-muted">Page data built {fmtDate(d.generated_at)}. Each book counts once, in one main category, so the {d.groups.length} numbers add up to {num(d.groups.reduce((a, x) => a + x.n, 0))}. Inside a category, a book in two subcategories shows in both.{d.source.other ? ` Not counted as books: ${num(d.source.other.article)} converted articles and ${num(d.source.other.code)} program codes.` : ""}</p>
+      </>}
     </div>
   );
 }
@@ -101,10 +106,8 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
   const [q, setQ] = useState(""), [status, setStatus] = useState(""), [sub, setSub] = useState(""), [page, setPage] = useState(1);
   const rows = useMemo(() => filterBooks(chk.books, d.buckets, q, status, sub), [chk, d.buckets, q, status, sub]);
   useEffect(() => setPage(1), [q, status, sub]);
-  const [me, setMe] = useState<{ name: string; canWrite: boolean } | null>(null);
-  useEffect(() => { let live = true; getAccount().then(a => live && setMe({ name: a.user.name, canWrite: a.user.role !== "viewer" }), () => {}); return () => { live = false; }; }, []);
+  const me = useMe();
   const done = sumOf(chk.recount, doneKeys(d.buckets)), open = sumOf(chk.recount, openKeys(d.buckets));
-  const label = (k: string) => d.buckets.find(b => b.key === k)?.label ?? k;
   const pages = Math.max(1, Math.ceil(rows.length / PER)), shown = rows.slice((page - 1) * PER, page * PER);
   return (
     <div className="rp-panel rc-detail">
@@ -160,20 +163,7 @@ function GroupDetail({ d, g }: { d: Catalogue; g: CatGroup }) {
       </div>
       {status === "rules_need_data" && <NeedsSummary books={chk.books} />}
       <div className="rp-scroll">
-        <table className="rp-table rc-books">
-          <thead><tr><th>Book</th><th>Status</th><th>Why</th><th>On the share</th></tr></thead>
-          <tbody>
-            {shown.map(b => (
-              <tr key={b.id} data-book={b.id}>
-                <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}{b.o ? ` · added by us (${b.o})` : ""}</div></td>
-                <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
-                <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || d.buckets.find(x => x.key === b.b)?.explain}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{VERIFY.has(b.b) && <VerifyBox id={b.id} status={b.b} me={me} />}</td>
-                <td className="rc-path">{b.p ? <><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></> : <span className="rp-muted">Not in Book Record</span>}</td>
-              </tr>
-            ))}
-            {!shown.length && <tr><td colSpan={4} className="rp-muted">No book matches these filters.</td></tr>}
-          </tbody>
-        </table>
+        <BookTable d={d} rows={shown} me={me} />
       </div>
       {pages > 1 && (
         <div className="rc-pages">
@@ -210,5 +200,74 @@ function Meaning({ ref, g, d, counts, done, open }: { ref: React.Ref<HTMLDialogE
         <form method="dialog"><button type="submit">Close</button></form>
       </div>
     </dialog>
+  );
+}
+
+function useMe() {
+  const [me, setMe] = useState<{ name: string; canWrite: boolean } | null>(null);
+  useEffect(() => { let live = true; getAccount().then(a => live && setMe({ name: a.user.name, canWrite: a.user.role !== "viewer" }), () => {}); return () => { live = false; }; }, []);
+  return me;
+}
+
+function BookTable({ d, rows, me, showGroup = false }: { d: Catalogue; rows: CatBook[]; me: ReturnType<typeof useMe>; showGroup?: boolean }) {
+  const label = (k: string) => (k === QUEUED ? "Queued" : d.buckets.find(b => b.key === k)?.label ?? k);
+  return (
+    <table className="rp-table rc-books">
+      <thead><tr><th>Book</th><th>Status</th><th>Why</th><th>On the share</th></tr></thead>
+      <tbody>
+        {rows.map(b => (
+          <tr key={b.id} data-book={b.id}>
+            <td><b>{b.t}</b><div className="rp-small rp-muted">{b.a || "author not recorded"}{b.y ? ` · ${b.y}` : ""}{b.o ? ` · added by us (${b.o})` : ""}{showGroup ? ` · ${b.g}` : ""}</div></td>
+            <td><span className={`rc-pill ${TONE[b.b]}`}>{label(b.b)}</span></td>
+            <td className="rp-small">{b.b === "rules_need_data" && dataNeeded(b.n) && <div className="rc-need"><b>Data needed:</b> {dataNeeded(b.n)}</div>}{b.n || (b.b === QUEUED ? "This category has not started." : d.buckets.find(x => x.key === b.b)?.explain)}{b.e && <div className="rp-muted">Matched by: {b.e}{b.c ? ` · ${b.c} identical ${b.c === 1 ? "copy" : "copies"} on the shares` : ""}</div>}{VERIFY.has(b.b) && <VerifyBox id={b.id} status={b.b} me={me} />}</td>
+            <td className="rc-path">{b.p ? <><code title={b.p}>{b.p.replace(/^\\\\192\.168\.4\.50\\/, "")}</code><CopyPath path={b.p} /></> : <span className="rp-muted">Not in Book Record</span>}</td>
+          </tr>
+        ))}
+        {!rows.length && <tr><td colSpan={4} className="rp-muted">No book matches these filters.</td></tr>}
+      </tbody>
+    </table>
+  );
+}
+
+/* Author view (user, 25 Dec 2026: like Book Record): A–Z, then the authors of a letter, then one author's books. */
+const LIMIT = 300;
+const count = (n: number, one: string) => `${num(n)} ${n === 1 ? one : one + "s"}`;
+function AuthorView({ d }: { d: Catalogue }) {
+  const { authors, unnamed } = useMemo(() => authorIndex(d), [d]), me = useMe();
+  const [letter, setLetter] = useState(""), [who, setWho] = useState<CatAuthor | null>(null), [q, setQ] = useState("");
+  const title = useRef<HTMLHeadingElement>(null), moved = useRef(false);
+  useEffect(() => { if (moved.current) title.current?.focus(); moved.current = true; }, [letter, who]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const list = authors.filter(a => (!letter || a.letter === letter) && words.every(w => a.name.toLowerCase().includes(w)));
+  const total = allBooks(d).length, heading = who ? who.name : letter ? `Authors under ${letter}` : "Authors A–Z";
+  return (
+    <div className="rp-panel rc-detail" data-author-view>
+      {(letter || who) && (
+        <nav className="rc-crumbs" aria-label="Author view">
+          <button type="button" className="rp-link" onClick={() => { setWho(null); setLetter(""); setQ(""); }}>Books by author</button>
+          {letter && who && <><span aria-hidden="true">›</span><button type="button" className="rp-link" onClick={() => setWho(null)}>Authors under {letter}</button></>}
+        </nav>
+      )}
+      <h3 ref={title} tabIndex={-1}>{heading} <span className="rp-muted">· {who ? count(who.books.length, "book") : letter ? count(authors.filter(a => a.letter === letter).length, "author") : `${num(authors.length)} authors and co-authors · ${num(total)} books`}</span></h3>
+      {who ? <div className="rp-scroll"><BookTable d={d} rows={who.books} me={me} showGroup /></div> : <>
+        <div className="rc-filters"><input type="search" placeholder={letter ? `Search the names under ${letter}` : "Search every author"} aria-label="Search authors" value={q} onChange={e => setQ(e.target.value)} /></div>
+        {letter || words.length ? <>
+          <div className="rc-authors">
+            {list.slice(0, letter ? undefined : LIMIT).map(a => {
+              const conv = a.books.filter(b => b.b === "converted").length;
+              return <button type="button" key={a.key} className="rc-author" onClick={() => setWho(a)}><b>{a.name}</b><span>{count(a.books.length, "book")}{conv ? <em> · {num(conv)} converted</em> : null}</span></button>;
+            })}
+          </div>
+          {!list.length && <p className="rp-muted">No author matches this search.</p>}
+          {!letter && list.length > LIMIT && <p className="rp-small rp-muted">Showing the first {num(LIMIT)} of {num(list.length)} names. Type more to narrow it.</p>}
+        </> : (
+          <div className="rc-letters">
+            {LETTERS.map(l => { const n = authors.filter(a => a.letter === l).length; return n ? <button type="button" key={l} onClick={() => setLetter(l)}><b>{l}</b><span>{count(n, "author")}</span></button> : null; })}
+            {unnamed.length > 0 && <button type="button" onClick={() => setWho({ key: "", name: "No author recorded", letter: "", books: unnamed })}><b>?</b><span>{count(unnamed.length, "book")}, no author</span></button>}
+          </div>
+        )}
+        <p className="rp-small rp-muted">Sorted by first name, as in {d.source.name}. A book with two authors shows under both, so the authors' numbers add up to more than {num(total)}. Spellings that differ only in dots, accents or “(ed.)” are joined.</p>
+      </>}
+    </div>
   );
 }
