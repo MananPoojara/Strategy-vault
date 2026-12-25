@@ -78,7 +78,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut hit: Vec<&(u8, f64, bool, usize)> = cand.iter().filter(|c| touched(m, Level { up: c.2, px: c.1 })).collect();
             if hit.is_empty() { continue; }
             hit.sort_by(|a, c| (a.1 - m.o).abs().total_cmp(&(c.1 - m.o).abs()));
-            let c = *hit[0];
+            // R4 #897: a same-direction order is used up and the next nearest level of the same minute is still tested
+            for &c in hit {
+            if c.0 < 2 && done[c.3] { continue; } // the twin of an order used up in this minute
             let fp = fill_px(m, Level { up: c.2, px: c.1 });
             match c.0 {
                 2 | 3 => { if let Some(q) = pos.take() { push(&mut out, &q, fp, if c.0 == 2 { "target" } else { "stop" }); } }
@@ -92,8 +94,31 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     pos = Some(Pos { dir, entry: fp, target, stop, from: ix });
                 }
             }
+            break; // one order event a minute
+            }
         }
         if let Some(q) = pos.take() { let lc = b[b.len() - 1].c; push(&mut out, &q, lc, "day end"); }
     }
     Some(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::books::jbcdt::k55_tests::{line, minutes, row};
+    use crate::connors::{Ctx, Params};
+
+    /// R4 #897: at 10:50 the second bar's buy level (1456) is nearer the open than the stop (1455): it is used up and the stop still fills.
+    #[test]
+    fn ignored_order_does_not_skip_the_stop() {
+        let r = vec![row("2020-01-02", 1460., 1470., 1454., 1454.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        let mut d: Vec<String> = vec![line(570, 1460., 1470., 1460., 1460.)]; // bar 1: 1460-1470
+        d.push(line(610, 1462., 1462., 1460., 1461.)); // long at 1460, target 1468, stop 1455
+        d.push(line(615, 1461., 1464., 1456., 1460.)); // bar 2: 1456-1464
+        d.push(line(650, 1457., 1457., 1454., 1454.));
+        x.minutes = Some(minutes("jr40", &[("2020-01-02", d)]));
+        let t = super::run("jross40_bars", &x, 0, 0, &Params::new()).unwrap();
+        let v: Vec<(f64, f64, f64, &str)> = t.iter().map(|z| (z.dir, z.legs[0].px, z.exit_px, z.reason.as_str())).collect();
+        assert_eq!(v, vec![(1.0, 1460.0, 1455.0, "stop")]);
+    }
 }
