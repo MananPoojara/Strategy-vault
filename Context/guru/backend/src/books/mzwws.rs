@@ -90,7 +90,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 2 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
             "A|Counted 3 (unstated): a change's points expire on the same day of the month, six or twelve months later (the 29th to 31st read as the 28th)",
             "A|Counted 4 (unstated): the first change of a tool in the list, if a cut, counts as an initial cut",
-            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80)",
+            "A|Staggered rounds (not counted as unstated, R4 #842): a discount-rate move the Reserve Banks made on different days is dated by the New York Bank's day; this is inferred from the dates printed in Table 5 (p.60: 6/10/60, 8/30/68, 11/19/71), the text itself does not state it. It is New York's EFFECTIVE day, which can be a few days after the announcement. Two printed dates do not follow it: 5/6/80 (p.70, Table 9; listed 9 May 1980) and 11/3/70 (Table 5; listed 13 November 1970)",
+            "A|Data substitution (R4 #340): every discount-rate move is dated by the day the Board approved or announced it (Annual Reports, Federal Reserve Bulletin, Board releases; 9 September 1955 is New York's effective day, no approval date was found) and a reserve change by its announcement where the Federal Reserve or the book (p.70, table 9) gives that date, else by effective date; the 1980-81 discount-rate surcharge moves count as discount-rate moves, all of them, up and down (p.70 calls the 6 May 1980 removal a cut; a basic-rate and surcharge change announced together are one move)",
             "A|Lag (engine-wide, R4 #372): a change dated t counts from the next bar and fills at the open of the bar after it",
             "A|Cash earns nothing here; the book's $887,824 adds 6% on cash while out (p.60). Fills at the next open."],
             "Rate and reserve changes: sourced list to December 2026. No signal before 1954. Table 5 (p.60) is compared in the card's status text. On the Norgate $SPX file the open equals the close before 1962, and mostly the previous close from 1962 to about 2005, so many next-open fills are a day's close.",
@@ -109,10 +110,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 2 (unstated; installment part): 'has been falling' and 'has been rising' (pp.64-65) are read as one crossing of 9% at a release",
             "A|Counted 3 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
             "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Counted 5 and 6 (unstated; shared with the Fed Indicator, which reads the same Fed list, R4 #821): a change's points expire on the same day of the month, six or twelve months later (the 29th to 31st read as the 28th), and the first change of a tool in the list, if a cut, counts as an initial cut",
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
-            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
-            "A|From 16 April 1956, the first date on which every part has had a signal, to 4 September 2020 on the S&P 500: +5,553% against +7,045% for holding, largest fall 61.6% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
+            "A|Staggered rounds (not counted as unstated, R4 #842): a discount-rate move the Reserve Banks made on different days is dated by the New York Bank's day; this is inferred from the dates printed in Table 5 (p.60: 6/10/60, 8/30/68, 11/19/71), the text itself does not state it. It is New York's EFFECTIVE day, which can be a few days after the announcement. Two printed dates do not follow it: 5/6/80 (p.70, Table 9; listed 9 May 1980) and 11/3/70 (Table 5; listed 13 November 1970)",
+            "A|Data substitution (R4 #340): every discount-rate move is dated by the day the Board approved or announced it (Annual Reports, Federal Reserve Bulletin, Board releases; 9 September 1955 is New York's effective day, no approval date was found) and a reserve change by its announcement where the Federal Reserve or the book (p.70, table 9) gives that date, else by effective date; the 1980-81 discount-rate surcharge moves count as discount-rate moves, all of them, up and down (p.70 calls the 6 May 1980 removal a cut; a basic-rate and surcharge change announced together are one move); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|From 16 April 1956, the first date on which every part has had a signal, to 4 September 2020 on the S&P 500: +6,659% against +7,045% for holding, largest fall 61.6% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
             MONETARY_NOTE, claim("", "", "10 buys, 9 sells to 1996; +15% a year on buys, unweighted price index", "", "Table 10, p.74, 1954-1996")),
         d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
             "F|The Monetary Model's points (0-8) plus 2 when the Four Percent Model is on a buy signal, 0 on a sell signal (p.103-105)",
@@ -122,12 +125,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 2 (unstated; installment part): 'has been falling' and 'has been rising' (pp.64-65) are read as one crossing of 9% at a release",
             "A|Counted 3 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
             "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Counted 5 and 6 (unstated; shared with the Fed Indicator, which reads the same Fed list, R4 #821): a change's points expire on the same day of the month, six or twelve months later (the 29th to 31st read as the 28th), and the first change of a tool in the list, if a cut, counts as an initial cut",
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
-            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|Staggered rounds (not counted as unstated, R4 #842): a discount-rate move the Reserve Banks made on different days is dated by the New York Bank's day; this is inferred from the dates printed in Table 5 (p.60: 6/10/60, 8/30/68, 11/19/71), the text itself does not state it. It is New York's EFFECTIVE day, which can be a few days after the announcement. Two printed dates do not follow it: 5/6/80 (p.70, Table 9; listed 9 May 1980) and 11/3/70 (Table 5; listed 13 November 1970)",
+            "A|Data substitution (R4 #340): every discount-rate move is dated by the day the Board approved or announced it (Annual Reports, Federal Reserve Bulletin, Board releases; 9 September 1955 is New York's effective day, no approval date was found) and a reserve change by its announcement where the Federal Reserve or the book (p.70, table 9) gives that date, else by effective date; the 1980-81 discount-rate surcharge moves count as discount-rate moves, all of them, up and down (p.70 calls the 6 May 1980 removal a cut; a basic-rate and surcharge change announced together are one move); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
             "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series",
             "A|The run ends at the last Value Line date held (11 September 2020): the Four Percent part has no input after it",
-            "A|From 11 August 1961, the first date on which every part has had a signal (the Four Percent part is last), to 4 September 2020 on the S&P 500: +4,310% against +4,935% for holding, largest fall 62.8% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
+            "A|From 11 August 1961, the first date on which every part has had a signal (the Four Percent part is last), to 4 September 2020 on the S&P 500: +4,856% against +4,935% for holding, largest fall 62.8% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
             MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.109")),
         d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", Live, NYSE_AD, &[
             "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178). Super A/D: advances to declines 2-to-1 over ten days; super-bullish Fed: \"must rise from a rating of zero points or less to a score of +3 points or more\" (p.178)",
@@ -136,7 +141,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 1 (unstated): the super-bullish reading is read as the day the Fed Indicator reaches +3 from zero or less, not every later day it stays there",
             "A|Counted 2 (unstated; Fed Indicator): each Board action on reserve requirements is one change, direction = net effect",
             "A|Counted 3 (unstated; Fed Indicator): discount and funds moves in the same direction within 7 days are one change",
-            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); a tool with no change yet scores 0. Engine lag (R4 #372): signal at the close, filled at the next open"], "Twelve signals 1932-1991 (Table 33).", None),
+            "A|Counted 4 and 5 (unstated; shared with the Fed Indicator, which reads the same Fed list, R4 #821): a change's points expire on the same day of the month, six or twelve months later (the 29th to 31st read as the 28th), and the first change of a tool in the list, if a cut, counts as an initial cut",
+            "A|Staggered rounds (not counted as unstated, R4 #842): a discount-rate move the Reserve Banks made on different days is dated by the New York Bank's day; this is inferred from the dates printed in Table 5 (p.60: 6/10/60, 8/30/68, 11/19/71), the text itself does not state it. It is New York's EFFECTIVE day, which can be a few days after the announcement. Two printed dates do not follow it: 5/6/80 (p.70, Table 9; listed 9 May 1980) and 11/3/70 (Table 5; listed 13 November 1970)",
+            "A|Data substitution (R4 #340): every discount-rate move is dated by the day the Board approved or announced it (Annual Reports, Federal Reserve Bulletin, Board releases; 9 September 1955 is New York's effective day, no approval date was found) and a reserve change by its announcement where the Federal Reserve or the book (p.70, table 9) gives that date, else by effective date; the 1980-81 discount-rate surcharge moves count as discount-rate moves, all of them, up and down (p.70 calls the 6 May 1980 removal a cut; a basic-rate and surcharge change announced together are one move); a tool with no change yet scores 0. Engine lag (R4 #372): signal at the close, filled at the next open"], "Twelve signals 1932-1991 (Table 33).", None),
         // ---- not testable
         d("mzwws_sentiment", "Sentiment indicators (fund cash, advisors, odd lots, short interest, put/call ...)", "Ch 8 · Sentiment indicators", "Long", NotTestable(
             "no fixed levels: 'There is no magic level of optimism or pessimism that gives precise signals' (p.128); data also not in the vault"), &[], &[
@@ -306,41 +313,56 @@ fn debt_mode(v: &[f64]) -> Vec<i8> {
 
 const MONETARY_NOTE: &str = "The prime and installment parts follow their own live cards and their choices. Rate and reserve changes: sourced list to December 2026. No signal before 1954 (reserve list starts there; the prime series starts August 1955). Installment debt is today's revised figure (hindsight). Fills at the next open.";
 
-/// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements by effective date; 1 = up, -1 = down).
+/// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements; 1 = up, -1 = down). Date = announcement: for R the day the
+/// Board approved or announced the move (Annual Reports, Bulletin, releases; 1955-09-09 is New York's effective day, no approval date found; a round the Banks made on different days takes New York's effective day; 1977-08-31, 1980-05-30 and 1982-12-15 are one day after FRED's New York series, but the Annual Report prints New York effective on those days), for S the Bulletin or book
+/// date where one was found, else effective date. Source per R row: lane K6 file K6-815-dates.tsv (R4 #827); two moves it found missing are
+/// added (1948-01-09, 1973-05-10).
 /// Sources. Discount rate: FRED DISCOUNT (to 2002) and DPCREDIT (from 2003), from BOU_DISCOUNT.csv (data-1224/SOURCES.tsv, lane K7).
 /// Federal funds target from 6 July 1995 (table 5; table 20 rules out the 1994 moves, R4 #811): federalreserve.gov open-market pages, NY Fed target fields as second source from July 2000.
 /// A discount and a funds move in the same direction within seven days are one R entry.
 /// Reserve requirements: Federal Reserve Bulletin June 1993 Table A.1; Banking and Monetary Statistics section 10; H.3 footnotes; 2020-03-15 press release.
+/// Reserve announcement dates and source (FRB = Federal Reserve Bulletin issue on FRASER, month/year):
+/// 1958-02-19 S FRB 02/1958; 1958-03-18 S FRB 03/1958; 1960-08-08 S FRB 08/1960; 1960-10-26 S FRB 11/1960
+/// 1962-10-18 S FRB 11/1962; 1966-06-27 S FRB 07/1966; 1966-08-17 S FRB 08/1966; 1967-02-28 S FRB 03/1967
+/// 1967-12-27 S FRB 01/1968; 1969-04-03 S FRB 08/1969; 1970-08-17 S FRB 08/1970; 1970-11-30 S FRB 02/1971
+/// 1972-06-21 S FRB 07/1972; 1973-05-16 S FRB 06/1973; 1973-06-29 S FRB 07/1973; 1973-09-07 S FRB 09/1973
+/// 1973-12-07 S FRB 12/1973; 1974-09-04 S FRB 09/1974; 1974-11-13 S FRB 02/1975; 1975-01-20 S FRB 01/1975
+/// 1975-04-09 S FRB 06/1975; 1975-10-15 S FRB 12/1975; 1975-12-24 S FRB 01/1976; 1976-12-17 S FRB 01/1977
+/// 1978-11-01 S FRB 12/1978; 1979-10-06 S FRB 04/1980; 1980-03-14 S FRB 04/1980; 1980-05-22 S book p70
+/// 1980-07-03 S FRB 07/1980; 1990-12-04 S FRB 02/1991; 1992-02-18 S FRB 04/1992; 2020-03-15 S Board press release 2020-03-15
+/// Discount-rate surcharge 1980-81 (R4 #822), all eight moves; R = surcharge alone or with the basic rate: 1980-03-14 up, 05-06 down, 11-14 up,
+/// 12-04 up, 1981-05-04 up, 09-21 down, 10-09 down, 11-16 down (effective dates here; the rows carry the announcement).
 const FED_EVENTS: &str = "
-1948-08-13,R,1 1950-08-21,R,1 1953-01-16,R,1 1954-02-05,R,-1 1954-04-16,R,-1 1954-06-16,S,-1 1955-04-15,R,1 1955-08-05,R,1
-1955-09-09,R,1 1955-11-18,R,1 1956-04-13,R,1 1956-08-24,R,1 1957-08-23,R,1 1957-11-15,R,-1 1958-01-24,R,-1 1958-02-27,S,-1
-1958-03-07,R,-1 1958-03-20,S,-1 1958-04-17,S,-1 1958-04-18,R,-1 1958-09-12,R,1 1958-11-07,R,1 1959-03-06,R,1 1959-05-29,R,1
-1959-09-11,R,1 1960-06-10,R,-1 1960-08-12,R,-1 1960-09-01,S,-1 1960-11-24,S,-1 1962-10-25,S,-1 1963-07-17,R,1 1964-11-24,R,1
-1965-12-06,R,1 1966-07-14,S,1 1966-09-08,S,1 1967-03-02,S,-1 1967-04-07,R,-1 1967-11-20,R,1 1968-01-11,S,1 1968-03-22,R,1
-1968-04-19,R,1 1968-08-30,R,-1 1968-12-18,R,1 1969-04-04,R,1 1969-04-17,S,1 1969-10-16,S,1 1970-10-01,S,-1 1970-11-13,R,-1
-1970-12-04,R,-1 1971-01-07,S,1 1971-01-08,R,-1 1971-01-22,R,-1 1971-02-19,R,-1 1971-07-16,R,1 1971-11-19,R,-1 1971-12-17,R,-1
-1972-11-09,S,-1 1973-01-15,R,1 1973-02-26,R,1 1973-05-04,R,1 1973-06-11,R,1 1973-06-21,S,1 1973-07-02,R,1 1973-07-19,S,1
-1973-08-14,R,1 1973-10-04,S,1 1973-12-27,S,-1 1974-04-25,R,1 1974-09-19,S,-1 1974-12-09,R,-1 1974-12-12,S,-1 1975-01-10,R,-1
-1975-02-05,R,-1 1975-02-13,S,-1 1975-03-10,R,-1 1975-05-16,R,-1 1975-05-22,S,-1 1975-10-30,S,-1 1976-01-08,S,-1 1976-01-16,R,-1
-1976-11-22,R,-1 1976-12-30,S,-1 1977-08-30,R,1 1977-10-26,R,1 1978-01-09,R,1 1978-05-11,R,1 1978-07-03,R,1 1978-08-21,R,1
-1978-09-22,R,1 1978-10-16,R,1 1978-11-01,R,1 1978-11-02,S,1 1979-07-20,R,1 1979-08-17,R,1 1979-09-19,R,1 1979-10-08,R,1
-1979-10-11,S,1 1980-02-15,R,1 1980-04-03,S,1 1980-05-29,R,-1 1980-06-12,S,-1 1980-06-13,R,-1 1980-07-24,S,-1 1980-07-28,R,-1
-1980-09-26,R,1 1980-11-17,R,1 1980-12-05,R,1 1981-05-05,R,1 1981-11-02,R,-1 1981-12-04,R,-1 1982-07-20,R,-1 1982-08-02,R,-1
-1982-08-16,R,-1 1982-08-27,R,-1 1982-10-12,R,-1 1982-11-22,R,-1 1982-12-14,R,-1 1984-04-09,R,1 1984-11-21,R,-1 1984-12-24,R,-1
-1985-05-20,R,-1 1986-03-07,R,-1 1986-04-21,R,-1 1986-07-11,R,-1 1986-08-21,R,-1 1987-09-04,R,1 1988-08-09,R,1 1989-02-24,R,1
-1990-12-19,R,-1 1990-12-26,S,-1 1991-02-01,R,-1 1991-04-30,R,-1 1991-09-13,R,-1 1991-11-06,R,-1 1991-12-20,R,-1 1992-04-02,S,-1
-1992-07-02,R,-1 1994-05-17,R,1 1994-08-16,R,1 1994-11-15,R,1 1995-02-01,R,1 1995-07-06,R,-1 1995-12-19,R,-1 1996-01-31,R,-1 1997-03-25,R,1
+1948-01-09,R,1 1948-08-12,R,1 1950-08-18,R,1 1953-01-15,R,1 1954-02-04,R,-1 1954-04-16,R,-1 1954-06-16,S,-1 1955-04-15,R,1
+1955-08-05,R,1 1955-09-09,R,1 1955-11-17,R,1 1956-04-12,R,1 1956-08-23,R,1 1957-08-23,R,1 1957-11-14,R,-1 1958-01-24,R,-1
+1958-02-19,S,-1 1958-03-06,R,-1 1958-03-18,S,-1 1958-04-17,S,-1 1958-04-17,R,-1 1958-09-12,R,1 1958-11-07,R,1 1959-03-05,R,1
+1959-05-28,R,1 1959-09-10,R,1 1960-06-10,R,-1 1960-08-08,S,-1 1960-08-11,R,-1 1960-10-26,S,-1 1962-10-18,S,-1 1963-07-16,R,1
+1964-11-23,R,1 1965-12-05,R,1 1966-06-27,S,1 1966-08-17,S,1 1967-02-28,S,-1 1967-04-06,R,-1 1967-11-19,R,1 1967-12-27,S,1
+1968-03-22,R,1 1968-04-18,R,1 1968-08-30,R,-1 1968-12-17,R,1 1969-04-03,S,1 1969-04-03,R,1 1969-10-16,S,1 1970-08-17,S,-1
+1970-11-13,R,-1 1970-11-30,S,1 1970-12-04,R,-1 1971-01-07,R,-1 1971-01-22,R,-1 1971-02-19,R,-1 1971-07-15,R,1 1971-11-19,R,-1
+1971-12-17,R,-1 1972-06-21,S,-1 1973-01-12,R,1 1973-02-23,R,1 1973-05-04,R,1 1973-05-10,R,1 1973-05-16,S,1 1973-06-08,R,1
+1973-06-29,S,1 1973-06-29,R,1 1973-08-13,R,1 1973-09-07,S,1 1973-12-07,S,-1 1974-04-24,R,1 1974-09-04,S,-1 1974-11-13,S,-1
+1974-12-06,R,-1 1975-01-10,R,-1 1975-01-20,S,-1 1975-02-04,R,-1 1975-03-07,R,-1 1975-04-09,S,-1 1975-05-15,R,-1 1975-10-15,S,-1
+1975-12-24,S,-1 1976-01-16,R,-1 1976-11-19,R,-1 1976-12-17,S,-1 1977-08-31,R,1 1977-10-25,R,1 1978-01-06,R,1 1978-05-10,R,1
+1978-06-30,R,1 1978-08-18,R,1 1978-09-22,R,1 1978-10-13,R,1 1978-11-01,S,1 1978-11-01,R,1 1979-07-19,R,1 1979-08-16,R,1
+1979-09-18,R,1 1979-10-06,S,1 1979-10-06,R,1 1980-02-15,R,1 1980-03-14,S,1 1980-03-14,R,1 1980-05-09,R,-1 1980-05-22,S,-1
+1980-05-30,R,-1 1980-06-12,R,-1 1980-07-03,S,-1 1980-07-25,R,-1 1980-09-25,R,1 1980-11-14,R,1 1980-12-04,R,1 1981-05-04,R,1
+1981-09-21,R,-1 1981-10-09,R,-1 1981-10-30,R,-1 1981-11-18,R,-1 1981-12-03,R,-1 1982-07-19,R,-1 1982-07-30,R,-1 1982-08-13,R,-1
+1982-08-26,R,-1 1982-10-08,R,-1 1982-11-19,R,-1 1982-12-15,R,-1 1984-04-06,R,1 1984-11-21,R,-1 1984-12-21,R,-1 1985-05-17,R,-1
+1986-03-07,R,-1 1986-04-18,R,-1 1986-07-10,R,-1 1986-08-20,R,-1 1987-09-04,R,1 1988-08-09,R,1 1989-02-24,R,1 1990-12-04,S,-1
+1990-12-18,R,-1 1991-02-01,R,-1 1991-04-30,R,-1 1991-09-13,R,-1 1991-11-06,R,-1 1991-12-20,R,-1 1992-02-18,S,-1 1992-07-02,R,-1
+1994-05-17,R,1 1994-08-16,R,1 1994-11-15,R,1 1995-02-01,R,1 1995-07-06,R,-1 1995-12-19,R,-1 1996-01-31,R,-1 1997-03-25,R,1
 1998-09-29,R,-1 1998-10-15,R,-1 1998-11-17,R,-1 1999-06-30,R,1 1999-08-24,R,1 1999-11-16,R,1 2000-02-02,R,1 2000-03-21,R,1
 2000-05-16,R,1 2001-01-03,R,-1 2001-01-31,R,-1 2001-03-20,R,-1 2001-04-18,R,-1 2001-05-15,R,-1 2001-06-27,R,-1 2001-08-21,R,-1
 2001-09-17,R,-1 2001-10-02,R,-1 2001-11-06,R,-1 2001-12-11,R,-1 2002-11-06,R,-1 2003-06-25,R,-1 2004-06-30,R,1 2004-08-10,R,1
 2004-09-21,R,1 2004-11-10,R,1 2004-12-14,R,1 2005-02-02,R,1 2005-03-22,R,1 2005-05-03,R,1 2005-06-30,R,1 2005-08-09,R,1
 2005-09-20,R,1 2005-11-01,R,1 2005-12-13,R,1 2006-01-31,R,1 2006-03-28,R,1 2006-05-10,R,1 2006-06-29,R,1 2007-08-17,R,-1
-2007-09-18,R,-1 2007-10-31,R,-1 2007-12-11,R,-1 2008-01-22,R,-1 2008-01-30,R,-1 2008-03-17,R,-1 2008-04-30,R,-1 2008-10-08,R,-1
-2008-10-29,R,-1 2008-12-16,R,-1 2010-02-19,R,1 2015-12-17,R,1 2016-12-15,R,1 2017-03-16,R,1 2017-06-15,R,1 2017-12-14,R,1
-2018-03-22,R,1 2018-06-14,R,1 2018-09-27,R,1 2018-12-20,R,1 2019-08-01,R,-1 2019-09-19,R,-1 2019-10-31,R,-1 2020-03-04,R,-1
-2020-03-16,R,-1 2020-03-26,S,-1 2022-03-17,R,1 2022-05-05,R,1 2022-06-16,R,1 2022-07-28,R,1 2022-09-22,R,1 2022-11-03,R,1
-2022-12-15,R,1 2023-02-02,R,1 2023-03-23,R,1 2023-05-04,R,1 2023-07-27,R,1 2024-09-19,R,-1 2024-11-08,R,-1 2024-12-19,R,-1
-2025-09-18,R,-1 2025-10-30,R,-1 2025-12-11,R,-1 2026-09-17,R,1 2026-12-10,R,1
+2007-09-18,R,-1 2007-10-31,R,-1 2007-12-11,R,-1 2008-01-22,R,-1 2008-01-30,R,-1 2008-03-16,R,-1 2008-04-30,R,-1 2008-10-08,R,-1
+2008-10-29,R,-1 2008-12-16,R,-1 2010-02-18,R,1 2015-12-16,R,1 2016-12-14,R,1 2017-03-15,R,1 2017-06-14,R,1 2017-12-13,R,1
+2018-03-21,R,1 2018-06-13,R,1 2018-09-26,R,1 2018-12-19,R,1 2019-07-31,R,-1 2019-09-18,R,-1 2019-10-30,R,-1 2020-03-03,R,-1
+2020-03-15,S,-1 2020-03-15,R,-1 2022-03-16,R,1 2022-05-04,R,1 2022-06-15,R,1 2022-07-27,R,1 2022-09-21,R,1 2022-11-02,R,1
+2022-12-14,R,1 2023-02-01,R,1 2023-03-22,R,1 2023-05-03,R,1 2023-07-26,R,1 2024-09-18,R,-1 2024-11-07,R,-1 2024-12-18,R,-1
+2025-09-17,R,-1 2025-10-29,R,-1 2025-12-10,R,-1 2026-09-16,R,1 2026-12-09,R,1
 ";
 fn civil(d: &str) -> i64 { let (y, m, dd) = ymd(d); dnum(y, m, dd) }
 /// the same day-of-month `n` months later (29-31 read as the 28th), as a day number
