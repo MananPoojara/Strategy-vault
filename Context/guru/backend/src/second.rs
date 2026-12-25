@@ -176,9 +176,10 @@ pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
     // (the CRB index has no print on some futures sessions either)
     for (src, name) in [("DGS10", "DGS10_CARRIED"), ("CRB", "CRB_CARRIED"), ("DTB3", "DTB3_CARRIED")] {
         let Some(y) = ctx.extra.get(src) else { continue };
-        let (mut last, mut age) = (f64::NAN, 0);
+        let (mut last, mut prev, mut age) = (f64::NAN, f64::NAN, 0);
         let end = y.iter().rposition(|v| v.is_finite()).map_or(0, |i| i + 1);
-        let v: Vec<f64> = y.iter().enumerate().map(|(i, &v)| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 && i < end { last } else { f64::NAN } }).collect();
+        // R4 #858: the T-bill rate of t is published on the next bond-market day, so its reader gets the print before the newest one
+        let v: Vec<f64> = y.iter().enumerate().map(|(i, &v)| { if v.is_finite() { (prev, last, age) = (last, v, 0) } else { age += 1 } if age > 5 || i >= end { f64::NAN } else if src == "DTB3" { prev } else { last } }).collect();
         ctx.extra.insert(name.into(), v);
     }
     for (name, sym, kind) in legacy(ctx) {
@@ -405,5 +406,20 @@ mod tests {
         x.extra.insert("DGS10".into(), y);
         inject(&mut x, &BTreeMap::new());
         assert!(x.extra["DGS10_CARRIED"][1].is_nan());
+    }
+
+    #[test]
+    fn a_t_bill_rate_is_read_one_bond_market_day_late() {
+        let a = rows("IWM", &(1..=5).collect::<Vec<u32>>());
+        let mut x = Ctx::new(&a, &[], &[]);
+        x.extra.insert("DTB3".into(), vec![1., 2., f64::NAN, 3., 4.]); // bar 3: bonds closed
+        inject(&mut x, &BTreeMap::new());
+        let c = &x.extra["DTB3_CARRIED"];
+        assert!(c[0].is_nan());
+        assert_eq!(c[1..], [1., 1., 2., 3.]);
+        // the same when release::published has already moved bar 2's print to the holiday bar
+        x.extra.insert("DTB3".into(), vec![1., 1., 2., 3., 4.]);
+        inject(&mut x, &BTreeMap::new());
+        assert_eq!(x.extra["DTB3_CARRIED"][1..], [1., 1., 2., 3.]);
     }
 }

@@ -122,6 +122,20 @@ impl Minutes {
         let mut g = C.get_or_init(Default::default).lock().unwrap();
         g.entry((self.path.clone(), m)).or_insert_with(|| Box::leak(Box::new(Minutes { idx: self.idx.clone(), path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone(), px: self.px.clone() })))
     }
+    /// R4 #851: `cut_at` with the complete blank-volume sessions readable as days too, for the minute walk of a card reading no
+    /// volume: such a day is a bar like any other, so the order of its levels comes from its minutes.
+    pub fn cut_with_blank_days(&self, ticker: &str, m: u16) -> &'static Minutes {
+        use std::sync::{Mutex, OnceLock};
+        static C: OnceLock<Mutex<std::collections::HashMap<(std::path::PathBuf, u16), &'static Minutes>>> = OnceLock::new();
+        let mut g = C.get_or_init(Default::default).lock().unwrap();
+        g.entry((self.path.clone(), m)).or_insert_with(|| {
+            let mut idx = self.idx.clone();
+            for (d, &at) in &self.px {
+                if !idx.contains_key(d) && self.fut_bar(ticker, d).is_some() { idx.insert(d.clone(), at); }
+            }
+            Box::leak(Box::new(Minutes { idx, path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone(), px: self.px.clone() }))
+        })
+    }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
     /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
     /// therefore dropped it. The only fact the minute walk uses to treat daily open -> first kept minute as travelled, not a jump.
@@ -198,6 +212,15 @@ impl Minutes {
             pos += n as u64;
         }
         (!idx.is_empty()).then(|| Minutes { parsed, idx, path: path.into(), cut: 0, range: Default::default(), px })
+    }
+    /// R4 #851: the minutes (before 15:30) of a day that is a daily bar of a card reading no volume, with the day's volume: every
+    /// `fut_day`, plus a complete session with valid prices whose volume column is blank (volume None, never filled).
+    pub fn fut_bar(&self, ticker: &str, date: &str) -> Option<(Vec<Bar1>, Option<f64>)> {
+        if let Some((m, v)) = self.fut_day(date) { return Some((m, Some(v.iter().sum()))); }
+        let m = self.price_day(date)?; // not `day`: a blank volume column keeps the date out of its index
+        // REV-1225: new days arrive every night, so a minute with impossible prices refuses the whole blank-volume day
+        let valid = |b: &Bar1| [b.o, b.h, b.l, b.c].iter().all(|v| v.is_finite() && *v > 0.0) && b.l <= b.o.min(b.c) && b.h >= b.o.max(b.c);
+        (session_complete(!ticker.starts_with("NIFTY"), date, &m) && m.iter().all(valid)).then_some((m, None))
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {

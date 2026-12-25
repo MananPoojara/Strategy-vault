@@ -242,7 +242,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             // EP6-style minute walk (R4 #175/#240): the next day's open check, 1% stop and 1% target are resolved on the day's
             // FUT1 1-minute bars; only a single minute that spans both levels falls back to `tgt_first` (default: stop first).
             let (dr, tg, st, tf) = (1. - g("drop") / 100., 1. + g("tgt") / 100., 1. - g("stop") / 100., g("tgt_first") > 0.5);
-            let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
+            let (rows, map) = crate::books::sprfs::fut_daily_rows(id, x, from, to);
             let (Some(f), true) = (x.fut, rows.len() > 1) else { return Some(vec![]) };
             let mut out = vec![];
             for i in 1..rows.len() {
@@ -252,7 +252,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if i == rows.len() - 1 { out.push(Trade { exit_i: map[i], exit_px: c, signal_i: map[i], reason: "open".into(), open: true, ..t }); break; }
                 let j = i + 1;
                 let e = c;
-                let Some((m, _)) = f.fut_day(&rows[j].date) else { continue };
+                let Some((m, _)) = f.fut_bar(&rows[j].ticker, &rows[j].date) else { continue };
                 let (px, why) = if m[0].o < e * st { (m[0].o, "open more than 1% lower: exit at the open") } else {
                     let mut r = None;
                     for z in &m {

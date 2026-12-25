@@ -329,7 +329,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             out
         }
         "atm04_fut_vomund" => {
-            let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
+            let (rows, map) = crate::books::sprfs::fut_daily_rows(id, x, from, to);
             if rows.is_empty() { return Some(vec![]); }
             let y = Ctx::new(&rows, &rows, &[]);
             crate::books::sprfs::fut_fills(x, crate::books::sprfs::remap(run("atm04_vomund", &y, 0, rows.len() - 1, p)?, &map))
