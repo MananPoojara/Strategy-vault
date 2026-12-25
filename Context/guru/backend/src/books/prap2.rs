@@ -25,7 +25,7 @@ const RULES: &[&str] = &[
     "F|\"You will never buy the same stock a second time when you are in it\" (p.9); deck: \"Never, ever add to an already existing stock position\"",
 ];
 
-const PORT_NOTE: &str = "Course result (10 slots, US stocks 1/1995-3/2006): average compounded annual return 100.4% (deck slide 3); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) the Liquidity Filter's benchmark is the SPX close x the file's volume (the course says S&P 500 x NYSE volume). Volume filter printed in the course: applied. No price filter is printed.";
+const PORT_NOTE: &str = "Course result (10 slots, US stocks 1/1995-3/2006): average compounded annual return 100.4% (deck slide 3); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. A slot freed by a sale at the open of a day is used by that day's orders. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) the Liquidity Filter's benchmark is the SPX close x the file's volume (the course says S&P 500 x NYSE volume). Volume filter printed in the course: applied. No price filter is printed.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;

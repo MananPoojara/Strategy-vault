@@ -100,7 +100,7 @@ pub(crate) fn base_setup(x: &Ctx, trend: &[f64], i: usize) -> bool {
     i >= 4 && (i - 3..=i).filter(|&k| rs[k] < rs[k - 1]).count() >= 3 && x.lf[i] > 3. && x.c[i] > trend[i] && rs[i] < 10. && x.adx10[i] > 20. && x.hv100[i] > 30.
 }
 
-const PORT_NOTE: &str = "Guide Table 1 (10 slots, 6,000+ US stocks 1995-2006): CAGR 258.58% (p.10); p.4 states 258.68%; UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is a tenth (or twentieth) of the equity at the previous close; (2) the Liquidity Filter benchmark is SPX close x its file's volume, as in r3r4_base. One position per stock. Price or volume filter in the Guide: only the Liquidity Filter, applied.";
+const PORT_NOTE: &str = "Guide Table 1 (10 slots, 6,000+ US stocks 1995-2006): CAGR 258.58% (p.10); p.4 states 258.68%; UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. A slot freed by a sale at the open of a day is used by that day's orders. Unstated choices, labelled: (1) a slot is a tenth (or twentieth) of the equity at the previous close; (2) the Liquidity Filter benchmark is SPX close x its file's volume, as in r3r4_base. One position per stock. Price or volume filter in the Guide: only the Liquidity Filter, applied.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     // Aggressive versions = the same rules + the scale-in line (built once).

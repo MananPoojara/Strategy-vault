@@ -18,7 +18,7 @@ const RULES: &[&str] = &[
     "X|\"F. Exit full position when the 2-period RSI closes above 75.\" - intro Rule #10: \"on the morning following the day the stock's 2-period RSI closes above 75\"",
 ];
 
-const PORT_NOTE: &str = "Course results (10 slots, all US stocks 1/1995-8/2005): CAR 111.06%, max system drawdown -35.3% (Raptor Update Aug-05.xls); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) second entries compete with new names for empty slots by the same HV ranking; (3) the S&P 500 volatility and volume come from the SPX file. Volume filter printed in the course: applied. No price filter is printed.";
+const PORT_NOTE: &str = "Course results (10 slots, all US stocks 1/1995-8/2005): CAR 111.06%, max system drawdown -35.3% (Raptor Update Aug-05.xls); UNVERIFIED, not reproduced. Basket account over the stocks that were ever in the S&P 500 (no membership dates, so later members are traded before they joined; survivorship applies); no costs, no interest on cash. A slot freed by a sale at the open of a day is used by that day's orders. Unstated choices, labelled: (1) a slot is that fraction of the equity at the previous close; (2) second entries compete with new names for empty slots by the same HV ranking; (3) the S&P 500 volatility and volume come from the SPX file. Volume filter printed in the course: applied. No price filter is printed.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     use Status::*;
