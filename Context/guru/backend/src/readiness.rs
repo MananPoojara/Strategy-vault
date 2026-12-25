@@ -100,6 +100,26 @@ fn fut_vol_of<'a>(ctx:&'a Ctx,def:&StrategyDef)->Option<&'a [f64]> {
 }
 fn minute_path(def:&StrategyDef,p:&Params)->bool {crate::instrument_policy::intraday_p1(def) && p.get("path").map_or(true,|v| *v>=0.5)}
 
+/// R4 #787: series a rule reads on its own (not in needs_series); the run ends at the earliest last real value of them.
+const END_SERIES:&[(&str,&[&str])]=&[
+    ("stad9_djnikkei",&["DJ_INDUSTRIAL"]),
+    ("revdk_dow_pairs",&["DOWP.CVX","DOWP.DIS","DOWP.GT","DOWP.HPQ","DOWP.IBM","DOWP.MO","DOWP.RTX","DOWP.XOM"]),
+    ("ecqt_gld_gdx_pair",&["GDX.Close"]),
+    ("aqfin_voting_pair",&["PAIR.GEF.Close","PAIR.GEF.B.Close"]),
+    ("corlsh_gmf_pair",&["PAIR.GM.Close","PAIR.F.Close"]),
+    ("pliuqt_zscore_pair",&["PAIR.GOOG.Close","PAIR.MSFT.Close"]),
+    ("hmdma_pep_ko",&["PAIR.PEP.Close","PAIR.KO.Close"]),
+    ("palpo_pairs_zscore",&["PAIR.PEP.Close","PAIR.KO.Close"]),
+    ("vvqmm_pairs",&["PAIR.PEP.Close","PAIR.KO.Close"]),
+    ("polesa_cal_amr",&["POLE.CAL.Close","POLE.AMR.Close"]),
+    ("revdk_rdsc_pair",&["RDSH.RD","RDSH.SC"]),
+    ("phbt_vix_bb",&["VIX.Close"]),
+    ("phbt_vix45_weekly",&["VIX.High"]),
+    ("stkch_gap_fgu_long",&["OPEN60_HIGH"]),
+    ("stkch_gap_fgd_short",&["OPEN60_LOW"]),
+    ("stkch_gap_fgu_short",&["OPEN60_LOW"]),
+    ("ss_smart_money_index",&["OPEN60_CLOSE","LAST60_OPEN"]),
+];
 /// Auto-end (user request 2026-10-24, mirrors auto_start): when a required input (1-minute bars, option prices, a needed
 /// series, the VIX, real India VIX opens) ends before the requested end, the run ends on the last date that input
 /// covers, with a plain note. An end inside coverage is untouched; gaps inside the run are left to check / auto_start.
@@ -115,6 +135,9 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     if let Some(m)=ctx.minutes.filter(|_|minutes) {ends.push((upto(m.last()),format!("1-minute bars for {ticker}")));}
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
     for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)) {
+        if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
+    }
+    for name in END_SERIES.iter().filter(|e|e.0==def.id).flat_map(|e|e.1) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     if let Some(v)=fut_vol_of(ctx,def) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("futures volume figures for {ticker}")));}
@@ -223,6 +246,20 @@ mod adr191_gap_tests {
 }
 
 
+#[cfg(test)]
+mod end_series_tests {
+    use super::*;
+    #[test]
+    fn a_run_ends_with_the_shortest_series_the_rule_reads() {
+        let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"SPY".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);
+        let upto=|n:usize|{let mut v=vec![1.0;100];v[n+1..].fill(f64::NAN);v};
+        for (name,last) in [("PAIR.PEP.Close",60),("PAIR.KO.Close",40),("VIX.Close",50),("OPEN60_HIGH",30)] {ctx.extra.insert(name.into(),upto(last));}
+        for (def,end) in [(books::palomar::catalogue(),"palpo_pairs_zscore",40),(books::phbt::catalogue(),"phbt_vix_bb",50),(books::stkch::catalogue(),"stkch_gap_fgu_long",30)].map(|(c,id,end)|(c.into_iter().find(|d|d.id==id).unwrap(),end)) {
+            assert_eq!(auto_end(&ctx,&def,0,99,&Params::new()).0,end,"{}",def.id);
+        }
+    }
+}
 #[cfg(test)]
 mod gap_fixed_window_tests {
     use super::*;
