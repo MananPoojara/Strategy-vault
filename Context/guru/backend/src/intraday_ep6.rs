@@ -23,10 +23,12 @@ impl Seg {
     /// A level the segment reaches (excluding its start, including its end), in the direction it moves.
     pub fn inside(&self, lv: f64) -> bool {
         let tol = self.b.abs() * 1e-9; // R4 #895 (3): a level touched exactly counts despite float rounding
-        lv.is_finite() && if self.up() { lv > self.a && lv <= self.b + tol } else { lv < self.a && lv >= self.b - tol }
+        lv.is_finite() && self.a != self.b && if self.up() { lv > self.a && lv <= self.b + tol } else { lv < self.a && lv >= self.b - tol }
     }
     /// Fill price of an order at `lv` reached on this segment.
-    pub fn fill(&self, lv: f64) -> f64 { if self.gap { self.b } else { lv } }
+    pub fn fill(&self, lv: f64) -> f64 { if self.gap { self.b } else { self.restart(lv) } }
+    /// Where a walk goes on after a hit at `lv`: never past the end, or the rest of the segment would turn round.
+    pub fn restart(&self, lv: f64) -> f64 { if self.up() { lv.min(self.b) } else { lv.max(self.b) } }
 }
 
 /// A bar's path O -> H -> L -> C (`high_first`) or O -> L -> H -> C.
@@ -527,5 +529,17 @@ mod touch_tests {
         assert!(down.inside(25.0 * 1.015) && up.inside(25.375 * (1.0 + 1e-15)));
         assert!(!down.inside(25.375 * (1.0 - 2e-9)) && !up.inside(25.375 * (1.0 + 2e-9)));
         assert!(Seg { a: -4.0, b: -5.0, gap: false }.inside(-5.0 * (1.0 + 1e-15)), "negative back-adjusted prices");
+    }
+    /// The walk every card uses (hit, fill, restart at the level): a buy a hair above the high must not leave a reversed rest
+    /// of the segment in which the sell stop just under it is then taken.
+    #[test]
+    fn a_hit_a_hair_beyond_the_end_leaves_no_reversed_rest() {
+        let (b, hair) = (25.375, 25.375 * 2e-15);
+        let mut g = Seg { a: 24.0, b, gap: false };
+        let (buy, stop) = (b + hair, b - hair);
+        assert!(g.inside(buy));
+        assert!(g.fill(buy) == b, "the fill is never outside the bar");
+        g.a = g.restart(buy);
+        assert!(!g.inside(stop) && !g.inside(buy), "{} -> {}", g.a, g.b);
     }
 }

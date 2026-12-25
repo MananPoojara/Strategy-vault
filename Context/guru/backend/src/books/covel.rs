@@ -471,7 +471,7 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
                         let f = sg.fill(lv);
                         s.pos = Some(new_pos(if sg.up() { 1.0 } else { -1.0 }, f));
                         ev.push(Ev { k: 0, px: f, up: sg.up() });
-                        a = if g.gap { g.b } else { lv };
+                        a = g.fill(lv);
                         continue;
                     };
                     if sg.up() == (p.dir > 0.0) {
@@ -482,13 +482,13 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
                             let w = size(p.n, f, exl(p.dir));
                             p.push_unit(b, Leg { i, px: f, w }, px); p.reent += 1; p.wait.remove(kk);
                             ev.push(Ev { k: 1, px: f, up: sg.up() });
-                            a = if g.gap { g.b } else { px };
+                            a = g.fill(px);
                             continue;
                         }
                         if !p.can_add(b) || !sg.inside(p.next_add) { break; }
                         let lv = p.next_add; let f = sg.fill(lv);
                         add_unit(p, f); ev.push(Ev { k: 1, px: f, up: sg.up() });
-                        a = if g.gap { g.b } else { lv };
+                        a = g.fill(lv);
                         continue;
                     }
                     // against the position: the live unit level reached first (nearest the segment's start)
@@ -508,7 +508,7 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
                     if p.live() == 0 && p.wait.is_empty() { s.done = s.pos.take(); s.closed = true; break; }
                     // lane K79 (#290 (1)): keep scanning the rest of a gap too (the units whose levels lie further inside it fill at the
                     // gap end via Seg::fill); jumping to the gap end skipped them
-                    a = t;
+                    a = g.restart(t);
                 }
             }
             ev

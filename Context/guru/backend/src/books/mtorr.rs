@@ -85,7 +85,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         4 => { arm_up = true; }
                         _ => { arm_dn = true; }
                     }
-                    a = lv;
+                    a = sg.restart(lv);
                 }
                 if !arm_up { mx = mx.max(b); }
                 if !arm_dn { mn = mn.min(b); }

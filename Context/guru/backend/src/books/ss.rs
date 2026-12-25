@@ -376,7 +376,7 @@ fn entry_walk(x: &Ctx, j: usize, cands: &[(Ord, bool)], s: &mut Eb, segs: &[Seg]
                 filled(s, n, px);
                 ev.push(Ev { k: n as u8, px, up: g.up() });
                 if let Some((xp, _)) = s.exit { ev.push(Ev { k: 102, px: xp, up: g.up() }); }
-                a = lv;
+                a = g.restart(lv);
                 continue;
             };
             let od = &cands[k].0;
