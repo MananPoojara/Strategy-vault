@@ -397,11 +397,13 @@ pub fn session_complete(us: bool, date: &str, m: &[Bar1]) -> bool {
 /// W3 17 Nov (R4 #349): the entry and exit minute of trades that fill at an N-minute bar close or inside a minute (kftsm_zones), so
 /// MAE/MFE stop at the fill. A Trade carries no minute and has 400+ construction sites, so the card registers each trade here under
 /// (ticker, entry bar, entry price, exit bar, exit price, direction); accounting::path_points looks it up. (entry minute, exit minute,
-/// exit at that minute's close). Minute = start of the 1-minute bar. Same key = same fills, so a repeat registration is idempotent.
+/// exit at that minute's close). Minute = start of the 1-minute bar. Trades with the same prices on one day share a key, so the registrations
+/// are kept in order (R4 #907 (2)); `set_twin` says which of them the ledger is reading, else the last one counts.
 type FillKey = (String, usize, u64, usize, u64, i8);
 // REV-1224-k3fix2: per thread and per run (the key has no card id). A run and its ledger are on one thread.
 thread_local! {
-    static FILLS: std::cell::RefCell<std::collections::HashMap<FillKey, (u16, u16, bool)>> = Default::default();
+    static FILLS: std::cell::RefCell<std::collections::HashMap<FillKey, Vec<(u16, u16, bool)>>> = Default::default();
+    static TWIN: std::cell::Cell<(usize, usize)> = const { std::cell::Cell::new((0, 0)) };
     static FILL_DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 /// Held for the duration of a card run: the outermost one empties the map, a nested run (fut1::reopen) keeps it.
@@ -452,18 +454,29 @@ pub fn bar_at(m: &[Bar1], px: f64, close: bool) -> At {
 }
 fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_string(), t.legs[0].i, t.legs[0].px.to_bits(), t.exit_i, t.exit_px.to_bits(), t.dir as i8) }
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
-    FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), v));
+    FILLS.with(|f| f.borrow_mut().entry(fill_key(ticker, t)).or_default().push(v));
 }
 /// A wrapper that re-prices or re-indexes a card's trade (fut1::reopen) carries its registered fill minutes to the new key.
 pub fn move_fill(ticker: &str, from: &crate::connors::Trade, to: &crate::connors::Trade) {
-    if let Some(v) = fill_minutes(ticker, from) { note_fill(ticker, to, v); }
+    let all = FILLS.with(|f| f.borrow().get(&fill_key(ticker, from)).cloned());
+    if let Some(v) = all { FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, to), v)); }
     if let Some(m) = piece_minute(ticker, from) { note_piece_minute(ticker, to, m); }
     if close_lots(ticker, from) > 1 { note_close_lots(ticker, to, close_lots(ticker, from)); }
     if left_at_close(ticker, from) { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, to))); }
 }
 pub fn fill_minutes(ticker: &str, t: &crate::connors::Trade) -> Option<(u16, u16, bool)> {
-    FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied())
+    let (n, of) = TWIN.with(|t| t.get());
+    FILLS.with(|f| f.borrow().get(&fill_key(ticker, t)).and_then(|v| v.get(if of == v.len() { n } else { v.len() - 1 }).copied()))
 }
+/// For each trade of one run: (its place among the trades with the same fill key, how many share it).
+pub fn twins(trades: &[crate::connors::Trade]) -> Vec<(usize, usize)> {
+    let mut seen = std::collections::HashMap::new();
+    let keys: Vec<_> = trades.iter().map(|t| fill_key("", t)).collect();
+    let place: Vec<usize> = keys.iter().map(|k| { let n = seen.entry(k).or_insert(0); *n += 1; *n - 1 }).collect();
+    keys.iter().zip(place).map(|(k, n)| (n, seen[k])).collect()
+}
+/// Which of the trades sharing a key the next lookups are for; (0, 0) = none.
+pub fn set_twin(t: (usize, usize)) { TWIN.with(|c| c.set(t)); }
 // ---- end intraday wave 1
 
 // ---- intraday wave 2a block (claude/intraday-w2a, 2026-10-29)
@@ -918,6 +931,18 @@ mod fill_tests {
         let a = filled("T", t(10.0), (600, Fill::Open), (610, Fill::Close));
         let b = filled("T", t(10.5), (620, Fill::Touch), (630, Fill::Open));
         assert_eq!((mins(&a), mins(&b)), (Some((599, 610, true)), Some((620, 630, false))));
+    }
+    #[test]
+    fn trades_with_equal_prices_keep_their_own_minutes() {
+        let _s = fill_scope();
+        let t = day_trade(1.0, 5, 10.0, 5, 10.0, "x", "stop", false);
+        note_fill("T", &t, (600, 610, false));
+        note_fill("T", &t, (700, 710, false));
+        let both = [t.clone(), t];
+        let got: Vec<_> = twins(&both).into_iter().zip(&both).map(|(w, t)| { set_twin(w); mins(t) }).collect();
+        set_twin((0, 0));
+        assert_eq!(got, [Some((600, 610, false)), Some((700, 710, false))]);
+        assert_eq!(mins(&both[0]), Some((700, 710, false)), "without a place: the last one, as before");
     }
     #[test]
     fn move_fill_keeps_the_minutes_and_each_outer_run_starts_empty() {
