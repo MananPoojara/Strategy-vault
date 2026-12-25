@@ -10,12 +10,15 @@ pub const REVIEWED: &[&str] = &["jcurt_jk24_hl_bands", "jcurt_jk31_pattern"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const J24: &str = "jcurt_jk24_hl_bands";
 const J31: &str = "jcurt_jk31_pattern";
+const J21: &str = "jcurt_jk21_sp_dt";
 const J23: &str = "jcurt_jk23_jy";
 const J25: &str = "jcurt_jk25_dm";
 const J26: &str = "jcurt_jk26_bp";
 const J20: &str = "jcurt_jk20_usb";
 const J29: &str = "jcurt_jk29_bp_lw19";
 const JK20_NOTE: &str = "[Literal code; R4 #293 (1)] Run only on the Norgate continuous contract of the market the block is named for (back-adjusted daily bars), with the vault's TradeStation daily-bar fills (ajmisc.rs: market orders and stops the open is through fill at the open, exits first; then open -> the extreme nearer the open -> the other extreme -> close, stops filling at their level in price order; an exit acts only on the position held at the bar's open; '1 point' = the contract's tick, R4 #57). Order check (R4 #240): 0 of the 1,074 1978-2020 trades give different fills when a bar is run in its other path order. No performance is printed in the package: no book check (unverified). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
+/// Lane K3 (25 Dec 2026, R4 #800, #793: the printed program decides).
+const JK21_NOTE: &str = "[Literal code; R4 #800, #793] Run on the Norgate continuous contract of the S&P 500 future (&SP, back-adjusted daily bars), with the vault's TradeStation daily-bar fills (a stop the open is through fills at the open). One labelled choice: the block is named a day trade (DT) but prints no end-of-day exit, so the position is carried until the opposite stop. The long and short conditions cannot both hold on one bar (C against C[1]), so only one order rests at a time and no result depends on the order within a day. No performance is printed in the package: no book check (unverified). Run from 1982-04-21 to 1995-07-31 only: the stops fill at the open on a gap, and from August 1995 Norgate\'s &SP open is not the pit open (R4 #328, #330, #801). Norgate continuous futures; roll method not stated by the vendor. The figures Krutsinger's manual gives for a JK-21 (167 trades, 43% winners, $1,000 stop, exit on the close) are for a different version and are no check of this one.";
 const JK29_NOTE: &str = "[Literal code; R4 #293 (1)] Run only on the Norgate continuous contract of the market the block is named for (back-adjusted daily bars), with the vault's TradeStation daily-bar fills (ajmisc.rs: market orders and stops the open is through fill at the open, exits first; then open -> the extreme nearer the open -> the other extreme -> close, stops filling at their level in price order; an exit acts only on the position held at the bar's open; '1 point' = the contract's tick, R4 #57). Order check (R4 #240): 2 of the 207 1979-2020 trades (1.0%) give different fills when a bar is run in its other path order. No performance is printed in the package: no book check (unverified). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 /// Lane PH (14 Nov 2026, D1 RULE UNCHECKED row jcurt_other, R4 #293 (1)): JK-23 / JK-26 are the JK-24 code with the inputs of their named market.
 const FUT_LIVE: &str = "[Literal code; R4 #293 (1)] The JK-24 code (IF L > Average(H,Input2) Then Buy; IF H < Average(L,Input1) Then Sell Short; TradeStation market orders = the next bar's open; the opposite order reverses) with this block's inputs, run only on the Norgate continuous contract of the market the block is named for (back-adjusted daily bars). No performance is printed in the package, so there is no book check (unverified). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
@@ -40,8 +43,10 @@ Daily cash indices (instrument swap). Fills: market orders at the next open. Ind
         d("jcurt_jk20_usb", "JK-20-SC-USBB (US T-Bonds): close up -> buy C + 0.9 range stop, 5-bar exit", Live, &[
             "E|\"IF C > C[1] Then Buy Next Bar C + (Range*0.9) Stop\"; \"IF C < C[1] Then Sell Short Next Bar C-(Range*1.8) Stop\"",
             "X|\"IF MarketPosition=1 and BarsSinceEntry>=VarA-1 Then Sell Next Bar at Market\" (VarA 5); short mirror"], JK20_NOTE),
-        d("jcurt_jk21_sp_dt", "JK-21-SC-SP-DTBB (S&P day trade): close in lower 5/6 and up -> buy stop at the high", NotTestable("named a day-trade (DT) system but the code has no exit except the opposite entry; the day-trade exit is outside the code (its DT sibling JK-27 has no exit at all)"), &[
-            "E|\"IF C < H-(Range/6) and C > C[1] Then Buy Next Bar h Stop\"; \"IF C > L+(Range/6) and C < C[1] Then Sell Short Next Bar l Stop\""], ""),
+        d(J21, "JK-21-SC-SP-DTBB (S&P): close up but under the top sixth -> buy stop at the high; mirror short", Live, &[
+            "E|\"IF C < H-(Range/6) and C > C[1] Then Buy Next Bar h Stop\"",
+            "E|\"IF C > L+(Range/6) and C < C[1] Then Sell Short Next Bar l Stop\"",
+            "X|No exit statement: the opposite stop reverses the position (TradeStation Buy / Sell Short). The block name says DT (day trade) but the code prints no end-of-day exit: read as printed, the position is carried overnight"], JK21_NOTE),
         d("jcurt_jk22_index", "JK-22-SC-INDEXBB: Friday close below its 3-bar MA -> buy", NotTestable("no exit in the code"), &[
             "E|\"IF DayOfWeek(Date)=5 and C < Average(C,3) Then Buy Next Bar at Market\""], ""),
         d("jcurt_jk23_jy", "JK-23-SC-JY-LTBB (Japanese yen): L > MA(H,50) buy, H < MA(L,65) sell short", Live, &["E|\"IF L > Average(H,Input2) Then Buy\" (50); \"IF H<Average(L,Input1) Then Sell Short\" (65)", "X|No exit statement: the opposite order reverses the position (TradeStation Buy / Sell Short)"], FUT_LIVE),
@@ -95,6 +100,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mut q = vec![];
                 if h[i] < h[i - 1] && h[i - 1] < h[i - 2] && l[i] < l[i - 1] && l[i - 1] < l[i - 2] { q.push(ord(K::Buy, Ty::Stop(ho[i] + POINT), "Highest(o,2)+1 point")); }
                 if h[i] > h[i - 1] && h[i - 1] > h[i - 2] && l[i] > l[i - 1] && l[i - 1] > l[i - 2] { q.push(ord(K::Short, Ty::Stop(lo[i] - POINT), "Lowest(o,2)-1 point")); }
+                s.bar(x, i + 1, &q);
+            }
+        }
+        J21 => {
+            for i in from.max(1)..to {
+                let (c, h, l) = (x.c[i], x.h[i], x.l[i]);
+                let sixth = (h - l) / 6.;
+                let mut q = vec![];
+                if c < h - sixth && c > x.c[i - 1] { q.push(ord(K::Buy, Ty::Stop(h), "h stop")); }
+                if c > l + sixth && c < x.c[i - 1] { q.push(ord(K::Short, Ty::Stop(l), "l stop")); }
                 s.bar(x, i + 1, &q);
             }
         }
