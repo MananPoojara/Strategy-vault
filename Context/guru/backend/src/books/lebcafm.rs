@@ -12,6 +12,10 @@ pub const REVIEWED: &[&str] = &["lebcafm_adx_parabolic", "lebcafm_vol_breakout",
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "lebcafm";
+/// A close that equals the average exactly differs from it by float noise.
+const TIE: f64 = 1e-9;
+/// Irwin & Uhrig (p.56): market, moving-average days, band percent.
+const ENVELOPE: [(&str, usize, f64); 8] = [("&ZC", 45, 3.2), ("&ZS", 20, 4.0), ("&ZW", 39, 4.2), ("&SB", 36, 4.8), ("&HG", 39, 1.0), ("&CC", 43, 6.2), ("&LE", 15, 1.8), ("&HE", 10, 2.1)];
 const FUT: &str = "futures dollar amounts (per-contract $ stops, $ targets and $ trailing stops) have no index equivalent";
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -119,9 +123,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|Buy when \"Percent R has reached 100. Five trading days have elapsed since the last 100 was hit. Percent R subsequently falls below 95.\" (p.115)"]),
         nt("lebcafm_pnf", "Point-and-figure column reversal", "Ch. 2 · Point and Figure p.119-120", "box size is set once by hand ('a little rounding'), plotting method (close vs high/low) not stated",
             &["E|\"buy whenever you start a new column of Xs and to reverse and go short whenever you start a new column of Os\"; box = half the difference of 10-day averages of highs and lows, three-box reversal (p.120)"]),
-        nt("lebcafm_envelope", "Envelope breakout", "Ch. 2 · Envelopes p.55-56", "no moving-average length or band width is given for any market we hold",
-            &["E|\"Enter the market in the direction of the breakout when a band is penetrated\"; exit at the opposite band or at the moving average (p.55)"]),
     ]);
+    v.push(make("lebcafm_envelope", "Envelope breakout (Irwin & Uhrig values)", "Ch. 2 · Envelopes p.55-56", "Long/Short", Status::Live,
+        &["F|Moving average with a percent band each side. Printed values, fitted on 1960-1978 (p.56), days and percent: corn 45, 3.2; soybeans 20, 4.0; wheat 39, 4.2; sugar 36, 4.8; copper 39, 1.0; cocoa 43, 6.2; live cattle 15, 1.8; live hogs 10, 2.1.",
+          "E|\"Enter the market in the direction of the breakout when a band is penetrated\" (p.55), \"based only on closes outside the bands\". A close that crosses a band (the close before was not outside it) buys or sells short at the next open.",
+          "X|\"Exit the market when the moving average between the bands is reached but do not reverse.\" (p.55) Judged on the close, filled at the next open. A new trade needs a new breakout."],
+        "[Unstated choices 3] (1) simple moving average; (2) the exit is judged on the close, like the entry; (3) the band is a percent of the average at the traded contract's own price level. No results are printed per market, and the authors say these values \"are no longer optimal\" (p.56)."));
     // Chapter 4 day-trading methods (also "Day Trading Systems & Methods", same text)
     v.extend([
         make("lebcafm_dt_5_25", "5-25 Envelope Method (30-minute bars, fade the envelope)", "Ch. 4 · Day trading p.204-205 (DTSM ch. 2)", "Long/Short", Status::NotTestable("coded on real SPX 1-minute bars in lane K57 (decision 236: 30-minute bars, 5-bar envelope at +/-0.25%, the 150/5-point filters as the % at the book's ~380, the 75-point break-even trigger as 0.75 literal S&P index points, SPX only), but 1,853 of 3,593 SPX trades (51.6%, 2014-01-02..2026-08) depend on the order inside one minute: the minute that reaches the 0.75-point trigger also comes back to the entry price, and which came first decides between a break-even exit and a held trade (decision 175 limit 5%). REV-1217a: the same rule from Day Trading Systems and Methods (D039330 pp.8-9) re-run on 30-minute bars of SPY minutes also depends on the order inside a bar in 37.3% of 6,741 trades (break-even trigger and return to the entry in one bar, or stop and target in one bar), so it is withheld and no second card is kept (evidence: authors/catalog-1214/K2w/lbdt_ref.py, order-ambiguity count). #177b on tradable SPY with the points scaled passes (SPX avg +0.0104% vs SPY +0.0039%, compounded +40.9% vs +13.6%, 2014-01-02..2025-10-21). No result is published. authors/titles-1030/K57w/"),
@@ -181,6 +188,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let ma = |v: &mut Vec<ParamDef>| { v.push(p("fast", "Fast SMA", 5., 2., 20., 1.)); v.push(p("slow", "Slow SMA (book: 10, 20, 30, 40)", 10., 5., 60., 1.)); };
     Some(match id {
         "lebcafm_adx_parabolic" => vec![p("adx_n", "ADX/DMI days", 18., 5., 40., 1.), p("af0", "Parabolic starting AF", 0.02, 0.005, 0.1, 0.005), p("afstep", "AF step", 0.02, 0.005, 0.1, 0.005), p("afmax", "AF maximum", 0.2, 0.05, 0.5, 0.01)],
+        "lebcafm_envelope" => vec![],
         "lebcafm_vol_breakout" => vec![p("n", "ATR days (mean true range)", 5., 2., 30., 1.), p("pct", "Percent of ATR", 150., 50., 300., 5.)],
         "lebcafm_babcock_dmi28" => vec![p("n", "DMI days", 28., 5., 60., 1.)],
         "lebcafm_cci_lambert" => vec![p("n", "CCI days", 20., 5., 60., 1.), p("level", "Entry/exit level", 100., 50., 200., 5.)],
@@ -301,6 +309,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out: Vec<Trade> = vec![];
     let mut cur: Option<Trade> = None;
     match id {
+        "lebcafm_envelope" => {
+            let (Some(m), Some(raw)) = (crate::futures::ctx_market(x), crate::futures::raw_close(x)) else { return Some(vec![]) };
+            let Some(&(_, n, pct)) = ENVELOPE.iter().find(|e| e.0 == m.sym) else { return Some(vec![]) };
+            let mid = sma(&x.c, n);
+            // +1 / -1: the close is outside the upper / lower band
+            let side = |k: usize| { let w = pct / 100. * (mid[k] + raw[k] - x.c[k]); if x.c[k] > mid[k] + w + TIE { 1 } else if x.c[k] < mid[k] - w - TIE { -1 } else { 0 } };
+            for i in from.max(n + 1)..=to {
+                let k = i - 1;
+                if cur.as_ref().is_some_and(|t| t.dir * (x.c[k] - mid[k]) <= TIE) {
+                    out.push(close(cur.take().unwrap(), i, x.o[i], k, "Moving average reached · next open"));
+                }
+                let s = side(k);
+                if cur.is_none() && s != 0 && side(k - 1) != s { cur = Some(open_trade(s as f64, i, x.o[i], k, "open")); }
+            }
+        }
         "lebcafm_adx_parabolic" => {
             let (pdi, mdi, adx) = super::lebtc::dmi3(x, u("adx_n"));
             let (sar, pd) = parabolic(x, g("af0"), g("afstep"), g("afmax"));
