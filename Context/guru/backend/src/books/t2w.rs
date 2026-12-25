@@ -39,7 +39,7 @@ const STE_PORT_NOTE: &str = "Manual's simulated returns (p.7-8, 1 cent a share c
 /// STE manual rules 1-7 at the close of bar i; `mf` = 20-day simple money flow in dollars. Shared by the per-stock rule and the portfolio.
 pub(crate) fn ste_setup(x: &Ctx, mf: &[f64], i: usize, (down, adx, hv, min_mf): (usize, f64, f64, f64)) -> bool {
     let c = x.c[i];
-    x.down_closes[i] >= down && c < x.o[i] && c < x.ma5[i] && c > x.ma200[i] && x.adx10[i] > adx && x.hv100[i] > hv && mf[i] > min_mf
+    x.down_closes[i] >= down && c < x.o[i] && c < x.ma5[i] * (1. - 1e-9) && c > x.ma200[i] && x.adx10[i] > adx && x.hv100[i] > hv && mf[i] > min_mf
 }
 
 /// SMA(n) of close x volume. These cards run on US stocks only (instrument_policy), and split-adjusted price x volume is real dollar volume (R4 #759.1).
