@@ -306,9 +306,9 @@ mod gap_fixed_window_tests {
         for id in GAP_FIXED_WINDOW {
             let def=defs.iter().find(|d|d.id==*id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             // a rotation card is checked in its only published context, SPY; stad5_im2 / mzwws_prime_rate (Q575) and nfgu_r2_metals (Q572) on their own instruments, futures with unadjusted bars
-            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
+            let used:Vec<crate::Row>=rows.iter().map(|r| {let mut r=r.clone(); if books::rotation::is_rotation(def.id) || matches!(*id,"pring120_rule"|"weir_ten_year_10pct") {r.ticker="SPY".into();} if *id=="mpts_crb_gold" {r.ticker=crate::futures::CRB_TICKER.into();} if *id=="ndbrm_nasdaq_ad" {r.ticker=crate::futures::COMP_TICKER.into();} if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three") {r.ticker="S&P 500 (Norgate &SP)".into();} if *id=="wmny_bond_band" || *id=="mzwws_prime_rate" || *id=="mbhfe_crb_roc" || *id=="fidmm_ema04" || *id=="sgfun_prime_dow" {r.ticker="SPX".into();} if *id=="nfgu_r2_metals" {r.ticker="Silver (Norgate &SI)".into();} if *id=="mbhfe_bond_bill_utility" {r.ticker="US T-Bond (Norgate &ZB)".into();} r}).collect();
             let mut ctx=Ctx::new(&used,&used,&[]);
-            if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"nfgu_r2_metals"|"mbhfe_bond_bill_utility") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
+            if matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"jctra_intermarket_ma"|"jctra_intermarket_three"|"nfgu_r2_metals"|"mbhfe_bond_bill_utility") {for (n,v) in [("RAW.Open",100.),("RAW.High",101.),("RAW.Low",99.),("RAW.Close",100.)] {ctx.extra.insert(n.to_string(),vec![v;300]);}}
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];v[150]=f64::NAN;ctx.extra.insert(n.to_string(),v);
             }
@@ -319,15 +319,15 @@ mod gap_fixed_window_tests {
                 let mut v=vec![1.5;300];for k in 0..5 {v[k]=f64::NAN;}ctx.extra.insert(n.to_string(),v);
             }
             if !required_series(def,&Params::new(),false).is_empty() {
-                assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 5 trading day")),"{id} leading gap");
+                assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 5 trading day")),"{id} leading gap: {:?}",check(&ctx,def,0,299,&Params::new()).map(|i|i.note));
             }
             for n in required_series(def,&Params::new(),false) {
                 let mut v=vec![1.5;300];for k in 290..300 {v[k]=f64::NAN;}ctx.extra.insert(n.to_string(),v);
             }
             if !required_series(def,&Params::new(),false).is_empty() {
                 assert!(check(&ctx,def,0,299,&Params::new()).is_some_and(|i|i.note.contains("is missing on 10 trading day")),"{id} trailing gap inside the window refuses");
-                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; lwpro_bond_opens runs only on &SP and rgt_cbo_dollar only on &6J; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests
-                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"rgc_tb_xau_div"|"rgc_tb_uty_div"|"rgc_cl_xoi_div"|"rgc_gc_xau_dm"|"rgc_ga1909") && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
+                // later refusals accepted: stad5_im2 is outside its published window on these 2020 dates; lwpro_bond_opens runs only on &SP and rgt_cbo_dollar only on &6J; the franc (Data2) of nfgu_r2_metals is not loaded in unit tests; jctra's &SP window ends 1995
+                assert!(check(&ctx,def,0,289,&Params::new()).map_or(true,|i|(matches!(*id,"stad5_im2"|"lwpro_bond_opens"|"rgt_cbo_dollar"|"rgc_tb_xau_div"|"rgc_tb_uty_div"|"rgc_cl_xoi_div"|"rgc_gc_xau_dm"|"rgc_ga1909"|"jctra_intermarket_ma"|"jctra_intermarket_three") && !i.note.contains("is missing on")) || i.note.contains("as a second data series")),"{id} window ending at the last value runs");
             }
         }
     }
