@@ -41,7 +41,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|T-bonds with the Steel group (2- and 30-week averages): buy when bonds and steel stocks both close the week below their averages, sell when both close above",
             "E|Crude oil with an oil-stock group (crude 2 weeks; Integrated Oils 18, or the option Oil Composite 16): buy when crude is below and the stocks above their averages, sell the reverse",
             "X|The opposite signal closes and reverses the position. The weekly close decides; the next week's first open fills (\"we are forced to stay in the trade until the following Monday\")"],
-          "Choices: (1) the divergence condition and sign are not printed in this issue; they follow the author's Cybernetic Trading Strategies ch.1 (negative relation for bonds; \"When the XOI is up and crude is down, then buy crude\"); (2) simple averages; (3) fill at the next week's open; (4) T-bonds: the old Steel group is today's Steel sub-industry index; crude: Integrated Oils is the default of the two printed pairs, and the Oil Composite option uses the Oil, Gas & Consumable Fuels index. A week with a missing value in either average gives no signal. The group series start 1989-09-11, so the printed 1986-1997 results cannot be reproduced.",
+          "Choices: (1) the divergence condition and sign are not printed in this issue; they follow the author's Cybernetic Trading Strategies ch.1 (negative relation for bonds; \"When the XOI is up and crude is down, then buy crude\"); (2) simple averages; (3) fill at the next week's open; (4) T-bonds: the old Steel group is today's Steel sub-industry index; crude: Integrated Oils is the default of the two printed pairs, and the Oil Composite option uses the Oil, Gas & Consumable Fuels index. The weekly close is the last close of the week: when a holiday removes the Friday close of the group (Good Friday, 14 Sept 2001), the last close before it in that week is used. A week with no group close at all gives no signal while it is inside an average. The group series start 1989-09-11, so the printed 1986-1997 results cannot be reproduced.",
           crate::connors::claim("50", "68%", "$2,131", "", "T-bonds with Steel 2/30, 1/1/86-12/30/97, net $108,560, DD -$21,162. Crude (1/3/84-12/30/97): Oil Composite 2/16 $76,909, 66 trades, 59%; Integrated Oils 2/18 about $68,000, 67%")) },
     ]
 }
@@ -166,6 +166,17 @@ mod tests {
         // a missing group week: no signal while it is inside the average
         st[20] = f64::NAN; x.extra.insert("SPOILI".into(), st);
         assert!(run("mrina_im_groups", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn week_without_a_friday_group_close_takes_the_last_one_of_the_week() {
+        let mut cl = vec![50.; 31]; cl.extend([45., 45.]);
+        let mut st = vec![100.; 31]; st.extend([110., 110.]);
+        let mut r: Vec<Row> = cl.iter().enumerate().map(|(i, &c)| Row { ticker: "Crude Oil (Norgate &CL)".into(), date: format!("2000-{:02}-{:02}", 1 + i / 4, 3 + 7 * (i % 4)), open: c + 0.5, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        // the dip week (Thursday 2000-08-24) gets a Friday bar on which the group did not trade
+        r.insert(32, Row { date: "2000-08-25".into(), ..r[31].clone() }); st.insert(32, f64::NAN);
+        let mut x = Ctx::new(&r, &r, &[]); x.extra.insert("SPOILI".into(), st);
+        let t = run("mrina_im_groups", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].signal_i, t[0].legs[0].i), (1, 1., r.len() - 1, 33));
     }
     #[test]
     fn flag_then_retrace_then_turn_up_buys_next_open() {
