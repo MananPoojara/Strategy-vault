@@ -124,10 +124,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|\"find the LOWEST MOM between points B and C inclusive ... E. If MOM penetrates E at the end of any bar then you have a SELL trigger\" (p.107); buy mirrored (p.108-109)",
               "X|PT1 = 50% of the A-D high-low range from the trigger price, PT2 = the full range (p.111-112); stop: \"If MOM closes below point C then you exit the trade\" (p.121)"],
             "Written up in full in library/jb624/README.md. The same method is in the Power Momentum Formula manuals (2004) and The Ultimate Day Trader ch.9-11, where the author says divergence \"is not a trading system ... it does require some degree of judgment\"."),
-        def!("jb624_cot", "COT Commercials with weekly MAC / ADMA / dual MA triggers", "COT Report", "Long/Short", NeedsData("CFTC Commitments of Traders commercial net positions and weekly futures continuation charts; the author also excludes stock indices (\"works best on all markets other than the financials\", p.91)"),
-            &["F|\"When the COT Commercials net positions rises above the zero level begin monitoring the weekly MAC\"; \"When the MAC gives a buy signal on the weekly chart you can be a buyer\" (p.92)",
-              "E|Dual MA: \"Plot a 19 period simple moving average of the Commercials COT. Plot a 9 period simple moving average of the 19 period moving average ... When the shorter MA drops below the longer MA a buy is triggered\" (p.95-96)"],
-            "Also judgement: \"you can also attempt to buy if and when prices decline to MAC support\" (p.92)."),
+        StrategyDef { needs_series: &["COT_COMMNET.CommNet", "COT_COMMNET.Seq"], ..def!("jb624_cot", "COT Commercials dual moving average (19 / 9 of 19)", "COT Report", "Long/Short", Live,
+            &["F|\"Plot a 19 period simple moving average of the Commercials COT. Plot a 9 period simple moving average of the 19 period moving average\" (weekly, p.95-96)",
+              "E|\"When the shorter MA drops below the longer MA a buy is triggered. When the shorter MA goes above the longer MA a sell is triggered.\" Here the \"shorter\" line is the 19-period average: a buy when it drops below the 9-period average of itself, a sell when it rises above (taken from the book's charts).",
+              "X|Stop and reverse: the position is held until the opposite trigger, filled at the next session's open.",
+              "F|Commercial net position = long minus short, CFTC legacy futures-only report; a report is used from its release date."],
+            "[4 counted unstated choices (R4 #339, #774); unverified] (1) Which line is the \"shorter\" one: the words suggest the 9-period average, the dated chart signals (corn, coffee, crude oil, 2003-2005) match the opposite, and the charts are followed. (2) A sell reverses into a short. (3) No commercials-above-zero filter on this trigger. (4) No stop loss is coded: p.96 says the method requires larger stops and risks but gives no size. A report with no release date after 1992-10 is used from report date + 3 business days (computed). The author calls the COT method \"not a fully automatic trading system\" that \"requires some degree of judgment\" and says it works best outside the financials (p.91), so the card runs on commodity futures only. His MAC and A/D-MA triggers on p.92-94 are not coded: no complete exit is stated for them. The author also says the average lengths may be changed (p.96). No result is printed. Release-dated reports start late 1992 (grains, lumber, hogs and RBOB later).") },
         def!("jb624_mom_ma", "MOM/MA system (Australian dollar futures)", "Trading System II · Momentum/Moving Average", "Long/Short", NeedsData("the entry trigger is not stated, and the Genesis exit inputs (Profit Floor, Profit Risk Percent, AvgMethod, CrossLength) are not defined; Australian dollar futures are held"),
             &["E|\"In its simplest form we use a 28 period momentum and 28 period moving average of the momentum\" (p.132)",
               "F|Australian dollar inputs (p.137): long MomLength 39, MAvgLength 39; short MomLength 65, MAvgLength 77; stop loss $2,350 / $1,650; profit floor $1,000 / $1,750 with profit risk percent 72 / 78",
@@ -152,7 +154,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "jb624_or30" => ("jb624_or30", "30-Minute Breakout", "Duplicate of jb30d_or30"),
         "jb624_seasonal" => ("jb624_seasonal", "Seasonal Key Dates", "Stochastic trigger · not testable"),
         "jb624_pmf" => ("jb624_pmf", "Power Momentum Formula", "Not testable"),
-        "jb624_cot" => ("jb624_cot", "COT Commercials triggers", "Needs COT data"),
+        "jb624_cot" => ("jb624_cot", "COT Commercials triggers", "Dual moving average"),
         "jb624_mom_ma" => ("jb624_mom_ma", "MOM/MA system", "Needs A$ futures"),
         _ => return None,
     })
@@ -168,6 +170,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     let mac = || vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.)];
     Some(match id {
+        "jb624_cot" => vec![p("long", "Average of commercial net (reports)", 19., 5., 40., 1.), p("short", "Average of that average (reports)", 9., 3., 20., 1.)],
         "jb624_mac2_sar" => mac(),
         "jb624_mac2_stop" => { let mut v = mac(); v.push(p("stop_w", "Stop = this many channel widths", 2., 0.5, 4., 0.5)); v }
         "jb624_mac5" => vec![p("mah", "MA of highs (bars)", 10., 5., 20., 1.), p("mal", "MA of lows (bars)", 8., 4., 20., 1.), p("bars", "Consecutive complete bars for a trigger", 2., 1., 4., 1.),
@@ -332,6 +335,25 @@ pub fn slow_k(x: &Ctx, n: usize, smooth: usize, method: u8) -> Vec<f64> {
 
 // ---------------------------------------------------------------- run
 
+/// p.95-96: +1 on the bar a new report takes the long average under its own short average (buy), -1 on the upward cross.
+fn cot_dual_ma(net: &[f64], seq: &[f64], to: usize, long: usize, short: usize) -> Vec<i8> {
+    let mut want = vec![0i8; to + 1];
+    let mean = |v: &[f64], n: usize| v[v.len() - n..].iter().sum::<f64>() / n as f64;
+    let (mut nets, mut avgs, mut last, mut prev) = (vec![], vec![], f64::NAN, f64::NAN);
+    for i in 0..=to {
+        if !seq[i].is_finite() || seq[i] == last { continue; }
+        last = seq[i];
+        nets.push(net[i]);
+        if nets.len() < long { continue; }
+        avgs.push(mean(&nets, long));
+        if avgs.len() < short { continue; }
+        let gap = avgs[avgs.len() - 1] - mean(&avgs, short);
+        if gap < 0.0 && prev >= 0.0 { want[i] = 1 } else if gap > 0.0 && prev <= 0.0 { want[i] = -1 }
+        prev = gap;
+    }
+    want
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("jb624_") || params(id).is_none() || to >= x.c.len() || from > to {
         return None;
@@ -342,6 +364,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let mut cur: Option<Trade> = None;
     match id {
+        "jb624_cot" => {
+            let (Some(net), Some(seq)) = (x.series("COT_COMMNET.CommNet"), x.series("COT_COMMNET.Seq")) else { return Some(out) };
+            let want = cot_dual_ma(net, seq, to, u("long"), u("short"));
+            let mut pend = 0i8;
+            for i in from..=to {
+                if pend != 0 {
+                    if let Some(t) = cur.take() { out.push(finish(t, i, x.o[i], i - 1, "reverse at the open")); }
+                    cur = Some(new_trade(pend as f64, i, x.o[i], "open", i - 1));
+                    pend = 0;
+                }
+                if i < to && want[i] != 0 && cur.as_ref().map_or(0, |t| t.dir as i8) != want[i] { pend = want[i]; }
+            }
+            mark_open(&mut out, cur.take(), x, to);
+        }
         "jb624_mac2_sar" | "jb624_mac2_stop" | "jb624_mac_adma" => {
             let m = mac(x, u("mah"), u("mal"), u("bars"));
             let with_stop = id == "jb624_mac2_stop";
@@ -701,6 +737,13 @@ fn week_key(d: &str) -> i64 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn jb624_cot_signals_once_per_report_when_the_long_average_crosses_its_own_average() {
+        // each report sits on two bars; net falls (long < short = buy) then rises (sell)
+        let net: Vec<f64> = [5., 6., 5., 2., 1., 8., 9.].iter().flat_map(|v| [*v, *v]).collect();
+        let seq: Vec<f64> = (0..net.len()).map(|i| (i / 2) as f64).collect();
+        assert_eq!(super::cot_dual_ma(&net, &seq, net.len() - 1, 1, 2), [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0]);
+    }
     use super::*;
     use crate::Row;
     fn row(d: &str, o: f64, h: f64, l: f64, c: f64) -> Row {

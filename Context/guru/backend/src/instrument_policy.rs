@@ -1882,7 +1882,9 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "ch_bta2_bottom_fish_case2"=>"Held: S&P futures points. Chande tests this exit on S&P 500 futures with a $2,000 stop and a $1,000 profit trigger per contract (Beyond Technical Analysis, p.137); the card runs on the S&P 500 futures contract only.",
         "ftm2_rg_corn_seas"=>"Held: corn futures. Ruggiero's dates come from the corn crop year (Futures Magazine Feb 2002 p.52); the card runs on the corn futures contract only.",
         "ftm2_rg_tnote_seas"=>"Held: T-note futures. Ruggiero's dates come from US Treasury seasonality (Futures Magazine Feb 2002 p.54); the card runs on the 10-year T-note futures contract only.",
+        "jb624_cot"=>"Held: commodity futures. Bernstein says the COT commercials method works best on markets other than the financials (p.91); the card runs on commodity futures contracts only.",
         "dmst2_noisechannel2"=>"Held: bond futures points. Meyers prints a 0.625 point filter and a 1/32 tick for US Treasury Bond futures (ch. XIII); the card runs on the T-bond contract only.",
+        "ptjmt_cvr4"|"ptjmt_cvr4_friday"=>"Held: S&P futures open. Connors CVR IV exits at the next day-session open and was tested on S&P 500 futures (p.17-19); the card runs on the S&P 500 futures contract only.",
         "rgc_cot"=>"Held: futures model. Ruggiero prints COT settings for T-bond and coffee futures only (p.90-91).",
         "rgc_mon_tb26"=>"Held: futures model. Ruggiero tests it on S&P 500 futures filtered by T-bond futures (p.120); the card runs on the S&P 500 futures contract only.",
         "rgc_cl_dx_ma40"=>"Held: futures model. Ruggiero tests it on crude oil futures (p.30); the card runs on the crude oil contract only.",
@@ -3759,7 +3761,7 @@ mod tests {
         for id in ["ptjmt_cvr4","ptjmt_cvr4_friday"] {
             let d=cat.iter().find(|d|d.id==id).unwrap();
             assert!(!reviewed_cash_rule(d));
-            assert_eq!(policy(d).requirement,"source_review_required");
+            assert_eq!(policy(d).requirement,"futures");
             assert!(check(d,"SPY",false).is_some());
         }
     }
@@ -3782,7 +3784,7 @@ mod tests {
             assert!((check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none()) || crate::intraday_ep6::WINDOW_ONLY.contains(&d.id),"{}",d.id); // K62 #243 (c)
         }
         // Held: discretionary, intraday, futures/COT data, or incomplete in the book.
-        for d in all.iter().filter(|d|!want.contains(&d.id)) {
+        for d in all.iter().filter(|d|!want.contains(&d.id)&&d.id!="jb624_cot") { // jb624_cot: commodity futures listing
             assert!(!reviewed_cash_rule(d));assert_eq!(policy(d).requirement,"source_review_required","{}",d.id);
         }
         assert!(!reviewed_cash_rule(&def("jb624_pop","jbudt")));

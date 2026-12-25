@@ -133,7 +133,8 @@ impl St<'_> {
         }
         ev
     }
-    /// 2. walk the path of one bar (or one minute: intraday wave 2b); at the open itself a stop/limit already through fills at the open
+    /// 2. walk the path of one bar (or one minute: intraday wave 2b); at the open itself a stop/limit already through fills at the open.
+    /// A daily bar's path ends at the close (R4 #783), so a stop armed after the second extreme can still fill that day.
     fn walk(&mut self, i: usize, o: f64, h: f64, l: f64, live: &mut Vec<Ord>) {
         let c = if self.close_leg { self.x.c[i] } else { f64::NAN };
         let path = if o - l <= h - o { [o, l, h, c] } else { [o, h, l, c] };
@@ -196,21 +197,14 @@ pub(crate) fn sim_path(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, mi
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn sim_ep6(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool, on: bool,
                   rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
-    sim_core(x, from, to, stop, eod, minutes, on, false, rule)
-}
-
-/// `sim` with the path's last leg to the close walked too, so a money stop armed by an intrabar entry can still fill that day.
-/// shortcut: the other callers stop at the second extreme (published figures); switch them when the lead rules on it.
-pub(crate) fn sim_to_close(x: &Ctx, from: usize, to: usize, stop: f64,
-                  rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
-    sim_core(x, from, to, stop, false, false, false, true, rule)
+    sim_core(x, from, to, stop, eod, minutes, on, rule)
 }
 
 #[allow(clippy::too_many_arguments)]
-fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool, on: bool, close_leg: bool,
+fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool, on: bool,
                   mut rule: impl FnMut(usize, Option<&Pos>, usize) -> Vec<Ord>) -> Vec<Trade> {
     use crate::intraday_ep6::{remark, resolve_conv, Seg};
-    let mut st = St { x, pos: None, out: vec![], stop, ids: 0, entries_on_bar: 0, close_leg, od: crate::intraday_ep6::Day::Plain };
+    let mut st = St { x, pos: None, out: vec![], stop, ids: 0, entries_on_bar: 0, close_leg: !minutes, od: crate::intraday_ep6::Day::Plain };
     let mut pending: Vec<Ord> = vec![];
     for i in from..=to {
         if i > from && on && !minutes {
@@ -228,10 +222,10 @@ fn sim_core(x: &Ctx, from: usize, to: usize, stop: f64, eod: bool, minutes: bool
                 let segs = if hf { [Seg { a: o, b: h, gap: false }, Seg { a: h, b: l, gap: false }] } else { [Seg { a: o, b: l, gap: false }, Seg { a: l, b: h, gap: false }] };
                 let mut e = s.0.walk_segs(i, &mut s.1, &[]);
                 e.extend(s.0.walk_segs(i, &mut s.1, &segs));
+                e.extend(s.0.walk_segs(i, &mut s.1, &[Seg { a: segs[1].b, b: c, gap: false }]));
                 e
             };
             let walk = |s: &mut (St, Vec<Ord>), g: &[Seg]| s.0.walk_segs(i, &mut s.1, g);
-            let _ = c;
             // the daily convention itself is the module's own walk (unchanged); `daily` only probes the two orders
             let day = resolve_conv(x, i, true, &mut s2, |s: &mut (St, Vec<Ord>)| s.0.walk(i, o, h, l, &mut s.1), &daily, &walk);
             st = s2.0;
@@ -727,6 +721,14 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i), (1, 100., 1)); assert!((t[0].exit_px - 97.2).abs() < 1e-9);
         assert_eq!((t[1].legs[0].i, t[1].exit_px), (4, 102.));
+    }
+    #[test]
+    fn stop_between_second_extreme_and_close() {
+        // R4 #783: low 99 first, buy stop 103 fills going up to 105, then the close 100.5 passes the 2-point stop at 101
+        let r = rows(&[("2024-01-01", 100., 101., 99., 100.), ("2024-01-02", 100., 105., 99., 100.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = sim(&x, 0, 1, 2.0, false, |_, _, _| vec![entry(1, Ty::Stop, 103., "b")]);
+        assert_eq!((t.len(), t[0].legs[0].px, t[0].exit_px, t[0].open), (1, 103., 101., false));
     }
     #[test]
     fn path_low_first_hits_sell_then_buy_stop() {
