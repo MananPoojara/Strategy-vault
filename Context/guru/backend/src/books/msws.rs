@@ -761,6 +761,9 @@ fn new_trade(dir: f64, i: usize, px: f64, sig: usize, kind: &'static str) -> Tra
 
 /// Option on every two-sided MetaStock system: 1 = reverse (the default, MetaStock 7.2 manual), 0 = the earlier vault reading.
 pub const REVERSE_PARAM: ParamDef = ParamDef { key: "reverse", label: "Opposite Enter: 1 = reverses (MetaStock 7.2 manual), 0 = ignored, only the Close formula closes", def: 1., min: 0., max: 1., step: 1. };
+pub const FILL_PARAM: ParamDef = ParamDef { key: "fill", label: "0 = next day's open (default); 1 = same-day close (the System Tester default, not tradable: the signal uses that close)", def: 0., min: 0., max: 1., step: 1. };
+/// Cards that fill at the next open: p.fill = 1 gives the same close.
+pub fn fill_exec(p: &Params, e: Exec) -> Exec { if p.get("fill").copied() == Some(1.) { EXEC_DEFAULT } else { e } }
 pub fn reverse_on(p: &Params) -> bool { p.get("reverse").copied().unwrap_or(1.) != 0. }
 
 /// MetaStock System Tester (7.2 manual, "Order of Evaluation"): while long, an Enter Short closes the long and
@@ -928,7 +931,8 @@ impl Book {
         }).collect());
         all.iter().find(|(k, _)| *k == id).map(|(_, v)| v.iter().map(|d| ParamDef { key: d.key, label: d.label, def: d.def, min: d.min, max: d.max, step: d.step }).collect())
     }
-    pub fn run(&'static self, id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    pub fn run(&'static self, id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> { self.run_exec(id, x, from, to, p, None) }
+    pub fn run_exec(&'static self, id: &str, x: &Ctx, from: usize, to: usize, p: &Params, exec: Option<Exec>) -> Option<Vec<Trade>> {
         let s = self.sys.iter().find(|s| s.id == id)?;
         if s.status != Status::Live || from >= to || to >= x.r.len() { return None; }
         let side = p.get("side").copied().unwrap_or(0.0).round() as i32;
@@ -937,7 +941,7 @@ impl Book {
         let fl: &dyn Fn(&str) -> Option<String> = &lk;
         let mut eng = Eng::new(x, fl);
         let sig = signals(&mut eng, s.f, &map, side).ok()?;
-        Some(simulate_conv(x, from, to, &sig, s.exec, reverse_on(p)))
+        Some(simulate_conv(x, from, to, &sig, exec.unwrap_or(s.exec), reverse_on(p)))
     }
     /// Evaluate every Live system on a context; returns (id, error) for any that fail.
     pub fn check_all(&'static self, x: &Ctx) -> Vec<(String, String)> {

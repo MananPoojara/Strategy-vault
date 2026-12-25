@@ -3,6 +3,7 @@
 //! named per entry. Book id `rrlft`. Notes: library/rrlft/README.md. The runnable leftovers are modules mxswg, jlmms, bfm2c, tltdr.
 //! Exception: rrlft_trendywendy runs (re-opened 2 Nov 2026, titles lane K20, lead decision 138): its MACD cross and ATR
 //! parabolic trail stand alone; the price-unit stop and get-flat exit are held. Independent check authors/titles-1030/K20w/k20_ref.py.
+use crate::books::sctraub::wilder_from;
 use crate::books::rrsim::{g, o, pd, run_ts, sdef, sma, true_range, xavg, A, P};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -15,6 +16,10 @@ afterwards the trade high rises with each new High, stop = stop + AF x (trade hi
 sell next bar on that stop (shorts mirror with Lows/Highs). UseLimitOrders(False) and ProfitTarget(0) are the printed inputs, so there are no limit entries or targets. \
 HELD (lead decisions 19 and 138): 'SETSTOPLOSS(StopAmount * BIGPOINTVALUE)' with StopAmount 1 and the 'LX Flat'/'SX Flat' exits armed by MAXPOSITIONPROFIT >= GetFlatAmount x BIGPOINTVALUE \
 (GetFlatAmount 1) are price-unit amounts of an unstated instrument and are not converted, so the card has neither; a position closes only at the trail or on a reversal.";
+
+const SCHAFF_NOTE: &str = "Source: USB HDD 1/MetaStock/@Systems & Indicators/Schaffer Cycle for MS (Formula, System and Expert).rar, section 'Expert with the modification' (printed code, no market, test or result). \
+Two labelled choices: (1) an expert symbol names no fill, so it fills at the next bar's open (R4 #469 (a)); (2) State going straight from long to short (or back) reverses the position, although only the Enter symbol of the new side shows. \
+Wilders() is MetaStock's smoothing, seeded with the plain average of its first n values; a bar with HHV = LLV keeps the previous ST. Daily indices, ETFs and stocks, US and India, are a declared application.";
 
 pub const BOOK: &str = "rrlft";
 
@@ -38,11 +43,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"IF Variable8 >= Variable21 THEN SELL NEXT BAR OPEN\" (+2 band); \"SETSTOPCONTRACT; SETSTOPLOSS (6)\"; \"IF CLOSE > ENTRYPRICE+2 THEN Variable2 = TRUE; IF Variable2 = TRUE THEN SETSTOPCONTRACT; SETPERCENTTRAILING (0.75, 70)\" (SPY; DIA 6 / +1.6 / (1, 1); QQQQ 3 / +0.5 / (2, 70); IWM 5 / +1 / (1.25, 2); GLD 4 / +2 / (0.5, 50))",
               "F|Daily charts, TradeStation 8, an index as Data2 (SPY: $DJAIG; QQQQ: $IXT.X; IWM: $TICK; DIA: $TIKI; GLD: $DJAIGPR) used only as a licence check (ETF-HSYS.pdf pp.1-3)"],
             "Source: USB HDD 1/TradeStation Systems & Indicators/ETF Trading System Collection (statsignals.com)/ETF open code/ETF open code.rar -> ETF-*.txt; manual ETF-HSYS.pdf."),
-        sdef(BOOK, "rrlft_schaff", "Schaff (Schaffer) Trend Cycle expert, MetaStock", "RAR leftovers (not runnable)", "Long/Short",
-            Status::NotTestable("only MetaStock Expert Advisor highlights and symbols are given (no system test): no order type, fill price or delay is stated for the 'Enter Long' / 'Close Long' symbols"),
-            &["F|\"MCD := Wilders( typical(),Sh) - Wilders( typical(),Lg); ST := ((MCD-LLV(MCD,Cycle)) / (HHV(MCD,Cycle)-LLV(MCD,Cycle)))*100; STC := Wilders(ST,Cycle/2)\" (Cycle 10, SH 23, LG 50)",
-              "E|Expert symbol 'Enter Long': \"State=1 AND Ref(State,-1)<1\" with State from EL/ES/CL/CS on the trigger line tr = ValueWhen(1,Cross(stc,25),H) / ValueWhen(1,Cross(75,stc),L)"],
-            "Source: USB HDD 1/MetaStock/@Systems & Indicators/Schaffer Cycle for MS (Formula, System and Expert)/Schaffer Cycle for MS (Formula, System and Expert).rar."),
+        sdef(BOOK, "rrlft_schaff", "Schaff (Schaffer) Trend Cycle expert with the trigger-line modification (MetaStock)", "MetaStock expert: Schaff Trend Cycle", "Long/Short",
+            Status::Live,
+            &["F|\"MCD := Wilders( Typical(),Sh) - Wilders( Typical(),Lg); ST := ((MCD-LLV(MCD,Cycle)) / (HHV(MCD,Cycle)-LLV(MCD,Cycle)))*100; STC := Wilders(ST,Cycle/2)\" (Cycle 10, SH 23, LG 50); trigger line tr = If(bb<bs, ValueWhen(1,Cross(stc,25),H), ValueWhen(1,Cross(75,stc),L)), bb / bs = BarsSince those two crosses",
+              "E|\"EL:=(C>tr AND Ref(C,-1)< tr AND bb<bs) OR (Cross(C,tr) AND bb<bs); ES:=(C<tr AND Ref(C,-1)> tr AND bb>bs) OR (Cross(tr,C) AND bb>bs); State:=If(Cum(1)=1,0,If(EL,1,If(ES,-1,If((CL AND PREV=1) OR (CS AND PREV=-1),0,PREV))))\"; Enter Long / Enter Short when State turns 1 / -1",
+              "X|\"CL:=Cross(75,stc) OR Cross(tr,C); CS:=Cross(stc,25) OR Cross(C,tr)\"; Close Long / Close Short when State turns 0; no stop loss"],
+            SCHAFF_NOTE),
         sdef(BOOK, "rrlft_commando2", "Commando II build 5.225 (commandotrader.com), daily branch", "RAR leftovers (not runnable)", "Long/Short",
             Status::NotTestable("the entry filter calls ADXClassic(Length) whose body is not in the archive (TradeStation built-in, formula not on the drive), and the whole signal block runs only 'IF LockFlag' where LockFlag = LTInitializeFromIni from CTS1LOCK32.DLL; the risk filters are dollars per contract (RANGE_TOL 3000 / BigPointValue, MMS_Exit 1000) of the E-mini S&P ('CME MINI S&P')"),
             &["E|\"IF Filter and pos[1]<>1 AND OK2TRADE_2 AND RangeOK AND MA_UP then ... fall_line=true; bp=(h+dif)\" ... \"Buy (\\\"LE\\\") Multiplier contracts next bar at Round2Fraction(bp) stop\" (datacompression>1 uses ma1 = xaverage(c,10), ma2 = xaverage(c,20))",
@@ -53,9 +59,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "rrlft_trendywendy" { return Some(("rrlft_trendywendy", "TrendyWendy (impressivetrading.com)", "MACD 7/10/4 + ATR parabolic trail")); }
+    if id == "rrlft_schaff" { return Some(("rrlft_schaff", "MetaStock expert: Schaff Trend Cycle", "Schaff cycle 10/23/50 + trigger line")); }
     id.starts_with("rrlft_").then_some(("rrlft", "RAR leftovers (not runnable)", "catalogue only"))
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    if id == "rrlft_schaff" {
+        return Some(vec![pd("cycle", "Schaff cycle length", 10., 2., 100., 1.), pd("sh", "Short period", 23., 5., 50., 1.), pd("lg", "Long period", 50., 20., 200., 1.)]);
+    }
     reviewed(id).then(|| vec![
         pd("fast", "FastLength (MACD fast EMA)", 7., 2., 50., 1.), pd("slow", "SlowLength (MACD slow EMA)", 10., 3., 100., 1.), pd("sig", "MACDLength (signal EMA)", 4., 1., 30., 1.),
         pd("buyavg", "BuyAvg: close above its N-day average", 5., 1., 50., 1.), pd("sellavg", "SellAvg: close below its N-day average", 5., 1., 50., 1.),
@@ -64,12 +74,13 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     ])
 }
 
-pub fn reviewed(id: &str) -> bool { id == "rrlft_trendywendy" }
+pub fn reviewed(id: &str) -> bool { id == "rrlft_trendywendy" || id == "rrlft_schaff" }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let n = |k: &str, d: f64| g(p, k, d).round().max(1.) as usize;
+    if id == "rrlft_schaff" { return Some(schaff(x, from, to, n("cycle", 10.), n("sh", 23.), n("lg", 50.))); }
     let (fe, se) = (xavg(c, n("fast", 7.)), xavg(c, n("slow", 10.)));
     let macd: Vec<f64> = fe.iter().zip(&se).map(|(a, b)| a - b).collect();
     let sig = xavg(&macd, n("sig", 4.));
@@ -108,6 +119,58 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }))
 }
 
+/// State of the printed expert per bar: 1 long, -1 short, 0 flat.
+fn schaff_state(x: &Ctx, cycle: usize, sh: usize, lg: usize) -> Vec<i8> {
+    let (h, l, c, len) = (&x.h, &x.l, &x.c, x.c.len());
+    let tp: Vec<f64> = (0..len).map(|i| (h[i] + l[i] + c[i]) / 3.).collect();
+    let mcd: Vec<f64> = wilder_from(&tp, sh, 0).iter().zip(&wilder_from(&tp, lg, 0)).map(|(a, b)| a - b).collect();
+    let first = sh.max(lg) - 1 + cycle - 1;
+    let mut st = vec![f64::NAN; len];
+    let mut last = 0.;
+    for i in first..len {
+        let w = &mcd[i + 1 - cycle..=i];
+        let (lo, hi) = w.iter().fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        if hi > lo { last = (mcd[i] - lo) / (hi - lo) * 100.; }
+        st[i] = last;
+    }
+    let stc = wilder_from(&st, (cycle / 2).max(1), first);
+    let (mut tb, mut ts, mut bb, mut bs) = (0., 0., None::<usize>, None::<usize>);
+    let (mut state, mut prev_tr) = (vec![0i8; len], f64::NAN);
+    for i in 1..len {
+        let up = stc[i] > 25. && stc[i - 1] <= 25.;
+        let dn = stc[i] < 75. && stc[i - 1] >= 75.;
+        if up { bb = Some(i); tb = h[i]; }
+        if dn { bs = Some(i); ts = l[i]; }
+        // bars since: the later cross has the smaller BarsSince
+        let (tr, long_side) = match (bb, bs) { (Some(u), Some(d)) => (if u > d { tb } else { ts }, u > d), _ => (f64::NAN, false) };
+        let (mut s, p) = (state[i - 1], state[i - 1]);
+        if tr.is_finite() {
+            let above = c[i] > tr && c[i - 1] <= prev_tr;
+            let below = tr > c[i] && prev_tr <= c[i - 1];
+            let el = long_side && (above || (c[i] > tr && c[i - 1] < tr));
+            let es = !long_side && (below || (c[i] < tr && c[i - 1] > tr));
+            s = if el { 1 } else if es { -1 } else if (p == 1 && (dn || below)) || (p == -1 && (up || above)) { 0 } else { p };
+        }
+        state[i] = s;
+        prev_tr = tr;
+    }
+    state
+}
+
+fn schaff(x: &Ctx, from: usize, to: usize, cycle: usize, sh: usize, lg: usize) -> Vec<Trade> {
+    let state = schaff_state(x, cycle, sh, lg);
+    run_ts(x, from, to, |i, st, _now, next| {
+        if i == 0 || state[i] == state[i - 1] { return; }
+        match state[i] {
+            1 => next.push(o(A::Buy, P::Mkt, "Enter Long")),
+            -1 => next.push(o(A::Sell, P::Mkt, "Enter Short")),
+            _ if st.pos == 1 => next.push(o(A::Xl, P::Mkt, "Close Long")),
+            _ if st.pos == -1 => next.push(o(A::Xs, P::Mkt, "Close Short")),
+            _ => {}
+        }
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -120,11 +183,19 @@ mod tests {
         assert!(t.iter().any(|z| z.reason == "LX" || z.reason == "SX"));
         assert!(run("rrlft_checkmate", &x, 0, 5, &Params::new()).is_none());
     }
+    #[test]
+    fn schaff_fills_next_open() {
+        let r = super::super::sctraub::tests::bars(2500);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("rrlft_schaff", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert!(t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.));
+        assert!(t.iter().all(|z| z.legs[0].px == x.o[z.legs[0].i]));
+    }
 }
 
 // Instrument admission: TrendyWendy re-opened 2026-11-02 (titles lane K20, lead decision 138).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && reviewed(def.id),
-    label: "impressivetrading.com TradeStation code with no market or test named (price-unit stop and get-flat exit held); runs on daily indices, ETFs and stocks, US and India, are a declared application.",
-    basis: "TrendyWendy for TS2000i, TS7 (impressivetrading.com)/Open Code.rar -> Open Code.txt (printed code); independent check authors/titles-1030/K20w/k20_ref.py",
+    label: "TradeStation / MetaStock code with no market or test named (TrendyWendy's price-unit stop and get-flat exit held); runs on daily indices, ETFs and stocks, US and India, are a declared application.",
+    basis: "TrendyWendy Open Code.txt (independent check authors/titles-1030/K20w/k20_ref.py); Schaffer Cycle expert text (own reference authors/k3-p8-1225/schaff_ref.py, lane K3, R4 #803)",
 };

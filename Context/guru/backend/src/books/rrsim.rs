@@ -98,7 +98,7 @@ impl Pst {
     }
 }
 
-struct Eng<'a> { x: &'a Ctx<'a>, s: Pst, out: Vec<Trade>, ep6: bool }
+struct Eng<'a> { x: &'a Ctx<'a>, s: Pst, out: Vec<Trade>, ep6: bool, flip: bool }
 
 impl<'a> Eng<'a> {
     /// Move the closed trades to the output, each marked with the worse of its position's mark and the bar's `day`.
@@ -160,7 +160,7 @@ impl<'a> Eng<'a> {
             self.drain(day);
             return;
         }
-        let path = if hi - op < op - lo { [hi, lo, cl] } else { [lo, hi, cl] };
+        let path = if (hi - op < op - lo) != self.flip { [hi, lo, cl] } else { [lo, hi, cl] };
         let mut cur = op;
         let mut seg = 0;
         while seg < 3 {
@@ -187,10 +187,39 @@ fn kind(od: &O) -> &'static str { match od.p { P::Mkt => "open", P::Stop(_) => "
 /// evolve from the first bar); orders are taken from `from` on. The position open at `to` is marked to its close.
 pub fn run_ts(x: &Ctx, from: usize, to: usize, f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> { run_ts_ep6(x, from, to, false, f) }
 
+/// Percent of the full-history trades whose entry or exit depends on the high/low order of one bar (R4 #175, #809):
+/// every bar with orders is filled both ways and the trades touched by a difference are counted. Not for EP6 ids.
+pub fn order_share(x: &Ctx, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> f64 {
+    let mut e = Eng { x, s: Pst { pos: 0, cur: None, tag: "", od: crate::intraday_ep6::Day::Plain, today: vec![] }, out: vec![], ep6: false, flip: false };
+    let key = |s: &Pst, t: &[Trade]| (s.pos, s.cur.as_ref().map(|c| (c.legs[0].i, c.legs[0].px)),
+        t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>());
+    let (mut pending, mut dep): (Vec<O>, std::collections::HashSet<usize>) = (vec![], Default::default());
+    for i in 0..x.r.len() {
+        if i > 0 && !pending.is_empty() {
+            let mut alt = Eng { x, s: e.s.clone(), out: vec![], ep6: false, flip: true };
+            let done = e.out.len();
+            alt.fill_bar(i, &pending);
+            e.fill_bar(i, &pending);
+            if key(&e.s, &e.out[done..]) != key(&alt.s, &alt.out) {
+                dep.extend(e.out[done..].iter().chain(&alt.out).chain(e.s.cur.iter()).chain(alt.s.cur.iter()).map(|t| t.legs[0].i));
+            }
+        }
+        pending.clear();
+        let st = St { pos: e.s.pos, entry_px: e.s.cur.as_ref().map_or(0.0, |t| t.legs[0].px), entry_i: e.s.cur.as_ref().map_or(0, |t| t.legs[0].i) };
+        let (mut now, mut next) = (vec![], vec![]);
+        f(i, &st, &mut now, &mut next);
+        for od in &now { if e.s.valid(od) { e.s.exec(od, i, x.c[i], "close", i); } }
+        e.drain(crate::intraday_ep6::Day::Plain);
+        pending = next;
+    }
+    let all: Vec<usize> = e.out.iter().chain(e.s.cur.iter()).map(|t| t.legs[0].i).collect();
+    if all.is_empty() { 0.0 } else { 100.0 * all.iter().filter(|i| dep.contains(i)).count() as f64 / all.len() as f64 }
+}
+
 /// `run_ts` with EP6 (#243, lane K62): `ep6` = the id's resolver is on (intraday_ep6::on): every bar's path is walked as
 /// segments, and an order-dependent bar on the real 1-minute path where minutes exist.
 pub fn run_ts_ep6(x: &Ctx, from: usize, to: usize, ep6: bool, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> {
-    let mut e = Eng { x, s: Pst { pos: 0, cur: None, tag: "", od: crate::intraday_ep6::Day::Plain, today: vec![] }, out: vec![], ep6 };
+    let mut e = Eng { x, s: Pst { pos: 0, cur: None, tag: "", od: crate::intraday_ep6::Day::Plain, today: vec![] }, out: vec![], ep6, flip: false };
     let mut pending: Vec<O> = vec![];
     for i in 0..=to {
         if i > from { e.fill_bar(i, &pending); }

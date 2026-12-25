@@ -43,8 +43,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           Live,
           &["E|\"1. Go long tomorrow at the open the five stocks that made the largest percentage declines over the past 14 days. 2. Hold the stocks at least five days.\"", "X|\"3. Sell tomorrow at the open when a stock is no longer among the five biggest percentage decliners over the past 14 days.\""],
           "Book: Dow 30 12/1999-11/2009, 1,820 trades, 55.44%, +0.44%/trade, +176.65%. Size: 15% of account equity per position (p.44). Stocks: the article's own 30 (p.45); the printed list is the Dow of 2009, so for 1999-2009 it is chosen with hindsight. Alcoa, Kraft and United Technologies are read from the later files HWM, MDLZ and RTX; the DuPont file ends August 2017, so 29 stocks after that; a stock is ranked from its first held bar. Choices the article does not state: (1) only falling stocks qualify; (2) the purchase day counts as holding day 1; (3) never more than five positions, so a stock still inside its five days keeps its place; (4) equal 14-day changes are taken in alphabetical order of the vault file name. Costs: the article deducts $0.01 a share and 0.05% slippage; this run has none. Gap to the print: with the article's costs our average trade is +0.466% (print +0.44%); the number of trades depends on the unstated position limit (6 positions 1,927; print 1,820); the article prices are Yahoo's, ours Norgate's; the difference in holding time is not explained. Options: every past Dow stock, or the 2020 members (p.members 1 or 2); 20% per position, our own figure (p.w).", c("1,820", "55.44%", "+0.44%", "8.22 days", "Dow 30 12/1999-11/2009")),
-        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, 30-day SMA with $ stops, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
-          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive; Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 system: $1,000 stop and $15,000 target are futures dollars; VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
+        d("atm10_sma30_soy", "30-day average crossover on soybean futures, $1,000 stop (stop and reverse)", "Active Trader Apr 2010 p.26-31 (Davey)", "Long/Short", Live,
+          &["E|\"1. Go long (and exit shorts) at tomorrow's open if today's closing price crosses above the 30-day SMA.\" (p.28)",
+            "E|\"2. Sell short (and exit longs) at tomorrow's open if today's closing price crosses below the 30-day SMA.\" (p.28)",
+            "X|\"3. Exit any trade if its open loss climbs to $1,000 per contract.\" (p.28)"],
+          "[3 counted unstated choices (R4 #339); unverified] (1) The $1,000 loss exit is a resting stop order from the entry day, $1,000 / $50 a cent = 20 cents from the entry price; a gap past it fills at the open. (2) 'Crosses above' is a close above the average after a close at or below it (below: mirrored). (3) After a stop the system waits for the next cross; going back in the same direction at the next open instead gives 134 trades and $36,550 in the article's window. Data adaptation: Norgate back-adjusted soybean continuous contract, not the article's own; its prices go below zero in places, so entry and exit prices can look odd while the gains, which use differences only, are unaffected; the article's $50 round-turn cost is the run's commission setting, not built in. The article's window is 15 Dec 2004 to 15 Dec 2009: there this card makes 120 trades and +$43,462 after $50 a trade, against about 110 trades and $44,875 printed. The winners are the same, 29; the book has about 10 fewer losing trades, and the cause is not found. Over 1977-2020 it makes $15,812 on 1,078 trades after $50 a trade, about $15 a trade, profit factor 1.03 ($3,525 if the stop is not live on the entry day); 1990-1999 lose $19,675 and 2010-2020 lose $8,912. The printed result does not hold outside its window. The open-price months named below overlap the first three years of the magazine's window: 82 of the 120 entries are in them, 10 at exactly the previous close. Filling every order at the previous close instead still gives 120 trades (19% winners, $40,638), so this does not explain the trade gap. Fills are daily bars: no minute data.", None),
+        d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, optimised extensions of the 30-day soybean system, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
+          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive; Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; what stays held is the $15,000 profit target and the adding to winners and losers (values picked by optimising over $1,000-$25,000 and other ranges on the test data) and the combined version with a 20-day time exit (a mix of optimised values, p.30-31); VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
           &["E|e.g. System design part 11 (Apr 2010): \"low[0]<low[1] and low[1]<low[2] and low[2]<low[3] and close<open and close<close[2] and close[1]<close[3] ... Then buy today on the close\""],
           "See README. The original Turtle rules are already in the vault (covel); the June 2010 TSL breakout (85/20 channels) is atm03_ch100_20 with other lengths.", None),
     ]
@@ -66,6 +71,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm10_one_pct" | "atm10_fut_one_pct" => vec![p("drop", "Down-day size %", 1., 0.25, 5., 0.25), p("tgt", "Target % above the entry close", 1., 0.25, 5., 0.25), p("stop", "Stop % below the entry close", 1., 0.25, 5., 0.25), p("tgt_first", "1 = target before stop when both trade in one bar (the daily card) / in one minute (the futures card; the futures card reads the order from the minute path otherwise)", 0., 0., 1., 1.)],
         "atm10_weak_rotation" => vec![ParamDef { key: "members", label: "Stocks: 0 = the article's own 30 (p.45, default), 1 = every stock ever in the Dow 30, 2 = the 2020 members only (both labelled options)", def: 0., min: 0., max: 2., step: 1. },
             ParamDef { key: "w", label: "Position size as a fraction of equity: 0.15 = the article (p.44, default); 0.20 is our own option (some buys are then cut to the cash left)", def: 0.15, min: 0.15, max: 0.2, step: 0.05 }],
+        "atm10_sma30_soy" => vec![p("n", "Average length (30)", 30., 5., 200., 1.), p("stop_usd", "Loss exit, US$ per contract (1000)", 1000., 100., 10000., 100.)],
         "atm10_not_testable" => vec![],
         _ => return None,
     })
@@ -172,6 +178,29 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             out
         }
+        "atm10_sma30_soy" => {
+            let (m, s) = (u("n"), g("stop_usd"));
+            let a = sma(c, m);
+            let side = |i: usize| { let d = c[i] - a[i]; if d.abs() < 1e-9 { 0. } else { d } };
+            let (mut out, mut cur) = (vec![], None::<Trade>);
+            for j in (from + 1).max(m + 1)..=to {
+                let i = j - 1;
+                let (p, q) = (side(i - 1), side(i));
+                let want = if p <= 0. && q > 0. { 1. } else if p >= 0. && q < 0. { -1. } else { 0. };
+                if want != 0. && cur.as_ref().map_or(true, |t| t.dir != want) {
+                    if let Some(t) = cur.take() { out.push(done(t, j, o[j], i, "close crossed the average: reverse at the open")); }
+                    cur = Some(new_trade(want, j, o[j], "open"));
+                }
+                let hit = cur.as_ref().and_then(|t| {
+                    let d = crate::futures::usd_points(x, t.legs[0].i, s)?;
+                    if t.dir > 0. { stop_dn(x, j, t.legs[0].px - d) } else { stop_up(x, j, t.legs[0].px + d) }
+                });
+                if let Some(px) = hit { let why = if s == 1000. { "$1,000 loss stop".to_string() } else { format!("${s} loss stop") };
+                    out.push(done(cur.take().unwrap(), j, px, j, &why)); }
+            }
+            finish(&mut out, cur, x, to);
+            out
+        }
         "atm10_weak_rotation" | "atm10_not_testable" => vec![],
         "atm10_fut_one_pct" => {
             // EP6-style minute walk (R4 #175/#240): the next day's open check, 1% stop and 1% target are resolved on the day's
@@ -227,5 +256,20 @@ mod i2_dump {
                 writeln!(f, "atm10_fut_one_pct,{t},{},{},{},{},{},{}", z.dir, rows[z.legs[0].i].date, z.legs[0].px, rows[z.exit_i].date, z.exit_px, z.reason).unwrap();
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn sma30_soybeans_stop_is_1000_dollars_a_contract() {
+        // Unit-test fixture only (no market data): flat at 600, a close above the average, then a fall through entry - 20 cents.
+        let mut r: Vec<crate::Row> = (0..40).map(|i| crate::Row { ticker: "Soybeans (Norgate &ZS)".into(), date: format!("1990-{:02}-{:02}", 1 + i / 21, 1 + i % 21), open: 600., high: 600., low: 600., close: 600., volume: None }).collect();
+        r[35].close = 610.; r[35].high = 610.;
+        r[36].open = 610.; r[36].high = 612.; r[36].low = 585.; r[36].close = 605.;
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("atm10_sma30_soy", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 36, 610., 36, 590.));
     }
 }
