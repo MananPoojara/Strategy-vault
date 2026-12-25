@@ -38,12 +38,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (bs, be) = (g("bs", 6.), g("be", 9.));
     let wd = |i: usize| (days(&x.r[i].date) + 3).rem_euclid(7); // 0 = Monday
     let mut out = Vec::new();
-    for t in from..to.saturating_sub(2) {
+    for t in from..to {
         if wd(t) != 3 { continue; } // Thursday
         let (f, m) = (t + 1, t + 2);
-        if wd(f) != 4 || wd(m) != 0 || days(&x.r[m].date) - days(&x.r[f].date) != 3 { continue; }
+        if wd(f) != 4 { continue; }
         let month: f64 = x.r[t].date[5..7].parse().unwrap_or(1.);
         let dir = if month >= bs && month <= be { 1. } else { -1. };
+        if m > to { // the window ends on the entry Friday: still open, marked at that close (R4 #929)
+            out.push(day_trade(dir, f, x.o[f], to, x.c[to], "open", "open", true));
+            continue;
+        }
+        if wd(m) != 0 || days(&x.r[m].date) - days(&x.r[f].date) != 3 { continue; }
         out.push(crate::connors::Trade { signal_i: m - 1, ..day_trade(dir, f, x.o[f], m, x.o[m], "monday open", "open", false) }); // decided on the prior close (#561)
     }
     Some(out)
@@ -67,5 +72,16 @@ mod tests {
         let t = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
         let done: Vec<_> = t.iter().filter(|t| !t.open).collect();
         assert!(!done.is_empty() && done.iter().all(|t| t.signal_i + 1 == t.exit_i), "{done:?}");
+    }
+    #[test]
+    fn the_window_end_keeps_the_last_trade() { // R4 #929
+        let rows = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&rows, &rows, &[]);
+        let all = run(ID, &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        let w = all.iter().rev().find(|t| !t.open).unwrap();
+        let cut = |to| run(ID, &x, 0, to, &Params::new()).unwrap().pop().unwrap();
+        let (monday, friday) = (cut(w.exit_i), cut(w.legs[0].i));
+        assert!(!monday.open && monday.legs[0].i == w.legs[0].i && monday.exit_i == w.exit_i);
+        assert!(friday.open && friday.legs[0].i == w.legs[0].i && friday.exit_i == w.legs[0].i);
     }
 }
