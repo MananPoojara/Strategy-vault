@@ -190,8 +190,8 @@ fn di(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
     for i in 1..len {
         let up = x.h[i] - x.h[i - 1];
         let dn = x.l[i - 1] - x.l[i];
-        p[i] = if up > dn && up > 0.0 { up } else { 0.0 };
-        m[i] = if dn > up && dn > 0.0 { dn } else { 0.0 };
+        p[i] = if crate::connors::dm_gt(up, dn, x.h[i]) && up > 0.0 { up } else { 0.0 };
+        m[i] = if crate::connors::dm_gt(dn, up, x.h[i]) && dn > 0.0 { dn } else { 0.0 };
         tr[i] = trs[i];
     }
     let (sp, sm, st) = (wilder(&p, n), wilder(&m, n), wilder(&tr, n));

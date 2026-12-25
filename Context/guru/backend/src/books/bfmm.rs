@@ -35,6 +35,7 @@ const R_ESL: &[&str] = &[
     "X|\"If filled, place a money management stop at 0.75 times the 10-day average range below the entry.\" (p.10)",
     "X|\"If the market closes at the entry price or above, and DMI+ > DMI-, then trail a stop at the close minus 1.5 times today's true range. Reset the stop each day in this manner provided the new stop is higher than the prior level.\" (p.10)",
     "X|\"If DMI+ < DMI-, then (1) remove the trailing stop, and (2) exit market-on-close provided the open is above the entry price and it is not the day of entry.\" (p.10); the EasyLanguage exits MOC only if DMI- > DMI+ at that day's close (p.25)",
+    "A|Card-specific unstated choices (1): Bryant's text before the formula (MiniMax UG Appendix) says a bar cannot have both movements, while the printed formula keeps both on an exact tie; we follow the formula.",
 ];
 const R_NQL: &[&str] = &[
     "E|MiniMax NQL: \"If today's close is below the close of 2 days ago, then buy tomorrow at today's close plus 0.65 times today's true range. Limit the amount of the breakout from today's close to no more than 1.5 times the 14-day average true range and to no less than 0.5 times the 14-day average true range.\" (MiniMax UG p.10)",
@@ -47,6 +48,7 @@ const R_S: &[&str] = &[
     "X|\"If filled, place a money management stop at MMFr times the 10-day average range above the entry.\" (p.11)",
     "X|\"If it has been three or more days since entry or the market has moved in your favor by more than twice the 10-day average range, then trail a stop at the close plus TrailX times the 10-day average range. Reset the stop each day in this manner provided the new stop is lower than the prior level.\" (p.11). Read: days since entry = bars after the entry bar; 'moved in your favor' = entry - close (favor_mode 1 = entry - low)",
     "F|\"For the E-mini S&P 500 futures ... EntFr = 0.75, MMFr = 1.0, TrailX = 0.5. For the E-mini Nasdaq 100 futures ... EntFr = 0.65, MMFr = 0.5, TrailX = 0.5.\" (p.11)",
+    "A|Card-specific unstated choices (1): Bryant's text before the formula (MiniMax UG Appendix) says a bar cannot have both movements, while the printed formula keeps both on an exact tie; we follow the formula.",
 ];
 const R_MM2: &[&str] = &[
     "F|Trend filter (MiniMax II UG p.10 note 1): \"While the trend is up, the system keeps track of the highest close. When the market closes below the highest close by more than TrendFr times the 10-day average true range, the trend reverses to down. While the trend is down, the system keeps track of the lowest close. When the market closes above the lowest close by more than TrendFr times the 10-day average true range, the trend reverses to up. To get the process started, the trend on the first bar is assumed to be up.\"",
@@ -140,8 +142,8 @@ pub(crate) fn dmi_sum(h: &[f64], l: &[f64], tr: &[f64], n: usize) -> (Vec<f64>, 
     for i in 1..len {
         let mut p = if h[i] > h[i - 1] { h[i] - h[i - 1] } else { 0. };
         let mut m = if l[i] < l[i - 1] { l[i - 1] - l[i] } else { 0. };
-        if p > m { m = 0. }
-        if m > p { p = 0. }
+        if crate::connors::dm_gt(p, m, h[i]) { m = 0. }
+        if crate::connors::dm_gt(m, p, h[i]) { p = 0. }
         pdm[i] = p;
         mdm[i] = m;
         trv[i] = tr[i];
@@ -225,7 +227,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         out.push(close_t(pos.take().unwrap().t, t, o[t], why)); exited = true;
                     } else if (short && h[t] >= stop) || (!short && l[t] <= stop) {
                         out.push(close_t(pos.take().unwrap().t, t, stop, why)); exited = true;
-                    } else if esl && dm[t] > dp[t] && o[t] > q.entry {
+                    } else if esl && crate::connors::di_gt(dm[t], dp[t]) && o[t] > q.entry {
                         out.push(close_t(pos.take().unwrap().t, t, c[t], "market-on-close: DMI+ < DMI- and open above entry")); exited = true;
                     }
                 }
@@ -233,10 +235,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 3) end-of-day trailing stop update
                 if let Some(q) = pos.as_mut() {
                     if esl {
-                        if c[t] >= q.entry && dp[t] > dm[t] {
+                        if c[t] >= q.entry && crate::connors::di_gt(dp[t], dm[t]) {
                             let s = c[t] - g("trail") * tr[t];
                             q.trail = Some(q.trail.map_or(s, |v| v.max(s)));
-                        } else if dp[t] < dm[t] {
+                        } else if crate::connors::di_gt(dm[t], dp[t]) {
                             q.trail = None;
                         }
                     } else if id == "bfmm_nql" {
@@ -255,11 +257,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 4) setup at today's close for tomorrow
                 if pos.is_none() && t < to {
                     let sig = if esl {
-                        (dp[t] < dm[t] || c[t] < c[t - g("look").round() as usize]) && adx[t] > g("adx_min")
+                        (crate::connors::di_gt(dm[t], dp[t]) || c[t] < c[t - g("look").round() as usize]) && adx[t] > g("adx_min")
                     } else if id == "bfmm_nql" {
                         c[t] < c[t - g("look").round().max(1.) as usize]
                     } else {
-                        dm[t] > dp[t] && c[t] > c[t - 1] && c[t - 1] > c[t - 2]
+                        crate::connors::di_gt(dm[t], dp[t]) && c[t] > c[t - 1] && c[t - 1] > c[t - 2]
                     };
                     if sig {
                         let px = if short { c[t] - g("entfr") * ar10[t] } else { c[t] + clamp(g("ent") * tr[t], limits[t], g("lo"), g("hi")) };
@@ -392,6 +394,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn equal_di_sums_are_greater_on_neither_side() {
+        // QQQ-style tie: the same moves added in another order differ only by float noise
+        let (a, b) = (0.7 + 0.2 + 0.1, 0.1 + 0.2 + 0.7);
+        assert!(a != b && !crate::connors::di_gt(a, b) && !crate::connors::di_gt(b, a));
+        assert!(crate::connors::di_gt(2.12, 2.11) && !crate::connors::di_gt(2.11, 2.12));
+    }
     #[test]
     fn dmi_sum_hand_check() {
         // two up bars then a down bar, n = 2

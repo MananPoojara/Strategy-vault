@@ -165,6 +165,17 @@ pub fn atr(r: &[Row], n: usize) -> Vec<f64> {
     wilder(&true_range(r), n)
 }
 
+/// R4 #920: is the `a` directional move larger than the `b` move? Equal moves are equal: two decimal-equal moves differ by
+/// the rounding of the subtraction, so a difference within 1e-9 of the bar's price is no difference.
+pub fn dm_gt(a: f64, b: f64, price: f64) -> bool {
+    a - b > 1e-9 * price.abs()
+}
+
+/// +DI above -DI. Sums that are equal in exact numbers (within 1e-9 of the larger) are greater on neither side (R4 #920 addendum 3).
+pub fn di_gt(a: f64, b: f64) -> bool {
+    a - b > 1e-9 * a.max(b)
+}
+
 /// Wilder directional system. Returns (+DI, ADX).
 /// +DM = up move if up > down and up > 0; -DM symmetric.
 /// +DI = 100*SMMA(+DM)/ATR, DX = 100*|+DI - -DI|/(+DI + -DI), ADX = SMMA(DX).
@@ -177,8 +188,8 @@ pub fn dmi(r: &[Row], n: usize) -> (Vec<f64>, Vec<f64>) {
     for i in 1..len {
         let upm = r[i].high - r[i - 1].high;
         let dnm = r[i - 1].low - r[i].low;
-        pdm[i] = if upm > dnm && upm > 0.0 { upm } else { 0.0 };
-        mdm[i] = if dnm > upm && dnm > 0.0 { dnm } else { 0.0 };
+        pdm[i] = if dm_gt(upm, dnm, r[i].high) && upm > 0.0 { upm } else { 0.0 };
+        mdm[i] = if dm_gt(dnm, upm, r[i].high) && dnm > 0.0 { dnm } else { 0.0 };
         tr[i] = trs[i];
     }
     let (sp, sm, st) = (wilder(&pdm, n), wilder(&mdm, n), wilder(&tr, n));
@@ -1657,6 +1668,14 @@ fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn equal_moves_in_cents_are_equal_920() {
+        let (up, dn) = (10.21 - 10.01, 9.00 - 8.80); // both 0.20, not equal as f64
+        assert!(up > dn);
+        assert!(!super::dm_gt(up, dn, 10.21) && !super::dm_gt(dn, up, 10.21));
+        assert!(super::dm_gt(0.21, 0.20, 10.21) && !super::dm_gt(0.20, 0.21, 10.21));
+    }
+
     use super::*;
 
     fn row(d: usize, o: f64, h: f64, l: f64, c: f64) -> Row {
