@@ -1191,13 +1191,63 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
     }
 }
 
+/// R4 #838 (d): cards coded since 15 Dec whose page prints no fill: (id, move the entry, move the rule exit) to the next open.
+/// `false` = that side is a date known beforehand (R4 #838 (b)) and stays at its close.
+const NEXT_OPEN: &[(&str, bool, bool)] = &[
+];
+pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice.";
+pub fn next_open_note(id: &str, notes: &str) -> String {
+    if NEXT_OPEN.iter().any(|r| r.0 == id) { format!("{notes} {NEXT_OPEN_NOTE}") } else { notes.to_string() }
+}
+/// Move fills made at a bar's close to the next real bar's open (filler bars skipped, R4 #779). A leg priced off another
+/// series (a T-bill cash leg) is not at the close and is left alone. No next bar: the entry is dropped, the exit stays open.
+fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) {
+    let (o, h, l, c) = (&ctx.o, &ctx.h, &ctx.l, &ctx.c);
+    let filler = |j: usize| ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1];
+    let next = |i: usize| (i + 1..=to).find(|&j| !filler(j));
+    t.retain_mut(|x| {
+        let traded = x.legs.iter().all(|g| g.px == c[g.i]);
+        if !traded { return true; }
+        if entry {
+            for g in x.legs.iter_mut() {
+                let Some(j) = next(g.i) else { return false };
+                (g.i, g.px) = (j, o[j]);
+            }
+            if x.legs.iter().any(|g| g.i > x.exit_i) { return false; }
+            x.entry_kind = "open";
+        }
+        if !exit { return true; }
+        let last = x.exits.len().saturating_sub(1);
+        let mut k = 0;
+        x.exits.retain_mut(|e| {
+            let final_one = k == last;
+            k += 1;
+            if x.open && final_one { return true; }
+            match next(e.0) { Some(j) => { (e.0, e.1) = (j, o[j]); true } None => final_one }
+        });
+        if !x.open {
+            match next(x.exit_i) {
+                Some(j) => { x.signal_i = x.exit_i; (x.exit_i, x.exit_px) = (j, o[j]); }
+                None => { (x.open, x.reason, x.signal_i, x.exit_i, x.exit_px) = (true, "open".into(), to, to, c[to]); }
+            }
+        }
+        if x.exits.len() == 1 { x.exits.clear(); }
+        if !x.exits.is_empty() { x.exit_px = x.exits.iter().map(|e| e.1 * e.2).sum(); }
+        true
+    });
+}
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let _fills = crate::intraday::fill_scope(); // MAE/MFE fill minutes live from this run to its ledger
+    let shift = NEXT_OPEN.iter().find(|r| r.0 == id);
+    let mut own;
+    let (mut p, mut at_close) = (p, true);
+    if shift.is_some() { own = p.clone(); at_close = own.remove("fill").is_some_and(|v| v >= 0.5); p = &own; }
     let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
         let mut q = p.clone(); // the books reject keys they do not define (dmast)
         if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
     } else { run_card(id, ctx, from, to, p)? };
     mark_close_exits(id, ctx, &mut t);
+    if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
     Some(t)
 }
 
@@ -1684,5 +1734,22 @@ mod raw_signals_tests {
         let (a, b) = (run("fot08_nerves", &x, 0, 599, &on).unwrap(), run("fot08_nerves", &y, 0, 599, &Params::new()).unwrap());
         assert!(!b.is_empty() && a.len() == b.len());
         for (a, b) in a.iter().zip(&b) { assert!(a.signal_i == b.signal_i && a.exit_i == b.exit_i && (a.exit_px - b.exit_px - 50.).abs() < 1e-9 && (a.legs[0].px - b.legs[0].px - 50.).abs() < 1e-9); }
+    }
+}
+
+#[cfg(test)]
+mod next_open_tests {
+    use super::*;
+    #[test]
+    fn signal_close_moves_to_the_next_real_open() {
+        let r: Vec<crate::Row> = [(10., 10., 5.), (11., 12., 5.), (12., 12., 0.), (13., 14., 5.), (15., 16., 5.)].iter().enumerate()
+            .map(|(i, &(o, c, v))| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: f64::max(o, c), low: f64::min(o, c), close: c, volume: Some(v) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let tr = |e: usize, t: usize, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: t, exit_px: x.c[t], reason: "rule".into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+        let mut t = vec![tr(0, 1, false), tr(3, 4, false), tr(4, 4, true)];
+        next_open(&x, &mut t, 4, true, true);
+        assert_eq!(t.len(), 2); // the entry signalled on the last bar has no next open
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].signal_i), (1, 11., 3, 13., 1)); // bar 2 is a filler
+        assert_eq!((t[1].legs[0].px, t[1].open, t[1].exit_i, t[1].exit_px), (15., true, 4, 16.)); // exit on the last bar stays open
     }
 }
