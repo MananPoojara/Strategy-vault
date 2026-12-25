@@ -51,15 +51,19 @@ pub fn path_points(ctx:&Ctx,t:&Trade)->Vec<(usize,f64)> {path_points_with(ctx,t,
 /// first open differs from the daily open on some days), and (2) a level no minute reaches (daily and minute highs/lows differ by a tick or two)
 /// is placed on the minute that came nearest to it instead of dropping the whole minute path.
 pub fn path_points_with(ctx:&Ctx,t:&Trade,level:bool)->Vec<(usize,f64)> {path_marked(ctx,t,level).0}
+const LEVEL_WORDS:[&str;7]=["stop","target","reversal","trail","break-even","limit","take profit"];
 /// The path, and the index of its first exit-day point from which the first scale-out piece could have left (0 unless a card registered that minute).
 fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
-    let level=level&&!t.open&&["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w));
     let (e,x,epx)=(t.legs[0].i,t.exit_i,t.legs[0].px);
     let xpx=t.exits.last().map_or(t.exit_px,|p|p.1);
     // lane F3 (lead review): a futures trade is priced on the unadjusted contract (futures::raw_basis); read the context's
     // back-adjusted bars on the same footing. off = 0 on every other context, so nothing else changes.
     let off=crate::futures::trade_offset(ctx,t);
     let o=|k:usize|ctx.o[k]+off; let h=|k:usize|ctx.h[k]+off; let l=|k:usize|ctx.l[k]+off; let c=|k:usize|ctx.c[k]+off;
+    // K8: a level named anywhere in any case ("Target 2X", "protective Stop") counts only when the price is neither the open nor the close of the exit bar
+    let why=t.reason.to_ascii_lowercase();
+    let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
+        ||xpx!=o(x)&&xpx!=c(x)&&LEVEL_WORDS.iter().any(|w|why.contains(w)));
     // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
     let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
@@ -442,6 +446,27 @@ mod tests {
         pair(ex(&x,&one(1.,1,104.,"stop",3,102.,3)),(100.5/104.-1.,108./104.-1.));
         // same-bar stop entry and stop exit: just the two fills
         pair(ex(&x,&one(1.,1,106.,"stop",1,96.,1)),(96./106.-1.,0.));
+    }
+    #[test]
+    fn a_capitalised_level_reason_is_a_level_unless_it_fills_at_the_open_or_close(){
+        let dir=std::env::temp_dir().join(format!("mae-words-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        let day="2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,104.5,106.5,104,106\n2020-01-02,09:32,106,107,105,105.5\n2020-01-02,09:33,105.5,105.6,99.5,100\n2020-01-02,09:34,100,111,100,110\n";
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        let named=|why:&str,mut t:Trade|{t.reason=why.into();t};
+        // no minute reaches 111.5: the nearest minute (09:34) ends the path, the minutes before it count
+        pair(ex(&x,&named("Target 2X",one(1.,1,106.,"stop",1,111.5,1))),(99.5/106.-1.,111.5/106.-1.));
+        // the same words on a close fill: the whole exit bar, as for any close exit
+        pair(ex(&x,&named("Trailing Stop",one(1.,0,105.,"close",3,110.,3))),(95./105.-1.,115./105.-1.));
+        // and on an open fill (bar 1's open 104, first reached by the second minute here): the minutes before it still count
+        let day="2020-01-02,09:30,105,106,104.5,105\n2020-01-02,09:31,105,105,104,104.5\n";
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        pair(ex(&x,&named("Stop, gapped: out on the open",one(1.,0,105.,"close",1,104.,1))),(104./105.-1.,106./105.-1.));
+        let _=std::fs::remove_dir_all(&dir);
     }
     #[test]
     fn shorts_take_mae_from_highs_and_mfe_from_lows(){
