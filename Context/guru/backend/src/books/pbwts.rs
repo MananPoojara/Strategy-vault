@@ -725,7 +725,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let usd = |v: f64| crate::futures::usd_points(x, from, v);
             let (stop, target) = (usd(g("stop_usd"))?, usd(g("target_usd"))?);
             let (mut obc, mut osc, mut next) = (0u32, 0u32, 1usize);
-            crate::books::jkbwts::sim_to_close(x, from, to, 0.0, move |i, pos, _| {
+            crate::books::jkbwts::sim(x, from, to, 0.0, false, move |i, pos, _| {
                 use crate::books::jkbwts::{entry, exit, Ty};
                 // the first call also counts the warm-up bars, as TradeStation does
                 while next <= i {
@@ -753,7 +753,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let m = if mom { u("mom_len") } else { 0 };
             let top = if mom { vec![] } else { highest(h, u("len")) };
             let (lo3, hi3) = (lowest(l, 3), highest(h, 3));
-            crate::books::jkbwts::sim_to_close(x, from, to, stop, move |i, pos, _| {
+            crate::books::jkbwts::sim(x, from, to, stop, false, move |i, pos, _| {
                 use crate::books::jkbwts::{entry, exit, Ty};
                 let mut v = vec![];
                 if let Some(p) = pos {
