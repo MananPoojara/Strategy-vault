@@ -205,3 +205,6 @@ body.pdf-capture [data-rules-of][hidden] {display:block;margin-top:18px;} body.p
 :root:root:has([data-settings-box]) .page .report-card .box > .box-h::after {display:none;}
 .report-card .side-note {margin-top:0!important;}
 @media (max-width:640px) {.report-card .report-tabs {margin-inline:-16px;padding-inline:4px;}}
+
+/* The PDF tool draws soft shadows as grey blocks at the page edge. */
+:root:root:has([data-settings-box]) body.pdf-capture .page .box {box-shadow:none;}
