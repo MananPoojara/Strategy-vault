@@ -82,9 +82,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|[Declared reading 3, R4 #372/#374 lag; engine-wide, not counted] the held prime series is the FRED daily series (effective dates); a change dated t is acted on only from the close of t+1 and fills at the open of t+2 (default); option fill = 1 fills at the open of t+1, fill = 2 at the close of the change date as the printed tables do (both look ahead)"],
             "Tables 1-2 (pp.49 and 51 of the scan, 1954-1996; the 1994 edition prints 1954-1993: 21 buys, 19 sells) list every signal: 22 buys and 21 sells to 3/20/96, S&P 500 buys +15.5%/yr vs buy-and-hold 7.9%. Lane Z1 compared the signal dates with the held FRED DPRIME (authors/held-1119/Z1/): 26 of 43 printed dates reproduce exactly and 7 more within 6 days; 10 do not (2 predate the series; 8 are differences between FRED's prime and the series Zweig used, e.g. 6/16/81, 3/8/82 and 7/14/89). The default is not changed to fit the table (R4 #348). Runs on SPX (from 1983) only.", 
             claim("", "", "S&P buys +15.5%/yr (to 1996)", "", "Tables 1-2, 1954-1996 (pp.49, 51 of the scan)")),
-        d("mzwws_fed_indicator", "Fed Indicator (discount rate + reserve requirements)", "Ch 4 · Monetary indicators", "Long", NeedsData("Federal Reserve discount-rate and reserve-requirement change dates"), &[], &[
-            "F|Negative points: a hike in either tool = -1 for six months (wipes positives); positive points: an initial cut = +2 (one point lost after six months, the other after a year), further cuts +1 for six months (p.52-54)",
-            "E|\"Extremely Bullish = +2 or more points\" (p.55; table 5 lists the extremely bullish periods)"], "", None),
+        d("mzwws_fed_indicator", "Fed Indicator (discount rate + reserve requirements)", "Ch 4 · Monetary indicators", "Long", Live, &[], &[
+            "F|A hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months. The two tools are added. From August 1995 federal funds rate changes count like discount rate changes (p.52-54).",
+            "E|\"Extremely Bullish = +2 or more points\" (p.55): buy when the indicator reaches +2.",
+            "X|\"it would pay for a patient and risk-averse investor to stay completely out of the stock market at any time the Fed Indicator rated anything less\" (p.59): sell when it falls to +1 or lower.",
+            "A|Counted 1 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
+            "A|Counted 2 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses",
+            "A|Cash earns nothing here; the book's $887,824 adds 6% on cash while out (p.60). Fills at the next open."],
+            "Rate and reserve changes: sourced list to December 2026. No signal before 1954. Table 5 (p.60) is compared in the card's status text. On the Norgate $SPX file the open equals the close before 1962, so those fills are next closes.",
+            claim("", "", "+22.0% a year on the S&P 500 while in (11.9 of 38.2 years)", "", "Tables 4-5, pp.58-60, 24 January 1958 to 20 March 1996")),
         d("mzwws_installment_debt", "Installment Debt Indicator", "Ch 4 · Monetary indicators", "Long", Live, &["BOU_INSTDEBT"], &[
             "F|\"Take that total for the month and divide by the total for the same month a year ago. Then subtract 1.000.\" Non-seasonally adjusted figure (p.64), one decimal of a percent.",
             "E|\"A buy signal is given when the year-to-year change in installment debt has been falling and drops to under 9%.\" (p.64)",
@@ -184,7 +191,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ]),
         "mzwws_preholiday" => Some(vec![p("include_post", "Also the days after Thanksgiving and Christmas (table 27 '9 days')", 0.0, 0.0, 1.0, 1.0)]),
         "mzwws_holiday_optimal" => Some(vec![p("thanks_min", "Thanksgiving Wed+Fri gain below which to short (%)", 0.5, 0.0, 2.0, 0.1)]),
-        "mzwws_summer" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
+        "mzwws_summer" | "mzwws_fed_indicator" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
         _ => None,
     }
 }
@@ -443,6 +450,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }).collect();
         let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "model sell signal"));
+    }
+    if id == "mzwws_fed_indicator" {
+        let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        let tgt = point_mode(&fed_points(FED_EVENTS, &dates), &dates, 2, 1);
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "Fed Indicator below +2"));
     }
     if id == "mzwws_double_barreled" {
         let (Some(a), Some(d)) = (x.series(NYSE_AD[0]), x.series(NYSE_AD[1])) else { return Some(vec![]) };
