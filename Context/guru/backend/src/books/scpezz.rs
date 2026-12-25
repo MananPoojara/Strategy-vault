@@ -63,7 +63,7 @@ fn walk(s: &mut St, segs: &[Seg], lv: Lv, k: usize) -> Vec<Ev> {
             let px = seg.fill(lvl);
             match code { 0 => s.enter(1., k, px), 1 => s.enter(-1., k, px), _ => s.exit(px, LIMIT) }
             ev.push(Ev { k: code, px, up: code == 0 || code == 2 });
-            cur = if g.gap { g.b } else { lvl };
+            cur = px;
         }
     }
     ev

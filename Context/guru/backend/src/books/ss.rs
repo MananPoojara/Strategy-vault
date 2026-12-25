@@ -384,7 +384,7 @@ fn entry_walk(x: &Ctx, j: usize, cands: &[(Ord, bool)], s: &mut Eb, segs: &[Seg]
             if (od.dir > 0.0) != g.up() {
                 if rev.is_finite() && seg.inside(rev) {
                     let px = g.fill(rev); s.rev = Some(px); ev.push(Ev { k: 100, px, up: g.up() });
-                } else if stop.is_finite() && (if g.up() { stop >= a && g.b > stop } else { stop <= a && g.b < stop }) { // strictly through
+                } else if stop.is_finite() && (if g.up() { (stop >= a || seg.starts_at(stop)) && g.b > stop } else { (stop <= a || seg.starts_at(stop)) && g.b < stop }) { // strictly through
                     let px = g.fill(stop); s.exit = Some((px, 101)); ev.push(Ev { k: 101, px, up: g.up() });
                 }
             } else if tgt.is_finite() && seg.inside(tgt) {

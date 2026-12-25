@@ -25,6 +25,8 @@ impl Seg {
         let tol = self.b.abs() * 1e-9; // R4 #895 (3): a level touched exactly counts despite float rounding
         lv.is_finite() && self.a != self.b && if self.up() { lv > self.a && lv <= self.b + tol } else { lv < self.a && lv >= self.b - tol }
     }
+    /// The segment starts at `lv` (which `inside` leaves out), with the same 1e-9.
+    pub fn starts_at(&self, lv: f64) -> bool { (self.a - lv).abs() <= lv.abs() * 1e-9 }
     /// Fill price of an order at `lv` reached on this segment.
     pub fn fill(&self, lv: f64) -> f64 { if self.gap { self.b } else { self.restart(lv) } }
     /// Where a walk goes on after a hit at `lv`: never past the end, or the rest of the segment would turn round.
