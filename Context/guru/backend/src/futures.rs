@@ -390,6 +390,26 @@ pub fn zb_open_notes(id: &str, notes: &str) -> String {
     s
 }
 
+/// R4 #801 (3): the live &ES / &NQ cards that read the open, fill at it or gap-fill stops and limits at it (authors/rev/SP-OPEN-1225.md, classes A-C).
+const EVENING_OPEN_IDS: &[&str] = &[
+    "jmtwc_bullish_kicker", "jmtwc_bearish_kicker",
+    "lwmdc_open_up_oc", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66",
+    "acbff_six_q66_v2", "tscom_aztec", "bfmm_esl", "adbld_es_daily", "brymc_es_breakout",
+    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "bfmm_nql", "jmtwc_hanging_man",
+    "jmtwc_hammer", "jmtwc_inverted_hammer", "jmtwc_shooting_star", "jmtwc_morning_star", "jmtwc_evening_star",
+    "jmtwc_gravestone_doji", "jmtwc_dragonfly_doji", "jmtwc_bullish_engulfing", "jmtwc_bearish_engulfing", "jmtwc_bullish_harami",
+    "jmtwc_bearish_harami", "jmtwc_bullish_spinning_top", "jmtwc_bearish_spinning_top", "jmtwc_bullish_abandoned_baby", "jmtwc_bearish_abandoned_baby",
+    "jmtwc_three_white_soldiers", "jmtwc_three_black_crows", "jmtwc_three_black_crows_bought", "jmtwc_three_line_strike", "jmtwc_piercing_line",
+    "jmtwc_dark_cloud_cover", "jmtwc_tweezer_top", "jmtwc_tweezer_bottom", "jmtwc_loose_kicker", "jt_luxor_daily",
+    "hkmmts_bb_fade", "hkmmts_bb_fade_2day", "dbwat_wfbo", "ehcat_stoch_anticipation", "fot08_nerves",
+    "jcast_swing", "jcrtr_tr1", "jcrtr_tr2", "tlpro_ma50", "scabeldiv_sma",
+];
+/// Text only: no price or calculation changes.
+pub fn evening_open_note(id: &str, ticker: &str) -> Option<&'static str> {
+    if !(ticker.ends_with("(Norgate &ES)") || ticker.ends_with("(Norgate &NQ)")) || !EVENING_OPEN_IDS.contains(&id) { return None; }
+    Some("On the E-mini index futures the stored open is the first price of the evening session, not the morning open a day-session chart shows. What this rule reads or fills at the open (opening gaps, candle bodies, levels measured from the open, gap fills of stops and limits) therefore differs from what a day-session trader saw.")
+}
+
 /// R4 #604: the one label for &ZB / &ZN results that begin before March 2000. Text only: no price or calculation changes.
 pub fn price_scale_note(ticker: &str, from: &str) -> Option<&'static str> {
     if from >= "2000-03-01" { return None; }
@@ -2038,5 +2058,17 @@ mod nthex_load_tests {
         std::fs::remove_file(&p).unwrap();
         let r = &data[super::NTHEX_TICKER];
         assert_eq!((r.len(), r[0].date.as_str(), r[0].close), (1, "1985-01-02", 2.0));
+    }
+}
+
+#[cfg(test)]
+mod evening_open_tests {
+    #[test]
+    fn note_only_for_listed_cards_on_es_and_nq() {
+        assert!(super::evening_open_note("jmtwc_hammer", "E-mini S&P 500 (Norgate &ES)").is_some());
+        assert!(super::evening_open_note("jmtwc_hammer", "SPY").is_none());
+        assert!(super::evening_open_note("hcsc_green_cross", "E-mini S&P 500 (Norgate &ES)").is_none());
+        let cat = crate::connors::catalogue();
+        for id in super::EVENING_OPEN_IDS { assert!(cat.iter().any(|d| d.id == *id), "{id}"); }
     }
 }

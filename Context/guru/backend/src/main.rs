@@ -899,7 +899,7 @@ fn chart_ohlc_json(st:&State,q:&BTreeMap<String,String>)->Result<String,String>{
 /// rule needs begins later moves to the first fully covered date, with a plain note (see readiness::auto_start).
 /// Returns (start, end, notes): the end moves earlier only when a required input ends first (see readiness::auto_end).
 fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
-    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date);(s,e,a)})
+    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));(s,e,a)})
 }
 fn admit_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
     // a native stock's admitted history starts at ctx.r[0]; an earlier requested start begins there
