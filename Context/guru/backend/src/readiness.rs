@@ -95,6 +95,10 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
 }
 /// Lane CV6 (R4 #340 / #365): on Indian instruments `fgsmc_vix` reads the India VIX close (VIX.Close) where the book's VXO close is not held; it never reads the open.
 fn india_vxo_close(def:&StrategyDef,ctx:&Ctx,mut required:Vec<&'static str>)->Vec<&'static str> {
+    if def.id=="kpdr_discount" { // R4 #921 point 9: one rate series per market
+        let other=if crate::books::tselhs::india(ctx) {crate::books::kpdr::US_SERIES} else {crate::books::kpdr::SERIES};
+        required.retain(|n|*n!=other);
+    }
     if def.id=="fgsmc_vix" && crate::books::tselhs::india(ctx) {for n in required.iter_mut() {if *n=="VXO_OHLC.Close" {*n="VIX.Close";}}}
     required
 }
