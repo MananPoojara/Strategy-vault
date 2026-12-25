@@ -1202,6 +1202,7 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("ilass_nasdaq_sma50_half", true, true),
     ("ivavpci_ma_cross", true, true),
     ("ivavpci_ma_cross_vpci", true, true),
+    ("jbcop_dema", true, true),
 ];
 pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice.";
 pub fn next_open_note(id: &str, notes: &str) -> String {
