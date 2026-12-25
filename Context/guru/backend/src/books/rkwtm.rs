@@ -67,7 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     epx = if s > 0. { x.o[i].max(e) } else { x.o[i].min(e) };
                     ei = i; stop = c_ - s * c_ * gap; tgt = c_ + (b_ - a_);
                     if s * (adv(i) - stop) <= 0. { out.push(tr(s, i, epx, i, stop, "Stop (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
-                    else if s * (fav(i) - tgt) >= 0. { out.push(tr(s, i, epx, i, tgt, "Profit target (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
+                    else if s * (fav(i) - tgt) >= 0. { let px = if s > 0. { epx.max(tgt) } else { epx.min(tgt) }; out.push(tr(s, i, epx, i, px, "Profit target (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); } // R4 #903: an open beyond the target fills both at the open
                     else { ph = 3; }
                 } else { c_ = adv_ext(c_, adv(i)); }
             }
@@ -99,6 +99,21 @@ mod tests {
         let t = run(LONG, &x, 0, 6, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (5, 107.5, 6, 115.));
+    }
+    #[test]
+    fn open_beyond_target_exits_at_the_entry_fill() {
+        // same setup, bar 5 opens at 116, above the target 115: bought and sold at 116 (R4 #903)
+        let r = rows(&[(101., 102., 100., 101.), (102., 105., 101., 104.), (106., 110., 105., 109.), (108., 109., 107., 108.), (106., 107., 105., 106.),
+            (116., 117., 115.5, 116.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(LONG, &x, 0, 5, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (116., 5, 116.));
+        // mirrored for the short: A high 100, B low 90, C high 95, entry 92.5, target 85; the bar opens at 84
+        let r = rows(&[(99., 100., 98., 99.), (98., 99., 95., 96.), (94., 95., 90., 91.), (92., 93., 91., 92.), (94., 95., 93., 94.),
+            (84., 84.5, 83., 84.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(SHORT, &x, 0, 5, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (84., 5, 84.));
     }
 }
 
