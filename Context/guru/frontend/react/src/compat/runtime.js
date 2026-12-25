@@ -2164,12 +2164,12 @@ function underwaterParts(d,canMae,canBook) {
     <div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span>${isFutures(S.tk)?'':'<span><i class="sw-box yr-hold"></i>Buy &amp; hold</span>'}</span></div><div class="bkc" id="c-yr"></div></section>`];
 }
 let REPORT_TAB='equity';
-/** The sections below the results: charts and trades as tabs of one card, with metrics, compare and conclusions under it (CEO and user, 25 Dec 2026). */
+/** The sections below the results: charts and trades as tabs of one card, with metrics, detailed stats, compare and conclusions under it (CEO and user, 25 Dec 2026). */
 function reportSections(x) {
   const tabNote=x.note.replace('Everything below covers','This tab covers');
-  const tabs=[['equity','Equity Curve',x.equity],['drawdown','Drawdown & Risk',tabNote+x.underwater+x.worst+x.risk],['returns','Monthly & Yearly Returns',tabNote+x.yearly+x.monthly],['signals','Price & Signals',x.signals],['trades','Tradelist',x.trades]].filter(t=>t[2].trim());
+  const tabs=[['equity','Equity Curve',x.equity],['monthly','Month-On-Month',x.monthly&&tabNote+x.monthly],['returns','Yearly Returns',x.yearly&&tabNote+x.yearly],['drawdown','Drawdown',x.underwater&&tabNote+x.underwater],['signals','Price & Signals',x.signals],['trades','Tradelist',x.trades]].filter(t=>t[2].trim());
   const open=tabs.some(t=>t[0]===REPORT_TAB)?REPORT_TAB:'equity';
-  return `${x.costs}<section class="box report-card" data-report-card><div class="report-tabs" role="tablist" aria-label="Backtest report">${tabs.map(([id,name])=>`<button type="button" role="tab" id="report-tab-${id}" data-report-tab="${id}" aria-controls="report-panel-${id}" aria-selected="${id===open}" tabindex="${id===open?0:-1}">${esc(name)}</button>`).join('')}</div>${tabs.map(([id,,html])=>`<div class="report-panel" role="tabpanel" id="report-panel-${id}" aria-labelledby="report-tab-${id}" ${id===open?'':'hidden'}>${html}</div>`).join('')}</section>${x.metrics}${x.note}${x.compare}${x.conclusions}`;
+  return `${x.costs}<section class="box report-card" data-report-card><div class="report-tabs" role="tablist" aria-label="Backtest report">${tabs.map(([id,name])=>`<button type="button" role="tab" id="report-tab-${id}" data-report-tab="${id}" aria-controls="report-panel-${id}" aria-selected="${id===open}" tabindex="${id===open?0:-1}">${esc(name)}</button>`).join('')}</div>${tabs.map(([id,,html])=>`<div class="report-panel" role="tabpanel" id="report-panel-${id}" aria-labelledby="report-tab-${id}" ${id===open?'':'hidden'}>${html}</div>`).join('')}</section>${x.metrics}<h2 class="stats-head">Detailed Stats</h2>${x.note}${x.risk}${x.worst}${x.compare}${x.conclusions}`;
 }
 function showReportTab(id) {
   REPORT_TAB=id;
