@@ -86,8 +86,8 @@ async fn proxy(app: &App, url: String, request: Request<Body>, timeout: Duration
     let (parts, body) = request.into_parts();
     let book_file=parts.uri.path().starts_with("/api/app/books/files/");
     // a strategy list without a query, for a client that takes gzip: gzcache::list keeps its compressed body
-    let list_key=(parts.method==Method::GET&&parts.uri.query().is_none()&&parts.uri.path().ends_with("/strategies")
-        &&gzcache::accepts_gzip(parts.headers.get(header::ACCEPT_ENCODING).and_then(|v|v.to_str().ok()))).then(||parts.uri.path().to_string());
+    let list_key=(parts.method==Method::GET&&parts.uri.query().is_none()&&(parts.uri.path().starts_with("/api/in/")||parts.uri.path().starts_with("/api/us/"))
+        &&gzcache::accepts_gzip(parts.headers.get(header::ACCEPT_ENCODING).and_then(|v|v.to_str().ok()))).then(||url.clone()); // the address engine_proxy checked, so another spelling of it is not a new list
     let bytes = match to_bytes(body, 1024 * 1024).await {
         Ok(bytes) => bytes,
         Err(_) => return error(StatusCode::PAYLOAD_TOO_LARGE, "Request too large."),
