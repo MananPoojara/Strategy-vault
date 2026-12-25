@@ -1,5 +1,5 @@
 //! Benjamin Graham, The Intelligent Investor, revised edition (catalogue D001508): the 50-50 formula for the
-//! defensive investor (printed pp.90-91 = PDF pp.105-106, R4 #882). Lane K6.
+//! defensive investor (printed pp.90-91 = PDF pp.105-106, R4 #887). Lane K6.
 //! A rotation account (books/rotation.rs, SPY calendar): SPY and IEF. Reference authors/conv-1123/K6/half/ref.py.
 use crate::connors::{ParamDef, Params, Status, StrategyDef, Ctx, Trade};
 
