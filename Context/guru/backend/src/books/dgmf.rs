@@ -254,8 +254,8 @@ fn defs() -> Vec<S> {
         S { id: "dgmf_rsi9_divergence", name: "Divergence Trading System, RSI(9) (Mike Arnoldi)", group: "Formula 22", dir: "Long/Short", status: Live, vol: false,
             rules: &["E|Buy: If(RSI(9) >= HHV(RSI(9),19) AND CLOSE <HHV(CLOSE,19), 1,0) OR If(CLOSE <= LLV(CLOSE,19) AND RSI(9) > LLV(RSI(9),19), 1,0)",
                      "E|Sell: If(CLOSE >= HHV(CLOSE,19) AND RSI(9)<HHV(RSI(9),19),1,0) OR If(RSI(9) <= LLV(RSI(9),19) AND CLOSE > LLV(CLOSE,19),1,0)",
-                     "X|Unstated 1 (the page prints no exit): the opposite signal closes a position", "X|Unstated 2: a Sell signal also opens a short, a Buy signal after it opens the long", "X|Unstated 3: fills at the next bar's open; option fill = 1 fills at the signal bar's close (the MetaStock System Tester default, not tradable: the signal uses that close)"],
-            notes: "guppymsformulas.pdf p. 326. RSI(9) = Wilder RSI; HHV and LLV include today. The page allows any indicator in place of RSI(9); only the printed RSI(9) is run. The same formulas are reprinted on Civila p.18." },
+                     "X|Unstated 1 (the page prints no exit): the opposite signal closes a position", "X|Unstated 2: a Sell signal also opens a short, a Buy signal after it opens the long", "X|Unstated 3: fills at the next bar's open; option fill = 1 fills at the signal bar's close (the MetaStock System Tester default, not tradable: the signal uses that close)", "X|Unstated 4: one position at a time; a signal repeated while already in that direction is ignored"],
+            notes: "guppymsformulas.pdf p. 326. RSI(9) = Wilder RSI; HHV and LLV include today. The page allows any indicator in place of RSI(9); only the printed RSI(9) is run. The same formulas are reprinted on Civila p.18. A run that starts after the data begins (SPX from 2014) computes RSI, HHV and LLV on the earlier bars too and starts flat." },
         // ---- data gaps
         S { id: "dgmf_ipi", name: "Investor Preference Index system (Cyril Smith, TASC Dec 1997)", group: "Formula 4", dir: "Long", status: Live, vol: false,
             rules: &["F|(Sum(Mov(ROC(Log(C),24,%)-ROC(Log(P),24,%),15,S)-Mov(ROC(Log(C),24,%)-ROC(Log(P),24,%),38,S),54)+1)*100, C=S&P 500, P=NYSE index", "E|Enter Long C=HHV(C,26)", "X|Close Long Fml(\"Investor Preference Index\")<97.6 AND ROC(Fml(\"Investor Preference Index\"),2,$)<=(-.04)"],
@@ -280,7 +280,7 @@ fn defs() -> Vec<S> {
             rules: &["X|e.g. Chandelier: highest high since entry minus 3 ATR"], notes: "Not coded." },
         S { id: "dgmf_dbs_dup", name: "DBS-System (Pruitt / Stridsman dynamic breakout)", group: "Formula 9", dir: "Long/Short", status: NotTestable("Duplicate of strtw_dbs1a (the vault's Dynamic Break Out modules: strtw_dbs1a/1b/2a/2b and pbwts_dbs2); the collection's adaptive LookBack also relies on PREV/LastValue."), vol: false,
             rules: &["E|Enter Long: H > Ref(Fml(\"BuyBreak\"), -1)", "X|Close Long: L < Ref(Fml(\"BuyExit\"), -1)"], notes: "Skipped as duplicate." },
-        S { id: "dgmf_misc_nt", name: "DMTF Trading System (Krausz), Anti Trigger (Raschke)", group: "Formulas 10, 8, 22", dir: "Long/Short", status: NotTestable("DMTF: its author says 'the close is not defined' and it calls unprinted Equis formulas; Anti Trigger: a state indicator whose stop lines are commented out."), vol: false,
+        S { id: "dgmf_misc_nt", name: "DMTF Trading System (Krausz), Anti Trigger (Raschke)", group: "Formulas 10, 8", dir: "Long/Short", status: NotTestable("DMTF: its author says 'the close is not defined' and it calls unprinted Equis formulas; Anti Trigger: a state indicator whose stop lines are commented out."), vol: false,
             rules: &["E|e.g. DMTF Enter Long: Fml(\"dynamic balance\")>Fml(\"dynamik balance point steps\") AND ..."], notes: "Not coded." },
         S { id: "dgmf_gmma", name: "Guppy Multiple Moving Average (GMMA) trading - Guppy's own method", group: "GMMA indicators/exploration; 'Better Trading with the GMMA' workbook", dir: "Long/Short", status: NotTestable("Guppy's GMMA rules are chart reading: 'compression', 'separation', 'bubble', 'enter when shortest of averages begin to turn up', 'stop on lower long term group' - no thresholds or formulas."), vol: false,
             rules: &["F|short group EMA 3,5,8,10,12,15; long group EMA 30,35,40,45,50,60", "E|'Conclusion: Enter when shortest of averages begin to turn up' (workbook slide 'GMMA Analysis steps')"], notes: "Not coded." },
@@ -667,6 +667,18 @@ mod tests {
         let s = Sig { el: vec![true, false, false, false], xl: vec![false; 4], es: vec![false; 4], xs: vec![false; 4] };
         let t = simulate(&x, 0, 3, &s, Exec { entry_open: true, exit_open: true, max_loss: Some(0.1), hold: None }, true);
         assert_eq!((t[0].exit_i, t[0].exit_px), (2, 90.));
+    }
+    #[test]
+    fn rsi9_divergence_signals_and_fills_next_open() {
+        // rise (Sell from bar 27, the first full window), crash, rally, lower close with a higher RSI (Buy at bar 42)
+        let mut c: Vec<f64> = (0..40).map(|i| 100. + i as f64).collect(); c.extend([100., 110., 99., 99.]);
+        let mut r = rows(&c); r[28].open = 128.5; r[43].open = 98.5; let x = Ctx::new(&r, &r, &[]);
+        let t = run("dgmf_rsi9_divergence", &x, 0, 43, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (-1., 28, 128.5, 43, 98.5));
+        assert_eq!((t[1].dir, t[1].legs[0].i, t[1].legs[0].px), (1., 43, 98.5));
+        let mut p = Params::new(); p.insert("fill".into(), 1.);
+        let t = run("dgmf_rsi9_divergence", &x, 0, 43, &p).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[1].legs[0].i), (27, 127., 42));
     }
     #[test]
     fn every_live_strategy_runs_and_non_live_do_not() {
