@@ -929,6 +929,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
  
     v.extend(crate::books::catalogue());
     crate::nse_firing::apply(&mut v);
+    crate::us_distribution_notes::apply(&mut v);
     v
 }
 
@@ -1037,6 +1038,12 @@ const MT_IDS: &[&str] = &[
 
 /// The numbers each strategy's rules actually use. Defaults are the course values.
 pub fn params(id: &str) -> Vec<ParamDef> {
+    let mut v = card_params(id);
+    if RATIO_CARDS.contains(&id) { v.push(ParamDef { key: RAW_SIGNALS, label: "Futures signal prices: 0 back-adjusted, 1 unadjusted", def: 0., min: 0., max: 1., step: 1. }); }
+    v
+}
+
+fn card_params(id: &str) -> Vec<ParamDef> {
     if let Some(v) = crate::books::params(id) {
         return v;
     }
@@ -1185,8 +1192,46 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
 
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let _fills = crate::intraday::fill_scope(); // MAE/MFE fill minutes live from this run to its ledger
-    let mut t = run_card(id, ctx, from, to, p)?;
+    let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
+        let mut q = p.clone(); // the books reject keys they do not define (dmast)
+        if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
+    } else { run_card(id, ctx, from, to, p)? };
     mark_close_exits(id, ctx, &mut t);
+    Some(t)
+}
+
+/// R4 #650: cards whose rule takes a percentage or ratio of the price, which the back-adjustment of a futures series changes.
+pub const RATIO_CARDS: &[&str] = &["ch_bta2_65sma_ravi", "dmast_kalman_ghk", "etfs_1234", "scwhite_weekly", "jt_bb_forex", "fot08_nerves", "fot08_3bar", "mkits_euro_ma", "w59tw_bci"];
+const RAW_SIGNALS: &str = "raw_signals";
+pub const RAW_SIGNALS_NOTE: &str = "This rule uses a percentage or ratio of the price. On futures it reads back-adjusted prices by default; the option raw_signals = 1 reads the unadjusted contract prices instead, with fills and profit still those of the contract held. The option changes every signal and order level, so the price step at a contract change can then move a signal or trigger a stop or target.";
+
+/// `old` with the raw_signals sentence appended for the ratio cards (cached: policy() returns &'static str).
+pub fn raw_signals_note(id: &str, old: &'static str) -> &'static str {
+    if !RATIO_CARDS.contains(&id) { return old; }
+    static C: std::sync::Mutex<BTreeMap<String, &'static str>> = std::sync::Mutex::new(BTreeMap::new());
+    C.lock().unwrap_or_else(|e| e.into_inner()).entry(id.to_string()).or_insert_with(|| {
+        let skip = if id == "w59tw_bci" { " By default, days with a back-adjusted price of zero or less are skipped: in 1984-2000 that is 1,701 of 4,286 T-bond days and 2,106 of 4,293 soybean days." } else { "" };
+        Box::leak(format!("{old} {RAW_SIGNALS_NOTE}{skip}").into_boxed_str())
+    })
+}
+/// Signals on the unadjusted bars, then every price moved by that bar's (adjusted - unadjusted) close so fills are the held contract's.
+/// A context without RAW.* series (stocks, ETFs, forex spot) already is unadjusted and runs as usual.
+fn run_raw_signals(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let [Some(o), Some(h), Some(l), Some(c)] = ["RAW.Open", "RAW.High", "RAW.Low", "RAW.Close"].map(|k| x.series(k)) else { return run_card(id, x, from, to, p) };
+    if let Some(i) = (0..x.r.len()).find(|&i| [o[i], h[i], l[i], c[i]].iter().any(|v| !v.is_finite())) {
+        crate::fut1::refuse(format!("needs_data: no unadjusted futures price on {} (raw_signals of {id})", x.r[i].date));
+        return None;
+    }
+    let rows: Vec<Row> = x.r.iter().enumerate().map(|(i, r)| Row { open: o[i], high: h[i], low: l[i], close: c[i], ..r.clone() }).collect();
+    let mut y = Ctx::new(&rows, &rows, &[]);
+    y.extra = x.extra.clone();
+    let mut t = run_card(id, &y, from, to, p)?;
+    let shift = |i: usize, px: f64| if px == c[i] { x.c[i] } else { px + (x.c[i] - c[i]) };
+    for t in &mut t {
+        for leg in &mut t.legs { leg.px = shift(leg.i, leg.px); }
+        t.exit_px = shift(t.exit_i, t.exit_px);
+        for e in &mut t.exits { e.1 = shift(e.0, e.1); }
+    }
     Some(t)
 }
 
@@ -1616,5 +1661,27 @@ mod close_exit_tests {
         let t = run("kdta_crabel_inside", &x, 0, r.len() - 1, &Params::new()).unwrap();
         let same: Vec<_> = t.iter().filter(|t| t.legs[0].i == t.exit_i && t.reason.contains("close")).collect();
         assert!(!same.is_empty() && same.iter().all(|t| t.signal_i == t.exit_i));
+    }
+}
+
+#[cfg(test)]
+mod raw_signals_tests {
+    use super::*;
+    /// A constant offset leaves rules on price differences alone, so a ratio card run with raw_signals on adjusted = raw + 50 gives the raw trades moved by 50.
+    #[test]
+    fn raw_signals_reads_raw_prices_and_fills_on_the_held_contract() {
+        let raw: Vec<Row> = (0..600).map(|i| { let c = 100. + 30. * (i as f64 / 9.).sin() + i as f64 * 0.05; Row { ticker: "&SP".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 336, 1 + (i / 28) % 12, 1 + i % 28), open: c - 0.5, high: c + 2., low: c - 2., close: c, volume: None } }).collect();
+        let adj: Vec<Row> = raw.iter().map(|r| Row { open: r.open + 50., high: r.high + 50., low: r.low + 50., close: r.close + 50., ..r.clone() }).collect();
+        let mut x = Ctx::new(&adj, &adj, &[]);
+        for (k, v) in [("RAW.Open", raw.iter().map(|r| r.open).collect::<Vec<_>>()), ("RAW.High", raw.iter().map(|r| r.high).collect()), ("RAW.Low", raw.iter().map(|r| r.low).collect()), ("RAW.Close", raw.iter().map(|r| r.close).collect())] { x.extra.insert(k.into(), v); }
+        let y = Ctx::new(&raw, &raw, &[]);
+        let on: Params = [("raw_signals".to_string(), 1.)].into_iter().collect();
+        for id in RATIO_CARDS {
+            assert!(params(id).iter().any(|d| d.key == "raw_signals" && d.def == 0.), "{id}");
+            assert_eq!(run(id, &x, 0, 599, &on).is_some(), run(id, &x, 0, 599, &Params::new()).is_some(), "{id}");
+        }
+        let (a, b) = (run("fot08_nerves", &x, 0, 599, &on).unwrap(), run("fot08_nerves", &y, 0, 599, &Params::new()).unwrap());
+        assert!(!b.is_empty() && a.len() == b.len());
+        for (a, b) in a.iter().zip(&b) { assert!(a.signal_i == b.signal_i && a.exit_i == b.exit_i && (a.exit_px - b.exit_px - 50.).abs() < 1e-9 && (a.legs[0].px - b.legs[0].px - 50.).abs() < 1e-9); }
     }
 }

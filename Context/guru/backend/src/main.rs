@@ -6,6 +6,7 @@ mod fut1; // R4 #416: India day-trade cards on the NIFTY / NIFTYBANK FUT1 minute
 mod nse_firing; // R4 #347 / Q20: NSE vs NYSE firing-rate line on every NSE twin card
 mod nse_holidays; // R4 #364: NSE closures derived from the NIFTY 50 bars
 mod nse_expiry; // lane CV6 (R4 #340): NSE monthly option expiry derived from the held NIFTY chain
+mod us_distribution_notes; // R4 #755/#757: basket card note text
 mod release; // lane M3 (R4 #346): extra_data series keyed by their ReleaseDate
 mod futures; // lane F1 (R4 #293): Norgate continuous futures
 mod spread; // lane P1: two-leg spread positions
@@ -244,6 +245,20 @@ fn load_vix_dir(dir: &str) -> Vec<Row> {
         }
     }
     out
+}
+
+/// K4 (K8 review of rgc_fund_djia): the direction of the last discount change, built from the whole file, so a price
+/// history that starts after a change still knows it (-1 cut, +1 raise).
+fn discount_moves(out: &mut BTreeMap<(String, String), BTreeMap<String, f64>>) {
+    let Some(levels) = out.get(&("*".to_string(), "BOU_DISCOUNT".to_string())) else { return };
+    let (mut prev, mut dir, mut moves) = (f64::NAN, f64::NAN, BTreeMap::new());
+    for (date, &v) in levels {
+        if v != prev && prev.is_finite() { dir = if v < prev { -1.0 } else { 1.0 }; }
+        prev = v;
+        if dir.is_finite() { moves.insert(date.clone(), dir); }
+    }
+    release::mark("BOU_DISCOUNT_MOVE");
+    out.insert(("*".to_string(), "BOU_DISCOUNT_MOVE".to_string()), moves);
 }
 
 /// External data (extra_data/): `<SERIES>.csv` applies to every ticker, `<TICKER>__<SERIES>.csv` to one ticker
@@ -2471,6 +2486,7 @@ fn main() {
     let extra_dir = args.get(4).cloned().unwrap_or_else(|| concat!(env!("CARGO_MANIFEST_DIR"), "/../../../extra_data").into());
     let _ = books::kets::EXTRA_DIR.set(extra_dir.clone()); // lane H3c: the sunspot calendar series (kets_solar) reads extra_data/SUNSPOTS.csv
     let mut extra = load_extra(&extra_dir);
+    discount_moves(&mut extra);
     // lane I1: NSE F&O bhavcopy series (index futures open interest, stock-option put/call) from futures/nse-fo-bhavcopy-20261113
     // next to the India price file; India engine only, a missing folder loads nothing, an extra_data file of the same name wins
     if data.contains_key("NIFTY 50") {
@@ -2724,8 +2740,8 @@ mod tests {
             (!m.is_empty() && v!="withheld").then(||{eprintln!("{}\t{v}\t{}",d.id,m.join(" "));d.id.to_string()})
         }).collect();
         changed.sort();
-        assert_eq!(changed,/* #588 list + case2 wired after it */["ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","ftm2_rg_corn_seas","ftm2_rg_tnote_seas","jkbwts_gettess30","lg3k_tb_rev","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
-        let all:String=["connors","ross","chande"].iter().map(|g|catalogue_json(g)).collect();
+        assert_eq!(changed,/* #588 list + case2 wired after it */["ch_bta2_adx30","ch_bta2_adx_burst","ch_bta2_adx_rising","ch_bta2_bottom_fish_case2","ch_bta2_cbo_20tick","ch_bta2_cbo_inside","ch_bta2_cbo_ref","ch_bta2_cbo_trail5","ch_bta2_cbo_volexit","ch_bta2_long_bomb","ch_bta2_pullback","ch_bta2_vol2x","ch_ntt_vidya_cmo","dmst2_noisechannel2","ftm2_rg_corn_seas","ftm2_rg_tnote_seas","jkbwts_gettess30","lg3k_tb_rev","rgc_6j_tb_mom","rgc_cl_dx_corr","rgc_cl_dx_div","rgc_cl_dx_ma40","rgc_cl_xoi_div","rgc_cot","rgc_ga1197","rgc_ga1909","rgc_ga2329","rgc_gc_xau_dm","rgc_mon_tb26","rgc_tb_ed_div","rgc_tb_hg_div","rgc_tb_uty_div","rgc_tb_xau_div"]);
+        let all:String=["connors","ross","chande","meyers"].iter().map(|g|catalogue_json(g)).collect();
         for id in &changed {assert!(all.contains(&format!("\"id\":\"{id}\"")) ,"{id}");}
         let status=|id:&str|{let i=all.find(&format!("\"id\":\"{id}\",")).unwrap();let a=&all[i..];let k=a.find("\"status\":\"").unwrap()+10;a[k..].split('"').next().unwrap().to_string()};
         for id in &changed {assert_eq!(status(id),"live","{id}");}
@@ -3552,5 +3568,17 @@ mod perf1_parallel_tests {
         assert_eq!(got, (0..16).map(|k| format!("row{k}")).collect::<Vec<_>>());
         assert!(ordered_parallel_map(0, 8, |k| k).is_empty());
         assert_eq!(ordered_parallel_map(1, 8, |k| k + 1), vec![1]);
+    }
+}
+
+#[cfg(test)]
+mod discount_moves_tests {
+    #[test]
+    fn direction_carries_from_the_last_change() {
+        let k = |n: &str| ("*".to_string(), n.to_string());
+        let mut m = std::collections::BTreeMap::new();
+        m.insert(k("BOU_DISCOUNT"), [("1980-01-01", 10.0), ("1981-01-01", 11.0), ("1982-01-01", 11.0), ("1983-01-01", 9.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect());
+        super::discount_moves(&mut m);
+        assert_eq!(m[&k("BOU_DISCOUNT_MOVE")].values().copied().collect::<Vec<_>>(), vec![1.0, 1.0, -1.0]);
     }
 }
