@@ -291,11 +291,17 @@ fn hold_after(x: &Ctx, sig: &[f64], level: f64, hold: usize, from: usize, to: us
 
 /// Boucher Spreadsheet 8.1 (p.300), decided at each week's last close: 30-year yield below its 10-week average and
 /// (T-bill yield below its 38-week average or Dow Jones Utility Average above its 10-week average).
+/// The newest value less its k-value average; NaN while short. R4 #904: within 1e-9 relative it is equal, not a float hair above or below.
+fn above(v: &[f64], k: usize) -> f64 {
+    if v.len() < k { return f64::NAN; }
+    let (last, m) = (v[v.len() - 1], v[v.len() - k..].iter().sum::<f64>() / k as f64);
+    if (last - m).abs() <= m.abs() * 1e-9 { 0.0 } else { last - m }
+}
+
 fn bbu_targets(x: &Ctx, y: &[f64], t: &[f64], u: &[f64]) -> Vec<i8> {
     let n = x.r.len();
     let week = |i: usize| (crate::books::ftm::days(&x.r[i].date) + 3).div_euclid(7);
     let (mut ys, mut ts, mut us, mut start, mut state) = (vec![], vec![], vec![], 0, 0i8);
-    let above = |v: &[f64], k: usize| if v.len() < k { f64::NAN } else { v[v.len() - 1] - v[v.len() - k..].iter().sum::<f64>() / k as f64 };
     (0..n).map(|i| {
         if i + 1 < n && week(i + 1) != week(i) {
             for (to, from) in [(&mut ys, y), (&mut ts, t), (&mut us, u)] { to.push((start..=i).rev().map(|j| from[j]).find(|v: &f64| v.is_finite()).unwrap_or(f64::NAN)); }
@@ -442,6 +448,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn a_value_equal_to_its_average_is_neither_above_nor_below() {
+        let v = [4.58, 4.32, 4.22, 4.2, 4.18, 4.38, 4.12, 4.33, 4.46, 4.31]; // made up: mean 4.31, float sum says a hair below
+        assert!(v[9] - v.iter().sum::<f64>() / 10. < 0.);
+        assert_eq!(above(&v, 10), 0.);
+        assert!(above(&[1., 2.], 3).is_nan() && above(&[2., 1.], 2) < 0.);
+    }
     #[test]
     fn hold_63_and_no_overlap() {
         let r: Vec<Row> = (0..200).map(|i| { let c = 100.0 + i as f64; Row { ticker: "T".into(), date: format!("d{i:03}"), open: c, high: c, low: c, close: c, volume: None } }).collect();
