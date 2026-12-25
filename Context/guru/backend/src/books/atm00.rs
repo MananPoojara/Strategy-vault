@@ -363,7 +363,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                             return Some((px, if why.starts_with("stop") && armed { "lock-in stop" } else { why }));
                         }
                         // armed on this bar intrabar and closed back through the lock: the lock was hit after the touch
-                        if !armed && !lock_close && touched(t) && q.dir * (c[t] - lock_lvl) < 0.0 {
+                        if !armed && !lock_close && touched(t) && q.dir * (c[t] - lock_lvl) < -tol {
                             return Some((lock_lvl, "lock-in stop (same bar)"));
                         }
                         None
