@@ -2218,6 +2218,13 @@ mod tests {
     /// The table is read at one position in each chain, so no strategy may match two entries, or an entry and a block
     /// that is still code (the chains would otherwise depend on the order).
     #[test]
+    fn w59_bci_admits_ibm_and_no_other_stock() {
+        let d = crate::books::w59bci::catalogue().remove(0);
+        assert!(check(&d, "IBM", true).is_none());
+        assert!(check(&d, "AAPL", true).is_some());
+    }
+
+    #[test]
     fn no_strategy_matches_two_admission_blocks() {
         let special:&[(&str,fn(&StrategyDef)->bool)]=&[("connors_final",connors_final_reviewed),("bernstein_g1",bernstein_g1_reviewed),("bernstein_g2",bernstein_g2_reviewed),("jb_g3",jb_g3_reviewed),("hfm_otvt",hfm_otvt_reviewed),("lwilliams",lwilliams_reviewed),("schwager",schwager_reviewed),("elder",elder_reviewed),("pring",pring_reviewed),("gregoriou",gregoriou_reviewed),("landry",landry_reviewed),("hirsch",hirsch_reviewed),("schaap",schaap_reviewed),("dgagne",dgagne_reviewed),("downs",downs_reviewed),("k2",k2_reviewed),("a2",a2_reviewed),("lc_palets",lc_palets_reviewed),("lc_sprfs",lc_sprfs_reviewed),("lc_cbpst",lc_cbpst_reviewed),("lanec",lanec_reviewed),("lc2_agtsic",lc2_agtsic_reviewed),("lc3",lc3_reviewed),("lanec2",lanec2_reviewed),("tk1",tk1_reviewed)];
         for d in crate::books::catalogue() {

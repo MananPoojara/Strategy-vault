@@ -71,7 +71,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         mk("rgc_mon_tb26", "Buy Monday when T-Bonds are above their 26-day MA", "Ch. 2/8/9 · Intermarket Monday", "Long", live,
             &["F|Signal on a Friday bar: T-Bond futures close above its 26-day simple average (p.50, p.120; Table 9.6, p.138)", "E|Buy the S&P500 at the next bar's open: Monday, or Tuesday after a closed Monday; a closed Friday gives no trade (Table 9.6)", "X|Exit on the close (p.120)",
               "F|Options from p.121-122: 20-day correlation of the two closes above .40 (Table 8.4); T-Bonds closed above their open on the signal day (Table 8.5); adaptive stop (Table 9.6): sell stop below the entry open, 2 points until more than 30 winners, then the average plus one standard deviation of the open-to-low move on winners, computed by the printed code literally",
-              "A|[Declared readings] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) The stop works on the entry day itself."],
+              "A|[Declared readings] (1) Data2 joined by date; a date without its own Data2 bar gives no new signal. (2) Norgate back-adjusted continuous contracts, not the book's series. (3) The stop works on the entry day itself. (4) A touched stop fills at the stop price, no slippage."],
             "Table 8.3 (p.121), 4/21/82-7/26/96, $50 costs: $89,100, 417 trades. Table 8.4: $88,200, 268. Table 8.5: $75,825, 244. Table 9.7 (adaptive stop): $92,950, 55% win, avg $224.52. The predictive-correlation variant (Table 8.6) is not run."),
         mk("rgc_seasonal_sp", "S&P500 day-of-year seasonal (avg return > .03%, 8-day hold)", "Ch. 2 · Mechanical seasonality", "Long",
             Status::NotTestable("the seasonal is not defined exactly: trading vs calendar day of year, how the 8-day 'seasonal return' and the '70 percent reliable' rate are computed, and the entry/exit prices are not stated"),
@@ -1057,6 +1057,19 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let ts = friday_bond(&x, 1, r.len() - 1, &|_| true, &|_| true, true);
         assert_eq!((ts[0].exit_px, ts[0].reason.as_str()), (98., "adaptive stop"));
+    }
+    #[test]
+    fn adaptive_stop_after_30_winners() {
+        // 40 weeks, every bar a 1-point dip and a higher close; the last Monday falls through any stop
+        let mut r: Vec<Row> = rows(280).into_iter().filter(|r| weekday(&r.date) < 5).collect();
+        for b in &mut r { b.close = 101.; }
+        r[195].low = 90.;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = friday_bond(&x, 1, 195, &|_| true, &|_| true, true);
+        let last = ts.last().unwrap();
+        // 38 winners by then: the printed average + standard deviation, computed separately
+        assert!((last.exit_px - 96.841_846_644_627).abs() < 1e-9, "{}", last.exit_px);
+        assert_eq!(last.reason, "adaptive stop");
     }
     #[test]
     fn weekday_and_tdom() {
