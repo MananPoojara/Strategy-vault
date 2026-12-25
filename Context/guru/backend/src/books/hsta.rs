@@ -155,7 +155,7 @@ fn windows(x: &Ctx, from: usize, to: usize, dir: f64, w: Vec<(usize, Option<usiz
     out
 }
 
-fn macd(c: &[f64], fast: usize, slow: usize, sig: usize) -> (Vec<f64>, Vec<f64>) {
+pub(crate) fn macd(c: &[f64], fast: usize, slow: usize, sig: usize) -> (Vec<f64>, Vec<f64>) {
     let (f, s) = (ema(c, fast), ema(c, slow));
     let m: Vec<f64> = f.iter().zip(&s).map(|(a, b)| a - b).collect();
     let g = ema(&m, sig);
