@@ -140,6 +140,8 @@ impl Minutes {
             Box::leak(Box::new(Minutes { idx, path: self.path.clone(), cut: m, range: self.range.clone(), parsed: self.parsed.clone(), px: self.px.clone() }))
         })
     }
+    /// R4 #824 / #918: how far a price may lie outside this day's daily bar.
+    pub fn tolerance(&self, date: &str, bar: (f64, f64)) -> f64 { slack(date, &self.day_raw(date).unwrap_or_default(), bar, self.us()).1 }
     pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
     /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
     /// therefore dropped it. The only fact the minute walk uses to treat daily open -> first kept minute as travelled, not a jump.
