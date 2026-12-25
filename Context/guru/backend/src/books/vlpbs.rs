@@ -56,7 +56,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let ep = x.o[ei].max(entry);
         let mut done: Option<(usize, f64, &str)> = None;
         for j in ei..=to.min(ei + hold - 1) {
-            if x.l[j] <= stop { done = Some((j, if j == ei { stop } else { x.o[j].min(stop) }, "stop")); break; }
+            if x.l[j] <= stop && !(j > ei && x.o[j] >= target) { done = Some((j, if j == ei { stop } else { x.o[j].min(stop) }, "stop")); break; }
             if x.h[j] >= target { done = Some((j, if j == ei { target.max(ep) } else { x.o[j].max(target) }, "target")); break; }
         }
         let last = to.min(ei + hold - 1);

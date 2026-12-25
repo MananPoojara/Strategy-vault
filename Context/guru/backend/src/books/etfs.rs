@@ -43,6 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some(q) = pos.as_mut() {
             if j > q.e {
                 let hs = (q.d > 0. && l[j] <= q.stop) || (q.d < 0. && h[j] >= q.stop);
+                    let hs = hs && !(q.d * (o[j] - q.tgt) >= 0.); // R4 #910
                 let ht = (q.d > 0. && h[j] >= q.tgt) || (q.d < 0. && l[j] <= q.tgt);
                 if hs { let gap = (q.d > 0. && o[j] <= q.stop) || (q.d < 0. && o[j] >= q.stop); let (e, ep, d, s, px) = (q.e, q.ep, q.d, q.sig, if gap { o[j] } else { q.stop }); out.push(mk(d, e, ep, "limit", j, px, "stop", false, s)); pos = None; }
                 else if ht { let gap = (q.d > 0. && o[j] >= q.tgt) || (q.d < 0. && o[j] <= q.tgt); let (e, ep, d, s, px) = (q.e, q.ep, q.d, q.sig, if gap { o[j] } else { q.tgt }); out.push(mk(d, e, ep, "limit", j, px, "target", false, s)); pos = None; }

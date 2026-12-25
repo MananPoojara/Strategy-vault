@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if let Some((dir, ei, ep, stop, tgt)) = pos {
             let (hit_stop, hit_tgt) = if dir > 0.0 { (x.l[d] <= stop, x.h[d] >= tgt) } else { (x.h[d] >= stop, x.l[d] <= tgt) };
-            let ex = if hit_stop { Some((if dir > 0.0 { x.o[d].min(stop) } else { x.o[d].max(stop) }, "stop")) }
+            let ex = if hit_stop && !(d > ei && dir * (x.o[d] - tgt) >= 0.) { Some((if dir > 0.0 { x.o[d].min(stop) } else { x.o[d].max(stop) }, "stop")) }
                 else if hit_tgt { Some((if dir > 0.0 { x.o[d].max(tgt) } else { x.o[d].min(tgt) }, "opposite Bollinger band")) } else { None };
             if let Some((px, why)) = ex {
                 out.push(Trade { dir, legs: leg(ei, ep), exit_i: d, exit_px: px, reason: why.into(), entry_kind: "open", signal_i: ei, open: false, exits: Vec::new() });

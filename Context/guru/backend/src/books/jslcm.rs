@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if exit_next { if let Some((d, e, px, ..)) = pos.take() { push(&mut out, d, e, px, t, o[t], "opposite pivot", t - 1, false); } exit_next = false; }
         // the day: manage the open trade, then the standing orders
         if let Some((d, e, px, s, tg, left)) = pos {
-            let stopped = if d > 0. { l[t] <= s } else { h[t] >= s };
+            let stopped = if d > 0. { l[t] <= s } else { h[t] >= s } && !(d * (o[t] - tg) >= 0.); // R4 #910
             let hit = if d > 0. { h[t] >= tg } else { l[t] <= tg };
             let gap_s = if d > 0. { o[t] <= s } else { o[t] >= s };
             if t > e && stopped { push(&mut out, d, e, px, t, if gap_s { o[t] } else { s }, "stop beyond the measuring bar", t, false); pos = None; }
