@@ -61,6 +61,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Sell: \"a low below the previous 13 daily lows, then an up close followed by a higher open, then trading down to the down close [the up close] where a sell is triggered\" (p.257)",
               "X|\"For this record we used no stops\" (p.257). Read: exit on the close of the entry day (\"SLI day trade system\"; the book does not state the exit)"],
             "Table p.258 (PDF 267): S&P 1982-87 $15,975, 63.5% winners, $190 a trade; T-Bonds 1979-87 63.6%; Bellies 1978-86 59%. A pattern credited to Ralph Vince. No dollar or point amounts."),
+        def!("lwdg2_money_supply_bonds", "T-Bonds: day trade Thursday the way Wednesday closed", "Ch 8 · Money supply", "Long/Short", Live, false,
+            &["F|\"If Wednesday's Bonds/Bills are up, Thursday's are up. If down, Thursday is down.\" (PDF 150)",
+              "E|\"If I have a higher close on Wednesday, I expect a higher close on Thursday. You can use this as a day trading system\" (PDF 151): Wednesday closed above Tuesday's close = buy Thursday's open; below = sell it short",
+              "X|Exit on Thursday's close (\"day trade\", PDF 150-151); no stop is given",
+              "F|The book ties the rule to the Thursday money supply report: \"Only since we started getting money supply figures on Thursday. It used to be that it was on a Friday.\" It gives no dates and notes that \"In the 1987-88 time period money supply numbers did not have as strong an impact\" (PDF 150). No money supply series is read"],
+            "[Unstated, R4 #339: (1) the entry is Thursday's open and the exit its close; (2) an unchanged Wednesday means no trade; (3) a holiday Wednesday or Thursday means no trade that week; (4) run on every year held, not only the years of the Thursday report.] Book figures, from memory on the page: Thursday closed the way Wednesday did about 80% of the time in T-Bills \"this year\" and about 70% in T-Bonds; it counts Thursday's close against Wednesday's, not against Thursday's open. No table to reproduce. T-Bill futures are not held. No dollar or point amounts."),
         def!("lwdg2_dc_lower_open", "Down close below the open, next open lower: buy the open, exit the close", "Ch 8 · Day trading statistics", "Long", Live, false,
             &["F|\"if price closes down for the day and below the opening, then the next day also opens lower\" (PDF 132); Read: down close = below the prior close; opens lower = below that close",
               "E|Read: buy that opening", "X|\"57% of the time ... price closes above the opening\" (PDF 132): exit on the close; no stop"],
@@ -71,8 +77,6 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "Statistic (PDF 161): about 60% of such gap days close below the open. No dollar or point amounts."),
     ];
     v.extend([
-        def!("lwdg2_money_supply_bonds", "Wednesday close predicts Thursday (bonds/bills)", "Ch 8 · Money supply", "Long/Short", NotTestable("no reported result: the book gives a recollection only (p.143: T-bills 'about 80% of the time this year', Treasury Bonds 'about a 70% shot as I recall'), with no period and no trades (R4 #477, #637)"), false,
-            &["E|\"If I have a higher close on Wednesday, I expect a higher close on Thursday\" (p.143-144), Treasury Bills and Bonds; the book found no stock-index relationship"], ""),
         def!("lwdg2_dual_osc_5min", "Day trade dual oscillator after a gap", "Ch 8 · Day trading oscillator", "Long/Short", NotTestable("the book shows charts and one anecdote for this rule, no results"), false,
             &["F|5-bar vs 20-bar average of (H+L+C)/3 on 5-minute bars (p.154-155)", "E|Gap up then short crosses below long: sell; gap down then crosses above: buy; first hour only", "X|Opposite crossing"], ""),
         def!("lwdg2_ultimate_osc", "Ultimate Oscillator divergence", "Ch 2 · Ultimate Oscillator", "Long/Short", NotTestable("The oscillator is exact (7/14/28-day buying/true-range ratios, weights 4/2/1, p.21-22), but the divergence ('a low in price that was not matched by a lower low in the oscillator', p.22) does not say which lows are compared; the book identifies them on charts."), false,
@@ -91,13 +95,14 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     Some(match id {
         "lwdg2_updown_daytrade" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Down close buy / up close sell"),
         "lwdg2_0105" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", ".0105 breakout"),
-        "lwdg2_dual_osc_5min" | "lwdg2_overnight_formula" | "lwdg2_money_supply_bonds" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Not runnable"),
+        "lwdg2_dual_osc_5min" | "lwdg2_overnight_formula" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Not runnable"),
         "lwdg2_vol_up_up" => ("lwdg2_vol", "Volume / price studies", "Vol up, close up"),
         "lwdg2_vol_dn_up" => ("lwdg2_vol", "Volume / price studies", "Vol down, close up"),
         "lwdg2_vol_up_dn" => ("lwdg2_vol", "Volume / price studies", "Vol up, close down"),
         "lwdg2_vol_dn_dn" => ("lwdg2_vol", "Volume / price studies", "Vol down, close down"),
         "lwdg2_weekly_entry" => ("lwdg2_weekly", "Weekly entry signal", ""),
         "lwdg2_sli" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "SLI"),
+        "lwdg2_money_supply_bonds" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Thursday follows Wednesday (T-Bonds)"),
         "lwdg2_dc_lower_open" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Down close, lower open"),
         "lwdg2_hh_gap_sell" => ("lwdg2_daytrade", "Williams day trades (1985 seminar)", "Higher high, gap up sell"),
         "lwdg2_ultimate_osc" | "lwdg2_zero_balance" | "lwdg2_half_cycle" | "lwdg2_spread_seasonal" | "lwdg2_three_loss_rule" =>
@@ -113,7 +118,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "lwdg2_0105" => vec![p("pct", "Fraction of the close", 0.0105, 0.004, 0.02, 0.0005), p("reverse", "Reverse when the other number trades (non-default; reverse = 1 runs on the daily bar path)", 0.0, 0.0, 1.0, 1.0),
             // intraday wave 1: whichever number trades first is the day's trade; a minute reaching both without opening through one = unknown order, no trade
             p("path", "1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bar path", 1.0, 0.0, 1.0, 1.0)],
-        "lwdg2_vol_up_up" | "lwdg2_vol_dn_up" | "lwdg2_vol_up_dn" | "lwdg2_vol_dn_dn" | "lwdg2_sli" | "lwdg2_dc_lower_open" | "lwdg2_hh_gap_sell" => vec![],
+        "lwdg2_vol_up_up" | "lwdg2_vol_dn_up" | "lwdg2_vol_up_dn" | "lwdg2_vol_dn_dn" | "lwdg2_sli" | "lwdg2_dc_lower_open" | "lwdg2_hh_gap_sell" | "lwdg2_money_supply_bonds" => vec![],
         "lwdg2_weekly_entry" => vec![p("ticks", "Ticks beyond last week's low/high", 1.0, 1.0, 4.0, 1.0), p("tick", "Tick size in index points (S&P futures 0.05)", 0.05, 0.01, 1.0, 0.01)],
         _ => return None,
     })
@@ -191,6 +196,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (buy, sell)
             })
         }
+        // Thursday (weekday 4) after a traded Wednesday: trade the way Wednesday closed, open to close
+        "lwdg2_money_supply_bonds" => simulate(x, from, to, &day(f64::NAN, false), |i| {
+            if i < 2 || (days(&x.r[i].date) + 4).rem_euclid(7) != 4 || days(&x.r[i].date) - days(&x.r[i - 1].date) != 1 { return none; }
+            if c[i - 1] > c[i - 2] { (Some(Ent::Open), None) } else if c[i - 1] < c[i - 2] { (None, Some(Ent::Open)) } else { none }
+        }),
         "lwdg2_dc_lower_open" => simulate(x, from, to, &day(f64::NAN, false), |i| {
             if i < 2 { none } else if c[i - 1] < c[i - 2] && c[i - 1] < x.o[i - 1] && x.o[i] < c[i - 1] { (Some(Ent::Open), None) } else { none }
         }),
@@ -283,6 +293,16 @@ mod tests {
     use crate::Row;
     fn bar(d: &str, o: f64, h: f64, l: f64, c: f64) -> Row {
         Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None }
+    }
+    #[test]
+    fn thursday_follows_wednesday_open_to_close() {
+        // Unit fixture, no market data. 2000-01-05/12 are Wednesdays; 01-19 is left out (holiday), so 01-20 has no trade.
+        let b = |d: &str, c: f64| bar(d, c - 0.5, c + 1., c - 1., c);
+        let r = vec![b("2000-01-04", 100.), b("2000-01-05", 101.), b("2000-01-06", 103.), b("2000-01-11", 103.), b("2000-01-12", 102.), b("2000-01-13", 104.),
+            b("2000-01-18", 105.), b("2000-01-20", 106.)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("lwdg2_money_supply_bonds", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_px)).collect::<Vec<_>>(), vec![(1.0, 2, 102.5, 103.), (-1.0, 5, 103.5, 104.)]);
     }
     #[test]
     fn day_0105_buys_at_close_plus_pct_and_exits_close() {
