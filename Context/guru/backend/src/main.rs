@@ -753,7 +753,7 @@ fn catalogue_json(guru: &str) -> String {
             });
             format!(
                 "{{\"id\":\"{}\",\"name\":\"{}\",\"group\":\"{}\",\"session\":{},\"dir\":\"{}\",\"status\":\"{}\",\"status_note\":\"{}\",\"needs_volume\":{},\"needs_vix\":{},\"needs_series\":[{}],\"book\":\"{}\",\"family\":\"{}\",\"family_name\":\"{}\",\"variant\":\"{}\",\"rules\":[{}],\"notes\":\"{}\",\"claim\":{},\"instrument_policy\":{},\"gate\":{}}}",
-                d.id, esc(d.name), esc(d.group), d.session, d.dir, status, esc(why), d.needs_volume, d.needs_vix, d.needs_series.iter().map(|x| format!("\"{}\"", esc(x))).collect::<Vec<_>>().join(","), d.book, connors::family_of(d.id).0, esc(connors::family_of(d.id).1), esc(connors::family_of(d.id).2), rules.join(","), esc(&futures::zb_open_notes(d.id, d.notes)), claim, instrument_policy::metadata_json(d), gated.map_or("null".into(), |g| format!("{{\"verdict\":\"{}\",\"note\":\"{}\",\"allowed\":{},\"open_from\":{},\"book\":\"{}\",\"ours\":\"{}\"}}", if g.verdict=="verified" {"table_compared"} else {g.verdict}, esc(g.reason), g.allowed.map_or("null".into(), |a| format!("[{}]", a.iter().map(|t| format!("\"{}\"", t)).collect::<Vec<_>>().join(","))), g.clamp_open, esc(g.book), esc(g.ours)))
+                d.id, esc(d.name), esc(d.group), d.session, d.dir, status, esc(why), d.needs_volume, d.needs_vix, d.needs_series.iter().map(|x| format!("\"{}\"", esc(x))).collect::<Vec<_>>().join(","), d.book, connors::family_of(d.id).0, esc(connors::family_of(d.id).1), esc(connors::family_of(d.id).2), rules.join(","), esc(&futures::zb_open_notes(d.id, &connors::next_open_note(d.id, d.notes))), claim, instrument_policy::metadata_json(d), gated.map_or("null".into(), |g| format!("{{\"verdict\":\"{}\",\"note\":\"{}\",\"allowed\":{},\"open_from\":{},\"book\":\"{}\",\"ours\":\"{}\"}}", if g.verdict=="verified" {"table_compared"} else {g.verdict}, esc(g.reason), g.allowed.map_or("null".into(), |a| format!("[{}]", a.iter().map(|t| format!("\"{}\"", t)).collect::<Vec<_>>().join(","))), g.clamp_open, esc(g.book), esc(g.ours)))
             )
         })
         .collect();
@@ -844,7 +844,10 @@ impl SelectedContext<'_>{
                 }
                 for ((symbol,key),values) in &st.market_extra {
                     if is_vix_series(key)&&self.volatility_source(st).is_none(){continue;}
-                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));}
+                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){
+                        ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));
+                        if key=="DGS10"||key=="DTB3" {ctx.extra.insert(format!("{key}_PREV"),release::prior(rows.iter().map(|r|r.date.as_str()),values));}
+                    }
                 }
                 // EP4 (K51, #223): second series from the engine's own price file (NDX-SPX for hfm Ch.6 on US stocks, D1 CUD-06, unchanged)
                 if let Some(data)=books::rotation::PRELOADED.get() {second::inject(&mut ctx,data);}
@@ -2551,6 +2554,7 @@ fn main() {
                 if is_vix_series(key)&&volatility_source.is_none(){continue;}
                 if tk == "*" || tk == t {
                     c.extra.insert(key.clone(), release::column(key, rows.iter().map(|r| r.date.as_str()), m));
+                    if key == "DGS10" || key == "DTB3" { c.extra.insert(format!("{key}_PREV"), release::prior(rows.iter().map(|r| r.date.as_str()), m)); }
                 }
             }
             // lane IN2 (R4 #340): NIFTY / BANKNIFTY futures daily volume (days DI blanked stay NaN), read only by the cards that opt in (Ctx::fut_vol)

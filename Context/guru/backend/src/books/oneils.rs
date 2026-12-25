@@ -26,6 +26,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("target", "Profit objective, percent (printed 20-30)", 20., 15., 30., 1.),
         p("months", "Minimum sessions after the peak (printed 5-7 months, 21 per month)", 105., 63., 147., 1.),
         p("leader", "Former leader: minimum rise to the peak, percent", 100., 50., 300., 10.),
+        crate::connors::fill_param(),
     ])
 }
 
@@ -53,16 +54,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if broke && rallies >= need && hv && i - peak_i >= minb && i >= from {
                     let lo = (peak_i.saturating_sub(252)..=peak_i).map(|k| x.c[k]).fold(f64::MAX, f64::min);
                     if peak / lo - 1. >= lead {
-                        let e = x.c[i]; let (sp, tp) = (e * (1. + stop), e * (1. - tgt));
+                        let (ei, e) = if crate::connors::at_close(p) { (i, x.c[i]) } else { match crate::connors::next_real(x, i, to) { Some(j) => (j, x.o[j]), None => break } };
+                        let (sp, tp) = (e * (1. + stop), e * (1. - tgt));
                         let mut ex: Option<(usize, f64, &str)> = None;
-                        for j in i + 1..n {
+                        for j in (if ei == i { i + 1 } else { ei })..n {
                             if x.o[j] >= sp { ex = Some((j, x.o[j], "stop")); break; }
                             if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
                             if x.o[j] <= tp { ex = Some((j, x.o[j], "target")); break; }
                             if x.l[j] <= tp { ex = Some((j, tp, "target")); break; }
                         }
                         let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };
-                        if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: i, open, exits: vec![] }); }
+                        if xi > i { out.push(Trade { dir: -1., legs: vec![Leg { i: ei, px: e, w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if ei == i { "close" } else { "open" }, signal_i: i, open, exits: vec![] }); }
                         rallies = 0; broke = false; i = xi + 1; continue;
                     }
                 }
