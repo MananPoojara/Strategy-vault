@@ -20,7 +20,7 @@ use crate::connors::{sma, true_range, wilder, Claim, Ctx, Leg, ParamDef, Params,
 
 pub const BOOK: &str = "atm00";
 /// Admitted ids (authors/activetrader2/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm00_gold_digger", "atm00_bear_claw", "atm00_ma_9_18", "atm00_pullback1"];
+pub const REVIEWED: &[&str] = &["atm00_gold_digger", "atm00_bear_claw", "atm00_ma_9_18", "atm00_pullback1", "atm00_moore_season"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 // ------------------------------------------------------------------ shared helpers (used by atm01 / atm02)
@@ -250,11 +250,45 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"1. Exit at the open when the position shows a profit at the previous day's close. 2. Stop-loss: Exit with a loss if the market falls below the lowest low of the last two days.\" (TSL p.44) - \"the stop-loss is simply placed at the low of the pullback\": fixed at the lowest low of the signal bar and the bar before it"],
             "Book: 30 Nasdaq-100 stocks, Dec 1985-Aug 2000, 4% risk per trade: win 65%, avg 2.9 days, 3.7 trades/market/year (TSL p.44).",
             cl("n/a (3.7 per market per year)", "65%", "$3,091", "2.9 days", "30 Nasdaq-100 stocks 12/1985-8/2000")),
+        def!("atm00_moore_season", "Moore Research year-end stock-index seasonal (Nov 2000)", "Active Trader · Nov 2000", "Long", Live, false,
+            &["E|\"Strategy 1 - Buy on approximately 10/17\", exit 12/29; Strategy 2 10/26 to 1/19; Strategy 3 12/14 to 2/08; \"50-year 90% Strategy\" 10/27 to 1/5 (Table 1, p.39)",
+              "E|\"Using daily settlement prices, computers can simulate every possible combination to select historically optimum entry/exit dates.\" (p.39): entry at the close",
+              "E|A date without a session: entry on the next session, exit on the last session before it, as the printed yearly tables do (Tables 3 and 4: 10/26/97 traded 10/27, 1/19/91 traded 1/18, 2/8/98 traded 2/6)",
+              "X|Close of the exit date; no stop is stated",
+              "F|\"strategies may be devised for both futures instruments and index tracking stocks that seek to take advantage of historical tendencies in the stock market\" (p.41)"],
+            "IN-SAMPLE: Moore Research chose the four windows as the best dates on the same years the printed figures are measured on, so the printed win rates are not a forecast. One card; the window is a setting (1 = the article's first). Printed (Table 1, years ending 2000; win% / average): 10/17-12/29: S&P futures 18 years 83 / 5.32%, S&P index 50 years 82 / 3.64%, DJIA 50 years 80 / 3.31%. 10/26-1/19: 94 / 6.63%, 88 / 5.23%, 88 / 5.04%. 12/14-2/08: 89 / 4.71%, 70 / 3.39%, 68 / 3.20%. 10/27-1/05: index only, S&P 90 / 4.80%, DJIA 84 / 4.73%. Nasdaq 100, 15 years (Table 2): 73 / 9.52%, 87 / 15.49%, 93 / 12.58%, 87 / 11.83%. The printed futures figures use the March contract; ours is the back-adjusted continuous contract, and S&P futures stop at 31 Jul 1995. Ours for the printed entry years up to 1999, windows 1-4: SPX from 1983, 88 / 5.30%, 100 / 7.14%, 88 / 5.19%, 88 / 6.12%; DJIA from 1970, 80 / 3.46%, 93 / 5.75%, 73 / 4.35%, 87 / 5.00%; Nasdaq 100 from 1990, 80 / 13.75%, 90 / 18.87%, 100 / 14.88%, 80 / 14.05%; S&P futures 1982-1994, 77 / 4.00%, 92 / 5.02%, 85 / 4.28%, 85 / 4.05%. Russell 2000 and Value Line are not offered as printed markets.",
+            cl("18 / 50 (one per year)", "83%", "5.32%", "about 10 weeks", "March S&P futures 1983-2000 (window 1)")),
     ]
+}
+
+/// (entry month-day, exit month-day), the four windows of Tables 1-2.
+const WINDOWS: [(&str, &str); 4] = [("10-17", "12-29"), ("10-26", "01-19"), ("12-14", "02-08"), ("10-27", "01-05")];
+
+/// Buy the close of the first session on or after the entry date, sell the close of the last session on or before the exit date.
+fn season(x: &Ctx, from: usize, to: usize, window: usize) -> Vec<Trade> {
+    let (ent, ex) = WINDOWS[window.clamp(1, 4) - 1];
+    let (r, n) = (x.r, x.r.len());
+    let mut out = vec![];
+    let year = |i: usize| r[i].date[0..4].parse::<i32>().unwrap_or(0);
+    for y in year(0)..=year(n - 1) {
+        let (ed, xd) = (format!("{y}-{ent}"), format!("{}-{ex}", if ex < ent { y + 1 } else { y }));
+        let e = r.partition_point(|b| b.date < ed);
+        // e == 0: the series may start after the printed date, so the year is skipped
+        if e == 0 || e < from || e >= to || e >= n || r[e].date > xd { continue; }
+        let q = r.partition_point(|b| b.date <= xd) - 1;
+        if q <= e { continue; }
+        // the exit date is known to be past only when a later bar (or the date itself) exists
+        let open = q > to || (q == n - 1 && r[q].date < xd);
+        let z = if open { to } else { q };
+        out.push(Trade { dir: 1.0, legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: z, exit_px: x.c[z], reason: if open { "open" } else { "seasonal exit date" }.into(),
+            entry_kind: "close", signal_i: e, open, exits: vec![] });
+    }
+    out
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let d = catalogue().into_iter().find(|d| d.id == id)?;
+    if id == "atm00_moore_season" { return Some(("atm00_moore", "Moore Research year-end seasonal (Active Trader, Nov 2000)", d.name)); }
     Some(("atm00_tsl", "Active Trader · Trading System Lab 2000", d.name))
 }
 
@@ -269,6 +303,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm00_bear_claw" => vec![p("ma", "Trend MA days", 200., 50., 300., 10.), p("pdi_n", "DMI+ days", 14., 5., 30., 1.), p("mdi_n", "DMI- days", 8., 3., 30., 1.)],
         "atm00_ma_9_18" => vec![p("fast", "Short MA days", 9., 2., 50., 1.), p("slow", "Long MA days", 18., 5., 200., 1.)],
         "atm00_pullback1" => vec![p("ma", "Trend MA days", 50., 10., 200., 5.), p("stop_n", "Stop: lowest low of days", 2., 1., 10., 1.)],
+        "atm00_moore_season" => vec![p("window", "Window: 1 = 10/17-12/29, 2 = 10/26-1/19, 3 = 12/14-2/08, 4 = 10/27-1/05", 1., 1., 4., 1.)],
         _ => return None,
     })
 }
@@ -289,6 +324,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
     let on = crate::intraday_ep6::on(id, p); // EP6 (#243, lane K63)
     Some(match id {
+        "atm00_moore_season" => season(x, from, to, u("window")),
         "atm00_gold_digger" => {
             let wc = prev_week_closes(x);
             let (sp, lp, tp, hold, ln) = (g("stop_pct") / 100., g("lock_pct") / 100., g("tgt_pct") / 100., u("hold"), u("low_n"));
@@ -481,6 +517,19 @@ mod tests {
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (63, 100.2));
         assert_eq!((t[0].exit_i, t[0].exit_px), (64, 101.0));
     }
+    #[test]
+    fn moore_season_enters_after_and_exits_before_the_printed_dates() {
+        // 10/17/1999 is a Sunday (enter Mon 18), 12/29/1999 a Wednesday; window 2 exits 1/19/1991 (Saturday) on Fri 18.
+        let mut r = rows(&vec![(100., 101., 99., 100.); 5]);
+        for (b, d) in r.iter_mut().zip(["1999-10-15", "1999-10-18", "1999-12-29", "1999-12-30", "1999-12-31"]) { b.date = d.into(); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = season(&x, 0, 4, 1);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].open), (1, 1, 2, false));
+        for (b, d) in r.iter_mut().zip(["1990-10-25", "1990-10-26", "1991-01-18", "1991-01-21", "1991-01-22"]) { b.date = d.into(); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = season(&x, 0, 4, 2);
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i), (1, 1, 2));
+    }
 }
 
 // Instrument admission: Active Trader Trading System Lab 2000-2002 2026-10-25 block, moved from instrument_policy.rs on 31 Oct 2026 (lane ST).
@@ -488,7 +537,7 @@ mod tests {
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| (def.book=="atm00" && crate::books::atm00::reviewed(def.id)) || (def.book=="atm01" && crate::books::atm01::reviewed(def.id)) || (def.book=="atm02" && crate::books::atm02::reviewed(def.id)) || (def.book=="atm10" && crate::books::atm10::reviewed(def.id)),
-    label: "Thomas Stridsman's Trading System Lab columns tested Dow / Nasdaq-100 stock portfolios, S&P and currency futures with fixed-fractional sizing; runs on one index, ETF or single stock (US and India) are a declared application, one unit per trade.",
+    label: "Thomas Stridsman's Trading System Lab columns tested Dow / Nasdaq-100 stock portfolios, S&P and currency futures with fixed-fractional sizing; runs on one index, ETF or single stock (US and India) are a declared application, one unit per trade. The Moore Research year-end seasonal (Nov 2000) printed S&P futures and Nasdaq 100 results; its other index, ETF and stock runs are likewise a declared application.",
     basis: "Active Trader Magazine 2000-2002 Trading System Lab columns (PDF and DjVu copies in Books/Active Trader Magazine)",
 };
 
