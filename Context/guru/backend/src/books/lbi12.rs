@@ -199,7 +199,7 @@ fn dm_local(x: &Ctx, w0: usize, e: usize, n: usize) -> (Vec<f64>, Vec<f64>) {
         let up = x.h[i] - x.h[i - 1];
         let dn = x.l[i - 1] - x.l[i];
         let (a, b) = (up.max(0.), dn.max(0.));
-        let (pd, nd) = if a > 0. && b > 0. { if a > b { (a, 0.) } else if b > a { (0., b) } else { (0., 0.) } } else { (a, b) };
+        let (pd, nd) = if a > 0. && b > 0. { if crate::connors::dm_gt(a, b, x.h[i]) { (a, 0.) } else if crate::connors::dm_gt(b, a, x.h[i]) { (0., b) } else { (0., 0.) } } else { (a, b) };
         p[i - w0] = pd; m[i - w0] = nd;
         tr[i - w0] = (x.h[i] - x.l[i]).max((x.h[i] - x.c[i - 1]).abs()).max((x.l[i] - x.c[i - 1]).abs());
     }
@@ -413,7 +413,10 @@ fn sim(id: &str, x: &Ctx, p: &[f64], s: usize, e: usize, opt: &Opt) -> Vec<Trade
                         continue; // at most one fill per bar; a cross on a fill bar is not re-read
                     }
                 }
-                let (a, z, a1, z1) = (pdi[k(i)], ndi[k(i)], pdi[k(i - 1)], ndi[k(i - 1)]);
+                // R4 #920: equal N-day DM sums differ by float rounding; equal is no cross.
+                let eq = |p: f64, m: f64| if (p - m).abs() <= 1e-9 * p.max(m) { p } else { m };
+                let (a, a1) = (pdi[k(i)], pdi[k(i - 1)]);
+                let (z, z1) = (eq(a, ndi[k(i)]), eq(a1, ndi[k(i - 1)]));
                 if !(a.is_finite() && a1.is_finite()) { continue; }
                 let up = a > z && a1 <= z1;
                 let dn = z > a && z1 <= a1;

@@ -809,8 +809,8 @@ fn adx_k(x: &Ctx, len: usize) -> Vec<f64> {
     for i in 1..n {
         let tr = (x.h[i] - x.l[i]).max(x.h[i] - x.c[i - 1]).max(x.c[i - 1] - x.l[i]);
         let (up, dn) = (x.h[i] - x.h[i - 1], x.l[i - 1] - x.l[i]);
-        let pdm = if up > dn { up.max(0.) } else { 0. };
-        let mdm = if dn > up { dn.max(0.) } else { 0. };
+        let pdm = if crate::connors::dm_gt(up, dn, x.h[i]) { up.max(0.) } else { 0. };
+        let mdm = if crate::connors::dm_gt(dn, up, x.h[i]) { dn.max(0.) } else { 0. };
         trl = coeff * trl + tr; pl = coeff * pl + pdm; ml = coeff * ml + mdm;
         let pdi = (100. * pl / (trl + tiny)).floor(); let mdi = (100. * ml / (trl + tiny)).floor();
         let dx = (100. * (pdi - mdi).abs() / (pdi + mdi + tiny)).floor();

@@ -153,8 +153,8 @@ fn dmi3(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let (mut pdm, mut mdm) = (vec![f64::NAN; k], vec![f64::NAN; k]);
     for i in 1..k {
         let (up, dn) = (x.h[i] - x.h[i - 1], x.l[i - 1] - x.l[i]);
-        pdm[i] = if up > dn && up > 0. { up } else { 0. };
-        mdm[i] = if dn > up && dn > 0. { dn } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(up, dn, x.h[i]) && up > 0. { up } else { 0. };
+        mdm[i] = if crate::connors::dm_gt(dn, up, x.h[i]) && dn > 0. { dn } else { 0. };
     }
     let mut tr = crate::connors::true_range(x.r);
     if k > 0 { tr[0] = f64::NAN; }

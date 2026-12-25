@@ -252,7 +252,8 @@ fn dmi_ts(x: &Ctx, n: usize, cb1: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let dm = |i: usize| {
         let p = (h[i] - h[i - 1]).max(0.);
         let m = (l[i - 1] - l[i]).max(0.);
-        (if m >= p { 0. } else { p }, if p >= m { 0. } else { m })
+        let gt = crate::connors::dm_gt; // R4 #920: a tie zeroes both, as the quoted line says
+        (if gt(p, m, h[i]) { p } else { 0. }, if gt(m, p, h[i]) { m } else { 0. })
     };
     let (mut pdi, mut mdi, mut dx, mut adx) = (vec![f64::NAN; len], vec![f64::NAN; len], vec![f64::NAN; len], vec![f64::NAN; len]);
     let (mut sp, mut sm, mut st) = (0., 0., 0.);

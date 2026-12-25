@@ -95,7 +95,7 @@ pub fn dmi3(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let trs = true_range(x.r);
     for i in 1..len {
         let (mut up, mut dn) = ((x.h[i] - x.h[i - 1]).max(0.), (x.l[i - 1] - x.l[i]).max(0.));
-        if dn > up { up = 0. } else if up > dn { dn = 0. }
+        if crate::connors::dm_gt(dn, up, x.h[i]) { up = 0. } else if crate::connors::dm_gt(up, dn, x.h[i]) { dn = 0. }
         pdm[i] = up; mdm[i] = dn; tr[i] = trs[i];
     }
     let (sp, sm, st) = (wilder(&pdm, n), wilder(&mdm, n), wilder(&tr, n));

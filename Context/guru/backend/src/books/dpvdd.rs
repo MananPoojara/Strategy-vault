@@ -42,8 +42,8 @@ fn adx(h: &[f64], l: &[f64], c: &[f64], n: usize) -> Vec<f64> {
     let (mut pdm, mut mdm, mut tr) = (vec![0.; len], vec![0.; len], vec![0.; len]);
     for i in 1..len {
         let (up, dn) = (h[i] - h[i - 1], l[i - 1] - l[i]);
-        pdm[i] = if up > dn && up > 0. { up } else { 0. };
-        mdm[i] = if dn > up && dn > 0. { dn } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(up, dn, h[i]) && up > 0. { up } else { 0. };
+        mdm[i] = if crate::connors::dm_gt(dn, up, h[i]) && dn > 0. { dn } else { 0. };
         tr[i] = (h[i] - l[i]).max((h[i] - c[i - 1]).abs()).max((l[i] - c[i - 1]).abs());
     }
     let nf = n as f64;

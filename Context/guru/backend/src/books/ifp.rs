@@ -77,7 +77,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if !pc.is_nan() {
                 let tr = (h - l).max((h - pc).abs()).max((l - pc).abs());
                 let up = h - ph; let dn = pl - l;
-                let pdm = if up > dn && up > 0. { up } else { 0. }; let mdm = if dn > up && dn > 0. { dn } else { 0. };
+                let pdm = if crate::connors::dm_gt(up, dn, h) && up > 0. { up } else { 0. }; let mdm = if crate::connors::dm_gt(dn, up, h) && dn > 0. { dn } else { 0. };
                 k += 1;
                 if k <= na { str_ += tr; sp += pdm; sm += mdm; } else { str_ = str_ - str_ / na as f64 + tr; sp = sp - sp / na as f64 + pdm; sm = sm - sm / na as f64 + mdm; }
                 if k >= na {

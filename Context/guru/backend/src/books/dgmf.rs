@@ -98,8 +98,8 @@ fn dmi(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let trs = true_range(r);
     for i in 1..len {
         let up = r[i].high - r[i - 1].high; let dn = r[i - 1].low - r[i].low;
-        pdm[i] = if up > dn && up > 0. { up } else { 0. };
-        mdm[i] = if dn > up && dn > 0. { dn } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(up, dn, r[i].high) && up > 0. { up } else { 0. };
+        mdm[i] = if crate::connors::dm_gt(dn, up, r[i].high) && dn > 0. { dn } else { 0. };
         tr[i] = trs[i];
     }
     let (sp, sm, st) = (wilder(&pdm, n), wilder(&mdm, n), wilder(&tr, n));

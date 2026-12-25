@@ -40,8 +40,8 @@ fn dmi(h: &[f64], l: &[f64], c: &[f64], n: usize) -> (Vec<f64>, Vec<f64>, Vec<f6
     for i in 1..m {
         tr[i] = (h[i] - l[i]).max((h[i] - c[i - 1]).abs()).max((l[i] - c[i - 1]).abs());
         let (up, dn) = (h[i] - h[i - 1], l[i - 1] - l[i]);
-        pd[i] = if up > dn && up > 0.0 { up } else { 0.0 };
-        md[i] = if dn > up && dn > 0.0 { dn } else { 0.0 };
+        pd[i] = if crate::connors::dm_gt(up, dn, h[i]) && up > 0.0 { up } else { 0.0 };
+        md[i] = if crate::connors::dm_gt(dn, up, h[i]) && dn > 0.0 { dn } else { 0.0 };
     }
     let nf = n as f64;
     let (mut st, mut sp, mut sm) = (tr[1..=n].iter().sum::<f64>(), pd[1..=n].iter().sum::<f64>(), md[1..=n].iter().sum::<f64>());
