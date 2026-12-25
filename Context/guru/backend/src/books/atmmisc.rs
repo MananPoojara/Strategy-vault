@@ -8,7 +8,7 @@ use Status::*;
 
 pub const BOOK: &str = "atmmisc";
 /// Admitted ids (authors/activetrader/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atmmisc_sma_contra"];
+pub const REVIEWED: &[&str] = &["atmmisc_sma_contra", "atmmisc_hlr"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -30,9 +30,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit all long positions next day at the close if the EMA(7) of the previous bar is higher than the EMA(10) of the previous bar.\""],
           "Reading [C]: the exit is taken when EMA(7) > EMA(10) on the last completed bar; read literally ('previous bar' = the bar before it) every entry would be exited at its own entry close, which cannot produce the published ~67% winners / +1.0% average. Each multiplier's cross adds one leg (weight p.w = 0.10, book 10% per position), at most four open. EMA = Wealth-Lab EMA (SMA seed) [B]. Book: 17-stock AT portfolio 8/1996-7/2006, +211%, max DD -29.61%, ~67% winners.",
           c("n/a", "~67%", "+1.0%", "", "AT 17-stock portfolio 8/1/1996-7/31/2006: +211%")),
-        d("atmmisc_hlr", "Countertrend HLR · buy HLR(10) < 0.3, hold 10 days", "TSL Sep 2006 (binder TSL V2 p.22-23)", "Long",
-          NotTestable("the HLR indicator ('based on 10-day highs and lows') is defined only in a Futures System Lab column that is not in the binder; its formula is not given"),
-          &["E|\"1. Go long tomorrow when the HLR indicator falls below 0.3.\"", "X|\"2. Exit long after holding position 10 days.\""], "Not completed.", None),
+        d("atmmisc_hlr", "Countertrend HLR · buy HLR(10) falls below 0.3, hold 10 days", "TSL Sep 2006 (binder TSL V2 p.22-23)", "Long", Live,
+          &["E|\"1. Go long tomorrow when the HLR indicator falls below 0.3.\"", "X|\"2. Exit long after holding position 10 days.\"",
+            "A|HLR = (close - 10-day lowest low) / (10-day highest high - lowest low), today included: Currency Trader Aug 2006 p.28 defines HLR as price's relative location within the high-low range of the past x bars; the column says \"based on 10-day highs and lows\"",
+            "A|\"Falls below\" = the day the line crosses 0.3 from above; option: any day below",
+            "A|Exit at the open of the tenth bar after the entry bar, as shown by the three printed Microsoft trades of 1996 (entries 1 Mar, 11 Apr, 6 May)",
+            "A|A new signal on the exit day counts"],
+          "The three printed Microsoft trades (+1.31%, +9.3%, +5.24%) come out as +1.24%, +9.41% and +5.32% with the article's 0.2% slippage a side. Book: 17 stocks 1995-2005. The same line is the 10-day fast stochastic %K / 100.",
+          c("n/a", "51.46%", "+0.72%", "10 days", "17-stock AT portfolio 1995-2005: 2,056 trades, +98.09% (5% of equity per position)")),
     ]
 }
 
@@ -48,7 +53,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atmmisc_kt_opp" => vec![p("k_lo", "All %K below", 5., 1., 30., 1.), p("cmo_n", "Index CMO length", 14., 5., 30., 1.), p("cmo_lvl", "Index CMO below", -40., -80., 0., 5.),
             p("tgt", "Profit target %", 4., 1., 15., 0.5), p("k_hi", "Exit when any %K closes above", 70., 50., 95., 1.), p("min_px", "Minimum close ($)", 5., 0., 50., 1.)],
         "atmmisc_antitrend_ema" => vec![p("fast", "Fast EMA", 7., 2., 20., 1.), p("slow", "Slow EMA", 10., 3., 40., 1.), p("w", "Weight per position (fraction of equity)", 0.10, 0.01, 1., 0.01)],
-        "atmmisc_hlr" => vec![],
+        "atmmisc_hlr" => vec![p("n", "HLR length", 10., 3., 50., 1.), p("th", "Buy level", 0.3, 0.05, 0.5, 0.05), p("hold", "Days held", 10., 1., 40., 1.), p("any", "1 = buy on any day below the level", 0., 0., 1., 1.)],
         _ => return None,
     })
 }
@@ -107,7 +112,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             finish(&mut out, cur, x, to);
             out
         }
-        "atmmisc_hlr" => vec![],
+        "atmmisc_hlr" => {
+            let (m, th, hold, any) = (u("n"), g("th"), u("hold"), g("any") > 0.5);
+            let v: Vec<f64> = (0..n).map(|i| { let (lo, hi) = (ll(l, i, m), hh(h, i, m)); if hi > lo { (c[i] - lo) / (hi - lo) } else { f64::NAN } }).collect();
+            by_open(x, from, to, |i, pos, t| match t {
+                Some(t) if pos != 0 => (i + 1 - t.legs[0].i >= hold).then_some(0),
+                _ => (v[i] < th && (any || (i > 0 && !(v[i - 1] < th)))).then_some(1),
+            })
+        }
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod hlr_tests {
+    use super::*;
+    #[test]
+    fn hlr_buys_the_cross_and_sells_ten_opens_later() {
+        let rows: Vec<crate::Row> = (0..30).map(|i| { let c = if i == 12 { 91. } else { 100. }; crate::Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: 100., high: 110., low: 90., close: c, volume: None } }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run("atmmisc_hlr", &x, 0, 29, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i, t[0].exit_i, t[0].open), (1, 13, 23, false));
+    }
 }

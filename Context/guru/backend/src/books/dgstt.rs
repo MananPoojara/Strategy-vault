@@ -25,7 +25,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("dgstt_short", "Selling short overbought stocks", "STTA ch.10", "Short", Status::NotTestable("universe-relative T/D thresholds and no single exit (close of day 3 or 4) are given; event study tables only"),
           &["E|Overbought in 16 and 32 day frames, rose the previous day, OPE1 > K1*CLO0; short at the open (p.51-53)", "X|\"The optimal time to close your short position is the market closing on day #3 or #4\" (p.53)"],
           ""),
-        d("dgstt_oversold16", "Oversold 16-day (T < -0.5581, D < -1.185) event study", "How to Win part 4", "Long", Status::NotTestable("an event study: the holding period N = 1..9 days is the study variable, no exit rule is fixed (p.44)"),
+        d("dgstt_oversold16", "Oversold 16-day (T < -0.5581, D < -1.185) event study", "How to Win part 4", "Long", Status::NotTestable("an event study: the holding period N = 1..9 days is the study variable, no exit rule is fixed (p.44); the same entry with the p.45 holding time of three to five days is already the card dwsmg_dev16"),
           &["E|Oversold within 16 days: T < -0.5581 and D < -1.185 (p.44)"],
           ""),
         d("dgstt_upgrades", "Analyst upgrade pullback", "STTA ch.11.3", "Long", Status::NotTestable("discretionary (\"buy this stock when pullback is over\") and needs a dated feed of analyst-upgrade news"),

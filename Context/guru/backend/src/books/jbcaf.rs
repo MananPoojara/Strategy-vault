@@ -44,7 +44,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           NotTestable("no fixed lengths (5/21, 3/11, 13/21, 3/7, exponential versions shown, p.226-229); crossovers 'should ideally be employed during the time window top or bottom for given cycle' and entries at 'resistance and support levels' (p.231)"),
           &["E|\"Buy and sell signals of the oscillator/moving average combination are generated on crossovers\" (p.231)"], "Listed so the pipeline knows these pages were read."),
         d("jbcaf_mah_mal", "MAH / MAL cycle-top and cycle-low timing, support/resistance", "Ch.8-9 · Support, Resistance, Price Projections; MAH and MAL", "Long/Short",
-          NotTestable("used with cycle expectations and support/resistance judgement (p.217-223); price projections are judgement (Ch.8)"),
+          NotTestable("the MAH / MAL signal is the rule of the live card jbcaf_mac_10h8l (10-day high / 8-day low averages, two closes outside; only the chart timeframe differs, weekly Fig 9.9 and monthly Fig 9.8); the cycle expectations, support/resistance and price projections around it are judgement (p.217-223, Ch.8)"),
           &["E|\"Cycle lows are usually established as prices begin to make consecutive closes above the MAH value\" (p.220)"], "Listed so the pipeline knows these pages were read."),
         d("jbcaf_open_close5", "5-period open / 5-period close moving averages", "Ch.12 · Openings and Closings", "Long/Short",
           NotTestable("rule 4: 'most effective in conjunction with cycles, within the anticipated time frame of a cycle top or bottom'; rule 5: 'If a cycle is due to top or bottom but if no 5 open/5 close signal appears within the time window, no action is taken, and vice versa' (p.259) - the trade needs the cycle window (judgement)"),

@@ -278,18 +278,18 @@ pub fn load_tbond(dir: &std::path::Path) -> Option<BTreeMap<String, f64>> {
 /// Text only: appended to the card notes (main.rs catalogue); no calculation reads it. Lanes adding &ZB open-readers (e.g. F1D)
 /// add a row to ZB_OPEN_CARDS.
 pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open sits at the previous close (median gap at most 1 tick, a third of days exactly equal), so open fills and open-based levels in those 11 months are not true opening prices (R4 #331; the whole history is kept, as for the NIFTY opens).";
-/// (card id, trades affected in 1999-12..2000-10 = open fills, or trades held through a stop/target check or pattern that reads
-/// the open, per ZB-OPEN.md; extra sentence when the card's SIGNAL reads the open).
+/// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
+/// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
 pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
     ("ch_bta2_adx_burst", 5, " 5 of its &ZB trades are held through those months and enter at the open; none leaves at one."),
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     ("pbwts_dow_oc", 43, " It trades the open every Monday-Friday it is set for; 43 of its &ZB trades fall in those months and enter at the open."), // Q455
-    ("rgc_ga1723", 8, " It buys at the open: 8 of its &ZB entries fall in those months (9 trades are held through them)."), // Q455
+    ("rgc_ga1723", 9, " It buys at the open: 8 of its &ZB entries fall in those months (9 trades are held through them)."), // Q455
     ("rgc_cot", 5, " 4 of its &ZB trades are entered in those months (8 open fills) and 1 more is held into them."), // R4 #774
-    ("dmst2_noisechannel2", 0, " 6 of its &ZB trades are held through those months; none fills at an open there."),
+    ("dmst2_noisechannel2", 6, " 6 of its &ZB trades are held through those months; none fills at an open there."),
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
-    ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 4, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
+    ("mrina_xstoch14", 4, " Its orders fill at the next open; 4 of its 4 trades held through those months fill at an open."), ("hwdti_ma_sar", 0, " 7 of its trades are held through those months; its fills are at closes."), ("krftj_pro", 46, " 46 of its trades are held through those months; its stop fills read the open."), ("scpanag_2close", 0, " 5 of its trades are held through those months; its fills are at week closes."),
     ("mhs_ua830406_1", 0, ""), ("mhs_ua830407_1", 2, ""), ("mhs_ua830826_1", 4, ""), ("mhs_ua830131_1", 3, ""), ("mhs_ua830304_1", 2, ""),
     ("mhs_ua830125_1", 0, ""),
     ("mhs_us800310_1", 3, " This pattern itself reads the open (O(0)-O(2)): 3 of its signals in those months are read from these opens."),
@@ -301,90 +301,300 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("jcurt_jk20_usb", 18, " Its time exits fill at the next open and its stop entries at the open when gapped; 18 of its fills are at the open's price in those months."), // lane PH
     ("ltwr_waverider", 6, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH
     ("lebfut_phoenix", 2, ""), ("lebfut_serendipity", 12, " Its entry stops are set from the day's open (open + 22/32, open - 16/32) and its profit exits fill at the next open."), ("lebfut_sidewinder", 6, ""), // lane I2 (R4 #392); counts = trades with an entry or exit in those months
-    ("fot08_pretrend", 56, " Its stop entries fill at the open on a gap; 56 of its &ZB trades are entered in those months (57 touch them)."), // Q461 K3
+    ("fot08_pretrend", 57, " Its stop entries fill at the open on a gap; 56 of its &ZB trades are entered in those months (57 touch them)."), // Q461 K3
     ("lebfut_bigdipper", 5, " Its entry stop is set from the next open (reads the open); 5 of its trades are entered or held in those months (R4 #331, K3 Q439)."), // REV-1128a
-    ("lg3k_tb_rev", 18, ""),
-    ("lwicw_bond_month_day1", 11, ""), ("lwicw_bond_month_day1_gold", 7, ""), // lane F1D m6 (R4 #331), added at integration int-1114i2
+    ("lg3k_tb_rev", 19, ""),
+    ("lwicw_bond_month_day1", 11, ""), ("lwicw_bond_month_day1_gold", 7, ""), // lane F1D m6 (R4 #331), added at integration int-1114i2,
+    ("rjmil_bigtrend", 12, " 12 of its &ZB trades have a fill at the open in those months (19 fills): long entries and time exits fill at the open."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("ch_cbpb_dollar", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_cbpb_target", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_cbpb_trail", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_bta2_adx30", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_bta2_adx_rising", 9, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_bta2_cbo_20tick", 3, ""),
+    ("ch_bta2_cbo_inside", 4, ""),
+    ("ch_bta2_cbo_ref", 2, ""),
+    ("ch_bta2_cbo_trail5", 13, " 1 of its order fill there is at the open's price."),
+    ("ch_bta2_cbo_volexit", 6, ""),
+    ("ch_bta2_goldbond_adx", 13, " 24 of its order fills there are at the open's price."),
+    ("ch_bta2_goldbond_ma", 5, " 7 of its order fills there are at the open's price."),
+    ("ch_bta2_intermarket_trio", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_bta2_pullback", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("eykpa_oops", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ftm_rg_reportday", 5, " 5 of its order fills there are at the open's price."),
+    ("jcast_swing", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jcrtr_tr2", 3, ""),
+    ("lebtc_25x25", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwdtfo_vb_hilo_bonds", 13, ""),
+    ("lwicw_bond_holidays", 9, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_3up_thu_sell_bonds", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_bonds_8day", 13, ""),
+    ("lwlts_gsv_bonds", 32, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_month_day1_bonds", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_oops_buy_bonds", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_oops_buy_bonds_ma9", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_oops_sell_bonds_ma9", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_oops_sell_bonds_wed", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_outside_down_bonds", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_outside_down_bonds_xthu", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm12_sell_bonds", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm12_sell_gold_bonds", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm18_bonds", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm18_gold_bonds", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm19_bonds", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm20_bonds", 10, " 10 of its order fills there are at the open's price."),
+    ("lwlts_tdm21_bonds", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm22_bonds", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm22_gold_bonds", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdm8_bonds", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwlts_tdw_bonds", 15, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwmdc_bond_tdom20", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_dec_td14_buy", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_dec_td22_buy", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_jul_td12_sell", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_labor_buy", 1, " 2 of its order fills there are at the open's price."),
+    ("lwnl_bond_memorial_buy", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_newyear_sell", 1, " 2 of its order fills there are at the open's price."),
+    ("lwnl_bond_sep_td19_buy", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_sep_td20_buy", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_sep_td4_sell", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_sep_td9_sell", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwnl_bond_xmas_buy", 1, " 2 of its order fills there are at the open's price."),
+    ("lwnl_bonds_oct", 1, " 1 of its order fill there is at the open's price."),
+    ("lwnl_jan97_bonds", 1, " 1 of its order fill there is at the open's price."),
+    ("lwstc_ma18_two_bar", 6, ""),
+    ("mbhfe_bond_bill_utility", 5, " 9 of its order fills there are at the open's price."),
+    ("pattb_oops", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_mom_rsi", 9, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_my_rsi", 12, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_trail_pct", 7, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pfwlk_ma50_break", 8, " 1 of its order fill there is at the open's price."),
+    ("rgc_ga1197", 9, " 8 of its order fills there are at the open's price."),
+    ("rgc_ga1909", 14, " 14 of its order fills there are at the open's price."),
+    ("rgc_ga2329", 14, " 14 of its order fills there are at the open's price."),
+    ("rgc_tb_ed_div", 6, " 10 of its order fills there are at the open's price."),
+    ("rgc_tb_hg_div", 19, " 36 of its order fills there are at the open's price."),
+    ("rgc_tb_uty_div", 16, " 30 of its order fills there are at the open's price."),
+    ("rgc_tb_xau_div", 13, " 24 of its order fills there are at the open's price."),
+    ("scswrl_reverse", 8, ""),
+    ("scswrl_underlying", 9, ""),
+    ("stad5_chbopb", 37, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tcdt_ut1", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tcdt_ut2", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tcdt_ut3", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tcdt_ut4", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tcdt_ut5", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tchic_test48", 7, ""),
+    ("tpl301_three_closes", 14, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("utt302_chande_pb", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("w59tw_bci", 115, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 /// Lane PF (F1C item 4): the same 1999-12..2000-10 open episode on Norgate &ZN (10-year T-note), measured the ZB-OPEN.md way
 /// (median |open - previous close| 0.5-1.5 ticks of 1/32 and 10-48% zero gaps in those months, vs 3-4.5 ticks and 0-10% in 1995-99).
 pub const ZN_OPEN_NOTE: &str = "On Norgate &ZN, from 1999-12 to 2000-10 the open sits at or near the previous close (median gap 0.5-1.5 ticks, 10-48% of days exactly equal), as on &ZB (R4 #331), so open fills in those 11 months are not true opening prices (the whole history is kept).";
 pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
-    ("ftm_rg_feedback", 0, " 3 of its trades are held through those months; none of its stop fills is at an open there."),
+    ("ftm_rg_feedback", 3, " 3 of its trades are held through those months; none of its stop fills is at an open there."),
     ("ftm_rg_intermarket", 23, " All 23 lie inside the article's test period (1988-2002); the signals read closes only."),
     // review PF2 b9ca8ce8 M16: Abel's hard stop fills at the open when gapped; 4 of its 99 &ZN trades are held through those months
-    ("scabeldiv_sma", 4, " They are held through those months; none of their exits fills at an open there."),
+    ("scabeldiv_sma", 1, " They are held through those months; none of their exits fills at an open there."),
     // lane K4: Ruggiero T-note dates; only the Oct 2 exit is at an open by default
     ("ftm2_rg_tnote_seas", 1, " It is the exit of 2 October 2000, which fills at the open; with the option fill=1 the 2000 opens of 2 February and 26 April fall in it too."),
     ("andro_andromeda", 3, " Its orders all fill at the next open; signals read closes only."),
-    ("ltwr_waverider", 4, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH
+    ("ltwr_waverider", 4, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH,
+    ("rjmil_bigtrend", 12, " 12 of its &ZN trades have a fill at the open in those months (20 fills): long entries and time exits fill at the open."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("ch_cbpb_dollar", 9, " 9 of its order fills there are at the open's price."),
+    ("ch_cbpb_target", 11, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_cbpb_trail", 4, " 4 of its order fills there are at the open's price."),
+    ("ftm_rg_reportday", 6, " 6 of its order fills there are at the open's price."),
+    ("jmtwc_bearish_engulfing", 9, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bearish_harami", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bearish_spinning_top", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_abandoned_baby", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_engulfing", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_harami", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_spinning_top", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_dragonfly_doji", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_gravestone_doji", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_hammer", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_hanging_man", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_inverted_hammer", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_morning_star", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_piercing_line", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_shooting_star", 5, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_black_crows", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_black_crows_bought", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_white_soldiers", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_tweezer_bottom", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jt_luxor_daily", 10, " 3 of its order fills there are at the open's price."),
+    ("pbwts_mom_rsi", 7, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_my_rsi", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_trail_pct", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tchic_test48", 6, ""),
+    ("tpl301_three_closes", 19, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("utt302_chande_pb", 9, " 9 of its order fills there are at the open's price."),
 ];
 /// Review PF2 e41b28c8 M17: Norgate &ZC (corn) has a longer episode of the same kind, 1999-12 to about 2006-12 (most months 15-82% of days
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lebcafm_envelope", 45, " Its orders fill at the next open; 88 of its fills in 1999-12..2006-12 are at an open."),
     // lane K4: Ruggiero corn dates fill at the close by default
     ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
     ("ch_bta2_adx_burst", 33, " 33 of its &ZC trades are held through 1999-12..2006-12; they enter at the open and 1 also leaves at one."),
     ("ilmer_mom12", 10, " Its orders fill at the next open; 9 of its fills in 1999-12..2006-12 are at an open."),
-    ("slmma_delphic", 5, " 29 of its &ZC trades are held through 1999-12..2006-12; 5 fills (gapped stop orders) are at an open there."),
-    ("jhbct_weekly_close", 0, " 70 of its trades are held through 1999-12..2006-12; none fills at an open there."), ("jhbct_weekly_close4", 1, " 136 of its trades are held through 1999-12..2006-12; 1 fills at an open there."),
+    ("slmma_delphic", 29, " 29 of its &ZC trades are held through 1999-12..2006-12; 5 fills (gapped stop orders) are at an open there."),
+    ("jhbct_weekly_close", 0, " 70 of its trades are held through 1999-12..2006-12; none fills at an open there."), ("jhbct_weekly_close4", 0, " 136 of its trades are held through 1999-12..2006-12; 1 fills at an open there."),
     ("andro_andromeda", 30, " Its orders all fill at the next open; 7 of them fall inside The Trading Plan's 1980-2001 window and #168 passes without them."),
-    ("scabeldiv_sma", 26, " They are held through those years; 2 of their exits fill at an open there."),
-    ("ltwr_waverider", 24, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at an open there."), // lane PH
+    ("scabeldiv_sma", 16, " They are held through those years; 2 of their exits fill at an open there."),
+    ("ltwr_waverider", 23, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at an open there."), // lane PH,
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("bmsos_dmac", 40, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jb624_cot", 17, " 32 of its order fills there are at the open's price."),
+    ("jmtwc_bearish_engulfing", 17, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bearish_harami", 32, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bearish_kicker", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bearish_spinning_top", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_abandoned_baby", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_engulfing", 47, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_harami", 39, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_kicker", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_bullish_spinning_top", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_dark_cloud_cover", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_dragonfly_doji", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_gravestone_doji", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_hammer", 21, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_hanging_man", 3, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_inverted_hammer", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_loose_kicker", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_piercing_line", 20, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_shooting_star", 14, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_black_crows", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_black_crows_bought", 0, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_line_strike", 1, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_three_white_soldiers", 2, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_tweezer_bottom", 13, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jmtwc_tweezer_top", 4, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("jpma_two_range", 88, " 174 of its order fills there are at the open's price."),
+    ("lwmil_momentum", 344, " 686 of its order fills there are at the open's price."),
+    ("lwnl_corn_jul_td2_short", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwstc_ma18_two_bar", 50, " 8 of its order fills there are at the open's price."),
+    ("pbwts_mom_rsi", 31, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_my_rsi", 34, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_trail_pct", 8, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pfwlk_ma50_break", 86, " 21 of its order fills there are at the open's price."),
+    ("rgc_corn_counterseasonal", 9, " 18 of its order fills there are at the open's price."),
+    ("tchic_test48", 56, " 4 of its order fills there are at the open's price."),
+    ("wdgig_thrust", 152, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 /// Lane PH (WaveRider): the same CBOT pattern on soybean meal and soybeans, measured as ZC (share of days whose open equals the previous close).
 pub const ZM_OPEN_NOTE: &str = "On Norgate &ZM, from 1999-12 to about 2007-12 the open often sits at the previous close (in most months 15-57% of days exactly equal, against 0-15% in 1995-99 and 0-14% from 2008), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
-pub const ZM_OPEN_CARDS: &[(&str, usize, &str)] = &[("ltwr_waverider", 42, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at an open there.")];
+pub const ZM_OPEN_CARDS: &[(&str, usize, &str)] = &[("ltwr_waverider", 42, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at an open there."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("jb624_cot", 25, " 48 of its order fills there are at the open's price."),
+    ("lwmil_momentum", 348, " 694 of its order fills there are at the open's price."),
+    ("pfwlk_ma50_break", 104, " 27 of its order fills there are at the open's price."),
+    ("tpl301_three_closes", 155, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+];
 pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 the open often sits at the previous close (13-41% of days exactly equal in most months to 2003, 5-24% to 2007, against 0-10% in 1995-99 and 0-14% from 2008), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 /// Lane PH (wdgig_pct3): Norgate &ZW (wheat), measured the same way: 27-30% of days open exactly at the previous close in 1998-07..2000,
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lebcafm_envelope", 55, " Its orders fill at the next open; 108 of its fills in 1998-07..2005-12 are at an open."),
     ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
     // price = back-adjusted open + the trade's entry roll offset (review 4d49d05d B1; authors/ph/w/open_cards2.out)
     ("wdgig_pct3", 118, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
     ("ch_bta2_adx30", 20, " They are held through those years (a stop that the open gaps through fills at the open); 21 of their fills are at the open's price there."),
     ("ch_bta2_adx_rising", 67, " They are held through those years (a stop that the open gaps through fills at the open); 104 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_inside", 95, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_ref", 53, " They are held through those years (a stop that the open gaps through fills at the open); 0 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_trail5", 95, " They are held through those years (a stop that the open gaps through fills at the open); 6 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_volexit", 70, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_inside", 74, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_ref", 10, " They are held through those years (a stop that the open gaps through fills at the open); 0 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_trail5", 85, " They are held through those years (a stop that the open gaps through fills at the open); 6 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_volexit", 68, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
     ("ch_bta2_cbo_20tick", 31, " They are held through those years (a stop that the open gaps through fills at the open); 3 of their fills are at the open's price there."),
     ("ch_bta2_pullback", 56, " They are held through those years (a stop that the open gaps through fills at the open); 57 of their fills are at the open's price there."),
-    ("scabeldiv_sma", 22, " They are held through those years (a stop that the open gaps through fills at the open); 0 of their fills are at the open's price there.")];
+    ("scabeldiv_sma", 12, " They are held through those years (a stop that the open gaps through fills at the open); 0 of their fills are at the open's price there."),
+    ("rjmil_bigtrend", 83, " 83 of its &ZW trades are held through those years; 116 of its fills in them are at an open (long entries and time exits)."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("jb624_cot", 23, " 45 of its order fills there are at the open's price."),
+    ("lwmil_momentum", 328, " 654 of its order fills there are at the open's price."),
+    ("lwnl_wheat_sep_td1_5_buy", 7, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("lwstc_ma18_two_bar", 57, " 14 of its order fills there are at the open's price."),
+    ("nctg_vftt_wheat", 40, " 2 of its order fills there are at the open's price."),
+    ("pbwts_mom_rsi", 39, " 10 of its order fills there are at the open's price."),
+    ("pbwts_my_rsi", 43, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_trail_pct", 10, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pfwlk_ma50_break", 97, " 27 of its order fills there are at the open's price."),
+    ("tpl301_three_closes", 142, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("wdgig_thrust", 197, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+];
 /// R4 #336 (lane PH): Norgate &GE (Eurodollar) opens, measured with authors/ph/w/opencheck.py: the open equals the previous close on
 /// 16-58% of days in every year from 1993 (under 15% to 1988; 15-27% in 1989-92). Closes-only cards (scnbps_cross, scpged_weekly) get none.
 pub const GE_OPEN_NOTE: &str = "On Norgate &GE (Eurodollar), from 1993 the open equals the previous close on 16-58% of days in every year (under 15% to 1988), while the close repeats the previous close on about half as many days (e.g. 2016: 44% against 15%), so most of it is the vendor's open, not tick size, and open fills and open-based levels from 1993 may not be true opening prices (labelled, R4 #336; the whole history is kept, as R4 #331).";
 pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("jaeg_ed_ma20", 608, " Its orders all fill at the next open; 1214 of its fills fall in those years."),
-    ("lebfut_millennium", 205, " They have an entry or an exit from 1993 on (205 of its 302 trades); its stop entries and exits fill at the open when it gaps through, and its profit and time exits fill at the next open."), // lane I2 (R4 #392)
+    ("lebfut_millennium", 200, " They have an entry or an exit from 1993 on (205 of its 302 trades); its stop entries and exits fill at the open when it gaps through, and its profit and time exits fill at the next open."), // lane I2 (R4 #392)
     ("ch_bta2_adx30", 85, " They are held through those years (a stop that the open gaps through fills at the open); 90 of their fills are at the open's price there."),
     ("ch_bta2_adx_rising", 230, " They are held through those years (a stop that the open gaps through fills at the open); 356 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_inside", 323, " They are held through those years (a stop that the open gaps through fills at the open); 51 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_ref", 125, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_trail5", 285, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
-    ("ch_bta2_cbo_volexit", 205, " They are held through those years (a stop that the open gaps through fills at the open); 15 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_inside", 270, " They are held through those years (a stop that the open gaps through fills at the open); 51 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_ref", 1, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_trail5", 206, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
+    ("ch_bta2_cbo_volexit", 202, " They are held through those years (a stop that the open gaps through fills at the open); 15 of their fills are at the open's price there."),
     ("ch_bta2_cbo_20tick", 5, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
     ("ch_bta2_long_bomb", 36, " They are held through those years (a stop that the open gaps through fills at the open); 2 of their fills are at the open's price there."),
     ("ch_bta2_pullback", 139, " They are held through those years (a stop that the open gaps through fills at the open); 151 of their fills are at the open's price there."),
-    ("scabeldiv_sma", 73, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
+    ("scabeldiv_sma", 41, " They are held through those years (a stop that the open gaps through fills at the open); 19 of their fills are at the open's price there."),
     ("andro_andromeda", 89, " Its orders all fill at the next open; 178 of its fills fall in those years."),
-    ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years.")];
+    ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("ch_cbpb_dollar", 222, " 220 of its order fills there are at the open's price."),
+    ("ch_cbpb_target", 218, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("ch_cbpb_trail", 91, " 92 of its order fills there are at the open's price."),
+    ("pbwts_mom_rsi", 79, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_my_rsi", 80, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tchic_test48", 165, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("tpl301_three_closes", 462, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
+    ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
     ("acbff_bean_march", 8, " They enter at the open; 10 of the fills in 1999-11..2007-12 are at the open's price."),
     ("ch_bta2_adx_burst", 36, " 36 of its &ZS trades are held through 1999-11..2007-12; they enter at the open and 2 also leave at one."),
     ("ilmer_mom12", 14, " Its orders fill at the next open; 13 of its fills in 1999-11..2007-12 are at an open."),
-    ("jscgf_runday_cc", 0, " 29 of its trades are held through 1999-11..2007-12; none fills at an open there."), ("slmma_delphic", 8, " 43 of its &ZS trades are held through those years; 8 fills (gapped stop orders) are at an open there."),("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there.")];
+    ("jscgf_runday_cc", 0, " 29 of its trades are held through 1999-11..2007-12; none fills at an open there."), ("slmma_delphic", 43, " 43 of its &ZS trades are held through those years; 8 fills (gapped stop orders) are at an open there."),("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there."),
+    // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
+    ("ch_bta2_long_bomb", 18, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("dtrdb_third_band", 92, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("gnhpc_swing7", 64, " 2 of its order fills there are at the open's price."),
+    ("jb624_cot", 17, " 32 of its order fills there are at the open's price."),
+    ("jpma_two_range", 100, " 198 of its order fills there are at the open's price."),
+    ("lwlts_ma_soy2530", 105, " 208 of its order fills there are at the open's price."),
+    ("lwlts_ma_soy525", 130, " 258 of its order fills there are at the open's price."),
+    ("lwmil_momentum", 349, " 696 of its order fills there are at the open's price."),
+    ("lwstc_ma18_two_bar", 58, " 8 of its order fills there are at the open's price."),
+    ("lwstc_soy_oct30", 9, " 9 of its order fills there are at the open's price."),
+    ("pbwts_mom_rsi", 42, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_my_rsi", 49, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pbwts_trail_pct", 35, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("pfwlk_ma50_break", 93, " 22 of its order fills there are at the open's price."),
+    ("scdtac_gaps_zs", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("scjmsb_soy", 14, " 1 of its order fill there is at the open's price."),
+    ("tpl301_three_closes", 138, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("w59tw_bci", 414, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+    ("wdgig_thrust", 216, " With a different open inside the day's range it would take or leave trades on other days in those months."),
+];
 /// The card notes with every matching open-episode label appended (&ZB, &ZN, &ZC; unchanged for other cards).
 pub fn zb_open_notes(id: &str, notes: &str) -> String {
     let mut s = notes.to_string();
     for (table, note, sym) in [(ZB_OPEN_CARDS, ZB_OPEN_NOTE, "&ZB"), (ZN_OPEN_CARDS, ZN_OPEN_NOTE, "&ZN"), (ZC_OPEN_CARDS, ZC_OPEN_NOTE, "&ZC"), (ZM_OPEN_CARDS, ZM_OPEN_NOTE, "&ZM"), (ZS_OPEN_CARDS, ZS_OPEN_NOTE, "&ZS"), (ZW_OPEN_CARDS, ZW_OPEN_NOTE, "&ZW"), (GE_OPEN_CARDS, GE_OPEN_NOTE, "&GE")] {
         if let Some((_, n, extra)) = table.iter().find(|c| c.0 == id) {
             if !s.is_empty() { s.push(' '); }
-            s += &format!("{note} {n} of this card's {sym} trades are affected.{extra}");
+            let v = if *n == 1 { "differs" } else { "differ" };
+            s += &format!("{note} {n} of this card's {sym} trades in those months {v} when the opens of those months are moved to the day's low or high.{extra}");
         }
     }
     s
@@ -556,7 +766,7 @@ pub fn invalid_bar(x: &Ctx, i: usize) -> bool {
 /// stays whole for every other card (raw_basis refuses a trade whose unadjusted entry price is not positive).
 /// Lane F1C (R4 #326): six Chande ch.5 systems on crude enter at the 2020-04-20 close (unadjusted -37.63), so on &CL their run
 /// ends 2020-04-17 (ch_bta2_adx30 does not trade there and keeps the whole series).
-const POSITIVE_RAW_ONLY: &[&str] = &["dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
+const POSITIVE_RAW_ONLY: &[&str] = &["rjmil_bigtrend" /* lane K1 */, "dunci_ma100" /* lane K5: always-in 100-day trend rule on &CL, run ends 2020-04-17 */, "jscgf_runday_bo", "jscgf_runday_cc", "radge_ma220", "stad12_shifty", "jkbwts_ehrlich17", "lebfut_roughneck", "lebfut_wildcat", "kltmv_ema_band", "ch_bta2_cbo_trail5", "ch_bta2_cbo_volexit", "ch_bta2_cbo_inside", "ch_bta2_cbo_ref", "ch_bta2_cbo_20tick",
     "ch_bta2_adx_rising", "ch_bta2_pullback",
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
@@ -914,8 +1124,9 @@ const CARDS_K2FX: &[(&str, &str, &str)] = &[("yaotan_chf_trend", "&6S", YAOTAN)]
 const CARDS_K1PR: &[(&str, &str, &str)] = &[("mpipe_pound_system", "&6B", MPIPE)];
 const NC2: &str = "Meyers, Short Term Systems & Indicators v2.0 ch. XIII (Noise Channel2 Breakout, printed code p. XIII-8), printed for US Treasury Bond futures 1989-1998: the printed points and 1/32 tick are used as they stand on the Norgate continuous contract, back-adjusted (point offsets do not change under back-adjustment).";
 const CVR4N: &str = "Connors VIX Reversal IV (PTJ Market Timing pdf pp.17-19), tested in the book on S&P 500 futures day session 1993-mid 1998: the signal is the VIX close, so by default the entry is the next day-session open and the exit the open after it (the book's market-on-close entry is the option 'fills at the signal close - not tradable'), on the Norgate S&P 500 continuous contract (back-adjusted; % on the unadjusted entry price). On this market the volatility index is always the book's own (VXO, CBOE OEX); a day without a VXO bar gives no signal.";
+const RJBT: &str = "Ryan Jones, The Secret to Making $1 Million, Advanced Course workbook, Big Trend code p.66 and results pp.67-71 (T-bonds, 10-year notes, crude oil, wheat)";
 const ASTMAN_JY: &str = "Meyers, Advanced Short-Term Systems & Indicators ch. IV p. IV-7 to IV-10: the Fading Memory Polynomial I system, stated on Japanese yen futures 1988-1998; run on the Norgate yen continuous contract (back-adjusted, price unit converted); unverified (lane K1, R4 #804)";
-const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY)];
+const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY), ("rjmil_bigtrend", "&ZB", RJBT), ("rjmil_bigtrend", "&ZN", RJBT), ("rjmil_bigtrend", "&CL", RJBT), ("rjmil_bigtrend", "&ZW", RJBT)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const SASMA: &str = "Jamie Saettele, Sentiment in the Forex Market, Chapter 6 pp.109-112 (daily EURUSD single moving-average stop-and-reverse: buy 1 pip above the high when the close is above the 13-day SMA, sell 1 pip below the low when below; Table 6.1): run on the Norgate Euro FX (&6E, the book's pair), British pound (&6B), Swiss franc (&6S) and Japanese yen (&6J) continuous contracts (back-adjusted daily bars; R4 #471); a pip is 0.0001 of the future's quote.";
 const CARDS_K6SA: &[(&str, &str, &str)] = &[("sasma_sma_sar", "&6E", SASMA), ("sasma_sma_sar", "&6B", SASMA), ("sasma_sma_sar", "&6S", SASMA), ("sasma_sma_sar", "&6J", SASMA)];
@@ -1052,9 +1263,11 @@ const CARDS_K4PW: &[(&str, &str, &str)] = &[
     ("pbwts_trail_pct", "&ZB", PBWAPP),
     ("pbwts_trail_pct", "&ZW", PBWAPP)];
 const CARDS_ILMER: &[(&str, &str, &str)] = &[("ilmer_mom12", "&HO", ILMER), ("ilmer_mom12", "&GC", ILMER), ("ilmer_mom12", "&SI", ILMER), ("ilmer_mom12", "&HG", ILMER), ("ilmer_mom12", "&ZC", ILMER), ("ilmer_mom12", "&ZS", ILMER)];
+const DAVEY_SOY: &str = "Kevin J. Davey, 'Improving both ends of a system', Active Trader April 2010 p.26-31: the 30-day average crossover with a $1,000 loss exit on daily soybean continuous futures, 15 Dec 2004 to 15 Dec 2009; run on the Norgate soybean back-adjusted continuous contract at its US$50 a cent (R4 #293).";
+const CARDS_ATM10S: &[(&str, &str, &str)] = &[("atm10_sma30_soy", "&ZS", DAVEY_SOY)];
 const CARDS_JAEG: &[(&str, &str, &str)] = &[("jaeg_ed_ma20", "&GE", "Jaeger, All About Hedge Funds (2003), ch.16 pdf pp.253-257: the 1-day versus 20-day moving-average system on 90-day Eurodollar futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's Bloomberg series).")];
 const CARDS_JBEFT: &[(&str, &str, &str)] = &[("jbeft_gold_kd", "&GC", "Jake Bernstein, Strategies for the Electronic Futures Trader (2000), Figure 4-1 p.62 (October gold key date): run on the Norgate continuous gold contract (R4 #293, #340, #423).")];
-fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG) }
+fn cards() -> impl Iterator<Item = &'static (&'static str, &'static str, &'static str)> { CARDS.iter().chain(CARDS_JAEG).chain(CARDS_JBEFT).chain(CARDS_ATM10S).chain(CARDS_F3).chain(CARDS_JBCOT).chain(CARDS_P1).chain(CARDS_F1B).chain(CARDS_PB).chain(CARDS_PA1).chain(CARDS_PA2).chain(CARDS_K3H).chain(CARDS_PF).chain(CARDS_PG).chain(CARDS_F1D).chain(CARDS_PH).chain(CARDS_D2).chain(CARDS_R1).chain(CARDS_D3).chain(CARDS_S1).chain(CARDS_M3).chain(CARDS_C6).chain(CARDS_CV3).chain(CARDS_V5).chain(CARDS_H2C).chain(CARDS_F2).chain(CARDS_C1).chain(CARDS_K1T6).chain(CARDS_K1KM).chain(CARDS_K1G).chain(CARDS_Q428).chain(CARDS_Q429).chain(CARDS_Q430).chain(CARDS_Q431).chain(CARDS_Q431B).chain(CARDS_Q433).chain(CARDS_Q426D).chain(CARDS_Q443).chain(CARDS_Q455).chain(CARDS_Q463).chain(CARDS_K1KZ).chain(CARDS_P21).chain(CARDS_Q560).chain(CARDS_Q565).chain(CARDS_HNDCS).chain(CARDS_Q560B).chain(CARDS_K1CAT).chain(CARDS_K2CAT).chain(CARDS_JBSTB).chain(CARDS_FGCOM).chain(CARDS_K5A).chain(CARDS_K1VS).chain(CARDS_K6RDM).chain(CARDS_K6SFX).chain(CARDS_K6SMF).chain(CARDS_K1JC).chain(CARDS_K3FX).chain(CARDS_KAAEP).chain(CARDS_K4HS).chain(k5_cards().iter()).chain(late_cards().iter()).chain(CARDS_K4IT).chain(CARDS_ILMER).chain(CARDS_K4PW).chain(CARDS_K4RG) }
 fn card(id: &str) -> Option<&'static (&'static str, &'static str, &'static str)> { cards().find(|c| c.0 == id) }
 /// The continuous contracts a futures card runs on (one for most cards; every tested market for CARDS_F1B).
 pub fn card_markets(id: &str) -> Vec<&'static str> { cards().filter(|c| c.0 == id).map(|c| c.1).collect() }
@@ -1558,11 +1771,13 @@ const CARDS_F2: &[(&str, &str, &str)] = &[("lebsp_piranha", "&SP", LEB_PIR), ("p
 const CARDS_C1: &[(&str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "Toby Crabel, Day Trading with Short Term Price Patterns and Opening Range Breakout (Traders Press 1990) pp.191-204, Tables E, G-L (T-bonds 1978-87, open +/-8 tics, exit on the close, no stops): run on the Norgate T-bond continuous contract only, from 1979-01-02 (R4 #340/#367 (2); declared adaptation, UNVERIFIED)")];
 const TB2_WHY: &str = "Norgate's T-bond bars of 1978 are flat or zero-volume on a fifth of the days (an ORB cannot trigger on them), so the run starts 1979-01-02; the book's window is 1978-87";
 /// Lane K4 (24 Dec 2026): Ruggiero, Cybernetic Trading Strategies, intermarket and GA rules on the printed futures.
-const CARDS_K4RG: &[(&str, &str, &str)] = &[("rgc_cot", "&ZB", RGC_COT), ("rgc_cot", "&KC", RGC_COT), ("rgc_mon_tb26", "&SP", RGC_MON), ("rgc_cl_dx_ma40", "&CL", RGC_CL), ("rgc_cl_dx_corr", "&CL", RGC_CL), ("rgc_cl_dx_div", "&CL", RGC_CL), ("rgc_tb_ed_div", "&ZB", RGC_TB), ("rgc_tb_hg_div", "&ZB", RGC_TB), ("rgc_ga1197", "&ZB", RGC_TB), ("rgc_ga1909", "&ZB", RGC_TB), ("rgc_ga2329", "&ZB", RGC_TB), ("rgc_tb_xau_div", "&ZB", RGC_IX), ("rgc_tb_uty_div", "&ZB", RGC_IX), ("rgc_cl_xoi_div", "&CL", RGC_IX), ("rgc_gc_xau_dm", "&GC", RGC_IX), ("rgc_6j_tb_mom", "&6J", RGC_IX)];
+const CARDS_K4RG: &[(&str, &str, &str)] = &[("lebcafm_envelope", "&ZC", LEB_ENV), ("lebcafm_envelope", "&ZS", LEB_ENV), ("lebcafm_envelope", "&ZW", LEB_ENV), ("lebcafm_envelope", "&SB", LEB_ENV), ("lebcafm_envelope", "&HG", LEB_ENV), ("lebcafm_envelope", "&CC", LEB_ENV), ("lebcafm_envelope", "&LE", LEB_ENV), ("lebcafm_envelope", "&HE", LEB_ENV), ("rgc_dark_cloud", "&GC", RGC_DC), ("rgc_cot", "&ZB", RGC_COT), ("rgc_cot", "&KC", RGC_COT), ("rgc_mon_tb26", "&SP", RGC_MON), ("rgc_cl_dx_ma40", "&CL", RGC_CL), ("rgc_cl_dx_corr", "&CL", RGC_CL), ("rgc_cl_dx_div", "&CL", RGC_CL), ("rgc_tb_ed_div", "&ZB", RGC_TB), ("rgc_tb_hg_div", "&ZB", RGC_TB), ("rgc_ga1197", "&ZB", RGC_TB), ("rgc_ga1909", "&ZB", RGC_TB), ("rgc_ga2329", "&ZB", RGC_TB), ("rgc_tb_xau_div", "&ZB", RGC_IX), ("rgc_tb_uty_div", "&ZB", RGC_IX), ("rgc_cl_xoi_div", "&CL", RGC_IX), ("rgc_gc_xau_dm", "&GC", RGC_IX), ("rgc_6j_tb_mom", "&6J", RGC_IX)];
 const RGC_COT: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.89-91: the COT commercials / small traders model, printed for T-bonds (30/50/1) and coffee (55/35/3); Norgate continuous contracts, back-adjusted, with CFTC legacy COT by release date.";
 const RGC_IX: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33-38: one Norgate continuous contract signalled by an index or a second contract, joined by date.";
 const RGC_MON: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.120-122: Monday trades in S&P 500 futures filtered by T-bond futures; both Norgate continuous contracts, back-adjusted, joined by date.";
 const RGC_CL: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.30-37, p.120: crude oil futures signalled by the Dollar Index; both Norgate continuous contracts, back-adjusted, joined by date.";
+const LEB_ENV: &str = "LeBeau & Lucas, Computer Analysis of the Futures Market (1992) p.55-56: envelope breakout with the Irwin & Uhrig values for this market; Norgate continuous contract, back-adjusted. The values were fitted on 1960-1978; our data start between November 1977 and December 1979 by market, so the run lies almost wholly after the fit. For hogs the book says live hogs; &HE is Norgate Lean Hogs.";
+const RGC_DC: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.202-204: dark cloud cover short on COMEX gold; Norgate continuous contract, back-adjusted.";
 const RGC_TB: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33, p.304-305: T-bond futures signalled by their own bars and by Eurodollar or copper futures; Norgate continuous contracts, back-adjusted, joined by date.";
 const JB_COT: &str = "Bernstein, 6-2-4 Winning Strategies and Systems (2006) p.91, p.95-96: the COT commercials dual moving average, for markets other than the financials; Norgate continuous commodity contracts, back-adjusted, with CFTC legacy COT by release date.";
 const CARDS_JBCOT: &[(&str, &str, &str)] = &[("jb624_cot", "&GC", JB_COT), ("jb624_cot", "&SI", JB_COT), ("jb624_cot", "&PL", JB_COT), ("jb624_cot", "&HG", JB_COT), ("jb624_cot", "&CL", JB_COT), ("jb624_cot", "&HO", JB_COT), ("jb624_cot", "&NG", JB_COT), ("jb624_cot", "&RB", JB_COT), ("jb624_cot", "&KC", JB_COT), ("jb624_cot", "&CT", JB_COT), ("jb624_cot", "&CC", JB_COT), ("jb624_cot", "&SB", JB_COT), ("jb624_cot", "&OJ", JB_COT), ("jb624_cot", "&LBS", JB_COT), ("jb624_cot", "&ZC", JB_COT), ("jb624_cot", "&ZW", JB_COT), ("jb624_cot", "&ZO", JB_COT), ("jb624_cot", "&ZS", JB_COT), ("jb624_cot", "&ZL", JB_COT), ("jb624_cot", "&ZM", JB_COT), ("jb624_cot", "&LE", JB_COT), ("jb624_cot", "&GF", JB_COT), ("jb624_cot", "&HE", JB_COT), ("jb624_cot", "&KE", JB_COT)];

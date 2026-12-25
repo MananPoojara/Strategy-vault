@@ -95,7 +95,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 } else if place_entry && !done {
                     if (dir > 0. && z.h >= lv) || (dir < 0. && z.l <= lv) {
                         let f = if dir > 0. { z.o.max(lv) } else { z.o.min(lv) };
-                        pos = Some((f, 2)); em = z.m; entry_ci = ci; entry_px = f; place_entry = false; t_lvl = None; be = None;
+                        pos = Some((f, 2)); em = z.m - u16::from(f == z.o); // filled at this minute's open: the whole minute was held
+                        entry_ci = ci; entry_px = f; place_entry = false; t_lvl = None; be = None;
                     }
                 }
             }

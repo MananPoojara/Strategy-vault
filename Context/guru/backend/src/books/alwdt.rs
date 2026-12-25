@@ -1,19 +1,16 @@
 //! Weaver-DT (alfaranda.com), TradeStation strategy code "Code.txt" (research share USB HDD 1/TradeStation Systems & Indicators/
-//! Weaver-DT System for TS (alfaranda.com)/Code.rar -> Code.txt). Book id `alwdt`. Lane K18 (titles loop, 2 Nov 2026), to-code row
-//! 350; independent check authors/titles-1030/K18w/k18_ref.py.
+//! Weaver-DT System for TS (alfaranda.com)/Code.rar -> Code.txt). Book id `alwdt`. To-code row 350; independent check
+//! authors/k3-p8-1225/alwdt_ref.py (lane K3).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rrsim::{o, run_ts, A, P};
+use super::rrsim::{o, order_share, run_ts, St, A, O, P};
 
 pub const REVIEWED: &[&str] = &["alwdt_trendline"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings] TradeStation code as printed (STRENGTH 1), on daily bars. Swing low: Low[1] below the TrueLow of the current bar and below the TrueLow of the first earlier bar whose low differs from it (equal lows skipped, the code's E counter); swing highs mirrored with TrueHigh. The last 20 swing lows and highs are kept with their ages in bars. Down trendline: POINT2 = the latest swing high, POINT1 = the most recent earlier swing high above it; SLOPE = (POINT2 - POINT1) / bars between them; the line is walked from POINT1 one bar at a time to the next bar, and ADD = line - Low at the bar of the lowest low met on the walk (the channel width). When not long and the close is under the line (or the high under the line - SLOPE): buy next bar on a stop at the line, with the target LONGX = line + ADD as a sell limit while long. Up trendline under the swing lows mirrored: sell short on a stop at the line, cover limit at line + ADD (ADD is negative there); the short condition uses the long side's SLOPE variable, as printed. The opposite stop reverses the position; there is no stop loss. The walk's 'IF W <= MAXBARSBACK' guard only protects TradeStation's reference buffer (the strategy's MaxBarsBack setting is not printed), so the walk is limited by the vault reading mbb = 50, TradeStation's default (mbb = 0: every bar back to POINT1, the K18 run). Swing arrays start at 0 as the code's arrays do. Fills on the vault's TradeStation daily-bar engine (rrsim). No market is named and no results are printed. Runs on daily indices, ETFs and stocks, US and India, are a declared application. [R2E, R4 #297 / #309 (1)] MaxBarsBack = 50 is a labelled reading of an unstated setting. The card stays WITHHELD: the engine (rrsim) also works the LX/SX profit-target limits sent while flat, so a stop entry and its target can both fill on the entry bar, while TradeStation acts on an exit order only for a position held when it is placed; until the engine follows that, the exit rule is not what the code does.";
-
-/// Withheld (prepared 3 Nov 2026, lane K23; the live card changes only after the user's OK). The run code stays for a re-admission.
-const HELD: &str = "withheld (R4 #309 (1), lane R2E 13 Nov 2026: MaxBarsBack is an unstated detail under #297, read as TradeStation's default 50, but the engine fills the LX/SX targets on the entry bar, unlike TradeStation; earlier reason): the trendline walk is limited by 'IF W<=MAXBARSBACK', TradeStation's Maximum Bars Back chart setting, which the code does not state; the limit changes the channel width (ADD) and so the LONGX / SHORTX profit targets. The same unprinted setting is why the TradeStation trend-line family of row 308 is held (lead decisions 36, 135, 157). Also open if it is re-admitted: the code's limit exit is sent on the order bar while flat, which cashpf_adx reads as TradeStation does (an exit acts only on a position held at the close it is placed)";
+const NOTE: &str = "[Declared readings] TradeStation code as printed (STRENGTH 1), on daily bars. Swing low: Low[1] below the TrueLow of the current bar and below the TrueLow of the first earlier bar whose low differs from it (equal lows skipped, the code's E counter); swing highs mirrored with TrueHigh. The last 20 swing lows and highs are kept with their ages in bars. Down trendline: POINT2 = the latest swing high, POINT1 = the most recent earlier swing high above it; SLOPE = (POINT2 - POINT1) / bars between them; the line is walked from POINT1 one bar at a time to the next bar, and ADD = line - Low at the bar of the lowest low met on the walk (the channel width). When not long and the close is under the line (or the high under the line - SLOPE): buy next bar on a stop at the line, with the target LONGX = line + ADD as a sell limit while long. Up trendline under the swing lows mirrored: sell short on a stop at the line, cover limit at line + ADD (ADD is negative there); the short condition uses the long side's SLOPE variable, as printed. The opposite stop reverses the position; there is no stop loss. The walk's 'IF W <= MAXBARSBACK' guard limits the walk to MaxBarsBack bars; the strategy's MaxBarsBack setting is not printed, so the vault reads mbb = 50, TradeStation's default (mbb = 0: every bar back to POINT1, the K18 run). Swing arrays start at 0 as the code's arrays do. Fills on the vault's TradeStation daily-bar engine (rrsim). No market is named and no results are printed. Runs on daily indices, ETFs and stocks, US and India, are a declared application. Two labelled choices (R4 #297, #800): (1) MaxBarsBack = 50; (2) the start: TradeStation with that setting skips the first 50 bars, the vault runs from the first bar of the data. The LX / SX limits are sent only for a position held at the close they are placed, as TradeStation does, so a target cannot fill on the entry bar. A single stock on which more than 5% of this card's trades over its full history, at the default setting, depend on whether the high or the low of one day came first is refused when it is run (R4 #809). The code starts its low search at 99999 and sends the long target only when that is below 99999, as printed: on a stock whose split-adjusted prices reach 99,999 (45 of the 11,298 US symbols and 1 NSE symbol, MRF, on 25 Dec 2026) these two lines no longer do what they were written for, so the channel width can be left over from an earlier bar and the long target can be missing or wrong. The vault runs the printed code.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: "alwdt_trendline", name: "Weaver-DT: break of the trendline through the last two falling swing highs (rising swing lows) on a stop, channel-width target", group: "TradeStation code: Weaver-DT (alfaranda.com)", session: 0, dir: "Long/Short", status: Status::NotTestable(HELD),
+    vec![StrategyDef { id: "alwdt_trendline", name: "Weaver-DT: break of the trendline through the last two falling swing highs (rising swing lows) on a stop, channel-width target", group: "TradeStation code: Weaver-DT (alfaranda.com)", session: 0, dir: "Long/Short", status: Status::Live,
         needs_volume: false, needs_vix: false, needs_series: &[], book: "alwdt", rules: &[
             "F|POINT2 = HP[0] (latest swing high), POINT1 = the latest earlier HP[Y] > HP[0]; SLOPE = (POINT2 - POINT1) / (POINT1BAR - POINT2BAR); LINE walked from POINT1 to the next bar; ADD = LINE - LL at the lowest low on the walk",
             "E|IF MARKETPOSITION<1 AND (C<LINE OR H<LINE-SLOPE) THEN BEGIN LONGX=LINE+ADD; Buy(\"Buy\") Next Bar LINE STOP; END; (short side mirrored on the swing lows, Sell Short at ULINE STOP)",
@@ -30,15 +27,27 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
-    let mbb = p.get("mbb").copied().unwrap_or(50.);
+    // R4 #809: a single stock is measured on its own full history at the default setting
+    if x.native_market.is_some() {
+        let share = order_share(x, code(x, 50.));
+        if share > 5. {
+            crate::fut1::refuse(format!("not_testable: on {}, {share:.2}% of this card's trades over the full history depend on whether the high or the low of one day came first (limit 5%, R4 #809), so this stock is not offered", x.r[0].ticker));
+            return None;
+        }
+    }
+    Some(run_ts(x, from, to, code(x, p.get("mbb").copied().unwrap_or(50.))))
+}
+
+/// Code.txt, bar by bar.
+fn code<'a>(x: &'a Ctx<'a>, mbb: f64) -> impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>) + 'a {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     let tl = |k: usize| if k == 0 { l[0] } else { l[k].min(c[k - 1]) };
     let th = |k: usize| if k == 0 { h[0] } else { h[k].max(c[k - 1]) };
     let (mut lp, mut lpb, mut hp, mut hpb) = ([0f64; 20], [0f64; 20], [0f64; 20], [0f64; 20]);
     let (mut slope, mut add, mut longx, mut shortx) = (0f64, 0f64, 99999f64, 0f64);
     let (mut lp1bar, mut p1bar) = (0f64, 0f64);
-    let within = |w: f64| mbb <= 0. || w <= mbb;
-    Some(run_ts(x, from, to, |i, st, _now, next| {
+    let within = move |w: f64| mbb <= 0. || w <= mbb;
+    move |i, st, _now, next| {
         let mp = st.pos;
         if mp < 1 { longx = 99999.; }
         if mp > -1 { shortx = 0.; }
@@ -68,7 +77,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             if mp > -1 && (c[i] > ul || l[i] > ul - slope) { shortx = ul + add; next.push(o(A::Sell, P::Stop(ul), "Sell")); }
         }
-        if shortx > 0. { next.push(o(A::Xs, P::Lim(shortx), "SX")); }
+        if shortx > 0. && mp == -1 { next.push(o(A::Xs, P::Lim(shortx), "SX")); }
         // swing high at bar i-1
         if i >= 1 && h[i - 1] > th(i) {
             let mut e = 1;
@@ -94,8 +103,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             if mp < 1 && (c[i] < line || h[i] < line - slope) { longx = line + add; next.push(o(A::Buy, P::Stop(line), "Buy")); }
         }
-        if longx < 99999. { next.push(o(A::Xl, P::Lim(longx), "LX")); }
-    }))
+        if longx < 99999. && mp == 1 { next.push(o(A::Xl, P::Lim(longx), "LX")); }
+    }
 }
 
 #[cfg(test)]
@@ -112,7 +121,24 @@ mod tests {
         // R2E (R4 #297): the default is the MaxBarsBack 50 reading
         let t50 = run("alwdt_trendline", &x, 0, r.len() - 1, &[("mbb".to_string(), 50.)].into_iter().collect()).unwrap();
         assert_eq!(t.iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>(), t50.iter().map(|z| (z.legs[0].i, z.exit_i)).collect::<Vec<_>>());
-        assert!(matches!(catalogue()[0].status, Status::NotTestable(_))); // R4 #309 (1): withheld
+        assert!(matches!(catalogue()[0].status, Status::Live));
+        // R4 #809: a stock is refused when its own share is over 5%, an index series is not judged here
+        let mut s = Ctx::new(&r, &r, &[]);
+        s.native_market = Some(crate::baskets::Market::India);
+        let share = order_share(&s, code(&s, 50.));
+        assert_eq!(run("alwdt_trendline", &s, 0, r.len() - 1, &Params::new()).is_none(), share > 5.);
+        assert_eq!(crate::fut1::take_refusal().is_some(), share > 5.);
+        // stop and limit on one long bar: the exit depends on which extreme came first
+        let mut two = r[..3].to_vec();
+        for (z, (o, h, l)) in two.iter_mut().zip([(100., 101., 99.), (100., 101., 99.), (100., 106., 94.)]) { z.open = o; z.high = h; z.low = l; z.close = o; }
+        let y = Ctx::new(&two, &two, &[]);
+        let f = |i: usize, _: &St, _: &mut Vec<O>, next: &mut Vec<O>| {
+            if i == 0 { next.push(o(A::Buy, P::Mkt, "b")); } else { next.extend([o(A::Xl, P::Stop(95.), "s"), o(A::Xl, P::Lim(105.), "l")]); }
+        };
+        assert_eq!(order_share(&y, f), 100.);
+        assert_eq!(order_share(&Ctx::new(&two[..2], &two[..2], &[]), f), 0.);
+        // R4 #309 (1): no target exit on the entry bar
+        assert!(t.iter().all(|z| !(z.exit_i == z.legs[0].i && (z.reason == "LX" || z.reason == "SX"))));
     }
 }
 
@@ -120,5 +146,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "alwdt" && reviewed(def.id),
     label: "TradeStation trendline-breakout code with no named market and no published results. Runs on daily indices, ETFs and stocks, US and India, are a declared application.",
-    basis: "Weaver-DT Code.txt (alfaranda.com, printed code); R4 #297 (MaxBarsBack = TradeStation default 50, labelled); independent check authors/titles-1030/K18w/k18_ref.py (re-run by lane R2E)",
+    basis: "Weaver-DT Code.txt (alfaranda.com, printed code); R4 #297 (MaxBarsBack = TradeStation default 50, labelled); own reference from the program, authors/k3-p8-1225/alwdt_ref.py (lane K3, R4 #800)",
 };
