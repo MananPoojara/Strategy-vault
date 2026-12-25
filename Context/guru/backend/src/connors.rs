@@ -1728,8 +1728,8 @@ mod close_exit_tests {
     fn close_exits_signal_on_the_exit_bar() {
         let r = crate::books::sctraub::tests::bars(600);
         let x = Ctx::new(&r, &r, &[]);
-        let t = run("aqmt_ema50", &x, 0, r.len() - 1, &Params::new()).unwrap();
         let at_close: Params = [("fill".to_string(), 1.)].into_iter().collect();
+        let t = run("aqmt_ema50", &x, 0, r.len() - 1, &at_close).unwrap();
         assert!(t.len() > 1 && t.iter().all(|t| t.signal_i == t.exit_i));
     }
     #[test]
