@@ -11,7 +11,7 @@ const REF: f64 = 1460.0; // 1 S&P point = 1/1460 of the trigger bar's close (the
 const BAR: u16 = 40;
 const TIME_STOP: u16 = 220; // minutes after the session open (12:10 pm CT after the 8:30 am CT open)
 
-const NOTE: &str = "[Declared readings] Joe Ross, Andy's E-mini Bar 40 Minutes (2005), Trading Rules and Examples. Trigger Bar #1 = the first 40 minutes of the session, Trigger Bar #2 = the next 40 minutes. After a bar closes, if its high - low is at least 10 ticks (2.5 S&P points), a buy limit at its low and a sell limit at its high are live for the next 40 minutes (bar 1: until the end of bar 2; bar 2: until 80 minutes later); the first filled cancels the other. Exit: long = sell limit 8 ticks below the trigger bar's high, stop 20 ticks below the entry (short = buy limit 8 ticks above its low, stop 20 ticks above); the target and stop cancel each other; no position is carried past the time stop. No pyramiding: a same-direction fill from bar 2 while in the trade is ignored; an opposite fill from bar 2 reverses (checked on the printed example: bar 1 low 1217.25 / high 1220.00 -> short 1220.00, target 1217.25 + 8 ticks = 1219.25, stop 1225.00). Four labelled readings: (1) the bars are measured from the session open (the book's 8:10 bar start is 20 minutes before the 8:30 CT cash open; the NSE and US files have no pre-open minutes); (2) the time stop is 220 minutes after the session open (12:10 pm CT) and exits at that minute's open; (3) one scaling rule, 1 S&P point = 1/1460 of the trigger bar's close (10 ticks, 8 ticks and 20 ticks are 2.5, 2.0 and 5.0 points); (4) a minute that touches two live levels uses the level nearer its open, and exits are tested from the minute after the entry minute.";
+const NOTE: &str = "[Declared readings] Joe Ross, Andy's E-mini Bar 40 Minutes (2005), Trading Rules and Examples. Trigger Bar #1 = the first 40 minutes of the session, Trigger Bar #2 = the next 40 minutes. After a bar closes, if its high - low is at least 10 ticks (2.5 S&P points), a buy limit at its low and a sell limit at its high are live for the next 40 minutes (bar 1: until the end of bar 2; bar 2: until 80 minutes later); the first filled cancels the other. Exit: long = sell limit 8 ticks below the trigger bar's high, stop 20 ticks below the entry (short = buy limit 8 ticks above its low, stop 20 ticks above); the target and stop cancel each other; no position is carried past the time stop. No pyramiding: a same-direction fill from bar 2 while in the trade is ignored; an opposite fill from bar 2 reverses, also after an ignored same-direction touch (an ignored touch is not a fill and cancels nothing; the book does not say whether the ignored side may fill later once the first trade has ended: here it stays used up for the day) (checked on the printed example: bar 1 low 1217.25 / high 1220.00 -> short 1220.00, target 1217.25 + 8 ticks = 1219.25, stop 1225.00). Five labelled readings (the fifth: the ignored side stays used up, above): (1) the bars are measured from the session open (the book's 8:10 bar start is 20 minutes before the 8:30 CT cash open; the NSE and US files have no pre-open minutes); (2) the time stop is 220 minutes after the session open (12:10 pm CT) and exits at that minute's open; (3) one scaling rule, 1 S&P point = 1/1460 of the trigger bar's close (10 ticks, 8 ticks and 20 ticks are 2.5, 2.0 and 5.0 points); (4) a minute that touches two live levels uses the level nearer its open, and exits are tested from the minute after the entry minute.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "jross40_bars", name: "Andy's E-mini Bar: two 40-minute trigger bars, limit entries at the bar extreme, 8-tick target, 20-tick stop", group: "Joe Ross · Andy's E-mini Bar 40 Minutes", session: 0,
@@ -61,7 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             orders.push((m0 + (k + 1) * BAR, m0 + (k + 2) * BAR, lo, hi, hi - tg * sc, lo + tg * sc, sc));
         }
         let mut pos: Option<Pos> = None;
-        let mut done = vec![false; orders.len()]; // the filled order cancels its twin
+        let mut done = vec![[false; 2]; orders.len()]; // per side; a fill cancels both
         let push = |out: &mut Vec<Trade>, q: &Pos, px: f64, why: &str, xat: crate::intraday::At| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir: q.dir, legs: vec![Leg { i: j, px: q.entry, w: 1.0 }], exit_i: j, exit_px: px, reason: why.into(), entry_kind: "limit", signal_i: j, open: false, exits: vec![] }, q.at, xat)); // R4 #725
         for (ix, m) in b.iter().enumerate() {
             if m.m < m0 + BAR { continue; }
@@ -69,8 +69,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // candidate levels this minute: (kind 0 entry long, 1 entry short, 2 target, 3 stop, level, up, order index)
             let mut cand: Vec<(u8, f64, bool, usize)> = vec![];
             for (oi, o) in orders.iter().enumerate() {
-                if m.m >= o.0 && m.m < o.1 && !done[oi] {
-                    cand.push((0, o.2, false, oi)); cand.push((1, o.3, true, oi));
+                if m.m >= o.0 && m.m < o.1 {
+                    if !done[oi][0] { cand.push((0, o.2, false, oi)); }
+                    if !done[oi][1] { cand.push((1, o.3, true, oi)); }
                 }
             }
             if let Some(q) = &pos {
@@ -79,17 +80,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut hit: Vec<&(u8, f64, bool, usize)> = cand.iter().filter(|c| touched(m, Level { up: c.2, px: c.1 })).collect();
             if hit.is_empty() { continue; }
             hit.sort_by(|a, c| (a.1 - m.o).abs().total_cmp(&(c.1 - m.o).abs()));
-            // R4 #897: a same-direction order is used up and the next nearest level of the same minute is still tested
+            // R4 #897/#902: a same-direction order uses up its own side only and the next nearest level of the same minute is still tested
             for &c in hit {
-            if c.0 < 2 && done[c.3] { continue; } // the twin of an order used up in this minute
+            if c.0 < 2 && done[c.3][c.0 as usize] { continue; }
             let fp = fill_px(m, Level { up: c.2, px: c.1 });
             match c.0 {
                 2 | 3 => { if let Some(q) = pos.take() { push(&mut out, &q, fp, if c.0 == 2 { "target" } else { "stop" }, (m.m, Fill::level(m, fp))); } }
                 _ => {
                     let dir = if c.0 == 0 { 1.0 } else { -1.0 };
-                    if pos.as_ref().is_some_and(|q| q.dir == dir) { done[c.3] = true; continue; } // no pyramiding (the order is used up)
+                    if pos.as_ref().is_some_and(|q| q.dir == dir) { done[c.3][c.0 as usize] = true; continue; } // no pyramiding; an ignored touch is not a fill, the opposite order stays
                     if let Some(q) = pos.take() { push(&mut out, &q, fp, "reversed", (m.m, Fill::level(m, fp))); }
-                    done[c.3] = true;
+                    done[c.3] = [true; 2];
                     let o = orders[c.3];
                     let (target, stop) = if dir > 0. { (o.4, fp - sp * o.6) } else { (o.5, fp + sp * o.6) };
                     pos = Some(Pos { dir, entry: fp, target, stop, from: ix, at: (m.m, Fill::level(m, fp)) });
@@ -121,5 +122,23 @@ mod tests {
         let t = super::run("jross40_bars", &x, 0, 0, &Params::new()).unwrap();
         let v: Vec<(f64, f64, f64, &str)> = t.iter().map(|z| (z.dir, z.legs[0].px, z.exit_px, z.reason.as_str())).collect();
         assert_eq!(v, vec![(1.0, 1460.0, 1455.0, "stop")]);
+    }
+
+    /// R4 #902 (the shape of K6's SPY 2000-02-15): the ignored bar-2 buy does not cancel the bar-2 sell, which reverses; the ignored buy stays used up.
+    #[test]
+    fn ignored_order_keeps_the_opposite_one() {
+        let r = vec![row("2020-01-02", 1460., 1470., 1454., 1461.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        let mut d: Vec<String> = vec![line(570, 1460., 1470., 1460., 1460.)];
+        d.push(line(610, 1462., 1462., 1460., 1461.)); // long at 1460, target 1468, stop 1455
+        d.push(line(615, 1461., 1464., 1456., 1460.)); // bar 2: 1456-1464
+        d.push(line(650, 1457., 1457., 1456., 1457.)); // same-direction touch: ignored
+        d.push(line(655, 1458., 1464., 1458., 1463.)); // bar-2 sell: reverses at 1464
+        d.push(line(660, 1457., 1457., 1456., 1456.)); // 1456 again: the ignored buy does not come back
+        x.minutes = Some(minutes("jr40b", &[("2020-01-02", d)]));
+        let t = super::run("jross40_bars", &x, 0, 0, &Params::new()).unwrap();
+        let v: Vec<(f64, f64, &str)> = t.iter().map(|z| (z.dir, z.legs[0].px, z.reason.as_str())).collect();
+        assert_eq!(v[0], (1.0, 1460.0, "reversed"));
+        assert_eq!((v.len(), v[1].0, v[1].1), (2, -1.0, 1464.0));
     }
 }

@@ -420,7 +420,10 @@ fn normalized_run_marked(ctx: &Ctx, trades: Vec<Trade>, from: usize, to: usize, 
     // end of the trade that did it: later trades are dropped, equity stays 0, nothing is borrowed or refunded.
     let (mut trades,mut to)=(trades,to);
     if let Some(k)=equity.iter().position(|v|*v<=0.).map(|k|k+from) {
-        let n=trades.iter().position(|t|t.exit_i>=k).ok_or("calculation_unavailable: account wiped out outside any trade")?;
+        let mut n=trades.iter().position(|t|t.exit_i>=k).ok_or("calculation_unavailable: account wiped out outside any trade")?;
+        // R4 #905: that trade may have closed on day k still solvent; a later one opened by then emptied the account
+        let marks=fut_marks.as_deref().or(futures_close.as_deref()).unwrap_or(&ctx.c);
+        while trades.get(n+1).is_some_and(|t|t.legs[0].i<=k) && equity_curve(marks,&trades[..=n],from,to,cost)[k-from]>0. {n+=1;}
         trades.truncate(n+1);to=trades[n].exit_i;equity.truncate(to-from+1);
         trade_validation::check(&trades[..n],from,to,cost)?;
     } else {trade_validation::check(&trades,from,to,cost)?;}
@@ -3183,6 +3186,23 @@ mod tests {
         // a run that is never wiped out is unchanged and has no flag
         let safe=normalized_run(&ctx,vec![raw[0].clone(),raw[2].clone()],0,29,0.001).unwrap();
         assert_eq!(safe.to,29);assert!(ruin_json(&ctx,&safe).is_empty());
+    }
+    #[test]
+    fn ruin_lists_the_same_day_trade_that_wiped_the_account() { // R4 #905
+        // bar 10 opens at 100 and closes at 300; a short from that open loses 200%
+        let rows:Vec<Row>=(0..30).map(|i|{let (o,c)=match i{10=>(100.,300.),11|12=>(300.,300.),_=>(100.,100.)};Row{ticker:"SPY".into(),date:format!("2020-01-{:02}",i+1),open:o,high:f64::max(o,c)+10.,low:100.,close:c,volume:None}}).collect();
+        let ctx=Ctx::new(&rows,&rows,&[]);
+        let t=|dir:f64,a:usize,px:f64,b:usize,exit_px:f64|Trade{dir,legs:vec![connors::Leg{i:a,px,w:1.}],exit_i:b,exit_px,reason:"next open".into(),entry_kind:"open",signal_i:a,open:false,exits:vec![]};
+        let long=t(1.,8,100.,10,100.);
+        for raw in [vec![long.clone(),t(-1.,10,100.,12,300.)], vec![long.clone(),t(1.,10,100.,10,110.),t(-1.,10,100.,12,300.)]] {
+            let mut all=raw.clone();all.push(t(1.,20,100.,22,100.));
+            let run=normalized_run(&ctx,all,0,29,0.).unwrap();
+            assert_eq!(run.trades,raw);assert_eq!(run.to,12);assert!(run.equity[10..].iter().all(|v|*v==0.));
+            assert!(ruin_json(&ctx,&run).contains(&format!("trade {} lost",raw.len())));
+        }
+        // the trade closing on day k emptied the account itself: a later one that day is still cut
+        let run=normalized_run(&ctx,vec![t(-1.,8,100.,10,300.),t(1.,10,300.,12,300.)],0,29,0.).unwrap();
+        assert_eq!((run.trades.len(),run.to),(1,10));
     }
     #[test]
     fn dead_stock_and_penny_settings() {

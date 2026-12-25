@@ -167,6 +167,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut cur: Option<(Trade, f64)> = None; // (trade, initial stop)
             let mut cm = crate::intraday_ep6::Day::Plain; // how the open trade's entry day was decided (EP6 mark)
             let mut pend: Option<(f64, f64, f64)> = None; // (dir, entry stop, initial stop) for the next bar only
+            let mut eat = None; // R4 #725: the open trade's entry minute, when the minutes decided it
             for i in from..=to {
                 let mut resolved = false; // the entry bar was walked on the minutes: its stop check is done
                 if let Some((dir, lvl, st)) = pend.take() {
@@ -176,24 +177,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         let dual = if dir > 0. { o[i] < lvl && o[i] > st && l[i] <= st } else { o[i] > lvl && o[i] < st && h[i] >= st };
                         match (ep && dual).then(|| crate::intraday_w2b::day(x, i)).flatten().filter(|b| !b.is_empty()) {
                             Some(b) => {
-                                use crate::intraday::{first_touch, stop_entry_day, touched, Level, Touch};
+                                use crate::intraday::{first_touch, stop_entry_day_at, touched, Level, Touch};
                                 let (en, sl) = (Level { up: dir > 0., px: lvl }, Level { up: dir < 0., px: st });
                                 // the fill minute also reaches the stop without having opened beyond it: order inside one minute unknown (#175)
                                 let amb = matches!(first_touch(&b, 0, &[en]), Touch::Hit { bar, .. } if touched(&b[bar], sl) && !(if sl.up { b[bar].o >= st } else { b[bar].o <= st }));
                                 let mark = if amb { crate::intraday_ep6::Day::Ambiguous } else { crate::intraday_ep6::Day::Minutes };
                                 resolved = true;
-                                match stop_entry_day(&b, 0, &[en], &|_, _| Some(sl)) {
+                                match stop_entry_day_at(&b, 0, &[en], &|_, _| Some(sl)) {
                                     None => {} // the minutes never reach the entry level: no trade
-                                    Some((_, f, Some(xp))) => {
+                                    Some((_, f, Some(xp), a, xa)) => {
                                         let mut t = trade(dir, i, f, "stop");
                                         (t.exit_px, t.reason) = (xp, "initial stop (entry bar)".into());
                                         crate::intraday_ep6::mark(&mut t, mark);
-                                        out.push(t);
+                                        out.push(crate::intraday::filled(&x.r[i].ticker, t, a, xa)); // R4 #725
                                     }
-                                    Some((_, f, None)) => { cm = mark; cur = Some((trade(dir, i, f, "stop"), st)); }
+                                    Some((_, f, None, a, _)) => { cm = mark; eat = Some(a); cur = Some((trade(dir, i, f, "stop"), st)); }
                                 }
                             }
                             None => {
+                                eat = None;
                                 cm = if ep && dual { crate::intraday_ep6::Day::Convention } else { crate::intraday_ep6::Day::Plain };
                                 cur = Some((trade(dir, i, px, "stop"), st));
                             }
@@ -211,7 +213,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         t.exit_i = i; t.exit_px = px; t.signal_i = i;
                         t.reason = if entry_bar { "initial stop (entry bar)".into() } else if lvl == *st { "initial stop".into() } else { "1-day channel exit".into() };
                         crate::intraday_ep6::mark(t, cm);
-                        out.push(cur.take().unwrap().0);
+                        let t = cur.take().unwrap().0;
+                        out.push(match eat { Some(a) => crate::intraday::filled_daily_exit(x, t, a, o[i]), None => t });
                     }
                 }
                 if cur.is_none() && i < to && i >= 1 && e[i].is_finite() && e[i - 1].is_finite() && h[i] > l[i] {

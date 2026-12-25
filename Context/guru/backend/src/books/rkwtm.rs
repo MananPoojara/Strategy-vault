@@ -14,7 +14,7 @@ const SHORT: &str = "rkwtm_short_abc";
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules| StrategyDef { id, name, group: "Ch.8-9 ABC entry setups", session: 0, dir, status: Status::Live, needs_volume: false,
         needs_vix: false, needs_series: &[], book: BOOK, rules, claim: None,
-        notes: "Book: no results printed for the rule (chart examples only). Declared choices (4): (1) one tick = 0.01% of Turn Point C (a fraction of price, so the two ticks scale with the instrument; the book's tick is the market's own); (2) fills: the entry is a stop order, a gap through it fills at the open, and when the stop and the target both fall inside one bar the stop counts first; (3) after a stop or target a new Turn Point A is looked for from that bar (the ch.13 re-entry technique is not coded); (4) the page's further confirmations (trend line support at C, Fibonacci support, the alternative entry C + C x 0.025) are discretionary and not coded. No look-ahead: the filters are measured from the extremes of the bars before the day, and C is the extreme of the bars before the entry bar (R4 #373, not a choice)" };
+        notes: "Book: no results printed for the rule (chart examples only). Declared choices (4): (1) one tick = 0.01% of Turn Point C (a fraction of price, so the two ticks scale with the instrument; the book's tick is the market's own); (2) fills: the entry is a stop order, a gap through it fills at the open; a bar that opens at or beyond the target exits at that open before the stop is looked at (on the entry bar at the entry's own price); otherwise a gap beyond the stop fills at the open, and when the stop and the target both fall inside one bar the stop counts first; (3) after a stop or target a new Turn Point A is looked for from that bar (the ch.13 re-entry technique is not coded); (4) the page's further confirmations (trend line support at C, Fibonacci support, the alternative entry C + C x 0.025) are discretionary and not coded. No look-ahead: the filters are measured from the extremes of the bars before the day, and C is the extreme of the bars before the entry bar (R4 #373, not a choice)" };
     vec![
         d(LONG, "ABC long: entry C + (B-A)/4, stop 2 ticks below C, target C + (B-A)", "Long", &[
             "F|\"We found suspected Turn Point A with a 3.5% filter. From each high after suspected Turn Point A we measured with a one and one-half percent filter until we found suspected Turn Point B\" (p.78)",
@@ -66,13 +66,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if s * (fav(i) - e) >= 0. {
                     epx = if s > 0. { x.o[i].max(e) } else { x.o[i].min(e) };
                     ei = i; stop = c_ - s * c_ * gap; tgt = c_ + (b_ - a_);
-                    if s * (adv(i) - stop) <= 0. { out.push(tr(s, i, epx, i, stop, "Stop (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
-                    else if s * (fav(i) - tgt) >= 0. { out.push(tr(s, i, epx, i, tgt, "Profit target (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
+                    // R4 #903/#906: an open beyond the target resolves first (entry and target both fill at the open)
+                    if s * (adv(i) - stop) <= 0. && s * (x.o[i] - tgt) < 0. { out.push(tr(s, i, epx, i, stop, "Stop (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
+                    else if s * (fav(i) - tgt) >= 0. { let px = if s > 0. { epx.max(tgt) } else { epx.min(tgt) }; out.push(tr(s, i, epx, i, px, "Profit target (same bar as the entry)", "stop", false)); ph = 0; ext = adv(i); }
                     else { ph = 3; }
                 } else { c_ = adv_ext(c_, adv(i)); }
             }
             _ => {
-                let hit_stop = s * (adv(i) - stop) <= 0.;
+                let hit_stop = s * (adv(i) - stop) <= 0. && s * (x.o[i] - tgt) < 0.; // R4 #906: an open beyond the target exits there
                 let hit_tgt = s * (fav(i) - tgt) >= 0.;
                 if hit_stop { let px = if s > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }; out.push(tr(s, ei, epx, i, px, "Stop", "stop", false)); ph = 0; ext = adv(i); }
                 else if hit_tgt { let px = if s > 0. { x.o[i].max(tgt) } else { x.o[i].min(tgt) }; out.push(tr(s, ei, epx, i, px, "Profit target", "stop", false)); ph = 0; ext = adv(i); }
@@ -99,6 +100,37 @@ mod tests {
         let t = run(LONG, &x, 0, 6, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (5, 107.5, 6, 115.));
+    }
+    #[test]
+    fn open_beyond_target_beats_the_stop() {
+        // entry bar: opens at 116 (above target 115) and falls to 104 (below stop 104.98): out at 116 (R4 #906)
+        let base = [(101., 102., 100., 101.), (102., 105., 101., 104.), (106., 110., 105., 109.), (108., 109., 107., 108.), (106., 107., 105., 106.)];
+        let mut v = base.to_vec();
+        v.push((116., 117., 104., 105.));
+        let r = rows(&v);
+        let t = run(LONG, &Ctx::new(&r, &r, &[]), 0, 5, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].px, t[0].exit_px, t[0].reason.as_str()), (116., 116., "Profit target (same bar as the entry)"));
+        // a later bar: bought at 107.5, next bar opens at 118 and falls to 104: out at the open, not at the stop
+        v.truncate(5);
+        v.extend([(106., 108., 106., 107.5), (118., 119., 104., 105.)]);
+        let r = rows(&v);
+        let t = run(LONG, &Ctx::new(&r, &r, &[]), 0, 6, &Params::new()).unwrap();
+        assert_eq!((t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (6, 118., "Profit target"));
+    }
+    #[test]
+    fn open_beyond_target_exits_at_the_entry_fill() {
+        // same setup, bar 5 opens at 116, above the target 115: bought and sold at 116 (R4 #903)
+        let r = rows(&[(101., 102., 100., 101.), (102., 105., 101., 104.), (106., 110., 105., 109.), (108., 109., 107., 108.), (106., 107., 105., 106.),
+            (116., 117., 115.5, 116.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(LONG, &x, 0, 5, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (116., 5, 116.));
+        // mirrored for the short: A high 100, B low 90, C high 95, entry 92.5, target 85; the bar opens at 84
+        let r = rows(&[(99., 100., 98., 99.), (98., 99., 95., 96.), (94., 95., 90., 91.), (92., 93., 91., 92.), (94., 95., 93., 94.),
+            (84., 84.5, 83., 84.)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(SHORT, &x, 0, 5, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (84., 5, 84.));
     }
 }
 

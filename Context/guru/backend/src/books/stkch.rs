@@ -127,6 +127,7 @@ fn prev_week_closes(x: &Ctx, cal: bool) -> (Vec<f64>, Vec<f64>) {
 fn gap(x: &Ctx, from: usize, to: usize, kind: i8, dir: f64, trail: f64, after: u16, order: bool, lvl: impl Fn(usize) -> Option<f64>) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<(Trade, f64)> = None; // trade, best close (or entry) so far
+    let mut eat = None; // R4 #725: the open trade's entry minute, when the minutes decided it
     for t in from.max(1)..=to {
         let mut cut = None; // lane K75 (#240, R4 #281 (3)): the trailing stop level when it was hit inside this bar (not at the open)
         if let Some((tr, best)) = cur.take() {
@@ -135,7 +136,8 @@ fn gap(x: &Ctx, from: usize, to: usize, kind: i8, dir: f64, trail: f64, after: u
             if hit {
                 let px = if dir > 0. { x.o[t].min(stop) } else { x.o[t].max(stop) };
                 if if dir > 0. { x.o[t] > stop } else { x.o[t] < stop } { cut = Some(stop); }
-                out.push(fin(tr, t, px, t, if dir > 0. { "8% trailing stop" } else { "4% trailing stop" }));
+                let z = fin(tr, t, px, t, if dir > 0. { "8% trailing stop" } else { "4% trailing stop" });
+                out.push(match eat.take() { Some(a) => crate::intraday::filled_daily_exit(x, z, a, x.o[t]), None => z });
             } else {
                 let b = if dir > 0. { best.max(x.c[t]) } else { best.min(x.c[t]) };
                 cur = Some((tr, b));
@@ -147,13 +149,14 @@ fn gap(x: &Ctx, from: usize, to: usize, kind: i8, dir: f64, trail: f64, after: u
         let Some(lv) = lvl(t) else { continue };
         if !lv.is_finite() { continue; }
         let cut = cut.filter(|_| order);
+        eat = None;
         let px = if after > 0 {
             // lane K79 (#290 (2)(3)): an order placed after the first hour is settled on the day's minutes only; no minutes, no entry
             let Some(b) = crate::intraday_w2b::day(x, t).filter(|b| !b.is_empty()) else { continue };
-            match same_day(x, t, &b, dir, cut, lv, after) { Some(Some(p)) => p, Some(None) => continue, None => lv }
+            match same_day(x, t, &b, dir, cut, lv, after) { Some(Some((p, a))) => { eat = Some(a); p }, Some(None) => continue, None => lv }
         } else {
             if !(if dir > 0. { x.h[t] >= lv } else { x.l[t] <= lv }) { continue; }
-            match cut.and_then(|sp| crate::intraday_w2b::day(x, t).map(|b| same_day(x, t, &b, dir, Some(sp), lv, 0))) { Some(Some(Some(p))) => p, Some(Some(None)) => continue, _ => lv }
+            match cut.and_then(|sp| crate::intraday_w2b::day(x, t).map(|b| same_day(x, t, &b, dir, Some(sp), lv, 0))) { Some(Some(Some((p, a)))) => { eat = Some(a); p }, Some(Some(None)) => continue, _ => lv }
         };
         let tr = mk(dir, t, px, t, "stop");
         let best = if dir > 0. { px.max(x.c[t]) } else { px.min(x.c[t]) };
@@ -171,7 +174,7 @@ fn gap(x: &Ctx, from: usize, to: usize, kind: i8, dir: f64, trail: f64, after: u
 /// not on the minutes (with `after` = 0) or the stop and the live entry fall in one minute (unknown order): the caller's daily
 /// convention (out at the stop, then in at the entry level). With `after` > 0 a stop not on the minutes leaves the entry
 /// on the live minutes.
-fn same_day(x: &Ctx, t: usize, b: &[crate::intraday::Bar1], dir: f64, stop: Option<f64>, lv: f64, after: u16) -> Option<Option<f64>> {
+fn same_day(x: &Ctx, t: usize, b: &[crate::intraday::Bar1], dir: f64, stop: Option<f64>, lv: f64, after: u16) -> Option<Option<(f64, crate::intraday::At)>> {
     use crate::intraday::{first_touch, session_open, touched, Level, Touch};
     let (live, en) = (session_open(&x.r[t].ticker, &x.r[t].date) + after, Level { up: dir > 0., px: lv });
     let mut k = b.iter().position(|z| z.m >= live).unwrap_or(b.len());
@@ -185,7 +188,7 @@ fn same_day(x: &Ctx, t: usize, b: &[crate::intraday::Bar1], dir: f64, stop: Opti
             _ => {}
         }
     }
-    Some(match first_touch(b, k, &[en]) { Touch::Hit { px, .. } => Some(px), _ => None })
+    Some(match first_touch(b, k, &[en]) { Touch::Hit { px, bar, .. } => Some((px, (b[bar].m, crate::intraday_ep::Fill::level(&b[bar], px)))), _ => None })
 }
 
 pub fn catalogue() -> Vec<StrategyDef> {
