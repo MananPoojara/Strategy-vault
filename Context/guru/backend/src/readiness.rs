@@ -57,7 +57,7 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 /// today-vs-yesterday ratio, a level test, an N-day simple average that blanks for exactly N bars) with no cumulative or EMA state carried
 /// through the gap: a missing INTERIOR day blanks the signal for that look-back (NaN compares false, nothing is filled) so it must not
 /// move the start. Leading gaps still refuse and auto-start says so. Each id is read in its module (see authors/backlog-1118/Q9/FINAL.md).
-/// Q572 (3 Dec 2026): nfgu_r2_metals tests DTB3 as a same-day level; a day without it makes no new signal (nfgu.rs keeps the stops).
+/// Q572 (3 Dec 2026): nfgu_r2_metals reads the DTB3 print of the bar before (R4 #861; a bond-market holiday carries the older print, release::published); a day without it makes no new signal (nfgu.rs keeps the stops).
 /// Q571 (3 Dec 2026, R4 #415 applied): ftfed_small_large reads DTB3 only as the last published value within six bars of each month end (rotation.rs), so a bond-market holiday carries no information.
 /// K4 (21 Dec 2026): fkpp_permanent builds its bill index from the last DTB3 print within eight bars (rotation.rs bills()), so a bond-market holiday carries no information.
 /// K2 (22 Dec 2026): fidmm_ema04 builds the same bill index (rotation.rs bills(), last DTB3 print within eight bars) for its cash leg, so a bond-market holiday carries no information.

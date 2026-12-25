@@ -40,6 +40,12 @@ pub fn column<'a>(key: &str, dates: impl Iterator<Item = &'a str>, m: &BTreeMap<
     dates.map(|d| if days(d) > last { f64::NAN } else { m.range(..=d.to_string()).next_back().map_or(f64::NAN, |(_, v)| *v) }).collect()
 }
 
+/// The newest print dated strictly before each bar, at most ten days old: what a reader of a yield published next day knows at that
+/// close. It also covers a series' first bar, which a column of the bars' own values cannot.
+pub fn prior<'a>(dates: impl Iterator<Item = &'a str>, m: &BTreeMap<String, f64>) -> Vec<f64> {
+    dates.map(|d| m.range(..d.to_string()).rev().find(|x| x.1.is_finite()).filter(|x| days(d) - days(x.0) <= 10).map_or(f64::NAN, |x| *x.1)).collect()
+}
+
 /// A daily rate dated t is published on the next bond-market day, and the cards that read it lag one STOCK bar (R4 #372/#374).
 /// When stocks trade and the bond market is closed after t, that lag is too short: the print moves to the last such bar, and the
 /// bars before it keep the print before t. A hole of more than a week is left as it is.
@@ -65,6 +71,14 @@ fn published(v: Vec<(&str, f64)>, m: &BTreeMap<String, f64>) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn prior_is_the_print_before_the_bar() {
+        let m: BTreeMap<String, f64> = [("2020-01-02", 1.0), ("2020-01-03", 2.0), ("2020-01-07", 3.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+        let v = prior(["2020-01-02", "2020-01-03", "2020-01-06", "2020-01-07", "2020-01-08", "2020-01-30"].into_iter(), &m);
+        assert!(v[0].is_nan() && v[5].is_nan());
+        assert_eq!(v[1..5], [1.0, 2.0, 2.0, 3.0]);
+    }
+
     #[test]
     fn a_release_is_usable_from_its_release_date_and_stale_series_end() {
         mark("T_REL.A");

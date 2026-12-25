@@ -24,6 +24,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ParamDef { key: "window", label: "Volatility look-back, trading days (two years)", def: 504., min: 63., max: 1260., step: 21. },
         ParamDef { key: "move", label: "Relative move that triggers a trade, %", def: 4., min: 1., max: 15., step: 0.5 },
         ParamDef { key: "days", label: "Maximum trading days between trades", def: 32., min: 5., max: 128., step: 1. },
+        crate::connors::fill_param(),
     ])
 }
 
