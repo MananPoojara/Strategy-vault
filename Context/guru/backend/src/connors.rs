@@ -929,6 +929,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
  
     v.extend(crate::books::catalogue());
     crate::nse_firing::apply(&mut v);
+    crate::us_distribution_notes::apply(&mut v);
     v
 }
 
