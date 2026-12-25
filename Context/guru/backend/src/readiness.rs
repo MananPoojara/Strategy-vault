@@ -858,7 +858,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id=="mbhfe_bond_bill_utility" { // lane K1: a bond model
                     return issue("not_testable", format!("Not published on {}: this is the book's bond-or-T-bill switch, so it runs on {} only. {}", row.ticker, allowed.join(", "), g.reason));
                 }
-                return issue("not_testable", format!("Not published on {}: this rule uses fixed point or dollar amounts set for {}; on this instrument they would not mean what the book meant. {}", row.ticker, if allowed.is_empty() { "an instrument this vault does not hold".to_string() } else { allowed.join(", ") }, g.reason));
+                return issue("not_testable", format!("Not published on {}: this card runs only on {}. {}", row.ticker, if allowed.is_empty() { "an instrument this vault does not hold".to_string() } else { allowed.join(", ") }, g.reason));
             }
         }
     }
@@ -1012,9 +1012,9 @@ mod tests {
                 assert!(i.note.contains("Multi-ETF rotation: runs only in the SPY context") && !i.note.contains("fixed point"),"{id} {t}: {}",i.note);
             }
         }
-        // other `allowed` rules keep the fixed-amount message
+        // other `allowed` rules say which markets the card runs on, no reason of their own (R4 #922)
         let mut r=rows();for x in r.iter_mut(){x.ticker="SPY".into();}
-        assert!(check(&Ctx::new(&r,&r,&r),&definition("rwtlc_rsix"),0,4,&Params::new()).unwrap().note.contains("fixed point or dollar")); // kftsm_pf: percent box since lane K75
+        assert!(check(&Ctx::new(&r,&r,&r),&definition("rwtlc_rsix"),0,4,&Params::new()).unwrap().note.contains("this card runs only on")); // kftsm_pf: percent box since lane K75
     }
     #[test]
     fn reviewed_burns_only_accepts_default_long_cash_lengths_and_exact_fill_modes() {
