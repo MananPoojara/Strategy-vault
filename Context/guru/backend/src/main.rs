@@ -1753,13 +1753,16 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let page=trade_page(q,run.trades.len(),run.source_account.is_none()&&!(def.book=="kfsc"&&books::kfsc::reviewed_hv_rule(id)))?; // both carry per-trade arrays
     let mut allocation=1.;
     let fut_view=fut1::ledger_view(id,ctx,run.from,run.to)?;let lctx=fut_view.as_ref().unwrap_or(ctx); // Q561 (R4 #460): excursions on the futures bars
+    let twins=intraday::twins(&run.trades); // R4 #907 (2)
     arr(&mut o, &mut run.trades.iter().enumerate().filter_map(|(i,t)| {
         if let Some(account)=&run.source_account {allocation=account.trade_audit[i].entry_equity;}
         if let Some(a)=&run.option_account {allocation=a.alloc[i];}
         // Outside the page: only the allocation moves on. TradeLedger::new's net_ret is t.ret(side rate) (source accounts are
         // never paged); skipping its excursion pass (a minute-file read per partial bar) keeps a summary-only answer fast.
         if page.is_some_and(|(offset,limit)|i<offset||i>=offset+limit) {allocation*=1.+t.ret(costs.side_rate());return None;}
+        intraday::set_twin(twins[i]);
         let mut ledger=if run.source_account.is_some(){accounting::TradeLedger::source_account(ctx,t,allocation,costs)}else{accounting::TradeLedger::new(lctx,t,allocation,costs)};
+        intraday::set_twin((0,0));
         // R4 #348 lane W1: Stridsman stop/target/reversal exits are price-level fills (accounting::path_points_with); strmm/strtw cards only
         // options phase 2: the underlying's daily range says nothing about the option's excursion
         if run.option_account.as_ref().is_some_and(|a|a.model!=books::units::MODEL) {ledger.observed_mae=None;ledger.observed_mfe=None;ledger.excursion_bars=0;} // a multi-unit trade is on the underlying itself (lane K43)
