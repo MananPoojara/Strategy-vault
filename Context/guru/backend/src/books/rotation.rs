@@ -1712,6 +1712,9 @@ type Scan = (Vec<(usize, f64, f64, bool)>, Vec<bool>);
 /// Ranked stock slots. After each close, one next-day limit order per empty slot, for the highest-ranked setups of stocks not
 /// held; an unfilled order leaves its slot empty that day. A second-unit order counts only for a stock whose first unit was
 /// bought the day before, and takes its own slot. Sold at the next open after the exit close.
+/// prap1 buys at the open (market order); the other slot cards fill at a limit inside the day.
+fn buys_at_open(id: &str) -> bool { id == "prap1_portfolio" }
+
 fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Params, slots: usize,
                scan: &(dyn Fn(&[Row]) -> Scan + Sync), why: &dyn Fn(f64) -> String, exit_why: &str, exit_after: usize, strict: bool) -> Result<Vec<P5>, String> {
     let n = x.r.len();
@@ -1762,8 +1765,7 @@ fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Param
             let (xi, gone) = match e.get(e.partition_point(|&k| k < t + exit_after))  // exit_after 1: the fill day's close does not count
              { Some(&k) => m.exit_at(a, k + 1), None => m.exit_at(a, n) };
             held.push(plans.len());
-            // prap1 buys at the open (market order); the other slot cards fill at a limit inside the day
-            plans.push(P5 { px, a, dir: 1., i: t, io: id == "prap1_portfolio", x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 1. / slots as f64, legs: 0,
+            plans.push(P5 { px, a, dir: 1., i: t, io: buys_at_open(id), x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 1. / slots as f64, legs: 0,
                 why: format!("{} {} {}", if second { "second entry, next day under the 2-day SMA on" } else { "set up on" }, x.r[t - 1].date, why(rank)),
                 xwhy: if gone { "the stock's price file ends".into() } else { exit_why.into() } });
         }
@@ -2662,6 +2664,18 @@ mod tests {
         let next = [("next_open".to_string(), 1.)].into_iter().collect();
         let b = account("hbqts_rotation", &x, 0, 29, 0., &next, Some(&data)).unwrap().unwrap();
         assert_eq!((b.trades[0].legs[0].i, b.trades[0].exit_i, b.trades[0].signal_i), (11, 16, 15));
+    }
+    #[test]
+    fn a_prap1_buy_is_an_open_entry_at_the_open() {
+        let spy = rows("SPY", &[10.; 4]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let mut a = rows("A", &[10., 12., 13., 14.]);
+        a[1].open = 11.;
+        let m = Members::new(&x, vec![("A".into(), a)]);
+        let plan = P5 { px: 11., a: 0, dir: 1., i: 1, io: buys_at_open("prap1_portfolio"), x: 2, xo: true, sleeve: 0, size: 0.1, legs: 0, why: String::new(), xwhy: String::new() };
+        let t = simulate5(&m, &[plan], &Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }, 0, 3, 0.).unwrap().0;
+        assert_eq!((t[0].entry_kind, t[0].legs[0].px), ("open", 11.));
+        assert!(!buys_at_open("prap2_portfolio"));
     }
     // ---------------------------------------------------------------- EP5 (lane K56)
     fn basket(n: usize, px: impl Fn(usize, usize) -> f64, k: usize) -> (Vec<Row>, Vec<(String, Vec<Row>)>) {

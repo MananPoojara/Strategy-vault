@@ -43,7 +43,7 @@ enum Fill { Close, Open, At(f64) }
 pub fn path_points(ctx:&Ctx,t:&Trade)->Vec<(usize,f64)> {path_points_with(ctx,t,true)}
 
 /// T1 18 Nov 2026 (R4 #361 (2), lead decision): a 1-minute bar is read through the DAILY bar the engine trades on. A minute bar whose high/low lies outside the
-/// day's daily low..high is dropped (missing, never altered or clamped: NIFTY 50 15:20-15:29 spikes from Aug 2026, source-C stress days); a day with more than a tenth
+/// day's daily low..high by more than the fills' tolerance (R4 #824) is dropped (missing: NIFTY 50 15:20-15:29 spikes from Aug 2026, source-C stress days); a day with more than a tenth
 /// of its bars outside (wrong-day or source-mismatched minutes) is rejected and the daily-bar convention is used for it. Fills, trades and equity do not change.
 /// R4 #349 (unified 17 Nov 2026, lanes W1+W2+W3, ALL cards): `level` = the trade's stop / target / reversal exit is a
 /// price-LEVEL fill, never a close fill, even when that level equals the exit bar's close or open (the close-fill test below is by price and
@@ -67,9 +67,7 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
         // Q561 (R4 #460): FUT1 ledger view: day k's raw futures minutes on the contract held at the trade's entry
         if let Some(of)=ctx.extra.get(crate::fut1::VIEW_OFF) {let d=of[k]-of[e];for b in &mut m {b.o+=d;b.h+=d;b.l+=d;b.c+=d;}}
-        let (lo,hi)=(l(k),h(k));let eps=1e-9*hi.abs();
-        let keep:Vec<crate::intraday::Bar1>=m.iter().filter(|b|b.l>=lo-eps&&b.h<=hi+eps).cloned().collect();
-        if (m.len()-keep.len())*10>m.len() {None} else {Some(keep)}
+        ctx.minutes?.through(&ctx.r[k].date,m,(l(k),h(k))) // R4 #824: the fills' tolerance
     };
     let entry=if t.entry_kind=="open"&&epx==o(e) {Fill::Open} else if t.entry_kind=="close"&&epx==c(e) {Fill::Close} else {Fill::At(epx)};
     let exit=if level {if x>e&&xpx==o(x) {Fill::Open} else {Fill::At(xpx)}} else if t.open||(xpx==c(x)&&t.signal_i==x)||crate::intraday::left_at_close(&ctx.r[e].ticker,t) {Fill::Close} else {Fill::At(xpx)};
@@ -403,6 +401,22 @@ mod tests {
         // the first piece's order only exists from 09:33: the 09:31 touch of 106 does not bank it
         crate::intraday::note_piece_minute("TEST",&t,9*60+33);
         assert!((ex(&x,&t).1-(108./104.-1.)).abs()<1e-12);
+        let _=std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_us_minute_half_a_cent_outside_the_daily_bar_counts_for_mae_as_for_fills(){
+        let dir=std::env::temp_dir().join(format!("mae-824-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        // bar 2 of path_rows is 100.5..108: 100.496 is within half a cent, 100.49 is not
+        for (low,want) in [(100.496,100.496),(100.49,101.)] {
+            let day=format!("2020-01-03,09:30,101,101,101,101\n2020-01-03,09:31,101,101,{low},101\n{}",(32..45).map(|m|format!("2020-01-03,09:{m},101,101,101,101\n")).collect::<String>());
+            std::fs::write(dir.join("TEST.m1.csv"),&day).unwrap();
+            std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-03,0,{}\n",day.len())).unwrap();
+            let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
+            x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+            let t=one(1.,2,101.,"stop",2,101.,2);
+            crate::intraday::note_fill("TEST",&t,(9*60+29,9*60+44,true));
+            assert!((ex(&x,&t).0-(want/101.-1.)).abs()<1e-12,"{low}");
+        }
         let _=std::fs::remove_dir_all(&dir);
     }
     #[test]

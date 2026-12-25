@@ -104,7 +104,11 @@ impl Minutes {
     fn read_through_daily(&self, date: &str, mut m: Vec<Bar1>) -> Option<Vec<Bar1>> {
         // R4 #737 (2): on an official NYSE early close the minutes from 13:00 are after the session; left out before the 10 % test.
         if self.us() && crate::nyse_early::early_close(date) { m.retain(|b| b.m < 13 * 60); }
-        let Some(&(lo, hi)) = self.range.get(date) else { return Some(m) };
+        let Some(&range) = self.range.get(date) else { return Some(m) };
+        self.through(date, m, range)
+    }
+    /// The daily-bar filter of fills and (R4 #824) MAE/MFE: bars past `lo..hi` by more than `slack` are dropped; None = over a tenth dropped.
+    pub fn through(&self, date: &str, m: Vec<Bar1>, (lo, hi): (f64, f64)) -> Option<Vec<Bar1>> {
         let (whole, tol) = slack(date, &m, (lo, hi), self.us());
         let cut = |v: f64| v.max(lo).min(hi);
         let keep: Vec<Bar1> = m.iter().filter(|b| b.l >= lo - tol && b.h <= hi + tol)
