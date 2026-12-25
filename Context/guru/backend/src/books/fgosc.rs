@@ -277,12 +277,10 @@ fn volume_spike(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec
             let (tgt, stp) = (px * (1. + d * tg), px * (1. - d * sl));
             let first = i == e;
             let start = if first { px } else { o[i] };
-            // R4 #910: a level the open already passed counts at its fill (the open), so a resting target there is first
             let mut hits: Vec<(f64, f64, &str)> = vec![];
             if (d > 0. && h[i] >= tgt) || (d < 0. && l[i] <= tgt) { hits.push((tgt, if first { tgt } else if d > 0. { o[i].max(tgt) } else { o[i].min(tgt) }, "profit target")); }
             if (d > 0. && l[i] <= stp) || (d < 0. && h[i] >= stp) { hits.push((stp, if first { stp } else if d > 0. { o[i].min(stp) } else { o[i].max(stp) }, "stop loss")); }
             if !hits.is_empty() {
-                for h in &mut hits { h.0 = h.1; }
                 let (xp, why) = first_hit(start, &hits);
                 out.push(tr1(d, e, px, "stop", i, xp, why, false));
                 pos = None;
