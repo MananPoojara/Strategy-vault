@@ -21,7 +21,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "TraderTalk DMI with a rising ADX", "TraderTalk")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "n", label: "DI / ADX length (printed 14; the author favours 10)", def: 14., min: 5., max: 30., step: 1. }, ParamDef { key: "adx_min", label: "ADX floor on the rising readings (printed 15)", def: 15., min: 10., max: 30., step: 1. }])
+    (id == ID).then(|| vec![ParamDef { key: "n", label: "DI / ADX length (printed 14; the author favours 10)", def: 14., min: 5., max: 30., step: 1. }, ParamDef { key: "adx_min", label: "ADX floor on the rising readings (printed 15)", def: 15., min: 10., max: 30., step: 1. }, crate::connors::fill_param()])
 }
 
 /// (DI+, DI-, ADX) per bar; NaN until defined.
@@ -53,26 +53,29 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (pi, mi, adx) = dmi(x, n);
     let mut out = vec![];
     let mut pos: Option<(f64, usize, f64, f64)> = None; // dir, entry bar, price, stop
+    let close_fill = crate::connors::at_close(p);
+    let kind = if close_fill { "close" } else { "open" };
+    let fill = |k: usize| if close_fill { Some((k, x.c[k])) } else { crate::connors::next_real(x, k, to).map(|j| (j, x.o[j])) };
     for k in from.max(2 * n + 4)..=to {
         if let Some((d, ei, ep, stop)) = pos {
-            if k > ei {
+            if k > ei || (!close_fill && k == ei) {
                 let hit = if d > 0.0 { x.l[k] <= stop } else { x.h[k] >= stop };
                 if hit {
                     let px = if d > 0.0 { if x.o[k] <= stop { x.o[k] } else { stop } } else if x.o[k] >= stop { x.o[k] } else { stop };
-                    out.push(day_trade(d, ei, ep, k, px, "stop", "close", false)); pos = None; continue;
+                    out.push(day_trade(d, ei, ep, k, px, "stop", kind, false)); pos = None; continue;
                 }
                 if adx[k] < adx[k - 1] && adx[k] > pi[k] && adx[k] > mi[k] {
-                    out.push(day_trade(d, ei, ep, k, x.c[k], "ADX turned down above both DI lines", "close", false)); pos = None; continue;
+                    if let Some((j, px)) = fill(k) { out.push(day_trade(d, ei, ep, j, px, "ADX turned down above both DI lines", kind, false)); pos = None; } continue;
                 }
             }
             continue;
         }
         let rising = adx[k] > adx[k - 1] && adx[k - 1] > adx[k - 2] && adx[k - 2] > adx[k - 3] && adx[k - 3] > floor;
         if !rising { continue; }
-        if pi[k] > mi[k] && pi[k - 1] <= mi[k - 1] { pos = Some((1.0, k, x.c[k], x.l[k])); }
-        else if mi[k] > pi[k] && mi[k - 1] <= pi[k - 1] { pos = Some((-1.0, k, x.c[k], x.h[k])); }
+        if pi[k] > mi[k] && pi[k - 1] <= mi[k - 1] { pos = fill(k).map(|(j, px)| (1.0, j, px, x.l[k])); }
+        else if mi[k] > pi[k] && mi[k - 1] <= pi[k - 1] { pos = fill(k).map(|(j, px)| (-1.0, j, px, x.h[k])); }
     }
-    if let Some((d, ei, ep, _)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open at the end of the data", "close", true)); }
+    if let Some((d, ei, ep, _)) = pos { out.push(day_trade(d, ei, ep, to, x.c[to], "open at the end of the data", kind, true)); }
     Some(out)
 }
 
