@@ -38,10 +38,12 @@ it("the page keeps every section once, one tab open, charts and trades in one ca
   expect(tabs.filter(t => t.getAttribute("aria-selected") === "true").map(t => t.textContent)).toEqual(["Equity Curve"]);
   expect(panels.filter(p => !p.hidden).map(p => p.id)).toEqual(["report-panel-equity"]);
   for (const name of NAMES.filter(x => x !== "note")) expect(document.body.textContent!.split(name + " ").length - 1, name).toBe(1);
-  const card = document.querySelector("[data-report-card]")!; // metrics, compare and conclusions stand under the card (user, 25 Dec 2026)
-  for (const name of ["metrics", "compare", "conclusions"]) expect(card.textContent).not.toContain(name);
+  const card = document.querySelector("[data-report-card]")!; // metrics, detailed stats, compare and conclusions stand under the card (user, 25 Dec 2026)
+  for (const name of ["metrics", "risk", "worst", "compare", "conclusions"]) expect(card.textContent).not.toContain(name);
+  expect(tabs.map(t => t.textContent)).toEqual(["Equity Curve", "Month-On-Month", "Yearly Returns", "Drawdown", "Price & Signals", "Tradelist"]);
+  expect(document.querySelector(".stats-head")!.textContent).toBe("Detailed Stats");
   document.body.innerHTML = sections({signals: "", conclusions: ""}); // a basket has neither
-  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(4); document.body.innerHTML = "";
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(5); document.body.innerHTML = "";
 });
 it("the page shows the sections it is given, and widgets stay where they are", async () => {
   await mount('<section class="box"><div id="c-px"></div></section><section class="box" data-tradesheet></section><section class="box"><div id="c-eq"></div></section>');
@@ -72,4 +74,9 @@ it("gross return is withheld when only an unsized engine total exists for a size
   const metricMoney = new Function("sizingOf", "grossClosedReturn", "moneyOf", `${fnBody("function metricMoney(", "function equityBox(")};return metricMoney;`)(() => ({weight: 0.25}), () => null, String);
   const d = {stats: {net_profit: 0.4}, gross_stats: {net_profit: 0.5}, trades: []}, total = (net: number) => strategyMetricRows(d, metricMoney(d, {value: net}, {}, false)).find(r => r[0] === "Total Return %")!.slice(1, 3);
   expect(total(0.1)).toEqual([null, 0.1]); expect(total(0.4)).toEqual([0.5, 0.4]);
+});
+it("Ctrl+P draws the charts of closed tabs before the browser prints", () => {
+  const key = runtime.slice(runtime.indexOf("// Ctrl+P:"), runtime.indexOf("addEventListener('afterprint',()=>{document.body.classList.remove('report-print')"));
+  expect(key.indexOf("await drawVisibleReportCharts()")).toBeGreaterThan(0);
+  expect(key.indexOf("window.print()")).toBeGreaterThan(key.indexOf("requestAnimationFrame"));
 });
