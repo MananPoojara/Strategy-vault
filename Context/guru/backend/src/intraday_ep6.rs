@@ -21,7 +21,10 @@ pub struct Seg { pub a: f64, pub b: f64, pub gap: bool }
 impl Seg {
     pub fn up(&self) -> bool { self.b > self.a }
     /// A level the segment reaches (excluding its start, including its end), in the direction it moves.
-    pub fn inside(&self, lv: f64) -> bool { lv.is_finite() && if self.up() { lv > self.a && lv <= self.b } else { lv < self.a && lv >= self.b } }
+    pub fn inside(&self, lv: f64) -> bool {
+        let tol = self.b.abs() * 1e-9; // R4 #895 (3): a level touched exactly counts despite float rounding
+        lv.is_finite() && if self.up() { lv > self.a && lv <= self.b + tol } else { lv < self.a && lv >= self.b - tol }
+    }
     /// Fill price of an order at `lv` reached on this segment.
     pub fn fill(&self, lv: f64) -> f64 { if self.gap { self.b } else { lv } }
 }
@@ -509,5 +512,20 @@ mod tests {
         let m = crate::books::scluisi::run("scluisi_nr", &x, 0, 2, &Params::new()).unwrap();
         // the low came first: short at 100.5, stopped at 100.75 on the way up
         assert!(m.len() == 1 && m[0].dir < 0.0 && m[0].legs[0].px == 100.5 && m[0].exit_px == 100.75 && m[0].reason.ends_with(Day::Minutes.note()), "{m:?}");
+    }
+}
+
+#[cfg(test)]
+mod touch_tests {
+    use super::Seg;
+    /// R4 #895 (3): a price touched exactly counts, whatever the rounding of the level (MSFT 2001-01-09: 25 x 1.015 against a low of 25.375).
+    #[test]
+    fn a_level_touched_exactly_is_inside() {
+        let down = Seg { a: 26.0, b: 25.375, gap: false };
+        let up = Seg { a: 24.0, b: 25.375, gap: false };
+        assert!(25.0 * 1.015 < 25.375);
+        assert!(down.inside(25.0 * 1.015) && up.inside(25.375 * (1.0 + 1e-15)));
+        assert!(!down.inside(25.375 * (1.0 - 2e-9)) && !up.inside(25.375 * (1.0 + 2e-9)));
+        assert!(Seg { a: -4.0, b: -5.0, gap: false }.inside(-5.0 * (1.0 + 1e-15)), "negative back-adjusted prices");
     }
 }
