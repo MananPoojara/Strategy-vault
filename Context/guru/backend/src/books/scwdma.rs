@@ -7,7 +7,7 @@
 //! name this article), so the card is marked "Duplicate of mstt_the_derivative_ma" (NotTestable, no ADMISSION) and counted once; the
 //! article is cited on mstt_the_derivative_ma's gate row. The test runs these formulas as a Live copy and checks they give the
 //! live card's trades.
-use crate::books::msws::{Book, Sys, EXEC_DEFAULT};
+use crate::books::msws::{Book, Sys, EXEC_NEXT_OPEN};
 use crate::connors::{Ctx, ParamDef, Params, StrategyDef, Trade};
 use crate::connors::Status::NotTestable;
 use std::sync::OnceLock;
@@ -16,13 +16,13 @@ pub const BOOK: &str = "scwdma";
 pub const REVIEWED: &[&str] = &["scwdma_dma"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const DUP: &str = "Duplicate of mstt_the_derivative_ma (R4 #326): Adam White's derivative moving average from S&C V.14:6 (sidebar MetaStock formulas, close fills, long only) is the live card mstt_the_derivative_ma, which runs the same formulas on the same MetaStock engine and cites this article; counted once, not run as a separate strategy";
-const CONV: &str = "MetaStock System Tester defaults (the article states no fill): signals at the close, filled at that close; the Close formula is checked from the bar after entry. Long only, as the article tests ('long positions only, ideally entering when the market rises and exiting to cash when the market falls'); no stop ('a strategy rather than a trading system because there is no risk control').";
+const DUP: &str = "Duplicate of mstt_the_derivative_ma (R4 #326): Adam White's derivative moving average from S&C V.14:6 (sidebar MetaStock formulas, next-open fills, long only) is the live card mstt_the_derivative_ma, which runs the same formulas on the same MetaStock engine and cites this article; counted once, not run as a separate strategy";
+const CONV: &str = "MetaStock System Tester defaults (the article states no fill): signals at the close, filled at the next open (R4 #469 (a)); the Close formula is checked from the bar after entry. Long only, as the article tests ('long positions only, ideally entering when the market rises and exiting to cash when the market falls'); no stop ('a strategy rather than a trading system because there is no risk control').";
 const SYS: &[Sys] = &[
     Sys { id: "scwdma_dma", name: "White derivative moving average: long when the 28-day SMA turns up from a 4-bar low, out when the trend analysis index falls through 0.40", group: "S&C: The Derivative Moving Average (White, V.14:6)", family: ("scwdma_dma", "White derivative moving average (S&C)"), page: "V.14:6 p.254 (Construction), p.257 (MetaStock syntax)", status: NotTestable(DUP),
         f: [Some("Ref(Mov(C,28,S),-1) = LLV(Mov(C,28,S),4)"),
             Some("((HHV(Mov(C,28,S),5)-LLV(Mov(C,28,S),5))/C)*100 < 0.4 AND Ref(((HHV(Mov(C,28,S),5)-LLV(Mov(C,28,S),5))/C)*100,-1) >= 0.4"), None, None],
-        exec: EXEC_DEFAULT, notes: "[Declared readings] The sidebar prints (MetaStock for Windows): Enter Long: when(ref(mov(c,28,s),-1),=,llv(mov(c,28,s),4)); Close Long: when(fml(\"TAI\"),<,0.4) and when(ref(fml(\"TAI\"),-1),>=,0.4); Fml(\"TAI\") is ((hhv(mov(c,28,s),5)-llv(mov(c,28,s),5))/c)*100. The article's text: 'Enter long when the moving average's previous value is the lowest value in the last four bars' (the four bars include today, as llv(...,4) does); the TAI exit level 0.40. The article tested daily S&P 500 data (its Figure 5 results are optimised and printed only as an image, so there is no book table to check). Runs on indices, ETFs and stocks, US and India, are a declared application." },
+        exec: EXEC_NEXT_OPEN, notes: "[Declared readings] The sidebar prints (MetaStock for Windows): Enter Long: when(ref(mov(c,28,s),-1),=,llv(mov(c,28,s),4)); Close Long: when(fml(\"TAI\"),<,0.4) and when(ref(fml(\"TAI\"),-1),>=,0.4); Fml(\"TAI\") is ((hhv(mov(c,28,s),5)-llv(mov(c,28,s),5))/c)*100. The article's text: 'Enter long when the moving average's previous value is the lowest value in the last four bars' (the four bars include today, as llv(...,4) does); the TAI exit level 0.40. The article tested daily S&P 500 data (its Figure 5 results are optimised and printed only as an image, so there is no book table to check). Runs on indices, ETFs and stocks, US and India, are a declared application." },
 ];
 static WD: Book = Book { id: BOOK, sys: SYS, fml: &[], conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 
