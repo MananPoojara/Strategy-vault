@@ -200,18 +200,22 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     })
 }
 
+/// The daily futures cards whose rule reads the day's volume (found by blanking it: only these two change).
+pub(crate) const VOLUME_CARDS: &[&str] = &["atm04_fut_vomund", "msws_hanging_man_hammer_mfi"];
 /// Daily NIFTY / BANKNIFTY futures bars from the FUT1 minutes (before 15:30), then the index card's NR4 machinery on them
 /// (daily TradeStation path, no minute resolver); trade indices are mapped back to `x.r`.
 /// Daily futures bars (open = first minute's open, high / low = extremes, close = last close, minutes before 15:30) for the
-/// days of `x.r[from..=to]` the FUT1 file holds, and each bar's index into `x.r`.
-pub(crate) fn fut_daily_rows(x: &Ctx, from: usize, to: usize) -> (Vec<crate::Row>, Vec<usize>) {
+/// days of `x.r[from..=to]` the FUT1 file holds, and each bar's index into `x.r`. A volume card keeps out the days without a
+/// volume figure; every other card takes them as normal bars (R4 #851).
+pub(crate) fn fut_daily_rows(id: &str, x: &Ctx, from: usize, to: usize) -> (Vec<crate::Row>, Vec<usize>) {
     let Some(f) = x.fut else { return (vec![], vec![]) };
     let (mut rows, mut map) = (vec![], vec![]);
     for i in from..=to {
         let r = &x.r[i];
-        let Some((m, mv)) = f.fut_day(&r.date) else { continue };
+        let Some((m, volume)) = f.fut_bar(&r.ticker, &r.date) else { continue };
+        if volume.is_none() && VOLUME_CARDS.contains(&id) { continue; }
         rows.push(crate::Row { ticker: r.ticker.clone(), date: r.date.clone(), open: m[0].o, high: m.iter().map(|z| z.h).fold(f64::MIN, f64::max),
-            low: m.iter().map(|z| z.l).fold(f64::MAX, f64::min), close: m[m.len() - 1].c, volume: Some(mv.iter().sum()) });
+            low: m.iter().map(|z| z.l).fold(f64::MAX, f64::min), close: m[m.len() - 1].c, volume });
         map.push(i);
     }
     (rows, map)
@@ -220,7 +224,7 @@ pub(crate) fn fut_daily_rows(x: &Ctx, from: usize, to: usize) -> (Vec<crate::Row
 /// R4 #605: registers the fill minutes of daily-rule trades filled on the futures series (indices already on `x.r`).
 pub(crate) fn fut_fills(x: &Ctx, t: Vec<Trade>) -> Vec<Trade> {
     let Some(f) = x.fut else { return t };
-    let day = |i: usize| f.fut_day(&x.r[i].date).map_or(vec![], |d| d.0);
+    let day = |i: usize| f.fut_bar(&x.r[i].ticker, &x.r[i].date).map_or(vec![], |d| d.0);
     t.into_iter().map(|t| {
         let (i, xi) = (t.legs[0].i, t.exit_i);
         let xp = t.exits.last().map_or(t.exit_px, |p| p.1);
@@ -243,7 +247,7 @@ pub(crate) fn remap(t: Vec<Trade>, map: &[usize]) -> Vec<Trade> {
 }
 
 fn fut_run(id: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trade> {
-    let (rows, map) = fut_daily_rows(x, from, to);
+    let (rows, map) = fut_daily_rows(id, x, from, to);
     if rows.is_empty() { return vec![]; }
     let y = Ctx::new(&rows, &rows, &[]);
     let tick = if g("tick") < 0.0 { y.market_tick() } else { g("tick") };
