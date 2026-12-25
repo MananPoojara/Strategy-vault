@@ -305,6 +305,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lebfut_bigdipper", 5, " Its entry stop is set from the next open (reads the open); 5 of its trades are entered or held in those months (R4 #331, K3 Q439)."), // REV-1128a
     ("lg3k_tb_rev", 18, ""),
     ("lwicw_bond_month_day1", 11, ""), ("lwicw_bond_month_day1_gold", 7, ""), // lane F1D m6 (R4 #331), added at integration int-1114i2
+    ("rjmil_bigtrend", 12, " 12 of its &ZB trades have a fill at the open in those months (19 fills): long entries and time exits fill at the open."),
 ];
 /// Lane PF (F1C item 4): the same 1999-12..2000-10 open episode on Norgate &ZN (10-year T-note), measured the ZB-OPEN.md way
 /// (median |open - previous close| 0.5-1.5 ticks of 1/32 and 10-48% zero gaps in those months, vs 3-4.5 ticks and 0-10% in 1995-99).
@@ -318,6 +319,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ftm2_rg_tnote_seas", 1, " It is the exit of 2 October 2000, which fills at the open; with the option fill=1 the 2000 opens of 2 February and 26 April fall in it too."),
     ("andro_andromeda", 3, " Its orders all fill at the next open; signals read closes only."),
     ("ltwr_waverider", 4, " They are held through those months (a stop that the open gaps through fills at the open); none of their fills is at an open there."), // lane PH
+    ("rjmil_bigtrend", 12, " 12 of its &ZN trades have a fill at the open in those months (20 fills): long entries and time exits fill at the open."),
 ];
 /// Review PF2 e41b28c8 M17: Norgate &ZC (corn) has a longer episode of the same kind, 1999-12 to about 2006-12 (most months 15-82% of days
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
@@ -403,6 +405,7 @@ const EVENING_OPEN_IDS: &[&str] = &[
     "jmtwc_dark_cloud_cover", "jmtwc_tweezer_top", "jmtwc_tweezer_bottom", "jmtwc_loose_kicker", "jt_luxor_daily",
     "hkmmts_bb_fade", "hkmmts_bb_fade_2day", "dbwat_wfbo", "ehcat_stoch_anticipation", "fot08_nerves",
     "jcast_swing", "jcrtr_tr1", "jcrtr_tr2", "tlpro_ma50", "scabeldiv_sma",
+    ("rjmil_bigtrend", 83, " 83 of its &ZW trades are held through those years; 116 of its fills in them are at an open (long entries and time exits)."),
 ];
 /// Text only: no price or calculation changes.
 pub fn evening_open_note(id: &str, ticker: &str) -> Option<&'static str> {
