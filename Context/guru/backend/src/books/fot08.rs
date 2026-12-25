@@ -244,7 +244,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if hit || t - pos.entry_bar().unwrap() >= 10 { pos.exit(t, c[t], if hit { "7-day momentum >= 0.75 · close" } else { "10 days · close" }); }
                 }
                 if pos.side() == 0. && t < to && t >= 3 && l[t] < l[t - 1] && l[t - 1] < l[t - 2] && h[t] < h[t - 1] && h[t - 1] < h[t - 2]
-                    && c[t] < c[t - 1] && c[t - 1] < c[t - 2] && c[t - 2] < c[t - 3] && l[t] <= 0.98 * l[t - 2] { pend = true; }
+                    && c[t] < c[t - 1] && c[t - 1] < c[t - 2] && c[t - 2] < c[t - 3] && !crate::connors::dm_gt(l[t], 0.98 * l[t - 2], l[t]) { pend = true; } // R4 #924: "at least 2 percent below"
             }
             pos.done(to, c[to])
         }
