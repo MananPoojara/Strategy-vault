@@ -72,11 +72,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NotTestable("the trade decision is a perceptron's weighting of rule/holding-period combinations trained on a moving window in Alphacet Discovery; the weights and training window are not given (p.122-125)"),
             &["E|R3: 1-day % change >= 1 AND 10-day moving low >= Low -> 1; % change >= -1 AND 10-day moving high <= High -> -1 (Fig 7.2, p.124)",
               "X|holding periods 1, 5, 10, 20, 40, 60 days combined by a perceptron (p.123-124)"], ""),
-        def!("ecqt_es_bb_5m", "ES Bollinger mean reversion on 5-minute bars", "Ch.2 · Transaction costs", "Long/Short",
-            NotTestable("moving-average / standard-deviation lookback is not given and the rule runs on 5-minute E-mini bars (p.23)"),
+        def!("ecqt_es_bb_5m", "ES Bollinger mean reversion on 5-minute bars", "Ch.2 · Transaction costs", "Long/Short", Live,
             &["E|\"every time the price exceeds plus or minus 2 moving standard deviations of its moving average, short or buy, respectively\" (p.23)",
               "X|\"Exit the position when the price reverts back to within 1 moving standard deviation of the moving average\" (p.23)"],
-            "Published: Sharpe about 3 without costs, -3 with 1 bp (p.23)."),
+            BB_NOTE),
     ]
 }
 
@@ -97,6 +96,38 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// Lane P1 (13 Nov 2026, R4 #294 H3 row): Example 3.6 runs on the two-leg spread account (crate::spread) in the GLD context, with GDX
 /// joined by exact date. Independent reference authors/titles-1030/P1-1113w/p1_ref.py.
+const BB_NOTE: &str = "UNVERIFIED. SPY 1-minute bars (2000-01-03 to 2025-10-21) built into 5-minute bars stand in for the E-mini S&P (ES). Four choices the book leaves open: 20-bar average and standard deviation (not tuned); simple average and population standard deviation, both including the signal bar; bands and positions run on across sessions and overnight; a signal at a bar's close fills at the next bar's open. A jump to the other band closes the position and reverses it at once, which follows from the printed rule. SPY trades 09:30 to 16:00 only, ES nearly 24 hours. Published (p.23, on ES): Sharpe about 3 before costs and -3 at 1 basis point a transaction. Ours, on SPY: Sharpe 0.57 before costs and -1.07 at 1 basis point a transaction (buy and sell counted separately, as the book counts them). These Sharpe figures are daily: the held position's bar returns, overnight gap included, summed per day, mean over standard deviation across all days 2000-2025, times the square root of 252, 1 basis point charged on every buy or sell. The run page computes its own Sharpe on the chosen dates and shows other numbers.";
+
+/// Signal at each 5-minute close (20 bars, 2 / 1 standard deviations), fill at the next bar's open.
+fn es_bb(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let mut book = crate::intraday_ep::Book::default();
+    let (mut c, mut pend, mut last) = (Vec::new(), None::<f64>, None);
+    for i in from..=to {
+        let Some((_, _, m, v)) = crate::intraday_ep::day_bars(x, i, 5) else { continue };
+        for b in v {
+            let q = &m[b.a..b.b];
+            if let Some(d) = pend.take() {
+                if d != book.dir() {
+                    book.at(&x.r[i].ticker, q[0].m, crate::intraday_ep::Fill::Open);
+                    if d == 0.0 { book.exit(i, q[0].o, "inside 1 SD"); } else { book.enter(d, i, q[0].o, "open", "reverse"); }
+                }
+            }
+            let end = &q[q.len() - 1];
+            c.push(end.c);
+            last = Some((i, end.c));
+            if c.len() < 20 { continue; }
+            let w = &c[c.len() - 20..];
+            let mean = w.iter().sum::<f64>() / 20.0;
+            let sd = (w.iter().map(|z| (z - mean) * (z - mean)).sum::<f64>() / 20.0).sqrt();
+            if !(sd > 0.0) { continue; }
+            let z = (end.c - mean) / sd;
+            pend = if z > 2.0 { Some(-1.0) } else if z < -2.0 { Some(1.0) }
+                else if (book.dir() < 0.0 && z <= 1.0) || (book.dir() > 0.0 && z >= -1.0) { Some(0.0) } else { None };
+        }
+    }
+    match last { Some((i, px)) => book.finish(i, px), None => book.out }
+}
+
 pub const PAIR: &str = "ecqt_gld_gdx_pair";
 pub const GDX: &str = "GDX.Close";
 const PAIR_NOTE: &str = "Lane P1 (13 Nov 2026). Chan's printed MATLAB (Example 3.6, p.55-58) as written: the two series are intersected by date; the first 252 common days are the training set; hedge ratio = OLS of GLD on GDX without intercept (the spatialeconometrics ols with one regressor); spread = GLD - hedgeRatio x GDX; z = (spread - training mean) / training standard deviation (MATLAB std: n - 1), fixed for the whole run; z <= -2: +1 GLD, -1 GDX (long the spread); z >= 2: -1 GLD, +1 GDX; |z| <= 1: flat; otherwise the position is carried; the position taken at a close earns the next day's returns (lag1), each leg's money stays the same every day (pnl = sum(lag1(positions) .* dailyret)), so a trade's return = the sum of its daily (GLD return - GDX return) x direction / 2 (two legs of money 1). No unstated details. Trades are taken only on the test days, after the 252 training days whose prices fit the hedge ratio, mean and sd (Chan's own split: the training-set trades are in-sample and are not published); the position starts flat on the first test day. Book check of the training set, separately (not in the published result): Sharpe of Chan's daily pnl on the training days 2006-05-22..2007-05-22 = 2.39 (book about 2.3); test days 2007-05-23..2007-11-30 = 1.18 (book about 1.5; the book's test-set end is not printed). Data (labelled): GLD from the vault's US price file and GDX from the Norgate US Equities snapshot (split-adjusted, price only, ends 2020-09-11; Chan uses adjusted closes from his GLD.xls/GDX.xls), so the common days run 2006-05-22..2020-09-11 and the training set is 2006-05-22.. its 252nd common day; the test set runs with the training-set parameters to the end of the data, as the book's test set does. Published: Sharpe about 2.3 on the training set and about 1.5 on the test set; with entry 1 / exit 0.5 standard deviation 2.9 and 2.1 (p.58-59). Half-life of the spread about 10 days (Ex 7.5, p.141-142). Costs: none in the book ('I have not incorporated transaction costs', p.59); the vault's fee setting applies per leg.";
@@ -159,6 +190,7 @@ fn pair(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::option
 /// R1-1116: Chan p.149-150: long at the close of the first session on or after (m1, d1), out at the close of the last session on or
 /// before (m2, d2), once a year. A year the series does not cover from its entry date is skipped.
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id == "ecqt_es_bb_5m" { return (p.is_empty() && from <= to && to < x.r.len()).then(|| es_bb(x, from, to)); }
     let (e, q) = match id { "ecqt_rb_seasonal" => ("04-13", "04-25"), "ecqt_ng_seasonal" => ("02-25", "04-15"), _ => return None };
     if !p.is_empty() || from > to || to >= x.r.len() { return None; }
     let md = |i: usize| &x.r[i].date[5..10];

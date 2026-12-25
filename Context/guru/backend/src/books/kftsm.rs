@@ -197,7 +197,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Hold for a predetermined number of days\" \"Use a stop-loss\" (p.483)",
         ], "Holding period and stop are left to the trader as well: also not fully specified."),
         // ------------------------------------------------ Not testable
-        d("kftsm_mptdi", "MPTDI step-weighted average", "Ch 8 · Applications of single trends", "Long/Short", NotTestable("Table 8.1 gives steps only for gold in points; no table for any index"), &["F|Table 8.1 MPTDI variables for gold (p.272)"], "Futures-specific table."),
+        d("kftsm_mptdi", "MPTDI step-weighted average", "Ch 8 · Applications of single trends", "Long/Short", NotTestable("Held (R4 #790). The printed gold table is complete (Table 8.1 and text, pdf pp.272-273), but in 40.9% of 2,366 trades on gold futures the entry and the stop lie inside the same day's range and daily bars do not give their order (limit 5%); more than 4 details are also unstated. Reopen only with gold minute data."), &["F|Table 8.1 MPTDI variables for gold (p.272)"], "Futures-specific table."),
         d("kftsm_mart", "Mart's Master Trading Formula", "Ch 8 · Applications of single trends", "Long/Short", NotTestable("the smoothing-constant lookup table and band formula are not printed"), &["E|\"look up a smoothing constant in a modified log-scale table\" (p.276)"], ""),
 d("kftsm_trix", "Hutson triple smoothing (TRIX)", "Ch 8/9 · Triple smoothing", "Long/Short", Live, &[
             "F|\"Substituting the log of the price to account for growth, he applied an exponential smoothing three times using the same smoothing constant.\" (p.273)",

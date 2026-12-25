@@ -140,6 +140,7 @@ const FUT: &str = "Book: one-lot futures, equalized active daily continuation, 1
 const C4: &str = "Ch.4 · Volatility models";
 const C3: &str = "Ch.3/5/8 · RSI Trend";
 const C8: &str = "Ch.8 · Trend and mean-reversion systems";
+const ORB_NOTE: &str = "UNVERIFIED: the book shows two worked trades (Intel, 29 December 2010, pp.172-173; Altria, p.174) and prints no test result; the Altria trade enters at the open on a gap, which this card does not model. SPY 1-minute bars, 2000-01-03 to 2025-10-21 (labelled adaptation: one liquid US ETF). Four choices: (1) the range is the first 15 minutes (the author's example; left to the trader, p.172); (2) no gap filter, both directions; (3) one trade a day; (4) the start of the trail: here the half not waiting for its target trails the previous 15-minute bar from the bar after the breakout bar (pp.172-173). The other reading, trail only after half is covered (the Altria trade, p.174): 2,470 trades change, 54.8% winners, -62.1% compounded. The half waiting for its target keeps the stop at the other end of the range, and the trail is never looser than that stop; anything left is closed at the session's close (a day trading model, p.170). A trade's exit price is the average of its two halves. Engine conventions: a level touched counts as filled; if the entry minute reaches both stops, the one nearer its open is taken; if a later minute reaches target and stop, the stop is taken. 6 of 6,446 trades (0.09%) depend on these. 309 trades are on days with more than 5 missing minutes; without them 6,137 trades, 49.5% winners, average -0.010%, -47.9% compounded. Ours: 49.1% winners, average -0.013% a trade before costs, -57.4% compounded.";
 const CD: &str = "Not testable · discretionary / intraday";
 
 macro_rules! def {
@@ -241,9 +242,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("rwtlc_classical", "Fibonacci, divergence and trendline models (Ch.8 nonmechanical)", CD, "Long/Short",
             NotTestable("cycle highs/lows, divergences and trendlines are drawn by eye; the book calls them nonmechanical models (p.162-170)"), false,
             &["E|sell at 38.2/50/61.8% retracement, stop above 61.8%, exit at prior cycle lows (p.163-164)", "E|RSI (and volume) divergence: sell next open, stop at the prior high, 50% at cycle lows, 1-day trailing stop (p.165-167)"], "", None),
-        def!("rwtlc_orb_gap", "Opening range breakout / gap trading (equities)", CD, "Long/Short",
-            NotTestable("intraday bars (first 15 minutes, 15-minute bars) and an opening range length left to \"each individual trader's personality\" (p.171-174)"), false,
-            &["E|buy stop one tick above the 15-minute opening range high, stop one tick below its low (p.172)", "X|limit for half one tick above the breakout bar's high, previous-bar low trailing stop on the rest (p.172-173)"], "", None),
+        def!("rwtlc_orb_gap", "Opening range breakout, half off past the breakout bar", "Day trading", "Long/Short", Live, false,
+            &["E|buy stop one tick above the 15-minute opening range high, stop one tick below its low (p.172)", "X|limit for half one tick beyond the breakout bar, previous-bar low trailing stop on the rest (p.172-173)"], ORB_NOTE, None),
     ]
 }
 
@@ -291,8 +291,63 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     })
 }
 
+/// pp.172-173 on 1-minute bars: stop entry a tick beyond the first 15-minute bar, half on a limit a tick beyond the breakout bar, half
+/// on a previous-bar trail; prices are signed by direction so one set of comparisons serves long and short.
+fn orb(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    use crate::intraday_ep::Fill;
+    const TICK: f64 = 0.01;
+    let mut out = Vec::new();
+    for i in from..=to {
+        let Some((open, _, m, v)) = crate::intraday_ep::day_bars(x, i, 15) else { continue };
+        if v.len() < 2 || m[v[0].a].m >= open + 15 { continue; }
+        let hi_of = |k: usize| m[v[k].a..v[k].b].iter().map(|z| z.h).fold(f64::MIN, f64::max);
+        let lo_of = |k: usize| m[v[k].a..v[k].b].iter().map(|z| z.l).fold(f64::MAX, f64::min);
+        let (buy, sell) = (hi_of(0) + TICK, lo_of(0) - TICK);
+        // (direction, fill price, breakout bar, fill minute)
+        let mut pos: Option<(f64, f64, usize, u16, Fill)> = None;
+        let mut half: [Option<(f64, u16, Fill, &str)>; 2] = [None, None];
+        for k in 1..v.len() {
+            for z in &m[v[k].a..v[k].b] {
+                let Some((d, _, k0, _, _)) = pos else {
+                    let (up, dn) = (z.h >= buy - 1e-9, z.l <= sell + 1e-9);
+                    if !up && !dn { continue; }
+                    let d = if up && dn { if z.o >= buy { 1.0 } else if z.o <= sell { -1.0 } else if buy - z.o <= z.o - sell { 1.0 } else { -1.0 } } else if up { 1.0 } else { -1.0 };
+                    let px = if d > 0.0 { z.o.max(buy) } else { z.o.min(sell) };
+                    pos = Some((d, px, k, z.m, Fill::level(z, px)));
+                    continue;
+                };
+                let (o, hi, lo) = if d > 0.0 { (z.o, z.h, z.l) } else { (-z.o, -z.l, -z.h) };
+                let stop = if d > 0.0 { sell } else { -buy };
+                if half[1].is_none() {
+                    let trail = if k > k0 { stop.max(if d > 0.0 { lo_of(k - 1) } else { -hi_of(k - 1) }) } else { stop };
+                    if lo <= trail + 1e-9 { let px = d * o.min(trail); half[1] = Some((px, z.m, Fill::level(z, px), "trail")); }
+                }
+                if half[0].is_none() {
+                    let target = (k > k0).then(|| if d > 0.0 { hi_of(k0) + TICK } else { -(lo_of(k0) - TICK) });
+                    let at = match target {
+                        Some(t) if o >= t => Some((d * o, "target")),
+                        _ if lo <= stop + 1e-9 => Some((d * o.min(stop), "stop")),
+                        Some(t) if hi >= t - 1e-9 => Some((d * t, "target")),
+                        _ => None,
+                    };
+                    if let Some((px, why)) = at { half[0] = Some((px, z.m, Fill::level(z, px), why)); }
+                }
+            }
+            if half.iter().all(|h| h.is_some()) { break; }
+        }
+        let Some((d, px, _, em, eh)) = pos else { continue };
+        let z = &m[v[v.len() - 1].b - 1];
+        let [a, b] = half.map(|h| h.unwrap_or((z.c, z.m, Fill::Close, "close")));
+        let last = if b.1 >= a.1 { (b.1, b.2) } else { (a.1, a.2) };
+        let t = crate::intraday::day_trade(d, i, px, i, (a.0 + b.0) / 2.0, &format!("half {}, half {}", a.3, b.3), "limit", false);
+        out.push(crate::intraday::filled(&x.r[i].ticker, t, (em, eh), last));
+    }
+    out
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("rwtlc_") { return None; }
+    if id == "rwtlc_orb_gap" { return (p.is_empty() && from <= to && to < x.r.len()).then(|| orb(x, from, to)); }
     let schema = params(id)?;
     if from >= to || to >= x.r.len() { return Some(vec![]); }
     let Some((from, to)) = crate::intraday_ep6::window(id, x, from, to, p) else { return Some(vec![]) }; // EP6 #243 (c)
