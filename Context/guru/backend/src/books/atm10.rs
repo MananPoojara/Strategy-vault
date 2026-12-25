@@ -7,7 +7,7 @@ use Status::*;
 
 pub const BOOK: &str = "atm10";
 /// Admitted ids (authors/activetrader2/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["atm10_rsi_scaleout", "atm10_vol_scalein"];
+pub const REVIEWED: &[&str] = &["atm10_rsi_scaleout", "atm10_vol_scalein", "atm10_sysdes_short"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -48,8 +48,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"2. Sell short (and exit longs) at tomorrow's open if today's closing price crosses below the 30-day SMA.\" (p.28)",
             "X|\"3. Exit any trade if its open loss climbs to $1,000 per contract.\" (p.28)"],
           "[3 counted unstated choices (R4 #339); unverified] (1) The $1,000 loss exit is a resting stop order from the entry day, $1,000 / $50 a cent = 20 cents from the entry price; a gap past it fills at the open. (2) 'Crosses above' is a close above the average after a close at or below it (below: mirrored). (3) After a stop the system waits for the next cross; going back in the same direction at the next open instead gives 134 trades and $36,550 in the article's window. Data adaptation: Norgate back-adjusted soybean continuous contract, not the article's own; its prices go below zero in places, so entry and exit prices can look odd while the gains, which use differences only, are unaffected; the article's $50 round-turn cost is the run's commission setting, not built in. The article's window is 15 Dec 2004 to 15 Dec 2009: there this card makes 120 trades and +$43,462 after $50 a trade, against about 110 trades and $44,875 printed. The winners are the same, 29; the book has about 10 fewer losing trades, and the cause is not found. Over 1977-2020 it makes $15,812 on 1,078 trades after $50 a trade, about $15 a trade, profit factor 1.03 ($3,525 if the stop is not live on the entry day); 1990-1999 lose $19,675 and 2010-2020 lose $8,912. The printed result does not hold outside its window. The open-price months named below overlap the first three years of the magazine's window: 82 of the 120 entries are in them, 10 at exactly the previous close. Filling every order at the previous close instead still gives 120 trades (19% winners, $40,638), so this does not explain the trade gap. Fills are daily bars: no minute data.", None),
+        d("atm10_sysdes_short", "System design short rule · sell 4 higher highs when the 20-day median close is not above the 62-day, cover after 4 days", "TSL Mar 2010 p.26-27, Apr 2010 p.32-35 (Momentum Trading)", "Short",
+          Live,
+          &["E|\"If: high[0] > high[1] and high[1] > high[2] and high[2] > high[3] and high[3] > high[4] and Median(close,20) <= Median(close,62) Then: 1. Sell short today at the close.\" (p.33)",
+            "X|\"2. Exit: Cover short on the close four days after entry.\" (p.33)",
+            "X|\"all trades were also offset by entry signals in the opposite direction.\" (p.34). The long entry that covers: low[0]<low[1]<low[2], high[0]<high[1]<high[2], close[0]<close[1]<close[2]<close[3] and (low[2]-low[0])/low[2] > 2.1 percent (p.33).",
+            "F|\"at most three signals in one direction\": up to three units, each a third of the account (p.34; the article trades 100 shares a unit on $25,000, the third is our sizing)."],
+          "UNVERIFIED: the printed result is not reproduced. Four unstated choices (R4 #339, #867): (1) fills at the next open (vault convention #469), the article sells at the signal close (p.fill 1); (2) four days (the rules box; the text on p.34 says five-day exit, p.days 5), counted from the first unit, so all units leave together as the March trade list shows; (3) the long entry that covers is the original 2.1% pullback, not the true-range variant or Entry 2; (4) the short side alone: the long side's exit numbers are not printed. Printed, SPY, 100 shares, $20 a round trip: 1994-2003 57 trades, 61.40% winners, $6,001; 2004-2006 14 trades, 35.71%, -$1,193. Ours per unit at the signal close: 50, 48.00%, $3,275 and 17, 35.29%, -$731 (five days: 50, 62.00%, $5,594 and 16, 31.25%, -$691); at the next open: 50, 56.00%, $3,453 and 17, 35.29%, -$390. The March issue's last trades (p.27) include short sales on 8 and 9 July and 12 August 2003 although the printed median filter is false on those days, so the printed rule does not produce the printed list. Short selling: no borrow cost, dividend or margin is modelled, and an index itself cannot be sold short.",
+          c("57", "61.40%", "+$6,001", "-", "SPY 1994-2003, short trades, 100 shares (April 2010 Table 1, p.33)")),
         d("atm10_not_testable", "Other 2010 strategy articles (System design series, Turtle revision, crude-oil breakouts, optimised extensions of the 30-day soybean system, VIXRSI, TTM momentum, Pinocchio bars)", "Feb-Jun 2010", "Long/Short",
-          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive; Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; what stays held is the $15,000 profit target and the adding to winners and losers (values picked by optimising over $1,000-$25,000 and other ranges on the test data) and the combined version with a 20-day time exit (a mix of optimised values, p.30-31); VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
+          NotTestable("System design parts 10-13: the long exit (momentum length/threshold) is defined in earlier installments not on the drive (the short side of part 11 is atm10_sysdes_short); Turtle revision and crude-oil breakout: parameters optimized/illegible; SMA-30 soybean system: the rule with the $1,000 stop is coded as atm10_sma30_soy; what stays held is the $15,000 profit target and the adding to winners and losers (values picked by optimising over $1,000-$25,000 and other ranges on the test data) and the combined version with a 20-day time exit (a mix of optimised values, p.30-31); VIXRSI and Pinocchio bars: no exit rule; TTM momentum: 60-minute bars"),
           &["E|e.g. System design part 11 (Apr 2010): \"low[0]<low[1] and low[1]<low[2] and low[2]<low[3] and close<open and close<close[2] and close[1]<close[3] ... Then buy today on the close\""],
           "See README. The original Turtle rules are already in the vault (covel); the June 2010 TSL breakout (85/20 channels) is atm03_ch100_20 with other lengths.", None),
     ]
@@ -72,6 +80,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "atm10_weak_rotation" => vec![ParamDef { key: "members", label: "Stocks: 0 = the article's own 30 (p.45, default), 1 = every stock ever in the Dow 30, 2 = the 2020 members only (both labelled options)", def: 0., min: 0., max: 2., step: 1. },
             ParamDef { key: "w", label: "Position size as a fraction of equity: 0.15 = the article (p.44, default); 0.20 is our own option (some buys are then cut to the cash left)", def: 0.15, min: 0.15, max: 0.2, step: 0.05 }],
         "atm10_sma30_soy" => vec![p("n", "Average length (30)", 30., 5., 200., 1.), p("stop_usd", "Loss exit, US$ per contract (1000)", 1000., 100., 10000., 100.)],
+        "atm10_sysdes_short" => vec![p("fill", "Fill: 0 = next open (default), 1 = the signal close (article)", 0., 0., 1., 1.), p("days", "Cover: days after the first unit (4; text p.34: 5)", 4., 1., 20., 1.),
+            p("pct", "Covering long entry: pullback % (2.1)", 2.1, 0.5, 5., 0.1)],
         "atm10_not_testable" => vec![],
         _ => return None,
     })
@@ -91,6 +101,32 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let u = |k: &str| g(k).max(1.) as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     Some(match id {
+        "atm10_sysdes_short" => {
+            let (close_fill, days, pc) = (g("fill") >= 0.5, u("days"), g("pct") / 100.);
+            let med = |i: usize, n: usize| { let mut v = c[i + 1 - n..=i].to_vec(); v.sort_by(f64::total_cmp); (v[(n - 1) / 2] + v[n / 2]) / 2. };
+            let short = |i: usize| i >= 61 && (i - 3..=i).all(|j| h[j] > h[j - 1]) && med(i, 20) <= med(i, 62);
+            let long = |i: usize| i >= 3 && l[i] < l[i - 1] && l[i - 1] < l[i - 2] && h[i] < h[i - 1] && h[i - 1] < h[i - 2]
+                && c[i] < c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && (l[i - 2] - l[i]) / l[i - 2] > pc;
+            let mut out = vec![];
+            let mut cur: Option<(usize, Trade)> = None; // (signal bar of the first unit, position)
+            for i in from..=to {
+                let fill = if close_fill { Some((i, c[i], "close")) } else { (i < to).then(|| (i + 1, o[i + 1], "open")) };
+                let Some((j, px, kind)) = fill else { break };
+                if let Some((first, t)) = cur.take() {
+                    let why = if long(i) { Some("cover: long entry signal") } else if i - first >= days { Some("cover: time exit") } else { None };
+                    match why { Some(w) => out.push(done(t, j, px, i, w)), None => cur = Some((first, t)) }
+                }
+                if short(i) {
+                    let w = 1. / 3.;
+                    match &mut cur {
+                        Some((_, t)) => if t.legs.len() < 3 { t.legs.push(Leg { i: j, px, w }) },
+                        None => { let mut t = new_trade(-1., j, px, kind); t.legs[0].w = w; cur = Some((i, t)); }
+                    }
+                }
+            }
+            finish(&mut out, cur.map(|x| x.1), x, to);
+            out
+        }
         "atm10_rsi_scaleout" => {
             let (r, a) = (rsi(c, u("n")), atr(x.r, u("atr_n")));
             let (ent, step, k, idle) = (g("entry"), g("step"), g("atr_k"), u("idle"));
@@ -271,5 +307,13 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("atm10_sma30_soy", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 36, 610., 36, 590.));
+    }
+    #[test]
+    fn sysdes_short_units_leave_together() {
+        // Unit-test fixture only (no market data): falling closes, then six higher highs.
+        let r: Vec<crate::Row> = (0..80).map(|i| { let p = if i < 62 { 200. - i as f64 } else if i < 70 { 139. + (i - 62) as f64 } else { 146. }; crate::Row { ticker: "X".into(), date: format!("1990-{:02}-{:02}", 1 + i / 21, 1 + i % 21), open: p, high: p, low: p, close: p, volume: None } }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("atm10_sysdes_short", &x, 0, r.len() - 1, &[("fill".to_string(), 1.)].into_iter().collect()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs.len(), t[0].legs[0].i, t[0].exit_i), (-1., 3, 66, 70));
     }
 }
