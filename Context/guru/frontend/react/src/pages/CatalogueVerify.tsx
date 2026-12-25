@@ -4,7 +4,7 @@ import type { CatBook, CatReply } from "../services/research-catalogue";
 /* User 21 Dec 2026: a verifier can check the books we marked "Coded, result held", "Rules need data" and "Read, no proper
    rules", and the page says which data a "needs data" book is waiting for. Checks are saved through the existing notes
    API (key verify.<book id>: history and audit log on the server, researcher role needed to write). */
-export const VERIFY = new Set(["coded_held", "rules_need_data", "read_no_rules"]);
+export const VERIFY = new Set(["coded_held", "rules_need_data", "read_no_rules", "verified_no_rules"]);
 
 const ASK: Record<string, { q: string; agree: string; disagree: string; need?: string }> = {
   coded_held: { q: "Is the coded strategy right, and is holding its result justified?", agree: "Agree: keep it held", disagree: "Disagree" },
@@ -12,6 +12,7 @@ const ASK: Record<string, { q: string; agree: string; disagree: string; need?: s
     need: "Data that would unlock it, or where we already have it" },
   read_no_rules: { q: "Do you agree the book has no complete trading rule?", agree: "Agree: no proper rules", disagree: "Disagree: it has rules (say which pages)" },
 };
+ASK.verified_no_rules = ASK.read_no_rules; // agreed books stay open to a changed check
 const ASK_REPLY = { q: "Do you agree with Claude's reply?", agree: "Agree", disagree: "Disagree (say why, with the page)", need: undefined };
 const VERDICT = { agree: "Agreed", disagree: "Disagreed", unsure: "Not sure" } as const;
 type Check = { v: keyof typeof VERDICT; note: string; need?: string; by: string; at: string };
