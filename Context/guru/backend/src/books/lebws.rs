@@ -23,8 +23,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             None),
         make("lebws_adx15", "ADX crosses above 15 entry", "Futures Strategies for Stock Traders (2000) · p.2 and charts 1-2", "Long", Status::Live,
             &["E|\"When ADX crosses from below 15 to above 15 - time to buy!\" (charts 1-2, p.9-10, DMI(18)): ADX(18) below 15 yesterday and above 15 today, +DI above -DI, buy at the next open",
-              "X|\"when the ADX is above 35 and starts to roll over its time to be closing out the position\" (p.2): first close with ADX above 35 and below the day before, sell at the next open. No stop"],
-            "UNVERIFIED: the handout prints no results. Unstated, our choices (4): the entry of the charts and the exit of p.2 are joined into one rule; 'roll over' = first fall of ADX while still above 35; +DI above -DI at entry (the handout says ADX gives no direction and Plus/Minus DI do); fills at the next open. The handout's 2 ATR stop belongs to its other system and is not used (R4 #834), so a position whose ADX never reaches 35 is held until it does, which can be years. A day without trading (zero volume, one price) gives no signal and no purchase (R4 #779).", None),
+              "X|\"when the ADX is above 35 and starts to roll over its time to be closing out the position\" (p.2): first close with ADX above 35 (option: 40) and below the day before, sell at the next open. No stop"],
+            "UNVERIFIED: the handout prints no results. Chart 2 (p.10) shows the ADX-15 entry and the \"Sell signal\" at the turn of the ADX in one trade. Unstated, our choices (4): (1) the exit level 35, from the words of p.2, with 40, the line drawn on chart 2, as an option; (2) \"starts to roll over\" = the first fall of the ADX while it is above the level; (3) +DI above -DI at the entry (the handout says ADX gives no direction and Plus/Minus DI do); (4) fills at the next open. p.2 says 35; the lines on charts 2-3 are at 40; the default uses the printed words. The handout shows the same entry with other exits (charts 7-11: 20-day average, Parabolic, Yo Yo, Chandelier). No stop: the handout's 2 ATR stop belongs to its other system (R4 #834), so a position whose ADX never passes the level is held until it does. In our runs the longest trade lasted 3,756 trading days (AMETEK, Nov 1983 - Sep 1998); on SPY 1,512. A day without trading (zero volume, one price) gives no signal and no purchase, and a pending sale waits for the next day with trading (R4 #779).", None),
         make("lebws_band_dips", "Buy dips at the 2-ATR band when ADX declines", "Futures Strategies for Stock Traders (2000) · chart 6, p.14", "Long",
             Status::NotTestable("chart annotation only: \"Buy on dips when ADX declining (20 day MA - band is 2 ATRs)\" with 'Sell' arrows near the upper band; the sell rule, the ATR length and what 'declining' means are not stated"),
             &["E|\"Buy on dips when ADX declining (20 day MA - band is 2 ATRs)\"; \"Buy on strength when ADX rises\" (chart 6, General Electric)"],
@@ -74,7 +74,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("atr_n", "ATR length (days)", 20., 2., 60., 1.), p("entry_k", "Entry: ATRs above the open", 1., 0.1, 3., 0.05),
             p("target_k", "Profit target: ATRs above entry", 6., 0.5, 15., 0.25), p("stop_k", "Loss stop: ATRs below entry", 2., 0.25, 6., 0.25),
         ],
-        "lebws_adx15" | "lebws_band_dips" | "lebws_atr_breakouts" | "lebws_atr_direction" | "lebws_chandelier_steps" | "lebws_wilder_adx25" => vec![],
+        "lebws_adx15" => vec![p("exit_adx", "Exit: ADX level (35 = words of p.2; 40 = line drawn on chart 2)", 35., 35., 40., 5.)],
+        "lebws_band_dips" | "lebws_atr_breakouts" | "lebws_atr_direction" | "lebws_chandelier_steps" | "lebws_wilder_adx25" => vec![],
         _ => return None,
     })
 }
@@ -130,9 +131,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "lebws_adx15" => {
             let (pdi, mdi, adx) = crate::books::bfmmx::dmi3(x, 18);
-            Some(next_open(x, from, to,
+            let level = g("exit_adx");
+            let mut ts = next_open(x, from, to,
                 |i| i > 0 && adx[i - 1] < 15. && adx[i] > 15. && pdi[i] > mdi[i],
-                |i| i > 0 && adx[i] > 35. && adx[i] < adx[i - 1]))
+                |i| i > 0 && adx[i] > level && adx[i] < adx[i - 1]);
+            for t in ts.iter_mut().filter(|t| !t.open) { t.reason = format!("ADX above {level} turned down (next open)"); }
+            Some(ts)
         }
         _ => Some(vec![]),
     }
@@ -155,7 +159,7 @@ fn next_open(x: &Ctx, from: usize, to: usize, entry: impl Fn(usize) -> bool, exi
         if filler[i] { buy = None; continue; }
         if let Some(sig) = sell.take() {
             if let Some(mut t) = cur.take() {
-                t.exit_i = i; t.exit_px = x.o[i]; t.signal_i = sig; t.reason = "ADX above 35 turned down (next open)".into();
+                t.exit_i = i; t.exit_px = x.o[i]; t.signal_i = sig; t.reason = "exit signal (next open)".into();
                 out.push(t);
             }
         }
