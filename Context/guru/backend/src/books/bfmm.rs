@@ -140,8 +140,8 @@ pub(crate) fn dmi_sum(h: &[f64], l: &[f64], tr: &[f64], n: usize) -> (Vec<f64>, 
     for i in 1..len {
         let mut p = if h[i] > h[i - 1] { h[i] - h[i - 1] } else { 0. };
         let mut m = if l[i] < l[i - 1] { l[i - 1] - l[i] } else { 0. };
-        if p > m { m = 0. }
-        if m > p { p = 0. }
+        if crate::connors::dm_gt(p, m, h[i]) { m = 0. }
+        if crate::connors::dm_gt(m, p, h[i]) { p = 0. }
         pdm[i] = p;
         mdm[i] = m;
         trv[i] = tr[i];

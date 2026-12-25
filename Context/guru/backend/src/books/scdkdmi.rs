@@ -76,8 +76,8 @@ fn dmi_sum(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     for i in 1..len {
         tr[i] = (x.h[i] - x.l[i]).max((x.h[i] - x.c[i - 1]).abs()).max((x.l[i] - x.c[i - 1]).abs());
         let (u, d) = (x.h[i] - x.h[i - 1], x.l[i - 1] - x.l[i]);
-        pm[i] = if u > d && u > 0.0 { u } else { 0.0 };
-        mm[i] = if d > u && d > 0.0 { d } else { 0.0 };
+        pm[i] = if crate::connors::dm_gt(u, d, x.h[i]) && u > 0.0 { u } else { 0.0 };
+        mm[i] = if crate::connors::dm_gt(d, u, x.h[i]) && d > 0.0 { d } else { 0.0 };
     }
     let (st, sp, sm) = (super::msws::sma(&tr, n), super::msws::sma(&pm, n), super::msws::sma(&mm, n));
     let (mut p, mut m, mut dx) = (vec![NAN; len], vec![NAN; len], vec![NAN; len]);

@@ -373,14 +373,11 @@ fn all(i: usize, d: usize, f: impl Fn(usize) -> bool) -> bool {
 }
 
 /// Dominant positive directional move with a subtraction-roundoff tie budget.
-/// Equal decimal high/low moves can differ after f64 subtraction. Treat only
-/// differences within the input arithmetic's error bound as ties, not as +DM.
-/// This fixes the source convention locally; STC IX's shared DMI is untouched.
+/// +DM only when the up move beats the down move (equal moves: shared R4 #920 test).
 fn positive_dm(today: &crate::Row, prior: &crate::Row) -> f64 {
     let up = today.high - prior.high;
     let down = prior.low - today.low;
-    let error = f64::EPSILON * (today.high.abs() + prior.high.abs() + prior.low.abs() + today.low.abs());
-    if up > 0.0 && up - down > error { up } else { 0.0 }
+    if up > 0.0 && crate::connors::dm_gt(up, down, today.high) { up } else { 0.0 }
 }
 
 fn daily_pdi(rows: &[crate::Row], n: usize) -> Vec<f64> {

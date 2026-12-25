@@ -114,8 +114,8 @@ fn dmi3(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let t = true_range(x);
     for i in 1..len {
         let (u, d) = (x.h[i] - x.h[i - 1], x.l[i - 1] - x.l[i]);
-        pdm[i] = if u > d && u > 0.0 { u } else { 0.0 };
-        mdm[i] = if d > u && d > 0.0 { d } else { 0.0 };
+        pdm[i] = if crate::connors::dm_gt(u, d, x.h[i]) && u > 0.0 { u } else { 0.0 };
+        mdm[i] = if crate::connors::dm_gt(d, u, x.h[i]) && d > 0.0 { d } else { 0.0 };
         tr[i] = t[i];
     }
     let w = |v: &[f64]| crate::connors::wilder(v, n);
