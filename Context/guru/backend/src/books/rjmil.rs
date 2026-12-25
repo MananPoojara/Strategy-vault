@@ -16,9 +16,10 @@ SuperCharts 'Buy/Sell at Market' on a signal bar = next bar's open. No exit orde
 const NOTE_FV: &str = "Book market: futures (results p.61-64: Crude Oil, Wheat, 10-yr Notes, T-Bonds, 1990-1997). Code (p.60) wins over prose (p.53): exit 'barssinceentry>x1' with x1=5 (the prose says 'Exit 10 days later'; param hold=10). \
 'open tomorrow < average(low,4)' is the next bar's open compared with the signal bar's 4-day average low; then a buy stop at that average fills at the level if the bar's high reaches it (the open is below it). Exit 'at Market' when bars since entry > x1 = next open (entry bar = 0). \
 An opposite entry while in a trade reverses at its stop price. Runs on the indices (instrument swap).";
-const NOTE_BT: &str = "Book market: futures (results p.67-72, 1989/90-1997). Code (p.66): 'Buy next bar at open tomorrow - XP points Stop' and 'Sell next bar at open tomorrow - xp points Stop', XP=12, xdays=10. \
-Literal TradeStation behaviour: a buy stop BELOW the open is already through, so the long fills at the open; the short needs the low to reach open - 12 points. The prose (p.54) is self-contradictory ('open of the next bar plus X number of points' / 'open tomorrow - X points'): param long_plus=1 puts the buy stop at open + XP (labelled, not default). \
-TradeStation 'points' = the price's smallest decimal (1/PriceScale): 0.01 on SPX and NIFTY, so 12 points = 0.12 (param point). Exit when bars since entry > xdays at the next open; an opposite entry reverses. Runs on the indices (instrument swap).";
+const NOTE_BT: &str = "Book market: futures (results p.67-71, 1989/90-1997: T-bonds, 10-year notes, crude oil, wheat, soybeans); runs on those five Norgate back-adjusted continuous contracts only. Code p.66. \
+2 labelled readings: (1) 'XP points' is TradeStation's price-scale unit of each market: 1/32 on T-bonds and notes, 0.01 on crude oil, 1/8 cent on wheat and soybeans (param point, 0 = that unit; not printed); (2) the code is followed over the prose (p.54, self-contradictory): a buy stop BELOW the open is already through, so the long fills at the open; the short needs the low to reach open - 12 points (param long_plus=1 puts the buy stop at open + XP). \
+Exit when bars since entry > xdays at the next open; an opposite entry reverses. No same-day price-order dependence (one entry side per day, exits at the open). \
+Not reproduced: in the printed windows our trade counts are higher than the book's (T-bonds 83 against 60, notes 76/52, crude 79/65, wheat 88/79, soybeans 82/73), also on the long side where the point size plays no part; unadjusted prices do not close the gap; the book's continuous data differ and are not held.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
@@ -75,7 +76,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("x1", "Average close (days)", 30.0, 10.0, 200.0, 1.0),
             p("t2", "Low below the low N days ago", 5.0, 1.0, 20.0, 1.0),
             p("xp", "Stop offset XP (points)", 12.0, 0.0, 500.0, 1.0),
-            p("point", "Price of one point (TradeStation: 1/PriceScale = 0.01)", 0.01, 0.01, 1.0, 0.01),
+            p("point", "Price of one point (0 = the market's TradeStation price scale)", 0.0, 0.0, 1.0, 0.001),
             p("xdays", "Exit when bars since entry > xdays", 10.0, 1.0, 40.0, 1.0),
             p("long_plus", "Buy stop at open + XP (prose reading, 1) / open - XP (code, 0)", 0.0, 0.0, 1.0, 1.0),
         ]),
@@ -131,7 +132,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let hold = if fv { g("hold") } else { g("xdays") }.max(0.0) as usize;
         let ac = if fv { sma(c, t2) } else { sma(c, (g("x1") as usize).max(1)) };
         let (al, ah) = (sma(l, t1), sma(h, t1));
-        let off = if fv { 0.0 } else { g("xp") * g("point") };
+        // TradeStation "points": the market's price-scale unit (param point overrides)
+        let off = if fv { 0.0 } else {
+            let point = match g("point") {
+                v if v > 0.0 => v,
+                _ => match crate::futures::ctx_market(x).map(|m| m.sym) { Some("&ZB" | "&ZN") => 1.0 / 32.0, Some("&ZW" | "&ZS") => 0.125, _ => 0.01 },
+            };
+            g("xp") * point
+        };
         let plus = !fv && g("long_plus") >= 0.5;
         let mut exit_next: Option<usize> = None; // signal bar of a pending time exit
         let mut order: Option<(bool, bool, usize)> = None; // (buy setup, sell setup, signal bar) for the next bar
