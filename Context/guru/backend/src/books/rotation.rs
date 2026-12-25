@@ -1170,6 +1170,14 @@ fn momentum(x: &Ctx, m: &Members, from: usize, to: usize, c: &Mom) -> Vec<P5> {
     plans
 }
 
+/// R4 #909 / #913 (Jegadeesh-Titman p.68: 1/K of the whole portfolio is renewed each month): one pool of money; each new vintage takes
+/// 1/K of the account's equity at that moment, equal money on every leg, limited to the free cash (all legs the same fraction, #789.1).
+/// Per-vintage pots lost this: a pot gone negative on its shorts traded nothing for the rest of the run.
+fn pooled(mut plans: Vec<P5>, k: usize) -> (Vec<P5>, Book5) {
+    for p in &mut plans { p.sleeve = 0; p.size = 1. / (k * p.legs) as f64; }
+    (plans, Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: true })
+}
+
 /// Haller, The Haller Theory of Stock Market Trends (1965), Part II ch.2 "The Ultimate Weapon" (pdf 86-87): at each month-end close rank the stocks priced at
 /// least 10 dollars on their `j`-month percentage price change, buy the single top stock at the next open, switch into a new top stock at the next open after a ranking date,
 /// and sell at the next open when a daily close is `stop` percent or more below the highest close since entry (rebought at a later ranking date). One position, no short, cash earns nothing.
@@ -2333,9 +2341,9 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
             "prap2_portfolio" => (prap2_slots(x, &m, from, to, p)?, Book5 { sleeves: 1, prev_equity: true, cash_px: None, pro_rata: false }),
             "jtwl_jk" | "jtwl_jk_skip" => {
                 let (j, k, d) = (pint(p, "j", 6., 1., 12.), pint(p, "k", 6., 1., 12.), if id == "jtwl_jk_skip" { 5 } else { 0 });
-                (momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false })
+                pooled(momentum(x, &m, from, to, &mom(j, k, false, 0.1, 0, d, d, false)), k)
             }
-            "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); (momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), Book5 { sleeves: k, prev_equity: false, cash_px: None, pro_rata: false }) }
+            "cjlmom_r6" => { let k = pint(p, "k", 6., 6., 12.); pooled(momentum(x, &m, from, to, &mom(6, k, false, 0.1, 0, 5, 0, false)), k) }
             "brbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 36, k: 36, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
             "dbthl_losers35" => (momentum(x, &m, from, to, &Mom { j: 12, k: 60, high52: false, frac: 0., count: 35, entry_days: 0, exit_days: 0, skip_month: false, long_only: true, skip_recent: 0, annual: true }), Book5 { sleeves: 5, prev_equity: false, cash_px: None, pro_rata: false }),
             "fqmom_ls_quintile" => (momentum(x, &m, from, to, &Mom { j: 11, k: 1, high52: false, frac: 0.2, count: 0, entry_days: 0, exit_days: 0, skip_month: false, long_only: side, skip_recent: 1, annual: false }), Book5 { sleeves: 1, prev_equity: false, cash_px: None, pro_rata: false }),
@@ -2391,6 +2399,19 @@ mod tests {
         assert!(f("1999-12-31", 12));
     }
     use super::*;
+    #[test]
+    fn a_new_vintage_is_funded_after_an_older_one_lost_more_than_its_share() {
+        let dates: Vec<String> = (1..=5).map(|d| format!("2001-01-{d:02}")).collect();
+        let rows = |c: &[f64]| dates.iter().zip(c).map(|(d, &c)| Row { ticker: "SPY".into(), date: d.clone(), open: c, high: c, low: c, close: c, volume: None }).collect::<Vec<_>>();
+        let spy = rows(&[100.; 5]);
+        let x = Ctx::new(&spy, &spy, &[]);
+        let m = Members::new(&x, vec![("A".into(), rows(&[10., 20., 25., 25., 25.])), ("B".into(), rows(&[10.; 5]))]);
+        let plan = |a: usize, i: usize, xi: usize, dir: f64| P5 { px: 0., a, dir, i, io: false, x: xi, xo: false, sleeve: 0, size: 0., legs: 1, why: String::new(), xwhy: String::new() };
+        // K = 2: the first vintage shorts A for half the account and loses 1.25 halves; the next one still gets half of what is left
+        let (pl, book) = pooled(vec![plan(0, 0, 2, -1.), plan(1, 2, 4, 1.)], 2);
+        let (t, al, eq, skipped) = simulate5(&m, &pl, &book, 0, 4, 0.).unwrap();
+        assert!(t.len() == 2 && skipped.is_empty() && (eq[2] - 0.25).abs() < 1e-12 && (al[1] - 0.125).abs() < 1e-12, "{al:?} {eq:?}");
+    }
     #[test]
     fn ma_rank_fills_two_places_by_absolute_score_and_ignores_equal_averages() {
         let dates: Vec<String> = (1..=14).map(|d| format!("2001-01-{d:02}")).collect();
