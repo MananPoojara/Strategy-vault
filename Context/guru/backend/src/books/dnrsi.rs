@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (u, d) = ud[i + 1 - n..=i].iter().fold((0., 0.), |a, b| (a.0 + b.0, a.1 + b.1));
         if !(u + d > 0.) { continue; }
         let r = 100. * u / (u + d);
-        if r <= lo { pos.enter(1., i + 1, o[i + 1], "open"); } else if r >= hi { pos.enter(-1., i + 1, o[i + 1], "open"); }
+        if !crate::connors::dm_gt(r, lo, lo) { pos.enter(1., i + 1, o[i + 1], "open"); } else if !crate::connors::dm_gt(hi, r, hi) { pos.enter(-1., i + 1, o[i + 1], "open"); }
     }
     Some(pos.done(to, c[to]))
 }

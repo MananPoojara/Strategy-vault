@@ -240,7 +240,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if pos.side() != 0. {
                     let (hh, ll) = (hi(h, t.saturating_sub(6), t), lo(l, t.saturating_sub(6), t));
                     let m = if t >= 6 && hh > ll && (rbox || (t >= 7 && c[t] > c[t - 7])) { (c[t] - ll) / (hh - ll) } else { f64::NAN };
-                    if m >= 0.75 || t - pos.entry_bar().unwrap() >= 10 { pos.exit(t, c[t], if m >= 0.75 { "7-day momentum >= 0.75 · close" } else { "10 days · close" }); }
+                    let hit = m.is_finite() && !crate::connors::dm_gt(0.75, m, 0.75); // R4 #924: "0.75 or higher"
+                    if hit || t - pos.entry_bar().unwrap() >= 10 { pos.exit(t, c[t], if hit { "7-day momentum >= 0.75 · close" } else { "10 days · close" }); }
                 }
                 if pos.side() == 0. && t < to && t >= 3 && l[t] < l[t - 1] && l[t - 1] < l[t - 2] && h[t] < h[t - 1] && h[t - 1] < h[t - 2]
                     && c[t] < c[t - 1] && c[t - 1] < c[t - 2] && c[t - 2] < c[t - 3] && l[t] <= 0.98 * l[t - 2] { pend = true; }
@@ -361,8 +362,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let r = if hh > ll { (c[t] - ll) / (hh - ll) } else { f64::NAN };
             let sd = pos.side();
             let mut z = vec![];
-            if sd > 0. && r < 0.2 && c[t] < pos.entry_px() { z.push(ext(-1., K::Mkt, f64::NAN)); }
-            if sd < 0. && r > 0.8 && c[t] > pos.entry_px() { z.push(ext(1., K::Mkt, f64::NAN)); }
+            if sd > 0. && crate::connors::dm_gt(0.2, r, 0.2) && c[t] < pos.entry_px() { z.push(ext(-1., K::Mkt, f64::NAN)); }
+            if sd < 0. && crate::connors::dm_gt(r, 0.8, 0.8) && c[t] > pos.entry_px() { z.push(ext(1., K::Mkt, f64::NAN)); }
             if sd != 1. { z.push(ent(1., K::Stop, hh)); }
             if sd != -1. { z.push(ent(-1., K::Stop, ll)); }
             z

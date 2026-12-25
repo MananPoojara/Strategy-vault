@@ -38,17 +38,19 @@ pub fn signal(x: &Ctx, i: usize) -> i8 {
     let f = |k: usize| { let r = x.h[k] - x.l[k]; (x.o[k], x.c[k], x.h[k], x.l[k], r) };
     let (o1, c1, h1, l1, r1) = f(i - 1);
     let (o0, c0, h0, l0, r0) = f(i);
-    let lo = |o: f64, c: f64, h: f64, l: f64, r: f64| c < o && c < h - 0.8 * r && o > l + 0.7 * r;
-    let hi = |o: f64, c: f64, h: f64, l: f64, r: f64| c > o && o < h - 0.8 * r && c > l + 0.7 * r;
+    let lo = |o: f64, c: f64, h: f64, l: f64, r: f64| c < o && crate::connors::dm_gt(h - 0.8 * r, c, c) && crate::connors::dm_gt(o, l + 0.7 * r, o);
+    let hi = |o: f64, c: f64, h: f64, l: f64, r: f64| c > o && crate::connors::dm_gt(h - 0.8 * r, o, o) && crate::connors::dm_gt(c, l + 0.7 * r, c);
     if lo(o0, c0, h0, l0, r0) && lo(o1, c1, h1, l1, r1) { 1 } else if hi(o0, c0, h0, l0, r0) && hi(o1, c1, h1, l1, r1) { -1 } else { 0 }
 }
 
 /// Trend Swing 2 signal on bar i: +1 / -1 / 0 (the printed Condition5 / Condition6; zero-range bars skipped).
 pub fn t2_signal(x: &Ctx, i: usize) -> i8 {
     let r = x.h[i] - x.l[i];
+    // R4 #924: within 1e-9 of the price = equal, and equal meets ">=" and "<="
+    let le = |a: f64, b: f64| !crate::connors::dm_gt(a, b, x.c[i]);
     if r <= 0. { 0 }
-    else if (x.c[i] - x.o[i]) >= 0.3 * r && (x.h[i] - x.c[i]) <= 0.3 * r && (x.o[i] - x.l[i]) <= 0.3 * r { 1 }
-    else if (x.o[i] - x.c[i]) >= 0.3 * r && (x.h[i] - x.o[i]) <= 0.3 * r && (x.c[i] - x.l[i]) <= 0.3 * r { -1 } else { 0 }
+    else if le(0.3 * r, x.c[i] - x.o[i]) && le(x.h[i] - x.c[i], 0.3 * r) && le(x.o[i] - x.l[i], 0.3 * r) { 1 }
+    else if le(0.3 * r, x.o[i] - x.c[i]) && le(x.h[i] - x.o[i], 0.3 * r) && le(x.c[i] - x.l[i], 0.3 * r) { -1 } else { 0 }
 }
 
 fn run_t2(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
@@ -141,6 +143,17 @@ mod tests {
         assert_eq!(t[0].legs[0].i, 3);
         assert!(t[0].legs[0].px >= 101. * 1.004 - 1e-9);
         assert_eq!(t[0].exit_i, 3);
+    }
+    #[test]
+    fn a_mark_hit_exactly_meets_at_most_but_not_below() {
+        use crate::Row;
+        let b = |d: &str, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        // high - close = 0.39 = 30 % of the 1.30 range exactly: "<=" is met
+        let r = vec![b("1", 100.0, 101.3, 100.0, 100.91)];
+        assert_eq!(t2_signal(&Ctx::new(&r, &r, &[]), 0), 1);
+        // close = high - 80 % of the range exactly: "close < high - 0.8 x range" is not met
+        let r = vec![b("1", 124.49, 124.75, 123.45, 123.71), b("2", 124.49, 124.75, 123.45, 123.71)];
+        assert_eq!(signal(&Ctx::new(&r, &r, &[]), 1), 0);
     }
 }
 
