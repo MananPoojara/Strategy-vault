@@ -4,7 +4,7 @@
 #[rustfmt::skip]
 pub const COUNTS: &[(&str, usize, usize, usize, usize)] = &[
     ("brbthl_losers35", 2, 3, 0, 0),
-    ("cjlmom_r6", 254, 61, 0, 104),
+    ("cjlmom_r6", 265, 72, 0, 111),
     ("ckbtm_rs_triggers", 15, 10, 0, 9),
     ("dbthl_losers35", 3, 6, 0, 2),
     ("dgstt_low_risk", 0, 0, 0, 5),
@@ -18,8 +18,8 @@ pub const COUNTS: &[(&str, usize, usize, usize, usize)] = &[
     ("hmrw_sp500_rotation", 0, 0, 0, 5),
     ("jansen_mr_weekly", 6, 1, 0, 8),
     ("jowws_rs50", 6, 9, 0, 1),
-    ("jtwl_jk", 235, 64, 0, 113),
-    ("jtwl_jk_skip", 254, 63, 0, 120),
+    ("jtwl_jk", 248, 76, 0, 117),
+    ("jtwl_jk_skip", 265, 76, 0, 126),
     ("kotok_rs10", 1, 1, 0, 0),
     ("lomk_contrarian_weekly", 3859, 21, 0, 1474),
     ("mscvc_top30_volume", 10, 1, 0, 1),
@@ -34,6 +34,9 @@ pub const COUNTS: &[(&str, usize, usize, usize, usize)] = &[
 /// #789.1: (card, what, decisions scaled, smallest fraction in percent) where the new legs cost more than the free cash
 const PRO_RATA: &[(&str, &str, usize, f64)] = &[("lomk_contrarian_weekly", "weeks", 926, 64.7), ("falkfa_beta_arb", "half-yearly purchases", 24, 94.6)];
 
+/// R4 #909 (3): (card, planned buys not made because all money was already invested, first such day), default run to 11 Sep 2020
+const UNFUNDED: &[(&str, usize, &str)] = &[("ckbtm_rs_triggers", 86, "28 Jan 1994"), ("hnvmt_momentum_score", 31, "27 Jan 1999"), ("elgr_levy_rs27", 13, "11 Nov 1994"), ("hltm_ultimate_weapon", 1, "1 Mar 2007")];
+
 fn text(refused: usize, closed: usize, open: usize, moved: usize) -> String {
     format!("[R4 #779] Data rule: a day with zero volume and open, high, low and close all equal to the previous close is a day without trading. No stock is chosen or bought on it, a sale waits for the next day with trading, and a price file that ends in such days is sold at its last real close. At default settings: {refused} entries of the earlier engine on such days are not made, {moved} sales wait for the next day with trading, {closed} positions are closed at a file's last real close and {open} are left open at the end of the data.")
 }
@@ -41,9 +44,10 @@ fn text(refused: usize, closed: usize, open: usize, moved: usize) -> String {
 pub fn apply(v: &mut [crate::connors::StrategyDef]) {
     static TEXT: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std::sync::OnceLock::new();
     let all = TEXT.get_or_init(|| v.iter().filter_map(|d| {
-        let &(_, r, c, o, m) = COUNTS.iter().find(|x| x.0 == d.id)?;
+        let rule = COUNTS.iter().find(|x| x.0 == d.id).map(|&(_, r, c, o, m)| format!(" {}", text(r, c, o, m))).unwrap_or_default();
         let cash = PRO_RATA.iter().find(|x| x.0 == d.id).map(|&(_, what, n, f)| format!(" [R4 #789] In {n} {what} the new positions cost more than the free cash (a delayed sale still holds money); all of them are then opened at the same fraction, the smallest {f}%.")).unwrap_or_default();
-        Some((d.id, &*Box::leak(format!("{} {}{cash}", d.notes, text(r, c, o, m)).into_boxed_str())))
+        let short = UNFUNDED.iter().find(|x| x.0 == d.id).map(|&(_, n, first)| format!(" [R4 #909] In the run to 11 Sep 2020, planned buys not made because all money was already invested: {n} (first {first}).")).unwrap_or_default();
+        (!(rule.is_empty() && short.is_empty())).then(|| (d.id, &*Box::leak(format!("{}{rule}{cash}{short}", d.notes).into_boxed_str())))
     }).collect());
     for d in v.iter_mut() { if let Some((_, n)) = all.iter().find(|(id, _)| *id == d.id) { d.notes = n; } }
 }
@@ -57,6 +61,12 @@ mod tests {
             let d = cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             assert_eq!(d.notes.matches("[R4 #779] Data rule").count(), 1, "{id}");
         }
+    }
+
+    #[test]
+    fn cards_with_unfunded_buys_say_so() {
+        let cat = crate::connors::catalogue();
+        for &(id, ..) in super::UNFUNDED { assert_eq!(cat.iter().find(|d| d.id == id).unwrap().notes.matches("[R4 #909]").count(), 1, "{id}"); }
     }
 
     // The release's lane list lives outside the repository, so this compares only where that file exists (the lane tree).

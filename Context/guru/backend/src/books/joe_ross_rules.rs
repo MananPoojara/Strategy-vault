@@ -315,7 +315,7 @@ fn zulu(x: &Ctx, from: usize, to: usize, tt: f64, st: f64, tick: &dyn Fn(usize) 
                             if g.up() == (d > 0.0) && g.inside(lv) {
                                 let px = g.fill(lv); w.0 = Some(px); ev.push(Ev { k: 0, px, up: d > 0.0 });
                                 let tg = lv_of(px).1;
-                                if !g.gap && (Seg { a: lv, b: g.b, gap: false }).inside(tg) { w.1 = Some((tg, "target")); ev.push(Ev { k: 2, px: tg, up: d > 0.0 }); }
+                                if !g.gap && (Seg { a: g.restart(lv), b: g.b, gap: false }).inside(tg) { w.1 = Some((tg, "target")); ev.push(Ev { k: 2, px: tg, up: d > 0.0 }); }
                             }
                             continue;
                         };

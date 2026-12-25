@@ -99,7 +99,7 @@ impl St {
                 let Some((k, lv, up)) = cand else { break };
                 let px = g.fill(lv);
                 self.hit(k, px); ev.push(Ev { k, px, up });
-                g.a = lv;
+                g.a = g.restart(lv);
             }
         }
         ev

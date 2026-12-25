@@ -293,7 +293,7 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
                         let px = g.fill(od.level);
                         enter(s, px);
                         ev.push(Ev { k: 0, px, up: g.up() });
-                        g.a = od.level; // the rest of this segment can still reach the target
+                        g.a = g.restart(od.level); // the rest of this segment can still reach the target
                         continue;
                     }
                     if g.up() != (d > 0.0) {
