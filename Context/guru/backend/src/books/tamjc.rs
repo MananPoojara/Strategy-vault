@@ -60,9 +60,10 @@ mod tests {
         r.push(bar(32, 101.5, 103.5, 101., 103.)); // candle 3 closes above the high of 1 and 2 (102) and the average
         r.push(bar(33, 97., 98., 96., 97.5));      // gap open below the stop 98 -> filled at the open
         let x = Ctx::new(&r, &r, &[]);
-        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert_eq!(t.len(), 1);
-        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 32, 103., 33, 97.));
+        let of = |p: &Params| { let t = run(ID, &x, 0, r.len() - 1, p).unwrap(); assert_eq!(t.len(), 1); (t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px) };
+        assert_eq!(of(&Params::from([("fill".to_string(), 1.)])), (1., 32, 103., 33, 97.));
+        // default (R4 #866): filled at bar 33's open, already below the stop
+        assert_eq!(of(&Params::new()), (1., 33, 97., 33, 97.));
         assert!(run("tamjc_x", &x, 0, 5, &Params::new()).is_none());
     }
 }
