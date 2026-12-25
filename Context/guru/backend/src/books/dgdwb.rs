@@ -148,7 +148,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (_, stop, _, gref) = pos.as_mut().unwrap();
             if ghost {
                 let (gt, gb) = *gref; let h = gt - gb;
-                if h > 0. { let mut k = 1.; while x.c[i] > gt + k * h { *stop = stop.max(gt + (k - 1.) * h); k += 1.; } }
+                if h > 0. { let mut k = 1.; while crate::intraday::px_gt(x.c[i], gt + k * h) { *stop = stop.max(gt + (k - 1.) * h); k += 1.; } }
             }
             if x.c[i] < *stop && i < to { pending_exit = Some(i); boxx = None; }
         }

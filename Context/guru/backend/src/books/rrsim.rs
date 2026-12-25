@@ -119,7 +119,7 @@ impl<'a> Eng<'a> {
         let rising = |a: A| matches!(a, A::Buy | A::Xs);
         loop {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.s.valid(od) && match od.p {
-                P::Stop(s) => if rising(od.a) { op >= s } else { op <= s },
+                P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(op, s) } else { crate::intraday::px_le(op, s) },
                 P::Lim(s) => if rising(od.a) { op <= s } else { op >= s },
                 P::Mkt => false,
             }).map(|(k, _)| k);
@@ -170,7 +170,7 @@ impl<'a> Eng<'a> {
             for (k, od) in ords.iter().enumerate() {
                 if done[k] || !self.s.valid(od) { continue; }
                 let lv = match od.p { P::Stop(s) if rising(od.a) == up => s, P::Lim(s) if rising(od.a) != up => s, _ => continue };
-                let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                 if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
             }
             match best {

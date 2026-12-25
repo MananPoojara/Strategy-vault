@@ -202,12 +202,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 1) entry
                 if pos.is_none() {
                     if let Some((px, mmd, sig)) = pend.take() {
-                        let hit = if short { l[t] <= px } else { h[t] >= px };
+                        let hit = if short { crate::intraday::px_le(l[t], px) } else { crate::intraday::px_ge(h[t], px) };
                         if hit {
                             let fill = if short { o[t].min(px) } else { o[t].max(px) };
                             let mm = fill - dir * mmd;
                             pos = Some(Pos { t: new_trade(dir, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
-                            if same_bar && (if short { h[t] >= mm } else { l[t] <= mm }) {
+                            if same_bar && (if short { crate::intraday::px_ge(h[t], mm) } else { crate::intraday::px_le(l[t], mm) }) {
                                 let q = pos.take().unwrap();
                                 out.push(close_t(q.t, t, mm, "money management stop (entry day)"));
                             }
@@ -221,11 +221,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if let Some(q) = pos.as_mut().filter(|q| q.ei < t) {
                     let stop = match q.trail { Some(s) => if short { q.mm.min(s) } else { q.mm.max(s) }, None => q.mm };
                     let why = if q.trail.map_or(false, |s| if short { s < q.mm } else { s > q.mm }) { "trailing stop" } else { "money management stop" };
-                    if (short && o[t] >= stop) || (!short && o[t] <= stop) {
+                    if (short && crate::intraday::px_ge(o[t], stop)) || (!short && crate::intraday::px_le(o[t], stop)) {
                         out.push(close_t(pos.take().unwrap().t, t, o[t], why)); exited = true;
-                    } else if (short && h[t] >= stop) || (!short && l[t] <= stop) {
+                    } else if (short && crate::intraday::px_ge(h[t], stop)) || (!short && crate::intraday::px_le(l[t], stop)) {
                         out.push(close_t(pos.take().unwrap().t, t, stop, why)); exited = true;
-                    } else if esl && dm[t] > dp[t] && o[t] > q.entry {
+                    } else if esl && dm[t] > dp[t] && crate::intraday::px_gt(o[t], q.entry) {
                         out.push(close_t(pos.take().unwrap().t, t, c[t], "market-on-close: DMI+ < DMI- and open above entry")); exited = true;
                     }
                 }
@@ -313,10 +313,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     // EP6 (#243, lane K63): a bar whose range holds the stop and the target (the open through neither) is
                     // walked on the real 1-minute path; the module's order (the stop first, a gap at the open first) otherwise
                     let (hit, day) = crate::intraday_ep6::stop_target(x, t, d, eff, tgt, ep6, (why, "profit target"), || {
-                        if (d > 0. && o[t] <= eff) || (d < 0. && o[t] >= eff) { Some((o[t], why)) }
-                        else if (d > 0. && l[t] <= eff) || (d < 0. && h[t] >= eff) { Some((eff, why)) }
-                        else if (d > 0. && o[t] >= tgt) || (d < 0. && o[t] <= tgt) { Some((o[t], "profit target")) }
-                        else if (d > 0. && h[t] >= tgt) || (d < 0. && l[t] <= tgt) { Some((tgt, "profit target")) } else { None }
+                        if (d > 0. && crate::intraday::px_le(o[t], eff)) || (d < 0. && crate::intraday::px_ge(o[t], eff)) { Some((o[t], why)) }
+                        else if (d > 0. && crate::intraday::px_le(l[t], eff)) || (d < 0. && crate::intraday::px_ge(h[t], eff)) { Some((eff, why)) }
+                        else if (d > 0. && crate::intraday::px_ge(o[t], tgt)) || (d < 0. && crate::intraday::px_le(o[t], tgt)) { Some((o[t], "profit target")) }
+                        else if (d > 0. && crate::intraday::px_ge(h[t], tgt)) || (d < 0. && crate::intraday::px_le(l[t], tgt)) { Some((tgt, "profit target")) } else { None }
                     });
                     q.od = q.od.worst(day);
                     if let Some((px, w)) = hit {
@@ -327,7 +327,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         out.push(tr);
                     } else {
                         let counter = if d > 0. { !trend[t] } else { trend[t] };
-                        if counter && d * (o[t] - q.entry) > 0. {
+                        if counter && d * (o[t] - q.entry) > 0. && !crate::intraday::same_px(o[t], q.entry) {
                             let q = pos.take().unwrap();
                             let mut tr = close_t(q.t, t, c[t], "counter-trend: exit on the close, profitable at the open");
                             crate::intraday_ep6::mark(&mut tr, q.od);
@@ -338,9 +338,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // 2) entry when flat (a reversal closed the old side at this stop above). If both stops of an outside bar
                 //    could fill, the one nearer the open is taken (the open decides when it is already through one).
                 if pos.is_none() {
-                    let mut hits: Vec<&(f64, f64, f64, usize)> = pe.iter().filter(|e| if e.0 > 0. { h[t] >= e.1 } else { l[t] <= e.1 }).collect();
+                    let mut hits: Vec<&(f64, f64, f64, usize)> = pe.iter().filter(|e| if e.0 > 0. { crate::intraday::px_ge(h[t], e.1) } else { crate::intraday::px_le(l[t], e.1) }).collect();
                     hits.sort_by(|a, b| (a.1 - o[t]).abs().partial_cmp(&(b.1 - o[t]).abs()).unwrap());
-                    let rev_hit = rev_at.and_then(|(rp, day)| pe.iter().find(|e| if e.0 > 0. { h[t] >= e.1 } else { l[t] <= e.1 }).map(|e| (e, rp, day)));
+                    let rev_hit = rev_at.and_then(|(rp, day)| pe.iter().find(|e| if e.0 > 0. { crate::intraday::px_ge(h[t], e.1) } else { crate::intraday::px_le(l[t], e.1) }).map(|e| (e, rp, day)));
                     if let Some((&(d, _, mmd, sig), rp, day)) = rev_hit {
                         // the reversing stop filled on the minutes: the new position opens at that fill, with its mark
                         let mm = rp - d * mmd;
@@ -351,7 +351,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         let mm = fill - d * mmd;
                         pos = Some(Pos { t: new_trade(d, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
                         if d > 0. { set_l = None } else { set_s = None }
-                        if same_bar && (if d > 0. { l[t] <= mm } else { h[t] >= mm }) {
+                        if same_bar && (if d > 0. { crate::intraday::px_le(l[t], mm) } else { crate::intraday::px_ge(h[t], mm) }) {
                             out.push(close_t(pos.take().unwrap().t, t, mm, "money management stop (entry day)"));
                         }
                     }

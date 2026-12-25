@@ -155,8 +155,8 @@ fn sar_stops(x: &Ctx, from: usize, to: usize, buy: &[f64], sell: &[f64]) -> Vec<
     let (mut out, mut cur, mut pos) = (vec![], None::<Trade>, 0i8);
     for j in from.max(1)..=to {
         let (b, s) = (buy[j - 1], sell[j - 1]);
-        let hb = !b.is_nan() && x.h[j] >= b;
-        let hs = !s.is_nan() && x.l[j] <= s;
+        let hb = !b.is_nan() && crate::intraday::px_ge(x.h[j], b);
+        let hs = !s.is_nan() && crate::intraday::px_le(x.l[j], s);
         let (bpx, spx) = (x.o[j].max(b), x.o[j].min(s));
         let go = match pos {
             1 if hs => -1,

@@ -638,7 +638,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
         let (le, se) = sig(i);
         let mut used = [false, false]; // one fill per direction per bar
         for (k, e, dir) in [(0usize, le, 1.0), (1, se, -1.0)] {
-            let at_open = match e { Some(Ent::Open) => true, Some(Ent::Stop(lv)) => dir * (o - lv) >= 0.0, Some(Ent::Limit(lv)) => dir * (o - lv) <= 0.0, Some(Ent::Close) | None => false };
+            let at_open = match e { Some(Ent::Open) => true, Some(Ent::Stop(lv)) => dir * (o - lv) >= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Limit(lv)) => dir * (o - lv) <= 0.0 || crate::intraday::same_px(o, lv), Some(Ent::Close) | None => false };
             if at_open { used[k] = true; enter(&mut pos, &mut out, dir, o); }
         }
         // 3. intrabar path O -> nearer extreme -> other extreme -> C (TradeStation default); EP6: an order-dependent day
@@ -651,7 +651,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
                 loop {
                     let mut best: Option<(f64, u8)> = None; // 0 long entry, 1 short entry, 2 stop, 3 target
                     let mut consider = |lv: f64, a: u8| {
-                        let inside = lv.is_finite() && if up { lv > cur && lv <= end } else { lv < cur && lv >= end };
+                        let inside = lv.is_finite() && if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, end) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, end) };
                         if inside && best.map_or(true, |(b, _)| if up { lv < b } else { lv > b }) { best = Some((lv, a)); }
                     };
                     if let Some(p) = &st.pos {
