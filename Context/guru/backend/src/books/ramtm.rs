@@ -6,7 +6,7 @@ use super::rbtie::target_trades;
 
 pub const BOOK: &str = "ramtm";
 
-const NOTE_STOCK: &str = "Anderson's simulation (pp.137-139) re-estimates the Table 4-1 regression every month on all months since 1964 whose six-month result is known; this card does the same from December 1983 and holds the S&P 500 while the forecast is positive (chapter 8 strategy 1: fully in stocks if the probability of beating T-bills is above 50%), otherwise it is out. It reads nine files from the extra-data folder and reports needs data when one is missing. Unstated choices (4): (1) free reserves are taken one month older (the option on p.136, so no unpublished figure is used); (2) dividend = Shiller's quarterly four-quarter S&P dividend (SHIL_DIV4Q), months inside a quarter interpolated between quarter ends as Shiller does, so such a month uses a dividend up to two months ahead; (3) the month's decision is filled at the close of the first trading day of the next month; (4) strategy 1 of the three printed allocation rules. Declared: out of the market earns nothing (the book holds T-bills); the data end with the free-reserve series, so the card is flat from August 2013; #175 n/a: close-based. No result is printed for this allocation rule, so the card is unverified. US series: S&P 500 only.";
+const NOTE_STOCK: &str = "Anderson's simulation (pp.137-139) re-estimates the Table 4-1 regression every month on all months since 1964 whose six-month result is known; this card does the same from December 1983 and holds the S&P 500 while the forecast is positive (chapter 8 strategy 1: fully in stocks if the probability of beating T-bills is above 50%), otherwise it is out. It reads nine files from the extra-data folder and reports needs data when one is missing. Unstated choices (4): (1) free reserves are taken one month older (the option on p.136, so no unpublished figure is used); (2) dividend = the four-quarter S&P dividend of the last ended quarter in Shiller's quarterly series (SHIL_DIV4Q); interpolating between quarter ends would look ahead and moves one trade date; the held file dates each quarter's release three months after its end, and holding the value back until then would give 20 trades, not 19; (3) the month's decision is filled at the close of the first trading day of the next month; (4) strategy 1 of the three printed allocation rules. T-bill return = the Goyal-Welch monthly Rfree (the vault's 3-month bill series DTB3 in its place changes the signal in 1-2 months). Declared: out of the market earns nothing (the book holds T-bills); the data end with the free-reserve series, so the card is flat from August 2013; #175 n/a: close-based. No result is printed for this allocation rule, so the card is unverified. US series: S&P 500 only.";
 const ND_DY: &str = "data held (Goyal-Welch dividend and S&P 500 total return); not coded yet";
 const ND_BOND: &str = "needs the S&P oil and gold stock indexes (pp.86-90), which are not held ($XOI from 1997 and $XAU from 1983 are other indexes); long government bond returns, CPI and T-bill returns are held";
 const ND_SIZE: &str = "data held (CPI, CMT yields, Moody's yields, $RUT against the S&P 500 as a declared proxy for small stocks); not coded yet";
@@ -98,13 +98,8 @@ fn forecasts_from(dir: &std::path::Path) -> Result<Vec<(usize, f64)>, &'static s
     for name in FILES { m.push(read(dir, name).filter(|v| !v.is_empty()).ok_or(name)?); }
     let first = month("1962", "01");
     let at = |k: usize, i: usize| m[k].get(&(first + i)).copied().unwrap_or(f64::NAN);
-    // the dividend is quarterly: the two quarter ends around the month, interpolated
-    let div = |i: usize| -> f64 {
-        let back = (first + i + 1) % 3;
-        if back == 0 { return at(1, i); }
-        let q = at(1, i - back);
-        q + (at(1, i + 3 - back) - q) * back as f64 / 3.0
-    };
+    // the dividend is quarterly: the value of the last ended quarter (month m%3 = 0 ends one), no interpolation
+    let div = |i: usize| -> f64 { at(1, i - (first + i + 1) % 3) };
     let x = |i: usize| -> [f64; 6] {
         [1.0, div(i) / at(0, i) * 100.0, at(2, i - 1) / 100.0, (at(4, i) - at(3, i)) - (at(4, i - 12) - at(3, i - 12)),
          (at(0, i) / at(0, i - 24)).ln(), at(5, i - 1) - at(6, i - 1) / 1000.0]
