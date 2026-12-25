@@ -32,15 +32,17 @@ it("sections follow the user's order (sheet 'Full Backtest Page Changes', points
   expect(at.every(x => x >= 0)).toBe(true); expect(at).toEqual([...at].sort((a, b) => a - b));
   expect(sections("rsi2").replace(/<[^>]+>/g, " ").trim().split(/\s+/)).toEqual(["signals", "costs", "trades", "metrics", "Detailed", "Stats", "equity", "note", "monthly", "underwater", "yearly", "risk", "worst", "compare", "conclusions"]);
 });
-it("a book on the tabbed page keeps every section once, one tab open, in one card", () => {
+it("a book on the tabbed page keeps every section once, one tab open, charts and trades in one card", () => {
   document.body.innerHTML = sections("ats");
   const tabs = [...document.querySelectorAll('[role="tab"]')], panels = [...document.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
   expect(tabs.map(t => t.getAttribute("aria-controls"))).toEqual(panels.map(p => p.id));
   expect(tabs.filter(t => t.getAttribute("aria-selected") === "true").map(t => t.textContent)).toEqual(["Equity Curve"]);
   expect(panels.filter(p => !p.hidden).map(p => p.id)).toEqual(["report-panel-equity"]);
   for (const name of NAMES.filter(x => x !== "note")) expect(document.body.textContent!.split(name + " ").length - 1, name).toBe(1);
+  const card = document.querySelector("[data-report-card]")!; // metrics, compare and conclusions stand under the card (user, 25 Dec 2026)
+  for (const name of ["metrics", "compare", "conclusions"]) expect(card.textContent).not.toContain(name);
   document.body.innerHTML = sections("ats", {signals: "", conclusions: ""}); // a basket has neither
-  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(6); document.body.innerHTML = "";
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(4); document.body.innerHTML = "";
 });
 it("outside the tabbed books every section is on the page at once, and widgets stay where they are", async () => {
   await mount('<section class="box"><div id="c-px"></div></section><section class="box" data-tradesheet></section><section class="box"><div id="c-eq"></div></section>');
