@@ -257,7 +257,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     let mut r = None;
                     for z in &m {
                         let (sh, th) = (z.l <= e * st, z.h >= e * tg);
-                        if sh && !(th && tf) { r = Some((z.o.min(e * st), "1% stop")); break; }
+                        if sh && !(th && tf) && !(z.o >= e * tg) { r = Some((z.o.min(e * st), "1% stop")); break; }
                         if th { r = Some((z.o.max(e * tg), "1% target")); break; }
                     }
                     r.unwrap_or((m[m.len() - 1].c, "exit at the close"))
