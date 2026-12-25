@@ -41,3 +41,6 @@ macro_rules! books {
 // A new book needs only its own file here with `pub fn catalogue`; do not add it to this file.
 include!(concat!(env!("OUT_DIR"), "/books_list.rs"));
 with_book_list!(books);
+
+#[cfg(test)]
+mod open_beyond_target_tests;

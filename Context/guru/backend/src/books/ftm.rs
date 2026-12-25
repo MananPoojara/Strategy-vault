@@ -418,8 +418,8 @@ fn katz(x: &Ctx, from: usize, to: usize, hl: bool, limit: bool, m: usize, sk: f6
         if let Some((tr, st, tg)) = cur.take() {
             let e = tr.legs[0].i;
             let done = if t <= e { None } else if t >= e + hold { Some((x.o[t], "time exit · open of bar 21")) }
-                else if x.o[t] <= st { Some((x.o[t], "stop (gap)")) } else if x.l[t] <= st { Some((st, "stop")) }
-                else if x.o[t] >= tg { Some((x.o[t], "target (gap)")) } else if x.h[t] >= tg { Some((tg, "target")) } else { None };
+                else if x.o[t] <= st { Some((x.o[t], "stop (gap)")) } else if x.o[t] >= tg { Some((x.o[t], "target (gap)")) }
+                else if x.l[t] <= st { Some((st, "stop")) } else if x.h[t] >= tg { Some((tg, "target")) } else { None };
             match done {
                 Some((px, why)) => { out.push(fin(tr, t, px, t - 1, why)); last_exit = Some(t); }
                 None => cur = Some((tr, st, tg)),
@@ -657,6 +657,23 @@ fn matoba(x: &Ctx, from: usize, to: usize, s1: f64, s2: f64, mode: u8, ol: usize
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn katz_exit_order() {
+        let mut r = rows(58);
+        (r[55].high, r[55].close) = (105., 105.);
+        (r[56].open, r[56].high, r[56].low, r[56].close) = (105., 106., 104., 105.);
+        let exit = |o: f64, h: f64, l: f64| {
+            let mut r = r.clone();
+            (r[57].open, r[57].high, r[57].low, r[57].close) = (o, h, l, o);
+            let t = katz(&crate::connors::Ctx::new(&r, &r, &[]), 0, 57, false, false, 5, 1.0, 1.0, 20, 0);
+            (t[0].reason.clone(), t[0].exit_px)
+        };
+        let (why, px) = exit(105., 120., 90.); // open between, both inside the range: the stop
+        assert!(why == "stop" && px < 105.);
+        let (why, px) = exit(112., 120., 90.); // open past the target: there, before the stop
+        assert!(why == "target (gap)" && px == 112.);
+        assert_eq!(exit(92., 120., 90.), ("stop (gap)".to_string(), 92.));
+    }
     use super::*;
     use crate::Row;
     fn rows(n: usize) -> Vec<Row> {

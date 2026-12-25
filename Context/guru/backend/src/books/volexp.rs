@@ -57,7 +57,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for q in i + 1..=to {
             let sh = if d > 0. { x.o[q] <= stp || x.l[q] <= stp } else { x.o[q] >= stp || x.h[q] >= stp };
             let th = if d > 0. { x.o[q] >= tgt || x.h[q] >= tgt } else { x.o[q] <= tgt || x.l[q] <= tgt };
-            if sh {
+            if sh && !(d * (x.o[q] - tgt) >= 0.) {
                 let px = if d > 0. { x.o[q].min(stp) } else { x.o[q].max(stp) };
                 exit = Some((q, px, "stop")); break;
             }

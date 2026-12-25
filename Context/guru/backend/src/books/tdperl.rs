@@ -524,8 +524,8 @@ fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) ->
             let after = i == k.i + 1;
             let line_here = { let (p1, p2) = (k.p1, k.p2); b.h[p1] + (b.h[p1] - b.h[p2]) / (p1 - p2) as f64 * (i as f64 - p1 as f64) };
             if after && b.o[i] < k.level { out.push(close(t, b, i, b.o[i], "Open failure (p.100)")); }
-            else if let Some(px) = adverse { out.push(close(t, b, i, px, "Qualified opposite TD Line break (p.100)")); }
             else if b.o[i] >= tgt { out.push(close(t, b, i, b.o[i], "TD Line objective (gap)")); }
+            else if let Some(px) = adverse { out.push(close(t, b, i, px, "Qualified opposite TD Line break (p.100)")); }
             else if b.h[i] >= tgt { out.push(close(t, b, i, tgt, "TD Line objective")); }
             else if after && b.o[i] < line_here && b.c[i] < k.level { out.push(close(t, b, i, b.c[i], "Close failure (p.101)")); }
             else if after && b.h[i] <= b.h[k.i] { out.push(close(t, b, i, b.c[i], "High failure (p.101)")); }

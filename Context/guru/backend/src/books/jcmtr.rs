@@ -69,7 +69,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for q in j + 1..n {
                 let b = &m[q];
                 let (hs, ht) = if dir > 0. { (b.l <= st, b.h >= tgt) } else { (b.h >= st, b.l <= tgt) };
-                if hs { done = Some((q, if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); break; }
+                if hs && !(dir * (b.o - tgt) >= 0.) { done = Some((q, if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); break; }
                 if ht { done = Some((q, if dir > 0. { b.o.max(tgt) } else { b.o.min(tgt) }, "target")); break; }
             }
             let (xq, xp, why) = done.unwrap_or((n - 1, m[n - 1].c, "day end"));

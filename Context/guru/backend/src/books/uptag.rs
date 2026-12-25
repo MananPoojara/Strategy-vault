@@ -46,7 +46,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut ex = None;
         for j in b..=to {
             let (s_hit, t_hit) = if d > 0. { (l[j] <= sl, h[j] >= tp) } else { (h[j] >= sl, l[j] <= tp) };
-            if s_hit { let px = if j > b && (if d > 0. { o[j] <= sl } else { o[j] >= sl }) { o[j] } else { sl }; ex = Some((j, px, "stop", false)); break; }
+            if s_hit && !(j > b && d * (o[j] - tp) >= 0.) { let px = if j > b && (if d > 0. { o[j] <= sl } else { o[j] >= sl }) { o[j] } else { sl }; ex = Some((j, px, "stop", false)); break; }
             if t_hit { let px = if j > b && (if d > 0. { o[j] >= tp } else { o[j] <= tp }) { o[j] } else { tp }; ex = Some((j, px, "target", false)); break; }
         }
         let (xi, xp, why, open) = ex.unwrap_or((to, c[to], "open", true));

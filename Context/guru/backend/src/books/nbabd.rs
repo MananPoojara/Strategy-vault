@@ -59,7 +59,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if i > e {
                 let opp = pend.filter(|q| q.d == -d && hit(q));
                 let st_hit = if d > 0. { l[i] <= st } else { h[i] >= st };
-                if st_hit || opp.is_some() {
+                if d * (o[i] - tp) >= 0. {
+                    // R4 #910: the resting target fills at the open; a reversing entry order still works afterwards
+                    out.push(mk(d, e, ep, "stop", i, o[i], "target", false, i)); pos = None;
+                    if let Some(q) = opp { if rev { let ep2 = fill(&q); pos = Some((q.d, i, ep2, q.stop, target(&q, ep2))); } pend = None; }
+                } else if st_hit || opp.is_some() {
                     // both are stop orders against the trade: the one nearer the price is reached first
                     let lv = match (st_hit, opp) { (true, Some(q)) => if d > 0. { st.max(q.px) } else { st.min(q.px) }, (true, None) => st, (_, Some(q)) => q.px, _ => unreachable!() };
                     let px = if d > 0. { o[i].min(lv) } else { o[i].max(lv) };

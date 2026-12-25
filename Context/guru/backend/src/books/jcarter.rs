@@ -225,6 +225,7 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
                 let (s0, t0) = (*st, *tg);
                 // the daily rule (unchanged): the stop first (at its level or a gapped open), then the target
                 let conv = || {
+                    if d * (x.o[i] - t0) >= 0. { return Some((x.o[i], "target")); } // R4 #910
                     if let Some(q) = stop_fill(x, i, d, s0) { return Some((q, "stop")); }
                     let hit = if d > 0. { if x.o[i] >= t0 { Some(x.o[i]) } else if x.h[i] >= t0 { Some(t0) } else { None } }
                               else if x.o[i] <= t0 { Some(x.o[i]) } else if x.l[i] <= t0 { Some(t0) } else { None };

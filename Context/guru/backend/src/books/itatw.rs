@@ -62,7 +62,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some((d, e, ep, best)) = pos {
             let exit = if fixed {
                 let (st, tp) = (ep - d * sl, ep + d * tg);
-                if (d > 0. && l[i] <= st) || (d < 0. && h[i] >= st) { Some((if d > 0. { o[i].min(st) } else { o[i].max(st) }, "stop loss")) }
+                if ((d > 0. && l[i] <= st) || (d < 0. && h[i] >= st)) && !(d * (o[i] - tp) >= 0.) { Some((if d > 0. { o[i].min(st) } else { o[i].max(st) }, "stop loss")) }
                 else if (d > 0. && h[i] >= tp) || (d < 0. && l[i] <= tp) { Some((if d > 0. { o[i].max(tp) } else { o[i].min(tp) }, "profit target")) }
                 else { None }
             } else {
