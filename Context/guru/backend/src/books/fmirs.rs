@@ -30,15 +30,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // R4 #893 (5), p.5: decision points are counted from the price actually paid; the leg stays at the signal close for the fill step to move
     let p0 = if crate::connors::at_close(p) { c[from] } else { match crate::connors::next_real(x, from, to) { Some(f) => x.o[f], None => return Some(Vec::new()) } };
     let level = |k: i32| p0 * step.powi(k);
-    let mut legs = vec![Leg { i: from, px: p0, w: 0.2 }];
+    let mut legs = vec![Leg { i: from, px: c[from], w: 0.2 }];
     let mut k: i32 = 0; // highest decision point reached
-    let mk = |legs: Vec<Leg>, t: usize, why: &str, open: bool| Trade { dir: 1., legs, exit_i: t, exit_px: c[t], reason: why.into(), entry_kind: "close", signal_i: from, open, exits: vec![] };
+    let mk = |legs: Vec<Leg>, t: usize, why: &str, open: bool| Trade { dir: 1., legs, exit_i: t, exit_px: c[t], reason: why.into(), entry_kind: "close", signal_i: t, open, exits: vec![] };
+    let mut out = None;
     for t in from + 1..=to {
-        if k == 0 && c[t] <= p0 / step { return Some(vec![mk(legs, t, "loss-cutting point", false)]); }
-        if k >= 1 && c[t] <= level(k - 1) { return Some(vec![mk(legs, t, "back to previous decision point", false)]); }
+        if k == 0 && c[t] <= p0 / step { out = Some(mk(legs.clone(), t, "loss-cutting point", false)); break; }
+        if k >= 1 && c[t] <= level(k - 1) { out = Some(mk(legs.clone(), t, "back to previous decision point", false)); break; }
         while c[t] >= level(k + 1) { k += 1; if legs.len() < 5 { legs.push(Leg { i: t, px: c[t], w: 0.2 }); } }
     }
-    Some(vec![mk(legs, to, "open", true)])
+    let mut out = vec![out.unwrap_or_else(|| mk(legs, to, "open", true))];
+    // filled here, not by the engine's NEXT_OPEN step: the module needs the fill choice for p0, and every leg must enter that step at its signal close
+    if !crate::connors::at_close(p) { crate::connors::next_open(x, &mut out, to, true, true); }
+    Some(out)
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -52,19 +56,32 @@ mod tests {
     use super::*;
     fn path(v: &[(f64, f64)]) -> Vec<Trade> {
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &(o, c))| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: o.max(c), low: o.min(c), close: c, volume: Some(1.) }).collect();
-        run(ID, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap()
+        served(&r, Params::new())
+    }
+    fn served(r: &[crate::Row], p: Params) -> Vec<Trade> { crate::connors::run(ID, &Ctx::new(r, r, &[]), 0, r.len() - 1, &p).unwrap() }
+    /// K6 review of 601f8dbed: through the served entry point every leg and the exit carry the price of their own fill bar.
+    #[test]
+    fn served_fills_are_priced_on_their_own_bar() {
+        let v = [(100., 100.), (110., 112.), (150., 160.), (160., 166.), (168., 167.), (167., 110.), (105., 104.)];
+        let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &(o, c))| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: o.max(c), low: o.min(c), close: c, volume: Some(1.) }).collect();
+        let t = served(&r, Params::new());
+        assert_eq!(t[0].legs.iter().map(|g| (g.i, g.px)).collect::<Vec<_>>(), vec![(1, 110.), (4, 168.)]);
+        assert_eq!((t[0].signal_i, t[0].exit_i, t[0].exit_px, t[0].entry_kind), (5, 6, 105., "open"));
+        let t = served(&r, Params::from([("fill".to_string(), 1.)]));
+        assert_eq!(t[0].legs.iter().map(|g| (g.i, g.px)).collect::<Vec<_>>(), vec![(0, 100.), (2, 160.)]);
+        assert_eq!((t[0].signal_i, t[0].exit_i, t[0].exit_px), (6, 6, 104.));
     }
     /// R4 #893 (5), p.5: the chart begins at the initial purchase price (the next open), not at the signal close.
     #[test]
     fn levels_start_at_the_purchase_price() {
         let t = path(&[(100., 100.), (110., 112.), (150., 160.), (160., 166.), (166., 167.)]);
-        assert_eq!(t[0].legs.iter().map(|g| g.i).collect::<Vec<_>>(), vec![0, 3]);
+        assert_eq!(t[0].legs.iter().map(|g| g.i).collect::<Vec<_>>(), vec![1, 4]);
     }
     /// R4 #893 (5), p.6: the decision points go on "as far as you need to go"; five purchases, the sell point keeps rising.
     #[test]
     fn the_sell_point_rises_past_point_four() {
         let t = path(&[(100., 100.), (100., 100.), (100., 800.), (800., 1200.), (1200., 750.), (750., 750.)]);
-        assert!(t[0].legs.len() == 5 && !t[0].open && t[0].exit_i == 4, "{:?}", (t[0].legs.len(), t[0].exit_i, t[0].open));
+        assert!(t[0].legs.len() == 5 && !t[0].open && t[0].exit_i == 5, "{:?}", (t[0].legs.len(), t[0].exit_i, t[0].open));
     }
     #[test]
     fn one_campaign() {
