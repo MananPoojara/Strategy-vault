@@ -74,10 +74,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"350-day/25-day exponential moving average trend filter ... If the 25-day moving average is above the 350-day average, only longs may be taken; if below, only shorts\" p.139 (prior close)",
             "X|\"a 10-day breakout for exits\" p.139",
             "X|\"The system also uses a 2-ATR stop just as the original Turtle system did.\" p.139",
+            "F|Choices the source leaves open (5): (1) size 0.5% of the account per N (WotT p.136) read as a fraction fill / N of the account value when the position opens; (2) exposure above 100% when N is small is shown, not capped, and carries no margin cost; (3) 'exceeds' is read as 1 tick = 0.05 beyond the breakout level on every instrument; (4) the trend filter is read on the prior close; (5) on the bar a position exits, no opposite entry is taken even if its level is passed; the next entry is from the following bar.",
         ], WOTT_NOTE),
         d("cov_wott_donchian_time", "Donchian Trend with 80-day Time Exit", "Way of the Turtle · Ch 10", "Long/Short", Live, &[
             "E|Donchian Trend entry: 20-day breakout with the 25/350-day EMA trend filter WotT p.139-140",
             "X|\"uses a time-based exit instead of a breakout exit. It exits the trade after 80 days and does not use any stops whatsoever.\" p.140 (close of the 80th trading day after entry)",
+            "F|Choices the source leaves open (5): (1) size 0.5% of the account per N (WotT p.136) read as a fraction fill / N of the account value when the position opens; (2) 'exceeds' is read as 1 tick = 0.05 beyond the breakout level on every instrument; (3) the trend filter is read on the prior close; (4) exit at the close of the 80th trading day after entry; (5) on the bar a position exits, no opposite entry is taken even if its level is passed; the next entry is from the following bar.",
         ], WOTT_NOTE),
         d("cov_wott_dual_ma", "Dual Moving Average (100/350, always in)", "Way of the Turtle · Ch 10", "Long/Short", Live, &[
             "E|\"buys and sells when a 100-day moving average crosses over a slower 350-day moving average ... always in the market, either long or short\" WotT p.141 (simple MAs: the book's unqualified 'moving average' is the simple one, p.126; acts at the next open, p.213)",
@@ -88,9 +90,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Trades are exited when the 150-day average crosses the 250-day average.\" p.142 (next open)",
         ], WOTT_NOTE),
         d("cov_tf_mechanica_89_13", "Mechanica sample system (89-day breakout / 13-day exit)", "Trend Following · App. F", "Long/Short", Live, &[
-            "E|\"COL2 = MAX[H,89,1] + TICK[1] '89-day breakout for long entry ... COL4 = MIN[L,89,1] - TICK[1]\" BUYSTOP/SELLSTOP TF p.387",
+            "E|\"COL2 = MAX[H,89,1] + TICK[1] '89-day breakout for long entry ... COL4 = MIN[L,89,1] - TICK[1]\" BUYSTOP/SELLSTOP TF (Updated Ed.) p.387",
             "X|\"COL3 = MIN[L,13,1] - TICK[1] '13-day breakdown for long exit ... COL5 = MAX[H,13,1] + TICK[1]\" p.387",
-            "F|Size: lesser of 2% equity / |entry - stop| and 2% equity / (2 x 15-day average true range) p.387 (the 100-contract cap has no index equivalent)",
+            "F|Size: lesser of 2% equity / |entry - stop| and 2% equity / (2 x 15-day average true range) p.387",
+            "F|Choices the source leaves open (4): (1) size = 2% of the account value over the larger of |entry - stop| and 2 x ATR15 (the 'lesser' contracts), as a money fraction fill / that distance; (2) the 100-contract cap has no index equivalent, so exposure above 100% is shown, not capped; (3) TICK is 0.05 on every instrument; (4) on the bar a position exits, no opposite entry is taken even if its level is passed; the next entry is from the following bar.",
         ], "Trading Recipes code, 15 futures 1991-2000 (portfolio result, not comparable). Run on one index. ATR[15] = 15-day simple average of true range, yesterday's value. Weight = 2% x fill / max(|fill - stop|, 2 x ATR15). Stop entries fill at the level or the open if gapped. 1 tick = 0.05."),
         d("cov_tc_100day_reversal", "100-day breakout reversal (always in)", "Trend Commandments · Trading Systems", "Long/Short", Live, &[
             "E|\"You enter a long position (and exit a short position) if the current price exceeds the highest price in the previous 100 days. You enter a short position (and exit a long position) if the current price drops below the lowest price in the previous 100 days.\" TC p.60",
