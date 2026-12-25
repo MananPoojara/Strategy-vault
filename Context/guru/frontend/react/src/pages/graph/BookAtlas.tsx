@@ -195,20 +195,28 @@ function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
     matchMedia("(prefers-reduced-motion: reduce)").matches
   )
     return;
-  const hash = event.currentTarget.hash;
+  const link = event.currentTarget, hash = link.hash;
   if (hash === location.hash) return;
   event.preventDefault();
-  document.startViewTransition(
+  const root = document.documentElement;
+  root.classList.add("vt-open-vault");
+  const transition = document.startViewTransition(
     () =>
+      // Frames are paused while this runs, so waiting for requestAnimationFrame froze the page until Chrome's
+      // 4 s timeout. Finish as soon as the graph has left the page (the new page is committed in the same render).
       new Promise<void>((resolve) => {
-        window.addEventListener(
-          "hashchange",
-          () => requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          { once: true },
-        );
+        const watch = new MutationObserver(() => link.isConnected || done());
+        const timer = setTimeout(done, 1500);
+        function done() {
+          watch.disconnect();
+          clearTimeout(timer);
+          resolve();
+        }
+        watch.observe(document.body, { childList: true, subtree: true });
         location.hash = hash;
       }),
   );
+  transition.finished.finally(() => root.classList.remove("vt-open-vault"));
 }
 
 function Atlas({ pack, mapped, library, catalogue }: { pack: LoadedPack; mapped: BookIndex; library: BookIndex; catalogue: number }) {
