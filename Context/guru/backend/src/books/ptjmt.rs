@@ -139,10 +139,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
             note!(cvr "10-day MA = simple MA of the VIX close. The entry rules compare with TODAY's 10-day MA, as written (\"its 10-day moving average\"; only the exit says \"yesterday's\"), parameter 'Entry MA as of N days ago' = 0. [Not from the book] 1 = yesterday's MA, fitted to the ATS appendix list of this test: with today's MA 53 of its 75 listed entries appear, with yesterday's 71. Exit: first close after entry on which the VIX low (longs) / high (shorts) trades strictly below / above yesterday's 10-day MA (book \"below\" / \"above\"; a touch does not exit); no time cap (book avg bars in losers 5). Co-created with Dave Landry; same signal as Trading Connors VIX Reversals 'CVR 3'."),
             claim("75 (L 41 / S 34)", "72% (L 78% / S 65%)", "$1,609.00 per contract", "4 / 5 bars (win / loss)", P93), &[])),
         vx(d("ptjmt_cvr4", "CVR IV · VIX open-to-close 1.50 points, out next open", "Connors VIX Reversal IV", CVR4,
-            note!(open "Thresholds are absolute VIX points (the book's VXO was 10-40; India VIX trades in a similar range, so the points are kept). Exit at the next bar's open of the traded index (the book: the S&P futures day-session open). Book table by threshold: 1.50 pts 105 trades 58%, 1.75 81 62%, 2.0 58 64%, 2.25 45 69%, 2.50 32 72%; 'Long/Short Profits' are average $ per trade per side. Trades never overlap. Trading Connors VIX Reversals says CVR 4 'was removed in 1998'."),
+            note!(open "Thresholds are absolute VIX points (the book's VXO was 10-40; India VIX trades in a similar range, so the points are kept). The VIX close decides, so the default fill is the next open with the exit at the open after it (R4 #469a); the book's market-on-close entry is the option 'fills at the signal close - not tradable'. Book table by threshold: 1.50 pts 105 trades 58%, 1.75 81 62%, 2.0 58 64%, 2.25 45 69%, 2.50 32 72%; 'Long/Short Profits' are average $ per trade per side. Trades never overlap. Trading Connors VIX Reversals says CVR 4 'was removed in 1998'."),
             claim("105", "58%", "$566 per trade (L $504 / S $665)", "overnight", "1993 - mid 1998, S&P 500 futures, threshold 1.50 points"), &[])),
         vx(d("ptjmt_cvr4_friday", "CVR IV Friday-Monday · Friday signals only", "Connors VIX Reversal IV", CVR4F,
-            note!(open "Bill Masciarelli's filter: only CVR IV signals on a calendar Friday (a holiday Friday gives no signal), exit at the next session's (Monday's) open. Book table: 1.50 pts 29 trades 72%, 1.75 19 77%, 2.0 12 75%, 2.25 11 82%, 2.50 8 100%."),
+            note!(open "Bill Masciarelli's filter: only CVR IV signals on a calendar Friday (a holiday Friday gives no signal), the book's fill is Friday's close to Monday's open (option 'fill' = 1, not tradable); the default is Monday's open to the next open. Book table: 1.50 pts 29 trades 72%, 1.75 19 77%, 2.0 12 75%, 2.25 11 82%, 2.50 8 100%."),
             claim("29", "72%", "$690 per trade (L $765 / S $585)", "Friday close to Monday open", "1993 - mid 1998, S&P 500 futures, threshold 1.50 points"), &[])),
         vx(d("ptjmt_cvr5", "CVR V · VIX opens and closes in the range extreme", "Connors VIX Reversal V", CVR5,
             note!(open "Bottom third: open and close both within (high - low)/3 of the VIX low (<=); top third mirrored; no signal when high = low. 10-day MA = simple MA of the VIX close, today included. Exit: next day's close (the book's 'or earlier' profit-taking is discretionary). The book's examples (buys on 8/11/98 and 8/21/98) are reproduced. Trading Connors VIX Reversals tests the same signal with 1- and 3-day exits."),
@@ -180,7 +180,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("os", "Sell: yesterday's RSI at or below", 30.0, 10.0, 45.0, 5.0), hold(8.0, 15.0)],
         "ptjmt_cvr3" => vec![p("ma", "VIX moving average length", 10.0, 5.0, 20.0, 1.0), p("pct", "VIX close at least % beyond the MA", 10.0, 3.0, 20.0, 1.0),
             p("ma_lag", "Entry MA as of N days ago (0 = today's, book p.13; 1 = yesterday's, fitted to the ATS list)", 0.0, 0.0, 1.0, 1.0)],
-        "ptjmt_cvr4" | "ptjmt_cvr4_friday" => vec![p("pts", "VIX close vs open, points", 1.5, 0.5, 4.0, 0.25)],
+        "ptjmt_cvr4" | "ptjmt_cvr4_friday" => vec![p("pts", "VIX close vs open, points", 1.5, 0.5, 4.0, 0.25),
+            p("fill", "Fill: 0 = next open, exit the open after (default); 1 = fills at the signal close - not tradable (the book's MOC)", 0.0, 0.0, 1.0, 1.0)],
         "ptjmt_cvr5" => vec![p("ma", "VIX moving average length", 10.0, 5.0, 20.0, 1.0),
             p("zone", "Open & close within % of the range from the extreme", 100.0 / 3.0, 10.0, 50.0, 5.0), hold(1.0, 5.0)],
         "ptjmt_trin_reversals" | "ptjmt_trin_reversals_nse" | "ptjmt_trin_reversals_20" | "ptjmt_trin_reversals_20_nse" => vec![
@@ -317,16 +318,19 @@ fn sar(x: &Ctx, from: usize, to: usize, sig: &[i8], hold: usize, xf: Option<(&dy
 }
 
 /// Enter on the signal bar's close, exit at the next bar's open (CVR IV). Trades cannot overlap.
-fn close_to_open(x: &Ctx, from: usize, to: usize, sig: &[i8]) -> Vec<Trade> {
-    (from..to)
+/// R4 #373/#469(a): the VIX close decides, so the default fill is the next open (exit one open later); the book's
+/// same-close MOC fill is the labelled option.
+fn close_to_open(x: &Ctx, from: usize, to: usize, sig: &[i8], at_close: bool) -> Vec<Trade> {
+    let lag = usize::from(!at_close);
+    (from..to.saturating_sub(lag))
         .filter(|&i| sig[i] != 0)
         .map(|i| Trade {
             dir: sig[i] as f64,
-            legs: vec![Leg { i, px: x.c[i], w: 1.0 }],
-            exit_i: i + 1,
-            exit_px: x.o[i + 1],
+            legs: vec![Leg { i: i + lag, px: if at_close { x.c[i] } else { x.o[i + 1] }, w: 1.0 }],
+            exit_i: i + lag + 1,
+            exit_px: x.o[i + lag + 1],
             reason: "Next morning's open".into(),
-            entry_kind: "close",
+            entry_kind: if at_close { "close" } else { "open" },
             signal_i: i,
             open: false, exits: Vec::new()
         })
@@ -387,7 +391,7 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
             let (pts, fri) = (g("pts") - 1e-9, id == "ptjmt_cvr4_friday"); // "1.50 or more", float-safe
             let sig = v.on(&|k| sign(vc[k] <= vo[k] - pts, vc[k] >= vo[k] + pts));
             let sig: Vec<i8> = sig.iter().enumerate().map(|(i, &s)| if !fri || friday(&x.r[i].date) { s } else { 0 }).collect();
-            close_to_open(x, from, to, &sig)
+            close_to_open(x, from, to, &sig, g("fill") >= 0.5)
         }
         "ptjmt_cvr5" => {
             let (ma, z) = (sma(vc, u("ma")), g("zone") / 100.0);
@@ -485,8 +489,12 @@ mod tests {
         let t = run_with("ptjmt_cvr4_friday", &x, &Vx::of(&x, 0), 0, 4, &Params::new());
         assert!(friday("2000-01-07") && !friday("2000-01-06"));
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect();
-        assert_eq!(got, vec![(-1.0, 3, 4, 104.0)]);
-        assert_eq!(run_with("ptjmt_cvr4", &x, &Vx::of(&x, 0), 0, 4, &Params::new()).len(), 2);
+        assert!(got.is_empty()); // next-open default: Friday's signal needs two later bars
+        let close = Params::from([("fill".to_string(), 1.0)]);
+        let t = run_with("ptjmt_cvr4_friday", &x, &Vx::of(&x, 0), 0, 4, &close);
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect::<Vec<_>>(), vec![(-1.0, 3, 4, 104.0)]);
+        let t = run_with("ptjmt_cvr4", &x, &Vx::of(&x, 0), 0, 4, &Params::new()); // Thursday: in at Friday's open, out next
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>(), vec![(3, 103.0, 4, 104.0)]);
     }
 
     #[test]
