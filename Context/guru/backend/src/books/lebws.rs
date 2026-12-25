@@ -5,7 +5,7 @@
 //! entry, an entry without an exit, or a chart illustration. Sources and verification: library/lebws/.
 use crate::connors::{sma, true_range, Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 // Admitted 2026-10-24 (authors/lebeau/admission/SOURCE-CONTRACT.md): complete rules with independent US/India ledgers.
-pub const REVIEWED: &[&str] = &["lebws_atr_abc"];
+pub const REVIEWED: &[&str] = &["lebws_atr_abc", "lebws_adx15"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "lebws";
@@ -21,11 +21,10 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|\"Take a loss whenever the loss from our entry point reaches 2 ATRs.\" (p.3) Stop at entry - 2 x ATR(20)"],
             "The handout's own example of turning a dollar system into an ATR system (\"over-simplified system ... an entry, a profit objective and a stoploss\"). It is a stock example; run here on the index (instrument swap). Book silent [class B]: one position at a time, entry only when flat at the open; the profit and loss exits start the day after entry and use each day's ATR through the prior close (as LeBeau's own TradeStation code recomputes ATR exits daily); a gap through an exit fills at the open; if one day touches both, the stop is taken first. p.4 says the ATR stop is '1 ATR' ($6 at a $3 ATR), which contradicts p.3's 2 ATRs and its own $6; p.3's 2 ATRs is the default and 1 ATR is reachable with p.stop_k. No results are printed. [Unstated choices, honest count 5 (R4 #400/#408)] (1) ATR = the simple 20-day average true range through yesterday; (2) one position at a time, entry only when flat at the open; (3) the exits start the day after entry and use each day's ATR through the prior close; (4) a gap through an exit fills at the open; (5) if one day touches both, the stop is taken first, with the 2 ATR stop as the default over p.4's 1 ATR. That is more than 4 unstated choices.",
             None),
-        make("lebws_adx15", "ADX crosses above 15 entry", "Futures Strategies for Stock Traders (2000) · charts 1-19", "Long",
-            Status::NotTestable("entry only: \"When ADX crosses from below 15 to above 15 - time to buy!\" (charts 1-4, DMI(18)) is paired on different charts with different exits (close below the 20-day MA, Chandelier 3 ATRs, Yo Yo 2 ATRs, Parabolic AF 0.015) and with discretionary re-entries (\"buy dips as long as plus DI above minus DI\"); the text never states one complete system or whether +DI must exceed -DI"),
-            &["E|\"When ADX crosses from below 15 to above 15 - time to buy!\" (charts 1-2, p.9-10)",
-              "X|\"when the ADX is above 35 and starts to roll over its time to be closing out the position\" (p.2): 'roll over' is not defined"],
-            "Chart illustrations on US stocks (Cisco, Dell, IBM, Microsoft, Oracle, GE, Intel, Seagate, Home Depot, EMC), 1998-2000. Not coded: completing it would mean choosing an exit and a DI rule the handout does not state.", None),
+        make("lebws_adx15", "ADX crosses above 15 entry", "Futures Strategies for Stock Traders (2000) · p.2 and charts 1-2", "Long", Status::Live,
+            &["E|\"When ADX crosses from below 15 to above 15 - time to buy!\" (charts 1-2, p.9-10, DMI(18)): ADX(18) below 15 yesterday and above 15 today, +DI above -DI, buy at the next open",
+              "X|\"when the ADX is above 35 and starts to roll over its time to be closing out the position\" (p.2): first close with ADX above 35 and below the day before, sell at the next open. No stop"],
+            "UNVERIFIED: the handout prints no results. Unstated, our choices (4): the entry of the charts and the exit of p.2 are joined into one rule; 'roll over' = first fall of ADX while still above 35; +DI above -DI at entry (the handout says ADX gives no direction and Plus/Minus DI do); fills at the next open. The handout's 2 ATR stop belongs to its other system and is not used (R4 #834), so a position whose ADX never reaches 35 is held until it does, which can be years. A day without trading (zero volume, one price) gives no signal and no purchase (R4 #779).", None),
         make("lebws_band_dips", "Buy dips at the 2-ATR band when ADX declines", "Futures Strategies for Stock Traders (2000) · chart 6, p.14", "Long",
             Status::NotTestable("chart annotation only: \"Buy on dips when ADX declining (20 day MA - band is 2 ATRs)\" with 'Sell' arrows near the upper band; the sell rule, the ATR length and what 'declining' means are not stated"),
             &["E|\"Buy on dips when ADX declining (20 day MA - band is 2 ATRs)\"; \"Buy on strength when ADX rises\" (chart 6, General Electric)"],
@@ -129,14 +128,65 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             Some(out)
         }
+        "lebws_adx15" => {
+            let (pdi, mdi, adx) = crate::books::bfmmx::dmi3(x, 18);
+            Some(next_open(x, from, to,
+                |i| i > 0 && adx[i - 1] < 15. && adx[i] > 15. && pdi[i] > mdi[i],
+                |i| i > 0 && adx[i] > 35. && adx[i] < adx[i - 1]))
+        }
         _ => Some(vec![]),
     }
+}
+
+/// R4 #779: a filler bar (zero volume, stored as None; open = high = low = close = previous close): nobody traded.
+fn filler_bars(x: &Ctx) -> Vec<bool> {
+    let has_volume = x.r.iter().any(|r| r.volume.is_some());
+    (0..x.r.len()).map(|i| has_volume && i > 0 && x.r[i].volume.is_none() && x.o[i] == x.c[i] && x.h[i] == x.c[i] && x.l[i] == x.c[i] && x.c[i] == x.c[i - 1]).collect()
+}
+
+/// Long only, signals on the close, market orders filled at the next open.
+/// On a filler bar nothing is signalled or bought, and a pending sale waits for the next day with trading.
+fn next_open(x: &Ctx, from: usize, to: usize, entry: impl Fn(usize) -> bool, exit: impl Fn(usize) -> bool) -> Vec<Trade> {
+    let filler = filler_bars(x);
+    let mut out = vec![];
+    let mut cur: Option<Trade> = None;
+    let (mut buy, mut sell): (Option<usize>, Option<usize>) = (None, None);
+    for i in from..=to {
+        if filler[i] { buy = None; continue; }
+        if let Some(sig) = sell.take() {
+            if let Some(mut t) = cur.take() {
+                t.exit_i = i; t.exit_px = x.o[i]; t.signal_i = sig; t.reason = "ADX above 35 turned down (next open)".into();
+                out.push(t);
+            }
+        }
+        if let Some(sig) = buy.take() {
+            let px = x.o[i];
+            cur = Some(Trade { dir: 1., legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(),
+                entry_kind: "open", signal_i: sig, open: false, exits: vec![] });
+        }
+        if cur.is_some() { if exit(i) { sell = Some(i); } } else if entry(i) { buy = Some(i); }
+    }
+    if let Some(mut t) = cur {
+        t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true;
+        out.push(t);
+    }
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
+
+    #[test]
+    fn next_open_fills_and_filler() {
+        // bar 0 signals; bar 1 is a filler (order dropped); bar 2 signals, fill bar 3, exit signal bar 3, sale bar 4.
+        let v = [(10., 11., 9., 10., Some(5.)), (10., 10., 10., 10., None), (10., 11., 9., 10., Some(5.)), (12., 13., 11., 12., Some(5.)), (9., 9.5, 8., 9., Some(5.))];
+        let rows: Vec<Row> = v.iter().enumerate().map(|(i, &(o, h, l, c, volume))| Row { ticker: "T".into(), date: format!("{i:05}"), open: o, high: h, low: l, close: c, volume }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let ts = next_open(&x, 0, 4, |i| i < 3, |i| i == 3);
+        assert_eq!((ts.len(), ts[0].legs[0].i, ts[0].signal_i, ts[0].exit_i, ts[0].exit_px), (1, 3, 3, 4, 9.));
+    }
 
     #[test]
     fn abc_by_hand() {
