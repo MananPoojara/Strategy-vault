@@ -373,6 +373,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("andro_andromeda", 89, " Its orders all fill at the next open; 178 of its fills fall in those years."),
     ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years.")];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
     ("acbff_bean_march", 8, " They enter at the open; 10 of the fills in 1999-11..2007-12 are at the open's price."),
     ("ch_bta2_adx_burst", 36, " 36 of its &ZS trades are held through 1999-11..2007-12; they enter at the open and 2 also leave at one."),
