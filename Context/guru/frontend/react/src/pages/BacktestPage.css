@@ -201,6 +201,7 @@ body.pdf-capture [data-rules-of][hidden] {display:block;margin-top:18px;} body.p
 .report-card .report-tabs [role="tab"], .report-card .report-tabs [role="tab"][aria-selected="true"] {background:none;font-weight:650;}
 .report-card .report-tabs [role="tab"][aria-selected="true"]::after {border-radius:3px;}
 :root:root:has([data-settings-box]) .page .report-card .box {margin:0;padding:0;border-radius:0;box-shadow:none;background:none;}
+:root:root:has([data-settings-box]) .page .report-card .box:fullscreen {background:var(--card);padding:20px 24px;}
 :root:root:has([data-settings-box]) .page .report-card .box + .box, :root:root:has([data-settings-box]) .page .report-card .box + .two, :root:root:has([data-settings-box]) .page .report-card .two + .box {margin-top:34px;}
 :root:root:has([data-settings-box]) .page .report-card .box > .box-h::after {display:none;}
 .report-card .side-note {margin-top:0!important;}
