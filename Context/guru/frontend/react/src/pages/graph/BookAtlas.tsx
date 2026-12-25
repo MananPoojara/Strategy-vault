@@ -185,6 +185,7 @@ function Diagram({
     </div>
   );
 }
+// PROTECTED (user, 25 Dec 2026): the smooth graph → Vault page switch is intentional; tests/graph-open-vault.test.ts guards it. Keep it when merging.
 function openReport(event: React.MouseEvent<HTMLAnchorElement>) {
   if (
     event.metaKey ||
