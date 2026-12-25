@@ -6,7 +6,7 @@ use super::rbtie::target_trades;
 
 pub const BOOK: &str = "ramtm";
 
-const NOTE_STOCK: &str = "Anderson's simulation (pp.137-139) re-estimates the Table 4-1 regression every month on all months since 1964 whose six-month result is known; this card does the same from December 1983 and holds the S&P 500 while the forecast is positive (chapter 8 strategy 1: fully in stocks if the probability of beating T-bills is above 50%), otherwise it is out. It reads nine files from the extra-data folder and reports needs data when one is missing. Unstated choices (4): (1) free reserves are taken one month older (the option on p.136, so no unpublished figure is used); (2) dividend = the four-quarter S&P dividend of Shiller's quarterly series (SHIL_DIV4Q), used from the date the held file says it was released (three months after the quarter end); using it from the quarter end instead gives 19 trades, 14 wins, +554.8% compounded instead of 20, 15 wins, +547.1%, but uses a figure before its release date; (3) the month's decision is filled at the close of the first trading day of the next month; (4) strategy 1 of the three printed allocation rules. T-bill return = the Goyal-Welch monthly Rfree (the vault's 3-month bill series DTB3 in its place changes the signal in 1-2 months). Declared: out of the market earns nothing (the book holds T-bills); the data end with the free-reserve series, so the card is flat from August 2013; #175 n/a: close-based. Aaa, Baa, excess reserves and borrowings are today's revised series; the Aaa/Baa monthly average is published early in the next month, around the trade date. The CPI change of the month before is normally out during the decision month; December 1963 and March 1987 were released late, and taking one month earlier for those two changes one signal (March 1992, a forecast close to zero) and gives 19 trades. Excess reserves 1959-1983 were checked against 106 printed months (no trade changes); 1965-70, 1972-73 and 1975-83 were not compared. No result is printed for this allocation rule, so the card is unverified. US series: S&P 500 only.";
+const NOTE_STOCK: &str = "Anderson's simulation (pp.137-139) re-estimates the Table 4-1 regression every month on all months since 1964 whose six-month result is known; this card does the same from December 1983 and holds the S&P 500 while the forecast is positive (chapter 8 strategy 1: fully in stocks if the probability of beating T-bills is above 50%), otherwise it is out. It reads nine files from the extra-data folder and reports needs data when one is missing. Unstated choices (4): (1) free reserves are taken one month older (the option on p.136, so no unpublished figure is used); (2) dividend = the four-quarter S&P dividend of Shiller's quarterly series (SHIL_DIV4Q), used from the date the held file says it was released (three months after the quarter end); using it from the quarter end instead gives 19 trades, 14 wins, +554.8% compounded instead of +534.1%, but uses a figure before its release date; (3) the month's decision is filled at the close of the first trading day of the next month; (4) strategy 1 of the three printed allocation rules. T-bill return = the Goyal-Welch monthly Rfree (the vault's 3-month bill series DTB3 in its place changes the signal in 1 month). Declared: out of the market earns nothing (the book holds T-bills); the data end with the free-reserve series, so the card is flat from August 2013; #175 n/a: close-based. Aaa, Baa, excess reserves and borrowings are today's revised series; the Aaa/Baa monthly average is published early in the next month, around the trade date. CPI is the latest change released by the trade date, normally that of the month before; January 1964 (out 3 March 1964) and March 1987 (out 22 May 1987) were late, so the month before stands in for them. Excess reserves 1959-1983 were checked against 106 printed months (no trade changes); 1965-70, 1972-73 and 1975-83 were not compared. No result is printed for this allocation rule, so the card is unverified. US series: S&P 500 only.";
 const ND_DY: &str = "data held (Goyal-Welch dividend and S&P 500 total return); not coded yet";
 const ND_BOND: &str = "needs the S&P oil and gold stock indexes (pp.86-90), which are not held ($XOI from 1997 and $XAU from 1983 are other indexes); long government bond returns, CPI and T-bill returns are held";
 const ND_SIZE: &str = "data held (CPI, CMT yields, Moody's yields, $RUT against the S&P 500 as a declared proxy for small stocks); not coded yet";
@@ -87,7 +87,10 @@ fn read(dir: &std::path::Path, name: &str, by: &str) -> Option<std::collections:
     Some(lines.filter_map(|l| {
         let f: Vec<&str> = l.split(',').collect();
         let date = f.get(d)?;
-        Some((month(date.get(..4)?, date.get(5..7)?), f.get(v)?.trim().parse().ok()?))
+        let mut m = month(date.get(..4)?, date.get(5..7)?);
+        // a release on the 1st is known by that month's trade date (the first trading day), so it serves the month before
+        if by == "ReleaseDate" && date.get(8..10) == Some("01") { m -= 1; }
+        Some((m, f.get(v)?.trim().parse().ok()?))
     }).collect())
 }
 
@@ -95,14 +98,14 @@ fn read(dir: &std::path::Path, name: &str, by: &str) -> Option<std::collections:
 /// Err names the first input file that is missing or unreadable.
 fn forecasts_from(dir: &std::path::Path) -> Result<Vec<(usize, f64)>, &'static str> {
     let mut m = Vec::with_capacity(FILES.len());
-    // the dividend is keyed by the date it was released (R4 #346), the others by the month they describe
-    for name in FILES { m.push(read(dir, name, if name == "SHIL_DIV4Q" { "ReleaseDate" } else { "Date" }).filter(|v| !v.is_empty()).ok_or(name)?); }
+    // dividend and CPI are keyed by the date they were released (R4 #346, #373), the others by the month they describe
+    for name in FILES { m.push(read(dir, name, if matches!(name, "SHIL_DIV4Q" | "CPIAUCNS_yoy_release") { "ReleaseDate" } else { "Date" }).filter(|v| !v.is_empty()).ok_or(name)?); }
     let first = month("1962", "01");
     let at = |k: usize, i: usize| m[k].get(&(first + i)).copied().unwrap_or(f64::NAN);
-    // quarterly: the latest value released by the end of the month
-    let div = |i: usize| -> f64 { m[1].range(..=first + i).next_back().map_or(f64::NAN, |(_, v)| *v) };
+    // the latest value released by the month's trade date
+    let released = |k: usize, i: usize| -> f64 { m[k].range(..=first + i).next_back().map_or(f64::NAN, |(_, v)| *v) };
     let x = |i: usize| -> [f64; 6] {
-        [1.0, div(i) / at(0, i) * 100.0, at(2, i - 1) / 100.0, (at(4, i) - at(3, i)) - (at(4, i - 12) - at(3, i - 12)),
+        [1.0, released(1, i) / at(0, i) * 100.0, released(2, i) / 100.0, (at(4, i) - at(3, i)) - (at(4, i - 12) - at(3, i - 12)),
          (at(0, i) / at(0, i - 24)).ln(), at(5, i - 1) - at(6, i - 1) / 1000.0]
     };
     let y = |i: usize| -> f64 {
@@ -161,9 +164,12 @@ mod tests {
                 let v = if k >= 7.0 { 0.01 * wave } else { 100.0 + 10.0 * k + 5.0 * wave + 0.01 * i as f64 };
                 format!("{}-{:02}-28,{v}\n", 1960 + i / 12, i % 12 + 1)
             }).collect();
-            let head = if *name == "SHIL_DIV4Q" { "ReleaseDate" } else { "Date" };
+            let head = if matches!(*name, "SHIL_DIV4Q" | "CPIAUCNS_yoy_release") { "ReleaseDate" } else { "Date" };
             std::fs::write(dir.join(format!("{name}.csv")), format!("{head},Value\n{rows}")).unwrap();
         }
+        std::fs::write(dir.join("day1.csv"), "Date,ReleaseDate,Value\n1995-12-01,1996-02-01,1\n1996-01-01,1996-02-28,2\n").unwrap();
+        let r = super::read(&dir, "day1", "ReleaseDate").unwrap();
+        assert_eq!(r.into_iter().collect::<Vec<_>>(), vec![(1996 * 12, 1.0), (1996 * 12 + 1, 2.0)]);
         let f = super::forecasts_from(&dir).unwrap();
         assert_eq!((f[0].0, f[f.len() - 1].0), (1983 * 12 + 11, 2000 * 12 + 11));
         assert!(f.windows(2).all(|w| w[1].0 == w[0].0 + 1));
