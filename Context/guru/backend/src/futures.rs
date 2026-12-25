@@ -993,6 +993,9 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
 /// Also holds the &SP open-as-published caps (R4 #801), which are about the open, not a multiplier.
 const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
+    // R4 #889: Fresh ADX fills at the next open
+    ("ss_study_fresh_adx_buy", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("ss_study_fresh_adx_sell", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
     // R4 #801: the other &SP cards that enter or gap-fill at the open (rev/SP-OPEN-1225.md classes A, B, C); per contract, their other markets keep the whole history
     ("rgc_mon_tb26", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
     ("stad11_miser", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),

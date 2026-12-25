@@ -23,8 +23,8 @@ pub const BOOK: &str = "ss";
 /// independent chronological Python ledger check. Declared application of futures/stock studies to actual
 /// index/ETF prices (and actual stocks for `STOCK_SHOWN`); no futures dollars or book performance claimed.
 /// Held (not listed): Turtle Soup, 80-20's, Momentum Pinball, ADX no-gap variant, chart patterns, news,
-/// Smart Money / TICK / Arms indicators and the Fresh ADX studies (two labelled readings, R4 #297; withheld by R4 #303:
-/// the book check misses Moore's trade counts by 31-44%, so the readings are not confirmed).
+/// Smart Money / TICK / Arms indicators.
+/// Fresh ADX (withheld by R4 #303) is admitted by R4 #889: unverified, not reproduced.
 pub const REVIEWED_DAILY: &[&str] = &[
     "ss_turtle_soup_plus_one", "ss_2_period_roc", "ss_anti", "ss_anti_3_10", "ss_anti_trigger", "ss_holy_grail",
     "ss_adx_gapper", "ss_whiplash", "ss_three_day_unfilled_gap", "ss_id_nr4", "ss_hist_vol_crabel",
@@ -33,7 +33,7 @@ pub const REVIEWED_DAILY: &[&str] = &[
     "ss_study_wr7_high_close", "ss_study_wr7_low_close", "ss_study_rocrsi_buy", "ss_study_rocrsi_sell",
     "ss_study_fresh_roc_buy", "ss_study_fresh_roc_sell", "ss_study_oops_buy", "ss_study_oops_sell",
     "ss_study_oops_adx_gapper_buy", "ss_study_oops_adx_gapper_sell", "ss_study_gap_failure_buy",
-    "ss_study_gap_failure_sell", "ss_study_channel_2period_sar",
+    "ss_study_gap_failure_sell", "ss_study_channel_2period_sar", "ss_study_fresh_adx_buy", "ss_study_fresh_adx_sell",
 ];
 pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) }
 /// Methods the book shows on individual stocks (MU p.64, "all equities" p.77, Motorola p.99-101): actual stocks
@@ -55,7 +55,7 @@ pub fn admitted_symbol(id: &str, ticker: &str) -> bool {
 }
 /// Every admitted rule except the close-only 2-period ROC fills or exits at the open (stop gaps, next-open orders).
 /// The Fresh ADX studies enter and exit at closes only (R4 #297 admission, lane R2D).
-pub fn reads_open(id: &str) -> bool { reviewed_daily(id) && id != "ss_2_period_roc" && !id.starts_with("ss_study_fresh_adx") }
+pub fn reads_open(id: &str) -> bool { reviewed_daily(id) && id != "ss_2_period_roc" }
 
 // ---------------------------------------------------------------- indicators
 
@@ -920,9 +920,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
           claim("≈13", "69% / 62% / 54% / 46% (C / NO / NC / 2C)", "$237 / $525 / $310 / $485", "0-2 days", "89H-95U, S&P futures (A.14)")),
         m("ss_study_oops_adx_gapper_sell", "Oops (ADX Gapper) sell", "Short", vec!["F|\"Filters: Only ADX(12)>30 & w/ADX(28) trend\" (-DI(28) > +DI(28))", "F|opened above the previous day's high", "E|\"Enter at: PD High\"", "X|Exit 0 = close, 1 = next open (default), 2 = next close, 3 = 2nd close"],
           claim("≈16", "69% / 50% / 56% / 50% (C / NO / NC / 2C)", "$292 / $408 / $378 / $136", "0-2 days", "89H-95U, S&P futures (A.15)")),
-        m("ss_study_fresh_adx_buy", "Fresh ADX buy", "Long", vec!["F|\"periods in which the ADX is above 30 and rising. Trades are taken only in the direction of the trend.\" (ADX(14), +DI > -DI)", "E|\"buying a close that is less than the close of two days ago\"", "X|Exit 2 = next close (default), 3 = 2nd, 4 = 3rd, 5 = 4th close. \"No protective stops\"", "F|Unstated in the book: the ADX length; vault reading: ADX(14) with Wilder smoothing (Wilder's standard length; the text p.227 and Exhibits A.16-A.17 give none); p.adx_len changes it", "F|The exhibit titles say Fresh; p.227 states no such filter and does not define the word, so every setup counts (R4 #886). p.fresh = 1 = only when yesterday was not a setup", "F|Not reproduced (22 of the printed futures, 1986-1995, per trade, next close): win rate 55.6% printed against 52.2% ours, average $39.7 against $32.3; 2nd/3rd/4th close average $105/$147/$217 against $119/$170/$222. These later-close figures count every setup, as the exhibit does; a run here holds one position at a time, so on those exits it takes fewer trades", "F|Adapted: 1 unstated detail (the ADX length); US index and ETF runs stay WITHHELD (R4 #303), the printed futures are open (R4 #882), on Indian indices the gate is re-opened (R4 #376) but the instrument review still refuses a run"],
+        m("ss_study_fresh_adx_buy", "Fresh ADX buy", "Long", vec!["F|\"periods in which the ADX is above 30 and rising. Trades are taken only in the direction of the trend.\" (ADX(14), +DI > -DI)", "E|\"buying a close that is less than the close of two days ago\"; filled at the next day's open (p.fill = 1: fills at the signal close - not tradable, as the exhibit does)", "X|Exit 2 = the close of the day after the signal (default), 3 = 2nd, 4 = 3rd, 5 = 4th close after the signal. \"No protective stops\"", "F|Unstated in the book: the ADX length; vault reading: ADX(14) with Wilder smoothing (Wilder's standard length; the text p.227 and Exhibits A.16-A.17 give none); p.adx_len changes it", "F|Unstated in the book: the fill; vault reading: the next day's open, because the setup is read from the day's close (R4 #889)", "F|The exhibit titles say Fresh; p.227 states no such filter and does not define the word, so every setup counts (R4 #886). p.fresh = 1 = only when yesterday was not a setup", "F|Not reproduced (22 of the printed futures, 1986-1995, per trade, next close, p.fill = 1): win rate 55.6% printed against 52.2% ours, average $39.7 against $32.3; 2nd/3rd/4th close average $105/$147/$217 against $119/$170/$222. These later-close figures count every setup, as the exhibit does; a run here holds one position at a time, so on those exits it takes fewer trades", "F|Adapted: 2 unstated details (the ADX length, the fill); unverified, not reproduced. The book trades futures: index, ETF and US or Indian stock runs are a declared application (R4 #889)"],
           claim("≈61", "49% / 51% / 56% / 61% (NC / 2C / 3C / 4C)", "$110 / $48 / $119 / $354", "1-4 days", "86H-95U, S&P futures (A.16)")),
-        m("ss_study_fresh_adx_sell", "Fresh ADX sell", "Short", vec!["F|\"ADX is above 30 and rising\", downtrend (-DI > +DI)", "E|\"selling a close that is greater than the close of two days ago\"", "X|Exit 2 = next close (default), 3 = 2nd, 4 = 3rd, 5 = 4th close", "F|Unstated in the book: the ADX length; vault reading: ADX(14) with Wilder smoothing (Wilder's standard length; the text p.227 and Exhibits A.16-A.17 give none); p.adx_len changes it", "F|The exhibit titles say Fresh; p.227 states no such filter and does not define the word, so every setup counts (R4 #886). p.fresh = 1 = only when yesterday was not a setup", "F|Not reproduced (22 of the printed futures, 1986-1995, per trade, next close): win rate 48.5% printed against 47.7% ours, average -$28.5 against -$16.1; 2nd/3rd/4th close average -$12/$2/-$1 against $8/$31/$33. These later-close figures count every setup, as the exhibit does; a run here holds one position at a time, so on those exits it takes fewer trades", "F|Adapted: 1 unstated detail (the ADX length); US index and ETF runs stay WITHHELD (R4 #303), the printed futures are open (R4 #882), on Indian indices the gate is re-opened (R4 #376) but the instrument review still refuses a run"],
+        m("ss_study_fresh_adx_sell", "Fresh ADX sell", "Short", vec!["F|\"ADX is above 30 and rising\", downtrend (-DI > +DI)", "E|\"selling a close that is greater than the close of two days ago\"; filled at the next day's open (p.fill = 1: fills at the signal close - not tradable, as the exhibit does)", "X|Exit 2 = the close of the day after the signal (default), 3 = 2nd, 4 = 3rd, 5 = 4th close after the signal", "F|Unstated in the book: the ADX length; vault reading: ADX(14) with Wilder smoothing (Wilder's standard length; the text p.227 and Exhibits A.16-A.17 give none); p.adx_len changes it", "F|Unstated in the book: the fill; vault reading: the next day's open, because the setup is read from the day's close (R4 #889)", "F|The exhibit titles say Fresh; p.227 states no such filter and does not define the word, so every setup counts (R4 #886). p.fresh = 1 = only when yesterday was not a setup", "F|Not reproduced (22 of the printed futures, 1986-1995, per trade, next close, p.fill = 1): win rate 48.5% printed against 47.7% ours, average -$28.5 against -$16.1; 2nd/3rd/4th close average -$12/$2/-$1 against $8/$31/$33. These later-close figures count every setup, as the exhibit does; a run here holds one position at a time, so on those exits it takes fewer trades", "F|Adapted: 2 unstated details (the ADX length, the fill); unverified, not reproduced. The book trades futures: index, ETF and US or Indian stock runs are a declared application (R4 #889)"],
           claim("≈34", "44% / 50% / 41% / 29% (NC / 2C / 3C / 4C)", "$-51 / $10 / $-18 / $-252", "1-4 days", "86H-95U, S&P futures (A.17)")),
         m("ss_study_gap_failure_buy", "Gap failure buy (50%)", "Long", vec!["F|\"the market opens below the previous day's low and closes in the upper 50 percent of its range ... The gap does not necessarily have to be filled\"", "E|\"Enter on: Close\"", "X|\"Exit on Next Open\""],
           claim("≈113", "62%", "$96", "overnight", "86H-95U, S&P futures (A.18)")),
@@ -1075,7 +1075,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_study_oops_buy" | "ss_study_oops_sell" => vec![mexit(1.0, 0.0, 3.0), overlap()],
         "ss_study_oops_adx_gapper_buy" | "ss_study_oops_adx_gapper_sell" => vec![p("adx_len", "ADX period", 12.0, 7.0, 21.0, 1.0), p("di_len", "Trend +DI/-DI period", 28.0, 10.0, 40.0, 2.0), p("adx_min", "ADX above", 30.0, 20.0, 40.0, 5.0), mexit(1.0, 0.0, 3.0), overlap()],
         "ss_study_fresh_adx_buy" | "ss_study_fresh_adx_sell" => vec![p("adx_len", "ADX period (not stated; 14 as in A.11)", 14.0, 7.0, 21.0, 1.0), p("adx_min", "ADX above", 30.0, 20.0, 40.0, 5.0),
-            p("fresh", "1 = only when yesterday was not a setup (the table titles say Fresh; p.227 does not define it)", 0.0, 0.0, 1.0, 1.0), mexit(2.0, 2.0, 5.0), overlap()],
+            p("fresh", "1 = only when yesterday was not a setup (the table titles say Fresh; p.227 does not define it)", 0.0, 0.0, 1.0, 1.0), 
+            p("fill", "Fill: 0 = next day's open (default), 1 = fills at the signal close - not tradable", 0.0, 0.0, 1.0, 1.0), mexit(2.0, 2.0, 5.0), overlap()],
         "ss_study_gap_failure_buy" | "ss_study_gap_failure_sell" => vec![p("loc", "Close in the favourable % of range", 50.0, 30.0, 80.0, 10.0), mexit(1.0, 1.0, 2.0), overlap()],
         "ss_study_channel_2period_sar" => vec![p("ch", "Channel bars", 2.0, 1.0, 10.0, 1.0)],
         _ => vec![],
@@ -1477,8 +1478,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 let (pd, md, adx) = dmi3(x.r, u("adx_len"));
                 let (am, fresh) = (g("adx_min"), u0("fresh") == 1);
                 let set = |i: usize| dir * (c[i - 2] - c[i]) > 0.0;
+                let close = u0("fill") == 1;
                 for i in 3..=to {
-                    if adx[i] > am && adx[i] > adx[i - 1] && dir * (pd[i] - md[i]) > 0.0 && set(i) && !(fresh && set(i - 1)) { v.push(ord(dir, Fill::Close, i, i, i)); }
+                    if adx[i] > am && adx[i] > adx[i - 1] && dir * (pd[i] - md[i]) > 0.0 && set(i) && !(fresh && set(i - 1)) {
+                        v.push(if close { ord(dir, Fill::Close, i, i, i) } else { ord(dir, Fill::Open, i, i + 1, i + 1) });
+                    }
                 }
             } else if id.contains("gap_failure") {
                 let t = g("loc") / 100.0;
@@ -1487,7 +1491,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                     if ok { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             }
-            let rule = moore_exit(u0("exit"));
+            // R4 #889: a next-open Fresh ADX entry keeps the printed exit close, counted from the signal day
+            let (moore, shift) = (moore_exit(u0("exit")), usize::from(id.contains("fresh_adx") && u0("fill") == 0));
+            let rule = move |j: usize, p: &Pos| moore(j + shift, p);
             if u0("overlap") == 1 {
                 // every setup on its own (Moore): each order simulated alone over the few bars its exit needs (max 5)
                 let mut all: Vec<Trade> = v.into_iter().flat_map(|od| go_alone(x, od, &rule, to)).collect();
