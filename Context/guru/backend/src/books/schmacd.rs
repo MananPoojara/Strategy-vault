@@ -26,7 +26,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
-        p("fill", "0 = fill at the signal bar's close, 1 = next open", 0., 0., 1., 1.)])
+        crate::connors::fill_param()])
 }
 
 fn ema(v: &[f64], n: usize) -> Vec<f64> {
@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let (f, s, sg, nxt) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize, g("fill") >= 0.5);
+    let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
     let macd: Vec<f64> = ef.iter().zip(&es).map(|(a, b)| a - b).collect();
     let sl = ema(&macd, sg);
@@ -52,7 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (d, d0) = (macd[t] - sl[t], macd[t - 1] - sl[t - 1]);
         if d > 0. && d0 <= 0. { tgt[t] = 1; } else if d < 0. && d0 >= 0. { tgt[t] = -1; }
     }
-    Some(target_trades(x, &tgt, from, to, nxt, "opposite crossover"))
+    Some(target_trades(x, &tgt, from, to, false, "opposite crossover"))
 }
 
 #[cfg(test)]

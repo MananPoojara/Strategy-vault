@@ -1220,17 +1220,66 @@ const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("tfmae_hh75_ll25", true, true),
     ("tfmae_sma75", true, true),
     ("ukalm_six_macd", false, true),
+    // R4 #866 (5)
+    ("awovt_vix5", true, false),
+    ("csgts_obv_monthly", true, true),
+    ("fmirs_reverse_scale", true, true),
+    ("gibson_shen_spread", true, true),
+    ("hpat_dip", true, false),
+    ("ks151_three_ma", true, true),
+    ("ks151_two_ma", true, true),
+    ("lhqi_ma30_5", true, true),
+    ("mabta_macd", true, true),
+    ("mabta_sma1050", true, true),
+    ("schdt_official", true, true),
+    ("schmacd_x", true, true),
+    ("sdytm_real_15y_ma", true, false),
 ];
+/// Cards with stops or targets priced off the entry: the module itself fills at the next open (R4 #866).
+const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
+/// R4 #866 (5): choices counted one per item, where the card's own text counts them in bundles (authors/conv-1123/K7/838d/RECOUNT-25.tsv).
+const RECOUNT: &[(&str, &str)] = &[
+    ("csgts_obv_monthly", "5: cross definition; rising/falling definition; OBV start; stop-and-reverse; fill"),
+    ("csgts_rule6", "5: slope definition; forming week and month included; stop at the bar extreme; which trailing stop; fill"),
+    ("fmirs_reverse_scale", "6: one campaign; no re-buy; several levels in one close; loss point; five purchases; fill"),
+    ("hpat_dip", "6: rounded issues; week high; 25-session hold; 550 trigger; no limit on the wait; fill"),
+    ("kpidb_inside_day", "5: exit at the entry-day close; opposite-extreme stop; no reversal; stop valid one day; level without offset"),
+    ("ks151_three_ma", "6: simple averages; example lengths; same-close liquidate and entry; equal averages; first position; fill"),
+    ("lkmme_pdh_breakout", "5: trigger offset; filters omitted; one entry a day; scaled point amounts; trend-exit fill"),
+    ("mcripple_dip", "6: range midpoint; 252-session window; 1% target; target fill; one position; fill"),
+    ("ntrt_ma10_trend", "6: simple averages; 'through' test; 'bounce' test; watch list; entry fill; trailing-exit fill"),
+    ("oneils_short_50dma", "5: volume definition; rally count; former-leader rise; market filter omitted; fill"),
+    ("rubpi_floor0", "6: volatility window; index over bills; close-only trigger; yearly restart; 32nd day; fill"),
+    ("schdt_official", "5: closing prices; reference extremes; starting state; both indices on one close; fill"),
+    ("schmacd_x", "5: average seed; cross definition; 35-bar warm-up; daily bars; fill"),
+    ("sdwcs_call_spread", "6: SPY stand-in; strike rounding; entry day; 16:00 mid fill; Rule 1 on closes; settlement"),
+    ("sdwcs_put_spread", "6: SPY stand-in; strike rounding; entry day; 16:00 mid fill; Rule 1 on closes; settlement"),
+    ("sdytm_real_15y_ma", "5: simple average; current year included; 10-year hold; one holding at a time; fill"),
+    ("tamjc_engulf_ma24", "5: average; filter replaces the downtrend test; exit on the cross; one position; fill"),
+    ("trmom_alert", "5: 50-day trend; top 20% of the range; even gap; one position; exit fill"),
+    ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
+    ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
+    ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+];
+pub fn fill_param() -> ParamDef { ParamDef { key: "fill", label: "0 = next open (default); 1 = signal close, not tradable", def: 0., min: 0., max: 1., step: 1. } }
+pub fn at_close(p: &Params) -> bool { p.get("fill").is_some_and(|v| *v >= 0.5) }
 pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice. Results quoted in this card's text were measured with fill = 1.";
 pub fn next_open_note(id: &str, notes: &str) -> String {
-    if NEXT_OPEN.iter().any(|r| r.0 == id) { format!("{notes} {NEXT_OPEN_NOTE}") } else { notes.to_string() }
+    let mut s = notes.to_string();
+    if NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) { s = format!("{s} {NEXT_OPEN_NOTE}"); }
+    if let Some(r) = RECOUNT.iter().find(|r| r.0 == id) { s = format!("{s} Unstated choices counted one per item (R4 #866, lane count) {}. This replaces any lower count above.", r.1); }
+    s
+}
+/// The first bar after `i`, up to `to`, that is not a filler bar (R4 #779).
+pub fn next_real(ctx: &Ctx, i: usize, to: usize) -> Option<usize> {
+    let (o, h, l, c) = (&ctx.o, &ctx.h, &ctx.l, &ctx.c);
+    (i + 1..=to).find(|&j| !(ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1]))
 }
 /// Move fills made at a bar's close to the next real bar's open (filler bars skipped, R4 #779). A leg priced off another
 /// series (a T-bill cash leg) is not at the close and is left alone. No next bar: the entry is dropped, the exit stays open.
 fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) {
-    let (o, h, l, c) = (&ctx.o, &ctx.h, &ctx.l, &ctx.c);
-    let filler = |j: usize| ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1];
-    let next = |i: usize| (i + 1..=to).find(|&j| !filler(j));
+    let (o, c) = (&ctx.o, &ctx.c);
+    let next = |i: usize| next_real(ctx, i, to);
     t.retain_mut(|x| {
         let traded = x.legs.iter().all(|g| g.px == c[g.i]);
         if !traded {
@@ -1251,11 +1300,9 @@ fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) 
             return x.legs.iter().all(|g| g.i <= x.exit_i);
         }
         if entry {
-            for g in x.legs.iter_mut() {
-                let Some(j) = next(g.i) else { return false };
-                (g.i, g.px) = (j, o[j]);
-            }
-            if x.legs.iter().any(|g| g.i > x.exit_i) { return false; }
+            // a later add with no next bar is not filled; the position already held stays
+            x.legs.retain_mut(|g| match next(g.i) { Some(j) => { (g.i, g.px) = (j, o[j]); true } None => false });
+            if x.legs.is_empty() || x.legs.iter().any(|g| g.i > x.exit_i) { return false; }
             x.entry_kind = "open";
         }
         if !exit { return true; }

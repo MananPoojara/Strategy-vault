@@ -167,7 +167,9 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
         "rubpi_floor0" => {
             let Some(tb) = x.extra.get("DTB3") else { return (ev, false) };
             for (k, w, why) in super::rubpi::events(x, &u.c[0], &u.c[1], tb, from, to, p) {
-                ev.push(Ev { k, open: false, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
+                let next = !crate::connors::at_close(p);
+                if next && k + 1 >= n { continue; }
+                ev.push(Ev { k: if next { k + 1 } else { k }, open: next, hold: [(0, w), (1, 1. - w)].into_iter().filter(|h| h.1 > 0.).collect(), why });
             }
             (ev, false)
         }

@@ -38,6 +38,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("arm", "Trailing stop starts when the high is this % above the average (printed 2)", 2., 0.5, 10., 0.5),
         p("fast", "Index fast average days (printed 10)", 10., 3., 50., 1.),
         p("slow", "Index slow average days (printed 20)", 20., 5., 100., 1.),
+        crate::connors::fill_param(),
     ])
 }
 
@@ -52,19 +53,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mkt = |i: usize| bf[i].is_finite() && bs[i].is_finite() && bc[i].is_finite() && bf[i] > bs[i] && bc[i] > bs[i];
     let mut out = Vec::new();
     let mut cur: Option<(usize, f64, bool)> = None; // entry bar, entry price, trailing stop armed
-    let done = |e: usize, px: f64, i: usize, xp: f64, why: &str| Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: i, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: e, open: false, exits: vec![] };
+    let close_fill = crate::connors::at_close(p);
+    let kind = if close_fill { "close" } else { "open" };
+    let done = |e: usize, px: f64, i: usize, xp: f64, why: &str| Trade { dir: 1., legs: vec![Leg { i: e, px, w: 1. }], exit_i: i, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: if close_fill { e } else { e - 1 }, open: false, exits: vec![] };
     for i in from.max(1)..=to {
         if let Some((e, px, armed)) = cur {
+            if i < e { continue; } // filler bars before the fill
             let sl = px * (1. - stop);
             if !armed && l[i] <= sl { out.push(done(e, px, i, sl.min(x.o[i]), "2% stop")); cur = None; continue; }
-            if armed && m[i].is_finite() && c[i] < m[i] { out.push(done(e, px, i, c[i], "closed below the 10-day average")); cur = None; continue; }
+            if armed && m[i].is_finite() && c[i] < m[i] {
+                let fill = if close_fill { Some((i, c[i])) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j])) };
+                if let Some((j, xp)) = fill { out.push(done(e, px, j, xp, "closed below the 10-day average")); cur = None; }
+                continue;
+            }
             if !armed && m[i].is_finite() && h[i] >= m[i] * (1. + arm) { cur = Some((e, px, true)); }
             continue;
         }
         if !m[i].is_finite() || !m[i - 1].is_finite() || !mkt(i) { continue; }
         let through = c[i] > m[i] && c[i - 1] <= m[i - 1];
         let bounce = l[i] <= m[i] && c[i] > m[i] && c[i - 1] > m[i - 1];
-        if through || bounce { cur = Some((i, c[i], false)); }
+        if through || bounce {
+            cur = if close_fill { Some((i, c[i], false)) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j], false)) };
+        }
     }
     if let Some((e, px, _)) = cur { let mut t = done(e, px, to, c[to], "open"); t.open = true; out.push(t); }
     Some(out)

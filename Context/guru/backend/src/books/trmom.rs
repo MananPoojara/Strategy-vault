@@ -29,7 +29,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     Some(vec![p("trend", "Climbing market: close above the n-day average (reading, not printed)", 50., 10., 200., 5.),
         p("near", "Ended at the high: top fraction of the day's range, percent (reading, not printed)", 20., 5., 50., 5.),
-        p("down", "Two-day downturn: number of lower closes (printed two)", 2., 1., 5., 1.)])
+        p("down", "Two-day downturn: number of lower closes (printed two)", 2., 1., 5., 1.), crate::connors::fill_param()])
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -41,6 +41,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64, usize)> = None; // dir, entry bar, entry price, signal bar
     let mut pending = false;
+    let close_fill = crate::connors::at_close(p);
+    let mut free = 0usize; // no new entry while an exit is still waiting for its open
     let ok = |t: usize| [o[t], h[t], l[t], c[t]].iter().all(|v| v.is_finite());
     for t in from.max(nt).max(nd + 1)..=to {
         if !ok(t) || !ok(t - 1) { continue; }
@@ -52,12 +54,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ex = if pending && gap { Some((o[t], "second yellow alert: gap open against the position")) }
                 else if (pending || gap) && weak { Some((c[t], if pending { "second yellow alert: another close beyond mid-range" } else { "gap open then a close beyond mid-range" })) }
                 else { None };
-            if let Some((px, why)) = ex {
-                out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: t, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: sg, open: false, exits: vec![] });
+            // the gap exit is already at the open; a close reading is filled at the next open
+            let ex = ex.and_then(|(px, why)| if close_fill || why == "second yellow alert: gap open against the position" { Some((t, px, why)) } else { crate::connors::next_real(x, t, to).map(|j| (j, o[j], why)) });
+            if let Some((xi, px, why)) = ex {
+                free = xi;
+                out.push(Trade { dir: d, legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: xi, exit_px: px, reason: why.into(), entry_kind: "close", signal_i: sg, open: false, exits: vec![] });
                 pos = None; pending = false;
             } else { pending = weak; }
         }
-        if pos.is_none() {
+        if pos.is_none() && t >= free {
             let sma = c[t + 1 - nt..=t].iter().sum::<f64>() / nt as f64;
             let rng = h[t] - l[t];
             if rng > 0. && sma.is_finite() {
