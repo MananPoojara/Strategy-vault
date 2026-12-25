@@ -754,7 +754,7 @@ fn finish(mut out: Vec<Trade>, cur: Option<Trade>, x: &Ctx, to: usize) -> Vec<Tr
 }
 
 /// Weekly closes: index of the last bar of each Monday-based calendar week.
-fn week_ends(x: &Ctx) -> Vec<usize> {
+pub(crate) fn week_ends(x: &Ctx) -> Vec<usize> {
     let day = |s: &str| -> i64 {
         let (y, m, d): (i64, i64, i64) = (s[0..4].parse().unwrap_or(0), s[5..7].parse().unwrap_or(1), s[8..10].parse().unwrap_or(1));
         let (y, m) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
