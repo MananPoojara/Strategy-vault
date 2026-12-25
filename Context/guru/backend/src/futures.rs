@@ -566,7 +566,6 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
-    ("lebtcb_bean_gap", 249, " The signal itself reads the open, so both signals and fills of those months are unreliable: all 249 trades opened then change with another open inside the day's range."),
     ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
@@ -574,6 +573,8 @@ pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ch_bta2_adx_burst", 36, " 36 of its &ZS trades are held through 1999-11..2007-12; they enter at the open and 2 also leave at one."),
     ("ilmer_mom12", 14, " Its orders fill at the next open; 13 of its fills in 1999-11..2007-12 are at an open."),
     ("jscgf_runday_cc", 0, " 29 of its trades are held through 1999-11..2007-12; none fills at an open there."), ("slmma_delphic", 43, " 43 of its &ZS trades are held through those years; 8 fills (gapped stop orders) are at an open there."),("ltwr_waverider", 39, " They are held through those years (a stop that the open gaps through fills at the open); 7 of their fills are at an open there."),
+    // R4 #828: n = trades opened in 1999-11..2007-12; the signal reads the open.
+    ("lebtcb_bean_gap", 249, " The signal itself reads the open, so both signals and fills of those months are unreliable: all 249 trades opened then change with another open inside the day's range."),
     // K8 scan 25 Dec (authors/rev/OPEN-CARDS-GAP-1225.tsv): n = trades in the months whose result changes when the opens of those months are moved to the low or the high.
     ("ch_bta2_long_bomb", 18, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("dtrdb_third_band", 92, " With a different open inside the day's range it would take or leave trades on other days in those months."),
