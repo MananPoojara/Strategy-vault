@@ -72,7 +72,7 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K4 (24 Dec 2026): maetf_ultimate averages DGS10/DTB3 by month like maetf_composite_rates (R4 #372), so a bond-market holiday carries no information.
 // K6 (24 Dec 2026, R4 #727): the masmt 2:1 cards accrue DPRIME/DTB3 at the last print within ten bars (masmt.rs lagged), so a bond-market holiday carries no information.
 // K6 (25 Dec 2026): mzwws_double_barreled tests a ten-day A/D sum (fixed look-back).
-const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
+const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","ptjmt_cvr4","ptjmt_cvr4_friday","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_appb_abs","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
@@ -84,6 +84,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
         required.extend(["VXO_OHLC.Open","VXO_OHLC.High","VXO_OHLC.Low","VXO_OHLC.Close"]);
     }
     if (def.id=="arebta_d_br" || matches!(def.id,"arebta_d_djta"|"arebta_d_hlr10"|"arebta_d_hlr30"|"arebta_d_pt10y")) && p.get("ref").map_or(true,|v| v.round()!=1.0) {required.push("FOLLOWER_CLOSE");} // lane K78 (R4 #288 (2)): the SPX close as the S&P 500
+    if def.id=="gadm_appb_abs" && p.get("asset").map_or(true, |v| v.round()!=1.) {required.retain(|n|*n!="ADJ_EFA");} // K6: only the EFA setting reads it
     if def.id=="fidmm_ema04" && p.get("cash").is_some_and(|v| *v<0.5) {required.retain(|n|*n!="DTB3");} // K2: cash=0 (no T-bill leg) needs no US rate, so the Indian indices can run it
     if def.id=="fgsmc_vix" && p.get("src").is_some_and(|v| v.round()==1.0) {required.retain(|n|*n!="VXO_OHLC.Close");required.push("VIX.Close");} // lane K75: today's VIX option
     if def.id=="rgc_fund_djia" {required.retain(|n|*n!="DGS30");} // K4: the yield-low buy is skipped where DGS30 has no value (card text), so its gaps do not move the start
@@ -888,6 +889,14 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     }
     if def.id=="rhvix_gld_vix" && crate::books::tselhs::india(ctx) { // K2 (lead 05:36)
         return issue("not_testable","The GLD / VIX ratio divides a US-dollar gold fund price by the CBOE VIX, and its levels 2.75 and 6.25 belong to that pair; it is not run on Indian instruments. Use SPX or SPY.");
+    }
+    // K6 (REV-1225-k6-gadm): the run starts at the chosen asset's first signal, not in cash on the years before it
+    if def.id=="gadm_appb_abs" && ctx.r.first().is_some_and(|r|r.ticker=="SPY") {
+        let asset=match p.get("asset").map_or(0.,|v|v.round()) as i64 {1=>"EFA",2=>"GLD",_=>"SPY"};
+        let first=crate::books::rotation::PRELOADED.get().and_then(|d|d.get(asset)).and_then(|r|r.first());
+        if let Some(k)=first.and_then(|f|crate::books::rotation::first_signal(&ctx.r.iter().map(|r|r.date.as_str()).collect::<Vec<_>>(),&f.date)) {
+            if ctx.r[from].date<ctx.r[k].date { return issue("needs_data",format!("{asset} has its first 12-month signal at the month-end close of {}",ctx.r[k].date)); }
+        }
     }
     let required=india_vxo_close(def,ctx,required_series(def,p,minute_path));
     if let Some(i)=crate::second::pair_issue(ctx,def.id,&required,p) {return Some(i);} // EP4 (#223 (7), #225): self-comparison, AccuTrack pair
