@@ -14,6 +14,6 @@ describe("catalogue verifier helpers", () => {
     expect(dataKind("something unrelated")).toBe("Other data");
   });
   it("offers a check only for held, needs-data and no-rules books", () => {
-    expect([...VERIFY].sort()).toEqual(["coded_held", "read_no_rules", "rules_need_data"]);
+    expect([...VERIFY].sort()).toEqual(["coded_held", "read_no_rules", "rules_need_data", "verified_no_rules"]);
   });
 });
