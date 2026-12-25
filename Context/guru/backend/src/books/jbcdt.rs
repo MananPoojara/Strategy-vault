@@ -113,7 +113,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // ---- intraday wave 2b block: real SPX 1-minute bars (path = 1, default)
         if getp(id, p, "path") >= 0.5 {
             use crate::intraday::{stop_entry_day_at, Level};
-            let Some(b) = crate::intraday_w2b::day(x, i) else { continue };
+            let Some(mut b) = crate::intraday_w2b::day(x, i) else { continue };
+            // R4 #897: a level equal to the minute's high or low is touched (float levels): relative tolerance 1e-9
+            for z in &mut b { z.h += z.h * 1e-9; z.l -= z.l * 1e-9; }
             let Some((_, px, st, at, xat)) = stop_entry_day_at(&b, 0, &[Level { up: d > 0.0, px: lvl }], &|_, f| Some(Level { up: d < 0.0, px: f - d * sl })) else { continue };
             let t = new_trade(d, i, px, "stop", i - 1);
             let t = match st { Some(xp) => finish(t, i, xp, i, "Stop loss ($2,500)"), None => finish(t, i, x.c[i], i, "End of day") };
@@ -239,9 +241,9 @@ fn mac(x: &Ctx, from: usize, to: usize, nh: usize, nl: usize, lvl: f64) -> Vec<T
 // ---- end intraday EP block
 
 #[cfg(test)]
-mod k55_tests {
+pub(crate) mod k55_tests {
     use crate::connors::{Ctx, Params};
-    fn minutes(name: &str, days: &[(&str, Vec<String>)]) -> &'static crate::intraday::Minutes {
+    pub(crate) fn minutes(name: &str, days: &[(&str, Vec<String>)]) -> &'static crate::intraday::Minutes {
         let dir = std::env::temp_dir().join(format!("k55{name}{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
@@ -254,8 +256,20 @@ mod k55_tests {
         std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
         Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(), "T").unwrap()))
     }
-    fn line(m: u16, o: f64, h: f64, l: f64, c: f64) -> String { format!("{:02}:{:02},{o},{h},{l},{c}", m / 60, m % 60) }
-    fn row(d: &str, o: f64, h: f64, l: f64, c: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None } }
+    pub(crate) fn line(m: u16, o: f64, h: f64, l: f64, c: f64) -> String { format!("{:02}:{:02},{o},{h},{l},{c}", m / 60, m % 60) }
+    pub(crate) fn row(d: &str, o: f64, h: f64, l: f64, c: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None } }
+
+    /// R4 #897: the short level 7557.11 - 0.1 is 7557.009999999999 in floats; the 09:30 low of 7557.01 touches it.
+    #[test]
+    fn gap_go_exact_touch() {
+        let r = vec![row("2020-01-02", 7550., 7557.11, 7540., 7550.), row("2020-01-03", 7558., 7559., 7557., 7558.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        let d2 = vec![line(570, 7558., 7558.5, 7557.01, 7558.), line(571, 7558., 7559., 7557.5, 7558.)];
+        x.minutes = Some(minutes("gapgo", &[("2020-01-03", d2)]));
+        let t = super::run("jbcdt_gap_go", &x, 0, 1, &Params::new()).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!((t[0].legs[0].px - 7557.01).abs() < 1e-6 && t[0].reason == "End of day", "{:?}", t[0]);
+    }
 
     /// CTOD by hand: the first two hours close between 99 and 101 (H2 101, L2 99); the 12:00-12:05 bar closes at 102 -> buy at
     /// the next bar's open (102). The stop starts at 99 and trails to each completed hour's lowest close: 100.4 (10:30-11:30),

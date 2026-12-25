@@ -558,6 +558,7 @@ const TURTLE: &[&str] = &[
     "X|\"Risk no more than the range of the thrust day or less.\" Stop = entry level − the thrust-day range",
     "X|\"Trail your stop to lock in profits.\" [Not from the book] the trail: the whole position's stop ratchets to the prior 3-day low (shorts: high) from the bar after entry (trail_n 3). No time cap (max_hold 0; > 0 adds one)",
     "X|\"Also, if you are inclined, apply the 2-for-1 Money Management Strategy to the method.\" Optional, so off by default (mm 0); mm = 1 takes half off at +1× initial risk (ATS ch. 28) and the trail continues on the rest. [Not from the book] previous reading: mm = 1 by default",
+    "F|Choice (the book does not say): on the bar a position exits, no opposite entry is taken even if its level is passed; the next entry is from the following bar.",
 ];
 const SMTP_L: &[&str] = &[
     "F|\"Today the market must make a 10-period low.\"",
@@ -706,7 +707,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("btp_triple_day_pullback_adx30", "Triple-Day Pullbacks · ADX > 30", t, "Long/Short", Live, TDP30, tdp,
           claim("377 (237 correct)", "62.86%", "-", "2 days", "~1990-1998, 15 futures; SP row 32 trades, 56%")),
         d("btp_turtle_thrust", "Turtle Thrusts", "Turtle Thrusts (Vol. I)", "Long/Short", Live, TURTLE,
-          "Both sides. SMA (the volume says 'simple' elsewhere). The author recommends it for futures only ('trend followers ... play only a small role in the equities markets'); run on index ETFs / NSE indices. 2-for-1 is the book's optional suggestion (on by default); the trail on the second half is not from the book; no time cap by default (max_hold > 0 adds one, [Not from the book]). Not in ATS.", None),
+          "Both sides. SMA (the volume says 'simple' elsewhere). The author recommends it for futures only ('trend followers ... play only a small role in the equities markets'); run on index ETFs / NSE indices. 2-for-1 is the book's optional suggestion (off by default); the trail on the second half is not from the book; no time cap by default (max_hold > 0 adds one, [Not from the book]). Not in ATS.", None),
         d("btp2_smtp_long", "Spent Market Trading Pattern · buys", "Spent Market Trading Pattern (Vol. II)", "Long", Live, SMTP_L,
           "Same article as ATS (ats_smtp), same wording. 10-period low = lowest low of 10 bars incl. today; range = high − low. Exit after the stop is a labelled non-book set. Book: stocks and futures; run on index ETFs / NSE indices.", None),
         d("btp2_smtp_short", "Spent Market Trading Pattern · sells", "Spent Market Trading Pattern (Vol. II)", "Short", Live, SMTP_S,
