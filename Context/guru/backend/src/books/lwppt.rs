@@ -12,7 +12,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
     vec![
         d("lwppt_cot_pattern", "Picture Perfect COT pattern (commercials with the 6/12-month trend)", "Section 2 · Commercials",
-            NeedsData("Needs weekly CFTC COT data (commercial net position, 13/26/52-week index by sector) for the futures market."),
+            NotTestable("Set-up only, not a trading rule: the index level that counts as a buy is read by eye, the trader picks the entry and no exit is printed (pp.21-27, 49). The weekly CFTC COT data is not the reason: it is held."),
             &["F|\"The price of the commodity is in an up trend, higher than 6 months ago, and ideally 12 months ago. Then, we have the ideal pattern of price to COT activity\" (p.27)",
               "F|Sector look-backs: currencies/metals/cotton/grains 26 weeks, meats/softs/dollar/stocks/energies 13, bonds 52 (p.49)"],
             "A set-up; entries are chosen afterwards by the trader (proxy crossings, trend lines). No exit."),
