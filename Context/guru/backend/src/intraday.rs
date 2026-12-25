@@ -218,7 +218,9 @@ impl Minutes {
     pub fn fut_bar(&self, ticker: &str, date: &str) -> Option<(Vec<Bar1>, Option<f64>)> {
         if let Some((m, v)) = self.fut_day(date) { return Some((m, Some(v.iter().sum()))); }
         let m = self.price_day(date)?; // not `day`: a blank volume column keeps the date out of its index
-        session_complete(!ticker.starts_with("NIFTY"), date, &m).then_some((m, None))
+        // REV-1225: new days arrive every night, so a minute with impossible prices refuses the whole blank-volume day
+        let valid = |b: &Bar1| [b.o, b.h, b.l, b.c].iter().all(|v| v.is_finite() && *v > 0.0) && b.l <= b.o.min(b.c) && b.h >= b.o.max(b.c);
+        (session_complete(!ticker.starts_with("NIFTY"), date, &m) && m.iter().all(valid)).then_some((m, None))
     }
     /// The day's minutes with their volumes (before 15:30), or None.
     pub fn fut_day(&self, date: &str) -> Option<(Vec<Bar1>, Vec<f64>)> {

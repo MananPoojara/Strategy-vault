@@ -240,7 +240,7 @@ pub fn ledger_view<'a>(id: &str, x: &Ctx<'a>, from: usize, to: usize) -> Result<
 /// Intraday-chart cards that hold over days (R4 #839 group A / #851 (4)): no calculation change, only the sentence.
 const CHART_CARDS: &[&str] = &["aanto_trend_one", "bk51362_m15", "bk51362_m30", "kftsm_zones", "rwmts_15m_5m_rsi", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h", "rwmts_30m_rsi_cross", "rwmts_60m_rsi_cross", "rwmts_60m_seven", "stad1_pivot_id", "stad2_bullbeater", "stad7_fibret"];
 /// R4 #851 (4): the cards among them and among the daily futures cards that have resting stop / target orders (read from the code).
-const RESTING_CARDS: &[&str] = &["aanto_trend_one", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_rx_filter", "acbff_six_q66", "acbff_six_q66_v2", "acbff_six_stop66", "as51_donchian_pb", "as51_ema_scalp", "as51_fractal_sma", "as51_st_pivot", "atm01_deep_pockets", "atm10_fut_one_pct", "bfmm_esl", "bfmm_nql", "bfmmx_nql4", "bk51362_m15", "bk51362_m30", "cov_turtle_s1", "djcs_pct_reversal", "hbqts_parabolic_stop", "jkbk_safe", "jkbk_starting_point", "kets_stoch_sig_stop", "kftsm_zones", "krftj_pro", "lg3k_tr_day", "lgsc_sstda_fpo", "lgtt30_tt30", "lgvp_volpat", "ltcoat_coat_tails", "qsfund_trendline", "rgc_runaway_gap", "rgc_runaway_gap_f5", "rpdt_range_bo", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h", "rwmts_60m_rsi_cross", "scjleq_vol", "sdtcp_donchian", "sdtcp_nr7id", "slct_ct_formula", "sprfs_fut_hvr_nr4", "sprfs_fut_hvr_nr4ib", "sprfs_fut_nr4ib", "ss_hist_vol_crabel", "stad13_luxor", "stad1_maco", "stad2_adxdiff", "stad2_ccibb", "stad3_bdsr", "stad5_dsdb", "stad7_fibret", "stad7_masr", "stad9_dyf", "stad9_luxor", "stad9_nohurry", "stad9_redrover", "tbabc_powertool", "tdperl_clop_short", "tmem_bounce", "tmem_escalator", "tmem_modesc", "tmem_opening", "tmem_wider", "tscom_imaster", "tttt1_tradetimer", "upg18_safer2005", "vrsdd_double_doji", "wwnc_dmi", "wwnc_tbp"];
+const RESTING_CARDS: &[&str] = &["aanto_trend_one", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_fut_2hl_2", "acbff_fut_2hl_3", "acbff_fut_rx_filter", "acbff_six_q66", "acbff_six_q66_v2", "acbff_six_stop66", "as51_donchian_pb", "as51_fractal_sma", "atm01_deep_pockets", "atm10_fut_one_pct", "bfmm_esl", "bfmm_nql", "bfmmx_nql4", "bk51362_m15", "bk51362_m30", "cov_turtle_s1", "djcs_pct_reversal", "hbqts_parabolic_stop", "jkbk_safe", "jkbk_starting_point", "kets_stoch_sig_stop", "kftsm_zones", "krftj_pro", "lg3k_tr_day", "lgsc_sstda_fpo", "lgtt30_tt30", "ltcoat_coat_tails", "qsfund_trendline", "rgc_runaway_gap", "rgc_runaway_gap_f5", "rpdt_range_bo", "rwmts_15m_5m_rsi", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h", "rwmts_30m_rsi_cross", "rwmts_60m_rsi_cross", "rwmts_60m_seven", "scjleq_vol", "sdtcp_donchian", "sdtcp_nr7id", "slct_ct_formula", "sprfs_fut_hvr_nr4", "sprfs_fut_hvr_nr4ib", "sprfs_fut_nr4ib", "ss_hist_vol_crabel", "stad13_luxor", "stad1_maco", "stad1_pivot_id", "stad2_adxdiff", "stad2_bullbeater", "stad2_ccibb", "stad3_bdsr", "stad5_dsdb", "stad7_fibret", "stad7_masr", "stad9_dyf", "stad9_luxor", "stad9_nohurry", "stad9_redrover", "tbabc_powertool", "tdperl_clop_short", "tscom_imaster", "tttt1_tradetimer", "upg18_safer2005", "vrsdd_double_doji", "wwnc_dmi", "wwnc_tbp"];
 /// R4 #851 (4): how many trades were held over a day the card does not use. Display only.
 pub fn gap_note(id: &str, x: &Ctx, from: usize, to: usize, trades: &[Trade]) -> Option<String> {
     let t = &x.r.first()?.ticker;
@@ -550,6 +550,36 @@ mod tests {
         let note = gap_note("atm10_fut_one_pct", &x, 0, 3, std::slice::from_ref(&held)).unwrap();
         assert!(note.starts_with("1 trade(s)"), "{note}");
         assert_eq!(gap_note("conn_rsi2", &x, 0, 3, &[held]), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    /// REV-1225: a blank-volume day is a bar only with possible prices; NIFTYBANK reads the same rule; only a card with resting
+    /// orders says they are not tested.
+    #[test]
+    fn blank_volume_days_need_valid_prices_and_the_note_names_resting_orders() {
+        let dir = std::env::temp_dir().join(format!("fut1-851b-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let day = |d: &str, n: u16, vol: &str, bad: &str| (555..555 + n).map(|m| {
+            let ohlc = if m == 600 && !bad.is_empty() { bad } else { "100,101,99,100" };
+            format!("{d},{:02}:{:02},{ohlc},{vol},1\n", m / 60, m % 60)
+        }).collect::<String>();
+        let bad = ["0,101,0,100", "-1,101,-1,100", "100,inf,99,100", "100,99,101,100", "102,101,99,100", "100,101,99,98"];
+        let mut body = day("2020-01-01", 375, "10", "") + &day("2020-01-02", 375, "", "") + &day("2020-01-03", 90, "", "");
+        for (k, b) in bad.iter().enumerate() { body += &day(&format!("2020-02-0{}", k + 1), 375, "", b); }
+        let path = dir.join("NIFTYBANK.FUT1.m1.csv");
+        std::fs::write(&path, format!("Date,Time,Open,High,Low,Close,Volume,OI\n{body}")).unwrap();
+        let m: &'static crate::intraday::Minutes = Box::leak(Box::new(crate::intraday::Minutes::scan_fut(path.to_str().unwrap()).unwrap()));
+        assert!(m.fut_bar("NIFTYBANK", "2020-01-02").is_some_and(|(_, v)| v.is_none()));
+        assert!(m.fut_bar("NIFTYBANK", "2020-01-03").is_none(), "incomplete session");
+        for (k, b) in bad.iter().enumerate() { assert!(m.fut_bar("NIFTYBANK", &format!("2020-02-0{}", k + 1)).is_none(), "{b}"); }
+        let cash: Vec<crate::Row> = ["2020-01-01", "2020-01-03", "2020-02-01"].iter().map(|d| row(d, 100., 101., 99., 100.))
+            .map(|mut r| { r.ticker = "NIFTYBANK".into(); r }).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = Some(m);
+        let held = [Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 2, exit_px: 100., reason: "x".into(), entry_kind: "close", signal_i: 0, open: false, exits: vec![] }];
+        let note = |id: &str| gap_note(id, &x, 0, 2, &held);
+        // the last row has no usable day after the first: both cards count the trade, only the one with a stop names it
+        assert!(note("atm10_fut_one_pct").is_some_and(|n| n.contains("resting stops")));
+        assert!(note("atm04_fut_vomund").is_some_and(|n| n.starts_with("1 trade(s)") && !n.contains("resting")));
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
