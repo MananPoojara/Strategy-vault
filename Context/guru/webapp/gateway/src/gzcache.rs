@@ -97,9 +97,46 @@ pub async fn get(file: PathBuf) -> Option<Arc<Body>> {
     Some(body)
 }
 
+// ---- the strategy lists (25 Dec 2026): /api/{market}/guru/<owner>/strategies is 25 MB and was gzipped again for every visitor (about 0.6 s)
+struct List { raw: bytes::Bytes, gzip: bytes::Bytes }
+fn lists() -> &'static Mutex<HashMap<String, Arc<List>>> {
+    static C: OnceLock<Mutex<HashMap<String, Arc<List>>>> = OnceLock::new();
+    C.get_or_init(|| Mutex::new(HashMap::new()))
+}
+/// The gzip body of a strategy list the engine has just answered. The engine is still asked every time: the kept body is used only when the
+/// new answer is byte for byte the one it was made from, so a new engine can never be hidden by an old body. None = not a large list.
+pub async fn list(key: &str, raw: &bytes::Bytes) -> Option<bytes::Bytes> {
+    if !key.ends_with("/strategies") || (raw.len() as u64) < MIN_BYTES { return None; }
+    let kept = || lists().lock().ok().and_then(|c| c.get(key).filter(|l| l.raw == *raw).map(|l| l.gzip.clone()));
+    if let Some(gzip) = kept() { return Some(gzip); }
+    static BUILD: OnceLock<tokio::sync::Mutex<()>> = OnceLock::new();
+    let _one = BUILD.get_or_init(|| tokio::sync::Mutex::new(())).lock().await;
+    if let Some(gzip) = kept() { return Some(gzip); }
+    let body = raw.clone();
+    let gzip = tokio::task::spawn_blocking(move || {
+        let mut enc = flate2::write::GzEncoder::new(Vec::with_capacity(body.len() / 6), flate2::Compression::new(6));
+        std::io::Write::write_all(&mut enc, &body).ok()?;
+        enc.finish().ok().map(bytes::Bytes::from)
+    }).await.ok()??;
+    lists().lock().ok()?.insert(key.to_string(), Arc::new(List { raw: raw.clone(), gzip: gzip.clone() }));
+    Some(gzip)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn a_strategy_list_is_compressed_once_and_again_when_the_engine_answers_differently() {
+        let key = "test/guru/x/strategies";
+        let a = bytes::Bytes::from(vec![b'a'; MIN_BYTES as usize + 9]);
+        let one = list(key, &a).await.unwrap();
+        assert_eq!(gunzip(&one), a);
+        assert_eq!(list(key, &bytes::Bytes::from(a.to_vec())).await.unwrap().as_ptr(), one.as_ptr(), "same answer: the kept body");
+        let mut changed = a.to_vec(); changed[5] = b'b'; let changed = bytes::Bytes::from(changed);
+        assert_eq!(gunzip(&list(key, &changed).await.unwrap()), changed, "a new engine answer is never hidden");
+        assert!(list("test/guru/x/summary", &a).await.is_none());
+        assert!(list(key, &bytes::Bytes::from_static(b"[]")).await.is_none());
+    }
     use std::io::Read;
     fn gunzip(b: &[u8]) -> Vec<u8> { let mut out = Vec::new(); flate2::read::GzDecoder::new(b).read_to_end(&mut out).unwrap(); out }
     fn tmp(name: &str) -> PathBuf { let d = std::env::temp_dir().join(format!("gzcache-{}-{name}", std::process::id())); std::fs::create_dir_all(d.join("data")).unwrap(); d }

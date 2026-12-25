@@ -1,7 +1,8 @@
+import {readdirSync, readFileSync, statSync} from 'node:fs';
 import {expect, it, vi} from 'vitest';
 import {libraryProgress, definitionSignature} from '../src/services/library-progress';
 import {linkedBookBacktestCount, measuredWindow} from '../src/services/library-count-context';
-import {loadLibraryProgress, pageSnapshot} from '../src/services/library-progress-page';
+import {loadPageCopy, pageShareLibrary, pageSnapshot, UNREAD_SHARE_FIELDS} from '../src/services/page-copies';
 
 const defs = ['a', 'b'].map(id => ({id, book: 'one', family: id, status: 'live', rules: ['E|Buy ' + id], instrument_policy: {allowed_types: ['index']}}));
 const row = (id: string, over = {}) => ({variant_id: id, book_id: 'one', method_id: 'one:' + id, author_id: 'x', market: 'india', instrument: 'NIFTY 50', result_status: 'available',
@@ -26,7 +27,15 @@ it('a changed rule still makes the short copy out of date', () => {
 it('uses the short copy only while it matches the full file on the server', async () => {
   const get = (modified: string, short: unknown) => vi.fn(async (url: string, init?: RequestInit) => init?.method === 'HEAD'
     ? {ok: true, headers: new Headers({'last-modified': modified})} : {ok: !(url.includes('page') && !short), json: async () => url.includes('page') ? short : full}) as unknown as typeof fetch;
-  expect(await loadLibraryProgress(get('Fri, 25 Dec 2026 05:04:57 GMT', page))).toBe(page);
-  expect(await loadLibraryProgress(get('Fri, 25 Dec 2026 06:00:00 GMT', page))).toBe(full);
-  expect(await loadLibraryProgress(get('Fri, 25 Dec 2026 05:04:57 GMT', null))).toBe(full);
+  expect(await loadPageCopy('library-progress', get('Fri, 25 Dec 2026 05:04:57 GMT', page))).toBe(page);
+  expect(await loadPageCopy('library-progress', get('Fri, 25 Dec 2026 06:00:00 GMT', page))).toBe(full);
+  expect(await loadPageCopy('library-progress', get('Fri, 25 Dec 2026 05:04:57 GMT', null))).toBe(full);
+});
+it('the short research library drops only fields that no page code reads', () => {
+  const file = {id: 'f', filename: 'a.pdf', local_candidates: ['x'], ...Object.fromEntries(UNREAD_SHARE_FIELDS.map(k => [k, 'v']))};
+  const share = {schema_version: 1, authors: {x: {id: 'x', source_titles: [{id: 's', title: 'T', count_basis: 'c', files: [file]}]}}};
+  expect(pageShareLibrary(JSON.stringify(share), 'm')).toEqual({source_modified: 'm', schema_version: 1, authors: {x: {id: 'x', source_titles: [{id: 's', title: 'T', count_basis: 'c', files: [{id: 'f', filename: 'a.pdf', local_candidates: ['x']}]}]}}});
+  const code = (dir: string): string[] => readdirSync(dir).flatMap(n => { const p = dir + '/' + n; return statSync(p).isDirectory() ? code(p) : /\.(js|tsx?)$/.test(n) && n !== 'page-copies.ts' ? [p] : []; });
+  const text = [...code('src').filter(p => !p.startsWith('src/catalogue/')), ...readdirSync('..').filter(n => n.endsWith('.js')).map(n => '../' + n)].map(p => readFileSync(p, 'utf8')).join('\n');
+  for (const field of UNREAD_SHARE_FIELDS) expect(new RegExp(`\\b${field}\\b`).test(text), field).toBe(false);
 });

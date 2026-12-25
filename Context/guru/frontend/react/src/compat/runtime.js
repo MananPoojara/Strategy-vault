@@ -1,4 +1,5 @@
 // Preserved, tested research presenters and widget integration. React owns the app and page DOM.
+import {PAGE_KEEPS_WHEEL,wheelZoom} from '../services/chart-wheel';
 import {portraitOf} from '../services/portraits';
 import {landingIsLight} from '../services/landing-data';
 import {vaultStore} from '../state/store';
@@ -28,7 +29,7 @@ import {stockChoices,basketSpan,positionLimit,priceRecoveryPeriod} from '../serv
 import {identifiedAuthorCount} from '../services/author-identities';
 import {libraryTotals} from '../services/source-review';
 import {libraryProgress,reasonLabel} from '../services/library-progress';
-import {loadLibraryProgress} from '../services/library-progress-page';
+import {loadPageCopy} from '../services/page-copies';
 import {visibleBacktestCount,measuredWindow} from '../services/library-count-context';
 import {unavailableBookMethods} from '../services/unavailable-book-methods';
 import {libraryScope,inLibraryScope} from '../services/library-scope';
@@ -139,9 +140,9 @@ window.VaultUI=(()=>{
   <button type="button" class="sa${saved?' on':''}" data-action="save" aria-label="Save" aria-pressed="${saved}" title="${saved?'Remove from Saved':'Save to your Saved list'}">${saved?ICON.saved:ICON.save}</button>
  </div><span role="status" id="page-action-message"></span></div>`;}
  function detailHTML(d,head='',money=null,sides=null){const rows=strategyMetricRows(d,money),half=Math.ceil(rows.length/2),cell=(v,t)=>t==='text'?escText(v??'—'):numMinus(label(v,t)).replace(/^[-−](.+)$/,'($1)'),tone=(k,v)=>typeof v!=='number'||!v?'':v<0?' neg':/^(Total Return|Avg\. Return|Win Avg|Max Win|Expectancy|Monthly Thickness|CAGR)/.test(k)?' pos':'',single=(k,g,n,t)=>t==='text'||/Adverse/.test(k)||(/^(count|days)$/.test(t)&&g===n),tbl=rs=>`<table class="tbl stat-table so-table"><thead><tr><th>Metrics</th><th class="n">Gross</th><th class="n">Net</th></tr></thead><tbody>${rs.map(([k,g,n,t])=>`<tr><td>${escText(k)}</td>${single(k,g,n,t)?`<td class="n${tone(k,n)}" colspan="2">${cell(n,t)}</td>`:`<td class="n${tone(k,g)}">${cell(g,t)}</td><td class="n${tone(k,n)}">${cell(n,t)}</td>`}</tr>`).join('')}</tbody></table>`,basis=`${d.source_account?'Gross retains the same accepted quantities and fills, before paid costs; no re-selection or resizing.':d.kind==='basket'?'Gross is zero-cost accounting on the same accepted portfolio fills.':'Gross is the independently compounded zero-cost comparison.'} Net includes the selected fee and slippage rates. Closed-trade measures exclude open positions. Observed adverse move = each trade's MAE (lowest price lived through / entry - 1, gross; shorts mirrored; not clamped), from the fill-aware window described under the tradesheet. Time in market counts distinct observed daily bars with a held position, including entry/exit bars; it does not measure exact intraday duration. Undefined ratios stay unavailable. ${d.unit_exposure_report?escText(UNIT_VISUAL_BASIS):''}`;
-  // Long | Short | Both, gross and net each (user 24 Dec 2026). Account figures exist for both sides together only.
-  const sidesTable=()=>{const cols=sides.map(x=>({...x,rows:strategyMetricRows(x.d,x.money)})),on=x=>x.on?' on':'',acct=k=>/^(CAGR|Max Drawdown|CAR\/MDD)/.test(k);
-   return `<div class="tlog side-metrics"><table class="tbl stat-table so-table"><thead><tr><th rowspan="2">Metrics</th>${cols.map(x=>`<th class="grp${on(x)}" colspan="2">${x.name}</th>`).join('')}</tr><tr>${cols.map(x=>`<th class="n first${on(x)}">Gross</th><th class="n${on(x)}">Net</th>`).join('')}</tr></thead><tbody>${rows.map(([k],i)=>`<tr><td>${escText(k)}</td>${cols.map(x=>{const [,g,n,t]=x.rows[i];return x.half&&acct(k)?`<td class="n first${on(x)}" colspan="2" title="Measured on the daily value of the whole account, so it exists for both sides together only">—</td>`:single(k,g,n,t)?`<td class="n first${tone(k,n)}${on(x)}" colspan="2">${cell(n,t)}</td>`:`<td class="n first${tone(k,g)}${on(x)}">${cell(g,t)}</td><td class="n${tone(k,n)}${on(x)}">${cell(n,t)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div><p class="cap">CAGR, Max Drawdown and CAR/MDD are measured on the daily value of the whole account, so they exist for both sides together only.</p>`;};
+  // Long | Short | Both, gross and net each (user 24 Dec 2026). With one side chosen the other columns show a dash, as AmiBroker does (user 25 Dec 2026). Account figures exist for both sides together only.
+  const sidesTable=()=>{const cols=sides.map(x=>({...x,rows:strategyMetricRows(x.d,x.money)})),on=x=>x.on?' on':'',acct=k=>/^(CAGR|Max Drawdown|CAR\/MDD)/.test(k),one=sides.find(x=>x.half&&x.on);
+   return `<div class="tlog side-metrics"><table class="tbl stat-table so-table"><thead><tr><th rowspan="2">Metrics</th>${cols.map(x=>`<th class="grp${on(x)}" colspan="2">${x.name}</th>`).join('')}</tr><tr>${cols.map(x=>`<th class="n first${on(x)}">Gross</th><th class="n${on(x)}">Net</th>`).join('')}</tr></thead><tbody>${rows.map(([k],i)=>`<tr><td>${escText(k)}</td>${cols.map(x=>{const [,g,n,t]=x.rows[i];return one&&!x.on?(single(k,g,n,t)||acct(k)?'<td class="n first" colspan="2">—</td>':'<td class="n first">—</td><td class="n">—</td>'):x.half&&acct(k)?`<td class="n first${on(x)}" colspan="2" title="Measured on the daily value of the whole account, so it exists for both sides together only">—</td>`:single(k,g,n,t)?`<td class="n first${tone(k,n)}${on(x)}" colspan="2">${cell(n,t)}</td>`:`<td class="n first${tone(k,g)}${on(x)}">${cell(g,t)}</td><td class="n${tone(k,n)}${on(x)}">${cell(n,t)}</td>`;}).join('')}</tr>`).join('')}</tbody></table></div><p class="cap">CAGR, Max Drawdown and CAR/MDD are measured on the daily value of the whole account, so they exist for both sides together only.${one?` Only ${one.name} trades are chosen, so the other columns are empty; choose Both to fill them.`:''}</p>`;};
   return `<section class="box detailed-stats" id="detailed-stats"><div class="box-h"><span>Strategy Metrics <button type="button" class="risk-help" aria-label="How these are measured" data-tip="${escText(basis.replace(/<[^>]+>/g,''))}">i</button></span><button class="dbtn sm" data-report-export="details">Download Excel</button></div>${head}${sides?sidesTable():`<div class="so-grid">${tbl(rows.slice(0,half))}${tbl(rows.slice(half))}</div>`}</section>`;}
  function riskHTML(d){const cells=extendedRisk(d),show=c=>numMinus(c.value==null?'—':c.kind==='percent'?(c.value*100).toFixed(2)+'%':c.value.toFixed(2));return `<section class="box" data-extended-risk><div class="box-h">Extended Risk Metrics <small>Selected range - Net after charges</small></div><div class="risk-groups">${[...new Set(cells.map(c=>c.group))].map(g=>`<div class="risk-group"><h4>${escText(g)}</h4>${cells.filter(c=>c.group===g).map(c=>`<div class="risk-row"><div><span>${escText(c.label)} <button type="button" class="risk-help" aria-label="${escText(c.label)} explanation" data-tip="${escText(c.tip)}">i</button></span><small>${escText(c.say)}</small></div><b class="${c.kind==='percent'&&c.value<0?'neg':''}">${show(c)}</b></div>`).join('')}</div>`).join('')}</div></section>`;}
  function worstHTML(d){const rows=worstDrawdowns(d.dates,d.equity),day=x=>x?x.split('-').reverse().join('/'):'—';return `<section class="box" data-worst-drawdowns><div class="box-h">Worst-5 Drawdown Periods <small>equity curve of this run</small></div>${rows.length?`<div class="dd-period"><table class="tbl stat-table"><thead><tr><th>Started</th><th>Trough</th><th>Recovered</th><th class="n">Recovery Days</th><th class="n">Drawdown</th><th class="n">Days</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${day(r.started)}</td><td>${day(r.trough)}</td><td>${r.recovered?day(r.recovered):'Not recovered'}</td><td class="n">${r.recoveryDays??'—'}</td><td class="n neg">${numMinus((r.drawdown*100).toFixed(1)+'%')}</td><td class="n">${r.days}</td></tr>`).join('')}</tbody></table></div>`:'<p class="rnote">No drawdown periods in this range.</p>'}</section>`;}
@@ -1680,12 +1681,17 @@ window.openGuru = (id, ev) => {
 };
 window.closeGuru = () => { document.querySelectorAll('.gmodal').forEach(m => m.remove()); document.body.style.overflow = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGuru(); });
+// The catalogue grouped once: a page asks per author, and there are about 480 authors.
+let CAT_GROUPS=null;
+const catGroups=()=>{if(CAT_GROUPS?.of!==CAT){CAT_GROUPS={of:CAT,guru:new Map(),book:new Map()};for(const v of CAT)for(const by of ['guru','book']){const m=CAT_GROUPS[by],l=m.get(v[by]);if(l)l.push(v);else m.set(v[by],[v]);}}return CAT_GROUPS;};
+const catOfBooks=ids=>[...new Set(ids)].flatMap(id=>catGroups().book.get(id)||[]).sort((a,b)=>a.ord-b.ord);
 async function heroStats(guru, book) {
   const tk = S.tk === 'ALL' || S.market !== 'india' ? TICKERS[0].ticker : S.tk, sum = await getSum(tk,S.from||'',S.to||'');
-  const inScope = v => (!guru || v.guru === guru) && (!book || v.book === book);
-  const st = CAT.filter(v => v.status === 'live' && inScope(v)).map(v => ({ v, s: sum[v.id]?.stats })).filter(x => TRUST.hasResult(sum[x.v.id]));
+  const own = guru ? catGroups().guru.get(guru) || [] : CAT;
+  const inScope = v => !book || v.book === book;
+  const st = own.filter(v => v.status === 'live' && inScope(v)).map(v => ({ v, s: sum[v.id]?.stats })).filter(x => TRUST.hasResult(sum[x.v.id]));
   const best = st.filter(x => x.s.trades >= 20 && Number.isFinite(x.s.sharpe)).sort((a, b) => b.s.sharpe - a.s.sharpe)[0];
-  return { tk, fams: new Set(CAT.filter(inScope).map(v => v.family)).size, tested: new Set(st.map(x => x.v.family)).size, booksTested:new Set(st.map(x=>x.v.book)).size, variants: st.length, sig: st.filter(x => x.s.t_stat >= 2).length, best };
+  return { tk, fams: new Set(own.filter(inScope).map(v => v.family)).size, tested: new Set(st.map(x => x.v.family)).size, booksTested:new Set(st.map(x=>x.v.book)).size, variants: st.length, sig: st.filter(x => x.s.t_stat >= 2).length, best };
 }
 
 function libraryInstrumentHTML(){const indices=S.region==='us'?TICK_US:TICK_IN;return `<label class="library-sort library-context">Test data <select id="library-instrument" aria-label="Backtest data"><optgroup label="Indices">${(indices||[]).map(t=>`<option value="i:${esc(t.ticker)}" ${!S.basket&&S.tk===t.ticker?'selected':''}>${esc(LABEL[t.ticker]||t.ticker)}</option>`).join('')}</optgroup><optgroup label="Stock baskets — independent symbol">${BASKETS.map(b=>`<option value="b:${esc(b.id)}" ${S.basket===b.id?'selected':''} ${!b.symbols?.length?'disabled':''}>${esc(b.name)}</option>`).join('')}</optgroup></select></label>${S.basket?`<label class="library-sort library-symbol">Symbol <select id="library-stock" aria-label="Backtest stock">${(BASKETS.find(b=>b.id===S.basket)?.symbols||[]).map(t=>`<option value="${esc(t)}" ${t===S.tk?'selected':''}>${esc(LABEL[t]||t.split(':').at(-1))}</option>`).join('')}</select></label>`:''}`;}
@@ -1730,7 +1736,7 @@ async function viewHome() {
   const implementedFamilies=new Set(CAT.filter(v=>v.status==='live').map(v=>v.family)).size;
   const scoped=Object.fromEntries(await Promise.all(live.map(async g=>[g.id,await heroStats(g.id)])));
   HOME_STATS = scoped;
-  const awaitedSummary=await getSum(h.tk),cardStates=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),CAT,awaitedSummary,readiness)]));
+  const awaitedSummary=await getSum(h.tk),cardStates=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),awaitedSummary,readiness)]));
   pristineAuthorStatus(cardStates.pristine);
   const card = (g,k,isLive) => {
     const gs=isLive?scoped[g.id]:null,state=cardStates[g.id],entryCounts=libraryEntryCounts(g.id);
@@ -2064,14 +2070,15 @@ async function viewBasket(v,tk,crumbs,switches,selection,api,generation){
   const coverage=`<p class="rnote" data-basket-member-summary>${esc(memberSummary)} ${esc(members?.basis||'')}</p>${changed.length?`<details class="box" data-basket-coverage><summary>Adjusted and excluded members · ${esc(changed.length)}</summary><div class="tlog" tabindex="0" role="region" aria-label="Member dates and data reasons"><table class="tbl"><thead><tr><th>Symbol</th><th>Actual source dates</th><th>Dates used</th><th>Status</th><th>Reason</th></tr></thead><tbody>${changed.map(c=>`<tr><td>${esc(c.symbol)}</td><td>${c.first&&c.last?`${esc(c.first)} to ${esc(c.last)}`:'No admitted price file'}</td><td>${c.used_from&&c.used_to?`${esc(c.used_from)} to ${esc(c.used_to)}`:'Excluded — no trading window'}</td><td>${esc(c.status)}</td><td>${esc(c.note)}</td></tr>`).join('')}</tbody></table></div></details>`:''}`;
   const benchmark=d.benchmark_symbol||(selection.region==='us'?'SPX':'NIFTY 50');
   const benchmarkPrices=await benchmarkOhlc(benchmark,api).catch(()=>null);if(generation!==busy)return '';
+  const [uw,yearly]=underwaterParts(d,false,false);
   return `${crumbs}<section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>${gateNotice(v,tk)}${switches}${periodPanel(tk,d,null,true,false)}${optimBanner(v)}</section>
   <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`Source stock rule with a declared equal-slot portfolio application`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(v.claim)}</section>
   <section class="box" data-basket-result><p class="rnote" data-results-provenance><b>${esc(runLabel)} · ${selection.region==='us'?'US':'India'}</b> · ${calculatedPeriodHTML(d)}</p>${tilesHTML(tiles)}${variantRow(v,tk)}<details class="method-notes" data-basket-method-notes><summary>How this basket is calculated</summary>${addedNote(v)}${(d.notices||[]).length?`<p class="rnote" data-basket-notices>${esc(d.notices.join(' '))}</p>`:''}${p.timing_disclosure?`<p class="rnote" data-basket-timing-disclosure>${esc(p.timing_disclosure)}</p>`:''}${p.funding_disclosure?`<p class="rnote" data-basket-funding-disclosure>${esc(p.funding_disclosure)}</p>`:''}<p class="rnote" data-return-definition><b>Basket Net Profit = sum of accepted closed-trade returns × their initial-equity slot allocations.</b> Avg net pnl is the source-unit average per stock trade. Avg × trade count gives an unallocated return sum, not the basket return.</p><div class="portfolio-basis"><b>${esc(selection.max_positions)} simultaneous positions · 1/${esc(selection.max_positions)} per full position.</b> ${esc(p.allocation_basis)}<br>${esc(p.ranking)}. ${esc(p.signal_mode)}.<br>${esc(p.timing_basis)}<br>${esc(p.accepted_positions)} accepted positions · ${esc(p.rejected_capacity)} capacity rejections · ${esc(p.rejected_cash)} cash rejections. ${esc(p.gross_basis)}</div></details></section>${coverage}
-  ${costRow(false,v,d)}${VaultUI.tradeHTML(d,`Spot Tradesheet - ${runLabel}`)}
-  ${VaultUI.detailHTML(d,'',{net:s.net_profit,started:moneyOf(1,selection),ended:moneyOf(1+s.net_profit,selection)})}
-  <h2 class="stats-head">Detailed Stats</h2>
-  ${equityBox(d,v,selection,s.net_profit,false,`Cash plus the positions held each day; the last point includes open positions. Total profit counts closed trades only.`)}${monthBox(d)}${underwaterRow(d,false,false)}
-  ${VaultUI.riskHTML(d)}${VaultUI.worstHTML(d)}${VaultUI.benchmarkHTML(d,benchmark,benchmarkPrices,{value:s.net_profit,name:runLabel,equity:+selection.equity||1e6,us:selection.region==='us'})}`;
+  ${reportSections({signals:'',costs:costRow(false,v,d),trades:VaultUI.tradeHTML(d,`Spot Tradesheet - ${runLabel}`),
+    metrics:VaultUI.detailHTML(d,'',{net:s.net_profit,started:moneyOf(1,selection),ended:moneyOf(1+s.net_profit,selection)}),
+    equity:equityBox(d,v,selection,s.net_profit,false,`Cash plus the positions held each day; the last point includes open positions. Total profit counts closed trades only.`),
+    note:'',monthly:monthBox(d),underwater:uw,yearly,risk:VaultUI.riskHTML(d),worst:VaultUI.worstHTML(d),
+    compare:VaultUI.benchmarkHTML(d,benchmark,benchmarkPrices,{value:s.net_profit,name:runLabel,equity:+selection.equity||1e6,us:selection.region==='us'}),conclusions:''})}`;
 }
 
 // Source line and implementation notes stay available as the heading's tooltip, not as page text (user 20 Nov 2026).
@@ -2111,7 +2118,7 @@ function sideToggle(sides,side,d) {
 /** The one-line answer above the merged table, on the sizing of the Net P&L tile. */
 function sideLine(totals) {
   const did=(name,x)=>x==null?`${name}: not available`:`${name} trades ${x<0?'lost':'made'} <b class="${cls(x)}">${pct(Math.abs(x),2)}</b>`;
-  return `<p class="side-line" data-side-line>${did('Long',totals.long)} · ${did('Short',totals.short)}</p>`;
+  return `<p class="side-line" data-side-line>${[['Long','long'],['Short','short']].filter(([,k])=>k in totals).map(([name,k])=>did(name,totals[k])).join(' · ')}</p>`;
 }
 const spotWord = v => isFutures(S.tk)||futureTwin(v).fut?'Future':'Spot';
 /** The other versions of this strategy; nothing for a strategy with one version (user 24 Dec 2026: no Long / Short / Book rule labels). */
@@ -2149,13 +2156,33 @@ function equityBox(d,v,sel,value,booked,note='',funded=true,side='') {
 }
 document.addEventListener('click', e => { if (!e.target.closest('[data-heat-years]') || !STRAT?.d) return; HEAT_ALL = !HEAT_ALL; $('#heatbox').innerHTML = heatTable(STRAT.d); $('[data-heat-years]')?.focus({ preventScroll: true }); });
 const monthBox = d => `<section class="box" data-month-box><div class="box-h">Month-On-Month</div><div class="chart-tools"><button class="dbtn sm" data-report-export="monthly">Download Excel</button></div><div class="heat-scroll"><div id="heatbox">${heatTable(d)}</div></div></section>`;
-function underwaterRow(d,canMae,canBook) {
+function underwaterParts(d,canMae,canBook) {
   const b=(k,t,ok=true,tip='')=>`<button type="button" class="join-item ${k==='daily'?'active':''}" data-underwater="${k}" aria-pressed="${k==='daily'}" ${ok?`title="${tip}"`:'disabled title="Not available for this run"'}>${t}</button>`;
-  return `<div class="two chart-pair"><section class="box"><div class="box-h">Underwater Equity</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-dd">Download PNG</button></div>
-    <div class="chart-bar"><span class="join sm" role="group" aria-label="Underwater basis">${b('daily','Daily',true,'Daily closes: the Max DD tile')}${b('mae','Booked Max DD + MAE',canMae,'Closed-trade account less the worst move against each open trade')}${b('booked','Booked MDD',canBook,'Closed trades only')}</span></div><div class="bkc" id="c-dd"></div></section>
-    <section class="box"><div class="box-h">Calendar-Year Returns</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-yr">Download PNG</button></div>
-    <div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span>${isFutures(S.tk)?'':'<span><i class="sw-box yr-hold"></i>Buy &amp; hold</span>'}</span></div><div class="bkc" id="c-yr"></div></section></div>`;
+  return [`<section class="box"><div class="box-h">Underwater Equity</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-dd">Download PNG</button></div>
+    <div class="chart-bar"><span class="join sm" role="group" aria-label="Underwater basis">${b('daily','Daily',true,'Daily closes: the Max DD tile')}${b('mae','Booked Max DD + MAE',canMae,'Closed-trade account less the worst move against each open trade')}${b('booked','Booked MDD',canBook,'Closed trades only')}</span></div><div class="bkc" id="c-dd"></div></section>`,
+    `<section class="box"><div class="box-h">Calendar-Year Returns</div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-yr">Download PNG</button></div>
+    <div class="chart-bar"><span class="legend"><span><i class="sw-box" style="background:var(--chart)"></i>Strategy gain</span><span><i class="sw-box" style="background:var(--red)"></i>Strategy loss</span>${isFutures(S.tk)?'':'<span><i class="sw-box yr-hold"></i>Buy &amp; hold</span>'}</span></div><div class="bkc" id="c-yr"></div></section>`];
 }
+let REPORT_TAB='equity';
+/** The sections below the results: charts and trades as tabs of one card, with metrics, compare and conclusions under it (CEO and user, 25 Dec 2026). */
+function reportSections(x) {
+  const tabNote=x.note.replace('Everything below covers','This tab covers');
+  const tabs=[['equity','Equity Curve',x.equity],['drawdown','Drawdown & Risk',tabNote+x.underwater+x.worst+x.risk],['returns','Monthly & Yearly Returns',tabNote+x.yearly+x.monthly],['signals','Price & Signals',x.signals],['trades','Tradelist',x.trades]].filter(t=>t[2].trim());
+  const open=tabs.some(t=>t[0]===REPORT_TAB)?REPORT_TAB:'equity';
+  return `${x.costs}<section class="box report-card" data-report-card><div class="report-tabs" role="tablist" aria-label="Backtest report">${tabs.map(([id,name])=>`<button type="button" role="tab" id="report-tab-${id}" data-report-tab="${id}" aria-controls="report-panel-${id}" aria-selected="${id===open}" tabindex="${id===open?0:-1}">${esc(name)}</button>`).join('')}</div>${tabs.map(([id,,html])=>`<div class="report-panel" role="tabpanel" id="report-panel-${id}" aria-labelledby="report-tab-${id}" ${id===open?'':'hidden'}>${html}</div>`).join('')}</section>${x.metrics}${x.note}${x.compare}${x.conclusions}`;
+}
+function showReportTab(id) {
+  REPORT_TAB=id;
+  document.querySelectorAll('[data-report-tab]').forEach(b=>{const on=b.dataset.reportTab===id;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;document.getElementById(b.getAttribute('aria-controls')).hidden=!on;if(on)b.scrollIntoView({block:'nearest',inline:'nearest'});});
+  CHARTS.forEach(({ch,el})=>{if(reportVisible(el))ch.resize(el.clientWidth,el.clientHeight);});
+  return drawVisibleReportCharts();
+}
+document.addEventListener('click',e=>{const b=e.target.closest?.('[data-report-tab]');if(b)void showReportTab(b.dataset.reportTab);});
+document.addEventListener('keydown',e=>{
+  if(!e.target.matches?.('[data-report-tab]'))return;
+  const all=[...document.querySelectorAll('[data-report-tab]')],at=all.indexOf(e.target),to={ArrowRight:(at+1)%all.length,ArrowLeft:(at+all.length-1)%all.length,Home:0,End:all.length-1}[e.key];
+  if(to===undefined)return;e.preventDefault();all[to].focus();void showReportTab(all[to].dataset.reportTab);
+});
 /** Book figures as one small line; nothing when the book gives none. */
 const bookLine = claim => {const f=claim?[['Period',claim.period],['Trades',claim.trades],['Win rate',claim.win],['Average result',claim.avg],['Holding',claim.hold]].filter(([,x])=>x&&x!=='-'):[];return f.length?`<p class="book-line" data-book-reference title="Reported by the book on its own market and period. Separate from this backtest; not a match claim."><b>Book-reported:</b> ${f.map(([k,x])=>`${k} ${esc(x)}`).join(' · ')}</p>`:'';};
 async function viewPristineStrategy(v,tk,crumbs,selection,runApi,generation,optimization){
@@ -2227,23 +2254,24 @@ async function viewStrategy() {
   STRAT.indicators=buildStrategyIndicators({id:v.id,book:v.book,ticker:tk,prices:px,fullHistory:px?.full_history===true,parameters:STRAT.indicatorParameters,sourceReport:d,rules:S.p?[]:v.rules});
   if(R.optim) return `${crumbs}<section class="box"><div class="st-head"><h1 class="st">Optimization · ${esc(familyDisplayName(v))}</h1><a class="dbtn sm back-btn" href="${href('/s/'+encodeURIComponent(v.id),{...S})}">${VaultUI.ICON.back} Back to strategy</a></div><p class="rnote">${esc(LABEL[tk])} · ${esc(v.name)}. ${+selection.penny>0||selection.dead_stock==='1'?'Dead stock and penny stock settings are not applied in optimization: every combination runs the full trade list. ':''}${unit?'Only the fixed DEMA16/8 and raw-Buy clock1 configuration is reviewed. Alternative settings and optimizer searches do not inherit this admission.':account?sourceAccountCopy(account).bandy?'Only the fixed reviewed method and allocation are available. Other parameter settings require their own review; closed-display modes cannot resize the cash account.':'Only the fixed reviewed source/account configuration is available. Other indicator, stop and risk settings remain held; closed-display modes cannot resize the account.':'Parameter searches are research; selected settings and before/after displays do not establish an untouched holdout. Net profit sums closed-trade net returns; CAGR and risk measures use the separate compounded model.'}</p>${gateNotice(v,tk)}${experimentNotice(v,d)}${switches}${periodPanel(tk,d)}${optimBanner(v)}${account?'<div data-react-slot="source-account-notice"></div>':unit?'<div data-react-slot="unit-exposure-notice"></div>':''}</section>${unit?'<section class="box"><div class="box-h">Fixed reviewed index configuration</div><p class="rnote">DEMA first length16 / second length8 / Bars since raw Buy1. Only this source-reviewed configuration is admitted; changed parameters require separate review. No optimization or book-performance claim is made.</p></section>':account?sourceAccountCopy(account).bandy?`<section class="box"><div class="box-h">Fixed reviewed cash-account configuration</div><p class="rnote">${esc(v.name)}. ${esc(sourceAccountCopy(account).sizing)} The account allocation stays fixed; new configurations require their own review.</p></section>`:'<section class="box"><div class="box-h">Fixed protected configuration</div><p class="rnote">EMA13 / MACD12-26-9 / weekly EMA26 / SafeZone10-2 / source2%-6% risk. The account controller stays fixed; new configurations require their own review.</p></section>':await optimSection(v,tk,d,true)}`;
   const canMae=!!booked&&!!underwater(d,'mae',selection.report_mode==='compound'?'compound':'fixed',weight),notes=`${addedNote(v)}${experimentNotice(v,d)}${periodNotes(d)}${account?'<div data-react-slot="source-account-notice"></div>':unit?'<div data-react-slot="unit-exposure-notice"></div>':''}`,run=(v.variant||familyDisplayName(v)).split(' · ')[0],bench=isUS()?'SPX':'NIFTY 50';
+  const [uw,yearly]=underwaterParts(d,canMae,!!booked);
+  const signals=`<section class="box" data-price-box data-strategy-report><div class="box-h">Signals <span class="legend"><span><i class="mk up"></i>Buy / cover</span><span><i class="mk ex"></i>Sell / short</span><span><i class="zk win"></i>Win</span><span><i class="zk loss"></i>${unit?'Non-winning':'Loss'}</span><span><i class="zk open"></i>Open</span></span></div>
+      <div class="px-bar"><div class="pxread" id="pxread"></div><div class="px-tools"><span class="join sm"><button type="button" class="join-item" id="px-prev" aria-label="Previous trade" title="Previous trade">◀</button><button type="button" class="join-item" id="px-next" aria-label="Next trade" title="Next trade">▶</button></span><span class="join sm">${[["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]].map(([k, t]) => `<button class="join-item ${TF === k ? "active" : ""}" data-tf="${k}">${t}</button>`).join("")}</span><span class="join sm"><button class="join-item" id="px3">3Y</button><button class="join-item active" id="px1">1Y</button><button class="join-item" id="pxall">All</button></span><button type="button" class="ibtn ibtn-text" id="px-full" aria-pressed="false">Full screen</button></div></div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-px">Download PNG</button></div>
+      ${d.trades_page?`<p class="rnote">No trade markers for a run of ${d.trades_page.total.toLocaleString('en-US')} trades; see the tradesheet.</p>`:''}<div class="lwc px" id="c-px"></div>${indicatorControlsHTML(STRAT.indicators,true)}</section>`;
   return `${crumbs}
     <section class="box" data-settings-box><div class="st-head"><h1 class="st">${esc(familyDisplayName(v))}</h1><div class="st-tools">${VaultUI.toolbar()}</div></div>
       ${gateNotice(v,tk)}${switches}${periodPanel(tk, d, null, false, false)}${optimBanner(v)}</section>
     <section class="box rules-box"><div class="box-h" title="${esc(rulesTip(v,`${v.guru==='chande'?'Source interpretation and declared adaptation':'implemented interpretation of the'} ${v.book === 'stc9' ? 'course' : 'book'}, ${srcOf(v)}`))}"><span>Entry &amp; Exit Criteria</span>${ruleSides(v)}<span class="rules-i" data-react-slot="visual-rules"></span></div>${rulesPanel(v)}${bookLine(cl)}</section>
     <section class="box" data-result-box>${sides?`<div class="side-bar"><b>Trades shown</b>${sideToggle(sides,side,d)}<small>${side?`The ${side} trades of this same test, not a new test with ${side==='long'?'shorting':'buying'} switched off. ${S.report_mode==='compound'?'Each side is compounded on its own, so the two do not add up to Both. ':''}Downloads hold both sides.`:'This strategy trades both ways. Choose one side to see it alone.'}</small></div>`:''}${tilesHTML(tiles)}${variantRow(v,tk)}
       ${VaultUI.exportAllHTML()}${notes?`<details class="method-notes" data-strategy-method-notes><summary>How this is calculated</summary>${notes}</details>`:''}</section>
-    <section class="box" data-price-box data-strategy-report><div class="box-h">Signals <span class="legend"><span><i class="mk up"></i>Buy / cover</span><span><i class="mk ex"></i>Sell / short</span><span><i class="zk win"></i>Win</span><span><i class="zk loss"></i>${unit?'Non-winning':'Loss'}</span><span><i class="zk open"></i>Open</span></span></div>
-      <div class="px-bar"><div class="pxread" id="pxread"></div><div class="px-tools"><span class="join sm"><button type="button" class="join-item" id="px-prev" aria-label="Previous trade" title="Previous trade">◀</button><button type="button" class="join-item" id="px-next" aria-label="Next trade" title="Next trade">▶</button></span><span class="join sm">${[["D", "Daily"], ["W", "Weekly"], ["M", "Monthly"]].map(([k, t]) => `<button class="join-item ${TF === k ? "active" : ""}" data-tf="${k}">${t}</button>`).join("")}</span><span class="join sm"><button class="join-item" id="px3">3Y</button><button class="join-item active" id="px1">1Y</button><button class="join-item" id="pxall">All</button></span><button type="button" class="ibtn ibtn-text" id="px-full" aria-pressed="false">Full screen</button></div></div><div class="chart-tools"><button class="dbtn sm" data-chart-snapshot="c-px">Download PNG</button></div>
-      ${d.trades_page?`<p class="rnote">No trade markers for a run of ${d.trades_page.total.toLocaleString('en-US')} trades; see the tradesheet.</p>`:''}<div class="lwc px" id="c-px"></div>${indicatorControlsHTML(STRAT.indicators,true)}</section>
-    ${costRow(!!(account||unit),v,d)}
-    ${VaultUI.tradeHTML(shown,`${spotWord(v)} Tradesheet - ${run}`,sideToggle(sides,side,d)+futureSpot(v,tk))}
-    ${VaultUI.detailHTML(d,metricsBar(v,d,tk,sideToggle(sides,side,d))+(sides?sideLine({long:sideReturn('long').value,short:sideReturn('short').value}):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)}))}
-    <h2 class="stats-head">Detailed Stats</h2>
-    ${equityBox(d,v,selection,shownDisplay.value,!!booked,'',!(account||unit),side)}${side?'<p class="side-note">Everything below covers <b>both sides together</b>: it is measured on the daily account value.</p>':''}${monthBox(d)}${underwaterRow(d,canMae,!!booked)}
-    ${VaultUI.riskHTML(d)}${VaultUI.worstHTML(d)}${VaultUI.benchmarkHTML(d,bench,await benchmarkOhlc(isUS()?'SPX':'NIFTY 50',runApi).catch(()=>null),{value:display.value,name:LABEL[tk]||tk,equity:account||unit?null:+selection.equity||1e6,us:selection.region==='us'})}
-
-    ${unit?'<section class="box"><div class="box-h">Reviewed parameter scope</div><p class="rnote">Fixed DEMA16/8 and one observed bar since raw Buy. Alternate parameters, instrument classes and execution conventions require separate review.</p></section>':account?'<section class="box"><div class="box-h">Reviewed parameter scope</div><p class="rnote">This protected account is limited to the fixed reviewed configuration. Changed indicator, stop or risk settings need separate source and ledger review; no optimization selection inherits this acceptance.</p></section>':await optimSection(v, tk, d, false)}`;
+    ${reportSections({signals,costs:costRow(!!(account||unit),v,d),
+      trades:VaultUI.tradeHTML(shown,`${spotWord(v)} Tradesheet - ${run}`,futureSpot(v,tk)),
+      metrics:VaultUI.detailHTML(d,metricsBar(v,d,tk,sideToggle(sides,side,d))+(sides?sideLine(Object.fromEntries((side?[side]:['long','short']).map(k=>[k,sideReturn(k).value]))):''),account||unit?null:metricMoney(d,display,selection,!!booked),sides&&[['long','Long'],['short','Short']].map(([k,name])=>({name,half:true,on:side===k,d:sides[k],money:metricMoney(sides[k],sideReturn(k),selection,true)})).concat({name:'Both',on:!side,d,money:metricMoney(d,display,selection,!!booked)})),
+      equity:equityBox(d,v,selection,shownDisplay.value,!!booked,'',!(account||unit),side),
+      note:side?'<p class="side-note">Everything below covers <b>both sides together</b>: it is measured on the daily account value.</p>':'',
+      monthly:monthBox(d),underwater:uw,yearly,risk:VaultUI.riskHTML(d),worst:VaultUI.worstHTML(d),
+      compare:VaultUI.benchmarkHTML(d,bench,await benchmarkOhlc(isUS()?'SPX':'NIFTY 50',runApi).catch(()=>null),{value:display.value,name:LABEL[tk]||tk,equity:account||unit?null:+selection.equity||1e6,us:selection.region==='us'}),
+      conclusions:unit?'<section class="box"><div class="box-h">Reviewed parameter scope</div><p class="rnote">Fixed DEMA16/8 and one observed bar since raw Buy. Alternate parameters, instrument classes and execution conventions require separate review.</p></section>':account?'<section class="box"><div class="box-h">Reviewed parameter scope</div><p class="rnote">This protected account is limited to the fixed reviewed configuration. Changed indicator, stop or risk settings need separate source and ledger review; no optimization selection inherits this acceptance.</p></section>':await optimSection(v, tk, d, false)})}`;
 }
 let RULE_VISUAL=null;
 let STRAT = null, CHARTS = [], METRIC_ANIMATIONS = [],INDICATOR_CHARTS=null,REPORT_OBSERVER=null,SIGNAL_REQUEST=0,SIGNAL_PENDING=null;
@@ -2318,7 +2346,7 @@ async function drawSignals(tf) {
   if (!px || !window.LightweightCharts) { el.innerHTML = '<div class="empty">Price data not available for this index.</div>'; return; }
   document.querySelectorAll('[data-tf]').forEach(b => b.classList.toggle('active', b.dataset.tf === tf));
   const L = LightweightCharts, ch = L.createChart(el, { width: el.clientWidth, height: el.clientHeight, layout: { attributionLogo: false, background: { color: cv('--panel') }, textColor: cv('--ink3'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
-    grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel') }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.05, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, handleScale: { axisPressedMouseMove: false } });
+    grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel') }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.05, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, ...PAGE_KEEPS_WHEEL });
   PXCH = ch; CHARTS.push({ ch, el });
   const digits = plotDecimals(px.c.at(-1)), floor = px.l.reduce((m, x) => Math.min(m, x), Infinity);
   const cs = ch.addCandlestickSeries({ upColor: cv('--green'), downColor: cv('--red'), borderUpColor: cv('--green'), borderDownColor: cv('--red'), wickUpColor: cv('--green'), wickDownColor: cv('--red'), priceLineVisible: false, priceFormat: { type: 'custom', minMove: 10 ** -digits, formatter: v => v < 0 && floor > 0 ? '' : v.toFixed(digits) } }); // the strip under the prices belongs to the volume bars, so it has no price labels
@@ -2392,7 +2420,7 @@ async function drawSignals(tf) {
   STRAT.showTrade = showTrade; if (STRAT.selected != null) showTrade(STRAT.selected);
   ch.subscribeClick(p => { const b = p.time ? at[p.time] : undefined, i = b === undefined ? -1 : zones.findIndex(z => z.a <= b && b <= z.b); if (i >= 0) selectTrade(i, { move: false }); });
   ch.subscribeCrosshairMove(p => { const b = p.time ? at[p.time] : undefined; if (b !== undefined && !held) line(b); });
-  INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
+  INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{...PAGE_KEEPS_WHEEL,layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
 }
 const ROWS_PER_PAGE = 10;
 /** Ten trades per page, as on Signals. Every row stays in the table, so print and PDF still carry all trades. */
@@ -2414,8 +2442,9 @@ function selectTrade(i, { move = true, scroll = false } = {}) {
   STRAT.showTrade(i, move);
   if (scroll) $('[data-price-box]')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
-document.addEventListener('click', e => { const r = e.target.closest?.('[data-trade]'); if (r) selectTrade(+r.dataset.trade, { scroll: true }); });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-trade]')) { e.preventDefault(); selectTrade(+e.target.dataset.trade, { scroll: true }); } });
+async function openTrade(i) { const st = STRAT; if ($('[data-report-tab=signals]')) await showReportTab('signals'); if (st === STRAT) selectTrade(i, { scroll: true }); }
+document.addEventListener('click', e => { const r = e.target.closest?.('[data-trade]'); if (r) void openTrade(+r.dataset.trade); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-trade]')) { e.preventDefault(); void openTrade(+e.target.dataset.trade); } });
 const safe = (name, f) => { try { f(); } catch (e) { console.warn(name, e); } };
 function drawStrategy() {
   if (!STRAT||STRAT.pristine) return; if (R.optim) {safe('optim',optimInit);return;} const { d, tiles } = STRAT;
@@ -2484,7 +2513,7 @@ async function drawVisibleReportCharts(){
     if(!reportVisible(el)||CHARTS.some(item=>item.el===el))return;
     const L = LightweightCharts, sel = STRAT.state || S, start = +sel.equity || 1e6, base = STRAT.shownBooked || d.equity, fmt = { type: 'custom', formatter: v => STRAT?.account || STRAT?.unit ? pct(v / start, 1) : moneyOf(v / start, sel), minMove: 1 };
     const ch = L.createChart(el, { width: el.clientWidth, height: el.clientHeight, layout: { attributionLogo: false, background: { color: cv('--panel') }, textColor: cv('--ink3'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
-      grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel'), mode: L.PriceScaleMode.Normal }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, handleScale: { axisPressedMouseMove: false } });
+      grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel'), mode: L.PriceScaleMode.Normal }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, ...PAGE_KEEPS_WHEEL });
     const bh = ch.addLineSeries({ color: cv('--bh'), lineWidth: 2, priceFormat: fmt, lastValueVisible: false, priceLineVisible: false, visible: false });
     const st = ch.addAreaSeries({ lineColor: cv('--chart'), topColor: rgba_(cv('--chart'), .30), bottomColor: rgba_(cv('--chart'), .02), lineWidth: 2, priceFormat: fmt, priceLineVisible: false });
     bh.setData(d.dates.map((t, i) => ({ time: t, value: (d.bh[i] - 1) * start }))); st.setData(d.dates.map((t, i) => ({ time: t, value: (base[i] - 1) * start }))); ch.timeScale().fitContent(); CHARTS.push({ ch, el });
@@ -2620,7 +2649,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-cost
   document.querySelector('.strategy-settings-trigger')?.click(); setTimeout(() => document.querySelector(`input[id$="-bt-${roll ? 'rollLong' : 'slippage'}"]`)?.focus(), 60); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-underwater]'); if (b && !b.disabled) drawUnderwater(b.dataset.underwater); });
 document.addEventListener('click', e => { if (!e.target.closest('#px-full')) return; const box = $('[data-price-box]'); if (document.fullscreenElement) document.exitFullscreen(); else box?.requestFullscreen?.(); });
-document.addEventListener('fullscreenchange', () => { const b = $('#px-full'), on = !!document.fullscreenElement; if (b) { b.textContent = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-pressed', String(on)); } requestAnimationFrame(resizeVisibleReportCharts); });
+document.addEventListener('fullscreenchange', () => { const b = $('#px-full'), on = !!document.fullscreenElement; if (b) { b.textContent = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-pressed', String(on)); } PXCH?.applyOptions(wheelZoom(on)); requestAnimationFrame(resizeVisibleReportCharts); });
 document.addEventListener('change', e => { const k = e.target.dataset?.metricYear; if (!k) return; const t = selectedSpan(S.tk), y = e.target.value; let from = k === 'from' ? `${y}-01-01` : S.from || t.first, to = k === 'to' ? `${y}-12-31` : S.to || t.last;
   if (from >= to) { if (k === 'from') to = `${y}-12-31`; else from = `${y}-01-01`; } go(R.path, { ...S, from: from <= t.first ? '' : from, to: to >= t.last ? '' : to }); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-side]'); if (b && b.dataset.side !== S.side) go(R.path, { ...S, side: b.dataset.side }); });
@@ -2644,9 +2673,11 @@ const usData=()=>US_DATA||(US_DATA=(async()=>{
   try { const u = await (await fetch(API_US + '/tickers')).json(); TICK_ALL_US=u;u.forEach(t=>{if(!LABEL[t.ticker])LABEL[t.ticker]=isFutures(t.ticker)?futuresLabel(t.ticker):t.symbol||t.ticker.split(':').at(-1);}); TICK_US = US_INDICES.map(k => u.find(t => t.ticker === k)).filter(Boolean); if (!TICK_US.length) TICK_US = null; } catch (e) { TICK_US = null; }
   US_FAILED=!TICK_US;applyBaskets(await baskets,'us');FUTURES=await futures||{};DATA_READY.add('us');
 })());
+// Started together with the strategy list, not after it (25 Dec 2026).
+let LIBRARY_FILES=null;
+const libraryFiles=()=>LIBRARY_FILES||(LIBRARY_FILES=Promise.all(['book-coverage.json','pristine-reading-index.json','book-file-index.json','book-categories.json','research-share-library.json','tharp-source-review.json','library-progress.json','research-share-review.json','covers/covers.json','book-summaries.json'].map(file=>['library-progress.json','research-share-library.json'].includes(file)?loadPageCopy(file.slice(0,-5)):dataFile(file))));
 const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
-  const metadataFiles=['book-coverage.json','pristine-reading-index.json','book-file-index.json','book-categories.json','research-share-library.json','tharp-source-review.json','library-progress.json','research-share-review.json','covers/covers.json','book-summaries.json'];
-  const metadata=await Promise.all(metadataFiles.map(file=>file==='library-progress.json'?loadLibraryProgress():dataFile(file)));
+  const metadata=await libraryFiles();
   if(metadata[0])BOOK_COVERAGE=metadata[0];
   try{const data=metadata[1];if(data){const entries=(data.entries||[]).map(b=>({...b,author_metadata:b.source_author,years_reported:b.year?[String(b.year)]:[]}));BOOK_COVERAGE.authors.pristine={id:'pristine',name:'Pristine Trading',source_titles:entries,catalogue_books:GURU.pristine.books.map(b=>({id:b.id,title:b.title,summary:b.blurb})),counts:{catalogue_books:3,source_title_candidates:entries.length,local_pdf_files:(data.counts?.source_locations||0)},note:'Three curated reading entries, plus related Pristine manuals and articles with their recorded author credits. Source-title candidates, document versions and split materials are not independently verified distinct authored books. Original source bytes were preserved. Selected TPM1 daily branches have separate source review; other sources, execution modes and original performance are not thereby certified.'};}}catch{}
   if(metadata[2])BOOK_FILE_INDEX=metadata[2];
@@ -2662,9 +2693,10 @@ const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   if(metadata[9]?.books)BOOK_SUMMARIES=metadata[9].books;
   finalizeReadingIndex();DATA_READY.add('library');
 })());
-async function showRoute(){
-  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
+const routeNeeds=at=>routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
  isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK)||futuresOnly(ALLCAT.find(v=>v.id===id)),isGuru:id=>!!GURU[id]});
+async function showRoute(){
+  const at=location.hash,need=routeNeeds(at);
   if((need.us&&!DATA_READY.has('us'))||(need.library&&!DATA_READY.has('library'))){
     vaultStore.begin(at);
     await Promise.all([need.us?usData():null,need.library?libraryData():null]);
@@ -2676,6 +2708,7 @@ async function initializeRuntime(account) {
   try {
     setTheme('plum', false); // one theme for everyone (user 16 Dec 2026); account.settings.theme is kept but not applied
     const get = async u => { const response = await fetch(API + u); if (!response.ok) throw new Error(await response.text()); return response.json(); };
+    if(routeNeeds(location.hash).library)void libraryFiles();
     const [connorsCat, rossCat, chandeCat, tk, gurus, baskets] = await Promise.all([get('/guru/connors/strategies'), get('/guru/ross/strategies'), get('/guru/chande/strategies'), get('/tickers'), get('/gurus'), dataFile('baskets.json')]);
     const pristineCat=gurus.some(owner=>owner.id==='pristine')?await get('/guru/pristine/strategies'):[];
     const cat=[...connorsCat.map(v=>({...v,api:'connors',guru:BOOK[v.book]?.guru.id||'connors'})),...rossCat.map(v=>({...v,api:'ross',guru:'ross'})),...chandeCat.map(v=>({...v,api:'chande',guru:'chande'})),...pristineCat.map(v=>({...v,api:'pristine',guru:'pristine'}))]; // guru = the book's author; api = the engine namespace that serves it
@@ -2705,7 +2738,7 @@ async function homeModel(){
  const filterCounts={...faceted.counts,book_category:Object.fromEntries(['','rule-based','psychology','money-management'].map(c=>[c,countFor(allRecords,c)])),library_scope:Object.fromEntries(['trading','technical','pending','all'].map(scope=>[scope,countFor(scope===S.library_scope?allRecords:inScope(scope),S.book_category)]))};
  const live=LIB.filter(g=>g.books.some(b=>b.live));
  const scoped=Object.fromEntries(await Promise.all(live.map(async g=>[g.id,await heroStats(g.id)])));
- const summary=await getSum(h.tk,S.from||'',S.to||''),states=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),g.books.length?CAT:[],summary,readiness)])); // reading-only authors (most of the library) have no definitions to scan
+ const summary=await getSum(h.tk,S.from||'',S.to||''),states=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),summary,readiness)])); // reading-only authors (most of the library) have no definitions to scan
  pristineAuthorStatus(states.pristine);
  const scopedRecords=scopedLibraryRecords(allRecords),scopeCounts=new Map([...scopedRecords].map(([id,records])=>[id,{total:records.length,catalogue:records.filter(record=>record.kind==='catalogue').length,reading:records.filter(record=>record.kind==='source').length}]));
  const pool=S.region==='us'?TICK_ALL_US:TICK_ALL_IN,etfs=S.region==='us'?TICK_ALL_US.filter(t=>US_ETFS.includes(t.ticker)):[];
@@ -2721,7 +2754,7 @@ async function homeModel(){
  }
  const contexts=Object.fromEntries(authors.map(g=>{
   const selectedResult={context:selected,availability:states[g.id],summary,readiness};
-  const alternatives=references.map(sample=>({...sample,availability:VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),g.books.length?CAT:[],sample.summary,sample.readiness)}));
+  const alternatives=references.map(sample=>({...sample,availability:VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),sample.summary,sample.readiness)}));
   return [g.id,chooseBacktestContext(selectedResult,alternatives)];
  }));
  const list=orderAuthors(authors,{sort:S.library_sort,strategies:Object.fromEntries(authors.map(g=>[g.id,progress.counts(g.books.map(b=>b.id)).strategies])),counts:Object.fromEntries([...scopeCounts].map(([id,c])=>[id,c.total])),availability:Object.fromEntries(Object.entries(contexts).map(([id,c])=>[id,{...c.availability,availableFamilies:progress.counts(GURU[id].books.map(b=>b.id)).backtested}])),positions:Object.fromEntries(LIB.map((g,i)=>[g.id,i]))});
