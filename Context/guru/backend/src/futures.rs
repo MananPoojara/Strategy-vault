@@ -1869,6 +1869,10 @@ mod tests {
         TEST_ROWS.with(|t| t.borrow_mut().clear());
     }
     #[test]
+    fn jk21_stops_at_the_sp_open_change() {
+        assert!(crate::books::mhstp::window("jcurt_jk21_sp_dt").is_some_and(|w| w.0 == "1982-04-21" && w.1 == "1995-07-31"));
+    }
+    #[test]
     fn f1d_bond_tdom_skips_a_partial_first_month() {
         // review B2: the series starts mid-month (1990-01-03 is the 2nd bar of January), so January's TDOM 1 is unknown; February's
         // first bar (index 20) is TDOM 1 -> bought at its open, out at the first profitable opening (bar 21)
