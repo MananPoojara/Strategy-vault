@@ -58,7 +58,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut pieces: Vec<(usize, f64, &'static str)> = vec![]; // (day row, real price, reason) one per lot
         let (mut sig, mut fill_bar, mut kind): (usize, usize, &'static str) = (k0, k0, "stop");
         let mut exit_bar = None;
+        let mut trail_bar = None; // the trail order exists from this bar on (MAE/MFE)
         for k in k0..=k1 {
+            let held = pieces.len();
             let (op, hi, lo, cl) = (fb.o[k], fb.h[k], fb.l[k], fb.c[k]);
             // execute the orders placed at the previous close over bar k
             if !pend.is_empty() {
@@ -100,6 +102,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 pend.clear();
             }
+            if held == 0 && trail_bar.is_none() && pieces.first().is_some_and(|z| z.2 == "trail under the day high") { trail_bar = Some(k); }
             if pieces.len() == 2 && exit_bar.is_none() { exit_bar = Some(k); }
             dh = dh.max(if s > 0.0 { hi } else { -lo });
             if lots > 0 { entered = true; }
@@ -125,6 +128,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let last_close = t_.exits.last().is_some_and(|_| pieces[1].2 == "end of day");
             let t_ = fb.emit(t_, fill_bar, false, exit_bar.unwrap_or(k1), last_close);
             if last_close { crate::intraday::note_close_lots(&fb.ticker, &t_, pieces.iter().filter(|z| z.2 == "end of day").count()); }
+            if let Some(z) = trail_bar.and_then(|k| fb.m[k].first()) { crate::intraday::note_piece_minute(&fb.ticker, &t_, z.m); }
             out.push(t_);
         }
     }
