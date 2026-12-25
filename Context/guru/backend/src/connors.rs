@@ -1196,6 +1196,7 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
 const NEXT_OPEN: &[(&str, bool, bool)] = &[
     ("absms_rsi9_50", true, true),
     ("aqmt_ema50", true, true),
+    ("brussee_price_dividend", true, true),
 ];
 pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice.";
 pub fn next_open_note(id: &str, notes: &str) -> String {
