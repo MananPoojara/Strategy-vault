@@ -1799,11 +1799,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let trange = rh - rlw;
                 let mut nt = 0.0;
                 for k in 1..=rl { if h[i - k] < rh { nt += rh - h[i - k]; } if l[i - k] > rlw { nt += l[i - k] - rlw; } }
-                let c1 = nt >= trange * (rp / 100.0); let c2 = tr[i] > ar[i - 1];
+                let c1 = !crate::connors::dm_gt(trange * (rp / 100.0), nt, h[i]); let c2 = tr[i] > ar[i - 1];
                 let med = (h[i] + l[i]) / 2.0;
                 if c1 && c2 {
-                    if c[i] > rh && med > h[i - 1] && st.pos != 1 { now.push(o(A::Buy, P::Mkt, "Range Breakout Buy")); lrk = rlw; lhi = h[i]; }
-                    if c[i] < rlw && med < l[i - 1] && st.pos != -1 { now.push(o(A::Sell, P::Mkt, "Range Breakout Sell")); srk = rh; slo = l[i]; }
+                    if c[i] > rh && crate::connors::dm_gt(med, h[i - 1], med) && st.pos != 1 { now.push(o(A::Buy, P::Mkt, "Range Breakout Buy")); lrk = rlw; lhi = h[i]; }
+                    if c[i] < rlw && crate::connors::dm_gt(l[i - 1], med, med) && st.pos != -1 { now.push(o(A::Sell, P::Mkt, "Range Breakout Sell")); srk = rh; slo = l[i]; }
                 }
                 if st.pos == 1 { if h[i] > lhi { lhi = h[i]; } nx.push(o(A::Xl, P::Stop(lrk - pt), "LongRisk")); nx.push(o(A::Xl, P::Stop(lhi - at * a[i]), "ATR trail")); }
                 if st.pos == -1 { if l[i] < slo { slo = l[i]; } nx.push(o(A::Xs, P::Stop(srk + pt), "ShortRisk")); nx.push(o(A::Xs, P::Stop(slo + at * a[i]), "ATR trail")); }

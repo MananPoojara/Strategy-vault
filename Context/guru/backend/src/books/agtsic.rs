@@ -168,7 +168,7 @@ fn expiry(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         let e = s + 5;
         if e >= x.r.len() || !is_expiration(x, e) { continue; }
         let avg = (rg(s - 1) + rg(s - 2) + rg(s - 3)) / 3.;
-        if !(rg(s) < 0.7 * avg || rg(s) > 1.4 * avg) { continue; }
+        if !(crate::connors::dm_gt(0.7 * avg, rg(s), x.h[s]) || crate::connors::dm_gt(rg(s), 1.4 * avg, x.h[s])) { continue; }
         out.push(if e <= to { mk(1., s, x.c[s], "close", e, x.c[e], "expiration day close", false) } else { mk(1., s, x.c[s], "close", to, x.c[to], "open", true) });
     }
     out
@@ -181,7 +181,8 @@ fn pattern(x: &Ctx, from: usize, to: usize, warm: usize, setup: &dyn Fn(usize) -
         if !setup(i) { continue; }
         let k = i + 1;
         let Some(s) = stop(i, x.o[k]) else { continue };
-        let px = if x.o[k] >= s { x.o[k] } else if x.h[k] >= s { s } else { continue };
+        // R4 #928: a price within 1e-9 of the buy stop has reached it
+        let px = if !crate::connors::dm_gt(s, x.o[k], s) { x.o[k] } else if !crate::connors::dm_gt(s, x.h[k], s) { s } else { continue };
         out.push(mk(1., k, px, "stop", k, x.c[k], why, false));
     }
     out
@@ -228,14 +229,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "agtsic_expiry" => expiry(x, from, to),
         "agtsic_p5" => pattern(x, from, to, 5, &|i| h[i - 2] < l[i - 5] && h[i] > h[i - 1].max(h[i - 2]) && c[i] < o[i],
             &|i, ok| Some(ok + rg(i).min(rg(i - 1)) * 0.45), "close of the entry day"),
-        "agtsic_p6" => pattern(x, from, to, 2, &|i| wd(i) != 2 && o[i] > h[i - 1] && c[i] < c[i - 1] && h[i] - c[i] > c[i] - l[i],
+        "agtsic_p6" => pattern(x, from, to, 2, &|i| wd(i) != 2 && o[i] > h[i - 1] && c[i] < c[i - 1] && crate::connors::dm_gt(h[i] - c[i], c[i] - l[i], h[i]),
             &|i, ok| Some(ok + rg(i).max(rg(i - 1)).max(rg(i - 2)) * 0.3), "close of the entry day"),
-        "agtsic_p8" => pattern(x, from, to, 2, &|i| (wd(i) == 4 || wd(i) == 5) && c[i - 1] > c[i - 2] && c[i] > c[i - 1] && rg(i) < rg(i - 1) * 0.75,
+        "agtsic_p8" => pattern(x, from, to, 2, &|i| (wd(i) == 4 || wd(i) == 5) && c[i - 1] > c[i - 2] && c[i] > c[i - 1] && crate::connors::dm_gt(rg(i - 1) * 0.75, rg(i), h[i]),
             &|i, ok| (ok > c[i]).then_some(ok), "close of the entry day"),
-        "agtsic_p10" => pattern(x, from, to, 2, &|i| l[i] > h[i - 2] && wd(i) == 5 && rg(i) < rg(i - 1) * 0.95,
+        "agtsic_p10" => pattern(x, from, to, 2, &|i| l[i] > h[i - 2] && wd(i) == 5 && crate::connors::dm_gt(rg(i - 1) * 0.95, rg(i), h[i]),
             &|i, ok| Some(ok + rg(i).min(rg(i - 1)) * 0.6), "close of the entry day"),
         "agtsic_p12" => { let text = g("text") > 0.5;
-            pattern(x, from, to, 3, &move |i| (wd(i) == 2 || wd(i) == 5) && rg(i) < (rg(i - 1) + rg(i - 2) + rg(i - 3)) / 3. && if text { h[i] > c[i - 1] } else { h[i] < c[i - 1] },
+            pattern(x, from, to, 3, &move |i| (wd(i) == 2 || wd(i) == 5) && crate::connors::dm_gt((rg(i - 1) + rg(i - 2) + rg(i - 3)) / 3., rg(i), h[i]) && if text { h[i] > c[i - 1] } else { h[i] < c[i - 1] },
             &|_, ok| Some(ok), "close of the entry day") }
         "agtsic_rev6" => rev6(x, from, to, g("text") > 0.5),
         _ => return None,

@@ -125,6 +125,9 @@ enum T { Mkt, Stp(f64), Lmt(f64) }
 #[derive(Clone, Copy, Debug)]
 struct O { a: A, t: T, why: &'static str }
 fn o(a: A, t: T, why: &'static str) -> O { O { a, t, why } }
+/// R4 #928: oscillator values (0-100) within 1e-7 are equal.
+fn gt100(a: f64, b: f64) -> bool { crate::connors::dm_gt(a, b, 100.0) }
+
 /// "<n>-day low (contra buy)" / "<n>-day high (contra sell)" with the run's box length, one leaked copy per length.
 fn box_labels(n: usize) -> (&'static str, &'static str) {
     use std::sync::{Mutex, OnceLock};
@@ -526,8 +529,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if h[i] == hh(h, i, ch) { ord.push(mkt(A::Sell, hi_txt)) }
                 let (hi, lo) = (hh(h, i, ch), ll(l, i, ch));
                 let r = (c[i] - lo) / (hi - lo);
-                if st.pos < 0 && r < 0.6 { return Some((A::XS, "close in the lower 60% of the box")) }
-                if st.pos > 0 && r > 0.4 { return Some((A::XL, "close in the upper 60% of the box")) }
+                if st.pos < 0 && crate::connors::dm_gt(0.6, r, 1.0) { return Some((A::XS, "close in the lower 60% of the box")) }
+                if st.pos > 0 && crate::connors::dm_gt(r, 0.4, 1.0) { return Some((A::XL, "close in the upper 60% of the box")) }
                 None
             })
         }
@@ -569,10 +572,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a, b) = if id == "lkcpt_spop" { (fk, sk) } else { (sk, sdd) };
             el(x, from, to, |i, _, ord| {
                 if i == 0 { return None }
-                if a[i] > 100.0 - th && a[i - 1] < 100.0 - th && a[i] > b[i] { ord.push(mkt(A::Buy, "%K popped above 75")) }
-                if a[i] < th && a[i - 1] > th && a[i] < b[i] { ord.push(mkt(A::Sell, "%K popped below 25")) }
-                if a[i] < b[i] { ord.push(mkt(A::XL, "%K below %D")) }
-                if a[i] > b[i] { ord.push(mkt(A::XS, "%K above %D")) }
+                if gt100(a[i], 100.0 - th) && gt100(100.0 - th, a[i - 1]) && gt100(a[i], b[i]) { ord.push(mkt(A::Buy, "%K popped above 75")) }
+                if gt100(th, a[i]) && gt100(a[i - 1], th) && gt100(b[i], a[i]) { ord.push(mkt(A::Sell, "%K popped below 25")) }
+                if gt100(b[i], a[i]) { ord.push(mkt(A::XL, "%K below %D")) }
+                if gt100(a[i], b[i]) { ord.push(mkt(A::XS, "%K above %D")) }
                 None
             })
         }
@@ -642,7 +645,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let co: Vec<f64> = (0..n).map(|i| c[i] - op[i]).collect();
             let q = sma(&co, u("q"));
             let qa = sma(&q, u("a"));
-            sar_lvl((0..n).map(|i| q[i] > qa[i]).collect(), (0..n).map(|i| q[i] < qa[i]).collect(), "QStick above its average", "QStick below its average")
+            sar_lvl((0..n).map(|i| crate::connors::dm_gt(q[i], qa[i], c[i])).collect(), (0..n).map(|i| crate::connors::dm_gt(qa[i], q[i], c[i])).collect(), "QStick above its average", "QStick below its average")
         }
         "lkcpt_cmo" => {
             let m = u("n");
@@ -768,8 +771,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             el(x, from, to, |i, st, ord| {
                 exit1(st, i, c, &sd30, ord);
                 if i < 25 { return None }
-                if dm[i] > 30.0 && dm[i - 1] <= 30.0 && hh(&dm, i - 1, dl + 1) > 30.0 && c[i] > m20[i] { ord.push(mkt(A::Buy, "DeMarker mildly oversold, above 20-day MA")) }
-                if dm[i] < 70.0 && dm[i - 1] >= 70.0 && ll(&dm, i - 1, dl + 1) < 70.0 && c[i] < m30[i] { ord.push(mkt(A::Sell, "DeMarker mildly overbought, below 30-day MA")) }
+                if gt100(dm[i], 30.0) && !gt100(dm[i - 1], 30.0) && gt100(hh(&dm, i - 1, dl + 1), 30.0) && c[i] > m20[i] { ord.push(mkt(A::Buy, "DeMarker mildly oversold, above 20-day MA")) }
+                if gt100(70.0, dm[i]) && !gt100(70.0, dm[i - 1]) && gt100(70.0, ll(&dm, i - 1, dl + 1)) && c[i] < m30[i] { ord.push(mkt(A::Sell, "DeMarker mildly overbought, below 30-day MA")) }
                 None
             })
         }
@@ -807,8 +810,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             el(x, from, to, |i, st, ord| {
                 exit1(st, i, c, &sd30, ord);
                 if i < 4 { return None }
-                if c[i] > c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && sk[i] > sk[i - 1] && sdd[i] < 50.0 { ord.push(mkt(A::Buy, "1-2-3 bottom")) }
-                if c[i] < c[i - 1] && c[i - 1] > c[i - 2] && c[i - 2] > c[i - 3] && sk[i] < sk[i - 1] && sdd[i] > 50.0 { ord.push(mkt(A::Sell, "1-2-3 top")) }
+                if c[i] > c[i - 1] && c[i - 1] < c[i - 2] && c[i - 2] < c[i - 3] && gt100(sk[i], sk[i - 1]) && gt100(50.0, sdd[i]) { ord.push(mkt(A::Buy, "1-2-3 bottom")) }
+                if c[i] < c[i - 1] && c[i - 1] > c[i - 2] && c[i - 2] > c[i - 3] && gt100(sk[i - 1], sk[i]) && gt100(sdd[i], 50.0) { ord.push(mkt(A::Sell, "1-2-3 top")) }
                 None
             })
         }
@@ -827,7 +830,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "lkcpt_tts3" | "lkcpt_tts10" => {
             let r = rsi(c, u("rsi"));
             let a = sma(&r, u("avg"));
-            sar_lvl((0..n).map(|i| r[i] > a[i]).collect(), (0..n).map(|i| r[i] < a[i]).collect(), "RSI above its average", "RSI below its average")
+            sar_lvl((0..n).map(|i| gt100(r[i], a[i])).collect(), (0..n).map(|i| gt100(a[i], r[i])).collect(), "RSI above its average", "RSI below its average")
         }
         "lkcpt_qp" => el(x, from, to, |i, st, ord| {
             exit1(st, i, c, &sd30, ord);
@@ -904,6 +907,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn equal_oscillator_values_are_equal() {
+        let fk = 100.0 * (0.1 + 0.2) / 1.2; // 25 in decimals
+        assert!(fk != 25.0 && !super::gt100(fk, 25.0) && !super::gt100(25.0, fk) && super::gt100(25.001, fk));
+    }
     use super::*;
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
