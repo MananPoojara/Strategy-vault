@@ -90,7 +90,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         4 => { if up { s.near_up = Some(lv); } else { s.near_dn = Some(lv); } }
                         _ => { if up { s.hi = lv; s.near_dn = None; } else { s.lo = lv; s.near_up = None; } }
                     }
-                    a = lv;
+                    a = sg.restart(lv);
                 }
                 s.hi = s.hi.max(b); s.lo = s.lo.min(b);
                 if let Some(pk) = s.near_up { s.near_up = Some(pk.max(b)); }

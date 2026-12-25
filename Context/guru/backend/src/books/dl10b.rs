@@ -248,7 +248,7 @@ fn day_walk(x: &Ctx, k: usize, s: &mut Ps, ords: &[Order], held: bool, segs: &[S
                 let px = g.fill(lv);
                 enter(s, &od, px);
                 ev.push(Ev { k: 0, px, up: g.up() });
-                a = lv;
+                a = g.restart(lv);
                 continue;
             }
             if s.phase != 1 { break; }

@@ -548,7 +548,7 @@ fn entry_walk(o: f64, d: f64, t: f64, stop: f64, s: &mut Ed, segs: &[Seg]) -> Ve
             let px = g.fill(t);
             s.fill = Some(px);
             ev.push(Ev { k: 0, px, up: g.up() });
-            a = t;
+            a = g.restart(t);
         }
         if s.stop.is_none() && (d > 0.0) != g.up() && (Seg { a, b: g.b, gap: g.gap }).inside(stop) {
             let px = g.fill(stop);
