@@ -28,7 +28,7 @@ import {stockChoices,basketSpan,positionLimit,priceRecoveryPeriod} from '../serv
 import {identifiedAuthorCount} from '../services/author-identities';
 import {libraryTotals} from '../services/source-review';
 import {libraryProgress,reasonLabel} from '../services/library-progress';
-import {loadLibraryProgress} from '../services/library-progress-page';
+import {loadPageCopy} from '../services/page-copies';
 import {visibleBacktestCount,measuredWindow} from '../services/library-count-context';
 import {unavailableBookMethods} from '../services/unavailable-book-methods';
 import {libraryScope,inLibraryScope} from '../services/library-scope';
@@ -1680,12 +1680,17 @@ window.openGuru = (id, ev) => {
 };
 window.closeGuru = () => { document.querySelectorAll('.gmodal').forEach(m => m.remove()); document.body.style.overflow = ''; };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeGuru(); });
+// The catalogue grouped once: a page asks per author, and there are about 480 authors.
+let CAT_GROUPS=null;
+const catGroups=()=>{if(CAT_GROUPS?.of!==CAT){CAT_GROUPS={of:CAT,guru:new Map(),book:new Map()};for(const v of CAT)for(const by of ['guru','book']){const m=CAT_GROUPS[by],l=m.get(v[by]);if(l)l.push(v);else m.set(v[by],[v]);}}return CAT_GROUPS;};
+const catOfBooks=ids=>[...new Set(ids)].flatMap(id=>catGroups().book.get(id)||[]).sort((a,b)=>a.ord-b.ord);
 async function heroStats(guru, book) {
   const tk = S.tk === 'ALL' || S.market !== 'india' ? TICKERS[0].ticker : S.tk, sum = await getSum(tk,S.from||'',S.to||'');
-  const inScope = v => (!guru || v.guru === guru) && (!book || v.book === book);
-  const st = CAT.filter(v => v.status === 'live' && inScope(v)).map(v => ({ v, s: sum[v.id]?.stats })).filter(x => TRUST.hasResult(sum[x.v.id]));
+  const own = guru ? catGroups().guru.get(guru) || [] : CAT;
+  const inScope = v => !book || v.book === book;
+  const st = own.filter(v => v.status === 'live' && inScope(v)).map(v => ({ v, s: sum[v.id]?.stats })).filter(x => TRUST.hasResult(sum[x.v.id]));
   const best = st.filter(x => x.s.trades >= 20 && Number.isFinite(x.s.sharpe)).sort((a, b) => b.s.sharpe - a.s.sharpe)[0];
-  return { tk, fams: new Set(CAT.filter(inScope).map(v => v.family)).size, tested: new Set(st.map(x => x.v.family)).size, booksTested:new Set(st.map(x=>x.v.book)).size, variants: st.length, sig: st.filter(x => x.s.t_stat >= 2).length, best };
+  return { tk, fams: new Set(own.filter(inScope).map(v => v.family)).size, tested: new Set(st.map(x => x.v.family)).size, booksTested:new Set(st.map(x=>x.v.book)).size, variants: st.length, sig: st.filter(x => x.s.t_stat >= 2).length, best };
 }
 
 function libraryInstrumentHTML(){const indices=S.region==='us'?TICK_US:TICK_IN;return `<label class="library-sort library-context">Test data <select id="library-instrument" aria-label="Backtest data"><optgroup label="Indices">${(indices||[]).map(t=>`<option value="i:${esc(t.ticker)}" ${!S.basket&&S.tk===t.ticker?'selected':''}>${esc(LABEL[t.ticker]||t.ticker)}</option>`).join('')}</optgroup><optgroup label="Stock baskets — independent symbol">${BASKETS.map(b=>`<option value="b:${esc(b.id)}" ${S.basket===b.id?'selected':''} ${!b.symbols?.length?'disabled':''}>${esc(b.name)}</option>`).join('')}</optgroup></select></label>${S.basket?`<label class="library-sort library-symbol">Symbol <select id="library-stock" aria-label="Backtest stock">${(BASKETS.find(b=>b.id===S.basket)?.symbols||[]).map(t=>`<option value="${esc(t)}" ${t===S.tk?'selected':''}>${esc(LABEL[t]||t.split(':').at(-1))}</option>`).join('')}</select></label>`:''}`;}
@@ -1730,7 +1735,7 @@ async function viewHome() {
   const implementedFamilies=new Set(CAT.filter(v=>v.status==='live').map(v=>v.family)).size;
   const scoped=Object.fromEntries(await Promise.all(live.map(async g=>[g.id,await heroStats(g.id)])));
   HOME_STATS = scoped;
-  const awaitedSummary=await getSum(h.tk),cardStates=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),CAT,awaitedSummary,readiness)]));
+  const awaitedSummary=await getSum(h.tk),cardStates=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),awaitedSummary,readiness)]));
   pristineAuthorStatus(cardStates.pristine);
   const card = (g,k,isLive) => {
     const gs=isLive?scoped[g.id]:null,state=cardStates[g.id],entryCounts=libraryEntryCounts(g.id);
@@ -2644,9 +2649,11 @@ const usData=()=>US_DATA||(US_DATA=(async()=>{
   try { const u = await (await fetch(API_US + '/tickers')).json(); TICK_ALL_US=u;u.forEach(t=>{if(!LABEL[t.ticker])LABEL[t.ticker]=isFutures(t.ticker)?futuresLabel(t.ticker):t.symbol||t.ticker.split(':').at(-1);}); TICK_US = US_INDICES.map(k => u.find(t => t.ticker === k)).filter(Boolean); if (!TICK_US.length) TICK_US = null; } catch (e) { TICK_US = null; }
   US_FAILED=!TICK_US;applyBaskets(await baskets,'us');FUTURES=await futures||{};DATA_READY.add('us');
 })());
+// Started together with the strategy list, not after it (25 Dec 2026).
+let LIBRARY_FILES=null;
+const libraryFiles=()=>LIBRARY_FILES||(LIBRARY_FILES=Promise.all(['book-coverage.json','pristine-reading-index.json','book-file-index.json','book-categories.json','research-share-library.json','tharp-source-review.json','library-progress.json','research-share-review.json','covers/covers.json','book-summaries.json'].map(file=>['library-progress.json','research-share-library.json'].includes(file)?loadPageCopy(file.slice(0,-5)):dataFile(file))));
 const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
-  const metadataFiles=['book-coverage.json','pristine-reading-index.json','book-file-index.json','book-categories.json','research-share-library.json','tharp-source-review.json','library-progress.json','research-share-review.json','covers/covers.json','book-summaries.json'];
-  const metadata=await Promise.all(metadataFiles.map(file=>file==='library-progress.json'?loadLibraryProgress():dataFile(file)));
+  const metadata=await libraryFiles();
   if(metadata[0])BOOK_COVERAGE=metadata[0];
   try{const data=metadata[1];if(data){const entries=(data.entries||[]).map(b=>({...b,author_metadata:b.source_author,years_reported:b.year?[String(b.year)]:[]}));BOOK_COVERAGE.authors.pristine={id:'pristine',name:'Pristine Trading',source_titles:entries,catalogue_books:GURU.pristine.books.map(b=>({id:b.id,title:b.title,summary:b.blurb})),counts:{catalogue_books:3,source_title_candidates:entries.length,local_pdf_files:(data.counts?.source_locations||0)},note:'Three curated reading entries, plus related Pristine manuals and articles with their recorded author credits. Source-title candidates, document versions and split materials are not independently verified distinct authored books. Original source bytes were preserved. Selected TPM1 daily branches have separate source review; other sources, execution modes and original performance are not thereby certified.'};}}catch{}
   if(metadata[2])BOOK_FILE_INDEX=metadata[2];
@@ -2662,9 +2669,10 @@ const libraryData=()=>LIBRARY_DATA||(LIBRARY_DATA=(async()=>{
   if(metadata[9]?.books)BOOK_SUMMARIES=metadata[9].books;
   finalizeReadingIndex();DATA_READY.add('library');
 })());
-async function showRoute(){
-  const at=location.hash,need=routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
+const routeNeeds=at=>routeData(at,{isCustom:path=>customPages.some(page=>page.path===path&&(!page.needsVault||landingIsLight())), // the landing page (needsVault) reads the library: counts, covers
  isUsOnly:id=>pristineMethod(id,PRISTINE_BOOK)||futuresOnly(ALLCAT.find(v=>v.id===id)),isGuru:id=>!!GURU[id]});
+async function showRoute(){
+  const at=location.hash,need=routeNeeds(at);
   if((need.us&&!DATA_READY.has('us'))||(need.library&&!DATA_READY.has('library'))){
     vaultStore.begin(at);
     await Promise.all([need.us?usData():null,need.library?libraryData():null]);
@@ -2676,6 +2684,7 @@ async function initializeRuntime(account) {
   try {
     setTheme('plum', false); // one theme for everyone (user 16 Dec 2026); account.settings.theme is kept but not applied
     const get = async u => { const response = await fetch(API + u); if (!response.ok) throw new Error(await response.text()); return response.json(); };
+    if(routeNeeds(location.hash).library)void libraryFiles();
     const [connorsCat, rossCat, chandeCat, tk, gurus, baskets] = await Promise.all([get('/guru/connors/strategies'), get('/guru/ross/strategies'), get('/guru/chande/strategies'), get('/tickers'), get('/gurus'), dataFile('baskets.json')]);
     const pristineCat=gurus.some(owner=>owner.id==='pristine')?await get('/guru/pristine/strategies'):[];
     const cat=[...connorsCat.map(v=>({...v,api:'connors',guru:BOOK[v.book]?.guru.id||'connors'})),...rossCat.map(v=>({...v,api:'ross',guru:'ross'})),...chandeCat.map(v=>({...v,api:'chande',guru:'chande'})),...pristineCat.map(v=>({...v,api:'pristine',guru:'pristine'}))]; // guru = the book's author; api = the engine namespace that serves it
@@ -2705,7 +2714,7 @@ async function homeModel(){
  const filterCounts={...faceted.counts,book_category:Object.fromEntries(['','rule-based','psychology','money-management'].map(c=>[c,countFor(allRecords,c)])),library_scope:Object.fromEntries(['trading','technical','pending','all'].map(scope=>[scope,countFor(scope===S.library_scope?allRecords:inScope(scope),S.book_category)]))};
  const live=LIB.filter(g=>g.books.some(b=>b.live));
  const scoped=Object.fromEntries(await Promise.all(live.map(async g=>[g.id,await heroStats(g.id)])));
- const summary=await getSum(h.tk,S.from||'',S.to||''),states=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),g.books.length?CAT:[],summary,readiness)])); // reading-only authors (most of the library) have no definitions to scan
+ const summary=await getSum(h.tk,S.from||'',S.to||''),states=Object.fromEntries(LIB.map(g=>[g.id,VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),summary,readiness)])); // reading-only authors (most of the library) have no definitions to scan
  pristineAuthorStatus(states.pristine);
  const scopedRecords=scopedLibraryRecords(allRecords),scopeCounts=new Map([...scopedRecords].map(([id,records])=>[id,{total:records.length,catalogue:records.filter(record=>record.kind==='catalogue').length,reading:records.filter(record=>record.kind==='source').length}]));
  const pool=S.region==='us'?TICK_ALL_US:TICK_ALL_IN,etfs=S.region==='us'?TICK_ALL_US.filter(t=>US_ETFS.includes(t.ticker)):[];
@@ -2721,7 +2730,7 @@ async function homeModel(){
  }
  const contexts=Object.fromEntries(authors.map(g=>{
   const selectedResult={context:selected,availability:states[g.id],summary,readiness};
-  const alternatives=references.map(sample=>({...sample,availability:VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),g.books.length?CAT:[],sample.summary,sample.readiness)}));
+  const alternatives=references.map(sample=>({...sample,availability:VaultLibraryDiscovery.authorAvailability(g.books.map(b=>b.id),catOfBooks(g.books.map(b=>b.id)),sample.summary,sample.readiness)}));
   return [g.id,chooseBacktestContext(selectedResult,alternatives)];
  }));
  const list=orderAuthors(authors,{sort:S.library_sort,strategies:Object.fromEntries(authors.map(g=>[g.id,progress.counts(g.books.map(b=>b.id)).strategies])),counts:Object.fromEntries([...scopeCounts].map(([id,c])=>[id,c.total])),availability:Object.fromEntries(Object.entries(contexts).map(([id,c])=>[id,{...c.availability,availableFamilies:progress.counts(GURU[id].books.map(b=>b.id)).backtested}])),positions:Object.fromEntries(LIB.map((g,i)=>[g.id,i]))});

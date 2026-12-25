@@ -1,5 +1,5 @@
-/* The page's own short copy of library-progress.json (user, 25 Dec 2026: pages open faster). The full file keeps the evidence and stays the
-   record; this one leaves out what no page shows. Same counts, checked in tests/library-progress-page.test.ts. */
+/* The pages' own short copies of the two big data files (user, 25 Dec 2026: pages open faster). The full files stay the record; the copies
+   leave out what no page shows. Same counts, checked in tests/page-copies.test.ts. Written by scripts/library-progress-page.mjs. */
 
 /** Short mark of a rule signature (cyrb53). It only tells whether a rule changed since the release; it is not a security check. */
 export function ruleMark(text: string): string {
@@ -34,12 +34,20 @@ export function pageSnapshot(full: Json, sourceModified: string): Json {
   };
 }
 
-/** The short copy when it was made from the full file now on the server; otherwise the full file. */
-export async function loadLibraryProgress(get: typeof fetch = fetch): Promise<unknown> {
+/** Fields of research-share-library.json that no page reads (tests/page-copies.test.ts fails as soon as one is used). */
+export const UNREAD_SHARE_FIELDS = ['archive_member', 'bibliographic_identity', 'byte_identity_verified', 'group_kind', 'local_status', 'metadata_status', 'observed_bytes',
+  'observed_mtime_ns', 'reader_id', 'recorded_bytes', 'record_id', 'research_reader_id', 'research_reader_status', 'source_readability', 'source_relative'];
+export function pageShareLibrary(text: string, sourceModified: string): Json {
+  const drop = new Set(UNREAD_SHARE_FIELDS);
+  return {source_modified: sourceModified, ...JSON.parse(text, (key, value) => drop.has(key) ? undefined : value)};
+}
+
+/** The short copy of a data file (<name>-page.json) when it was made from the full file now on the server; otherwise the full file. */
+export async function loadPageCopy(name: string, get: typeof fetch = fetch): Promise<unknown> {
   const json = async (file: string) => { const r = await get('data/' + file); return r.ok ? r.json() : null; };
   try {
-    const [page, head] = await Promise.all([json('library-progress-page.json').catch(() => null), get('data/library-progress.json', {method: 'HEAD', cache: 'no-cache'})]);
+    const [page, head] = await Promise.all([json(name + '-page.json').catch(() => null), get(`data/${name}.json`, {method: 'HEAD', cache: 'no-cache'})]);
     if (page && head.ok && page.source_modified === head.headers.get('last-modified')) return page;
   } catch { /* the full file decides */ }
-  return json('library-progress.json').catch(() => null);
+  return json(name + '.json').catch(() => null);
 }
