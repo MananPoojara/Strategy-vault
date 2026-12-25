@@ -72,6 +72,13 @@ mod tests {
         for w in t.windows(2) { assert_eq!(w[0].exit_i, w[1].legs[0].i); assert_eq!(w[0].exit_px, w[1].legs[0].px); }
         assert!(run("mjspt_x", &x, 0, 5, &Params::new()).is_none());
     }
+    #[test]
+    fn the_1991_cap_is_on_the_spi_contract_only() {
+        // R4 #801 (2): the stale SPI opens are a fact of &YAP, not of the card's index, ETF and stock pages
+        assert!(crate::books::mhstp::window("mjspt_3dma").is_none());
+        assert_eq!(crate::futures::window("mjspt_3dma", "ASX SPI 200 (Norgate &YAP)"), Some(("1983-02-16", "1991-12-31")));
+        assert!(crate::futures::window("mjspt_3dma", "SPY").is_none());
+    }
 }
 
 // Instrument admission: Michael Johnson (Sign Post Trading, in Amazing Trading Plans) 2026-11-01 (titles lane K7).

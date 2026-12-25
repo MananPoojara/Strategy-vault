@@ -63,10 +63,12 @@ pub const OPEN_WINDOW: &[(&str, &str, &str)] = &[("scbrower_long", "1982-04-21",
     // lane F3 (R4 #330/#372): CotTrader buys/sells at the &SP open; the first COT report with a release date is 1992-10-06
     ("pbwts_cot", "1992-10-06", "1995-07-31"),
     // lane F3 (R4 #330): the stop entries and exits gap-fill at the &SP open (3 of the 29 trades in the book window 5/3/96-4/19/02, 25 of 72 in 1982-1995); the book window lies wholly after the open change
-    ("pbwts_intermarket", "1982-04-21", "1995-07-31")];
+    ("pbwts_intermarket", "1982-04-21", "1995-07-31"),
+    // lane K3 (R4 #801 (1)): JK-21's stop entries fill at the &SP open on a gap
+    ("jcurt_jk21_sp_dt", "1982-04-21", "1995-07-31")];
 pub const OPEN_WHY: &str = "from August 1995 Norgate's &SP open is the overnight-session or a vendor open (30-57% of days open at the prior close), not the pit open this card's entries, fills or stops read (R4 #328, #330)";
 /// Lane PF: the same cap for other contracts' open changes, each with its own reason (first, last, why).
-const YAP_WHY: &str = "from January 1992 Norgate's SPI (&YAP) open is a session or vendor open (median gap 3-6 bp against 9-70 bp before; up to half the days open at the prior close), not the day-session open this card enters and exits at (R4 #333, as #330)";
+pub const YAP_WHY: &str = "from January 1992 Norgate's SPI (&YAP) open is a session or vendor open (median gap 3-6 bp against 9-70 bp before; up to half the days open at the prior close), not the day-session open this card enters and exits at (R4 #333, as #330)";
 pub const OPEN_WINDOW_OTHER: &[(&str, &str, &str, &str)] = &[("dgnl_spi_dom", "1983-02-16", "1991-12-31", YAP_WHY), ("dgnl_spi_12_10", "1983-02-16", "1991-12-31", YAP_WHY),
     ("dgnl_spi_seasonal_q1", "1983-02-16", "1991-12-31", YAP_WHY), ("dgnl_spi_breakout", "1983-02-16", "1991-12-31", YAP_WHY),
     ("dgnl_spi_dow_bonds", "1983-02-16", "1991-12-31", YAP_WHY),

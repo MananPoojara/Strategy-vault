@@ -390,6 +390,26 @@ pub fn zb_open_notes(id: &str, notes: &str) -> String {
     s
 }
 
+/// R4 #801 (3): the live &ES / &NQ cards that read the open, fill at it or gap-fill stops and limits at it (authors/rev/SP-OPEN-1225.md, classes A-C).
+const EVENING_OPEN_IDS: &[&str] = &[
+    "jmtwc_bullish_kicker", "jmtwc_bearish_kicker",
+    "lwmdc_open_up_oc", "acbff_eight_stop33", "acbff_eight_stop66", "acbff_six_stop66", "acbff_six_q66",
+    "acbff_six_q66_v2", "tscom_aztec", "bfmm_esl", "adbld_es_daily", "brymc_es_breakout",
+    "fot08_3bar", "lonr8_nr8", "tdexo_exit_one", "bfmm_nql", "jmtwc_hanging_man",
+    "jmtwc_hammer", "jmtwc_inverted_hammer", "jmtwc_shooting_star", "jmtwc_morning_star", "jmtwc_evening_star",
+    "jmtwc_gravestone_doji", "jmtwc_dragonfly_doji", "jmtwc_bullish_engulfing", "jmtwc_bearish_engulfing", "jmtwc_bullish_harami",
+    "jmtwc_bearish_harami", "jmtwc_bullish_spinning_top", "jmtwc_bearish_spinning_top", "jmtwc_bullish_abandoned_baby", "jmtwc_bearish_abandoned_baby",
+    "jmtwc_three_white_soldiers", "jmtwc_three_black_crows", "jmtwc_three_black_crows_bought", "jmtwc_three_line_strike", "jmtwc_piercing_line",
+    "jmtwc_dark_cloud_cover", "jmtwc_tweezer_top", "jmtwc_tweezer_bottom", "jmtwc_loose_kicker", "jt_luxor_daily",
+    "hkmmts_bb_fade", "hkmmts_bb_fade_2day", "dbwat_wfbo", "ehcat_stoch_anticipation", "fot08_nerves",
+    "jcast_swing", "jcrtr_tr1", "jcrtr_tr2", "tlpro_ma50", "scabeldiv_sma",
+];
+/// Text only: no price or calculation changes.
+pub fn evening_open_note(id: &str, ticker: &str) -> Option<&'static str> {
+    if !(ticker.ends_with("(Norgate &ES)") || ticker.ends_with("(Norgate &NQ)")) || !EVENING_OPEN_IDS.contains(&id) { return None; }
+    Some("On the E-mini index futures the stored open is the first price of the evening session, not the morning open a day-session chart shows. What this rule reads or fills at the open (opening gaps, candle bodies, levels measured from the open, gap fills of stops and limits) therefore differs from what a day-session trader saw.")
+}
+
 /// R4 #604: the one label for &ZB / &ZN results that begin before March 2000. Text only: no price or calculation changes.
 pub fn price_scale_note(ticker: &str, from: &str) -> Option<&'static str> {
     if from >= "2000-03-01" { return None; }
@@ -443,10 +463,10 @@ pub const COMP_CARDS: &[&str] = &["ndbrm_nasdaq_ad" /* Ned Davis chart 2-30 */, 
 /// Lane I2 (R4 #394): the S&P 500 index back to 1928 as its own context, from Norgate $SPX (same directory and loader as $NYA / $COMP).
 /// Masonson's All About Market Timing (2004) tests its seasonal and presidential-cycle rules on the S&P 500 1950-1995 (p.100-126); the vault's
 /// own SPX starts in 1983. Norgate's $SPX is the price index (no dividends); it has no real opens before 1962 (open = close) and mostly repeats the
-/// previous close 1962-1981. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
+/// previous close from 1962 to about 2005. Only the cards listed here are admitted (instrument_policy::check): close-fill cards and, since R4 #765, cards that
 /// fill at the next open and say on the card what that means on this file.
 pub const SPX_TICKER: &str = "S&P 500 Index (Norgate $SPX)";
-pub const SPX_CARDS: &[&str] = &["hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
+pub const SPX_CARDS: &[&str] = &["mzwws_fed_indicator" /* lane K6: Tables 4-5 are on the S&P 500 from 1958 */, "hirsld_labor_week" /* lane K4, R4 #614 d: Hirsch Labor Day week */, "masmt_ndr_oct1_may3", "masmt_pres_best2", "masmt_pres_worst2", "masmt_vakkur_switch", "masmt_vakkur_lev_seasonal", "masmt_vakkur_lev_all", "masmt_pres_lev2", "masmt_pres_lbm", "masmt_pres_optimal",
     "mbsot_renshaw_divcon" /* K1: the book starts 1953; the vault S&P starts 1983 */,
     "mbsot_nhnl_tbill" /* K1: results from 1954; the vault S&P starts 1983 */,
     "gibson_shen_spread" /* K1: the book starts 1970; the vault S&P starts 1983 */,
@@ -751,7 +771,26 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// R4 #334 (lane PF): a card whose US$ rules need the contract's multiplier, on a contract where it is known only for a period
 /// (MARKETS NaN = unknown): only that period is published on that contract.
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
-const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
+/// Also holds the &SP open-as-published caps (R4 #801), which are about the open, not a multiplier.
+const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
+    // R4 #801: the other &SP cards that enter or gap-fill at the open (rev/SP-OPEN-1225.md classes A, B, C); per contract, their other markets keep the whole history
+    ("rgc_mon_tb26", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("stad11_miser", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("ehcat_stoch_anticipation", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_ma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_three", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("kzex_countertrend", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("tpl301_three_closes", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("utt302_chande_pb", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("w59tw_bci", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr1", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr2", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("pfwlk_ma50_break", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scabeldiv_sma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scmoore_sp", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    // R4 #801 (2): the SPI open changes only this contract; the card's index, ETF and stock pages keep the whole history
+    ("mjspt_3dma", "&YAP", "1983-02-16", "1991-12-31", crate::books::mhstp::YAP_WHY),
+    ("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
     ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("lwnl_tg_close", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_moy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_rx15", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("dmast_kalman_ghk", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_gap_failure_buy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_tdom17_long", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap_f5", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp1", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp2", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 const SCCHVID_WHY: &str = "the article's reference deviations (6 and 4 S&P points, 'a 10-year average' of 1980s weekly data) are used literally on the S&P contract (R4 #293 (4)); they belong to the article's period (to July 1991), and later the smoothing constant 0.15 x s10 / 4 exceeds 1 on more and more weeks, so only that period is published";
 const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 (R4 #323/#324: US$500 per index point 1985-11..1996-07; the start of the later US$1,000 contract is not established), and this card's $4,000 risk limit and $10,000 profit exit need it (R4 #334)";
@@ -875,7 +914,8 @@ const CARDS_K2FX: &[(&str, &str, &str)] = &[("yaotan_chf_trend", "&6S", YAOTAN)]
 const CARDS_K1PR: &[(&str, &str, &str)] = &[("mpipe_pound_system", "&6B", MPIPE)];
 const NC2: &str = "Meyers, Short Term Systems & Indicators v2.0 ch. XIII (Noise Channel2 Breakout, printed code p. XIII-8), printed for US Treasury Bond futures 1989-1998: the printed points and 1/32 tick are used as they stand on the Norgate continuous contract, back-adjusted (point offsets do not change under back-adjustment).";
 const CVR4N: &str = "Connors VIX Reversal IV (PTJ Market Timing pdf pp.17-19), tested in the book on S&P 500 futures day session 1993-mid 1998: the signal is the VIX close, so by default the entry is the next day-session open and the exit the open after it (the book's market-on-close entry is the option 'fills at the signal close - not tradable'), on the Norgate S&P 500 continuous contract (back-adjusted; % on the unadjusted entry price). On this market the volatility index is always the book's own (VXO, CBOE OEX); a day without a VXO bar gives no signal.";
-const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N)];
+const ASTMAN_JY: &str = "Meyers, Advanced Short-Term Systems & Indicators ch. IV p. IV-7 to IV-10: the Fading Memory Polynomial I system, stated on Japanese yen futures 1988-1998; run on the Norgate yen continuous contract (back-adjusted, price unit converted); unverified (lane K1, R4 #804)";
+const CARDS_K1ENG: &[(&str, &str, &str)] = &[("engcrab_gap2", "&LE", ENGCRAB), ("dmst2_noisechannel2", "&ZB", NC2), ("ptjmt_cvr4", "&SP", CVR4N), ("ptjmt_cvr4_friday", "&SP", CVR4N), ("dmast_fadmem1", "&6J", ASTMAN_JY)];
 const CBOTSC: &str = "Carter, CBOT Trading Lessons Workbook, Section 9 Price Scalper (Figures 9.1-9.4: mini-Dow, 30-year bond, gold): three higher closes buy, three lower closes exit and reverse, run on the Norgate gold (&GC), silver (&SI) and T-bond (&ZB) continuous contracts (back-adjusted daily bars; R4 #293 (1), #414); the book's trades are single contract months of 2004, a declared adaptation; no costs, no amounts.";
 const SASMA: &str = "Jamie Saettele, Sentiment in the Forex Market, Chapter 6 pp.109-112 (daily EURUSD single moving-average stop-and-reverse: buy 1 pip above the high when the close is above the 13-day SMA, sell 1 pip below the low when below; Table 6.1): run on the Norgate Euro FX (&6E, the book's pair), British pound (&6B), Swiss franc (&6S) and Japanese yen (&6J) continuous contracts (back-adjusted daily bars; R4 #471); a pip is 0.0001 of the future's quote.";
 const CARDS_K6SA: &[(&str, &str, &str)] = &[("sasma_sma_sar", "&6E", SASMA), ("sasma_sma_sar", "&6B", SASMA), ("sasma_sma_sar", "&6S", SASMA), ("sasma_sma_sar", "&6J", SASMA)];
@@ -921,15 +961,42 @@ const BALMM: &str = "Nauzer J. Balsara, Money Management Strategies for Futures 
 const CARDS_K6BM: &[(&str, &str, &str)] = &[("balmm_dual_ma", "&GC", BALMM), ("balmm_dual_ma", "&ZB", BALMM), ("balmm_dual_ma", "&6J", BALMM), ("balmm_dual_ma", "&ZS", BALMM)];
 const JMTWCB: &str = "Marwood, Trading with Candlesticks p.21-22, p.38-41: candlestick patterns, tested on 21 futures and forex markets 2000-2016 (Norgate back-adjusted); run on the named Norgate continuous contract (R4 #430, dual with stocks); &6E, &6B and &6A are currency futures in place of the spot pair (R4 #603).";
 const CARDS_K6LW: &[(&str, &str, &str)] = &[("lwstc_lumber_oct", "&LBS", LWSTCLB), ("lwstc_ma18_two_bar", "&HG", LWSTC18), ("lwstc_ma18_two_bar", "&6S", LWSTC18), ("lwstc_ma18_two_bar", "&6B", LWSTC18), ("lwstc_ma18_two_bar", "&ZC", LWSTC18), ("lwstc_ma18_two_bar", "&GC", LWSTC18), ("lwstc_ma18_two_bar", "&6J", LWSTC18), ("lwstc_ma18_two_bar", "&KC", LWSTC18), ("lwstc_ma18_two_bar", "&HO", LWSTC18), ("lwstc_ma18_two_bar", "&ZS", LWSTC18), ("lwstc_ma18_two_bar", "&6E", LWSTC18), ("lwstc_ma18_two_bar", "&SB", LWSTC18), ("lwstc_ma18_two_bar", "&ZW", LWSTC18), ("lwstc_ma18_two_bar", "&ZB", LWSTC18), ("lwstc_soy_oct30", "&ZS", LWSTCSOY)];
+const LWMILM: &str = "Larry Williams, How I Made One Million Dollars (1973) pp.66-67: the momentum index crossing its own 10-day average, stated for commodities; run on the Norgate back-adjusted continuous contracts of thirteen commodities (pp.66-67 name only pork bellies, not held; the list is our choice and includes cotton, orange juice and soybean meal, discussed elsewhere in the book), a declared adaptation (R4 #293 (1), #340, #414); no printed result, no costs; UNVERIFIED.";
+const CARDS_K1LW: &[(&str, &str, &str)] = &[("lwmil_momentum", "&ZC", LWMILM), ("lwmil_momentum", "&ZS", LWMILM), ("lwmil_momentum", "&ZW", LWMILM), ("lwmil_momentum", "&ZL", LWMILM), ("lwmil_momentum", "&SB", LWMILM), ("lwmil_momentum", "&SI", LWMILM), ("lwmil_momentum", "&KC", LWMILM), ("lwmil_momentum", "&CC", LWMILM), ("lwmil_momentum", "&HG", LWMILM), ("lwmil_momentum", "&LE", LWMILM), ("lwmil_momentum", "&CT", LWMILM), ("lwmil_momentum", "&OJ", LWMILM), ("lwmil_momentum", "&ZM", LWMILM)];
 /// Lane K5 cards, concatenated once: a long `.chain()` chain overflows the compiler type recursion limit.
 fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static K5: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
     K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB, CARDS_K5DU, CARDS_K5BP].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
+/// R4 #793 (25 Dec 2026): Chande's CB-PB with its 1500 USD stop, on the seven markets of Tables 4.8-4.11.
+const CBPB: &str = "Chande, Beyond Technical Analysis pp.103-111: CB-PB long pullback with a 1500 USD stop on the seven futures of Tables 4.8-4.11 (1975 to 10 Jul 1995, 100 USD per trade); run on the Norgate back-adjusted continuous contract (#340); UNVERIFIED";
+const CARDS_K1CB: &[(&str, &str, &str)] = &[
+    ("ch_cbpb_dollar", "&GE", CBPB),
+    ("ch_cbpb_dollar", "&6J", CBPB),
+    ("ch_cbpb_dollar", "&KC", CBPB),
+    ("ch_cbpb_dollar", "&SP", CBPB),
+    ("ch_cbpb_dollar", "&6S", CBPB),
+    ("ch_cbpb_dollar", "&ZN", CBPB),
+    ("ch_cbpb_dollar", "&ZB", CBPB),
+    ("ch_cbpb_target", "&GE", CBPB),
+    ("ch_cbpb_target", "&6J", CBPB),
+    ("ch_cbpb_target", "&KC", CBPB),
+    ("ch_cbpb_target", "&SP", CBPB),
+    ("ch_cbpb_target", "&6S", CBPB),
+    ("ch_cbpb_target", "&ZN", CBPB),
+    ("ch_cbpb_target", "&ZB", CBPB),
+    ("ch_cbpb_trail", "&GE", CBPB),
+    ("ch_cbpb_trail", "&6J", CBPB),
+    ("ch_cbpb_trail", "&KC", CBPB),
+    ("ch_cbpb_trail", "&SP", CBPB),
+    ("ch_cbpb_trail", "&6S", CBPB),
+    ("ch_cbpb_trail", "&ZN", CBPB),
+    ("ch_cbpb_trail", "&ZB", CBPB),
+];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
+    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
@@ -1584,7 +1651,7 @@ const CARDS_R1: &[(&str, &str, &str)] = &[
 ];
 const WDT: &str = "William Dunnigan, Gains in Grains, Supplement #2 (the Thrust Method): fixed cents per bushel, so US grain contracts only; wheat is the book's market, corn, oats and soybeans are named on p.58 (rye is not held). Signals and fills on the back-adjusted series, raw price only for the limit-loss band (R4 #764), lane K7.";
 const WDC: &str = "William Dunnigan, New Blueprints, The Thrust Method in Cotton p.174-175: thresholds in cotton points (0.01c per lb), so cotton futures only. Signals and fills on the back-adjusted series (all thresholds are differences), lane K7.";
-const CARDS_PH: &[(&str, &str, &str)] = &[("wdgig_thrust", "&ZW", WDT), ("wdgig_thrust", "&ZC", WDT), ("wdgig_thrust", "&ZO", WDT), ("wdgig_thrust", "&ZS", WDT), ("wdgig_cotton", "&CT", WDC), ("ch_ntt_vidya_cmo", "&6S", "Tushar Chande & Stanley Kroll, The New Technical Trader (Wiley 1994) ch.8 p.179-189 (Tables 8.2-8.3: Swiss franc, CSI #39 perpetual contract, 5/83-5/88 and 6/88-4/93, US$1,500 initial stop): run on the Norgate Swiss franc continuous contract with the US$1,500 stop and one tick (0.0001) literal, back-adjusted daily bars (R4 #293 (1), (3)), lane PH."),("jcurt_jk23_jy", "&6J", JC), ("jcurt_jk25_dm", "&6E", JC), ("jcurt_jk26_bp", "&6B", JC), ("jcurt_jk20_usb", "&ZB", JC), ("jcurt_jk29_bp_lw19", "&6B", JC),("wdgig_pct3", "&ZW", "William Dunnigan, Gains in Grains (1954; New Blueprints for Gains in Stocks and Grains Part IV p.107-111): the 1940 Percentage Wheat Method (3% swings, 1 1/4c penetration, stop-and-reverse as the book's March 1954 wheat record) on the Norgate wheat continuous contract, cents per bushel literal (R4 #293 (1), (4)), lane PH."),("rfcfcp_dtdb", "&FESX", "Robert Fischer, Jens Fischer, Candlesticks, Fibonacci, and Chart Pattern Trading Tools (Wiley 2003) ch.4 p.45-51 (DJ EuroStoxx 50 futures, daily, 300-point swing, Table 4.1 Aug 2001 - Aug 2002): run on the Norgate EURO STOXX 50 continuous contract with the 300 points literal, back-adjusted daily bars (R4 #293 (1), (4)), lane PH."),("ltwr_waverider", "&ZC", WR), ("ltwr_waverider", "&CC", WR), ("ltwr_waverider", "&LE", WR), ("ltwr_waverider", "&HE", WR),
+const CARDS_PH: &[(&str, &str, &str)] = &[("jcurt_jk21_sp_dt", "&SP", JC), ("wdgig_thrust", "&ZW", WDT), ("wdgig_thrust", "&ZC", WDT), ("wdgig_thrust", "&ZO", WDT), ("wdgig_thrust", "&ZS", WDT), ("wdgig_cotton", "&CT", WDC), ("ch_ntt_vidya_cmo", "&6S", "Tushar Chande & Stanley Kroll, The New Technical Trader (Wiley 1994) ch.8 p.179-189 (Tables 8.2-8.3: Swiss franc, CSI #39 perpetual contract, 5/83-5/88 and 6/88-4/93, US$1,500 initial stop): run on the Norgate Swiss franc continuous contract with the US$1,500 stop and one tick (0.0001) literal, back-adjusted daily bars (R4 #293 (1), (3)), lane PH."),("jcurt_jk23_jy", "&6J", JC), ("jcurt_jk25_dm", "&6E", JC), ("jcurt_jk26_bp", "&6B", JC), ("jcurt_jk20_usb", "&ZB", JC), ("jcurt_jk29_bp_lw19", "&6B", JC),("wdgig_pct3", "&ZW", "William Dunnigan, Gains in Grains (1954; New Blueprints for Gains in Stocks and Grains Part IV p.107-111): the 1940 Percentage Wheat Method (3% swings, 1 1/4c penetration, stop-and-reverse as the book's March 1954 wheat record) on the Norgate wheat continuous contract, cents per bushel literal (R4 #293 (1), (4)), lane PH."),("rfcfcp_dtdb", "&FESX", "Robert Fischer, Jens Fischer, Candlesticks, Fibonacci, and Chart Pattern Trading Tools (Wiley 2003) ch.4 p.45-51 (DJ EuroStoxx 50 futures, daily, 300-point swing, Table 4.1 Aug 2001 - Aug 2002): run on the Norgate EURO STOXX 50 continuous contract with the 300 points literal, back-adjusted daily bars (R4 #293 (1), (4)), lane PH."),("ltwr_waverider", "&ZC", WR), ("ltwr_waverider", "&CC", WR), ("ltwr_waverider", "&LE", WR), ("ltwr_waverider", "&HE", WR),
     ("ltwr_waverider", "&ZS", WR), ("ltwr_waverider", "&SB", WR), ("ltwr_waverider", "&ZM", WR), ("ltwr_waverider", "&ZN", WR), ("ltwr_waverider", "&ZB", WR),
     ("ltwr_waverider", "&CL", WR), ("ltwr_waverider", "&CT", WR), ("ltwr_waverider", "&GC", WR), ("ltwr_waverider", "&HG", WR), ("ltwr_waverider", "&NG", WR),
     ("ltwr_waverider", "&6S", WR), ("ltwr_waverider", "&SI", WR)];
@@ -1869,6 +1936,10 @@ mod tests {
         TEST_ROWS.with(|t| t.borrow_mut().clear());
     }
     #[test]
+    fn jk21_stops_at_the_sp_open_change() {
+        assert!(crate::books::mhstp::window("jcurt_jk21_sp_dt").is_some_and(|w| w.0 == "1982-04-21" && w.1 == "1995-07-31"));
+    }
+    #[test]
     fn f1d_bond_tdom_skips_a_partial_first_month() {
         // review B2: the series starts mid-month (1990-01-03 is the 2nd bar of January), so January's TDOM 1 is unknown; February's
         // first bar (index 20) is TDOM 1 -> bought at its open, out at the first profitable opening (bar 21)
@@ -2038,5 +2109,17 @@ mod nthex_load_tests {
         std::fs::remove_file(&p).unwrap();
         let r = &data[super::NTHEX_TICKER];
         assert_eq!((r.len(), r[0].date.as_str(), r[0].close), (1, "1985-01-02", 2.0));
+    }
+}
+
+#[cfg(test)]
+mod evening_open_tests {
+    #[test]
+    fn note_only_for_listed_cards_on_es_and_nq() {
+        assert!(super::evening_open_note("jmtwc_hammer", "E-mini S&P 500 (Norgate &ES)").is_some());
+        assert!(super::evening_open_note("jmtwc_hammer", "SPY").is_none());
+        assert!(super::evening_open_note("hcsc_green_cross", "E-mini S&P 500 (Norgate &ES)").is_none());
+        let cat = crate::connors::catalogue();
+        for id in super::EVENING_OPEN_IDS { assert!(cat.iter().any(|d| d.id == *id), "{id}"); }
     }
 }

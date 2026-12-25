@@ -1166,6 +1166,7 @@ fn base_policy(def:&StrategyDef)->Policy {
     if let Some(p)=pring_policy(def) {return p;} // Pring block
     if crate::books::rotation::is_rotation(def.id) {let mut p=etf(crate::books::rotation::futures_universe(def.id).map_or(ROTATION_BASIS,|u|u.1));p.market_adaptation=def.book=="fbrs";return p;} // lane K28 rotation block
     if crate::books::rotation::is_basket(def.id) {let basis=if def.id=="atm10_weak_rotation" {crate::books::rotation::KNAPP_BASIS} else {BASKET_BASIS};let mut p=requirement("index_or_etf",&["index","etf"],basis);p.market_adaptation=true;return p;} // lane K56 EP5 block
+    if def.id=="bscot_cot_ma" {let mut p=requirement("etf",&["etf"],"Briese, The Commitments of Traders Bible, Ch.9: the rule was tested on S&P 500 futures; run on SPY at its own open as a declared adaptation (R4 #799).");p.market_adaptation=true;return p;}
     if def.id==crate::books::ecqt::PAIR {return requirement("etf",&["etf"],ECQT_PAIR_BASIS);} // lane P1: Chan's GLD/GDX pair on the GLD context
     if def.id==crate::books::hljei::ID {let mut p=requirement("etf",&["etf"],"Haugen & Lakonishok, The Incredible January Effect ch.5 (pdf pp.117-121): the Clark-Ziemba spread, long a small-cap leg and short the S&P 500, 15 December to 15 January; Value Line futures are not held, so the SPY context with IWM as the small-cap leg (declared adaptation, R4 #340), UNVERIFIED");p.market_adaptation=true;return p;} // lane K4 (hljei)
     if def.id==crate::books::dobf2::ID {let mut p=requirement(crate::books::dobf2::POLICY_KIND.0,crate::books::dobf2::POLICY_KIND.1,crate::books::dobf2::POLICY_BASIS);p.market_adaptation=true;return p;} // lane K4 (dobf2)
@@ -1321,6 +1322,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="rfcfcp_fib618" {return index("Fischer, The New Fibonacci Trader Workbook Ch.3 (S&P 500 daily 61.8% correction system): runs on the S&P 500 index daily bars with the book's 80 points scaled to a percent of price (R4 #380); HELD with 7 labelled readings (R4 #339, #484), no result published");}
     if def.id=="donch_5_20" {return future("Trend Following Manifesto, Donchian 5 & 20 system sheet pp.2-4 (stated for commodity futures): runs on the Norgate commodity continuous contracts (corn, soybeans, wheat, coffee, sugar, copper, gold) only, the price-unit table applied to the held back-adjusted prices (R4 #293 (1), #414); HELD with 7 labelled readings (R4 #468(a), lead ruling R4 #483); UNVERIFIED (the sheet prints no results)");} // lane K6 17 Dec 2026 D072696
     if def.id=="balmm_dual_ma" {return future("Balsara, Money Management Strategies for Futures Traders (1992) ch.9 p.152, 157: the always-in 4 and 9 day moving-average crossover, studied on gold, Japanese yen, Treasury bonds and soybeans futures: runs on the Norgate continuous contracts of those four markets only; UNVERIFIED (the book's contracts, roll and data are not printed, the printed optima are hindsight bests)");} // lane K6 20 Dec 2026 D012668 D056509
+    if def.id=="dmast_fadmem1" {return future("Meyers, Advanced Short-Term Systems & Indicators ch. IV: the printed program and its thresholds are stated for Japanese yen futures (price points), so it runs on the Norgate yen continuous contract (&6J) only, with the price unit converted");}
+    if def.id=="lwmil_momentum" {return future("Larry Williams, How I Made One Million Dollars (1973) pp.66-67: the momentum index crossing its own 10-day average, stated for commodities; run on the Norgate back-adjusted continuous contracts of thirteen commodities, a declared adaptation: pp.66-67 name only pork bellies (not held), so the list is our choice (it includes cotton pp.33/41, orange juice pp.37/42 and soybean meal pp.29/49, discussed elsewhere in the book) (R4 #293 (1), #340, #414); no printed result, no costs; UNVERIFIED");} // lane K1 25 Dec 2026
     if def.id=="lwstc_ma18_two_bar" || def.id=="lwstc_soy_oct30" || def.id=="lwstc_lumber_oct" {return future("Larry Williams, Sure Thing Commodity Trading (2006) p.62-63 (18-day average two-bar system, thirteen-market futures results table) and p.42 (soybean 30 October and lumber end of October seasonals): commodity and currency futures rules run on the Norgate continuous contracts; UNVERIFIED (the printed dollar results have no stated test years, costs or roll; the seasonal counts run from 1959)");} // lane K6 16 Dec 2026 D038705
     if def.id=="dhankar_india_tom" {return index("Dhankar and Chakravarty, Calendar Anomalies in Stock Markets, printed p.111-121 (pdf p.7-10): the SENSEX turn-of-the-month effect (calendar days 30, 31, 1, 2) and the conclusion to buy in the second half of a month and sell in the first half; the SENSEX is not held, run on the NSE index series at one fixed unit, a declared application (R4 #340/#364); UNVERIFIED (the chapter prints return statistics, no trade list)");} // lane K6 16 Dec 2026 D014881
     if def.id=="peters_vaga_breadth" {return index("Peters, Chaos and Order in the Capital Markets, Chapter 14 (p.198-199): Vaga's NYSE breadth signals are applied to the S&P 500; run on index price series only (SPX from 1983, DJI from 1965, NYSE advancing and declining issues held to Feb 2020) at one fixed unit, a declared application (R4 #340/#364); UNVERIFIED (the book prints event averages, no trade list)");} // lane K6 16 Dec 2026 D001283
@@ -1637,6 +1640,7 @@ fn base_policy(def:&StrategyDef)->Policy {
         "mbsot" if id=="mbsot_trim_yield" => index("Boucher, The Science of Trading workbook, Timing Models p.21 times S&P futures with the NYSE Arms Index and the S&P dividend yield; S&P 500 only"),
         "mpts" if id=="mpts_sp_cp_yield" => index("Pring, Trading Systems Explained (2003) Ch.17 pp.161-170 times the S&P Composite with the 3-month commercial paper yield; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
         "mzwws" if matches!(id,"mzwws_installment_debt"|"mzwws_monetary_model"|"mzwws_super_model"|"mzwws_double_barreled") => index("Zweig, Winning on Wall Street Ch.4 pp.64-69 (Tables 7-8) time the Zweig Unweighted Price Index and the S&P 500 with US consumer installment debt; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
+        "mzwws" if id=="mzwws_fed_indicator" => index("Zweig, Winning on Wall Street Ch.4 Tables 3-5 (pp.58-60) time the Zweig Unweighted Price Index and the S&P 500 with Federal Reserve rate and reserve changes; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2))."),
         "mzwws" if id=="mzwws_prime_rate" => index("Zweig, Winning on Wall Street Ch.4 Tables 1-2 time the Zweig Unweighted Price Index and the S&P 500 with the US prime rate; index market-timing rule: runs on the S&P index (SPX) only (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
         "ramtm" if id=="ramtm_stock_model" => index("Anderson, Market Timing Models chapters 4 and 9 forecast the S&P 500 with US monthly series; S&P 500 index only (R4 #364 (2))."),
         "sgfun" if id=="sgfun_prime_dow" => index("Schwager, Fundamental Analysis Ch.33 pp.590-591 / Figure 33.9 times the Dow Jones Industrial Average with the US prime rate; index market-timing rule: runs on actual indices (DJIA where held, else SPX), not ETFs or stocks (R4 #364 (2)). It reads the US prime rate (FRED DPRIME), so the India engine, which holds none, refuses it."),
@@ -1664,7 +1668,6 @@ fn base_policy(def:&StrategyDef)->Policy {
         "ch_bta" if member(id,&["ch_65sma3cc","ch_cbpb_time"]) => {
             let mut p=requirement("declared_ohlc_adaptation", &["index","etf","individual_stock"], "Supplied partial Chande 1997 text, printed pp.75-80 and pp.101-111. These two rules are explicitly named OHLC return-based adaptations on actual selected prices; they do not reproduce the original futures contracts, dollar stops, 23-market portfolio or intraday drawdown.");p.market_adaptation=true;p
         },
-        "ch_bta" if member(id,&["ch_cbpb_dollar","ch_cbpb_target","ch_cbpb_trail"]) => future("Chande Tables 4.8-4.10 require actual futures contract dollar/tick values, dated contract/roll prices and supported stop/target ordering. No cash-point or percentage substitute is authorized."),
         _ => review(),
     }
 }
@@ -1689,7 +1692,13 @@ fn one_stock_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
     };
     (!ticker.rsplit(':').next().unwrap_or(ticker).starts_with(file)).then(||Issue{status:"needs_data",note:note.into()})
 }
+/// R4 #814 (4): a signal from a New York close cannot fill at the same day's close of a market that closed earlier.
+pub(crate) fn us_signal_only(def:&StrategyDef,ticker:&str,us:bool)->Option<Issue> {
+    (def.id=="apwms_ma10_nyse" && !us).then(||Issue{status:"needs_data",note:format!("US markets only: the signal is the NYSE Composite, known at the New York close, after the Indian market has closed on that date, so a same-day fill on {ticker} would use a price from the future.")})
+}
 pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
+    if let Some(issue)=us_signal_only(def,ticker,!native_stock && crate::preloaded_market(ticker)!=Some(Market::India) && !ticker.starts_with("NIFTY")){return Some(issue);}
+    if def.id=="bscot_cot_ma" && ticker!="SPY" {return Some(Issue{status:"needs_data",note:format!("Briese tests the large-speculator COT crossover on S&P 500 futures; this card runs on SPY only (R4 #799); {ticker} is not offered.")});}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     if def.book=="apta" && def.id=="apta_nhnl_nse" && (!matches!(ticker,"NIFTY 50"|"NIFTYBANK"|"NIFTY BANK"|"NIFTYMIDCAP100"|"NIFTY MIDCAP 100") || native_stock) {return Some(Issue{status:"needs_data",note:"This declared NSE adaptation of the Appel new-high/new-low rule runs on the actual NIFTY 50, NIFTYBANK or NIFTYMIDCAP100 index contexts with the NSE's own 52-week counts; no other instrument is admitted.".into()});}
     if def.book=="apta" && def.id=="apta_nhnl" && (ticker!="SPX" || native_stock) {return Some(Issue{status:"needs_data",note:"This local Appel application requires the actual SPX index context and NYSE new-high/new-low counts; no other instrument is admitted.".into()});}
@@ -1748,6 +1757,7 @@ pub fn check(def:&StrategyDef,ticker:&str,native_stock:bool)->Option<Issue> {
 /// request flag or a ticker spelling. USD compatibility does not certify the
 /// source's historical adjusted-price basis or its original execution ticks.
 pub fn check_native(def:&StrategyDef,ticker:&str,evidence:&NativeEvidence)->Option<Issue> {
+    if let Some(issue)=us_signal_only(def,ticker,evidence.market()==Market::UnitedStates){return Some(issue);}
     if let Some(issue)=one_stock_issue(def,ticker){return Some(issue);}
     let p=policy(def);
     if let Some(issue)=intraday_p1_symbol_issue(def,ticker,true){return Some(issue);} // intraday phase 1
@@ -2192,7 +2202,7 @@ mod tests {
                 for (t,stock) in [("SPY",false),("QQQ",false),("SPX",false),("NDX",false),("DJI",false),("NIFTY 50",false),("NIFTYBANK",false),("AAPL",true),("RELIANCE",true)] {
                     // Kaeppel's US-only rules keep their own symbol check (kaeppel_symbol_issue; kaeppel_review_... test).
                     // Fosback's Seasonality Indicator likewise (fosback_symbol_issue; fosback_seasonality_runs_on_us_instruments_only test).
-                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
+                    if check(d,t,stock).is_some() && !m3_withdrawn(d.id,t) && crate::intraday_ep6::held_note(d.id,t).is_none() && !crate::books::kpss::US_ONLY.contains(&d.id) && !crate::books::stwiz::US_ONLY.contains(&d.id) && !crate::books::ha6mk::US_ONLY.contains(&d.id) && !crate::books::nfsml::US_ONLY.contains(&d.id) && !crate::books::itatw::US_ONLY.contains(&d.id) && !crate::books::sckcal::US_ONLY.contains(&d.id) && !crate::books::phbttk::US_ONLY.contains(&d.id) && !(crate::books::gtlypt::ADMISSION.reviewed)(d) && d.id!="ch_ntt_to_buy" /* R4 #306: US gate list only */ && d.id!="apwms_ma10_nyse" /* R4 #814: US only, ma10_nyse_is_refused_outside_the_us */ && !crate::books::stkch::US_ONLY.contains(&d.id) /* lane R2A: own test */ {refused.push((d.id,t));}
                 }
             }
         }
@@ -3498,6 +3508,7 @@ mod tests {
         let mut admitted:Vec<&str>=all.iter().filter(|d|(crate::books::apta::ADMISSION.reviewed)(d)).map(|d|d.id).collect();
         admitted.sort();want.sort();assert_eq!(admitted,want);
         for d in all.iter().filter(|d|want.contains(&d.id)) {
+            if d.id=="apwms_ma10_nyse" {continue;} // R4 #814: US only, own test in books/apwms.rs
             assert!(reviewed_cash_rule(d),"{}",d.id);assert_eq!(policy(d).requirement,"index_etf_or_stock","{}",d.id);assert!(policy(d).market_adaptation);
             assert!(metadata_json(d).contains("\"declared_application\""),"{}",d.id);
             for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||crate::intraday_ep6::held_note(d.id,t).is_some(),"{} {t}",d.id);} // K62 #243 (c) / #246

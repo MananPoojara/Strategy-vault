@@ -1,3 +1,4 @@
+import {ruleMark} from './library-progress-page.ts';
 export type ProgressStatus = 'backtested' | 'in_progress' | 'not_backtested';
 export const progressLabels: Record<ProgressStatus, string> = {
   backtested: 'Backtested', in_progress: 'In progress', not_backtested: 'Not Backtested',
@@ -14,6 +15,8 @@ interface Snapshot {
   schema_version: number; as_of: string; catalogue_variant_ids: string[];
   measured_backtests: Measured[];
   catalogue_rule_signatures: Record<string, string>;
+  /** in the page's short copy, instead of the signatures */
+  catalogue_rule_marks?: Record<string, string>;
   authors?: {id: string; books?: {id: string; strategies_found?: number; backtested_strategies?: number}[]}[];
   strategy_methods?: {method_id: string; book_id: string; author_id: string}[];
   release?: {head?: string; engines?: Record<string, {argv?: string[]}>} & Record<string, unknown>;
@@ -65,7 +68,9 @@ export function libraryProgress(definitions: Definition[], input: unknown) {
   const sourceIds = Array.isArray(snapshot?.catalogue_variant_ids) ? [...snapshot.catalogue_variant_ids].sort() : [];
   const current = snapshot?.schema_version === 1 && typeof snapshot.as_of === 'string'
     && ids.length === sourceIds.length && ids.every((id, i) => id === sourceIds[i])
-    && definitions.every(def => snapshot.catalogue_rule_signatures?.[def.id] === definitionSignature(def));
+    && definitions.every(def => snapshot.catalogue_rule_marks
+      ? snapshot.catalogue_rule_marks[def.id] === ruleMark(definitionSignature(def))
+      : snapshot.catalogue_rule_signatures?.[def.id] === definitionSignature(def));
   const measured = current && Array.isArray(snapshot?.measured_backtests)
     ? snapshot.measured_backtests.filter(row => {
       const def = defs.get(row.variant_id);

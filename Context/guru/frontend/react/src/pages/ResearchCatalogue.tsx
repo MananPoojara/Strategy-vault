@@ -49,8 +49,8 @@ export default function ResearchCatalogue() {
     <div className="rc" data-research-catalogue>
       <h2 className="rp-section">Research catalogue</h2>
       <p className="rp-muted rc-src">
-        Categories and books from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
-        <b>{num(d.source.books)}</b> books{d.source.ours ? <>, plus <b>{num(d.source.ours)}</b> we converted that it does not list = <b>{num(d.source.books + d.source.ours)}</b> books</> : null} in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
+        Categories from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
+        <b>{num(d.source.books + (d.source.ours ?? 0))}</b> books in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
       </p>
       <div className="rc-groups" role="list">
         {d.groups.map(x => <GroupCard key={x.key} g={x} buckets={d.buckets} on={x.key === g.key} pick={() => setPick(x.key)} />)}
@@ -74,7 +74,7 @@ function GroupCard({ g, buckets, on, pick }: { g: CatGroup; buckets: CatBucket[]
   return (
     <button type="button" role="listitem" className={`rc-card${on ? " on" : ""}${g.started ? "" : " queued"}`} aria-pressed={on} onClick={pick}>
       <span className="rc-card-name">{g.key}</span>
-      <span className="rc-card-n"><b>{num(g.n)}</b> books{g.ours ? <small className="rp-muted"> · {num(g.ours)} added by us</small> : null}</span>
+      <span className="rc-card-n"><b>{num(g.n)}</b> books</span>
       {g.started && g.counts ? (
         <>
           <Bar counts={g.counts} buckets={buckets} n={g.n} />
