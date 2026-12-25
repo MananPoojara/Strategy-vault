@@ -152,7 +152,7 @@ const NEED_DAXSTK: &str = "needs the 10 DAX component stocks (ALV, BAS, BAY, DAI
 const NEED_FTSE: &str = "needs the S&P Bank Index (BIX) daily closes, which are not held. The other inputs are held or have a futures stand-in: Amex Oil Index (Norgate $XOI, from 1997), FTSE 100 and CAC 40 futures (&LFT, &FCE). The KBW Bank Index ($BKX) is held but is a different index from BIX";
 const NEED_OIL: &str = "needs an oil-stock universe with volume and the XOI index closes, not in the vault (Norgate &CL crude futures and the S&P 500 are held)";
 const NEED_GSTK: &str = "needs a gold-stock universe with volume, gold (XGLD) and XAU closes; not in the vault";
-const NEED_YEN: &str = "needs USD/JPY (or yen futures) daily OHLC, the Dollar Index (DXY) and 10-year Treasury yield (TNX) closes (S&P 500 alone is in the vault)";
+const NEED_YEN: &str = "needs spot USD/JPY daily OHLC (not held); runs on the yen futures as mkits_yen_fut_vol and mkits_yen_fut_reg";
 const NN: &str = "not testable: NeuroShell-trained neural network; the trained weights/network are not printed (Appendix B gives only the training procedure), so the model cannot be reproduced exactly";
 
 const DAX_MA_RULES: &[&str] = &[
@@ -394,7 +394,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
           "No results printed (pp.273-274). MetaStock code of App. A.8 pp.350-352, daily yen futures. The run starts 30 December 1985 because the dollar index series starts in November 1985. Signals read the unadjusted yen and dollar index futures prices (percentage rules); fills and profit are those of the contract held. Declared adaptations: the book's Dollar Index (.DXY) is replaced by the Norgate dollar index futures &DX and its 10-year yield (.TNX) by FRED DGS10, used one day late because it is published the next day, the last value carried over bond-market holidays. Choices the page does not state: (1) orders fill at the next open; (2) an opposite signal reverses the position; (3) after an exit, an entry true on the same bar opens at once; (4) long wins if both are true. Table 17.2 is for the spot USD/JPY pair, not this system. No costs.",
           &["DX_CLOSE", "DX_RAW", "SPX_CLOSE", "DGS10_CARRIED"], false, None),
         nd("mkits_yen_reg", "Yen (USD/JPY) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", NEED_YEN,
-           &["E|Regression divergence vs DXY, TNX disparity (OPT1 MA period not printed) (App. A.8 pp.352-355)"]),
+           &["E|Regression divergence vs DXY, TNX disparity (MA period 10, Table 17.2) (App. A.8 pp.353-355)"]),
+        d("mkits_yen_fut_reg", "Yen Futures (6J) Daily Intermarket Regression System", "Ch.17 Forex", "Long/Short", Status::Live,
+          &["E|Signals on USD/JPY. Buy dollar/yen: the yen / dollar-index regression oscillator fell more than 10 from above 65, the 2-day average above the 15-day for two days, and a positive yen / 10-year-yield disparity or the S&P 500 up over 1.2% (App. A.8 pp.353-355)",
+            "E|Sell dollar/yen short: the oscillator rose more than 10 from below 30 with the 2-day average below the 15-day for two days (same pages)",
+            "X|Sell / cover: the oscillator turning against the 9-day MACD signal, or the 20-day stochastic leaving its extreme with the disparity turning"],
+          "Table 17.2 p.275 prints 28 trades, 71.4% winners, 2001-2007 for spot USD/JPY. MetaStock code of App. A.8 pp.353-355, with the disparity period 10 from Table 17.2. Spot USD/JPY is not held: it is read as 1 / the unadjusted yen futures price (high and low swapped), so a dollar/yen long is a yen futures short; fills and profit are those of the contract held. Declared adaptations: the Dollar Index (.DXY) is the Norgate dollar index futures &DX, the 10-year yield (.TNX) is FRED DGS10 one day late, the last value carried over bond-market holidays. The code and Table 17.2 differ (oscillator level 65 against 70); the code is followed. Choices the page does not state: (1) orders fill at the next open, the book trades at the signal close (p.271); (2) an opposite signal reverses the position; (3) after an exit, an entry true on the same bar opens at once; (4) long dollar/yen wins if both are true. No costs.",
+          &["DX_RAW", "SPX_CLOSE", "DGS10_CARRIED"], false, None),
         d("mkits_euro_ma_im", "Euro (EUR/USD) Daily MA-intermarket System (CRB, TNX)", "Ch.17 Forex", "Long/Short", Status::Live, EURO_IM_RULES, EURO_IM_NOTE,
           &["CRB_CARRIED", "DGS10_CARRIED"], false, None),
     ]);
@@ -418,6 +424,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mkits_rs_etf" => ("mkits_rs", "Katsanos relative strength vs S&P 500", "Test II (VFI)"),
         x if x.starts_with("mkits_gold_") => ("mkits_gold", "Katsanos gold intermarket systems", "Gold (GLD) vs XAU / dollar index / silver"),
         "mkits_yen_fut_vol" => ("mkits_fx", "Katsanos forex systems", "Daily volatility system (yen futures)"),
+        "mkits_yen_fut_reg" => ("mkits_fx", "Katsanos forex systems", "Daily regression system (yen futures)"),
         x if x.starts_with("mkits_yen") => ("mkits_fx", "Katsanos forex systems", "Intermarket - data missing"),
         _ => ("mkits_other", "Katsanos other intermarket systems", "Data missing / not testable"),
     })
@@ -426,6 +433,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     match id {
+        "mkits_yen_fut_reg" => Some(vec![]),
         "mkits_yen_fut_vol" => Some(vec![p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_disparity" => Some(vec![p("hold", "Time exit, bars", 80., 20., 200., 10.), p("basis", "Signal prices: 0 unadjusted (as the book), 1 back-adjusted", 0., 0., 1., 1.)]),
         "mkits_dax_ma" => params("mkits_dax_ma_im").map(|mut v| {
@@ -594,6 +602,54 @@ fn unadjusted(x: &Ctx) -> Option<Vec<crate::Row>> {
     Some(x.r.iter().enumerate().map(|(i, r)| crate::Row { open: o[i], high: h[i], low: l[i], close: c[i], ..r.clone() }).collect())
 }
 
+/// App. A.8 pp.352-355 "Yen (USD/YEN) Daily Intermarket Regression System" (pp.353-355), MetaStock code term by term, OPT1 = 10 (Table 17.2).
+/// USD/JPY is read as 1 / the unadjusted yen futures price; a long USD/JPY signal is a short of the yen futures, so `dir` is flipped.
+fn yen_fut_reg(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
+    let (Some(spx), Some(dxy), Some(y), Some(mut r)) = (x.extra.get("SPX_CLOSE"), x.extra.get("DX_RAW"), x.extra.get("DGS10_CARRIED"), unadjusted(x)) else { return vec![] };
+    for b in &mut r { (b.open, b.high, b.low, b.close) = (1.0 / b.open, 1.0 / b.low, 1.0 / b.high, 1.0 / b.close); }
+    let s = Ctx::new(&r, &r, &[]);
+    let (c, n) = (&s.c, s.c.len());
+    let mut last = f64::NAN;
+    let tnx: Vec<f64> = (0..n).map(|i| { if i > 0 && y[i - 1].is_finite() { last = y[i - 1]; } last }).collect();
+    let map = |f: &dyn Fn(usize) -> f64| -> Vec<f64> { (0..n).map(f).collect() };
+    let (rs1, rs2) = (roc(c, 15), roc(dxy, 15));
+    let (cr, s1, s2) = (correl(&rs1, &rs2, 200), stdev(&rs1, 200), stdev(&rs2, 200));
+    let (m1, m2) = (sma(&rs1, 200), sma(&rs2, 200));
+    let diverg = ema(&map(&|i| { let b = cr[i] * s1[i] / (s2[i] + 0.001); b * rs2[i] + (m1[i] - b * m2[i]) - rs1[i] }), 3);
+    let (lo, hi) = (llv(&diverg, 200), hhv(&diverg, 200));
+    let (num, den) = (sma(&map(&|i| diverg[i] - lo[i]), 3), sma(&map(&|i| hi[i] - lo[i]), 3));
+    let im = map(&|i| num[i] * 100.0 / den[i]);
+    // no minus sign on the yield disparity: the printed code is for USD/JPY (p.273: the minus sign is for yen per dollar inverted)
+    let dis = { let (e, t) = (ema(c, 10), ema(&tnx, 10)); ema(&map(&|i| (tnx[i] - t[i]) / t[i] * 100.0 - (c[i] - e[i]) / e[i] * 100.0), 3) };
+    let (c2, c15) = (sma(c, 2), sma(c, 15));
+    let mac = macd(c);
+    let mac9 = ema(&mac, 9);
+    let k = stoch(&s, 20, 3);
+    let km = sma(&k, 4);
+    let (lv20, lv80) = (vec![20.0; n], vec![80.0; n]);
+    let r_spx = roc(spx, 1);
+    let (im_h, im_l, di_h, di_l) = (hhv(&im, 4), llv(&im, 4), hhv(&dis, 2), llv(&dis, 2));
+    let alert = |t: usize, f: &dyn Fn(usize) -> bool| (t.saturating_sub(2)..=t).any(|i| f(i));
+    // signals on USD/JPY
+    let entry = |t: usize| -> f64 {
+        if t == 0 { return 0.0; }
+        if im_h[t] > 65.0 && im[t] < im_h[t] - 10.0 && c2[t - 1] > c15[t - 1] && c2[t] > c15[t] && (dis[t] > 0.0 || r_spx[t] > 1.2) { return 1.0; }
+        if im_l[t] < 30.0 && im[t] > im_l[t] + 10.0 && c2[t - 1] < c15[t - 1] && c2[t] < c15[t] { return -1.0; }
+        0.0
+    };
+    let exit = |t: usize, dir: f64| -> Option<&'static str> {
+        if t == 0 { return None; }
+        if dir > 0.0 {
+            if im_l[t] < 30.0 && im[t] > im_l[t] && mac[t] < mac9[t] { Some("oscillator turned up, MACD below signal") }
+            else if alert(t, &|i| cross(&lv80, &k, i)) && k[t] < 78.0 && k[t] < km[t] && di_l[t] < 0.0 && dis[t] > dis[t - 1] { Some("stochastic below 80, disparity turning up") }
+            else { None }
+        } else if im_h[t] > 65.0 && im[t] < im_h[t] && mac[t] > mac9[t] { Some("oscillator turned down, MACD above signal") }
+        else if alert(t, &|i| cross(&k, &lv20, i)) && k[t] > 22.0 && k[t] > km[t] && di_h[t] > 0.0 && dis[t] < dis[t - 1] { Some("stochastic above 20, disparity turning down") }
+        else { None }
+    };
+    next_open_reverse(x, from, to, 0, |t| -entry(t), |t, d| exit(t, -d))
+}
+
 /// App. A.8 pp.350-352 "Yen Futures Daily Intermarket Volatility System", the MetaStock code term by term
 /// (SEC1 = S&P 500, SEC2 = dollar index, SEC3 = 10-year yield; the yield is the previous bar's print).
 fn yen_fut_vol(x: &Ctx, from: usize, to: usize, adjusted: bool) -> Vec<Trade> {
@@ -722,6 +778,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let n = x.c.len();
     match id {
         "mkits_dax_disparity" => Some(dax_disparity(x, from, to, u("hold"), u("basis") == 1)),
+        "mkits_yen_fut_reg" => Some(yen_fut_reg(x, from, to)),
         "mkits_yen_fut_vol" => Some(yen_fut_vol(x, from, to, u("basis") == 1)),
         "mkits_dax_ma" | "mkits_dax_ma_im" => {
             // the intermarket card adds Euro Stoxx conditions (App. A.4 pp.329-331) to some of the same terms
@@ -1247,7 +1304,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), cat.len());
-        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 23);
+        assert_eq!(cat.iter().filter(|d| d.status == Status::Live).count(), 24);
         for d in &cat { assert!(family_of(d.id).is_some()); }
     }
 }

@@ -71,7 +71,8 @@ pub fn vix_open_end(ctx:&Ctx,def:&crate::connors::StrategyDef,to:usize)->(usize,
 // K1 (24 Dec 2026): apta_monetary averages the yield prints a week has (apta.rs), so a bond-market holiday carries no information.
 // K4 (24 Dec 2026): maetf_ultimate averages DGS10/DTB3 by month like maetf_composite_rates (R4 #372), so a bond-market holiday carries no information.
 // K6 (24 Dec 2026, R4 #727): the masmt 2:1 cards accrue DPRIME/DTB3 at the last print within ten bars (masmt.rs lagged), so a bond-market holiday carries no information.
-const GAP_FIXED_WINDOW:&[&str]=&["masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
+// K6 (25 Dec 2026): mzwws_double_barreled tests a ten-day A/D sum (fixed look-back).
+const GAP_FIXED_WINDOW:&[&str]=&["mzwws_double_barreled","masmt_vakkur_lev_seasonal","masmt_vakkur_lev_all","masmt_pres_lev2","masmt_pres_lbm","masmt_pres_optimal","rgc_tb_xau_div","rgc_tb_uty_div","rgc_cl_xoi_div","rgc_gc_xau_dm","rgc_ga1909","wmny_bond_band","phbt_vix_bb_weekly","hbqts_fvx","javivol_skew_trade","rgt_cbo_dollar","lwpro_bond_opens","nfgu_r2_metals","pring120_rule","weir_ten_year_10pct","mzwws_prime_rate","stad5_im2","ftfed_small_large","gadm_gem","gadm_abs_sp500","gadm_rel_acwi","gadm_ma10_sp500","fkpp_permanent","fkpp_permanent_yearly","fidmm_ema04","rubpi_floor0","mwusmg_401k_rotation","kdta_adr191","trin4","trin4_12","trin3_10","trin3_11","trin2_11","spmt_trin_1","spmt_trin_2","spmt_trin_3","spmt_trin_4","spmt_trin_5","ats_trin_thrust","ptjmt_trin_thrusts","scarms_265","kdta_arms265","kdta_arms_ext","kdta_arms10ma","ndbrm_trin40","scarmx_21_55","apwms_trin5","apwms_updown_vol","apwms_ad10","mbhfe_tbill_roc","mbhfe_tbond_roc","mbhfe_yield_curve","arebta_d_djta","arebta_d_hlr10","arebta_d_hlr30","arebta_d_pt10y","arebta_e_durspd","arebta_tt_pt10y","arebta_ti_vl","arebta_ti_hlr30","arebta_e_pt10y","maetf_rising_rates","maetf_yield_curve","cgscy_yield_curve","apbtm_weekly_breadth","maetf_composite_rates","vkyld_cash","nfgu_pal_model","mbhfe_sp_40wk_rates","apta_monetary","lkqts_rate_timing","mpts_crb_gold","mbhfe_bond_bill_utility","mbhfe_crb_roc","ndbrm_nasdaq_ad","maetf_ultimate"];
 // K2 (24 Dec 2026, lead 05:31): these cards carry the position over a day without a VIX bar (books::rhvix), so an interior VIX gap must not move the start.
 const VIX_GAP_CARRY:&[&str]=&["rhvix_ma_vix","rhvix_gld_vix"];
 /// Series a rule reads (shared by check and auto_end). The minute path reads no derived series.
@@ -143,7 +144,8 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     let minutes=minute_path(def,p);
     if let Some(m)=ctx.minutes.filter(|_|minutes) {ends.push((upto(m.last()),format!("1-minute bars for {ticker}")));}
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
-    for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)) {
+    // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
+    for name in india_vxo_close(def,ctx,required_series(def,p,minutes)).into_iter().filter(|n|!event_column(n)).chain((def.id=="mzwws_super_model").then_some("VALUE_LINE_GEOM")) {
         if let Some(v)=ctx.series(name) {ends.push(((0..=to.min(v.len().saturating_sub(1))).rev().find(|&i|v[i].is_finite()),format!("{name} data")));}
     }
     for name in &end_series(ctx,def,p) {
@@ -275,6 +277,20 @@ mod end_series_tests {
             let def=c.into_iter().find(|d|d.id==id).unwrap();
             assert_eq!(auto_end(&ctx,&def,0,99,&Params::from([(k.to_string(),v)])).0,end,"{id} {k}={v}");
         }
+    }
+}
+#[cfg(test)]
+mod super_model_end_tests {
+    use super::*;
+    #[test]
+    fn the_super_model_ends_with_value_line() {
+        let rows:Vec<crate::Row>=(0..100).map(|i|crate::Row {ticker:"SPX".into(),date:format!("2020-{:02}-{:02}",i/28+1,i%28+1),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);
+        let mut vl=vec![1.0;100];vl[41..].fill(f64::NAN);
+        ctx.extra.insert("VALUE_LINE_GEOM".into(),vl);
+        let get=|id:&str|books::mzwws::catalogue().into_iter().find(|d|d.id==id).unwrap();
+        assert_eq!(auto_end(&ctx,&get("mzwws_super_model"),0,99,&Params::new()).0,40);
+        assert_eq!(auto_end(&ctx,&get("mzwws_monetary_model"),0,99,&Params::new()).0,99);
     }
 }
 #[cfg(test)]
@@ -790,7 +806,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                     return issue("not_testable", format!("Not published on {}. Multi-ETF rotation: runs only in the SPY context (SPY is the calendar and benchmark; the rule holds the ETFs named in its trades). Open it on SPY for the results.", row.ticker));
                 }
                 if let Some(h)=crate::futures::held(def.id,&row.ticker) {return issue("not_testable",format!("Not published on {}: {h}. {}",row.ticker,g.reason));} // lane F1C (#240): a held market says why
-                if matches!(def.id,"mkits_dax_disparity"|"mkits_yen_fut_vol") { // R4 #645.4: percentage rules, not fixed amounts
+                if matches!(def.id,"mkits_dax_disparity"|"mkits_yen_fut_vol"|"mkits_yen_fut_reg") { // R4 #645.4: percentage rules, not fixed amounts
                     return issue("not_testable", format!("Not published on {}: this percentage rule is written for one futures contract and reads its unadjusted prices and its companion series; it is run only on {}. {}", row.ticker, allowed.join(", "), g.reason));
                 }
                 if def.id=="ch_ntt_to_buy" { // the NYSE-breadth parent: say that the published NSE twin exists (R4 #306/#340)
