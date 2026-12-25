@@ -314,6 +314,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// The path walk's stop on piece `g`; a lock armed exactly at the end of the previous piece is hit by a fall from that level (Codex).
+fn stop_hit(g: &crate::intraday_ep6::Seg, s: f64, armed: bool, d: f64) -> bool { g.inside(s) || (armed && g.starts_at(s) && d * (g.b - s) < 0.0) }
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !id.starts_with("atm00_") { return None; }
     let schema = params(id)?;
@@ -348,7 +350,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let days = t - q.ei + usize::from(q.kind == "open");
                 if t > q.ei {
                     let lock_lvl = q.epx * (1.0 + q.dir * lp);
-                    let touched = |k: usize| if q.dir > 0.0 { h[k] >= lock_lvl } else { l[k] <= lock_lvl };
+                    let tol = lock_lvl.abs() * 1e-9;
+                    let touched = |k: usize| if q.dir > 0.0 { h[k] >= lock_lvl - tol } else { l[k] <= lock_lvl + tol };
                     // lock armed once an earlier bar of the trade reached it intrabar (or closed beyond it, p.lock_close)
                     let k0 = if q.kind == "open" { q.ei } else { q.ei + 1 };
                     let armed = (k0..t).any(|k| if lock_close { q.dir * (c[k] - lock_lvl) >= 0.0 } else { touched(k) });
@@ -360,7 +363,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                             return Some((px, if why.starts_with("stop") && armed { "lock-in stop" } else { why }));
                         }
                         // armed on this bar intrabar and closed back through the lock: the lock was hit after the touch
-                        if !armed && !lock_close && touched(t) && q.dir * (c[t] - lock_lvl) < 0.0 {
+                        if !armed && !lock_close && touched(t) && q.dir * (c[t] - lock_lvl) < -tol {
                             return Some((lock_lvl, "lock-in stop (same bar)"));
                         }
                         None
@@ -388,7 +391,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                                 } else {
                                     let s = if z.0 { lock_stop } else { stop };
                                     // a lock armed exactly at the end of the previous piece is hit by a fall from that level (Codex)
-                                    if g.inside(s) || (z.0 && s == g.a && d * (g.b - s) < 0.0) { z.1 = Some((g.fill(s), if z.0 { "lock-in stop" } else { "stop" })); ev.push(Ev { k: 0, px: g.fill(s), up: d < 0.0 }); }
+                                    if stop_hit(g, s, z.0, d) { z.1 = Some((g.fill(s), if z.0 { "lock-in stop" } else { "stop" })); ev.push(Ev { k: 0, px: g.fill(s), up: d < 0.0 }); }
                                 }
                             }
                             ev
@@ -480,6 +483,20 @@ mod tests {
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1),
             open: o, high: h, low: l, close: c, volume: Some(1.0) }).collect()
+    }
+    /// R4 #895 (3), K3 review: the piece that arms the lock can end a hair short of it; the next falling piece still fills it.
+    #[test]
+    fn a_lock_armed_a_hair_short_is_filled_by_the_next_piece() {
+        use crate::intraday_ep6::Seg;
+        for d in [1.0, -1.0] {
+            let lock = 100.6;
+            let end = lock * (1.0 - d * 1e-15);
+            let arm = Seg { a: 100.6 - d, b: end, gap: false };
+            let back = Seg { a: end, b: 100.6 - d, gap: false };
+            assert!(end != lock && arm.inside(lock), "armed, dir {d}");
+            assert!(stop_hit(&back, lock, true, d), "filled, dir {d}");
+            assert!(!stop_hit(&back, lock, false, d), "no start fill without the lock, dir {d}");
+        }
     }
     /// Fourplay (lane K44): adds of the initial share count at entry x 1.01, 1.02, 1.04 (buy stops, gap = open), all out at
     /// the cross below the MA; each add is one unit (weight 1, units::W::Qty sizes it by quantity).

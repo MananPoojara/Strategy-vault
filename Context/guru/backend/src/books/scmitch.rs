@@ -78,11 +78,11 @@ fn walk(s: &mut St, segs: &[Seg], buy: Option<f64>, stop: f64, live: bool, k: us
                 let px = seg.fill(b);
                 s.pos = Some((k, px, Day::Plain)); entered = true; ev.push(Ev { k: 0, px, up: true });
                 if live && stop >= px { s.done.push((k, px, px, Day::Plain, "stop (at or above the entry fill)")); s.pos = None; ev.push(Ev { k: 1, px, up: false }); }
-                cur = if g.gap { g.b } else { b }; continue; } } }
+                cur = px; continue; } } }
             if let Some((e, px0, m)) = s.pos { if (e < k || live) && !seg.up() && seg.inside(stop) {
                 let px = seg.fill(stop);
                 s.done.push((e, px0, px, m, "exit stop")); s.pos = None; ev.push(Ev { k: 1, px, up: false });
-                cur = if g.gap { g.b } else { stop }; continue; } }
+                cur = px; continue; } }
             break;
         }
     }
