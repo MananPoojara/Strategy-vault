@@ -60,7 +60,7 @@ The S&P 500 is the SPX cash index on US stocks/indices/ETFs. On Indian stocks an
           &["E|Baseline entry (rules 1-9)", "X|\"Exit on High of Day\" (workbook p.51-53: 3% lap 6.28%, 4% lap 7.24%, 5% lap 8.17% average)"],
           "Alvarez Trades.xls holds exactly this list: 7,230 trades 2000-2004, average 6.28%, 99.96% > 0. It measures the 'travel range', not a strategy.", None),
         d("afactor_portfolio", "Alvarez Factor · daily portfolio",
-          Status::NeedsData("a whole stock universe on one equity curve: the engine backtests one ticker per run, and the book's US stock universe 2000-2004 is not in the vault"),
+          Status::NeedsData("held (R4 #745): the book requires yesterday's close above 10 dollars and a 20-day average volume above 100,000 shares (workbook p.13); the held stock files are split-adjusted, so neither floor can be applied without looking ahead, and the book's US stock universe of 2000-2004 is not held"),
           &["E|Baseline signals across all stocks each day",
             "F|\"If there are less than 10 triggers for the day, invest 1/10 of portfolio in each stock.\" (Stats.xls, MonthlyHistogram)",
             "F|\"If there are 10 or more triggers, then the return of the portfolio that day is the average return of all stocks that triggered that day.\""],

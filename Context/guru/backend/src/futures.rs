@@ -286,6 +286,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
     ("pbwts_dow_oc", 43, " It trades the open every Monday-Friday it is set for; 43 of its &ZB trades fall in those months and enter at the open."), // Q455
     ("rgc_ga1723", 9, " It buys at the open: 8 of its &ZB entries fall in those months (9 trades are held through them)."), // Q455
+    ("mrina_im_groups", 0, " It fills at the open; 1 of its &ZB trades is held through those months and none enters or leaves in them."), // R4 #859
     ("rgc_cot", 5, " 4 of its &ZB trades are entered in those months (8 open fills) and 1 more is held into them."), // R4 #774
     ("dmst2_noisechannel2", 6, " 6 of its &ZB trades are held through those months; none fills at an open there."),
     // Q428 (K1, 27 Nov 2026): counts measured on the Norgate &ZB runs (fills at the raw open in 1999-12..2000-10; trades held through those months in the sentence)
@@ -772,6 +773,7 @@ const POSITIVE_RAW_ONLY: &[&str] = &["rjmil_bigtrend" /* lane K1 */, "dunci_ma10
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
     "hcta_crude_oil_feb_long", "hcta_crude_oil_apr_long" /* lane D2: Almanac crude seasonals hold across 2020-04-20 */,
     "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */,
+    "mrina_im_groups" /* lane K6: stop-and-reverse on &CL, run ends 2020-04-17 */,
     "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_xoi_div", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */];
 /// The first bar whose unadjusted open/high/low/close is <= 0, for a POSITIVE_RAW_ONLY card on a futures context.
 pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
@@ -1207,7 +1209,7 @@ const CARDS_K1CB: &[(&str, &str, &str)] = &[
 ];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
+    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1LW, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K6MR, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
@@ -1912,6 +1914,8 @@ const CARDS_K4WT: &[(&str, &str, &str)] = &[("wtfx_ema_5_20_60", "&6E", crate::b
 const CARDS_K4JG: &[(&str, &str, &str)] = &[("jgfx_follow_oil", "&6C", crate::books::jgfx::BASIS_OIL), ("jgfx_follow_gold", "&6A", crate::books::jgfx::BASIS_GOLD)];
 const GCGAS4: &str = "George Cole, Graphs and Their Application to Speculation (1936) ch.VII p.153 (Plan No. 4): run on the Norgate wheat continuous contract (&ZW, prices in cents), the book's own market; held, no figures published (R4 #339/#484).";
 const CARDS_K4GC: &[(&str, &str, &str)] = &[("gcgas_plan4", "&ZW", GCGAS4)];
+const MRIM: &str = "Murray A. Ruggiero Jr., Inside Advantage Special Intermarket Classic Issue (May 1998) p.1-3: weekly T-bond and crude oil futures signals from S&P 500 stock groups; run on the Norgate back-adjusted continuous T-bond (&ZB) and crude oil (&CL) contracts, the markets the source trades (R4 #854).";
+const CARDS_K6MR: &[(&str, &str, &str)] = &[("mrina_im_groups", "&ZB", MRIM), ("mrina_im_groups", "&CL", MRIM)];
 const CARDS_K4MA: &[(&str, &str, &str)] = &[("jpma_two_range", "&ZS", crate::books::jpma::FUTURES_BASIS), ("jpma_two_range", "&ZC", crate::books::jpma::FUTURES_BASIS)];
 const CARDS_K4TP: &[(&str, &str, &str)] = &[("tpl301_three_closes", "&6B", TPL301), ("tpl301_three_closes", "&6C", TPL301), ("tpl301_three_closes", "&6J", TPL301), ("tpl301_three_closes", "&6S", TPL301), ("tpl301_three_closes", "&CC", TPL301), ("tpl301_three_closes", "&CL", TPL301), ("tpl301_three_closes", "&CT", TPL301), ("tpl301_three_closes", "&DX", TPL301), ("tpl301_three_closes", "&GC", TPL301), ("tpl301_three_closes", "&HE", TPL301), ("tpl301_three_closes", "&HG", TPL301), ("tpl301_three_closes", "&HO", TPL301), ("tpl301_three_closes", "&KC", TPL301), ("tpl301_three_closes", "&LE", TPL301), ("tpl301_three_closes", "&NG", TPL301), ("tpl301_three_closes", "&PL", TPL301), ("tpl301_three_closes", "&SB", TPL301), ("tpl301_three_closes", "&SI", TPL301), ("tpl301_three_closes", "&SP", TPL301), ("tpl301_three_closes", "&ZB", TPL301), ("tpl301_three_closes", "&ZN", TPL301), ("tpl301_three_closes", "&ZS", TPL301), ("tpl301_three_closes", "&ZM", TPL301), ("tpl301_three_closes", "&ZW", TPL301), ("tpl301_three_closes", "&ZL", TPL301), ("tpl301_three_closes", "&GE", TPL301)];
 const JCTRA: &str = "Mark Jurik (ed.), Computerized Trading (1999) ch.14 (Strasser), Intermarket Moving Average pdf p.250 and Intermarket Three pdf pp.256-264: the S&P 500 traded from the T-bond, on the Norgate back-adjusted continuous S&P 500 (&SP) with the T-bond (&ZB) as the second series (R4 #340 adaptation)";

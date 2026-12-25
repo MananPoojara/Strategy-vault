@@ -33,7 +33,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut d: Vec<D> = vec![];
     if let Some(f) = x.fut {
         for i in from..=to {
-            let Some((m, _)) = f.fut_day(&x.r[i].date) else { continue };
+            let Some((m, _)) = f.fut_bar(&x.r[i].ticker, &x.r[i].date) else { continue }; // R4 #851: daily bars, no volume read
             if m.is_empty() { continue; }
             d.push(D { i, o: m[0].o, h: m.iter().map(|b| b.h).fold(f64::MIN, f64::max), l: m.iter().map(|b| b.l).fold(f64::MAX, f64::min), c: m[m.len() - 1].c, m });
         }
