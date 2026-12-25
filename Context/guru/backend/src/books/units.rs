@@ -54,6 +54,8 @@ const RULES: &[(&str, W, bool, bool)] = &[
     // lane K67 (R4 #264 (3)): Active Trader Nov 2003 Table 3 takes every spike-reversal signal, overlapping ones too (one
     // contract each, entered and exited on the close)
     ("atm03_spike", W::Qty, false, false),
+    // R4 #867, lane K6: Active Trader Mar/Apr 2010 short rule, up to three units (p.34), a third of the account each, all covered together
+    ("atm10_sysdes_short", W::Money, false, false),
     // lane K68 (R4 #265): Active Trader May 2003 p.54, gap closer: "The system will maintain multiple open long positions",
     // "Risk 9 percent of account equity per trade" (each gap its own position, p.w of the account value at its open fill)
     ("atm03_gap_closer", W::Money, false, false),
