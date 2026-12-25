@@ -1762,7 +1762,8 @@ fn order_slots(x: &Ctx, m: &Members, id: &str, from: usize, to: usize, p: &Param
             let (xi, gone) = match e.get(e.partition_point(|&k| k < t + exit_after))  // exit_after 1: the fill day's close does not count
              { Some(&k) => m.exit_at(a, k + 1), None => m.exit_at(a, n) };
             held.push(plans.len());
-            plans.push(P5 { px, a, dir: 1., i: t, io: false, x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 1. / slots as f64, legs: 0,
+            // prap1 buys at the open (market order); the other slot cards fill at a limit inside the day
+            plans.push(P5 { px, a, dir: 1., i: t, io: id == "prap1_portfolio", x: xi, xo: !gone && xi != usize::MAX, sleeve: 0, size: 1. / slots as f64, legs: 0,
                 why: format!("{} {} {}", if second { "second entry, next day under the 2-day SMA on" } else { "set up on" }, x.r[t - 1].date, why(rank)),
                 xwhy: if gone { "the stock's price file ends".into() } else { exit_why.into() } });
         }
