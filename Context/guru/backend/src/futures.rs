@@ -751,7 +751,23 @@ pub fn data2_issue(id: &str, x: &Ctx) -> Option<String> {
 /// R4 #334 (lane PF): a card whose US$ rules need the contract's multiplier, on a contract where it is known only for a period
 /// (MARKETS NaN = unknown): only that period is published on that contract.
 /// (card, contract, first, last, why) - lane PF also uses it for a source-era window (scchvid, R4 #293 (4)).
-const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
+const USD_WINDOW: &[(&str, &str, &str, &str, &str)] = &[
+    // R4 #801: the other &SP cards that enter or gap-fill at the open (rev/SP-OPEN-1225.md classes A, B, C); per contract, their other markets keep the whole history
+    ("rgc_mon_tb26", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("stad11_miser", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("ehcat_stoch_anticipation", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_ma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jctra_intermarket_three", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("kzex_countertrend", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("tpl301_three_closes", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("utt302_chande_pb", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("w59tw_bci", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr1", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("jcrtr_tr2", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("pfwlk_ma50_break", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scabeldiv_sma", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("scmoore_sp", "&SP", "1982-04-21", "1995-07-31", crate::books::mhstp::OPEN_WHY),
+    ("tcdt_tb_orb2", "&ZB", "1979-01-02", "1987-12-31", TB2_WHY),("andro_andromeda", "&DX", "1985-11-20", "1996-07-31", USD_WHY),
     ("scchvid_ravi", "&SP", "1982-04-21", "1991-07-31", SCCHVID_WHY), ("ch_bta2_65sma_ravi", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("scgusper_4_5_8", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("lwnl_tg_close", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_moy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("acbff_rx15", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("dmast_kalman_ghk", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("ss_study_gap_failure_buy", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_tdom17_long", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("rgc_runaway_gap_f5", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp1", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY), ("tcdt_idp2", "&SP", "1982-04-21", "1995-07-31", V5_PIT_WHY)];
 const SCCHVID_WHY: &str = "the article's reference deviations (6 and 4 S&P points, 'a 10-year average' of 1980s weekly data) are used literally on the S&P contract (R4 #293 (4)); they belong to the article's period (to July 1991), and later the smoothing constant 0.15 x s10 / 4 exceeds 1 on more and more weeks, so only that period is published";
 const USD_WHY: &str = "the contract's US$ per point is known only to 1996-07-31 (R4 #323/#324: US$500 per index point 1985-11..1996-07; the start of the later US$1,000 contract is not established), and this card's $4,000 risk limit and $10,000 profit exit need it (R4 #334)";
