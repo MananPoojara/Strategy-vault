@@ -13,6 +13,7 @@ const ACWI: &str = "Needs monthly total returns of MSCI ACWI ex-U.S. (MSCI World
 
 /// Lane K4 (17 Dec 2026, lead order 03:51, D039034): the three ETF-rotation cards added to gadm_gem / gadm_abs_sp500.
 const ROT_NOTE_REL: &str = "[Declared adaptation, R4 #339/#340/#400; 3 labelled readings; unverified] The same ETF stand-ins as GEM (SPY for the S&P 500, EFA for ACWI ex-U.S., AGG for the aggregate bond index, FRED DTB3 for the bill; price returns; account from 2003-09). Decisions are taken at the month-end close and filled at the open of the second trading day of the next month (R4 #372). Table 8.3 p.98 relative momentum: the stronger of the S&P 500 and ACWI ex-U.S. over the preceding 12 months is held (printed); ACWI is read as its two components SPY and EFA, so the card holds the better 12-month return of the two and is always invested. Counted readings: (1) the 12-month window ends as in GEM (a); (2) month-end decision with a second-trading-day open fill (c); (3) a missing month is skipped (d). Printed result for comparison only (1974-2013 total-return indexes): +556 bp a year over ACWI (p.98); nothing is compared.";
+const APPB_NOTE: &str = "[Declared adaptation, R4 #339/#340/#400; 4 labelled readings; unverified] Appendix B single asset: hold the chosen asset while its 12-month return beats U.S. Treasury bills over the same 12 months, else hold bills; reviewed monthly (p.148-149). Setting: SPY for MSCI US (signal on price returns, dividends left out), EFA for MSCI EAFE (signal on dividend-adjusted closes, from 2001-08), GLD for gold (signal on price). The account earns price returns and DTB3 interest while out; no dividends. The book's Treasury, credit, high-yield, REIT and GSCI series are not offered: their income is most of the return and no total-return series of them is held. The book deducts 20 bp per switch (use the cost setting). Unstated choices, numbered one per item (4): (1) the 12 months run from the last close of the month 12 months earlier to the last close of this month; (2) the bill return is the compounded product of 12 monthly returns, each the DTB3 print of the last business day before that month end divided by 12; (3) decided at the month-end close, filled at the open of the second trading day of the next month; (4) a month with a missing value is skipped and the earlier holding stays. Printed 1974-2012 (Table B.2, total-return indexes, not reproducible here): MSCI US 12.26% a year with a 22.90% maximum month-end drawdown (11.62% and 50.65% without the rule), EAFE 10.39% / 25.14% (11.56% / 56.40%), gold 13.68% / 24.78% (9.44% / 61.78%). SPY calendar (rotation account).";
 const ROT_NOTE_MA10: &str = "[Declared adaptation, R4 #339/#340/#400; 3 labelled readings; unverified] The same ETF stand-ins as GEM (SPY for the S&P 500, EFA for ACWI ex-U.S., AGG for the aggregate bond index, FRED DTB3 for the bill; price returns; account from 2003-09). Decisions are taken at the month-end close and filled at the open of the second trading day of the next month (R4 #372). Table 9.1 p.122: the S&P 500 is held while its price is above its 10-month moving average, else the U.S. aggregate bond index. Counted readings: (1) the average is the simple mean of the last ten month-end closes, the current one included; (2) month-end decision with a second-trading-day open fill (c); (3) a month with a missing price is skipped (d). No bill series is used. Printed result for comparison only: 74% of the time in stocks, 49 trades (p.122); nothing is compared.";
 const ROT_NOTE_ABS_ACWI: &str = "[Declared adaptation, R4 #339/#340/#400; HELD, 5 counted readings; unverified] The same ETF stand-ins as GEM (SPY for the S&P 500, EFA for ACWI ex-U.S., AGG for the aggregate bond index, FRED DTB3 for the bill; price returns; account from 2003-09). Decisions are taken at the month-end close and filled at the open of the second trading day of the next month (R4 #372). Table 8.3 p.98 absolute momentum applied to ACWI. Counted readings: the four shared GEM readings (a) the 12 months run from the last close of the month 12 months earlier to the last close of this month; (b) the bill return over the 12 months is the compounded product of 12 monthly DTB3 prints (last business day before each month end) divided by 12; (c) month-end decision, fill at the open of the second trading day; (d) a month with a missing price or bill value is skipped and the earlier holding stays the same and (5) ACWI is read as half SPY and half EFA (the book gives no weights). Five is over four (R4 #400, REV-1217f), so the card is held: code and independent reference kept, no result published. Printed result +381 bp a year (pp.98-99) is not compared.";
 
@@ -20,7 +21,7 @@ const ROT_NOTE: &str = "[Declared adaptation, R4 #339/#340/#400; 4 labelled read
 macro_rules! nd {
     ($id:expr, $name:expr, $group:expr, $status:expr, $rules:expr, $notes:expr) => {
         StrategyDef { id: $id, name: $name, group: $group, session: 0, dir: "Long", status: $status, needs_volume: false,
-            needs_vix: false, needs_series: if matches!($id, "gadm_gem" | "gadm_abs_sp500" | "gadm_abs_acwi") { &["DTB3"] } else { &[] }, book: BOOK, rules: $rules, notes: $notes, claim: None }
+            needs_vix: false, needs_series: if $id == "gadm_appb_abs" { &["DTB3", "ADJ_EFA"] } else if matches!($id, "gadm_gem" | "gadm_abs_sp500" | "gadm_abs_acwi") { &["DTB3"] } else { &[] }, book: BOOK, rules: $rules, notes: $notes, claim: None }
     };
 }
 
@@ -60,14 +61,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"We can select an equally weighted basket of the top-performing sectors using relative strength momentum\" (p.131)",
               "X|\"When the U.S. stock market is in a downtrend, according to absolute momentum, DMSR moves all of its assets into the Barclays Capital U.S. Aggregate Bond Index\" (p.131)"],
             "1993-2013, Table 9.5 (image)."),
-        nd!("gadm_appb_abs", "Absolute momentum, single asset vs T-bills (Appendix B)", "Appendix B · Absolute momentum", Status::NeedsData(
-            "Needs monthly total returns (interest and dividends) of the asset and of 90-day US Treasury bills; the vault has price OHLC only and no T-bills."),
+        nd!("gadm_appb_abs", "Absolute momentum, single asset vs T-bills (Appendix B)", "Appendix B · Absolute momentum", Status::Live,
             &["E|\"absolute momentum as being positive when the excess return (asset return less the Treasury bill return) over the formation (look-back) period is positive. We hold a long position in our selected assets during these times\" (p.148)",
               "X|\"When absolute momentum turns negative ... exit the asset and switch into 90-day U.S. Treasury bills until absolute momentum again becomes positive\" (p.148)",
               "F|\"We reevaluate and adjust positions monthly\"; 12-month formation period; 20 bp per switch (p.148-149)"],
-            "Applied to MSCI US, MSCI EAFE, Barclays bond indices, REITs, GSCI, gold, 1974-2012 (Table B.2, image)."),
+            APPB_NOTE),
         nd!("gadm_appb_portfolios", "60/40 and parity portfolios with absolute momentum (Appendix B)", "Appendix B · Absolute momentum", Status::NeedsData(
-            "Needs MSCI US, US Treasury, credit (corporate debt), REIT and precious-metal monthly total returns plus T-bills; not in the vault."),
+            "Needs total returns (income included) of long US Treasuries, US credit bonds and REITs; only price files are held for those (T-bills, gold and stocks are held)."),
             &["F|60/40 MSCI US / US Treasury, or equal-weight MSCI US, long Treasury, REITs, credit bonds, gold (p.157-161)", "E|12-month absolute momentum applied to each asset (p.157-161)"], ""),
     ]
 }
@@ -89,8 +89,8 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
     }
 }
 
-pub fn params(_id: &str) -> Option<Vec<ParamDef>> {
-    None
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    (id == "gadm_appb_abs").then(|| vec![ParamDef { key: "asset", label: "Asset: 0 = SPY (MSCI US), 1 = EFA (MSCI EAFE), 2 = GLD (gold)", def: 0., min: 0., max: 2., step: 1. }])
 }
 
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> {

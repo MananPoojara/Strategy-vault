@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -350,6 +350,24 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
                 if year_end(x, k) && u.all(&[k]) { ev.push(Ev { k, open: false, hold: vec![(0, 0.6), (1, 0.4)], why: "year-end rebalance back to 60% stocks / 40% bonds".into() }); }
             }
             (ev, false)
+        }
+        "gadm_appb_abs" => {
+            // Antonacci Appendix B pp.148-149. u = [asset, TBILL]; same timing as gadm_gem. EFA's signal uses its dividend-adjusted closes, fills stay on price.
+            let adj = if name(0) == "EFA" { x.extra.get("ADJ_EFA").map(|v| &v[..]) } else { Some(&u.c[0][..]) };
+            let (Some(tb), Some(sig)) = (x.extra.get("DTB3"), adj) else { return (ev, true) };
+            let rate = |k: usize| (k.saturating_sub(7)..k).rev().map(|i| tb[i]).find(|v| v.is_finite());
+            for j in 12..me.len() {
+                let (k, b) = (me[j], me[j - 12]);
+                let f = k + 2;
+                if f >= n || !(ok(sig[k]) && ok(sig[b]) && ok(u.o[0][f]) && ok(u.o[1][f])) { continue; }
+                let rs: Vec<Option<f64>> = (j - 11..=j).map(|m| rate(me[m])).collect();
+                if rs.iter().any(|r| r.is_none()) { continue; }
+                let tb12 = rs.iter().map(|r| 1. + r.unwrap() / 1200.).product::<f64>() - 1.;
+                let r = sig[k] / sig[b] - 1.;
+                let hold = if r > tb12 { 0 } else { 1 };
+                ev.push(Ev { k: f, open: true, hold: vec![(hold, 1.)], why: format!("{} held ({} 12-month {} vs bills {}; decided at the month-end close)", name(hold), name(0), pct(r), pct(tb12)) });
+            }
+            (ev, true)
         }
         "gadm_rel_acwi" => {
             // Antonacci Table 8.3 (p.98): relative momentum applied to ACWI = the stronger of its two components (S&P 500, ACWI ex-U.S.) over the preceding 12 months, re-evaluated monthly. u = [SPY, EFA] (EFA stands for ACWI ex-U.S.)
@@ -750,6 +768,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "iaa_simpleton" => vec!["SPY", "IWM", "EFA", "SHY"],
             "mwusmg_401k_rotation" => vec!["SPY", "QQQ", "IWM", "EFA", "AGG", BILLS],
             "gadm_abs_sp500" => vec!["SPY", "AGG"],
+            "gadm_appb_abs" => vec![match p.get("asset").copied().unwrap_or(0.).round() as i64 { 1 => "EFA", 2 => "GLD", _ => "SPY" }, BILLS],
             "maetf_eafe_sp" => vec!["EFA", "SPY"],
             "maetf_ultimate" => vec!["AGG", "ICF", "EFA", "SPY", BILLS, "IWM", "IWF", "IWD", "IWO", "IWN"],
             "alpha_rising_assets" => RISING.to_vec(),
