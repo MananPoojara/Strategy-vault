@@ -50,10 +50,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let mut xk = a2;
                     for k in j + 1..a2 {
                         if dir > 0.0 {
-                            if fb.l[k] <= sl { xp = fb.o[k].min(sl); why = "stop"; xk = k; break; }
+                            if fb.l[k] <= sl && !(fb.o[k] >= tp) { xp = fb.o[k].min(sl); why = "stop"; xk = k; break; }
                             if fb.h[k] >= tp { xp = fb.o[k].max(tp); why = "target"; xk = k; break; }
                         } else {
-                            if fb.h[k] >= sl { xp = fb.o[k].max(sl); why = "stop"; xk = k; break; }
+                            if fb.h[k] >= sl && !(fb.o[k] <= tp) { xp = fb.o[k].max(sl); why = "stop"; xk = k; break; }
                             if fb.l[k] <= tp { xp = fb.o[k].min(tp); why = "target"; xk = k; break; }
                         }
                     }
