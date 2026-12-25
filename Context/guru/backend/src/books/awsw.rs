@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut legs = vec![Leg { i, px: e, w: 1. / 3. }];
         let mut res: Option<(f64, &str)> = None;
         for b in &bars {
-            if d * (b.o - target) >= 0. { res = Some((b.o, "target")); break; } // R4 #910: the resting target fills at the open
+            if b.m > first.m && d * (b.o - target) >= 0. { res = Some((b.o, "target")); break; } // R4 #910: the resting target fills at the open
             if legs.len() == 1 && ((d > 0. && b.l <= addl) || (d < 0. && b.h >= addl)) { legs.push(Leg { i, px: fill_px(b, Level { up: d < 0., px: addl }), w: 2. / 3. }); }
             if (d > 0. && b.l <= stop) || (d < 0. && b.h >= stop) { res = Some((fill_px(b, Level { up: d < 0., px: stop }), "stop")); break; }
             if (d > 0. && b.h >= target) || (d < 0. && b.l <= target) { res = Some((fill_px(b, Level { up: d > 0., px: target }), "target")); break; }
