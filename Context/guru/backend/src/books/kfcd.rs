@@ -12,7 +12,8 @@
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 /// Admitted 2026-10-24 (authors/kaufman/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
-pub const REVIEWED: &[&str] = &["kfcd_fc_orson", "kfcd_high_volume", "kfcd_low_volume", "kfcd_volume_filters"];
+/// kfcd_shock_study (25 Dec 2026, K7): own transcription on SPY, QQQ, DIA, AAPL and NIFTY 50, both settings, 0 mismatches.
+pub const REVIEWED: &[&str] = &["kfcd_fc_orson", "kfcd_high_volume", "kfcd_low_volume", "kfcd_volume_filters", "kfcd_shock_study"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const BOOK: &str = "kfcd";
@@ -60,8 +61,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|5/20 MA crossover at close", "A|if average(equity,10) is falling, trade size*reduce/100 (50%) contracts, else size"], SIZING),
         d("kfcd_liquidity", "TSM Liquidity Management (scale size by volume)", "CD Ch23 · Risk control", NotTestable(SIZING), false,
           &["E|average(close,20) turns up: buy ncontr at close; turns down: sell", "A|ncontr = size*average(volume,3)/average(volume,20), capped at max 2; option 1 scale down only"], SIZING),
-        d("kfcd_shock_study", "TSM Shock study (price-shock events)", "CD Ch13/Ch22 · Events", NotTestable("not testable: an event study that writes shock statistics to a file; its single 'fade the first shock' order is a by-product, and the volatility it compares against freezes once its 3000-day array fills, so results depend on where the chart starts, which the book does not fix"), false,
-          &["F|TR >= minshk (3) * average true range of the prior vperiod (50) days", "E|first shock: sell at market after an up close, buy at market after a down close", "X|exit at market when TR <= normal volatility * normfact (1.25)"], ""),
+        d("kfcd_shock_study", "TSM Shock study: fade the first price shock (study program)", "CD Ch13/Ch22 · Events", Live, false,
+          &["F|TR = true range; vlty = average TR of the vperiod (50) bars ending yesterday",
+            "E|shock when TR >= minshk (3) * vlty; only the first shock of a sequence trades: after an up close sell at market, else buy at market",
+            "X|exit at market when TR <= vlty at the first shock * normfact (1.25)"],
+          "A study program (it writes shock statistics to a file), on the TSM4 CD 'TSM(S) Shock study'; its orders are the rule (R4 #797). The program decides: its comments say shock periods are left out of the volatility, but its flag 'shock' is never set, so they are in it. [Unstated choices 2] (1) the program stops updating the volatility after the 3,000th bar: here it is updated for the whole run; the option 'as printed' runs the literal limit, which on SPY 1993-01-29..2026-12-23 gives 108 closed trades (55.6% winners, avg +0.089%) and 1 still open (+55.5%), against 50 trades, 68.0%, +1.174% here; (2) 'at market' = the next open."),
     ]
 }
 
@@ -97,7 +101,11 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("maxdvg", "maxdvg", 0.0, 0.0, 5.0, 0.5),
             p("npsd", "npsd", 0.5, 0.0, 2.0, 0.1),
             p("ddays", "ddays", 3.0, 1.0, 10.0, 1.0)],
-        "kfcd_martingales" | "kfcd_antimartingales1" | "kfcd_antimartingales2" | "kfcd_equity_trend" | "kfcd_liquidity" | "kfcd_shock_study" => vec![],
+        "kfcd_shock_study" => vec![p("vperiod", "vperiod: days of normal volatility", 50.0, 10.0, 100.0, 10.0),
+            p("minshk", "minshk: shock = true range at least this many times normal", 3.0, 2.0, 5.0, 0.5),
+            p("normfact", "normfact: exit when true range is back within this times normal", 1.25, 1.0, 1.5, 0.25),
+            p("asprinted", "1 = as printed: volatility stops updating after the 3,000th bar", 0.0, 0.0, 1.0, 1.0)],
+        "kfcd_martingales" | "kfcd_antimartingales1" | "kfcd_antimartingales2" | "kfcd_equity_trend" | "kfcd_liquidity" => vec![],
         _ => return None,
     })
 }
@@ -132,6 +140,26 @@ impl Book {
         }
         self.out.into_iter().filter(|t| t.legs[0].i >= from).collect()
     }
+}
+
+/// TSM Shock study. `norm` = volatility at the first shock while a shock sequence is open; orders fill at the next open.
+fn shock_fade(x: &Ctx, to: usize, vperiod: usize, minshk: f64, normfact: f64, asprinted: bool) -> Book {
+    let tr: Vec<f64> = (0..=to).map(|i| { let p = x.c[i.saturating_sub(1)]; x.r[i].high.max(p) - x.r[i].low.min(p) }).collect();
+    let mut b = Book { pos: None, out: Vec::new() };
+    let (mut norm, mut order): (Option<f64>, Option<f64>) = (None, None);
+    for i in 0..=to {
+        if let Some(d) = order.take() {
+            if d == 0.0 { b.close(i, x.r[i].open, "Volatility back to normal"); } else { b.open(d, i, x.r[i].open, "next open"); }
+        }
+        if i < vperiod + 2 { continue; } // currentbar > vperiod + 2
+        let v = mean(&tr, if asprinted { (i - 1).min(2998) } else { i - 1 }, vperiod); // printed: last update on bar 3,000
+        match norm {
+            None if v > 0.0 && tr[i] >= v * minshk => { order = Some(if x.c[i] > x.c[i - 1] { -1.0 } else { 1.0 }); norm = Some(v); }
+            Some(n) if tr[i] <= n * normfact => { order = Some(0.0); norm = None; }
+            _ => {}
+        }
+    }
+    b
 }
 
 /// FC Orson. Stop orders on the TradeStation bar path (open, nearer extreme, farther extreme, close).
@@ -323,6 +351,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kfcd_fc_orson" => fc_orson(x, to, u("length"), g("filter")),
         "kfcd_high_volume" => high_volume(x, to, g("option").round() as i64, u("length").max(2), g("factor")),
         "kfcd_low_volume" => low_volume(x, to, g("options").round() as i64, u("length").max(2), u("nlow"), g("factor")),
+        "kfcd_shock_study" => shock_fade(x, to, u("vperiod"), g("minshk"), g("normfact"), g("asprinted") >= 0.5),
         "kfcd_volume_filters" => volume_filters(x, to, u("period"), g("ttype").round() as i64, g("kopt") >= 0.5, g("maxdn"), g("maxdvg"), g("npsd"), u("ddays")),
         _ => return None,
     };
@@ -353,5 +382,19 @@ mod tests {
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect();
         assert_eq!(got, vec![(-1.0, 9, 11.0, 12, 14.0), (1.0, 12, 14.0, 14, 16.0)]);
         assert_eq!(t[1].reason, "High-volume exit");
+    }
+    /// vperiod 10: ranges of 2 until bar 12, which jumps (TR 8 >= 3*2) on an up close -> short at bar 13's open;
+    /// bar 13's range (2) is back within 1.25*2 -> cover at bar 14's open.
+    #[test]
+    fn shock_is_faded_at_the_next_open() {
+        let mut v = vec![(10.0, 11.0, 9.0, 10.0, 1.0); 16];
+        v[12] = (11.0, 18.0, 10.0, 17.0, 1.0);
+        v[13] = (16.0, 18.0, 16.0, 17.0, 1.0);
+        v[14] = (15.0, 16.0, 14.0, 15.0, 1.0);
+        let r = rows(&v);
+        let b = shock_fade(&Ctx::new(&r, &r, &[]), 15, 10, 3.0, 1.25, false);
+        assert_eq!(b.out.len(), 1);
+        let t = &b.out[0];
+        assert_eq!((t.dir, t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px), (-1.0, 13, 16.0, 14, 15.0));
     }
 }
