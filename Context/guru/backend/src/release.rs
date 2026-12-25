@@ -88,6 +88,9 @@ mod tests {
         let bars = ["2023-10-05", "2023-10-06", "2023-10-09", "2023-10-10", "2023-10-11"];
         assert_eq!(column("DGS10", bars.into_iter(), &m), [1.0, 1.0, 2.0, 3.0, 4.0]);
         assert!(column("OTHER", bars.into_iter(), &m)[2].is_nan());
+        // two bond-less stock days in a row (9 and 10 Oct): the 6 Oct print (published the 11th) is first readable on the 10th
+        let m2: BTreeMap<String, f64> = [("2023-10-05", 1.0), ("2023-10-06", 2.0), ("2023-10-11", 3.0), ("2023-10-12", 4.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+        assert_eq!(column("DGS10", ["2023-10-06", "2023-10-09", "2023-10-10", "2023-10-11", "2023-10-12"].into_iter(), &m2), [1.0, 1.0, 2.0, 3.0, 4.0]);
         // no later print, or a hole of more than a week: unchanged
         assert!(column("DTB3", ["2023-10-11", "2023-10-12"].into_iter(), &m)[1].is_nan());
         assert!(column("DTB3", ["2023-10-11", "2023-10-12", "2023-10-25"].into_iter(), &m)[1].is_nan());
