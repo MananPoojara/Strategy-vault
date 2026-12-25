@@ -24,7 +24,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"If the 18-day moving average of Bonds is >/= to the previous day\"", "E|\"buy the S&P on Monday's opening\"", "X|Not stated"]),
         off!("lwad_day_of_month", "Days-of-the-month count: range-based entries on calendar days", NotTestable("Exit not stated and the order direction of the calendar-day-1 example is ambiguous (printouts 12-15)."),
             &["E|\"taking 50% of the range of day 1 (... calendar day 1) and subtracting that from the next day's opening makes $14,275\"; day 2 sell at 15%, day 3 at 45%", "X|Not stated"]),
-        off!("lwad_indicators", "A/D line, True Trend Index, sentiment, Oops!, gaps, channel breaks, contract expiration", NotTestable("Divergence and trend-line readings (judgement) and entry ideas without exits. Oops! = lwlts_oops_*; selection rules (commercials net long, public <= 35%) need COT/sentiment data."),
+        off!("lwad_indicators", "A/D line, True Trend Index, sentiment, Oops!, gaps, channel breaks, contract expiration", NotTestable("Divergence and trend-line readings (judgement) and entry ideas without exits. Oops! = lwlts_oops_*; selection rules (commercials net long, public <= 35%) need sentiment data (not held) with the COT."),
             &["F|LWAccDist: up close adds (C - TrueLow), down close subtracts (TrueHigh - C) (TradeStation code p.4)", "F|True Trend: cumulative (net change / true range)"]),
     ]
 }
