@@ -16,10 +16,11 @@ SuperCharts 'Buy/Sell at Market' on a signal bar = next bar's open. No exit orde
 const NOTE_FV: &str = "Book market: futures (results p.61-64: Crude Oil, Wheat, 10-yr Notes, T-Bonds, 1990-1997). Code (p.60) wins over prose (p.53): exit 'barssinceentry>x1' with x1=5 (the prose says 'Exit 10 days later'; param hold=10). \
 'open tomorrow < average(low,4)' is the next bar's open compared with the signal bar's 4-day average low; then a buy stop at that average fills at the level if the bar's high reaches it (the open is below it). Exit 'at Market' when bars since entry > x1 = next open (entry bar = 0). \
 An opposite entry while in a trade reverses at its stop price. Runs on the indices (instrument swap).";
-const NOTE_BT: &str = "Book market: futures (results p.67-71, 1989/90-1997: T-bonds, 10-year notes, crude oil, wheat, soybeans); runs on those five Norgate back-adjusted continuous contracts only. Code p.66. \
-2 labelled readings: (1) 'XP points' is TradeStation's price-scale unit of each market: 1/32 on T-bonds and notes, 0.01 on crude oil, 1/8 cent on wheat and soybeans (param point, 0 = that unit; not printed); (2) the code is followed over the prose (p.54, self-contradictory): a buy stop BELOW the open is already through, so the long fills at the open; the short needs the low to reach open - 12 points (param long_plus=1 puts the buy stop at open + XP). \
+const NOTE_BT: &str = "Book market: futures (results p.67-71, 1989/90-1997: T-bonds, 10-year notes, crude oil, wheat, and a second page also headed wheat that holds longer and is not the default rule); runs on those four Norgate back-adjusted continuous contracts only. Code p.66. \
+4 labelled details: (1) 'XP points' is taken as TradeStation's price-scale unit of each market, an outside fact not printed in the book: 1/32 on T-bonds and notes, 0.01 on crude oil, 1/8 cent on wheat (param point, 0 = that unit). Other units change notes and wheat: with 1/64 on notes the printed window has 86 trades instead of 76, with 1/4 cent on wheat 77 instead of 88. \
+(2) The printed code is followed (p.54 bullet says the same; its intro says 'plus'): a buy stop BELOW the open is already through, so the long fills at the open; the short needs the low to reach open - 12 points (param long_plus=1 puts the buy stop at open + XP). (3) A time exit and a new entry on the same open are both taken. (4) The rules start at the first data bar, the book's chart at 04/03/89. \
 Exit when bars since entry > xdays at the next open; an opposite entry reverses. No same-day price-order dependence (one entry side per day, exits at the open). \
-Not reproduced: in the printed windows our trade counts are higher than the book's (T-bonds 83 against 60, notes 76/52, crude 79/65, wheat 88/79, soybeans 82/73), also on the long side where the point size plays no part; unadjusted prices do not close the gap; the book's continuous data differ and are not held.";
+Trade counts in the printed windows, book / default / long_plus=1: T-bonds 60/83/59, notes 52/76/48, crude oil 65/79/72, wheat 79/88/84. The default is not reproducing the print; with long_plus=1 it is nearer but not equal; short counts are the same in both.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, group, dir, status, rules, notes| StrategyDef {
@@ -103,6 +104,11 @@ fn close_out(cur: &mut Option<Trade>, out: &mut Vec<Trade>, i: usize, px: f64, s
     if let Some(mut o) = cur.take() { o.exit_i = i; o.exit_px = px; o.signal_i = sig; o.reason = why.into(); out.push(o); }
 }
 
+/// TradeStation price-scale unit of the printed Big Trend markets.
+fn point_of(sym: Option<&str>) -> f64 {
+    match sym { Some("&ZB" | "&ZN") => 1.0 / 32.0, Some("&ZW") => 0.125, _ => 0.01 }
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !matches!(id, "rjmil_mama_div" | "rjmil_futurevideo" | "rjmil_bigtrend") { return None; }
     let schema = params(id)?;
@@ -136,7 +142,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let off = if fv { 0.0 } else {
             let point = match g("point") {
                 v if v > 0.0 => v,
-                _ => match crate::futures::ctx_market(x).map(|m| m.sym) { Some("&ZB" | "&ZN") => 1.0 / 32.0, Some("&ZW" | "&ZS") => 0.125, _ => 0.01 },
+                _ => point_of(crate::futures::ctx_market(x).map(|m| m.sym)),
             };
             g("xp") * point
         };
@@ -198,6 +204,31 @@ mod tests {
         let t = ts.iter().find(|t| t.legs[0].i == 51).expect("long on bar 51");
         // code literal: buy stop at open - 0.12 is below the open -> fills at the open; exit when bars since entry > 10 -> open of bar 51+12
         assert_eq!((t.dir, t.legs[0].px, t.exit_i, t.exit_px), (1.0, 151.0, 63, 163.0));
+    }
+    #[test]
+    fn bigtrend_long_plus_fills_at_open_plus_offset() {
+        let mut r = bars(80);
+        r[50].low = 143.0;
+        let x = Ctx::new(&r, &r, &[]);
+        let mut p = Params::new();
+        p.insert("long_plus".into(), 1.0);
+        let ts = run("rjmil_bigtrend", &x, 0, 79, &p).unwrap();
+        // open of bar 51 is 151, buy stop 151 + 12 * 0.01, high 152 reaches it
+        assert!(ts.iter().any(|t| t.legs[0].i == 51 && (t.legs[0].px - 151.12).abs() < 1e-9));
+    }
+    #[test]
+    fn bigtrend_short_needs_the_low_to_reach_the_stop() {
+        // falling series: short setup on bar 50; bar 51 opens on its low, so open - 0.12 is not reached
+        let mut r: Vec<Row> = bars(80).into_iter().enumerate().map(|(i, mut b)| { let v = 300.0 - i as f64; (b.open, b.high, b.low, b.close) = (v, v + 1.0, v - 1.0, v); b }).collect();
+        r[50].high = 257.0; // high[45] = 256
+        r[51].low = r[51].open;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = run("rjmil_bigtrend", &x, 0, 79, &Params::new()).unwrap();
+        assert!(ts.iter().all(|t| t.legs[0].i != 51));
+    }
+    #[test]
+    fn bigtrend_point_is_the_market_price_scale() {
+        assert_eq!([point_of(Some("&ZB")), point_of(Some("&ZN")), point_of(Some("&ZW")), point_of(Some("&CL"))], [0.03125, 0.03125, 0.125, 0.01]);
     }
 }
 
