@@ -391,6 +391,8 @@ mod chaikin_candidate_readiness_tests {
 }
 
 pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -> Option<Issue> {
+    // R4 #814 (4): say why before the missing-series message (NYSE_COMP is not loaded for Indian data).
+    if crate::nse_holidays::is_india(ctx) { if let Some(issue)=crate::instrument_policy::us_signal_only(def,ctx.r.first().map_or("this instrument",|r|r.ticker.as_str()),false){return Some(issue);} }
     if matches!(def.id,"lbdt_swing_stoch") && ctx.r.first().map_or(true,|r|r.ticker!="SPY") { // lane K2: SPY 1-minute bars only
         return issue("not_testable","Le Beau and Lucas trade 30-minute S&P futures; the card is run on the 1-minute bars of SPY resampled to 30-minute bars, and every other symbol is refused.".to_string());
     }

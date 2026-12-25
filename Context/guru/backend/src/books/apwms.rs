@@ -7,6 +7,7 @@ use super::apta::bars;
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
+/// apwms_ma10_nyse (K8, 25 Dec 2026, R4 #810/#814) is not part of that admission: US markets only; reference authors/conv-1123/K8/appel/card_ref.py.
 pub const REVIEWED: &[&str] = &["apwms_trin5", "apwms_trin5_nse", "apwms_updown_vol", "apwms_updown_vol_nse", "apwms_shadow", "apwms_ad10", "apwms_ad10_nse", "apwms_haurlan_long", "apwms_haurlan_int", "apwms_haurlan_short", "apwms_haurlan_long_nse", "apwms_haurlan_int_nse", "apwms_haurlan_short_nse", "apwms_ma10_nyse"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -95,16 +96,24 @@ pub fn run_ls(x: &Ctx, idx: &[usize], from: usize, to: usize, long_only: bool, m
     out
 }
 
-/// Move close fills to the next bar's open. A signal on the last bar has no next open: that trade stays open.
+/// Move close fills to the next bar's open. On a stale day (before the index has real opens, R4 #283, or
+/// an open repeating the previous close) the fill is that next day's close (R4 #814 (3)). A signal on the
+/// last bar has no next bar: that trade stays open.
 fn at_next_open(x: &Ctx, to: usize, t: &mut [Trade]) {
+    let fill = |i: usize| {
+        let r = &x.r[i];
+        let stale = crate::gate::real_open_from(&r.ticker).is_some_and(|c| r.date.as_str() < c) || x.o[i] == x.c[i - 1];
+        if stale { (x.c[i], "close") } else { (x.o[i], "open") }
+    };
     for t in t {
         let i = t.legs[0].i + 1;
+        let (px, kind) = fill(i);
         t.legs[0].i = i;
-        t.legs[0].px = x.o[i];
-        t.entry_kind = "open";
+        t.legs[0].px = px;
+        t.entry_kind = kind;
         if !t.open && t.exit_i < to {
             t.exit_i += 1;
-            t.exit_px = x.o[t.exit_i];
+            t.exit_px = fill(t.exit_i).0;
         } else if !t.open {
             t.open = true;
             t.reason = "open".into();
@@ -180,7 +189,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"Compute and maintain a 10-day moving average of the closing levels of the New York Stock Exchange Composite Index.\" (p.101) The signal is read from the NYSE Composite; the chosen market is traded (the book also trades the Dow, p.107).",
               "E|\"Signals are generated on the days that the last NYSE Index daily closing rises above (buy) and falls below (sell) its 10-day moving average.\" (p.101) Buy (cover short) on that close.",
               "X|The reverse signal: sell (and sell short) on the close the NYSE Composite falls below its 10-day average (Table I, p.106: each trade runs \"to Reverse signal\")."],
-            "Book, Table I p.106-107, 15 September 1970 to 7 April 1972: 34 signals; net 32.36 NYSE points and 483.89 Dow points; \"the market advanced\" 190 Dow points. Compared with the Norgate NYSE Composite (today's rebased index, about 10.57 times the level then printed): all 34 signals are found, 30 on the printed day and 4 one day apart. 2 Nov 1970 and 13 Sep 1971: the close was within 0.01 point of its average. 17 Feb 1971: the printed NYSE figure 53.68 is the close of 18 Feb, the day of our signal. 30 Jun 1971: ours is 29 Jun, cause unknown. Trading the Dow on our own signal closes gives 444.07 points over the 33 closed trades against 462.21 from the printed prices. Costs are not included; the book warns that trading every signal pays only if a round trip costs 1.5% or less (p.107). Long and short by default; p.side=1 long only. p.next_open=1 fills at the next open (where an index file has no real open, that is the next close). Unstated choices (3): (1) a close exactly on the average keeps the position, (2) the fill is the signal day's close, which follows Table I, (3) a 10-day window with a missing NYSE Composite day gives no signal. Norgate's NYSE Composite has no value on 21 trading days of 1982-1989; a 10-day window holding such a day gives no signal and the position is kept."),
+            "Book, Table I p.106-107, 15 September 1970 to 7 April 1972: 34 signals; net 32.36 NYSE points and 483.89 Dow points; \"the market advanced\" 190 Dow points. Compared with the Norgate NYSE Composite (today's rebased index, about 10.57 times the level then printed): all 34 signals are found, 30 on the printed day and 4 one day apart. 2 Nov 1970 and 13 Sep 1971: the close was within 0.01 point of its average. 17 Feb 1971: the printed NYSE figure 53.68 is the close of 18 Feb, the day of our signal. 30 Jun 1971: ours is 29 Jun, cause unknown. Trading the Dow on our own signal closes gives 444.07 points over the 33 closed trades against 462.21 from the printed prices. Costs are not included; the book warns that trading every signal pays only if a round trip costs 1.5% or less (p.107). Long and short by default; p.side=1 long only. The default fills at the signal close - not tradable; Table I prints these prices. p.next_open=1 fills at the next open; on a stale day (before the index has real opens: DJI 2016, SPX 2014, NDX 2001; or an open equal to the previous close) it fills at that next day's close instead. A close equal to its average leaves the position as it is. A 10-day window holding a day without a NYSE Composite value gives no signal. US markets only: the signal is known at the New York close, after Indian markets have closed. Related card: capttm_price_ma (a price against its own average; the Dow's own 10-day average matches only 14 of the 34 printed signals). The printed NYSE parts 24.50 and 7.82 add to 32.32, not the printed 32.36. Norgate's NYSE Composite has no value on 21 trading days of 1982-1989; a 10-day window holding such a day gives no signal and the position is kept."),
         // ---- Ch 7 A-D line
         d("apwms_ad10", "A-D overbought-oversold indicator: 10-day total of advances minus declines, zero crossings · NYSE", "Ch 7 · Advance-Decline System #2", "Long/Short", Live, NYSE_AD,
             &["F|\"Plot a 10-day moving total of the advances minus declines ... On the eleventh day, add the figures for that day; subtract the first day's figures.\" (p.138)",
@@ -286,7 +295,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "apwms_updown_vol" | "apwms_updown_vol_nse" => vec![p("n", "Volume average days", 10., 3., 30., 1.), side()],
         "apwms_shadow" => vec![p("n", "Moving average weeks", 10., 3., 40., 1.), p("lead", "Shadow lead weeks", 1., 1., 8., 1.), side()],
         "apwms_ad10" | "apwms_ad10_nse" => vec![p("n", "Moving total days", 10., 3., 30., 1.), side()],
-        "apwms_ma10_nyse" => vec![p("n", "NYSE Composite average days", 10., 3., 50., 1.), p("next_open", "0 = signal close (Table I), 1 = next open", 0., 0., 1., 1.), side()],
+        "apwms_ma10_nyse" => vec![p("n", "NYSE Composite average days", 10., 3., 50., 1.), p("next_open", "Fill: 0 = signal close (Table I; not tradable), 1 = next open (next close on a stale day)", 0., 0., 1., 1.), side()],
         "apwms_haurlan_long" | "apwms_haurlan_long_nse" => vec![p("k", "Smoothing constant", 0.01, 0.005, 0.05, 0.005), p("stab", "Stabilization days", 200., 0., 400., 10.), side()],
         "apwms_haurlan_int" | "apwms_haurlan_int_nse" => vec![p("k", "Smoothing constant", 0.1, 0.05, 0.3, 0.01), p("stab", "Stabilization days", 20., 0., 100., 5.), side()],
         "apwms_haurlan_short" | "apwms_haurlan_short_nse" => vec![p("k", "Smoothing constant", 0.5, 0.2, 0.8, 0.05), p("stab", "Stabilization days", 3., 0., 20., 1.),
@@ -418,6 +427,27 @@ mod tests {
         at_next_open(&x, 4, &mut t);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].open), (2, 12., 4, 14., false));
         assert_eq!((t[1].legs[0].i, t[1].exit_i, t[1].open), (3, 4, true));
+        // stale days fill at that day's close: an open repeating the previous close, and any DJI day before 2016
+        for (ticker, open2) in [("T", 15.), ("DJI", 12.)] {
+            let mut rows = rows.clone();
+            rows.iter_mut().for_each(|r| r.ticker = ticker.into());
+            rows[2].open = open2;
+            let mut t = vec![trade(1.0, 1, 15.)];
+            t[0].exit_i = 3;
+            at_next_open(&Ctx::new(&rows, &rows, &[]), 4, &mut t);
+            assert_eq!((t[0].legs[0].px, t[0].entry_kind), (15., "close"));
+        }
+    }
+    #[test]
+    fn ma10_nyse_is_refused_outside_the_us() {
+        let d = catalogue().into_iter().find(|d| d.id == "apwms_ma10_nyse").unwrap();
+        for (ticker, stock) in [("NIFTY 50", false), ("RELIANCE", true)] {
+            assert!(crate::instrument_policy::check(&d, ticker, stock).unwrap().note.contains("US markets only"), "{ticker}");
+        }
+        assert!(crate::instrument_policy::check(&d, "DJI", false).is_none());
+        let rows = [crate::Row { ticker: "NIFTY 50".into(), date: "2000-01-03".into(), open: 1., high: 1., low: 1., close: 1., volume: None }];
+        let issue = crate::readiness::check(&Ctx::new(&rows, &rows, &rows), &d, 0, 0, &Default::default()).unwrap();
+        assert!(issue.note.contains("US markets only"), "{}", issue.note);
     }
     #[test]
     fn trin_worked_example() {
