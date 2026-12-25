@@ -17,7 +17,7 @@ pub static PRELOADED: OnceLock<&'static BTreeMap<String, Vec<Row>>> = OnceLock::
 pub static RAW_CLOSE: OnceLock<BTreeMap<String, BTreeMap<String, f64>>> = OnceLock::new();
 
 pub const IDS: &[&str] = &["dvetf_basic_rotation", "dvetf_style_weekly", "dvetf_style_index", "dvetf_style_bond", "dvetf_style_intl", "dvetf_ishares_sectors_rs", "dvetf_sector_1y", "ggth_futures_mom", "fzhci_xsmom", "hbqts_rotation", "hbiab_sector_portfolio", "rubpi_floor0", "alpha_dyn_treasuries", "alpha_rising_assets", "fbrs_combo_top3", "fgitc_rotation", "fgtofd_sector_tilt", "kfgei_alloc_combined",
-    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
+    "kfgei_alloc_corr", "kfgei_alloc_rar", "kfgei_alloc_vol", "stv7_bull_someplace", "stv7_sell_in_may", "sglr_jan_small", "maetf_growth_value", "maetf_ultimate", "maetf_small_large", "maetf_eafe_sp", "ftfed_small_large", "gadm_gem", "gadm_abs_sp500", "gadm_rel_acwi", "gadm_ma10_sp500", "gadm_appb_abs", "iaa_simpleton", "fkpp_permanent", "fkpp_permanent_yearly", "mwusmg_401k_rotation", "gaa_6040", "fasi_6040", "bgii_5050", "vinphf_top2", "vinphf_sma200", "vinphf_swensen", "apbtm3m_top2", "apbtm3m_definitive", "rbmm_all_seasons", "cisr_7twelve", "jfm_model_portfolios"]; // + lane K1 (22 Dec 2026, D057201): the Armstrong 60/40 (SPY and AGG, yearly rebalance) + lane K1 (22 Dec 2026, D017647): the Faber 60/40 benchmark (SPY and IEF, monthly rebalance) + lane K2 (21 Dec 2026, D044366): Weiss 401(k) rotation over SPY / QQQ / IWM / EFA / AGG and a DTB3 bill index + lane K5 (21 Dec 2026, D016257): the Permanent Portfolio (SPY, TLT, GLD and a DTB3 bill index) + lane K4 (17 Dec 2026, D039034): the ACWI and 10-month-average cards of the same book; + lane K5 (15 Dec 2026, R4 #340: SPY / EFA / AGG price ETFs and DTB3 stand in for the total-return indexes and the bill) + lane D1 pass 2 (R4 #340: IWM / SPY and EFA / SPY stand in for the Russell and EAFE indexes) + lane K54 (decision #229 (5), (10))
 pub fn is_rotation(id: &str) -> bool { IDS.contains(&id) }
 pub const ANCHOR: &str = "SPY";
 pub const SECTORS: &[&str] = &["XLB", "XLE", "XLF", "XLI", "XLK", "XLP", "XLU", "XLV", "XLY"];
@@ -341,6 +341,27 @@ fn events(id: &str, x: &Ctx, u: &U, from: usize, to: usize, p: &Params) -> (Vec<
             ev.push(Ev { k: s, open: false, hold: vec![(0, 0.6), (1, 0.4)], why: "60% of the portfolio in stocks and 40% in 10-year Treasuries (start)".into() });
             for &k in me.iter().filter(|&&k| k > s) {
                 if u.all(&[k]) { ev.push(Ev { k, open: false, hold: vec![(0, 0.6), (1, 0.4)], why: "month-end rebalance back to 60% stocks / 40% bonds".into() }); }
+            }
+            (ev, false)
+        }
+        "bgii_5050" => {
+            // Graham, The Intelligent Investor pp.90-91: u = [SPY, IEF], halves once both exist; a close with stocks at 55% or more, or 45% or less, restores the halves at the next open (R4 #469a; fill = 1: that close).
+            let Some(s) = (from..n).find(|&k| u.all(&[k])) else { return (ev, false) };
+            let next = !crate::connors::at_close(p);
+            let q = vec![(0, 0.5), (1, 0.5)];
+            let fill = |k: usize| if next { crate::connors::next_real(x, k, n - 1) } else { Some(k) };
+            let Some(mut b) = fill(s) else { return (ev, false) };
+            ev.push(Ev { k: b, open: next, hold: q.clone(), why: "half of the portfolio in stocks and half in Treasury bonds (start)".into() });
+            for k in s + 1..n {
+                if k < b || !u.all(&[k]) { continue; }
+                let px = |a: usize| if next { u.o[a][b] } else { u.c[a][b] };
+                let (v, w) = (u.c[0][k] / px(0), u.c[1][k] / px(1));
+                let share = v / (v + w);
+                if share >= 0.55 || share <= 0.45 {
+                    let Some(f) = fill(k) else { continue };
+                    ev.push(Ev { k: f, open: next, hold: q.clone(), why: format!("stocks at {:.1}% of the portfolio at the close: back to halves", share * 100.) });
+                    b = f;
+                }
             }
             (ev, false)
         }
@@ -766,7 +787,7 @@ pub fn account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &Params,
             "gadm_rel_acwi" => vec!["SPY", "EFA"],
             "gadm_ma10_sp500" => vec!["SPY", "AGG"],
             "fkpp_permanent" | "fkpp_permanent_yearly" => vec!["SPY", "TLT", "GLD", BILLS],
-            "gaa_6040" => vec!["SPY", "IEF"],
+            "gaa_6040" | "bgii_5050" => vec!["SPY", "IEF"],
             "vinphf_top2" | "vinphf_sma200" | "vinphf_swensen" => super::vinphf::FUNDS.to_vec(),
             "apbtm3m_top2" | "apbtm3m_definitive" => super::apbtm3m::funds(id).to_vec(),
             "rbmm_all_seasons" | "cisr_7twelve" | "jfm_model_portfolios" => super::fixmix::funds(id, p),
