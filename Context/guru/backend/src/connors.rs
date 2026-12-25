@@ -1040,6 +1040,7 @@ const MT_IDS: &[&str] = &[
 /// The numbers each strategy's rules actually use. Defaults are the course values.
 pub fn params(id: &str) -> Vec<ParamDef> {
     let mut v = card_params(id);
+    if has_fill(id) && !v.iter().any(|p| p.key == "fill") { v.push(fill_param()); }
     if RATIO_CARDS.contains(&id) { v.push(ParamDef { key: RAW_SIGNALS, label: "Futures signal prices: 0 back-adjusted, 1 unadjusted", def: 0., min: 0., max: 1., step: 1. }); }
     v
 }
@@ -1191,13 +1192,160 @@ fn mark_close_exits(id: &str, ctx: &Ctx, t: &mut [Trade]) {
     }
 }
 
+/// R4 #838 (d): cards coded since 15 Dec whose page prints no fill: (id, move the entry, move the rule exit) to the next open.
+/// `false` = that side is a date known beforehand (R4 #838 (b)) and stays at its close.
+const NEXT_OPEN: &[(&str, bool, bool)] = &[
+    ("absms_rsi9_50", true, true),
+    ("aqmt_ema50", true, true),
+    ("brussee_price_dividend", true, true),
+    ("fidmm_ema04", true, true),
+    ("ilass_nasdaq_sma50", true, true),
+    ("ilass_nasdaq_sma50_half", true, true),
+    ("ivavpci_ma_cross", true, true),
+    ("ivavpci_ma_cross_vpci", true, true),
+    ("jbcop_dema", true, true),
+    ("jmtwc_bearish_abandoned_baby", true, false),
+    ("jmtwc_bearish_harami", true, false),
+    ("jmtwc_bearish_kicker", true, false),
+    ("jmtwc_bearish_spinning_top", true, false),
+    ("jmtwc_dark_cloud_cover", true, false),
+    ("lwsss_ma_penetration", true, true),
+    ("tekm_sma40w", true, true),
+    ("tfg_alexander_5", true, true),
+    ("tfg_alexander_10", true, true),
+    ("tfg_alexander_20", true, true),
+    ("tfg_alexander_30", true, true),
+    ("tfg_cootner_5", true, true),
+    ("tfmae_bb75", true, true),
+    ("tfmae_cross50_75", true, true),
+    ("tfmae_hh75_ll25", true, true),
+    ("tfmae_sma75", true, true),
+    ("ukalm_six_macd", false, true),
+    // R4 #866 (5)
+    ("awovt_vix5", true, false),
+    ("csgts_obv_monthly", true, true),
+    ("fmirs_reverse_scale", true, true),
+    ("gibson_shen_spread", true, true),
+    ("ks151_three_ma", true, true),
+    ("ks151_two_ma", true, true),
+    ("lhqi_ma30_5", true, true),
+    ("mabta_macd", true, true),
+    ("mabta_sma1050", true, true),
+    ("schdt_official", true, true),
+    ("schmacd_x", true, true),
+    ("sdytm_real_15y_ma", true, false),
+];
+/// Cards with stops or targets priced off the entry: the module itself fills at the next open (R4 #866).
+const OPEN_IN_MODULE: &[&str] = &["csgts_rule6", "lkmme_pdh_breakout", "mcripple_dip", "ntrt_ma10_trend", "oneils_short_50dma", "rubpi_floor0", "tamjc_engulf_ma24", "trmom_alert", "ttdms_dmi_adx"];
+/// R4 #866 (5): choices counted one per item, where the card's own text counts them in bundles (authors/conv-1123/K7/838d/RECOUNT-25.tsv).
+const RECOUNT: &[(&str, &str)] = &[
+    ("csgts_obv_monthly", "5: cross definition; rising/falling definition; OBV start; stop-and-reverse; fill"),
+    ("csgts_rule6", "5: slope definition; forming week and month included; stop at the bar extreme; which trailing stop; fill"),
+    ("fmirs_reverse_scale", "6: one campaign; no re-buy; several levels in one close; loss point; five purchases; fill"),
+    ("kpidb_inside_day", "5: exit at the entry-day close; opposite-extreme stop; no reversal; stop valid one day; level without offset"),
+    ("ks151_three_ma", "6: simple averages; example lengths; same-close liquidate and entry; equal averages; first position; fill"),
+    ("lkmme_pdh_breakout", "5: trigger offset; filters omitted; one entry a day; scaled point amounts; trend-exit fill"),
+    ("mcripple_dip", "6: range midpoint; 252-session window; 1% target; target fill; one position; fill"),
+    ("ntrt_ma10_trend", "6: simple averages; 'through' test; 'bounce' test; watch list; entry fill; trailing-exit fill"),
+    ("oneils_short_50dma", "5: volume definition; rally count; former-leader rise; market filter omitted; fill"),
+    ("rubpi_floor0", "6: volatility window; index over bills; close-only trigger; yearly restart; 32nd day; fill"),
+    ("schdt_official", "5: closing prices; reference extremes; starting state; both indices on one close; fill"),
+    ("schmacd_x", "5: average seed; cross definition; 35-bar warm-up; daily bars; fill"),
+    ("sdwcs_call_spread", "6: SPY stand-in; strike rounding; entry day; 16:00 mid fill; Rule 1 on closes; settlement"),
+    ("sdwcs_put_spread", "6: SPY stand-in; strike rounding; entry day; 16:00 mid fill; Rule 1 on closes; settlement"),
+    ("sdytm_real_15y_ma", "5: simple average; current year included; 10-year hold; one holding at a time; fill"),
+    ("tamjc_engulf_ma24", "5: average; filter replaces the downtrend test; exit on the cross; one position; fill"),
+    ("trmom_alert", "5: 50-day trend; top 20% of the range; even gap; one position; exit fill"),
+    ("ttdms_dmi_adx", "5: length 14; stop at the crossover bar; three rises; ADX as a mean; fill"),
+    ("lhqi_ma30_5", "5: cross on closes; average includes the day; exits before entries; wait for the next cross; fill"),
+    ("gibson_shen_spread", "5: percentile window; 192-month warm-up; earnings lag; bill series; fill"),
+];
+pub fn fill_param() -> ParamDef { ParamDef { key: "fill", label: "0 = next open (default); 1 = signal close, not tradable", def: 0., min: 0., max: 1., step: 1. } }
+pub fn at_close(p: &Params) -> bool { p.get("fill").is_some_and(|v| *v >= 0.5) }
+pub const NEXT_OPEN_NOTE: &str = "FILLS (R4 #838): the page prints no fill, so by default a signal read on the close is filled at the next open (a scheduled exit keeps its date). Where the text above says the trade is filled at that close, that is now only the option fill = 1, 'fills at the signal close - not tradable'; the fill is one counted choice. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills. Older figures quoted in this card's text were measured at the signal close; those for earlier years on these three indices cannot be reproduced with either setting.";
+/// R4 #876 (1): trmom's entry is printed at the close; only the mid-range exit has no printed fill.
+const TRMOM_NOTE: &str = "FILLS (R4 #876): the entry is at the close because the book prints it ('we bought at the QQQ at the end of the day', printed p.252). The book prints no fill time for the mid-range exit, so by default it is filled at the next open; that is one counted choice (option fill = 1: at the signal close, not tradable). The gap exit is at the open. On SPX, NDX and DJI the run starts where the index opens are real (2014, 2001, 2016) with both fills.";
+/// R4 #876 (6): these check their stop on the entry bar.
+const ENTRY_BAR_STOP: &[&str] = &["csgts_rule6", "ntrt_ma10_trend", "tamjc_engulf_ma24", "ttdms_dmi_adx"];
+fn has_fill(id: &str) -> bool { NEXT_OPEN.iter().any(|r| r.0 == id) || OPEN_IN_MODULE.contains(&id) }
+pub fn next_open_note(id: &str, notes: &str) -> String {
+    let mut s = notes.to_string();
+    if has_fill(id) { s = format!("{s} {}", if id == "trmom_alert" { TRMOM_NOTE } else { NEXT_OPEN_NOTE }); }
+    if ENTRY_BAR_STOP.contains(&id) { s = format!("{s} A stop already passed at the opening price of the entry day fills at that open, so such a trade opens and closes at the same price."); }
+    if let Some(r) = RECOUNT.iter().find(|r| r.0 == id) { s = format!("{s} Unstated choices counted one per item (R4 #866, lane count) {}. This replaces any lower count above.", r.1); }
+    s
+}
+/// The first bar after `i`, up to `to`, that is not a filler bar (R4 #779).
+pub fn next_real(ctx: &Ctx, i: usize, to: usize) -> Option<usize> {
+    (i + 1..=to).find(|&j| !filler(ctx, j))
+}
+/// A carried-forward bar: no volume and all four prices equal to the previous close.
+pub fn filler(ctx: &Ctx, j: usize) -> bool {
+    let (o, h, l, c) = (&ctx.o, &ctx.h, &ctx.l, &ctx.c);
+    j > 0 && ctx.r[j].volume.map_or(true, |v| v == 0.) && o[j] == c[j - 1] && h[j] == c[j - 1] && l[j] == c[j - 1] && c[j] == c[j - 1]
+}
+/// Move fills made at a bar's close to the next real bar's open (filler bars skipped, R4 #779). A leg priced off another
+/// series (a T-bill cash leg) is not at the close and is left alone. No next bar: the entry is dropped, the exit stays open.
+fn next_open(ctx: &Ctx, t: &mut Vec<Trade>, to: usize, entry: bool, exit: bool) {
+    let (o, c) = (&ctx.o, &ctx.c);
+    let next = |i: usize| next_real(ctx, i, to);
+    t.retain_mut(|x| {
+        let traded = x.legs.iter().all(|g| g.px == c[g.i]);
+        if !traded {
+            // T-bill cash leg (fidmm): same switch day as the stock legs, its bill value kept, so the two never overlap
+            if entry {
+                for g in x.legs.iter_mut() {
+                    let Some(j) = next(g.i) else { return false };
+                    g.i = j;
+                }
+                x.entry_kind = "open";
+            }
+            if exit && !x.open {
+                match next(x.exit_i) {
+                    Some(j) => { x.signal_i = x.exit_i; x.exit_i = j; }
+                    None => { (x.open, x.reason, x.signal_i, x.exit_i) = (true, "open".into(), to, to); }
+                }
+            }
+            return x.legs.iter().all(|g| g.i <= x.exit_i);
+        }
+        if entry {
+            // a later add with no next bar is not filled; the position already held stays
+            x.legs.retain_mut(|g| match next(g.i) { Some(j) => { (g.i, g.px) = (j, o[j]); true } None => false });
+            if x.legs.is_empty() || x.legs.iter().any(|g| g.i > x.exit_i) { return false; }
+            x.entry_kind = "open";
+        }
+        if !exit { return true; }
+        let last = x.exits.len().saturating_sub(1);
+        let mut k = 0;
+        x.exits.retain_mut(|e| {
+            let final_one = k == last;
+            k += 1;
+            if x.open && final_one { return true; }
+            match next(e.0) { Some(j) => { (e.0, e.1) = (j, o[j]); true } None => final_one }
+        });
+        if !x.open {
+            match next(x.exit_i) {
+                Some(j) => { x.signal_i = x.exit_i; (x.exit_i, x.exit_px) = (j, o[j]); }
+                None => { (x.open, x.reason, x.signal_i, x.exit_i, x.exit_px) = (true, "open".into(), to, to, c[to]); }
+            }
+        }
+        if x.exits.len() == 1 { x.exits.clear(); }
+        if !x.exits.is_empty() { x.exit_px = x.exits.iter().map(|e| e.1 * e.2).sum(); }
+        true
+    });
+}
 pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     let _fills = crate::intraday::fill_scope(); // MAE/MFE fill minutes live from this run to its ledger
+    let shift = NEXT_OPEN.iter().find(|r| r.0 == id);
+    let mut own;
+    let (mut p, mut at_close) = (p, true);
+    if shift.is_some() { own = p.clone(); at_close = own.remove("fill").is_some_and(|v| v >= 0.5); p = &own; }
     let mut t = if RATIO_CARDS.contains(&id) && p.contains_key(RAW_SIGNALS) {
         let mut q = p.clone(); // the books reject keys they do not define (dmast)
         if q.remove(RAW_SIGNALS).is_some_and(|v| v >= 0.5) { run_raw_signals(id, ctx, from, to, &q)? } else { run_card(id, ctx, from, to, &q)? }
     } else { run_card(id, ctx, from, to, p)? };
     mark_close_exits(id, ctx, &mut t);
+    if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
     Some(t)
 }
 
@@ -1659,7 +1807,8 @@ mod close_exit_tests {
     fn close_exits_signal_on_the_exit_bar() {
         let r = crate::books::sctraub::tests::bars(600);
         let x = Ctx::new(&r, &r, &[]);
-        let t = run("aqmt_ema50", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let at_close: Params = [("fill".to_string(), 1.)].into_iter().collect();
+        let t = run("aqmt_ema50", &x, 0, r.len() - 1, &at_close).unwrap();
         assert!(t.len() > 1 && t.iter().all(|t| t.signal_i == t.exit_i));
     }
     #[test]
@@ -1683,8 +1832,9 @@ mod raw_signals_tests {
         let mut legs = vec![100.];
         for w in cycle.iter().cycle().take(200).collect::<Vec<_>>().windows(2) { let n = (w[1] - w[0]).abs().ceil() as usize; legs.extend((1..=n).map(|k| w[0] + (w[1] - w[0]) * k as f64 / n as f64)); }
         let waves: Vec<f64> = (0..1500).map(|i| 100. + 30. * (i as f64 / 9.).sin() + 8. * (i as f64 / 37.).sin()).collect();
-        for id in ["etfs_1234", "nktrd_ftse_december"] {
-            let path: &[f64] = if id == "etfs_1234" { &legs[..1500] } else { &waves };
+        // the same legs upside down, so the small swing is once a fall and once a rise
+        let flip: Vec<f64> = legs.iter().map(|c| 250. - c).collect();
+        for (id, path, peaks) in [("etfs_1234", &legs[..1500], true), ("etfs_1234", &flip[..1500], false), ("nktrd_ftse_december", &waves[..], false)] {
             let raw: Vec<Row> = path.iter().enumerate().map(|(i, &c)| { let d = chrono_day(i); Row { ticker: crate::futures::ticker(crate::futures::MARKETS.iter().find(|m| m.sym == "&SP").unwrap()), date: d, open: c, high: c + 0.2, low: c - 0.2, close: c, volume: None } }).collect();
             let adj: Vec<Row> = raw.iter().map(|r| Row { open: r.open + 50., high: r.high + 50., low: r.low + 50., close: r.close + 50., ..r.clone() }).collect();
             let mut x = Ctx::new(&adj, &adj, &[]);
@@ -1698,6 +1848,13 @@ mod raw_signals_tests {
             if id == "etfs_1234" { assert_ne!(view(run(id, &x, 0, 1499, &Params::new()).unwrap(), 50.), b, "{id}: default"); }
             assert!(!b.is_empty(), "{id}: no trades on the test series");
             assert_eq!(a, b, "{id}");
+            if id == "etfs_1234" {
+                // REV F5: the offset is read on the bar that set the extreme the small swing leaves (the peaks, or the troughs upside down), not on
+                // the confirming bar: stepping it on every other bar changes nothing
+                let ext = |i: usize| i == 0 || i + 1 == path.len() || ((path[i] - path[i - 1]) * (path[i + 1] - path[i]) < 0. && (path[i] > path[i - 1]) == peaks);
+                x.extra.insert("RAW.Close".into(), adj.iter().enumerate().map(|(i, r)| r.close - if ext(i) { 50. } else { 0. }).collect());
+                assert_eq!(view(run(id, &x, 0, 1499, &p).unwrap(), 50.), b, "{id}: stepping offset, peaks {peaks}");
+            }
         }
     }
     /// Calendar date of the i-th weekday from Monday 3 January 2000.
@@ -1727,5 +1884,26 @@ mod raw_signals_tests {
         let (a, b) = (run("fot08_nerves", &x, 0, 599, &on).unwrap(), run("fot08_nerves", &y, 0, 599, &Params::new()).unwrap());
         assert!(!b.is_empty() && a.len() == b.len());
         for (a, b) in a.iter().zip(&b) { assert!(a.signal_i == b.signal_i && a.exit_i == b.exit_i && (a.exit_px - b.exit_px - 50.).abs() < 1e-9 && (a.legs[0].px - b.legs[0].px - 50.).abs() < 1e-9); }
+    }
+}
+
+#[cfg(test)]
+mod next_open_tests {
+    use super::*;
+    #[test]
+    fn signal_close_moves_to_the_next_real_open() {
+        let r: Vec<crate::Row> = [(10., 10., 5.), (11., 12., 5.), (12., 12., 0.), (13., 14., 5.), (15., 16., 5.)].iter().enumerate()
+            .map(|(i, &(o, c, v))| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: f64::max(o, c), low: f64::min(o, c), close: c, volume: Some(v) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let tr = |e: usize, t: usize, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: t, exit_px: x.c[t], reason: "rule".into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
+        let mut t = vec![tr(0, 1, false), tr(3, 4, false), tr(4, 4, true)];
+        next_open(&x, &mut t, 4, true, true);
+        assert_eq!(t.len(), 2); // the entry signalled on the last bar has no next open
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px, t[0].signal_i), (1, 11., 3, 13., 1)); // bar 2 is a filler
+        assert_eq!((t[1].legs[0].px, t[1].open, t[1].exit_i, t[1].exit_px), (15., true, 4, 16.)); // exit on the last bar stays open
+        // a T-bill cash leg (own price) switches on the same day as the stock leg and keeps its value
+        let mut c = vec![Trade { dir: 1., legs: vec![Leg { i: 0, px: 100., w: 1. }], exit_i: 3, exit_px: 101., reason: "bills".into(), entry_kind: "close", signal_i: 3, open: false, exits: vec![] }];
+        next_open(&x, &mut c, 4, true, true);
+        assert_eq!((c[0].legs[0].i, c[0].legs[0].px, c[0].exit_i, c[0].exit_px), (1, 100., 4, 101.));
     }
 }

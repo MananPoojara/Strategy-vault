@@ -602,7 +602,7 @@ fn defs_a() -> Vec<Def> {
     d("stad5_im1", "Intermarket I", "Vol 5 · Trending", "Long", Live,
       &["E|If Close of Data2 < Close[1] of Data2 + LYldTrg(.25): Buy this bar on close (Vol 5 p.21 code; the prose says '25% of the yield', the code adds .25)",
         "X|BarsSinceEntry > TNBars(50): ExitLong this bar on close",
-        "A|[Declared reading 1, lane M2 17 Nov 2026, R4 #346] Data2 = the US Treasury long-bond yield: FRED DGS30 (Treasury.gov 30 Yr par, verified exact by lane DA, 1977-02-15..); a bar without a yield print (bond-market holidays, and the 2002-02-19..2006-02-08 gap where the 30-year was discontinued) gives no signal, nothing is filled in; Daily FRED values are used on their own date (same-day publication assumed; the H.15 posts the next business day); option bond = 10 reads DGS10 instead (labelled adaptation, never spliced)",
+        "A|[Declared reading 1, lane M2 17 Nov 2026, R4 #346] Data2 = the US Treasury long-bond yield: FRED DGS30 (Treasury.gov 30 Yr par, verified exact by lane DA, 1977-02-15..); on a bond-market holiday the previous print is used; a bar in the 2002-02-19..2006-02-08 gap, where the 30-year was discontinued, gives no signal, nothing is filled in; A daily FRED value dated t is used from the close of the next trading day (the H.15 posts it the next business day; R4 #372/#861, 25 Dec 2026); option bond = 10 reads DGS10 instead (labelled adaptation, never spliced)",
         "A|[Declared reading 2] .25 is added to the previous bar's yield in percentage points (the code), and the order fills at this bar's close (the code), not the next open (the prose)",
         "A|[Declared reading 3] BarsSinceEntry counts bars from the entry bar (0): the exit is at the close of the 51st bar after the entry bar",
         "A|[Declared reading 4] a new entry is possible from the bar after an exit, never on the exit bar"],
@@ -610,7 +610,7 @@ fn defs_a() -> Vec<Def> {
     d("stad5_im2", "Intermarket II", "Vol 5 · Trending", "Long", Live,
       &["F|If Close of Data3 < Close[1] of Data3 then prSteps += 1 else if Close of Data3 > Close[1] then prSteps = 0 (Vol 5 p.26-27 code)",
         "E|prSteps >= PStepTrg(1) and prSteps > prSteps[1]: Buy this bar on close", "X|BarsSinceEntry > PNBars(100): ExitLong this bar on close; Format: $4,500 money-management stop",
-        "A|[Declared reading 1, lane M3 17 Nov 2026, R4 #346] Data3 = the US prime rate: FRED DPRIME, daily (Fed H.15 monthly average matched by lane DA in 854 of 855 months; the daily values are checked against the NY Fed target rate + 3.00 only from 2008-12-16, so the span before 2008-12-16 is monthly-checked only); FRED stamps an FOMC cut on the announcement day; Daily FRED values are used on their own date (same-day publication assumed; the H.15 posts the next business day)",
+        "A|[Declared reading 1, lane M3 17 Nov 2026, R4 #346] Data3 = the US prime rate: FRED DPRIME, daily (Fed H.15 monthly average matched by lane DA in 854 of 855 months; the daily values are checked against the NY Fed target rate + 3.00 only from 2008-12-16, so the span before 2008-12-16 is monthly-checked only); FRED stamps an FOMC cut on the announcement day; A daily FRED value dated t is used from the close of the next trading day (the H.15 posts it the next business day; R4 #372/#861, 25 Dec 2026)",
         "A|[Declared reading 2] a bar without a prime print (a day FRED leaves blank) neither changes prSteps nor gives a signal, and the next print is compared with the last print on the card's own bars (TradeStation Data3 repeats the last close); nothing is filled in",
         "A|[Declared reading 3] the $4,500 money-management stop is at $500 per S&P point (the book's contract, bpv 500), working from the bar after the entry bar, filled at the stop or at the open when it gaps through",
         "A|[Declared reading 4] BarsSinceEntry counts from the entry bar (0): the exit is at the close of the 101st bar after the entry bar; a new entry is possible from the bar of a stop exit, never on the bar of the time exit"],
@@ -1388,7 +1388,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 0, cf, |i, st, now, _nx| {
                 // prSteps is advanced on every bar from the start of the data (Data3 history), so the run window does not change it
                 steps1 = steps;
-                if y[i].is_finite() { if prev.is_finite() { if y[i] < prev { steps += 1.0; } else if y[i] > prev { steps = 0.0; } } prev = y[i]; }
+                // R4 #861: a rate dated t is published the next business day, so close i reads bar i-1
+                let v = if i > 0 { y[i - 1] } else { f64::NAN };
+                if v.is_finite() { if prev.is_finite() { if v < prev { steps += 1.0; } else if v > prev { steps = 0.0; } } prev = v; }
                 if st.pos == 1 { if st.bse(i) as f64 > pn { now.push(o(A::Xl, P::Mkt, "PNBars")); } }
                 else if steps >= pst && steps > steps1 { now.push(o(A::Buy, P::Mkt, "Prime cut")); }
             })
@@ -1399,7 +1401,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (tn, ly) = (g("tnbars"), g("lyldtrg"));
             run_ts(x, from, to, 2, cfg(), |i, st, now, _nx| {
                 if st.pos == 1 { if st.bse(i) as f64 > tn { now.push(o(A::Xl, P::Mkt, "TNBars")); } }
-                else if y[i].is_finite() && y[i - 1].is_finite() && y[i] < y[i - 1] + ly { now.push(o(A::Buy, P::Mkt, "TBond")); }
+                else if y[i - 1].is_finite() && y[i - 2].is_finite() && y[i - 1] < y[i - 2] + ly { now.push(o(A::Buy, P::Mkt, "TBond")); }
             })
         }
         "stad5_fib382" => {
@@ -2688,11 +2690,14 @@ mod tests {
         let mut x = Ctx::new(&r, &r, &[]);
         let mut y = vec![5.0; 70];
         y[3] = 5.3; y[10] = f64::NAN; // a rise of 0.3 on bar 3 = no signal; a missing print = no signal on 10 and 11
-        x.extra.insert("DGS30".into(), y);
+        x.extra.insert("DGS30".into(), y.clone());
         let t = run("stad5_im1", &x, 0, 69, &Params::new()).unwrap();
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (2, 53)); // bar 2: first with a previous print; BarsSinceEntry 51 on bar 53
         assert_eq!(t[1].legs[0].i, 54); // flat after the exit bar, so the next entry is bar 54
         assert!(run("stad5_im1", &Ctx::new(&r, &r, &[]), 0, 69, &Params::new()).unwrap().is_empty());
+        // R4 #861: a jump dated bar 1 is first read at the close of bar 2
+        y[1] = 5.3; x.extra.insert("DGS30".into(), y);
+        assert_eq!(run("stad5_im1", &x, 0, 69, &Params::new()).unwrap()[0].legs[0].i, 3);
     }
     /// Lane M3: STAD5 Intermarket II on a hand-made prime-rate series.
     #[test]
@@ -2705,9 +2710,9 @@ mod tests {
         for i in 5..130 { y[i] = 4.75; } y[8] = f64::NAN; // a cut on bar 5; a missing print on bar 8 changes nothing
         x.extra.insert("DPRIME".into(), y);
         let t = run("stad5_im2", &x, 0, 129, &Params::new()).unwrap();
-        assert_eq!(t[0].legs[0].i, 5);
-        assert_eq!(t[0].exit_i, 20); // stop: entry 100.5 - 9 = 91.5, bar 20 low 90 with the open above it
-        assert!((t[0].exit_px - (100.5 - 9.0)).abs() < 1e-9);
+        assert_eq!(t[0].legs[0].i, 6); // R4 #861: the cut dated bar 5 is read on bar 6
+        assert_eq!(t[0].exit_i, 20); // stop: entry 100.6 - 9 = 91.6, bar 20 low 90 with the open above it
+        assert!((t[0].exit_px - (100.6 - 9.0)).abs() < 1e-9);
         assert!(run("stad5_im2", &Ctx::new(&r, &r, &[]), 0, 129, &Params::new()).unwrap().is_empty());
     }
     /// Lane M3 reference feed (Norgate &SP + DPRIME): `IM2_DUMP=out IM2_SP=&SP.csv IM2_Y=DPRIME.csv cargo test --release im2_dump -- --ignored`

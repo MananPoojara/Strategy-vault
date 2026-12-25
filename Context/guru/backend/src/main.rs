@@ -753,7 +753,7 @@ fn catalogue_json(guru: &str) -> String {
             });
             format!(
                 "{{\"id\":\"{}\",\"name\":\"{}\",\"group\":\"{}\",\"session\":{},\"dir\":\"{}\",\"status\":\"{}\",\"status_note\":\"{}\",\"needs_volume\":{},\"needs_vix\":{},\"needs_series\":[{}],\"book\":\"{}\",\"family\":\"{}\",\"family_name\":\"{}\",\"variant\":\"{}\",\"rules\":[{}],\"notes\":\"{}\",\"claim\":{},\"instrument_policy\":{},\"gate\":{}}}",
-                d.id, esc(d.name), esc(d.group), d.session, d.dir, status, esc(why), d.needs_volume, d.needs_vix, d.needs_series.iter().map(|x| format!("\"{}\"", esc(x))).collect::<Vec<_>>().join(","), d.book, connors::family_of(d.id).0, esc(connors::family_of(d.id).1), esc(connors::family_of(d.id).2), rules.join(","), esc(&futures::zb_open_notes(d.id, d.notes)), claim, instrument_policy::metadata_json(d), gated.map_or("null".into(), |g| format!("{{\"verdict\":\"{}\",\"note\":\"{}\",\"allowed\":{},\"open_from\":{},\"book\":\"{}\",\"ours\":\"{}\"}}", if g.verdict=="verified" {"table_compared"} else {g.verdict}, esc(g.reason), g.allowed.map_or("null".into(), |a| format!("[{}]", a.iter().map(|t| format!("\"{}\"", t)).collect::<Vec<_>>().join(","))), g.clamp_open, esc(g.book), esc(g.ours)))
+                d.id, esc(d.name), esc(d.group), d.session, d.dir, status, esc(why), d.needs_volume, d.needs_vix, d.needs_series.iter().map(|x| format!("\"{}\"", esc(x))).collect::<Vec<_>>().join(","), d.book, connors::family_of(d.id).0, esc(connors::family_of(d.id).1), esc(connors::family_of(d.id).2), rules.join(","), esc(&futures::zb_open_notes(d.id, &connors::next_open_note(d.id, d.notes))), claim, instrument_policy::metadata_json(d), gated.map_or("null".into(), |g| format!("{{\"verdict\":\"{}\",\"note\":\"{}\",\"allowed\":{},\"open_from\":{},\"book\":\"{}\",\"ours\":\"{}\"}}", if g.verdict=="verified" {"table_compared"} else {g.verdict}, esc(g.reason), g.allowed.map_or("null".into(), |a| format!("[{}]", a.iter().map(|t| format!("\"{}\"", t)).collect::<Vec<_>>().join(","))), g.clamp_open, esc(g.book), esc(g.ours)))
             )
         })
         .collect();
@@ -844,7 +844,10 @@ impl SelectedContext<'_>{
                 }
                 for ((symbol,key),values) in &st.market_extra {
                     if is_vix_series(key)&&self.volatility_source(st).is_none(){continue;}
-                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));}
+                    if symbol=="*"||rows.first().is_some_and(|r|symbol==&r.ticker){
+                        ctx.extra.insert(key.clone(),release::column(key,rows.iter().map(|r|r.date.as_str()),values));
+                        if key=="DGS10"||key=="DTB3" {ctx.extra.insert(format!("{key}_PREV"),release::prior(rows.iter().map(|r|r.date.as_str()),values));}
+                    }
                 }
                 // EP4 (K51, #223): second series from the engine's own price file (NDX-SPX for hfm Ch.6 on US stocks, D1 CUD-06, unchanged)
                 if let Some(data)=books::rotation::PRELOADED.get() {second::inject(&mut ctx,data);}
@@ -900,7 +903,17 @@ fn chart_ohlc_json(st:&State,q:&BTreeMap<String,String>)->Result<String,String>{
 /// rule needs begins later moves to the first fully covered date, with a plain note (see readiness::auto_start).
 /// Returns (start, end, notes): the end moves earlier only when a required input ends first (see readiness::auto_end).
 fn admit(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
-    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));(s,e,a)})
+    admit_span(ctx,d,from,to,p,selected,st,q).map(|(s,e,mut a)|{a.scale=futures::price_scale_note(&ctx.r[s].ticker,&ctx.r[s].date).or_else(||futures::evening_open_note(d.id,&ctx.r[s].ticker));if selected.evidence().is_some(){a.quote=quote_bar_note(ctx.r,s,e);}(s,e,a)})
+}
+/// R4 #884: a label only, when the run window of a stock holds bars of a 20+ run with open=low=close below the high (or the mirror). Both forms count into one run.
+fn quote_bar_note(r:&[Row],s:usize,e:usize)->Option<String>{
+    let flag=|b:&Row|b.open==b.close&&((b.low==b.close&&b.high>b.close)||(b.high==b.close&&b.low<b.close));
+    let (mut at,mut span)=(0,None);
+    for c in r.chunk_by(|a,b|flag(a)==flag(b)) {
+        let (a,b)=(at,at+c.len()-1); at+=c.len();
+        if c.len()>=20&&flag(&c[0])&&a<=e&&b>=s { span=Some((span.map_or(a.max(s),|(first,_)|first),b.min(e))); }
+    }
+    span.map(|(a,b):(usize,usize)|format!("Between {} and {} this stock has runs of 20 or more days on which open and close equal the low while the high differs (or equal the high while the low differs), so rules and fills that use the day's open, high or low are unreliable there.",r[a].date,r[b].date))
 }
 fn admit_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Result<(usize,usize,Auto),readiness::Issue>{
     // a native stock's admitted history starts at ctx.r[0]; an earlier requested start begins there
@@ -913,7 +926,7 @@ fn admit_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,sel
         Err(issue)=>return longest_span(ctx,d,from,to,p,requested,&refuse).map(|(s,e,mut a)|{if a.end.is_none(){a.end=ended.clone();}(s,e,a)}).ok_or(issue),
     };
     let note=note.or_else(||early.map(|f|format!("Started {}: this stock's data in the vault begins then. The requested start {f} is earlier; no prices are filled or estimated.",ctx.r[0].date)));
-    Ok((start,to,Auto{start:note,end:ended,scale:None}))
+    Ok((start,to,Auto{start:note,end:ended,scale:None,quote:None}))
 }
 /// Longest gap-free span (user request 2026-10-26): when a series the rule reads is missing on days inside the window
 /// (e.g. NYSE breadth on 1999-11-26, 2002-06-20, 2019-08-20) and moving the start alone leaves too short a run, the run
@@ -939,16 +952,16 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     let start=format!("Ran {} to {}: the longest stretch with no missing {name} data. {name} (or another series this rule reads) is missing on {} day(s) in the requested period {requested} to {} ({}{more}). No missing values are filled or estimated.{}",
         ctx.r[s].date,ctx.r[e].date,gaps.len(),ctx.r[to].date,days.join(", "),inner.map_or(String::new(),|n|format!(" {n}")));
     let end=(e<to).then(||format!("Ended {}: {name} is missing on {}, the next day. The requested end {} is later; no data is filled or estimated.",ctx.r[e].date,ctx.r[e+1].date,ctx.r[to].date));
-    Some((s,e,Auto{start:Some(start),end,scale:None}))
+    Some((s,e,Auto{start:Some(start),end,scale:None,quote:None}))
 }
 /// Plain notes for a run whose start or end moved to the data's coverage (API fields auto_start / auto_end).
 #[derive(Clone,Default)]
-struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>}
+struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>,quote:Option<String>}
 impl Auto{
     fn add_end(&mut self,n:Option<String>){if let Some(n)=n{self.end=Some(self.end.take().map_or(n.clone(),|e|format!("{e} {n}")));}}
     fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()||self.scale.is_some()}
     fn text(&self)->String{[&self.start,&self.end].into_iter().flatten().map(|n|format!("{n} ")).collect()}
-    fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale)].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
+    fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale.or(self.quote.as_deref()))].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
 }
 fn native_admission(ctx:&Ctx,def:&connors::StrategyDef,from:usize,to:usize,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Option<readiness::Issue>{
     let Some(evidence)=selected.evidence() else {return instrument_policy::check(def,&ctx.r[0].ticker,false)};
@@ -1411,6 +1424,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         if selected.native(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"provenance\":{}}}",source_provenance(st,q));}
         let mut auto=auto;auto.add_end(fut1::hole_note(d.id,ctx,run.from,run.to,&run.trades));auto.add_end(fut1::gap_note(d.id,ctx,run.from,run.to,&run.trades));
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
+        else if auto.quote.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{}}}",auto.json());}
         let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
     }
     Ok(rows)
@@ -2551,6 +2565,7 @@ fn main() {
                 if is_vix_series(key)&&volatility_source.is_none(){continue;}
                 if tk == "*" || tk == t {
                     c.extra.insert(key.clone(), release::column(key, rows.iter().map(|r| r.date.as_str()), m));
+                    if key == "DGS10" || key == "DTB3" { c.extra.insert(format!("{key}_PREV"), release::prior(rows.iter().map(|r| r.date.as_str()), m)); }
                 }
             }
             // lane IN2 (R4 #340): NIFTY / BANKNIFTY futures daily volume (days DI blanked stay NaN), read only by the cards that opt in (Ctx::fut_vol)
@@ -2588,6 +2603,18 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn quote_bar_note_needs_twenty_in_a_row_inside_the_window(){
+        // test fixture, not market data: flag = a quote-style bar (both forms alternate), else a normal bar
+        let rows=|flags:&[bool]|flags.iter().enumerate().map(|(i,&q)|{let (open,high,low,close)=if !q{(10.,11.,9.,10.5)}else if i%2==0{(10.,11.,10.,10.)}else{(10.,10.,9.,10.)};Row{ticker:"T".into(),date:format!("d{i:03}"),open,high,low,close,volume:None}}).collect::<Vec<_>>();
+        let mut f=vec![false;5];f.extend([true;19]);f.push(false);
+        assert!(super::quote_bar_note(&rows(&f),0,f.len()-1).is_none());
+        f.extend([true;20]);f.push(false);
+        let r=rows(&f);
+        assert!(super::quote_bar_note(&r,0,r.len()-1).unwrap().starts_with("Between d025 and d044 "));
+        assert!(super::quote_bar_note(&r,30,40).unwrap().starts_with("Between d030 and d040 "));
+        assert!(super::quote_bar_note(&r,0,24).is_none()&&super::quote_bar_note(&r,45,45).is_none());
+    }
     #[test]
     fn unit_allocation_is_added_only_for_a_units_account() {
         assert_eq!(super::with_unit_allocation("{\"a\":1}".into(),None),"{\"a\":1}");
