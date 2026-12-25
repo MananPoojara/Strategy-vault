@@ -1,3 +1,4 @@
+import {PAGE_KEEPS_WHEEL} from '../services/chart-wheel';
 import {flushSync} from 'react-dom';
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent} from 'react';
 import {stripDeclaredReadings} from '../services/strip-declared-readings';
@@ -42,7 +43,7 @@ function ChartPanel({snapshot,model,kind,visible}:{snapshot:PristineStrategySnap
     if(!instance.current){
       const style=getComputedStyle(element),color=(key:string,fallback:string)=>style.getPropertyValue(key).trim()||fallback;
       try{
-        const chart=library.createChart(element,{width:element.clientWidth||600,height:340,layout:{attributionLogo:false,background:{color:color('--panel','#fff')},textColor:color('--ink3','#555'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:color('--rule','#ddd')}},timeScale:{borderColor:color('--steel','#aaa'),minBarSpacing:.01},rightPriceScale:{borderColor:color('--steel','#aaa'),mode:kind==='equity'&&log?1:0},crosshair:{mode:0}});
+        const chart=library.createChart(element,{...PAGE_KEEPS_WHEEL,width:element.clientWidth||600,height:340,layout:{attributionLogo:false,background:{color:color('--panel','#fff')},textColor:color('--ink3','#555'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:color('--rule','#ddd')}},timeScale:{borderColor:color('--steel','#aaa'),minBarSpacing:.01},rightPriceScale:{borderColor:color('--steel','#aaa'),mode:kind==='equity'&&log?1:0},crosshair:{mode:0}});
         instance.current=chart;
         if(kind==='signals'){
           const candles=chart.addCandlestickSeries({upColor:color('--green','#268256'),downColor:color('--red','#b13e3e'),borderVisible:false,wickUpColor:color('--green','#268256'),wickDownColor:color('--red','#b13e3e'),priceLineVisible:false});
