@@ -111,8 +111,8 @@ fn adx(b: &[Bn], n: usize) -> Vec<f64> {
     let (mut pdm, mut mdm, mut tr) = (vec![f64::NAN; k], vec![f64::NAN; k], vec![f64::NAN; k]);
     for j in 1..k {
         let (up, dn) = (b[j].h - b[j - 1].h, b[j - 1].l - b[j].l);
-        pdm[j] = if up > dn && up > 0.0 { up } else { 0.0 };
-        mdm[j] = if dn > up && dn > 0.0 { dn } else { 0.0 };
+        pdm[j] = if crate::connors::dm_gt(up, dn, b[j].h) && up > 0.0 { up } else { 0.0 };
+        mdm[j] = if crate::connors::dm_gt(dn, up, b[j].h) && dn > 0.0 { dn } else { 0.0 };
         tr[j] = (b[j].h - b[j].l).max((b[j].h - b[j - 1].c).abs()).max((b[j].l - b[j - 1].c).abs());
     }
     let (sp, sm, st) = (wilder(&pdm, n), wilder(&mdm, n), wilder(&tr, n));

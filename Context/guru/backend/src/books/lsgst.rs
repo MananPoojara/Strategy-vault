@@ -71,8 +71,8 @@ fn adx(h: &[f64], l: &[f64], c: &[f64], n: usize) -> Vec<f64> {
     for i in 1..k {
         tr[i] = (h[i] - l[i]).max((h[i] - c[i - 1]).abs()).max((l[i] - c[i - 1]).abs());
         let (u, d) = (h[i] - h[i - 1], l[i - 1] - l[i]);
-        pdm[i] = if u > d && u > 0. { u } else { 0. };
-        mdm[i] = if d > u && d > 0. { d } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(u, d, h[i]) && u > 0. { u } else { 0. };
+        mdm[i] = if crate::connors::dm_gt(d, u, h[i]) && d > 0. { d } else { 0. };
     }
     let (st, sp, sm) = (crate::connors::wilder(&tr, n), crate::connors::wilder(&pdm, n), crate::connors::wilder(&mdm, n));
     let dx: Vec<f64> = (0..k).map(|i| { if st[i].is_nan() || st[i] <= 0. { return f64::NAN; } let (p, m) = (100. * sp[i] / st[i], 100. * sm[i] / st[i]); if p + m > 0. { 100. * (p - m).abs() / (p + m) } else { 0. } }).collect();

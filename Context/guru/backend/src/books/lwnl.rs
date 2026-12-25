@@ -1185,7 +1185,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
                 let at_open = match od {
                     E::Open => true,
                     E::Stop(lv) => dir * (o - lv) >= 0.0,
-                    E::Limit(lv) => dir * (lv - o) >= 0.0,
+                    E::Limit(lv) => dir * (lv - o) >= 0.0 || crate::intraday::same_px(o, lv),
                     E::Close => false,
                 };
                 if at_open { pos = Some(mk(dir, i, o, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
@@ -1200,7 +1200,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
                 loop {
                     // candidate events: (level, Some(dir, kind)) = entry, (level, None) = protective stop
                     let mut best: Option<(f64, Option<(f64, &'static str)>)> = None;
-                    let inside = |lv: f64| lv.is_finite() && if up { lv > cur && lv <= end } else { lv < cur && lv >= end };
+                    let inside = |lv: f64| lv.is_finite() && if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, end) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, end) };
                     let mut take = |lv: f64, ev: Option<(f64, &'static str)>| {
                         if inside(lv) && best.map_or(true, |(b, _)| if up { lv < b } else { lv > b }) { best = Some((lv, ev)); }
                     };
@@ -1396,8 +1396,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (ph, pl) = (pp - l[s], pp - h[s]);
                 let d = dow(&x.r[i].date);
                 if !(1..=5).contains(&d) || mask & (1 << (d - 1)) == 0 { return no.clone(); }
-                if !contra { return if o[i] > pl { vec![(1.0, E::Limit(pl))] } else { no.clone() }; }
-                if o[i] < pl { vec![(1.0, E::Stop(pl))] } else if o[i] > ph { vec![(-1.0, E::Stop(ph))] } else { no.clone() }
+                if !contra { return if crate::intraday::px_gt(o[i], pl) { vec![(1.0, E::Limit(pl))] } else { no.clone() }; }
+                if crate::intraday::px_lt(o[i], pl) { vec![(1.0, E::Stop(pl))] } else if crate::intraday::px_gt(o[i], ph) { vec![(-1.0, E::Stop(ph))] } else { no.clone() }
             })
         }
         "lwnl_truth1_closehigh" => sim(x, from, to, &cfg, |i| if c[i] == h[i] && c[i] > c[i - 1] { vec![(1.0, E::Close)] } else { no.clone() }),

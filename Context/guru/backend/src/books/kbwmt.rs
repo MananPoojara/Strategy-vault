@@ -38,7 +38,7 @@ pub fn adx(b: &[&Bar1], di_n: usize, adx_n: usize) -> Vec<f64> {
     for k in 1..len {
         let (up, dn) = (b[k].h - b[k - 1].h, b[k - 1].l - b[k].l);
         let tr = (b[k].h - b[k].l).max((b[k].h - b[k - 1].c).abs()).max((b[k].l - b[k - 1].c).abs());
-        let (p, m) = (if up > dn && up > 0. { up } else { 0. }, if dn > up && dn > 0. { dn } else { 0. });
+        let (p, m) = (if crate::connors::dm_gt(up, dn, b[k].h) && up > 0. { up } else { 0. }, if crate::connors::dm_gt(dn, up, b[k].h) && dn > 0. { dn } else { 0. });
         if k <= di_n { tr_s += tr; p_s += p; m_s += m; } else { tr_s += tr - tr_s / di_n as f64; p_s += p - p_s / di_n as f64; m_s += m - m_s / di_n as f64; }
         if k >= di_n && tr_s > 0. {
             let (pi, mi) = (100. * p_s / tr_s, 100. * m_s / tr_s);

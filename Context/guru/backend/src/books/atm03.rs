@@ -82,8 +82,8 @@ pub fn cci_of(h: &[f64], l: &[f64], c: &[f64], n: usize) -> Vec<f64> {
         if md > 0. { (tp[i] - m[i]) / (0.015 * md) } else { 0. } }).collect()
 }
 /// Long-side stop fill (sell stop s / buy stop for shorts mirrored by caller): gap through = open.
-pub fn stop_dn(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && x.l[j] <= s { Some(x.o[j].min(s)) } else { None } }
-pub fn stop_up(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && x.h[j] >= s { Some(x.o[j].max(s)) } else { None } }
+pub fn stop_dn(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && crate::intraday::px_le(x.l[j], s) { Some(x.o[j].min(s)) } else { None } }
+pub fn stop_up(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && crate::intraday::px_ge(x.h[j], s) { Some(x.o[j].max(s)) } else { None } }
 pub fn lim_up(x: &Ctx, j: usize, t: f64) -> Option<f64> { stop_up(x, j, t) } // sell limit above / buy-stop: same fill rule
 pub fn lim_dn(x: &Ctx, j: usize, t: f64) -> Option<f64> { stop_dn(x, j, t) }
 

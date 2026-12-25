@@ -68,7 +68,7 @@ fn di(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>) {
     let (mut p, mut q) = (vec![0.0; m], vec![0.0; m]);
     for i in 1..m {
         let (mut pd, mut md) = ((x.h[i] - x.h[i - 1]).max(0.0), (x.l[i - 1] - x.l[i]).max(0.0));
-        if pd == md { pd = 0.0; md = 0.0; } else if pd < md { pd = 0.0; } else { md = 0.0; }
+        if crate::connors::dm_gt(md, pd, x.h[i]) { pd = 0.0; } else if crate::connors::dm_gt(pd, md, x.h[i]) { md = 0.0; } else { pd = 0.0; md = 0.0; }
         let tr = (x.h[i] - x.l[i]).max((x.h[i] - x.c[i - 1]).abs()).max((x.l[i] - x.c[i - 1]).abs());
         if tr != 0.0 { p[i] = 100.0 * pd / tr; q[i] = 100.0 * md / tr; }
     }

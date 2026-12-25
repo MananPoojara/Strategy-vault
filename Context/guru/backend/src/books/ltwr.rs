@@ -94,8 +94,8 @@ fn adx13(h: &[f64], l: &[f64], c: &[f64], mean: bool) -> Vec<f64> {
     for i in 1..n {
         tr[i] = (h[i] - l[i]).max((h[i] - c[i - 1]).abs()).max((l[i] - c[i - 1]).abs());
         let (up, dn) = (h[i] - h[i - 1], l[i - 1] - l[i]);
-        pdm[i] = if up > dn && up > 0. { up } else { 0. };
-        ndm[i] = if dn > up && dn > 0. { dn } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(up, dn, h[i]) && up > 0. { up } else { 0. };
+        ndm[i] = if crate::connors::dm_gt(dn, up, h[i]) && dn > 0. { dn } else { 0. };
     }
     let (a, p, m) = (wilder(&tr, 13), wilder(&pdm, 13), wilder(&ndm, 13));
     let dx: Vec<f64> = (0..n).map(|i| if a[i] > 0. { let (dp, dm) = (100. * p[i] / a[i], 100. * m[i] / a[i]); if dp + dm > 0. { 100. * (dp - dm).abs() / (dp + dm) } else { 0. } } else { f64::NAN }).collect();

@@ -134,7 +134,7 @@ impl Sim {
             let mut cand: Vec<(f64, usize)> = ords.iter().enumerate().filter(|(n, _)| !done[*n]).filter_map(|(n, q)| {
                 let lv = match q.ty { Ty::Mkt => return None, Ty::Stop(v) | Ty::Lim(v) => v };
                 let trig = match q.ty { Ty::Stop(_) => buy_side(q.k) == up, _ => buy_side(q.k) != up };
-                let inside = if up { lv > a && lv <= b } else { lv < a && lv >= b };
+                let inside = if up { crate::intraday::px_gt(lv, a) && crate::intraday::px_le(lv, b) } else { crate::intraday::px_lt(lv, a) && crate::intraday::px_ge(lv, b) };
                 (trig && inside).then_some((lv, n))
             }).collect();
             cand.sort_by(|p, q| {

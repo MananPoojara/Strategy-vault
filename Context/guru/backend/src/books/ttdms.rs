@@ -30,7 +30,7 @@ fn dmi(x: &Ctx, n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let (mut dp, mut dm, mut tr) = (vec![0.0; m], vec![0.0; m], vec![0.0; m]);
     for i in 1..m {
         let (up, dn) = (x.h[i] - x.h[i - 1], x.l[i - 1] - x.l[i]);
-        if up > dn && up > 0.0 { dp[i] = up; } else if dn > up && dn > 0.0 { dm[i] = dn; }
+        if crate::connors::dm_gt(up, dn, x.h[i]) && up > 0.0 { dp[i] = up; } else if crate::connors::dm_gt(dn, up, x.h[i]) && dn > 0.0 { dm[i] = dn; }
         tr[i] = (x.h[i] - x.l[i]).max((x.h[i] - x.c[i - 1]).abs()).max((x.l[i] - x.c[i - 1]).abs());
     }
     let (mut pi, mut mi, mut adx) = (vec![f64::NAN; m], vec![f64::NAN; m], vec![f64::NAN; m]);

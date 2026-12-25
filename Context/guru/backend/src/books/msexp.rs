@@ -105,8 +105,8 @@ fn dmi14(x: &Ctx) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     let trs = true_range(x.r);
     for i in 1..n {
         let up = x.h[i] - x.h[i - 1]; let dn = x.l[i - 1] - x.l[i];
-        pdm[i] = if up > dn && up > 0. { up } else { 0. };
-        mdm[i] = if dn > up && dn > 0. { dn } else { 0. };
+        pdm[i] = if crate::connors::dm_gt(up, dn, x.h[i]) && up > 0. { up } else { 0. };
+        mdm[i] = if crate::connors::dm_gt(dn, up, x.h[i]) && dn > 0. { dn } else { 0. };
         tr[i] = trs[i];
     }
     let (sp, sm, st) = (wilder(&pdm, 14), wilder(&mdm, 14), wilder(&tr, 14));
