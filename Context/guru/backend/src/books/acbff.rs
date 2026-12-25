@@ -791,7 +791,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let d = defs.iter().find(|d| d.id == id)?;
     if d.status != Status::Live || from > to || to >= x.r.len() { return None; }
     if let Some(base) = id.strip_prefix("acbff_fut_") { // lane I2 (R4 #340): the same rule on NIFTY futures daily bars
-        let (rows, map) = crate::books::sprfs::fut_daily_rows(x, from, to);
+        let (rows, map) = crate::books::sprfs::fut_daily_rows(id, x, from, to);
         if rows.len() < 2 { return Some(vec![]); }
         let mut y = Ctx::new(&rows, &rows, &[]);
         // order-dependent stop days of these ids are walked on the FUT1 minutes (EP6 resolver, R4 #175/#240)
