@@ -14,7 +14,7 @@
 //! Duplicate check: no record here matches a system in msadd, mslib, mssta, mstt, msws, dgmf or djcs (formula text
 //! compared after removing spaces and case; similar names checked by hand). Independent check:
 //! authors/niksan-k2/admission/nkms2_ref.py (header).
-use crate::books::msws::{self, Book, Eng, Sys, EXEC_DEFAULT};
+use crate::books::msws::{self, Book, Eng, Sys, EXEC_DEFAULT, EXEC_NEXT_OPEN};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 #[allow(unused_imports)]
 use crate::connors::Status::{Live, NeedsData, NotTestable};
@@ -22,10 +22,11 @@ use std::sync::OnceLock;
 
 pub const BOOK: &str = "nkms2";
 pub const CHAIKIN_ID: &str = "nkms2_volatility_breakout_chaikin";
+pub const IMPULSE_ID: &str = "nkms2_impulse_meter";
 /// Admitted ids (authors/niksan-k2/admission/nkms2_ref.py (header)). Not admitted although Live: nkms2_rsi_trailing_exit
 /// (its trades depend on whether an opposite Enter signal closes the open position, a System Tester setting the record
 /// does not store; authors/niksan-k2/admission/alt-check.txt).
-pub const REVIEWED: &[&str] = &["nkms2_intraday_momentum_index", "nkms2_polarized_fractal_efficiency", "nkms2_projection_oscillator_1", "nkms2_projection_oscillator_2", "nkms2_relative_volatility_index_1", "nkms2_relative_volatility_index_2", "nkms2_vertical_horizontal_filter" /* lane B1, R4 #339 */, CHAIKIN_ID, "nkms2_swing_index" /* lane K74, #244 (2) / #277 */, "nkms2_relative_momentum_index" /* lane K60, #244 (3) */, "nkms2_landis_reversal", "nkms2_linear_regression_crossover", "nkms2_long_sell_short_sale_5_day", "nkms2_macd_histogram_1", "nkms2_macd_histogram_2", "nkms2_meisels_overbought_oversold", "nkms2_modified_momentum", "nkms2_momentum", "nkms2_new_relative_volatility_index", "nkms2_oscillator_composite", "nkms2_pattern_trading_system_1", "nkms2_pattern_trading_system_2", "nkms2_pattern_trading_system_3", "nkms2_pattern_trading_system_4", "nkms2_pattern_trading_system_5", "nkms2_pattern_trading_system_6", "nkms2_percentage_crossover_3pct", "nkms2_short_term_range_rejection", "nkms2_small_triangle_breakout", "nkms2_starcband_system", "nkms2_stochastic_oscillator_system", "nkms2_stochrsi", "nkms2_ultimate_oscillator", "nkms2_volatility_breakout_standard", "nkms2_volatility_stop", "nkms2_volume_trading_system"];
+pub const REVIEWED: &[&str] = &["nkms2_impulse_meter", "nkms2_intraday_momentum_index", "nkms2_polarized_fractal_efficiency", "nkms2_projection_oscillator_1", "nkms2_projection_oscillator_2", "nkms2_relative_volatility_index_1", "nkms2_relative_volatility_index_2", "nkms2_vertical_horizontal_filter" /* lane B1, R4 #339 */, CHAIKIN_ID, "nkms2_swing_index" /* lane K74, #244 (2) / #277 */, "nkms2_relative_momentum_index" /* lane K60, #244 (3) */, "nkms2_landis_reversal", "nkms2_linear_regression_crossover", "nkms2_long_sell_short_sale_5_day", "nkms2_macd_histogram_1", "nkms2_macd_histogram_2", "nkms2_meisels_overbought_oversold", "nkms2_modified_momentum", "nkms2_momentum", "nkms2_new_relative_volatility_index", "nkms2_oscillator_composite", "nkms2_pattern_trading_system_1", "nkms2_pattern_trading_system_2", "nkms2_pattern_trading_system_3", "nkms2_pattern_trading_system_4", "nkms2_pattern_trading_system_5", "nkms2_pattern_trading_system_6", "nkms2_percentage_crossover_3pct", "nkms2_short_term_range_rejection", "nkms2_small_triangle_breakout", "nkms2_starcband_system", "nkms2_stochastic_oscillator_system", "nkms2_stochrsi", "nkms2_ultimate_oscillator", "nkms2_volatility_breakout_standard", "nkms2_volatility_stop", "nkms2_volume_trading_system"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const GROUP: &str = "NIKSAN MetaStock pack · Equis PS system tests (MS72PRFT.DTA, part 2)";
@@ -34,7 +35,8 @@ const FML: &[(&str, &str)] = &[("MO_100", "100")];
 const CONV: &str = "One position at a time; MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single): an opposite Enter closes the open position and opens the other side at the same fill, checked before the Close formula (from the bar after a close-filled entry); p.reverse = 0 = the earlier reading (the opposite Enter is ignored while a position is open); no same-direction re-entry on the exit bar; parameter side = 1/-1 runs one side alone. The record has no stops (all-zero stop block) and no fill field: MetaStock defaults, trade at the close, no delay. Indicators: MetaStock definitions as in module msws. Runs on indices, ETFs and single stocks (US and India) are a declared application: the record names no market and prints no results.";
 static NK: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 /// Records run by hand-written code (ValueWhen / PREV); only the `side` parameter.
-const HAND: &[&str] = &["nkms2_macd_histogram_1", "nkms2_macd_histogram_2", "nkms2_percentage_crossover_3pct", "nkms2_volatility_stop", "nkms2_swing_index" /* lane K74 */];
+const HAND: &[&str] = &["nkms2_macd_histogram_1", "nkms2_macd_histogram_2", "nkms2_percentage_crossover_3pct", "nkms2_volatility_stop", "nkms2_swing_index" /* lane K74 */, IMPULSE_ID];
+const FILL_PARAM: ParamDef = ParamDef { key: "fill", label: "0 = next day's open (default); 1 = same-day close (the System Tester default, not tradable: the signal uses that close)", def: 0., min: 0., max: 1., step: 1. };
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let mut defs = NK.catalogue();
@@ -48,7 +50,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == CHAIKIN_ID { return Some(vec![]); }
     if HAND.contains(&id) || crate::books::b1ind::has(id) {
         SYS.iter().find(|s| s.id == id && s.status == Status::Live)?;
-        return Some(vec![ParamDef { key: "side", label: "Sides traded: 0 = both as stored, 1 = long side only, -1 = short side only", def: 0., min: -1., max: 1., step: 1. }, msws::REVERSE_PARAM]);
+        return Some(vec![ParamDef { key: "side", label: "Sides traded: 0 = both as stored, 1 = long side only, -1 = short side only", def: 0., min: -1., max: 1., step: 1. }, msws::REVERSE_PARAM]).map(|mut v| { if id == IMPULSE_ID { v.push(FILL_PARAM); } v });
     }
     NK.params(id)
 }
@@ -83,7 +85,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let e: [Option<String>; 4] = s.f.map(|f| f.map(crate::books::mslib::expand));
         msws::signals(&mut eng, [0, 1, 2, 3].map(|k| e[k].as_deref()), &map, side).ok()?
     };
-    Some(msws::simulate_conv(x, from, to, &sig, s.exec, msws::reverse_on(p)))
+    let exec = if id == IMPULSE_ID && p.get("fill").copied() == Some(1.) { EXEC_DEFAULT } else { s.exec };
+    Some(msws::simulate_conv(x, from, to, &sig, exec, msws::reverse_on(p)))
 }
 
 // R4 #353: method-specific candidate; never alter the common MetaStock EMA implementation.
@@ -154,9 +157,37 @@ fn cross(p: &[f64], q: &[f64]) -> Vec<f64> {
 }
 fn truth(v: &[f64]) -> Vec<bool> { v.iter().map(|x| x.is_finite() && *x != 0.).collect() }
 const HIST: &str = "MACD()-Mov(MACD(),9,E)";
+/// Record 54: Stdev(C,10) over the range of Mo(2..12), carried forward (PREV, from 0) when the range is 0; then the
+/// Wilder-smoothed rises and falls of that line as a 0-100 index. The stdev divisor cancels in the ratio.
+fn impulse_line(eng: &mut Eng) -> Result<Vec<f64>, String> {
+    let sd = eng.eval_src("Stdev(C,10)")?;
+    let c = &eng.x.c;
+    let n = c.len();
+    let mut var1 = vec![NAN; n];
+    let mut prev = 0.;
+    for i in 12..n {
+        let (lo, hi) = (2..=12).map(|k| 100. * c[i] / c[i - k]).fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), v| (l.min(v), h.max(v)));
+        if hi != lo { prev = sd[i] / (hi - lo); }
+        var1[i] = prev;
+    }
+    let mut up = vec![NAN; n];
+    let mut down = vec![NAN; n];
+    for i in 13..n {
+        let d = var1[i] - var1[i - 1];
+        up[i] = d.max(0.);
+        down[i] = (-d).max(0.);
+    }
+    Ok(msws::wild(&up, 7).iter().zip(msws::wild(&down, 7)).map(|(u, d)| 100. - 100. / (1. + u / d)).collect())
+}
 fn hand(id: &str, eng: &mut Eng, x: &Ctx, side: i32) -> Result<msws::Sig, String> {
     let n = x.c.len();
     let (el, xl, es, xs): (Vec<f64>, Vec<f64>, Vec<f64>, Vec<f64>) = match id {
+        IMPULSE_ID => {
+            let b1 = impulse_line(eng)?;
+            let (lo, hi) = (vec![30.; n], vec![70.; n]);
+            let (up, down) = (cross(&b1, &lo), cross(&hi, &b1));
+            (up.clone(), down.clone(), down, up)
+        }
         "nkms2_macd_histogram_1" | "nkms2_macd_histogram_2" => {
             // a1 / a2 = histogram turning up / down; b1 / b2 = the last two turns diverge from the closes at those turns
             let h = eng.eval_src(HIST)?.to_vec();
@@ -244,6 +275,18 @@ mod tests {
     fn rows() -> Vec<Row> {
         (0..400).map(|i| { let t = i as f64; let c = 100. + 10. * (t / 9.).sin() + 6. * (t / 23.).cos() + t * 0.02;
             Row { ticker: "T".into(), date: format!("D{i:04}"), open: c - 0.4 * (t / 5.).sin(), high: c + 1.2 + 0.3 * (t / 3.).cos(), low: c - 1.1 - 0.2 * (t / 4.).sin(), close: c, volume: Some(1000. + 300. * (t / 7.).sin() + if i % 6 == 0 { 2500. } else { 0. }) } }).collect()
+    }
+    #[test]
+    fn impulse_wilder_seed_is_warm_up_only_and_fills_at_next_open() {
+        let r = rows();
+        let line = |r: &[Row]| { let x = Ctx::new(r, r, &[]); let fl = |n: &str| lookup(n); impulse_line(&mut Eng::new(&x, &fl)).unwrap() };
+        let (all, cut) = (line(&r), line(&r[100..]));
+        for i in 300..400 { assert!((all[i] - cut[i - 100]).abs() < 1e-6, "{i}: {} {}", all[i], cut[i - 100]); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(IMPULSE_ID, &x, 30, 399, &Params::new()).unwrap();
+        assert!(!t.is_empty() && t.iter().all(|t| t.legs[0].px == x.o[t.legs[0].i]));
+        let same = run(IMPULSE_ID, &x, 30, 399, &Params::from([("fill".to_string(), 1.)])).unwrap();
+        assert!(same.iter().all(|t| t.legs[0].px == x.c[t.legs[0].i]));
     }
     // Record 93: mathematical fixtures, not market data. Independently check the SMA seed,
     // first ROC and each stored strict-comparison condition including ties and reversals.
@@ -368,7 +411,7 @@ mod tests {
 }
 
 const SYS: &[Sys] = &[
-    Sys { id: "nkms2_impulse_meter", name: r##"PS Impulse Meter"##, group: GROUP, family: ("nkms2_impulse_meter", r##"PS Impulse Meter"##), page: "MS72PRFT.DTA record index 54 (0-based)", status: NotTestable(r##"rules not fully defined (decision #244): uses Wilders() smoothing and PREV (self-reference) on Mo()-based terms; the vault formula engine runs neither, and neither the record nor the MetaStock 8 manual (p.246 shows PREV only by example) gives PREV's start value or the Wilders() seed. Not coded."##), f: [Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(b1,30)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(70,b1)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(70,b1)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(b1,30)"##)], exec: EXEC_DEFAULT, notes: r##"Mo(n) = 100 x C / Ref(C,-n) (MetaStock 8 manual p.482; run as 100 + ROC(C,n,%) through books::mslib::expand, as in mslib)."## },
+    Sys { id: "nkms2_impulse_meter", name: r##"PS Impulse Meter"##, group: GROUP, family: ("nkms2_impulse_meter", r##"PS Impulse Meter"##), page: "MS72PRFT.DTA record index 54 (0-based)", status: Live, f: [Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(b1,30)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(70,b1)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(70,b1)"##), Some(r##"var1:=If(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))<>0,Stdev(C,10)/(Max(Mo(2),Max(Mo(3),Max(Mo(4),Max(Mo(5),Max(Mo(6),Max(Mo(7),Max(Mo(8),Max(Mo(9),Max(Mo(10),Max(Mo(11),Mo(12)))))))))))-Min(Mo(2),Min(Mo(3),Min(Mo(4),Min(Mo(5),Min(Mo(6),Min(Mo(7),Min(Mo(8),Min(Mo(9),Min(Mo(10),Min(Mo(11),Mo(12)))))))))))),PREV); Z1:=Wilders(If(ROC(var1,1,$)>0,ROC(var1,1,$),0),7);  Y1:=Wilders(If(ROC(var1,1,$)<0,Abs(ROC(var1,1,$)),0),7);  RS:=Z1/Y1;  b1:=100-(100/(1+RS));  Cross(b1,30)"##)], exec: EXEC_NEXT_OPEN, notes: r##"Unverified declared application; adapted: 3 unstated details. (1) The record names no market and no fill price for this use: next day's open here (p.fill = 1 gives the System Tester default, the same close, which is not tradable). (2) Wilders() is read as Wilder smoothing 1/7 starting from the mean of the first 7 values (affects only the warm-up). (3) PREV starts at 0 (used only if Mo(2) to Mo(12) are all equal). Mo(n) = 100 x C / Ref(C,-n) (MetaStock 8 manual p.482). Run by hand-written code." },
     Sys { id: "nkms2_intraday_momentum_index", name: r##"PS Intraday Momentum Index"##, group: GROUP, family: ("nkms2_intraday_momentum_index", r##"PS Intraday Momentum Index"##), page: "MS72PRFT.DTA record index 55 (0-based)", status: Live, f: [Some(r##"Cross(IMI(14),30)"##), Some(r##"Cross(70,IMI(14))"##), Some(r##"Cross(70,IMI(14))"##), Some(r##"Cross(IMI(14),30)"##)], exec: EXEC_DEFAULT, notes: r##"Unverified declared application; adapted: 0 unstated details beyond the fills (R4 #339). IMI(14) is Chande's Intraday Momentum Index, named but not defined in the record. Formula text (grep proof in authors/relax-339/B1/w/FORMULA-EVIDENCE.md), pages https://ta-lib.org/functions/imi.html and https://doc.stocksharp.com/en/topics/api/indicators/list_of_indicators/intraday_momentum_index: upsum = sum of (close - open) over bars with close > open; downsum = sum of (open - close) over bars with close <= open, over the last 14 bars; IMI = 100 x upsum / (upsum + downsum); 50 when both sums are zero (StockSharp). Reads the open, so results start where real opens begin. Fills are the MetaStock tester default stored in the record."## },
     Sys { id: "nkms2_landis_reversal", name: r##"PS Landis Reversal"##, group: GROUP, family: ("nkms2_landis_reversal", r##"PS Landis Reversal"##), page: "MS72PRFT.DTA record index 56 (0-based)", status: Live, f: [Some(r##"var1:=((Stoch(8,3)*.05)+(Stoch(89,21)*.43)+(Stoch(55,13)*.26)+(Stoch(34,8)*.16)+(Stoch(21,5)*.1));  var1>Ref(var1,-1)"##), Some(r##"var1:=((Stoch(8,3)*.05)+(Stoch(89,21)*.43)+(Stoch(55,13)*.26)+(Stoch(34,8)*.16)+(Stoch(21,5)*.1));  var1<Ref(var1,-1)"##), Some(r##"var1:=((Stoch(8,3)*.05)+(Stoch(89,21)*.43)+(Stoch(55,13)*.26)+(Stoch(34,8)*.16)+(Stoch(21,5)*.1));  var1<Ref(var1,-1)"##), Some(r##"var1:=((Stoch(8,3)*.05)+(Stoch(89,21)*.43)+(Stoch(55,13)*.26)+(Stoch(34,8)*.16)+(Stoch(21,5)*.1));  var1>Ref(var1,-1)"##)], exec: EXEC_DEFAULT, notes: r##""## },
     Sys { id: "nkms2_linear_regression_crossover", name: r##"PS Linear Regression Crossover"##, group: GROUP, family: ("nkms2_linear_regression_crossover", r##"PS Linear Regression Crossover"##), page: "MS72PRFT.DTA record index 57 (0-based)", status: Live, f: [Some(r##"LinearReg(C,21)>Mov(C,21,S)"##), Some(r##"LinearReg(C,21)<Mov(C,21,S)"##), Some(r##"LinearReg(C,21)<Mov(C,21,S)"##), Some(r##"LinearReg(C,21)>Mov(C,21,S)"##)], exec: EXEC_DEFAULT, notes: r##""## },
@@ -413,7 +456,7 @@ const SYS: &[Sys] = &[
 // Runs on actual indices, ETFs and stocks, US and India (index_etf_or_stock, nifty50 basket, declared application).
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book=="nkms2" && def.id != CHAIKIN_ID && crate::books::nkms2::reviewed(def.id),
-    label: "Equis MetaStock System Tester samples stored in the NIKSAN formula pack, with no market, notes or results; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade, trade at the close.",
+    label: "Equis MetaStock System Tester samples stored in the NIKSAN formula pack, with no market, notes or results; runs on indices, ETFs and single stocks (US and India) are a declared application, one unit per trade, trade at the close (the Impulse Meter at the next open).",
     basis: "NIKSAN MetaStock formula pack, MS72PRFT.DTA (Equis PS System Tester records 54-96)",
 };
 
