@@ -450,6 +450,14 @@ pub fn bar_at(m: &[Bar1], px: f64, close: bool) -> At {
     if let Some(z) = m.iter().find(|z| z.l <= px && px <= z.h) { return (z.m, Fill::level(z, px)); }
     m.windows(2).find(|w| (w[0].c - px) * (w[1].o - px) < 0.).map_or((last.m, Fill::Touch), |w| (w[1].m, Fill::Open))
 }
+/// R4 #725: register a trade whose entry minute the card named (`e`) and whose exit was settled on the daily bar `i` (open `o`):
+/// an exit at that open sits in the first minute, else in the first minute that reaches it. No minutes that day = unregistered.
+pub fn filled_daily_exit(x: &crate::connors::Ctx, t: crate::connors::Trade, e: At, o: f64) -> crate::connors::Trade {
+    let Some(m) = crate::intraday_w2b::day(x, t.exit_i).filter(|m| !m.is_empty()) else { return t };
+    let px = t.exit_px;
+    let xat = if px == o { (m[0].m, crate::intraday_ep::Fill::Open) } else { bar_at(&m, px, false) };
+    filled(&x.r[t.exit_i].ticker, t, e, xat)
+}
 fn fill_key(ticker: &str, t: &crate::connors::Trade) -> FillKey { (ticker.to_string(), t.legs[0].i, t.legs[0].px.to_bits(), t.exit_i, t.exit_px.to_bits(), t.dir as i8) }
 pub fn note_fill(ticker: &str, t: &crate::connors::Trade, v: (u16, u16, bool)) {
     FILLS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), v));
