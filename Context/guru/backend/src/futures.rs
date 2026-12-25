@@ -947,9 +947,34 @@ fn k5_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     K5.get_or_init(|| [CARDS_K5AL, CARDS_K5BM, CARDS_K5KD, CARDS_K5EY, CARDS_K5BN, CARDS_K5SW, CARDS_K5DB, CARDS_K5JR, CARDS_K5BT, CARDS_K5TL, CARDS_K5TD, CARDS_K5FX, CARDS_K5UP, CARDS_K5FM, CARDS_K5FK, CARDS_K5TS, CARDS_K5WB, CARDS_K5DU, CARDS_K5BP].iter().flat_map(|l| l.iter().copied()).collect())
 }
 /// Cards merged in int-1216a after the K5 list (K1 engcrab, K4 gacdt futures cards, K6 cbotsc), concatenated once like k5_cards (long .chain() overflows the type checker).
+/// R4 #793 (25 Dec 2026): Chande's CB-PB with its 1500 USD stop, on the seven markets of Tables 4.8-4.11.
+const CBPB: &str = "Chande, Beyond Technical Analysis pp.103-111: CB-PB long pullback with a 1500 USD stop on the seven futures of Tables 4.8-4.11 (1975 to 10 Jul 1995, 100 USD per trade); run on the Norgate back-adjusted continuous contract (#340); UNVERIFIED";
+const CARDS_K1CB: &[(&str, &str, &str)] = &[
+    ("ch_cbpb_dollar", "&GE", CBPB),
+    ("ch_cbpb_dollar", "&6J", CBPB),
+    ("ch_cbpb_dollar", "&KC", CBPB),
+    ("ch_cbpb_dollar", "&SP", CBPB),
+    ("ch_cbpb_dollar", "&6S", CBPB),
+    ("ch_cbpb_dollar", "&ZN", CBPB),
+    ("ch_cbpb_dollar", "&ZB", CBPB),
+    ("ch_cbpb_target", "&GE", CBPB),
+    ("ch_cbpb_target", "&6J", CBPB),
+    ("ch_cbpb_target", "&KC", CBPB),
+    ("ch_cbpb_target", "&SP", CBPB),
+    ("ch_cbpb_target", "&6S", CBPB),
+    ("ch_cbpb_target", "&ZN", CBPB),
+    ("ch_cbpb_target", "&ZB", CBPB),
+    ("ch_cbpb_trail", "&GE", CBPB),
+    ("ch_cbpb_trail", "&6J", CBPB),
+    ("ch_cbpb_trail", "&KC", CBPB),
+    ("ch_cbpb_trail", "&SP", CBPB),
+    ("ch_cbpb_trail", "&6S", CBPB),
+    ("ch_cbpb_trail", "&ZN", CBPB),
+    ("ch_cbpb_trail", "&ZB", CBPB),
+];
 fn late_cards() -> &'static Vec<(&'static str, &'static str, &'static str)> {
     static LATE: std::sync::OnceLock<Vec<(&'static str, &'static str, &'static str)>> = std::sync::OnceLock::new();
-    LATE.get_or_init(|| [CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
+    LATE.get_or_init(|| [CARDS_K1CB, CARDS_K1ENG, CARDS_K1PR, CARDS_K2FX, CARDS_K4GM, CARDS_K4PT, CARDS_K4BD, CARDS_K4DT, CARDS_K4TS, CARDS_K4TP, CARDS_K4MA, CARDS_K4WT, CARDS_K4GC, CARDS_K4JG, CARDS_K4JC, CARDS_K2LW, CARDS_K6CB, CARDS_K6SA, CARDS_K6LL, CARDS_K6LC, CARDS_K6KH, CARDS_K6LG, CARDS_K6BR, CARDS_K6A, CARDS_K6LW, CARDS_K6DN, CARDS_K6BM, CARDS_K3HC].iter().flat_map(|l| l.iter().copied()).chain(crate::books::sfo::futures_cards().map(|(id, sym)| (id, sym, SFOTN))).chain(crate::books::jmtwc::futures_cards().map(|(id, sym)| (id, sym, JMTWCB))).collect())
 }
 const SFOTN: &str = "Jerry Toepke (MRCI), SFO Magazine V2#6 p.64 and V3#3 PDF p.128: printed seasonal windows run on the Norgate back-adjusted continuous contract of the market (#340); UNVERIFIED"; // lane K4
 const ILMER: &str = "Antti Ilmanen, Expected Returns (Wiley 2011), section 14.2 and Table 14.1 (pdf p.119): the monthly 12-month moving-average trend rule on nine commodity futures; run on this Norgate continuous contract (vendor roll, back-adjusted, in place of the book's nearby contract).";
