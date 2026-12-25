@@ -24,12 +24,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Buy at the next observed trading-day open, only when flat. This is the printed rolling HighestBar rule, not a substituted true-breakout detector.",
               "X|Exit at the close5 subsequent trading bars after entry (entry bar age0). The source entry-only study also examines10/15/20 horizons, without stops."],
             "Printed101–111 / PDF122–134. Entry code visually checked on PDF125. HighestBar(High,20)[1]<7 differs from prose's7-or-fewer phrasing. The optional27-bar window is a separate research parameter. The supplied BarsSinceEntry line visibly contains a minus sign; this implementation explicitly follows the stated fixed-horizon exit, with age0 on the open-entry day, rather than claiming literal code parity. Table4.7 entry-only study has no stop/cost deduction; this selected-market adaptation uses the chosen per-side fees/slippage. Dollar-stop, limit-target and trailing variants are withheld separately. No same-bar reentry after a closing fill."),
-        make("ch_cbpb_dollar","CB-PB with futures dollar stop","Long",Status::NeedsData(STOP_GAP),
-            &["E|CB-PB long entry at the next open.","X|Source Tables4.8–4.9 add a1500USD initial contract stop and fixed-horizon exit; no percentage or index-point substitute is assumed."],STOP_GAP),
-        make("ch_cbpb_target","CB-PB recent-high target with dollar stop","Long",Status::NeedsData(STOP_GAP),
-            &["E|CB-PB long entry at the next open.","X|Source exits at the prior20-bar high on a limit order and includes a1500USD initial stop. Limit/stop same-bar sequencing requires explicit support."],STOP_GAP),
-        make("ch_cbpb_trail","CB-PB40-day trailing contract stop","Long",Status::NeedsData(STOP_GAP),
-            &["E|CB-PB long entry at the next open.","X|Source code sets a stop below the prior40-bar low using1 Point, while prose says1 tick. Point=1/PriceScale; actual tick=MinMove/PriceScale. Contract-specific units are unresolved.","X|Table4.10 also uses1500USD initial stop and100USD per-trade allowance."],STOP_GAP),
+        make("ch_cbpb_dollar","CB-PB with 1500 USD futures stop","Long",Status::Live,
+            &["F|Most recent highest high of the 20 bars ending yesterday is 0-6 bars old (program: HighestBar(High,20)[1]<7; the prose says 7 or fewer).",
+              "E|Today's low is below the lowest low of the previous 5 bars: buy one contract at the next open, only when flat.",
+              "X|Initial stop 1500 USD below the fill, in points through the contract's point value. A gap through it fills at the open.",
+              "X|Otherwise exit at the close of the 5th bar after entry (Table 4.8); 50 is the Table 4.9 option.",
+              "F|Choices the book leaves open: the stop is measured from the fill, is live on the entry day, and is taken intraday. A signal on the exit bar is taken, as the program does."],
+            "Printed pp.103-109 / PDF pp.125-132. Book: after 100 USD per trade, 1975 to 10 Jul 1995; this run charges only the costs you enter and uses the Norgate back-adjusted continuous contract (#340), so trades differ."),
+        make("ch_cbpb_target","CB-PB recent-high target with 1500 USD stop","Long",Status::Live,
+            &["F|Most recent highest high of the 20 bars ending yesterday is 0-6 bars old (program: HighestBar(High,20)[1]<7; the prose says 7 or fewer).",
+              "E|Today's low is below the lowest low of the previous 5 bars: buy one contract at the next open, only when flat.",
+              "X|Limit at highest(High,20)[1]: the highest high of the 20 bars ending two bars before the order day (the program's lag; the prose says the most recent 20-day high). An open above it fills at the open.",
+              "X|Initial stop 1500 USD below the fill, in points through the contract's point value. A gap through it fills at the open; if one bar reaches stop and limit, the stop is taken.",
+              "F|Choices the book leaves open: the stop is measured from the fill, is live on the entry day and is taken intraday; the limit is live on the entry day. A signal on the exit bar is taken. 26 of 2,995 trades open at or above the limit and close at that same open with 0 points."],
+            "Printed pp.105-110 / PDF pp.127-133. Book Table 4.11: after 100 USD per trade, 1975 to 10 Jul 1995; this run charges only the costs you enter and uses the Norgate back-adjusted continuous contract (#340), so trades differ."),
+        make("ch_cbpb_trail","CB-PB 40-day trailing stop with 1500 USD stop","Long",Status::Live,
+            &["F|Most recent highest high of the 20 bars ending yesterday is 0-6 bars old (program: HighestBar(High,20)[1]<7; the prose says 7 or fewer).",
+              "E|Today's low is below the lowest low of the previous 5 bars: buy one contract at the next open, only when flat.",
+              "X|Stop one tick below lowest(Low,40)[1]: the lowest low of the 40 bars ending two bars before the order day. The program says 1 point, the prose one tick; a tick is used.",
+              "X|Initial stop 1500 USD below the fill, in points through the contract's point value. The higher of the two stops is live; a gap through it fills at the open.",
+              "F|Choices the book leaves open: the initial stop is measured from the fill and taken intraday, and BOTH stops (initial and 40-day) are live on the entry day. That choice matters: 512 of 1,456 trades end on the entry day. A signal on the exit bar is taken."],
+            "Printed pp.106-110 / PDF pp.128-133. Book Table 4.10: after 100 USD per trade, 1975 to 10 Jul 1995; this run charges only the costs you enter and uses the Norgate back-adjusted continuous contract (#340), so trades differ."),
     ]
 }
 
@@ -37,15 +52,18 @@ pub fn family_of(id:&str)->Option<(&'static str,&'static str,&'static str)> {
     match id {
         "ch_65sma3cc"=>Some(("ch_reversal","65sma-3cc reversal","Long/Short · OHLC adaptation")),
         "ch_cbpb_time"=>Some(("ch_cbpb","Channel breakout–pullback","Fixed horizon · OHLC adaptation")),
-        "ch_cbpb_dollar"=>Some(("ch_cbpb","Channel breakout–pullback","Futures dollar stop · Data missing")),
-        "ch_cbpb_target"=>Some(("ch_cbpb","Channel breakout–pullback","Contract target/stop · Data missing")),
-        "ch_cbpb_trail"=>Some(("ch_cbpb","Channel breakout–pullback","Contract trailing stop · Data missing")),_=>None
+        "ch_cbpb_dollar"=>Some(("ch_cbpb","Channel breakout–pullback","1500 USD stop · futures")),
+        "ch_cbpb_target"=>Some(("ch_cbpb","Channel breakout–pullback","20-day-high limit, 1500 USD stop · futures")),
+        "ch_cbpb_trail"=>Some(("ch_cbpb","Channel breakout–pullback","40-day-low stop, 1500 USD stop · futures")),_=>None
     }
 }
 pub fn params(id:&str)->Option<Vec<ParamDef>> {
     let p=|key,label,def,min,max,step|ParamDef{key,label,def,min,max,step};
     match id {
         "ch_65sma3cc"=>Some(vec![p("sma","SMA closes",65.,45.,85.,10.),p("confirm","Consecutive closes",3.,2.,4.,1.)]),
+        "ch_cbpb_dollar"=>Some(vec![p("hold","Exit at the close of this bar after entry",5.,5.,50.,45.)]),
+        "ch_cbpb_target"=>Some(vec![]),
+        "ch_cbpb_trail"=>Some(vec![]),
         "ch_cbpb_time"=>Some(vec![p("high_n","Previous high window",20.,20.,27.,7.),p("low_n","Previous low window",5.,3.,5.,2.),p("hold","Subsequent trading bars held",5.,5.,20.,5.)]),_=>None
     }
 }
@@ -89,6 +107,31 @@ pub fn run(id:&str,x:&Ctx,from:usize,to:usize,p:&Params)->Option<Vec<Trade>> {
                 old.exit_i=i+1;old.exit_px=x.o[i+1];old.signal_i=i;old.reason="Opposite close signal · next-open reversal".into();out.push(old);
             }
             let mut t=trade(dir as f64,i+1,x.o[i+1]);t.signal_i=i;cur=Some(t);
+        }
+    } else if matches!(id,"ch_cbpb_dollar"|"ch_cbpb_target"|"ch_cbpb_trail") {
+        let tick=crate::futures::ctx_market(x)?.tick;
+        let (hold,mut stop)=(if id=="ch_cbpb_dollar" {get("hold")} else {usize::MAX},0.);
+        for i in from..=to {
+            if cur.is_none() && i>from && cbpb_signal(x,i-1,20,5) {
+                if let Some(points)=crate::futures::usd_points(x,i,1500.) {cur=Some(trade(1.,i,x.o[i]));stop=x.o[i]-points;}
+            }
+            let Some(t)=cur.as_mut() else {continue};
+            let e=t.legs[0].i;
+            // highest(High,20)[1]: set at the close of i-1, lagged one bar
+            let limit=(id=="ch_cbpb_target" && i>=21).then(||x.h[i-21..i-1].iter().copied().fold(f64::NEG_INFINITY,f64::max));
+            // lowest(Low,40)[1] - 1 tick, same one-bar lag
+            let trail=(id=="ch_cbpb_trail" && i>=41).then(||x.l[i-41..i-1].iter().copied().fold(f64::INFINITY,f64::min)-tick);
+            let (stop,hit,gap)=match trail {
+                Some(t) if t>stop => (t,"40-day-low stop","40-day-low stop · gap, at the open"),
+                _ => (stop,"1500 USD stop","1500 USD stop · gap, at the open"),
+            };
+            let (px,why)=if i>e && x.o[i]<=stop+1e-9 {(x.o[i],gap)}
+                else if limit.is_some_and(|l|x.o[i]>=l-1e-9) {(x.o[i],"20-day-high limit · at the open")}
+                else if x.l[i]<=stop+1e-9 {(stop,hit)}
+                else if let Some(l)=limit.filter(|l|x.h[i]>=l-1e-9) {(l,"20-day-high limit")}
+                else if i-e==hold {(x.c[i],"held to the exit bar · close")}
+                else {continue};
+            t.exit_i=i;t.exit_px=px;t.signal_i=i;t.reason=why.into();out.push(cur.take().unwrap());
         }
     } else {
         let(high_n,low_n,hold)=(get("high_n"),get("low_n"),get("hold"));
@@ -155,10 +198,27 @@ mod tests {
         assert_eq!(ts[0].exit_i,28);assert_eq!(ts[0].exit_px,100.);
     }
     #[test]
-    fn variants_have_no_claims_and_contract_stops_never_create_a_successful_run() {
+    fn variants_have_no_claims_and_contract_stops_never_run_off_a_futures_series() {
         let r=rows();let x=Ctx::new(&r,&r,&[]);let cat=catalogue();
-        assert!(cat.iter().all(|d|d.claim.is_none()));assert_eq!(cat.iter().filter(|d|d.status==Status::Live).count(),2);
+        assert!(cat.iter().all(|d|d.claim.is_none()));assert_eq!(cat.iter().filter(|d|d.status==Status::Live).count(),5);
         for id in ["ch_cbpb_dollar","ch_cbpb_target","ch_cbpb_trail"] {assert!(run(id,&x,0,99,&Params::new()).is_none());}
+    }
+    #[test]
+    fn contract_limit_trailing_stop_and_gap_branches() {
+        // Sugar: 1500 USD / 1120 = 1.339 points, tick 0.01; signal on bar 45, fill at bar 46 open 100.
+        let mut base=rows();
+        for row in &mut base {row.ticker="Sugar No. 11 (Norgate &SB)".into();row.high=100.5;row.low=99.5;}
+        base[45].low=99.;base[46].high=100.2;base[46].low=99.6;
+        let check=|id:&str,edit:&dyn Fn(&mut Row),px:f64,why:&str| {
+            let mut r=base.clone();edit(&mut r[47]);let x=Ctx::new(&r,&r,&[]);
+            let t=&run(id,&x,30,47,&Params::new()).unwrap()[0];
+            assert_eq!((t.legs[0].i,t.exit_i,t.reason.as_str()),(46,47,why));assert!((t.exit_px-px).abs()<1e-9,"{}",t.exit_px);
+        };
+        check("ch_cbpb_target",&|_|{},100.5,"20-day-high limit");
+        check("ch_cbpb_target",&|b|b.open=101.,101.,"20-day-high limit · at the open");
+        check("ch_cbpb_trail",&|b|b.low=98.9,98.99,"40-day-low stop");
+        check("ch_cbpb_trail",&|b|{b.open=98.;b.low=98.;},98.,"40-day-low stop · gap, at the open");
+        check("ch_cbpb_dollar",&|b|{b.open=98.;b.low=98.;},98.,"1500 USD stop · gap, at the open");
     }
     #[test]
     fn parameters_cannot_silently_round_or_allocate_unbounded_windows() {
