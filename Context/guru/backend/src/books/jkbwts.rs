@@ -50,6 +50,9 @@ pub(crate) fn avg(v: &[f64], n: usize) -> Vec<f64> {
     for i in n - 1..v.len() { out[i] = v[i + 1 - n..=i].iter().sum::<f64>() / n as f64; }
     out
 }
+// R4 #901: an average that differs from the other side only in the last floating-point digits is equal to it (no cross).
+fn gt(a: f64, b: f64) -> bool { a > b && a - b > 1e-9 * a.abs().max(b.abs()) }
+fn lt(a: f64, b: f64) -> bool { gt(b, a) }
 
 #[derive(Clone)]
 struct St<'a> { x: &'a Ctx<'a>, pos: Option<Pos>, out: Vec<Trade>, stop: f64, ids: u64, entries_on_bar: usize, close_leg: bool, od: crate::intraday_ep6::Day } // od: EP6 (#243, lane K63) mark of the open position
@@ -480,8 +483,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, 0.0, false, |i, _, _| {
                 if i < 5 || !z[i - 5].is_finite() || !a[i - 3].is_finite() { return vec![]; }
                 let mut v = vec![];
-                if (a[i - 3] < b[i - 5] || b[i - 5] < z[i - 5]) && a[i] > b[i] && b[i] > z[i] { v.push(entry(1, Ty::Limit, a[i - 3], "Dinapoli5 buy limit")); }
-                if (a[i - 3] > b[i - 5] || b[i - 5] > z[i - 5]) && a[i] < b[i] && b[i] < z[i] { v.push(entry(-1, Ty::Limit, a[i - 3], "Dinapoli5 sell limit")); }
+                if (lt(a[i - 3], b[i - 5]) || lt(b[i - 5], z[i - 5])) && gt(a[i], b[i]) && gt(b[i], z[i]) { v.push(entry(1, Ty::Limit, a[i - 3], "Dinapoli5 buy limit")); }
+                if (gt(a[i - 3], b[i - 5]) || gt(b[i - 5], z[i - 5])) && lt(a[i], b[i]) && lt(b[i], z[i]) { v.push(entry(-1, Ty::Limit, a[i - 3], "Dinapoli5 sell limit")); }
                 v
             })
         }
@@ -511,9 +514,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, stop, false, |i, pos, _| {
                 let r = h[i] - l[i];
                 let mut v = vec![];
-                if on("jk1") && wd(i) == 1 && c[i] > ma[i] { v.push(entry(1, Ty::Stop, o[i + 1] + r / div, "JK1LE")); }
+                if on("jk1") && wd(i) == 1 && gt(c[i], ma[i]) { v.push(entry(1, Ty::Stop, o[i + 1] + r / div, "JK1LE")); }
                 if on("jk2") && wd(i) == 5 { v.push(entry(1, Ty::Mkt, 0.0, "JK2LE")); }
-                if on("jk3") && wd(i) == 3 && c[i] > ma[i] { v.push(exit(1, Ty::Stop, o[i + 1] - r / div, "JK3LX")); }
+                if on("jk3") && wd(i) == 3 && gt(c[i], ma[i]) { v.push(exit(1, Ty::Stop, o[i + 1] - r / div, "JK3LX")); }
                 if on("jk4") && wd(i) == 4 { v.push(exit(1, Ty::Mkt, 0.0, "JK4LX")); }
                 if pos.is_some_and(|p| i - p.i >= bse) { v.push(exit(1, Ty::Mkt, 0.0, "BSELX")); }
                 v
@@ -544,8 +547,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             sim(x, from, to, stop, false, |i, _, _| {
                 if i < 1 || !b[i - 1].is_finite() || i + 1 < n { return vec![]; }
                 let mut v = vec![];
-                if a[i] > b[i] && a[i - 1] <= b[i - 1] { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Kase30 buy stop")); }
-                if a[i] < b[i] && a[i - 1] >= b[i - 1] { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Kase30 sell stop")); }
+                if gt(a[i], b[i]) && !gt(a[i - 1], b[i - 1]) { v.push(entry(1, Ty::Stop, h[i + 1 - n..=i].iter().cloned().fold(f64::MIN, f64::max) + off, "Kase30 buy stop")); }
+                if lt(a[i], b[i]) && !lt(a[i - 1], b[i - 1]) { v.push(entry(-1, Ty::Stop, l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min) - off, "Kase30 sell stop")); }
                 v
             })
         }
@@ -556,8 +559,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mut v = vec![];
                 if let Some(p) = pos { v.push(exit(p.dir, Ty::Mkt, 0.0, "Exit at market")); }
                 if b[i].is_finite() && wd(i) == 4 {
-                    if a[i] > b[i] { v.push(entry(1, Ty::Stop, h[i - 3..=i].iter().cloned().fold(f64::MIN, f64::max), "Thursday buy stop")); }
-                    if a[i] < b[i] { v.push(entry(-1, Ty::Stop, l[i - 7..=i].iter().cloned().fold(f64::MAX, f64::min), "Thursday sell stop")); }
+                    if gt(a[i], b[i]) { v.push(entry(1, Ty::Stop, h[i - 3..=i].iter().cloned().fold(f64::MIN, f64::max), "Thursday buy stop")); }
+                    if lt(a[i], b[i]) { v.push(entry(-1, Ty::Stop, l[i - 7..=i].iter().cloned().fold(f64::MAX, f64::min), "Thursday sell stop")); }
                 }
                 v
             })
@@ -579,7 +582,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let m = avg(&rv, n);
             sim(x, from, to, 0.0, false, |i, _, _| {
                 if !m[i].is_finite() { return vec![]; }
-                if rv[i] > m[i] { vec![entry(1, Ty::Stop, h[i], "B Williams19 buy stop")] } else if rv[i] < m[i] { vec![entry(-1, Ty::Stop, l[i], "B Williams19 sell stop")] } else { vec![] }
+                if gt(rv[i], m[i]) { vec![entry(1, Ty::Stop, h[i], "B Williams19 buy stop")] } else if lt(rv[i], m[i]) { vec![entry(-1, Ty::Stop, l[i], "B Williams19 sell stop")] } else { vec![] }
             })
         }
         "jkbwts_ehrlich17" => {
@@ -638,11 +641,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut last, mut lph, mut spl) = (1i8, 0.0f64, 999999.0f64);
             sim(x, from, to, 0.0, false, move |i, pos, _| {
                 if !m[i].is_finite() { return vec![]; }
-                let dt = c[i] - m[i];
                 let mp = pos.map_or(0, |p| p.dir);
                 let mut v = vec![];
-                if dt > th && last == -1 { v.push(entry(1, Ty::Mkt, 0.0, "DeTrend buy")); }
-                if dt < -th && last == 1 { v.push(entry(-1, Ty::Mkt, 0.0, "DeTrend sell")); }
+                if gt(c[i], m[i] + th) && last == -1 { v.push(entry(1, Ty::Mkt, 0.0, "DeTrend buy")); }
+                if lt(c[i], m[i] - th) && last == 1 { v.push(entry(-1, Ty::Mkt, 0.0, "DeTrend sell")); }
                 if mp == 0 && last == 1 { v.push(entry(1, Ty::Stop, lph, "Re-enter long at LongPositionHigh")); }
                 if mp == 0 && last == -1 { v.push(entry(-1, Ty::Stop, spl, "Re-enter short at ShortPositionLow")); }
                 if mp > 0 { last = 1; if h[i] > lph { lph = h[i]; } spl = 999999.0; }
@@ -706,6 +708,14 @@ mod tests {
         let ph = (1.01 + 0.99 + 1.) / 3. * 2. - 0.99;
         assert_eq!(tw.len(), 1); assert!((tw[0].legs[0].px - (ph + 0.0001)).abs() < 1e-12 && tw[0].legs[0].i == 17 && tw[0].dir == 1.);
         assert!(crate::futures::home("jkbwts_williams19", "SPY").is_some() && crate::futures::home("jkbwts_williams19", "Japanese Yen (Norgate &6J)").is_none());
+    }
+    /// R4 #901: &6B 1980-03-25, both Kase30 averages are exactly 1.4118 but differ in the last floating-point digit
+    #[test]
+    fn tied_averages_are_not_a_cross() {
+        let c = [1.4073, 1.4163, 1.4123, 1.4073, 1.4128, 1.4148];
+        let (a, b) = (avg(&c, 4)[5], avg(&c, 6)[5]);
+        assert!(a != b && !gt(a, b) && !lt(a, b), "{a} {b}");
+        assert!(gt(1.4119, b) && lt(1.4117, b) && !gt(f64::NAN, b) && !lt(f64::NAN, b));
     }
     #[test]
     fn dow_matches_tradestation() {
