@@ -133,8 +133,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Coded with the book's exit template (p.160) with these numbers",
         ], "Book Tables 10.18/10.19 (16 futures, no S&P 500)."),
         StrategyDef { needs_series: &["DTB3_CARRIED"], ..sd!("strtw_gd_ratio", "Gold Digger / T-bill ratio cross filter", "Ch 12 · Filtering", "Long/Short", Live, false, &[
-            "F|Ratio = market / T-bill price; long only if Ratio > Average(Ratio, 70), short only if below (p.231-232)", "E|Gold Digger II entries (p.217)", "X|Black Jack exits, as in Tables 11.16/11.17 which p.236 compares against (p.216)",
-        ], "Book Tables 12.5 (S&P 500, 1985-1994: 30 trades, 53.33% winners) and 12.6 (1995-Oct 1999: 9 trades, 77.78%). Declared choice: the book does not say which T-bill price series it used; it is built here from the FRED 3-month bill rate (DTB3, discount basis) as 100 - rate x 91/360, the last value carried over holidays. The other choices are those of the Gold Digger / Black Jack exits card.") },
+            "F|Ratio = market / T-bill price; long only if Ratio > Average(Ratio, 70), short only if below; the \"ratio cross\" filter is read as the ratio being above or below its average on the signal bar, not as a crossing (p.231-232)", "E|Gold Digger II entries (p.217)", "X|Black Jack exits, as in Tables 11.16/11.17 which p.236 compares against (p.216)",
+        ], "Book Tables 12.5 (S&P 500, 1985-1994: 30 trades, 53.33% winners) and 12.6 (1995-Oct 1999: 9 trades, 77.78%). Declared choice: the book does not say which T-bill price series it used; it is built here from the FRED 3-month bill rate (DTB3, discount basis) as 100 - rate x 91/360, the last value carried over holidays. The bill price of the same day is used as a market price known at the close. The other choices are those of the Gold Digger / Black Jack exits card.") },
         sd!("strtw_gd_mod_break", "Gold Digger (modified) / breakout filter", "Ch 12 · Filtering", "Long/Short",
             NotTestable("the modified entry is only described as loosening the entry to \"only look at the latest week's market action\" (p.237) - the exact condition is not given"), false, &[
             "E|Gold Digger with a loosened weekly condition; 60-day breakout filter (p.237-238)",
@@ -604,8 +604,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "strtw_gd_ratio" => {
             let (sl, mp, pt, days, gate) = (g("sl") / 100., g("mp") / 100., g("pt") / 100., u("days"), g("bse_gate").round().max(0.) as usize);
             let Some(tb) = x.extra.get("DTB3_CARRIED") else { return Some(vec![]) };
-            let mut last = f64::NAN;
-            let ratio: Vec<f64> = x.c.iter().zip(tb).map(|(&c, &d)| { if d.is_finite() { last = d; } c / (100. - last * 91. / 360.) }).collect();
+            let ratio: Vec<f64> = x.c.iter().zip(tb).map(|(&c, &d)| c / (100. - d * 91. / 360.)).collect(); // NaN where DTB3_CARRIED is
             let avg = sma(&ratio, 70);
             let mut gd = gd2_entry(x, &pr);
             let entry = |i: usize| { let mut v = gd(i); v.retain(|o| o.0 * (ratio[i] - avg[i]) > 0.); v };

@@ -172,12 +172,13 @@ pub fn inject(ctx: &mut Ctx, data: &BTreeMap<String, Vec<Row>>) {
         let v: Vec<f64> = ctx.r.iter().map(|r| raw.range(..=r.date.clone()).next_back().filter(|_| last.is_some_and(|l| r.date <= *l)).map_or(f64::NAN, |x| *x.1)).collect();
         ctx.extra.insert(name.into(), v);
     }
-    // Bond-market holidays: the last published yield, 5 bars at most (a longer hole stays a gap)
+    // Bond-market holidays: the last published yield, 5 bars at most (a longer hole stays a gap), never after the series' last value
     // (the CRB index has no print on some futures sessions either)
     for (src, name) in [("DGS10", "DGS10_CARRIED"), ("CRB", "CRB_CARRIED"), ("DTB3", "DTB3_CARRIED")] {
         let Some(y) = ctx.extra.get(src) else { continue };
         let (mut last, mut age) = (f64::NAN, 0);
-        let v: Vec<f64> = y.iter().map(|&v| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 { last } else { f64::NAN } }).collect();
+        let end = y.iter().rposition(|v| v.is_finite()).map_or(0, |i| i + 1);
+        let v: Vec<f64> = y.iter().enumerate().map(|(i, &v)| { if v.is_finite() { (last, age) = (v, 0) } else { age += 1 } if age <= 5 && i < end { last } else { f64::NAN } }).collect();
         ctx.extra.insert(name.into(), v);
     }
     for (name, sym, kind) in legacy(ctx) {
@@ -392,11 +393,17 @@ mod tests {
         let a = rows("IWM", &(1..=10).collect::<Vec<u32>>());
         let mut x = Ctx::new(&a, &[], &[]);
         let mut y = vec![f64::NAN; 10];
-        (y[0], y[2]) = (4., 5.);
+        (y[0], y[2], y[9]) = (4., 5., 6.);
         x.extra.insert("DGS10".into(), y);
         inject(&mut x, &BTreeMap::new());
         let c = &x.extra["DGS10_CARRIED"];
         assert_eq!(c[..8], [4., 4., 5., 5., 5., 5., 5., 5.]);
-        assert!(c[8].is_nan() && c[9].is_nan());
+        assert!(c[8].is_nan() && c[9] == 6.);
+        // nothing is carried past the series' own last value
+        let mut y = vec![f64::NAN; 10];
+        y[0] = 4.;
+        x.extra.insert("DGS10".into(), y);
+        inject(&mut x, &BTreeMap::new());
+        assert!(x.extra["DGS10_CARRIED"][1].is_nan());
     }
 }
