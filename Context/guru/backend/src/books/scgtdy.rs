@@ -34,17 +34,20 @@ pub fn signal(x: &Ctx, t: usize, off: f64) -> (f64, Option<(f64, f64)>) {
     let hi7 = |i: usize| i >= 6 && (i - 6..=i).all(|j| h[i] >= h[j]);
     let lo7 = |i: usize| i >= 6 && (i - 6..=i).all(|j| l[i] <= l[j]);
     let q = |i: usize| if h[i] > l[i] { (c[i] - l[i]) / (h[i] - l[i]) } else { f64::NAN };
+    // R4 #924: within 1e-9 = equal; "within 25 %" and "40 % to 60 %" include the mark (NaN = no range: neither)
+    let ge = |v: f64, m: f64| v.is_finite() && !crate::connors::dm_gt(m, v, m);
+    let le = |v: f64, m: f64| v.is_finite() && !crate::connors::dm_gt(v, m, m);
     let (mut sell, mut buy) = (false, false);
     if hi7(t) && c[t] < c[t - 1] { sell = true; }
     if lo7(t) && c[t] > c[t - 1] { buy = true; }
-    if hi7(t - 1) && q(t - 1) >= 0.75 && h[t] < h[t - 1] && q(t) <= 0.25 { sell = true; }
-    if lo7(t - 1) && q(t - 1) <= 0.25 && l[t] > l[t - 1] && q(t) >= 0.75 { buy = true; }
-    if hi7(t) && q(t) >= 0.40 && q(t) <= 0.60 { sell = true; }
-    if lo7(t) && q(t) >= 0.40 && q(t) <= 0.60 { buy = true; }
+    if hi7(t - 1) && ge(q(t - 1), 0.75) && h[t] < h[t - 1] && le(q(t), 0.25) { sell = true; }
+    if lo7(t - 1) && le(q(t - 1), 0.25) && l[t] > l[t - 1] && ge(q(t), 0.75) { buy = true; }
+    if hi7(t) && ge(q(t), 0.40) && le(q(t), 0.60) { sell = true; }
+    if lo7(t) && ge(q(t), 0.40) && le(q(t), 0.60) { buy = true; }
     if sell || buy { return (if sell && buy { 0.0 } else if sell { -1.0 } else { 1.0 }, None); }
     let inside = h[t] < h[t - 1] && l[t] > l[t - 1];
-    let s4 = inside && hi7(t - 1) && q(t) > 0.25;
-    let b4 = inside && lo7(t - 1) && q(t) < 0.75;
+    let s4 = inside && hi7(t - 1) && crate::connors::dm_gt(q(t), 0.25, 0.25);
+    let b4 = inside && lo7(t - 1) && crate::connors::dm_gt(0.75, q(t), 0.75);
     match (s4, b4) { (true, false) => (0.0, Some((-1.0, l[t] * (1.0 - off)))), (false, true) => (0.0, Some((1.0, h[t] * (1.0 + off)))), _ => (0.0, None) }
 }
 

@@ -91,8 +91,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let hi10 = (1..=lb).map(|k| h[t - k]).fold(f64::MIN, f64::max);
             let pos_in = (c[t] - l[t]) / rng;
             if rng >= avg / 3. {
-                if l[t] <= lo10 && pos_in >= 0.7 { lg = Some(Setup { ph: h[t], pl: l[t], s: t }); }
-                if h[t] >= hi10 && pos_in <= 0.3 { sh = Some(Setup { ph: h[t], pl: l[t], s: t }); }
+                if l[t] <= lo10 && !crate::connors::dm_gt(0.7, pos_in, 0.7) { lg = Some(Setup { ph: h[t], pl: l[t], s: t }); }
+                if h[t] >= hi10 && !crate::connors::dm_gt(pos_in, 0.3, 0.3) { sh = Some(Setup { ph: h[t], pl: l[t], s: t }); }
             }
         }
     }

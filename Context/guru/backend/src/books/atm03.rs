@@ -578,8 +578,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "atm03_or_rev" => {
             let e = xavg(c, u("ema"));
             let (xl, xs) = (u("xl"), u("xs"));
-            let bull = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && (h[i] - c[i]) / (h[i] - l[i]) < 0.5 && c[i] > o[i] && c[i] > c[i - 2] && e[i] < e[i - 1] && l[i] < e[i];
-            let bear = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && (c[i] - l[i]) / (h[i] - l[i]) < 0.5 && c[i] < o[i] && c[i] < c[i - 2] && e[i] > e[i - 1] && h[i] > e[i];
+            let bull = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && crate::connors::dm_gt(0.5, (h[i] - c[i]) / (h[i] - l[i]), 0.5) && c[i] > o[i] && c[i] > c[i - 2] && e[i] < e[i - 1] && l[i] < e[i];
+            let bear = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && e[i] > e[i - 1] && h[i] > e[i];
             by_open(x, from, to, |i, pos, t| {
                 if bull(i) && pos != 1 { return Some(1); }
                 if bear(i) && pos != -1 { return Some(-1); }
@@ -593,8 +593,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             by_open(x, from, to, |i, _, _| {
                 if i < 2 || m[i - 2].is_nan() || !(h[i] > l[i]) || !(h[i] > h[i - 1] && l[i] < l[i - 1]) { return None; }
                 let q = (h[i] - c[i]) / (h[i] - l[i]);
-                if q < 0.5 && c[i] > o[i] && c[i] > c[i - 2] && c[i] > m[i] && (h[i - 1] > m[i - 1] || h[i - 2] > m[i - 2]) { Some(1) }
-                else if (c[i] - l[i]) / (h[i] - l[i]) < 0.5 && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { Some(-1) }
+                if crate::connors::dm_gt(0.5, q, 0.5) && c[i] > o[i] && c[i] > c[i - 2] && c[i] > m[i] && (h[i - 1] > m[i - 1] || h[i - 2] > m[i - 2]) { Some(1) }
+                else if crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { Some(-1) }
                 else { None }
             })
         }
@@ -605,8 +605,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let mut out = vec![];
             for i in from.max(1)..=to {
                 let rng = h[i] - l[i];
-                let dir = if rng > 0. && (h[i] - h[i - 1]) / h[i - 1] >= pc && (h[i] - c[i]) / rng > 0.5 { -1. }
-                    else if rng > 0. && (l[i - 1] - l[i]) / l[i - 1] >= pc && (h[i] - c[i]) / rng < 0.5 { 1. } else { 0. };
+                let dir = if rng > 0. && !crate::connors::dm_gt(pc, (h[i] - h[i - 1]) / h[i - 1], pc) && crate::connors::dm_gt((h[i] - c[i]) / rng, 0.5, 0.5) { -1. }
+                    else if rng > 0. && !crate::connors::dm_gt(pc, (l[i - 1] - l[i]) / l[i - 1], pc) && crate::connors::dm_gt(0.5, (h[i] - c[i]) / rng, 0.5) { 1. } else { 0. };
                 if dir == 0. { continue; }
                 let xi = i + if dir > 0. { xl } else { xs };
                 let t = new_trade(dir, i, c[i], "close");
