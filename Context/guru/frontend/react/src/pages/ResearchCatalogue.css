@@ -15,6 +15,7 @@
 .rp .rc-card.on { border-color: var(--blue); box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 22%, transparent); }
 .rc-card.queued { background: color-mix(in srgb, var(--ink) 2.5%, var(--rp-surface)); }
 .rc-card-name { font-weight: 600; font-size: 15px; }
+.rc-card-listed { display: block; }
 .rc-card-n b, .rc-card-done b { font: 600 15px var(--font-num); font-variant-numeric: tabular-nums; }
 .rc-card-done { font-size: 13px; }
 

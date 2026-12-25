@@ -7,7 +7,7 @@
 export interface CatBucket { key: string; label: string; done: boolean; explain: string; next?: string }
 export type Counts = Record<string, number>;
 export interface CatSub { key: string; n: number; counts?: Counts }
-export interface CatGroup { key: string; n: number; /** of n: converted books Book Record does not list */ ours?: number; started: boolean; counts?: Counts; subs: CatSub[] }
+export interface CatGroup { key: string; n: number; /** of n: converted books Book Record does not list */ ours?: number; /** Book Record's own number: it counts a book in every category it belongs to */ listed?: number; started: boolean; counts?: Counts; subs: CatSub[] }
 /** one book: Book Record id, group, title, authors, year, subcategories, share path, status bucket, evidence, note, catalogue book id, identical copies; o = one of our own, not in Book Record (book, or course or manual) */
 export interface CatBook { id: string; g: string; t: string; a: string; y: string; s: string[]; p: string; b: string; e: string; n: string; cb: string; c: number; o?: string }
 export interface Catalogue {

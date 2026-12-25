@@ -45,6 +45,7 @@ export default function ResearchCatalogue() {
   if (!d) return <p className="rp-loading">Loading the catalogue…</p>;
   const first = d.groups.find(g => g.started) ?? d.groups[0];
   const g = d.groups.find(x => x.key === pick) ?? first;
+  const listed = d.groups.reduce((a, x) => a + (x.listed ?? 0), 0);
   return (
     <div className="rc" data-research-catalogue>
       <h2 className="rp-section">Research catalogue</h2>
@@ -52,6 +53,9 @@ export default function ResearchCatalogue() {
         Categories and books from <a href={d.source.url} target="_blank" rel="noreferrer">{d.source.name}</a> (catalogue of {fmtDate(d.source.catalogue_generated)}):{" "}
         <b>{num(d.source.books)}</b> books{d.source.ours ? <>, plus <b>{num(d.source.ours)}</b> we converted that it does not list = <b>{num(d.source.books + d.source.ours)}</b> books</> : null} in {d.groups.length} main categories. Counted in <b>books</b>, not strategies. We finish one category at a time.
       </p>
+      {listed > 0 && <p className="rp-muted" data-listed-note>
+        Each card shows our number first, then Book Record's. We count each book once, in one main category. Book Record counts a book in every category it belongs to, so its numbers are higher and add up to {num(listed)}.
+      </p>}
       <div className="rc-groups" role="list">
         {d.groups.map(x => <GroupCard key={x.key} g={x} buckets={d.buckets} on={x.key === g.key} pick={() => setPick(x.key)} />)}
       </div>
@@ -74,7 +78,7 @@ function GroupCard({ g, buckets, on, pick }: { g: CatGroup; buckets: CatBucket[]
   return (
     <button type="button" role="listitem" className={`rc-card${on ? " on" : ""}${g.started ? "" : " queued"}`} aria-pressed={on} onClick={pick}>
       <span className="rc-card-name">{g.key}</span>
-      <span className="rc-card-n"><b>{num(g.n)}</b> books{g.ours ? <small className="rp-muted"> · {num(g.ours)} added by us</small> : null}</span>
+      <span className="rc-card-n"><b>{num(g.n)}</b> books{g.ours ? <small className="rp-muted"> · {num(g.ours)} added by us</small> : null}{g.listed ? <small className="rp-muted rc-card-listed">{num(g.listed)} in Book Record</small> : null}</span>
       {g.started && g.counts ? (
         <>
           <Bar counts={g.counts} buckets={buckets} n={g.n} />
