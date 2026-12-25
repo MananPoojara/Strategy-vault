@@ -1,4 +1,5 @@
 // Preserved, tested research presenters and widget integration. React owns the app and page DOM.
+import {PAGE_KEEPS_WHEEL,wheelZoom} from '../services/chart-wheel';
 import {portraitOf} from '../services/portraits';
 import {landingIsLight} from '../services/landing-data';
 import {vaultStore} from '../state/store';
@@ -2350,7 +2351,7 @@ async function drawSignals(tf) {
   if (!px || !window.LightweightCharts) { el.innerHTML = '<div class="empty">Price data not available for this index.</div>'; return; }
   document.querySelectorAll('[data-tf]').forEach(b => b.classList.toggle('active', b.dataset.tf === tf));
   const L = LightweightCharts, ch = L.createChart(el, { width: el.clientWidth, height: el.clientHeight, layout: { attributionLogo: false, background: { color: cv('--panel') }, textColor: cv('--ink3'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
-    grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel') }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.05, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, handleScale: { axisPressedMouseMove: false } });
+    grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel') }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.05, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, ...PAGE_KEEPS_WHEEL });
   PXCH = ch; CHARTS.push({ ch, el });
   const digits = plotDecimals(px.c.at(-1)), floor = px.l.reduce((m, x) => Math.min(m, x), Infinity);
   const cs = ch.addCandlestickSeries({ upColor: cv('--green'), downColor: cv('--red'), borderUpColor: cv('--green'), borderDownColor: cv('--red'), wickUpColor: cv('--green'), wickDownColor: cv('--red'), priceLineVisible: false, priceFormat: { type: 'custom', minMove: 10 ** -digits, formatter: v => v < 0 && floor > 0 ? '' : v.toFixed(digits) } }); // the strip under the prices belongs to the volume bars, so it has no price labels
@@ -2424,7 +2425,7 @@ async function drawSignals(tf) {
   STRAT.showTrade = showTrade; if (STRAT.selected != null) showTrade(STRAT.selected);
   ch.subscribeClick(p => { const b = p.time ? at[p.time] : undefined, i = b === undefined ? -1 : zones.findIndex(z => z.a <= b && b <= z.b); if (i >= 0) selectTrade(i, { move: false }); });
   ch.subscribeCrosshairMove(p => { const b = p.time ? at[p.time] : undefined; if (b !== undefined && !held) line(b); });
-  INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
+  INDICATOR_CHARTS=mountStrategyIndicators({root:document.querySelector('[data-strategy-indicators]'),chart:ch,priceSeries:cs,result:model,library:L,pricePoints:px.d.map((time,i)=>({time,value:px.c[i]})),chartOptions:{...PAGE_KEEPS_WHEEL,layout:{attributionLogo:false,background:{color:cv('--panel')},textColor:cv('--ink3'),fontFamily:getComputedStyle(document.body).fontFamily,fontSize:11},grid:{vertLines:{visible:false},horzLines:{color:cv('--rule')}},timeScale:{borderColor:cv('--steel'),minBarSpacing:ch.timeScale().options().minBarSpacing,lockVisibleTimeRangeOnResize:ch.timeScale().options().lockVisibleTimeRangeOnResize},crosshair:{mode:L.CrosshairMode.Normal}}});
 }
 const ROWS_PER_PAGE = 10;
 /** Ten trades per page, as on Signals. Every row stays in the table, so print and PDF still carry all trades. */
@@ -2517,7 +2518,7 @@ async function drawVisibleReportCharts(){
     if(!reportVisible(el)||CHARTS.some(item=>item.el===el))return;
     const L = LightweightCharts, sel = STRAT.state || S, start = +sel.equity || 1e6, base = STRAT.shownBooked || d.equity, fmt = { type: 'custom', formatter: v => STRAT?.account || STRAT?.unit ? pct(v / start, 1) : moneyOf(v / start, sel), minMove: 1 };
     const ch = L.createChart(el, { width: el.clientWidth, height: el.clientHeight, layout: { attributionLogo: false, background: { color: cv('--panel') }, textColor: cv('--ink3'), fontFamily: getComputedStyle(document.body).fontFamily, fontSize: 11 },
-      grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel'), mode: L.PriceScaleMode.Normal }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, handleScale: { axisPressedMouseMove: false } });
+      grid: { vertLines: { visible: false }, horzLines: { color: cv('--rule') } }, rightPriceScale: { borderColor: cv('--steel'), mode: L.PriceScaleMode.Normal }, timeScale: { borderColor: cv('--steel'), minBarSpacing: 0.01, lockVisibleTimeRangeOnResize: true }, crosshair: { mode: L.CrosshairMode.Normal }, ...PAGE_KEEPS_WHEEL });
     const bh = ch.addLineSeries({ color: cv('--bh'), lineWidth: 2, priceFormat: fmt, lastValueVisible: false, priceLineVisible: false, visible: false });
     const st = ch.addAreaSeries({ lineColor: cv('--chart'), topColor: rgba_(cv('--chart'), .30), bottomColor: rgba_(cv('--chart'), .02), lineWidth: 2, priceFormat: fmt, priceLineVisible: false });
     bh.setData(d.dates.map((t, i) => ({ time: t, value: (d.bh[i] - 1) * start }))); st.setData(d.dates.map((t, i) => ({ time: t, value: (base[i] - 1) * start }))); ch.timeScale().fitContent(); CHARTS.push({ ch, el });
@@ -2653,7 +2654,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-cost
   document.querySelector('.strategy-settings-trigger')?.click(); setTimeout(() => document.querySelector(`input[id$="-bt-${roll ? 'rollLong' : 'slippage'}"]`)?.focus(), 60); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-underwater]'); if (b && !b.disabled) drawUnderwater(b.dataset.underwater); });
 document.addEventListener('click', e => { if (!e.target.closest('#px-full')) return; const box = $('[data-price-box]'); if (document.fullscreenElement) document.exitFullscreen(); else box?.requestFullscreen?.(); });
-document.addEventListener('fullscreenchange', () => { const b = $('#px-full'), on = !!document.fullscreenElement; if (b) { b.textContent = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-pressed', String(on)); } requestAnimationFrame(resizeVisibleReportCharts); });
+document.addEventListener('fullscreenchange', () => { const b = $('#px-full'), on = !!document.fullscreenElement; if (b) { b.textContent = on ? 'Exit full screen' : 'Full screen'; b.setAttribute('aria-pressed', String(on)); } PXCH?.applyOptions(wheelZoom(on)); requestAnimationFrame(resizeVisibleReportCharts); });
 document.addEventListener('change', e => { const k = e.target.dataset?.metricYear; if (!k) return; const t = selectedSpan(S.tk), y = e.target.value; let from = k === 'from' ? `${y}-01-01` : S.from || t.first, to = k === 'to' ? `${y}-12-31` : S.to || t.last;
   if (from >= to) { if (k === 'from') to = `${y}-12-31`; else from = `${y}-01-01`; } go(R.path, { ...S, from: from <= t.first ? '' : from, to: to >= t.last ? '' : to }); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-side]'); if (b && b.dataset.side !== S.side) go(R.path, { ...S, side: b.dataset.side }); });
