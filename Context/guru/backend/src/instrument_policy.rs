@@ -3750,7 +3750,7 @@ mod tests {
         for id in ["ptjmt_cvr4","ptjmt_cvr4_friday"] {
             let d=cat.iter().find(|d|d.id==id).unwrap();
             assert!(!reviewed_cash_rule(d));
-            assert_eq!(policy(d).requirement,"source_review_required");
+            assert_eq!(policy(d).requirement,"futures");
             assert!(check(d,"SPY",false).is_some());
         }
     }
