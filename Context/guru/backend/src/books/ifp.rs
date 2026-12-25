@@ -55,14 +55,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // candles: (open, high, low, close)
         let mut cs: Vec<(f64, f64, f64, f64)> = vec![];
         let mut kk: Vec<u16> = vec![];
+        let mut ends: Vec<u16> = vec![]; // last minute of each candle (R4 #725)
         for z in b.iter() {
             let q = z.m.saturating_sub(m0) / BAR;
-            if kk.last() == Some(&q) { let c = cs.last_mut().unwrap(); c.1 = c.1.max(z.h); c.2 = c.2.min(z.l); c.3 = z.c; } else { kk.push(q); cs.push((z.o, z.h, z.l, z.c)); }
+            if kk.last() == Some(&q) { let c = cs.last_mut().unwrap(); c.1 = c.1.max(z.h); c.2 = c.2.min(z.l); c.3 = z.c; *ends.last_mut().unwrap() = z.m; } else { ends.push(z.m); kk.push(q); cs.push((z.o, z.h, z.l, z.c)); }
         }
         let flat_by = crate::intraday_ep::session_close(&x.r[j].ticker) - FLAT;
         let last = last_candle(&kk, m0, flat_by); // None: no such candle, no trade that day
-        let mut pos: Option<(f64, f64)> = None; // (dir, entry)
-        let push = |out: &mut Vec<Trade>, dir: f64, entry: f64, xp: f64, why: &str| out.push(Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: j, open: false, exits: vec![] });
+        let mut pos: Option<(f64, f64, u16)> = None; // (dir, entry, entry minute)
+        use crate::intraday_ep::Fill; // entry and exit are candle closes
+        let push = |out: &mut Vec<Trade>, dir: f64, entry: f64, em: u16, xm: u16, xp: f64, why: &str| out.push(crate::intraday::filled(&x.r[j].ticker, Trade { dir, legs: vec![Leg { i: j, px: entry, w: 1.0 }], exit_i: j, exit_px: xp, reason: why.into(), entry_kind: "close", signal_i: j, open: false, exits: vec![] }, (em, Fill::Close), (xm, Fill::Close)));
         for (i, &(_, h, l, c)) in cs.iter().enumerate() {
             // indicators on this candle (the series continues across days even after the day's last tradable candle)
             tp.push((h + l + c) / 3.);
@@ -86,11 +88,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             ph = h; pl = l; pc = c;
             if last.map_or(true, |l| i > l) { continue; }
-            if Some(i) == last { if let Some((d, en)) = pos.take() { push(&mut out, d, en, c, "day end"); } continue; }
+            if Some(i) == last { if let Some((d, en, em)) = pos.take() { push(&mut out, d, en, em, ends[i], c, "day end"); } continue; }
             let Some(cci) = cci else { continue };
-            if let Some((d, en)) = pos { if (d > 0. && cci < 0.) || (d < 0. && cci > 0.) { push(&mut out, d, en, c, "CCI exit"); pos = None; } }
+            if let Some((d, en, em)) = pos { if (d > 0. && cci < 0.) || (d < 0. && cci > 0.) { push(&mut out, d, en, em, ends[i], c, "CCI exit"); pos = None; } }
             if pos.is_none() && (kk[i] as usize) < WINDOW && !adx.is_nan() && adx < amax {
-                if c > day_open && cci > 0. && c > xm { pos = Some((1., c)); } else if c < day_open && cci < 0. && c < xm { pos = Some((-1., c)); }
+                if c > day_open && cci > 0. && c > xm { pos = Some((1., c, ends[i])); } else if c < day_open && cci < 0. && c < xm { pos = Some((-1., c, ends[i])); }
             }
         }
     }
