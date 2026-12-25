@@ -82,17 +82,27 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|[Declared reading 3, R4 #372/#374 lag; engine-wide, not counted] the held prime series is the FRED daily series (effective dates); a change dated t is acted on only from the close of t+1 and fills at the open of t+2 (default); option fill = 1 fills at the open of t+1, fill = 2 at the close of the change date as the printed tables do (both look ahead)"],
             "Tables 1-2 (pp.49 and 51 of the scan, 1954-1996; the 1994 edition prints 1954-1993: 21 buys, 19 sells) list every signal: 22 buys and 21 sells to 3/20/96, S&P 500 buys +15.5%/yr vs buy-and-hold 7.9%. Lane Z1 compared the signal dates with the held FRED DPRIME (authors/held-1119/Z1/): 26 of 43 printed dates reproduce exactly and 7 more within 6 days; 10 do not (2 predate the series; 8 are differences between FRED's prime and the series Zweig used, e.g. 6/16/81, 3/8/82 and 7/14/89). The default is not changed to fit the table (R4 #348). Runs on SPX (from 1983) only.", 
             claim("", "", "S&P buys +15.5%/yr (to 1996)", "", "Tables 1-2, 1954-1996 (pp.49, 51 of the scan)")),
-        d("mzwws_fed_indicator", "Fed Indicator (discount rate + reserve requirements)", "Ch 4 · Monetary indicators", "Long", NeedsData("Federal Reserve discount-rate and reserve-requirement change dates"), &[], &[
-            "F|Negative points: a hike in either tool = -1 for six months (wipes positives); positive points: an initial cut = +2 (one point lost after six months, the other after a year), further cuts +1 for six months (p.52-54)",
-            "E|\"Extremely Bullish = +2 or more points\" (p.55; table 5 lists the extremely bullish periods)"], "", None),
+        d("mzwws_fed_indicator", "Fed Indicator (discount rate + reserve requirements)", "Ch 4 · Monetary indicators", "Long", Live, &[], &[
+            "F|A hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months. The two tools are added (pp.52-54). Federal funds rate changes count like discount rate changes from the cut of 6 July 1995 (table 5, p.60). The announced funds moves of February to April 1994 are not counted: table 20 (p.107) still scores the Fed neutral on 1 and 19 April 1994.",
+            "E|\"Extremely Bullish = +2 or more points\" (p.55): buy when the indicator reaches +2.",
+            "X|\"it would pay for a patient and risk-averse investor to stay completely out of the stock market at any time the Fed Indicator rated anything less\" (p.59): sell when it falls to +1 or lower.",
+            "A|Counted 1 (unstated): each Board action on reserves is one change (phased dates once, marginal and supplementary requirements included); direction = net effect on required reserves",
+            "A|Counted 2 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
+            "A|Counted 3 (unstated): a change's points expire on the same day of the month, six or twelve months later (the 29th to 31st read as the 28th)",
+            "A|Counted 4 (unstated): the first change of a tool in the list, if a cut, counts as an initial cut",
+            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80)",
+            "A|Lag (engine-wide, R4 #372): a change dated t counts from the next bar and fills at the open of the bar after it",
+            "A|Cash earns nothing here; the book's $887,824 adds 6% on cash while out (p.60). Fills at the next open."],
+            "Rate and reserve changes: sourced list to December 2026. No signal before 1954. Table 5 (p.60) is compared in the card's status text. On the Norgate $SPX file the open equals the close before 1962, and mostly the previous close from 1962 to about 2005, so many next-open fills are a day's close.",
+            claim("", "", "+22.0% a year on the S&P 500 while in (11.9 of 38.2 years)", "", "Tables 4-5, pp.58-60, 24 January 1958 to 20 March 1996")),
         d("mzwws_installment_debt", "Installment Debt Indicator", "Ch 4 · Monetary indicators", "Long", Live, &["BOU_INSTDEBT"], &[
             "F|\"Take that total for the month and divide by the total for the same month a year ago. Then subtract 1.000.\" Non-seasonally adjusted figure (p.64), one decimal of a percent.",
             "E|\"A buy signal is given when the year-to-year change in installment debt has been falling and drops to under 9%.\" (p.64)",
             "X|\"A sell signal comes when the year-to-year change has been rising and hits 9% or more.\" (p.65)",
-        ], "Unstated choices: (1) each figure is used from a nominal release date, the 18th of the second month after the data month (receipt days in table 6, pp.66-67, run from the 13th to the 19th); (2) \"has been falling\" and \"has been rising\" are read as one crossing of 9% at a release, not a trend over several months; (3) flat until the first buy; (4) the figure is rounded to one decimal of a percent, as Zweig's three-decimal ratio. Fills at the next open; before 1962 the S&P 500 file's open equals the close, so 7 of the 25 fills are closes. Printed dates read as misprints: table 8's twelfth buy \"11/18/90\" as 18 January 1990 (table 7 has 1/18/90, and S&P 338.19 is that day's close); table 7's sell \"8/13/75\" as 8/13/76 (table 8). Today's revised figures (hindsight), Federal Reserve G.19 total consumer credit (FRED TOTALNS), not the figures Zweig had: against the 36 months of table 6 (1974-76) they differ by 1.4 points on average and are on the other side of 9% in 4. The book's index is the Zweig Unweighted Price Index (table 7) and the S&P 500 (table 8); this card uses the S&P 500. The printed signal dates are not reproduced (14 of 24 within two months). No dividends, no interest while out, no costs.",
+        ], "Unstated choices: (1) each figure is used from a nominal release date, the 18th of the second month after the data month (receipt days in table 6, pp.66-67, run from the 13th to the 19th); (2) \"has been falling\" and \"has been rising\" are read as one crossing of 9% at a release, not a trend over several months; (3) flat until the first buy; (4) the figure is rounded to one decimal of a percent, as Zweig's three-decimal ratio. Fills at the next open; before 1962 the S&P 500 file's open equals the close, so 7 of the 25 fills are closes; from 1962 to about 2005 the open mostly equals the previous close. Printed dates read as misprints: table 8's twelfth buy \"11/18/90\" as 18 January 1990 (table 7 has 1/18/90, and S&P 338.19 is that day's close); table 7's sell \"8/13/75\" as 8/13/76 (table 8). Today's revised figures (hindsight), Federal Reserve G.19 total consumer credit (FRED TOTALNS), not the figures Zweig had: against the 36 months of table 6 (1974-76) they differ by 1.4 points on average and are on the other side of 9% in 4. The book's index is the Zweig Unweighted Price Index (table 7) and the S&P 500 (table 8); this card uses the S&P 500. The printed signal dates are not reproduced (14 of 24 within two months). No dividends, no interest while out, no costs.",
           claim("", "", "S&P buy periods +10.6% a year vs +7.8% buy-and-hold", "", "Table 8, p.69, S&P 500 1951-1996")),
         d("mzwws_monetary_model", "Monetary Model (prime + Fed + installment debt)", "Ch 4 · Monetary indicators", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
-            "F|Model points: Fed Indicator +2 or more = 4, 0 or +1 = 2, -1 or -2 = 1, -3 or less = 0 (p.70); Prime Rate and Installment Debt Indicators = 2 on a buy signal, 0 on a sell signal (p.70-71). Fed Indicator: a hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months (p.52-54). From August 1995 federal funds rate changes count with the discount rate (p.53).",
+            "F|Model points: Fed Indicator +2 or more = 4, 0 or +1 = 2, -1 or -2 = 1, -3 or less = 0 (p.70); Prime Rate and Installment Debt Indicators = 2 on a buy signal, 0 on a sell signal (p.70-71). Fed Indicator: a hike in the discount rate or in reserve requirements = -1 for six months and wipes that tool's positive points; an initial cut (first after a rise, or first change of that tool in two years) wipes its negatives and adds +2, one point lost after six months and the other after a year; each further cut +1 for six months (p.52-54). Federal funds rate changes count like discount rate changes from the cut of 6 July 1995 (table 5, p.60). The announced funds moves of February to April 1994 are not counted: table 20 (p.107) still scores the Fed neutral on 1 and 19 April 1994.",
             "E|\"When the Monetary Model rises to 6 points, it trips a buy signal.\" (p.73)",
             "X|\"That buy remains in effect until the model falls to 2 points, which then flashes a sell signal.\" (p.73)",
             "A|Counted 1 (unstated; prime part): the prime's 'peak' or 'low' is the rate just before the current run of same-direction changes; 'second of two' cuts or hikes means two consecutive ones of one run",
@@ -101,7 +111,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
-            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
             "A|From 16 April 1956, the first date on which every part has had a signal, to 4 September 2020 on the S&P 500: +5,553% against +7,045% for holding, largest fall 61.6% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
             MONETARY_NOTE, claim("", "", "10 buys, 9 sells to 1996; +15% a year on buys, unweighted price index", "", "Table 10, p.74, 1954-1996")),
         d("mzwws_super_model", "Super Model (Monetary Model + Four Percent Model)", "Ch 6 · Combining monetary and momentum", "Long", Live, &["BOU_PRIME", "BOU_INSTDEBT"], &[
@@ -114,11 +124,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 4 (unstated): a discount-rate and a federal-funds move in the same direction within seven days count once",
             "A|Settled by the book: a full 1% prime move is one change of a point or more (p.45, 'A full-point change at one time is much rarer'); installment figure to one decimal of a percent (p.64, Zweig's three-decimal ratio)",
             "A|Engine-wide lag (R4 #372): a prime change is used from the day after it; installment figures from the 18th of the second month after the data month; fills at the next open",
-            "A|Data substitution (R4 #340): reserve changes dated by effective date, not the announcement Zweig's worksheet uses; FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
+            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); FRED prime and today's revised installment figures instead of Zweig's series; a part with no signal yet in the held data scores 0",
             "A|Four Percent part on the Value Line Geometric weekly close (p.93), Norgate $VLIC from 30 June 1961; the card gives no signal before the first 4% move in that series",
             "A|The run ends at the last Value Line date held (11 September 2020): the Four Percent part has no input after it",
-            "A|From 11 August 1961, the first date on which every part has had a signal (the Four Percent part is last), to 4 September 2020 on the S&P 500: +3,950% against +4,935% for holding, largest fall 62.8% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
-            MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.108")),
+            "A|From 11 August 1961, the first date on which every part has had a signal (the Four Percent part is last), to 4 September 2020 on the S&P 500: +4,310% against +4,935% for holding, largest fall 62.8% against 56.8%. The earlier years run on fewer parts (R4 #781)"],
+            MONETARY_NOTE, claim("", "", "buy periods against the unweighted price index, 1966-1996", "", "Table 21, p.109")),
         d("mzwws_double_barreled", "Double-barreled buy (2-to-1 A/D + super-bullish Fed)", "Ch 10 · Major bull markets", "Long", Live, NYSE_AD, &[
             "E|\"a Super-Advance/Decline Ratio and a Super-Bullish Fed Indicator reading simultaneously. It is sufficient if the two occur within a relatively brief span of one another ... a three-month time frame\" (p.178). Super A/D: advances to declines 2-to-1 over ten days; super-bullish Fed: \"must rise from a rating of zero points or less to a score of +3 points or more\" (p.178)",
             "X|\"held for eighteen months after these potent signals\" (p.181); a newer signal restarts the 18 months (p.180: the 1932 returns are cut off at the 1933 signal)",
@@ -126,7 +136,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "A|Counted 1 (unstated): the super-bullish reading is read as the day the Fed Indicator reaches +3 from zero or less, not every later day it stays there",
             "A|Counted 2 (unstated; Fed Indicator): each Board action on reserve requirements is one change, direction = net effect",
             "A|Counted 3 (unstated; Fed Indicator): discount and funds moves in the same direction within 7 days are one change",
-            "A|Data substitution (R4 #340): reserve effective date, not announcement; a tool with no change yet scores 0. Engine lag (R4 #372): signal at the close, filled at the next open"], "Twelve signals 1932-1991 (Table 33).", None),
+            "A|Data substitution (R4 #340): reserve and discount-rate changes are dated by effective date, not the announcement Zweig uses (p.70 and table 9, pp.71-72: reserves lowered 5/22/80); a tool with no change yet scores 0. Engine lag (R4 #372): signal at the close, filled at the next open"], "Twelve signals 1932-1991 (Table 33).", None),
         // ---- not testable
         d("mzwws_sentiment", "Sentiment indicators (fund cash, advisors, odd lots, short interest, put/call ...)", "Ch 8 · Sentiment indicators", "Long", NotTestable(
             "no fixed levels: 'There is no magic level of optimism or pessimism that gives precise signals' (p.128); data also not in the vault"), &[], &[
@@ -184,7 +194,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ]),
         "mzwws_preholiday" => Some(vec![p("include_post", "Also the days after Thanksgiving and Christmas (table 27 '9 days')", 0.0, 0.0, 1.0, 1.0)]),
         "mzwws_holiday_optimal" => Some(vec![p("thanks_min", "Thanksgiving Wed+Fri gain below which to short (%)", 0.5, 0.0, 2.0, 0.1)]),
-        "mzwws_summer" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
+        "mzwws_summer" | "mzwws_fed_indicator" | "mzwws_installment_debt" | "mzwws_monetary_model" | "mzwws_super_model" => Some(vec![]),
         _ => None,
     }
 }
@@ -298,7 +308,7 @@ const MONETARY_NOTE: &str = "The prime and installment parts follow their own li
 
 /// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements by effective date; 1 = up, -1 = down).
 /// Sources. Discount rate: FRED DISCOUNT (to 2002) and DPCREDIT (from 2003), from BOU_DISCOUNT.csv (data-1224/SOURCES.tsv, lane K7).
-/// Federal funds target from August 1995: federalreserve.gov open-market pages, NY Fed target fields as second source from July 2000.
+/// Federal funds target from 6 July 1995 (table 5; table 20 rules out the 1994 moves, R4 #811): federalreserve.gov open-market pages, NY Fed target fields as second source from July 2000.
 /// A discount and a funds move in the same direction within seven days are one R entry.
 /// Reserve requirements: Federal Reserve Bulletin June 1993 Table A.1; Banking and Monetary Statistics section 10; H.3 footnotes; 2020-03-15 press release.
 const FED_EVENTS: &str = "
@@ -319,7 +329,7 @@ const FED_EVENTS: &str = "
 1982-08-16,R,-1 1982-08-27,R,-1 1982-10-12,R,-1 1982-11-22,R,-1 1982-12-14,R,-1 1984-04-09,R,1 1984-11-21,R,-1 1984-12-24,R,-1
 1985-05-20,R,-1 1986-03-07,R,-1 1986-04-21,R,-1 1986-07-11,R,-1 1986-08-21,R,-1 1987-09-04,R,1 1988-08-09,R,1 1989-02-24,R,1
 1990-12-19,R,-1 1990-12-26,S,-1 1991-02-01,R,-1 1991-04-30,R,-1 1991-09-13,R,-1 1991-11-06,R,-1 1991-12-20,R,-1 1992-04-02,S,-1
-1992-07-02,R,-1 1994-05-17,R,1 1994-08-16,R,1 1994-11-15,R,1 1995-02-01,R,1 1995-12-19,R,-1 1996-01-31,R,-1 1997-03-25,R,1
+1992-07-02,R,-1 1994-05-17,R,1 1994-08-16,R,1 1994-11-15,R,1 1995-02-01,R,1 1995-07-06,R,-1 1995-12-19,R,-1 1996-01-31,R,-1 1997-03-25,R,1
 1998-09-29,R,-1 1998-10-15,R,-1 1998-11-17,R,-1 1999-06-30,R,1 1999-08-24,R,1 1999-11-16,R,1 2000-02-02,R,1 2000-03-21,R,1
 2000-05-16,R,1 2001-01-03,R,-1 2001-01-31,R,-1 2001-03-20,R,-1 2001-04-18,R,-1 2001-05-15,R,-1 2001-06-27,R,-1 2001-08-21,R,-1
 2001-09-17,R,-1 2001-10-02,R,-1 2001-11-06,R,-1 2001-12-11,R,-1 2002-11-06,R,-1 2003-06-25,R,-1 2004-06-30,R,1 2004-08-10,R,1
@@ -443,6 +453,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }).collect();
         let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "model sell signal"));
+    }
+    if id == "mzwws_fed_indicator" {
+        let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        let tgt = point_mode(&fed_points(FED_EVENTS, &dates), &dates, 2, 1);
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "Fed Indicator below +2"));
     }
     if id == "mzwws_double_barreled" {
         let (Some(a), Some(d)) = (x.series(NYSE_AD[0]), x.series(NYSE_AD[1])) else { return Some(vec![]) };
