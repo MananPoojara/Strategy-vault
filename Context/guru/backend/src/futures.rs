@@ -280,7 +280,7 @@ pub fn load_tbond(dir: &std::path::Path) -> Option<BTreeMap<String, f64>> {
 pub const ZB_OPEN_NOTE: &str = "On Norgate &ZB, from 1999-12 to 2000-10 the open sits at the previous close (median gap at most 1 tick, a third of days exactly equal), so open fills and open-based levels in those 11 months are not true opening prices (R4 #331; the whole history is kept, as for the NIFTY opens).";
 /// (card id, n, extra sentence when useful). n in all seven tables (R4 #828): trades in the table's months that are not reproduced
 /// when the opens of those months are moved to the day's low and to the day's high; 0 stays where the card reads the open.
-pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 4, " Its default fills are at the next open: 6 of its fills there are at an open."), 
+pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lwdg2_money_supply_bonds", 48, " It trades at the open: 48 of its &ZB trades fall in those months and enter at the open."),
     ("ch_bta2_adx_burst", 5, " 5 of its &ZB trades are held through those months and enter at the open; none leaves at one."),
     ("cwin_window_two_rule_exit_test", 4, " 4 of its &ZB trades are entered and held in those months; its fills are at stops and closes."), // Q455
@@ -393,7 +393,7 @@ pub const ZB_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 4, " Its defa
 /// Lane PF (F1C item 4): the same 1999-12..2000-10 open episode on Norgate &ZN (10-year T-note), measured the ZB-OPEN.md way
 /// (median |open - previous close| 0.5-1.5 ticks of 1/32 and 10-48% zero gaps in those months, vs 3-4.5 ticks and 0-10% in 1995-99).
 pub const ZN_OPEN_NOTE: &str = "On Norgate &ZN, from 1999-12 to 2000-10 the open sits at or near the previous close (median gap 0.5-1.5 ticks, 10-48% of days exactly equal), as on &ZB (R4 #331), so open fills in those 11 months are not true opening prices (the whole history is kept).";
-pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 4, " Its default fills are at the next open: 6 of its fills there are at an open."), 
+pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("ftm_rg_feedback", 3, " 3 of its trades are held through those months; none of its stop fills is at an open there."),
     ("ftm_rg_intermarket", 23, " All 23 lie inside the article's test period (1988-2002); the signals read closes only."),
     // review PF2 b9ca8ce8 M16: Abel's hard stop fills at the open when gapped; 4 of its 99 &ZN trades are held through those months
@@ -438,7 +438,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 4, " Its defa
 /// Review PF2 e41b28c8 M17: Norgate &ZC (corn) has a longer episode of the same kind, 1999-12 to about 2006-12 (most months 15-82% of days
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
-pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 30, " Its default fills are at the next open: 58 of its fills there are at an open."), 
+pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lebcafm_envelope", 45, " Its orders fill at the next open; 88 of its fills in 1999-12..2006-12 are at an open."),
     // lane K4: Ruggiero corn dates fill at the close by default
     ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
@@ -501,7 +501,7 @@ pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 th
 /// Lane PH (wdgig_pct3): Norgate &ZW (wheat), measured the same way: 27-30% of days open exactly at the previous close in 1998-07..2000,
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
-pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 29, " Its default fills are at the next open: 56 of its fills there are at an open."), 
+pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("lebcafm_envelope", 55, " Its orders fill at the next open; 108 of its fills in 1998-07..2005-12 are at an open."),
     ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
@@ -558,7 +558,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("tpl301_three_closes", 462, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("utt302_chande_pb", 214, " With a different open inside the day's range it would take or leave trades on other days in those months."),
 ];
-pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[("svtvc_lsm7", 21, " Its default fills are at the next open: 40 of its fills there are at an open."), 
+pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("atm10_sma30_soy", 238, " Its orders fill at the next open (a gapped stop at that day's open); 448 of its fills in 1999-11..2007-12 are at an open."),
     ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
@@ -771,7 +771,7 @@ const POSITIVE_RAW_ONLY: &[&str] = &["rjmil_bigtrend" /* lane K1 */, "dunci_ma10
     "scpee_tcf_cl", "scpee_tii_cl" /* lane PA1, R4 #324 review 9af03996 B1 */,
     "scnbps_cross" /* lane PG: Balsara crossover on &CL (R4 #326) */,
     "hcta_crude_oil_feb_long", "hcta_crude_oil_apr_long" /* lane D2: Almanac crude seasonals hold across 2020-04-20 */,
-    "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */,
+    "svtvc_lsm7" /* lane K4: daily % input, p.173 */, "hcta12m_02_l_cl_10" /* lane K3: the February long crude trade of 2020 is held across 2020-04-20, like hcta_crude_oil_feb_long */,
     "rgc_cl_dx_ma40", "rgc_cl_dx_corr", "rgc_cl_xoi_div", "rgc_cl_dx_div" /* lane K4: Ruggiero stop-and-reverse crude rules */];
 /// The first bar whose unadjusted open/high/low/close is <= 0, for a POSITIVE_RAW_ONLY card on a futures context.
 pub fn first_nonpositive(id: &str, x: &Ctx) -> Option<usize> {
@@ -1263,7 +1263,7 @@ const CARDS_K4PW: &[(&str, &str, &str)] = &[
     ("pbwts_trail_pct", "&ZB", PBWAPP),
     ("pbwts_trail_pct", "&ZW", PBWAPP)];
 const CARDS_ILMER: &[(&str, &str, &str)] = &[("ilmer_mom12", "&HO", ILMER), ("ilmer_mom12", "&GC", ILMER), ("ilmer_mom12", "&SI", ILMER), ("ilmer_mom12", "&HG", ILMER), ("ilmer_mom12", "&ZC", ILMER), ("ilmer_mom12", "&ZS", ILMER)];
-const SVTVC_LSM: &str = "Sperandeo, Trader Vic on Commodities (2008) App. A pp.149-155, p.173: the S&P DTI 7-month 1.6-weighted rule run on one of its 24 futures (Table A.1; sugar is not offered: the 1983-85 short gains more than its entry price in back-adjusted points, which the trade check refuses); the book tests the basket, not single markets; Norgate continuous contracts, back-adjusted (R4 #849).";
+const SVTVC_LSM: &str = "Sperandeo, Trader Vic on Commodities (2008) App. A pp.149-155, p.173: the S&P DTI 7-month 1.6-weighted rule run on one of its 24 futures (Table A.1; sugar shows no result: its 1983-85 short would need a price below zero in back-adjusted terms); the book tests the basket, not single markets; Norgate continuous contracts, back-adjusted; default fill at the month-end close (R4 #860). &CL ends 17 April 2020.";
 const CARDS_SVTVC: &[(&str, &str, &str)] = &[("svtvc_lsm7", "&HO", SVTVC_LSM), ("svtvc_lsm7", "&CL", SVTVC_LSM), ("svtvc_lsm7", "&NG", SVTVC_LSM), ("svtvc_lsm7", "&RB", SVTVC_LSM), ("svtvc_lsm7", "&HG", SVTVC_LSM), ("svtvc_lsm7", "&GC", SVTVC_LSM), ("svtvc_lsm7", "&SI", SVTVC_LSM), ("svtvc_lsm7", "&HE", SVTVC_LSM), ("svtvc_lsm7", "&LE", SVTVC_LSM), ("svtvc_lsm7", "&ZC", SVTVC_LSM), ("svtvc_lsm7", "&ZS", SVTVC_LSM), ("svtvc_lsm7", "&ZW", SVTVC_LSM), ("svtvc_lsm7", "&CC", SVTVC_LSM), ("svtvc_lsm7", "&KC", SVTVC_LSM), ("svtvc_lsm7", "&CT", SVTVC_LSM), ("svtvc_lsm7", "&6A", SVTVC_LSM), ("svtvc_lsm7", "&6B", SVTVC_LSM), ("svtvc_lsm7", "&6C", SVTVC_LSM), ("svtvc_lsm7", "&6E", SVTVC_LSM), ("svtvc_lsm7", "&6J", SVTVC_LSM), ("svtvc_lsm7", "&6S", SVTVC_LSM), ("svtvc_lsm7", "&ZB", SVTVC_LSM), ("svtvc_lsm7", "&ZN", SVTVC_LSM)];
 const DAVEY_SOY: &str = "Kevin J. Davey, 'Improving both ends of a system', Active Trader April 2010 p.26-31: the 30-day average crossover with a $1,000 loss exit on daily soybean continuous futures, 15 Dec 2004 to 15 Dec 2009; run on the Norgate soybean back-adjusted continuous contract at its US$50 a cent (R4 #293).";
 const CARDS_ATM10S: &[(&str, &str, &str)] = &[("atm10_sma30_soy", "&ZS", DAVEY_SOY)];

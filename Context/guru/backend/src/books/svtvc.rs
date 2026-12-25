@@ -30,7 +30,7 @@ const LSM: &[&str] = &[
     "E|\"Long positions are tracked when a component's current price input is equal to or greater than an exponential average of the past seven price inputs\" (p. 155)",
     "E|\"Short positions are tracked when a component's current price input is less than an exponential average of the past seven price inputs\" (p. 155)",
     "F|Average = (CMSR[t-6] + 1.6 CMSR[t-5] + 1.6^2 CMSR[t-4] + ... + 1.6^6 CMSR[t]) / 43.07258, CMSR = cumulative return at the PDDs (pp. 173-174; Table A.11 p. 171)",
-    "X|\"After the market closes on the trade activity date (TAD), active S&P DTI contracts are replaced ... The TAD is randomly selected and is one of the first five business days of each month\" (p. 155)",
+    "E|\"All results use the end of the month trade date as in the historical simulations\" (p. 122 note; Figure A.1 p. 150): the position starts at the close of that day (Tables A.5 p. 156, A.12 p. 173)",
     "X|\"Track a flat (zero weight) position for the energy sector when a short position is indicated\" (p. 155) - available as short=0",
 ];
 
@@ -49,13 +49,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("svtvc_ma200_t2", "200-day MA Test #2 (long above, flat below & falling)", g6, "Long", Live, T2, MA_NOTE),
         d("svtvc_ma250_t2", "250-day MA Test #2 (long above, flat below & falling)", g6, "Long", Live, T2, MA_NOTE),
         d("svtvc_lsm7", "S&P DTI / LSM 7-month 1.6-weighted trend rule (single market)", "Appendix A S&P DTI Methodology", "Long/Short", Live, LSM,
-          "The book applies this per component/sector of a futures basket (S&P DTI; the LSM is the same algorithm, components equally weighted, p. 51). Here it runs on one market: \
-23 of the DTI's 24 futures (Table A.1 p. 149, Norgate continuous contracts; sugar is refused: one back-adjusted short gains more than its entry price), or an index, ETF or stock (instrument swap). Price input = the cumulative monthly % change to the \
-second-to-last business day, the PDD (p. 173); on a futures market it is compounded from the back-adjusted monthly point change over the price of the contract then held, \
-elsewhere it is the close (the same comparison). Weights 1.6^0..1.6^6 oldest to newest over the current and previous six PDDs; long if at or above the average. Trade day: the last \
-business day of the month, as printed for the historical simulations (p. 150 Figure A.1; p. 122 note); tad=1..5 gives business day 1-5 of the next month (the live index draws it \
-at random, p. 155). Fill: the next open, because contracts are replaced after the close of the trade day (p. 155); fill=0 fills at that close. short=1 (every non-energy market) \
-or 0 (flat instead of short); the four energy futures are always flat instead of short (p. 155). No published single-market result; Tables 6.1/6.2 are futures baskets."),
+          "The book applies this per component/sector of a futures basket (S&P DTI; the LSM is the same algorithm, components equally weighted, p. 51). Declared adaptations: one market instead of the sector grouping: \
+23 of the DTI's 24 futures (Table A.1 p. 149, Norgate continuous contracts), or an index, ETF or stock (instrument swap, US and India). Sugar shows no result: its 1983-85 short would need a price below zero in back-adjusted terms. \
+Price input on a futures market = the daily percentage change of the contract held (back-adjusted points over the previous day's unadjusted close), compounded (p. 173); elsewhere it is the close (the same comparison). \
+&CL stops at 17 April 2020 (negative price). Weights 1.6^0..1.6^6 oldest to newest over the current and previous six PDDs; long if at or above the average. Trade day: the last business day of the month, as printed for the \
+historical simulations (p. 150 Figure A.1; p. 122 note); tad=1..5 gives business day 1-5 of the next month (the live index draws it at random, p. 155). Fill: the close of the trade day, as the return tables are built \
+(p. 156, p. 173); the signal is known the day before. fill=1 is the labelled option: next open; index opens before the reliable-open dates (S&P 500 2014, Nasdaq 100 2001, Dow 2016) and some older futures opens are unreliable. \
+short=1 (every non-energy market) or 0 (flat instead of short); the four energy futures are always flat instead of short (p. 155). Choices the book does not state (3): (1) Norgate continuous contracts and their roll dates \
+instead of the index's contract schedule; (2) a business day is a day with a price bar; (3) the first signal inside the selected window opens the position. No published single-market result; Tables 6.1/6.2 are futures baskets."),
         d("svtvc_lsm_futures", "LSM futures baskets 1929-1934 and 1961-1984", "Ch. 6 A Challenge to the Random Walk Theory", "Long/Short",
           NeedsData("the printed baskets cannot be rebuilt: rubber (1929-34) is not held, no futures series begins before the 1970s, and the CRB-era LSM basket (1961-84) is not listed"),
           &["E|\"Simulated Results, LSM Unweighted 7-month 1.6 weighted (S&P DTI Algorithm)\" on \"Futures on: Cocoa, Cotton, Wheat, Coffee, Corn, Sugar, and Rubber\" (Table 6.1 p. 50)",
@@ -118,7 +119,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             ParamDef { key: "months", label: "Price inputs in the average (current + previous PDDs)", def: 7., min: 3., max: 12., step: 1. },
             ParamDef { key: "base", label: "Exponential weight base", def: 1.6, min: 1.0, max: 2.0, step: 0.1 },
             ParamDef { key: "tad", label: "Trade day: 0 = last business day of the month (book's simulations), 1-5 = business day of next month", def: 0., min: 0., max: 5., step: 1. },
-            ParamDef { key: "fill", label: "1 = fill at the next open, 0 = at the trade-day close", def: 1., min: 0., max: 1., step: 1. },
+            ParamDef { key: "fill", label: "0 = fill at the trade-day close (default), 1 = at the next open (option)", def: 0., min: 0., max: 1., step: 1. },
             ParamDef { key: "short", label: "1 = short below the average (book), 0 = flat (book's energy rule)", def: 1., min: 0., max: 1., step: 1. },
         ]),
         _ => None,
@@ -167,13 +168,14 @@ fn run_lsm(x: &Ctx, from: usize, to: usize, months: usize, base: f64, tad: usize
     for i in 0..n.saturating_sub(2) {
         if ym(x, i) == ym(x, i + 1) && ym(x, i + 1) != ym(x, i + 2) { pdd.push(i); }
     }
-    // Price input (p.173): the cumulative monthly % change. Off futures the close gives the same comparison. On a futures
-    // market (raw = unadjusted close) each month's points come from the back-adjusted series over the contract then held.
+    // Price input (p.173): cumulative % change to each PDD. Off futures the close gives the same comparison. On a futures
+    // market (raw = unadjusted close) each day's back-adjusted points are divided by the previous day's unadjusted close.
     let price: Vec<f64> = match raw {
         None => pdd.iter().map(|&i| x.c[i]).collect(),
         Some(raw) => {
-            let mut v = 1.;
-            pdd.iter().enumerate().map(|(k, &i)| { if k > 0 { let q = pdd[k - 1]; v *= 1. + (x.c[i] - x.c[q]) / raw[q]; } v }).collect()
+            let mut v = vec![1.; n];
+            for i in 1..n { v[i] = v[i - 1] * (1. + (x.c[i] - x.c[i - 1]) / raw[i - 1]); }
+            pdd.iter().map(|&i| v[i]).collect()
         }
     };
     let wsum: f64 = (0..months).map(|k| base.powi(k as i32)).sum();
@@ -181,7 +183,8 @@ fn run_lsm(x: &Ctx, from: usize, to: usize, months: usize, base: f64, tad: usize
     for k in months - 1..pdd.len() {
         let p = pdd[k];
         let avg: f64 = (0..months).map(|j| base.powi((months - 1 - j) as i32) * price[k - j]).sum::<f64>() / wsum;
-        let want = if price[k] >= avg { 1. } else if short { -1. } else { 0. };
+        // relative tolerance: seven equal prices must count as "equal to the average", not as a rounding hair below it
+        let want = if price[k] >= avg - 1e-12 * avg.abs() { 1. } else if short { -1. } else { 0. };
         // tad 0: the last business day of the PDD's month; else the tad-th bar of the next month
         let t = if tad == 0 { p + 1 } else {
             let mut i = p + 1;
@@ -241,6 +244,23 @@ mod tests {
         assert_eq!(t[0].exit_i, 6); // 9 < MA 11.17, MA falling (11.5 -> 11.17)
     }
     #[test]
+    fn lsm_futures_input_compounds_daily() {
+        // month 7: close back at month 6's level but with a +50/-50 swing inside; daily compounding ends lower, one step would not
+        let mut v = vec![];
+        for m in 1..=8 { for d in 1..=3 { v.push((format!("2001-{m:02}-{d:02}"), if (m, d) == (7, 1) { 150. } else { 100. })); } }
+        let vv: Vec<(&str, f64)> = v.iter().map(|(d, p)| (d.as_str(), *p)).collect();
+        let r = rows(&vv); let x = Ctx::new(&r, &r, &[]);
+        let t = run_lsm(&x, 0, r.len() - 1, 7, 1.6, 0, true, false, Some(&vec![100.; r.len()]));
+        assert_eq!(t[0].dir, -1.); // daily: 1.5 * 0.5 = 0.75, below the earlier inputs; one monthly step (no change) would be long
+    }
+    #[test]
+    fn lsm_flat_prices_are_not_below_their_average() {
+        let v: Vec<(String, f64)> = (1..=9).flat_map(|m| (1..=3).map(move |d| (format!("2001-{m:02}-{d:02}"), 1.405))).collect();
+        let vv: Vec<(&str, f64)> = v.iter().map(|(d, p)| (d.as_str(), *p)).collect();
+        let r = rows(&vv); let x = Ctx::new(&r, &r, &[]);
+        assert_eq!(run_lsm(&x, 0, r.len() - 1, 7, 1.6, 0, true, false, None)[0].dir, 1.);
+    }
+    #[test]
     fn lsm_switches_at_tad_close() {
         // 9 months of 2 bars each... use 3 bars per month so PDD (2nd-to-last) exists
         let mut v = vec![];
@@ -253,7 +273,7 @@ mod tests {
         assert_eq!(t[0].dir, 1.); assert_eq!(t[0].legs[0].i, 21); assert_eq!(t[0].legs[0].px, 90.);
         // month 8 PDD price 90 < avg -> short from month 9 bar 1
         assert_eq!(t[0].exit_i, 24); assert_eq!(t[1].dir, -1.);
-        // default: month-end trade day, next-open fill
+        // option: month-end trade day, next-open fill
         let t = run_lsm(&x, 0, r.len() - 1, 7, 1.6, 0, true, true, None);
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].entry_kind), (1., 21, 90., "open"));
         assert_eq!((t[0].exit_i, t[1].dir), (24, -1.));
