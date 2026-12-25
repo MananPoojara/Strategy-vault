@@ -8,10 +8,10 @@ use super::rbtie::target_trades;
 pub const REVIEWED: &[&str] = &["schmacd_x"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close and the fill is that same close (a declared same-close fill, unlike the usual next-open engine default; fill = 0); fill = 1 gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
+const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: "schmacd_x", name: "Chua MACD (12, 26, 9) crossover, stop and reverse, same-close fill: buy when MACD closes above its signal line, sell and sell short when it closes below", group: "Day Trade Your Way to Financial Freedom (MACD crossover)",
+    vec![StrategyDef { id: "schmacd_x", name: "Chua MACD (12, 26, 9) crossover, stop and reverse: buy when MACD closes above its signal line, sell and sell short when it closes below", group: "Day Trade Your Way to Financial Freedom (MACD crossover)",
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             "F|\"Calculate a 12-period EMA of the closing prices. Calculate a 26-period EMA ... Subtract ... MACD line. Calculate a 9-period EMA of the MACD line ... signal line.\" (p.158)",
             "E|\"A buy signal is generated when the MACD line crosses over the signal line from below to close above the signal line ... Only when it closes above the line will the entry be triggered.\" (p.159)",
@@ -26,7 +26,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
-        p("fill", "0 = fill at the signal bar's close, 1 = next open", 0., 0., 1., 1.)])
+        crate::connors::fill_param()])
 }
 
 fn ema(v: &[f64], n: usize) -> Vec<f64> {
@@ -40,7 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let (f, s, sg, nxt) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize, g("fill") >= 0.5);
+    let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
     let macd: Vec<f64> = ef.iter().zip(&es).map(|(a, b)| a - b).collect();
     let sl = ema(&macd, sg);
@@ -52,7 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (d, d0) = (macd[t] - sl[t], macd[t - 1] - sl[t - 1]);
         if d > 0. && d0 <= 0. { tgt[t] = 1; } else if d < 0. && d0 >= 0. { tgt[t] = -1; }
     }
-    Some(target_trades(x, &tgt, from, to, nxt, "opposite crossover"))
+    Some(target_trades(x, &tgt, from, to, false, "opposite crossover"))
 }
 
 #[cfg(test)]

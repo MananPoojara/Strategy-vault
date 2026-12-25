@@ -21,7 +21,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some((ID, "Lukeman previous-day-high breakout", "Lukeman")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    (id == ID).then(|| vec![ParamDef { key: "tgt", label: "Sell-half target in percent (printed 2.5)", def: 2.5, min: 1., max: 6., step: 0.5 }, ParamDef { key: "ema", label: "Moving average length (printed 8)", def: 8., min: 3., max: 30., step: 1. }])
+    (id == ID).then(|| vec![ParamDef { key: "tgt", label: "Sell-half target in percent (printed 2.5)", def: 2.5, min: 1., max: 6., step: 0.5 }, ParamDef { key: "ema", label: "Moving average length (printed 8)", def: 8., min: 3., max: 30., step: 1. }, crate::connors::fill_param()])
 }
 
 struct Pos { d: f64, ep: f64, ei: usize, stop: f64, state: u8, half: Option<(usize, f64)>, u: f64 }
@@ -103,7 +103,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !entered_bar(&pos) {
             if let Some(q) = pos.as_ref() {
                 let broke = if q.d > 0.0 { x.o[k] < ema[k] && x.c[k] < ema[k] } else { x.o[k] > ema[k] && x.c[k] > ema[k] };
-                if broke { let q = pos.take().unwrap(); close(&mut out, q, k, x.c[k], "daily trend break"); }
+                let fill = if !broke { None } else if crate::connors::at_close(p) { Some((k, x.c[k])) } else { crate::connors::next_real(x, k, to).map(|j| (j, x.o[j])) };
+                if let Some((j, px)) = fill { let q = pos.take().unwrap(); close(&mut out, q, j, px, "daily trend break"); }
             }
         }
     }

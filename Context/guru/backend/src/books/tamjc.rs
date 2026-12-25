@@ -16,7 +16,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Place sell-stop below the lowest low of candles 1 and 2\" (p.91; bearish: buy-stop above the highest high); \"If trend remains bullish, maintain longs. Ignore candlestick sell signals\" (p.200): otherwise leave when the close crosses the average"] }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("tamjc", "Tam engulfing with trend filter", "24-day average, confirmed")) }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. }]) }
+pub fn params(id: &str) -> Option<Vec<ParamDef>> { (id == ID).then(|| vec![ParamDef { key: "n", label: "Trend average (days; 24, p.223)", def: 24., min: 5., max: 100., step: 1. }, crate::connors::fill_param()]) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
@@ -24,21 +24,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let m = sma(&x.c, n);
     let mut pos = Book::new();
     let mut stop = f64::NAN;
+    let close_fill = crate::connors::at_close(p);
+    let fill = |i: usize| if close_fill { Some((i, x.c[i], "close")) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j], "open")) };
+    let mut held_from = 0usize;
     for i in from.max(2)..=to {
         if !m[i].is_finite() { continue; }
         let s = pos.side();
-        if s != 0. {
+        if s != 0. && i >= held_from {
             let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
             if s > 0. && l <= stop { pos.exit(i, o.min(stop), "stop"); }
             else if s < 0. && h >= stop { pos.exit(i, o.max(stop), "stop"); }
-            else if (s > 0. && x.c[i] < m[i]) || (s < 0. && x.c[i] > m[i]) { pos.exit(i, x.c[i], "trend turned"); }
+            else if (s > 0. && x.c[i] < m[i]) || (s < 0. && x.c[i] > m[i]) { if let Some((j, px, _)) = fill(i) { pos.exit(j, px, "trend turned"); } }
         }
         if pos.side() != 0. { continue; }
         let (a, b) = (i - 2, i - 1);
         let bull = x.c[a] < x.o[a] && x.c[b] > x.o[b] && x.o[b] < x.c[a] && x.c[b] > x.o[a];
         let bear = x.c[a] > x.o[a] && x.c[b] < x.o[b] && x.o[b] > x.c[a] && x.c[b] < x.o[a];
-        if bull && x.c[i] > x.h[a].max(x.h[b]) && x.c[i] > m[i] { pos.enter(1., i, x.c[i], "close"); stop = x.l[a].min(x.l[b]); }
-        else if bear && x.c[i] < x.l[a].min(x.l[b]) && x.c[i] < m[i] { pos.enter(-1., i, x.c[i], "close"); stop = x.h[a].max(x.h[b]); }
+        if bull && x.c[i] > x.h[a].max(x.h[b]) && x.c[i] > m[i] { if let Some((j, px, k)) = fill(i) { pos.enter(1., j, px, k); stop = x.l[a].min(x.l[b]); held_from = j; } }
+        else if bear && x.c[i] < x.l[a].min(x.l[b]) && x.c[i] < m[i] { if let Some((j, px, k)) = fill(i) { pos.enter(-1., j, px, k); stop = x.h[a].max(x.h[b]); held_from = j; } }
     }
     Some(pos.done(to, x.c[to]))
 }
@@ -57,9 +60,10 @@ mod tests {
         r.push(bar(32, 101.5, 103.5, 101., 103.)); // candle 3 closes above the high of 1 and 2 (102) and the average
         r.push(bar(33, 97., 98., 96., 97.5));      // gap open below the stop 98 -> filled at the open
         let x = Ctx::new(&r, &r, &[]);
-        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
-        assert_eq!(t.len(), 1);
-        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (1., 32, 103., 33, 97.));
+        let of = |p: &Params| { let t = run(ID, &x, 0, r.len() - 1, p).unwrap(); assert_eq!(t.len(), 1); (t[0].dir, t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px) };
+        assert_eq!(of(&Params::from([("fill".to_string(), 1.)])), (1., 32, 103., 33, 97.));
+        // default (R4 #866): filled at bar 33's open, already below the stop
+        assert_eq!(of(&Params::new()), (1., 33, 97., 33, 97.));
         assert!(run("tamjc_x", &x, 0, 5, &Params::new()).is_none());
     }
 }

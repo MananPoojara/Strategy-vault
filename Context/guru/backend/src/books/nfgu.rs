@@ -15,7 +15,7 @@ const HEINE: &str = "one of the five inputs is not held (lane H3, 19 Nov 2026; c
 pub(crate) const PAL_SERIES: &[&str] = &["DTB3", "DGS10"];
 pub(crate) const R2_SERIES: &[&str] = &["DTB3", "CPIAUCNS_yoy_release"];
 pub(crate) const R2_A1: &str = "A|[Declared reading 1, lane M3 17 Nov 2026, R4 #346] CPI inflation = the 12-month percent change of the CPI-U all-items index, not seasonally adjusted (BLS via FRED CPIAUCNS), known only from the ReleaseDate of its month (ALFRED first vintage; no release date exists before 1949, those months are not used); real rate = inflation subtracted from the T-bill yield, both in percent";
-pub(crate) const R2_A2: &str = "A|[Declared reading 2] the T-bill yield = the daily 3-month Treasury bill, discount basis (FRED DTB3, matched to Treasury.gov by lane DA, no print on a bar = no signal, nothing carried over); Daily FRED values are used on their own date (same-day publication assumed; the H.15 posts the next business day)";
+pub(crate) const R2_A2: &str = "A|[Declared reading 2] the T-bill yield = the daily 3-month Treasury bill, discount basis (FRED DTB3, matched to Treasury.gov by lane DA, on a bond-market holiday the previous print is used); A daily FRED value dated t is used from the close of the next trading day (the H.15 posts it the next business day; R4 #372/#861, 25 Dec 2026)";
 pub(crate) const R2_A3: &str = "A|[Declared reading 3] stops as the same workbook's Channel 25 code (Fig. 27): the $2,000 protective stop from the entry fill (armed on the entry bar), the $2,500 trailing stop from the highest (lowest) close since the entry bar once open profit has reached $2,500; a stop fills at its price or at the open when it gaps through; dollars at the contract's $ per point";
 pub(crate) const R2_A4: &str = "A|[Declared reading 4] entries are tested at every close and fill at the next open; an opposite entry reverses a position (a stop-and-reverse), and a stopped-out system enters again on any later bar where the conditions hold; the 12-day average is of silver's closes; the Swiss franc's close is joined by exact date (no franc bar = no signal) and its 4-day average is taken on its own bars and carried (Norgate &6S, as the Pathfinder card's Data2)";
 const R2_NOTE: &str = "Book (1996, Fig. 15-17): silver 4/75-10/96, 125 trades, 54% winners; (2000, Fig. 22-27): silver 1975-2000 205 trades 48% (gold 3 lots 119 trades 47%, not run: the printed rules name silver). Runs on the Norgate silver continuous contract with the Norgate Swiss franc contract as Data2 (R4 #346). adapted: 4 labelled readings, UNVERIFIED.";
@@ -220,9 +220,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sa = sma(c, u("sma"));
             let (trl, rr) = (crate::futures::usd_points(x, from, g("trl_usd"))?, g("rr"));
             sim(x, from, to, init, false, |i, pos, _| {
-                // Q572: a day without an input (a bond-market holiday has no DTB3) makes no new signal; the open position's trailing stop still rests
-                let ready = [tb[i], inf[i], sfc[i], sfa[i], sa[i]].iter().all(|v| v.is_finite());
-                let real = tb[i] - inf[i];
+                // Q572: a day without an input makes no new signal (a bond-market holiday carries the previous DTB3 print, release::published); the open position's trailing stop still rests
+                // R4 #861: the bill rate dated t is published the next business day, so close i reads bar i-1
+                let bill = if i > 0 { tb[i - 1] } else { f64::NAN };
+                let ready = [bill, inf[i], sfc[i], sfa[i], sa[i]].iter().all(|v| v.is_finite());
+                let real = bill - inf[i];
                 let long = ready && c[i] > sa[i] && real < rr && sfc[i] > sfa[i];
                 let short = ready && c[i] < sa[i] && real >= rr && sfc[i] < sfa[i]; // the 2000 handout prints <=: the same 487 trades (r2_ref2.py)
                 let cur = pos.map_or(0, |q| q.dir);
@@ -284,7 +286,7 @@ mod tests {
         x.extra.insert("DTB3".into(), tb.clone());
         let t = run("nfgu_r2_metals", &x, 0, n - 1, &Params::new()).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i), (1., 12)); // first full 12-day average on bar 11, filled at the open of bar 12
-        tb[11] = f64::NAN; x.extra.insert("DTB3".into(), tb);
+        tb[10] = f64::NAN; x.extra.insert("DTB3".into(), tb);
         assert_eq!(run("nfgu_r2_metals", &x, 0, n - 1, &Params::new()).unwrap()[0].legs[0].i, 13);
         assert!(run("nfgu_r2_metals", &Ctx::new(&si, &si, &[]), 0, n - 1, &Params::new()).unwrap().is_empty());
         crate::futures::TEST_ROWS.with(|t| t.borrow_mut().clear());
