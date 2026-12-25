@@ -350,6 +350,7 @@ fn friday(date: &str) -> bool {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     params(id)?;
     let src = p.get("src").map_or(0, |v| v.round() as usize);
+    let src = if id.starts_with("ptjmt_cvr4") && crate::futures::ctx_market(x).is_some() { 1 } else { src }; // &SP: the book's VXO, as ats_cvr1 (R4 #441)
     Some(run_with(id, x, &Vx::of(x, src), from, to, p))
 }
 
