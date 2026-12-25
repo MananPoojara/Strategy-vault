@@ -8,7 +8,7 @@ use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade
 
 pub const BOOK: &str = "strtw";
 /// Admitted ids (authors/stridsman/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["strtw_gd1", "strtw_gd2", "strtw_gd2_5d", "strtw_gd", "strtw_gd_bj", "strtw_gd_ratio", "strtw_meander1_long", "strtw_meander1_short", "strtw_meander_wk", "strtw_meander_wk_x", "strtw_meander_bj", "strtw_meander_bj_ma", "strtw_bj1", "strtw_bj_bj", "strtw_bj_obv", "strtw_dirslope", "strtw_dirslope_x", "strtw_dbs1a", "strtw_dbs1b", "strtw_dbs2a", "strtw_dbs2b", "strtw_dbs_x", "strtw_sdb", "strtw_sdb_x"];
+pub const REVIEWED: &[&str] = &["strtw_gd1", "strtw_gd2", "strtw_gd2_5d", "strtw_gd", "strtw_gd_bj", "strtw_gd_ratio", "strtw_meander1_long", "strtw_meander1_short", "strtw_meander_wk", "strtw_meander_wk_x", "strtw_meander_bj", "strtw_meander_bj_ma", "strtw_bj1", "strtw_bj_bj", "strtw_bj_obv", "strtw_dirslope", "strtw_dirslope_x", "strtw_dbs1a", "strtw_dbs1b", "strtw_dbs2a", "strtw_dbs2b", "strtw_dbs_x", "strtw_sdb", "strtw_sdb_x", "strtw_lt_vol_filters"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! sd {
@@ -139,10 +139,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NotTestable("the modified entry is only described as loosening the entry to \"only look at the latest week's market action\" (p.237) - the exact condition is not given"), false, &[
             "E|Gold Digger with a loosened weekly condition; 60-day breakout filter (p.237-238)",
         ], "Book Tables 12.7-12.10."),
-        sd!("strtw_lt_vol_filters", "DBS / SDB / directional slope with ADX or true-range filters", "Ch 13 · Long-term volatility filters", "Long/Short",
-            NotTestable("the filter acts on \"the true range [ADX] for the day of the breakout\" (p.241-242) - a stop entry happens inside that day, so whether the filter uses the breakout day (look-ahead) or the prior day is not stated; no code printed"), false, &[
-            "F|Do not take the trade if the true range of the breakout day exceeds ATR(n) x multiplier, or ADX(n) is below the trigger (Table 13.1 settings) (p.241-246)",
-        ], "Seen and listed."),
+        sd!("strtw_lt_vol_filters", "DBS / SDB / directional slope with ADX or true-range filters", "Ch 13 · Long-term volatility filters", "Long/Short", Live, false, &[
+            "F|p.system picks the parent with its Part 3 exits (p.242): 0 = DBS 1b (strtw_dbs_x, default), 1 = SDB (strtw_sdb_x), 2 = directional slope 18/12 (strtw_dirslope_x)",
+            "F|p.filter 0 = true range (default): no trade if the true range of the day exceeds AvgTrueRange(n) x multiplier; DBS 9 / 1.5, SDB 17 / 0.9, slope 11 / 1.7 (Table 13.1, p.245)",
+            "F|p.filter 1 = ADX: no trade if ADX(n) of the day is below the trigger; DBS 11 / 25, SDB 14 / 21, slope 11 / 25 (Table 13.1, p.245)",
+            "E|The parent's entries, when the filter passes (p.241-242)", "X|The parent's exits, never filtered",
+        ], "Unstated choices (3): (1) the book says \"the day of the breakout\"; a stop entry fills inside that day, so DBS and SDB read the day before the fill (no look-ahead); the directional slope enters at the weekly close and reads that day; (2) a blocked opposite breakout does not close the open position, which leaves by its own exits; (3) the filters are read on daily bars for the weekly system too. ADX and AvgTrueRange are the standard TradeStation ones. The printed S&P 500 rows (Tables 13.2 and 13.4: DBS profit factor 0.94 true range, 0.86 ADX, 1980-Oct 1999 futures) predate or differ from the run here, so the card is unverified."),
         sd!("strtw_random", "Random-entry studies (Black Jack exits, trend filters)", "Ch 11-12", "Long/Short",
             NotTestable("random-number entries (IntPortion(Random(5))); results are averages over 10-12 random runs per market"), false, &[
             "E|PositionGenerator = IntPortion(Random(5)): 3 = buy at close, 4 = sell at close (p.206)",
@@ -202,6 +204,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
     let meander = |std: f64| vec![p("vs_std", "VSStd (standard deviations)", std, 0.5, 3., 0.5)];
     let cat = |mut a: Vec<ParamDef>, b: Vec<ParamDef>| { a.extend(b); a };
     Some(match id {
+        "strtw_lt_vol_filters" => vec![p("system", "System (0 = DBS, 1 = SDB, 2 = directional slope)", 0., 0., 2., 1.),
+            p("filter", "Filter (0 = true range, 1 = ADX)", 0., 0., 1., 1.)],
         "strtw_gd1" | "strtw_gd2" => vec![],
         "strtw_gd2_5d" => vec![p("days", "Exit at close when BarsSinceEntry >=", 5., 1., 15., 1.)],
         "strtw_gd" => vec![p("days", "Exit at close when BarsSinceEntry >=", 5., 1., 15., 1.), p("pt", "Profit target %", 3.8, 1., 8., 0.2),
@@ -571,7 +575,28 @@ fn bj_entry<'a>(x: &'a Ctx<'a>, trend: Vec<i8>) -> impl FnMut(usize) -> Vec<(f64
     }
 }
 
+/// Table 13.1 (p.245): per system the parent card, true-range (length, multiplier) and ADX (length, trigger).
+const VOL_FILTERS: [(&str, usize, f64, usize, f64); 3] =
+    [("strtw_dbs_x", 9, 1.5, 11, 25.), ("strtw_sdb_x", 17, 0.9, 14, 21.), ("strtw_dirslope_x", 11, 1.7, 11, 25.)];
+
+/// Does bar i pass the chapter 13 filter?
+fn vol_pass(x: &Ctx, system: usize, adx: bool) -> Vec<bool> {
+    let (_, tn, mult, an, level) = VOL_FILTERS[system];
+    if adx { return crate::books::bfmmx::dmi3(x, an).2.iter().map(|&a| a >= level).collect(); }
+    let tr = crate::connors::true_range(x.r);
+    tr.iter().zip(sma(&tr, tn)).map(|(&t, a)| t <= a * mult).collect()
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    if id != "strtw_lt_vol_filters" { return run_gated(id, x, from, to, p, &[]); }
+    let system = (p.get("system").copied().unwrap_or(0.).round().max(0.) as usize).min(2);
+    let ok = vol_pass(x, system, p.get("filter").copied().unwrap_or(0.) > 0.5);
+    run_gated(VOL_FILTERS[system].0, x, from, to, &Params::default(), &ok)
+}
+
+/// `ok`: the bars on which entry orders may be placed (empty = all); exits are never filtered.
+fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool]) -> Option<Vec<Trade>> {
+    let pass = |i: usize| ok.is_empty() || ok[i];
     let schema = params(id)?;
     if from > to || to >= x.r.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
@@ -748,7 +773,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if pos.is_none() && i < to {
                     let d = if c1 && c2 { 1. } else if !c1 && !c2 { -1. } else { 0. };
                     // a same-close reversal is allowed (Buy/Sell at Close reverse the position)
-                    if d != 0. { pos = Some((open_trade(d, i, c[i], "close", i), w)); }
+                    if d != 0. && pass(i) { pos = Some((open_trade(d, i, c[i], "close", i), w)); }
                     let _ = flat_now;
                 }
                 ex = Ex::default();
@@ -787,7 +812,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let levels = |i: usize| {
                 if !elb[i].is_finite() { return (f64::NAN, f64::NAN, f64::NAN, f64::NAN); }
                 let (en, xn) = (elb[i].floor() as usize, xlb[i].floor() as usize);
-                (hi(&x.h, i, en), lo(&x.l, i, en), lo(&x.l, i, xn), hi(&x.h, i, xn))
+                let (buy, sell) = if pass(i) { (hi(&x.h, i, en), lo(&x.l, i, en)) } else { (f64::NAN, f64::NAN) };
+                (buy, sell, lo(&x.l, i, xn), hi(&x.h, i, xn))
             };
             if id == "strtw_dbs_x" { rev_sim(x, from, to, levels, |i, p| (template_exits(x, i, p, 0.04, 30, 0.0023, 0.70), p.bse > 100)) }
             else { rev_sim(x, from, to, levels, |_, _| (Ex::default(), false)) }
@@ -806,7 +832,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let n = u("band_len");
             let (xh, xl) = (xavg(&x.h, n), xavg(&x.l, n));
             let (sh, sl) = (stdev_pop(&x.h, n), stdev_pop(&x.l, n));
-            let levels = |i: usize| if !sh[i].is_finite() { (f64::NAN, f64::NAN, f64::NAN, f64::NAN) } else { (xh[i] + 2. * sh[i], xl[i] - 2. * sl[i], xl[i], xh[i]) };
+            let levels = |i: usize| {
+                if !sh[i].is_finite() { return (f64::NAN, f64::NAN, f64::NAN, f64::NAN); }
+                let (buy, sell) = if pass(i) { (xh[i] + 2. * sh[i], xl[i] - 2. * sl[i]) } else { (f64::NAN, f64::NAN) };
+                (buy, sell, xl[i], xh[i])
+            };
             if id == "strtw_sdb_x" { rev_sim(x, from, to, levels, |i, p| (template_exits(x, i, p, 0.055, 40, 0.0018, 0.75), p.bse > 105)) }
             else { rev_sim(x, from, to, levels, |_, _| (Ex::default(), false)) }
         }
@@ -829,6 +859,18 @@ mod tests {
         assert_eq!(p.w1[7], 16.); // Monday 02-05: week of 01-29..02-02 closed at 16
         assert_eq!(p.w2[7], 11.);
         assert_eq!(p.m1[5], 14.); // Feb 1: January's last close (01-31) = 14
+    }
+    #[test]
+    fn volatility_filter_blocks_wide_days_and_quiet_trends() {
+        let r: Vec<Row> = (0..60).map(|i| {
+            let (mid, half) = (100. + i as f64, if i == 40 { 9. } else { 1. });
+            Row { ticker: "T".into(), date: format!("2000-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: mid, high: mid + half, low: mid - half, close: mid, volume: None }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let tr = vol_pass(&x, 0, false);
+        assert!(!tr[40] && tr[39] && tr[50]);
+        let adx = vol_pass(&x, 0, true);
+        assert!(!adx[5] && adx[39]); // no ADX yet; a steady trend is above 25
     }
     #[test]
     fn meander_levels_are_symmetric_for_flat_bars() {
