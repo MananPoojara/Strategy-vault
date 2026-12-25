@@ -314,8 +314,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     // walked on the real 1-minute path; the module's order (the stop first, a gap at the open first) otherwise
                     let (hit, day) = crate::intraday_ep6::stop_target(x, t, d, eff, tgt, ep6, (why, "profit target"), || {
                         if (d > 0. && o[t] <= eff) || (d < 0. && o[t] >= eff) { Some((o[t], why)) }
-                        else if (d > 0. && l[t] <= eff) || (d < 0. && h[t] >= eff) { Some((eff, why)) }
                         else if (d > 0. && o[t] >= tgt) || (d < 0. && o[t] <= tgt) { Some((o[t], "profit target")) }
+                        else if (d > 0. && l[t] <= eff) || (d < 0. && h[t] >= eff) { Some((eff, why)) }
                         else if (d > 0. && h[t] >= tgt) || (d < 0. && l[t] <= tgt) { Some((tgt, "profit target")) } else { None }
                     });
                     q.od = q.od.worst(day);

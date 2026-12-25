@@ -221,11 +221,11 @@ fn tbp_system_ep6(x: &Ctx, from: usize, to: usize, lag: usize, on: bool) -> Vec<
             let (hit, day) = if pos > 0. {
                 let (stop, tgt) = (xb - tr[k], 2. * xb - x.l[k]);
                 crate::intraday_ep6::stop_target(x, i, pos, stop, tgt, on, ("Stop X̄ - TR", "Target 2X̄ - L"),
-                    || if x.l[i] <= stop { Some((x.o[i].min(stop), "Stop X̄ - TR")) } else if x.h[i] >= tgt { Some((x.o[i].max(tgt), "Target 2X̄ - L")) } else { None })
+                    || if x.o[i] >= tgt { Some((x.o[i], "Target 2X̄ - L")) } else if x.l[i] <= stop { Some((x.o[i].min(stop), "Stop X̄ - TR")) } else if x.h[i] >= tgt { Some((x.o[i].max(tgt), "Target 2X̄ - L")) } else { None })
             } else {
                 let (stop, tgt) = (xb + tr[k], 2. * xb - x.h[k]);
                 crate::intraday_ep6::stop_target(x, i, pos, stop, tgt, on, ("Stop X̄ + TR", "Target 2X̄ - H"),
-                    || if x.h[i] >= stop { Some((x.o[i].max(stop), "Stop X̄ + TR")) } else if x.l[i] <= tgt { Some((x.o[i].min(tgt), "Target 2X̄ - H")) } else { None })
+                    || if x.o[i] <= tgt { Some((x.o[i], "Target 2X̄ - H")) } else if x.h[i] >= stop { Some((x.o[i].max(stop), "Stop X̄ + TR")) } else if x.l[i] <= tgt { Some((x.o[i].min(tgt), "Target 2X̄ - H")) } else { None })
             };
             od = od.worst(day);
             today = day;

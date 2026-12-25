@@ -56,8 +56,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let st_hit = if dir > 0. { l[j] <= stp } else { h[j] >= stp };
             let tg_hit = if dir > 0. { h[j] >= tgt } else { l[j] <= tgt };
             if j > e && dir * (o[j] - stp) <= 0. { res = Some((j, o[j], "stop (gap)")); break; }
-            if st_hit { res = Some((j, stp, "stop")); break; }
             if j > e && dir * (o[j] - tgt) >= 0. { res = Some((j, o[j], "target (gap)")); break; }
+            if st_hit { res = Some((j, stp, "stop")); break; }
             if tg_hit { res = Some((j, tgt, "target")); break; }
         }
         match res {

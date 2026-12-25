@@ -59,8 +59,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         let mut ex: Option<(usize, f64, &str)> = None;
                         for j in (if ei == i { i + 1 } else { ei })..n {
                             if x.o[j] >= sp { ex = Some((j, x.o[j], "stop")); break; }
-                            if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
                             if x.o[j] <= tp { ex = Some((j, x.o[j], "target")); break; }
+                            if x.h[j] >= sp { ex = Some((j, sp, "stop")); break; }
                             if x.l[j] <= tp { ex = Some((j, tp, "target")); break; }
                         }
                         let (xi, xp, why, open) = match ex { Some((j, q, w)) => (j, q, w, false), None => (to, x.c[to], "open", true) };

@@ -29,8 +29,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let mk = |e: usize, epx: f64, a: usize, t: usize, tpx: f64, why: &str, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px: epx, w: 1.0 }], exit_i: t, exit_px: tpx, reason: why.into(), entry_kind: "open", signal_i: a, open, exits: vec![] };
     for t in from..=to {
         if let Some((e, fill, stop, tgt, a)) = pos {
-            let hit = if x.o[t] >= stop { Some((x.o[t], "stop")) } else if x.h[t] >= stop { Some((stop, "stop")) }
-                else if x.o[t] <= tgt { Some((x.o[t], "target")) } else if x.l[t] <= tgt { Some((tgt, "target")) } else { None };
+            let hit = if x.o[t] >= stop { Some((x.o[t], "stop")) } else if x.o[t] <= tgt { Some((x.o[t], "target")) } else if x.h[t] >= stop { Some((stop, "stop")) }
+                else if x.l[t] <= tgt { Some((tgt, "target")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
         } else if let Some((a, stop, launch)) = order {
             order = None;

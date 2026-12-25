@@ -206,7 +206,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let j = i + 1;
                 let e = c[i];
                 let (px, why) = if o[j] < e * st { (o[j], "open more than 1% lower: exit at the open") }
-                    else if tf && h[j] >= e * tg { (o[j].max(e * tg), "1% target") }
+                    else if o[j] >= e * tg || tf && h[j] >= e * tg { (o[j].max(e * tg), "1% target") }
                     else if let Some(v) = stop_dn(x, j, e * st) { (v, "1% stop") }
                     else if h[j] >= e * tg { (o[j].max(e * tg), "1% target") }
                     else { (c[j], "exit at the close") };

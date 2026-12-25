@@ -418,8 +418,8 @@ fn katz(x: &Ctx, from: usize, to: usize, hl: bool, limit: bool, m: usize, sk: f6
         if let Some((tr, st, tg)) = cur.take() {
             let e = tr.legs[0].i;
             let done = if t <= e { None } else if t >= e + hold { Some((x.o[t], "time exit · open of bar 21")) }
-                else if x.o[t] <= st { Some((x.o[t], "stop (gap)")) } else if x.l[t] <= st { Some((st, "stop")) }
-                else if x.o[t] >= tg { Some((x.o[t], "target (gap)")) } else if x.h[t] >= tg { Some((tg, "target")) } else { None };
+                else if x.o[t] >= tg { Some((x.o[t], "target (gap)")) } else if x.h[t] >= tg { Some((tg, "target")) }
+                else if x.o[t] <= st { Some((x.o[t], "stop (gap)")) } else if x.l[t] <= st { Some((st, "stop")) } else { None };
             match done {
                 Some((px, why)) => { out.push(fin(tr, t, px, t - 1, why)); last_exit = Some(t); }
                 None => cur = Some((tr, st, tg)),

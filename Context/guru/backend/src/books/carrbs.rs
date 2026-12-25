@@ -70,8 +70,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if l[k] <= stop { exit = Some((k, stop, "stop")); }
                 else if !trail && h[k] >= target { exit = Some((k, target, "target")); }
             } else if o[k] <= stop { exit = Some((k, o[k], "stop at open")); }
-            else if l[k] <= stop { exit = Some((k, stop, "stop")); }
             else if !trail && o[k] >= target { exit = Some((k, o[k], "target at open")); }
+            else if l[k] <= stop { exit = Some((k, stop, "stop")); }
             else if !trail && h[k] >= target { exit = Some((k, target, "target")); }
             if exit.is_none() { if trail { stop = stop.max(c[k] - sx * atr); } k += 1; }
         }

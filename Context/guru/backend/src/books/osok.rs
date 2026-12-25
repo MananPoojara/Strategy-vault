@@ -53,6 +53,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if j > e {
                 // stop and target during bar j (stop first)
                 if o[j] >= a { out.push(mk(e, ep, j, o[j], "stop above the rally high", false, j, kind)); done = true; break; }
+                if tgt.is_finite() && o[j] <= tgt { out.push(mk(e, ep, j, o[j], "1 x 1 Fibonacci expansion target", false, j, kind)); done = true; break; }
                 if h[j] >= a { out.push(mk(e, ep, j, a, "stop above the rally high", false, j, kind)); done = true; break; }
                 if tgt.is_finite() {
                     if o[j] <= tgt { out.push(mk(e, ep, j, o[j], "1 x 1 Fibonacci expansion target", false, j, kind)); done = true; break; }
