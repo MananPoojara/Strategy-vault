@@ -1784,7 +1784,7 @@ fn ste_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Result
         let mf = crate::connors::sma(&rows.iter().map(|r| r.volume.map_or(f64::NAN, |v| crate::baskets::stored_price(r, v * r.close))).collect::<Vec<_>>(), 20);
         let o = (4..rows.len()).filter(|&i| crate::books::t2w::ste_setup(&s, &mf, i, (4, 20., 20., 4_000_000.)))
             .map(|i| (i, (s.c[i - 4] - s.c[i]) / s.c[i - 4], s.c[i] * 0.97, false)).collect();
-        (o, // scaled bars (R4 #755) can miss an exact tie by one ulp (HWM 1996-09-27), hence the 1e-9
+        (o, // scaled bars (R4 #755) can miss an exact tie by one ulp (HWM 1996-04-15), hence the 1e-9
         (0..rows.len()).map(|i| s.c[i] >= s.ma5[i] * (1. - 1e-9)).collect())
     };
     order_slots(x, m, "t2w_ste_portfolio", from, to, p, 10, &scan, &|drop| format!("(fell {:.2}% over 4 days); limit 3% below that close filled", drop * 100.),
@@ -1799,6 +1799,7 @@ fn r3r4_slots(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Resul
         s.lf = printed_lf(rows, spx);
         let trend = crate::connors::sma(&s.c, 200);
         let o = (4..rows.len()).filter(|&i| crate::books::r3r4::base_setup(&s, &trend, i)).map(|i| (i, s.hv100[i], s.c[i] * 0.95, false)).collect();
+        // same one-ulp tie on scaled bars for "above" (HWM 1996-09-27)
         (o, (0..rows.len()).map(|i| s.c[i] > s.ma5[i] * (1. + 1e-9)).collect())
     };
     order_slots(x, m, "r3r4_portfolio", from, to, p, pint(p, "slots", 10., 10., 20.), &scan, &|hv| format!("(HV(100) {hv:.1}); limit 5% below that close filled"),
@@ -2292,7 +2293,7 @@ pub fn basket_account(id: &str, x: &Ctx, from: usize, to: usize, cost: f64, p: &
         if basket_for(id, anchor, p).is_none() {
             return Err(format!("not_testable: this rule ranks a stock basket and runs only on the {ANCHOR} calendar (SPY is the calendar and the benchmark; the trades are the US stocks named in each trade)"));
         }
-        if id == "clsom_stocks_on_the_move" { return Err("not_testable: withheld (R4 #484, #491): the card needs five unstated readings (fill, ATR20 smoothing, the gap definition, the last purchase, the size-deviation threshold of the printed every-second-Wednesday rebalance); no result is published".into()); }
+        if id == "clsom_stocks_on_the_move" { return Err("not_testable: withheld (R4 #484, #491): the card needs five unstated readings (fill, weekly against fortnightly buys, the gap definition, the last purchase, the size-deviation threshold of the printed every-second-Wednesday rebalance); no result is published".into()); }
         let m = members(id, x, p)?;
         let end = m.end(id == "atm04_mtpg").unwrap_or(0);
         if from >= end { return Err(format!("needs_data: the basket's stock prices end on {}; the selected period starts later, and no price is filled in", x.r[end].date)); }

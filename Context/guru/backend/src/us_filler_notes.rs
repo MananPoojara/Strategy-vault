@@ -24,6 +24,7 @@ pub const COUNTS: &[(&str, usize, usize, usize, usize)] = &[
     ("lomk_contrarian_weekly", 3859, 21, 0, 1474),
     ("mscvc_top30_volume", 10, 1, 0, 1),
     ("qmgv_fip_mom", 2, 2, 0, 1),
+    ("r3r4_portfolio", 0, 0, 0, 1),
     ("t2w_ste_portfolio", 0, 0, 0, 1),
     ("tortor_52wk_range", 5, 14, 0, 3),
     ("tortor_rs7", 11, 13, 0, 3),
@@ -56,5 +57,15 @@ mod tests {
             let d = cat.iter().find(|d| d.id == id).unwrap_or_else(|| panic!("{id} not in the catalogue"));
             assert_eq!(d.notes.matches("[R4 #779] Data rule").count(), 1, "{id}");
         }
+    }
+
+    // The release's lane list lives outside the repository, so this compares only where that file exists (the lane tree).
+    #[test]
+    fn every_card_on_the_lane_list_is_counted() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../../authors/data-1224/lane-1225-779.tsv");
+        let Ok(list) = std::fs::read_to_string(path) else { return };
+        let listed: std::collections::BTreeSet<&str> = list.lines().filter_map(|l| l.split('\t').next()).filter(|i| !i.is_empty()).collect();
+        let counted: std::collections::BTreeSet<&str> = super::COUNTS.iter().map(|x| x.0).collect();
+        assert_eq!(listed, counted);
     }
 }
