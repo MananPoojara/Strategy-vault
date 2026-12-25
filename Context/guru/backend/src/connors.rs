@@ -1344,6 +1344,7 @@ pub fn run(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<Ve
     } else { run_card(id, ctx, from, to, p)? };
     mark_close_exits(id, ctx, &mut t);
     if let Some(&(_, entry, exit)) = shift { if !at_close { next_open(ctx, &mut t, to, entry, exit); } }
+    if let Some(r) = ctx.r.first() { crate::intraday::note_reversals(&r.ticker, &t); }
     Some(t)
 }
 

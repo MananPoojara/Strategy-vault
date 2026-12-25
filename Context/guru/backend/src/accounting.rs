@@ -67,11 +67,16 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
     // is not this instrument's (a pair spread, a basket stock): neither is a level by the new words
     let why=t.reason.to_ascii_lowercase().split(';').filter(|p|!p.contains("close filled")).collect::<Vec<_>>().join(";");
     let inbar=||{let (lo,hi)=(l(x),h(x));let tol=ctx.minutes.map_or(1e-9*hi.abs(),|m|m.tolerance(&ctx.r[x].date,(lo,hi)));fm.is_some()||xpx>=lo-tol&&xpx<=hi+tol};
+    // R4 #916: "reverse(d)" names a level only for the trade whose opposite entry, on this bar at this price, was a stop or limit order
+    let rev=why.contains("reverse").then(||crate::intraday::reversed_by_stop(&ctx.r[e].ticker,t)).flatten();
+    let gap=why.contains("gap filled"); // only the five resting-target cards (andgap, lgap, tlhf) write it
     let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
-        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&LEVEL_WORDS.iter().any(|w|why.contains(w))&&inbar());
+        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&(rev.is_some()||gap||LEVEL_WORDS.iter().any(|w|why.contains(w)))&&inbar());
     // R4 #918: a stop is reached from the side the position is alive on, a target from the other. Some(true) = alive above the level; None = the reason names neither or both
     let has=|words:&[&str]|words.iter().any(|w|why.contains(w));
-    let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.));
+    let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.))
+        // no word names the side: the opposite entry's order kind does; a gap fill is a target
+        .or(rev.filter(|_|level).map(|stop|stop==(t.dir>0.))).or((level&&gap).then_some(t.dir<0.));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
         if let Some(f)=fm {return f.price_day(&ctx.r[k].date);} // R4 #651: blank volume does not hide a day's prices
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
@@ -312,6 +317,17 @@ mod tests {
     }
     fn one(dir:f64,i:usize,px:f64,kind:&'static str,xi:usize,xpx:f64,signal:usize)->Trade{
         Trade{dir,legs:vec![Leg{i,px,w:1.}],exit_i:xi,exit_px:xpx,reason:"fixture".into(),entry_kind:kind,signal_i:signal,open:false,exits:vec![]}
+    }
+    #[test]
+    fn a_reversal_is_a_level_exit_only_when_the_opposite_entry_rested_at_that_price(){
+        let mut t=one(1.,0,100.,"limit",1,101.,1);t.reason="reversed by the opposite entry".into();
+        let mut u=one(-1.,1,101.,"stop",2,99.,2);
+        crate::intraday::clear_fills();
+        crate::intraday::note_reversals("T",&[t.clone(),u.clone()]);
+        assert_eq!(crate::intraday::reversed_by_stop("T",&t),Some(true));
+        u.entry_kind="open";crate::intraday::clear_fills();
+        crate::intraday::note_reversals("T",&[t.clone(),u]);
+        assert_eq!(crate::intraday::reversed_by_stop("T",&t),None);
     }
     fn ex(ctx:&Ctx,t:&Trade)->(f64,f64){let e=excursion(ctx,t).unwrap();(e.0,e.1)}
     fn pair(a:(f64,f64),b:(f64,f64)){near(a.0,b.0);near(a.1,b.1);}
