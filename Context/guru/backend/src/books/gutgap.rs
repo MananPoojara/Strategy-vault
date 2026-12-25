@@ -109,7 +109,7 @@ mod tests {
         let rows: &'static [Row] = Box::leak(vec![mk("2020-01-07"), mk("2020-01-08")].into_boxed_slice());
         let mut x = Ctx::new(rows, rows, &[]);
         static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-        let dir = std::env::temp_dir().join(format!("gsorb{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
+        let dir = std::env::temp_dir().join(format!("gutgap{}-{}", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
         std::fs::create_dir_all(&dir).unwrap();
         let head = "Date,Time,Open,High,Low,Close\n";
         let (mut body, mut idx) = (String::from(head), String::from("Date,offset,bytes\n"));
