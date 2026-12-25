@@ -60,15 +60,18 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
     // back-adjusted bars on the same footing. off = 0 on every other context, so nothing else changes.
     let off=crate::futures::trade_offset(ctx,t);
     let o=|k:usize|ctx.o[k]+off; let h=|k:usize|ctx.h[k]+off; let l=|k:usize|ctx.l[k]+off; let c=|k:usize|ctx.c[k]+off;
+    // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
+    let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     // K8: a level named anywhere in any case ("Target 2X", "protective Stop") counts only when the price is neither the open nor the close of the exit bar
-    let why=t.reason.to_ascii_lowercase();
+    // R4 #918 (5): a clause describing the entry ("limit 5% below that close filled") names no exit level, and a price outside the exit bar
+    // is not this instrument's (a pair spread, a basket stock): neither is a level by the new words
+    let why=t.reason.to_ascii_lowercase().split(';').filter(|p|!p.contains("close filled")).collect::<Vec<_>>().join(";");
+    let inbar=||{let (lo,hi)=(l(x),h(x));let tol=ctx.minutes.map_or(1e-9*hi.abs(),|m|m.tolerance(&ctx.r[x].date,(lo,hi)));fm.is_some()||xpx>=lo-tol&&xpx<=hi+tol};
     let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
-        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&LEVEL_WORDS.iter().any(|w|why.contains(w)));
+        ||xpx!=o(x)&&xpx!=c(x)&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&LEVEL_WORDS.iter().any(|w|why.contains(w))&&inbar());
     // R4 #918: a stop is reached from the side the position is alive on, a target from the other. Some(true) = alive above the level; None = the reason names neither or both
     let has=|words:&[&str]|words.iter().any(|w|why.contains(w));
     let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.));
-    // R4 #605: a trade filled on the futures series is read from that series only; the index day range is no filter there
-    let fm=ctx.fut.filter(|_|!ctx.extra.contains_key(crate::fut1::VIEW_OFF)&&crate::intraday::on_fut(&ctx.r[e].ticker,t));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
         if let Some(f)=fm {return f.price_day(&ctx.r[k].date);} // R4 #651: blank volume does not hide a day's prices
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
@@ -117,8 +120,9 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
         let minute=pday(k).and_then(|m|{
             let (lo,gapped,mut p)=match start {Fill::At(px)=>{let (j,gap)=if t.entry_kind=="limit" {first_touch(&m,px,t.dir>0.,o(k)).or_else(||inside(&m,0,px))?} else {inside(&m,0,px)?};(if gap {j} else {j+1},gap,vec![px])},_=>(0,false,vec![])};
             let hi=match end {Fill::At(px)=>{let from=lo.saturating_sub(1);let j=match above {
-                // the first minute at or past the level ends the path (nothing past it was lived through); never reached = tick differences, the nearest minute
-                Some(a)=>{let (from,eps)=(if gapped {lo} else {from},1e-12*px.abs());match m.iter().skip(from).position(|b|if a {b.l<=px+eps} else {b.h>=px-eps}) {Some(i)=>from+i,None=>nearest(&m,from,px)?}}
+                // the first minute at or past the level ends the path (nothing past it was lived through); never reached = the nearest minute within 0.1 %
+                // of the level (tick differences, #349), farther = the minutes do not show the touch: the fill price only
+                Some(a)=>{let (from,eps)=(if gapped {lo} else {from},1e-12*px.abs());match m.iter().skip(from).position(|b|if a {b.l<=px+eps} else {b.h>=px-eps}) {Some(i)=>from+i,None=>nearest(&m,from,px).filter(|&j|(if a {m[j].l-px} else {px-m[j].h})<=1e-3*px.abs())?}}
                 None=>inside(&m,from,px)?.0};p.push(px);j.max(lo)},_=>m.len()};
             for b in &m[lo..hi] {p.push(b.l);p.push(b.h);}
             Some(p)
@@ -462,8 +466,8 @@ mod tests {
         let r=path_rows();let mut x=Ctx::new(&r,&r,&[]);
         x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
         let named=|why:&str,mut t:Trade|{t.reason=why.into();t};
-        // no minute reaches 111.5: the nearest minute (09:34) ends the path, the minutes before it count
-        pair(ex(&x,&named("Target 2X",one(1.,1,106.,"stop",1,111.5,1))),(99.5/106.-1.,111.5/106.-1.));
+        // no minute reaches 111.05 (0.05 % above the highest): the nearest minute (09:34) ends the path, the minutes before it count
+        pair(ex(&x,&named("Target 2X",one(1.,1,106.,"stop",1,111.05,1))),(99.5/106.-1.,111.05/106.-1.));
         // the same words on a close fill: the whole exit bar, as for any close exit
         pair(ex(&x,&named("Trailing Stop",one(1.,0,105.,"close",3,110.,3))),(95./105.-1.,115./105.-1.));
         // and on an open fill (bar 1's open 104, first reached by the second minute here): the minutes before it still count
@@ -488,6 +492,36 @@ mod tests {
         // no side to tell and no minute holds the level: the fill only
         pair(ex(&x,&named("Reversal",one(-1.,0,105.,"close",1,102.,0))),(1.-102./105.,1.-102./105.));
         let _=std::fs::remove_dir_all(&dir);
+    }
+    /// A context whose only minute day is 2020-01-02 = bar 1 (open 104, high 112, low 95, close 100).
+    fn with_minutes<'a>(tag:&str,r:&'a [Row],day:&str)->Ctx<'a>{
+        let dir=std::env::temp_dir().join(format!("mae-{tag}-{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("TEST.m1.csv"),day).unwrap();
+        std::fs::write(dir.join("TEST.m1idx.csv"),format!("Date,offset,bytes\n2020-01-02,0,{}\n",day.len())).unwrap();
+        let mut x=Ctx::new(r,r,&[]);
+        x.minutes=crate::intraday::Minutes::load(dir.to_str().unwrap(),"TEST").map(|m|&*Box::leak(Box::new(m)));
+        x
+    }
+    fn named(why:&str,mut t:Trade)->Trade{t.reason=why.into();t}
+    #[test]
+    fn a_price_outside_the_exit_bar_or_an_entry_word_is_no_level_exit() { // R4 #918 (5)
+        let r=path_rows();let x=with_minutes("918-5",&r,"2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,104.5,111,104,106\n");
+        let close=ex(&x,&one(1.,0,105.,"close",1,220.,1));
+        pair(ex(&x,&named("pair spread: stop",one(1.,0,105.,"close",1,220.,1))),close);
+        let close=ex(&x,&one(1.,0,105.,"close",1,103.5,1));
+        pair(ex(&x,&named("set up on D; limit 5% below that close filled; sold",one(1.,0,105.,"close",1,103.5,1))),close);
+    }
+    #[test]
+    fn a_level_no_minute_reaches_uses_the_nearest_only_within_a_tenth_percent() { // R4 #918 (6), (8)
+        let r=path_rows();let x=with_minutes("918-6",&r,"2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,104.5,111,104,106\n");
+        pair(ex(&x,&named("target",one(1.,0,105.,"close",1,111.1,1))),(103./105.-1.,111.1/105.-1.));
+        pair(ex(&x,&named("target",one(1.,0,105.,"close",1,111.5,1))),(111.5/105.-1.,111.5/105.-1.));
+    }
+    #[test]
+    fn the_path_ends_at_the_first_minute_past_the_level_though_a_later_one_holds_it() { // R4 #918 (7)
+        let r=path_rows();let x=with_minutes("918-7",&r,"2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,101,101,99,100\n2020-01-02,09:32,100,111,100,102\n");
+        // long stopped at 102: 09:31 is already wholly below it, so 09:32 (which holds 102 and runs to 111) is never counted
+        pair(ex(&x,&named("Stop",one(1.,0,105.,"close",1,102.,1))),(102./105.-1.,0.));
     }
     #[test]
     fn shorts_take_mae_from_highs_and_mfe_from_lows(){
