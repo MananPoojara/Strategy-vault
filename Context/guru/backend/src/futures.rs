@@ -323,6 +323,7 @@ pub const ZN_OPEN_CARDS: &[(&str, usize, &str)] = &[
 /// open exactly at the previous close and median gaps 0-12 bp, against 5-14% and 13-111 bp in 1999-06..11; mixed again from 2007).
 pub const ZC_OPEN_NOTE: &str = "On Norgate &ZC, from 1999-12 to about 2006-12 the open often sits at the previous close (in most months 15-82% of days exactly equal, against 5-14% before), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZC_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lebcafm_envelope", 45, " Its orders fill at the next open; 88 of its fills in 1999-12..2006-12 are at an open."),
     // lane K4: Ruggiero corn dates fill at the close by default
     ("ftm2_rg_corn_seas", 0, " This holds for the default close fills; with the option fill=1 its opens of 1999-12 to 2006 fall in it."),
     ("ch_bta2_adx_burst", 33, " 33 of its &ZC trades are held through 1999-12..2006-12; they enter at the open and 1 also leaves at one."),
@@ -341,6 +342,7 @@ pub const ZS_OPEN_NOTE: &str = "On Norgate &ZS, from 1999-11 to about 2007-12 th
 /// 12-26% to 2005, against 4-10% in 1995-98 (11-14% in 2006-07, 9-10% in 2008).
 pub const ZW_OPEN_NOTE: &str = "On Norgate &ZW, from 1998-07 to about 2005-12 the open often sits at the previous close (12-30% of days exactly equal in each half-year, against 4-10% in 1995-98), so open fills in those years are not true opening prices (the whole history is kept, as R4 #331).";
 pub const ZW_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lebcafm_envelope", 55, " Its orders fill at the next open; 108 of its fills in 1998-07..2005-12 are at an open."),
     ("sckzlun_delay", 186, " Its orders fill at the next open: 332 of its fills in 1998-07..2005-12 are at an open (186 trades touch those years)."),
     // R4 #336 (lane PH): every live &ZW card that reads or fills at the open; n = trades held through the episode; fills at the open's
     // price = back-adjusted open + the trade's entry roll offset (review 4d49d05d B1; authors/ph/w/open_cards2.out)
@@ -373,6 +375,7 @@ pub const GE_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("andro_andromeda", 89, " Its orders all fill at the next open; 178 of its fills fall in those years."),
     ("mhptdi_tdi", 70, " Its orders all fill at the next open; 138 of its fills fall in those years.")];
 pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
+    ("lebcafm_envelope", 56, " Its orders fill at the next open; 110 of its fills in 1999-11..2007-12 are at an open."),
     ("acbff_bean_july", 9, " They enter at the open; 12 of the fills in 1999-11..2007-12 are at the open's price."),
     ("acbff_bean_march", 8, " They enter at the open; 10 of the fills in 1999-11..2007-12 are at the open's price."),
     ("ch_bta2_adx_burst", 36, " 36 of its &ZS trades are held through 1999-11..2007-12; they enter at the open and 2 also leave at one."),
@@ -1563,7 +1566,7 @@ const RGC_COT: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.89
 const RGC_IX: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33-38: one Norgate continuous contract signalled by an index or a second contract, joined by date.";
 const RGC_MON: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.120-122: Monday trades in S&P 500 futures filtered by T-bond futures; both Norgate continuous contracts, back-adjusted, joined by date.";
 const RGC_CL: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.30-37, p.120: crude oil futures signalled by the Dollar Index; both Norgate continuous contracts, back-adjusted, joined by date.";
-const LEB_ENV: &str = "LeBeau & Lucas, Computer Analysis of the Futures Market (1992) p.55-56: envelope breakout with the Irwin & Uhrig values for this market; Norgate continuous contract, back-adjusted.";
+const LEB_ENV: &str = "LeBeau & Lucas, Computer Analysis of the Futures Market (1992) p.55-56: envelope breakout with the Irwin & Uhrig values for this market; Norgate continuous contract, back-adjusted. The values were fitted on 1960-1978; our data start between November 1977 and December 1979 by market, so the run lies almost wholly after the fit. For hogs the book says live hogs; &HE is Norgate Lean Hogs.";
 const RGC_DC: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.202-204: dark cloud cover short on COMEX gold; Norgate continuous contract, back-adjusted.";
 const RGC_TB: &str = "Ruggiero, Cybernetic Trading Strategies (Wiley 1997) p.33, p.304-305: T-bond futures signalled by their own bars and by Eurodollar or copper futures; Norgate continuous contracts, back-adjusted, joined by date.";
 const JB_COT: &str = "Bernstein, 6-2-4 Winning Strategies and Systems (2006) p.91, p.95-96: the COT commercials dual moving average, for markets other than the financials; Norgate continuous commodity contracts, back-adjusted, with CFTC legacy COT by release date.";
