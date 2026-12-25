@@ -68,7 +68,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         if let Some((d, e)) = cur { out.push(mk(d, e, c[e], "close", to, c[to], "open", true)); }
     } else {
-        let g: Vec<f64> = (0..c.len()).map(|i| (h[i] * l[i]).sqrt()).collect();
+        // R4 #878: a back-adjusted price <= 0 has no square root: NaN keeps the previous sign, so no signal
+        let g: Vec<f64> = (0..c.len()).map(|i| if h[i] > 0. && l[i] > 0. { (h[i] * l[i]).sqrt() } else { f64::NAN }).collect();
         let mut sign = 0.;
         for t in 1..to {
             let dd = g[t] - g[t - 1];
@@ -101,6 +102,10 @@ mod tests {
         // bar 5 = 1/31, 8 = 2/5, 10 = 2/7, 12 = 2/9
         assert_eq!(got, vec![(1., 5, 8024., 8073.), (-1., 8, 8037., 8039.), (1., 10, 8094., 8081.), (-1., 12, 8053., 8039.)]);
         assert!(run("lsfb_x", &x, 0, r.len() - 1, &Params::new()).is_none());
+        // R4 #878: back-adjusted prices <= 0 give no signal (h x l would be positive again)
+        let neg: Vec<Row> = r.iter().map(|b| Row { open: b.open - 20000., high: b.high - 20000., low: b.low - 20000., close: b.close - 20000., ..b.clone() }).collect();
+        let y = Ctx::new(&neg, &neg, &[]);
+        assert!(run("lsfb_clincher", &y, 0, neg.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn four_bar_fact_reverses_and_skips_redundant_signals() {
