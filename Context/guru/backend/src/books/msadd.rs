@@ -30,7 +30,10 @@ use std::sync::OnceLock;
 
 pub const BOOK: &str = "msadd";
 /// Admitted ids (authors/vendor/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["msadd_n_can_9p", "msadd_pring_macd_sar", "msadd_n_can_bh", "msadd_n_can_ca", "msadd_n_can_ds", "msadd_n_can_el", "msadd_n_can_ha", "msadd_n_can_hi", "msadd_n_can_pl", "msadd_n_can_ss", "msadd_n_can_st", "msadd_n_mv2_c", "msadd_n_mac_m", "msadd_n_mac_r", "msadd_pop_cci_xover_w_stops_dta", "msadd_n_rsi_c", "msadd_n_rsi_cs", "msadd_n_rsi_fps", "msadd_n_rsi_ps", "msadd_n_rwh_c", "msadd_n_rwl_c", "msadd_n_trx_m", "msadd_n_txm_fp", "msadd_n_txm_p", "msadd_n_wil_c", "msadd_n_wil_cs", "msadd_n_wil_ps",
+pub const REVIEWED: &[&str] = &[
+    // lane K2 (25 Dec 2026, R4 #802): independent reference authors/needs-data-1224/msadd-my-system/ref.py
+    "msadd_my_system",
+    "msadd_n_can_9p", "msadd_pring_macd_sar", "msadd_n_can_bh", "msadd_n_can_ca", "msadd_n_can_ds", "msadd_n_can_el", "msadd_n_can_ha", "msadd_n_can_hi", "msadd_n_can_pl", "msadd_n_can_ss", "msadd_n_can_st", "msadd_n_mv2_c", "msadd_n_mac_m", "msadd_n_mac_r", "msadd_pop_cci_xover_w_stops_dta", "msadd_n_rsi_c", "msadd_n_rsi_cs", "msadd_n_rsi_fps", "msadd_n_rsi_ps", "msadd_n_rwh_c", "msadd_n_rwl_c", "msadd_n_trx_m", "msadd_n_txm_fp", "msadd_n_txm_p", "msadd_n_wil_c", "msadd_n_wil_cs", "msadd_n_wil_ps",
     // R2 (4 Nov 2026, FR-19 / decision #184): Live records held only because an opposite Enter changes their trades; MetaStock's
     // System Tester reverses (7.2 manual, Order of Evaluation), so they are complete. .DTA formula strings re-read: identical.
     "msadd_n_bnd_cs", "msadd_n_cci_c", "msadd_n_cci_cs", "msadd_n_cci_fps", "msadd_n_cci_ps", "msadd_n_cha_ps", "msadd_n_dmi_c", "msadd_n_roc_c", "msadd_n_roc_cs", "msadd_n_sto_c", "msadd_n_sto_cs", "msadd_n_sto_fps", "msadd_n_sto_ps"];
@@ -110,7 +113,9 @@ fn if5(src: &str) -> String {
 }
 
 fn leak(s: String) -> &'static str { Box::leak(s.into_boxed_str()) }
-fn expanded(s: &Sys) -> [Option<String>; 4] { [0, 1, 2, 3].map(|k| s.f[k].map(expand)) }
+/// R4 #802: msadd_my_system's OPT1 has no stored value; 0.02 is the labelled reading.
+const MY_SYSTEM: &str = "msadd_my_system";
+fn expanded(s: &Sys) -> [Option<String>; 4] { [0, 1, 2, 3].map(|k| s.f[k].map(|f| if s.id == MY_SYSTEM { expand(&f.replace("opt1", "0.02")) } else { expand(f) })) }
 fn consts_of(s: &Sys) -> Vec<f64> {
     let e = expanded(s);
     let srcs: Vec<&str> = e.iter().flatten().map(|x| x.as_str()).collect();
@@ -132,7 +137,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         }
         let live = s.status == Status::Live;
         let vol = live && expanded(s).iter().flatten().any(|f| msws::scan(f, fl).0);
-        let notes = if live { leak(format!("{} Source: {}. {}", s.notes, s.page, CONV)) } else { leak(format!("{} Source: {}.", s.notes, s.page)) };
+        let notes = if live { leak(format!("{} Source: {}. {}", s.notes, s.page, if s.id == MY_SYSTEM { &CONV[CONV.find("Stops:").unwrap_or(0)..] } else { CONV })) } else { leak(format!("{} Source: {}.", s.notes, s.page)) };
         (&*Box::leak(rules.into_boxed_slice()), notes, vol)
     }).collect());
     SYS.iter().zip(cache).map(|(s, (rules, notes, vol))| StrategyDef {
@@ -156,6 +161,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         v.push(ParamDef { key: leak(msws::const_key(c)), label: leak(format!("Stored constant {c} (every use of {c} in this system's own formulas; Ref offsets and Fml bodies excluded)")), def: c, min, max, step: if step > 0.0 { step } else { 0.001 } });
     }
     if s.f[0].is_some() && s.f[2].is_some() { v.push(msws::REVERSE_PARAM); }
+    if id == MY_SYSTEM { v.push(msws::FILL_PARAM); }
     Some(v)
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -168,7 +174,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let fl: &dyn Fn(&str) -> Option<String> = &fml;
     let mut eng = Eng::new(x, fl);
     let sig = msws::signals(&mut eng, srcs, &map, side).ok()?;
-    Some(msws::simulate_conv(x, from, to, &sig, s.exec, msws::reverse_on(p)))
+    let exec = if id == MY_SYSTEM { msws::fill_exec(p, s.exec) } else { s.exec };
+    Some(msws::simulate_conv(x, from, to, &sig, exec, msws::reverse_on(p)))
 }
 
 #[cfg(test)]
@@ -179,7 +186,7 @@ mod tests {
         assert_eq!(if5(&strip_comments("If({ A }H,=,O,1,0)")), "If(When(H,=,O),1,0)");
         assert!(fml("sto-3m").is_some() && fml("can-9p:").is_some() && fml("CAN-HI-BULL").is_some());
         for s in SYS.iter().filter(|s| s.status == Status::Live) {
-            for f in s.f.iter().flatten() { assert!(msws::parse(&expand(f)).is_ok(), "{} {}", s.id, f); }
+            for f in expanded(s).iter().flatten() { assert!(msws::parse(f).is_ok(), "{} {}", s.id, f); }
         }
         for (n, _) in FML { assert!(msws::parse(&fml(&fkey(n)).unwrap()).is_ok(), "{n}"); }
     }
@@ -236,7 +243,7 @@ const FML: &[(&str, &str)] = &[
 ];
 const SYS: &[Sys] = &[
     Sys { id: "msadd_alfa_chfhour_stoch_4_92", name: r##"Alfa CHFHOUR- Stochastick 4/92"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Other systems in the pack"##), page: r##"MS65PRFT.DTA record 1"##, status: NotTestable(r##"the record carries non-zero values (0.03 and 0.012) in the binary stop-settings block, whose field layout no document or text printout on the drive confirms; the system's stops cannot be read"##), f: [Some(r##"Stoch(5,3) <= 4"##), Some(r##"Stoch(5,3) >= 92"##), Some(r##"Stoch(5,3) >= 92"##), Some(r##"Stoch(5,3) <= 4"##)], exec: EXEC_DEFAULT, notes: r##"This system buys long when a 5%K3%D Stochastic rises above 4 (e.g., 20).  It sells short when the Stochastic falls through 92 (e.g., 80).  It also closes positions when it enters the opposing zones (e.g., closes long when gets below 4)."## },
-    Sys { id: "msadd_my_system", name: r##"My System"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Other systems in the pack"##), page: r##"MS65PRFT.DTA record 2"##, status: NotTestable(r##"uses OPT1 (SAR step) whose value is only an optimisation range stored in an unconfirmed binary field; no single value is printed"##), f: [Some(r##"H>SAR(opt1,0.2)"##), Some(r##"L<SAR(opt1,0.2)"##), Some(r##"L<SAR(opt1,0.2)"##), Some(r##"H>SAR(opt1,0.2)"##)], exec: EXEC_DEFAULT, notes: r##"Parabolic SAR and Optimization"## },
+    Sys { id: "msadd_my_system", name: r##"My System"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Other systems in the pack"##), page: r##"MS65PRFT.DTA record 2"##, status: Live, f: [Some(r##"H>SAR(opt1,0.2)"##), Some(r##"L<SAR(opt1,0.2)"##), Some(r##"L<SAR(opt1,0.2)"##), Some(r##"H>SAR(opt1,0.2)"##)], exec: msws::EXEC_NEXT_OPEN, notes: r##"Parabolic SAR and Optimization. Unverified declared application; adapted: 2 unstated details. (1) OPT1 (the SAR step) has no printed value, only an optimisation range in an unconfirmed binary field: 0.02, the usual Parabolic SAR step, is chosen (p.k0p02 changes it). (2) The signal uses the close bar's high and low, so the next day's open is the default fill (p.fill = 1 gives the same close, not tradable). Close relative of msws_parabolic_sar_crossover, which compares the other end of the bar (SAR < L) and so gives different signals on about 0.2% of days."## },
     Sys { id: "msadd_my_system1", name: r##"My System1"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Other systems in the pack"##), page: r##"MS65PRFT.DTA record 3"##, status: NotTestable(r##"uses OPT1 (SAR step) whose value is only an optimisation range stored in an unconfirmed binary field; no single value is printed"##), f: [Some(r##"C>SAR(opt1,0.2)"##), Some(r##"C<SAR(opt1,0.2)"##), Some(r##"C<SAR(opt1,0.2)"##), Some(r##"C>SAR(opt1,0.2)"##)], exec: EXEC_DEFAULT, notes: r##"Parabolic SAR and Optimization"## },
     Sys { id: "msadd_n_bnd_cs", name: r##"N-BND-CS  TRADING BAND XOVER W/ STOPS"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Equis other indicator systems"##), page: r##"MS65PRFT.DTA record 4"##, status: Live, f: [Some(r##"When(L,<,Mov(C,21,E)-(0.04*Mov(C,21,E))) AND When(Ref(L,-1),>,Mov(C,21,E)-(0.04*Mov(C,21,E)))"##), Some(r##"When(H,>,Mov(C,21,E)+(0.04*Mov(C,21,E))) OR When(H,<,Mov(C,21,E)-(0.04*Mov(C,21,E)))"##), Some(r##"When(H,>,Mov(C,21,E)+(0.04*Mov(C,21,E))) AND When(Ref(H,-1),<,Mov(C,21,E)+(0.04*Mov(C,21,E)))"##), Some(r##"When(L,<,Mov(C,21,E)-(0.04*Mov(C,21,E))) OR When(L,>,Mov(C,21,E)+(0.04*Mov(C,21,E)))"##)], exec: EXEC_DEFAULT, notes: r##"Enter long/short when the 21-day; 4-percent trading band (envelope) is penetrated by the day's low/high price.  Exit if the security continues its move through the band (outside it.)"## },
     Sys { id: "msadd_n_bol_c", name: r##"N-BOL-C   BOLLINGER BAND SWING TRADER"##, group: r##"Equis MetaStock 6.5 sample systems (spk misc system add-on)"##, family: ("msadd_misc", r##"Equis other indicator systems"##), page: r##"MS65PRFT.DTA record 5"##, status: NotTestable(r##"two entries of the binary stop-settings block are switched on (flag 0x4E25, values 0.5 and 1.0); no document or text printout confirms which stops these are, their units or sides, so the stops cannot be applied"##), f: [Some(r##"When(Ref(Mov(L,3,S),-1),<,Ref(Mov(L,14,S)-(1*Std(L,14)),-1)) AND When(Ref(Mov(L,3,S),-1),<,Mov(L,3,S))"##), Some(r##"When(Ref(Mov(H,3,S),-1),>,Ref(Mov(H,14,S)+(1*Std(H,14)),-1)) AND When(Ref(Mov(H,3,S),-1),>,Mov(H,3,S))"##), Some(r##"When(Ref(Mov(H,3,S),-1),>,Ref(Mov(H,14,S)+(1*Std(H,14)),-1)) AND When(Ref(Mov(H,3,S),-1),>,Mov(H,3,S))"##), Some(r##"When(Ref(Mov(L,3,S),-1),<,Ref(Mov(L,14,S)-(1*Std(L,14)),-1)) AND When(Ref(Mov(L,3,S),-1),<,Mov(L,3,S))"##)], exec: EXEC_DEFAULT, notes: r##"Enter Long/Short) when the 3-Day Moving Average of the Lows/Highs goes outside (below/above) the 14-Day Bollinger Band."## },
