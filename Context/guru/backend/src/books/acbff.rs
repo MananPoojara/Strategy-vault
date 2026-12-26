@@ -310,7 +310,9 @@ fn cupcap(x: &Ctx) -> Vec<f64> {
 fn sr(x: &Ctx, k: f64) -> (Vec<bool>, Vec<bool>) {
     let (hh, lh, hl, ll) = (hiw(&x.h, 3), low(&x.h, 3), hiw(&x.l, 3), low(&x.l, 3));
     let n = x.c.len();
-    ((0..n).map(|i| hl[i] - ll[i] <= k * (hh[i] - ll[i])).collect(), (0..n).map(|i| hh[i] - lh[i] <= k * (hh[i] - ll[i])).collect())
+    // R4 #959: p.209 "<=" counts the exact tie, which two rounded differences can miss
+    let le = |i: usize, d: f64| i >= 2 && !crate::connors::dm_gt(d, k * (hh[i] - ll[i]), x.c[i]);
+    ((0..n).map(|i| le(i, hl[i] - ll[i])).collect(), (0..n).map(|i| le(i, hh[i] - lh[i])).collect())
 }
 fn sr_val(x: &Ctx) -> Vec<f64> { let (b, s) = sr(x, 0.2); b.iter().zip(&s).map(|(b, s)| if *s { -1.0 } else if *b { 1.0 } else { 0.0 }).collect() }
 /// Five-closes patterns used in chapters 36 and 43: `k` = number of one-way closes before the opposite close.
@@ -1265,8 +1267,8 @@ fn intraday_ep(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                     if tm == ct(930) { hh = hd; ll = ld; }
                     if tm == ct(1130) { hhh = hd; lll = ld; }
                     if tm == ct(1230) {
-                        buy = od - ld <= 0.25 * (hd - ld) && hd > hhh && hhh > hh;
-                        sell = hd - od <= 0.25 * (hd - ld) && ld < lll && lll < ll;
+                        buy = !crate::connors::dm_gt(od - ld, 0.25 * (hd - ld), od) && hd > hhh && hhh > hh;
+                        sell = !crate::connors::dm_gt(hd - od, 0.25 * (hd - ld), od) && ld < lll && lll < ll;
                     }
                 }
                 _ => {
@@ -1312,6 +1314,15 @@ mod tests {
         e.bar(3, vec![o(A::Buy, T::Stop(9.0), "b"), o(A::Sell, T::Stop(7.8), "s")]);
         assert_eq!(e.pos.mp, 1); // low touched first while flat (sell ignored), then the buy stop fills
         assert_eq!(e.cur.as_ref().unwrap().legs[0].px, 9.0);
+    }
+    #[test]
+    fn three_day_20_percent_counts_the_exact_tie() {
+        // range 99.0..100.0, highs' spread and lows' spread both exactly 0.2 (floats: 0.2000000000000028)
+        let r = rows(&[(99.5, 100.0, 99.0, 99.5), (99.5, 99.8, 99.2, 99.5), (99.5, 99.8, 99.2, 99.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let (long, short) = sr(&x, 0.2);
+        assert!(long[2] && short[2]);
+        assert!(!long[1] && !short[1]); // no three days yet
     }
     #[test]
     fn calendar_helpers() {
