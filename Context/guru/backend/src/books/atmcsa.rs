@@ -202,13 +202,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "atmcsa_bo20_mod" => {
             let (nn, xn, loc) = (u("n"), u("x"), g("loc"));
-            let pl = |k: usize| if h[k] > l[k] { (c[k] - l[k]) / (h[k] - l[k]) } else { 0.5 };
+            // a close on the fraction counts as on it (R4 #944); a zero range stands at 0.5
+            let low_part = |k: usize| if h[k] > l[k] { x.close_le(k, loc) } else { 0.5 <= loc };
+            let high_part = |k: usize| if h[k] > l[k] { x.close_ge(k, 1. - loc) } else { 0.5 >= 1. - loc };
             open_sim(x, from, to, 0., |i, pos| {
                 if i < 2 { return None; }
                 let (up, dn, ux, dx) = (hh(h, i - 1, nn), ll(l, i - 1, nn), hh(h, i - 1, xn), ll(l, i - 1, xn));
                 if up.is_nan() || ux.is_nan() { return None; }
-                let long = c[i] > up && pl(i - 1) <= loc;
-                let short = c[i] < dn && pl(i - 1) >= 1. - loc;
+                let long = c[i] > up && low_part(i - 1);
+                let short = c[i] < dn && high_part(i - 1);
                 match pos {
                     1 => if short { Some(-1) } else if c[i] < dx { Some(0) } else { None },
                     -1 => if long { Some(1) } else if c[i] > ux { Some(0) } else { None },
@@ -371,6 +373,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    /// R4 #944: the prior bar closes exactly half way up its range (QQQ 23 May 2003), which is "on or below 0.5".
+    #[test]
+    fn bo20_mod_takes_a_close_exactly_on_the_location() {
+        let mut b = vec![(28.10, 28.25, 27.95, 28.10); 25]; b.push((28.10, 29.22, 28.10, 29.10)); b.push((29.10, 29.20, 29.00, 29.10));
+        let rows: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        assert!(run_trades("atmcsa_bo20_mod", &x, 0, 26, &Params::new()).unwrap().iter().any(|t| t.dir > 0.0));
+    }
     fn ctx(b: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
     }
