@@ -159,7 +159,7 @@ fn run_pct3(x: &Ctx, from: usize, to: usize, sw: f64, pen: f64) -> Vec<Trade> {
         let px = if sig > 0.0 { x.o[i].max(buy) } else { x.o[i].min(sell) };
         let why = if sig > 0.0 { "Buy stop 1 1/4c above the last Top" } else { "Sell stop 1 1/4c below the last Bottom" };
         if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = format!("{} -> {}", t.reason, why); out.push(t); }
-        if i < to { cur = Some(Trade { dir: sig, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] }); }
+        cur = Some(Trade { dir: sig, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = format!("{} -> open", t.reason); t.open = true; out.push(t); }
     out
@@ -296,7 +296,7 @@ fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trad
             let d = t.dir;
             let stopped = if d > 0.0 { x.l[i] <= stop } else { x.h[i] >= stop };
             let at_stop = if d > 0.0 { x.o[i].min(stop) } else { x.o[i].max(stop) };
-            let both = hit_b && hit_s && !kept && i < to;
+            let both = hit_b && hit_s && !kept;
             let tgt = target(&t);
             let why_stop = if d * (stop - t.legs[0].px) >= 0.0 { "Raised stop" } else { "Limit loss" };
             // an open beyond the target comes first; otherwise the level nearer the open trades first
@@ -315,10 +315,8 @@ fn run_thrust(p: &Plan, x: &Ctx, from: usize, to: usize, kept: bool) -> Vec<Trad
         }
         if sig != 0.0 && cur.is_none() {
             trend = sig;
-            if i < to {
-                let (t, stop) = open(sig, i, fill(sig));
-                cur = settle(&mut out, t, stop, i);
-            }
+            let (t, stop) = open(sig, i, fill(sig));
+            cur = settle(&mut out, t, stop, i);
         }
     }
     if let Some((mut t, _)) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = format!("{} -> open", t.reason); t.open = true; out.push(t); }
@@ -387,9 +385,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         let px = if sig > 0.0 { x.o[i].max(buy) } else { x.o[i].min(sell) };
         let why = if sig > 0.0 { "Buy stop 1% above last Top" } else { "Sell stop 1% below last Bottom" };
         if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = format!("{} -> {}", t.reason, why); out.push(t); }
-        if i < to {
-            cur = Some(Trade { dir: sig, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
-        }
+        cur = Some(Trade { dir: sig, legs: vec![Leg { i, px, w: 1.0 }], exit_i: i, exit_px: px, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
     }
     if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = format!("{} -> open", t.reason); t.open = true; out.push(t); }
     Some(out)

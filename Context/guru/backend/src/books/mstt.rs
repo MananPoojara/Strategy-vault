@@ -71,7 +71,7 @@ fn run_weekly(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         if k != key { key = k; w.push(r.clone()); fi.push(i); li.push(i); }
         else { let b = w.last_mut().unwrap(); b.high = b.high.max(r.high); b.low = b.low.min(r.low); b.close = r.close; *li.last_mut().unwrap() = i; }
     }
-    if x.r.get(to + 1).map_or(true, |r| wk_key(&r.date) == key) { w.pop(); fi.pop(); li.pop(); } // the last week is not complete
+    // an unfinished last week is kept: its open fills last week's order; its close can only signal a fill in a week that is not here
     let wf = fi.iter().position(|&i| i >= from)?;
     if w.len() < 2 || wf + 1 >= w.len() { return None; }
     let wc = Ctx::new(&w, &w, &[]);

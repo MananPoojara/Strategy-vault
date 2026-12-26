@@ -28,8 +28,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let n = p.get("range_days").copied().unwrap_or(10.).round().max(2.) as usize;
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out = Vec::new();
-    for t in from.max(n).max(3)..to {
-        if ![o[t], h[t], l[t], o[t + 1]].iter().all(|v| v.is_finite()) { continue; }
+    for t in from.max(n).max(3)..=to {
+        if ![o[t], h[t], l[t], if t < to { o[t + 1] } else { c[t] }].iter().all(|v| v.is_finite()) { continue; }
         if !(1..=3).all(|k| c[t - k].is_finite() && c[t - k - 1].is_finite()) { continue; }
         let up = c[t - 3] > c[t - 4] && c[t - 2] > c[t - 3] && c[t - 1] > c[t - 2];
         let dn = c[t - 3] < c[t - 4] && c[t - 2] < c[t - 3] && c[t - 1] < c[t - 2];
@@ -37,8 +37,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let ar = (t - n..t).map(|j| h[j] - l[j]).sum::<f64>() / n as f64;
         let stop = o[t] - dir * ar;
         let hit = if dir < 0. { h[t] >= stop - 1e-9 } else { l[t] <= stop + 1e-9 }; // a touch to rounding is a touch
-        let (xi, xp, why) = if hit { (t, stop, "stop") } else { (t + 1, o[t + 1], "next open") };
-        out.push(Trade { dir, legs: vec![Leg { i: t, px: o[t], w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: t - 1, open: false, exits: vec![] });
+        let open = !hit && t == to; // the exit (next open) is after the window
+        let (xi, xp, why) = if hit { (t, stop, "stop") } else if open { (t, c[t], "open") } else { (t + 1, o[t + 1], "next open") };
+        out.push(Trade { dir, legs: vec![Leg { i: t, px: o[t], w: 1. }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: "open", signal_i: t - 1, open, exits: vec![] });
     }
     Some(out)
 }

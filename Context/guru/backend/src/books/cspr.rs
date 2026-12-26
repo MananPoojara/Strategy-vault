@@ -111,7 +111,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             None => { lo = f64::NAN; hi = f64::NAN; }
         }
         // entry at the week's first open
-        if pos.is_none() && tv.is_finite() && start >= from && start < to {
+        if pos.is_none() && tv.is_finite() && start >= from && start <= to {
             if st == 1 && tv > thr && side != 2 && lo.is_finite() { pos = Some((1., start, o[start])); }
             if st == -1 && tv < -thr && side != 1 && hi.is_finite() { pos = Some((-1., start, o[start])); }
         }

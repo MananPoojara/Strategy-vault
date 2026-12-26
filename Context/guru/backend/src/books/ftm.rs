@@ -631,9 +631,9 @@ fn matoba(x: &Ctx, from: usize, to: usize, s1: f64, s2: f64, mode: u8, ol: usize
         let mut cur: Option<Trade> = None;
         for t in from.max(1)..=to {
             let d = if macd[t] > 0. { 1. } else if macd[t] < 0. { -1. } else { 0. };
-            if d == 0. || cur.as_ref().is_some_and(|c| c.dir == d) || t == to { continue; }
+            if d == 0. || cur.as_ref().is_some_and(|c| c.dir == d) { continue; }
             if let Some(tr) = cur.take() { out.push(fin(tr, t, x.c[t], t, "MACD sign change · close")); }
-            cur = Some(mk(d, t, x.c[t], t, "close"));
+            if t < to { cur = Some(mk(d, t, x.c[t], t, "close")); }
         }
         mark_open(&mut out, cur, x, to);
         return out;

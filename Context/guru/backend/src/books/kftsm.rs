@@ -364,11 +364,11 @@ impl<'a> Bk<'a> {
             self.out.push(t);
         }
     }
-    /// Target position `dir` at price px on bar i (close-out then entry). Entries only inside [from, to).
+    /// Target position `dir` at price px on bar i (close-out then entry). Entries only inside [from, to]; none on `to`'s close.
     fn go(&mut self, i: usize, dir: i8, px: f64, kind: &'static str, why: &str) {
         if i < self.from || dir == self.pos() { return; }
         if self.cur.is_some() { self.exit(i, px, why); }
-        if dir != 0 && i < self.to {
+        if dir != 0 && (i < self.to || kind != "close") {
             self.cur = Some(Trade { dir: dir as f64, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: kind, signal_i: i, open: false, exits: vec![] });
         }
     }

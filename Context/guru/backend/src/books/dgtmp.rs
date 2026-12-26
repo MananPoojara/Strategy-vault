@@ -78,7 +78,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             continue;
         }
-        if t < from || t >= to { continue; }
+        if t < from { continue; }
         for d in [1., -1.] {
             if (d > 0. && side == 2) || (d < 0. && side == 1) || !setup(t - 1, d) { continue; }
             let stp = if d > 0. { h[t - 1] + 0.01 } else { l[t - 1] - 0.01 };

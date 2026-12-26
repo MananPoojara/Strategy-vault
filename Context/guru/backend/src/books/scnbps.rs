@@ -52,7 +52,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if t < from { continue; }
         let cur = pos.side();
         if cur != 0. && stop > 0. && cur * (pos.entry_px() - x.c[t]) >= stop - 1e-9 { pos.exit(t, x.c[t], "probability stop"); }
-        if cross && t < to { pos.enter(sd, t, x.c[t], "close"); }
+        if cross {
+            if t < to { pos.enter(sd, t, x.c[t], "close"); } else if pos.side() == -sd { pos.exit(t, x.c[t], "reversed"); }
+        }
     }
     Some(pos.done(to, x.c[to]))
 }

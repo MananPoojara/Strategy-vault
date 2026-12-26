@@ -113,7 +113,7 @@ pub(crate) fn pct_reversal(x: &Ctx, from: usize, to: usize, bz: f64, sz: f64) ->
         if new_dir != 0. {
             let px = if new_dir < 0. { o[t].min(sell) } else { o[t].max(buy) };
             if let Some((d, ei, ep)) = pos { out.push(mk(d, ei, ep, t, px, "reversal stop", "stop", t, false)); }
-            pos = if t < to { Some((new_dir, t, px)) } else { None };
+            pos = Some((new_dir, t, px));
         }
         if new_dir != 0. { hh = h[t]; ll = l[t]; r = t; } else { hh = hh.max(h[t]); ll = ll.min(l[t]); }
     }
@@ -291,7 +291,8 @@ mod tests {
         let t = pct_reversal(&x, 0, 2, 2., 1.);
         crate::fut1::set_offsets_for_test(vec![]);
         // raw highest high 100 (adjusted 110 - 10): the sell stop is 1% under it = raw 99 = adjusted 109 (a percent of the ADJUSTED 110 would be 108.9)
-        assert_eq!(t.len(), 1);
+        assert_eq!(t.len(), 2); // R4 #929: the stop-filled reversal on the last bar is shown open
+        assert!(t[1].open && t[1].legs[0].i == 2);
         assert!((t[0].legs[0].px - 109.0).abs() < 1e-9, "{}", t[0].legs[0].px);
         // raw lowest low 98 (adjusted 108 - 10): the buy stop is 2% over it = raw 99.96 = adjusted 109.96 (adjusted percent: 110.16)
         assert!((t[0].exit_px - 109.96).abs() < 1e-9, "{}", t[0].exit_px);

@@ -166,6 +166,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else { carry = Some((q, false, 0.0)); }
         }
     }
+    if let Some((q, _, _)) = carry { let mut t = trade(&q, to, x.c[to], "open", false); t.open = true; out.push(t); }
     Some(out)
 }
 

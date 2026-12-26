@@ -45,7 +45,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             cur = Some((d, i, px, s));
         }
     }
-    if let Some(t) = cur { if t.1 < to { close(&mut out, t, to, c[to], true); } }
+    if let Some(t) = cur { close(&mut out, t, to, c[to], true); }
     Some(out)
 }
 

@@ -435,16 +435,16 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ma, a, k, tg) = (sma(c, u("ma")), atr(x.r, u("atr_n")), g("atr_k"), g("target") / 100.);
             let (mut out, mut cur, mut stop) = (vec![], None::<Trade>, 0.);
             let mut i = from.max(2);
-            while i < to {
+            while i <= to {
                 if let Some(t) = cur.take() {
                     let (d, e) = (t.dir, t.legs[0].px);
                     // stop works from the bar after the entry bar
                     let hit = if i > t.legs[0].i { if d > 0. { stop_dn(x, i, stop) } else { stop_up(x, i, stop) } } else { None };
                     if let Some(px) = hit { out.push(done(t, i, px, i, "ATR stop")); }
-                    else if d * (c[i] / e - 1.) >= tg { out.push(done(t, i + 1, o[i + 1], i, "closed with 5% profit: exit next open")); i += 1; continue; }
+                    else if i < to && d * (c[i] / e - 1.) >= tg { out.push(done(t, i + 1, o[i + 1], i, "closed with 5% profit: exit next open")); i += 1; continue; }
                     else { cur = Some(t); i += 1; continue; }
                 }
-                if !ma[i].is_nan() && !a[i].is_nan() {
+                if i < to && !ma[i].is_nan() && !a[i].is_nan() {
                     if c[i] > ma[i] && c[i] < c[i - 1] && c[i - 1] < c[i - 2] { cur = Some(new_trade(1., i + 1, o[i + 1], "open")); stop = c[i] - k * a[i]; }
                     else if shorts && c[i] < ma[i] && c[i] > c[i - 1] && c[i - 1] > c[i - 2] { cur = Some(new_trade(-1., i + 1, o[i + 1], "open")); stop = c[i] + k * a[i]; }
                 }

@@ -140,9 +140,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let dn = (a[i - 1] > b[i - 1] || b[i - 1] > c[i - 1]) && (a[i] < b[i] && b[i] < c[i]);
                 let s = if up { 1. } else if dn { -1. } else { 0. };
                 let pos = cur.as_ref().map_or(0., |t| t.dir);
-                if s != 0. && s != pos && i < to {
+                if s != 0. && s != pos {
                     if let Some(t) = cur.take() { close(t, i, x.c[i], "reverse on close", &mut out); }
-                    cur = Some(trade(s, i, x.c[i], "close", i));
+                    if i < to { cur = Some(trade(s, i, x.c[i], "close", i)); }
                 }
             }
             if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }

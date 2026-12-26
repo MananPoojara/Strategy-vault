@@ -198,10 +198,10 @@ fn pinball_minutes(x: &Ctx, from: usize, to: usize, lb: &[f64], bl: f64, sl: f64
             out.push(tr(j, stop.px, "protective stop (same minute as the fill: fill taken first)", false));
         } else if let Touch::Hit { px: xp, .. } = first_touch(&b, kf + 1, &[stop]) {
             out.push(tr(j, xp, "protective stop", false));
-        } else if j == to {
-            out.push(tr(j, c[j], "open", true));
         } else if dir * (c[j] - px) <= 0.0 {
             out.push(tr(j, c[j], "no profit on the close: out (no losers overnight)", false));
+        } else if j == to {
+            out.push(tr(j, c[j], "open", true));
         } else {
             let k = j + 1;
             // day three needs its minutes too; without them the trade cannot be resolved and is not taken

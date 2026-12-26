@@ -132,8 +132,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
             }
         }
-        if t == to { break; }
-        // 2. on the close
+        // 2. on the close (orders set on `to` are never filled)
         let mp = cur.as_ref().map_or(0.0, |q| q.dir);
         let valid = rsi[t].is_finite() && atr[t].is_finite();
         if long_on && valid {

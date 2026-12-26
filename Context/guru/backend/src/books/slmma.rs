@@ -61,7 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             } else if let Some((d, _, true)) = setup {
                 let lvl = fast[t - 1] + d * tick;
-                if t < to && d * (if d > 0. { h[t] } else { l[t] }) >= d * lvl {
+                if d * (if d > 0. { h[t] } else { l[t] }) >= d * lvl {
                     let px = if d > 0. { o[t].max(lvl) } else { o[t].min(lvl) };
                     pos = Some((d, t, px, f64::NAN));
                     setup = None;
