@@ -207,17 +207,17 @@ const RS_ETF_RULES: &[&str] = &[
 
 // ---------------------------------------------------------------- Appendix A.2 gold vs dollar index (lane K1, 20 Nov 2026)
 /// Katsanos App. A.2 pp.304-314: gold (GLD, the book's instrument) against the dollar index. DXY cash is not held: Norgate &DX
-/// (dollar index futures, back-adjusted) is a labelled R4 #340 stand-in partner, read as DX_CLOSE (second.rs, GLD context only).
+/// (dollar index futures, unadjusted: R4 #985, a back-adjusted level gives wrong ratios and percentages) is a labelled R4 #340 stand-in partner, DX_RAW.
 pub const GOLD_DXY: &[&str] = &["mkits_gold_rs_dxy", "mkits_gold_dis_dxy", "mkits_gold_lrs_dxy", "mkits_gold_z_dxy",
     "mkits_gold_regdiv", "mkits_gold_bb_xau", "mkits_gold_mreg", "mkits_gold_lrs2_slv", "mkits_gold_lrs2_xau", "mkits_gold_reg2",
     "mkits_gold_rsdiv", "mkits_gold_dis_xau", "mkits_gold_lrs_xau", "mkits_gold_z_xau"]; // all GLD-only gold cards
-const DX: &[&str] = &["DX_CLOSE"];
+const DX: &[&str] = &["DX_RAW"];
 pub const GLD: &str = "GLD";
 /// Published on GLD only (the book's instrument and the vault's only gold ETF); other instruments are not gold.
 pub fn home(id: &str, ticker: &str) -> Option<String> {
     (GOLD_DXY.contains(&id) && ticker != GLD).then(|| format!("Not published on {ticker}: this is Katsanos's gold system (App. A.2); the vault's gold series is GLD (open the card on GLD). Running it on another instrument would change the asset class."))
 }
-macro_rules! adj { () => { "[Adapted: partner = Norgate &DX dollar index futures (back-adjusted close, ends 2020-09-11) in place of the DXY cash index, which is not held (R4 #340); aligned to GLD's dates, only &DX bars dated on or before each GLD date (a GLD date without an &DX bar shows the previous &DX bar, as MetaStock Security(); no look-ahead; more than 5% carried bars withholds the run). Instrument = GLD, the book's own; the book spliced gold spot/10 before 18-Nov-2004 (not held), so GLD starts 2004-11-18 and the indicators need 200-700 bars before the first signal. UNVERIFIED.] " }; }
+macro_rules! adj { () => { "[Adapted: partner = Norgate &DX dollar index futures (unadjusted close, R4 #985; ends 2020-09-11) in place of the DXY cash index, which is not held (R4 #340); aligned to GLD's dates, only &DX bars dated on or before each GLD date (a GLD date without an &DX bar shows the previous &DX bar, as MetaStock Security(); no look-ahead; more than 5% carried bars withholds the run). Instrument = GLD, the book's own; the book spliced gold spot/10 before 18-Nov-2004 (not held), so GLD starts 2004-11-18 and the indicators need 200-700 bars before the first signal. UNVERIFIED.] " }; }
 macro_rules! sim { () => { "Orders next day at the open (App. A.2 p.302: delay 1 day, buy/sell price at the open); no stops. Time exit: the book states one (p.180: 50 trading days; Table 11.x) - counted as the open that many bars after the entry bar (unstated detail). ALERT(x,n) = x true on the signal bar or any of the previous n-1 bars (book p.180: Alert(...,4) extends a signal 'for another three days'; glossary p.380). One position at a time. " }; }
 const STOCH_RULE: &str = "STOCH(5,3) > MOV(STOCH(5,3),3,S)";
 const IM_RULE: &str = "IM:=(Mov(DIVERG-LLV(DIVERG,200),3,S)*100)/Mov(HHV(DIVERG,200)-LLV(DIVERG,200),3,S) (momentum oscillator of the divergence)";
@@ -904,7 +904,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             Some(gold_xau(id, x, &s, from, to, &g, &u))
         }
         id if GOLD_DXY.contains(&id) => {
-            let Some(s2) = x.series("DX_CLOSE") else { return Some(vec![]) };
+            let Some(s2) = x.series("DX_RAW") else { return Some(vec![]) };
             Some(gold_dxy(id, x, s2, from, to, &g, &u))
         }
         "mkits_rect" => Some(rect(x, from, to, g("zz") / 100.0, u("hold"))),
@@ -1272,6 +1272,18 @@ mod tests {
         let r = rows(&(0..30).map(|i| 100. + i as f64).collect::<Vec<_>>());
         let x = Ctx::new(&r, &r, &[]);
         assert_eq!(run("mkits_gold_lrs_dxy", &x, 0, 29, &Params::new()).map(|t| t.len()), Some(0));
+    }
+    #[test]
+    fn gold_dxy_cards_read_the_unadjusted_dollar_index() { // R4 #985
+        let r = rows(&(0..1500).map(|i| 100. + 12. * (i as f64 / 23.).sin() + 4. * (i as f64 / 5.3).sin()).collect::<Vec<_>>());
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("DX_RAW".into(), (0..1500).map(|i| 90. + 6. * (i as f64 / 31.).cos() + 2. * (i as f64 / 7.1).sin()).collect());
+        let mut n = 0;
+        for id in ["mkits_gold_rs_dxy", "mkits_gold_dis_dxy", "mkits_gold_lrs_dxy", "mkits_gold_z_dxy"] {
+            assert!(catalogue().iter().any(|c| c.id == id && c.needs_series == ["DX_RAW"]), "{id}");
+            n += run(id, &x, 0, 1499, &Params::new()).map_or(0, |t| t.len());
+        }
+        assert!(n > 0, "DX_RAW alone must be enough");
     }
     #[test]
     fn dax_disparity_reads_unadjusted_prices_and_fills_on_the_held_series() {

@@ -491,6 +491,10 @@ fn equity_curve(close: &[f64], trades: &[Trade], from: usize, to: usize, cost: f
 fn assert_ruined(ctx:&Ctx,run:&Run){
     assert!(run.equity.iter().all(|v|*v>=0.) && *run.equity.last().unwrap()==0. && ruin_json(ctx,run).contains("Account wiped out on"),"{:?}",run.equity);
 }
+/// R4 #992: the borrowed size of a units run (books::units), in its own words.
+fn leverage_json(run:&Run)->String{
+    run.option_account.as_ref().and_then(|a|a.leverage.as_ref()).map_or_else(String::new,|l|format!(",\"leverage_note\":\"{}\"",esc(&books::units::leverage_note(l))))
+}
 /// Plain-English ruin flag for a run whose equity was wiped out (normalized_run stops it at that trade).
 fn ruin_json(ctx:&Ctx,run:&Run)->String{
     let Some(k)=run.equity.iter().position(|v|*v<=0.) else {return String::new()};
@@ -1455,7 +1459,7 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         let mut auto=auto;auto.add_end(fut1::hole_note(d.id,ctx,run.from,run.to,&run.trades));auto.add_end(fut1::gap_note(d.id,ctx,run.from,run.to,&run.trades));
         if auto.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,",\"from\":\"{}\",\"to\":\"{}\"{}}}",ctx.r[from].date,ctx.r[to].date,auto.json());}
         else if auto.quote.is_some(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{}}}",auto.json());}
-        let ruin=ruin_json(ctx,&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
+        let ruin=ruin_json(ctx,&run)+&leverage_json(&run);if !ruin.is_empty(){let item=rows.last_mut().unwrap();item.pop();let _=write!(item,"{ruin}}}");}
     }
     Ok(rows)
     };
@@ -1850,7 +1854,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     }
     if selected.native(){let _=write!(o,",\"provenance\":{}",source_provenance(st,q));}
     let mut auto=auto;auto.add_end(fut1::hole_note(id,ctx,run.from,run.to,&run.trades));auto.add_end(fut1::gap_note(id,ctx,run.from,run.to,&run.trades));
-    o.push_str(&auto.json());o.push_str(&ruin_json(ctx,&run));
+    o.push_str(&auto.json());o.push_str(&ruin_json(ctx,&run));o.push_str(&leverage_json(&run));
     if selected.native() || def.book==books::chande::BOOK {
         o.push_str(",\"ohlc\":{");
         o.push_str("\"d\":");arr(&mut o,&mut (from..=to).map(|k|format!("\"{}\"",ctx.r[k].date)));

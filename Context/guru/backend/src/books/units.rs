@@ -142,6 +142,8 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
         let pnl = |j: usize, a: f64, px: f64| a * u[j].t.dir * ((px + u[j].off) / u[j].t.legs[0].px - 1.0);
         let mut cash = 1.0;
         let mut ruin = None;
+        // R4 #992: (most units held at once, sum and highest of the daily leverage, days with a position)
+        let (mut most, mut sum, mut top, mut days, mut at_top) = (0usize, 0.0, 0.0f64, 0usize, 0.0);
         let mut live = vec![false; u.len()];
         // a fill's place in its bar: (moment, exits before entries, unit order)
         let key = |j: usize, exit: bool| if exit { (u[j].tx, 0u8, j) } else { (u[j].te, 1u8, j) };
@@ -162,6 +164,7 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
                 alloc[j] = u[j].w * v0;
                 cash -= alloc[j] * cost;
                 live[j] = true;
+                most = most.max(live.iter().filter(|&&l| l).count());
                 if u[j].t.exit_i == k {
                     // out on its entry bar: now, unless a later entry of this bar comes before its exit
                     if ins.get(n + 1).is_some_and(|&q| key(q, false) < key(j, true)) { wait.push(j); }
@@ -172,11 +175,18 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
             let e = cash + (0..u.len()).filter(|&j| live[j]).map(|j| pnl(j, alloc[j], close[k])).sum::<f64>();
             eq[k - from] = e;
             if e <= 0.0 { ruin = Some(k); eq[k - from..].fill(0.0); break; }
+            if live.contains(&true) {
+                let v = (0..u.len()).filter(|&j| live[j]).map(|j| alloc[j] * (close[k] + u[j].off) / u[j].t.legs[0].px).sum::<f64>() / e;
+                sum += v; days += 1;
+                if v > top { top = v; at_top = e; }
+            }
         }
-        (eq, alloc, ruin)
+        // never above 1.0 times as printed (one decimal): no note
+        let leverage = (top >= 1.05).then(|| crate::options::Leverage { units: most, mean: sum / days as f64, max: top, at_max: at_top });
+        (eq, alloc, ruin, leverage)
     };
-    let (equity, alloc, ruin) = run(cost);
-    let (gross, _, _) = run(0.0);
+    let (equity, alloc, ruin, leverage) = run(cost);
+    let (gross, _, _, _) = run(0.0);
     let (mut trades, mut allocs) = (vec![], vec![]);
     for (j, x) in u.iter().enumerate() {
         if alloc[j] <= 0.0 { continue; }
@@ -185,7 +195,13 @@ pub fn account(close: &[f64], units: &[Unit], from: usize, to: usize, cost: f64)
         trades.push(t);
         allocs.push(alloc[j]);
     }
-    crate::options::Account { trades, alloc: allocs, equity, gross, ruin, model: MODEL, basis: BASIS }
+    crate::options::Account { trades, alloc: allocs, equity, gross, ruin, model: MODEL, basis: BASIS, leverage }
+}
+
+/// The run note of a leveraged run (R4 #992 (2)), sent as `leverage_note`.
+pub fn leverage_note(l: &crate::options::Leverage) -> String {
+    format!("Holds up to {} unit{} at once: on average {:.1} times the account, at most {:.1} times. No borrowing cost or margin call is included.{}", l.units, if l.units == 1 { "" } else { "s" }, l.mean, l.max,
+        if l.max > 12.0 && l.at_max < 0.1 { " The highest figure falls on a day when the account was almost empty." } else { "" })
 }
 
 /// The run of a multi-unit rule (None = not one of them).
@@ -271,6 +287,37 @@ mod tests {
         // the same position in Money weights holds 1/1/2 of the starting value instead
         let m = account(&c, &units(&t, W::Money, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0);
         assert!(m.alloc.iter().zip([1.0, 1.0, 2.0]).all(|(x, y)| (x - y).abs() < 1e-12));
+    }
+
+    /// R4 #992: two units of the starting value each at 100; the closes 100, 110, 90 give 2.0, 2.2/1.2 and 1.8/0.8 times.
+    #[test]
+    fn leverage_is_position_value_over_account_value_at_the_close() {
+        let c = close(&[100., 100., 110., 90., 90.]);
+        let t = vec![tr(1., &[(1, 100., 1.), (1, 100., 1.)], 4, 90.)];
+        let l = account(&c, &units(&t, W::Qty, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0).leverage.unwrap();
+        assert_eq!(l.units, 2);
+        assert!((l.mean - (2.0 + 2.2 / 1.2 + 1.8 / 0.8) / 3.0).abs() < 1e-12 && (l.max - 2.25).abs() < 1e-12, "{l:?}");
+        assert!(leverage_note(&l).starts_with("Holds up to 2 units at once: on average 2.0 times the account, at most 2.2 times."));
+        // one unit of the whole account is never above 1.0 times: no note
+        let one = vec![tr(1., &[(1, 100., 1.)], 4, 90.)];
+        assert_eq!(account(&c, &units(&one, W::Qty, false, false, &nan(&c), &c).unwrap(), 0, 4, 0.0).leverage, None);
+    }
+
+    /// R4 #992 (6): above 12 times, the extra sentence only when the account was below 10 % of its start that day.
+    #[test]
+    fn leverage_note_says_almost_empty_only_when_it_was() {
+        let empty = " The highest figure falls on a day when the account was almost empty.";
+        let note = |closes: &[f64], n: usize| {
+            let c = close(closes);
+            let t = vec![tr(1., &vec![(1, 100., 1.); n], closes.len() - 1, closes[closes.len() - 1])];
+            let l = account(&c, &units(&t, W::Qty, false, false, &nan(&c), &c).unwrap(), 0, closes.len() - 1, 0.0).leverage.unwrap();
+            assert!(l.max > 12.0, "{l:?}");
+            leverage_note(&l)
+        };
+        // 2 units, close 51: account 0.02, position 1.02 -> 51 times
+        assert!(note(&[100., 100., 51., 60.], 2).ends_with(empty));
+        // 14 units at a flat price: 14 times with the whole account there
+        assert!(!note(&[100., 100., 100., 100.], 14).contains(empty));
     }
 
     /// Hand-built overlap: a second independent position opens while the first is open; it is sized at the account value

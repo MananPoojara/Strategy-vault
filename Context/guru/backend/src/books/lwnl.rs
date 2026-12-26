@@ -311,7 +311,7 @@ fn catalogue_base() -> Vec<StrategyDef> {
             &["E|\"buy at 35% of yesterdays true range added to tomorrow's opening, or sell at 60% of the true range subtracted from the opening\" (Sep 1996 p.1-2)",
               "E|\"OOPS! ... if price opens below yesterdays low, then buy ... at yesterdays low on a stop\" (Sep 1996 p.2)",
               "X|\"get out on the first profitable opening, or be stopped out\"; \"the best stop to use is about $750\" (Sep 1996 p.1)"],
-            "Book market: Nasdaq-100 futures (new in 1996, $100 x index: p.pt_usd = 100). 'about $750' coded as $750. One position at a time, no reversal (none stated).",
+            "Book market: Nasdaq-100 futures (new in 1996, $100 x index: p.pt_usd = 100). 'about $750' coded as $750. One position at a time, no reversal (none stated). 76.0 % of this card's 4,787 NDX trades (79.2 % with the trades that follow from them) depend on the order of prices inside one day, which daily bars do not show; no NDX minutes are held. Yearly return over 2001-01-02..2026-12-24: +80.6 % on the engine's path (nearer extreme first), -6.0 % with the high always first, +27.9 % with the low always first (measured 26 Dec 2026, R4 #990).",
             claim("52", "84%", "$834.19 ($43,376)", "1 day", "NDX futures 1996 (a few months)")),
         sd!("lwnl_tdw_oc_tue", "Buy Tuesday's open, exit the close", "Day of week (1988-1993 study)", "Long", Live, TDW_R,
             "Jul 1993 p.3, S&P since 1/1/88: Tue +$5,575, 45%. Monday (+$64,600, 55%) is lwlts_mon_oc.", claim("", "45%", "+$5,575 total", "same day", "S&P 1/1/88-mid 1993")),
