@@ -144,7 +144,7 @@ fn roc_state(c: &[f64], n: usize) -> Vec<f64> {
     let mut s = vec![0.0; c.len()];
     for i in n + 1..c.len() {
         let (r0, r1) = (c[i] - c[i - n], c[i - 1] - c[i - 1 - n]);
-        s[i] = if crate::connors::dm_gt(r0, r1, c[i]) { 1.0 } else if crate::connors::dm_gt(r1, r0, c[i]) { -1.0 } else { s[i - 1] };
+        s[i] = if crate::connors::dm_gt(r0, r1, c[i]) { 1.0 } else if crate::connors::dm_gt(r1, r0, c[i]) { -1.0 } else { s[i - 1] }; // R4 #932
     }
     s
 }
@@ -1447,8 +1447,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             } else if id.contains("wr7") {
                 let (wr, cd) = (u("wr"), u0("close_def"));
                 for i in wr..=to {
-                    let widest = (i + 1 - wr..i).all(|k| h[i] - l[i] >= h[k] - l[k]);
-                    let cl = if cd == 0 { if buy { x.close_loc(i) >= 0.5 } else { x.close_loc(i) < 0.5 } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
+                    let widest = (i + 1 - wr..i).all(|k| crate::connors::dm_ge(h[i] - l[i], h[k] - l[k], c[i])); // R4 #932
+                    let cl = if cd == 0 { let l = x.close_loc(i); if buy { crate::connors::dm_ge(l, 0.5, 0.5) } else { crate::connors::dm_gt(0.5, l, 0.5) } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
                     if widest && cl { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             } else if id.contains("rocrsi") {

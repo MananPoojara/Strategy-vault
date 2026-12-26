@@ -304,7 +304,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let ar = sma(&rg, g("period", 20.).max(1.) as usize);
             for i in first_ok(n, from, &[&ar])..to {
                 let mut q = vec![];
-                if rg[i] < ar[i] {
+                if crate::connors::dm_gt(ar[i], rg[i], x.c[i]) {
                     let o1 = x.o[i + 1];
                     q.push(ord(K::Buy, Ty::Stop(o1 + rg[i]), "open + range stop"));
                     q.push(ord(K::Short, Ty::Stop(o1 - rg[i]), "open - range stop"));

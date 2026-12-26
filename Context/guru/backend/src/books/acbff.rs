@@ -15,6 +15,7 @@
 //! * EasyLanguage variables keep their last value when no "if" assigns them (code literal).
 //! 1 tick (minmove/pricescale) = one tick of the traded instrument (Ctx::market_tick: NSE 0.05, US 0.01; decision 186, D1-01);
 //! p.tick = 0.10 gives the book market's tick (full S&P futures) as an option.
+use crate::connors::dm_gt;
 use crate::connors::{Claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "acbff";
@@ -97,7 +98,7 @@ impl<'a, 'b> Eng<'a, 'b> {
                         T::Lim(p) if up != buy_side(od.a) => p,
                         _ => continue,
                     };
-                    let inside = if up { p > a && p >= cur && p <= b } else { p < a && p <= cur && p >= b };
+                    let inside = if up { crate::intraday::px_gt(p, a) && crate::intraday::px_ge(p, cur) && crate::intraday::px_le(p, b) } else { crate::intraday::px_lt(p, a) && crate::intraday::px_le(p, cur) && crate::intraday::px_ge(p, b) };
                     if !inside { continue; }
                     let better = match best { None => true, Some((_, bp)) => if up { p < bp } else { p > bp } };
                     if better { best = Some((idx, p)); }
@@ -128,8 +129,8 @@ impl<'a, 'b> Eng<'a, 'b> {
             let od = pend[k];
             let hit = match od.t {
                 T::Mkt => true,
-                T::Stop(p) => if buy_side(od.a) { op >= p } else { op <= p },
-                T::Lim(p) => if buy_side(od.a) { op <= p } else { op >= p },
+                T::Stop(p) => if buy_side(od.a) { crate::intraday::px_ge(op, p) } else { crate::intraday::px_le(op, p) }, // R4 #923: at a level except for rounding is at it
+                T::Lim(p) => if buy_side(od.a) { crate::intraday::px_le(op, p) } else { crate::intraday::px_ge(op, p) },
                 T::Close => false,
             };
             if hit && self.act(&od, op, j, sig) {
@@ -271,18 +272,19 @@ fn five(x: &Ctx, e: usize, n: usize, p: usize, qn: usize, m: usize, hl: usize, l
     let r = rng(x); let ar = mean(&r, m);
     let (ah, al) = (mean(&x.h, hl), mean(&x.l, hl));
     Ind {
-        q: persist(len, |i| (c[i] > ae[i], c[i] < ae[i])),
-        u: persist(len, |i| (an[i] < ap[i], an[i] > ap[i])),
+        q: persist(len, |i| (dm_gt(c[i], ae[i], c[i]), dm_gt(ae[i], c[i], c[i]))), // R4 #932
+        u: persist(len, |i| (dm_gt(ap[i], an[i], c[i]), dm_gt(an[i], ap[i], c[i]))),
         xo: persist(len, |i| (hb[i] > lb[i], hb[i] < lb[i])),
         y: persist(len, |i| {
             let c1 = at(c, i, 1);
             if lr { // EasyLanguage left-to-right and/or (labelled option for the unparenthesised 17.x form)
-                (r[i] > ar[i] && c[i] < c1, r[i] > ar[i] && c[i] > c1)
+                (dm_gt(r[i], ar[i], c[i]) && c[i] < c1, dm_gt(r[i], ar[i], c[i]) && c[i] > c1)
             } else {
-                ((r[i] < ar[i] && c[i] > c1) || (r[i] > ar[i] && c[i] < c1), (r[i] < ar[i] && c[i] < c1) || (r[i] > ar[i] && c[i] > c1))
+                { let (wide, narrow) = (dm_gt(r[i], ar[i], c[i]), dm_gt(ar[i], r[i], c[i]));
+                  ((narrow && c[i] > c1) || (wide && c[i] < c1), (narrow && c[i] < c1) || (wide && c[i] > c1)) }
             }
         }),
-        z: persist(len, |i| { let mid = (ah[i] + al[i]) / 2.0; (c[i] > mid, c[i] < mid) }),
+        z: persist(len, |i| { let mid = (ah[i] + al[i]) / 2.0; (dm_gt(c[i], mid, c[i]), dm_gt(mid, c[i], c[i])) }),
     }
 }
 /// Fade two same-way open-to-closes: +1 / -1 / 0 (else 0 as coded).
@@ -355,9 +357,9 @@ fn dow_sig(x: &Ctx, k: &Cal, else0: bool) -> (Vec<bool>, Vec<bool>) {
     let (e2, e3, e4, f2, f3, f4) = (hiw(&e, 2), hiw(&e, 3), hiw(&e, 4), hiw(&f, 2), hiw(&f, 3), hiw(&f, 4));
     let c = &x.c;
     let b = (0..n).map(|i| { let c1 = at(c, i, 1); let d = k.dow[i];
-        (d == 5 && c[i] > c1) || (d == 1 && c[i] < c1) || (d == 2 && e2[i] < f2[i]) || (d == 3 && e3[i] < f3[i]) || (d == 4 && e4[i] < f4[i]) }).collect();
+        (d == 5 && c[i] > c1) || (d == 1 && c[i] < c1) || (d == 2 && dm_gt(f2[i], e2[i], c[i])) || (d == 3 && dm_gt(f3[i], e3[i], c[i])) || (d == 4 && dm_gt(f4[i], e4[i], c[i])) }).collect();
     let s = (0..n).map(|i| { let c1 = at(c, i, 1); let d = k.dow[i];
-        (d == 5 && c[i] < c1) || (d == 1 && c[i] > c1) || (d == 2 && e2[i] > f2[i]) || (d == 3 && e3[i] > f3[i]) || (d == 4 && e4[i] > f4[i]) }).collect();
+        (d == 5 && c[i] < c1) || (d == 1 && c[i] > c1) || (d == 2 && dm_gt(e2[i], f2[i], c[i])) || (d == 3 && dm_gt(e3[i], f3[i], c[i])) || (d == 4 && dm_gt(e4[i], f4[i], c[i])) }).collect();
     (b, s)
 }
 /// Month-of-year e (persisting): +1 from the first bar after month n ends, -1 after month p ends.
@@ -931,10 +933,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if ps.mp == -1 && ps.bse(i) == 0 { ll = l[i]; }
                 let o1 = op[i + 1];
                 let s5 = f.q[i] + f.u[i] + f.xo[i] + f.y[i] + f.z[i];
+                let (above, below) = (dm_gt(c[i], ma[i], c[i]), dm_gt(ma[i], c[i], c[i]));
                 let (lb, sb) = match id {
-                    "acbff_2hl" | "acbff_2hl_tick" => (s5 > 0.0 && c[i] > ma[i], s5 < 0.0 && c[i] < ma[i]),
-                    "acbff_2hl_2" => (c[i] > ma[i], c[i] < ma[i]),
-                    _ => (c[i] > at(h, i, 1) && c[i] > ma[i], c[i] < at(l, i, 1) && c[i] < ma[i]),
+                    "acbff_2hl" | "acbff_2hl_tick" => (s5 > 0.0 && above, s5 < 0.0 && below),
+                    "acbff_2hl_2" => (above, below),
+                    _ => (c[i] > at(h, i, 1) && above, c[i] < at(l, i, 1) && below),
                 };
                 let stop_entry = id == "acbff_2hl_2" || id == "acbff_2hl_3";
                 if lb { if stop_entry { put(nx, Buy, T::Stop(o1 + k * ar3[i]), "buy stop"); } else { put(nx, Buy, T::Lim(o1 - k * ar3[i] - pen), "buy limit"); } }
@@ -943,13 +946,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     let hk = hiw(&h[i + 1 - bs..=i], bs)[bs - 1];
                     if hk > hh && nth2(h, i, bs, true) > hh { put(nx, Sell, T::Lim(hk + pen), "second high target"); }
                 }
-                if c[i] < ma[i] { put(nx, Sell, T::Mkt, "close below average"); }
+                if below { put(nx, Sell, T::Mkt, "close below average"); }
                 if sb { if stop_entry { put(nx, Short, T::Stop(o1 - k * ar3[i]), "short stop"); } else { put(nx, Short, T::Lim(o1 + k * ar3[i] + pen), "short limit"); } }
                 if ps.mp == -1 && (2..=14).contains(&bs) {
                     let lk = low(&l[i + 1 - bs..=i], bs)[bs - 1];
                     if lk < ll && nth2(l, i, bs, false) < ll { put(nx, Cover, T::Lim(lk - pen), "second low target"); }
                 }
-                if c[i] > ma[i] { put(nx, Cover, T::Mkt, "close above average"); }
+                if above { put(nx, Cover, T::Mkt, "close above average"); }
             })
         }
         "acbff_wk_rx" => {
@@ -973,9 +976,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let q = g("q"); let ma = mean(c, u("n"));
             engine(x, from, to, |i, _, nx, _| {
                 let o1 = op[i + 1]; let d = q * r[i];
-                if c[i] > ma[i] { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
+                if dm_gt(c[i], ma[i], c[i]) { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
                 put(nx, Sell, T::Stop(o1 - d), "exit stop");
-                if c[i] < ma[i] { put(nx, Short, T::Stop(o1 - d), "short stop"); }
+                if dm_gt(ma[i], c[i], c[i]) { put(nx, Short, T::Stop(o1 - d), "short stop"); }
                 put(nx, Cover, T::Stop(o1 + d), "exit stop");
             })
         }
@@ -1138,11 +1141,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let mut xx = 0.0f64;
             engine(x, from, to, move |i, ps, nx, _| {
                 let (hc, lc) = (h9[i] - c[i], c[i] - l9[i]);
-                if hc > lc { xx = hc; } if hc < lc { xx = lc; }
+                let (up, down) = (dm_gt(hc, lc, c[i]), dm_gt(lc, hc, c[i]));
+                if up { xx = hc; } if down { xx = lc; }
                 let o1 = op[i + 1];
-                if ps.mp < 1 && hc > lc { put(nx, Buy, T::Stop(o1 + k * lc), "buy stop"); }
+                if ps.mp < 1 && up { put(nx, Buy, T::Stop(o1 + k * lc), "buy stop"); }
                 if ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop(ps.ep - sm * xx), "stop"); }
-                if ps.mp > -1 && lc > hc { put(nx, Short, T::Stop(o1 - k * hc), "short stop"); }
+                if ps.mp > -1 && down { put(nx, Short, T::Stop(o1 - k * hc), "short stop"); }
                 if ps.mp == -1 && ps.bse(i) > 0 { put(nx, Cover, T::Stop(ps.ep + sm * xx), "stop"); }
             })
         }
@@ -1150,11 +1154,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a10, a25, a5, c10, c25) = (mean(&r, 10), mean(&r, 25), mean(c, 5), mean(c, 10), mean(c, 25));
             engine_ep6(x, from, to, on, |i, ps, nx, _| {
                 let o1 = op[i + 1]; let d = 0.2 * r[i];
-                if a10[i] < a25[i] && c[i] < c1(i) && c[i] < a5[i] { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
-                if c[i] > c10[i] && c[i] > c25[i] { put(nx, Sell, T::Stop(o1 - d), "conditional stop"); }
+                let contracting = dm_gt(a25[i], a10[i], c[i]);
+                let gt = |a: f64, b: f64| dm_gt(a, b, c[i]);
+                if contracting && c[i] < c1(i) && gt(a5[i], c[i]) { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
+                if gt(c[i], c10[i]) && gt(c[i], c25[i]) { put(nx, Sell, T::Stop(o1 - d), "conditional stop"); }
                 if ps.mp == 1 && ps.bse(i) > 0 { put(nx, Sell, T::Stop(ps.ep - a25[i]), "straight stop"); }
-                if a10[i] < a25[i] && c[i] > c1(i) && c[i] > a5[i] { put(nx, Short, T::Stop(o1 - d), "short stop"); }
-                if c[i] < c10[i] && c[i] < c25[i] { put(nx, Cover, T::Stop(o1 + d), "conditional stop"); }
+                if contracting && c[i] > c1(i) && gt(c[i], a5[i]) { put(nx, Short, T::Stop(o1 - d), "short stop"); }
+                if gt(c10[i], c[i]) && gt(c25[i], c[i]) { put(nx, Cover, T::Stop(o1 + d), "conditional stop"); }
                 if ps.mp == -1 && ps.bse(i) > 0 { put(nx, Cover, T::Stop(ps.ep + a25[i]), "straight stop"); }
             })
         }

@@ -44,7 +44,7 @@ fn supertrend_line(x: &Ctx, src: &[f64], pd: usize, fu: f64, fd: f64) -> (Vec<i8
     let mut dn: Vec<f64> = (0..n).map(|i| src[i] - fd * satr[i]).collect();
     let mut tr_ = vec![1i8; n];
     for i in 1..n {
-        tr_[i] = if x.c[i] > up[i - 1] { 1 } else if x.c[i] < dn[i - 1] { -1 } else { tr_[i - 1] };
+        tr_[i] = if crate::connors::dm_gt(x.c[i], up[i - 1], x.c[i]) { 1 } else if crate::connors::dm_gt(dn[i - 1], x.c[i], x.c[i]) { -1 } else { tr_[i - 1] };
         if tr_[i] > 0 && dn[i] < dn[i - 1] { dn[i] = dn[i - 1]; }
         if tr_[i] < 0 && up[i] > up[i - 1] { up[i] = up[i - 1]; }
         if tr_[i] < 0 && tr_[i - 1] > 0 { up[i] = src[i] + fu * satr[i]; }

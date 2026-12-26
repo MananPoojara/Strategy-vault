@@ -229,14 +229,16 @@ fn high_volume(x: &Ctx, to: usize, option: i64, length: usize, factor: f64) -> B
         let up = vavg + 2.0 * factor * vsd;
         let (m, m1) = (mean(c, i, half), mean(c, i - 1, half));
         if !(up.is_finite() && m.is_finite() && m1.is_finite()) { continue; }
-        if m > m1 && position == -1 { position = 0; }
-        if m < m1 && position == 1 { position = 0; }
+        // R4 #932: a mean that is flat except for rounding has not turned
+        let (rose, fell) = (crate::connors::dm_gt(m, m1, c[i]), crate::connors::dm_gt(m1, m, c[i]));
+        if rose && position == -1 { position = 0; }
+        if fell && position == 1 { position = 0; }
         let volok = option == 0 || option == 2 || vol[i] < up;
-        if m > m1 && volok && position != 1 { if b.dir() < 0.0 { b.close(i, c[i], "Reversed"); } if b.dir() == 0.0 { b.open(1.0, i, c[i], "close"); } position = 1; }
-        if m < m1 && volok && position != -1 { if b.dir() > 0.0 { b.close(i, c[i], "Reversed"); } if b.dir() == 0.0 { b.open(-1.0, i, c[i], "close"); } position = -1; }
+        if rose && volok && position != 1 { if b.dir() < 0.0 { b.close(i, c[i], "Reversed"); } if b.dir() == 0.0 { b.open(1.0, i, c[i], "close"); } position = 1; }
+        if fell && volok && position != -1 { if b.dir() > 0.0 { b.close(i, c[i], "Reversed"); } if b.dir() == 0.0 { b.open(-1.0, i, c[i], "close"); } position = -1; }
         let xf = option == 2 || option == 3;
-        if b.dir() > 0.0 && (m < m1 || (xf && c[i] > c[i - 1] && vol[i] > up)) { b.close(i, c[i], if m < m1 { "MA turned down" } else { "High-volume exit" }); }
-        if b.dir() < 0.0 && (m > m1 || (xf && c[i] < c[i - 1] && vol[i] > up)) { b.close(i, c[i], if m > m1 { "MA turned up" } else { "High-volume exit" }); }
+        if b.dir() > 0.0 && (fell || (xf && c[i] > c[i - 1] && vol[i] > up)) { b.close(i, c[i], if fell { "MA turned down" } else { "High-volume exit" }); }
+        if b.dir() < 0.0 && (rose || (xf && c[i] < c[i - 1] && vol[i] > up)) { b.close(i, c[i], if rose { "MA turned up" } else { "High-volume exit" }); }
     }
     b
 }
@@ -252,7 +254,9 @@ fn low_volume(x: &Ctx, to: usize, options: i64, length: usize, nlow: usize, fact
         let vavgn = mean(&adj, i, nlow);
         let (m, m1, m2) = (mean(c, i, half), mean(c, i - 1, half), mean(c, i - 2, half));
         if !(lowlimit.is_finite() && vavgn.is_finite() && m2.is_finite()) { continue; }
-        let (buy, sell) = if options == 2 { (m > m1 && m1 <= m2, m < m1 && m1 >= m2) } else { (m > m1 && vavgn > lowlimit, m < m1 && vavgn > lowlimit) };
+        let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[i]); // R4 #932
+        let (rose, fell) = (gt(m, m1), gt(m1, m));
+        let (buy, sell) = if options == 2 { (rose && !gt(m1, m2), fell && !gt(m2, m1)) } else { (rose && vavgn > lowlimit, fell && vavgn > lowlimit) };
         // orders at the close, in program order: entries, then exits (an exit for the position held before this bar)
         let held = b.dir();
         if buy && held <= 0.0 { if held < 0.0 { b.close(i, c[i], "Reversed"); } b.open(1.0, i, c[i], "close"); }
@@ -260,8 +264,8 @@ fn low_volume(x: &Ctx, to: usize, options: i64, length: usize, nlow: usize, fact
         if held != 0.0 && b.dir() == held {
             let profit = held * (c[i] - b.pos.unwrap().2) > 0.0;
             let lowx = options != 1 && profit && vavgn <= lowlimit;
-            if held > 0.0 && (m < m1 || lowx) { b.close(i, c[i], if m < m1 { "MA turned down" } else { "Low-volume exit" }); }
-            if held < 0.0 && (m > m1 || lowx) { b.close(i, c[i], if m > m1 { "MA turned up" } else { "Low-volume exit" }); }
+            if held > 0.0 && (fell || lowx) { b.close(i, c[i], if fell { "MA turned down" } else { "Low-volume exit" }); }
+            if held < 0.0 && (rose || lowx) { b.close(i, c[i], if rose { "MA turned up" } else { "Low-volume exit" }); }
         }
     }
     b

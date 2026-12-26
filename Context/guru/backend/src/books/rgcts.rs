@@ -718,8 +718,8 @@ fn index_models(id: &str, x: &Ctx, to: usize, g: &dyn Fn(&str) -> f64) -> Option
 }
 
 /// Buy stop touched on bar i -> fill at max(open, stop); sell stop -> min(open, stop).
-fn buy_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && x.h[i] >= s).then(|| x.o[i].max(s)) }
-fn sell_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && x.l[i] <= s).then(|| x.o[i].min(s)) }
+fn buy_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && crate::intraday::px_ge(x.h[i], s)).then(|| x.o[i].max(s)) }
+fn sell_fill(x: &Ctx, i: usize, s: f64) -> Option<f64> { (s.is_finite() && crate::intraday::px_le(x.l[i], s)).then(|| x.o[i].min(s)) }
 
 /// Stop orders live on bar i (computed on the close of i-1). NaN = no order.
 pub struct Orders { pub buy: f64, pub sell: f64, pub xlong: f64, pub xshort: f64 }

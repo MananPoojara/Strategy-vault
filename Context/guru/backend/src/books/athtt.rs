@@ -57,13 +57,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id == "athtt_mid_cross_1d" {
         for t in from.max(2)..=to {
             if pos.side() > 0. && pos.entry_bar().is_some_and(|e| t == e + 1) { pos.exit(t, x.c[t], "next close"); }
-            if pos.side() == 0. && x.c[t - 1] < mid[t - 2] && x.c[t] > mid[t - 1] { pos.enter(1., t, x.c[t], "close"); }
+            if pos.side() == 0. && crate::connors::dm_gt(mid[t - 2], x.c[t - 1], x.c[t - 1]) && crate::connors::dm_gt(x.c[t], mid[t - 1], x.c[t]) { pos.enter(1., t, x.c[t], "close"); }
         }
         return Some(pos.done(to, x.c[to]));
     }
     let ride = p.get("exit").copied().unwrap_or(0.) >= 0.5;
     for t in from.max(1)..=to {
-        let ctl = if x.c[t] > mid[t - 1] && x.c[t] > mid[t] { 1. } else if x.c[t] < mid[t - 1] && x.c[t] < mid[t] { -1. } else { 0. };
+        let above = |m: f64| crate::connors::dm_gt(x.c[t], m, x.c[t]); // R4 #932: a close on the midpoint is on neither side
+        let below = |m: f64| crate::connors::dm_gt(m, x.c[t], x.c[t]);
+        let ctl = if above(mid[t - 1]) && above(mid[t]) { 1. } else if below(mid[t - 1]) && below(mid[t]) { -1. } else { 0. };
         let side = pos.side();
         if side != 0. && ctl != side && (!ride || ctl == -side) { pos.exit(t, x.c[t], if ctl == 0. { "no one in control" } else { "other side in control" }); }
         if pos.side() == 0. && ctl != 0. { pos.enter(ctl, t, x.c[t], "close"); }

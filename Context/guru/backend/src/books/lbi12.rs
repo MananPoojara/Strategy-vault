@@ -228,12 +228,12 @@ impl Sar {
     fn step(&mut self, x: &Ctx, i: usize) -> Option<(f64, f64)> {
         let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
         let mut flip = None;
-        if self.dir > 0. && l <= self.sar {
+        if self.dir > 0. && crate::intraday::px_le(l, self.sar) {
             let px = o.min(self.sar);
             let sip = self.ep.max(h);
             self.dir = -1.; self.sar = sip; self.ep = l; self.af = self.inc;
             flip = Some((-1., px));
-        } else if self.dir < 0. && h >= self.sar {
+        } else if self.dir < 0. && crate::intraday::px_ge(h, self.sar) {
             let px = o.max(self.sar);
             let sip = self.ep.min(l);
             self.dir = 1.; self.sar = sip; self.ep = h; self.af = self.inc;
@@ -288,7 +288,7 @@ fn sim(id: &str, x: &Ctx, p: &[f64], s: usize, e: usize, opt: &Opt) -> Vec<Trade
                 else if d < 0. { if let Some(px) = buy { b.go(1., i, px, i, "stop", "channel high broken (OAR)"); } }
                 else {
                     match (buy, sell) {
-                        (Some(bp), Some(sp)) => { if (o[i] - bp).abs() <= (o[i] - sp).abs() { b.go(1., i, bp, i, "stop", "") } else { b.go(-1., i, sp, i, "stop", "") } }
+                        (Some(bp), Some(sp)) => { if !crate::connors::dm_gt((o[i] - bp).abs(), (o[i] - sp).abs(), o[i]) { b.go(1., i, bp, i, "stop", "") } else { b.go(-1., i, sp, i, "stop", "") } }
                         (Some(bp), None) => b.go(1., i, bp, i, "stop", ""),
                         (None, Some(sp)) => b.go(-1., i, sp, i, "stop", ""),
                         _ => {}
@@ -460,7 +460,7 @@ fn sim(id: &str, x: &Ctx, p: &[f64], s: usize, e: usize, opt: &Opt) -> Vec<Trade
                 let (a, z) = (pdi[k(i)], ndi[k(i)]);
                 if a.is_finite() && z.is_finite() {
                     let prev = dm_up;
-                    if a > z { dm_up = Some(true); } else if z > a { dm_up = Some(false); }
+                    if crate::connors::di_gt(a, z) { dm_up = Some(true); } else if crate::connors::di_gt(z, a) { dm_up = Some(false); } // R4 #931: equal DM sums are no cross
                     let crossed = prev.is_some() && prev != dm_up;
                     if b.dir() == 0. {
                         if crossed && dm_up == Some(true) && par.dir > 0. { r4 = Some((1., h[i])); }

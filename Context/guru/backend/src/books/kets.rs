@@ -687,30 +687,30 @@ impl<'a> Sim<'a> {
         let p = i.saturating_sub(1);
         if o.bo && self.pos <= 0 { self.enter(1, i, op, "open", p); }
         if o.so && self.pos >= 0 { self.enter(-1, i, op, "open", p); }
-        if let Some(px) = o.bs { if self.pos <= 0 && op > px { self.enter(1, i, op, "stop", i); o.bs = None; } }
-        if let Some(px) = o.ss { if self.pos >= 0 && op < px { self.enter(-1, i, op, "stop", i); o.ss = None; } }
-        if let Some(px) = o.bl { if self.pos <= 0 && op < px { self.enter(1, i, op, "limit", i); o.bl = None; } }
-        if let Some(px) = o.sl { if self.pos >= 0 && op > px { self.enter(-1, i, op, "limit", i); o.sl = None; } }
-        if let Some(px) = o.xls { if self.pos > 0 && op < px { self.exit(i, op, "Stop (gap through at the open)", i); o.xls = None; } }
-        if let Some(px) = o.xss { if self.pos < 0 && op > px { self.exit(i, op, "Stop (gap through at the open)", i); o.xss = None; } }
-        if let Some(px) = o.xll { if self.pos > 0 && op > px { self.exit(i, op, "Limit exit (gap at the open)", i); o.xll = None; } }
-        if let Some(px) = o.xsl { if self.pos < 0 && op < px { self.exit(i, op, "Limit exit (gap at the open)", i); o.xsl = None; } }
-        if let Some(px) = o.bs { if self.pos <= 0 && hi > px { self.enter(1, i, px, "stop", i); } }
-        if let Some(px) = o.ss { if self.pos >= 0 && lo < px { self.enter(-1, i, px, "stop", i); } }
-        if let Some(px) = o.bl { if self.pos <= 0 && lo < px { self.enter(1, i, px, "limit", i); } }
-        if let Some(px) = o.sl { if self.pos >= 0 && hi > px { self.enter(-1, i, px, "limit", i); } }
-        if let Some(px) = o.xls { if self.pos > 0 && lo < px { self.exit(i, px, "Stop", i); } }
-        if let Some(px) = o.xss { if self.pos < 0 && hi > px { self.exit(i, px, "Stop", i); } }
-        if let Some(px) = o.xll { if self.pos > 0 && hi > px { self.exit(i, px, "Limit exit", i); } }
-        if let Some(px) = o.xsl { if self.pos < 0 && lo < px { self.exit(i, px, "Limit exit", i); } }
+        if let Some(px) = o.bs { if self.pos <= 0 && crate::intraday::px_gt(op, px) { self.enter(1, i, op, "stop", i); o.bs = None; } }
+        if let Some(px) = o.ss { if self.pos >= 0 && crate::intraday::px_lt(op, px) { self.enter(-1, i, op, "stop", i); o.ss = None; } }
+        if let Some(px) = o.bl { if self.pos <= 0 && crate::intraday::px_lt(op, px) { self.enter(1, i, op, "limit", i); o.bl = None; } }
+        if let Some(px) = o.sl { if self.pos >= 0 && crate::intraday::px_gt(op, px) { self.enter(-1, i, op, "limit", i); o.sl = None; } }
+        if let Some(px) = o.xls { if self.pos > 0 && crate::intraday::px_lt(op, px) { self.exit(i, op, "Stop (gap through at the open)", i); o.xls = None; } }
+        if let Some(px) = o.xss { if self.pos < 0 && crate::intraday::px_gt(op, px) { self.exit(i, op, "Stop (gap through at the open)", i); o.xss = None; } }
+        if let Some(px) = o.xll { if self.pos > 0 && crate::intraday::px_gt(op, px) { self.exit(i, op, "Limit exit (gap at the open)", i); o.xll = None; } }
+        if let Some(px) = o.xsl { if self.pos < 0 && crate::intraday::px_lt(op, px) { self.exit(i, op, "Limit exit (gap at the open)", i); o.xsl = None; } }
+        if let Some(px) = o.bs { if self.pos <= 0 && crate::intraday::px_gt(hi, px) { self.enter(1, i, px, "stop", i); } }
+        if let Some(px) = o.ss { if self.pos >= 0 && crate::intraday::px_lt(lo, px) { self.enter(-1, i, px, "stop", i); } }
+        if let Some(px) = o.bl { if self.pos <= 0 && crate::intraday::px_lt(lo, px) { self.enter(1, i, px, "limit", i); } }
+        if let Some(px) = o.sl { if self.pos >= 0 && crate::intraday::px_gt(hi, px) { self.enter(-1, i, px, "limit", i); } }
+        if let Some(px) = o.xls { if self.pos > 0 && crate::intraday::px_lt(lo, px) { self.exit(i, px, "Stop", i); } }
+        if let Some(px) = o.xss { if self.pos < 0 && crate::intraday::px_gt(hi, px) { self.exit(i, px, "Stop", i); } }
+        if let Some(px) = o.xll { if self.pos > 0 && crate::intraday::px_gt(hi, px) { self.exit(i, px, "Limit exit", i); } }
+        if let Some(px) = o.xsl { if self.pos < 0 && crate::intraday::px_lt(lo, px) { self.exit(i, px, "Limit exit", i); } }
         if o.xlc && self.pos > 0 { self.exit(i, cl, "Time limit (close)", i); }
         if o.xsc && self.pos < 0 { self.exit(i, cl, "Time limit (close)", i); }
         if let Some((pt, sl, mh)) = o.ses {
             let d = self.pos as f64;
             if self.pos != 0 {
                 if i + 1 - self.en_i >= mh { self.exit(i, cl, "SES time limit (close)", i); }
-                else if d * (cl - self.en_px) < -sl { self.exit(i, cl, "SES money-management stop (close)", i); }
-                else if d * (cl - self.en_px) > pt { self.exit(i, cl, "SES profit target (close)", i); }
+                else if crate::connors::dm_gt(-sl, d * (cl - self.en_px), cl) { self.exit(i, cl, "SES money-management stop (close)", i); }
+                else if crate::connors::dm_gt(d * (cl - self.en_px), pt, cl) { self.exit(i, cl, "SES profit target (close)", i); }
             }
         }
     }
@@ -1140,8 +1140,9 @@ impl Net {
 
 fn cross_up(a: &[f64], b: &[f64], c: usize) -> bool { a[c] >= b[c] && a[c - 1] < b[c - 1] }
 fn cross_dn(a: &[f64], b: &[f64], c: usize) -> bool { a[c] < b[c] && a[c - 1] >= b[c - 1] }
-fn turns_up(a: &[f64], c: usize) -> bool { a[c] >= a[c - 1] && a[c - 1] < a[c - 2] }
-fn turns_dn(a: &[f64], c: usize) -> bool { a[c] < a[c - 1] && a[c - 1] >= a[c - 2] }
+// R4 #932/#932: a line flat except for rounding is flat (own level: price averages, or a bounded oscillator)
+fn turns_up(a: &[f64], c: usize) -> bool { crate::connors::dm_ge(a[c], a[c - 1], a[c]) && crate::connors::dm_gt(a[c - 2], a[c - 1], a[c]) }
+fn turns_dn(a: &[f64], c: usize) -> bool { crate::connors::dm_gt(a[c - 1], a[c], a[c]) && crate::connors::dm_ge(a[c - 1], a[c - 2], a[c]) }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if SOLAR.iter().any(|t| t.0 == id) { return Some(solar(id, x, from, to, p)); }
@@ -1187,7 +1188,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (osc, sig, lo, hi) = match t.m {
                 M::StochObos => (stoch(x, u("len"), false), vec![], 20., 80.),
                 M::RsiObos => (rsi_k(&x.c, u("len")), vec![], 30., 70.),
-                _ => { let o = stoch(x, u("len"), true); let s = sma(&o, 3); (o, s, 0., 0.) }
+                _ => {
+                    let o = stoch(x, u("len"), true);
+                    // R4 #932: %K and its average equal on the 0-100 scale except for rounding are equal
+                    let s = sma(&o, 3).into_iter().zip(&o).map(|(s, &k)| if crate::connors::dm_ge(k, s, 100.) && crate::connors::dm_ge(s, k, 100.) { k } else { s }).collect();
+                    (o, s, 0., 0.)
+                }
             };
             let lov = vec![lo; n]; let hiv = vec![hi; n];
             let obos = t.m != M::StochSig;

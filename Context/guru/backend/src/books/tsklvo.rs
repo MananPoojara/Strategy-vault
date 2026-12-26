@@ -55,7 +55,8 @@ pub fn kvo(x: &Ctx, s: usize, fast: usize, slow: usize, trig: usize, teq: bool, 
     let (mut tr_prev, mut cm, mut ef, mut es, mut tg) = (0i8, 0., 0., 0., 0.);
     for i in s..n {
         let dm = x.h[i] - x.l[i];
-        let tr: i8 = if sum(i) > sum(i - 1) { 1 } else if teq && sum(i) == sum(i - 1) && i > s { tr_prev } else { -1 };
+        let up = crate::connors::dm_gt(sum(i), sum(i - 1), x.c[i]); // R4 #932: equal sums are not higher
+        let tr: i8 = if up { 1 } else if teq && i > s && !crate::connors::dm_gt(sum(i - 1), sum(i), x.c[i]) { tr_prev } else { -1 };
         cm = if i > s && tr == tr_prev { cm + dm } else { x.h[i - 1] - x.l[i - 1] + dm };
         let ratio = if cm == 0. { 0. } else { dm / cm };
         let vf = x.r[i].volume.unwrap_or(f64::NAN) * (2. * ratio - 1.).abs() * tr as f64 * 100.;

@@ -251,7 +251,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             sim(x, from, to, &|t| {
                 let s = t - 1;
                 if s < nr { return vec![]; }
-                let narrow = (1..nr).all(|k| rg[s] < rg[s - k]);
+                let narrow = (1..nr).all(|k| crate::connors::dm_gt(rg[s - k], rg[s], c[s])); // R4 #932: equal ranges are not narrower
                 if narrow && h[s] < h[s - 1] && l[s] > l[s - 1] { vec![(1.0, Ord::Stop(h[s])), (-1.0, Ord::Stop(l[s]))] } else { vec![] }
             }, &|t, q| {
                 if t == q.ei { return None; }

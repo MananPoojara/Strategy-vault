@@ -497,8 +497,8 @@ fn rng(x: &Ctx, j: usize) -> f64 { x.h[j] - x.l[j] }
 fn inside(x: &Ctx, j: usize) -> bool { j >= 1 && x.h[j] < x.h[j - 1] && x.l[j] > x.l[j - 1] }
 fn narrower(x: &Ctx, j: usize, n: usize) -> bool { narrower_by(x, j, n, 0.0) }
 fn wider(x: &Ctx, j: usize, n: usize) -> bool { wider_by(x, j, n, 0.0) }
-fn narrower_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| rng(x, j) < rng(x, j - k) - tol) }
-fn wider_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| rng(x, j) > rng(x, j - k) + tol) }
+fn narrower_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| crate::connors::dm_gt(rng(x, j - k) - tol, rng(x, j), x.c[j])) }
+fn wider_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| crate::connors::dm_gt(rng(x, j), rng(x, j - k) + tol, x.c[j])) }
 fn nbar_range(x: &Ctx, end: usize, n: usize) -> f64 {
     let s = end + 1 - n;
     x.h[s..=end].iter().cloned().fold(f64::MIN, f64::max) - x.l[s..=end].iter().cloned().fold(f64::MAX, f64::min)
@@ -507,7 +507,7 @@ fn nbar_range(x: &Ctx, end: usize, n: usize) -> f64 {
 fn nbar_nr(x: &Ctx, j: usize, n: usize, look: usize, tol: f64) -> bool {
     if j < look + n { return false; }
     let r = nbar_range(x, j, n);
-    (j - look + n - 1..j).all(|m| r < nbar_range(x, m, n) - tol)
+    (j - look + n - 1..j).all(|m| crate::connors::dm_gt(nbar_range(x, m, n) - tol, r, x.c[j]))
 }
 fn sign(a: f64, b: f64) -> Option<char> { if a > b { Some('+') } else if a < b { Some('-') } else { None } }
 /// The book's pattern string ending today (bar i): closes of the previous len-1 days vs their prior day, then today's open vs yesterday's close.
@@ -633,7 +633,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let t = if id == "tcdt_oc_pattern" { TABLE_A } else { TABLE_B };
             let (pat, bs, ..) = *t.get(row)?;
             for i in start..=to {
-                if id == "tcdt_oc_rangeexp" && !(i >= 2 && rng(x, i - 1) > rng(x, i - 2)) { continue; }
+                if id == "tcdt_oc_rangeexp" && !(i >= 2 && crate::connors::dm_gt(rng(x, i - 1), rng(x, i - 2), x.c[i - 1])) { continue; }
                 if pattern_ok(x, i, pat) { out.push(trade(x, side_of(bs), i, x.o[i], 0, to, "open", pat)); }
             }
         }

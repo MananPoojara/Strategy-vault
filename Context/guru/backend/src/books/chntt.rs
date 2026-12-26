@@ -219,7 +219,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ch_ntt_qstick_zero" | "ch_ntt_cmo_zero" | "ch_ntt_cmo_ma" => {
             let n = x.r.len();
             let (v, w): (Vec<f64>, Vec<f64>) = match id {
-                "ch_ntt_qstick_zero" => { let k = u("n"); (sma(&(0..n).map(|i| x.c[i] - x.o[i]).collect::<Vec<_>>(), k), vec![0.; n]) }
+                "ch_ntt_qstick_zero" => { let k = u("n"); (sma(&(0..n).map(|i| x.c[i] - x.o[i]).collect::<Vec<_>>(), k).into_iter().zip(&x.c).map(|(v, &p)| if crate::connors::dm_ge(0., v.abs(), p) { 0. } else { v }).collect(), vec![0.; n]) } // R4 #932
                 "ch_ntt_cmo_zero" => {
                     let c5 = cmo_signed(&x.c, 5); let c10 = cmo_signed(&x.c, 10); let c20 = cmo_signed(&x.c, 20);
                     ((0..n).map(|i| (c5[i] + c10[i] + c20[i]) / 3.).collect(), vec![0.; n])

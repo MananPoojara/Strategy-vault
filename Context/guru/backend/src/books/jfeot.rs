@@ -123,6 +123,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let ll = x.l[i + 1 - n..=i].iter().cloned().fold(f64::MAX, f64::min);
                 if hh > ll { (c[i] - ll) / (hh - ll) * 100. } else { f64::NAN }
             }).collect();
+            // R4 #932: %K on a level except for rounding is on it
+            let k: Vec<f64> = k.into_iter().map(|k| [g("lo"), g("hi")].into_iter().find(|&l| crate::connors::dm_ge(k, l, 100.) && crate::connors::dm_ge(l, k, 100.)).unwrap_or(k)).collect();
             let (lo, hi) = (vec![g("lo"); c.len()], vec![g("hi"); c.len()]);
             simulate(x, from, to, nx, |t| (up(&k, &lo, t), dn(&k, &hi, t), dn(&k, &lo, t), up(&k, &hi, t)))
         }

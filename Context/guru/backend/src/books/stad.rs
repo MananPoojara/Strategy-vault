@@ -300,8 +300,8 @@ impl<'a> Eng<'a> {
         // stops / limits the open already satisfies
         loop {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.valid(od, pid0, pos0) && match od.p {
-                P::Stop(s) => if rising(od.a) { op >= s } else { op <= s },
-                P::Lim(s) => if rising(od.a) { op <= s } else { op >= s },
+                P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(op, s) } else { crate::intraday::px_le(op, s) },
+                P::Lim(s) => if rising(od.a) { crate::intraday::px_le(op, s) } else { crate::intraday::px_ge(op, s) },
                 P::Mkt => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { fire!(k, op); } None => break }
@@ -336,7 +336,7 @@ impl<'a> Eng<'a> {
                     P::Lim(s) if rising(od.a) != up => s,
                     _ => continue,
                 };
-                let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                 if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
             }
             match best {
@@ -369,7 +369,7 @@ fn ep6_best(s: &(Eng, Vec<O>, Vec<bool>), cur: f64, t: f64) -> Option<(usize, f6
     for (k, od) in s.1.iter().enumerate() {
         if s.2[k] || !s.0.valid(od, 0, 0) { continue; }
         let lv = match od.p { P::Stop(v) if rising(od.a) == up => v, P::Lim(v) if rising(od.a) != up => v, _ => continue };
-        let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+        let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
         if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
     }
     best
@@ -1073,11 +1073,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 18usize.max(tb), |i, st, _now, nx| {
                 let piv = (l[i] + h[i] + c[i]) / 3.0; let rg = h[i] - l[i];
                 let (r1, s1) = (piv * 2.0 - l[i], piv * 2.0 - h[i]);
-                if f4[i] > m9[i] && m9[i] > s18[i] { nx.push(o(A::Buy, P::Stop(piv + rg), "Bull R2")); nx.push(o(A::Buy, P::Stop(r1 + rg), "Bull R3")); }
-                if f4[i] < m9[i] && m9[i] < s18[i] { nx.push(o(A::Sell, P::Stop(piv - rg), "Bear S2")); nx.push(o(A::Sell, P::Stop(s1 - rg), "Bear S3")); }
+                let gt = |p: f64, q: f64| crate::connors::dm_gt(p, q, c[i]); // R4 #932
+                if gt(f4[i], m9[i]) && gt(m9[i], s18[i]) { nx.push(o(A::Buy, P::Stop(piv + rg), "Bull R2")); nx.push(o(A::Buy, P::Stop(r1 + rg), "Bull R3")); }
+                if gt(m9[i], f4[i]) && gt(s18[i], m9[i]) { nx.push(o(A::Sell, P::Stop(piv - rg), "Bear S2")); nx.push(o(A::Sell, P::Stop(s1 - rg), "Bear S3")); }
                 if i + 1 < n {
-                    if st.pos == 1 && x.o[i + 1] > st.entry_px { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
-                    if st.pos == -1 && x.o[i + 1] < st.entry_px { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
+                    if st.pos == 1 && gt(x.o[i + 1], st.entry_px) { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
+                    if st.pos == -1 && gt(st.entry_px, x.o[i + 1]) { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
                 }
                 nx.push(o(A::Xl, P::Stop(lowest(l, tb, i)), "Trail LX"));
                 nx.push(o(A::Xs, P::Stop(highest(h, tb, i)), "Trail SX"));

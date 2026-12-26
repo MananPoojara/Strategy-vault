@@ -48,7 +48,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let v22 = tr[i + 1 - trl..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
         let (c1, c2) = (roc < bth, roc > sth);
         let (v4, v5) = (tr[i] * vv, stp * v22);
-        let (up, dn) = (ma[i] > ma[i - 1], ma[i] < ma[i - 1]);
+        let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[i]); // R4 #932
+        let (up, dn) = (gt(ma[i], ma[i - 1]), gt(ma[i - 1], ma[i]));
         if c1 && up { next.push(o(A::Buy, P::Stop(on + v4), "LE#1")); }
         if c2 && dn { next.push(o(A::Sell, P::Stop(on - v4), "SE#1")); }
         if up { next.push(o(A::Buy, P::Stop(h[i] + v5), "LE#2")); }

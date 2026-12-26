@@ -77,8 +77,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 let res = |j| line(&th, h, |a, b| b <= a, j);
                 let sup = |j| line(&tl, l, |a, b| b >= a, j);
-                let up = matches!((res(i), res(i - 1)), (Some(a), Some(b)) if c[i] > a && c[i - 1] <= b);
-                let dn = matches!((sup(i), sup(i - 1)), (Some(a), Some(b)) if c[i] < a && c[i - 1] >= b);
+                let up = matches!((res(i), res(i - 1)), (Some(a), Some(b)) if crate::connors::dm_gt(c[i], a, c[i]) && !crate::connors::dm_gt(c[i - 1], b, c[i - 1]));
+                let dn = matches!((sup(i), sup(i - 1)), (Some(a), Some(b)) if crate::connors::dm_gt(a, c[i], c[i]) && !crate::connors::dm_gt(b, c[i - 1], c[i - 1]));
                 if up != dn { pos.enter(if up { 1. } else { -1. }, i, c[i], "close"); }
             }
             Some(pos.done(to, c[to]))

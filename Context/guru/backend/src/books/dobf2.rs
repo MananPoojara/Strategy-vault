@@ -31,7 +31,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut out = vec![];
     for k in from.max(n)..=to {
         let t = k - 1;
-        if !(t + 1 >= n && (t + 1 - n..t).all(|j| rg[t] < rg[j])) { continue; }
+        if !(t + 1 >= n && (t + 1 - n..t).all(|j| crate::connors::dm_gt(rg[j], rg[t], x.c[t]))) { continue; }
         let (hi, lo) = (x.h[t], x.l[t]);
         if x.o[k] > hi || x.o[k] < lo { continue; }
         let pts = if ts_high_first(x.o[k], x.h[k], x.l[k]) { [x.o[k], x.h[k], x.l[k], x.c[k]] } else { [x.o[k], x.l[k], x.h[k], x.c[k]] };

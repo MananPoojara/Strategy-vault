@@ -333,8 +333,8 @@ impl<'a> Eng<'a> {
                     for z in &bars {
                         loop {
                             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.valid(od) && match od.p {
-                                P::Stop(s) => if rising(od.a) { z.o >= s } else { z.o <= s },
-                                P::Lim(s) => if rising(od.a) { z.o <= s } else { z.o >= s },
+                                P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(z.o, s) } else { crate::intraday::px_le(z.o, s) },
+                                P::Lim(s) => if rising(od.a) { crate::intraday::px_le(z.o, s) } else { crate::intraday::px_ge(z.o, s) },
                                 P::Mkt => false,
                             }).map(|(k, _)| k);
                             match hit { Some(k) => { fire!(k, z.o); } None => break }
@@ -347,7 +347,7 @@ impl<'a> Eng<'a> {
                             for (k, od) in ords.iter().enumerate() {
                                 if done[k] || !self.valid(od) { continue; }
                                 let lv = match od.p { P::Stop(s) if rising(od.a) == up => s, P::Lim(s) if rising(od.a) != up => s, _ => continue };
-                                let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                                let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                                 if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
                             }
                             match best { Some((k, lv)) => { fire!(k, lv); cur = lv; } None => { cur = t; path.pop_front(); } }
@@ -362,8 +362,8 @@ impl<'a> Eng<'a> {
         }
         loop {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.valid(od) && match od.p {
-                P::Stop(s) => if rising(od.a) { op >= s } else { op <= s },
-                P::Lim(s) => if rising(od.a) { op <= s } else { op >= s },
+                P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(op, s) } else { crate::intraday::px_le(op, s) },
+                P::Lim(s) => if rising(od.a) { crate::intraday::px_le(op, s) } else { crate::intraday::px_ge(op, s) },
                 P::Mkt => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { fire!(k, op); } None => break }
@@ -392,7 +392,7 @@ impl<'a> Eng<'a> {
             for (k, od) in ords.iter().enumerate() {
                 if done[k] || !self.valid(od) { continue; }
                 let lv = match od.p { P::Stop(s) if rising(od.a) == up => s, P::Lim(s) if rising(od.a) != up => s, _ => continue };
-                let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                 if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
             }
             match best {
@@ -442,7 +442,7 @@ fn ep6_best(s: &(Eng, Vec<O>, Vec<bool>), cur: f64, t: f64) -> Option<(usize, f6
     for (k, od) in s.1.iter().enumerate() {
         if s.2[k] || !s.0.valid(od) { continue; }
         let lv = match od.p { P::Stop(v) if rising(od.a) == up => v, P::Lim(v) if rising(od.a) != up => v, _ => continue };
-        let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+        let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
         if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
     }
     best
@@ -1703,6 +1703,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut sr, mut sr_p, mut lo, mut lo_p, mut hi, mut hi_p) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
             run_ts(x, from, to, 2, cfg(), |i, st, now, nx| {
                 if tr[i] != 0.0 { let (th, tl) = (h[i].max(c[i - 1]), l[i].min(c[i - 1])); sr = ((th - o_[i]) + (c[i] - tl)) / (2.0 * tr[i]); }
+                // R4 #932: a ratio on a level except for rounding is on it
+                for level in [bl, sl, lo, hi] { if crate::connors::dm_ge(sr, level, level) && crate::connors::dm_ge(level, sr, level) { sr = level; } }
                 if st.pos != 1 { if sr < bl && sr_p >= bl { lo = sr; } if sr < bl && sr < lo { lo = sr; } }
                 if st.pos != -1 { if sr > sl && sr_p <= sl { hi = sr; } if sr > sl && sr > hi { hi = sr; } }
                 if sr > bl && sr_p <= bl { nx.push(o(A::Buy, P::Mkt, "SROsc Buy")); }
@@ -2066,7 +2068,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut bs, mut ss, mut lev, mut sev, mut mpp) = (false, false, 0.0, 0.0, 0i8);
             run_ts(x, from, to, (b << 4) + 1, cfg(), |i, st, _now, nx| {
                 if st.pos != mpp { bs = false; ss = false; }
-                let lc = avs.iter().filter(|a| a[i] > a[i - 1]).count(); let sc = avs.iter().filter(|a| a[i] < a[i - 1]).count();
+                let gt = |p: f64, q: f64| crate::connors::dm_gt(p, q, c[i]); // R4 #932
+                let lc = avs.iter().filter(|a| gt(a[i], a[i - 1])).count(); let sc = avs.iter().filter(|a| gt(a[i - 1], a[i])).count();
                 if lc == 5 { bs = true; lev = c[i] + rg[i] * mult; }
                 if sc == 5 { ss = true; sev = c[i] - rg[i] * mult; }
                 if st.pos != 1 && bs { nx.push(o(A::Buy, P::Stop(lev), "High Five Buy")); }

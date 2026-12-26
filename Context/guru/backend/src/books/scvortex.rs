@@ -43,7 +43,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let cross = |t: usize| -> f64 {
         if t == 0 || !vp[t - 1].is_finite() || !vp[t].is_finite() { return 0.0; }
-        if vp[t] > vm[t] && vp[t - 1] <= vm[t - 1] { 1.0 } else if vp[t] < vm[t] && vp[t - 1] >= vm[t - 1] { -1.0 } else { 0.0 }
+        use crate::connors::di_gt as gt; // R4 #932: two ratios, equal within rounding are equal
+        if gt(vp[t], vm[t]) && !gt(vp[t - 1], vm[t - 1]) { 1.0 } else if gt(vm[t], vp[t]) && !gt(vm[t - 1], vp[t - 1]) { -1.0 } else { 0.0 }
     };
     if p.get("open").copied().unwrap_or(0.) > 0.5 {
         return Some(next_open(x, from, to, "reversed", |t, side| { let c = cross(t); if c != 0.0 { c } else { side } }));
@@ -57,7 +58,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         let c = cross(t);
         if c != 0.0 { ord = (pos.side() != c).then(|| (c, if c > 0.0 { x.h[t] } else { x.l[t] })); }
-        else if let Some((d, _)) = ord { if !(if d > 0.0 { vp[t] > vm[t] } else { vp[t] < vm[t] }) { ord = None; } }
+        else if let Some((d, _)) = ord { if !(if d > 0.0 { crate::connors::di_gt(vp[t], vm[t]) } else { crate::connors::di_gt(vm[t], vp[t]) }) { ord = None; } }
     }
     Some(pos.done(to, x.c[to]))
 }
