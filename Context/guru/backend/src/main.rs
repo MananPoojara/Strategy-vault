@@ -2554,7 +2554,10 @@ fn main() {
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
     for (k,m) in books::pliuqt::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Google and Microsoft closes of the pliuqt z-score pairs rule
     for (k,m) in books::polesa::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Pole's Continental / AMR pair
-    let _ = books::FULL.set(extra.iter().filter(|((t, _), _)| t == "*").map(|((_, k), v)| (k.clone(), v.clone())).collect()); // R4 #933
+    // R4 #933: every market-wide series whole, and this server's volatility index under the names the cards read
+    let mut full: BTreeMap<String, BTreeMap<String, f64>> = extra.iter().filter(|((t, _), _)| t == "*").map(|((_, k), v)| (k.clone(), v.clone())).collect();
+    for (name, f) in [("Open", 0), ("High", 1), ("Low", 2), ("Close", 3)] { full.insert(format!("VIX.{name}"), vix.iter().map(|r| (r.date.clone(), [r.open, r.high, r.low, r.close][f])).collect()); }
+    let _ = books::FULL.set(full);
     println!("extra data: {} series from {extra_dir}", extra.len());
     // intraday phase 1: optional arg 5 = folder of <TICKER>.m1.csv / .m1idx.csv; missing = no minute data (results unchanged)
     let intraday_dir = args.get(5).cloned();
