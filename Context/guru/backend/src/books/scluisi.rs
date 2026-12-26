@@ -52,7 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // the daily reading (unchanged): both levels traded -> the one nearer the open; the stop counts whenever the day reaches it
         let conv = |s: &mut S| {
             let (up, dn) = (h[t] > ph, l[t] < pl);
-            let side = if up && dn { if ph - o[t] <= o[t] - pl { 1. } else { -1. } } else if up { 1. } else if dn { -1. } else { 0. };
+            let side = if up && dn { if crate::intraday_ep6::ts_high_first(o[t], ph, pl) { 1. } else { -1. } } else if up { 1. } else if dn { -1. } else { 0. };
             *s = if side > 0. { let stop = ph - rng / 2.; S { side, e: o[t].max(ph), out: (l[t] <= stop).then_some(stop) } }
                  else if side < 0. { let stop = pl + rng / 2.; S { side, e: o[t].min(pl), out: (h[t] >= stop).then_some(stop) } }
                  else { S { side: 0., e: f64::NAN, out: None } };
@@ -88,6 +88,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// R4 #974 (invented prices): 128.17 is midway between 128.51 and 127.83, but float says nearer the low.
+    #[test]
+    fn an_open_midway_takes_the_long_side_despite_rounding() {
+        let mut b = vec![(128.0, 128.62, 127.77, 128.54), (127.98, 128.51, 127.83, 128.45), (128.17, 129.02, 127.64, 128.79)];
+        let rows: Vec<crate::Row> = b.drain(..).enumerate().map(|(i, (o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        assert_eq!(run("scluisi_nr", &x, 0, 2, &Params::new()).unwrap()[0].dir, 1.);
+    }
     #[test]
     fn narrow_range_day_trades() {
         let r = super::super::sctraub::tests::bars(3000);
