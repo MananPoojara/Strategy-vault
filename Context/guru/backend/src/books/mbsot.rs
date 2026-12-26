@@ -91,23 +91,25 @@ const OUT_UP: &[&str] = &[
     "F|Outside day up (formula set OUTDY_SD, p.3-48): HIGH > HIGH[-1]; LOW < LOW[-1]; CLOSE > CLOSE[-1]",
     "F|SD divergence with lows, \"(LN10-L)Y1I2+([SD]-[SD]N10)Y1I2 = 2\" (p.3-48): on the day before the outside day the low is below the lowest low of the 10 days before it while SD:5 is above its lowest value of those 10 days [Reading of the Compu-Trac code: Y1 = one day back, N10 = the 10 prior days]",
     "F|\"within the confines of a GTI clear up trend\" (p.3-50): GTI trend up on the outside day's close",
-    "E|\"Buy futures or options when the high of the outside day is penetrated on the upside with an ops one point below the low of the outside day.\" (p.3-50); code: \"BUY STP 1 TICK>HI\" for the next day (p.3-48)",
+    "E|\"Buy futures or options when the high of the outside day is penetrated on the upside with an ops one point below the low of the outside day.\" (p.3-50); code: \"BUY STP 1 TICK>HI\" (p.3-48) [The book does not say how long the order works; we use the next day only]",
     "X|\"Exit when SD 5 > 70 one half the position, the other half exit on GTI trailing ops technique.\" (p.3-50) Half at that day's close [Book silent on the fill; the inside-day page says \"on close\"]; GTI trailing on the rest from entry.",
 ];
 const OUT_DN: &[&str] = &[
     "F|Outside day down (OUTDY_SD, p.3-48): HIGH > HIGH[-1]; LOW < LOW[-1]; CLOSE < CLOSE[-1]; SD divergence with highs one day back \"(H-HM10)Y1I2+([SD]M10-[SD])Y1I2 = 2\"; GTI trend down (p.3-51)",
-    "E|\"Sell on a stop below the low of the outside day with an ops above the outside day's high.\" (p.3-51); code \"SEL STP 1 TICK<LO\"; ops one point above the high (as p.3-50)",
+    "E|\"Sell on a stop below the low of the outside day with an ops above the outside day's high.\" (p.3-51); code \"SEL STP 1 TICK<LO\"; ops one point above the high (as p.3-50) [The book does not say how long the order works; we use the next day only]",
     "X|\"Exit 1/2 the position on SD:5 < 30, the other 1/2 on GTI trailing ops technique.\" (p.3-51)",
 ];
 const IN_UP: &[&str] = &[
-    "F|Inside day (formula set IN_DY_SD, p.3-58): HIGH < HIGH[-1]; LOW > LOW[-1]; and SD divergence with lows on the prior (outside) day \"(LN10-L)Y1I2+([SD]-[SD]N10)Y1I2 = 2\" [Reading: the prior day's low below the 10 days before it, SD:5 above its 10-day low]",
-    "E|\"Buy two units on stop one tick above high of outside day with ops one point below low of outside day.\" (p.3-61); code \"BUY STP 1 TICK>PRIOR DY HI\" for the next day (p.3-58)",
-    "X|\"Exit 1/2 position when SD 5 > 70 on close. Use GTI trailing ops on other 1/2 position.\" (p.3-61)",
+    "F|Inside day (formula set IN_DY_SD, p.3-58): HIGH < HIGH[-1]; LOW > LOW[-1] (option equal=1: equal also counts, as the text of p.3-56); and SD divergence with lows on the day before the inside day \"(LN10-L)Y1I2+([SD]-[SD]N10)Y1I2 = 2\" [Reading: that day's low below the 10 days before it, SD:5 above its 10-day low]",
+    "E|\"Buy on a stop one tick above the high of the day prior to the inside day with an ops one point below the low of the day prior to the inside day.\" (p.3-56) The order works from the next day until it fills; a touch of the other band, one tick below that day's low, ends the setup (\"if prices break above the imaginary upside band before they break below the imaginary downside band\", p.3-56). A day reaching both bands follows the daily-bar path (the extreme nearer the open first). [The book does not say which setup holds when a new one appears while an order is still working; we keep the older order and skip the newer setup, also after that order is cancelled]",
+    "F|\"As long as the trend is not strongly down\" (p.3-61): the book does not define this condition and no trend filter is coded.",
+    "X|\"Exit 1/2 position when SD 5 > 70 on close. Use GTI trailing ops on other 1/2 position.\" (p.3-61) [Book silent on when the trailing starts: from entry]",
 ];
 const IN_DN: &[&str] = &[
-    "F|Inside day (IN_DY_SD, p.3-58) with SD divergence with highs on the prior (outside) day",
-    "E|\"Sell short two units on a stop one tick below the outside day low with an ops one point above the outside day's high.\" (p.3-62)",
-    "X|\"Take 1/2 profits when SD:5 falls below 30 on the close. Use GTI trailing ops technique to exit other 1/2 of position\" (p.3-62)",
+    "F|Inside day (IN_DY_SD, p.3-58; option equal=1) with SD divergence with highs on the day before the inside day",
+    "E|\"Sell on a stop one tick below day 1's low with an ops one point above day 1's high\" (p.3-57; day 1 = the day before the inside day). The order works from the next day until it fills (\"On a later day the market moves below the low of the day prior to the inside day before it has moved above the high\"); a touch of one tick above day 1's high ends the setup. A day reaching both bands follows the daily-bar path (the extreme nearer the open first). [The book does not say which setup holds when a new one appears while an order is still working; we keep the older order and skip the newer setup, also after that order is cancelled]",
+    "F|\"As long as the trend is not strongly bullish in a runaway exploding market\" (p.3-62): the book does not define this condition and no trend filter is coded.",
+    "X|\"Take 1/2 profits when SD:5 falls below 30 on the close. Use GTI trailing ops technique to exit other 1/2 of position\" (p.3-62) [Book silent on when the trailing starts: from entry]",
 ];
 const CGC_BASIC: &[&str] = &[
     "F|Close Gap CPR up (CGCUP, p.3-11, 3-13): LOW[-1] < LOW[-2]; LOW > CLOSE[-1]; CLOSE[-1] < CLOSE[-2]; CLOSE > HIGH[-1]. Down (p.3-12): HIGH[-1] > HIGH[-2]; HIGH < CLOSE[-1]; CLOSE < LOW[-1]; CLOSE[-1] > CLOSE[-2]. No SD:5 and no GTI filter (the \"basic\" pattern).",
@@ -121,7 +123,7 @@ const RGP_BASIC: &[&str] = &[
 ];
 const OUT_BASIC: &[&str] = &[
     "F|Outside day up (p.3-42): HIGH > HIGH[-1]; LOW < LOW[-1]; CLOSE > CLOSE[-1]. Down (p.3-43): the same range test with CLOSE < CLOSE[-1]. No stochastic divergence and no GTI filter (the \"basic\" pattern).",
-    "E|\"Buy on a stop one tick above the high of the outside day, with an ops one point below the low of the outside day.\" (p.3-42); \"Sell short on a stop one tick below the low of the outside day, and use an ops one point above the high of the outside day\" (p.3-43). \"One point\" = 2% of the level (\"one point (2%)\", p.4-18; R4 #380), rounded to the tick.",
+    "E|\"Buy on a stop one tick above the high of the outside day, with an ops one point below the low of the outside day.\" (p.3-42); \"Sell short on a stop one tick below the low of the outside day, and use an ops one point above the high of the outside day\" (p.3-43). \"One point\" = 2% of the level (\"one point (2%)\", p.4-18; R4 #380), rounded to the tick. [The book does not say how long the order works; we use the next day only]",
     "X|[Declared adaptation, #339] No exit printed on the basic pages. Coded: the GTI trailing ops from entry on the whole position (p.4-18), as the printed exits of the outside-day cards end in it (p.3-50, 3-51); no SD half exit (that is the divergence card).",
 ];
 const GTI_NOTE: &str = "GTI (revised two-day Gann Trend Indicator, p.4-1..4-18), as coded: two closes in a row against the trend start a counter-move; in an up trend the counter-move's lowest low is registered as a GTI bottom once the price makes a new high above the leg's high by \"one point (2%)\" (p.4-18; p.gti_pct), and the trend turns down when the last GTI bottom is penetrated by the same amount (mirror for down trends; a trend change registers the old leg's extreme). The first two-day move starts the GTI. Stops: \"one point\" = pt_pct = 2% of the level it is applied to (\"one point (2%)\", p.4-18; R4 #380, unscaled: 1 price unit at a price of 50), rounded to the tick, one tick = 0.01 (0.05 for NSE indices). Same-bar entry and stop: stop assumed hit. The book's statistics count patterns reaching an objective / 3x risk, not this exact exit, so there is no trade list to reproduce. Book: stocks and futures; run on the indices (vault convention).";
@@ -390,7 +392,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("n2", "Branch 2: close below the previous N closes", 49.0, 10.0, 120.0, 1.0), p("nl2", "Branch 2: New Lows at most", 100.0, 1.0, 500.0, 5.0),
             p("drop", "Exit: close down from the highest close since entry, %", 1.5, 0.5, 5.0, 0.25)],
         "mbsot_cgc_sd_gti_up" | "mbsot_cgc_sd_gti_dn" | "mbsot_rgp_sd_up" | "mbsot_rgp_sd_dn" | "mbsot_rgp_sd_gti_up" | "mbsot_rgp_sd_gti_dn"
-        | "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" | "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => pat(70.0, 30.0),
+        | "mbsot_outside_sd_gti_up" | "mbsot_outside_sd_gti_dn" => pat(70.0, 30.0),
+        "mbsot_inside_sd_up" | "mbsot_inside_sd_dn" => { let mut v = pat(70.0, 30.0);
+            v.push(p("equal", "Inside day: 0 = lower high and higher low (formula set IN_DY_SD, p.3-58); 1 = equal also counts (text p.3-56)", 0.0, 0.0, 1.0, 1.0)); v }
         "mbsot_cgc_basic" | "mbsot_rgp_basic" | "mbsot_outside_basic" => vec![
             p("gti_pct", "GTI: new high / low needed to register a swing or turn the trend, % (\"one point (2%)\")", 2.0, 0.5, 5.0, 0.25),
             p("pt_pct", "\"One point\" for stop offsets, % of the level it is applied to (\"one point (2%)\", p.4-18, R4 #380), rounded to the tick", 2.0, 0.0, 10.0, 0.25),
@@ -509,7 +513,7 @@ pub fn gti(h: &[f64], l: &[f64], c: &[f64], pct: f64) -> Gti {
 // ------------------------------------------------------------------ pattern simulator
 
 #[derive(Clone, Copy, PartialEq)]
-enum Ent { Open, Stop(f64) }
+enum Ent { Open, Stop(f64), Working { lv: f64, end: f64 } }
 #[derive(Clone, Copy, PartialEq)]
 enum Half { None, NextOpen, Close }
 
@@ -528,13 +532,17 @@ struct Plan {
 /// (\"as soon as a GTI bottom is registered that is higher than our ops we move our stop to one point below\", p.4-18).
 fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, tick: f64, to: usize) -> Option<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
-    let e = pl.sig + 1;
+    let mut e = pl.sig + 1;
     if e > to { return None }
     let d = pl.dir;
     let px = match pl.ent {
         Ent::Open => o[e],
         Ent::Stop(lv) => {
             if d > 0.0 && h[e] >= lv { o[e].max(lv) } else if d < 0.0 && l[e] <= lv { o[e].min(lv) } else { return None }
+        }
+        Ent::Working { lv, end } => {
+            e = working_fill(o, h, l, d, lv, end, e, to).ok()?;
+            if d > 0.0 { o[e].max(lv) } else { o[e].min(lv) }
         }
     };
     let mut t = Trade { dir: d, legs: vec![Leg { i: e, px, w: 1.0 }], exit_i: e, exit_px: f64::NAN, reason: String::new(),
@@ -600,6 +608,22 @@ fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, tick:
     Some(close_out(t, to))
 }
 
+/// R4 #968 (p.3-56/57): the stop order at `lv` works from bar `e` until it fills or the other band `end` is touched, which
+/// ends the setup. A gap at the open decides first; a bar reaching both bands follows the shared daily-bar path.
+/// Ok = the fill bar; Err = the bar that ended the setup (`to` if the order is still working).
+fn working_fill(o: &[f64], h: &[f64], l: &[f64], d: f64, lv: f64, end: f64, e: usize, to: usize) -> Result<usize, usize> {
+    use crate::connors::dm_ge;
+    for j in e..=to {
+        let (up, dn) = if d > 0.0 { (lv, end) } else { (end, lv) };
+        let (hit_up, hit_dn) = (dm_ge(h[j], up, o[j]), dm_ge(dn, l[j], o[j]));
+        let up_first = if dm_ge(o[j], up, o[j]) { true } else if dm_ge(dn, o[j], o[j]) { false }
+            else if hit_up && hit_dn { crate::intraday_ep6::ts_high_first(o[j], h[j], l[j]) }
+            else if hit_up || hit_dn { hit_up } else { continue };
+        return if up_first == (d > 0.0) { Ok(j) } else { Err(j) };
+    }
+    Err(to)
+}
+
 fn close_out(mut t: Trade, j: usize) -> Trade {
     let w: f64 = t.exits.iter().map(|e| e.2).sum();
     t.exit_px = t.exits.iter().map(|e| e.1 * e.2).sum::<f64>() / w;
@@ -616,7 +640,7 @@ fn highest(v: &[f64]) -> f64 { v.iter().cloned().fold(f64::NEG_INFINITY, f64::ma
 /// "One point" = pt_pct % of the level it is applied to (the book's "one point (2%)"), rounded to the tick.
 fn pto(level: f64, pt_pct: f64, tick: f64) -> f64 { (level * pt_pct / 100.0 / tick).round() * tick }
 
-fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &[f64], tick: f64, pt: f64, hi: f64, lo: f64) -> Option<Plan> {
+fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &[f64], tick: f64, pt: f64, hi: f64, lo: f64, equal: bool) -> Option<Plan> {
     let (h, l, c) = (&x.h, &x.l, &x.c);
     if i < 12 { return None }
     let up = id.ends_with("_up");
@@ -695,13 +719,14 @@ fn pattern(id: &str, x: &Ctx, i: usize, sd: &[f64], g: &Gti, plo: &[f64], phi: &
                     Some(plan(-1.0, Ent::Stop(l[i] - tick), h[i] + pto(h[i], pt, tick), Half::Close, false, false, true))
                 }
             } else {
-                let id_ = h[i] < h[i - 1] && l[i] > l[i - 1];
+                // IN_DY_SD (p.3-58) is strict; the text (p.3-56) and IDAY8 (p.3-59) allow equal: labelled option equal=1
+                let id_ = if equal { h[i] <= h[i - 1] && l[i] >= l[i - 1] } else { h[i] < h[i - 1] && l[i] > l[i - 1] };
                 if up {
                     f(id_ && div_lo)?;
-                    Some(plan(1.0, Ent::Stop(h[i - 1] + tick), l[i - 1] - pto(l[i - 1], pt, tick), Half::Close, false, false, true))
+                    Some(plan(1.0, Ent::Working { lv: h[i - 1] + tick, end: l[i - 1] - tick }, l[i - 1] - pto(l[i - 1], pt, tick), Half::Close, false, false, true))
                 } else {
                     f(id_ && div_hi)?;
-                    Some(plan(-1.0, Ent::Stop(l[i - 1] - tick), h[i - 1] + pto(h[i - 1], pt, tick), Half::Close, false, false, true))
+                    Some(plan(-1.0, Ent::Working { lv: l[i - 1] - tick, end: h[i - 1] + tick }, h[i - 1] + pto(h[i - 1], pt, tick), Half::Close, false, false, true))
                 }
             }
         }
@@ -719,15 +744,20 @@ fn run_patterns(id: &str, x: &Ctx, from: usize, to: usize, g_: &dyn Fn(&str) -> 
     let (plo, phi) = pivots(h, l);
     let tick = if x.r.first().map_or(false, |r| r.ticker.starts_with("NIFTY")) { 0.05 } else { 0.01 };
     let (pt, hi, lo) = (g_("pt_pct"), g_("sd_hi"), g_("sd_lo"));
+    let equal = id.starts_with("mbsot_inside") && g_("equal") >= 0.5;
     let cut = x.r.first().and_then(|r| real_open_from(&r.ticker)); // R4 #380: entries are next opens or stops read against the open; none before the series' real-open start
     let mut out = vec![];
     let mut i = from.max(12);
     while i < to {
         if cut.is_some_and(|c| x.r[i + 1].date.as_str() < c) { i += 1; continue; }
         let plan = if id.ends_with("_basic") {
-            pattern(&format!("{id}_up"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo).or_else(|| pattern(&format!("{id}_dn"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo))
-        } else { pattern(id, x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo) };
+            pattern(&format!("{id}_up"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal).or_else(|| pattern(&format!("{id}_dn"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal))
+        } else { pattern(id, x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal) };
         if let Some(pl) = plan {
+            // R4 #968 addendum 2: the older order holds, so no setup is read before the bar that ends it
+            if let Ent::Working { lv, end } = pl.ent {
+                if let Err(k) = working_fill(&x.o, h, l, pl.dir, lv, end, i + 1, to) { i = k; continue; }
+            }
             if let Some(t) = sim(x, &sd, &g, &pl, hi, lo, pt, tick, to) {
                 i = t.exit_i + 1;
                 out.push(t);
@@ -1107,6 +1137,32 @@ mod tests {
                 assert_eq!(key(&go(from)), full.iter().copied().filter(|t| t.0 >= from).collect::<Vec<_>>(), "{id} from {from}");
             }
         }
+    }
+    #[test]
+    fn inside_day_order_works_until_filled_or_the_other_band_is_touched() { // R4 #968
+        let (o, mut h, mut l) = (vec![10.0; 5], vec![10.0; 5], vec![10.0; 5]);
+        h[3] = 12.0; // long, stop 11, other band 9: fills on the fourth bar
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Ok(3));
+        l[2] = 8.0; // other band first: setup over
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Err(2));
+        assert_eq!(working_fill(&o, &h, &l, -1.0, 9.0, 11.0, 1, 4), Ok(2));
+        (h[1], l[1]) = (13.0, 8.0); // both bands, open nearer the low: low first
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Err(1));
+        h[1] = 11.0; // open nearer the high: the long fills
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Ok(1));
+    }
+    #[test]
+    fn inside_day_older_order_holds_while_a_newer_setup_appears() { // R4 #968 addendum 2
+        let flat = (100., 101., 99., 100.);
+        let mut v = vec![flat; 19];
+        v.extend([(100., 101., 99., 101.); 3]);
+        v.extend([(100., 120., 90., 92.), (100., 110., 95., 100.)]); // setup A: sell stop 89.99 works
+        v.extend([flat; 12]);
+        v.extend([(100., 103., 98., 98.), (100., 102., 99., 100.), (100., 101., 97., 99.), (100., 121., 99., 100.)]); // setup B, its fill, A ends
+        v.extend([flat; 3]);
+        let r: Vec<Row> = v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run("mbsot_inside_sd_dn", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn prime_and_curve_levels() {
