@@ -37,7 +37,7 @@ fn other_card(id: &str) -> Option<&'static (&'static str, &'static str, usize, &
 /// Input series of an `other` card on the days (indices into the context) where every needed value and the traded close exist.
 fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(usize, Vec<usize>, Vec<f64>)> {
     let c = other_card(id)?;
-    let (past, raw) = columns(x, c.4, matches!(id, "arebta_e_pt10y" | "arebta_tt_pt10y" | "arebta_e_durspd"))?;
+    let (past, raw) = columns(x, c.4, true)?;
     let n = past + x.c.len();
     // R4 #372: a FRED H.15 rate print for day t is published on t+1 in the afternoon, so the rate inputs (36, 39) read the previous trading bar's print
     // by default (lag 1); lag 0 is the labelled same-day look-ahead option. Other inputs are end-of-day index / breadth series known at the close.
@@ -50,7 +50,7 @@ fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(usize, Vec<usize>, Vec<
     let s: Vec<f64> = match c.2 {
         4 => days.iter().map(|&i| cols[0][i]).collect(),
         // the Norgate file is weekly before 1964, so a daily rule starts there
-        8 => { days.retain(|&i| x.r[i].date.as_str() >= "1964-01-01"); days.iter().map(|&i| cols[0][i]).collect() }
+        8 => { let dates = history_dates(x, c.4[0]); days.retain(|&i| dates[i].as_str() >= "1964-01-01"); days.iter().map(|&i| cols[0][i]).collect() }
         31 | 32 => {
             days.retain(|&i| cols[2][i] + cols[3][i] + cols[4][i] > 0.);
             let hlr: Vec<f64> = days.iter().map(|&i| (cols[0][i] - cols[1][i]) / (cols[2][i] + cols[3][i] + cols[4][i])).collect();
@@ -61,6 +61,11 @@ fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(usize, Vec<usize>, Vec<
         _ => return None,
     };
     Some((past, days, s))
+}
+/// Dates of the rows of a long column set led by `name`: its own history before the first bar, then the bars.
+fn history_dates(x: &Ctx, name: &str) -> Vec<String> {
+    let first = x.r.first().map_or("", |r| r.date.as_str());
+    super::full_series(name).map_or(vec![], |m| m.range(..first.to_string()).map(|d| d.0.clone()).collect::<Vec<_>>()).into_iter().chain(x.r.iter().map(|r| r.date.clone())).collect()
 }
 /// The named columns; `long` = R4 #933: with the series' own history before the first bar in front (the number of such rows first).
 fn columns(x: &Ctx, names: &[&str], long: bool) -> Option<(usize, Vec<Vec<f64>>)> {
@@ -237,8 +242,8 @@ fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64, from: usize) -> Vec<f64
     let card = id;
     let id = other_card(id).map_or(id.trim_end_matches("_nse"), |c| c.1); // lane H3b: the other-input cards run their br rule
     let none = vec![0.; x.c.len()];
-    // R4 #933: the D rules read per-ticker close columns (FOLLOWER_CLOSE / BENCH.C) or the traded close: no history
-    let inp = if other(card) { other_input(card, x, if matches!(other_card(card).map(|c| c.2), Some(36 | 39)) { g("lag") as usize } else { 0 }) } else { breadth_input(x, (g("input") as usize).clamp(24, 29), twin_nse, id != "arebta_d_br") };
+    // R4 #933 ADDENDUM 3: both legs of the D rules (series and S&P 500 / NIFTY 50 close) are read over their own history
+    let inp = if other(card) { other_input(card, x, if matches!(other_card(card).map(|c| c.2), Some(36 | 39)) { g("lag") as usize } else { 0 }) } else { breadth_input(x, (g("input") as usize).clamp(24, 29), twin_nse, true) };
     let Some((past, mut days, mut s)) = inp else { return none };
     let mut out = vec![0.; past + x.c.len()];
     // R4 #288 (2): the divergence's S&P 500 = the SPX close on the same date (FOLLOWER_CLOSE, exact join); p.ref = 1: own close
@@ -249,7 +254,13 @@ fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64, from: usize) -> Vec<f64
             match x.series("BENCH.C") { Some(v) => Some(v), None if x.r.first().is_some_and(|r| r.ticker == "NIFTY 50") => { own_nifty = x.c.clone(); Some(&own_nifty[..]) } None => return none }
         } else { match x.series("FOLLOWER_CLOSE") { Some(v) => Some(v), None => return none } }
     } else { None };
-    if let Some(v) = spx {
+    // the price leg on the same rows: the index's own rows before the first bar, the bars' column after (the traded close has no earlier rows)
+    let name0 = match other_card(card) { Some(c) if other(card) => c.4[0], _ => (if twin_nse { BREADTH_NSE } else { BREADTH })[if (g("input") as usize).clamp(24, 29) >= 27 { 3 } else { 0 }] };
+    let earlier = if spx.is_some() { crate::second::history_rows(x, if twin_nse { "BENCH.C" } else { "FOLLOWER_CLOSE" }) } else { &[] };
+    let dates = if past > 0 { history_dates(x, name0) } else { vec![] };
+    let price: Vec<f64> = (0..past).map(|i| earlier.binary_search_by(|r| r.date.as_str().cmp(&dates[i])).map_or(f64::NAN, |k| earlier[k].close)).chain(spx.unwrap_or(&x.c).iter().copied()).collect();
+    if spx.is_some() {
+        let v = &price;
         let keep: Vec<usize> = (0..days.len()).filter(|&k| v[days[k]].is_finite()).collect();
         s = keep.iter().map(|&k| s[k]).collect();
         days = keep.iter().map(|&k| days[k]).collect();
@@ -273,7 +284,7 @@ fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64, from: usize) -> Vec<f64
             let lma: Vec<f64> = (0..m).map(|k| if k < 3 { f64::NAN } else { (4. * s[k] + 3. * s[k - 1] + 2. * s[k - 2] + s[k - 3]) / 10. }).collect();
             cn(&lma, span)
         } else {
-            let px: Vec<f64> = days.iter().map(|&i| spx.map_or(x.c[i], |v| v[i])).collect();
+            let px: Vec<f64> = days.iter().map(|&i| price[i]).collect();
             let (a, b) = (cn(&s, span), cn(&px, span));
             cn(&a.iter().zip(&b).map(|(p, q)| p - q).collect::<Vec<_>>(), 10 * span)
         };

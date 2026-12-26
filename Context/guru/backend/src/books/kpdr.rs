@@ -63,7 +63,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             else { buy = last_hike; last_hike = false; run_len = 0; }
         }
         let (buy_now, sell_now) = (act_buy, act_sell);
-        if j < past + from { continue; }
+        if j <= past + from { continue; } // R4 #933 ADDENDUM 2: the signal of a bar before the window is not taken
         let t = j - past;
         if let Some((e, ep)) = cur {
             let why = if sell_now { Some(if nh <= 1 { "discount or repo rate hike" } else { "hikes in a row" }) } else if hold > 0 && t >= e + hold { Some("holding period over") } else { None };
@@ -92,6 +92,7 @@ mod tests {
         let bp_steps = bp.clone();
         x.extra.insert(SERIES.into(), bp);
         let t = run("kpdr_discount", &x, 0, 29, &Params::default()).unwrap();
+        assert!(run("kpdr_discount", &x, 6, 29, &Params::default()).unwrap().is_empty()); // R4 #933 ADDENDUM 2: the cut on bar 5 is before the window
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (6, 11)); // acted on the bar after the event
         let three = Params::from([("hikes".to_string(), 3.)]);

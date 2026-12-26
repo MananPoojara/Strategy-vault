@@ -612,6 +612,12 @@ fn fund(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let dates: Vec<&str> = super::full_series("DGS30").map_or(vec![], |m| m.keys().take(past).map(String::as_str).collect());
     let dates: Vec<&str> = dates.into_iter().chain(x.r.iter().map(|r| r.date.as_str())).collect();
     let week = |i: usize| days(dates[i]) - weekday(dates[i]);
+    // R4 #933 ADDENDUM 3 (c): prime and discount move are release series, carried forward before the first bar as on the bars
+    let carried = |name: &str, v: &[f64]| -> Vec<f64> {
+        let m = super::full_series(name);
+        v.iter().enumerate().map(|(i, &a)| if i < past { m.and_then(|m| m.range(..=dates[i].to_string()).next_back()).map_or(a, |e| *e.1) } else { a }).collect()
+    };
+    let (prime, disc) = (&carried("BOU_PRIME", prime), &carried("BOU_DISCOUNT_MOVE", disc));
     let (mut p0, mut ys) = (f64::NAN, Vec::<f64>::new());
     let mut standing = false; // R4 #926: long since before the first bar; no entry until the next exit
     for k in 1..=past + to {
