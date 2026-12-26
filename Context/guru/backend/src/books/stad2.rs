@@ -2675,19 +2675,26 @@ mod tests {
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1000.0) }).collect()
     }
-    /// R4 #952: a long's AT$ stop is the low of its own signal bar (or a worse open), never the low of the short it reversed.
+    /// R4 #952: every AT$ exit, long or short, is at the low (high) of that position's own signal bar, or at a worse open.
+    /// The stop of the position it reversed is not worked: with both sides queued this test fails.
     #[test]
-    fn mist2_long_stop_is_its_own_signal_low() {
+    fn mist2_stop_is_the_held_sides_own_signal_bar() {
         // random walk with opening gaps (the entry needs one)
-        let mut seed = 7u64;
+        let mut seed = 110u64; // a seed on which both sides hit the old fault
         let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
         let mut c = 1000.0;
         let v: Vec<_> = (0..2500).map(|_| { let o = c + 30.0 * (rnd() - 0.5); c = o + 20.0 * (rnd() - 0.5); (o, o.max(c) + 8.0 * rnd(), o.min(c) - 8.0 * rnd(), c) }).collect();
         let r = rows(&v);
         let t = run("stad12_mist2", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
-        let longs: Vec<_> = t.iter().filter(|z| z.dir > 0. && z.reason == "AT$ stop").collect();
-        assert!(!longs.is_empty());
-        for z in longs { let (e, x) = (z.legs[0].i, z.exit_i); assert!((z.exit_px - r[e - 1].low.min(r[x].open)).abs() < 1e-6, "{e} {x} {}", z.exit_px); }
+        for dir in [1., -1.] {
+            let stops: Vec<_> = t.iter().filter(|z| z.dir == dir && z.reason == "AT$ stop").collect();
+            assert!(!stops.is_empty());
+            for z in stops {
+                let (e, x) = (z.legs[0].i, z.exit_i);
+                let px = if dir > 0. { r[e - 1].low.min(r[x].open) } else { r[e - 1].high.max(r[x].open) };
+                assert!((z.exit_px - px).abs() < 1e-6, "{dir} {e} {x} {}", z.exit_px);
+            }
+        }
     }
     /// R4 #721: STAD9 Double Your Fun sells one point below the setup bar's low.
     #[test]
