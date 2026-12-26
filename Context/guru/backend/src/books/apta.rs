@@ -446,8 +446,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 for j in i-9..=i { let v=h[j]/(h[j]+l[j]); let y=v-correction; let t=sum+y; correction=(t-sum)-y; sum=t; }
                 sum/10. };
             let enters=|avg:f64| if g("entry_strict")>=1. {avg>0.9} else {avg>=0.9};
-            // R4 #926: a purchase standing before the window is not entered
-            let mut held=(9..past+from).fold(false,|held,i| { let a=average(i); if held { !(a<g("exit")/100.) } else { enters(a) } });
+            // R4 #926: a purchase standing before the window is not entered; a data gap leaves it unknown, so clears it
+            let mut held=(9..past+from).fold(false,|held,i| { let a=average(i); if !a.is_finite() { false } else if held { !(a<g("exit")/100.) } else { enters(a) } });
             let mut out=Vec::new(); let mut cur:Option<Trade>=None;
             for i in from..=to {
                 let avg=average(past+i);
