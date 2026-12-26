@@ -147,6 +147,8 @@ pub fn parse_rows(text:&str,symbol:&str)->Result<Vec<Row>,String>{
     }
     if rows.len()<2{return Err("Native series has fewer than two usable source bars".into());}Ok(rows)
 }
+/// R4 #963 addendum: same 32-bit cleaning as load_csv, prices only.
+fn clean_prices(rows:&mut [Row]){ for r in rows { for v in [&mut r.open,&mut r.high,&mut r.low,&mut r.close] { *v=crate::f32_price(*v); } } }
 impl Catalogue {
     pub fn load(directory:&Path)->Result<Self,String>{
         let root=directory.canonicalize().map_err(|_|"Basket data directory unavailable")?;
@@ -232,8 +234,7 @@ impl Catalogue {
         if sha256_hex(&bytes)?!=entry.csv_sha{return Err("Native source SHA-256 mismatch; data changed after whitelist generation".into());}
         let text=std::str::from_utf8(&bytes).map_err(|_|"Native source CSV is not UTF-8")?;
         let mut rows=parse_rows(text,&entry.symbol)?;
-        // R4 #963 addendum: same 32-bit cleaning as load_csv, prices only. MACS and Pristine keep their raw values.
-        for r in &mut rows { for v in [&mut r.open,&mut r.high,&mut r.low,&mut r.close] { *v=crate::f32_price(*v); } }
+        clean_prices(&mut rows);
         if strict_coverage && (rows.len()!=entry.bars||rows.first().unwrap().date!=entry.first||rows.last().unwrap().date!=entry.last){return Err("Native source coverage disagrees with the whitelist".into());}
         Ok(rows)
     }

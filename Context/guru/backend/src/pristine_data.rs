@@ -303,6 +303,7 @@ pub(super) fn decode(text: &str) -> Result<Decoded, DataError> {
                 .parse::<f64>()
                 .ok()
                 .filter(|value| value.is_finite())
+                .map(crate::f32_price) // R4 #963: 32-bit stored price
                 .ok_or_else(|| {
                     error(format!(
                         "Native numeric price field invalid at row {}",
@@ -431,6 +432,11 @@ mod tests {
         Catalogue::load(&f.0)
             .map_err(DataError::Source)?
             .pristine_series(key, Some(ResearchMode::SuppliedUsdSeriesUnits))
+    }
+    #[test]
+    fn decode_reads_32_bit_prices_as_the_price_they_stand_for() {
+        let d = decode("date,open,high,low,close,volume\n2000-01-03,102,103,101,102.58999633789062,0\n2000-01-04,102,103,101,102,0\n").unwrap();
+        assert_eq!(d.rows[0].close, 102.59);
     }
     #[test]
     fn explicit_mode_is_required_and_native_dollar_claim_is_not_a_fallback() {
