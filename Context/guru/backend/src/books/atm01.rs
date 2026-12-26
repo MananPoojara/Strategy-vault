@@ -299,8 +299,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             sim(x, from, to, &|t| {
                 let s = t - 1;
                 if s < lag.max(hn) { return vec![]; }
-                if ap[s] < ap[s - lag] && ap[s] < c[s] && o[t] < ap[s] { vec![(1.0, Ord::Stop(ap[s]))] }
-                else if ap[s] > ap[s - lag] && ap[s] > c[s] && o[t] > ap[s] { vec![(-1.0, Ord::Stop(ap[s]))] } else { vec![] }
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[s]);
+                if gt(ap[s - lag], ap[s]) && gt(c[s], ap[s]) && gt(ap[s], o[t]) { vec![(1.0, Ord::Stop(ap[s]))] }
+                else if gt(ap[s], ap[s - lag]) && gt(ap[s], c[s]) && gt(o[t], ap[s]) { vec![(-1.0, Ord::Stop(ap[s]))] } else { vec![] }
             }, &|t, q| {
                 if t > q.ei {
                     let (stop, tgt) = if q.dir > 0.0 { (l[t - 1], hi_n(x, t - 1, hn)) } else { (h[t - 1], lo_n(x, t - 1, hn)) };

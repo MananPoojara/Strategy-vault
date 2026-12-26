@@ -117,9 +117,9 @@ fn vidya_sim(x: &Ctx, from: usize, to: usize, v: &[f64], tick: f64, stop: f64) -
     for i in from..=to {
         if i > from {
             let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
-            if let Some(p) = pos { let s = st(&p); if (p.0 > 0. && o <= s) || (p.0 < 0. && o >= s) { out.push(mk(p.0, p.1, p.2, i, o, "Initial stop", false)); pos = None; } }
+            if let Some(p) = pos { let s = st(&p); if (p.0 > 0. && crate::connors::dm_ge(s, o, o)) || (p.0 < 0. && crate::connors::dm_ge(o, s, o)) { out.push(mk(p.0, p.1, p.2, i, o, "Initial stop", false)); pos = None; } }
             if let Some((d, lv)) = pend {
-                if pos.map_or(true, |p| p.0 != d) && ((d > 0. && o >= lv) || (d < 0. && o <= lv)) {
+                if pos.map_or(true, |p| p.0 != d) && ((d > 0. && crate::connors::dm_ge(o, lv, o)) || (d < 0. && crate::connors::dm_ge(lv, o, o))) {
                     if let Some(p) = pos.take() { out.push(mk(p.0, p.1, p.2, i, o, "Opposite stop entry · reversal", false)); }
                     pos = Some((d, i, o)); pend = None;
                 }
@@ -129,7 +129,7 @@ fn vidya_sim(x: &Ctx, from: usize, to: usize, v: &[f64], tick: f64, stop: f64) -
             for &q in &path[1..] {
                 loop {
                     let up = q > prev;
-                    let hit = |lv: f64| lv.is_finite() && if up { prev < lv && lv <= q } else { prev > lv && lv >= q };
+                    let hit = |lv: f64| lv.is_finite() && { use crate::connors::{dm_ge, dm_gt}; if up { dm_gt(lv, prev, o) && dm_ge(q, lv, o) } else { dm_gt(prev, lv, o) && dm_ge(lv, q, o) } };
                     let ex = pos.map(|p| st(&p)).filter(|&s| hit(s) && pos.is_some_and(|p| (p.0 < 0.) == up));
                     let en = pend.filter(|&(d, lv)| (d > 0.) == up && pos.map_or(true, |p| p.0 != d) && hit(lv)).map(|e| e.1);
                     // the level the path reaches first; a tie fills the exit first
@@ -149,7 +149,8 @@ fn vidya_sim(x: &Ctx, from: usize, to: usize, v: &[f64], tick: f64, stop: f64) -
         pend = None;
         if i < to && i > 0 && v[i].is_finite() {
             let cur = pos.map_or(0., |p| p.0);
-            let d = if x.c[i] > v[i] && x.c[i - 1] > v[i] { 1. } else if x.c[i] < v[i] && x.c[i - 1] < v[i] { -1. } else { 0. };
+            let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[i]);
+            let d = if gt(x.c[i], v[i]) && gt(x.c[i - 1], v[i]) { 1. } else if gt(v[i], x.c[i]) && gt(v[i], x.c[i - 1]) { -1. } else { 0. };
             if d != 0. && d != cur { pend = Some((d, if d > 0. { x.h[i] + tick } else { x.l[i] - tick })); }
         }
     }
@@ -230,7 +231,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut sig = vec![0i8; n];
             for i in 1..n {
                 if !(v[i].is_finite() && v[i - 1].is_finite() && w[i].is_finite() && w[i - 1].is_finite()) { continue; }
-                if v[i - 1] <= w[i - 1] && v[i] > w[i] { sig[i] = 1; } else if v[i - 1] >= w[i - 1] && v[i] < w[i] { sig[i] = -1; }
+                // R4 #937: CMO sits on a -100..100 scale, Qstick is a price difference (already zeroed above when flat)
+                let s = if id == "ch_ntt_qstick_zero" { x.c[i] } else { 100. };
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, s);
+                if !gt(v[i - 1], w[i - 1]) && gt(v[i], w[i]) { sig[i] = 1; } else if !gt(w[i - 1], v[i - 1]) && gt(w[i], v[i]) { sig[i] = -1; }
             }
             let mut out: Vec<Trade> = vec![];
             let mut cur: Option<Trade> = None;

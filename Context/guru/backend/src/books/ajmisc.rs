@@ -12,7 +12,7 @@
 //!   path crosses it, a limit when the path reaches it; each order fills at most once per bar;
 //! - an entry reverses an opposite position (TradeStation Buy / Sell Short); an entry in the direction already held is
 //!   ignored (no pyramiding); an exit applies only to a position that was held at the start of the bar.
-use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_gt, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ajmisc";
 /// Admitted ids (authors/vendor/laneb/SOURCE-CONTRACT.md).
@@ -319,8 +319,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let pr: Vec<f64> = (0..n).map(|i| if hh[i] - ll[i] != 0. { 100. * (x.c[i] - ll[i]) / (hh[i] - ll[i]) } else { 0. }).collect();
             let (bl, sl) = (g("buy_lvl", 20.), g("sell_lvl", 80.));
             for i in first_ok(n, from, &[&back(&ma, 1), &hh])..=to {
-                if ma[i] > ma[i - 1] && pr[i] < bl { s.on_close(x, i, K::Buy, "Buy on close"); }
-                if ma[i] < ma[i - 1] && pr[i] > sl { s.on_close(x, i, K::Short, "Sell on close"); }
+                if dm_gt(ma[i], ma[i - 1], x.c[i]) && dm_gt(bl, pr[i], 100.0) { s.on_close(x, i, K::Buy, "Buy on close"); }
+                if dm_gt(ma[i - 1], ma[i], x.c[i]) && dm_gt(pr[i], sl, 100.0) { s.on_close(x, i, K::Short, "Sell on close"); }
             }
         }
         TURT => {
