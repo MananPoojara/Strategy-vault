@@ -58,6 +58,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let (mut setup, mut pos, mut out) = (None::<usize>, None::<Pos>, vec![]);
     for t in 0..=to {
         if let Some(mut p) = pos.take() {
+            if p.half.is_none() && o[t] >= p.target { p.half = Some((t, o[t])); } // R4 #910: the half at its target fills at the open, before the stop
             if l[t] <= p.stop {
                 out.push(close(&p, t, o[t].min(p.stop), "stop", false));
                 continue; // nothing else on the exit bar

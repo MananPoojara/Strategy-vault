@@ -39,7 +39,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in 1..m { tr[i] = h[i].max(c[i - 1]) - l[i].min(c[i - 1]); }
     let mut out: Vec<Trade> = vec![];
     let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry px
-    let mk = |dir: f64, e: usize, ep: f64, xi: usize, xp: f64, open: bool| Trade { dir, legs: vec![Leg { i: e, px: ep, w: 1.0 }], exit_i: xi, exit_px: xp, reason: if open { "open".into() } else { "reversed on the opposite target".into() }, entry_kind: "limit", signal_i: xi, open, exits: Vec::new() };
+    let mk = |dir: f64, e: usize, ep: f64, xi: usize, xp: f64, open: bool| Trade { dir, legs: vec![Leg { i: e, px: ep, w: 1.0 }], exit_i: xi, exit_px: xp, reason: if open { "open".into() } else { "reversed on the opposite target".into() }, entry_kind: "stop", signal_i: xi, open, exits: Vec::new() };
     for d in from.max(n + 1)..=to {
         let s = d - 1;
         let atr = tr[s + 1 - n..=s].iter().sum::<f64>() / n as f64;

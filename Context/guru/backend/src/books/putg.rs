@@ -237,7 +237,7 @@ fn sp_daytrade(x: &Ctx, from: usize, to: usize, stop: f64) -> Option<Vec<Trade>>
         }
         if st.pos > 0 { next.push(ord(A::Xl, P::Stop(st.ep * (1. - stop)), "stop")); }
         if st.pos < 0 { next.push(ord(A::Xs, P::Stop(st.ep * (1. + stop)), "stop")); }
-        let trade = atr[p] > 0. && otc[p] / atr[p] >= 0.5 && side[p] != 0;
+        let trade = atr[p] > 0. && crate::connors::dm_ge(otc[p] / atr[p], 0.5, 1.0) && side[p] != 0;
         let t = hhmm(fb.stamp[k]);
         if trade && t >= 1000 && t <= 1540 {
             if bco && can_buy { next.push(ord(A::Buy, P::Stop(key - 0.25 * range), "bco buy")); lday = 0.; }
@@ -345,7 +345,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (pct, pat) = (g("pct"), g("pattern") >= 0.5);
             sim_ep6(x, from, to, on, |i, st| {
                 if i + 1 >= n { return vec![]; }
-                let can = !pat || hc[i] - lc[i] < atr[i];
+                let can = !pat || crate::connors::dm_gt(atr[i], hc[i] - lc[i], c[i]);
                 let (stb, sts) = (o[i + 1] + pct * tr[i], o[i + 1] - pct * tr[i]);
                 let mut v = vec![];
                 if can && st.entries_today == 0 { v.push(entry(B, Stop, stb, "pattbuy")); v.push(entry(S, Stop, sts, "pattsell")); }
@@ -367,7 +367,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // the stop applies on every day after the entry day (orders built at a close are for the next bar)
                 if mp == B { v.push(exit(S, Stop, (o[j] - pct * rng[i]).max(lc[i]), "62% ORB / 4-close stop")); }
                 if mp == S { v.push(exit(B, Stop, (o[j] + pct * rng[i]).min(hc[i]), "62% ORB / 4-close stop")); }
-                if hc[i] - lc[i] < avg_rng[i] {
+                if crate::connors::dm_gt(avg_rng[i], hc[i] - lc[i], c[i]) {
                     if c[i] > c[j - tb] { v.push(entry(B, Stop, (o[j] + pct * rng[i]).max(hc[i]), "four-close buy")); }
                     if c[i] < c[j - tb] && !longs_only { v.push(entry(S, Stop, (o[j] - pct * rng[i]).min(lc[i]), "four-close sell")); }
                 }
@@ -377,8 +377,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "putg_daily_range" => sim(x, from, to, |i, _| {
             let mid = (h[i] + l[i]) / 2.0;
             let mut v = vec![];
-            if c[i] < o[i] && c[i] < mid { v.push(entry(B, Open, f64::NAN, "buy down close")); v.push(exit(S, Close, f64::NAN, "close")); }
-            if c[i] > o[i] && c[i] > mid && !longs_only { v.push(entry(S, Open, f64::NAN, "sell up close")); v.push(exit(B, Close, f64::NAN, "close")); }
+            if c[i] < o[i] && crate::connors::dm_gt(mid, c[i], c[i]) { v.push(entry(B, Open, f64::NAN, "buy down close")); v.push(exit(S, Close, f64::NAN, "close")); }
+            if c[i] > o[i] && crate::connors::dm_gt(c[i], mid, c[i]) && !longs_only { v.push(entry(S, Open, f64::NAN, "sell up close")); v.push(exit(B, Close, f64::NAN, "close")); }
             v
         }),
         // lead decision 199: "three ticks" = 3 ticks of the traded instrument (decision 57 / D1-01); p.tick > 0 sets the tick
@@ -405,7 +405,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let mp = st.mp();
                 if mp == B { v.push(exit(S, Stop, o[j] - orb * rng[i], "0.5 ORB stop")); }
                 if mp == S { v.push(exit(B, Stop, o[j] + orb * rng[i], "0.5 ORB stop")); }
-                if i >= lb && j >= tb && (1..=lb).all(|k| rng[i] < rng[i - k]) {
+                if i >= lb && j >= tb && (1..=lb).all(|k| crate::connors::dm_gt(rng[i - k], rng[i], h[i])) {
                     if c[i] > c[j - tb] { v.push(entry(B, Stop, (o[j] + orb * rng[i]).max(h[i]), "narrow range buy")); }
                     if c[i] < c[j - tb] { v.push(entry(S, Stop, (o[j] - orb * rng[i]).min(l[i]), "narrow range sell")); }
                 }
@@ -455,8 +455,8 @@ fn inside_minutes(x: &Ctx, from: usize, to: usize, off: f64, prior_up: bool) -> 
         for m in &b {
             let p = if m.o - m.l < m.h - m.o { [m.o, m.l, m.h] } else { [m.o, m.h, m.l] };
             let at = |side: f64, px: f64| -> Option<(f64, f64)> {
-                if side * (p[0] - px) >= 0.0 { return Some((0.0, p[0])); }
-                (0..2).find_map(|k| { let (a, z) = (p[k], p[k + 1]); (if side > 0.0 { a < px && px <= z } else { a > px && px >= z }).then(|| (k as f64 + (px - a) / (z - a), px)) })
+                if (side > 0.0 && crate::connors::dm_ge(p[0], px, p[0])) || (side < 0.0 && crate::connors::dm_ge(px, p[0], p[0])) { return Some((0.0, p[0])); }
+                (0..2).find_map(|k| { let (a, z) = (p[k], p[k + 1]); (if side > 0.0 { crate::connors::dm_gt(px, a, a) && crate::connors::dm_ge(z, px, z) } else { crate::connors::dm_gt(a, px, a) && crate::connors::dm_ge(px, z, z) }).then(|| (k as f64 + (px - a) / (z - a), px)) })
             };
             let mut ev: Vec<(f64, usize, f64)> = live.iter().enumerate().filter_map(|(k, q)| at(q.0, q.1).map(|(t, px)| (t, k, px))).collect();
             ev.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap().then(a.1.cmp(&b.1)));
@@ -487,7 +487,7 @@ fn reversal_day(x: &Ctx, from: usize, to: usize, tb: usize, orb: f64, rng: &[f64
         if let Some((d, e, _)) = cur {
             if i > e {
                 let stop = o[i] - d * orb * rng[i - 1];
-                if (d > 0.0 && l[i] <= stop) || (d < 0.0 && h[i] >= stop) {
+                if (d > 0.0 && crate::connors::dm_ge(stop, l[i], l[i])) || (d < 0.0 && crate::connors::dm_ge(h[i], stop, h[i])) {
                     let px = if d > 0.0 { o[i].min(stop) } else { o[i].max(stop) };
                     push(&mut out, cur.take().unwrap(), i, px, "opening range breakout stop", i - 1, false);
                 }

@@ -33,7 +33,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// Up and down movement of bar i along the simulated path from the previous close.
 pub fn legs(o: f64, h: f64, l: f64, c: f64, pc: f64) -> (f64, f64) {
     let mid = (h + l) / 2.;
-    let high_first = c < mid || (c == mid && o >= mid);
+    // R4 #927: within 1e-9 of the price = at the midrange
+    let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, mid);
+    let high_first = gt(mid, c) || (!gt(c, mid) && !gt(mid, o));
     let path = if high_first { [pc, o, h, l, c] } else { [pc, o, l, h, c] };
     path.windows(2).fold((0., 0.), |(u, d), w| if w[1] > w[0] { (u + w[1] - w[0], d) } else { (u, d + w[0] - w[1]) })
 }
@@ -50,7 +52,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (u, d) = ud[i + 1 - n..=i].iter().fold((0., 0.), |a, b| (a.0 + b.0, a.1 + b.1));
         if !(u + d > 0.) { continue; }
         let r = 100. * u / (u + d);
-        if r <= lo { pos.enter(1., i + 1, o[i + 1], "open"); } else if r >= hi { pos.enter(-1., i + 1, o[i + 1], "open"); }
+        if !crate::connors::dm_gt(r, lo, lo) { pos.enter(1., i + 1, o[i + 1], "open"); } else if !crate::connors::dm_gt(hi, r, hi) { pos.enter(-1., i + 1, o[i + 1], "open"); }
     }
     Some(pos.done(to, c[to]))
 }
@@ -70,6 +72,16 @@ mod tests {
         for w in t.windows(2) { assert_eq!(w[0].exit_i, w[1].legs[0].i); assert!(w[0].dir != w[1].dir); }
         for z in &t { assert_eq!(z.legs[0].px, x.o[z.legs[0].i]); }
         assert!(run("dnrsi_x", &x, 0, 5, &Params::new()).is_none());
+    }
+    #[test]
+    fn close_at_the_midrange_goes_by_the_open() {
+        let near = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        // midrange 100.02 exactly, binary gives 100.02000000000001: open below it -> low first (up .05, down .03)
+        let (u, d) = legs(100.01, 100.04, 100.0, 100.02, 100.0);
+        assert!(near(u, 0.05) && near(d, 0.03), "{u} {d}");
+        // midrange 100.01 exactly, binary gives 100.00999999999999: open above it -> high first (up .04, down .03)
+        let (u, d) = legs(100.015, 100.02, 100.0, 100.01, 100.0);
+        assert!(near(u, 0.03) && near(d, 0.02), "{u} {d}");
     }
 }
 

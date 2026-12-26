@@ -43,3 +43,6 @@ include!(concat!(env!("OUT_DIR"), "/books_list.rs"));
 with_book_list!(books);
 #[cfg(test)]
 mod window_end_tests;
+
+#[cfg(test)]
+mod open_beyond_target_tests;

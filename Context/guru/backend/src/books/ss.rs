@@ -409,6 +409,8 @@ fn manage(x: &Ctx, ex: &Ex, j: usize, p: &mut Pos, mode: Mode, exit_open: &mut O
                 p.stop = ns;
             }
         }
+        // R4 #910: a held bar opening at or past the target (and not through the stop) takes it before the stop
+        if mode == Mode::Normal && j > p.i && if long { o[j] >= p.target && !(o[j] <= p.stop) } else { o[j] <= p.target && !(o[j] >= p.stop) } { return Some((o[j], "profit target".into())); }
         let entry = mode == Mode::EntryStop;
         let both = ex.ep6 && mode == Mode::Normal && p.stop.is_finite() && p.target.is_finite();
         if both {

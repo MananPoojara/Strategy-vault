@@ -84,7 +84,7 @@ fn fib618(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
             }
             let hit_s = if pos > 0 { l[t] <= sl } else { h[t] >= sl };
             let hit_t = if pos > 0 { h[t] >= tgt } else { l[t] <= tgt };
-            if hit_s { let px = if pos > 0 { o[t].min(sl) } else { o[t].max(sl) }; out.push(mk(pos, ent.0, ent.1, t, px, "stop (impulse start / trailing)", false)); pos = 0; }
+            if hit_s && !(pos as f64 * (o[t] - tgt) >= 0.) { let px = if pos > 0 { o[t].min(sl) } else { o[t].max(sl) }; out.push(mk(pos, ent.0, ent.1, t, px, "stop (impulse start / trailing)", false)); pos = 0; }
             else if hit_t { let px = if pos > 0 { o[t].max(tgt) } else { o[t].min(tgt) }; out.push(mk(pos, ent.0, ent.1, t, px, "profit target", false)); pos = 0; }
         }
         // 2. working entry order (stop at the previous day's high / low), armed once the 61.8% level was touched on an earlier bar

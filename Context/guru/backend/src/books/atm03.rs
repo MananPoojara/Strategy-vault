@@ -82,8 +82,8 @@ pub fn cci_of(h: &[f64], l: &[f64], c: &[f64], n: usize) -> Vec<f64> {
         if md > 0. { (tp[i] - m[i]) / (0.015 * md) } else { 0. } }).collect()
 }
 /// Long-side stop fill (sell stop s / buy stop for shorts mirrored by caller): gap through = open.
-pub fn stop_dn(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && x.l[j] <= s { Some(x.o[j].min(s)) } else { None } }
-pub fn stop_up(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && x.h[j] >= s { Some(x.o[j].max(s)) } else { None } }
+pub fn stop_dn(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && crate::intraday::px_le(x.l[j], s) { Some(x.o[j].min(s)) } else { None } }
+pub fn stop_up(x: &Ctx, j: usize, s: f64) -> Option<f64> { if !s.is_nan() && crate::intraday::px_ge(x.h[j], s) { Some(x.o[j].max(s)) } else { None } }
 pub fn lim_up(x: &Ctx, j: usize, t: f64) -> Option<f64> { stop_up(x, j, t) } // sell limit above / buy-stop: same fill rule
 pub fn lim_dn(x: &Ctx, j: usize, t: f64) -> Option<f64> { stop_dn(x, j, t) }
 
@@ -578,8 +578,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "atm03_or_rev" => {
             let e = xavg(c, u("ema"));
             let (xl, xs) = (u("xl"), u("xs"));
-            let bull = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && (h[i] - c[i]) / (h[i] - l[i]) < 0.5 && c[i] > o[i] && c[i] > c[i - 2] && e[i] < e[i - 1] && l[i] < e[i];
-            let bear = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && (c[i] - l[i]) / (h[i] - l[i]) < 0.5 && c[i] < o[i] && c[i] < c[i - 2] && e[i] > e[i - 1] && h[i] > e[i];
+            let bull = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && crate::connors::dm_gt(0.5, (h[i] - c[i]) / (h[i] - l[i]), 0.5) && c[i] > o[i] && c[i] > c[i - 2] && e[i] < e[i - 1] && l[i] < e[i];
+            let bear = |i: usize| i >= 2 && h[i] > h[i - 1] && l[i] < l[i - 1] && h[i] > l[i] && crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && e[i] > e[i - 1] && h[i] > e[i];
             by_open(x, from, to, |i, pos, t| {
                 if bull(i) && pos != 1 { return Some(1); }
                 if bear(i) && pos != -1 { return Some(-1); }
@@ -593,8 +593,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             by_open(x, from, to, |i, _, _| {
                 if i < 2 || m[i - 2].is_nan() || !(h[i] > l[i]) || !(h[i] > h[i - 1] && l[i] < l[i - 1]) { return None; }
                 let q = (h[i] - c[i]) / (h[i] - l[i]);
-                if q < 0.5 && c[i] > o[i] && c[i] > c[i - 2] && c[i] > m[i] && (h[i - 1] > m[i - 1] || h[i - 2] > m[i - 2]) { Some(1) }
-                else if (c[i] - l[i]) / (h[i] - l[i]) < 0.5 && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { Some(-1) }
+                if crate::connors::dm_gt(0.5, q, 0.5) && c[i] > o[i] && c[i] > c[i - 2] && c[i] > m[i] && (h[i - 1] > m[i - 1] || h[i - 2] > m[i - 2]) { Some(1) }
+                else if crate::connors::dm_gt(0.5, (c[i] - l[i]) / (h[i] - l[i]), 0.5) && c[i] < o[i] && c[i] < c[i - 2] && c[i] < m[i] && (l[i - 1] < m[i - 1] || l[i - 2] < m[i - 2]) { Some(-1) }
                 else { None }
             })
         }
@@ -605,8 +605,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let mut out = vec![];
             for i in from.max(1)..=to {
                 let rng = h[i] - l[i];
-                let dir = if rng > 0. && (h[i] - h[i - 1]) / h[i - 1] >= pc && (h[i] - c[i]) / rng > 0.5 { -1. }
-                    else if rng > 0. && (l[i - 1] - l[i]) / l[i - 1] >= pc && (h[i] - c[i]) / rng < 0.5 { 1. } else { 0. };
+                let dir = if rng > 0. && !crate::connors::dm_gt(pc, (h[i] - h[i - 1]) / h[i - 1], pc) && crate::connors::dm_gt((h[i] - c[i]) / rng, 0.5, 0.5) { -1. }
+                    else if rng > 0. && !crate::connors::dm_gt(pc, (l[i - 1] - l[i]) / l[i - 1], pc) && crate::connors::dm_gt(0.5, (h[i] - c[i]) / rng, 0.5) { 1. } else { 0. };
                 if dir == 0. { continue; }
                 let xi = i + if dir > 0. { xl } else { xs };
                 let t = new_trade(dir, i, c[i], "close");

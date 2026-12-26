@@ -287,7 +287,14 @@ pub enum Touch {
     None,
 }
 
-pub fn touched(b: &Bar1, lv: Level) -> bool { if lv.up { b.h >= lv.px } else { b.l <= lv.px } }
+/// R4 #923: a price within 1e-9 relative of a level IS that level (float sums: 128.02 + 0.02 > 128.04).
+/// `at or through` rules use px_ge / px_le, `through / beyond` rules use px_gt / px_lt.
+pub fn same_px(px: f64, lv: f64) -> bool { (px - lv).abs() <= 1e-9 * px.abs() }
+pub fn px_ge(px: f64, lv: f64) -> bool { px >= lv || same_px(px, lv) }
+pub fn px_le(px: f64, lv: f64) -> bool { px <= lv || same_px(px, lv) }
+pub fn px_gt(px: f64, lv: f64) -> bool { px > lv && !same_px(px, lv) }
+pub fn px_lt(px: f64, lv: f64) -> bool { px < lv && !same_px(px, lv) }
+pub fn touched(b: &Bar1, lv: Level) -> bool { if lv.up { px_ge(b.h, lv.px) } else { px_le(b.l, lv.px) } }
 pub fn fill_px(b: &Bar1, lv: Level) -> f64 { if lv.up { b.o.max(lv.px) } else { b.o.min(lv.px) } }
 
 /// First level touched in bars[from..].
@@ -298,7 +305,7 @@ pub fn first_touch(bars: &[Bar1], from: usize, levels: &[Level]) -> Touch {
             0 => continue,
             1 => return Touch::Hit { k: hit[0], bar, px: fill_px(b, levels[hit[0]]) },
             _ => {
-                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { b.o >= levels[k].px } else { b.o <= levels[k].px }).collect();
+                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { px_ge(b.o, levels[k].px) } else { px_le(b.o, levels[k].px) }).collect();
                 return if at_open.len() == 1 { Touch::Hit { k: at_open[0], bar, px: b.o } } else { Touch::Ambiguous { bar } };
             }
         }
@@ -415,12 +422,29 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); PIECE_MIN.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { REVERSALS.with(|f| f.borrow_mut().clear()); CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); PIECE_MIN.with(|f| f.borrow_mut().clear()); }
 thread_local! { static CLOSE_EXITS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
 /// R4 #634 (2): a trade that leaves at the close by the card's rule registers it, so path_points reads the whole exit day even when
 /// the signal day is earlier. Call it on the finished trade.
 pub fn at_close(ticker: &str, t: crate::connors::Trade) -> crate::connors::Trade { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); t }
 pub fn left_at_close(ticker: &str, t: &crate::connors::Trade) -> bool { CLOSE_EXITS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
+thread_local! { static REVERSALS: std::cell::RefCell<std::collections::HashMap<FillKey, bool>> = Default::default(); }
+/// R4 #916: notes each trade whose exit is the opposite entry of the same run (same bar, same price) when that entry was a resting order
+/// (true = a stop). bwntd's "fractal" and bwtc2's "super AO" entries are stops under their signal names.
+pub fn note_reversals(ticker: &str, trades: &[crate::connors::Trade]) {
+    let mut entries: std::collections::HashMap<(usize, i8), Vec<(f64, bool)>> = Default::default();
+    for u in trades {
+        let k = u.entry_kind;
+        let stop = k.contains("stop") || k == "fractal" || k == "super AO";
+        if stop || k.contains("limit") { entries.entry((u.legs[0].i, u.dir as i8)).or_default().push((u.legs[0].px, stop)); }
+    }
+    for t in trades.iter().filter(|t| !t.open) {
+        let x = t.exits.last().map_or(t.exit_px, |p| p.1);
+        let hit = entries.get(&(t.exit_i, -(t.dir as i8))).and_then(|v| v.iter().find(|e| (e.0 - x).abs() <= 1e-9 * x.abs()));
+        if let Some(&(_, stop)) = hit { REVERSALS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), stop)); }
+    }
+}
+pub fn reversed_by_stop(ticker: &str, t: &crate::connors::Trade) -> Option<bool> { REVERSALS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied()) }
 thread_local! { static CLOSE_LOTS: std::cell::RefCell<std::collections::HashMap<FillKey, usize>> = Default::default(); }
 /// R4 #754.1: a card that lists one exit piece per lot says how many of the trailing pieces left at the close (1 when it says nothing).
 pub fn note_close_lots(ticker: &str, t: &crate::connors::Trade, n: usize) { CLOSE_LOTS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), n)); }
@@ -561,6 +585,19 @@ mod tests {
         assert_eq!(stop_entry_day(&[b(0, 100., 101.5, 98.5, 100.)], 0, &two, &|_, _| None), None);
         assert_eq!(stop_entry_day(&v, 0, &two, &|_, _| None), Some((0, 101.0, None)));
     }
+    #[test]
+    fn exact_touch_is_equal_despite_float_noise() {
+        let day = [Bar1 { m: 0, o: 10.0, h: 12.0, l: 8.0, c: 10.0 }];
+        let t = first_touch(&day, 0, &[Level { up: true, px: 10.0 + 1e-10 }, Level { up: false, px: 9.0 }]);
+        assert_eq!(t, Touch::Hit { k: 0, bar: 0, px: 10.0 });
+        let lv = 128.02 + 0.02; // 128.04000000000002
+        assert!(128.04 < lv && same_px(128.04, lv));
+        assert!(px_ge(128.04, lv) && px_le(128.04, lv) && !px_gt(128.04, lv) && !px_lt(128.04, lv));
+        assert!(!px_ge(128.03, lv) && px_le(128.03, lv) && px_lt(128.03, lv) && px_gt(128.05, lv));
+        assert!(touched(&b(0, 128., 128.04, 127.9, 128.), Level { up: true, px: lv }));
+        assert!(!px_ge(f64::NAN, lv) && !px_le(128.04, f64::NAN) && px_gt(1.0, f64::NEG_INFINITY));
+    }
+
     #[test]
     fn first_touch_orders_levels_and_fills_at_open_on_gaps() {
         let up = Level { up: true, px: 101.0 };

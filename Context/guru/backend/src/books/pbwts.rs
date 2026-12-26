@@ -78,10 +78,11 @@ fn trigger(o: &Order, p: &[f64; 4]) -> Option<(f64, f64)> {
     if !px.is_finite() { return None; }
     // buy stop / sell limit fill on the way up; sell stop / buy limit on the way down
     let up = (o.kind == Kind::Stop) == (o.side > 0.0);
-    if (up && p[0] >= px) || (!up && p[0] <= px) { return Some((0.0, p[0])); }
+    // R4 #928: a level within 1e-9 of a price is that price
+    if (up && !crate::connors::dm_gt(px, p[0], px)) || (!up && !crate::connors::dm_gt(p[0], px, px)) { return Some((0.0, p[0])); }
     for k in 0..3 {
         let (a, b) = (p[k], p[k + 1]);
-        let hit = if up { a < px && px <= b } else { a > px && px >= b };
+        let hit = if up { crate::connors::dm_gt(px, a, px) && !crate::connors::dm_gt(px, b, px) } else { crate::connors::dm_gt(a, px, px) && !crate::connors::dm_gt(b, px, px) };
         if hit { return Some((k as f64 + (px - a) / (b - a), px)); }
     }
     None
@@ -144,14 +145,15 @@ fn ep6_walk(e: &mut Ep, orders: &[(Order, Option<usize>)], i: usize, open: f64, 
         if e.done[k] || o.kind == Kind::Close { continue; }
         let up = (o.kind == Kind::Stop) == (o.side > 0.0);
         if segs.is_empty() {
-            let at = o.kind == Kind::Open || (o.px.is_finite() && o.kind != Kind::Open && if up { open >= o.px } else { open <= o.px });
+            let at = o.kind == Kind::Open || (o.px.is_finite() && o.kind != Kind::Open && if up { !crate::connors::dm_gt(o.px, open, o.px) } else { !crate::connors::dm_gt(open, o.px, o.px) });
             if at { ev.push((0, 0.0, k, open)); }
             continue;
         }
         if o.kind == Kind::Open || !o.px.is_finite() { continue; }
         for (s, g) in segs.iter().enumerate() {
             let (a, b) = (g.a, g.b);
-            let hit = if up { a < o.px && o.px <= b } else { a > o.px && o.px >= b };
+            // R4 #928: a level within 1e-9 of a price is that price
+                let hit = if up { crate::connors::dm_gt(o.px, a, o.px) && !crate::connors::dm_gt(o.px, b, o.px) } else { crate::connors::dm_gt(a, o.px, o.px) && !crate::connors::dm_gt(b, o.px, o.px) };
             if hit { ev.push((s, (o.px - a) / (b - a), k, g.fill(o.px))); break; }
         }
     }
@@ -901,6 +903,15 @@ fn super_combo(x: &Ctx, from: usize, to: usize, amt: f64, app_b: bool) -> Vec<Tr
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stop_level_that_is_the_high_is_touched() {
+        let row = |d: &str, o: f64, h: f64, l: f64, c: f64| Row { ticker: "T".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        let r = vec![row("2020-01-02", 0.1, 0.1, 0.1, 0.1), row("2020-01-03", 0.1, 0.3, 0.1, 0.2), row("2020-01-06", 0.2, 0.2, 0.2, 0.2)];
+        let x = Ctx::new(&r, &r, &[]);
+        let level = 0.1 + 0.2; // 0.30000000000000004, the day's high is 0.3
+        let t = sim(&x, 0, 2, |i, _| if i == 0 { vec![entry(1.0, Kind::Stop, level, "buy")] } else { vec![] });
+        assert_eq!(t.len(), 1);
+    }
     use super::*;
     use crate::Row;
     /// Lane F3 report (ignored; needs the Norgate files): id = pbwts_cot | pbwts_intermarket on &SP (+ &ZB / the COT file), trades to F3_OUT,

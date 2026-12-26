@@ -131,6 +131,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if i > q.e {
                 let tgt = q.px * (1. + target);
                 let stop = if ok(q.stop) { q.stop } else { q.cstop };
+                if !q.half && o[i] >= tgt { q.ex.push((i, o[i], 0.5)); q.left -= 0.5; q.half = true; } // R4 #910: the half at its target fills at the open, before the stop
                 if ok(stop) && l[i] <= stop {
                     let fill = o[i].min(stop);
                     q.ex.push((i, fill, q.left)); q.left = 0.;

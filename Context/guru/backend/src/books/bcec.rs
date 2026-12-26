@@ -31,11 +31,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for t in from.max(8)..=to {
         if let Some((d, e, fill, stop, tgt)) = pos.filter(|p| p.1 < t) {
             let hit = if d < 0. {
-                if x.o[t] >= stop { Some((x.o[t], "stop")) } else if x.h[t] >= stop { Some((stop, "stop")) }
-                else if x.o[t] <= tgt { Some((x.o[t], "target")) } else if x.l[t] <= tgt { Some((tgt, "target")) } else { None }
+                if x.o[t] >= stop { Some((x.o[t], "stop")) } else if x.o[t] <= tgt { Some((x.o[t], "target")) } else if x.h[t] >= stop { Some((stop, "stop")) }
+                else if x.l[t] <= tgt { Some((tgt, "target")) } else { None }
             } else {
-                if x.o[t] <= stop { Some((x.o[t], "stop")) } else if x.l[t] <= stop { Some((stop, "stop")) }
-                else if x.o[t] >= tgt { Some((x.o[t], "target")) } else if x.h[t] >= tgt { Some((tgt, "target")) } else { None }
+                if x.o[t] <= stop { Some((x.o[t], "stop")) } else if x.o[t] >= tgt { Some((x.o[t], "target")) } else if x.l[t] <= stop { Some((stop, "stop")) }
+                else if x.h[t] >= tgt { Some((tgt, "target")) } else { None }
             };
             let hit = hit.or_else(|| (t >= e + hold).then_some((x.c[t], "time")));
             if let Some((px, why)) = hit { out.push(mk(d, e, fill, t, px, why, false)); pos = None; }

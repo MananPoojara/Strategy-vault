@@ -46,7 +46,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if if d > 0. { h[t] >= tp } else { l[t] <= tp } { ex = Some((t, if d > 0. { tp.max(fill) } else { tp.min(fill) }, "target", false)); }
         if ex.is_none() {
             for j in t + 1..=last {
-                if if d > 0. { l[j] <= sl } else { h[j] >= sl } { let px = if if d > 0. { o[j] <= sl } else { o[j] >= sl } { o[j] } else { sl }; ex = Some((j, px, "stop", false)); break; }
+                if (if d > 0. { l[j] <= sl } else { h[j] >= sl }) && !(d * (o[j] - tp) >= 0.) { let px = if if d > 0. { o[j] <= sl } else { o[j] >= sl } { o[j] } else { sl }; ex = Some((j, px, "stop", false)); break; }
                 if if d > 0. { h[j] >= tp } else { l[j] <= tp } { let px = if if d > 0. { o[j] >= tp } else { o[j] <= tp } { o[j] } else { tp }; ex = Some((j, px, "target", false)); break; }
             }
         }

@@ -43,7 +43,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let (stop, tgt) = if d > 0.0 { (h3, h5) } else { (l3, l5) };
                     let hit_stop = if d > 0.0 { b.l <= stop } else { b.h >= stop };
                     let hit_tgt = if d > 0.0 { b.h >= tgt } else { b.l <= tgt };
-                    let xp = if hit_stop { Some((if d > 0.0 { b.o.min(stop) } else { b.o.max(stop) }, "stop at H3/L3")) }
+                    let xp = if hit_stop && !(d * (b.o - tgt) >= 0.) { Some((if d > 0.0 { b.o.min(stop) } else { b.o.max(stop) }, "stop at H3/L3")) }
                         else if hit_tgt { Some((if d > 0.0 { b.o.max(tgt) } else { b.o.min(tgt) }, "target H5/L5")) }
                         else if k + 1 == bars.len() { Some((b.c, "exit at the close")) } else { None };
                     if let Some((px, why)) = xp {

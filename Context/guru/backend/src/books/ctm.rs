@@ -350,7 +350,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if pos.side() == 0. && t < to && t >= 40 && h[t] < h[t - 1] && l[t] > l[t - 1] {
                     let mut d = if pat == 1. { if c[t] < c[t - 1] { 1. } else if c[t] > c[t - 1] { -1. } else { 0. } } else {
                         let q = if h[t] > l[t] { (c[t] - l[t]) / (h[t] - l[t]) } else { f64::NAN };
-                        if q <= 0.35 { 1. } else if q >= 0.65 { -1. } else { 0. } };
+                        if !q.is_finite() { 0. } else if !crate::connors::dm_gt(q, 0.35, 0.35) { 1. } else if !crate::connors::dm_gt(0.65, q, 0.65) { -1. } else { 0. } };
                     if d != 0. && filt == 1. && !(d * (c[t] - c[t - 40]) > 0.) { d = 0.; }
                     if d != 0. { pos.enter(d, t, c[t], "close"); }
                 }

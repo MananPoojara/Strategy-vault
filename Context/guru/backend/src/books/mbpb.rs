@@ -88,6 +88,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut xp, mut why) = (m[m.len() - 1].c, "end of day");
         for b in &m[k0..] {
             let hs = (td > 0. && b.l <= stop) || (td < 0. && b.h >= stop);
+                let hs = hs && !(td * (b.o - tgt) >= 0.); // R4 #910
             if hs { xp = fill_px(b, Level { up: td < 0., px: stop }); why = "stop"; break; }
             let ht = (td > 0. && b.h >= tgt) || (td < 0. && b.l <= tgt);
             if ht { xp = fill_px(b, Level { up: td > 0., px: tgt }); why = "target"; break; }

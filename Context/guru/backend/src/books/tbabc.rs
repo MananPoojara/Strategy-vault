@@ -177,7 +177,7 @@ fn path(o: f64, h: f64, l: f64, c: f64) -> [f64; 4] { if h - o < o - l { [o, h, 
 
 /// First moment >= t0 at which the path reaches `lvl` (from below if `up`), with the fill price.
 fn touch(p: &[f64; 4], t0: f64, lvl: f64, up: bool) -> Option<(f64, f64)> {
-    let hit = |v: f64| if up { v >= lvl } else { v <= lvl };
+    let hit = |v: f64| if up { crate::intraday::px_ge(v, lvl) } else { crate::intraday::px_le(v, lvl) };
     let seg = (t0.floor() as usize).min(2);
     let p0 = p[seg] + (p[seg + 1] - p[seg]) * (t0 - seg as f64);
     if hit(p0) { return Some((t0, p0)); } // already through: fills at the current price (gap = open)
@@ -261,7 +261,7 @@ impl St {
                 let mut best: Option<(u8, usize)> = None;
                 for (j, o) in self.ords.iter().enumerate() {
                     if !self.live(o) { continue; }
-                    let at = match o.k { K::Open => true, _ => o.px.is_finite() && if rising(o) { op >= o.px } else { op <= o.px } };
+                    let at = match o.k { K::Open => true, _ => o.px.is_finite() && if rising(o) { crate::intraday::px_ge(op, o.px) } else { crate::intraday::px_le(op, o.px) } };
                     if at && best.map_or(true, |(br, _)| rank(o) < br) { best = Some((rank(o), j)); }
                 }
                 let Some((_, j)) = best else { break };
@@ -280,7 +280,7 @@ impl St {
                 for (j, o) in self.ords.iter().enumerate() {
                     if !o.px.is_finite() || !self.live(o) { continue; }
                     let up = rising(o);
-                    let through = |v: f64| if up { v >= o.px } else { v <= o.px };
+                    let through = |v: f64| if up { crate::intraday::px_ge(v, o.px) } else { crate::intraday::px_le(v, o.px) };
                     let hit = if through(cur) { Some((now, if g.gap { g.b } else { cur })) }
                         else if through(g.b) { Some(((o.px - g.a) / (g.b - g.a), g.fill(o.px))) } else { None };
                     let Some((tm, px)) = hit else { continue };
@@ -299,7 +299,7 @@ impl St {
 }
 
 /// The order was already through `cur` (filled at once at the current price).
-fn through_now(o: &Ord, cur: f64) -> bool { if (o.k == K::Limit) == (o.dir < 0.) { cur >= o.px } else { cur <= o.px } }
+fn through_now(o: &Ord, cur: f64) -> bool { if (o.k == K::Limit) == (o.dir < 0.) { crate::intraday::px_ge(cur, o.px) } else { crate::intraday::px_le(cur, o.px) } }
 
 /// `sim` with EP6 (#243, lane K63): with `on`, a bar whose fills differ between the two extreme orders is walked on its
 /// real 1-minute path where minutes exist (intraday_ep6::resolve_conv); every other bar is the simulator's own path.
@@ -406,7 +406,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 // Bar #4 = t+1 (pattern ends at t) or Bar #5 = t+1 (pattern ended at t-1); newest wins.
                 // One shot per pattern: a Bar #5 order is re-issued only if Bar #4 never reached the level.
                 let lvl_of = |j: usize| if d < 0. { x.l[j] - tk } else { x.h[j] + tk };
-                let unfilled_on_bar4 = |j: usize| if d < 0. { x.l[t] > lvl_of(j) } else { x.h[t] < lvl_of(j) };
+                let unfilled_on_bar4 = |j: usize| if d < 0. { crate::intraday::px_gt(x.l[t], lvl_of(j)) } else { crate::intraday::px_lt(x.h[t], lvl_of(j)) };
                 [t, t.wrapping_sub(1)].into_iter().filter(|&j| j < t + 1 && j >= 2)
                     .find(|&j| is_pat(j) && (j == t || unfilled_on_bar4(j))).map(|j| {
                     let stop = if d < 0. { hh(&x.h, 3, j) + tk } else { ll(&x.l, 3, j) - tk };

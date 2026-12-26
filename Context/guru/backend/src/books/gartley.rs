@@ -47,9 +47,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     for i in 1..n {
         if pos != 0 && i > ent.0 {
             if pos > 0 {
-                if l[i] <= stop { out.push(mk(1, ent, i, o[i].min(stop), "stop beyond X", false)); pos = 0; }
+                if l[i] <= stop && !(o[i] >= tgt) { out.push(mk(1, ent, i, o[i].min(stop), "stop beyond X", false)); pos = 0; }
                 else if h[i] >= tgt { out.push(mk(1, ent, i, o[i].max(tgt), "target A", false)); pos = 0; }
-            } else if h[i] >= stop { out.push(mk(-1, ent, i, o[i].max(stop), "stop beyond X", false)); pos = 0; }
+            } else if h[i] >= stop && !(o[i] <= tgt) { out.push(mk(-1, ent, i, o[i].max(stop), "stop beyond X", false)); pos = 0; }
             else if l[i] <= tgt { out.push(mk(-1, ent, i, o[i].min(tgt), "target A", false)); pos = 0; }
         }
         if let Some(q) = &pend {

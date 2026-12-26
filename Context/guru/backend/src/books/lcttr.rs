@@ -57,7 +57,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (hi, lo) = if *d > 0. { (h[t], l[t]) } else { (-l[t], -h[t]) };
                 let (dd, tgv) = (*d, *tg);
                 let (hit, day) = crate::intraday_ep6::stop_target(x, t, dd, stop, tgv, on, ("Trident stop", "Trident target"), || {
-                    if lo <= dd * stop { Some((if dd > 0. { o[t].min(stop) } else { o[t].max(stop) }, "Trident stop")) }
+                    if dd * (o[t] - tgv) >= 0. { Some((o[t], "Trident target")) }
+                    else if lo <= dd * stop { Some((if dd > 0. { o[t].min(stop) } else { o[t].max(stop) }, "Trident stop")) }
                     else if hi >= dd * tgv { Some((if dd > 0. { o[t].max(tgv) } else { o[t].min(tgv) }, "Trident target")) } else { None }
                 });
                 od = od.worst(day);
