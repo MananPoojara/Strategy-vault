@@ -940,8 +940,9 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
     if let Some(i)=crate::second::carried_issue(ctx,&required,from,to) {return Some(i);} // EP4 (#223): >5% carried bars
     // VIX India block: say why a rule is held on Indian instruments before any VIX-coverage message
     if let Some(i)=ctx.r.first().and_then(|r|crate::instrument_policy::vix_india_held(def,&r.ticker,india(ctx))) {return Some(i);}
-    if (def.id=="ats_cvr1" || def.id.starts_with("ptjmt_cvr4")) && crate::futures::ctx_market(ctx).is_some() { // R4 #441: on &SP the source is VXO (the book's OEX volatility index), not the served CBOE VIX
+    if ((def.id=="ats_cvr1" || def.id.starts_with("ptjmt_cvr4")) && crate::futures::ctx_market(ctx).is_some()) || (crate::books::rbhetf::is_spread(def.id) && ctx.r.first().is_some_and(|r| r.ticker==crate::futures::SPX_TICKER)) { // R4 #441: on &SP the source is VXO (the book's OEX volatility index), not the served CBOE VIX; R4 #922 (2): the same for Hanna on S&P 500 Index
         let Some(v)=ctx.series("VXO_OHLC.Close") else { return issue("needs_data","VXO data required: this context reads the CBOE OEX volatility index (VXO_OHLC), and it is not loaded.") };
+        if crate::books::rbhetf::is_spread(def.id) && crate::books::rbhetf::us_start(ctx).map_or(true,|k|from<k) { return issue("needs_data","Hanna's eight indices and the VXO are all held from 5 Mar 1997 (SOX and BTK start then). The selected period includes earlier days with no data; choose a fully covered period."); }
         let first=v.iter().position(|x|x.is_finite());
         if first.map_or(true,|k|from<k) { return issue("needs_data",format!("Required volatility-index data (VXO) begins on {}. The selected period includes earlier days with no data; choose a fully covered period.",first.map_or("(none)".to_string(),|k|ctx.r[k].date.clone()))); }
     } else if def.needs_vix {
