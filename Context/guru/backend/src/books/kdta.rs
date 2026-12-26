@@ -363,14 +363,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let seen: Vec<f64> = e[..past].iter().copied().filter(|a| a.is_finite()).collect();
             let mut standing = seen.len() > 1 && seen[seen.len() - 1] > seen[seen.len() - 2]; // R4 #926
             let mut last = seen.last().copied().unwrap_or(f64::NAN); // previous finite EMA value
-            drive(x, from, to, |i, d, _| {
+            // walked from bar 0, so the state at `from` is the one of the bar before it (R4 #930)
+            let mut out = drive(x, 0, to, |i, d, _| {
                 let (prev, now) = (last, e[past + i]);
                 if now.is_finite() { last = now; }
                 if !(now.is_finite() && prev.is_finite()) { return None; }
                 standing &= !(now < prev);
                 if d == 0 && !standing && now > prev { Some((1, "VIX 10-day EMA up".into())) }
                 else if d == 1 && now < prev { Some((0, "VIX 10-day EMA down".into())) } else { None }
-            })
+            });
+            out.retain(|t| t.legs[0].i >= from);
+            out
         }
         "kdta_rsi_wrong_long" | "kdta_rsi_wrong_short" => {
             let r = rsi(&x.c, g("rsi") as usize);
