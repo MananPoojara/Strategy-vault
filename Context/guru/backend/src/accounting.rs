@@ -74,10 +74,11 @@ fn path_marked(ctx:&Ctx,t:&Trade,level:bool)->(Vec<(usize,f64)>,usize) {
     let level=level&&!t.open&&(["stop","target","reversal"].iter().any(|w|t.reason.starts_with(w))
         ||!at(o(x))&&!at(c(x))&&!crate::intraday::left_at_close(&ctx.r[e].ticker,t)&&(rev.is_some()||gap||LEVEL_WORDS.iter().any(|w|why.contains(w)))&&inbar());
     // R4 #918: a stop is reached from the side the position is alive on, a target from the other. Some(true) = alive above the level; None = the reason names neither or both
+    // K5: a reversal takes the opposite entry's order kind first ("reversed on the opposite target" whose entry is a stop)
     let has=|words:&[&str]|words.iter().any(|w|why.contains(w));
-    let above=level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.))
-        // no word names the side: the opposite entry's order kind does; a gap fill is a target
-        .or(rev.filter(|_|level).map(|stop|stop==(t.dir>0.))).or((level&&gap).then_some(t.dir<0.));
+    let above=rev.filter(|_|level).map(|stop|stop==(t.dir>0.)).or_else(||level.then(||(has(&["stop","trail","break-even"]),has(&["target","take profit","limit","profit stop"]))).filter(|(stop,target)|stop!=target).map(|(stop,_)|stop==(t.dir>0.)))
+        // no word names the side: a gap fill is a target
+        .or((level&&gap).then_some(t.dir<0.));
     let pday=|k:usize|->Option<Vec<crate::intraday::Bar1>>{
         if let Some(f)=fm {return f.price_day(&ctx.r[k].date);} // R4 #651: blank volume does not hide a day's prices
         let mut m=ctx.minutes.and_then(|m|m.day(&ctx.r[k].date))?;
@@ -523,6 +524,16 @@ mod tests {
         x
     }
     fn named(why:&str,mut t:Trade)->Trade{t.reason=why.into();t}
+    #[test]
+    fn a_reversal_takes_the_opposite_entrys_side_not_the_word_in_its_reason() { // K5, #916
+        let r=path_rows();let x=with_minutes("916-side",&r,"2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,104.5,111,104,106\n2020-01-02,09:32,106,106,101,101\n");
+        let t=named("reversed on the opposite target",one(1.,0,105.,"close",1,102.,0));
+        let mut u=one(-1.,1,102.,"stop",2,99.,1);u.signal_i=0;
+        crate::intraday::clear_fills();crate::intraday::note_reversals("TEST",&[t.clone(),u]);
+        // the long is stopped out on the way down: the 09:31 high of 111 was lived through
+        pair(ex(&x,&t),(102./105.-1.,111./105.-1.));
+        crate::intraday::clear_fills();
+    }
     #[test]
     fn a_price_outside_the_exit_bar_or_an_entry_word_is_no_level_exit() { // R4 #918 (5)
         let r=path_rows();let x=with_minutes("918-5",&r,"2020-01-02,09:30,104,105,103,104.5\n2020-01-02,09:31,104.5,111,104,106\n");
