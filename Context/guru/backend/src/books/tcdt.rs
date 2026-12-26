@@ -405,7 +405,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d("tcdt_orbp", "ORB Preference (one direction only)", "Ch 1 · Opening Range Breakout I", "Long/Short",
         Status::NotTestable("the direction comes from the trader's \"clear bias\" - judgement"), &["E|\"only the order entered is the stop in the direction of the entry\" when a bias exists (printed pp.1, 284)"], "", None));
     v.push(d("tcdt_early_entry", "Early Entry type 1 / type 2", "Ch 2 · ORB II Early Entry", "Long/Short",
-        Status::NotTestable("needs the first five-minute bar of each session (we have only first-15-minute NIFTY series) and the trader's judgement of \"ideal action\" within 5-10 minutes; no exit rule"),
+        Status::NotTestable("needs the trader's judgement of \"ideal action\" within 5-10 minutes; no exit rule"),
         &["F|EE1: first five-minute range larger than the average of the preceding ten days' first five-minute ranges, open at one extreme, close at the other, second five minutes an equal thrust (printed pp.9-14, 283)",
           "F|EE2: first five-minute range bigger than the previous twenty days' first five-minute periods"], "", None));
     v.push(d("tcdt_id_retrace", "Inside Day patterns 5-8 · counter move to yesterday's close", "Ch 16 · Inside Days in the S&P", "Long/Short",

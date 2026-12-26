@@ -67,7 +67,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         held("fgitc_seasonal", "Presidential cycle, Kaeppel seasonal windows, Santa Claus rally", "Ch.10 (p.213-216)", "fgitc",
             NotTestable("Duplicate of kpss_monthly10 and the Stock Trader's Almanac (hsta) rules already on the site (Kaeppel's Seasonal Stock Market Trends); the book's turn-of-month window is the last 1 + first 4 days (kpss: last 2 + first 4)"), &["E|Buy the year before the election"]),
         held("fgitcwb_dia_expiry", "DIA option-expiration Friday short", "Workbook (p.118-119)", "fgitc",
-            NotTestable("has no exit: a classroom exercise 'created for this exercise (but not implemented)' from one week of data; DIA prices are held (us_data.csv), so the block is the missing exit"), &["E|Short DIA at the close before expiration Friday after a down close"]),
+            NotTestable("duplicate of itcwb_dia_expiry: the same workbook rule with the same printed exit (p.118-119)"), &["E|Short DIA at the close before expiration Friday after a down close"]),
         StrategyDef { needs_series: &["VXO_OHLC.Close"], // lane K75 (R4 #279 (3))
             ..live("fgsmc_vix", "VIX above 30 buy, below 20 out (the book's OEX VIX = VXO)", "Ch.10 · Sentiment analysis, CBOE Volatility Index (p.292-294)", "fgsmc", "Long", false,
             &["F|\"The CBOE Volatility Index (ticker = VIX) computes implied volatility of four S&P 100 (OEX) option contracts in the two front months\" (p.293): the index the CBOE renamed VXO in 2003 when the new S&P 500 VIX took the name; the vault holds VXO 1986-01-02..2021-09-23 (extra_data VXO_OHLC, CBOE), so p.src = 0 (default) reads the VXO close",

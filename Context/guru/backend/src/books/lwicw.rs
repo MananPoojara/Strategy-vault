@@ -166,7 +166,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         sd!("lwicw_sp_best_days", "S&P best short-term buy/sell days of the year", "S&P · Additional signals", "Long/Short",
             NotTestable("The table (p.43-44) gives a TDOM per month with results but no entry order or exit."), &[], ""),
         sd!("lwicw_setups", "Set-ups: Williams Valuation Index, Commercials (COT) index, +60 DMI, pinch and paunch, Market Vane sentiment, seasonals, open interest, premiums", "Set-ups", "Long/Short",
-            NeedsData("Needs commodity futures, Gold, COT commercial positions (held), Market Vane sentiment (not held), open interest and spread (nearby/next) data; the readings are also used by judgement ('a cluster of at least 4', p.1)."), &[], ""),
+            NeedsData("Needs Market Vane sentiment, open interest and spread (nearby/next) data, which are not held (commodity futures, gold and COT commercial positions are); the readings are also used by judgement ('a cluster of at least 4', p.1)."), &[], ""),
         sd!("lwicw_18day_ma", "18-day moving average two-bar entry", "Entry techniques", "Long/Short",
             NotTestable("The entry is exact (two consecutive non-inside days with lows above / highs below the 18-day average, enter at their highest high / lowest low, p.17) but no exit is given in this manual; the same rule is the live card lwstc_ma18_two_bar (Sure Thing Commodity Trading p.62-63, whose table takes all buys and sells = stop and reverse); count once."), &[], ""),
         sd!("lwicw_failure_days", "Fake out day, smash day, naked close, specialists' trap, qualified trend line, Pro-Go, volatility breakout, 3-bar exit, triangles, 8-week box", "Entry / exit techniques", "Long/Short",
