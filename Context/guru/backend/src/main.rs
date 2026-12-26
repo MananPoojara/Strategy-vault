@@ -963,9 +963,9 @@ const STANDING_CARDS:&[&str]=&["dmadw_weekly", "dmtfly_flying", "dmtfly_flying_n
 fn standing_note(ctx:&Ctx,id:&str,(state,from,next,to):(i8,usize,Option<usize>,usize))->Option<String>{
     if !STANDING_CARDS.contains(&id){return None;}
     let side=if state>0{"long"}else{"short"};
-    let Some(i)=next else {return Some(format!("The rule was already {side} when the data start; no {} signal inside the data, so no trade is shown.",if state>0{"buy"}else{"new"}));};
+    let Some(i)=next else {return Some(format!("The rule was already {side} at the start of this test period; no new signal inside this period, so no trade is shown."));};
     let long_enough=day_number(&ctx.r[i].date)-day_number(&ctx.r[from].date)>=365||(i-from)*10>to-from;
-    long_enough.then(||format!("The rule was already {side} when this data starts; that position is not shown, the first trade is the next new signal on {}.",ctx.r[i].date))
+    long_enough.then(||format!("The rule was already {side} at the start of this test period; that position is not shown, the first trade is the next new signal on {}.",ctx.r[i].date))
 }
 /// Plain notes for a run whose start or end moved to the data's coverage (API fields auto_start / auto_end).
 #[derive(Clone,Default)]
@@ -2621,6 +2621,11 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_price_scale_note_and_a_standing_note_are_both_sent(){ // R4 #926
+        let a=super::Auto{scale:Some("Scale."),standing:Some("Standing.".into()),..Default::default()};
+        assert_eq!(a.json(),",\"price_scale\":\"Scale. Standing.\"");
+    }
     #[test]
     fn quote_bar_note_needs_twenty_in_a_row_inside_the_window(){
         // test fixture, not market data: flag = a quote-style bar (both forms alternate), else a normal bar

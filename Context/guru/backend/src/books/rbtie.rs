@@ -66,10 +66,11 @@ pub fn take_standing() -> Option<(i8, usize, Option<usize>, usize)> { STANDING.w
 pub fn target_trades(x: &Ctx, tgt: &[i8], from: usize, to: usize, next_open: bool, why: &str) -> Vec<Trade> {
     let (mut out, mut cur) = (vec![], None::<(i8, usize, f64)>);
     let kind = if next_open { "open" } else { "close" };
-    if from > 0 && from <= to && tgt[from] != 0 && tgt[from] == tgt[from - 1] {
+    // every call sets or clears it: the last window walked is the one reported
+    STANDING.with(|c| c.set((from > 0 && from <= to && tgt[from] != 0 && tgt[from] == tgt[from - 1]).then(|| {
         let next = (from + 1..=to).find(|&i| tgt[i] != tgt[i - 1] && tgt[i] != 0).filter(|&i| !next_open || i < to);
-        STANDING.with(|c| c.set(Some((tgt[from], from, next, to))));
-    }
+        (tgt[from], from, next, to)
+    })));
     for i in from..=to {
         if i > 0 && tgt[i] == tgt[i - 1] { continue; }
         let want = tgt[i];
@@ -141,6 +142,9 @@ mod tests {
         assert_eq!(take_standing(), Some((1, 1, Some(4), 5)));
         target_trades(&x, &[0, 1, 1, 1, 1, 1], 1, 5, true, "");
         assert_eq!(take_standing(), None); // a change seen on the first bar is a signal
+        target_trades(&x, &[1, 1, 1, 0, 1, 1], 1, 5, true, "");
+        target_trades(&x, &[0, 1, 1, 1, 1, 1], 1, 5, true, "");
+        assert_eq!(take_standing(), None); // a second call replaces the first
     }
     #[test]
     fn drv_matches_the_workbook_example_and_reverses() {
