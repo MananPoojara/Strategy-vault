@@ -297,16 +297,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in 0..n {
                 e[i] = if c[i] > o[i] { 1. } else if c[i] < o[i] { -1. } else if i > 0 { e[i - 1] } else { 0. };
                 if i < 49 { continue; }
-                if s2[i] < s5[i] { v[0] = 1.; } if s2[i] > s5[i] { v[0] = -1.; }
-                if c[i] > s40[i] { v[1] = 1.; } if c[i] < s40[i] { v[1] = -1.; }
+                // R4 #937: averages and ranges are computed; equal except for rounding keeps the last state
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[i]);
+                if gt(s5[i], s2[i]) { v[0] = 1.; } if gt(s2[i], s5[i]) { v[0] = -1.; }
+                if gt(c[i], s40[i]) { v[1] = 1.; } if gt(s40[i], c[i]) { v[1] = -1.; }
                 let (mx, mn) = (hi(c, i - 49, i), lo(c, i - 49, i));
                 let hb = (0..50).find(|&k| c[i - k] == mx).unwrap_or(0);
                 let lb = (0..50).find(|&k| c[i - k] == mn).unwrap_or(0);
                 if hb > lb { v[2] = 1.; } if hb < lb { v[2] = -1.; }
-                if (rg[i] < r10[i] && c[i] > c[i - 1]) || (rg[i] > r10[i] && c[i] < c[i - 1]) { v[3] = 1.; }
-                if (rg[i] < r10[i] && c[i] < c[i - 1]) || (rg[i] > r10[i] && c[i] > c[i - 1]) { v[3] = -1.; }
+                if (gt(r10[i], rg[i]) && c[i] > c[i - 1]) || (gt(rg[i], r10[i]) && c[i] < c[i - 1]) { v[3] = 1.; }
+                if (gt(r10[i], rg[i]) && c[i] < c[i - 1]) || (gt(rg[i], r10[i]) && c[i] > c[i - 1]) { v[3] = -1.; }
                 let mid = (h15[i] + l15[i]) / 2.;
-                if c[i] > mid { v[4] = 1.; } if c[i] < mid { v[4] = -1.; }
+                if gt(c[i], mid) { v[4] = 1.; } if gt(mid, c[i]) { v[4] = -1.; }
                 let ae = (e[i] + e[i - 1] + e[i - 2]) / 3.;
                 if ae < 0. { v[5] = 1.; } if ae > 0. { v[5] = -1.; }
                 tot[i] = if comp == 0 { v.iter().sum() } else { v[comp.min(6) - 1] };
@@ -326,12 +328,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if t < 10 || !(fin(s200[t - 10]) && fin(ax[t - 10])) { return vec![]; }
                 let sd = pos.side();
                 if sd == 0. {
-                    if s200[t] > s200[t - 10] && l[t] < s15[t] && s100[t] > s100[t - 10] && ax[t] > ax[t - 10] { basis = c[t]; return vec![ent(1., K::Stop, h[t] + tick)]; }
-                    if s200[t] < s200[t - 10] && h[t] > s15[t] && s100[t] < s100[t - 10] && ax[t] > ax[t - 10] { basis = c[t]; return vec![ent(-1., K::Stop, l[t] - tick)]; }
+                    let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[t]);
+                    let adx_up = crate::connors::dm_gt(ax[t], ax[t - 10], 100.);
+                    if gt(s200[t], s200[t - 10]) && gt(s15[t], l[t]) && gt(s100[t], s100[t - 10]) && adx_up { basis = c[t]; return vec![ent(1., K::Stop, h[t] + tick)]; }
+                    if gt(s200[t - 10], s200[t]) && gt(h[t], s15[t]) && gt(s100[t - 10], s100[t]) && adx_up { basis = c[t]; return vec![ent(-1., K::Stop, l[t] - tick)]; }
                     return vec![];
                 }
                 let mut z = vec![];
-                if (sd > 0. && s100[t] < s100[t - 10]) || (sd < 0. && s100[t] > s100[t - 10]) { z.push(ext(-sd, K::Mkt, f64::NAN)); }
+                if (sd > 0. && crate::connors::dm_gt(s100[t - 10], s100[t], c[t])) || (sd < 0. && crate::connors::dm_gt(s100[t], s100[t - 10], c[t])) { z.push(ext(-sd, K::Mkt, f64::NAN)); }
                 z.push(ext(-sd, K::Stop, basis * (1. - sd * 0.05)));
                 z.push(ext(-sd, K::Lim, basis * (1. + sd * 0.05)));
                 z

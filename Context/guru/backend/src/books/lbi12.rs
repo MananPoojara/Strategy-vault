@@ -307,8 +307,8 @@ fn sim(id: &str, x: &Ctx, p: &[f64], s: usize, e: usize, opt: &Opt) -> Vec<Trade
                 if !rih.is_finite() { continue; }
                 let mid = (rih + ril) / 2.;
                 let d = b.dir();
-                if d > 0. && l[i] <= mid { b.exit(i, o[i].min(mid), i, "midpoint stop (neutral)"); }
-                else if d < 0. && h[i] >= mid { b.exit(i, o[i].max(mid), i, "midpoint stop (neutral)"); }
+                if d > 0. && crate::intraday::px_le(l[i], mid) { b.exit(i, o[i].min(mid), i, "midpoint stop (neutral)"); }
+                else if d < 0. && crate::intraday::px_ge(h[i], mid) { b.exit(i, o[i].max(mid), i, "midpoint stop (neutral)"); }
                 if c[i] > rih { b.go(1., i, c[i], i, "close", "close below RI low (reverse)"); }
                 else if c[i] < ril { b.go(-1., i, c[i], i, "close", "close above RI high (reverse)"); }
             }
@@ -382,12 +382,15 @@ fn sim(id: &str, x: &Ctx, p: &[f64], s: usize, e: usize, opt: &Opt) -> Vec<Trade
                 let v = ind[k(i)];
                 if !v.is_finite() { continue; }
                 let d = b.dir();
+                // R4 #937: equal except for rounding is equal; the oscillators are on a -100..100 scale, dmc and mab are prices
+                let s = if id == "lbi12_dmc" || id == "lbi12_mab" { c[i] } else { 100. };
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, s);
                 let (lx, sx, le, se) = match id {
-                    "lbi12_dri" => (v <= 0., v >= 0., v >= et, v <= -et),
-                    "lbi12_ref" => (v < 0., v > 0., v > et, v < -et),
-                    "lbi12_rnq" => { let sg = aux[k(i)]; (sg < 0., sg > 0., v > et, v < -et) }
-                    "lbi12_mab" => { let band = aux[k(i)]; (c[i] < v, c[i] > v, c[i] > v * (1. + band), c[i] < v * (1. - band)) }
-                    _ => (v < 0., v > 0., v > 0., v < 0.),
+                    "lbi12_dri" => (!gt(v, 0.), !gt(0., v), !gt(et, v), !gt(v, -et)),
+                    "lbi12_ref" => (gt(0., v), gt(v, 0.), gt(v, et), gt(-et, v)),
+                    "lbi12_rnq" => { let sg = aux[k(i)]; (sg < 0., sg > 0., gt(v, et), gt(-et, v)) }
+                    "lbi12_mab" => { let band = aux[k(i)]; (gt(v, c[i]), gt(c[i], v), gt(c[i], v * (1. + band)), gt(v * (1. - band), c[i])) }
+                    _ => (gt(0., v), gt(v, 0.), gt(v, 0.), gt(0., v)),
                 };
                 let mut target = d;
                 if (d > 0. && lx) || (d < 0. && sx) { target = 0.; }

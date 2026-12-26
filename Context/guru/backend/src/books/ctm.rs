@@ -30,8 +30,10 @@ pub fn reach(x: &Ctx, i: usize, z: &Ord) -> Option<(u8, f64)> {
     if z.k == K::Mkt { return Some((0, o)); }
     let up = (z.k == K::Stop) == (z.d > 0.);
     let leg = if up == high_first(o, h, l) { 1 } else { 2 };
-    if up { if o >= z.px { Some((0, o)) } else if h >= z.px { Some((leg, z.px)) } else { None } }
-    else if o <= z.px { Some((0, o)) } else if l <= z.px { Some((leg, z.px)) } else { None }
+    // R4 #937: levels are sums; reaching one except for rounding is reaching it
+    use crate::intraday::{px_ge, px_le};
+    if up { if px_ge(o, z.px) { Some((0, o)) } else if px_ge(h, z.px) { Some((leg, z.px)) } else { None } }
+    else if px_le(o, z.px) { Some((0, o)) } else if px_le(l, z.px) { Some((leg, z.px)) } else { None }
 }
 
 /// Bar i: a market exit fills at the open; then the first still-valid order the price reaches fills (one per bar): by leg,
