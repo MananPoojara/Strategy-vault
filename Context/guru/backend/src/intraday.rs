@@ -142,7 +142,7 @@ impl Minutes {
     }
     /// R4 #824 / #918: how far a price may lie outside this day's daily bar.
     pub fn tolerance(&self, date: &str, bar: (f64, f64)) -> f64 { slack(date, &self.day_raw(date).unwrap_or_default(), bar, self.us()).1 }
-    pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
+    pub fn day(&self, date: &str) -> Option<Vec<Bar1>> { MINUTES_READ.with(|f| f.set(true)); self.day_raw(date).and_then(|m| self.read_through_daily(date, m)) }
     /// M2-1216: true when the day's FIRST minute (the session-open minute of the file) lies outside the daily low..high and `read_through_daily`
     /// therefore dropped it. The only fact the minute walk uses to treat daily open -> first kept minute as travelled, not a jump.
     pub fn opening_minute_dropped(&self, date: &str) -> bool {
@@ -511,6 +511,54 @@ pub fn twins(trades: &[crate::connors::Trade]) -> Vec<(usize, usize)> {
 }
 /// Which of the trades sharing a key the next lookups are for; (0, 0) = none.
 pub fn set_twin(t: (usize, usize)) { TWIN.with(|c| c.set(t)); }
+
+thread_local! { static MINUTES_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+/// Was any minute day read on this thread since the last call? (R4 #988: a run that reads minutes is a minute-bar run.)
+pub fn take_minutes_read() -> bool { MINUTES_READ.with(|f| f.replace(false)) }
+/// R4 #988: the first prints of the cash S&P 500 are stale, so an order due at the session's first open fills at the open of the
+/// 2nd minute (from 2017) or the 6th (before). One place for every minute-bar card: prices equal to that open are replaced after
+/// the run; levels and windows are left as read. A same-day exit that the minutes reach only before the entry fill moves to the
+/// entry price's side of it: at the later open when already beyond, else at the next touch, else at the close.
+// shortcut: a level the card set from the stale entry price (stop = entry - x) keeps its value; re-derive per card if a ruling asks.
+pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Trade]) {
+    let Some(ticker) = x.r.first().map(|r| r.ticker.as_str()).filter(|t| *t == "SPX") else { return };
+    let Some(min) = x.minutes else { return };
+    for t in trades {
+        let before = t.clone();
+        // (minutes of bar i, index of the late minute) when `px` is that day's first open
+        let late = |i: usize, px: f64| {
+            let r = &x.r[i];
+            let m = min.day(&r.date)?;
+            let k = if r.date.as_str() >= "2017" { 1 } else { 5 };
+            let at = m.iter().position(|b| b.m >= m[0].m + k)?;
+            (same_px(px, m[0].o) || same_px(px, r.open)).then_some((m, at))
+        };
+        let mut entry_at = None;
+        for (n, l) in t.legs.iter_mut().enumerate() {
+            if let Some((m, at)) = late(l.i, l.px) { l.px = m[at].o; if n == 0 { entry_at = Some((l.i, m, at)); } }
+        }
+        for e in &mut t.exits { if let Some((m, at)) = late(e.0, e.1) { e.1 = m[at].o; } }
+        if !t.open {
+            if let Some((m, at)) = late(t.exit_i, t.exit_px) { t.exit_px = m[at].o; }
+            else if let Some((_, m, at)) = entry_at.as_ref().filter(|e| e.0 == t.exit_i && t.exits.is_empty()) {
+                let px = t.exit_px;
+                let reached = |b: &Bar1| px_ge(px, b.l) && px_le(px, b.h);
+                if m[..*at].iter().any(reached) && !m[*at..].iter().any(reached) {
+                    // a stop sits below a long's entry (above a short's), a target on the other side
+                    let stop = (px - before.legs[0].px) * t.dir < 0.;
+                    let beyond = (m[*at].o - px) * t.dir * if stop { -1. } else { 1. } >= 0.;
+                    t.exit_px = if beyond { m[*at].o } else { m[m.len() - 1].c };
+                }
+            }
+        }
+        if t.legs[0].px != before.legs[0].px || t.exit_px != before.exit_px {
+            move_fill(ticker, &before, t);
+            if let (Some(v), Some((_, m, at))) = (fill_minutes(ticker, t), entry_at) {
+                note_fill(ticker, t, (v.0.max(m[at].m - 1), v.1.max(m[at].m), v.2));
+            }
+        }
+    }
+}
 // ---- end intraday wave 1
 
 // ---- intraday wave 2a block (claude/intraday-w2a, 2026-10-29)
@@ -790,6 +838,22 @@ mod q18_daily_range_tests {
         Minutes::load(dir.to_str().unwrap(), "T").unwrap()
     }
     fn row(d: &str, lo: f64, hi: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: lo, high: hi, low: lo, close: hi, volume: None } }
+    #[test]
+    fn r4_988_spx_first_open_fills_at_the_late_open() {
+        let day: &[&str] = &["09:30,100,100,90,95", "09:31,101,102,101,102", "09:32,102,103,102,103", "09:33,103,104,103,104",
+            "09:34,104,105,104,105", "09:35,105,106,105,106", "09:36,106,107,106,107"];
+        let m: &'static Minutes = Box::leak(Box::new(load("late_open", &[("2016-01-04", day), ("2017-01-03", day)])));
+        let rows: Vec<crate::Row> = ["2016-01-04", "2017-01-03"].iter().map(|d| crate::Row { ticker: "SPX".into(), date: d.to_string(), open: 100., high: 107., low: 90., close: 107., volume: None }).collect();
+        let mut x = crate::connors::Ctx::new(&rows, &rows, &[]);
+        x.minutes = Some(m);
+        let tr = |i, px, xp| day_trade(1., i, px, i, xp, "r", "open", false);
+        let mut t = vec![tr(0, 100., 107.), tr(1, 100., 107.), tr(1, 100., 92.), tr(1, 103., 100.)];
+        late_open_fill(&x, &mut t);
+        let got: Vec<(f64, f64)> = t.iter().map(|t| (t.legs[0].px, t.exit_px)).collect();
+        // 6th minute before 2017, 2nd from it; a stop at 92 reached only before the late entry stays untouched above it: out at the close;
+        // an exit at the open is moved too, a level entry is not.
+        assert_eq!(got, vec![(105., 107.), (101., 107.), (101., 107.), (103., 101.)]);
+    }
     #[test]
     fn minute_outside_the_daily_range_is_dropped_and_a_mismatched_day_rejected() {
         let ten: Vec<String> = (0..10).map(|k| format!("09:{:02},100,101,99,100", 30 + k)).collect();
