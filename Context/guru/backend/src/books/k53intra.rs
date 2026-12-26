@@ -285,7 +285,7 @@ fn stoops_fill(m: &[Bar1], d: f64, lv: f64, cap: f64, tick: f64) -> Option<(f64,
             let s = stop_at(worse(ex, q.o), q.o);
             return Some((q.o, s, k, d * (adv - s) <= 0.0));
         }
-        let adv_first = (q.h - q.o - (q.o - q.l)) * d > 0.0 || (q.h - q.o == q.o - q.l && d > 0.0); // tie while flat: low first
+        let adv_first = (q.h - q.o - (q.o - q.l)) * d > 0.0 || (crate::intraday_ep6::open_side(q.o, q.h, q.l) == std::cmp::Ordering::Equal && d > 0.0); // tie while flat: low first
         if adv_first { let s = stop_at(worse(ex, adv), lv); return Some((lv, s, k, d * (q.c - s) <= 0.0)); }
         let s = stop_at(worse(ex, q.o), lv);
         return Some((lv, s, k, d * (adv - s) <= 0.0));

@@ -50,7 +50,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
         let (px, why) = if dir * (oj - stp) <= 0.0 { (oj, "stop (gap at the open)") } else if dir * (oj - obj) >= 0.0 { (oj, "objective (gap at the open)") }
             else if hit_o && hit_s {
                 // both inside the bar: the TradeStation default path decides (high first when the high is nearer the open, a tie: the high)
-                let up_first = hj - oj <= oj - lj;
+                let up_first = crate::intraday_ep6::ts_high_first(oj, hj, lj);
                 if (dir > 0.0) == up_first { (obj, "objective") } else { (stp, "stop") }
             } else if hit_o { (obj, "objective") } else if hit_s { (stp, "stop") } else { (cj, "exit on the Day-2 close") };
         t.exit_i = j; t.exit_px = px; t.reason = why.into(); t.open = false; t.signal_i = j;

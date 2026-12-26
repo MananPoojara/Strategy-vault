@@ -38,8 +38,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// Price nearest the open came first (p.87); then the close came last; exact tie = high first.
 fn high_first(o: f64, h: f64, l: f64, c: f64) -> bool {
-    if h - o != o - l { return h - o < o - l; }
-    if c - l != h - c { return c - l < h - c; }
+    if crate::intraday_ep6::open_side(o, h, l) != std::cmp::Ordering::Equal { return crate::intraday_ep6::open_side(o, h, l).is_lt(); }
+    if crate::intraday_ep6::open_side(c, h, l) != std::cmp::Ordering::Equal { return crate::intraday_ep6::open_side(c, h, l).is_gt(); }
     true
 }
 

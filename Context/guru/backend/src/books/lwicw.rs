@@ -455,7 +455,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
             ev
         };
         let mut st = Bar3 { pos: pos.take(), out: vec![], entered: false, exited: false, i, reverse: cfg.reverse };
-        let day = crate::intraday_ep6::resolve(x, i, cfg.order, h - o <= o - l, &mut st, daily, &walk);
+        let day = crate::intraday_ep6::resolve(x, i, cfg.order, crate::intraday_ep6::ts_high_first(o, h, l), &mut st, daily, &walk);
         for (mut p, px, why) in st.out { p.od = p.od.worst(day); out.push(done(&p, i, px, why)); }
         pos = st.pos;
         if let Some(p) = pos.as_mut() { p.od = p.od.worst(day); }

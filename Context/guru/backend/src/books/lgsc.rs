@@ -105,7 +105,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (b, s) = (o[k] + f, o[k] - f);
         let bh = (side == 0. || side == 1.) && h[k] >= b;
         let sh = (side == 0. || side == -1.) && l[k] <= s;
-        let d = if bh && sh { if o[k] - l[k] <= h[k] - o[k] { -1. } else { 1. } } else if bh { 1. } else if sh { -1. } else { 0. };
+        let d = if bh && sh { if crate::intraday_ep6::open_side(o[k], h[k], l[k]).is_ge() { -1. } else { 1. } } else if bh { 1. } else if sh { -1. } else { 0. };
         if d == 0. { continue; }
         let px = if d > 0. { b.max(o[k]) } else { s.min(o[k]) };
         pos = Some((d, k, px, px, f64::NAN));

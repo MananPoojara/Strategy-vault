@@ -56,7 +56,7 @@ pub fn stop_bar(o: f64, h: f64, l: f64, c: f64, orders: &[(f64, Ord, &'static st
             if is_exit == pass && if up(k) { lv <= o } else { lv >= o } { apply(o, k, nm, pos, &mut fills); }
         }
     }
-    let path = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+    let path = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
     for s in path.windows(2) {
         let (a, b) = (s[0], s[1]);
         let mut cand: Vec<_> = orders.iter().copied().filter(|&(lv, k, _)| if b > a { up(k) && lv > a && lv <= b } else if b < a { !up(k) && lv < a && lv >= b } else { false }).collect();

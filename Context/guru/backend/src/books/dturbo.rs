@@ -65,7 +65,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             // execute the orders placed at the previous close over bar k
             if !pend.is_empty() {
                 let (ops, his, los, cls) = (s * op, if s > 0.0 { hi } else { -lo }, if s > 0.0 { lo } else { -hi }, s * cl);
-                let first_hi = hi - op < op - lo; // the engine's path: the extreme nearer the open first (original space)
+                let first_hi = crate::intraday_ep6::open_side(op, hi, lo).is_lt(); // the engine's path: the extreme nearer the open first (original space)
                 let path: [f64; 3] = if first_hi { [hi, lo, cl] } else { [lo, hi, cl] };
                 let path = [s * path[0], s * path[1], s * path[2]];
                 let _ = (his, los, cls);

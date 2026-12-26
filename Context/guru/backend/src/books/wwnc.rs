@@ -385,7 +385,7 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
         let daily = |st: &mut (Rt, bool, Option<Trade>, Vec<Trade>), hf: bool| { let mut e = walk(st, &[]); e.extend(walk(st, &bar_segs(o, h, l, c, hf))); e };
         let before = cur.as_ref().map(|t| t.legs[0].i);
         let mut st = (s, done, cur.take(), vec![]);
-        let day = resolve(x, i, on, h - o < o - l, &mut st, &daily, &walk);
+        let day = resolve(x, i, on, crate::intraday_ep6::open_side(o, h, l).is_lt(), &mut st, &daily, &walk);
         (s, done, cur) = (st.0, st.1, st.2);
         for mut t in st.3 {
             if Some(t.legs[0].i) == before { mark(&mut t, od); }

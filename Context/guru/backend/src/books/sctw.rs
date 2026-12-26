@@ -58,7 +58,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 /// Bar-path time at which a stop is touched (None = not touched). 0 = at the open (gap fill at the open).
 /// `buy` = stop above the market (buy / buy-to-cover), else sell stop.
 pub(crate) fn touch(o: f64, h: f64, l: f64, level: f64, buy: bool) -> Option<f64> {
-    let high_first = h - o <= o - l;
+    let high_first = crate::intraday_ep6::ts_high_first(o, h, l);
     let frac = |a: f64, b: f64| if b > 0.0 { a / b } else { 0.0 };
     if buy {
         if level <= o { return Some(0.0); }

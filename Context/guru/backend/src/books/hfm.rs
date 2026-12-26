@@ -258,7 +258,7 @@ fn entry_bar_stop(x: &Ctx, k: usize, dir: f64, stop: f64, conservative: bool) ->
 /// of the path reaches it.
 fn bar_path_stop(x: &Ctx, k: usize, dir: f64, lvl: f64, stop: f64) -> bool {
     let (o, h, l, c) = (x.o[k], x.h[k], x.l[k], x.c[k]);
-    let v = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+    let v = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
     let j = if dir * (o - lvl) >= 0.0 { Some(1) } else { (1..4).find(|&j| dir * (v[j] - lvl) >= 0.0) };
     j.map_or(false, |j| v[j..].iter().any(|p| dir * (p - stop) <= 0.0))
 }

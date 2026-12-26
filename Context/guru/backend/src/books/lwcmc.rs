@@ -114,7 +114,7 @@ fn channel(x: &Ctx, from: usize, to: usize, ne: usize, nx: usize) -> Vec<Trade> 
             if o[i] >= be { pos = Some(Pos { dir: 1.0, i, px: o[i] }); used[0] = true; }
             else if o[i] <= se { pos = Some(Pos { dir: -1.0, i, px: o[i] }); used[1] = true; }
         }
-        let path = if h[i] - o[i] <= o[i] - l[i] { [o[i], h[i], l[i], c[i]] } else { [o[i], l[i], h[i], c[i]] };
+        let path = if crate::intraday_ep6::ts_high_first(o[i], h[i], l[i]) { [o[i], h[i], l[i], c[i]] } else { [o[i], l[i], h[i], c[i]] };
         for s in 0..3 {
             let (mut cur, end) = (path[s], path[s + 1]);
             let up = end > cur;

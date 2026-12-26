@@ -190,7 +190,7 @@ fn fc_orson(x: &Ctx, to: usize, len: usize, filter: f64) -> Book {
             };
             step(&mut b, o[i], o[i], true, true);
             step(&mut b, o[i], o[i], true, false);
-            let high_first = h[i] - o[i] <= o[i] - l[i];
+            let high_first = crate::intraday_ep6::ts_high_first(o[i], h[i], l[i]);
             let (p1, p2) = if high_first { (h[i], l[i]) } else { (l[i], h[i]) };
             for (a, z) in [(o[i], p1), (p1, p2), (p2, c[i])] { step(&mut b, a, z, false, z >= a); }
         }

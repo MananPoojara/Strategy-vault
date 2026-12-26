@@ -145,7 +145,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pend: Option<usize> = None; // setup bar of the working entry order
     for t in from.max(2)..=to {
         // working levels for this bar: (level, rising?, kind) kind 0 entry, 1 initial/reversal stop, 2 target, 3/4 third stops
-        let hf = h[t] - o[t] <= o[t] - l[t];
+        let hf = crate::intraday_ep6::ts_high_first(o[t], h[t], l[t]);
         let pts = if hf { [h[t], l[t], c[t]] } else { [l[t], h[t], c[t]] };
         let mut px = o[t];
         let mut first = true;

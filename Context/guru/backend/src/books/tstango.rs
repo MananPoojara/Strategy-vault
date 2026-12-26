@@ -121,7 +121,7 @@ pub fn run_ts_pp_ep6(x: &Ctx, from: usize, to: usize, ep6: bool, mut f: impl FnM
                 ev
             };
             let segs = |hf| crate::intraday_ep6::bar_segs(op, hi, lo, cl, hf);
-            let day = crate::intraday_ep6::resolve(x, i, ep6, hi - op < op - lo, &mut s, |s, hf| walk(s, &segs(hf)), &walk);
+            let day = crate::intraday_ep6::resolve(x, i, ep6, crate::intraday_ep6::open_side(op, hi, lo).is_lt(), &mut s, |s, hf| walk(s, &segs(hf)), &walk);
             if s.pos != 0 { s.od = s.od.worst(day); }
             drain(&mut s, &mut out, day);
         }

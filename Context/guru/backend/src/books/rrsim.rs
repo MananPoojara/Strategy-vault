@@ -154,13 +154,13 @@ impl<'a> Eng<'a> {
                 ev
             };
             let mut st = (self.s.clone(), done);
-            let day = resolve(x, i, true, hi - op < op - lo, &mut st, |s, hf| walk(s, &bar_segs(op, hi, lo, cl, hf)), &walk);
+            let day = resolve(x, i, true, crate::intraday_ep6::open_side(op, hi, lo).is_lt(), &mut st, |s, hf| walk(s, &bar_segs(op, hi, lo, cl, hf)), &walk);
             self.s = st.0;
             if self.s.pos != 0 { self.s.od = self.s.od.worst(day); }
             self.drain(day);
             return;
         }
-        let path = if (hi - op < op - lo) != self.flip { [hi, lo, cl] } else { [lo, hi, cl] };
+        let path = if (crate::intraday_ep6::open_side(op, hi, lo).is_lt()) != self.flip { [hi, lo, cl] } else { [lo, hi, cl] };
         let mut cur = op;
         let mut seg = 0;
         while seg < 3 {

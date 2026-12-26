@@ -173,7 +173,7 @@ struct Pos { dir: f64, px: f64, i: usize, sig: usize, ext: f64, aux: f64, kind: 
 fn ord(dir: f64, px: f64, k: K, entry: bool, tag: &'static str) -> Ord { Ord { dir, px, k, entry, tag, aux: f64::NAN } }
 
 /// TradeStation bar path: open, nearer extreme, other extreme, close.
-fn path(o: f64, h: f64, l: f64, c: f64) -> [f64; 4] { if h - o < o - l { [o, h, l, c] } else { [o, l, h, c] } }
+fn path(o: f64, h: f64, l: f64, c: f64) -> [f64; 4] { if crate::intraday_ep6::open_side(o, h, l).is_lt() { [o, h, l, c] } else { [o, l, h, c] } }
 
 /// First moment >= t0 at which the path reaches `lvl` (from below if `up`), with the fill price.
 fn touch(p: &[f64; 4], t0: f64, lvl: f64, up: bool) -> Option<(f64, f64)> {

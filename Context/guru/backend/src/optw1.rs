@@ -296,7 +296,7 @@ impl Leg {
             l.seg(x1, x2, false, m, ev);
             l.seg(x2, z.c, false, m, ev);
         };
-        let hf = z.h - z.o <= z.o - z.l;
+        let hf = crate::intraday_ep6::ts_high_first(z.o, z.h, z.l);
         let (mut e1, mut e2) = (Vec::new(), Vec::new());
         let mut other = base.clone();
         walk(self, hf, &mut e1);

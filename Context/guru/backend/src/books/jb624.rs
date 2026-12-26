@@ -673,7 +673,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 /// Bar path as TradeStation assumes it without intrabar data: open, the extreme nearer the open, the other extreme, close.
 pub fn bar_path(x: &Ctx, i: usize) -> [f64; 4] {
-    if x.h[i] - x.o[i] <= x.o[i] - x.l[i] { [x.o[i], x.h[i], x.l[i], x.c[i]] } else { [x.o[i], x.l[i], x.h[i], x.c[i]] }
+    if crate::intraday_ep6::ts_high_first(x.o[i], x.h[i], x.l[i]) { [x.o[i], x.h[i], x.l[i], x.c[i]] } else { [x.o[i], x.l[i], x.h[i], x.c[i]] }
 }
 
 /// EP6 (lane K62, decision #243): the entry bar of a stop entry at `lvl` (direction `d`) whose protective stop lies `sl`

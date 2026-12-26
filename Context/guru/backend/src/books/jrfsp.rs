@@ -112,7 +112,7 @@ impl St {
     /// Bar t on the daily path: open, nearer extreme, other extreme, close (the module's convention).
     fn bar(&mut self, x: &Ctx, t: usize, w: &Wk) {
         let (o, h, l, c) = (x.o[t], x.h[t], x.l[t], x.c[t]);
-        let hf = h - o <= o - l;
+        let hf = crate::intraday_ep6::ts_high_first(o, h, l);
         let pts = if hf { [o, h, l, c] } else { [o, l, h, c] };
         let mut px = o;
         self.step(x, t, w, true, &mut px, o, false);

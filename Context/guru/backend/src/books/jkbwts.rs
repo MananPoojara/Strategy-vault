@@ -145,7 +145,7 @@ impl St<'_> {
     /// A daily bar's path ends at the close (R4 #783), so a stop armed after the second extreme can still fill that day.
     fn walk(&mut self, i: usize, o: f64, h: f64, l: f64, live: &mut Vec<Ord>) {
         let c = if self.close_leg { self.x.c[i] } else { f64::NAN };
-        let path = if o - l <= h - o { [o, l, h, c] } else { [o, h, l, c] };
+        let path = if crate::intraday_ep6::open_side(o, h, l).is_ge() { [o, l, h, c] } else { [o, h, l, c] };
         let mut at = o;
         let mut first = true;
         for &to in path[1..].iter().filter(|v| v.is_finite()) {

@@ -265,7 +265,7 @@ fn rangeleader(x: &Ctx, from: usize, to: usize, stop: f64, tgt: f64) -> Vec<Trad
         let mut pos: Option<(f64, f64, bool)> = None; // (dir, entry px, ambiguous)
         for z in &bars {
             let mut alt = st;
-            let (f, g) = (rl_minute(z, &mut st, lv, z.h - z.o < z.o - z.l), rl_minute(z, &mut alt, lv, !(z.h - z.o < z.o - z.l)));
+            let (f, g) = (rl_minute(z, &mut st, lv, crate::intraday_ep6::open_side(z.o, z.h, z.l).is_lt()), rl_minute(z, &mut alt, lv, !(crate::intraday_ep6::open_side(z.o, z.h, z.l).is_lt())));
             let a = f != g;
             for (k, px) in f {
                 match k {

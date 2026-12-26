@@ -241,7 +241,7 @@ pub struct Stop { pub px: f64, pub dir: i8 }
 /// open -> nearer extreme -> other extreme.
 pub fn fill_time(x: &Ctx, i: usize, s: Stop) -> Option<(u8, f64)> {
     let (o, h, l) = (x.o[i], x.h[i], x.l[i]);
-    let up_first = h - o <= o - l;
+    let up_first = crate::intraday_ep6::ts_high_first(o, h, l);
     if s.dir > 0 {
         if o >= s.px { Some((0, o)) } else if h >= s.px { Some((if up_first { 1 } else { 2 }, s.px)) } else { None }
     } else if o <= s.px { Some((0, o)) } else if l <= s.px { Some((if up_first { 2 } else { 1 }, s.px)) } else { None }

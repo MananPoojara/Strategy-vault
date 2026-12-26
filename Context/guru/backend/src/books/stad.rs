@@ -324,7 +324,7 @@ impl<'a> Eng<'a> {
         // intrabar path with 10% bounce after each fill
         let bounce = 0.1 * (hi - lo);
         let mut path: std::collections::VecDeque<f64> =
-            if hi - op < op - lo { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
+            if crate::intraday_ep6::open_side(op, hi, lo).is_lt() { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
         let mut cur = op;
         while let Some(&t) = path.front() {
             let up = t > cur;
@@ -379,7 +379,7 @@ fn ep6_bounce(s: &mut (Eng, Vec<O>, Vec<bool>), i: usize) {
     let x = s.0.x;
     let (op, hi, lo, cl) = (x.o[i], x.h[i], x.l[i], x.c[i]);
     let bounce = 0.1 * (hi - lo);
-    let mut path: std::collections::VecDeque<f64> = if hi - op < op - lo { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
+    let mut path: std::collections::VecDeque<f64> = if crate::intraday_ep6::open_side(op, hi, lo).is_lt() { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
     let mut cur = op;
     while let Some(&t) = path.front() {
         let up = t > cur;

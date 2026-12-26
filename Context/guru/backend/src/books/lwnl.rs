@@ -1232,7 +1232,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
             evs
         };
         let mut st = Bar3 { pos: pos.take(), exited, out: vec![] };
-        let day = crate::intraday_ep6::resolve(x, i, cfg.order, h - o <= o - l, &mut st,
+        let day = crate::intraday_ep6::resolve(x, i, cfg.order, crate::intraday_ep6::ts_high_first(o, h, l), &mut st,
             |s, hf| walk(s, &crate::intraday_ep6::bar_segs(o, h, l, c, hf)), &walk);
         for (mut p, px) in st.out { p.od = p.od.worst(day); out.push(done(&p, i, px, "stop")); }
         (pos, exited) = (st.pos, st.exited);
