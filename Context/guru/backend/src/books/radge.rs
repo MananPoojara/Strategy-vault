@@ -180,7 +180,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                                 use crate::intraday::{first_touch, stop_entry_day_at, touched, Level, Touch};
                                 let (en, sl) = (Level { up: dir > 0., px: lvl }, Level { up: dir < 0., px: st });
                                 // the fill minute also reaches the stop without having opened beyond it: order inside one minute unknown (#175)
-                                let amb = matches!(first_touch(&b, 0, &[en]), Touch::Hit { bar, .. } if touched(&b[bar], sl) && !(if sl.up { b[bar].o >= st } else { b[bar].o <= st }));
+                                let amb = matches!(first_touch(&b, 0, &[en]), Touch::Hit { bar, .. } if touched(&b[bar], sl) && !(if sl.up { crate::intraday::px_ge(b[bar].o, st) } else { crate::intraday::px_le(b[bar].o, st) }));
                                 let mark = if amb { crate::intraday_ep6::Day::Ambiguous } else { crate::intraday_ep6::Day::Minutes };
                                 resolved = true;
                                 match stop_entry_day_at(&b, 0, &[en], &|_, _| Some(sl)) {

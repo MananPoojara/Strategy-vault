@@ -128,6 +128,17 @@ mod tests {
         assert_eq!(crate::books::ifp::run("ifp_es30", &x, 0, 3, &p).unwrap().len(), 0);
     }
     #[test]
+    fn utz_flat_zone_gives_no_trade_and_the_next_zone_trades() { // R4 #935
+        let p = crate::connors::Params::new();
+        let r = vec![nifty("2011-03-01", 100., 106., 97., 101.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        // zone 1 (09:15) is flat at 100; zone 2 (09:45) moves 97-106; zone 3 (10:15) reaches the short entry 103
+        x.minutes = Some(minutes("utzflat", &[("2011-03-01", &["09:20,100,100,100,100", "09:50,100,106,97,100", "10:14,100,100,100,100", "10:20,100,104,100,101", "10:44,101,101,101,101"])]));
+        let t = crate::books::utz::run("utz_zones", &x, 0, 0, &p).unwrap();
+        assert_eq!(t.len(), 1);
+        assert!((t[0].legs[0].px - 103.0).abs() < 0.06 && t[0].dir == -1.0);
+    }
+    #[test]
     fn late_start_utz() {
         let p = crate::connors::Params::new();
         // the day starts 09:40; zone 1 is 09:45-10:15, so 09:50 trades the 09:15-09:45 levels

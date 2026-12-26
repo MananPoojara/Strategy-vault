@@ -376,7 +376,7 @@ pub fn stop_entry_day_at(b: &[Bar1], from: usize, entries: &[Level], stop: &dyn 
     let at = (z.m, Fill::level(z, px));
     let held = b.last().map(|l| (l.m, Fill::Close))?;
     let Some(s) = stop(k, px) else { return Some((k, px, None, at, held)) };
-    let beyond = |v: f64| if s.up { v >= s.px } else { v <= s.px };
+    let beyond = |v: f64| if s.up { px_ge(v, s.px) } else { px_le(v, s.px) };
     if if beyond(z.o) { beyond(z.c) } else { touched(z, s) } { return Some((k, px, Some(s.px), at, (z.m, Fill::Touch))); }
     Some(match first_touch(b, bar + 1, &[s]) { Touch::Hit { px: xp, bar: xb, .. } => (k, px, Some(xp), at, (b[xb].m, Fill::level(&b[xb], xp))), _ => (k, px, None, at, held) })
 }
@@ -565,6 +565,16 @@ mod tests {
     use super::*;
     fn b(m: u16, o: f64, h: f64, l: f64, c: f64) -> Bar1 { Bar1 { m, o, h, l, c } }
     // intraday wave 1
+    #[test]
+    fn entry_minute_open_equal_to_the_stop_counts_as_beyond_it() {
+        // #923: the minute opens at the protective stop (equal within 1e-9), rallies into the entry and closes beyond the stop's other side
+        let v = [b(0, 100., 101.5, 100., 101.2), b(1, 101.2, 101.3, 101.0, 101.1)];
+        let buy = [Level { up: true, px: 101.0 }];
+        for stop in [100.0, 100.0 * (1.0 - 1e-12), 100.0 * (1.0 + 1e-12)] {
+            assert_eq!(stop_entry_day(&v, 0, &buy, &|_, _| Some(Level { up: false, px: stop })), Some((0, 101.0, None)));
+        }
+    }
+
     #[test]
     fn stop_entry_day_conventions() {
         let buy = [Level { up: true, px: 101.0 }];
