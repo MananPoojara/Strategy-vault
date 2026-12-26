@@ -796,20 +796,26 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             ami(x, from, to, &Sig { buy, sell, short, cover }, &pc, if id == "hbqts_pattern111" { 1 } else { side }, None, None)
         }
         "hbqts_diffusion" => {
-            let (a, d, k) = (x.series("SP500CUR_AD.Advances")?, x.series("SP500CUR_AD.Declines")?, x.series("SP500CUR_AD.Count")?);
-            let ado: Vec<f64> = (0..n).map(|i| (a[i] - d[i]) / k[i].max(1.0)).collect();
-            let (buy, sell) = dema_cross(&yield_on_bars(&ado, n, 0), u("lb"));
+            let (past, s) = super::history(x, &["SP500CUR_AD.Advances", "SP500CUR_AD.Declines", "SP500CUR_AD.Count"])?; // R4 #933
+            let ado: Vec<f64> = (0..past + n).map(|i| (s[0][i] - s[1][i]) / s[2][i].max(1.0)).collect();
+            let (buy, sell) = dema_cross(&yield_on_bars(&ado, past + n, 0), u("lb"));
+            let (buy, sell) = (buy[past..].to_vec(), sell[past..].to_vec());
             run_long(Sig { buy, sell, ..Default::default() })
         }
         "hbqts_zscore_diffusion" => {
-            let (buy, sell) = dema_cross(&yield_on_bars(x.series("XLEZ2005.Z")?, n, 0), u("lb"));
+            let (past, s) = super::history(x, &["XLEZ2005.Z"])?; // R4 #933
+            let (buy, sell) = dema_cross(&yield_on_bars(&s[0], past + n, 0), u("lb"));
+            let (buy, sell) = (buy[past..].to_vec(), sell[past..].to_vec());
             run_long(Sig { buy, sell, ..Default::default() })
         }
         "hbqts_fvx" => {
-            let y = yield_on_bars(x.series("DGS5")?, n, g("lag").round() as usize);
+            let (past, s) = super::history(x, &["DGS5"])?; // R4 #933
+            let y = yield_on_bars(&s[0], past + n, g("lag").round() as usize);
             let (yb, ys) = stoch_rsi_cross(&y, u("sm"));
+            let (yb, ys) = (yb[past..].to_vec(), ys[past..].to_vec());
             if g("filter") < 0.5 { return Some(run_long(Sig { buy: yb, sell: ys, ..Default::default() })); }
             let (permit, block) = macd_permit(&y);
+            let (permit, block) = (permit[past..].to_vec(), block[past..].to_vec());
             let (cb, cs) = stoch_rsi_cross(c, u("sm"));
             run_long(Sig { buy: (0..n).map(|i| permit[i] && cb[i]).collect(), sell: (0..n).map(|i| block[i] || cs[i]).collect(), ..Default::default() })
         }
