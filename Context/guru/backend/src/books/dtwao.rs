@@ -29,6 +29,18 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(vec![p("stop", "Stop in points at 1,350 (printed 6)", 6., 3., 12., 1.), p("target", "Target in points at 1,350 (printed 2)", 2., 1., 6., 0.5)])
 }
 
+/// Exit of a filled trade over the following minutes: (price, reason).
+fn exit_of(mins: &[Bar1], dir: f64, st: f64, tg: f64) -> Option<(f64, &'static str)> {
+    for b in mins {
+        // R4 #934: a target the open has passed fills at the open, before the stop
+        if dir * (b.o - tg) >= 0. { return Some((b.o, "target")); }
+        let (hs, ht) = if dir > 0. { (b.l <= st, b.h >= tg) } else { (b.h >= st, b.l <= tg) };
+        if hs { return Some((if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); }
+        if ht { return Some((tg, "target")); }
+    }
+    None
+}
+
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
@@ -68,13 +80,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let Some(f) = (after..mins.len()).find(|&j| mins[j].m < noon && if dir > 0. { mins[j].l <= level } else { mins[j].h >= level }) else { continue };
         let ep = if dir > 0. { mins[f].o.min(level) } else { mins[f].o.max(level) };
         let (st, tg) = (ep - dir * stop, ep + dir * tgt);
-        let mut done = None;
         // R4 #914: a fill at the minute's open (a gap) puts the whole minute after the entry
-        for b in &mins[f + usize::from(ep != mins[f].o)..] {
-            let (hs, ht) = if dir > 0. { (b.l <= st, b.h >= tg) } else { (b.h >= st, b.l <= tg) };
-            if hs { done = Some((if dir > 0. { b.o.min(st) } else { b.o.max(st) }, "stop")); break; }
-            if ht { done = Some((if dir > 0. { b.o.max(tg) } else { b.o.min(tg) }, "target")); break; }
-        }
+        let done = exit_of(&mins[f + usize::from(ep != mins[f].o)..], dir, st, tg);
         let (xp, why, open_) = match done { Some((px, w)) => (px, w, false), None => (mins[mins.len() - 1].c, "day end", false) };
         out.push(day_trade(dir, i, ep, i, xp, why, "limit", open_));
     }
@@ -84,6 +91,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_target_passed_at_the_open_of_a_minute_fills_before_the_stop() {
+        let b = |o, h, l| Bar1 { m: 600, o, h, l, c: o };
+        assert_eq!(exit_of(&[b(103., 103., 90.)], 1., 95., 102.), Some((103., "target")));
+        assert_eq!(exit_of(&[b(97., 110., 97.)], -1., 105., 98.), Some((97., "target")));
+        assert_eq!(exit_of(&[b(100., 103., 90.)], 1., 95., 102.), Some((95., "stop")));
+    }
     #[test]
     fn dtwao_without_minutes_is_empty() {
         let r = super::super::sctraub::tests::bars(300);
