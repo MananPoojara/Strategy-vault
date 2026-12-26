@@ -419,7 +419,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|x=+1/-1 c vs average(c,e); y=+1 if average(c,n)<average(c,p), -1 if >; z=+1 if highestbar(c,q)>lowestbar(c,q), -1 if < (variables keep their value otherwise); e=40 n=2 p=5 q=50 (App. p.206)", "E|\"if x+y+z > 0 then buy next bar at market; if x+y+z < 0 then sell short\"; setexitonclose", "X|setexitonclose: out at the close of the entry day"],
             "Tables 23.2/23.3 are this code with other (e,n,p,q): set the params to reproduce them (e.g. 50/2/10/30).", cl("1,228", "53.75%", "$119.98 (net $147,338)", "day", SP)),
         sd!("acbff_range10", "Range vs 10-day average range (Table 10.5)", g5, "Long/Short", Live,
-            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
+            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|A range equal to its 10-day average (within 1e-9 of the price) is neither narrower nor wider: no signal", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
             "range = high - low. ", cl("1,216", "52.80%", "$155.07 (net $188,563)", "day", SP)),
         sd!("acbff_hl15", "15-day high/low average (Table 11.1)", g5, "Long/Short", Live,
             &["E|\"if c > (average(h,15)+average(l,15))/2 then buy next bar at market; if c < ... sell short\"; setexitonclose (App. p.207; text p.38)", "X|setexitonclose: out at the close of the entry day"],
@@ -853,8 +853,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "acbff_range10" => {
             let ar = mean(&r, u("n")); let half = g("half").round() as i32;
             day(&|i| {
-                let (nb, ns) = (r[i] < ar[i] && c[i] > c1(i), r[i] < ar[i] && c[i] < c1(i));
-                let (wb, ws) = (r[i] > ar[i] && c[i] < c1(i), r[i] > ar[i] && c[i] > c1(i));
+                let (narrow, wide) = (dm_gt(ar[i], r[i], c[i]), dm_gt(r[i], ar[i], c[i])); // R4 #957 (4): a range equal to its average is neither
+                let (nb, ns) = (narrow && c[i] > c1(i), narrow && c[i] < c1(i));
+                let (wb, ws) = (wide && c[i] < c1(i), wide && c[i] > c1(i));
                 match half { 1 => (nb, ns), 2 => (wb, ws), _ => (nb || wb, ns || ws) }
             })
         }
