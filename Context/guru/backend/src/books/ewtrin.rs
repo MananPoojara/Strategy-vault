@@ -41,36 +41,39 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let s = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
-    let tr = x.series(if id == "ewtrin_in" { "NSE_TRIN" } else { "NYSE_TRIN" });
-    let Some(tr) = tr else { return Some(vec![]) };
+    // R4 #933: the TRIN's own history before the first bar in front (`past` rows)
+    let Some((past, cols)) = super::history(x, &[if id == "ewtrin_in" { "NSE_TRIN" } else { "NYSE_TRIN" }]) else { return Some(vec![]) };
+    let tr = &cols[0];
     let n = g("length").round().max(2.0) as usize;
     let on = [g("typeA") > 0.5, g("typeB") > 0.5, g("typeC") > 0.5, g("typeD") > 0.5, g("typeE") > 0.5];
     let c = &x.c;
     // state over TRIN days (k counts processed days)
     let (mut v4, mut v9, mut v10) = (0.0f64, 0.0f64, 0.0f64);
     let mut v4h: Vec<f64> = vec![]; let mut v6h: Vec<f64> = vec![]; let mut v11: Vec<f64> = vec![];
-    let mut pos = 0i8; let mut entry: Option<(usize, f64, usize)> = None; // (bar, price, k at entry)
+    let mut pos = 0i8; let mut opened = 0; let mut entry: Option<(usize, f64, usize)> = None; // (bar, price, k at entry)
     let mut out: Vec<Trade> = vec![];
     let close = |out: &mut Vec<Trade>, e: (usize, f64, usize), dir: f64, i: usize, why: &str| {
         out.push(Trade { dir, legs: vec![Leg { i: e.0, px: e.1, w: 1. }], exit_i: i, exit_px: c[i], reason: why.into(), entry_kind: "close", signal_i: i, open: false, exits: vec![] });
     };
     let mut k = 0usize;
     let mut pend: Vec<i8> = vec![]; // orders read on the previous bar, filled at this bar's close (TRIN is published after the close, R4 #374)
-    for i in 0..=to {
-        if i >= from && !pend.is_empty() {
+    for j in 0..=past + to {
+        // rows before the window move the position only (no entry, so no trade): R4 #926, the standing side is not entered
+        let (i, before) = (j.saturating_sub(past), j < past + from); // R4 #930
+        if !pend.is_empty() {
             let kk = k;
             for o in std::mem::take(&mut pend) {
                 match (o, pos) {
                     (1, 1) | (-1, -1) => {}
-                    (1, -1) | (-1, 1) => { let e = entry.take().unwrap(); close(&mut out, e, pos as f64, i, "reversal"); pos = o; entry = Some((i, c[i], kk)); }
-                    (1, 0) | (-1, 0) => { pos = o; entry = Some((i, c[i], kk)); }
-                    (2, 1) => { let e = entry.take().unwrap(); close(&mut out, e, 1.0, i, "oscillator turned down from a peak at or above zero"); pos = 0; }
-                    (3, -1) => { let e = entry.take().unwrap(); close(&mut out, e, -1.0, i, "oscillator turned up from a trough at or below zero"); pos = 0; }
+                    (1, -1) | (-1, 1) => { if let Some(e) = entry.take() { close(&mut out, e, pos as f64, i, "reversal"); } pos = o; opened = kk; entry = (!before).then(|| (i, c[i], kk)); }
+                    (1, 0) | (-1, 0) => { pos = o; opened = kk; entry = (!before).then(|| (i, c[i], kk)); }
+                    (2, 1) => { if let Some(e) = entry.take() { close(&mut out, e, 1.0, i, "oscillator turned down from a peak at or above zero"); } pos = 0; }
+                    (3, -1) => { if let Some(e) = entry.take() { close(&mut out, e, -1.0, i, "oscillator turned up from a trough at or below zero"); } pos = 0; }
                     _ => {}
                 }
             }
         }
-        let t = tr[i];
+        let t = tr[j];
         if !(t.is_finite() && t > 0.0) { continue; }
         let v3 = -(2.0 * t.ln()) * 100.0; // the listing's two feeds are the same TRIN here
         v4 += v3; v4h.push(v4);
@@ -86,10 +89,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         v11.push(v10 * 100.0);
         let kk = k; k += 1;
-        if i < from || kk < 20 { continue; }
+        if kk < 20 { continue; }
         let a = |j: usize| v11[kk - j];
         let (v0, v1, v2, v3_, v4_) = (a(0), a(1), a(2), a(3), a(4));
-        let pos_open = pos; let ent_k = entry.map(|e| e.2).unwrap_or(0);
+        let pos_open = pos; let ent_k = opened;
         // orders in listing order: (buy, sell) for each of A..E, then the exit
         let buys = [v0 < v1 && v1 >= v2 && v1 <= 0.0,
                     v0 < v1 && v1 < v2 && v2 >= v3_ && v2 <= 0.0,
