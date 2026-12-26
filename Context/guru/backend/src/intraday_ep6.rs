@@ -255,7 +255,9 @@ pub const IDS: &[&str] = &[
     // lane R2E (R4 #311): Nguyen's Impact system (books::jnits St::walk: the entry stop, the stop and the 1R/2R targets)
     "jnits_impact",
     // lane PE (R4 #319): Pezzutti (books::scpezz walk: entry stop, exit limit, reversing stop), Mitchell (books::scmitch walk: close stop, exit stop)
-    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr"];
+    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
+    // R4 #991: two opposite stops; SPY only in effect (SPX and India are withdrawn under #179)
+    "lwdtfo_vb_open"];
 
 /// #243 (c): ids whose convention result fails the pre-set #177 tests against the resolved result on the minute window:
 /// only the minute window is published (resolved), the earlier years are withdrawn.
@@ -281,7 +283,9 @@ pub const WINDOW_ONLY: &[&str] = &["btp2_8day_hl_reversal_long", "btp2_8day_hl_r
     "jnits_impact",
     // lane PE (R4 #319): Pezzutti (#243 (a) sign flip on SPY) and Mitchell (lead decision R4 #325: #240 (3) + the 15-25% same-day share,
     // not a #177 failure; scmitch_atr held), published on the SPY/SPX minute window only (gate allowed SPY, SPX)
-    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr"];
+    "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
+    // R4 #991: two opposite stops; SPY only in effect (SPX and India are withdrawn under #179)
+    "lwdtfo_vb_open"];
 
 /// Decisions #231/#234 (lane K63, R4 #255): EP6 minute-window results on NSE cash-index minutes that are India-better than
 /// tradable SPY over the same dates on both magnitude tests (average trade > 3x and > 0.003 pp above; compounded > 10x, or
@@ -314,6 +318,8 @@ const AMB: &str = "Held (decision #243, lane K59): on SPX's real 1-minute bars o
 const THIN: &str = "Held (decision #243, lane K59): more than 5% of its trades enter at a stop or limit level and reach an exit level the same day, so the daily bar cannot say which came first (#240), and fewer than 10 of its trades fall inside the 1-minute window, so the order cannot be resolved on real minutes. No results are published.";
 const WINDOW_NOTE: &str = "Not published on this ticker (decision #243 (c), lane K59): the daily-bar convention changes this rule's result materially against the real 1-minute order, so only the minute-resolved window of the 1-minute tickers (SPY, SPX, NIFTY 50, NIFTYBANK) is published.";
 
+const VB_OPEN_NOTE: &str = "Not published on this market: this card runs only on SPY and SPX. Its two opposite stops can both fill on one day, and only the 1-minute bars held for those two show which came first. On daily bars that order decides 26.5-43.0% of the trades and, counting knock-on, changes 23.9-41.5% of them (measured on 56 markets, R4 #991).";
+
 /// R4 #175/#240/#308 (lanes R2D, X2): a daily-convention rule whose share of order-dependent same-day trades exceeds the 5%
 /// limit on some tickers is published ONLY on the tickers in its measured list: indices/ETFs with at most 5% such trades over the
 /// default window (authors/titles-1030/X2w/tbpk_share.tsv, every index/ETF in the vault; the 1-minute tickers count their
@@ -338,6 +344,7 @@ pub fn held_note(id: &str, ticker: &str) -> Option<&'static str> {
         if ticker == "SPX" { return Some(SPX179_NOTE); }
         if matches!(ticker, "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(SPX179_INDIA); }
     }
+    if id == "lwdtfo_vb_open" && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK") { return Some(VB_OPEN_NOTE); }
     (WINDOW_ONLY.contains(&id) && !matches!(ticker, "SPY" | "SPX" | "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK")).then_some(WINDOW_NOTE)
 }
 
