@@ -82,9 +82,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
         make("lebfut_bigdipper", "Big Dipper Bond System", "Big Dipper T-Bond manual (LeBeau & Tan, 1998)", "Long", Status::Live,
             &["F|\"The close must be above the 200-day simple moving average.\" \"above the 35-day simple moving average.\" \"The 9-day RSI must have declined more than 5 points from 4 days ago.\"",
               "E|\"buy tomorrow only if and when prices rise 8 ticks (8/32) above the opening price tomorrow\" (code: buy Open Tomorrow + 8 points stop; flat only). 8 ticks of the traded instrument (decision 127)",
-              "X|\"A stop order at $2,000 below the entry price.\" HELD: a dollar amount per bond contract, not converted (decisions 19 and 138)",
+              "X|\"A stop order at $2,000 below the entry price.\" On the T-bond contract (&ZB) it works as 2.0 bond points; on every other instrument it is HELD (a dollar amount per bond contract, not converted, decisions 19 and 138)",
               "X|\"If the most recent close is profitable by more than 10 ticks, place a stop order tomorrow to exit at the lowest low of the last 10 days.\" \"profitable by more than 30 ticks, place a stop order to exit the trade at 5 ticks above the entry price.\""],
-            "Manual 'Big Dipper Bond Trading System' (BReadme.txt inside BReadme.rar) + code. Written for T-bond futures, which the vault does not hold; runs on daily indices, ETFs and stocks, US and India, as a declared application. [Declared readings] The code's 'points' and the manual's ticks (8/32, 10/32, 30/32, 5/32 of a bond point) are read as ticks of the traded instrument (lead decisions 57 and 127): 0.01 on US indices, ETFs and stocks, 0.05 on NSE indices and stocks, so the entry is 8 ticks above the next open, the 10-day-low stop arms after a close more than 10 ticks above the entry and the breakeven stop (entry + 5 ticks) after a close more than 30 ticks above it. On an index these tick offsets are tiny next to the bond contract's. MONEY STOP HELD: the $2,000 stop is a dollar amount per bond contract and is not converted (decisions 19 and 138); the default card has no money stop. Order prices are exact (p.tick rounds them). Trading starts at the 201st bar of the data (MaxBarsBack 200). Options: p.tsz sets the tick size in price units (0 = the instrument's tick; 0.03125 = the bond's 1/32), p.mm a money stop in price points (0 = held). With p.tsz = p.tick = 0.03125 and p.mm = 2 the code reproduces all 43 printed trades on the shipped Us.txt (test 1/2/87-1/27/98, $100 per trade). [Unstated choices, honest count 5 (R4 #400/#408)] (1) the manual's ticks read as ticks of the traded instrument; (2) the money stop is held; (3) trading starts at the 201st bar; (4) order prices exact; (5) the tick offsets are tiny on an index next to the bond contract's. That is more than 4 unstated choices.",
+            "Manual 'Big Dipper Bond Trading System' (BReadme.txt inside BReadme.rar) + code. Written for T-bond futures: served on the Norgate T-bond contract (&ZB) in the manual's own units (1/32 ticks, money stop 2.0 points; the vendor's 3-decimal prices are put back on the 1/32 grid, R4 #968 (6)), and on daily indices, ETFs and stocks, US and India, as a declared application. [Declared readings] The code's 'points' and the manual's ticks (8/32, 10/32, 30/32, 5/32 of a bond point) are read as ticks of the traded instrument (lead decisions 57 and 127): 0.01 on US indices, ETFs and stocks, 0.05 on NSE indices and stocks, so the entry is 8 ticks above the next open, the 10-day-low stop arms after a close more than 10 ticks above the entry and the breakeven stop (entry + 5 ticks) after a close more than 30 ticks above it. On an index these tick offsets are tiny next to the bond contract's. MONEY STOP HELD off the bond contract: the $2,000 stop is a dollar amount per bond contract and is not converted (decisions 19 and 138); on indices, ETFs and stocks the default has no money stop (on &ZB it is on). Order prices are exact (p.tick rounds them). Trading starts at the 201st bar of the data (MaxBarsBack 200). Options: p.tsz sets the tick size in price units (0 = the instrument's tick; 0.03125 = the bond's 1/32), p.mm a money stop in price points (0 = held). With p.tsz = p.tick = 0.03125 and p.mm = 2 the code reproduces all 43 printed trades on the shipped Us.txt (test 1/2/87-1/27/98, $100 per trade). [Unstated choices, honest count 5 (R4 #400/#408)] (1) the manual's ticks read as ticks of the traded instrument; (2) the money stop is held; (3) trading starts at the 201st bar; (4) order prices exact; (5) the tick offsets are tiny on an index next to the bond contract's. That is more than 4 unstated choices.",
             Some(Claim { trades: "43", win: "88%", avg: "$1,712.50 (net of $100)", hold: "28 bars winners / 14 bars losers", period: "1/1/87-1/27/98, T-bond futures, $1,000/pt" })),
         make("lebfut_firstsword", "First Sword Yen System v2.0", "First Sword Yen manual (LeBeau & Elden, 1998)", "Long/Short", Status::Live,
             &["F|Long: \"the close is greater than the 40 day simple moving average\", \"below the 5 day simple moving average\", \"at least half of an average true range below the highest close of the last two days\" (ATR 4)",
@@ -299,6 +299,12 @@ fn o(k: K, ty: Ty, px: f64, name: &'static str) -> Ord { Ord { k, ty, px, name }
 #[derive(Clone, Copy, Default)]
 struct Pos { mp: i8, ep: f64, ei: usize }
 
+/// `v` on the tick grid of the contract's own price (`off` = back-adjustment) when it is within 1/20 tick of it, else unchanged.
+fn on_grid(v: f64, off: f64, tick: f64) -> f64 {
+    let q = (v - off) / tick;
+    if (q - q.round()).abs() < 0.05 { q.round() * tick + off } else { v }
+}
+
 /// First (distance along the bar path, fill price) at which `px` is reached at or after `t0`.
 /// Path: open -> nearer of high/low -> the other -> close. `rising`: fills when price trades up to px.
 fn touch(o: f64, h: f64, l: f64, c: f64, px: f64, rising: bool, t0: f64) -> Option<(f64, f64)> {
@@ -319,8 +325,7 @@ fn touch(o: f64, h: f64, l: f64, c: f64, px: f64, rising: bool, t0: f64) -> Opti
 }
 
 /// `code(k, pos)` runs at the close of bar k and returns the orders for bar k + 1. `mm` = money stop in points.
-fn sim(x: &Ctx, from: usize, to: usize, mm: Option<f64>, tick: f64, mut code: impl FnMut(usize, Pos) -> Vec<Ord>) -> Vec<Trade> {
-    let (op, hi, lo, cl) = (&x.o, &x.h, &x.l, &x.c);
+fn sim([op, hi, lo, cl]: [&[f64]; 4], from: usize, to: usize, mm: Option<f64>, tick: f64, mut code: impl FnMut(usize, Pos) -> Vec<Ord>) -> Vec<Trade> {
     let mut out = vec![];
     let mut pos = Pos::default();
     let mut cur: Option<Trade> = None;
@@ -392,7 +397,7 @@ fn sim(x: &Ctx, from: usize, to: usize, mm: Option<f64>, tick: f64, mut code: im
         orders = if i < to { code(i, pos) } else { vec![] };
     }
     if let Some(mut t) = cur {
-        t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true;
+        t.exit_i = to; t.exit_px = cl[to]; t.signal_i = to; t.reason = "open".into(); t.open = true;
         out.push(t);
     }
     out
@@ -431,7 +436,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let qs = if matches!((id, crate::futures::ctx_market(x).map(|m| m.sym)), ("lebfut_strategic", Some("&6S")) | ("lebfut_firstsword", Some("&6J"))) { 0.01 } else { 1. };
     let (tick, start) = (g("tick") * qs, from.max(g("mbb").round().max(0.) as usize));
     let mm = schema.iter().any(|d| d.key == "mm").then(|| g("mm") * qs).filter(|m| *m > 0.); // 0 = no money stop (Big Dipper default)
-    let (h, l, c, op) = (&x.h, &x.l, &x.c, &x.o);
+    // R4 #968 (6): Norgate stores bond 32nds at 3 decimals (66.844 for 66 27/32): put the bars back on the grid, or a stop rounds a tick away and an exact touch is missed
+    let grid = |s: &[f64]| -> Vec<f64> { s.iter().enumerate().map(|(i, &v)| if bond { on_grid(v, crate::fut1::offset(i), tick) } else { v }).collect() };
+    let (hv, lv_, cv, ov) = (grid(&x.h), grid(&x.l), grid(&x.c), grid(&x.o));
+    let (h, l, c, op) = (&hv, &lv_, &cv, &ov);
+    let bars: [&[f64]; 4] = [op, h, l, c];
     if start > to { return Some(vec![]); }
     Some(match id {
         "lebfut_strategic" => {
@@ -440,7 +449,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ch, ch3, ch6, dl, ds, dsh) = (u("ch"), u("ch3"), u("ch6"), u("dl"), u("ds"), u("dsh"));
             let mut e = Ext::new();
             let (mut mtc_h, mut mnc_h) = (vec![-999999.; x.c.len()], vec![999999.; x.c.len()]);
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 e = e.step(pos.mp, h[k], l[k], c[k]);
                 (mtc_h[k], mnc_h[k]) = (e.mtc, e.mnc);
                 let mut v = vec![];
@@ -471,7 +480,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (l10, l20, h10, h20) = (sma(l, 10), sma(l, 20), sma(h, 10), sma(h, 20));
             let (rise, lk, sk, la, lp, sa, sp) = (g("rise"), g("lk"), g("sk"), g("lock_at"), g("lock"), g("s_lock_at"), g("s_lock"));
             let mut e = Ext::new();
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 e = e.step(pos.mp, h[k], l[k], c[k]);
                 let mut v = vec![];
                 if k < 10 || a[k].is_nan() || l20[k - 10].is_nan() { return v; }
@@ -505,7 +514,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ma, r, a) = (sma(c, u("ma_n")), rsi(c, u("rsi_n")), atr(x, u("atr_n")));
             let (amin, rl, rs, kk, lt_, st_, ch) = (g("adx_min"), g("rsi_l"), g("rsi_s"), g("k"), g("lt"), g("st"), u("ch"));
             let pty = if g("pfill_close") >= 0.5 { Ty::Close } else { Ty::Open };
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if k < n { return v; }
                 let ok = gt(adx[k], adx[k - n]) && gt(adx[k], adx[k - 1]) && gt(adx[k], amin);
@@ -527,7 +536,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (af, asl) = (atr(x, u("a_fast")), atr(x, u("a_slow")));
             let (amin, ch, bea, be, biga) = (g("adx_min"), u("ch"), g("be_at"), g("be"), g("big_at"));
             let mut mc = f64::NEG_INFINITY; // back-adjusted prices can be negative
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if k < 1 { return v; }
                 if pos.mp == 0 && gt(adx[k], amin) && gt(pdi[k], mdi[k]) && !gt(pdi[k - 1], mdi[k - 1]) && gt(af[k], asl[k]) {
@@ -546,7 +555,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "lebfut_serendipity" => {
             let (ml, ms, a) = (sma(c, u("ma_l")), sma(c, u("ma_s")), atr(x, u("atr_n")));
             let (lo_, so_, ch, pk, tight) = (g("l_off"), g("s_off"), u("ch"), g("pk"), g("tight") as usize);
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if pos.mp != 1 && gt(c[k], ml[k]) && lt(c[k], ms[k]) { v.push(o(K::Buy, Ty::Stop, op[k] + lo_, "Long Entry")); }
                 if pos.mp == 1 {
@@ -566,7 +575,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let adx = dmi_ts(x, u("adx_n"), start).2;
             let (r, a) = (rsi(c, u("rsi_n")), atr(x, u("atr_n")));
             let (drop, rl, rs, lk1, ch, lk2, lock, sk) = (g("adx_drop"), g("rsi_l"), g("rsi_s"), g("lk1"), u("ch"), g("lk2"), g("lock"), g("sk"));
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if k < 1 { return v; }
                 let c1 = lt(adx[k], adx[k - 1] - drop);
@@ -584,7 +593,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ml, mm_, r) = (sma(c, u("ma_l")), sma(c, u("ma_m")), rsi(c, u("rsi_n")));
             let tz = if g("tsz") > 0. { g("tsz") } else { x.market_tick() };
             let (lb, drop, off, p1, ch, p2, be) = (u("rsi_lb"), g("rsi_drop"), g("off") * tz, g("p1") * tz, u("ch"), g("p2") * tz, g("be") * tz);
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 let mut v = vec![];
                 if k < lb { return v; }
                 if pos.mp == 0 && gt(c[k], ml[k]) && gt(c[k], mm_[k]) && lt(r[k], r[k - lb] - drop) { v.push(o(K::Buy, Ty::StopOpen, off, "Entry")); }
@@ -599,7 +608,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (ml, ms, a) = (sma(c, u("ma_l")), sma(c, u("ma_s")), atr(x, u("atr_n")));
             let (dip, ch, k1, s1, k2, s2, chand) = (g("dip"), u("ch"), g("k1"), g("s1"), g("k2"), g("s2"), g("chand"));
             let mut e = Ext::new();
-            sim(x, start, to, mm, tick, |k, pos| {
+            sim(bars, start, to, mm, tick, |k, pos| {
                 e = e.step(pos.mp, h[k], l[k], c[k]);
                 let mut v = vec![];
                 let at = a[k];
@@ -627,7 +636,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (n3, llo, lhi, slo, shi, pt, cha, ch) = (u("hh_n"), g("l_lo"), g("l_hi"), g("s_lo"), g("s_hi"), g("pt"), g("ch_at"), u("ch"));
             let (yl, ys, bea, be, tm) = (g("yy_l"), g("yy_s"), g("be_at"), g("be"), u("time"));
             let mut e = Ext::new();
-            sim(x, start, to, None, tick, |k, pos| {
+            sim(bars, start, to, None, tick, |k, pos| {
                 e = e.step(pos.mp, h[k], l[k], c[k]);
                 let mut v = vec![];
                 let at = a[k];
@@ -661,7 +670,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             };
             let adx = dmi_ts(x, 14, start).2;
             let (amin, pt) = (g("adx_min"), g("point"));
-            sim(x, start, to, None, tick, |k, pos| {
+            sim(bars, start, to, None, tick, |k, pos| {
                 let mut v = vec![];
                 if pos.mp == 0 && d1[k] > 0. { v.push(o(K::Buy, Ty::Stop, highest(h, k, 4), "Empire_Long")); }
                 if pos.mp == 0 && gt(adx[k], amin) && d2[k] < 0. { v.push(o(K::Sell, Ty::Stop, lowest(l, k, 3), "Empire_Short")); }
@@ -755,6 +764,23 @@ mod tests {
     }
 
     #[test]
+    fn bond_three_decimal_prices_sit_on_the_32nd_grid() {
+        // 66 27/32 = 66.84375 is stored as 66.844; a buy stop 8/32 above it is 67.09375, not 67.125
+        assert_eq!(super::on_grid(66.844, 0., 0.03125) + 8. * 0.03125, 67.09375);
+        assert_eq!(super::on_grid(66.86, 0., 0.03125), 66.86);
+        let mk: Vec<Row> = (0..700).map(|i| {
+            let c = if i < 600 { 50. + i as f64 * 0.03125 } else { 66.844 };
+            Row { ticker: "US T-Bond (Norgate &ZB)".into(), date: format!("{:04}-{:02}-{:02}", 1990 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: c, high: c + 0.5, low: c - 0.5, close: c, volume: None }
+        }).collect();
+        let mut r = mk;
+        for k in 600..620 { let d = 0.0625 * (k - 599).min(8) as f64; r[k].close = 68.75 - d; r[k].open = 66.844; r[k].high = 69.5; r[k].low = 66.5; }
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = run("lebfut_bigdipper", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        let t = ts.iter().find(|t| t.legs[0].i > 600).expect("an entry after the pullback");
+        assert_eq!(t.legs[0].px, 67.09375);
+    }
+
+    #[test]
     fn bigdipper_ticks_follow_the_instrument() {
         // default: offsets in ticks of the traded instrument (0.01 US, 0.05 NSE), no money stop
         let mk = |t: &str| -> Vec<Row> { (0..700).map(|i| {
@@ -780,7 +806,7 @@ mod tests {
         let rows: Vec<Row> = [(100., 100.5, 99.5, 100.), (101., 101.5, 100.8, 101.2), (101., 101.1, 100.9, 101.)].iter().enumerate()
             .map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("{i:05}"), open: o, high: h, low: l, close: c, volume: None }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
-        let ts = sim(&x, 0, 2, None, 0., |k, _| if k == 0 { vec![o(K::Buy, Ty::StopOpen, 0.25, "t")] } else { vec![o(K::Xl, Ty::Close, 0., "c")] });
+        let ts = sim([&x.o, &x.h, &x.l, &x.c], 0, 2, None, 0., |k, _| if k == 0 { vec![o(K::Buy, Ty::StopOpen, 0.25, "t")] } else { vec![o(K::Xl, Ty::Close, 0., "c")] });
         assert_eq!((ts[0].legs[0].i, ts[0].legs[0].px, ts[0].exit_i, ts[0].exit_px), (1, 101.25, 2, 101.));
     }
 }
@@ -789,6 +815,6 @@ mod tests {
 pub fn reviewed(id: &str) -> bool { id == "lebfut_bigdipper" }
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "lebfut" && reviewed(def.id),
-    label: "LeBeau & Tan's T-bond futures system (ticks read as the instrument's ticks, $2,000 money stop held); runs on indices, ETFs and stocks, US and India, are a declared application, not the authors' test.",
+    label: "LeBeau & Tan's T-bond futures system (ticks read as the instrument's ticks, $2,000 money stop held off the bond contract); runs on indices, ETFs and stocks, US and India, are a declared application, not the authors' test.",
     basis: "Big Dipper Bond Trading System manual + TradeStation code (USB HDD 1/TradeStation Systems & Indicators/Charles LeBeau - Big Dipper Bond Trading System for TS (traderclub.com)/BReadme.rar -> BReadme.txt); independent check authors/titles-1030/K20w/k20_ref.py",
 };
