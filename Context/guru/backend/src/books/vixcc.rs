@@ -168,8 +168,8 @@ fn run_price(id: &str, x: &Ctx, from: usize, to: usize, ma: &[f64]) -> Vec<Trade
         if !ma[t].is_finite() || !r2[t].is_finite() { continue; }
         if pos.side() != 0. { if r2[t] > 75. { pos.exit(t, x.c[t], "RSI(2) > 75"); } continue; }
         let sig = r2[t] < 65. && x.c[t] > ma[t] && match id {
-            "vixcc_percb2" => row(t, 3, &|k| pb[k] < 0.2) && x.close_loc(t) <= 0.25,
-            "vixcc_down1" => row(t, 3, &|k| x.c[k] < x.o[k]) && x.close_loc(t) <= 0.10,
+            "vixcc_percb2" => row(t, 3, &|k| pb[k] < 0.2) && x.close_le(t, 0.25),
+            "vixcc_down1" => row(t, 3, &|k| x.c[k] < x.o[k]) && x.close_le(t, 0.10),
             "vixcc_rsi5" => r4[t] < 25.,
             "vixcc_dmi1" => p3[t] < 5.,
             "vixcc_dmi2" => p2[t] < 3.,

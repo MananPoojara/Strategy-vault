@@ -194,7 +194,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 _ => {
                     let (rp, nogap) = (g("range_pct") / 100., g("nogap") >= 0.5);
                     hold_trades(x, from, to, 1., hold, |i| i > 0 && x.c[i] < lo[i] * (1. - ext) && liq(i, false)
-                        && (rp >= 1. || x.close_loc(i) <= rp) && (!nogap || x.o[i] >= x.c[i - 1]))
+                        && (rp >= 1. || x.close_le(i, rp)) && (!nogap || x.o[i] >= x.c[i - 1]))
                 }
             }
         }

@@ -511,6 +511,15 @@ impl<'a> Ctx<'a> {
         let rng = self.h[i] - self.l[i];
         if rng > 0.0 { (self.c[i] - self.l[i]) / rng } else { f64::NAN }
     }
+    /// R4 #944: is the close at or above / at or below low + f x range (#924 tolerance)? A zero range is neither (#935).
+    pub fn close_ge(&self, i: usize, f: f64) -> bool {
+        let rng = self.h[i] - self.l[i];
+        rng > 0.0 && crate::intraday::px_ge(self.c[i], self.l[i] + f * rng)
+    }
+    pub fn close_le(&self, i: usize, f: f64) -> bool {
+        let rng = self.h[i] - self.l[i];
+        rng > 0.0 && crate::intraday::px_le(self.c[i], self.l[i] + f * rng)
+    }
     pub fn lowest_close(&self, i: usize, n: usize) -> bool {
         i + 1 >= n && self.c[i + 1 - n..=i].iter().all(|&x| self.c[i] <= x)
     }
@@ -1561,7 +1570,7 @@ fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 }
                 "price" => {
                     let (b, loc) = (u("bars"), pct("loc"));
-                    Box::new(move |i| x.red_bars[i] >= b && x.close_loc(i) <= loc && cap(i))
+                    Box::new(move |i| x.red_bars[i] >= b && x.close_le(i, loc) && cap(i))
                 }
                 "pctb_1" | "pctb_2" => {
                     let (pb, d, t) = (x.pctb_n(u("pctb_n")), u("days"), g("pctb_lt"));
@@ -1570,7 +1579,7 @@ fn run_card(id: &str, ctx: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                         Box::new(move |i| all(i, d, &|k| pb[k] < t) && rs[i] < lt)
                     } else {
                         let loc = pct("loc");
-                        Box::new(move |i| all(i, d, &|k| pb[k] < t) && x.close_loc(i) <= loc && cap(i))
+                        Box::new(move |i| all(i, d, &|k| pb[k] < t) && x.close_le(i, loc) && cap(i))
                     }
                 }
                 "dmi_1" | "dmi_2" | "dmi_3" | "dmi_4" | "dmi_5" => {
@@ -1826,6 +1835,18 @@ mod sma_gap_tests {
 #[cfg(test)]
 mod close_exit_tests {
     use super::*;
+    #[test]
+    fn a_close_on_the_printed_fraction_of_the_range_counts() {
+        // 80% of 10.0..10.3 is computed as 10.240000000000002
+        let mut r = crate::books::sctraub::tests::bars(1);
+        (r[0].high, r[0].low, r[0].close) = (10.3, 10.0, 10.24);
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(x.close_ge(0, 0.8) && x.close_le(0, 0.8) && !x.close_ge(0, 0.81) && !x.close_le(0, 0.79));
+        r[0].high = 10.0;
+        r[0].close = 10.0;
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(!x.close_ge(0, 0.0) && !x.close_le(0, 1.0));
+    }
     #[test]
     fn close_exits_signal_on_the_exit_bar() {
         let r = crate::books::sctraub::tests::bars(600);

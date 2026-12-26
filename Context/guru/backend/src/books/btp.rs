@@ -874,7 +874,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (f, s) = (x.sma_n(u("sma_fast")), x.sma_n(u("sma_slow")));
             let (bl, rmin, rmax, cp, tk) = (u("bottom_lookback"), u("rally_min"), u("rally_max"), g("close_pos_max"), g("tick"));
             for r in 1..n {
-                if !(c[r] < o[r] && x.close_loc(r) <= cp && c[r] < f[r] && c[r] < s[r]) {
+                if !(c[r] < o[r] && x.close_le(r, cp) && c[r] < f[r] && c[r] < s[r]) {
                     continue;
                 }
                 // bottom bar b = r-k-1 is an N-day low, then k higher closes, then the reversal bar r
@@ -940,9 +940,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if rg <= 0.0 || !(s + 1 - lb..=s).all(|k| range(x, k) <= rg) {
                     continue;
                 }
-                if long_only && x.lowest_low(s, lb) && x.close_loc(s) >= 1.0 - cp {
+                if long_only && x.lowest_low(s, lb) && x.close_ge(s, 1.0 - cp) {
                     orders.push(ord(1.0, Fill::Stop(h[s] + tk), s, s + 1, s + ed, l[s]));
-                } else if short_only && x.highest_high(s, lb) && x.close_loc(s) <= cp {
+                } else if short_only && x.highest_high(s, lb) && x.close_le(s, cp) {
                     orders.push(ord(-1.0, Fill::Stop(l[s] - tk), s, s + 1, s + ed, h[s]));
                 }
             }
@@ -1000,15 +1000,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if long_only && c[i] <= c[i - 1] - k * sd && o[j] < l[i] { (1.0, c[i], l[i].min(c[i] - br * sd)) }
                     else if short_only && c[i] >= c[i - 1] + k * sd && o[j] > h[i] { (-1.0, c[i], h[i].max(c[i] + br * sd)) } else { continue }
                 } else {
-                    let (cp, loc) = (g("close_pct"), x.close_loc(i));
-                    if !short_only && loc <= cp && o[j] < l[i] { (1.0, l[i], f64::NAN) }
-                    else if !long_only && loc >= 1.0 - cp && o[j] > h[i] { (-1.0, h[i], f64::NAN) } else { continue }
+                    let cp = g("close_pct");
+                    if !short_only && x.close_le(i, cp) && o[j] < l[i] { (1.0, l[i], f64::NAN) }
+                    else if !long_only && x.close_ge(i, 1.0 - cp) && o[j] > h[i] { (-1.0, h[i], f64::NAN) } else { continue }
                 };
                 let Some(b) = crate::intraday_w2b::day(x, j) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| sp.is_finite().then(|| Level { up: dir < 0.0, px: sp });
                 let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
-                let loc = x.close_loc(j);
-                let strong = wreg && if dir > 0.0 { loc >= 1.0 - g("carry_close_pct") } else { loc <= g("carry_close_pct") };
+                let strong = wreg && if dir > 0.0 { x.close_ge(j, 1.0 - g("carry_close_pct")) } else { x.close_le(j, g("carry_close_pct")) };
                 let t = match xs {
                     Some(xp) => day_trade(dir, j, px, j, xp, "protective stop", "stop", false),
                     None if strong && j < to => day_trade(dir, j, px, j + 1, o[j + 1], "closed at the extreme: carried, out on the next open", "stop", false),
@@ -1024,11 +1023,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "btp2_10pct_oops_long" | "btp2_10pct_oops_short" | "btp2_10pct_oops" => {
             let cp = g("close_pct");
             for i in 0..n - 1 {
-                let loc = x.close_loc(i);
-                if !short_only && loc <= cp && o[i + 1] < l[i] {
+                if !short_only && x.close_le(i, cp) && o[i + 1] < l[i] {
                     orders.push(ord(1.0, Fill::Stop(l[i]), i, i + 1, i + 1, f64::NAN));
                 }
-                if !long_only && loc >= 1.0 - cp && o[i + 1] > h[i] {
+                if !long_only && x.close_ge(i, 1.0 - cp) && o[i + 1] > h[i] {
                     orders.push(ord(-1.0, Fill::Stop(h[i]), i, i + 1, i + 1, f64::NAN));
                 }
             }
@@ -1094,8 +1092,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
             let rule: Rule = &|j, p| {
-                let loc = x.close_loc(j);
-                let strong = if p.dir > 0.0 { loc >= 1.0 - carry } else { loc <= carry };
+                let strong = if p.dir > 0.0 { x.close_ge(j, 1.0 - carry) } else { x.close_le(j, carry) };
                 Some(if strong { Act::NextOpen("closed at the extreme: carried, out on the next open".into()) } else { Act::Close("locked in near the close".into()) })
             };
             sim(x, orders, &Ex { rule: Some(rule), order: ep6, book_check, ..Default::default() }, from, to)
