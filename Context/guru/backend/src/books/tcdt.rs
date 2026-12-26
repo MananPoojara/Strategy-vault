@@ -542,10 +542,10 @@ fn pat_ok(x: &Ctx, pat: Pat, j: usize, doji: f64, r1: f64, look: usize, tol: f64
         Pat::Nr7 => narrower_by(x, j, 6, tol),
         Pat::Ws4 => wider_by(x, j, 3, tol),
         Pat::Ws7 => wider_by(x, j, 6, tol),
-        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
-        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
-        Pat::DojiR1 => dj(j) && rng(x, j) < r1 - tol,
-        Pat::R1 => rng(x, j) < r1 - tol,
+        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && narrower_by(x, j, 1, tol),
+        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && narrower_by(x, j, 1, tol),
+        Pat::DojiR1 => dj(j) && crate::connors::dm_gt(r1 - tol, rng(x, j), x.c[j]),
+        Pat::R1 => crate::connors::dm_gt(r1 - tol, rng(x, j), x.c[j]),
         Pat::Bnr2 => nbar_nr(x, j, 2, look, tol),
         Pat::Bnr3 => nbar_nr(x, j, 3, look, tol),
     }
@@ -660,7 +660,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (cond, pat, bs, ..) = *TABLE_E.get(row)?;
             for i in start..=to {
                 let j = i - 1;
-                let ok = match cond { 0 => true, 1 => j >= 1 && rng(x, j) < rng(x, j - 1), 2 => narrower(x, j, 3), 3 => j >= 1 && rng(x, j) > rng(x, j - 1), _ => wider(x, j, 3) };
+                let ok = match cond { 0 => true, 1 => narrower(x, j, 1), 2 => narrower(x, j, 3), 3 => wider(x, j, 1), _ => wider(x, j, 3) };
                 if ok && pattern_ok(x, i, pat) { out.push(trade(x, side_of(bs), i, x.o[i], 0, to, "open", pat)); }
             }
         }
@@ -701,7 +701,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let pv = i + 1 - k;
                 let pivot = x.h[pv] > x.h[pv - 1] && x.h[pv] > x.h[pv + 1];
                 let ut = x.h[i] > x.h[pv] && x.c[i] < x.c[i - 1] && x.c[i] < x.c[i - 2] && x.c[i] < x.h[pv]
-                    && x.c[i] < x.o[i] && x.c[i] < (x.h[i] + x.l[i]) / 2.0 && rng(x, i) > rng(x, i - 1);
+                    && x.c[i] < x.o[i] && x.c[i] < (x.h[i] + x.l[i]) / 2.0 && wider(x, i, 1);
                 if pivot && ut {
                     let mut t = trade(x, -1.0, i, x.c[i], hold, to, "close", "upthrust");
                     t.signal_i = i;
@@ -815,6 +815,19 @@ mod tests {
         let r = bars(&[(100.1, 100.4, 100.1, 100.2), (100.4, 100.7, 100.4, 100.5)]);
         let x = Ctx::new(&r, &r, &[]);
         assert!(!narrower(&x, 1, 1) && !wider(&x, 1, 1));
+    }
+    /// R4 #957 addendum: 100.4-100.1 and 100.7-100.4 are the same range (they differ only in float noise).
+    #[test]
+    fn equal_two_day_ranges_are_neither_in_table_e_and_hooks() {
+        for (row, a, b) in [("2", (100.2, 100.4, 100.1, 100.2), (100.5, 100.7, 100.4, 100.5)), ("4", (100.5, 100.7, 100.4, 100.5), (103.2, 103.4, 103.1, 103.2))] {
+            let r = bars(&[a, b, (b.3 + 0.1, b.3 + 0.2, b.3, b.3 + 0.1)]);
+            let x = Ctx::new(&r, &r, &[]);
+            assert!(run("tcdt_oc_nr_re", &x, 0, 2, &Params::from([("row".into(), row.parse().unwrap())])).unwrap().is_empty(), "row {row}");
+        }
+        // bear hook shape on day 2 with the same range as day 1
+        let r = bars(&[(103.2, 103.4, 103.1, 103.15), (103.0, 103.3, 103.0, 103.2)]);
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(!pat_ok(&x, Pat::BearHook, 1, 0.5, 2.0, 20, 0.0));
     }
     #[test]
     fn every_live_strategy_has_params_and_runs() {

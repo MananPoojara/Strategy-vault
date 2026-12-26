@@ -310,7 +310,9 @@ fn cupcap(x: &Ctx) -> Vec<f64> {
 fn sr(x: &Ctx, k: f64) -> (Vec<bool>, Vec<bool>) {
     let (hh, lh, hl, ll) = (hiw(&x.h, 3), low(&x.h, 3), hiw(&x.l, 3), low(&x.l, 3));
     let n = x.c.len();
-    ((0..n).map(|i| hl[i] - ll[i] <= k * (hh[i] - ll[i])).collect(), (0..n).map(|i| hh[i] - lh[i] <= k * (hh[i] - ll[i])).collect())
+    // R4 #959: p.209 "<=" counts the exact tie, which two rounded differences can miss
+    let le = |i: usize, d: f64| i >= 2 && !crate::connors::dm_gt(d, k * (hh[i] - ll[i]), x.c[i]);
+    ((0..n).map(|i| le(i, hl[i] - ll[i])).collect(), (0..n).map(|i| le(i, hh[i] - lh[i])).collect())
 }
 fn sr_val(x: &Ctx) -> Vec<f64> { let (b, s) = sr(x, 0.2); b.iter().zip(&s).map(|(b, s)| if *s { -1.0 } else if *b { 1.0 } else { 0.0 }).collect() }
 /// Five-closes patterns used in chapters 36 and 43: `k` = number of one-way closes before the opposite close.
@@ -419,7 +421,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|x=+1/-1 c vs average(c,e); y=+1 if average(c,n)<average(c,p), -1 if >; z=+1 if highestbar(c,q)>lowestbar(c,q), -1 if < (variables keep their value otherwise); e=40 n=2 p=5 q=50 (App. p.206)", "E|\"if x+y+z > 0 then buy next bar at market; if x+y+z < 0 then sell short\"; setexitonclose", "X|setexitonclose: out at the close of the entry day"],
             "Tables 23.2/23.3 are this code with other (e,n,p,q): set the params to reproduce them (e.g. 50/2/10/30).", cl("1,228", "53.75%", "$119.98 (net $147,338)", "day", SP)),
         sd!("acbff_range10", "Range vs 10-day average range (Table 10.5)", g5, "Long/Short", Live,
-            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
+            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|A range equal to its 10-day average (within 1e-9 of the price) is neither narrower nor wider: no signal", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
             "range = high - low. ", cl("1,216", "52.80%", "$155.07 (net $188,563)", "day", SP)),
         sd!("acbff_hl15", "15-day high/low average (Table 11.1)", g5, "Long/Short", Live,
             &["E|\"if c > (average(h,15)+average(l,15))/2 then buy next bar at market; if c < ... sell short\"; setexitonclose (App. p.207; text p.38)", "X|setexitonclose: out at the close of the entry day"],
@@ -853,8 +855,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "acbff_range10" => {
             let ar = mean(&r, u("n")); let half = g("half").round() as i32;
             day(&|i| {
-                let (nb, ns) = (r[i] < ar[i] && c[i] > c1(i), r[i] < ar[i] && c[i] < c1(i));
-                let (wb, ws) = (r[i] > ar[i] && c[i] < c1(i), r[i] > ar[i] && c[i] > c1(i));
+                let (narrow, wide) = (dm_gt(ar[i], r[i], c[i]), dm_gt(r[i], ar[i], c[i])); // R4 #957 (4): a range equal to its average is neither
+                let (nb, ns) = (narrow && c[i] > c1(i), narrow && c[i] < c1(i));
+                let (wb, ws) = (wide && c[i] < c1(i), wide && c[i] > c1(i));
                 match half { 1 => (nb, ns), 2 => (wb, ws), _ => (nb || wb, ns || ws) }
             })
         }
@@ -1264,8 +1267,8 @@ fn intraday_ep(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                     if tm == ct(930) { hh = hd; ll = ld; }
                     if tm == ct(1130) { hhh = hd; lll = ld; }
                     if tm == ct(1230) {
-                        buy = od - ld <= 0.25 * (hd - ld) && hd > hhh && hhh > hh;
-                        sell = hd - od <= 0.25 * (hd - ld) && ld < lll && lll < ll;
+                        buy = !crate::connors::dm_gt(od - ld, 0.25 * (hd - ld), od) && hd > hhh && hhh > hh;
+                        sell = !crate::connors::dm_gt(hd - od, 0.25 * (hd - ld), od) && ld < lll && lll < ll;
                     }
                 }
                 _ => {
@@ -1311,6 +1314,15 @@ mod tests {
         e.bar(3, vec![o(A::Buy, T::Stop(9.0), "b"), o(A::Sell, T::Stop(7.8), "s")]);
         assert_eq!(e.pos.mp, 1); // low touched first while flat (sell ignored), then the buy stop fills
         assert_eq!(e.cur.as_ref().unwrap().legs[0].px, 9.0);
+    }
+    #[test]
+    fn three_day_20_percent_counts_the_exact_tie() {
+        // range 99.0..100.0, highs' spread and lows' spread both exactly 0.2 (floats: 0.2000000000000028)
+        let r = rows(&[(99.5, 100.0, 99.0, 99.5), (99.5, 99.8, 99.2, 99.5), (99.5, 99.8, 99.2, 99.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let (long, short) = sr(&x, 0.2);
+        assert!(long[2] && short[2]);
+        assert!(!long[1] && !short[1]); // no three days yet
     }
     #[test]
     fn calendar_helpers() {
