@@ -12,7 +12,7 @@ pub const BOOK: &str = "utz";
 const REF: f64 = 1460.0;
 const ZONE: u16 = 30;
 
-const NOTE: &str = "[Declared readings] Ultimate Trading Zones manual pp.13-16, Example #1 pp.20-26 (S&P E-mini, 30 Aug 2007). The trading day is cut into 30-minute zones from the session open; no trade in the first zone ('no previous price action'). After each zone: range = high - low of that zone; short entry = close + range/3, long entry = close - range/3 (the printed spreadsheet columns, checked on the manual's two worked rows: H 1463 L 1452.5 C 1460.25 -> 3.50, short 1463.75, long 1456.75; H 1464.5 L 1458.25 C 1463.25 -> 2.08, 1465.33 / 1461.17). The short entry is rounded up and the long entry down to the tick (p.25). In the next zone one trade only, whichever level is reached first (short on the way up, long on the way down), no trade held past the zone: out at the zone's last close. Target 1 point and stop 1 point (risk:reward 1:1, p.16; the manual allows 1-2 points). Five labelled readings: (1) one scaling rule, 1 S&P point = 1/1460 of the entry price, so the NSE runs trade the same percentage; (2) only complete 30-minute zones are traded (11 trade zones on a 9:15-15:30 NSE day, 12 on the US day); (3) the target and stop are tested from the minute after the entry minute (from the entry minute itself when the order filled at that minute's open), and a minute that touches both uses the level nearer its open; (4) the manual's list of US economic releases to skip is not applied (no matching NSE calendar); (5) no trade in a zone whose previous zone has range 0 (within 1e-9 of the price): short and long entry would be the same price and the manual says nothing about it, so this is our reading. Stocks must have no news that day (not applied).";
+const NOTE: &str = "[Declared readings] Ultimate Trading Zones manual pp.13-16, Example #1 pp.20-26 (S&P E-mini, 30 Aug 2007). The trading day is cut into 30-minute zones from the session open; no trade in the first zone ('no previous price action'). After each zone: range = high - low of that zone; short entry = close + range/3, long entry = close - range/3 (the printed spreadsheet columns, checked on the manual's two worked rows: H 1463 L 1452.5 C 1460.25 -> 3.50, short 1463.75, long 1456.75; H 1464.5 L 1458.25 C 1463.25 -> 2.08, 1465.33 / 1461.17). The short entry is rounded up and the long entry down to the tick (p.25). In the next zone one trade only, whichever level is reached first (short on the way up, long on the way down), no trade held past the zone: out at the zone's last close. Target 1 point and stop 1 point (risk:reward 1:1, p.16; the manual allows 1-2 points). Five labelled readings: (1) one scaling rule, 1 S&P point = 1/1460 of the entry price, so the NSE runs trade the same percentage; (2) only complete 30-minute zones are traded (11 trade zones on a 9:15-15:30 NSE day, 12 on the US day); (3) the target and stop are tested from the minute after the entry minute (from the entry minute itself when the order filled at that minute's open), and a minute that touches both uses the level nearer its open (when both are exactly as near, arithmetic rounding decides); (4) the manual's list of US economic releases to skip is not applied (no matching NSE calendar); (5) no trade in a zone whose previous zone has range 0 (within 1e-9 of the price): short and long entry would be the same price and the manual says nothing about it, so this is our reading. Stocks must have no news that day (not applied).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "utz_zones", name: "Ultimate Trading Zones: 30-minute zone range trades, one trade per zone", group: "Ultimate Trading Zones (course, 2007)", session: 0,
@@ -39,6 +39,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 
 fn tick_up(v: f64, t: f64) -> f64 { (v / t - 1e-9).ceil() * t }
 fn tick_dn(v: f64, t: f64) -> f64 { (v / t + 1e-9).floor() * t }
+
+/// Exits start at the entry minute when the order filled at its open (#923: equal within same_px), else at the next one.
+fn exit_from(bar: usize, px: f64, open: f64) -> usize { bar + usize::from(!crate::intraday::same_px(px, open)) }
 
 /// R4 #725: the fill registry keys on direction and prices, so twins of one day cannot each name their minutes; they stay unregistered.
 fn register(ticker: &str, day: Vec<(Trade, (u16, Fill), (u16, Fill))>, out: &mut Vec<Trade>) {
@@ -88,7 +91,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let dir = if which == 0 { -1.0 } else { 1.0 }; // the upper level is the short entry
             let (t, s) = (px / REF * tgt, px / REF * stp);
             let ex = [Level { up: dir > 0., px: px + dir * t }, Level { up: dir < 0., px: px - dir * s }]; // target in the trade's direction, stop against it
-            let (xp, why, xa) = match crate::intraday_w2b::first_exit(&nxt, bar + usize::from(px != nxt[bar].o), &ex) {
+            let (xp, why, xa) = match crate::intraday_w2b::first_exit(&nxt, exit_from(bar, px, nxt[bar].o), &ex) {
                 Some((0, m, f, _)) => (f, "target", (nxt[m].m, Fill::level(&nxt[m], f))),
                 Some((_, m, f, _)) => (f, "stop", (nxt[m].m, Fill::level(&nxt[m], f))),
                 None => (nxt[nxt.len() - 1].c, "zone end close", (nxt[nxt.len() - 1].m, Fill::Close)),
@@ -104,6 +107,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod fill_tests {
     use super::*;
+    #[test]
+    fn a_fill_a_float_hair_from_the_open_is_tested_in_its_minute() {
+        assert_eq!(exit_from(3, 1463.75 + 2e-13, 1463.75), 3);
+        assert_eq!(exit_from(3, 1463.75, 1463.74), 4);
+    }
     #[test]
     fn twins_of_one_day_register_no_fill_minutes() {
         let t = |px: f64| Trade { dir: 1.0, legs: vec![Leg { i: 0, px, w: 1.0 }], exit_i: 0, exit_px: px + 1.0, reason: String::new(), entry_kind: "limit", signal_i: 0, open: false, exits: vec![] };
