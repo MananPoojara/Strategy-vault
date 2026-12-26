@@ -4,7 +4,7 @@
 //! (titles loop, 1 Nov 2026); slide text authors/batch-c/C4w/ehlers-predict.txt; independent check
 //! authors/titles-1030/K7w/k7_ref.py (header).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::target_trades;
+use super::rbtie::{drop_first_state, target_trades};
 
 /// Admitted ids (authors/titles-1030/K7w/k7_ref.py (header)).
 pub const REVIEWED: &[&str] = &["ehpred_simple"];
@@ -43,8 +43,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in 0..c.len() {
         let pr = c[i] + (c[i] - e[i]);
         let prev = if i > 0 { tgt[i - 1] } else { 0 };
-        tgt[i] = if pr > e[i] { 1 } else if pr < e[i] { if long_only { 0 } else { -1 } } else { prev };
+        tgt[i] = if pr > e[i] { 1 } else if pr < e[i] { -1 } else { prev };
     }
+    if let Some(k) = tgt.iter().position(|&t| t != 0) { drop_first_state(&mut tgt, k); } // R4 #930: "crosses"
+    if long_only { tgt.iter_mut().for_each(|t| *t = (*t).max(0)); }
     Some(target_trades(x, &tgt, from, to, true, "predictor crossed the EMA"))
 }
 
@@ -54,7 +56,7 @@ mod tests {
     use crate::Row;
     #[test]
     fn reverses_on_each_predictor_cross() {
-        let c: Vec<f64> = (0..300).map(|i| 100. + 5. * (i as f64 / 9.).sin()).collect();
+        let c: Vec<f64> = (0..400).map(|i| 100. + 5. * (i as f64 / 9.).sin()).collect();
         let rows: Vec<Row> = c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("{}", i), open: v, high: v + 1., low: v - 1., close: v, volume: None }).collect();
         let x = Ctx::new(&rows, &rows, &[]);
         let t = run("ehpred_simple", &x, 0, rows.len() - 1, &Params::new()).unwrap();
