@@ -175,8 +175,8 @@ mod tests {
         assert!(c.iter().all(|d| matches!(d.status, crate::connors::Status::NotTestable(_)) != (d.id == "tbpk_first_prize")));
         assert!(super::reviewed("tbpk_first_prize") && super::params("tbpk_r2d2").is_none());
         // R4 #308 / lane X2: refused above 5% order-dependent (X2w/tbpk_share.tsv), on any unmeasured ticker and on single stocks
-        for t in ["DIA", "IWM", "DJI", "XLF", "XLE", "MDY", "TLT", "AAPL", "MSFT", "RELIANCE", "UNKNOWN"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_some(), "{t}"); }
-        for t in ["SPY", "QQQ", "SPX", "NDX", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "GLD", "XLY"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_none(), "{t}"); }
+        for t in ["QQQ", "NDX", "XLY", "IWM", "XLF", "XLE", "EFA", "NIFTYMIDCAP100", "AAPL", "MSFT", "RELIANCE", "UNKNOWN"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_some(), "{t}"); }
+        for t in ["SPY", "SPX", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "GLD", "DIA", "DJI", "MDY", "TLT"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_none(), "{t}"); }
         let def = c.iter().find(|d| d.id == "tbpk_first_prize").unwrap();
         assert!(crate::instrument_policy::tradable_check_issue(def, "AAPL", true).is_some_and(|i| i.status == "not_testable" && i.note.contains("single stock")));
         assert!(crate::instrument_policy::tradable_check_issue(def, "SPY", false).is_none());
