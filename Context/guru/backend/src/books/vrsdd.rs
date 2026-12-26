@@ -55,9 +55,16 @@ pub fn manage_ep6(x: &Ctx, d: f64, e: usize, ep: f64, kind: &'static str, stop0:
     let (mut stop, mut j, mut done, mut why, mut open) = (stop0, 0usize, Vec::<(usize, f64, f64)>::new(), "open", true);
     let end = last.min(to);
     for k in e + 1..=end {
+        // R4 #934: a target the open has passed fills at the open, before the stop; with `be` the rest is then at break-even
+        let gapped = d * (o[k] - stop) > 0. && j < pieces.len() && d * (o[k] - pieces[j].1) >= 0.;
+        let day_stop = if be && gapped { ep } else { stop };
         let conv = |z: &mut Mg| {
-            if (d > 0. && l[k] <= stop) || (d < 0. && h[k] >= stop) {
-                z.done.push((k, if d > 0. { o[k].min(stop) } else { o[k].max(stop) }, rest(z.j))); z.j = pieces.len(); z.stopped = true; return;
+            if d * (o[k] - stop) > 0. {
+                while z.j < pieces.len() && d * (o[k] - pieces[z.j].1) >= 0. { z.done.push((k, o[k], pieces[z.j].0)); z.j += 1; }
+                if z.j == pieces.len() { return; }
+            }
+            if (d > 0. && l[k] <= day_stop) || (d < 0. && h[k] >= day_stop) {
+                z.done.push((k, if d > 0. { o[k].min(day_stop) } else { o[k].max(day_stop) }, rest(z.j))); z.j = pieces.len(); z.stopped = true; return;
             }
             while z.j < pieces.len() {
                 let lv = pieces[z.j].1;
@@ -76,7 +83,7 @@ pub fn manage_ep6(x: &Ctx, d: f64, e: usize, ep: f64, kind: &'static str, stop0:
             for g in segs {
                 if z.j >= pieces.len() || g.a == g.b { continue; }
                 if g.up() != (d > 0.) {
-                    if g.inside(stop) { let px = g.fill(stop); z.done.push((k, px, rest(z.j))); z.j = pieces.len(); z.stopped = true; ev.push(Ev { k: 0, px, up: d < 0. }); }
+                    if g.inside(day_stop) { let px = g.fill(day_stop); z.done.push((k, px, rest(z.j))); z.j = pieces.len(); z.stopped = true; ev.push(Ev { k: 0, px, up: d < 0. }); }
                     continue;
                 }
                 while z.j < pieces.len() && g.inside(pieces[z.j].1) { let px = g.fill(pieces[z.j].1); z.done.push((k, px, pieces[z.j].0)); z.j += 1; ev.push(Ev { k: 1 + z.j as u8, px, up: d > 0. }); }
@@ -194,5 +201,16 @@ mod tests {
         // method 2: half at 103 on bar 5, stop to 101; the rest (target 105) is never hit and no low reaches 101: open at 103.5
         assert_eq!((t2[0].exit_i, t2[0].open, (t2[0].exit_px * 100.).round()), (9, true, 10325.));
         assert!(run("vrsdd_x", &x, 0, r.len() - 1, &Params::new()).is_none());
+    }
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        // long 100, stop 99: bar 1 opens over the 102 target and falls through the stop
+        let r = vec![bar(0, 100., 100.5, 99.5, 100.), bar(1, 103., 103.5, 98., 98.5)];
+        let x = Ctx::new(&r, &r, &[]);
+        let t = manage(&x, 1., 0, 100., "stop", 99., &[(1., 102.)], false, usize::MAX, 1);
+        assert_eq!((t.exit_px, t.reason.as_str()), (103., "target"));
+        // half passed at the open with `be`: the rest goes at break-even the same day
+        let t = manage(&x, 1., 0, 100., "stop", 99., &[(0.5, 102.), (0.5, 110.)], true, usize::MAX, 1);
+        assert_eq!((t.exit_px, t.open), (101.5, false));
     }
 }

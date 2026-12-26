@@ -260,8 +260,24 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
         };
         // the daily rules of bar k (unchanged): stop first (on the entry bar only the part of the range after the fill can hit
         // it: assume it can), then the half-off target, else the two-bar trail
+        // a carried position whose stop or target the open is already through: filled at the open, before the path (R4 #934)
+        let at_open = |s: &mut Lp, k: usize| {
+            if k <= i || s.closed { return; }
+            if d * (o[k] - s.stop) <= 0.0 {
+                s.why = if !s.half { "Initial stop" } else if d * (s.stop - s.e) > 1e-12 { "Two-bar trailing stop" } else { "Breakeven stop" };
+                s.exits.push((k, o[k], if s.half { 0.5 } else { 1.0 }));
+                s.closed = true;
+            } else if !s.half && d * (o[k] - s.target) >= 0.0 {
+                s.exits.push((k, o[k], 0.5));
+                s.half = true;
+                s.half_now = true;
+                s.stop = s.e;
+            }
+        };
         let daily = |s: &mut Lp, k: usize| {
             if k == i { enter(s, e_daily); if s.void { return; } }
+            at_open(s, k);
+            if s.closed { return; }
             let (e, stop) = (s.e, s.stop);
             let hit = if d > 0.0 { l[k] <= stop } else { h[k] >= stop };
             if hit {
@@ -276,6 +292,8 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
                 s.exits.push((k, px, 0.5));
                 s.half = true;
                 s.stop = e; // breakeven from the next bar
+            } else if s.half_now {
+                s.half_now = false; // the half went at this open: the trail starts from the next bar
             } else if s.half && k >= 1 {
                 // trail 1/16 beyond the extreme of the prior two bars, effective next bar, ratchet only
                 let tr = if d > 0.0 { l[k].min(l[k - 1]) - tick } else { h[k].max(h[k - 1]) + tick };
@@ -330,18 +348,7 @@ fn manage_ep6(x: &Ctx, from: usize, to: usize, orders: &[Vec<Order>], tick: f64,
         loop {
             let mut st = s.clone();
             if k == i && (if d > 0.0 { o[k] >= od.level } else { o[k] <= od.level }) { enter(&mut st, o[k]); } // through at the open
-            if k > i && !st.closed {
-                // a carried position whose stop or target the open is already through: filled at the open, before the path
-                if (if d > 0.0 { o[k] <= st.stop } else { o[k] >= st.stop }) {
-                    st.why = if !st.half { "Initial stop" } else if d * (st.stop - st.e) > 1e-12 { "Two-bar trailing stop" } else { "Breakeven stop" };
-                    st.exits.push((k, o[k], if st.half { 0.5 } else { 1.0 }));
-                    st.closed = true;
-                } else if !st.half && (if d > 0.0 { o[k] >= st.target } else { o[k] <= st.target }) {
-                    st.exits.push((k, o[k], 0.5));
-                    st.half = true;
-                    st.half_now = true;
-                }
-            }
+            at_open(&mut st, k);
             let day = if !on { daily(&mut s, k); Day::Plain } else {
                 let day = resolve_conv(x, k, true, &mut st, |z| { let mut y = s.clone(); daily(&mut y, k); *z = y; },
                     |z, hf| walk(z, k, &bar_segs(o[k], h[k], l[k], c[k], hf)), |z, segs| walk(z, k, segs));
@@ -589,6 +596,16 @@ mod tests {
         assert_eq!(t[0].exits[1].0, 4);
         assert!((t[0].exits[1].1 - 45.8).abs() < 1e-9);
         assert!((t[0].exit_px - (47.0 + 45.8) / 2.0).abs() < 1e-9);
+    }
+    #[test]
+    fn a_half_target_passed_at_the_open_fills_before_the_stop() {
+        // long 45, stop 43, target 47: bar 2 opens at 48 and falls to 42 -> half at 48, the rest at break-even
+        let r = bars(&[(44.0, 44.9, 44.0, 44.5), (44.8, 46.2, 44.7, 46.0), (48.0, 48.5, 42.0, 42.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let mut orders = vec![Vec::new(); 4];
+        orders[1].push(Order { dir: 1.0, level: 45.0, stop: 43.0, signal: 0 });
+        let t = manage(&x, 0, 2, &orders, 0.0, 5.0);
+        assert_eq!(t[0].exits, vec![(2, 48.0, 0.5), (2, 45.0, 0.5)]);
     }
     #[test]
     fn five_percent_cap_and_gap_stop() {

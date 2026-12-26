@@ -128,9 +128,18 @@ fn run_rsi(x: &Ctx, from: usize, to: usize, n: usize, mode: Exit) -> Vec<Trade> 
             let st = if p.be { p.e } else { p.stop };
             let why_s = if p.be { "breakeven stop" } else { "stop: three-bar range" };
             let mut res: Option<(f64, &str)> = None;
+            let passed = |t: f64| d * (o - t) >= 0.;
+            let (mut st, mut why_s) = (st, why_s);
             if (d > 0. && o <= st) || (d < 0. && o >= st) { res = Some((o, why_s)); }
-            else if (d > 0. && l <= st) || (d < 0. && h >= st) { res = Some((st, why_s)); }
             else {
+                // R4 #934: a target the open has passed fills at the open, before the stop is tested
+                if p.band && passed(if d > 0. { m[i - 1] + 2. * s[i - 1] } else { m[i - 1] - 2. * s[i - 1] }) { res = Some((o, "target: opposite 2 SD band")); }
+                else if mode != Exit::BreakEven && p.half.is_none() && passed(p.e + d * 0.7 * p.r) {
+                    if mode == Exit::Seventy { res = Some((o, "target: 70% of the risk")); } else { p.half = Some((i, o)); p.arm = true; st = p.e; why_s = "breakeven stop"; }
+                }
+            }
+            if res.is_none() && ((d > 0. && l <= st) || (d < 0. && h >= st)) { res = Some((st, why_s)); }
+            else if res.is_none() {
                 if p.band {
                     let t = if d > 0. { m[i - 1] + 2. * s[i - 1] } else { m[i - 1] - 2. * s[i - 1] };
                     if (d > 0. && o >= t) || (d < 0. && o <= t) { res = Some((o, "target: opposite 2 SD band")); }
@@ -188,3 +197,19 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Boris Schlossberg wrote these setups for currency pairs; runs on indices, ETFs and stocks, US and India, are a declared application, not the author's test. Cash-index shorts are hypothetical.",
     basis: "Boris Schlossberg, Technical Analysis of the Currency Market (Wiley 2006), Ch.10: trading pure trend with Bollinger band bands (p.169-171) and the Tao of RSI with its three printed exits (p.176-178)",
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        // long at 101 on bar 4 (stop 96, 70% target 104.5); bar 5 opens at 106 and falls to 90
+        let r: Vec<crate::Row> = [105., 104., 103., 102., 101., 106.].iter().enumerate().map(|(i, &c)| {
+            let (o, h, l) = (c, c + 1., if i == 5 { 90. } else { c - 1. });
+            crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }
+        }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        assert_eq!(run_rsi(&x, 0, 5, 2, Exit::Seventy)[0].exit_px, 106.);
+        assert_eq!(run_rsi(&x, 0, 5, 2, Exit::Half)[0].exits, vec![(5, 106., 0.5), (5, 101., 0.5)]);
+    }
+}
