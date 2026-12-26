@@ -49,19 +49,27 @@ pub fn aim_series(cat: &crate::baskets::Catalogue) -> Option<BTreeMap<String, f6
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
-    let Some(a) = x.series(SERIES) else { return Some(vec![]) };
+    let Some((past, a)) = super::history(x, &[SERIES]) else { return Some(vec![]) }; // R4 #933
+    let a = &a[0];
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (up, dn, step) = (g("up", 20.), g("dn", 10.), g("step", 5.));
+    // signal at row k of the whole series (NaN comparisons are false)
+    let signal = |k: usize| -> f64 {
+        if k < 3 { return 0.; }
+        let (a0, a1, a2, a3) = (a[k], a[k - 1], a[k - 2], a[k - 3]);
+        if !(a0.is_finite() && a1.is_finite() && a2.is_finite() && a3.is_finite()) { return 0.; }
+        if a3 > a2 && a2 > a1 && a1 < a0 && a0 - a1 < step && a0 < up { 1. }
+        else if a3 < a2 && a2 < a1 && a1 > a0 && a1 - a0 < step && a0 > dn { -1. } else { 0. }
+    };
+    // R4 #926: the side already in force before the first bar is not entered
+    let mut standing = (0..past + from).rev().map(signal).find(|s| *s != 0.).unwrap_or(0.);
     let mut pos = Pos::new();
     let mut pend = 0.;
     for t in from..=to {
         if pend != 0. { pos.enter(pend, t, x.o[t], "open"); pend = 0.; }
-        if t < 3 || t >= to { continue; }
-        let (a0, a1, a2, a3) = (a[t], a[t - 1], a[t - 2], a[t - 3]);
-        if !(a0.is_finite() && a1.is_finite() && a2.is_finite() && a3.is_finite()) { continue; }
-        let s = if a3 > a2 && a2 > a1 && a1 < a0 && a0 - a1 < step && a0 < up { 1. }
-            else if a3 < a2 && a2 < a1 && a1 > a0 && a1 - a0 < step && a0 > dn { -1. } else { 0. };
-        if s != 0. && s != pos.side() { pend = s; }
+        if t >= to { continue; }
+        let s = signal(past + t);
+        if s != 0. && s != pos.side() && s != standing { pend = s; standing = 0.; }
     }
     Some(pos.done(to, x.c[to]))
 }
