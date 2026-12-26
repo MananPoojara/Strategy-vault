@@ -221,15 +221,18 @@ impl Vx {
     fn of(x: &Ctx, src: usize) -> Self {
         let n = x.c.len();
         let b = if src == 1 { "VXO_OHLC" } else { "VIX" };
-        let col = |k: &str| x.series(&format!("{b}.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
-        let (o, h, l, c) = (col("Open"), col("High"), col("Low"), col("Close"));
+        // R4 #933: the index's own history before the first traded bar is in front (`past` rows); `at` maps bars onto the whole
+        let names: Vec<String> = ["Open", "High", "Low", "Close"].iter().map(|k| format!("{b}.{k}")).collect();
+        let col = |k: &str| super::history(x, &[&format!("{b}.Close"), k]).map(|(p, mut c)| (p, c.pop().unwrap_or_default())).unwrap_or_else(|| (0, vec![f64::NAN; n]));
+        let past = col(&names[3]).0;
+        let [o, h, l, c] = [0, 1, 2, 3].map(|i| { let (p, v) = col(&names[i]); if p == past { v } else { [vec![f64::NAN; past], v].concat() } });
         // VIX India (24 Oct 2026): a VIX bar is a day with a finite high, low and close. The India VIX open is NaN where no
         // 1-minute data gives a real one; rules that read the open are refused there by readiness (reads_vix_open).
         // CBOE VIX / VXO bars have all four fields, so US results are unchanged.
-        let days: Vec<usize> = (0..n).filter(|&i| [h[i], l[i], c[i]].iter().all(|v| v.is_finite())).collect();
+        let days: Vec<usize> = (0..past + n).filter(|&i| [h[i], l[i], c[i]].iter().all(|v| v.is_finite())).collect();
         let mut at = vec![None; n];
         for (k, &i) in days.iter().enumerate() {
-            at[i] = Some(k);
+            if i >= past { at[i - past] = Some(k); }
         }
         let pick = |v: &[f64]| days.iter().map(|&i| v[i]).collect();
         Vx { o: pick(&o), h: pick(&h), l: pick(&l), c: pick(&c), at }
