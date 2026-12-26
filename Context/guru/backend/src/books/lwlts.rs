@@ -687,7 +687,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
             ev
         };
         let mut st = Bar3 { pos: pos.take(), used, out: vec![] };
-        let day = crate::intraday_ep6::resolve(x, i, cfg.order, h - o <= o - l, &mut st,
+        let day = crate::intraday_ep6::resolve(x, i, cfg.order, !crate::connors::dm_gt(h - o, o - l, o), &mut st,
             |s, hf| walk(s, &crate::intraday_ep6::bar_segs(o, h, l, c, hf)), &walk);
         for (mut p, px, why) in st.out { p.od = p.od.worst(day); out.push(close_trade(x, &p, i, px, why)); }
         pos = st.pos;
