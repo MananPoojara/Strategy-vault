@@ -598,7 +598,7 @@ pub const ZS_OPEN_CARDS: &[(&str, usize, &str)] = &[
     ("pbwts_trail_pct", 35, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("pfwlk_ma50_break", 93, " 22 of its order fills there are at the open's price."),
     ("scdtac_gaps_zs", 6, " With a different open inside the day's range it would take or leave trades on other days in those months."),
-    ("scjmsb_soy", 14, " 1 of its order fill there is at the open's price."),
+    ("scjmsb_soy", 9, " 0 of its order fills there are at the open's price."),
     ("tpl301_three_closes", 138, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("w59tw_bci", 414, " With a different open inside the day's range it would take or leave trades on other days in those months."),
     ("wdgig_thrust", 216, " With a different open inside the day's range it would take or leave trades on other days in those months."),
