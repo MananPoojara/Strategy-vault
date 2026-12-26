@@ -42,6 +42,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let first_on_or_after = |d: i64| dd.partition_point(|&v| v < d);
     let mut out: Vec<Trade> = Vec::new();
     for nm in new_moons(dd[from], dd[to]) {
+        if nm - before < dd[0] { continue; } // R4 #933 ADD.2 / #957 (4): the buy day lies before the data, the signal is not taken
         let (b, s) = (first_on_or_after(nm - before), first_on_or_after(nm + after));
         if b < from || b > to || (!out.is_empty() && b <= out.last().unwrap().exit_i) { continue; }
         let mk = |e: usize, t: usize, why: &str, open: bool| Trade { dir: 1., legs: vec![Leg { i: e, px: x.c[e], w: 1.0 }], exit_i: t, exit_px: x.c[t], reason: why.into(), entry_kind: "close", signal_i: e, open, exits: vec![] };
@@ -76,5 +77,9 @@ mod tests {
         assert!(t.iter().any(|t| ds(t.legs[0].i) == "2000-01-03" && ds(t.exit_i) == "2000-01-20"));
         assert!(t.iter().any(|t| ds(t.legs[0].i) == "2000-02-02" && ds(t.exit_i) == "2000-02-19"));
         assert!(run("x", &x, 0, 5, &Params::new()).is_none());
+        // data starting after the buy day (3 Jan): that New Moon is not traded
+        let late: Vec<Row> = r.iter().filter(|r| r.date.as_str() >= "2000-01-05").cloned().collect();
+        let t = run(ID, &Ctx::new(&late, &late, &[]), 0, late.len() - 1, &Params::new()).unwrap();
+        assert_eq!(late[t[0].legs[0].i].date, "2000-02-02");
     }
 }
