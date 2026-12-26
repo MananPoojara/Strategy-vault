@@ -956,6 +956,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
     crate::nse_firing::apply(&mut v);
     crate::us_distribution_notes::apply(&mut v);
     crate::us_filler_notes::apply(&mut v);
+    crate::intraday::late_open_notes(&mut v);
     v
 }
 
