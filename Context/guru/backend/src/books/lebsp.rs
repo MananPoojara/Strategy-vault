@@ -208,7 +208,7 @@ fn touch(o: f64, h: f64, l: f64, c: f64, px: f64, rising: bool, t0: f64) -> Opti
     if t0 <= 0. && ((rising && o >= px) || (!rising && o <= px)) {
         return Some((0., o));
     }
-    let pts = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+    let pts = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
     #[cfg(test)]
     let pts = match FORCE_PATH.with(|f| f.get()) { 1 => [o, h, l, c], 2 => [o, l, h, c], _ => pts };
     let mut t = 0.;

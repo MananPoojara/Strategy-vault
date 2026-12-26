@@ -119,7 +119,7 @@ fn momentum(x: &Ctx, from: usize, to: usize, n: usize, stop_pts: f64, daytrade: 
         let sp = if refp > 0.0 { stop_pts * lv / refp } else { stop_pts }; // #380 on the NSE indices
         let st = if stop_pts > 0.0 { lv - sp } else { f64::NEG_INFINITY };
         // entry bar: TradeStation path. Gap fill or O->H->L->C: the low comes after the entry; O->L->H->C: only the close does.
-        let after = if gap || h[i] - o[i] <= o[i] - l[i] { l[i] } else { c[i] };
+        let after = if gap || crate::intraday_ep6::ts_high_first(o[i], h[i], l[i]) { l[i] } else { c[i] };
         if after <= st { out.push(trade(i, px, i, st, "stop (entry day)", if gap { "open" } else { "stop" })); continue; }
         if daytrade { out.push(trade(i, px, i, c[i], "exit on the close", if gap { "open" } else { "stop" })); continue; }
         pos = Some((i, px, st));

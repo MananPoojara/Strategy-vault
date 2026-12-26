@@ -40,7 +40,14 @@ pub fn bar_segs(o: f64, h: f64, l: f64, c: f64, high_first: bool) -> [Seg; 3] {
 }
 
 /// TradeStation's daily-bar path (lc3::high_first): the extreme nearer the open first, ties the high.
-pub fn ts_high_first(o: f64, h: f64, l: f64) -> bool { h - o <= o - l }
+pub fn ts_high_first(o: f64, h: f64, l: f64) -> bool { open_side(o, h, l).is_le() }
+
+/// R4 #947: the distance open-to-high against open-to-low; equal within 1e-9 of the price is Equal. Less = the high is
+/// nearer. What an equal bar does stays each caller's own rule.
+pub fn open_side(o: f64, h: f64, l: f64) -> std::cmp::Ordering {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    if crate::connors::dm_gt(o - l, h - o, o) { Less } else if crate::connors::dm_gt(h - o, o - l, o) { Greater } else { Equal }
+}
 
 /// How one day was decided.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -541,5 +548,19 @@ mod touch_tests {
         assert!(g.fill(buy) == b, "the fill is never outside the bar");
         g.a = g.restart(buy);
         assert!(!g.inside(stop) && !g.inside(buy), "{} -> {}", g.a, g.b);
+    }
+}
+
+#[cfg(test)]
+mod open_side_tests {
+    use std::cmp::Ordering::{Equal, Greater, Less};
+    #[test]
+    fn a_mid_range_open_is_equal_in_any_price_unit() {
+        // 0.3504461 / 0.3549104 / 0.3459818: the distances differ only by rounding
+        for k in [1.0, 3.0, 100.0] {
+            assert_eq!(super::open_side(0.3504461 * k, 0.3549104 * k, 0.3459818 * k), Equal);
+        }
+        assert_eq!(super::open_side(10.0, 10.5, 8.0), Less);
+        assert_eq!(super::open_side(10.0, 12.0, 9.5), Greater);
     }
 }

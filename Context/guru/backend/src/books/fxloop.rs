@@ -55,7 +55,7 @@ fn days(d: &str) -> Option<i64> {
 /// Path: open -> nearer of high/low -> the other -> close. `rising`: fills when price trades up to px.
 fn touch(o: f64, h: f64, l: f64, c: f64, px: f64, rising: bool, t0: f64) -> Option<(f64, f64)> {
     if t0 <= 0. && ((rising && o >= px) || (!rising && o <= px)) { return Some((0., o)); }
-    let pts = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+    let pts = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
     let mut t = 0.;
     for w in pts.windows(2) {
         let (a, b) = (w[0], w[1]);

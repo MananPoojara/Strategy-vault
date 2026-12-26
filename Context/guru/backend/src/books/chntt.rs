@@ -124,7 +124,7 @@ fn vidya_sim(x: &Ctx, from: usize, to: usize, v: &[f64], tick: f64, stop: f64) -
                     pos = Some((d, i, o)); pend = None;
                 }
             }
-            let path = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+            let path = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
             let mut prev = o;
             for &q in &path[1..] {
                 loop {

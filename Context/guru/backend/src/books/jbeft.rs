@@ -195,7 +195,7 @@ fn walk(pos: &mut Option<Pos>, done: &mut [bool], orders: &[(f64, f64)], path: [
 
 /// The minute's path: the extreme nearer the open first; a tie: the extreme against the held position first (flat: low).
 fn path(q: &crate::intraday::Bar1, pos: &Option<Pos>) -> [f64; 4] {
-    let high_first = if q.h - q.o < q.o - q.l { true } else if q.o - q.l < q.h - q.o { false } else { pos.map_or(false, |p| p.d < 0.0) };
+    let high_first = if crate::intraday_ep6::open_side(q.o, q.h, q.l).is_lt() { true } else if crate::intraday_ep6::open_side(q.o, q.h, q.l).is_gt() { false } else { pos.map_or(false, |p| p.d < 0.0) };
     if high_first { [q.o, q.h, q.l, q.c] } else { [q.o, q.l, q.h, q.c] }
 }
 

@@ -132,7 +132,7 @@ pub fn range_sar(x: &Ctx, from: usize, to: usize, up_m: f64, dn_m: f64, strict: 
         let rng = x.h[i - 1] - x.l[i - 1];
         let (up, dn) = (x.c[i - 1] + up_m * rng, x.c[i - 1] - dn_m * rng);
         let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
-        let path = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+        let path = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
         let mut flip = |dir: f64, px: f64, cur: &mut Option<Trade>| {
             if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "opposite stop · reverse".into(); out.push(t) }
             *cur = Some(open_trade(dir, i, px, "stop", i));

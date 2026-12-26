@@ -397,7 +397,7 @@ fn or30(x: &Ctx, from: usize, to: usize, pen: f64, stop: f64, floor: f64, keep: 
                     let through = |lv: f64, v: f64| if d > 0.0 { v <= lv } else { v >= lv };
                     let pk2 = pk.max(fav);
                     let st2 = if pk2 >= floor { ep + d * keep * pk2 } else { st };
-                    let fav_first = if d > 0.0 { q.h - q.o < q.o - q.l } else { q.o - q.l < q.h - q.o }; // the extreme nearer the open
+                    let fav_first = if d > 0.0 { crate::intraday_ep6::open_side(q.o, q.h, q.l).is_lt() } else { crate::intraday_ep6::open_side(q.o, q.h, q.l).is_gt() }; // the extreme nearer the open
                     if through(st, q.o) { hit = Some(q.o); break; }
                     if through(st, adv) { hit = Some(if st2 != st && fav_first { st2 } else { st }); break; }
                     if through(st2, adv) && (fav_first || through(st2, q.c)) { hit = Some(st2); break; } // O-L-H-C also stops when the close is through the raised trail (Codex)
@@ -456,7 +456,7 @@ fn cor(x: &Ctx, from: usize, to: usize, lb: usize, sb: usize, stop: f64, floor: 
             }
             for q in &m[z.a..z.b] {
                 let Some(p) = pos.as_mut() else { break };
-                let hi_first = if q.h - q.o != q.o - q.l { q.h - q.o < q.o - q.l } else { p.d < 0.0 };
+                let hi_first = if crate::intraday_ep6::open_side(q.o, q.h, q.l) != std::cmp::Ordering::Equal { crate::intraday_ep6::open_side(q.o, q.h, q.l).is_lt() } else { p.d < 0.0 };
                 let path = if hi_first { [q.o, q.h, q.l, q.c] } else { [q.o, q.l, q.h, q.c] };
                 let mut hit = None;
                 for k in 0..4 {

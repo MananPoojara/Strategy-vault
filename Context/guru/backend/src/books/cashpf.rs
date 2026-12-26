@@ -117,7 +117,7 @@ impl<'a> Eng<'a> {
             }).map(|(k, _)| k);
             match hit { Some(k) => { done[k] = true; let od = ords[k]; self.exec(&od, i, op, kind(&od), i - 1); } None => break }
         }
-        let path = if hi - op < op - lo { [hi, lo, cl] } else { [lo, hi, cl] };
+        let path = if crate::intraday_ep6::open_side(op, hi, lo).is_lt() { [hi, lo, cl] } else { [lo, hi, cl] };
         let (mut cur, mut seg) = (op, 0);
         while seg < 3 {
             let t = path[seg];

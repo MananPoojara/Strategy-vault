@@ -148,7 +148,7 @@ impl<'a, 'b> Eng<'a, 'b> {
             use crate::intraday_ep6::{bar_segs, remark, resolve};
             let keep = std::mem::take(&mut self.out);
             let mut st = (self.clone(), std::mem::take(&mut pend));
-            let day = resolve(x, j, true, hi - op <= op - lo, &mut st, |s: &mut (Eng, Vec<O>), hf: bool| s.0.walk(j, &mut s.1, &bar_segs(op, hi, lo, cl, hf)), |s: &mut (Eng, Vec<O>), g: &[crate::intraday_ep6::Seg]| s.0.walk(j, &mut s.1, g));
+            let day = resolve(x, j, true, crate::intraday_ep6::ts_high_first(op, hi, lo), &mut st, |s: &mut (Eng, Vec<O>), hf: bool| s.0.walk(j, &mut s.1, &bar_segs(op, hi, lo, cl, hf)), |s: &mut (Eng, Vec<O>), g: &[crate::intraday_ep6::Seg]| s.0.walk(j, &mut s.1, g));
             let (e, p) = st;
             pend = p;
             self.pos = e.pos; self.cur = e.cur;
@@ -157,7 +157,7 @@ impl<'a, 'b> Eng<'a, 'b> {
             self.out.extend(e.out.into_iter().map(|mut t| { remark(&mut t, day); t }));
             self.day = day;
         } else {
-            let pts = if hi - op <= op - lo { [op, hi, lo, cl] } else { [op, lo, hi, cl] };
+            let pts = if crate::intraday_ep6::ts_high_first(op, hi, lo) { [op, hi, lo, cl] } else { [op, lo, hi, cl] };
             self.walk(j, &mut pend, &[seg(pts[0], pts[1]), seg(pts[1], pts[2]), seg(pts[2], pts[3])]);
         }
         // at the close
@@ -719,7 +719,7 @@ pub(crate) fn mega_minutes(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                 let (bl, sl) = (z.o - j, z.o + g);
                 let (hb, hs) = (z.l <= bl, z.h >= sl);
                 let (fills, amb): (&[f64], bool) = match pos {
-                    None if hb && hs => (if z.h - z.o <= z.o - z.l { &[-1., 1.] } else { &[1., -1.] }, true),
+                    None if hb && hs => (if crate::intraday_ep6::ts_high_first(z.o, z.h, z.l) { &[-1., 1.] } else { &[1., -1.] }, true),
                     None if hb => (&[1.], false),
                     None if hs => (&[-1.], false),
                     Some((d, ..)) if d > 0. && hs => (&[-1.], false),
@@ -769,7 +769,7 @@ fn bean_season(x: &Ctx, from: usize, to: usize, dir: f64, m_in: u32, m_out: u32,
         let (hit_t, hit_s) = if dir > 0.0 { (x.h[j] >= tp, x.l[j] <= sl) } else { (x.l[j] <= tp, x.h[j] >= sl) };
         let fill = if dir * (o - sl) <= 0.0 { Some((o, "stop (gap at the open)")) }
             else if dir * (o - tp) >= 0.0 { Some((o, "target (gap at the open)")) }
-            else if hit_t && (!hit_s || (dir > 0.0) == (x.h[j] - o <= o - x.l[j])) { Some((tp, "target")) }
+            else if hit_t && (!hit_s || (dir > 0.0) == (crate::intraday_ep6::ts_high_first(o, x.h[j], x.l[j]))) { Some((tp, "target")) }
             else if hit_s { Some((sl, "stop")) } else { None };
         if let Some((px, why)) = fill {
             let mut t = cur.take()?;

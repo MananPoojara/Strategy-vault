@@ -27,7 +27,7 @@ pub(crate) fn tr(dir: f64, ei: usize, epx: f64, xi: usize, xpx: f64, reason: &st
         signal_i: xi, open, exits: vec![] }
 }
 /// true when the intrabar path visits the low before the high (open nearer the low; tie = low first).
-pub(crate) fn low_first(o: f64, h: f64, l: f64) -> bool { o - l <= h - o }
+pub(crate) fn low_first(o: f64, h: f64, l: f64) -> bool { crate::intraday_ep6::open_side(o, h, l).is_ge() }
 
 /// Stop-and-reverse. `lv(i)` = (buy stop, sell stop) working on bar i (NaN = none), computed from data up to i-1 plus o[i].
 pub(crate) fn reversal(x: &Ctx, from: usize, to: usize, tag: &str, lv: impl Fn(usize) -> (f64, f64)) -> Vec<Trade> {

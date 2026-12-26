@@ -359,7 +359,7 @@ fn apply(s: &mut BarSt, i: usize, kind: u8, px: f64, sz: f64) -> bool {
 /// in the order the path reaches it, ties by rank (time exit, stop, targets, entries).
 fn bar_ts(x: &Ctx, i: usize, s: &mut BarSt, lv: &Lv) {
     let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
-    let path = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+    let path = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
     // when along the path a level is reached: (time, fill)
     let when = |lvl: f64, up: bool| -> Option<(f64, f64)> {
         if (up && o >= lvl) || (!up && o <= lvl) { return Some((0., o)); }

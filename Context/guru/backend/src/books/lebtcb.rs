@@ -161,7 +161,7 @@ fn sar_stops(x: &Ctx, from: usize, to: usize, buy: &[f64], sell: &[f64]) -> Vec<
         let go = match pos {
             1 if hs => -1,
             -1 if hb => 1,
-            0 if hb && hs => if x.h[j] - x.o[j] <= x.o[j] - x.l[j] { 1 } else { -1 },
+            0 if hb && hs => if crate::intraday_ep6::ts_high_first(x.o[j], x.h[j], x.l[j]) { 1 } else { -1 },
             0 if hb => 1,
             0 if hs => -1,
             _ => 0,

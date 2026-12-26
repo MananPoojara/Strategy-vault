@@ -346,7 +346,7 @@ pub fn adx15_day_at(b: &[Bar1], open: u16, up: bool, tick: f64, stop_tick: f64, 
         let px = fill_px(z, entry);
         let at = (z.m, Fill::level(z, px));
         if touched(z, stop) {
-            let stop_first = if up { z.o - z.l < z.h - z.o } else { z.h - z.o < z.o - z.l };
+            let stop_first = if up { crate::intraday_ep6::open_side(z.o, z.h, z.l).is_gt() } else { crate::intraday_ep6::open_side(z.o, z.h, z.l).is_lt() };
             if stop_first { pos = Some((px, true, at)); } else { out.push((px, Some(stop.px), true, at, (z.m, Fill::Touch))); }
         } else {
             pos = Some((px, false, at));

@@ -154,7 +154,7 @@ fn stop_bar(o: f64, h: f64, l: f64, c: f64, orders: &[(f64, Ord, &'static str)],
             if is_exit == pass && if up(k) { lv <= o } else { lv >= o } { apply(o, k, nm, pos, &mut fills); }
         }
     }
-    let hi_first = h - o <= o - l;
+    let hi_first = crate::intraday_ep6::ts_high_first(o, h, l);
     let path = if hi_first { [o, h, l, c] } else { [o, l, h, c] };
     for s in path.windows(2) {
         let (a, b) = (s[0], s[1]);

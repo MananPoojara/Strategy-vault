@@ -259,7 +259,7 @@ fn weekly(x: &Ctx, from: usize, to: usize, off: f64) -> Vec<Trade> {
         if let Some(b) = buy { if o[i] >= b && pos.map_or(true, |q| q.0 < 0.0) { fill(&mut pos, &mut out, 1, o[i]); } }
         if let Some(sl) = sell { if o[i] <= sl && pos.map_or(true, |q| q.0 > 0.0) { fill(&mut pos, &mut out, 2, o[i]); } }
         // 2. along the bar path O -> nearer extreme -> other extreme -> C
-        let path = if h[i] - o[i] <= o[i] - l[i] { [o[i], h[i], l[i], x.c[i]] } else { [o[i], l[i], h[i], x.c[i]] };
+        let path = if crate::intraday_ep6::ts_high_first(o[i], h[i], l[i]) { [o[i], h[i], l[i], x.c[i]] } else { [o[i], l[i], h[i], x.c[i]] };
         for s in 0..3 {
             let (mut cur, end) = (path[s], path[s + 1]);
             let up = end > cur;

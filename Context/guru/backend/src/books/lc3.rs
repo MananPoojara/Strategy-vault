@@ -57,7 +57,7 @@ pub fn hi(v: &[f64], a: usize, b: usize) -> f64 { v[a..=b].iter().copied().fold(
 pub fn lo(v: &[f64], a: usize, b: usize) -> f64 { v[a..=b].iter().copied().fold(f64::INFINITY, f64::min) }
 
 /// TradeStation daily-bar path: the extreme nearer the open is reached first (ties: the high).
-pub fn high_first(o: f64, h: f64, l: f64) -> bool { h - o <= o - l }
+pub fn high_first(o: f64, h: f64, l: f64) -> bool { crate::intraday_ep6::ts_high_first(o, h, l) }
 
 /// Monday-based week number of a YYYY-MM-DD date.
 pub fn week_no(date: &str) -> i64 {

@@ -67,7 +67,7 @@ fn path(x: &Ctx, i: usize) -> [f64; 4] {
     let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
     #[cfg(test)]
     match FORCE_PATH.with(|f| f.get()) { 1 => return [o, h, l, c], 2 => return [o, l, h, c], _ => {} }
-    if o - l < h - o { [o, l, h, c] } else { [o, h, l, c] }
+    if crate::intraday_ep6::open_side(o, h, l).is_gt() { [o, l, h, c] } else { [o, h, l, c] }
 }
 
 /// When (position along the bar path) and at what price an order fills, if it does.

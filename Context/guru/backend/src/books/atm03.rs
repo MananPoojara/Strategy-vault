@@ -479,7 +479,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     }
                     None => {
                         let (b, s) = (stop_up(x, j, hh(h, i, ne)), stop_dn(x, j, ll(l, i, ne)));
-                        let go = match (b, s) { (Some(_), Some(_)) => if h[j] - o[j] <= o[j] - l[j] { 1. } else { -1. }, (Some(_), None) => 1., (None, Some(_)) => -1., _ => 0. };
+                        let go = match (b, s) { (Some(_), Some(_)) => if crate::intraday_ep6::ts_high_first(o[j], h[j], l[j]) { 1. } else { -1. }, (Some(_), None) => 1., (None, Some(_)) => -1., _ => 0. };
                         if go > 0. { cur = Some(new_trade(1., j, b.unwrap(), "stop")); } else if go < 0. { cur = Some(new_trade(-1., j, s.unwrap(), "stop")); }
                     }
                 }

@@ -118,7 +118,7 @@ impl Sim {
             };
             let keep = std::mem::take(&mut self.out);
             let mut st = (self.clone(), done);
-            let day = resolve(x, j, true, h - o <= o - l, &mut st, |s, hf| walk(s, &bar_segs(o, h, l, c, hf)), &walk);
+            let day = resolve(x, j, true, crate::intraday_ep6::ts_high_first(o, h, l), &mut st, |s, hf| walk(s, &bar_segs(o, h, l, c, hf)), &walk);
             *self = st.0;
             let mut today = std::mem::replace(&mut self.out, keep);
             for t in today.iter_mut() { remark(t, day); }
@@ -126,7 +126,7 @@ impl Sim {
             if self.pos != 0 { self.od = self.od.worst(day); }
             return;
         }
-        let path = if h - o <= o - l { [o, h, l, c] } else { [o, l, h, c] };
+        let path = if crate::intraday_ep6::ts_high_first(o, h, l) { [o, h, l, c] } else { [o, l, h, c] };
         for s in path.windows(2) {
             let (a, b) = (s[0], s[1]);
             if a == b { continue; }

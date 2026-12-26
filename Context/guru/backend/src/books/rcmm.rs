@@ -98,7 +98,7 @@ fn atr_series(x: &Ctx, n: usize, wilder: bool) -> Vec<f64> {
 /// ("When the open is closer to the low than to the high, TradeStation assumes that the low was reached first").
 pub(crate) fn ts_path(x: &Ctx, i: usize) -> [f64; 4] {
     let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
-    if o - l <= h - o { [o, l, h, c] } else { [o, h, l, c] }
+    if crate::intraday_ep6::open_side(o, h, l).is_ge() { [o, l, h, c] } else { [o, h, l, c] }
 }
 
 /// First stop-entry trigger reached along the path: (dir, fill, segment). Open through a trigger = open fill.

@@ -256,7 +256,7 @@ pub fn walk<S>(path: [f64; 4], st: &mut S, orders: &dyn Fn(&S) -> Vec<Ord>, fill
 /// other path would fill differently (ambiguous).
 pub fn minute<S: Clone>(q: &Bar1, st: &mut S, orders: &dyn Fn(&S) -> Vec<Ord>, fill: &dyn Fn(&mut S, u8, f64), adverse_high: bool) -> bool {
     let (hl, lh) = ([q.o, q.h, q.l, q.c], [q.o, q.l, q.h, q.c]);
-    let high_first = q.h - q.o < q.o - q.l || (q.h - q.o == q.o - q.l && adverse_high);
+    let high_first = crate::intraday_ep6::open_side(q.o, q.h, q.l).is_lt() || (crate::intraday_ep6::open_side(q.o, q.h, q.l) == std::cmp::Ordering::Equal && adverse_high);
     let (mut a, mut b) = (st.clone(), st.clone());
     let amb = walk(hl, &mut a, orders, fill) != walk(lh, &mut b, orders, fill);
     *st = if high_first { a } else { b };
