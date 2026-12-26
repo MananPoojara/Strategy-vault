@@ -31,7 +31,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 
 /// First close beyond `strike + credit` (up) and beyond `strike - credit` (down) in bars `i+1..=j`.
 pub fn hedge_bars(c: &[f64], i: usize, j: usize, strike: f64, credit: f64) -> (Option<usize>, Option<usize>) {
-    ((i + 1..=j).find(|&b| c[b] > strike + credit), (i + 1..=j).find(|&b| c[b] < strike - credit))
+    ((i + 1..=j).find(|&b| crate::intraday::px_gt(c[b], strike + credit)), (i + 1..=j).find(|&b| crate::intraday::px_lt(c[b], strike - credit)))
 }
 
 pub fn option_positions(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Result<Vec<crate::options::Pos>, String>> {

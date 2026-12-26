@@ -441,7 +441,7 @@ fn sector_strangles(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<c
         for k in e + 1..=to {
             for (n, &l) in legs.iter().enumerate() { if let Some((m, _)) = w.quote(k, l).and_then(|q| q.mark()) { last[n] = m; } }
             if end.is_some_and(|z| k >= z) { break; }
-            if last.iter().sum::<f64>() >= credit * (1.0 + stop) { stop_k = Some(k); break; }
+            if crate::intraday::px_ge(last.iter().sum::<f64>(), credit * (1.0 + stop)) { stop_k = Some(k); break; }
         }
         let mut rule = |k: usize| (Some(k) == stop_k).then(|| (Exit::Close, format!("stop: the legs' marks reached credit x {:.3}", 1.0 + stop)));
         let res: Vec<_> = legs.iter().zip(&px0).map(|(&l, &p0)| opt::follow(&mut w, x, l, -1.0, e, p0, to, &mut rule)).collect();

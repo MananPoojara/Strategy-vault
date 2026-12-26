@@ -203,7 +203,7 @@ fn covered_call(w: &mut opt::Window, x: &Ctx, from: usize, to: usize) -> Vec<opt
 /// is at least 0.40 (trend 0: the call with the most time premium, if it has 0.40).
 fn adjusted_pick(day: &[opt::Q], e: u32, s: f64, trend: i32) -> Option<(Contract, f64)> {
     let tv = |k: f64, p: f64| p - (s - k).max(0.0);
-    if trend == 0 { return most_time_premium(day, e, s).filter(|(k, p)| tv(k.strike, *p) >= 0.40); }
+    if trend == 0 { return most_time_premium(day, e, s).filter(|(k, p)| crate::intraday::px_ge(tv(k.strike, *p), 0.40)); }
     let ks = opt::strikes(day, e, false);
     let (target, atm) = (opt::nearest(&ks, s * (1.0 + 0.05 * trend as f64))?, opt::nearest(&ks, s)?);
     let mut path: Vec<f64> = ks.into_iter().filter(|&k| k >= target.min(atm) && k <= target.max(atm)).collect();
@@ -227,7 +227,7 @@ fn adjusted_cc(w: &mut opt::Window, chain: &opt::Chain, x: &Ctx, from: usize, to
         let pick = opt::expiries(day).into_iter().find(|&e| opt::day_no(opt::ltd(x, e)) - today > 21).and_then(|e| adjusted_pick(day, e, s, trend));
         let Some((c, px0)) = pick else { i += 1; continue };
         let (j, mut pnl, why, open, marks) = opt::follow(w, x, c, -1.0, i, px0, to, &mut |k| {
-            w2.quote(k, c).and_then(|q| q.fill_close()).filter(|&p| p - (x.c[k] - c.strike).max(0.0) <= 0.20)
+            w2.quote(k, c).and_then(|q| q.fill_close()).filter(|&p| crate::intraday::px_le(p - (x.c[k] - c.strike).max(0.0), 0.20))
                 .map(|_| (Exit::Close, "time premium <= 0.20: bought back at the close".to_string()))
         });
         for (k, v) in pnl.iter_mut().enumerate() { *v += x.c[i + k] - x.c[i]; }
