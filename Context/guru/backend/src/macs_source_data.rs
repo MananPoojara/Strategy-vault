@@ -1,5 +1,5 @@
 //! Strategy-specific raw-native exact-decimal binding. No legacy quote/parser changes.
-use super::{NativeEvidence,parse_csv_fields,parse_rows,Row};
+use super::{NativeEvidence,clean_prices,parse_csv_fields,parse_rows,Row};
 use std::fmt;
 
 pub(crate) const NUMERIC_CONVENTION: &str = "raw_native_decimal_bounded_window_sums_v4";
@@ -111,8 +111,11 @@ fn prove_close(token:&str,source_close:f64,source_i:usize,date:&str)->Result<Clo
     if !source_close.is_finite() || source_close<=0. { return Err(error(CloseIssue::NonpositiveOrNonfinite)); }
     let parsed=token.parse::<f64>().map_err(|_|error(CloseIssue::InvalidDecimalToken))?;
     if !parsed.is_finite() || parsed<=0. { return Err(error(CloseIssue::NonpositiveOrNonfinite)); }
-    if parsed.to_bits()!=source_close.to_bits() { return Err(error(CloseIssue::IngestedPriceMismatch)); }
-    let raw_decimal=decimal_identity(token).map_err(error)?;
+    // R4 #963: a 32-bit stored token stands for its 4-decimal price, in the comparison and in the exact decimals.
+    let cleaned=crate::f32_price(parsed);
+    if cleaned.to_bits()!=source_close.to_bits() { return Err(error(CloseIssue::IngestedPriceMismatch)); }
+    let cleaned_token=cleaned.to_string();
+    let raw_decimal=decimal_identity(if cleaned==parsed { token } else { &cleaned_token }).map_err(error)?;
     let canonical_display=source_close.to_string();
     let canonical_decimal=decimal_identity(&canonical_display).map_err(error)?;
     let canonical_decimal_equivalent=raw_decimal==canonical_decimal;
@@ -177,7 +180,8 @@ pub(super) fn from_verified_catalogue(key:&str,symbol:&str,evidence:&NativeEvide
     if evidence.asset_type()!="individual_stock" || !key.starts_with("basket:") || symbol.is_empty() {
         return Err(DataError::UnsupportedStockEvidence);
     }
-    let rows=parse_rows(text,symbol).map_err(DataError::Source)?;
+    let mut rows=parse_rows(text,symbol).map_err(DataError::Source)?;
+    clean_prices(&mut rows);
     let closes=witness_prefix(text,&rows,to)?;
     let report=WitnessReport{arithmetic_convention:NUMERIC_CONVENTION,qualified_ticker:key.into(),symbol:symbol.into(),
                             csv_sha256:csv_sha256.into(),through_source_i:to,checked_close_rows:closes.len(),closes};
@@ -194,6 +198,15 @@ pub(crate) fn synthetic_raw_fixture(text:&str,to:usize)->ValidatedSeries {
 mod tests {
     use super::*;
     use std::cmp::Ordering;
+    #[test]
+    fn a_32_bit_price_binds_to_the_price_it_stands_for_and_a_real_tick_is_refused() {
+        let w=prove_close("102.58999633789062",102.59,0,"2000-01-03").unwrap();
+        assert_eq!(w.raw_decimal,prove_close("102.59",102.59,0,"2000-01-03").unwrap().raw_decimal);
+        assert!(prove_close("102.5901",102.59,0,"2000-01-03").is_err());
+        assert!(prove_close("1045.18994140625",1045.19,0,"2000-01-03").is_ok()); // R4 #963 addendum 3
+        let s=synthetic_raw_fixture("date,open,high,low,close,volume\n2000-01-03,102,103,101,102.58999633789062,0\n2000-01-04,102,103,101,102,0\n",1);
+        assert_eq!(s.rows()[0].close,102.59);
+    }
     #[test]
     fn raw_integer_chunk_decimal_and_scientific_spellings_are_exact() {
         for token in ["100.1","100.1000","1.001e2","+000100100e-3"] {

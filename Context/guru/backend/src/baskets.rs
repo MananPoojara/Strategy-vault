@@ -147,6 +147,8 @@ pub fn parse_rows(text:&str,symbol:&str)->Result<Vec<Row>,String>{
     }
     if rows.len()<2{return Err("Native series has fewer than two usable source bars".into());}Ok(rows)
 }
+/// R4 #963 addendum: same 32-bit cleaning as load_csv, prices only.
+fn clean_prices(rows:&mut [Row]){ for r in rows { for v in [&mut r.open,&mut r.high,&mut r.low,&mut r.close] { *v=crate::f32_price(*v); } } }
 impl Catalogue {
     pub fn load(directory:&Path)->Result<Self,String>{
         let root=directory.canonicalize().map_err(|_|"Basket data directory unavailable")?;
@@ -231,7 +233,8 @@ impl Catalogue {
         let bytes=std::fs::read(path).map_err(|_|"Native source CSV unavailable")?;
         if sha256_hex(&bytes)?!=entry.csv_sha{return Err("Native source SHA-256 mismatch; data changed after whitelist generation".into());}
         let text=std::str::from_utf8(&bytes).map_err(|_|"Native source CSV is not UTF-8")?;
-        let rows=parse_rows(text,&entry.symbol)?;
+        let mut rows=parse_rows(text,&entry.symbol)?;
+        clean_prices(&mut rows);
         if strict_coverage && (rows.len()!=entry.bars||rows.first().unwrap().date!=entry.first||rows.last().unwrap().date!=entry.last){return Err("Native source coverage disagrees with the whitelist".into());}
         Ok(rows)
     }
@@ -308,6 +311,16 @@ mod tests {
         let csv="date,open,high,low,close,volume,open_interest,aux1,aux2\n2020-01-01,100,110,90,105,1000,0,777,888\n2020-01-02,105,115,95,110,2000,0,777,888\n";
         fs::write(p.join("quote.csv"),csv).unwrap();let sha=sha256_hex(csv.as_bytes()).unwrap();
         fs::write(p.join("index.csv"),format!("basket,ticker,path,first,last,bars,source,source_sha256,csv_sha256,membership,status,has_volume\nnifty50,RELIANCE,quote.csv,2020-01-01,2020-01-02,2,Native current watchlist,{}, {},Current snapshot; historical survivorship bias,ready,true\n", "a".repeat(64),sha)).unwrap();Fixture(p)
+    }
+    #[test]
+    fn catalogue_reads_32_bit_prices_as_the_price_they_stand_for(){
+        let f=fixture();let old=fs::read_to_string(f.0.join("index.csv")).unwrap();let old_sha=sha256_hex(&fs::read(f.0.join("quote.csv")).unwrap()).unwrap();
+        let csv="date,open,high,low,close,volume\n2020-01-01,102.58999633789062,110,90,102.589997,1000\n2020-01-02,1045.18994140625,1100,1000,1045.18994140625,2000\n";
+        fs::write(f.0.join("quote.csv"),csv).unwrap();fs::write(f.0.join("index.csv"),old.replace(&old_sha,&sha256_hex(csv.as_bytes()).unwrap())).unwrap();
+        let rows=Catalogue::load(&f.0).unwrap().rows("basket:nifty50:RELIANCE").unwrap();
+        assert_eq!(rows[0].open,102.59);
+        assert_eq!(rows[0].close,102.589997); // not an exact 32-bit form: stays
+        assert_eq!((rows[1].open,rows[1].close),(1045.19,1045.19)); // not 1045.1899 (R4 #963 addendum 3)
     }
     #[test]
     fn archived_aliases_keep_actual_stock_prices_but_cannot_enter_current_basket(){
