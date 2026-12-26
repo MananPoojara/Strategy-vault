@@ -497,6 +497,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if let Some(t) = cur.take() {
                     let d = t.dir;
                     let ex = if i >= 10 && (d > 0. && s100[i] < s100[i - 10] || d < 0. && s100[i] > s100[i - 10]) { Some((o[j], "trend reversal: next open")) }
+                        // R4 #934: a target the open has passed fills at the open, before the stop
+                        else if d * (o[j] - basis * (1. + d * tp)) >= 0. { Some((o[j], "profit target")) }
                         else if d > 0. { stop_dn(x, j, basis * (1. - sp)).map(|v| (v, "stop-loss")).or(lim_up(x, j, basis * (1. + tp)).map(|v| (v, "profit target"))) }
                         else { stop_up(x, j, basis * (1. + sp)).map(|v| (v, "stop-loss")).or(lim_dn(x, j, basis * (1. - tp)).map(|v| (v, "profit target"))) };
                     match ex { Some((px, why)) => { out.push(done(t, j, px, if why.starts_with("trend") { i } else { j }, why)); }, None => { cur = Some(t); } }
@@ -645,6 +647,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        use crate::books::sdtcp::passed;
+        let r = passed::rows(6000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("atm03_triple2", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        passed::check(&r, &t, |z| { let b = r[z.legs[0].i - 1].close; (b * (1. + z.dir * 0.05), b * (1. - z.dir * 0.02)) });
+    }
     #[test]
     fn holidays_and_wma() {
         assert_eq!(weekday(civil(2003, 5, 26)), 1);

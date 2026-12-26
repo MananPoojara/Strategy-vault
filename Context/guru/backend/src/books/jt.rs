@@ -178,7 +178,9 @@ fn stop_sim(x: &Ctx, from: usize, to: usize, start: usize, orders: &dyn Fn(usize
             };
             let tgt = if d > 0. { o.lt.filter(|&l| hi >= l - tol(l)) } else { o.st.filter(|&l| lo <= l + tol(l)) };
             let fill = |l: f64| if d > 0. { op.min(l) } else { op.max(l) };
-            if let Some((lvl, k)) = first {
+            // R4 #934: a target the open has passed fills at the open, before the stop; the opposite entry order stays live
+            let passed = if d > 0. { o.lt } else { o.st }.is_some_and(|l| d * (op - l) >= 0.);
+            if let Some((lvl, k)) = first.filter(|_| !passed) {
                 let px = fill(lvl);
                 out.push(close(t, j, px, j - 1, if k == 1 { why[1] } else { why[0] }));
                 if let Some(b) = r { // opposite entry also reached on this bar
@@ -187,6 +189,7 @@ fn stop_sim(x: &Ctx, from: usize, to: usize, start: usize, orders: &dyn Fn(usize
                 }
             } else if let Some(l) = tgt {
                 out.push(close(t, j, if d > 0. { op.max(l) } else { op.min(l) }, j - 1, NAMES[2]));
+                if let Some(b) = r { cur = Some(trade(-d, j, if d > 0. { op.min(b) } else { op.max(b) }, "stop")); }
             } else {
                 cur = Some(t);
             }
@@ -377,6 +380,14 @@ mod tests {
         assert_eq!(ts[0].legs[0].i, 44);
         assert_eq!(ts[0].exit_i, 48);
         assert_eq!(ts[0].exit_px, c[48]);
+    }
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        use crate::books::sdtcp::passed;
+        let r = passed::rows(6000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("jt_bb_forex", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        passed::check(&r, &t, |z| (z.legs[0].px * (1. + z.dir * 0.048), z.legs[0].px * (1. - z.dir * 0.019)));
     }
     #[test]
     fn stop_entry_gap_fills_at_open() {
