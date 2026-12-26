@@ -286,14 +286,16 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band\" (p.141)",
             "E|\"The long entry rule requires that the 7-day SMA be beyond 1.03 times the 50-day SMA in order to purchase just above the highest high of the last 20 days. The opposite conditions are needed for the short trades.\" (p.142)",
             "X|\"The exit was on the close of the twentieth day\" (p.142)",
-            "X|$3,000 initial stop (Table 4.22) = 6 S&P points at $500 a point (p.134) [stop_pts default 6]"],
+            "X|$3,000 initial stop (Table 4.22) = 6 S&P points at $500 a point (p.134) [stop_pts default 6]",
+            "A|The held stop and the opposite entry stop both at the open: the held stop fills, no reversal first."],
             "Printed pp.140-144, Table 4.22. S&P-500: $28,040, 22 winners of 58 trades (38%), PF 1.27. Buy stop = 20-day high (incl. signal day) + tick; short: 7-SMA < 0.97 x 50-SMA, sell stop 20-day low - tick. Opposite stop entry reverses."),
         d("ch_bta2_xopp_trail", "Extraordinary opportunity (1% band, 20-day trailing stop)", "Ch 4 · Extraordinary opportunities", "Long/Short", Live, &[
             "E|Same entries with a 1 percent band (Table 4.23 title, p.144)",
             "X|\"the results of adding a trailing stop and narrowing the bands are shown in Table 4.23\" (p.142): the Table 4.22 system's exit \"on the close of the twentieth day\" (p.142) is kept [hold default 20; decision #251]",
             "X|\"trailing 20-day stop\" (Table 4.23, p.144) = exit at the 20-day low (long) / high (short) on a stop",
             "X|$3,000 initial stop of the Table 4.22 test, carried into Table 4.23 (the text adds a trailing stop and does not remove it) = 6 S&P points at $500 a point (p.134) [stop_pts default 6]",
-            "A|Read [decision #251, lane K61]: 'adding' keeps the 20th-day close exit; option p.hold=0 = the trailing stop replaces the time exit (the earlier K58 reading, consistent with Table 4.23's higher win/loss ratio, which the book does not state)."],
+            "A|Read [decision #251, lane K61]: 'adding' keeps the 20th-day close exit; option p.hold=0 = the trailing stop replaces the time exit (the earlier K58 reading, consistent with Table 4.23's higher win/loss ratio, which the book does not state).",
+            "A|The held stop and the opposite entry stop both at the open: the held stop fills, no reversal first."],
             "Printed p.142-144, Table 4.23. S&P-500: -$25,955, 25 winners of 105 trades (23%), PF 0.73."),
         d("ch_bta2_cbo_trail5", "20-bar breakout on close, 5-day trailing exit", "Ch 5 · Channel breakout variations", "Long/Short", Live, &[
             "E|\"1. If today's close is higher than the highest high of the last 20 days, then buy on the close. 2. If today's close is lower than the lowest low of the last 20 days, then sell on the close.\" (p.149)",

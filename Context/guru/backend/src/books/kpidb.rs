@@ -33,7 +33,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let e = t + 1;
         let (hi, lo) = (x.h[t] + off, x.l[t] - off);
         let (lh, sh) = (x.h[e] >= hi, x.l[e] <= lo);
-        let side = if lh && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if hi - x.o[e] <= x.o[e] - lo { 1. } else { -1. } } else if lh { 1. } else if sh { -1. } else { continue };
+        let side = if lh && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if crate::intraday_ep6::ts_high_first(x.o[e], hi, lo) { 1. } else { -1. } } else if lh { 1. } else if sh { -1. } else { continue };
         let (ep, stop) = if side > 0. { (x.o[e].max(hi), x.l[t]) } else { (x.o[e].min(lo), x.h[t]) };
         let stopped = if side > 0. { x.l[e] <= stop } else { x.h[e] >= stop };
         let (xp, why) = if stopped { (stop, "stop at the opposite extreme") } else { (x.c[e], "close") };
@@ -45,6 +45,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// R4 #974 (invented prices): 128.17 is midway between 128.51 and 127.83, but float says nearer the low.
+    #[test]
+    fn an_open_midway_takes_the_long_side_despite_rounding() {
+        let mut b = vec![(128.0, 128.62, 127.77, 128.54), (127.98, 128.51, 127.83, 128.45), (128.17, 129.02, 127.64, 128.79)];
+        let rows: Vec<crate::Row> = b.drain(..).enumerate().map(|(i, (o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        assert_eq!(run(ID, &x, 0, 2, &Params::new()).unwrap()[0].dir, 1.);
+    }
     #[test]
     fn kpidb_runs() {
         let rows = super::super::sctraub::tests::bars(1500);

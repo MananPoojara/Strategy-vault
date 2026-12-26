@@ -258,7 +258,18 @@ pub fn gap_note(id: &str, x: &Ctx, from: usize, to: usize, trades: &[Trade]) -> 
     let missing: Vec<bool> = (0..=to).map(|i| i > first && !used(i)).collect();
     let n = trades.iter().filter(|t| t.legs.first().is_some_and(|l| (l.i + 1..=t.exit_i.min(to)).any(|i| missing[i]))).count();
     let resting = if RESTING_CARDS.contains(&id) { "; resting stops and targets are not tested on such a day" } else { "" };
-    (n > 0).then(|| format!("{n} trade(s) were held over a day this card has no usable data for; the position is carried over it{resting}."))
+    let held = (n > 0).then(|| format!("{n} trade(s) were held over a day this card has no usable data for; the position is carried over it{resting}."));
+    match (held, prev_day_note(id, x, from, to)) { (Some(a), Some(b)) => Some(format!("{a} {b}")), (a, b) => a.or(b) }
+}
+
+/// R4 #975 (5) (#851 (4)): a daily NIFTY futures card whose run holds the left-out 24 Feb 2022 says which day 25 Feb is compared with.
+/// The intraday-bar cards have no previous-day rule.
+fn prev_day_note(id: &str, x: &Ctx, from: usize, to: usize) -> Option<String> {
+    let t = &x.r.first()?.ticker;
+    if t != "NIFTY 50" || !(futures_daily(id) || applies(id, t)) || matches!(id, "as51_ema_scalp" | "jmls_ma_cross_30m" | "eichb_rsi_sar") { return None; }
+    let (f, days) = (x.fut?, x.r.get(from..=to)?);
+    let out = days.iter().any(|r| r.date == "2022-02-24") && days.iter().any(|r| r.date == "2022-02-25") && f.fut_bar(t, "2022-02-24").is_none();
+    out.then(|| "On NIFTY futures 24 Feb 2022 is left out (the minute file stops at 15:14), so 25 Feb 2022 is compared with 23 Feb.".to_string())
 }
 
 /// R4 #726 (2): the page sentence when a position is still open and the futures file holds no price on the run's last days. Display only.
@@ -580,6 +591,21 @@ mod tests {
         // the last row has no usable day after the first: both cards count the trade, only the one with a stop names it
         assert!(note("atm10_fut_one_pct").is_some_and(|n| n.contains("resting stops")));
         assert!(note("atm04_fut_vomund").is_some_and(|n| n.starts_with("1 trade(s)") && !n.contains("resting")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_run_over_24_feb_2022_names_the_day_25_feb_is_compared_with() {
+        let dir = std::env::temp_dir().join(format!("fut1-975-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("NIFTY_50.FUT1.m1.csv");
+        let body: String = ["2022-02-23", "2022-02-25"].iter().flat_map(|d| (555..930).map(move |m| format!("{d},{:02}:{:02},100,101,99,100,10,1\n", m / 60, m % 60))).collect();
+        std::fs::write(&path, format!("Date,Time,Open,High,Low,Close,Volume,OI\n{body}")).unwrap();
+        let cash: Vec<crate::Row> = ["2022-02-23", "2022-02-24", "2022-02-25"].iter().map(|d| row(d, 100., 101., 99., 100.)).collect();
+        let mut x = Ctx::new(&cash, &cash, &[]);
+        x.fut = crate::intraday::Minutes::scan_fut(path.to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
+        assert!(gap_note("atm10_fut_one_pct", &x, 0, 2, &[]).is_some_and(|n| n.contains("compared with 23 Feb")));
+        assert_eq!(gap_note("atm10_fut_one_pct", &x, 0, 0, &[]), None);
+        assert_eq!(gap_note("conn_rsi2", &x, 0, 2, &[]), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]

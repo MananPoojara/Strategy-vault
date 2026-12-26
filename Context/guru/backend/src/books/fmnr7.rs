@@ -36,7 +36,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (hi, lo) = (x.h[t] + tk, x.l[t] - tk);
         let e = t + 1;
         let (lg, sh) = (x.h[e] >= hi, x.l[e] <= lo);
-        let side = if lg && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if hi - x.o[e] <= x.o[e] - lo { 1. } else { -1. } } else if lg { 1. } else if sh { -1. } else { t += 1; continue };
+        let side = if lg && sh { if x.o[e] >= hi { 1. } else if x.o[e] <= lo { -1. } else if crate::intraday_ep6::ts_high_first(x.o[e], hi, lo) { 1. } else { -1. } } else if lg { 1. } else if sh { -1. } else { t += 1; continue };
         let ep = if side > 0. { x.o[e].max(hi) } else { x.o[e].min(lo) };
         let mut stop = if side > 0. { lo } else { hi };
         let mut done: Option<(usize, f64)> = None;
@@ -58,6 +58,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// R4 #974 (invented prices): 32.65 is midway between the two orders 32.82 and 32.48, but float says nearer the lower.
+    #[test]
+    fn an_open_midway_takes_the_long_side_despite_rounding() {
+        let mut b = [vec![(32.6, 33.2, 32.2, 32.6); 7], vec![(32.73, 32.81, 32.49, 32.63), (32.65, 32.84, 32.41, 32.82)]].concat();
+        let rows: Vec<crate::Row> = b.drain(..).enumerate().map(|(i, (o, h, l, c))| crate::Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        assert_eq!(run("fmnr7_coil", &x, 0, 8, &Params::new()).unwrap()[0].dir, 1.);
+    }
     #[test]
     fn fmnr7_runs() {
         let rows = super::super::sctraub::tests::bars(1500);

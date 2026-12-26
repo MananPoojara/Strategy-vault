@@ -106,7 +106,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("ctm_ts_cross", "Trend Strength Crossover: 20-day sum of SMA crossovers among ten SMAs 10-100 crosses zero, 3 ATR stop", "Long/Short", &[
             "F|\"The Trend Strength Crossover indicator is calculated by adding 1 when a shorter-term moving average crosses above a longer-term moving average and subtracting 1 when a shorter-term SMA crosses below a longer-term SMA.\" (CT Apr 2006 p.36)",
             "E|\"1. Go long and exit short next day at market if the Trend Strength Crossover indicator's 20-day sum rises above zero. ... 3. Go short and exit long next day at market if ... drops below zero.\" (p.37)",
-            "X|\"2. Stop-loss: Exit with a loss on a move above three times the 10-day average true range (ATR).\" (p.37)"], TSC),
+            "X|\"2. Stop-loss: Exit with a loss on a move above three times the 10-day average true range (ATR).\" (p.37)",
+            "A|The stop and the reversing market order both at the open: the reversal fills."], TSC),
         d("ctm_mid_cross", "Channel Midpoint crossover: the 150-day high/low midpoint crosses the 250-day one, stop and reverse", "Long/Short", &[
             "E|\"1. Go long and exit short the next day at the market if the 150-day Channel Midpoint indicator crosses above the 250-day Channel Midpoint indicator. 2. Go short and exit long ... if [it] crosses below\" (CT May 2006 p.31)", "X|Stop and reverse: the opposite crossing closes the trade and opens the other side (p.31)"], MID),
         d("ctm_ichimoku_tk", "Ichimoku Tenkan/Kijun crossover: the 9-bar high/low midpoint crosses the 26-bar one, stop and reverse", "Long/Short", &[
