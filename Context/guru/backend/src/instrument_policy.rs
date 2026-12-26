@@ -590,7 +590,7 @@ fn vixr_symbol_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
 fn spmt_symbol_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
     use crate::books::spmt;
     if def.book!=spmt::BOOK || !spmt::reviewed_daily(def.id) || spmt::admitted_symbol(def.id,ticker) {return None;}
-    Some(Issue{status:"needs_data",note:format!("The S&P Market Timing Course signals on SPY with the CBOE VIX and NYSE TRIN/advancers. This review admits SPX and SPY (CBOE VIX, NYSE breadth) and NIFTY 50 (India VIX for the close-only VIX rules; the NSE TRIN / advancing-issues runs are held, thresholds not calibrated for India) as a declared application; VIX (2) and VIX (7) read the VIX open: on NIFTY 50 they run on real India VIX opens built from 1-minute data (from 2015). {ticker} is outside that reviewed scope; no result is published.")})
+    Some(Issue{status:"needs_data",note:format!("The S&P Market Timing Course signals on SPY with the CBOE VIX and NYSE TRIN/advancers. This review admits SPX and SPY (CBOE VIX, NYSE breadth) and NIFTY 50 (India VIX for the close-only VIX rules; the NSE TRIN / advancing-issues runs are held, thresholds not calibrated for India) as a declared application; VIX (2) and VIX (7) read the VIX open: on NIFTY 50 they run on real India VIX opens built from 1-minute data. {ticker} is outside that reviewed scope; no result is published.")})
 }
 fn ptjmt_symbol_issue(def:&StrategyDef,ticker:&str)->Option<Issue> {
     if def.book!="ptjmt" || !crate::books::ptjmt::reviewed_daily(def.id) || crate::books::ptjmt::admitted_symbol(def.id,ticker) {return None;}

@@ -1115,7 +1115,7 @@ fn admit_member(
         if let Some(note) = auto {
             notes.push(note);
         }
-        let Some(start) = crate::window_start(ctx, def, start).filter(|&i| i < end) else {
+        let Some(start) = crate::window_start(ctx, def, start, &params).filter(|&i| i < end) else {
             item.note =
                 "Excluded: source warm-up or volatility does not cover two trading bars.".into();
             return AdmitOutcome::Excluded(item);
