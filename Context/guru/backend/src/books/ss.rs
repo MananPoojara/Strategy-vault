@@ -1425,7 +1425,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 let r = rsi_nan(&sma_w(&ad, u("ad_avg")), u("rsi_len")).split_off(past);
                 let em = ema(c, u("ema_len"));
                 let (ob, os, th, sp, nxt, cr) = (g("ob"), g("os"), g("thrust"), g("stop_pct") / 100.0, u0("entry_mode") == 1, u0("cross") == 1);
-                for i in 1..=to {
+                for i in from.max(1)..=to { // R4 #933 ADDENDUM 2: a signal bar before the window is not taken
                     let d = if lo_ok() && r[i - 1] < os && r[i] > r[i - 1] && r[i] - r[i - 1] < th && c[i] > em[i] && (!cr || r[i] >= os) {
                         1.0
                     } else if sh_ok() && r[i - 1] > ob && r[i] < r[i - 1] && r[i - 1] - r[i] < th && c[i] < em[i] && (!cr || r[i] <= ob) {
