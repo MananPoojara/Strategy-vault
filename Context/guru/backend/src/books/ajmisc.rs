@@ -85,8 +85,8 @@ impl Sim {
                 if done[n] || matches!(q.k, K::XL | K::XS) != pass_exit { continue; }
                 let at_open = match q.ty {
                     Ty::Mkt => true,
-                    Ty::Stop(lv) => if buy_side(q.k) { lv <= o } else { lv >= o },
-                    Ty::Lim(lv) => if buy_side(q.k) { lv >= o } else { lv <= o },
+                    Ty::Stop(lv) => if buy_side(q.k) { crate::intraday::px_ge(o, lv) } else { crate::intraday::px_le(o, lv) },
+                    Ty::Lim(lv) => if buy_side(q.k) { crate::intraday::px_le(o, lv) } else { crate::intraday::px_ge(o, lv) },
                 };
                 if at_open && self.apply(j, sig, o, q.k, q.nm, pos_open, kind(q.ty)) { done[n] = true; }
             }
@@ -102,7 +102,7 @@ impl Sim {
                     let mut cand: Vec<(f64, usize)> = ords.iter().enumerate().filter(|(n, _)| !st.1[*n]).filter_map(|(n, q)| {
                         let lv = match q.ty { Ty::Mkt => return None, Ty::Stop(v) | Ty::Lim(v) => v };
                         let trig = match q.ty { Ty::Stop(_) => buy_side(q.k) == up, _ => buy_side(q.k) != up };
-                        let inside = if up { lv > a && lv <= b } else { lv < a && lv >= b };
+                        let inside = if up { crate::intraday::px_gt(lv, a) && crate::intraday::px_le(lv, b) } else { crate::intraday::px_lt(lv, a) && crate::intraday::px_ge(lv, b) };
                         (trig && inside).then_some((lv, n))
                     }).collect();
                     cand.sort_by(|p, q| {
@@ -414,6 +414,24 @@ mod tests {
         // long; gap below a sell stop fills at the open; an exit is not applied to a position opened this bar
         s.bar(&x, 2, &[ord(K::XL, Ty::Stop(9.), "LX"), ord(K::Short, Ty::Stop(7.2), "SE"), ord(K::XS, Ty::Stop(7.6), "SX")]);
         assert_eq!((s.out[1].exit_px, s.pos, s.ep()), (8., -1, 7.2));
+    }
+
+    /// R4 #923: a level equal to the open (also 1e-10 above or below) is reached at the open: one exit, that day, at the open.
+    #[test]
+    fn level_at_the_open_exits_once() {
+        for lv in [10.0, 10.0 + 1e-10, 10.0 - 1e-10] {
+            for (entry, ty) in [(11., Ty::Stop(lv)), (9., Ty::Lim(lv))] {
+                let r = ctx(&[(entry, 11., 9., entry), (10., 12., 8., 10.)]);
+                let x = Ctx::new(&r, &r, &[]);
+                for ep6 in [false, true] {
+                    let mut s = Sim::new();
+                    s.on_close(&x, 0, K::Buy, "LE");
+                    s.bar_ep6(&x, 1, &[ord(K::XL, ty, "LX")], ep6);
+                    assert_eq!((s.pos, s.out.len()), (0, 1), "{lv}");
+                    assert_eq!((s.out[0].exit_i, s.out[0].exit_px), (1, 10.), "{lv}");
+                }
+            }
+        }
     }
 }
 

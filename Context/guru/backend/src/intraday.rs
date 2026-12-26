@@ -303,7 +303,7 @@ pub fn first_touch(bars: &[Bar1], from: usize, levels: &[Level]) -> Touch {
             0 => continue,
             1 => return Touch::Hit { k: hit[0], bar, px: fill_px(b, levels[hit[0]]) },
             _ => {
-                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { b.o >= levels[k].px } else { b.o <= levels[k].px }).collect();
+                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { px_ge(b.o, levels[k].px) } else { px_le(b.o, levels[k].px) }).collect();
                 return if at_open.len() == 1 { Touch::Hit { k: at_open[0], bar, px: b.o } } else { Touch::Ambiguous { bar } };
             }
         }
@@ -568,6 +568,9 @@ mod tests {
     }
     #[test]
     fn exact_touch_is_equal_despite_float_noise() {
+        let day = [Bar1 { m: 0, o: 10.0, h: 12.0, l: 8.0, c: 10.0 }];
+        let t = first_touch(&day, 0, &[Level { up: true, px: 10.0 + 1e-10 }, Level { up: false, px: 9.0 }]);
+        assert_eq!(t, Touch::Hit { k: 0, bar: 0, px: 10.0 });
         let lv = 128.02 + 0.02; // 128.04000000000002
         assert!(128.04 < lv && same_px(128.04, lv));
         assert!(px_ge(128.04, lv) && px_le(128.04, lv) && !px_gt(128.04, lv) && !px_lt(128.04, lv));

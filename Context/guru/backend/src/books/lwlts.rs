@@ -629,8 +629,8 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
         // 1. at the open: exits of positions from earlier bars
         if let Some(p) = &pos {
             let why = if cfg.bailout && i >= p.i + cfg.bail_after && p.dir * (o - p.px) > 0.0 { Some("bailout: first profitable opening") }
-                else if p.stop.is_finite() && p.dir * (o - p.stop) <= 0.0 { Some("stop (gap at the open)") }
-                else if p.target.is_finite() && p.dir * (o - p.target) >= 0.0 { Some("target (gap at the open)") }
+                else if p.stop.is_finite() && if p.dir > 0.0 { crate::intraday::px_le(o, p.stop) } else { crate::intraday::px_ge(o, p.stop) } { Some("stop (gap at the open)") }
+                else if p.target.is_finite() && if p.dir > 0.0 { crate::intraday::px_ge(o, p.target) } else { crate::intraday::px_le(o, p.target) } { Some("target (gap at the open)") }
                 else { None };
             if let Some(w) = why { out.push(close_trade(x, p, i, o, w)); pos = None; }
         }
@@ -940,8 +940,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if let Some(p) = pos.take() {
                             let mut lv = p.stop;
                             if sstop && i >= xn { lv = lv.max(l[i - xn..i].iter().copied().fold(f64::MAX, f64::min)); }
-                            if o[i] <= lv { out.push(close_trade(x, &p, i, o[i], "stop (gap at the open)")); }
-                            else if l[i] <= lv { out.push(close_trade(x, &p, i, lv, if lv == p.stop { "stop" } else { "S&P 12-day low" })); }
+                            if crate::intraday::px_le(o[i], lv) { out.push(close_trade(x, &p, i, o[i], "stop (gap at the open)")); }
+                            else if crate::intraday::px_le(l[i], lv) { out.push(close_trade(x, &p, i, lv, if lv == p.stop { "stop" } else { "S&P 12-day low" })); }
                             else if !sstop && bdn[i] == 1.0 { out.push(close_trade(x, &p, i, c[i], "bond 17-day low: S&P close")); }
                             else { pos = Some(p); }
                         }
@@ -1101,5 +1101,21 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px), (2, 98.0));
         assert_eq!((t[0].exit_i, t[0].exit_px, t[0].reason.as_str()), (3, 98.2, "bailout: first profitable opening"));
+    }
+
+    /// R4 #923: a level equal to the open (also 1e-10 above or below) is reached at the open: one exit, that day, at the open.
+    #[test]
+    fn level_at_the_open_exits_once() {
+        for lv in [10.0, 10.0 + 1e-10, 10.0 - 1e-10] {
+            for (entry, stop, target) in [(11., 11. - lv, f64::NAN), (9., f64::NAN, lv - 9.)] {
+                let r: Vec<Row> = [(10., 11., 9., 10.), (entry, entry, entry, entry), (10., 12., 8., 10.)].iter().enumerate()
+                    .map(|(k, &(o, h, l, c))| bar(&format!("2000-01-0{}", k + 3), o, h, l, c)).collect();
+                let x = Ctx::new(&r, &r, &[]);
+                let cfg = Cfg { stop, stop_s: f64::NAN, stop_rng: f64::NAN, day0: false, target, hold: None, bailout: false, bail_after: 0, reverse: false, order: false };
+                let t = simulate(&x, 0, 2, &cfg, |i| if i == 1 { (Some(Ent::Open), None) } else { (None, None) });
+                assert_eq!(t.len(), 1, "{lv}");
+                assert_eq!((t[0].exit_i, t[0].exit_px, t[0].open), (2, 10., false), "{lv}");
+            }
+        }
     }
 }
