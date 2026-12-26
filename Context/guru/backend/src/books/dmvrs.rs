@@ -37,10 +37,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let s: Vec<&[f64]> = match SERIES.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
-    let vr: Vec<f64> = (0..x.c.len()).map(|i| (s[0][i] - s[1][i]) / (s[0][i] + s[1][i])).collect();
+    let Some((past, s)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933
+    let vr: Vec<f64> = (0..s[0].len()).map(|i| (s[0][i] - s[1][i]) / (s[0][i] + s[1][i])).collect();
     let t = [g("vbuy"), g("vsell"), g("vdays"), g("nlbuy"), g("nlsell"), g("ldays"), g("nhbuy"), g("nhsell"), g("hdays")];
-    Some(rs_system(x, &vr, s[2], s[3], s[4], t, from, to, "Vrs-NH-NL signal"))
+    Some(rs_system(x, &vr, &s[2], &s[3], &s[4], t, past, from, to, "Vrs-NH-NL signal"))
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
