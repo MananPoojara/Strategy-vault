@@ -11,7 +11,7 @@ pub const BOOK: &str = "msftp";
 
 pub const PLAN2: &str = "msftp_plan2_idrb_bollinger";
 const P1: &str = "discretionary: the setup is \"a bullish or bearish candlestick pattern at or near a Pivot Level\" (no list or tolerance), the stop goes \"at the nearest resistance or support area of the candlestick formation\" and the trend is read from monthly/weekly/daily pivots without a rule (p.92); stochastic/RSI divergence is judged by eye (p.95-99); shown on short-period FX charts";
-const NOTE_P2: &str = "[Printed trading plan; unverified] Plan #2 (pp.100-116): an inside day reversal bar (IDRB) on a higher time frame sets the direction, the entry is \"the first close above the upper Bollinger band\" (bullish) or \"below the lower Bollinger band\" (bearish) on the lower time frame (Bollinger 20, 2), \"Place your stop loss below the nearest support level after entry ... The middle band can be used for the initial stop loss if it makes more sense\" and \"If the move is thrusting and you are already in profit close the positions on the first close inside the Bollinger bands\" (p.108). 4 unstated choices (R4 #339), each a labelled reading: (1) time frames weekly for the IDRB and daily for the entry (the book allows monthly/weekly, weekly/daily and daily/intraday pairs); (2) the stop is the daily middle band (20-day average of the close) on the entry day, fixed, hit intrabar from the next day, a worse open filling at the open; (3) the exit is the first daily close back inside the band while the close is above the entry (below it for shorts), the middle-band stop otherwise; (4) a setup is valid for one week, the week after the IDRB week (the book gives no longer window; param weeks widens it) or until the entry or the next IDRB; the entry is the first close outside the band after a close inside it, at that close. Bands use the population standard deviation. The higher time frame bands used \"just to give me some kind of direction\" (p.105) are not a stated condition and are not coded. The book prints no results (examples are forex charts, run here as a declared application on indices, ETFs and stocks).";
+const NOTE_P2: &str = "[Printed trading plan; unverified] Plan #2 (pp.100-116): an inside day reversal bar (IDRB) on a higher time frame sets the direction, the entry is \"the first close above the upper Bollinger band\" (bullish) or \"below the lower Bollinger band\" (bearish) on the lower time frame (Bollinger 20, 2), \"Place your stop loss below the nearest support level after entry ... The middle band can be used for the initial stop loss if it makes more sense\" and \"If the move is thrusting and you are already in profit close the positions on the first close inside the Bollinger bands\" (p.108). 4 unstated choices (R4 #339), each a labelled reading: (1) time frames weekly for the IDRB and daily for the entry (the book allows monthly/weekly, weekly/daily and daily/intraday pairs); (2) the stop is the daily middle band (20-day average of the close) as a moving line, on each day its value of the previous close, hit intrabar from the day after entry, a worse open filling at the open; (3) the exit is the first daily close back inside the band while the close is above the entry (below it for shorts), the middle-band stop otherwise; (4) a setup is valid for one week, the week after the IDRB week (the book gives no longer window; param weeks widens it) or until the entry or the next IDRB; the entry is the first close outside the band after a close inside it, at that close. Bands use the population standard deviation. The higher time frame bands used \"just to give me some kind of direction\" (p.105) are not a stated condition and are not coded. The book prints no results (examples are forex charts, run here as a declared application on indices, ETFs and stocks).";
 const P2: &str = "discretionary exits and stops: \"Place your stop loss below the nearest support level ... The middle band can be used for the initial stop loss if it makes more sense\"; \"If the move is thrusting ... close the positions on the first close inside the Bollinger bands. If the market is drifting then the middle band can be used\" (p.108); \"having to use your discretion about how to exit\" (p.110). Entries are on a lower (e.g. 1-hour) time frame as well";
 const P3: &str = "discretionary by the book: \"This particular strategy is a lot more discretionary\" (p.117); the squeeze is \"when the 8 EMA comes very close to the 13 EMA\" - \"How close they should be I have never measured. I just eyeball\" (p.124); entry on \"the first solid bar\"; the trailing stop \"can be any one of the averages depending on market conditions\" (p.123)";
 
@@ -74,7 +74,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut done: Vec<(f64, f64)> = vec![]; // completed weekly bars (high, low)
     let (mut cur_h, mut cur_l) = (h[0], l[0]);
     let mut setup: Option<(f64, i64)> = None; // direction, week index of the first week the setup can trade
-    let mut pos: Option<(f64, usize, f64, f64)> = None; // dir, entry bar, entry px, stop
+    let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry px
     let mut out = vec![];
     for i in 1..=to {
         if wk(i) != wk(i - 1) {
@@ -88,8 +88,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
         } else { cur_h = cur_h.max(h[i]); cur_l = cur_l.min(l[i]); }
-        if let Some((d, e, ep, st)) = pos {
+        if let Some((d, e, ep)) = pos {
             if i > e {
+                let st = mid[i - 1]; // R4 #978: the middle band line, as known before the open
                 let (gap, hit) = if d > 0. { (o[i] <= st, l[i] <= st) } else { (o[i] >= st, h[i] >= st) };
                 if gap || hit {
                     if e >= from { out.push(mk(d, e, ep, "close", i, if gap { o[i] } else { st }, "middle band stop", false, e)); }
@@ -103,11 +104,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if wk(i) - w0 >= weeks { setup = None; }
             else if up[i - 1].is_finite() {
                 let fire = if d > 0. { c[i] > up[i] && c[i - 1] <= up[i - 1] } else { c[i] < lo[i] && c[i - 1] >= lo[i - 1] };
-                if fire { pos = Some((d, i, c[i], mid[i])); setup = None; }
+                if fire { pos = Some((d, i, c[i])); setup = None; }
             }
         }
     }
-    if let Some((d, e, ep, _)) = pos { if e >= from { out.push(mk(d, e, ep, "close", to, c[to], "open", true, e)); } }
+    if let Some((d, e, ep)) = pos { if e >= from { out.push(mk(d, e, ep, "close", to, c[to], "open", true, e)); } }
     Some(out)
 }
 
@@ -143,6 +144,25 @@ mod plan2_tests {
         for z in &t { assert!(z.dir == 1. || z.dir == -1.); assert!(z.exit_i >= z.legs[0].i); }
         assert!(t.iter().any(|z| z.reason == "middle band stop") || t.iter().any(|z| z.reason == "close inside the bands"));
         assert!(run("msftp_plan1_pivot_candles", &x, 0, 5, &Params::new()).is_none());
+        // R4 #978: the stop is the middle band of the previous close, or the open beyond it
+        // a random walk (the smooth series above never reaches its middle band after an entry)
+        let mut r = rows(4000);
+        let (mut seed, mut q) = (7u64, 100.0f64);
+        for w in r.iter_mut() {
+            let mut next = || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1); (seed >> 40) as f64 / 16777216. };
+            let o = q * (1. + 0.02 * (next() - 0.5));
+            q = o * (1. + 0.04 * (next() - 0.5));
+            (w.open, w.close, w.high, w.low) = (o, q, o.max(q) * (1. + 0.01 * next()), o.min(q) * (1. - 0.01 * next()));
+        }
+        let x = Ctx::new(&r, &r, &[]);
+        let mut stops = 0;
+        for z in run(PLAN2, &x, 0, r.len() - 1, &Params::from([("weeks".to_string(), 8.)])).unwrap().iter().filter(|z| z.reason == "middle band stop") {
+            let k = z.exit_i;
+            let m = x.c[k - 20..k].iter().sum::<f64>() / 20.;
+            assert!((z.exit_px - m).abs() < 1e-9 || z.exit_px == x.o[k], "{k} {} {m}", z.exit_px);
+            stops += 1;
+        }
+        assert!(stops > 0);
     }
 }
 

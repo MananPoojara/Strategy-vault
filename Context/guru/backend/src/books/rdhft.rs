@@ -9,12 +9,12 @@
 //! US/India stocks here are a declared application.
 use crate::connors::{sma, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::apta::ema;
-use super::vrsdd::manage_ep6;
+use super::vrsdd::{manage_ep6, manage_moving};
 /// Admitted ids (authors/dorfman/admission/hf_ref.py (header)).
 pub const REVIEWED: &[&str] = &["rdhft_ema3_turn"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings] Daily bars. Setup bar: the three bars before it each made a lower high and a lower low than the bar before them, and the setup bar closes above the 3-period exponential average of closes (short: three higher highs and higher lows, close below the average). Entry: the next bar only, when it trades above the setup bar's high (filled at that high, or at the open when it opens above; short: below the low). Stop: the setup bar's low ('the prior bar's highs or lows as stop loss points from your entry price candle', p.254; short: its high). The averages are the book's chart set (p.186): 10-period exponential, 20-, 50- and 200-day simple, read on the setup bar and kept fixed for the trade. First target: the nearer of the 10-day EMA and the 20-day SMA beyond the entry price; half is sold there and the stop moves to the entry price. Second target: the nearest of the four averages beyond the first target; if none is beyond it, 'another 5% target' (p.254). If neither the 10 nor the 20 is beyond the entry ('if there isn't a moving average serving as resistance/target above your entry point', p.254): half at 5% (the low end of the book's 5-10%, option) and the rest another 5% further, stop to the entry price after the first half; the upper Bollinger band alternative is not applied. The '5-to-40 cent or 10-30 pip zone' around an average is judgement and not applied (targets are the average itself). Exits are checked from the day after entry (stop first when both are touched), each filled at its level or a gapped open. Averages start once they have enough bars (the exponential averages from the simple average of their first bars). One position at a time; setups during a trade are ignored.";
+const NOTE: &str = "[Declared readings] Daily bars. Setup bar: the three bars before it each made a lower high and a lower low than the bar before them, and the setup bar closes above the 3-period exponential average of closes (short: three higher highs and higher lows, close below the average). Entry: the next bar only, when it trades above the setup bar's high (filled at that high, or at the open when it opens above; short: below the low). Stop: the setup bar's low ('the prior bar's highs or lows as stop loss points from your entry price candle', p.254; short: its high). The averages are the book's chart set (p.186): 10-period exponential, 20-, 50- and 200-day simple, followed as lines: on each day the level is the average as of the previous close. First target: the 10-day EMA or the 20-day SMA, whichever is beyond the entry price and nearer on the setup bar (following that one line is our reading); half is sold there and the stop moves to the entry price. Second target: the nearest of the four averages beyond the first fill, chosen from the previous close's values and then followed the same way; if none is beyond it, 'another 5% target' (p.254), fixed. If neither the 10 nor the 20 is beyond the entry ('if there isn't a moving average serving as resistance/target above your entry point', p.254): half at 5% (the low end of the book's 5-10%, option) and the rest another 5% further, stop to the entry price after the first half; the upper Bollinger band alternative is not applied. The '5-to-40 cent or 10-30 pip zone' around an average is judgement and not applied (targets are the average itself). The percentage targets stay fixed. Exits are checked from the day after entry (stop first when both are touched), each filled at its level or a gapped open. Averages start once they have enough bars (the exponential averages from the simple average of their first bars). One position at a time; setups during a trade are ignored. Order inside the day: on daily bars the result depends on whether the stop or a target came first in 2.97% of the trades over all 505 US stock files together (2292 of 77170; 2.26% with the earlier fixed targets), above 5% on 55 of those stocks. SPY (5.7%) and SPX (5.8%) are settled by 1-minute files; no other index or ETF is above 5%. Continuous futures with no minute file above 5%: E-mini S&P &ES 6.1%, E-mini Russell &RTY 6.3% (5.4% before), E-mini MidCap &EMD 5.7%, &FDAX9 8.1%, &FESX 5.4%, &FESX9 6.0%, &FSMI 6.5%, &6E 7.4% (5.6%), &6M 7.2% (5.5%), &BTC 5.9% (5.9%), &LEU 8.3% (8.3%), &UB 7.1%, &YIR 10% (10%; 10 trades), &YYT 5.3% (5.3%), &ZI 7.1%, &ZN 6.0%, &ZS 5.9% (5.1%); where no earlier figure is given it was 5% or less.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "rdhft_ema3_turn", name: "Number 3: close back over the 3-period EMA after three lower bars, half out at the 10/20-day average",
@@ -58,13 +58,29 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !((d > 0. && h[e] > lvl) || (d < 0. && l[e] < lvl)) { t += 1; continue; }
         let (ep, kind) = if d * (o[e] - lvl) > 0. { (o[e], "open") } else { (lvl, "stop") };
         let stop = if d > 0. { l[t] } else { h[t] };
-        let nearest = |from_px: f64, set: &[f64]| set.iter().copied().filter(|v| v.is_finite() && d * (v - from_px) > 0.)
-            .min_by(|a, b| (d * (a - from_px)).partial_cmp(&(d * (b - from_px))).unwrap());
-        let (t1, t2) = match nearest(ep, &[e10[t], s20[t]]) {
-            Some(t1) => (t1, nearest(t1, &[e10[t], s20[t], s50[t], s200[t]]).unwrap_or(t1 * (1. + d * 0.05))),
-            None => { let t1 = ep * (1. + d * pct); (t1, t1 * (1. + d * 0.05)) }
+        // R4 #978: the target is the average LINE (10 EMA, 20/50/200 SMA); day k is filled at its value of day k-1
+        let lines = [&e10, &s20, &s50, &s200];
+        let near = |px: f64, n: usize, k: usize| (0..n).filter(|&i| lines[i][k].is_finite() && d * (lines[i][k] - px) > 0.)
+            .min_by(|&a, &b| (d * lines[a][k]).partial_cmp(&(d * lines[b][k])).unwrap());
+        let tr = match near(ep, 2, t) {
+            Some(first) => {
+                // the second line is chosen beyond the first fill, then followed; with none ahead, 5 % beyond that fill, fixed
+                let (mut next, mut fixed) = (None, 0.);
+                manage_moving(x, d, e, ep, kind, stop, &[(0.5, lines[first][t]), (0.5, lines[first][t])], true, usize::MAX, to, on, |k, j, p| {
+                    if j == 0 {
+                        p[0].1 = lines[first][k - 1];
+                        let fill = if d > 0. { o[k].max(p[0].1) } else { o[k].min(p[0].1) };
+                        next = near(fill, 4, k - 1);
+                        fixed = fill * (1. + d * 0.05);
+                    }
+                    p[1].1 = next.map_or(fixed, |i| lines[i][k - 1]);
+                })
+            }
+            None => {
+                let t1 = ep * (1. + d * pct);
+                manage_ep6(x, d, e, ep, kind, stop, &[(0.5, t1), (0.5, t1 * (1. + d * 0.05))], true, usize::MAX, to, on)
+            }
         };
-        let tr = manage_ep6(x, d, e, ep, kind, stop, &[(0.5, t1), (0.5, t2)], true, usize::MAX, to, on);
         let (xi, op) = (tr.exit_i, tr.open);
         out.push(tr);
         if op { break; }
@@ -85,13 +101,14 @@ mod tests {
         push(100., 100.5, 98., 98.5); push(98.5, 99., 96., 96.5); push(96.5, 97., 94., 94.5); // three lower highs and lows
         push(94.5, 96.8, 94.2, 96.5); // setup: close 96.5 over the 3-EMA (~96.34); high 96.8, stop at the low 94.2
         push(96.6, 97.5, 96.4, 97.2); // long at 96.8 (buy stop over the setup high)
-        push(97.2, 101.5, 97., 101.); // half at 97.97, half at 99.3
+        push(97.2, 101.5, 97., 101.); // half at the 10-EMA, half at the 20-SMA, both as of the previous close (R4 #978)
         let x = Ctx::new(&r, &r, &[]);
         let t = run("rdhft_ema3_turn", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(t.len(), 1);
         let z = &t[0];
         assert_eq!((z.dir, z.legs[0].i, (z.legs[0].px * 100.).round(), z.entry_kind, z.exit_i, z.reason.as_str(), z.open), (1., 34, 9680., "stop", 35, "target", false));
         assert_eq!(z.exits.len(), 2);
+        assert_eq!((z.exits[0].1, z.exits[1].1), (ema(&x.c, 10)[34], sma(&x.c, 20)[34]));
         assert!(run("rdhft_x", &x, 0, r.len() - 1, &Params::new()).is_none());
     }
 }
