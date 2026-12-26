@@ -132,10 +132,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|Always in the market: a position is closed only by the opposite signal, which reverses it (the code's only exit; no stop or target is given)",
         ], "CD function uses squared Pearson price/time correlation, not the printed (r+1)/2 or residual-series variant on PDF608. Until a full correlation window exists, observed closes seed the trend; zero price variance uses R2=0 and carries the prior trend. These unavailable-history/degeneracy conventions are explicit; original MaxBarsBack parity is not certified. Driver defaults10/.1/0 and previous20-change population SD filter. Selected-baseline verification only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the squared Pearson correlation is used instead of the printed variant; (2) observed closes seed the trend until a full window exists; (3) zero price variance gives R2 = 0 and carries the prior trend; (4) the driver defaults are 10 and .1; (5) the SD filter is the population SD of the previous 20 changes."),
         d("kftsm_adapt_rsi", "Adaptive driver extension: Wilder RSI trend", "Ch 17 · Adaptive techniques", "Long/Short", Live, &[
-            "F|TSMAdaptiveRSI (CD Ch17): sc = absvalue(RSI(close,period)/100 - .5)*2; ARSI = ARSI[1] + sc*(close - ARSI[1]); first bar ARSI=close (PDF608-609)",
+            "F|TSMAdaptiveRSI, the function on the book's disc (Chapter17, TSM(F) Adaptive RSI, file opened): sc = absvalue(RSI(close,period)/100 - .5)*2; ARSI = ARSI[1] + sc*(close - ARSI[1]); first bar ARSI = close",
+            "F|The printed page differs (pdf pp.608-609): sc = RSI(close,period)/100 with no rescaling, period 20, ARSI = close while currentbar <= period. Option printed = 1 runs that version; the default is the disc version with the driver's period 10",
             "E|The CD Adaptive systems introduction explicitly describes adding Adaptive RSI by inserting its function call into the driver. Apply the same prior20-change SD filter and close direction orders as the supplied four systems.",
             "X|Close reversal on the next opposite eligible trend change; no added stop, target, sizing or portfolio rule.",
-        ], "Author-described driver extension, not a fifth selector supplied in the CD system. Configurable period10/sdfilter.1/mfilter0 inherit the driver defaults; the printed indicator uses20. Reuse engine Wilder RSI: first n actual changes seed gain/loss means; flat gain/loss gives RSI50. ARSI starts at the first close and carries until RSI exists. These absent-platform-history/zero-loss conventions are explicit, not TradeStation initialization parity. Selected-baseline verification only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the driver extension is not in the CD selector; (2) the SD filter uses the prior 20 changes; (3) period 10 is used against the printed 20; (4) Wilder RSI seeding; (5) a flat RSI = 50 and ARSI starts at the first close."),
+        ], "Author-described driver extension, not a fifth selector supplied in the CD system. Configurable period10/sdfilter.1/mfilter0 inherit the driver defaults; the printed page and the disc's indicator use 20. The disc function stays the default because the traded driver exists only as the disc program (R4 #937). Option printed = 1 (not the default): the printed page's sc = RSI/100 and period 20, through the same driver; the period setting is not used then. Reuse engine Wilder RSI: first n actual changes seed gain/loss means; flat gain/loss gives RSI50. ARSI starts at the first close and carries until RSI exists. These absent-platform-history/zero-loss conventions are explicit, not TradeStation initialization parity. Selected-baseline verification only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the driver extension is not in the CD selector; (2) the SD filter uses the prior 20 changes; (3) period 10 is used against the printed 20; (4) Wilder RSI seeding; (5) a flat RSI = 50 and ARSI starts at the first close."),
         // ------------------------------------------------ Ch 21 Hochheimer studies and CD crossovers
         d("kftsm_hh_ma", "Hochheimer single moving average (close penetration)", "Ch 21 · Comprehensive studies", "Long/Short", Live, &[
             "E|\"2. A buy signal occurred on an upwards penetration of the moving average by the closing price; a sell signal occurred on a downward penetration\" \"1. The trend calculation used the closing price only.\" (p.747)",
@@ -329,7 +330,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_outside_day" => vec![p("length", "Prior range (days)", 1., 1., 5., 1.), p("hold", "Exit on the close N days after entry", 3., 1., 10., 1.), p("stop_ref", "Stop: 0 outside day's extreme (text), 1 prior range (CD code)", 0., 0., 1., 1.)],
         "kftsm_donchian_4wk" => vec![p("weeks", "Calendar weeks", 4., 1., 12., 1.)],
         "kftsm_weekly_channel" => vec![p("weeks", "Weeks in the channel (book: N, not given; labelled 4)", 4., 1., 26., 1.)],
-        "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_adapt_r2" | "kftsm_adapt_rsi" => adapt(vec![]),
+        "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_adapt_r2" => adapt(vec![]),
+        "kftsm_adapt_rsi" => adapt(vec![p("printed", "1 = printed p.608 formula sc = RSI/100 with period 20 (period box not used)", 0., 0., 1., 1.)]),
         "kftsm_vidya" => adapt(vec![p("per2", "VIDYA history period", 50., 10., 200., 1.)]),
         "kftsm_hh_ma" => vec![p("period", "MA period", 35., 2., 200., 1.)],
         "kftsm_hh_cross" => vec![p("fast", "Fast MA", 17., 2., 100., 1.), p("slow", "Slow MA", 25., 3., 250., 1.)],
@@ -758,12 +760,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_donchian_4wk" => donchian_weeks(x, from, to, u("weeks").max(1) as i64),
         "kftsm_weekly_channel" => weekly_channel(x, from, to, u("weeks").max(1)),
         "kftsm_kama" | "kftsm_adapt_exp" | "kftsm_vidya" | "kftsm_adapt_r2" | "kftsm_adapt_rsi" => {
-            let pn = u("period").max(1);
+            let printed = id == "kftsm_adapt_rsi" && u("printed") == 1;
+            let pn = if printed { 20 } else { u("period").max(1) };
             let tr = match id {
                 "kftsm_kama" => kama(c, pn),
                 "kftsm_adapt_exp" => smoothed(c, pn),
                 "kftsm_vidya" => vidya(c, pn, u("per2").max(2)),
-                "kftsm_adapt_rsi" => adapt_rsi(c, pn),
+                "kftsm_adapt_rsi" => adapt_rsi(c, pn, printed),
                 _ => adapt_r2(c, pn),
             };
             adaptive_driver(x, from, to, &tr, pn, g("sdfilter"), g("mfilter"))
@@ -1082,15 +1085,16 @@ fn adapt_r2(c: &[f64], pn: usize) -> Vec<f64> {
     }
     a
 }
-fn adapt_rsi(c: &[f64], pn: usize) -> Vec<f64> {
+fn adapt_rsi(c: &[f64], pn: usize, printed: bool) -> Vec<f64> {
     let strength = rsi(c, pn);
     let mut trend = vec![f64::NAN; c.len()];
     if c.is_empty() { return trend; }
     trend[0] = c[0];
     for i in 1..c.len() {
         trend[i] = trend[i - 1]; // missing RSI prehistory is not a fabricated RSI
+        if printed && i < pn { trend[i] = c[i]; continue; } // p.608: currentbar <= period then ARSI = close
         if strength[i].is_finite() {
-            let sc = (strength[i] / 100. - 0.5).abs() * 2.;
+            let sc = if printed { strength[i] / 100. } else { (strength[i] / 100. - 0.5).abs() * 2. };
             trend[i] += sc * (c[i] - trend[i - 1]);
         }
     }
@@ -1471,12 +1475,20 @@ mod tests {
     #[test]
     fn adaptive_rsi_waits_for_actual_wilder_history_and_handles_flat_prices() {
         let prices:Vec<f64>=(0..32).map(|i|100.+i as f64).collect();
-        let trend=adapt_rsi(&prices,10);
+        let trend=adapt_rsi(&prices,10,false);
         assert!(trend[..10].iter().all(|v|*v==100.));
         assert_eq!(trend[10],110.); // ten actual rising changes => RSI100, sc1
         assert_eq!(trend[31],131.);
         let r=rows(50);let x=Ctx::new(&r,&r,&[]);
         assert!(run("kftsm_adapt_rsi",&x,0,49,&Params::new()).unwrap().is_empty());
+    }
+    /// R4 #937: disc formula |RSI/100 - .5|*2 by default, printed p.608 sc = RSI/100 (close while currentbar <= period) as option.
+    #[test]
+    fn adapt_rsi_printed_option() {
+        let c = [10., 11., 12., 11.];
+        // period 2: RSI is 100 at index 2 and 50 at index 3 (Wilder: gain .5, loss .5)
+        assert_eq!(adapt_rsi(&c, 2, false), vec![10., 10., 12., 12.]);
+        assert_eq!(adapt_rsi(&c, 2, true), vec![10., 11., 12., 11.5]);
     }
     /// hand-run dump for the pandas reference: KW_IDX=<idx_data.csv> KW_OUT=<file> cargo test --release kftsm_weekly_dump -- --ignored
     #[test]
