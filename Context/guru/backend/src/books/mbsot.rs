@@ -297,7 +297,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"Exit longs when the raw S&P dividend yield is 3% or less and the 90 day T-bill rate climbs to a 75 week high.\" (p.19): to cash at the next session's open"],
           DIVCON_NOTE, claim("12", "11 of 12", "", "", "since 1953: 17% GPA (buy and hold 10.6%), largest single loss 1%")),
         nd("mbsot_zweig_super", "Zweig Super Model, Vega timing system, Super Bull / Super Bear signals", "Timing models · Composite models",
-           "not held: reserve-requirement changes (Super model Fed indicator), the DJ20 bond average (Vega) and PPI (discount rate, prime rate, installment debt, Value Line and Shiller earnings are held)",
+           "the Super model (Fed indicator, prime rate, installment debt, Four Percent Model; buy at 6, sell at 3) is the same rule as the live Zweig card 'Super Model (Monetary Model + Four Percent Model)' and is run there; not run here: the DJ20 bond average (Vega) and PPI are not held (discount rate, reserve-requirement changes, prime rate, installment debt, Value Line and Shiller earnings are held)",
            &["E|Super model points: Fed indicator 4/2/1/0, prime rate 2/0, installment debt 2/0, 4% Value Line model 2/0; buy >= 6 points, sell <= 3 (Timing Models - 23..26)",
              "E|Vega: DJ20 bond average vs a year ago (6 points), prime rate 4, Value Line 4% 4 (sell on a 2% weekly decline); \"Buy signals: +8 Sell signals: +6 or lower\" (Timing Models - 27)"],
            "", claim("", "", "", "", "Super Model S&P since 1966: 14.6% vs 9.9%; Vega since 1962: 15% vs 10.9%")),

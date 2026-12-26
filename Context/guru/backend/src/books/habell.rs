@@ -14,7 +14,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
            "interviews (Jamail, Shalowitz, Kershner) and principles; no rule",
            &[]),
         nt("haspr_spreads", "Futures spread trading", "Spread Trading", "haspr",
-           "intra-market spreads need delivery-month contract prices (only continuous futures are held); the book's computer numbers are private and 'usually are not self-contained systems', the rest is judgement (Spread Trading Ch.4, p.35-37)",
+           "intra-market spreads need delivery-month contract prices (only continuous futures are held); the author's computer numbers are proprietary (p.35); such numbers 'usually are not self-contained systems' (p.37); the rest is judgement (Spread Trading Ch.4, p.35-37)",
            &[]),
     ]
 }
