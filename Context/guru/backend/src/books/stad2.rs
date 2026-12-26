@@ -211,8 +211,8 @@ enum A { Buy, Sell, Xl, Xs }
 #[derive(Clone, Copy, Debug)]
 enum P { Mkt, Stop(f64), Lim(f64) }
 #[derive(Clone, Copy, Debug)]
-struct O { a: A, p: P, w: f64, tag: &'static str, from: &'static str, prot: f64, qty: f64 }
-fn o(a: A, p: P, tag: &'static str) -> O { O { a, p, w: 1.0, tag, from: "", prot: f64::NAN, qty: 0.0 } }
+struct O { a: A, p: P, w: f64, tag: &'static str, from: &'static str, prot: f64, qty: f64, pos_no: u32 /* built-in stop of this position only (0 = any) */ }
+fn o(a: A, p: P, tag: &'static str) -> O { O { a, p, w: 1.0, tag, from: "", prot: f64::NAN, qty: 0.0, pos_no: 0 } }
 fn ow(a: A, p: P, w: f64, tag: &'static str) -> O { O { w, ..o(a, p, tag) } }
 /// Exit that only applies to the position opened by entry `from` ("ExitLong from entry (...)").
 fn of(a: A, p: P, tag: &'static str, from: &'static str) -> O { O { from, ..o(a, p, tag) } }
@@ -221,7 +221,7 @@ fn oq(a: A, p: P, qty: f64, tag: &'static str) -> O { O { qty, ..o(a, p, tag) } 
 
 /// Built-in stops in points (0 = off).
 #[derive(Clone, Copy, Default)]
-struct SetStops { sl: f64, pt: f64, be: f64, dtr: f64, pfloor: f64, ppct: f64, sl_entry_bar_only: bool, sl_pos_basis: bool, dtr_short: f64 /* lane D3: $ risk trailing amount for shorts when it differs (0 = same as dtr) */, entry_close: bool /* lane D3: entries 'this bar on close': the entry bar's own range is not favourable excursion */ }
+struct SetStops { sl: f64, pt: f64, be: f64, dtr: f64, pfloor: f64, ppct: f64, sl_entry_bar_only: bool, sl_pos_basis: bool, dtr_short: f64 /* lane D3: $ risk trailing amount for shorts when it differs (0 = same as dtr) */, entry_close: bool /* lane D3: entries 'this bar on close': the entry bar's own range is not favourable excursion */, sl_short: f64 /* R4 #970: stop loss for shorts when it differs (0 = same as sl) */, own: bool /* R4 #970: the stop loss dies with its position (without this an earlier position's level can close a same-bar re-entry) */ }
 #[derive(Clone, Copy)]
 struct Cfg { max_ent: usize, ss: SetStops, minute: bool, ep6: bool } // ep6: EP6 (#243, lane K62) resolver on for the id
 /// `minute` (lane K58, decision #240): each bar's stop/limit orders are walked on the day's real 1-minute bars instead of the
@@ -237,7 +237,7 @@ impl St {
 
 #[derive(Clone)]
 struct Eng<'a> { x: &'a Ctx<'a>, pos: i8, units: f64, tot: f64, nent: usize, cur: Option<Trade>, prev_pos: i8, out: Vec<Trade>,
-    tag: &'static str, prot: f64, cfg: Cfg, mfe: f64, od: crate::intraday_ep6::Day } // od: EP6 (K62) mark of the open position
+    tag: &'static str, prot: f64, cfg: Cfg, mfe: f64, od: crate::intraday_ep6::Day, pos_no: u32 } // od: EP6 (K62) mark of the open position
 
 impl<'a> Eng<'a> {
     fn close_pos(&mut self, i: usize, px: f64, why: &str, sig: usize) {
@@ -259,6 +259,7 @@ impl<'a> Eng<'a> {
                     return;
                 }
                 if self.pos == -d { self.close_pos(i, px, od.tag, sig); }
+                self.pos_no += 1;
                 self.pos = d; self.tag = od.tag; self.prot = od.prot; self.units = od.w; self.tot = od.w; self.nent = 1; self.mfe = 0.0; self.od = crate::intraday_ep6::Day::Plain;
                 self.cur = Some(Trade { dir: d as f64, legs: vec![Leg { i, px, w: od.w }], exit_i: i, exit_px: px,
                     reason: String::new(), entry_kind: kind, signal_i: sig, open: false, exits: vec![] });
@@ -273,6 +274,7 @@ impl<'a> Eng<'a> {
     }
     fn valid(&self, od: &O) -> bool {
         let tag_ok = od.from.is_empty() || od.from == self.tag;
+        if od.pos_no != 0 && od.pos_no != self.pos_no { return false; }
         match od.a {
             A::Buy => self.pos != 1 || (self.nent < self.cfg.max_ent),
             A::Sell => self.pos != -1 || (self.nent < self.cfg.max_ent),
@@ -290,8 +292,9 @@ impl<'a> Eng<'a> {
         let (e, d) = (self.entry_px(), self.pos as f64);
         let xa = if self.pos == 1 { A::Xl } else { A::Xs };
         // position basis with several units: the dollar loss is shared by the units (STAD13 ADD, SetStopPosition)
-        let sl = if ss.sl_pos_basis && self.units > 0.0 { ss.sl / self.units } else { ss.sl };
-        if sl > 0.0 && (!ss.sl_entry_bar_only || self.entry_i() == i) { v.push(o(xa, P::Stop(e - d * sl), "StopLoss")); }
+        let sl = if self.pos == -1 && ss.sl_short > 0.0 { ss.sl_short } else { ss.sl };
+        let sl = if ss.sl_pos_basis && self.units > 0.0 { sl / self.units } else { sl };
+        if sl > 0.0 && (!ss.sl_entry_bar_only || self.entry_i() == i) { v.push(O { pos_no: if ss.own { self.pos_no } else { 0 }, ..o(xa, P::Stop(e - d * sl), "StopLoss") }); }
         if ss.pt > 0.0 { v.push(o(xa, P::Lim(e + d * ss.pt), "ProfitTarget")); }
         v
     }
@@ -484,7 +487,7 @@ fn ep6_walk(s: &mut (Eng, Vec<O>, Vec<bool>), i: usize, segs: &[crate::intraday_
 
 /// Run TradeStation-style strategy code `f(i, state, close_orders, next_bar_orders)` over bars 0..=to.
 fn run_ts(x: &Ctx, from: usize, to: usize, mbb: usize, cf: Cfg, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) -> Vec<Trade> {
-    let mut e = Eng { x, pos: 0, units: 0.0, tot: 0.0, nent: 0, cur: None, prev_pos: 0, out: vec![], tag: "", prot: f64::NAN, cfg: cf, mfe: 0.0, od: crate::intraday_ep6::Day::Plain };
+    let mut e = Eng { x, pos: 0, units: 0.0, tot: 0.0, nent: 0, cur: None, prev_pos: 0, out: vec![], tag: "", prot: f64::NAN, cfg: cf, mfe: 0.0, od: crate::intraday_ep6::Day::Plain, pos_no: 0 };
     let mut pending: Vec<O> = vec![];
     for i in 0..=to {
         if i > from { e.fill_bar(i, &pending); }
@@ -1035,7 +1038,7 @@ fn defs_c() -> Vec<Def> {
       &["F|FastAvg = Average(Close,Fast=30); SlowAvg = Average(Close,Slow=60) (strategy inputs p.99; the signal's own defaults 10/20 are overridden)",
         "E|Close > SlowAvg: Buy next bar at FastAvg + 1 point stop; Close < SlowAvg: Sell next bar at FastAvg - 1 point stop (Vol 12 p.100 code)",
         "X|Close crosses under FastAvg records ThisCrossUnder (previous -> LastCrossUnder); ThisCrossUnder < LastCrossUnder and long: ExitLong next bar at FastAvg - 1 point stop, else Close crosses below SlowAvg: ExitLong this bar on close (short mirror)",
-        "X|Dllr Risk Trailing $1,000 (CSCO test, per 100 shares: 10 points)"],
+        "X|Loss limit (default): a fixed stop $1,000 from the entry price, working from the entry bar (p.98 \"We'll exit at a loss of $1,000\"; crude test $500 for shorts; per 100 shares: 10 points). The listed signal instead uses SetDollarTrailing: option trail=1"],
       "Vol 12 ch.6 p.97-108. Book (optimised 40/80): CSCO long-only 64 trades 45%, PF 5.15; crude 200 trades 29%.", ("stad12_shifty", "Seems Kinda Shifty", "Vol 12")),
     d("stad12_springs", "Springs & Upthrusts", "Vol 12 · Strategies", "Long/Short", Live,
       &["F|Spring: SwingLow(1,Low,5,6) sets PivotLow = Low[5], Length = 5; Length +1 up to 20 (at 20 the setup is cancelled) (Vol 12 p.113 code)",
@@ -1251,7 +1254,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             usd("pfloor_usd", "% trailing floor $ (0 = off; book 1250 / 750)", 0.), p("ppct", "% trailing give-back (0 = off; book 25)", 0., 0., 100., 5.), usd("pt_usd", "Profit target $ (0 = off; book 5000 / 1875)", 0.)], bpv(250., 1.)].into_iter().flatten().collect::<Vec<_>>(),
         "stad12_ntw" => vec![p("strength", "Swing strength", 2., 1., 6., 1.), p("fast", "MACD fast", 3., 2., 20., 1.), p("slow", "MACD slow", 10., 5., 40., 1.), p("signal", "Signal XAverage", 16., 3., 30., 1.),
             p("align", "Alignment bars", 2., 1., 6., 1.), p("len", "Maximum pivot distance", 20., 5., 60., 1.), p("pente", "Percent to enter", 50., 0., 100., 5.), p("psetup", "Percent setup bars", 50., 0., 100., 5.), p("pexit", "Percent to exit", 50., 0., 100., 5.)],
-        "stad12_shifty" => [vec![p("fast", "Fast average (strategy input)", 30., 5., 100., 1.), p("slow", "Slow average (strategy input)", 60., 10., 200., 5.), usd("dtr_usd", "$ Risk trailing ($)", 1000.)], bpv(1., 100.)].into_iter().flatten().collect::<Vec<_>>(),
+        "stad12_shifty" => [vec![p("fast", "Fast average (strategy input)", 30., 5., 100., 1.), p("slow", "Slow average (strategy input)", 60., 10., 200., 5.), usd("dtr_usd", "$ Risk amount ($): loss limit from entry, or trailing when trail = 1", 1000.), p("trail", "Stop: 0 = fixed loss limit (p.98), 1 = the listed signal's $ Risk Trailing", 0., 0., 1., 1.)], bpv(1., 100.)].into_iter().flatten().collect::<Vec<_>>(),
         "stad12_springs" => vec![p("strength", "Swing strength", 5., 1., 10., 1.), p("closepct", "Close within % of range", 25., 5., 50., 5.), p("rangepct", "Range % of ATR", 150., 50., 300., 10.),
             p("entrypct", "Entry % of range", 50., 0., 100., 5.), p("acc", "Parabolic acceleration", 0.02, 0.01, 0.2, 0.01), p("mult", "Parabolic first-bar ATRs", 1.5, 0.5, 5., 0.5)],
         "stad12_musketeers" => vec![p("len", "%D length", 12., 5., 30., 1.), p("tlx", "Long target risk multiple", 6., 1., 10., 0.5), p("tsx", "Short target risk multiple", 6., 1., 10., 0.5),
@@ -2364,12 +2367,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             })
         }
         "stad12_shifty" => {
-            // lane D3 (R4 #340): the book's crude-oil test (p.104-106): 40 / 80, Dllr Risk Trailing $1,000 long and $500 short
+            // lane D3 (R4 #340): the book's crude-oil test (p.104-106): 40 / 80, $ risk $1,000 long and $500 short
+            // R4 #970: text and code differ; the fixed loss comes nearer the printed result, so it is the default
             let cru = fut_pv.is_some();
             let (fast, slow) = if cru && !p.contains_key("fast") { (40usize, 80usize) } else { (u("fast"), u("slow")) };
             let (fa, sa) = (sma(c, fast), sma(c, slow));
-            let mut cf = cfg(); cf.ss.dtr = usd("dtr_usd");
-            if cru && !p.contains_key("dtr_usd") { let pv = fut_pv.unwrap_or(1.0); cf.ss.dtr = 1000.0 / pv; cf.ss.dtr_short = 500.0 / pv; }
+            let (mut amt, mut short) = (usd("dtr_usd"), 0.0);
+            if cru && !p.contains_key("dtr_usd") { let pv = fut_pv.unwrap_or(1.0); amt = 1000.0 / pv; short = 500.0 / pv; }
+            let mut cf = cfg();
+            if g("trail") >= 0.5 { cf.ss.dtr = amt; cf.ss.dtr_short = short; } else { cf.ss.sl = amt; cf.ss.sl_short = short; cf.ss.own = true; }
             let (mut tcu, mut lcu, mut tco, mut lco) = (0.0, 0.0, 0.0, 0.0);
             run_ts(x, from, to, slow.max(fast) + 1, cf, |i, st, now, nx| {
                 if c[i] > sa[i] { nx.push(o(A::Buy, P::Stop(fa[i] + pt), "Shifty Buy")); }
@@ -2695,6 +2701,22 @@ mod tests {
                 assert!((z.exit_px - px).abs() < 1e-6, "{dir} {e} {x} {}", z.exit_px);
             }
         }
+    }
+    /// R4 #970: by default the loss limit is fixed at 10 points (1,000 $ per 100 shares) from the entry price; trail=1 is the listed signal.
+    #[test]
+    fn shifty_default_is_a_fixed_loss_limit() {
+        let mut seed = 7u64;
+        let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+        let mut c = 1000.0;
+        let v: Vec<_> = (0..2500).map(|_| { let o = c + 4.0 * (rnd() - 0.5); c = o + 20.0 * (rnd() - 0.5); (o, o.max(c) + 8.0 * rnd(), o.min(c) - 8.0 * rnd(), c) }).collect();
+        let r = rows(&v);
+        let go = |p: &Params| run("stad12_shifty", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, p).unwrap();
+        let t = go(&Params::new());
+        assert!(t.iter().all(|z| z.reason != "$ Risk Trailing"));
+        let stops: Vec<_> = t.iter().filter(|z| z.reason == "StopLoss").collect();
+        assert!(stops.iter().any(|z| z.dir > 0.) && stops.iter().any(|z| z.dir < 0.));
+        for z in stops { assert!((z.exit_px - z.legs[0].px) * z.dir <= -10.0 + 1e-6, "{} {} {}", z.dir, z.legs[0].px, z.exit_px); }
+        assert!(go(&[("trail".to_string(), 1.0)].into_iter().collect()).iter().any(|z| z.reason == "$ Risk Trailing"));
     }
     /// R4 #721: STAD9 Double Your Fun sells one point below the setup bar's low.
     #[test]
