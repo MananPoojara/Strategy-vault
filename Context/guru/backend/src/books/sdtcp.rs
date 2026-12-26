@@ -83,7 +83,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         pend = None;
         if let Some((d, e, ep, stp, tg, _)) = pos {
             if i > e {
-                let px = if d > 0. && l[i] <= stp { Some(o[i].min(stp)) } else if d < 0. && h[i] >= stp { Some(o[i].max(stp)) }
+                // R4 #934: a target the open has passed fills at the open, before the stop
+                let px = if tg.is_some_and(|t| d * (o[i] - t) >= 0.) { Some(o[i]) }
+                    else if d > 0. && l[i] <= stp { Some(o[i].min(stp)) } else if d < 0. && h[i] >= stp { Some(o[i].max(stp)) }
                     else if let Some(t) = tg.filter(|&t| (d > 0. && h[i] >= t) || (d < 0. && l[i] <= t)) { Some(if d > 0. { o[i].max(t) } else { o[i].min(t) }) }
                     else { None };
                 if let Some(px) = px { out.push(mk(d, e, ep, "stop", i, px, "stop or target", false, i)); pos = None; }
@@ -130,12 +132,53 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// Test helper (R4 #934): random bars with large gaps, and the check that a trade whose target the open has passed leaves
+/// there, including on days that also trade the stop (at least one such day must occur).
+#[cfg(test)]
+pub(crate) mod passed {
+    use crate::{connors::Trade, Row};
+    pub fn rows(n: usize) -> Vec<Row> {
+        let (mut s, mut c) = (7u64, 100.0f64);
+        let mut rnd = move || { s = s.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (s >> 33) as f64 / (1u64 << 31) as f64 - 0.5 };
+        (0..n).map(|i| {
+            let o = c * (1. + 0.14 * rnd());
+            // mostly quiet bars (a trade lives past its entry day) with some large moves against the gap
+            let big = rnd() > 0.2;
+            c = o * (1. + if big { 0.24 } else { 0.004 } * rnd() + 0.006 * (i as f64 / 90.).sin());
+            let (h, l) = (o.max(c) * (1.002 + 0.002 * rnd()), o.min(c) * (0.998 + 0.002 * rnd()));
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: o, high: h, low: l, close: c, volume: None }
+        }).collect()
+    }
+    /// `levels(trade)` = (target, stop)
+    pub fn check(r: &[Row], t: &[Trade], levels: impl Fn(&Trade) -> (f64, f64)) {
+        let mut both = 0;
+        for z in t.iter().filter(|z| !z.open) {
+            let (tg, st) = levels(z);
+            let Some(k) = (z.legs[0].i + 1..=z.exit_i).find(|&k| z.dir * (r[k].open - tg) >= 0.) else { continue };
+            assert_eq!((z.exit_i, z.exit_px), (k, r[k].open), "entry bar {}", z.legs[0].i);
+            let adverse = if z.dir > 0. { r[k].low } else { r[k].high };
+            if (adverse - st) * z.dir <= 0. { both += 1; }
+        }
+        assert!(both > 0, "no day with the open beyond the target and the stop traded ({} trades)", t.len());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Row;
     fn rows(b: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        // 25 quiet bars, a break of the 4-week high (long at 101), then a day that opens at 110 and falls to 90
+        let mut b = vec![(100., 101., 99., 100.); 25];
+        b.extend([(100., 102., 99.5, 101.5), (110., 111., 90., 91.)]);
+        let r = rows(&b);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("sdtcp_donchian", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].exit_px), (25, 101., 26, 110.));
     }
     #[test]
     fn nr7id_breakout_stop_and_time_exit() {

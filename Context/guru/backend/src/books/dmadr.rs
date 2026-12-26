@@ -57,14 +57,16 @@ pub fn strength(x: &[f64], i: usize, d: usize) -> f64 {
 /// The (A/D or volume) ratio strength minus Dow strength, with NH/NL strengths: buy/sell on the close, stop and reverse.
 /// `ratio` = the day's (up-down)/(up+down) breadth ratio (NaN when missing); thresholds in the order
 /// [buy rs, sell rs, rs days, NL buy, NL sell, NL days, NH buy, NH sell, NH days].
-pub fn rs_system(x: &Ctx, ratio: &[f64], nh: &[f64], nl: &[f64], dj: &[f64], t: [f64; 9], from: usize, to: usize, why: &str) -> Vec<Trade> {
+pub fn rs_system(x: &Ctx, ratio: &[f64], nh: &[f64], nl: &[f64], dj: &[f64], t: [f64; 9], past: usize, from: usize, to: usize, why: &str) -> Vec<Trade> {
+    // `ratio`, `nh`, `nl`, `dj` start with `past` rows of history before the first bar (R4 #933)
+    let end = past + to;
     let u = |v: f64| v.round().max(1.0) as usize;
     let (rd, ld, hd) = (u(t[2]), u(t[5]), u(t[8]));
-    let rx = ema0(&ratio[..=to], 2.0 / 11.0);
-    let (nlx, nhx) = (ema0(&nl[..=to], 0.5), ema0(&nh[..=to], 0.5));
-    let mut tgt = vec![0i8; to + 1];
+    let rx = ema0(&ratio[..=end], 2.0 / 11.0);
+    let (nlx, nhx) = (ema0(&nl[..=end], 0.5), ema0(&nh[..=end], 0.5));
+    let mut tgt = vec![0i8; end + 1];
     let mut pos = 0i8;
-    for i in 0..=to {
+    for i in 0..=end {
         let rs = strength(&rx, i, rd) - strength(dj, i, rd);
         let (nls, nhs) = (strength(&nlx, i, ld), strength(&nhx, i, hd));
         let buy = rs >= t[0] && nls <= t[3] && nhs >= t[6];
@@ -72,17 +74,17 @@ pub fn rs_system(x: &Ctx, ratio: &[f64], nh: &[f64], nl: &[f64], dj: &[f64], t: 
         if buy != sell { pos = if buy { 1 } else { -1 }; } // both at once: the orders conflict, the position is kept
         tgt[i] = pos;
     }
-    target_trades(x, &tgt, from, to, false, why)
+    target_trades(x, &super::past_targets(tgt, past, from), from, to, false, why)
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let s: Vec<&[f64]> = match SERIES.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
-    let adr: Vec<f64> = (0..x.c.len()).map(|i| (s[0][i] - s[1][i]) / (s[0][i] + s[1][i])).collect();
+    let Some((past, s)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933
+    let adr: Vec<f64> = (0..s[0].len()).map(|i| (s[0][i] - s[1][i]) / (s[0][i] + s[1][i])).collect();
     let t = [g("brs"), g("srs"), g("xdays"), g("nlbx"), g("nlsx"), g("ldays"), g("nhbx"), g("nhsx"), g("hdays")];
-    Some(rs_system(x, &adr, s[2], s[3], s[4], t, from, to, "ADRrs-NH-NL signal"))
+    Some(rs_system(x, &adr, &s[2], &s[3], &s[4], t, past, from, to, "ADRrs-NH-NL signal"))
 }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
@@ -111,7 +113,7 @@ mod tests {
         let dj: Vec<f64> = (0..n).map(|i| if up(i) { 1000. - i as f64 } else { 970. + (i - 30) as f64 }).collect();
         let nl: Vec<f64> = (0..n).map(|i| if up(i) { 100. - 3. * i as f64 } else { 13. + 9. * (i - 30) as f64 }).collect();
         let nh: Vec<f64> = (0..n).map(|i| if up(i) { 5. + 3. * i as f64 } else { 95. - 3. * (i - 30) as f64 }).collect();
-        let t = rs_system(&x, &ratio, &nh, &nl, &dj, [4., -40., 10., -10., 30., 10., -10., 0., 10.], 0, n - 1, "t");
+        let t = rs_system(&x, &ratio, &nh, &nl, &dj, [4., -40., 10., -10., 30., 10., -10., 0., 10.], 0, 0, n - 1, "t");
         assert_eq!(t.iter().map(|t| (t.dir, t.open)).collect::<Vec<_>>(), vec![(1.0, false), (-1.0, true)]);
         assert_eq!(t[0].legs[0].i, 10);
         assert!((33..=50).contains(&t[1].legs[0].i), "{}", t[1].legs[0].i);

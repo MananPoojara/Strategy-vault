@@ -548,7 +548,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             hold_bars(x, from, to, &sig, g("hold") as usize, false, "10-day A/D ratio crosses above 1.91")
         }
         "kdta_plurality" => {
-            let Some((a, dcl)) = ad() else { return Some(vec![]) };
+            let s = if nse { NSE_AD } else { NYSE_AD };
+            let Some((past, cols)) = super::history(x, &[s[0], s[1]]) else { return Some(vec![]) }; // R4 #933
+            let (a, dcl, n) = (&cols[0], &cols[1], past + n);
             let (sum, bb, k, hold, norm) = (g("sum") as usize, g("bb") as usize, g("sd"), g("hold") as usize, g("norm") >= 0.5);
             let one: Vec<f64> = (0..n).map(|i| { let v = (a[i] - dcl[i]).abs(); if norm { v / (a[i] + dcl[i]) } else { v } }).collect();
             let pi: Vec<f64> = (0..n).map(|i| if i + 1 >= sum { one[i + 1 - sum..=i].iter().sum::<f64>() } else { f64::NAN }).collect();
@@ -561,12 +563,23 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / bb as f64).sqrt();
                 up[i] = m + k * sd; lo[i] = m - k * sd;
             }
+            let cross = |k: usize| k > 0 && pi[k] > up[k] && up[k - 1].is_finite() && pi[k - 1] <= up[k - 1];
+            // R4 #926: a position already open before the first bar is followed to its exit, not entered
+            let done = |k: usize, e: usize| pi[k] < lo[k] || k >= e + hold;
+            let mut standing: Option<usize> = None;
+            for k in 0..past + from {
+                standing = match standing { Some(e) if done(k, e) => None, None if cross(k) => Some(k), s => s };
+            }
             drive(x, from, to, |i, d, e| {
+                let k = past + i;
                 if d == 1 {
-                    if pi[i] < lo[i] { return Some((0, "plurality index below the lower band".into())); }
+                    if pi[k] < lo[k] { return Some((0, "plurality index below the lower band".into())); }
                     if i >= e + hold { return Some((0, format!("time stop {hold} bars"))); }
                     None
-                } else if i > 0 && pi[i] > up[i] && up[i - 1].is_finite() && pi[i - 1] <= up[i - 1] { Some((1, "plurality index above the upper band".into())) } else { None }
+                } else if let Some(e) = standing {
+                    if done(k, e) { standing = None; }
+                    None
+                } else if cross(k) { Some((1, "plurality index above the upper band".into())) } else { None }
             })
         }
         "kdta_zweig_thrust" => {
@@ -603,11 +616,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             hold_bars(x, from, to, &sig, g("hold") as usize, true, "Arms Index below 0.523 or above 1.444")
         }
         "kdta_arms10ma" => {
-            let Some(t) = trin() else { return Some(vec![]) };
-            let s = sma(t, g("ma") as usize);
-            let lvl = g("level");
-            let sig: Vec<bool> = (0..n).map(|i| i > 0 && s[i].is_finite() && s[i - 1].is_finite() && s[i - 1] <= lvl && s[i] > lvl).collect();
-            hold_bars(x, from, to, &sig, g("hold") as usize, false, "10-day Arms average breaks above 1.266")
+            let Some((past, t)) = super::history(x, &[if nse { NSE_TR[0] } else { NYSE_TR[0] }]) else { return Some(vec![]) }; // R4 #933
+            let s = sma(&t[0], g("ma") as usize);
+            let (lvl, hold) = (g("level"), g("hold") as usize);
+            let cross = |k: usize| k > 0 && s[k].is_finite() && s[k - 1].is_finite() && s[k - 1] <= lvl && s[k] > lvl;
+            // R4 #926: the holding period of a signal before the first bar runs on; nothing is entered inside it
+            let end = (0..past + from).fold(None, |end: Option<usize>, k| if cross(k) && end.map_or(true, |e| k > e) { Some(k + hold) } else { end });
+            let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();
+            hold_bars(x, from, to, &sig, hold, false, "10-day Arms average breaks above 1.266")
         }
         _ => return Some(vec![]),
     };

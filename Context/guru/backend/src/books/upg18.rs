@@ -42,7 +42,7 @@ that open when it is beyond the entry price (no other use of future data). Daily
         sdef(BOOK, "upg18_traders_dream", "Trader's Dream (code)", "Krutsinger Trader's Dream", "Long/Short", Live, &[
             "E|\"IF C < C[2] Then Buy Next Bar H Stop;\"",
             "E|\"IF C >= C[2] Then Sell Short Next Bar L Stop;\"",
-            "X|\"Inputs:STP(300); SetStopLoss(STP); SetStopContract;\" = $300 per contract: 1.2 points of the @SP contract ($250 per point) the system was sold and reported on (ZAP slide 20)",
+            "X|\"Inputs:STP(300); SetStopLoss(STP); SetStopContract;\" = $300 per contract: 1.2 points of the @SP contract ($250 per point) the code is written for. The printed report on ZAP slides 20-21 shows stop losses of 5.00 points ($1,350 = $1,250 stop + $100 costs), so that report was not made with this value; set stop_pts = 5 to see the report's setting",
             "X|\"SetExitOnClose;\" (exit at the close of the entry day; 'no trades overnight', slide 17)",
             "X|[intraday wave 2b] Default p.path=1: real SPX 1-minute bars decide the entry fill (at yesterday's high/low, or the minute's open when it opened through it) and whether the 1.2-point stop from the fill was reached after it. Fill minute that also reaches the stop: filled then stopped, unless it opened beyond the stop, then stopped only if it closed beyond it [convention]. SPX only (the book's fixed $300 = 1.2 @SP points; no conversion is invented); from 2014, where SPX daily opens are real. p.path=0 = the old daily bar path [Not from the book].",
         ], "Source: T:/Joe Krutsinger - Traders Dream for TS (joekrut.com)/Open Code.rar -> Open Code.txt (A0600). Daily bars (@SP daily 5/9/2001-5/10/2002, slide 20). \

@@ -125,7 +125,7 @@ fn base_catalogue() -> Vec<StrategyDef> {
         d("wmny_bond_band", "Bonds above Wilder volatility-band average: own the S&P 500 (Blackman / Williams)", "WM2004 p.61-63 · Are Stocks And Bonds Recoupling?", "Long", Live, false, &[crate::futures::TBOND_SERIES],
           &["F|x:=Input(\"MA Periods\",2,1000,10); z:=Input(\"VolatilityFactor\",1,5,2.5); LowerB:=(Ref(LLV(C,7),-1)+(Ref(ATR(7),-1)*z)); UpperB:=(Ref(HHV(C,7),-1)-(Ref(ATR(7),-1)*z)); Mov((LowerB+UpperB)/2,x,S) (weekly T-bond chart)",
             "E|\"buying the S&P 500 index when bonds move above the volatility band\"", "X|\"and exiting when bonds move below the magenta line\""],
-          "SPX is the index the article names; SPY is its ETF stand-in. Costs are not deducted. Results end 2020-09-11. Four unstated choices (#339), each a reading: (1) bonds = Norgate 30-year T-bond future &ZB, back-adjusted; the article's chart is an unnamed vendor's continuous series with a jump at a contract change, and with unadjusted &ZB there are 128 trades against 120 on SPX, and 6 entries against the printed three between April 2003 and the article; (2) weekly bars Monday-Sunday, signal at the last bond close of the week; (3) fill at the S&P close of that same day; (4) the one band-average line serves both entry and exit and is read as a state (in while the week closes above it, out when it closes below), not as a cross. The ATR term cancels out of the printed formula, (LLV + z x ATR + HHV - z x ATR) / 2 = (LLV + HHV) / 2, so there is no volatility-factor control. The article prints \"Since only three trades have been generated so far\" and, under Figure 1, \"From April 2003, the old relationship appears to be returning to normal\"; it prints no dates or returns: UNVERIFIED.",
+          "SPX is the index the article names; SPY is its ETF stand-in. Costs are not deducted. Results end 2020-09-11. Four unstated choices (#339), each a reading: (1) bonds = Norgate 30-year T-bond future &ZB, back-adjusted; the article's chart is an unnamed vendor's continuous series with a jump at a contract change, and with unadjusted &ZB there are 6 entries against the printed three between April 2003 and the article; (2) weekly bars Monday-Sunday, signal at the last bond close of the week; (3) fill at the S&P close of that same day; (4) the one band-average line serves both entry and exit and is read as a state (in while the week closes above it, out when it closes below), not as a cross. The ATR term cancels out of the printed formula, (LLV + z x ATR + HHV - z x ATR) / 2 = (LLV + HHV) / 2, so there is no volatility-factor control. The article prints \"Since only three trades have been generated so far\" and, under Figure 1, \"From April 2003, the old relationship appears to be returning to normal\"; it prints no dates or returns: UNVERIFIED.",
           c("three (no dates printed)", "n/a", "", "", "weekly SPX vs T-bonds, 'only three trades'")),
         d("wmny_not_testable", "Other Working Money 2000-2004 rules seen but not testable", "WM 2000-2004", "Long/Short", NotTestable("discretionary trend/pattern judgement, missing parameters or no exit (see README)"), false, &[],
           &["E|Moody 50/150/5/10/15 EMA retracements (\"series of higher lows and higher highs\" unquantified, stop \"just beyond\")",
@@ -408,19 +408,24 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "wmny_pct_nh" => {
             let names: &[&str] = if twin_nse { NHNL_NSE } else { &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"] };
-            let (Some(nh), Some(nl)) = (x.series(names[0]), x.series(names[1])) else { return Some(vec![]) };
-            let r: Vec<f64> = (0..n).map(|i| 100. * nh[i] / (nh[i] + nl[i])).collect();
+            let Some((past, y)) = super::history(x, names) else { return Some(vec![]) }; // R4 #933
+            let r: Vec<f64> = y[0].iter().zip(&y[1]).map(|(h, l)| 100. * h / (h + l)).collect();
             let m = sma(&r, u("n"));
-            let (lo, hi) = (vec![g("lo"); n], vec![g("hi"); n]);
-            by_close(x, from, to, |i, pos| if pos == 0 && up(&m, &lo, i) { Some(1) } else if pos == 1 && up(&hi, &m, i) { Some(0) } else { None })
+            let (lo, hi) = (vec![g("lo"); r.len()], vec![g("hi"); r.len()]);
+            // R4 #926: a purchase standing before the window is not entered; trading starts after its sell cross
+            let held = (0..past + from).fold(false, |held, j| if held { !up(&hi, &m, j) } else { up(&m, &lo, j) });
+            let free = if held { (past + from..r.len()).find(|&j| up(&hi, &m, j)).map_or(usize::MAX, |j| j + 1) } else { 0 };
+            by_close(x, from, to, |i, pos| { let j = past + i; if j < free { None } else if pos == 0 && up(&m, &lo, j) { Some(1) } else if pos == 1 && up(&hi, &m, j) { Some(0) } else { None } })
         }
         "wmny_bond_band" => {
-            let Some(bc) = x.series(crate::futures::TBOND_SERIES) else { return Some(vec![]) };
+            let Some((past, y)) = super::history(x, &[crate::futures::TBOND_SERIES]) else { return Some(vec![]) }; // R4 #933
+            let bc = &y[0];
+            let dates = super::history_dates(x, crate::futures::TBOND_SERIES);
             // weekly bond closes (Monday-Sunday) with the last daily index of each week
             let mut wk: Vec<(usize, f64)> = vec![];
             let mut key = i64::MIN;
-            for i in 0..n {
-                let dn = day_num(&x.r[i].date);
+            for i in 0..bc.len() {
+                let dn = day_num(&dates[i]);
                 let k = dn - (crate::books::atm03::weekday(dn) + 6) % 7;
                 if bc[i].is_nan() { continue; }
                 if k != key { wk.push((i, bc[i])); key = k; } else { *wk.last_mut().unwrap() = (i, bc[i]); }
@@ -431,9 +436,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let mid: Vec<f64> = (0..wk.len()).map(|j| if j == 0 { f64::NAN } else { (ll(&wc, j - 1, k) + hh(&wc, j - 1, k)) / 2. }).collect();
             let band = sma(&mid, u("x"));
             let (mut out, mut cur) = (vec![], None::<Trade>);
+            let mut held = false; // R4 #926: a purchase standing before the window is not entered
             for j in 1..wk.len() {
-                let i = wk[j].0;
-                if i < from || i > to || band[j].is_nan() { continue; }
+                let e = wk[j].0;
+                if e > past + to || band[j].is_nan() { continue; }
+                if e < past + from || held { held = if held { !(wc[j] < band[j]) } else { wc[j] > band[j] }; continue; }
+                let i = e - past;
                 if cur.is_none() && wc[j] > band[j] { cur = Some(new_trade(1., i, c[i], "close")); }
                 else if cur.is_some() && wc[j] < band[j] { out.push(done(cur.take().unwrap(), i, c[i], i, "bonds below the band average")); }
             }

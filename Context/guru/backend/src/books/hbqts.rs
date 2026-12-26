@@ -255,7 +255,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         def!("hbqts_scale_out", "Scale out at +10%/+20% with 10% trailing stop (Fig 7.10)", G5, "Long", Live,
             &["E|Buy = Cross(MA(C,5), MA(C,25)) at the close (p.97)", "X|First target: High >= 1.10 x buy price -> sell 50% of the position at that price (p.98)",
               "X|Second target: High >= 1.20 x buy price -> sell the rest at Max(Open, target) (p.98)",
-              "X|Trailing stop: Low <= 0.90 x highest high since buy -> sell all at Min(Open, stop) (p.98)", "X|\"if (Exit >= 2) { Buy[i] = 0; Sell[i] = Exit + 1; ...}\" (Figure_7_10.afl): on any bar that exits (second target or trailing stop) that bar's scale-out is cancelled, so a bar reaching +10% and +20% with no earlier scale-out sells the whole position at Max(Open, 1.20 x buy)"],
+              "X|Trailing stop: Low <= 0.90 x highest high since buy -> sell all at Min(Open, stop) (p.98)", "X|\"if (Exit >= 2) { Buy[i] = 0; Sell[i] = Exit + 1; ...}\" (Figure_7_10.afl): on any bar that exits (second target or trailing stop) that bar's scale-out is cancelled, so a bar reaching +10% and +20% with no earlier scale-out sells the whole position at Max(Open, 1.20 x buy)", "X|The trailing stop overrides a target on the same bar: a bar that reaches both sells everything left at Min(Open, stop) and fills no target (p.98)"],
             "The book sizes 50% of equity per position (SetPositionSize(50, spsPercentOfEquity)); the vault uses its own allocation."),
         def!("hbqts_parabolic_stop", "AMA crossover entry with parabolic trailing stop (Fig 7.11)", G5, "Long", Live,
             &["E|MAvg = AMA(C, 2/(30+1)); Pass = C >= MA(C,15); Buy = Pass AND Cross(C, MAvg) at the close (p.99-100)",

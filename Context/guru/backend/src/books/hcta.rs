@@ -91,7 +91,7 @@ fn catalogue_raw() -> Vec<StrategyDef> {
             &["E|Buy the June (M) contract at the close of the 15th trading day of February (Top Percentage Plays table, p.126-127: \"Trading Day 15\")",
               "X|Exit at the close 56 trading days later: \"hold for the specified period\"; \"The hold period begins the day after the purchase. Hold days correlate to the trading days\" (p.126)"],
             "Coded rule is identical to the S&P trades (Nth trading day, fixed hold); runs once the Crude Oil June contract history is added.",
-            claim("26", "76.9% (20 gains / 6 losses)", "total $86,650 (best $27,860, worst -$4,370)", "56 trading days", "1984-2009, June contract, one contract")),
+            claim("26", "76.9% (20 gains / 6 losses)", "total $86,850 (best $27,860, worst -$4,370)", "56 trading days", "1984-2009, June contract, one contract")),
         d("hcta_natural_gas_feb_long", "February long Natural Gas (N), TD 16 hold 41", "CTA 2010 p.126-127 · Natural Gas seasonal trades", "Long", NeedsData(FUT),
             &["E|Buy the July (N) contract at the close of the 16th trading day of February (Top Percentage Plays table, p.126-127: \"Trading Day 16\")",
               "X|Exit at the close 41 trading days later: \"hold for the specified period\"; \"The hold period begins the day after the purchase. Hold days correlate to the trading days\" (p.126)"],

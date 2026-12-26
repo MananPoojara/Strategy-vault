@@ -1115,7 +1115,7 @@ fn admit_member(
         if let Some(note) = auto {
             notes.push(note);
         }
-        let Some(start) = crate::window_start(ctx, def, start).filter(|&i| i < end) else {
+        let Some(start) = crate::window_start(ctx, def, start, &params).filter(|&i| i < end) else {
             item.note =
                 "Excluded: source warm-up or volatility does not cover two trading bars.".into();
             return AdmitOutcome::Excluded(item);
@@ -1268,6 +1268,8 @@ pub fn run_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
         p.set(1, members.len());
     }
     let params = crate::params_of(q);
+    // R4 #948: the active swing rule fills at the next open, not at the close
+    let contract = if def.id == "kftsm_swing" && params.get("active").is_some_and(|&v| v >= 0.5) { (Phase::Open, Phase::Open).into() } else { contract };
     let market = members[0].market;
     if members.iter().any(|m| m.market != market) {
         return Ok(hold(

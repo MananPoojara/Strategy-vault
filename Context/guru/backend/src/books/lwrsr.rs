@@ -98,22 +98,23 @@ fn weekly_state(weeks: &[[f64; 4]], fabian: bool) -> Vec<i8> {
 }
 
 fn fund_timing(x: &Ctx, from: usize, to: usize, fabian: bool) -> Option<Vec<Trade>> {
-    let s = [x.series(SERIES[0])?, x.series(SERIES[1])?, x.series(SERIES[2])?];
-    if s.iter().any(|v| v.len() != x.c.len()) { return None; }
+    let (past, s) = super::history(x, SERIES)?; // R4 #933: the three averages start on their own history
+    if s.iter().any(|v| v.len() != past + x.c.len()) { return None; }
+    let dates = super::history_dates(x, SERIES[0]);
     // the test ends where the shortest Dow series ends
-    let end = s.iter().map(|v| v.iter().rposition(|a| a.is_finite())).collect::<Option<Vec<_>>>()?.into_iter().min()?.min(to);
+    let end = s.iter().map(|v| v[past..].iter().rposition(|a| a.is_finite())).collect::<Option<Vec<_>>>()?.into_iter().min()?.min(to);
     if from >= end { return Some(vec![]); }
     let (mut last, mut weeks, mut at) = ([f64::NAN; 4], vec![], vec![]);
-    for i in 0..=end {
+    for i in 0..=past + end {
         for k in 0..3 { if s[k][i].is_finite() { last[k] = s[k][i]; } }
-        last[3] = x.c[i];
-        let week = |j: usize| (crate::day_number(&x.r[j].date) + 3).div_euclid(7);
-        if i + 1 < x.r.len() && week(i) != week(i + 1) && last.iter().all(|v| v.is_finite()) { weeks.push(last); at.push(i); }
+        last[3] = if i < past { f64::NAN } else { x.c[i - past] }; // the fund has no price before bar 0
+        let week = |j: usize| (crate::day_number(&dates[j]) + 3).div_euclid(7);
+        if i + 1 < dates.len() && week(i) != week(i + 1) && last[..3].iter().all(|v| v.is_finite()) && (i < past || last[3].is_finite()) { weeks.push(last); at.push(i); }
     }
     let state = weekly_state(&weeks, fabian);
-    let mut tgt = vec![0i8; x.c.len()];
+    let mut tgt = vec![0i8; past + x.c.len()];
     for (w, &i) in at.iter().enumerate() { let next = at.get(w + 1).copied().unwrap_or(tgt.len()); tgt[i..next].fill(state[w]); }
-    Some(crate::books::rbtie::target_trades(x, &tgt, from, end, false, "sell signal of the averages"))
+    Some(crate::books::rbtie::target_trades(x, &super::past_targets(tgt, past, from), from, end, false, "sell signal of the averages"))
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {

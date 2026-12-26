@@ -794,7 +794,7 @@ fn readiness_json(st: &State, q: &BTreeMap<String, String>) -> Result<String, St
         let d=wanted[k];
         let admitted=admit(ctx,d,from,to,&p,&selected,st,q);
         // Q32b (lane K4): readiness only (the run path is untouched): the structural check the run will make, over the window the run will use
-        let admitted=admitted.and_then(|(s,e,a)|match window_start(ctx,d,s).filter(|&w|w<e).and_then(|w|readiness::structural_issue(ctx,d,w,e,&p)){Some(i)=>Err(i),None=>Ok((s,e,a))});
+        let admitted=admitted.and_then(|(s,e,a)|match window_start(ctx,d,s,&p).filter(|&w|w<e).and_then(|w|readiness::structural_issue(ctx,d,w,e,&p)){Some(i)=>Err(i),None=>Ok((s,e,a))});
         let (start,end,auto)=admitted.as_ref().map_or((from,to,Auto::default()),|(s,e,n)|(*s,*e,n.clone()));
         let issue=admitted.err();
         let ready=format!("{}Required data checks passed. This is a new run on the selected instrument, not verification of the book's published results.",auto.text());
@@ -1335,10 +1335,13 @@ fn resolve<'a>(st:&'a State,q:&BTreeMap<String,String>)->Result<(&'a Ctx<'a>,usi
 }
 
 /// VIX strategies start where India VIX data starts, so their CAGR is not diluted by years they could never trade.
-fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usize> {
+/// R4 #948: options that move a close-fill rule to next-open fills need the real-open start too.
+fn open_fill_option(d: &connors::StrategyDef, p: &connors::Params) -> bool { d.id == "kftsm_swing" && p.get("active").is_some_and(|&v| v >= 0.5) }
+
+fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize, p: &connors::Params) -> Option<usize> {
     // Accuracy gate: rules that fill at the open start where this index's opens are real (stale earlier).
     let from = match (gate::get(d.id), ctx.r.get(from).and_then(|r| gate::real_open_from(&r.ticker))) {
-        (Some(g), Some(cutoff)) if g.clamp_open || instrument_policy::intraday_w1_spx_id(d.id) => from.max(ctx.r.partition_point(|r| r.date.as_str() < cutoff)), // intraday wave 1: the SPX-only rules read the daily open
+        (Some(g), Some(cutoff)) if g.clamp_open || instrument_policy::intraday_w1_spx_id(d.id) || open_fill_option(d, p) => from.max(ctx.r.partition_point(|r| r.date.as_str() < cutoff)), // intraday wave 1: the SPX-only rules read the daily open
         _ => from,
     };
     // options phase 2: option rules start where the underlying's option prices start
@@ -1360,9 +1363,9 @@ fn window_start(ctx: &Ctx, d: &connors::StrategyDef, from: usize) -> Option<usiz
 
 /// Why `window_start` left no window: the accuracy gate's real-open clamp (stale index opens) moved the start past the
 /// end, or the volatility index does not cover the period.
-fn window_refusal(ctx: &Ctx, d: &connors::StrategyDef, from: usize, to: usize) -> String {
+fn window_refusal(ctx: &Ctx, d: &connors::StrategyDef, from: usize, to: usize, p: &connors::Params) -> String {
     if let (Some(g), Some(r)) = (gate::get(d.id), ctx.r.get(from)) {
-        if let Some(cut) = gate::real_open_from(&r.ticker).filter(|c| (g.clamp_open || instrument_policy::intraday_w1_spx_id(d.id)) && r.date.as_str() < *c && ctx.r.partition_point(|x| x.date.as_str() < *c) >= to) {
+        if let Some(cut) = gate::real_open_from(&r.ticker).filter(|c| (g.clamp_open || instrument_policy::intraday_w1_spx_id(d.id) || open_fill_option(d, p)) && r.date.as_str() < *c && ctx.r.partition_point(|x| x.date.as_str() < *c) >= to) {
             return format!("This rule fills at the opening price; {} opens in this file are real only from {cut} (earlier opens repeat the previous close), and the selected period ends before that. Choose a period that runs past {cut}.", r.ticker);
         }
     }
@@ -1424,8 +1427,8 @@ fn summary_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) ->
             rows.push(format!("{{\"id\":\"{}\",\"blocked\":\"{}\",\"readiness\":\"{}\"}}", d.id, esc(&issue.note), issue.status));
             continue;
         }};
-        let Some(from) = window_start(ctx, d, from).filter(|&f| f < to || (f==to && reviewed_single_session(d.id))) else {
-            let note=if from==to {"Single-session results are not admitted for this method".to_string()}else{window_refusal(ctx, d, from, to)};
+        let Some(from) = window_start(ctx, d, from, &Params::new()).filter(|&f| f < to || (f==to && reviewed_single_session(d.id))) else {
+            let note=if from==to {"Single-session results are not admitted for this method".to_string()}else{window_refusal(ctx, d, from, to, &Params::new())};
             rows.push(format!("{{\"id\":\"{}\",\"blocked\":\"{}\",\"readiness\":\"needs_data\"}}", d.id,esc(&note)));
             continue;
         };
@@ -1718,7 +1721,7 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let p = checked_params_of(q)?;
     let (from,to,mut auto)=admit(ctx,def,from,to,&p,&selected,st,q).map_err(|issue|format!("{}: {}", issue.status, issue.note))?;
     costs.ensure_rollover()?;
-    let from = window_start(ctx, def, from).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to))?;
+    let from = window_start(ctx, def, from, &p).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to, &p))?;
     let _plots = plots::scope();
     books::rbtie::take_standing();
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
@@ -2071,7 +2074,9 @@ fn optimize_until(st: &State, q: &BTreeMap<String, String>, stop: &AtomicBool) -
             }
         }
     }
-    let from = window_start(ctx, def, from).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to))?;
+    // a grid over `active` includes next-open runs
+    let mut opens = base.clone(); if q.contains_key("g.active") { opens.insert("active".into(), 1.0); }
+    let from = window_start(ctx, def, from, &opens).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to, &opens))?;
     let mut dims: Vec<(&str, Vec<f64>)> = Vec::new();
     for p in connors::params(id) {
         if let Some(spec) = q.get(&format!("g.{}", p.key)) {
@@ -2821,12 +2826,15 @@ mod tests {
         let ctx=Ctx::new(&r,&r,&[]);
         let cat=connors::catalogue();
         let radge=cat.iter().find(|d|d.id=="radge_oc_long").unwrap();
-        assert_eq!(window_start(&ctx,radge,0),Some(2));
+        assert_eq!(window_start(&ctx,radge,0,&connors::Params::new()),Some(2));
         for id in ["bllstr_vma_1_50_0","bllstr_fma_1_50_0"] {
             let d=cat.iter().find(|d|d.id==id).unwrap();
-            assert_eq!(window_start(&ctx,d,0),Some(0));
+            assert_eq!(window_start(&ctx,d,0,&connors::Params::new()),Some(0));
             assert!(instrument_policy::reviewed_cash_rule(d));
         }
+        let swing=cat.iter().find(|d|d.id=="kftsm_swing").unwrap(); // R4 #948: only the next-open option is cut
+        assert_eq!(window_start(&ctx,swing,0,&connors::Params::new()),Some(0));
+        assert_eq!(window_start(&ctx,swing,0,&connors::Params::from([("active".to_string(),1.)])),Some(2));
         let metadata=catalogue_json("connors");
         for id in ["radge_oc_long","bllstr_vma_1_50_0","bllstr_fma_1_50_0"] {assert!(metadata.contains(id));}
         for id in ["radge_oc_long_stop","radge_oc_short_stop"] {

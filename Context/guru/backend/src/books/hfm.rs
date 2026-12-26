@@ -501,22 +501,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "hfm_und" | "hfm_und_long" | "hfm_und_short" => out = und_trades(id, x, from, to, &g).into_iter().map(|z| z.0).collect(),
         "hfm_chadtp" | "hfm_chadtp_nse" => {
             let (a, dc) = if id == "hfm_chadtp" { ("NYSE_ADV", "NYSE_DECL") } else { ("NSE_ADV", "NSE_DECL") };
-            let (Some(adv), Some(dec)) = (x.series(a), x.series(dc)) else { return Some(out) };
+            let Some((past, ad)) = super::history(x, &[a, dc]) else { return Some(out) }; // R4 #933
+            let (adv, dec) = (&ad[0], &ad[1]);
             let (thr, n, off, hold) = (g("thr"), u("n"), pct("off"), u("hold"));
             // [labelled option] pts > 0 on SPX: the book's literal point offset instead of the % (decision #186)
             // Q433: on a Norgate S&P futures context the book's literal .10 S&P points is the default (the contract trades in points; nothing is a % of price)
             let on_fut = id == "hfm_chadtp" && crate::futures::ctx_market(x).is_some();
             let pts = if on_fut { if g("pts") > 0.0 { g("pts") } else { 0.10 } } else if id == "hfm_chadtp" && x.r.first().map_or(false, |r| r.ticker == "SPX") { g("pts") } else { 0.0 };
             // (sum of n days' advances - sum of n days' declines) / n; NaN if any day in the window is missing
-            let ch: Vec<f64> = (0..c.len()).map(|i| if i + 1 < n { f64::NAN } else { (i + 1 - n..=i).map(|k| adv[k] - dec[k]).sum::<f64>() / n as f64 }).collect();
+            let ch: Vec<f64> = (0..past + c.len()).map(|i| if i + 1 < n { f64::NAN } else { (i + 1 - n..=i).map(|k| adv[k] - dec[k]).sum::<f64>() / n as f64 }).collect();
             // [Not from the book] scale = 1: threshold as a share of issues traded, thr/base × mean(adv + dec) of the window
             let scaled = g("scale") >= 0.5;
             let base = g("base");
             let thr_at = |i: usize| if scaled && i + 1 >= n { thr / base * (i + 1 - n..=i).map(|k| adv[k] + dec[k]).sum::<f64>() / n as f64 } else { thr };
-            let mut i = from;
+            let mut i = 1; // the stop level needs the bar before; R4 #930: a position held from before the window blocks, it is not entered
             while i <= to {
-                let t = thr_at(i - 1);
-                let side = if ch[i - 1] >= t { -1.0 } else if ch[i - 1] <= -t { 1.0 } else { 0.0 };
+                let y = past + i - 1;
+                let t = thr_at(y);
+                let side = if ch[y] >= t { -1.0 } else if ch[y] <= -t { 1.0 } else { 0.0 };
                 let lvl = match (side > 0.0, pts > 0.0) {
                     (true, true) => h[i - 1] + pts,
                     (false, true) => l[i - 1] - pts,
@@ -530,7 +532,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (t, e) = (mk(side, i, px, "stop"), i + hold - 1);
                 let done = if e <= to { shut(t, e, c[e], format!("Close of day {hold}")) } else { mark_open(t, x, to) };
                 i = done.exit_i + 1;
-                out.push(done);
+                if done.legs[0].i >= from { out.push(done); }
             }
         }
         "hfm_ndxspx" => {

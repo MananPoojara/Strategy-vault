@@ -274,7 +274,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["F|Bullish: \"high > high[1] and low < low[1] and (high - close)/(high - low) < .50 and close > open and close > close[2] and 10-day EMA < 10-day EMA[1] and low < 10-day EMA\"; bearish = inverted (Apr 2003 p.42; May 2003 p.42)",
             "E|\"Trades were entered on the open the day after the outside day.\"",
             "X|Time exits BarToExitOn(L) = 3, BarToExitOn(S) = 47: \"a three-day exit for long trades and a 47-day exit for short trades\" (Fig. 2, SPY 3/10/2000-3/11/2003)",
-            "A|Adapted (R4 #340, lead 23 Nov 2026), UNVERIFIED: same code and readings as atm03_or_rev (TradeStation TimeExit: exit at the open of entry bar + N + 1; XAverage(10); an opposite signal reverses; the 3/47 lengths are the article's optimised values, used as the book-literal defaults) run on NIFTY 50 / NIFTYBANK FUTURES daily bars built from the FUT1 1-minute series (lane DI; before 15:30 IST, nearest-expiry continuous, NOT back-adjusted: a position carried over a roll includes the roll gap; days with a blank minute volume are absent). Entries and exits are at the next open, so there is no intrabar order. No costs; the article's SPY figure (13 trades, 69%) is not comparable."],
+            "A|Adapted (R4 #340, lead 23 Nov 2026), UNVERIFIED: same code and readings as atm03_or_rev (TradeStation TimeExit: exit at the open of entry bar + N + 1; XAverage(10); an opposite signal reverses; the 3/47 lengths are the article's optimised values, used as the book-literal defaults) run on NIFTY 50 / NIFTYBANK FUTURES daily bars built from the FUT1 1-minute series (lane DI; before 15:30 IST, nearest-expiry continuous, NOT back-adjusted: a position carried over a roll includes the roll gap; a complete session with blank minute volume is kept as a normal bar (R4 #851)). Entries and exits are at the next open, so there is no intrabar order. No costs; the article's SPY figure (13 trades, 69%) is not comparable."],
           "Same rule as atm03_or_rev on NIFTY futures daily bars (see the adaptation line). Unverified.", None),
         d("atm03_ob_cont", "Outside bar continuation · stop-and-reverse", "Trading Strategies Sep 2003 (Andrews & Etzkorn)", "Long/Short", Live, false,
           &["F|\"high > high[1] and low < low[1] and (high - close)/(high - low) < .50 and close > open and close > close[2] and close > 20-day moving average and (high[1] > 20-day moving average[1] or high[2] > 20-day moving average[2])\"; invert for bearish",
@@ -497,6 +497,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if let Some(t) = cur.take() {
                     let d = t.dir;
                     let ex = if i >= 10 && (d > 0. && s100[i] < s100[i - 10] || d < 0. && s100[i] > s100[i - 10]) { Some((o[j], "trend reversal: next open")) }
+                        // R4 #934: a target the open has passed fills at the open, before the stop
+                        else if d * (o[j] - basis * (1. + d * tp)) >= 0. { Some((o[j], "profit target")) }
                         else if d > 0. { stop_dn(x, j, basis * (1. - sp)).map(|v| (v, "stop-loss")).or(lim_up(x, j, basis * (1. + tp)).map(|v| (v, "profit target"))) }
                         else { stop_up(x, j, basis * (1. + sp)).map(|v| (v, "stop-loss")).or(lim_dn(x, j, basis * (1. - tp)).map(|v| (v, "profit target"))) };
                     match ex { Some((px, why)) => { out.push(done(t, j, px, if why.starts_with("trend") { i } else { j }, why)); }, None => { cur = Some(t); } }
@@ -645,6 +647,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        use crate::books::sdtcp::passed;
+        let r = passed::rows(6000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("atm03_triple2", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        passed::check(&r, &t, |z| { let b = r[z.legs[0].i - 1].close; (b * (1. + z.dir * 0.05), b * (1. - z.dir * 0.02)) });
+    }
     #[test]
     fn holidays_and_wma() {
         assert_eq!(weekday(civil(2003, 5, 26)), 1);

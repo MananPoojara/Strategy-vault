@@ -859,12 +859,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ats_trin_thrust" | "ats_trin_thrust_nse" => {
             let Some(tr) = x.series(if id == "ats_trin_thrust" { "NYSE_TRIN" } else { "NSE_TRIN" }) else { return Some(vec![]) };
             let th = g("thrust") / 100.0;
+            // R4 #933: the NSE twin's first bar compares with the TRIN's own previous print
+            let prior = x.r.first().filter(|_| id == "ats_trin_thrust_nse").and_then(|r| super::full_series("NSE_TRIN")?.range(..r.date.clone()).next_back()).map(|p| *p.1);
             let sig = |i: usize| {
-                if i == 0 {
-                    None
-                } else if ok(1.0) && tr[i] <= tr[i - 1] * (1.0 - th) {
+                let Some(prev) = i.checked_sub(1).map(|j| tr[j]).or(prior) else { return None };
+                if ok(1.0) && tr[i] <= prev * (1.0 - th) {
                     at_close(1.0)
-                } else if ok(-1.0) && tr[i] >= tr[i - 1] * (1.0 + th) {
+                } else if ok(-1.0) && tr[i] >= prev * (1.0 + th) {
                     at_close(-1.0)
                 } else {
                     None
@@ -875,20 +876,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "ats_padi" | "ats_padi_nse" => {
             let pre = if id == "ats_padi" { "NYSE_ADV_DEC" } else { "NSE_ADV_DEC" };
-            let (Some(a), Some(d), Some(un)) = (x.series(&format!("{pre}.Advances")), x.series(&format!("{pre}.Declines")), x.series(&format!("{pre}.Unchanged"))) else { return Some(vec![]) };
-            let tot: Vec<f64> = (0..n).map(|i| a[i] + d[i] + un[i]).collect();
+            let names = ["Advances", "Declines", "Unchanged"].map(|k| format!("{pre}.{k}"));
+            let Some((past, y)) = super::history(x, &names.each_ref().map(String::as_str)) else { return Some(vec![]) }; // R4 #933
+            let (a, d) = (&y[0], &y[1]);
+            let tot: Vec<f64> = (0..past + n).map(|i| a[i] + d[i] + y[2][i]).collect();
             let m = u("avg");
             // windowed mean: a missing breadth day blanks only the windows that contain it (the shared running-sum sma never recovers from a NaN)
-            let wma = |v: Vec<f64>| -> Vec<f64> { (0..n).map(|i| if i + 1 < m { f64::NAN } else { v[i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect() };
-            let ap = wma((0..n).map(|i| a[i] / tot[i]).collect());
-            let dp = wma((0..n).map(|i| d[i] / tot[i]).collect());
+            let wma = |v: Vec<f64>| -> Vec<f64> { (0..v.len()).map(|i| if i + 1 < m { f64::NAN } else { v[i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect() };
+            let ap = wma((0..past + n).map(|i| a[i] / tot[i]).collect());
+            let dp = wma((0..past + n).map(|i| d[i] / tot[i]).collect());
             let (lv, ma) = (g("level") / 100.0, x.sma_n(u("trend")));
             let sig = |i: usize| {
-                if i == 0 {
+                let k = past + i;
+                if k == 0 {
                     None
-                } else if ok(-1.0) && ap[i - 1] >= lv && ap[i] < ap[i - 1] && c[i] < ma[i] {
+                } else if ok(-1.0) && ap[k - 1] >= lv && ap[k] < ap[k - 1] && c[i] < ma[i] {
                     at_close(-1.0)
-                } else if ok(1.0) && dp[i - 1] >= lv && dp[i] < dp[i - 1] && c[i] > ma[i] {
+                } else if ok(1.0) && dp[k - 1] >= lv && dp[k] < dp[k - 1] && c[i] > ma[i] {
                     at_close(1.0)
                 } else {
                     None
@@ -983,10 +987,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if i + 1 < nn || !rng[i + 1 - nn..=i].iter().all(|&r| rng[i] >= r) {
                     return None;
                 }
-                if ok(1.0) && x.lowest_low(i, nn) && x.close_loc(i) >= 1.0 - loc {
+                if ok(1.0) && x.lowest_low(i, nn) && x.close_ge(i, 1.0 - loc) {
                     return Some(Ord { dir: 1.0, kind: Kind::Stop { px: h[i] + t, bars: days }, stop: l[i] });
                 }
-                if ok(-1.0) && x.highest_high(i, nn) && x.close_loc(i) <= loc {
+                if ok(-1.0) && x.highest_high(i, nn) && x.close_le(i, loc) {
                     return Some(Ord { dir: -1.0, kind: Kind::Stop { px: l[i] - t, bars: days }, stop: h[i] });
                 }
                 None
@@ -1122,9 +1126,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let mut out = vec![];
             for i in from.max(1)..=to {
                 let k = i - 1;
-                let cl = x.close_loc(k);
-                let (dir, lv) = if ok(1.0) && cl <= loc && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, l[k]) }
-                    else if ok(-1.0) && cl >= 1.0 - loc && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, h[k]) } else { continue };
+                let (dir, lv) = if ok(1.0) && x.close_le(k, loc) && o[i] < if gap_low { l[k] } else { c[k] } { (1.0, l[k]) }
+                    else if ok(-1.0) && x.close_ge(k, 1.0 - loc) && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, h[k]) } else { continue };
                 let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let st = |_: usize, _: f64| stop_on.then(|| Level { up: dir < 0.0, px: o[i] });
                 let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &st) else { continue };
@@ -1145,7 +1148,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     else if ok(-1.0) && mv >= k_sd * sd && o[i] > if gap_low { h[k] } else { c[k] } { (-1.0, c[k], h[k]) } else { continue };
                 let Some(b) = crate::intraday_w2b::day(x, i) else { continue }; // intraday wave 3: days rejected by the daily-range check (R4 #361 (2), #362) make no trade
                 let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: dir > 0.0, px: lv }], &|_, _| Some(Level { up: dir < 0.0, px: sp })) else { continue };
-                let strong = if dir > 0.0 { x.close_loc(i) >= 1.0 - carry } else { x.close_loc(i) <= carry };
+                let strong = if dir > 0.0 { x.close_ge(i, 1.0 - carry) } else { x.close_le(i, carry) };
                 let t = match xs {
                     Some(xp) => day_trade(dir, i, px, i, xp, "protective stop at the day-one extreme", "stop", false),
                     None if strong && i < to => day_trade(dir, i, px, i + 1, o[i + 1], "closed in the extreme of its range: exit next morning", "stop", false),
@@ -1165,11 +1168,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     return None;
                 }
                 let k = i - 1;
-                let cl = x.close_loc(k);
-                if ok(1.0) && cl <= loc && o[i] < if gap_low { l[k] } else { c[k] } && h[i] >= l[k] {
+                if ok(1.0) && x.close_le(k, loc) && o[i] < if gap_low { l[k] } else { c[k] } && h[i] >= l[k] {
                     return Some((1.0, l[k].max(o[i]), if stop_on { o[i] } else { f64::NAN }, false));
                 }
-                if ok(-1.0) && cl >= 1.0 - loc && o[i] > if gap_low { h[k] } else { c[k] } && l[i] <= h[k] {
+                if ok(-1.0) && x.close_ge(k, 1.0 - loc) && o[i] > if gap_low { h[k] } else { c[k] } && l[i] <= h[k] {
                     return Some((-1.0, h[k].min(o[i]), if stop_on { o[i] } else { f64::NAN }, false));
                 }
                 None
@@ -1196,7 +1198,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 None
             };
             let ex = |i: usize, p: &Pos| {
-                let strong = if p.dir > 0.0 { x.close_loc(i) >= 1.0 - carry } else { x.close_loc(i) <= carry };
+                let strong = if p.dir > 0.0 { x.close_ge(i, 1.0 - carry) } else { x.close_le(i, carry) };
                 Some(if strong { (At::NextOpen, "closed in the extreme of its range: exit next morning".to_string()) } else { (At::Close, "locked in near the close".to_string()) })
             };
             sim(x, from, to, &Rules { sig: &|_| None, touch: Some(&touch), exit: &ex, reverse: false, extend: false, stop_pct: 0.0, mm: MM0, trail: None, ep6 })

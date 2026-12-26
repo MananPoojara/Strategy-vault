@@ -28,7 +28,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (y10, y3) = (x.series("DGS10_PREV")?, x.series("DTB3_PREV")?);
     let neg: i8 = if p.get("short").copied().unwrap_or(1.) >= 0.5 { -1 } else { 0 };
     let mut tgt = vec![0i8; to + 1];
+    // R4 #933: the curve's own month ends before the first bar (same rule: the newest print dated before that day)
     let mut cur = 0i8;
+    if let (Some(m10), Some(m3), Some(first)) = (super::full_series("DGS10"), super::full_series("DTB3"), x.r.first()) {
+        let old: Vec<&String> = m10.range(..first.date.clone()).map(|d| d.0).collect();
+        for (k, d) in old.iter().enumerate() {
+            if d[..7] == old.get(k + 1).map_or(&first.date, |n| *n)[..7] { continue; }
+            let day = || std::iter::once(d.as_str());
+            let (a, b) = (crate::release::prior(day(), m10)[0], crate::release::prior(day(), m3)[0]);
+            if a > b { cur = 1; } else if b > a { cur = neg; }
+        }
+    }
+    let before = cur;
     for i in 0..=to {
         let last = i == to || x.r[i + 1].date[..7] != x.r[i].date[..7];
         // R4 #861/#880: a yield dated t is published on the next business day, so the columns hold the print dated before the bar
@@ -37,6 +48,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         tgt[i] = cur;
     }
+    if before != 0 && tgt[0] == before { super::rbtie::drop_first_state(&mut tgt, 0); } // R4 #926
     Some(super::rbtie::target_trades(x, &tgt, from, to, true, "yield curve sign at month end"))
 }
 

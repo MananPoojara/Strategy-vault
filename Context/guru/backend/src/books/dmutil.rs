@@ -44,11 +44,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let Some(ut) = x.series(SERIES[0]) else { return Some(vec![]) };
-    let wk: Vec<usize> = super::apta::bars(x, 1).into_iter().filter(|&i| i <= to && ut[i].is_finite()).collect();
-    let mut tgt = vec![0i8; to + 1];
+    let Some((past, y)) = super::history(x, &SERIES[..1]) else { return Some(vec![]) }; // R4 #933
+    let (ut, end) = (&y[0], past + to);
+    let week = |d: &String| (crate::day_number(d) + 3).div_euclid(7);
+    let dates = super::history_dates(x, SERIES[0]);
+    let mut wk: Vec<usize> = vec![]; // last utility close of each week, history included
+    for i in 0..=end { if ut[i].is_finite() { if wk.last().is_some_and(|&j| week(&dates[j]) == week(&dates[i])) { wk.pop(); } wk.push(i); } }
+    let mut tgt = vec![0i8; end + 1];
     let mut pos = 0i8;
-    let set = |k: usize, pos: i8, tgt: &mut Vec<i8>| { let end = wk.get(k + 1).map_or(to, |&j| j - 1); for t in &mut tgt[wk[k]..=end] { *t = pos; } };
+    let set = |k: usize, pos: i8, tgt: &mut Vec<i8>| { let end = wk.get(k + 1).map_or(end, |&j| j - 1); for t in &mut tgt[wk[k]..=end] { *t = pos; } };
     if id == "dmutil_ud" {
         let (u, d) = (g("u") / 100., g("d") / 100.);
         let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
@@ -64,7 +68,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let lag = g("rslag").round().max(1.) as usize;
         let (bcons, scons) = (g("bcons").round().max(0.) as usize, g("scons").round().max(0.) as usize);
         let (brs, srs) = (g("brs"), g("srs"));
-        let rs: Vec<f64> = wk.iter().map(|&i| ut[i] / x.c[i]).collect();
+        let rs: Vec<f64> = wk.iter().map(|&i| if i >= past { ut[i] / x.c[i - past] } else { f64::NAN }).collect(); // the price leg starts with the card's bars
         let dr = |k: usize| ut[wk[k]] - ut[wk[k - lag]];
         for k in 0..wk.len() {
             if k >= lag {
@@ -76,7 +80,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             set(k, pos, &mut tgt);
         }
     }
-    Some(target_trades(x, &tgt, from, to, false, "Utility average signal"))
+    Some(target_trades(x, &super::past_targets(tgt, past, from), from, to, false, "Utility average signal"))
 }
 
 #[cfg(test)]

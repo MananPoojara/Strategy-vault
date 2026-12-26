@@ -53,7 +53,7 @@ macro_rules! note {
         note!($s, open)
     };
     ($s:literal, open) => {
-        concat!(note!($s), " Uses the VIX OPEN. On Indian instruments it is the real India VIX open from 1-minute data (the first minute after NSE's 09:15 opening print, from 2015); NSE's daily India VIX open repeats the previous close and is never used (VIX India block, 24 Oct 2026).")
+        concat!(note!($s), " Uses the VIX OPEN. On Indian instruments it is the real India VIX open from 1-minute data (the first minute after NSE's 09:15 opening print, from 2015; on a special session that starts in the afternoon, such as Muhurat, the minute after that session's own first one; a day with no regular session has no bars in the regular-hours minute file but still has this open); NSE's daily India VIX open repeats the previous close and is never used (VIX India block, 24 Oct 2026).")
     };
 }
 
@@ -171,7 +171,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Buy: today the VIX must make a 10-period high; yesterday's oscillator must be one or greater",
             "E|Sell: today the VIX makes a 10-period low; yesterday's oscillator -1 or less",
             "E|Buy (sell) on the close",
-            "X|Exit in two to three days: close 3 days after entry (examples: \"three days later\")",
+            "X|Exit in two to three days: close 3 days after entry (examples: \"three days later\"). By default a same-direction signal on the exit bar keeps the trade and the count restarts, so a trade can last longer (param exit_restart; 0 = exit and re-enter)",
             "X|An opposite CVR 11 signal stops and reverses"],
           note!("Simple MAs of VIX closes; 10-period high/low = VIX intraday high/low incl. today. The examples check the oscillator on the signal day; the rule (yesterday's) is coded and reproduces the report better. ±1 is in VIX points. "),
           claim("120 (58 L / 62 S)", "66.7%", "$2,127.65", "3 bars", PERIOD)),

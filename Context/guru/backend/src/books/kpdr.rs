@@ -43,26 +43,28 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
     let (nh, hold) = (g("hikes").round() as usize, g("hold").round() as usize);
     // A change per bar: India reads the RBI change list, the US the step in the discount-rate level.
-    let bp = if crate::books::tselhs::india(x) { x.extra.get(SERIES).cloned() } else {
-        x.extra.get(US_SERIES).map(|v| (0..v.len()).map(|t| if t > 0 { v[t] - v[t - 1] } else { f64::NAN }).collect::<Vec<_>>())
-    };
-    let Some(bp) = bp else { return Some(vec![]) };
+    // R4 #933: the rate's own history before the first bar in front (`past` rows)
+    let india = crate::books::tselhs::india(x);
+    let Some((past, mut v)) = super::history(x, &[if india { SERIES } else { US_SERIES }]) else { return Some(vec![]) };
+    let v = v.pop().unwrap_or_default();
+    let bp = if india { v } else { (0..v.len()).map(|t| if t > 0 { v[t] - v[t - 1] } else { f64::NAN }).collect() };
     let c = &x.c;
     let (mut out, mut cur) = (vec![], None::<(usize, f64)>);
     let (mut last_hike, mut run_len) = (false, 0usize);
     // AsOf event convention (R4 #372/#374, as51_repo_rate precedent): the change is known from the first bar dated on or after its effective date; the announcement
     // time is not in the data, so the signal read on bar t is acted on at the close of the NEXT bar (t+1).
     let (mut buy, mut sell) = (false, false);
-    for t in 0..=to {
+    for j in 0..=past + to {
         let (act_buy, act_sell) = (buy, sell);
-        let v = bp.get(t).copied().unwrap_or(f64::NAN);
+        let v = bp.get(j).copied().unwrap_or(f64::NAN);
         buy = false; sell = false;
         if v.is_finite() && v != 0.0 {
             if v > 0.0 { run_len = if last_hike { run_len + 1 } else { 1 }; last_hike = true; sell = run_len >= nh; }
             else { buy = last_hike; last_hike = false; run_len = 0; }
         }
         let (buy_now, sell_now) = (act_buy, act_sell);
-        if t < from { continue; }
+        if j <= past + from { continue; } // R4 #933 ADDENDUM 2: the signal of a bar before the window is not taken
+        let t = j - past;
         if let Some((e, ep)) = cur {
             let why = if sell_now { Some(if nh <= 1 { "discount or repo rate hike" } else { "hikes in a row" }) } else if hold > 0 && t >= e + hold { Some("holding period over") } else { None };
             if let Some(w) = why {
@@ -90,6 +92,7 @@ mod tests {
         let bp_steps = bp.clone();
         x.extra.insert(SERIES.into(), bp);
         let t = run("kpdr_discount", &x, 0, 29, &Params::default()).unwrap();
+        assert!(run("kpdr_discount", &x, 6, 29, &Params::default()).unwrap().is_empty()); // R4 #933 ADDENDUM 2: the cut on bar 5 is before the window
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].exit_i), (6, 11)); // acted on the bar after the event
         let three = Params::from([("hikes".to_string(), 3.)]);

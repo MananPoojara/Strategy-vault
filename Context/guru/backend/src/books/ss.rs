@@ -1295,8 +1295,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             let mode = u0("exit_mode");
             let rule = move |j: usize, p: &Pos| {
                 if j > p.i { return None; }
-                let loc = x.close_loc(j);
-                let strong = if p.dir > 0.0 { loc >= 0.5 } else { loc <= 0.5 };
+                let strong = if p.dir > 0.0 { x.close_ge(j, 0.5) } else { x.close_le(j, 0.5) };
                 match mode {
                     0 => Some(Act::Close("out on the close".into())),
                     2 if !strong => Some(Act::Close("weak close: out on the close".into())),
@@ -1308,9 +1307,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
         "ss_whiplash" => {
             let loc = g("close_loc");
             for i in 1..=to {
-                let cl = x.close_loc(i);
-                if lo_ok() && o[i] < l[i - 1] && c[i] > o[i] && cl >= loc { v.push(ord(1.0, Fill::Close, i, i, i)); }
-                if sh_ok() && o[i] > h[i - 1] && c[i] < o[i] && cl <= 1.0 - loc { v.push(ord(-1.0, Fill::Close, i, i, i)); }
+                if lo_ok() && o[i] < l[i - 1] && c[i] > o[i] && x.close_ge(i, loc) { v.push(ord(1.0, Fill::Close, i, i, i)); }
+                if sh_ok() && o[i] > h[i - 1] && c[i] < o[i] && x.close_le(i, 1.0 - loc) { v.push(ord(-1.0, Fill::Close, i, i, i)); }
             }
             let (mode, hold) = (u0("exit_mode"), u("hold"));
             let rule = move |j: usize, p: &Pos| {
@@ -1422,11 +1420,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                     if sh_ok() && ma[i] < s && ma[i - 1] >= s { v.push(ord(-1.0, Fill::Close, i, i, i)); }
                 }
             } else {
-                let ad: Vec<f64> = (0..n).map(|i| a[i] - dc[i]).collect();
-                let r = rsi_nan(&sma_w(&ad, u("ad_avg")), u("rsi_len"));
+                // R4 #933: the RSI of the averaged A-D runs over the breadth's own history
+                let names = [format!("{pre}.Advances"), format!("{pre}.Declines")];
+                let Some((past, h)) = super::history(x, &[&names[0], &names[1]]) else { return Some(vec![]) };
+                let (ha, hd) = (ffill_inner(&h[0]), ffill_inner(&h[1]));
+                let ad: Vec<f64> = ha.iter().zip(&hd).map(|(a, d)| a - d).collect();
+                let r = rsi_nan(&sma_w(&ad, u("ad_avg")), u("rsi_len")).split_off(past);
                 let em = ema(c, u("ema_len"));
                 let (ob, os, th, sp, nxt, cr) = (g("ob"), g("os"), g("thrust"), g("stop_pct") / 100.0, u0("entry_mode") == 1, u0("cross") == 1);
-                for i in 1..=to {
+                for i in from.max(1)..=to { // R4 #933 ADDENDUM 2: a signal bar before the window is not taken
                     let d = if lo_ok() && r[i - 1] < os && r[i] > r[i - 1] && r[i] - r[i - 1] < th && c[i] > em[i] && (!cr || r[i] >= os) {
                         1.0
                     } else if sh_ok() && r[i - 1] > ob && r[i] < r[i - 1] && r[i - 1] - r[i] < th && c[i] < em[i] && (!cr || r[i] <= ob) {
@@ -1448,8 +1450,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             if id.contains("_close_") {
                 let t = g("pct") / 100.0;
                 for i in 0..=to {
-                    let cl = x.close_loc(i);
-                    if if buy { cl >= 1.0 - t } else { cl <= t } { v.push(ord(dir, Fill::Close, i, i, i)); }
+                    if if buy { x.close_ge(i, 1.0 - t) } else { x.close_le(i, t) } { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             } else if id.contains("wr7") {
                 let (wr, cd) = (u("wr"), u0("close_def"));
@@ -1494,7 +1495,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             } else if id.contains("gap_failure") {
                 let t = g("loc") / 100.0;
                 for i in 1..=to {
-                    let ok = if buy { o[i] < l[i - 1] && x.close_loc(i) >= 1.0 - t } else { o[i] > h[i - 1] && x.close_loc(i) <= t };
+                    let ok = if buy { o[i] < l[i - 1] && x.close_ge(i, 1.0 - t) } else { o[i] > h[i - 1] && x.close_le(i, t) };
                     if ok { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             }

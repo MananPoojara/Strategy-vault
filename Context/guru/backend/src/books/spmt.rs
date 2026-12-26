@@ -35,8 +35,8 @@ pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) || REVIEW
 /// VIX (2) and VIX (7) read the VIX open (and high); the served CBOE VIX is close-only before this date.
 pub const REAL_VIX_OHLC_FROM: &str = "1992-01-01";
 pub fn reads_vix_ohlc(id: &str) -> bool { matches!(id, "spmt_vix2" | "spmt_vix7") }
-/// Reviewed symbols. VIX rules: SPX/SPY on the CBOE VIX; NIFTY 50 on India VIX only for close-only VIX rules (India VIX
-/// opens repeat the previous close). TRIN / advancers: SPX/SPY on NYSE breadth, NIFTY 50 on NSE breadth (declared).
+/// Reviewed symbols. VIX rules: SPX/SPY on the CBOE VIX; NIFTY 50 on India VIX. VIX (2)/(7) read the VIX open: the list
+/// below does not hold them on India, the VIX India routing does, on real opens built from 1-minute India VIX. TRIN / advancers: SPX/SPY on NYSE breadth, NIFTY 50 on NSE breadth (declared).
 /// Price-only rules keep the existing index/SPY scope.
 pub fn admitted_symbol(id: &str, ticker: &str) -> bool {
     match id {
@@ -460,12 +460,12 @@ fn cond<'a>(id: &str, x: &'a Ctx, g: &dyn Fn(&str) -> f64) -> Option<Cond<'a>> {
                 Box::new(move |i| all(i, d, |k| pb[k] < t) && rs[i] < lt)
             } else {
                 let loc = g("loc") / 100.0;
-                Box::new(move |i| all(i, d, |k| pb[k] < t) && x.close_loc(i) <= loc && cap(i))
+                Box::new(move |i| all(i, d, |k| pb[k] < t) && x.close_le(i, loc) && cap(i))
             }
         }
         "price" => {
             let (n, loc) = (u("bars"), g("loc") / 100.0);
-            Box::new(move |i| x.red_bars[i] >= n && x.close_loc(i) <= loc && cap(i))
+            Box::new(move |i| x.red_bars[i] >= n && x.close_le(i, loc) && cap(i))
         }
         "vix200" | "vix8" => {
             let (s, d, lt) = (x.vix.stretched(g("stretch")), u("days"), g("rsi_lt"));
@@ -479,10 +479,10 @@ fn cond<'a>(id: &str, x: &'a Ctx, g: &dyn Fn(&str) -> f64) -> Option<Cond<'a>> {
             let (up, lt, gap) = (u("up"), g("rsi_lt"), b == "vix7");
             Box::new(move |i| x.vix.up[i] >= up && (!gap || x.vix.gap_over_high[i]) && rs[i] < lt)
         }
-        "trin_1" | "trin_2" | "trin_3" | "trin_4" | "trin_5" => match x.series("TRIN") {
-            Some(t) => {
+        "trin_1" | "trin_2" | "trin_3" | "trin_4" | "trin_5" => match super::history(x, &["TRIN"]) { // R4 #933
+            Some((past, t)) => {
                 let (gt, d, lt) = (g("trin_gt"), u("days"), g("rsi_lt"));
-                Box::new(move |i| all(i, d, |k| t[k] > gt) && rs[i] < lt)
+                Box::new(move |i| all(past + i, d, |k| t[0][k] > gt) && rs[i] < lt)
             }
             None => never,
         },
@@ -490,17 +490,17 @@ fn cond<'a>(id: &str, x: &'a Ctx, g: &dyn Fn(&str) -> f64) -> Option<Cond<'a>> {
             let (di, d, t) = (Rc::new(daily_pdi(x.r, u("di_n"))), u("days"), g("di_lt"));
             Box::new(move |i| all(i, d, |k| di[k] < t) && cap(i))
         }
-        "nyse_adv" => match x.series("ADV") {
-            Some(a) => {
+        "nyse_adv" => match super::history(x, &["ADV"]) { // R4 #933
+            Some((past, a)) => {
                 let (m, n, d, lt) = (u("adv_ma"), u("adv_rsi"), u("sum_days"), g("sum_lt"));
-                let r = on_valid(a, |v| {
+                let r = on_valid(&a[0], |v| {
                     let mut out = vec![f64::NAN; v.len()];
                     if v.len() >= m {
                         out[m - 1..].copy_from_slice(&rsi(&sma(v, m)[m - 1..], n));
                     }
                     out
                 });
-                Box::new(move |i| i + 1 >= d && (0..d).map(|k| r[i - k]).sum::<f64>() < lt && cap(i))
+                Box::new(move |i| past + i + 1 >= d && (0..d).map(|k| r[past + i - k]).sum::<f64>() < lt && cap(i))
             }
             None => never,
         },

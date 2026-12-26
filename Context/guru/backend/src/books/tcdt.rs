@@ -173,19 +173,19 @@ static TABLE_CC: &[(&str, char, u32)] = &[
     ("++",'S',517), ("-+",'S',555), ("+-",'S',561), ("--",'B',564), ("+++",'S',239), ("++-",'S',272), ("+-+",'S',259), ("+--",'B',287), ("---",'B',267), ("--+",'S',288), ("-++",'S',262), ("-+-",'S',281), ("++++",'S',110), ("+++-",'S',127), ("++-+",'S',131), ("++--",'B',135), ("+-++",'B',123), ("+-+-",'S',131), ("+--+",'B',153), ("+---",'S',130), ("----",'B',131), ("---+",'S',131), ("--+-",'B',148), ("--++",'S',132), ("-+--",'S',146), ("-+-+",'B',126), ("-++-",'B',138), ("-+++",'S',122), ("+++++",'S',52), ("++++-",'S',58), ("+++-+",'S',59), ("+++--",'B',64), ("++-++",'B',62), ("++-+-",'S',64), ("++--+",'B',76), ("++---",'S',62), ("+-+++",'S',63), ("+-++-",'B',62), ("+-+-+",'S',53), ("+-+--",'B',77), ("+--++",'S',70), ("+--+-",'B',81), ("+---+",'S',55), ("+----",'B',71), ("-----",'B',57), ("----+",'S',73), ("---+-",'B',65), ("---++",'S',61), ("--+--",'S',67), ("--+-+",'B',72), ("--++-",'S',75), ("--+++",'S',53), ("-+---",'S',65), ("-+--+",'B',74), ("-+-+-",'S',66), ("-+-++",'B',60), ("-++--",'S',68), ("-++-+",'B',68), ("-+++-",'S',64), ("-++++",'B',55),
 ];
 /// Table E printed p.72: range condition on Day 2 (0 control, 1 NR, 2 NR4, 3 RE, 4 RE4) x two-day pattern.
-/// Printed T-bond 2-day pattern ORB tables E, G-L (printed pp.202-204): (range class, pattern, level sign, B/S, trades, win %, avg win $, avg loss $, gross $); read from the page images (R4 #363/#368: not a pass).
+/// Printed T-bond 2-day pattern ORB tables E, G-L (printed pp.202-204): (range class, pattern, level sign, B/S, trades, win %, avg win $, avg loss $, gross $); typed from the clean copy, PDF pp.215-217 = printed pp.202-204 (R4 #957 (3)).
 static TABLE_TB2: &[(u8, &str, f64, char, u32, u32, u32, u32, i32)] = &[
-    (0, "--", 1.0, 'B', 330, 63, 469, 350, 55321),
+    (0, "--", 1.0, 'B', 338, 63, 469, 350, 55321),
     (0, "--", -1.0, 'B', 278, 44, 487, 350, 3926),
-    (0, "-+", 1.0, 'B', 235, 50, 401, 361, 19632),
+    (0, "-+", 1.0, 'B', 235, 58, 401, 361, 19632),
     (0, "-+", -1.0, 'S', 238, 54, 473, 396, 17780),
     (0, "+-", 1.0, 'S', 240, 48, 452, 361, 6749),
     (0, "+-", -1.0, 'S', 227, 73, 385, 390, 40106),
     (0, "++", 1.0, 'S', 318, 52, 487, 393, 19277),
     (0, "++", -1.0, 'S', 359, 67, 439, 372, 61900),
     (1, "--", 1.0, 'B', 151, 64, 459, 328, 26814),
-    (1, "--", -1.0, 'S', 130, 54, 401, 435, 1826),
-    (1, "-+", 1.0, 'B', 128, 59, 433, 346, 14938),
+    (1, "--", -1.0, 'S', 138, 54, 401, 435, 1826),
+    (1, "-+", 1.0, 'B', 128, 59, 433, 346, 14936),
     (1, "-+", -1.0, 'S', 113, 43, 457, 319, 1939),
     (1, "+-", 1.0, 'S', 120, 43, 504, 294, 5434),
     (1, "+-", -1.0, 'S', 117, 66, 465, 322, 22960),
@@ -194,43 +194,43 @@ static TABLE_TB2: &[(u8, &str, f64, char, u32, u32, u32, u32, i32)] = &[
     (2, "--", 1.0, 'B', 85, 73, 468, 278, 22680),
     (2, "--", -1.0, 'S', 82, 57, 379, 393, 4072),
     (2, "-+", 1.0, 'B', 88, 58, 436, 324, 10248),
-    (2, "-+", -1.0, 'B', 74, 64, 407, 450, 1000),
+    (2, "-+", -1.0, 'B', 74, 54, 407, 450, 1000),
     (2, "+-", 1.0, 'S', 64, 39, 555, 279, 2964),
-    (2, "+-", -1.0, 'S', 74, 66, 400, 285, 16428),
+    (2, "+-", -1.0, 'S', 74, 66, 480, 285, 16428),
     (2, "++", 1.0, 'B', 97, 57, 362, 433, 1720),
-    (2, "++", -1.0, 'S', 124, 60, 450, 471, 12244),
+    (2, "++", -1.0, 'S', 124, 60, 450, 421, 12244),
     (3, "--", 1.0, 'B', 35, 80, 619, 376, 15468),
     (3, "--", -1.0, 'S', 36, 53, 376, 378, 724),
     (3, "-+", 1.0, 'B', 36, 61, 518, 276, 7529),
-    (3, "-+", -1.0, 'B', 26, 54, 464, 265, 3332),
+    (3, "-+", -1.0, 'B', 26, 54, 464, 265, 3312),
     (3, "+-", 1.0, 'S', 21, 33, 1053, 276, 3500),
-    (3, "+-", -1.0, 'S', 24, 67, 566, 371, 5934),
+    (3, "+-", -1.0, 'S', 24, 67, 556, 371, 5934),
     (3, "++", 1.0, 'S', 41, 49, 512, 434, 1121),
-    (3, "++", -1.0, 'S', 60, 58, 432, 396, 6213),
+    (3, "++", -1.0, 'S', 60, 58, 432, 396, 5213),
     (4, "--", 1.0, 'B', 173, 60, 452, 375, 20316),
-    (4, "--", -1.0, 'B', 134, 61, 446, 311, 10531),
+    (4, "--", -1.0, 'B', 134, 51, 446, 311, 10531),
     (4, "-+", 1.0, 'B', 97, 59, 370, 374, 6164),
-    (4, "-+", -1.0, 'S', 117, 50, 566, 438, 7966),
-    (4, "+-", 1.0, 'S', 115, 53, 415, 446, 1783),
-    (4, "+-", -1.0, 'S', 106, 69, 305, 383, 9333),
+    (4, "-+", -1.0, 'S', 117, 50, 565, 438, 7966),
+    (4, "+-", 1.0, 'S', 115, 53, 415, 446, 1283),
+    (4, "+-", -1.0, 'S', 105, 69, 305, 383, 9333),
     (4, "++", 1.0, 'S', 155, 57, 518, 419, 17501),
     (4, "++", -1.0, 'S', 157, 61, 452, 297, 25350),
     (5, "--", 1.0, 'B', 80, 60, 509, 318, 14250),
     (5, "--", -1.0, 'B', 71, 55, 503, 278, 10750),
     (5, "-+", 1.0, 'B', 47, 62, 356, 352, 4000),
     (5, "-+", -1.0, 'B', 56, 55, 487, 432, 4315),
-    (5, "+-", 1.0, 'S', 59, 51, 448, 447, 2251),
+    (5, "+-", 1.0, 'S', 59, 54, 448, 447, 2251),
     (5, "+-", -1.0, 'S', 46, 72, 308, 423, 4669),
     (5, "++", 1.0, 'S', 94, 61, 464, 443, 10095),
-    (5, "++", -1.0, 'S', 90, 61, 407, 376, 9254),
-    (6, "--", 1.0, 'B', 50, 56, 607, 300, 10217),
+    (5, "++", -1.0, 'S', 90, 61, 407, 375, 9254),
+    (6, "--", 1.0, 'B', 50, 56, 607, 308, 10212),
     (6, "--", -1.0, 'B', 44, 57, 492, 305, 6500),
     (6, "-+", 1.0, 'B', 25, 64, 375, 413, 2218),
     (6, "-+", -1.0, 'B', 33, 64, 506, 518, 4408),
-    (6, "+-", 1.0, 'S', 42, 55, 536, 470, 3253),
+    (6, "+-", 1.0, 'S', 42, 55, 536, 478, 3253),
     (6, "+-", -1.0, 'S', 28, 71, 335, 449, 3114),
     (6, "++", 1.0, 'S', 59, 56, 442, 454, 2786),
-    (6, "++", -1.0, 'S', 47, 47, 369, 308, 402),
+    (6, "++", -1.0, 'B', 47, 47, 369, 308, 402),
 ];
 static TABLE_E: &[(u8, &str, char, u32, u32, u32, u32, i32)] = &[
     (2,"++",'B',114,48,1149,862,12354),(1,"++",'B',227,52,1023,871,25829),(0,"++",'S',427,53,842,894,12294),(3,"++",'S',193,59,803,721,34599),(4,"++",'S',95,61,818,793,15774),
@@ -405,7 +405,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d("tcdt_orbp", "ORB Preference (one direction only)", "Ch 1 · Opening Range Breakout I", "Long/Short",
         Status::NotTestable("the direction comes from the trader's \"clear bias\" - judgement"), &["E|\"only the order entered is the stop in the direction of the entry\" when a bias exists (printed pp.1, 284)"], "", None));
     v.push(d("tcdt_early_entry", "Early Entry type 1 / type 2", "Ch 2 · ORB II Early Entry", "Long/Short",
-        Status::NotTestable("needs the first five-minute bar of each session (we have only first-15-minute NIFTY series) and the trader's judgement of \"ideal action\" within 5-10 minutes; no exit rule"),
+        Status::NotTestable("needs the trader's judgement of \"ideal action\" within 5-10 minutes; no exit rule"),
         &["F|EE1: first five-minute range larger than the average of the preceding ten days' first five-minute ranges, open at one extreme, close at the other, second five minutes an equal thrust (printed pp.9-14, 283)",
           "F|EE2: first five-minute range bigger than the previous twenty days' first five-minute periods"], "", None));
     v.push(d("tcdt_id_retrace", "Inside Day patterns 5-8 · counter move to yesterday's close", "Ch 16 · Inside Days in the S&P", "Long/Short",
@@ -413,8 +413,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
     v.push(d("tcdt_200pt_move", "200-point move off the open", "Ch 16 · Inside Days in the S&P", "Long/Short",
         Status::NotTestable("\"enter in the direction of the initial trend on any low momentum move back to the open\" - momentum judgement; only the 90%/88% statistic is printed"), &["F|S&P 1982-88: after a 200-point move above (below) the open the market closed above (below) the open 90% (88%) of the time (printed p.116)"], "", None));
     v.push(d("tcdt_tb_orb2", "T-bond 2-day pattern + range class ORB (Tables E, G-L)", "Ch 26-28 · Two day patterns and ORB with Contraction/Expansion · T-bonds", "Long/Short", Status::Live, R_TB2,
-        "56 printed T-bond rows (7 range classes x 4 two-day patterns x open +8 / -8 tics); param row = 8 x class (0 control, 1 NR, 2 NR4, 3 NR7, 4 WS, 5 WS4, 6 WS7) + 2 x pattern (--, -+, +-, ++) + (0: +8, 1: -8) + 1; default row 1 = control, -- , open +8 tics, buy (330 trades, 63%). [Declared adaptation, R4 #340/#367 (2): the book's CBOT contract 1978-87 is run on the Norgate continuous T-bond from 1979-01-02 (1978 bars are flat/zero-volume), so trade counts are lower; UNVERIFIED.] Unstated details (4): a tic = 1/32 point; equal closes/opens match neither + nor -; range class windows use the printed NR/WS definitions with strict inequalities; an entry stop/limit is filled at the level when the day's range reaches it. Entry and exit need no intraday order: no stop, exit on the same close (0% order dependent, R4 #240).",
-        Some(Claim { trades: "330 (row 1)", win: "63%", avg: "avg win $469 / avg loss $350, gross $55,321 (row 1)", hold: "exit same-day close", period: "1978-87 (book)" })));
+        "56 printed T-bond rows (7 range classes x 4 two-day patterns x open +8 / -8 tics); param row = 8 x class (0 control, 1 NR, 2 NR4, 3 NR7, 4 WS, 5 WS4, 6 WS7) + 2 x pattern (--, -+, +-, ++) + (0: +8, 1: -8) + 1; default row 1 = control, -- , open +8 tics, buy (338 trades, 63%). [Declared adaptation, R4 #340/#367 (2): the book's CBOT contract 1978-87 is run on the Norgate continuous T-bond from 1979-01-02 (1978 bars are flat/zero-volume), so trade counts are lower; UNVERIFIED.] Unstated details (4): a tic = 1/32 point; equal closes/opens match neither + nor -; range class windows use the printed NR/WS definitions with strict inequalities; an entry stop/limit is filled at the level when the day's range reaches it. Entry and exit need no intraday order: no stop, exit on the same close (0% order dependent, R4 #240).",
+        Some(Claim { trades: "338 (row 1)", win: "63%", avg: "avg win $469 / avg loss $350, gross $55,321 (row 1)", hold: "exit same-day close", period: "1978-87 (book)" })));
     v.push(d("tcdt_ce_patterns", "Two/three-day patterns with Contraction/Expansion & ORB; daily bias (Gold)", "Ch 26-28", "Long/Short",
         Status::NotTestable("the book prints these only for T-Bonds, Yen, D-Mark, Gold and Beans with entry levels in tics/cents; no S&P/index level is given, so an index version would need an invented level (Norgate &ZB, &6J, &GC and &ZS are held, so a futures card on those markets is a possible path, but D-Mark is not held and each market has its own printed level tables: page read needed). The building blocks (NR/NR4/NR7/WS/WS4/WS7 days, 2-day patterns, ORB) are coded in the S&P tests above"),
         &["F|NR7/NR4/NR/control/WS/WS4/WS7 on Day 2 × yesterday's close direction × today's open direction, ORB off the open (printed pp.191-218)"], "", None));
@@ -542,10 +542,10 @@ fn pat_ok(x: &Ctx, pat: Pat, j: usize, doji: f64, r1: f64, look: usize, tol: f64
         Pat::Nr7 => narrower_by(x, j, 6, tol),
         Pat::Ws4 => wider_by(x, j, 3, tol),
         Pat::Ws7 => wider_by(x, j, 6, tol),
-        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
-        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
-        Pat::DojiR1 => dj(j) && rng(x, j) < r1 - tol,
-        Pat::R1 => rng(x, j) < r1 - tol,
+        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && narrower_by(x, j, 1, tol),
+        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && narrower_by(x, j, 1, tol),
+        Pat::DojiR1 => dj(j) && crate::connors::dm_gt(r1 - tol, rng(x, j), x.c[j]),
+        Pat::R1 => crate::connors::dm_gt(r1 - tol, rng(x, j), x.c[j]),
         Pat::Bnr2 => nbar_nr(x, j, 2, look, tol),
         Pat::Bnr3 => nbar_nr(x, j, 3, look, tol),
     }
@@ -660,7 +660,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (cond, pat, bs, ..) = *TABLE_E.get(row)?;
             for i in start..=to {
                 let j = i - 1;
-                let ok = match cond { 0 => true, 1 => j >= 1 && rng(x, j) < rng(x, j - 1), 2 => narrower(x, j, 3), 3 => j >= 1 && rng(x, j) > rng(x, j - 1), _ => wider(x, j, 3) };
+                let ok = match cond { 0 => true, 1 => narrower(x, j, 1), 2 => narrower(x, j, 3), 3 => wider(x, j, 1), _ => wider(x, j, 3) };
                 if ok && pattern_ok(x, i, pat) { out.push(trade(x, side_of(bs), i, x.o[i], 0, to, "open", pat)); }
             }
         }
@@ -701,7 +701,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let pv = i + 1 - k;
                 let pivot = x.h[pv] > x.h[pv - 1] && x.h[pv] > x.h[pv + 1];
                 let ut = x.h[i] > x.h[pv] && x.c[i] < x.c[i - 1] && x.c[i] < x.c[i - 2] && x.c[i] < x.h[pv]
-                    && x.c[i] < x.o[i] && crate::connors::dm_gt((x.h[i] + x.l[i]) / 2.0, x.c[i], x.c[i]) && crate::connors::dm_gt(rng(x, i), rng(x, i - 1), x.c[i]);
+                    && x.c[i] < x.o[i] && crate::connors::dm_gt((x.h[i] + x.l[i]) / 2.0, x.c[i], x.c[i]) && wider(x, i, 1);
                 if pivot && ut {
                     let mut t = trade(x, -1.0, i, x.c[i], hold, to, "close", "upthrust");
                     t.signal_i = i;
@@ -807,6 +807,27 @@ mod tests {
             }
         }
         std::fs::write(std::env::var("C1_OUT").unwrap(), out).unwrap();
+    }
+    /// R4 #957 (3)(4): printed row 56 buys, and equal ranges are neither narrower nor wider.
+    #[test]
+    fn tb2_row56_buys_and_equal_ranges_are_neither() {
+        assert_eq!((TABLE_TB2[0].4, TABLE_TB2[55].3), (338, 'B'));
+        let r = bars(&[(100.1, 100.4, 100.1, 100.2), (100.4, 100.7, 100.4, 100.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(!narrower(&x, 1, 1) && !wider(&x, 1, 1));
+    }
+    /// R4 #957 addendum: 100.4-100.1 and 100.7-100.4 are the same range (they differ only in float noise).
+    #[test]
+    fn equal_two_day_ranges_are_neither_in_table_e_and_hooks() {
+        for (row, a, b) in [("2", (100.2, 100.4, 100.1, 100.2), (100.5, 100.7, 100.4, 100.5)), ("4", (100.5, 100.7, 100.4, 100.5), (103.2, 103.4, 103.1, 103.2))] {
+            let r = bars(&[a, b, (b.3 + 0.1, b.3 + 0.2, b.3, b.3 + 0.1)]);
+            let x = Ctx::new(&r, &r, &[]);
+            assert!(run("tcdt_oc_nr_re", &x, 0, 2, &Params::from([("row".into(), row.parse().unwrap())])).unwrap().is_empty(), "row {row}");
+        }
+        // bear hook shape on day 2 with the same range as day 1
+        let r = bars(&[(103.2, 103.4, 103.1, 103.15), (103.0, 103.3, 103.0, 103.2)]);
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(!pat_ok(&x, Pat::BearHook, 1, 0.5, 2.0, 20, 0.0));
     }
     #[test]
     fn every_live_strategy_has_params_and_runs() {

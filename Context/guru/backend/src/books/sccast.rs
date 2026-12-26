@@ -38,18 +38,21 @@ fn vix_on_bars(x: &Ctx, vix: &[(String, f64)]) -> Vec<f64> {
 }
 
 /// (dayLengthLong, dayLengthShort) per bar, 0 until first set.
-pub fn day_lengths(x: &Ctx, v: &[f64], p: &Params) -> (Vec<usize>, Vec<usize>) {
+pub fn day_lengths(x: &Ctx, v: &[f64], past: &[f64], p: &Params) -> (Vec<usize>, Vec<usize>) {
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (r1, r2) = (g("ref1", 29.), g("ref2", 25.));
     let (liv, lvol) = (g("lbiv", 252.).round().max(1.) as usize, g("lbvol", 50.).round().max(1.) as usize);
     let n = x.r.len();
+    // R4 #933: the volatility window reaches back into its own closes before the first bar (`past`)
+    let all = [past, v].concat();
     let vol: Vec<f64> = x.r.iter().map(|r| r.volume.filter(|v| v.is_finite() && *v > 0.0).unwrap_or(f64::NAN)).collect();
     let av = sma(&vol, 10);
     let (mut dl, mut ds) = (vec![0usize; n], vec![0usize; n]);
     let (mut l, mut s) = (0usize, 0usize);
     for i in 0..n {
-        if i + 1 >= liv && i + 1 >= lvol && av[i].is_finite() && v[i + 1 - liv..=i].iter().all(|z| z.is_finite()) && vol[i + 1 - lvol..=i].iter().all(|z| z.is_finite()) {
-            let (loiv, hiiv) = (lo(v, i + 1 - liv, i), hi(v, i + 1 - liv, i));
+        let j = past.len() + i;
+        if j + 1 >= liv && i + 1 >= lvol && av[i].is_finite() && all[j + 1 - liv..=j].iter().all(|z| z.is_finite()) && vol[i + 1 - lvol..=i].iter().all(|z| z.is_finite()) {
+            let (loiv, hiiv) = (lo(&all, j + 1 - liv, j), hi(&all, j + 1 - liv, j));
             let (lov, hiv) = (lo(&vol, i + 1 - lvol, i), hi(&vol, i + 1 - lvol, i));
             if hiiv - loiv != 0.0 && hiv - lov != 0.0 {
                 l = (r1 - 0.5 * r2 * ((v[i] - loiv) / (hiiv - loiv) + (av[i] - lov) / (hiv - lov))).trunc().max(0.0) as usize;
@@ -65,7 +68,9 @@ pub fn day_lengths(x: &Ctx, v: &[f64], p: &Params) -> (Vec<usize>, Vec<usize>) {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let v = vix_on_bars(x, vix_rows());
-    let (dl, ds) = day_lengths(x, &v, p);
+    let first = x.r.first().map_or("", |r| r.date.as_str());
+    let past: Vec<f64> = vix_rows().iter().filter(|(d, c)| d.as_str() < first && c.is_finite()).map(|(_, c)| *c).collect();
+    let (dl, ds) = day_lengths(x, &v, &past, p);
     Some(super::sctraub::next_open(x, from, to, "reversed", |t, side| {
         let short = ds[t] >= 1 && t >= ds[t] && x.l[t] < lo(&x.l, t - ds[t], t - 1);
         let long = dl[t] >= 1 && t >= dl[t] && x.h[t] > hi(&x.h, t - dl[t], t - 1);
@@ -81,7 +86,7 @@ mod tests {
         let r = super::super::sctraub::tests::bars(1500);
         let x = Ctx::new(&r, &r, &[]);
         let v: Vec<f64> = (0..r.len()).map(|i| 20. + 8. * (i as f64 / 23.).sin()).collect();
-        let (dl, ds) = day_lengths(&x, &v, &Params::new());
+        let (dl, ds) = day_lengths(&x, &v, &[], &Params::new());
         assert!(dl[300..].iter().chain(&ds[300..]).all(|&k| (4..=29).contains(&k)));
         assert_eq!(dl[100], 0);
         assert!(family_of("sccast_ivvol").is_some() && params("sccast_ivvol").is_some());

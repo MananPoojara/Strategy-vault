@@ -72,7 +72,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             best = if d > 0.0 { best.max(fb.h[k]) } else { best.min(fb.l[k]) };
         }
         out.push(fb.emit(crate::intraday::day_trade(d, fb.day[j], fill, fb.day[xi], xp, if open { "open" } else { "stop" }, "open", open), j, false, xi, open));
-        i = xi.max(j) + 1;
+        // flat at the close of bar xi, so its signal can order the next bar (R4 #943 (3))
+        i = xi;
         if open { break; }
     }
     Some(out)

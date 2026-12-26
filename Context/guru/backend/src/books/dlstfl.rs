@@ -110,20 +110,32 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "dlstfl_vix_hl" => {
             let n = c.len();
             let b = if g("src").round() as i64 == 1 { "VXO_OHLC" } else { "VIX" };
-            let col = |k: &str| x.series(&format!("{b}.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
-            let (vh, vl, vc) = (col("High"), col("Low"), col("Close"));
+            // R4 #933: the VIX's own history before the first bar in front (`past` rows)
+            let names = ["Close", "High", "Low"].map(|k| format!("{b}.{k}"));
+            let Some((past, v)) = super::history(x, &names.each_ref().map(String::as_str)) else { return Some(out) };
+            let (vc, vh, vl) = (&v[0], &v[1], &v[2]);
             let on_close = g("hit_on_close") >= 0.5;
             // the VIX's own consecutive bars
-            let days: Vec<usize> = (0..n).filter(|&i| vh[i].is_finite() && vl[i].is_finite() && vc[i].is_finite()).collect();
-            let mut at = vec![None; n];
+            let days: Vec<usize> = (0..past + n).filter(|&i| vh[i].is_finite() && vl[i].is_finite() && vc[i].is_finite()).collect();
+            let mut at = vec![None; past + n];
             for (k, &i) in days.iter().enumerate() { at[i] = Some(k); }
             let (hs, ls): (Vec<f64>, Vec<f64>) = if on_close { (days.iter().map(|&i| vc[i]).collect(), days.iter().map(|&i| vc[i]).collect()) }
                 else { (days.iter().map(|&i| vh[i]).collect(), days.iter().map(|&i| vl[i]).collect()) };
             let hi = |k: usize, m: usize| k + 1 >= m && hs[k + 1 - m..=k].iter().all(|&v| hs[k] >= v);
             let lo = |k: usize, m: usize| k + 1 >= m && ls[k + 1 - m..=k].iter().all(|&v| ls[k] <= v);
             let (en, ex) = (u("entry_n"), u("exit_n"));
+            // R4 #926: the position open before the first bar is followed to its exit, not entered
+            let mut held = 0i8;
+            for k in (0..past + from).filter_map(|i| at[i]) {
+                if held != 0 && if held > 0 { lo(k, ex) } else { hi(k, ex) } { held = 0; }
+                if held == 0 { held = if wl && hi(k, en) { 1 } else if ws && lo(k, en) { -1 } else { 0 }; }
+            }
             for i in from..=to {
-                let Some(k) = at[i] else { continue };
+                let Some(k) = at[past + i] else { continue };
+                if held != 0 {
+                    if !(if held > 0 { lo(k, ex) } else { hi(k, ex) }) { continue; }
+                    held = 0;
+                }
                 if let Some(mut t) = cur.take() {
                     let out_now = if t.dir > 0.0 { lo(k, ex) } else { hi(k, ex) };
                     if out_now {

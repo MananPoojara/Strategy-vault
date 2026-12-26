@@ -44,11 +44,11 @@ fn days(d: &str) -> i64 {
 fn week(d: &str) -> i64 { (days(d) + 3).div_euclid(7) } // Monday-start weeks
 
 /// Weekly system on daily arrays. Returns the daily target (position held from each week's last bar to the next).
-pub fn weekly_targets(x: &Ctx, ai: &[f64], di: &[f64], nh: &[f64], nl: &[f64], dj: &[f64], t: [f64; 9], to: usize) -> Vec<i8> {
+pub fn weekly_targets(dates: &[String], ai: &[f64], di: &[f64], nh: &[f64], nl: &[f64], dj: &[f64], t: [f64; 9], to: usize) -> Vec<i8> {
     let u = |v: f64| v.round().max(1.0) as usize;
     let (xw, lw, hw) = (u(t[2]), u(t[5]), u(t[8]));
     // week ends = last bar of each week
-    let ends: Vec<usize> = (0..=to).filter(|&i| i == to || week(&x.r[i].date) != week(&x.r[i + 1].date)).collect();
+    let ends: Vec<usize> = (0..=to).filter(|&i| i == to || week(&dates[i]) != week(&dates[i + 1])).collect();
     let (mut adl, mut s) = (0.0, 0usize);
     let (mut a, mut n_h, mut n_l, mut d) = (vec![], vec![], vec![], vec![]);
     for &e in &ends {
@@ -75,9 +75,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let schema = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let s: Vec<&[f64]> = match SERIES.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
+    let Some((past, s)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933
     let t = [g("brs"), g("srs"), g("xwks"), g("nlbx"), g("nlsx"), g("lwks"), g("nhbx"), g("nhsx"), g("hwks")];
-    let tgt = weekly_targets(x, s[0], s[1], s[2], s[3], s[4], t, to);
+    let tgt = super::past_targets(weekly_targets(&super::history_dates(x, SERIES[0]), &s[0], &s[1], &s[2], &s[3], &s[4], t, past + to), past, from);
     Some(target_trades(x, &tgt, from, to, false, "ADLrs-NH-NL weekly signal"))
 }
 

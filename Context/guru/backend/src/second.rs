@@ -237,6 +237,16 @@ pub fn run_start(series: &[&[f64]], from: usize) -> usize {
     (0..=from).rev().find(|&i| series.iter().any(|s| !s.get(i).is_some_and(|v| v.is_finite()))).map_or(0, |i| i + 1)
 }
 
+/// R4 #933: the bars of the series behind `name` (BENCH.*, XMKT.*) dated before the first traded bar; empty when it has none.
+pub fn history_rows(x: &Ctx, name: &str) -> &'static [Row] {
+    let Some(rows) = x.r.first().and_then(|first| {
+        let sym = legacy(x).into_iter().find(|(n, _, _)| n == name)?.1;
+        let rows = crate::books::rotation::PRELOADED.get()?.get(sym)?;
+        Some(&rows[..rows.partition_point(|r| r.date < first.date)])
+    }) else { return &[] };
+    rows
+}
+
 /// #223 (1): withheld when more than 5% of the window's bars carry a Data2 value the rule reads.
 pub fn carried_issue(x: &Ctx, names: &[&str], from: usize, to: usize) -> Option<Issue> {
     let data = crate::books::rotation::PRELOADED.get()?;

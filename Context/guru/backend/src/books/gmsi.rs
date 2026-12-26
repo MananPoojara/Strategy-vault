@@ -42,7 +42,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let s = params(id)?;
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
     let (a, d) = if id == "gmsi_in" { ("NSE_ADV", "NSE_DECL") } else { ("NYSE_ADV", "NYSE_DECL") };
-    let (Some(adv), Some(dec)) = (x.series(a), x.series(d)) else { return Some(vec![]) };
+    let Some((past, ad)) = super::history(x, &[a, d]) else { return Some(vec![]) }; // R4 #933
+    let (adv, dec) = (&ad[0], &ad[1]);
     let (lvl, nf, ns) = (g("level"), g("fast").round(), g("slow").round());
     let (af, as_) = (2.0 / (nf + 1.0), 2.0 / (ns + 1.0));
     let (k_slow, k_fast) = ((1.0 - as_) / as_, (1.0 - af) / af);
@@ -52,8 +53,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     // Breadth is published after the close (R4 #374, as kpdr): a signal read on bar i is filled at the close of the NEXT bar (i+1).
     let mut pend: Option<bool> = None; // Some(true) = enter, Some(false) = exit
     let mut out = vec![];
-    for i in 0..=to {
-        if i >= from {
+    for j in 0..=past + to {
+        let (i, before) = (j.saturating_sub(past), j < past);
+        if !before && i >= from {
             match (pend.take(), cur) {
                 (Some(true), None) => cur = Some((i, c[i])),
                 (Some(false), Some((e, ep))) => {
@@ -63,13 +65,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 _ => {}
             }
         }
-        let (ai, di) = (adv[i], dec[i]);
+        let (ai, di) = (adv[j], dec[j]);
         if !(ai.is_finite() && di.is_finite() && ai + di > 0.0) { continue; }
         let r = 1000.0 * (ai - di) / (ai + di);
         if !started { ef = r; es = r; started = true; } else { ef += af * (r - ef); es += as_ * (r - es); }
         let si = (k_slow * es) - (k_fast * ef); // 19 x EMA39 - 9 x EMA19 for 19/39 (a general running-sum identity)
         let was = prev; prev = si;
-        if i < from { continue; }
+        if before || i < from { continue; }
         if cur.is_none() && was.is_finite() && was <= lvl && si > lvl { pend = Some(true); }
         else if cur.is_some() && si <= lvl { pend = Some(false); }
     }

@@ -3,7 +3,7 @@ import type {AuthorFile} from '../author-files';
 export default {
   order: 2905,
   author: { id: "omegares", name: "Gaston Sanchez", tagline: "Omega Research · Traders' Tips systems in EasyLanguage", books: [
-    { id: "trixsc", sourceIds: [], readerPaths: ["Trading Knowledge I/Stocks & Commodities DVD 11.26 (1982 - 2008) (traders.com)/VOLUMES/V15/C08"], title: "TRIX System S&C (Sanchez and Rivera, S&C V.15:8 Traders' Tips)", year: 1997, blurb: "Omega Research · a TRIX system in EasyLanguage: long when the triple-smoothed log-price change crosses above zero or above its 8-bar regression average, exit when it crosses below" }] },
+    { id: "trixsc", sourceIds: [], readerPaths: ["Trading Knowledge I/Stocks & Commodities DVD 11.26 (1982 - 2008) (traders.com)/VOLUMES/V15/C08"], title: "TRIX System S&C (Sanchez and Rivera, S&C V.15:8 Traders' Tips)", year: 1997, blurb: "Omega Research · a TRIX system in EasyLanguage: long when the triple-smoothed log-price change crosses above zero or above its 8-bar regression average, short when it crosses below either (stop-and-reverse)" }] },
   identities: ["Gaston Sanchez"],
   profile: {
     "kind": "person",

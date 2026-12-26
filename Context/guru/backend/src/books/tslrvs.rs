@@ -38,11 +38,14 @@ pub fn xavg(v: &[f64], n: usize) -> Vec<f64> {
 }
 
 /// (AvgSpreadDiff, RSIATR, RSIATRMkt) on every bar; NaN before the first bar where both series exist (from `s0`).
-pub fn lines(h: &[f64], l: &[f64], mh: &[f64], ml: &[f64], s0: usize, atr_n: usize, avg_n: usize, rsi_n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
+pub fn lines(h: &[f64], l: &[f64], mh: &[f64], ml: &[f64], past: &[f64], s0: usize, atr_n: usize, avg_n: usize, rsi_n: usize) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     // computed on the bars from s0 only (connors::rsi would read a NaN change before s0 as a zero change), then padded
     let n = h.len().max(s0);
     let rng = |a: &[f64], b: &[f64]| (s0..n).map(|i| a[i] - b[i]).collect::<Vec<f64>>();
-    let (ra, rm) = (rsi(&xavg(&rng(h, l), atr_n), rsi_n), rsi(&xavg(&rng(mh, ml), atr_n), rsi_n));
+    // R4 #933: the benchmark's RSI runs over its own ranges before the first bar too (`past`, only when it covers bar 0)
+    let past = if s0 == 0 { past } else { &[] };
+    let ra = rsi(&xavg(&rng(h, l), atr_n), rsi_n);
+    let rm = rsi(&xavg(&[past, &rng(mh, ml)].concat(), atr_n), rsi_n).split_off(past.len());
     let spread: Vec<f64> = ra.iter().zip(&rm).map(|(a, m)| if *m == 0. { f64::NAN } else { a / m }).collect();
     let avg = xavg(&spread, rsi_n);
     let diff: Vec<f64> = spread.iter().zip(&avg).map(|(s, a)| s - a).collect();
@@ -55,7 +58,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let (Some(mh), Some(ml)) = (x.series("BENCH.H"), x.series("BENCH.L")) else { return Some(vec![]) };
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
     let s0 = crate::second::run_start(&[mh, ml], from);
-    let (asd, ra, rm) = lines(&x.h, &x.l, mh, ml, s0, g("atr", 20.), g("avg", 120.), g("rsi", 50.));
+    let past: Vec<f64> = crate::second::history_rows(x, "BENCH.H").iter().map(|r| r.high - r.low).collect();
+    let (asd, ra, rm) = lines(&x.h, &x.l, mh, ml, &past, s0, g("atr", 20.), g("avg", 120.), g("rsi", 50.));
     let el = (0..x.c.len()).map(|i| asd[i] < 0. && rm[i] > ra[i]).collect();
     let xl = (0..x.c.len()).map(|i| asd[i] > 0. && ra[i] > rm[i]).collect();
     let n = x.c.len();
@@ -73,11 +77,11 @@ mod tests {
         let n = 400;
         let f = |k: usize, a: f64| (0..n).map(|i| 1. + a * (((i * k) % 17) as f64)).collect::<Vec<f64>>();
         let (h, l, mh, ml) = (f(3, 0.2), vec![0.; n], f(5, 0.1), vec![0.; n]);
-        let (asd, ra, rm) = lines(&h, &l, &mh, &ml, 30, 20, 120, 50);
+        let (asd, ra, rm) = lines(&h, &l, &mh, &ml, &[], 30, 20, 120, 50);
         assert!(asd[..80].iter().all(|v| v.is_nan()) && asd[80].is_finite()); // ATR from bar 30, first RSI value 50 changes later
         assert!(ra[79].is_nan() && ra[80].is_finite() && rm[80].is_finite());
         // RSI is scale-free: the market's range times 10 gives the same lines
-        let (asd10, _, _) = lines(&h, &l, &mh.iter().map(|v| v * 10.).collect::<Vec<_>>(), &ml, 30, 20, 120, 50);
+        let (asd10, _, _) = lines(&h, &l, &mh.iter().map(|v| v * 10.).collect::<Vec<_>>(), &ml, &[], 30, 20, 120, 50);
         assert!(asd.iter().zip(&asd10).skip(80).all(|(a, b)| (a - b).abs() < 1e-9));
     }
 }

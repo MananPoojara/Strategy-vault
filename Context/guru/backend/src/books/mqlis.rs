@@ -58,9 +58,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (sp, tpx) = if d > 0 { (e * (1. - sl), e * (1. + tp)) } else { (e * (1. + sl), e * (1. - tp)) };
         let mut exit: Option<(usize, f64, &str)> = None;
         for k in j..=to {
+            // R4 #934: a target the open has passed fills at the open, before the stop
+            if k > j && d as f64 * (o[k] - tpx) >= 0. { exit = Some((k, o[k], "target")); break; }
             let (sh, th) = if d > 0 { (l[k] <= sp, h[k] >= tpx) } else { (h[k] >= sp, l[k] <= tpx) };
             if sh { let gap = k > j && ((d > 0 && o[k] < sp) || (d < 0 && o[k] > sp)); exit = Some((k, if gap { o[k] } else { sp }, "stop")); break; }
-            if th { let gap = k > j && ((d > 0 && o[k] > tpx) || (d < 0 && o[k] < tpx)); exit = Some((k, if gap { o[k] } else { tpx }, "target")); break; }
+            if th { exit = Some((k, tpx, "target")); break; }
             // signal exits at the close of bar k, filled at the next open
             if k < to {
                 let sig = if d > 0 { rs[k] < 40. } else { c[k] > h[k - nl..k].iter().cloned().fold(f64::MIN, f64::max) };
@@ -79,3 +81,16 @@ pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_pol
     label: "Williams's iStarter Expert Advisor (MQL for Traders, printed code) names no market; it runs on daily index, ETF and stock bars as a declared application, the 50-point stop and target read as 0.5 percent",
     basis: "Williams, MQL for Traders, The Complete iStarter Expert Advisor Code printed p.87-90; a teaching template, UNVERIFIED (no results printed)",
 };
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        use crate::books::sdtcp::passed;
+        let r = passed::rows(6000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        passed::check(&r, &t, |z| (z.legs[0].px * (1. + z.dir * 0.005), z.legs[0].px * (1. - z.dir * 0.005)));
+    }
+}

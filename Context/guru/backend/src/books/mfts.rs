@@ -73,15 +73,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut stop = stop0;
         let mut res: Option<(usize, f64, &str)> = None;
         for j in e..=to {
+            // R4 #934: a target the open has passed fills at the open, before the stop
+            // R4 #923 / #924 (b): a level within float noise of the price counts as reached
+            let at = |px: f64, lv: f64| if d > 0. { crate::intraday::px_ge(px, lv) } else { crate::intraday::px_le(px, lv) };
+            if at(o[j], tg) { res = Some((j, o[j], "target")); break; }
             if (d > 0. && l[j] <= stop) || (d < 0. && h[j] >= stop) {
                 let gap = (d > 0. && o[j] <= stop) || (d < 0. && o[j] >= stop);
                 res = Some((j, if gap { o[j] } else { stop }, if stop == ep { "break-even stop" } else { "stop" })); break;
             }
-            if (d > 0. && h[j] >= tg) || (d < 0. && l[j] <= tg) {
-                let gap = (d > 0. && o[j] >= tg) || (d < 0. && o[j] <= tg);
-                res = Some((j, if gap { o[j] } else { tg }, "target")); break;
+            let best = if d > 0. { h[j] } else { l[j] };
+            if at(best, tg) {
+                res = Some((j, tg, "target")); break;
             }
-            if (d > 0. && h[j] >= be_at) || (d < 0. && l[j] <= be_at) { stop = ep; }
+            if at(best, be_at) { stop = ep; }
         }
         match res {
             Some((j, px, why)) => { out.push(mk(d, e, ep, "open", j, px, why, false, t)); t = j.max(t + 1); }
@@ -97,6 +101,14 @@ mod tests {
     use crate::Row;
     fn rows(f: impl Fn(usize) -> (f64, f64)) -> Vec<Row> {
         (0..600).map(|i| { let (c, w) = f(i); Row { ticker: "T".into(), date: format!("{:05}", i), open: c, high: c + w, low: c - w, close: c, volume: None } }).collect()
+    }
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        use crate::books::sdtcp::passed;
+        let r = passed::rows(6000);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("mfts_stochrsi", &x, 0, r.len() - 1, &Params::new()).unwrap();
+        passed::check(&r, &t, |z| { let s = if z.dir > 0. { r[z.signal_i].low } else { r[z.signal_i].high }; (z.legs[0].px + 2. * (z.legs[0].px - s), s) });
     }
     #[test]
     fn trades_both_ways_leave_by_target_or_stop_and_have_a_positive_risk() {

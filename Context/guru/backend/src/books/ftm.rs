@@ -187,7 +187,7 @@ fn defs() -> Vec<S> {
             rules: &["E|\"Buy if the stock trades during the day from the open minus X% of Y times the stock's average five-day range for the Z highest ranked securities\" (X=150%, Z=15) (p.38)", "X|Exit at the fifth opening following entry"],
             notes: "", claim: crate::connors::claim("225", "", "4.13%", "5 opens", "Nasdaq 100 top-15 1999-2001") },
         S { id: "ftm_an_system_e", name: "Anthonisz System E (range expansion) / System I (hot level)", group: G_ND, dir: "Long/Short",
-            status: NotTestable("intraday order of the first range-expansion print cannot be known from daily bars, the equity-index percentage Rp is not given, and System I needs tick data (most-traded price)"), vix: false,
+            status: NotTestable("the equity-index percentage Rp is not given (only the eurobund R = 22 ticks; no intraday eurobund data is held), and System I needs tick data (most-traded price)"), vix: false,
             rules: &["E|\"IF (Yesterday was an Up-Day and Percentage Range > Rp and current price = the low) Then Sell; Stop loss: Buy on stop at today's High + 1 tick; Close: Buy Market on Close\" (200405 PDF 37, p.37)"], notes: "", claim: None },
         S { id: "ftm_carr_macd", name: "Carr MACD(12,26,9) histogram zero cross, always in", group: G_CR, dir: "Long/Short", status: Live, vix: false,
             rules: &[CARR_F, "E|MACD = EMA(12) - EMA(26) of closes, signal = \"the MACD line smoothed by a nine-day EMA\" (FM Jan 2005 p.56); \"Buy signals are generated when the MACD histogram crosses above the zero line from below. Sell signals occur when the histogram crosses below the zero-line from above\" (June p.44)", CARR_X, CARR_HELD],
@@ -543,10 +543,11 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
 
 /// Connors VIX Reversal 9 (Futures, June 2002).
 fn cvr9(x: &Ctx, from: usize, to: usize, n: usize, rn: usize, hold: usize) -> Option<Vec<Trade>> {
-    let (vo, vh, vl, vc) = (x.series("VIX.Open")?, x.series("VIX.High")?, x.series("VIX.Low")?, x.series("VIX.Close")?);
+    let (past, v) = super::history(x, &["VIX.Close", "VIX.Open", "VIX.High", "VIX.Low"])?; // R4 #933
+    let (vc, vo, vh, vl) = (&v[0], &v[1], &v[2], &v[3]);
     let mut out = vec![];
     let mut busy_until = 0usize;
-    for t in n.max(rn).max(from)..to {
+    for t in n.max(rn)..past + to {
         if t < busy_until { continue; }
         let w = t + 1 - n;
         if !(vo[t].is_finite() && vo[t - 1].is_finite() && vh[w..=t].iter().all(|v| v.is_finite()) && vl[w..=t].iter().all(|v| v.is_finite())) { continue; }
@@ -555,11 +556,13 @@ fn cvr9(x: &Ctx, from: usize, to: usize, n: usize, rn: usize, hold: usize) -> Op
         let buy = vh[t] >= hi(&vh[w..=t]) && vc[t] < vo[t] && vc[t - 1] > vo[t - 1];
         let sell = vl[t] <= lo(&vl[w..=t]) && vc[t] > vo[t] && vc[t - 1] < vo[t - 1];
         let d = if buy { 1. } else if sell { -1. } else { continue };
-        let tr = mk(d, t, x.c[t], t, "close");
-        let e = t + hold;
+        if t < past + from { busy_until = t + hold; continue; } // R4 #926 / #930: held from before the window, not entered
+        let i = t - past;
+        let tr = mk(d, i, x.c[i], i, "close");
+        let e = i + hold;
         if e > to { mark_open(&mut out, Some(tr), x, to); break; }
         out.push(fin(tr, e, x.c[e], e, "close 3 days after entry"));
-        busy_until = e;
+        busy_until = past + e;
     }
     Some(out)
 }

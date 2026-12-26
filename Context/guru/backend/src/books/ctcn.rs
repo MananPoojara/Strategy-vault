@@ -218,6 +218,10 @@ pub(crate) fn phase_jde(k: f64, full: bool) -> f64 {
         - 0.00042 * (3. * mp).sin() + 0.00042 * e * (m + 2. * f).sin() + 0.00038 * e * (m - 2. * f).sin() - 0.00024 * e * (2. * mp - m).sin()
         - 0.00017 * om.sin()
 }
+/// Julian day number of the UTC date of the new (or full) moon of lunation `k` (R4 #946; TT-UTC, about a minute, is ignored).
+pub(crate) fn moon_day(k: i64, full: bool) -> i64 { (phase_jde(k as f64 + if full { 0.5 } else { 0. }, full) + 0.5).floor() as i64 }
+/// The lunation containing day number `d`, to within one.
+pub(crate) fn lunation(d: i64) -> i64 { ((d as f64 - 2451550.1) / 29.530588861).floor() as i64 }
 /// +1 on the first bar dated on/after a full-moon (UTC) date, -1 for a new moon.
 pub(crate) fn moon_bars(x: &Ctx) -> Vec<i8> {
     let n = x.r.len();
