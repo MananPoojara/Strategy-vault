@@ -116,13 +116,15 @@ fn mk(d: f64, ei: usize, ep: f64, kind: &'static str, xi: usize, xp: f64, why: &
 
 /// K25: the 8-day RSI system with the A/D filter (Chapter1 A/D Filter, p.22). `ad` = (advances, declines) series names.
 fn rsi8_breadth(x: &Ctx, from: usize, to: usize, ad: &[&str]) -> Vec<Trade> {
-    let (Some(a), Some(d)) = (x.series(ad[0]), x.series(ad[1])) else { return vec![] };
+    let Some((past, ab)) = super::history(x, ad) else { return vec![] }; // R4 #933
+    let (a, d) = (&ab[0], &ab[1]);
     let sma10 = |v: &[f64], i: usize| if i >= 9 { v[i - 9..=i].iter().sum::<f64>() / 10. } else { f64::NAN };
     let r = crate::connors::rsi(&x.c, 8);
     let (mut out, mut ent, mut pos_filter) = (vec![], None::<usize>, false);
-    for i in 0..=to {
-        let q = sma10(a, i) / sma10(d, i); // NaN (a missing day in the window) leaves the filter unchanged
+    for j in 0..=past + to {
+        let q = sma10(a, j) / sma10(d, j); // NaN (a missing day in the window) leaves the filter unchanged
         if q > 0.75 { pos_filter = true; } else if q < 0.5 { pos_filter = false; }
+        let Some(i) = j.checked_sub(past) else { continue };
         if i < from.max(1) || r[i].is_nan() || r[i - 1].is_nan() { continue; }
         match ent {
             Some(e) => if r[i] < 65. && r[i - 1] >= 65. { out.push(mk(1., e, x.c[e], "close", i, x.c[i], "RSI(8) crossed below 65", false)); ent = None; }
