@@ -110,10 +110,10 @@ pub(crate) fn levels(x: &Ctx, t: usize, dir: f64, stop: Option<f64>, tgt: Option
     let (o, h, l) = (x.o[t], x.h[t], x.l[t]);
     let stop = stop.filter(|s| s.is_finite());
     let tgt = tgt.filter(|g| g.is_finite());
-    if let Some(s) = stop { if (dir > 0.0 && o <= s) || (dir < 0.0 && o >= s) { return Some((o, "stop (gap at open)")); } }
-    if let Some(g) = tgt { if (dir > 0.0 && o >= g) || (dir < 0.0 && o <= g) { return Some((o, "target (gap at open)")); } }
-    if let Some(s) = stop { if (dir > 0.0 && l <= s) || (dir < 0.0 && h >= s) { return Some((s, "stop")); } }
-    if let Some(g) = tgt { if (dir > 0.0 && h >= g) || (dir < 0.0 && l <= g) { return Some((g, "target")); } }
+    if let Some(s) = stop { if (dir > 0.0 && crate::intraday::px_le(o, s)) || (dir < 0.0 && crate::intraday::px_ge(o, s)) { return Some((o, "stop (gap at open)")); } }
+    if let Some(g) = tgt { if (dir > 0.0 && crate::intraday::px_ge(o, g)) || (dir < 0.0 && crate::intraday::px_le(o, g)) { return Some((o, "target (gap at open)")); } }
+    if let Some(s) = stop { if (dir > 0.0 && crate::intraday::px_le(l, s)) || (dir < 0.0 && crate::intraday::px_ge(h, s)) { return Some((s, "stop")); } }
+    if let Some(g) = tgt { if (dir > 0.0 && crate::intraday::px_ge(h, g)) || (dir < 0.0 && crate::intraday::px_le(l, g)) { return Some((g, "target")); } }
     None
 }
 
@@ -159,7 +159,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, ent: &dyn Fn(usize) -> Vec<(f
                 if exited && o != Ord::Close { continue; }
                 if let Some(px) = fill(x, t, d, o) {
                     let near = |q: f64| (q - x.o[t]).abs();
-                    if best.map_or(true, |(_, bp, _)| near(px) < near(bp)) { best = Some((d, px, o)); }
+                    if best.map_or(true, |(_, bp, _)| crate::connors::dm_gt(near(bp), near(px), x.o[t])) { best = Some((d, px, o)); } // two stops as far from the open: the first listed
                 }
             }
             if let Some((d, px, o)) = best {

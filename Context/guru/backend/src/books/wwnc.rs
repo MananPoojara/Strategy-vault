@@ -321,7 +321,7 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
             v
         };
         let crossed = |o: &(f64, bool, bool, Act), px: f64| match (o.1, o.2) {
-            (true, true) => px >= o.0, (false, true) => px <= o.0, (true, false) => px <= o.0, (false, false) => px >= o.0,
+            (true, true) => crate::intraday::px_ge(px, o.0), (false, true) => crate::intraday::px_le(px, o.0), (true, false) => crate::intraday::px_le(px, o.0), (false, false) => crate::intraday::px_ge(px, o.0),
         };
         let fire = |s: &mut Rt, a: Act, px: f64, done: &mut bool, cur: &mut Option<Trade>, out: &mut Vec<Trade>| {
             let open = |s: &mut Rt, dir: f64, mode: Mode, kind: &'static str, cur: &mut Option<Trade>| {
@@ -367,11 +367,11 @@ fn rt_system_ep6(x: &Ctx, from: usize, to: usize, trail_n: usize, margin: f64, d
                 for _ in 0..12 {
                     let ords = orders(s, *done);
                     // already through at the current price (gap / new order): stops first
-                    let now = ords.iter().filter(|q| crossed(q, a) && filled_level != Some(q.0)).min_by_key(|q| !q.2);
+                    let now = ords.iter().filter(|q| crossed(q, a) && filled_level.map_or(true, |f| !crate::intraday::same_px(q.0, f))).min_by_key(|q| !q.2);
                     let next = if b < a {
-                        ords.iter().filter(|q| ((q.1 && !q.2) || (!q.1 && q.2)) && q.0 < a && q.0 >= b).max_by(|p, q| p.0.total_cmp(&q.0))
+                        ords.iter().filter(|q| ((q.1 && !q.2) || (!q.1 && q.2)) && crate::intraday::px_lt(q.0, a) && crate::intraday::px_ge(q.0, b)).max_by(|p, q| p.0.total_cmp(&q.0))
                     } else {
-                        ords.iter().filter(|q| ((!q.1 && !q.2) || (q.1 && q.2)) && q.0 > a && q.0 <= b).min_by(|p, q| p.0.total_cmp(&q.0))
+                        ords.iter().filter(|q| ((!q.1 && !q.2) || (q.1 && q.2)) && crate::intraday::px_gt(q.0, a) && crate::intraday::px_le(q.0, b)).min_by(|p, q| p.0.total_cmp(&q.0))
                     };
                     let (q, px, na) = match (now, next) { (Some(q), _) => (*q, if gap { b } else { a }, a), (None, Some(q)) => (*q, if gap { b } else { q.0 }, q.0), _ => break };
                     ev.push(Ev { k: q.3 as u8, px, up: q.1 == q.2 });

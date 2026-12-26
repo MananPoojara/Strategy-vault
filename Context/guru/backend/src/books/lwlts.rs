@@ -628,7 +628,7 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
         };
         // 1. at the open: exits of positions from earlier bars
         if let Some(p) = &pos {
-            let why = if cfg.bailout && i >= p.i + cfg.bail_after && p.dir * (o - p.px) > 0.0 { Some("bailout: first profitable opening") }
+            let why = if cfg.bailout && i >= p.i + cfg.bail_after && crate::connors::dm_gt(p.dir * (o - p.px), 0.0, o) { Some("bailout: first profitable opening") }
                 else if p.stop.is_finite() && if p.dir > 0.0 { crate::intraday::px_le(o, p.stop) } else { crate::intraday::px_ge(o, p.stop) } { Some("stop (gap at the open)") }
                 else if p.target.is_finite() && if p.dir > 0.0 { crate::intraday::px_ge(o, p.target) } else { crate::intraday::px_le(o, p.target) } { Some("target (gap at the open)") }
                 else { None };
@@ -651,8 +651,10 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
                 loop {
                     let mut best: Option<(f64, u8)> = None; // 0 long entry, 1 short entry, 2 stop, 3 target
                     let mut consider = |lv: f64, a: u8| {
+                        // a stop-out and the opposite entry at one price (to rounding): the opposite signal reverses
+                        let better = |b: f64, ba: u8| if crate::intraday::same_px(lv, b) { a < 2 && ba >= 2 } else if up { lv < b } else { lv > b };
                         let inside = lv.is_finite() && if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, end) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, end) };
-                        if inside && best.map_or(true, |(b, _)| if up { lv < b } else { lv > b }) { best = Some((lv, a)); }
+                        if inside && best.map_or(true, |(b, ba)| better(b, ba)) { best = Some((lv, a)); }
                     };
                     if let Some(p) = &st.pos {
                         let against = (p.dir > 0.0) != up;
