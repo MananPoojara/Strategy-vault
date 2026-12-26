@@ -70,6 +70,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_ma_pct_band", "Moving average with percent bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"if close > ma + band then buy on close; if close < ma - band then sell on close\" band = ma*pcband/100 (TSM MA percent bands, CD Ch08, period(20), pcband(2.0)); p.267-268",
             "X|Reversal: always in once started",
+            "F|The book prints the lower band differently: \"BL = MAt/p where p = a percentage, expressed as 1.05 for 5%\" (p.267). The disc program's ma - ma*pcband/100 runs by default (R4 #937); option lower = 1 runs the printed band MA / (1 + pcband/100).",
         ], "Defaults = CD inputs."),
         d("kftsm_ma_tr_band", "Moving average with true-range bands", "Ch 8 · Bands and channels", "Long/Short", Live, &[
             "E|\"ma = average(close[1],period); avgtr = average(trange[1],period); if close > ma + avgtr*band then buy on close; if close < ma - avgtr*band then sell on close\" (TSM MA TR bands, CD Ch08, period(20), band(5))",
@@ -318,7 +319,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
             p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.)],
         "kftsm_bb_ma" => vec![p("period", "MA / std-dev period", 20., 5., 100., 1.), p("nsd", "Band std devs", 2., 0.5, 4., 0.1)],
         "kftsm_fc_bb_abx" => vec![p("period", "MA / std-dev period", 21., 5., 100., 1.), p("nsd", "Outer band std devs (inner = half)", 2., 0.5, 4., 0.1)],
-        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1)],
+        "kftsm_ma_pct_band" => vec![p("period", "MA period", 20., 2., 250., 1.), p("pcband", "Band (% of MA)", 2., 0.1, 10., 0.1), p("lower", "Lower band: 0 = disc program MA - MA x %, 1 = printed MA / (1 + %) (p.267)", 0., 0., 1., 1.)],
         "kftsm_ma_tr_band" => vec![p("period", "MA / ATR period", 20., 2., 250., 1.), p("band", "Band (x average true range)", 5., 0.1, 10., 0.1)],
         "kftsm_triple_smooth" => vec![p("len1", "First smoothing period", 20., 2., 100., 1.), p("len2", "Second smoothing period", 10., 2., 100., 1.), p("len3", "Third smoothing period", 5., 2., 100., 1.)],
         "kftsm_vol_breakout" => vec![p("length", "ATR period", 20., 2., 100., 1.), p("factor", "Volatility factor k", 3., 0.5, 5., 0.1), p("vlag", "1 = previous bar's ATR (text), 0 = include today (CD Ch08)", 1., 0., 1., 1.)],
@@ -704,10 +705,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "kftsm_ma_pct_band" => {
             let ma = sma(c, u("period").max(1));
             let k = g("pcband") / 100.;
+            let printed = g("lower") >= 0.5;
             let mut b = Bk::new(x, from, to);
             for i in from..=to {
                 if c[i] > ma[i] + ma[i] * k { b.at_close(i, 1, "close above upper band"); }
-                if c[i] < ma[i] - ma[i] * k { b.at_close(i, -1, "close below lower band"); }
+                let lower = if printed { ma[i] / (1. + k) } else { ma[i] - ma[i] * k };
+                if c[i] < lower { b.at_close(i, -1, "close below lower band"); }
             }
             b.done()
         }
@@ -1243,6 +1246,15 @@ fn first_hour(x: &Ctx, from: usize, to: usize, len: usize, off: f64) -> Vec<Trad
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn pct_band_printed_lower_band_is_an_option() {
+        // close 97.92 after nineteen 100s: under MA / 1.02 = 97.937, above MA - 2% = 97.898 (p.267)
+        let r: Vec<crate::Row> = (0..21).map(|i| { let p = if i < 19 { 100. } else { 97.92 }; crate::Row { ticker: "T".into(), date: format!("d{i:02}"), open: p, high: p, low: p, close: p, volume: Some(1.) } }).collect();
+        let x = crate::connors::Ctx::new(&r, &r, &[]);
+        let t = |lower: f64| run("kftsm_ma_pct_band", &x, 19, 19 + 1, &Params::from([("lower".to_string(), lower)])).unwrap();
+        assert!(t(1.).first().is_some_and(|z| z.dir < 0.));
+        assert!(t(0.).iter().all(|z| z.legs[0].i != 19));
+    }
     /// Lane I2 (R4 #376): hand-run dump of kftsm_4_9_18 on the Indian index files for the pandas reference
     /// (I2_CSV=<idx_data.csv> I2_OUT=<file.csv> cargo test --release i2_kftsm_dump -- --ignored).
     #[test]
