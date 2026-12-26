@@ -4,7 +4,7 @@
 //! swing system, cycles and zero balance are NotTestable. Printed page = PDF page - 13.
 //! Sources, transcription and checks: library/apsmts/.
 use super::apta::bars;
-use super::apwms::{a_minus_d, ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
+use super::apwms::{ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
@@ -329,10 +329,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             })
         }
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => {
-            let Some(p) = a_minus_d(x, id.ends_with("_nse")) else { return Some(vec![]) };
+            let Some((past, ad)) = super::history(x, if id.ends_with("_nse") { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) }; // R4 #933
+            let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
             let (t, lv) = (moving_total(&p, u("n")), g("level"));
             let (mut below, mut above) = (false, false);
-            run_ls(x, &daily, from, to, true, |_, i| {
+            let mut step = |i: usize| -> Option<(i8, String)> {
                 if !fin(t[i]) {
                     return None;
                 }
@@ -350,6 +351,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     out = Some((0, "A-D total fell back below the overbought line".into()));
                 }
                 out
+            };
+            // R4 #926: a long already in force from the history is not entered
+            let mut standing = (0..past).filter_map(&mut step).last().map_or(-2, |s| s.0);
+            run_ls(x, &daily, from, to, true, |_, i| {
+                let s = step(past + i).filter(|s| s.0 != standing)?;
+                standing = -2;
+                Some(s)
             })
         }
         "apsmts_filter5" => {
