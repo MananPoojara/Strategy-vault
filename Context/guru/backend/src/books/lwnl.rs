@@ -1175,7 +1175,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
         // 1. at the open
         if let Some(p) = &pos {
             let why = if cfg.bail.map_or(false, |k| i > p.i + k) && p.dir * (o - p.px) > 0.0 { Some("bailout: first profitable opening") }
-                else if p.stop.is_finite() && p.dir * (o - p.stop) <= 0.0 { Some("stop (gap at the open)") } else { None };
+                else if p.stop.is_finite() && if p.dir > 0.0 { crate::intraday::px_le(o, p.stop) } else { crate::intraday::px_ge(o, p.stop) } { Some("stop (gap at the open)") } else { None };
             if let Some(w) = why { out.push(done(p, i, o, w)); pos = None; }
         }
         let orders = sig(i);
@@ -1184,8 +1184,8 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
             for &(dir, od) in &orders {
                 let at_open = match od {
                     E::Open => true,
-                    E::Stop(lv) => dir * (o - lv) >= 0.0,
-                    E::Limit(lv) => dir * (lv - o) >= 0.0,
+                    E::Stop(lv) => dir * (o - lv) >= 0.0 || crate::intraday::same_px(o, lv),
+                    E::Limit(lv) => dir * (lv - o) >= 0.0 || crate::intraday::same_px(o, lv),
                     E::Close => false,
                 };
                 if at_open { pos = Some(mk(dir, i, o, if matches!(od, E::Open) { "open" } else { "stop" })); break; }
@@ -1200,7 +1200,7 @@ pub(crate) fn sim(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(usize
                 loop {
                     // candidate events: (level, Some(dir, kind)) = entry, (level, None) = protective stop
                     let mut best: Option<(f64, Option<(f64, &'static str)>)> = None;
-                    let inside = |lv: f64| lv.is_finite() && if up { lv > cur && lv <= end } else { lv < cur && lv >= end };
+                    let inside = |lv: f64| lv.is_finite() && if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, end) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, end) };
                     let mut take = |lv: f64, ev: Option<(f64, &'static str)>| {
                         if inside(lv) && best.map_or(true, |(b, _)| if up { lv < b } else { lv > b }) { best = Some((lv, ev)); }
                     };
@@ -1297,8 +1297,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if rep == 1 {
                 if x.r[i].date[..7] == filled_month[..] { continue; }
                 let fills = match rng_order(x, i, dir, pct) {
-                    E::Stop(lv) => if dir > 0.0 { h[i] >= lv } else { l[i] <= lv },
-                    E::Limit(lv) => if dir > 0.0 { l[i] <= lv } else { h[i] >= lv },
+                    E::Stop(lv) => if dir > 0.0 { crate::intraday::px_ge(h[i], lv) } else { crate::intraday::px_le(l[i], lv) },
+                    E::Limit(lv) => if dir > 0.0 { crate::intraday::px_le(l[i], lv) } else { crate::intraday::px_ge(h[i], lv) },
                     _ => true,
                 };
                 if fills { filled_month = x.r[i].date[..7].to_string(); }
@@ -1396,8 +1396,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (ph, pl) = (pp - l[s], pp - h[s]);
                 let d = dow(&x.r[i].date);
                 if !(1..=5).contains(&d) || mask & (1 << (d - 1)) == 0 { return no.clone(); }
-                if !contra { return if o[i] > pl { vec![(1.0, E::Limit(pl))] } else { no.clone() }; }
-                if o[i] < pl { vec![(1.0, E::Stop(pl))] } else if o[i] > ph { vec![(-1.0, E::Stop(ph))] } else { no.clone() }
+                if !contra { return if crate::intraday::px_gt(o[i], pl) { vec![(1.0, E::Limit(pl))] } else { no.clone() }; }
+                if crate::intraday::px_lt(o[i], pl) { vec![(1.0, E::Stop(pl))] } else if crate::intraday::px_gt(o[i], ph) { vec![(-1.0, E::Stop(ph))] } else { no.clone() }
             })
         }
         "lwnl_truth1_closehigh" => sim(x, from, to, &cfg, |i| if c[i] == h[i] && c[i] > c[i - 1] { vec![(1.0, E::Close)] } else { no.clone() }),
@@ -1449,7 +1449,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if m.5 > m.4 { // the order stands until the first day it fills, one entry a month
                     if x.r[i].date[..7] == filled[..] { continue; }
                     let lv = o[i] + dir * m.7 * (h[i - 1] - l[i - 1]);
-                    if if dir > 0.0 { h[i] >= lv } else { l[i] <= lv } { filled = x.r[i].date[..7].to_string(); }
+                    if if dir > 0.0 { crate::intraday::px_ge(h[i], lv) } else { crate::intraday::px_le(l[i], lv) } { filled = x.r[i].date[..7].to_string(); }
                 }
                 on[i] = true;
             }
@@ -1652,5 +1652,19 @@ mod tests {
         // the limit model buys at 101.667 only if the low reaches it (low 102.0: no fill)
         let t = run("lwnl_proj_limit", &x, 10, 10, &Params::new()).unwrap();
         assert!(t.is_empty());
+    }
+
+    /// R4 #923: a level equal to the open (also 1e-10 above or below) is reached at the open: one exit, that day, at the open.
+    #[test]
+    fn level_at_the_open_exits_once() {
+        for lv in [10.0, 10.0 + 1e-10, 10.0 - 1e-10] {
+            let r: Vec<Row> = [(10., 11., 9., 10.), (11., 11., 9., 11.), (10., 12., 8., 10.)].iter().enumerate()
+                .map(|(k, &(o, h, l, c))| bar(&format!("2000-01-0{}", k + 3), o, h, l, c)).collect();
+            let x = Ctx::new(&r, &r, &[]);
+            let cfg = Cfg { stop: 11. - lv, day0: false, bail: None, prof_close: false, hold: None, order: false };
+            let t = sim(&x, 0, 2, &cfg, |i| if i == 1 { vec![(1.0, E::Open)] } else { vec![] });
+            assert_eq!(t.len(), 1, "{lv}");
+            assert_eq!((t[0].exit_i, t[0].exit_px, t[0].open), (2, 10., false), "{lv}");
+        }
     }
 }

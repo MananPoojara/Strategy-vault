@@ -119,8 +119,8 @@ impl<'a> Eng<'a> {
         let rising = |a: A| matches!(a, A::Buy | A::Xs);
         loop {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.s.valid(od) && match od.p {
-                P::Stop(s) => if rising(od.a) { op >= s } else { op <= s },
-                P::Lim(s) => if rising(od.a) { op <= s } else { op >= s },
+                P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(op, s) } else { crate::intraday::px_le(op, s) },
+                P::Lim(s) => if rising(od.a) { crate::intraday::px_le(op, s) } else { crate::intraday::px_ge(op, s) },
                 P::Mkt => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { done[k] = true; let od = ords[k]; self.s.exec(&od, i, op, kind(&od), i - 1); } None => break }
@@ -139,7 +139,7 @@ impl<'a> Eng<'a> {
                         for (k, od) in ords.iter().enumerate() {
                             if st.1[k] || !st.0.valid(od) { continue; }
                             let lv = match od.p { P::Stop(s) if rising(od.a) == up => s, P::Lim(s) if rising(od.a) != up => s, _ => continue };
-                            let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                            let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                             if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
                         }
                         let Some((k, lv)) = best else { break };
@@ -170,7 +170,7 @@ impl<'a> Eng<'a> {
             for (k, od) in ords.iter().enumerate() {
                 if done[k] || !self.s.valid(od) { continue; }
                 let lv = match od.p { P::Stop(s) if rising(od.a) == up => s, P::Lim(s) if rising(od.a) != up => s, _ => continue };
-                let inside = if up { lv > cur && lv <= t } else { lv < cur && lv >= t };
+                let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
                 if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
             }
             match best {
@@ -265,5 +265,22 @@ mod tests {
         assert_eq!(t.len(), 2);
         assert_eq!((t[0].exit_px, t[0].reason.as_str()), (12., "SX"));
         assert_eq!((t[1].dir, t[1].legs[0].px, t[1].open), (1., 13., true));
+    }
+
+    /// R4 #923: a level equal to the open (also 1e-10 above or below) is reached at the open: one exit, that day, at the open.
+    #[test]
+    fn level_at_the_open_exits_once() {
+        for lv in [10.0, 10.0 + 1e-10, 10.0 - 1e-10] {
+            for (entry, p) in [(11., P::Stop(lv)), (9., P::Lim(lv))] {
+                let r = ctx(&[(10., 11., 9., 10.), (entry, 11., 9., 10.), (10., 12., 8., 10.), (10., 12., 8., 10.)]);
+                let x = Ctx::new(&r, &r, &[]);
+                let t = run_ts(&x, 0, 3, |i, _st, _now, next| {
+                    if i == 0 { next.push(o(A::Buy, P::Mkt, "LE")); }
+                    if i == 1 { next.push(o(A::Xl, p, "LX")); }
+                });
+                assert_eq!(t.len(), 1, "{lv}");
+                assert_eq!((t[0].exit_i, t[0].exit_px, t[0].open), (2, 10., false), "{lv}");
+            }
+        }
     }
 }

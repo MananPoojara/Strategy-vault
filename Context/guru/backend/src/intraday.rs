@@ -287,7 +287,14 @@ pub enum Touch {
     None,
 }
 
-pub fn touched(b: &Bar1, lv: Level) -> bool { if lv.up { b.h >= lv.px } else { b.l <= lv.px } }
+/// R4 #923: a price within 1e-9 relative of a level IS that level (float sums: 128.02 + 0.02 > 128.04).
+/// `at or through` rules use px_ge / px_le, `through / beyond` rules use px_gt / px_lt.
+pub fn same_px(px: f64, lv: f64) -> bool { (px - lv).abs() <= 1e-9 * px.abs() }
+pub fn px_ge(px: f64, lv: f64) -> bool { px >= lv || same_px(px, lv) }
+pub fn px_le(px: f64, lv: f64) -> bool { px <= lv || same_px(px, lv) }
+pub fn px_gt(px: f64, lv: f64) -> bool { px > lv && !same_px(px, lv) }
+pub fn px_lt(px: f64, lv: f64) -> bool { px < lv && !same_px(px, lv) }
+pub fn touched(b: &Bar1, lv: Level) -> bool { if lv.up { px_ge(b.h, lv.px) } else { px_le(b.l, lv.px) } }
 pub fn fill_px(b: &Bar1, lv: Level) -> f64 { if lv.up { b.o.max(lv.px) } else { b.o.min(lv.px) } }
 
 /// First level touched in bars[from..].
@@ -298,7 +305,7 @@ pub fn first_touch(bars: &[Bar1], from: usize, levels: &[Level]) -> Touch {
             0 => continue,
             1 => return Touch::Hit { k: hit[0], bar, px: fill_px(b, levels[hit[0]]) },
             _ => {
-                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { b.o >= levels[k].px } else { b.o <= levels[k].px }).collect();
+                let at_open: Vec<usize> = hit.iter().copied().filter(|&k| if levels[k].up { px_ge(b.o, levels[k].px) } else { px_le(b.o, levels[k].px) }).collect();
                 return if at_open.len() == 1 { Touch::Hit { k: at_open[0], bar, px: b.o } } else { Touch::Ambiguous { bar } };
             }
         }
@@ -561,6 +568,19 @@ mod tests {
         assert_eq!(stop_entry_day(&[b(0, 100., 101.5, 98.5, 100.)], 0, &two, &|_, _| None), None);
         assert_eq!(stop_entry_day(&v, 0, &two, &|_, _| None), Some((0, 101.0, None)));
     }
+    #[test]
+    fn exact_touch_is_equal_despite_float_noise() {
+        let day = [Bar1 { m: 0, o: 10.0, h: 12.0, l: 8.0, c: 10.0 }];
+        let t = first_touch(&day, 0, &[Level { up: true, px: 10.0 + 1e-10 }, Level { up: false, px: 9.0 }]);
+        assert_eq!(t, Touch::Hit { k: 0, bar: 0, px: 10.0 });
+        let lv = 128.02 + 0.02; // 128.04000000000002
+        assert!(128.04 < lv && same_px(128.04, lv));
+        assert!(px_ge(128.04, lv) && px_le(128.04, lv) && !px_gt(128.04, lv) && !px_lt(128.04, lv));
+        assert!(!px_ge(128.03, lv) && px_le(128.03, lv) && px_lt(128.03, lv) && px_gt(128.05, lv));
+        assert!(touched(&b(0, 128., 128.04, 127.9, 128.), Level { up: true, px: lv }));
+        assert!(!px_ge(f64::NAN, lv) && !px_le(128.04, f64::NAN) && px_gt(1.0, f64::NEG_INFINITY));
+    }
+
     #[test]
     fn first_touch_orders_levels_and_fills_at_open_on_gaps() {
         let up = Level { up: true, px: 101.0 };
