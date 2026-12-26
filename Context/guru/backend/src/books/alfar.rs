@@ -123,7 +123,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if from >= to || to >= x.r.len() { return None; }
     match id {
         AB2 => Some(basis2(x, from, to, p)),
-        "alfar_gear" => Some(x.series("XAU").map_or(vec![], |xau| gear(x, &xau, from, to))),
+        "alfar_gear" => Some(super::history(x, &["XAU"]).map_or(vec![], |(past, v)| gear(x, past, &v[0], from, to))), // R4 #933
         _ => None,
     }
 }
@@ -135,17 +135,27 @@ const GEAR_SETS: [(&str, f64, f64, usize, f64, f64); 8] = [
     ("1995-12-31", 8., -2.5, 20, 1.0, -0.75), ("1996-12-31", 8., -2.5, 20, 1.0, -0.75),
 ];
 
-fn gear(x: &Ctx, xau: &[f64], from: usize, to: usize) -> Vec<Trade> {
+/// `xau` starts `past` rows before bar 0.
+fn gear(x: &Ctx, past: usize, xau: &[f64], from: usize, to: usize) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     let first = from.max(50); // TradeStation MaxBarsBack default: bar 51 is the first calculated bar
     if first >= to { return out; }
     let (mut state, mut bopos, mut hi, mut lo) = (0i8, 0i8, x.c[first], x.c[first]);
+    // R4 #933: the XAU latch runs from the index's own first date (its dated inputs by that row's date); the price latch is unchanged
+    let old: Vec<&str> = super::full_series("XAU").map_or(vec![], |m| m.keys().take(past).map(String::as_str).collect());
+    let latch = |state: &mut i8, j: usize| {
+        let date = if j < past { old[j] } else { x.r[j - past].date.as_str() };
+        let &(_, bj, sj, lag, _, _) = GEAR_SETS.iter().rev().find(|s| date > s.0).unwrap_or(&GEAR_SETS[0]);
+        if j < lag { return; }
+        let (g, gl) = (xau[j], xau[j - lag]);
+        if g < gl && g < gl * (1.0 + sj / 100.0) { *state = -2; }
+        if g > gl && g > gl * (1.0 + bj / 100.0) { *state = 2; }
+    };
+    (0..=past + first).for_each(|j| latch(&mut state, j));
     for i in first + 1..=to {
         let c = x.c[i];
-        let &(_, bj, sj, lag, fup, fdn) = GEAR_SETS.iter().rev().find(|s| x.r[i].date.as_str() > s.0).unwrap_or(&GEAR_SETS[0]);
-        let (g, gl) = (xau[i], xau[i - lag]);
-        if g < gl && g < gl * (1.0 + sj / 100.0) { state = -2; }
-        if g > gl && g > gl * (1.0 + bj / 100.0) { state = 2; }
+        let &(.., fup, fdn) = GEAR_SETS.iter().rev().find(|s| x.r[i].date.as_str() > s.0).unwrap_or(&GEAR_SETS[0]);
+        latch(&mut state, past + i);
         let prev = bopos;
         if prev >= 0 {
             hi = hi.max(x.c[i - 1]);
