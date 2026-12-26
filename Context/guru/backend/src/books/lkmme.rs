@@ -123,6 +123,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    /// R4 #967 addendum (2): the four other cards over 5 % say their own share first.
+    #[test]
+    fn four_more_notes_start_with_the_order_share() {
+        for (cards, id, start) in [(crate::books::lzlvr::catalogue(), "lzlvr_resume_trend", "56 in 100"), (crate::books::bdarv::catalogue(), "bdarv_box", "44 in 100"),
+            (crate::books::stgdg::catalogue(), "stgdg_swing", "10 in 100"), (crate::books::singst::catalogue(), "singst_stopentry", "7 in 100")] {
+            let d = cards.iter().find(|d| d.id == id).unwrap();
+            assert!(d.notes.starts_with(start) && d.notes.contains("R4 #967"), "{id}: {}", d.notes);
+        }
+    }
     /// R4 #967 (1): the card says first that its trades depend on the unknown order of high and low.
     #[test]
     fn the_note_starts_with_the_order_warning() {
