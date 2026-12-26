@@ -3,25 +3,27 @@
 //! The book's rule is a GBP/USD day trade: at 8 am UK time place a buy stop 40 pips above and a sell stop 40 pips below the price, stop loss 80, take profit 240,
 //! trailing stop 60, delete the other order when one fills, close everything at 6 pm. The later changes (stop to -77 at +1 pip, shorter close times, take profit 280, stop 75) are the
 //! author's experiments, listed in the same appendix and not part of 'That is Grail'; the card carries the base rule.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::intraday::{filled, px_ge, px_le, At, Bar1};
+use crate::intraday_ep::Fill;
 
 pub const BOOK: &str = "hgrail";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK,
-    label: "The rule is a GBP/USD intraday bracket from the 8 am UK price. No forex or intraday series is held: it runs on daily bars of actual indices and ETFs (US and NSE) as a declared adaptation (R4 #340): the daily open stands for the 8 am price and one pip is a settable percentage of price (default the 1-pip-to-price ratio of GBP/USD in the book's 2005-06 test).",
+    label: "The rule is a GBP/USD intraday bracket from the 8 am UK price. No forex or intraday series is held: it runs on the held 1-minute bars of SPY, SPX, NIFTY 50 and NIFTY BANK only (R4 #982) as a declared adaptation (R4 #340): the day's first minute open stands for the 8 am price and one pip is a settable percentage of price (default the 1-pip-to-price ratio of GBP/USD in the book's 2005-06 test).",
     basis: "James Windsor, The Holy Grail Trading System, Appendix 1 (printed p.92-93); independent check authors/catalog-1214/k4/hgrail_ref.py.",
 };
 
-pub const NOTE: &str = "[3 card-specific unstated choices (R4 #339)] The book prints (Appendix 1): 'At exactly 8am UK Time take the price of GBP USD. Place a Buy stop at price +40 pips, stop loss 80 pips, take profit 240 pips, trailing stop 60 pips. Place a sell stop at price -40 pips ... If trade entry level is hit, delete second trade order. Close all trades at 6pm UK time.' (1) A daily bar has no 8 am price: the bar's open is the reference, and the day close is the 6 pm close (declared adaptation, R4 #340). (2) One pip is pip_pct of the reference price (default 0.0057%, GBP/USD: 0.0001 / 1.75, the rate in the book's 2005-06 test); a forex pip has no meaning on an index. (3) The order of the day's prices inside a daily bar is not known: the card follows the open-low-high-close path on an up bar and open-high-low-close on a down bar, fills the stop orders at their levels, tests the stop, the trailing stop (engaged once the profit exceeds 60 pips, MetaTrader style) and the take profit along that path, and closes at the day close. A day on which both entry levels are crossed is therefore a loss of the 80 pip stop (the opposite level), unless the take profit comes first on the path. The author's later changes are not applied.";
+pub const NOTE: &str = "[3 card-specific unstated choices (R4 #339)] The book prints (Appendix 1): 'At exactly 8am UK Time take the price of GBP USD. Place a Buy stop at price +40 pips, stop loss 80 pips, take profit 240 pips, trailing stop 60 pips. Place a sell stop at price -40 pips ... If trade entry level is hit, delete second trade order. Close all trades at 6pm UK time.' (1) There is no 8 am UK price on these markets: the open of the day's first minute is the reference and the last minute's close is the 6 pm close (declared adaptation, R4 #340). (2) One pip is pip_pct of the reference price (default 0.0057%, GBP/USD: 0.0001 / 1.75, the rate in the book's 2005-06 test); a forex pip has no meaning on an index. (3) The order of prices inside one minute is not known: the extreme nearer the minute's open comes first (a tie: the high). A stop or target fills at its level, or at the minute's open when the minute opens through it; the trailing stop (engaged once the profit exceeds 60 pips, MetaTrader style) uses no price from before the fill. A day is run only when its minute file is complete. The author's later changes are not applied.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "hgrail_bracket", name: "Grail: bracket stops 40 pips either side of the 8 am price, stop 80, target 240, trail 60, flat at 6 pm", group: "Appendix 1 · The Grail System",
         session: 0, dir: "Both", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK,
         rules: &[
-            "E|\"At exactly 8am UK Time take the price of GBP USD. Place a Buy stop at price +40 pips ... Place a sell stop at price -40 pips\" (p.92); the card takes the day's open as that price",
+            "E|\"At exactly 8am UK Time take the price of GBP USD. Place a Buy stop at price +40 pips ... Place a sell stop at price -40 pips\" (p.92); the card takes the open of the day's first minute as that price",
             "E|\"If trade entry level is hit, delete second trade order\" (p.92): one trade a day",
             "X|\"stop loss 80 pips, take profit 240 pips, trailing stop 60 pips\" (p.92): the three exits measured from the entry level",
-            "X|\"Close all trades at 6pm UK time\" (p.92): the card closes at the day close"], notes: NOTE, claim: None }]
+            "X|\"Close all trades at 6pm UK time\" (p.92): the card closes at the last minute's close"], notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     if id == "hgrail_bracket" { Some(("hgrail_bracket", "Grail", "The Holy Grail Trading System")) } else { None }
@@ -34,42 +36,39 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         p("pip_pct", "1 pip as % of price (declared adaptation; GBP/USD 0.0001/1.75)", 0.0057, 0.001, 0.2, 0.0001)])
 }
 
-/// One day: returns (dir, entry, exit, reason) following the open-low-high-close (up bar) / open-high-low-close (down bar) path.
-fn day(o: f64, h: f64, l: f64, c: f64, e: f64, s: f64, t: f64, tr: f64) -> Option<(f64, f64, f64, &'static str)> {
-    let path = if c >= o { [o, l, h, c] } else { [o, h, l, c] };
+/// One day on its 1-minute bars (R4 #982). Levels are measured from the first minute's open (the 8 am price); inside a minute the
+/// extreme nearer its open comes first (tie: high), a jump between minutes fills at the minute's open, the last close is 6 pm.
+/// Returns (dir, entry, exit, reason, entry at, exit at).
+fn day(b: &[Bar1], pip: f64, g: &dyn Fn(&str, f64) -> f64) -> Option<(f64, f64, f64, &'static str, At, At)> {
+    let o = b.first()?.o;
+    let (e, s, t, tr) = (g("entry_pips", 40.) * pip * o, g("stop_pips", 80.) * pip * o, g("tp_pips", 240.) * pip * o, g("trail_pips", 60.) * pip * o);
     let (up, dn) = (o + e, o - e);
-    let mut pos: f64 = 0.;
-    let (mut ent, mut best) = (0., 0.);
-    for k in 0..3 {
-        let (a, b) = (path[k], path[k + 1]);
-        if b > a {
-            // rising leg: a long may be entered, a long may reach its target, a short may be stopped or have its trailing stop hit
-            if pos == 0. && a < up && b >= up { pos = 1.; ent = up; best = up; }
-            if pos == 1. {
-                let tp = ent + t;
-                if b >= tp { return Some((1., ent, tp, "take profit")); }
-                best = best.max(b);
-            } else if pos == -1. {
-                let stop = ent + s;
-                let trail = if ent - best > tr { best + tr } else { f64::INFINITY };
-                let lvl = stop.min(trail);
-                if a < lvl && b >= lvl { return Some((-1., ent, lvl, if lvl < stop { "trailing stop" } else { "stop loss" })); }
+    let (mut pos, mut ent, mut best, mut at) = (0f64, 0., 0., (0u16, Fill::Open));
+    for z in b {
+        let path = if crate::intraday_ep6::ts_high_first(z.o, z.h, z.l) { [z.o, z.h, z.l, z.c] } else { [z.o, z.l, z.h, z.c] };
+        for (k, &q) in path.iter().enumerate() {
+            let jump = k == 0;
+            if pos == 0. {
+                let d = if px_ge(q, up) { 1. } else if px_le(q, dn) { -1. } else { continue };
+                ent = if jump { q } else if d > 0. { up } else { dn };
+                (pos, best, at) = (d, ent, (z.m, Fill::level(z, ent)));
             }
-        } else if b < a {
-            if pos == 0. && a > dn && b <= dn { pos = -1.; ent = dn; best = dn; }
-            if pos == -1. {
-                let tp = ent - t;
-                if b <= tp { return Some((-1., ent, tp, "take profit")); }
-                best = best.min(b);
-            } else if pos == 1. {
-                let stop = ent - s;
-                let trail = if best - ent > tr { best - tr } else { f64::NEG_INFINITY };
-                let lvl = stop.max(trail);
-                if a > lvl && b <= lvl { return Some((1., ent, lvl, if lvl > stop { "trailing stop" } else { "stop loss" })); }
+            let tp = ent + pos * t;
+            if px_ge(pos * q, pos * tp) {
+                let x = if jump { q } else { tp };
+                return Some((pos, ent, x, "take profit", at, (z.m, Fill::level(z, x))));
             }
+            let (mut lvl, mut why) = (ent - pos * s, "stop loss");
+            if pos * (best - ent) > tr && pos * (best - pos * tr - lvl) > 0. { (lvl, why) = (best - pos * tr, "trailing stop"); }
+            if px_le(pos * q, pos * lvl) {
+                let x = if jump { q } else { lvl };
+                return Some((pos, ent, x, why, at, (z.m, Fill::level(z, x))));
+            }
+            if pos * (q - best) > 0. { best = q; }
         }
     }
-    if pos == 0. { None } else { Some((pos, ent, c, "6 pm close")) }
+    let last = b.last()?;
+    (pos != 0.).then(|| (pos, ent, last.c, "6 pm close", at, (last.m, Fill::Close)))
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
@@ -77,10 +76,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let pip = g("pip_pct", 0.0057) / 100.;
     let mut out = Vec::new();
+    let Some(m) = x.minutes else { return Some(out) }; // no daily-bar result (R4 #982 (3))
     for i in from..=to {
-        let (e, s, t, tr) = (g("entry_pips", 40.) * pip * x.o[i], g("stop_pips", 80.) * pip * x.o[i], g("tp_pips", 240.) * pip * x.o[i], g("trail_pips", 60.) * pip * x.o[i]);
-        if let Some((dir, ent, ex, why)) = day(x.o[i], x.h[i], x.l[i], x.c[i], e, s, t, tr) {
-            out.push(Trade { dir, legs: vec![Leg { i, px: ent, w: 1. }], exit_i: i, exit_px: ex, reason: why.into(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
+        let ticker = &x.r[i].ticker;
+        let Some(b) = crate::intraday_w2b::day(x, i).filter(|_| m.complete_day(ticker, &x.r[i].date)) else { continue };
+        if let Some((dir, ent, ex, why, a, xa)) = day(&b, pip, &g) {
+            out.push(filled(ticker, crate::intraday::day_trade(dir, i, ent, i, ex, why, "stop", false), a, xa));
         }
     }
     Some(out)
@@ -89,22 +90,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn up_bar_long_then_close() {
-        // open 100, entry 40 pips = 1 point: up bar low 99.5 (no sell stop at 99), high 101.5, close 101.2 -> long at 101 closed at 101.2
-        let r = day(100., 101.5, 99.5, 101.2, 1., 2., 6., 1.5).unwrap();
-        assert_eq!((r.0, r.1, r.2, r.3), (1., 101., 101.2, "6 pm close"));
+    // pip = 1% of 100 = 1 point: entry +/-1, stop 2, target 6, trail 1.5
+    fn run_day(v: &[[f64; 4]]) -> (f64, f64, f64, &'static str) {
+        let b: Vec<Bar1> = v.iter().enumerate().map(|(k, z)| Bar1 { m: 570 + k as u16, o: z[0], h: z[1], l: z[2], c: z[3] }).collect();
+        let r = day(&b, 0.01, &|k, _| match k { "entry_pips" => 1., "stop_pips" => 2., "tp_pips" => 6., _ => 1.5 }).unwrap();
+        (r.0, r.1, r.2, r.3)
     }
     #[test]
-    fn both_levels_up_bar_is_a_loss_of_the_stop() {
-        // up bar path O-L-H-C: sell stop at 99 first, stop for the short is 101
-        let r = day(100., 102., 98., 101.5, 1., 2., 6., 1.5).unwrap();
-        assert_eq!((r.0, r.1, r.2, r.3), (-1., 99., 101., "stop loss"));
+    fn the_minutes_give_the_order_not_the_daily_bar() {
+        // an up day whose minutes reach the buy stop first: the daily-bar path (O-L-H-C) sold at 99 first
+        assert_eq!(run_day(&[[100., 101.2, 100., 101.], [101., 101.1, 98.5, 98.6], [98.6, 102., 98.6, 101.5]]), (1., 101., 99., "stop loss"));
     }
     #[test]
-    fn trailing_stop_after_run() {
-        // up bar O-L-H-C: buy stop at 101 filled on the way to the high 104 (profit 3 > trail 1.5), then back to 102.2: trail at 104 - 1.5 = 102.5
-        let r = day(100., 104., 99.5, 102.2, 1., 2., 6., 1.5).unwrap();
-        assert_eq!((r.0, r.1, r.2, r.3), (1., 101., 102.5, "trailing stop"));
+    fn a_high_before_the_fill_does_not_trail() {
+        // low nearer the open: O-L-H-C. The short fills at 99 on the way down; the 101.0 high after it stops at 101, no trail from before the fill
+        assert_eq!(run_day(&[[100., 100.2, 98.9, 99.], [99., 99.2, 98.8, 98.9]]), (-1., 99., 98.9, "6 pm close"));
+    }
+    #[test]
+    fn trailing_stop_and_gap_fill_at_the_open() {
+        assert_eq!(run_day(&[[100., 101.5, 99.9, 101.4], [101.4, 104., 101.4, 103.9], [103.9, 103.9, 102., 102.2]]), (1., 101., 102.5, "trailing stop"));
+        assert_eq!(run_day(&[[100., 101.5, 99.9, 101.4], [98., 98.2, 97.5, 98.]]), (1., 101., 98., "stop loss"));
     }
 }

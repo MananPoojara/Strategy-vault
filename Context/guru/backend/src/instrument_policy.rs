@@ -2205,6 +2205,13 @@ mod tests {
                     assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
                     continue;
                 }
+                if d.id=="hgrail_bracket" { // R4 #982: held minutes only
+                    assert_eq!(policy(d).requirement,"declared_index_timing");
+                    for t in INTRADAY_P1_TICKERS {assert!(check(d,t,false).is_none(),"{t}");}
+                    for t in ["QQQ","NDX","DJI","NIFTYMIDCAP100"] {assert!(check(d,t,false).is_some(),"{t}");}
+                    assert!(check(d,"AAPL",true).is_some());
+                    continue;
+                }
                 if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock
                     assert_eq!(policy(d).requirement,"index_or_etf");
                     assert!(check(d,"AAPL",true).is_some());
