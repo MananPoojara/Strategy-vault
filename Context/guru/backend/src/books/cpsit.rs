@@ -102,7 +102,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     pos.enter(d, t, px, "stop");
                     // SetStopLoss works on the entry bar (R4 #957 (5)); path open, nearer extreme, other extreme, close
                     let (slvl, gap) = (px * (1. - d * stop), px == x.o[t]);
-                    let high_first = x.h[t] - x.o[t] < x.o[t] - x.l[t];
+                    let high_first = crate::intraday_ep6::open_side(x.o[t], x.h[t], x.l[t]).is_lt();
                     let after = if d > 0. { if gap || high_first { x.l[t] } else { x.c[t] } } else if gap || !high_first { x.h[t] } else { x.c[t] };
                     if stop > 0. && (after - slvl) * d <= 0. { pos.exit(t, slvl, "stop"); }
                 }
