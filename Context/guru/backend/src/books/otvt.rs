@@ -509,8 +509,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let days: Vec<i64> = x.r.iter().map(|r| day(&r.date)).collect();
     Some(match id {
         "otvt_cvr1" | "otvt_cvr1_long" | "otvt_cvr1_short" => {
-            let Some(v) = vix(x, g("src").round() as usize) else { return Some(vec![]) };
-            let sig = cvr_signals(v, u("n"));
+            let src = if g("src").round() as usize == 1 { "VXO_OHLC" } else { "VIX" }; // VIX.* = VIX_OHLC.*, with its history (R4 #933)
+            let names: Vec<String> = ["Open", "High", "Low", "Close"].iter().map(|k| format!("{src}.{k}")).collect();
+            let Some((past, v)) = super::history(x, &[&names[0], &names[1], &names[2], &names[3]]) else { return Some(vec![]) };
+            let sig = cvr_signals([&v[0], &v[1], &v[2], &v[3]], u("n")).split_off(past);
             let side: i8 = match id { "otvt_cvr1_long" => 1, "otvt_cvr1_short" => -1, _ => 0 };
             let rev = side == 0 && b("rev");
             cvr_sim(x, &sig, side, u("hold"), rev, from, to)
@@ -650,7 +652,7 @@ fn cvr_sim(x: &Ctx, sig: &[i8], side: i8, hold: usize, rev: bool, from: usize, t
     let c = &x.c;
     let mut out = Vec::new();
     let mut cur: Option<(i8, usize)> = None;
-    for i in from..=to {
+    for i in 0..=to {
         if let Some((pos, e)) = cur {
             if rev && sig[i] == -pos {
                 out.push(trade(pos as f64, e, c[e], i, c[i], "reversed".into(), false));
@@ -667,6 +669,8 @@ fn cvr_sim(x: &Ctx, sig: &[i8], side: i8, hold: usize, rev: bool, from: usize, t
             cur = Some((sig[i], i));
         }
     }
+    // R4 #930: walked from bar 0 so a position held before the window blocks; it is not entered
+    out.retain(|t: &Trade| t.legs[0].i >= from);
     out
 }
 
