@@ -64,12 +64,12 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     })
 }
 
-/// Close the open trade at `px` on bar i and, unless i is the window's last bar, open the opposite one there.
+/// Close the open trade at `px` on bar i and open the opposite one there (not on the close of the window's last bar).
 fn reverse(out: &mut Vec<Trade>, cur: &mut Option<Trade>, i: usize, to: usize, d: f64, px: f64, kind: &'static str, why: &str) {
     if let Some(t) = cur.take() {
         out.push(finish(t, i, px, i, why));
     }
-    if i < to {
+    if i < to || kind != "close" {
         *cur = Some(new_trade(d, i, px, kind, i));
     }
 }

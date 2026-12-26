@@ -175,7 +175,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             used.push(cb);
             let gap = df * (o[t] - stp) > 0.;
             let fill = if gap { o[t] } else { stp };
-            if !flat || pos.is_some() || t < from || t >= to || df * (fill - (cc + df * lim * r)) > 0. || (d > 0 && side == 2) || (d < 0 && side == 1) { continue; }
+            if !flat || pos.is_some() || t < from || df * (fill - (cc + df * lim * r)) > 0. || (d > 0 && side == 2) || (d < 0 && side == 1) { continue; }
             let fav_first = if d > 0 { hf } else { !hf };
             let tgt = match style { 0 => cc + df * 0.75 * r, 1 => cc + df * r, _ => f64::NAN };
             let new = |fill: f64, gap: bool| Pos { d: df, ei: t, ep: fill, kind: if gap { "open" } else { "stop" }, c: cc, r, stop: cc - df * tick, tgt, nxt: 0.5 };

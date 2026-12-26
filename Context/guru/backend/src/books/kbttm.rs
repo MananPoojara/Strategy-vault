@@ -86,7 +86,7 @@ fn ath(x: &Ctx, from: usize, to: usize, keep: f64, n: usize) -> Vec<Trade> {
                     }
                 }
             }
-            if cur.is_none() && !sold && t < to && h[t] > top {
+            if cur.is_none() && !sold && h[t] > top {
                 cur = Some((t, o[t].max(top)));
             }
         }

@@ -193,10 +193,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let pc = gf("pct") / 100.;
                 let cu = i > 0 && k_[i - 1] < d_[i - 1] && k_[i] > d_[i];
                 let cd = i > 0 && k_[i - 1] > d_[i - 1] && k_[i] < d_[i];
-                if !last && cu && k_[i] < gf("na") && pos.map_or(true, |q| q.0 < 0.) {
-                    if let Some(q) = pos { close(&mut out, q, i, c[i]); } pos = Some((1., i, c[i]));
-                } else if !last && cd && k_[i] > gf("nb") && pos.map_or(true, |q| q.0 > 0.) {
-                    if let Some(q) = pos { close(&mut out, q, i, c[i]); } pos = Some((-1., i, c[i]));
+                // on the last bar a held opposite position still closes; nothing opens
+                if cu && k_[i] < gf("na") && pos.map_or(!last, |q| q.0 < 0.) {
+                    if let Some(q) = pos { close(&mut out, q, i, c[i]); } pos = (!last).then_some((1., i, c[i]));
+                } else if cd && k_[i] > gf("nb") && pos.map_or(!last, |q| q.0 > 0.) {
+                    if let Some(q) = pos { close(&mut out, q, i, c[i]); } pos = (!last).then_some((-1., i, c[i]));
                 }
                 if let Some(q) = pos { ls = Some(if q.0 > 0. { ll10[i] * (1. - pc) } else { hh10[i] * (1. + pc) }); }
             }

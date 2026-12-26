@@ -83,7 +83,7 @@ fn run_fxed(x: &Ctx, from: usize, to: usize, mult: f64) -> Vec<Trade> {
                 continue;
             }
         }
-        if cur.is_some() || i >= to || !a[i - 1].is_finite() { continue; }
+        if cur.is_some() || !a[i - 1].is_finite() { continue; }
         let d = trend(i - 1);
         if d == 0. { continue; }
         if !(i - 10..i).all(|j| e[0][j].is_finite() && (if d > 0. { x.c[j] > e[0][j] } else { x.c[j] < e[0][j] })) { continue; }

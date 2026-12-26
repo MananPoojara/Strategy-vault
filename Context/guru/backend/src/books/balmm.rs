@@ -43,9 +43,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         // equal averages are a tie (rounding noise of a mean of tick prices is not a cross); NaN compares false: no side before both averages exist
         let (d, e) = (f[t] - s[t], 1e-9 * s[t].abs());
         let sd = if d > e { 1. } else if d < -e { -1. } else { 0. };
-        if sd == 0. || sd == pos.side() || t == to { continue; }
+        if sd == 0. || sd == pos.side() { continue; }
         let had = pos.out.len();
-        pos.enter(sd, t, x.c[t], "close");
+        if t < to { pos.enter(sd, t, x.c[t], "close"); } else { pos.exit(t, x.c[t], "reversed"); }
         if pos.out.len() > had && cost > 0. {
             if let Some(pts) = crate::futures::usd_points(x, t, cost) { let z = pos.out.last_mut().unwrap(); z.exit_px -= z.dir * pts; }
         }
