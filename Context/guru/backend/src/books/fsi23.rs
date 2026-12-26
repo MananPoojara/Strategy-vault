@@ -12,7 +12,7 @@
 //! after the entry signal, i.e. the entry bar, if long at its close and RSI < 15) at that close - 0.2 x the same ATR;
 //! RSI exit "THIS BAR CLOSE"; SetStopContract + SetStopLoss / SetProfitTarget of 3 x ATR (signal bar) per contract.
 //! Assumptions where TradeStation's daily-bar sequencing is not given by the source (documented, class B):
-//! stop/target act from the bar after the entry fill, on the average entry price of the position held at the prior
+//! the SetStopLoss works on the entry bar (R4 #957), the target from the bar after the entry fill, on the average entry price of the position held at the prior
 //! close; a gap through either fills at the open; stop before target on the same bar; the add-on limit is cancelled
 //! on a bar where the stop/target closed the position; legs are equal weights (NumOfContracts 1 each).
 use crate::connors::{true_range, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
@@ -36,7 +36,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "X|\"SETSTOPCONTRACT; IF StopNumATRs > 0 THEN SETSTOPLOSS(3 x ATR x BigPointValue); IF TargetNumATRs > 0 THEN SETPROFITTARGET(3 x ATR x BigPointValue)\" (StopNumATRs(3), TargetNumATRs(3); manual: \"I personally set my initial stop loss at a setting of 3 ATR\")",
             "F|eBay listing: \"designed for daily charts and trades approximately twice per month on most symbols\"; \"Profit factors generally exceed 2.0+ and more than 50% of trades are profitable\" (S&P E-mini and GBPUSD, 3 years of data; summaries were images, not in the source)",
         ],
-        notes: "Futures/forex system run on the cash index (instrument swap; percentage returns; legs weighted 1/2 + 1/2 when the add-on is enabled). Code defaults are used (filter off for the first entry). TradeStation daily-bar sequencing assumptions (class B): stop/target active from the bar after the entry fill, computed on the average entry price of the position held at the prior close, gap fills at the open, stop before target, add-on cancelled on a bar where stop/target exits. The vendor states no numeric results for an index, so none can be compared.",
+        notes: "Futures/forex system run on the cash index (instrument swap; percentage returns; legs weighted 1/2 + 1/2 when the add-on is enabled). Code defaults are used (filter off for the first entry). TradeStation daily-bar sequencing assumptions (class B): the 3-ATR stop (SetStopLoss) works on the entry bar (R4 #957); the target is active from the bar after the entry fill; both computed on the average entry price of the position held at the prior close, gap fills at the open, stop before target, add-on cancelled on a bar where stop/target exits. The vendor states no numeric results for an index, so none can be compared.",
         claim: None,
     }]
 }
@@ -127,8 +127,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if pd.add {
                     cur.as_mut().unwrap().legs.push(Leg { i: t, px, w });
                 } else if cur.is_none() {
-                    cur = Some(Trade { dir: pd.dir, legs: vec![Leg { i: t, px, w }], exit_i: t, exit_px: px, reason: String::new(),
-                        entry_kind: if limit { "limit" } else { "open" }, signal_i: t - 1, open: false, exits: vec![] });
+                    let mut q = Trade { dir: pd.dir, legs: vec![Leg { i: t, px, w }], exit_i: t, exit_px: px, reason: String::new(),
+                        entry_kind: if limit { "limit" } else { "open" }, signal_i: t - 1, open: false, exits: vec![] };
+                    // SetStopLoss works on the entry bar (R4 #957 (5)): a market or limit entry is followed by the adverse extreme
+                    let s = px - pd.dir * sk * atr_s;
+                    if sk > 0.0 && (if pd.dir > 0.0 { x.l[t] <= s } else { x.h[t] >= s }) {
+                        q.exit_px = s; q.reason = "Stop 3 ATR".into(); out.push(q); exited = true;
+                    } else {
+                        cur = Some(q);
+                    }
                 }
             }
         }
@@ -192,5 +199,10 @@ mod tests {
             for l in &t.legs { assert!(l.px >= r[l.i].low - 1e-9 && l.px <= r[l.i].high + 1e-9); }
             assert!(t.exit_px >= r[t.exit_i].low - 1e-9 && t.exit_px <= r[t.exit_i].high + 1e-9);
         }
+        // R4 #957 (5): the 3-ATR stop works on the entry bar
+        let (mut r, e, d) = (r.clone(), ts[0].legs[0].i, ts[0].dir);
+        if d > 0.0 { r[e].low = 1.0 } else { r[e].high = 1000.0 }
+        let t = run("fsi23_rsi23", &Ctx::new(&r, &r, &[]), 250, 399, &Params::new()).unwrap();
+        assert_eq!((t[0].exit_i, t[0].reason.as_str()), (e, "Stop 3 ATR"));
     }
 }

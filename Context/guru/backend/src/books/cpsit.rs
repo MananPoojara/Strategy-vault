@@ -6,7 +6,7 @@ use super::tselhs::Book;
 pub const REVIEWED: &[&str] = &["cpsit_situational", "cpsit_trend2", "cpsit_trend1"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "A|[Declared readings, lane K2, 4] (1) The printed code buys 5 S&P points above the signal close; on Indian prices this is the same fraction of price: 0.4% of the signal close (5 points on an S&P near 1,200), a parameter. (2) The printed SetStopLoss(7000) is USD 7,000 per S&P contract = 28 points at USD 250 a point, about 2.5% of an S&P near 1,100: read as a 2.5% stop from the entry price (a parameter), checked from the bar after entry and filled at the stop or at a gap open beyond it. (3) The prose says the short side is the long rules 'reversed', but the printed code differs (two up bars, open below H - .8 x Range, close above L + .7 x Range, on both bars); the printed code is coded, not the mirror. (4) A stop order that the next open gaps through fills at that open (the page: 'if tomorrow's open is greater than today's close + 5 then it is a market order'). The page text says 'close in the lower 80%' but the code (C < H - .8 x Range, the lowest 20%) controls.";
+const NOTE: &str = "A|[Declared readings, lane K2, 4] (1) The printed code buys 5 S&P points above the signal close; on Indian prices this is the same fraction of price: 0.4% of the signal close (5 points on an S&P near 1,200), a parameter. (2) The printed SetStopLoss(7000) is USD 7,000 per S&P contract = 28 points at USD 250 a point, about 2.5% of an S&P near 1,100: read as a 2.5% stop from the entry price (a parameter), working on the entry bar as TradeStation's built-in stop does (R4 #957; after an intraday entry the bar is walked open, nearer extreme, other extreme, close) and filled at the stop or at a gap open beyond it. (3) The prose says the short side is the long rules 'reversed', but the printed code differs (two up bars, open below H - .8 x Range, close above L + .7 x Range, on both bars); the printed code is coded, not the mirror. (4) A stop order that the next open gaps through fills at that open (the page: 'if tomorrow's open is greater than today's close + 5 then it is a market order'). The page text says 'close in the lower 80%' but the code (C < H - .8 x Range, the lowest 20%) controls.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "cpsit_situational", name: "Capstone Situational System: two down closes in the low 20% of range with opens in the top 30%, buy stop; exit at the first profitable close", group: "Capstone situational system (EasyLanguage on the page)", session: 0, dir: "Long/Short", status: Status::Live,
@@ -97,7 +97,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some((d, lvl)) = pend.take() {
             if pos.side() == 0. {
                 let hit = if d > 0. { x.h[t] >= lvl } else { x.l[t] <= lvl };
-                if hit { let px = if d > 0. { x.o[t].max(lvl) } else { x.o[t].min(lvl) }; pos.enter(d, t, px, "stop"); }
+                if hit {
+                    let px = if d > 0. { x.o[t].max(lvl) } else { x.o[t].min(lvl) };
+                    pos.enter(d, t, px, "stop");
+                    // SetStopLoss works on the entry bar (R4 #957 (5)); path open, nearer extreme, other extreme, close
+                    let (slvl, gap) = (px * (1. - d * stop), px == x.o[t]);
+                    let high_first = x.h[t] - x.o[t] < x.o[t] - x.l[t];
+                    let after = if d > 0. { if gap || high_first { x.l[t] } else { x.c[t] } } else if gap || !high_first { x.h[t] } else { x.c[t] };
+                    if stop > 0. && (after - slvl) * d <= 0. { pos.exit(t, slvl, "stop"); }
+                }
             }
         }
         if pos.side() != 0. && stop > 0. && pos.entry_bar().is_some_and(|e| e < t) {
@@ -143,6 +151,12 @@ mod tests {
         assert_eq!(t[0].legs[0].i, 3);
         assert!(t[0].legs[0].px >= 101. * 1.004 - 1e-9);
         assert_eq!(t[0].exit_i, 3);
+        // R4 #957 (5): the stop works on the entry bar: a low under it before the close stops the trade there
+        let mut r = r.clone();
+        r[3].low = 90.0;
+        let t = run("cpsit_situational", &Ctx::new(&r, &r, &[]), 0, 4, &Params::new()).unwrap();
+        assert_eq!((t[0].exit_i, t[0].reason.as_str()), (3, "stop"));
+        assert!((t[0].exit_px - t[0].legs[0].px * 0.975).abs() < 1e-9);
     }
     #[test]
     fn a_mark_hit_exactly_meets_at_most_but_not_below() {
