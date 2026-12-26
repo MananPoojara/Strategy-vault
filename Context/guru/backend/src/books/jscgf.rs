@@ -228,7 +228,7 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
                         if s != 0 { sig[i] = s; held = s; }
                     }
                 }
-                if i >= n && tr[i] / (tr[i - n..i].iter().sum::<f64>() / n as f64) > k { last_w = Some(i); }
+                if i >= n && crate::connors::dm_gt(tr[i] / (tr[i - n..i].iter().sum::<f64>() / n as f64), k, k) { last_w = Some(i); }
                 if let Some(w) = last_w {
                     if i - w == n2 && w >= n1 {
                         let hi = th[w - n1..=i].iter().copied().fold(f64::MIN, f64::max);
@@ -246,12 +246,12 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
                 let a = fast.as_ref().map_or(x.c[i], |f| f[i]);
                 if !(a.is_finite() && slow[i].is_finite()) { continue; }
                 let prev = side;
-                if a > slow[i] { side = 1 } else if a < slow[i] { side = -1 }
+                if crate::connors::dm_gt(a, slow[i], x.c[i]) { side = 1 } else if crate::connors::dm_gt(slow[i], a, x.c[i]) { side = -1 } // R4 #937
                 if i < from { continue; }
                 if prev != 0 && side != prev { pend = side; } // a crossover inside the window
                 if pend == 0 || pend == held { continue; }
                 // p.250: the signal is accepted only while the average moves its way (compared with yesterday's average)
-                let ok = !filter || (i > 0 && slow[i - 1].is_finite() && (slow[i] - slow[i - 1]) * pend as f64 > 0.0);
+                let ok = !filter || (i > 0 && slow[i - 1].is_finite() && { let (up, dn) = if pend > 0 { (slow[i], slow[i - 1]) } else { (slow[i - 1], slow[i]) }; crate::connors::dm_gt(up, dn, x.c[i]) });
                 if ok { sig[i] = pend; held = pend; }
             }
         }

@@ -772,12 +772,12 @@ fn lowest(v: &[f64], n: usize, cb: usize) -> f64 { v[cb + 1 - n..=cb].iter().cop
 /// sc1lobr / sc1hibr: ties keep the current bar, else the OLDEST bar of the extreme.
 fn lowest_bar(v: &[f64], m: usize, cb: usize) -> usize {
     let (mut a, mut ans) = (v[cb], cb);
-    for i in cb + 1 - m..cb { if v[i] < a { a = v[i]; ans = i; } }
+    for i in cb + 1 - m..cb { if crate::connors::dm_gt(a, v[i], v[i]) { a = v[i]; ans = i; } }
     ans
 }
 fn highest_bar(v: &[f64], m: usize, cb: usize) -> usize {
     let (mut a, mut ans) = (v[cb], cb);
-    for i in cb + 1 - m..cb { if v[i] > a { a = v[i]; ans = i; } }
+    for i in cb + 1 - m..cb { if crate::connors::dm_gt(v[i], a, v[i]) { a = v[i]; ans = i; } }
     ans
 }
 /// StochOsc type 1 (fast %K) / 2 (slow %K = fast %D).
@@ -1138,8 +1138,9 @@ impl Net {
     }
 }
 
-fn cross_up(a: &[f64], b: &[f64], c: usize) -> bool { a[c] >= b[c] && a[c - 1] < b[c - 1] }
-fn cross_dn(a: &[f64], b: &[f64], c: usize) -> bool { a[c] < b[c] && a[c - 1] >= b[c - 1] }
+// R4 #937: two computed lines equal except for rounding have not crossed yet; `px` scales the 1e-9 (price for price lines and MACD, 100 for oscillators)
+fn cross_up(a: &[f64], b: &[f64], c: usize, px: f64) -> bool { crate::connors::dm_ge(a[c], b[c], px) && crate::connors::dm_gt(b[c - 1], a[c - 1], px) }
+fn cross_dn(a: &[f64], b: &[f64], c: usize, px: f64) -> bool { crate::connors::dm_gt(b[c], a[c], px) && crate::connors::dm_ge(a[c - 1], b[c - 1], px) }
 // R4 #932/#932: a line flat except for rounding is flat (own level: price averages, or a bounded oscillator)
 fn turns_up(a: &[f64], c: usize) -> bool { crate::connors::dm_ge(a[c], a[c - 1], a[c]) && crate::connors::dm_gt(a[c - 2], a[c - 1], a[c]) }
 fn turns_dn(a: &[f64], c: usize) -> bool { crate::connors::dm_gt(a[c - 1], a[c], a[c]) && crate::connors::dm_ge(a[c - 1], a[c - 2], a[c]) }
@@ -1169,7 +1170,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             drive(x, from, to, WARM.max(nn + 1), false, t.ord, false, ses, &atr50, |cb, _| {
                 let (hh, ll) = (highest(&x.h, nn, cb), lowest(&x.l, nn, cb));
                 let pr = (x.c[cb] - ll) / (hh - ll);
-                if pr >= 0.5 { (1, hh) } else if pr < 0.5 { (-1, ll) } else { (0, 0.) } // hh == ll: NaN, no order
+                if crate::connors::dm_ge(pr, 0.5, 1.) { (1, hh) } else if pr < 0.5 { (-1, ll) } else { (0, 0.) } // hh == ll: NaN, no order
             })
         }
         M::Vb { .. } | M::VbCcy => {
@@ -1180,7 +1181,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             drive(x, from, to, WARM.max(al + 2).max(ah + 2), false, t.ord, long_only, ses, &atr50, |cb, _| {
                 let (up, dn) = (ema[cb - 1] + bw * atr[cb - 1], ema[cb - 1] - bw * atr[cb - 1]);
                 let tr = !adx || ax[cb] > highest(&ax, ah, cb - 1);
-                let s = if tr && x.c[cb] > up { 1 } else if tr && x.c[cb] < dn { -1 } else { 0 };
+                let s = if tr && crate::connors::dm_gt(x.c[cb], up, x.c[cb]) { 1 } else if tr && crate::connors::dm_gt(dn, x.c[cb], x.c[cb]) { -1 } else { 0 };
                 (s, std_stop(cb, s))
             })
         }
@@ -1198,8 +1199,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let lov = vec![lo; n]; let hiv = vec![hi; n];
             let obos = t.m != M::StochSig;
             drive(x, from, to, WARM, false, t.ord, false, ses, &atr50, |cb, _| {
-                let s = if obos { if cross_up(&osc, &lov, cb) { 1 } else if cross_dn(&osc, &hiv, cb) { -1 } else { 0 } }
-                    else if cross_up(&osc, &sig, cb) { 1 } else if cross_dn(&osc, &sig, cb) { -1 } else { 0 };
+                let s = if obos { if cross_up(&osc, &lov, cb, 100.) { 1 } else if cross_dn(&osc, &hiv, cb, 100.) { -1 } else { 0 } }
+                    else if cross_up(&osc, &sig, cb, 100.) { 1 } else if cross_dn(&osc, &sig, cb, 100.) { -1 } else { 0 };
                 (s, std_stop(cb, s))
             })
         }
@@ -1208,7 +1209,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if fl >= sl { return Some(vec![]); } // the book's code skips fast >= slow
             let (fa, sa) = (sma(&x.c, fl), sma(&x.c, sl));
             drive(x, from, to, WARM.max(sl + 1), false, t.ord, false, ses, &atr50, |cb, _| {
-                let s = if cross_up(&fa, &sa, cb) { 1 } else if cross_dn(&fa, &sa, cb) { -1 } else { 0 };
+                let s = if cross_up(&fa, &sa, cb, x.c[cb]) { 1 } else if cross_dn(&fa, &sa, cb, x.c[cb]) { -1 } else { 0 };
                 (s, std_stop(cb, s))
             })
         }
@@ -1226,9 +1227,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (fa, sa) = (avg(&x.c, fl), avg(&x.c, sl));
             drive(x, from, to, WARM.max(sl + 1), false, t.ord, false, ses, &atr50, |cb, _| {
                 let s = match mo {
-                    1 => if cross_up(&fa, &sa, cb) { 1 } else if cross_dn(&fa, &sa, cb) { -1 } else { 0 },
-                    3 => if cross_up(&fa, &sa, cb) { -1 } else if cross_dn(&fa, &sa, cb) { 1 } else { 0 },
-                    _ => if sa[cb] > sa[cb - 1] && cross_dn(&fa, &sa, cb) { 1 } else if sa[cb] < sa[cb - 1] && cross_up(&fa, &sa, cb) { -1 } else { 0 },
+                    1 => if cross_up(&fa, &sa, cb, x.c[cb]) { 1 } else if cross_dn(&fa, &sa, cb, x.c[cb]) { -1 } else { 0 },
+                    3 => if cross_up(&fa, &sa, cb, x.c[cb]) { -1 } else if cross_dn(&fa, &sa, cb, x.c[cb]) { 1 } else { 0 },
+                    _ => if crate::connors::dm_gt(sa[cb], sa[cb - 1], sa[cb]) && cross_dn(&fa, &sa, cb, x.c[cb]) { 1 } else if crate::connors::dm_gt(sa[cb - 1], sa[cb], sa[cb]) && cross_up(&fa, &sa, cb, x.c[cb]) { -1 } else { 0 },
                 };
                 (s, std_stop(cb, s))
             })
@@ -1240,8 +1241,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let sr = t.m == M::MaSr;
             drive(x, from, to, WARM.max(sl + 1), false, t.ord, false, ses, &atr50, |cb, _| {
                 let s = if sr {
-                    if sa[cb] > sa[cb - 1] && cross_dn(&fa, &sa, cb) { 1 } else if sa[cb] < sa[cb - 1] && cross_up(&fa, &sa, cb) { -1 } else { 0 }
-                } else if cross_up(&fa, &sa, cb) { -1 } else if cross_dn(&fa, &sa, cb) { 1 } else { 0 };
+                    if crate::connors::dm_gt(sa[cb], sa[cb - 1], sa[cb]) && cross_dn(&fa, &sa, cb, x.c[cb]) { 1 } else if crate::connors::dm_gt(sa[cb - 1], sa[cb], sa[cb]) && cross_up(&fa, &sa, cb, x.c[cb]) { -1 } else { 0 }
+                } else if cross_up(&fa, &sa, cb, x.c[cb]) { -1 } else if cross_dn(&fa, &sa, cb, x.c[cb]) { 1 } else { 0 };
                 (s, std_stop(cb, s))
             })
         }
@@ -1256,7 +1257,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let m: Vec<f64> = { let (f, sl) = (xavg(&x.c, u("fast")), xavg(&x.c, u("slow"))); (0..n).map(|i| f[i] - sl[i]).collect() };
             let sig = xavg(&m, 9);
             drive(x, from, to, WARM, false, t.ord, false, ses, &atr50, |cb, _| {
-                let s = if cross_up(&m, &sig, cb) { 1 } else if cross_dn(&m, &sig, cb) { -1 } else { 0 };
+                let s = if cross_up(&m, &sig, cb, x.c[cb]) { 1 } else if cross_dn(&m, &sig, cb, x.c[cb]) { -1 } else { 0 };
                 (s, std_stop(cb, s))
             })
         }
@@ -1308,11 +1309,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             drive(x, from, to, WARM, true, t.ord, false, ses, &atr50, |cb, _| {
                 let kk = cb + disp;
                 let s = match k {
-                    1 => { let tmp = th * ma1[kk]; if sv[kk] > tmp && sv[kk - 1] <= tmp { 1 } else if sv[kk] < -tmp && sv[kk - 1] >= -tmp { -1 } else { 0 } }
-                    2 => if cross_up(&ma1, &ma2, kk) { 1 } else if cross_dn(&ma1, &ma2, kk) { -1 } else { 0 },
-                    3 => if cross_up(&ma1, &ma2, kk) { if stc[cb] < 25. { 1 } else { 0 } } else if cross_dn(&ma1, &ma2, kk) { if stc[cb] > 75. { -1 } else { 0 } } else { 0 },
-                    _ => if cross_up(&ma1, &ma2, kk) { if stc[cb] < 25. { 1 } else if stc[cb] > 75. { -1 } else { 0 } }
-                         else if cross_dn(&ma1, &ma2, kk) { if stc[cb] > 75. { -1 } else if stc[cb] < 25. { 1 } else { 0 } } else { 0 },
+                    1 => { let tmp = th * ma1[kk]; let u = tmp.abs().max(1.); let above = |a: f64, b: f64| crate::connors::dm_gt(a, b, u);
+                        if above(sv[kk], tmp) && !above(sv[kk - 1], tmp) { 1 } else if above(-tmp, sv[kk]) && !above(-tmp, sv[kk - 1]) { -1 } else { 0 } }
+                    2 => if cross_up(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { 1 } else if cross_dn(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { -1 } else { 0 },
+                    3 => if cross_up(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { if crate::connors::dm_gt(25., stc[cb], 100.) { 1 } else { 0 } } else if cross_dn(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { if crate::connors::dm_gt(stc[cb], 75., 100.) { -1 } else { 0 } } else { 0 },
+                    _ => if cross_up(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { if crate::connors::dm_gt(25., stc[cb], 100.) { 1 } else if crate::connors::dm_gt(stc[cb], 75., 100.) { -1 } else { 0 } }
+                         else if cross_dn(&ma1, &ma2, kk, ma2[kk].abs().max(1.)) { if crate::connors::dm_gt(stc[cb], 75., 100.) { -1 } else if crate::connors::dm_gt(25., stc[cb], 100.) { 1 } else { 0 } } else { 0 },
                 };
                 (s, std_stop(cb, s))
             })

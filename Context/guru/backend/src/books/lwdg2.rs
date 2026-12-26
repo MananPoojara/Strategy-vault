@@ -256,8 +256,8 @@ fn weekly(x: &Ctx, from: usize, to: usize, off: f64) -> Vec<Trade> {
             if a == 2 { *pos = Some((-1.0, i, px, w, f64::NAN)); }
         };
         if let Some((d, _, _, _, st)) = pos { if st.is_finite() && d * (o[i] - st) <= 0.0 { fill(&mut pos, &mut out, 0, o[i]); } }
-        if let Some(b) = buy { if o[i] >= b && pos.map_or(true, |q| q.0 < 0.0) { fill(&mut pos, &mut out, 1, o[i]); } }
-        if let Some(sl) = sell { if o[i] <= sl && pos.map_or(true, |q| q.0 > 0.0) { fill(&mut pos, &mut out, 2, o[i]); } }
+        if let Some(b) = buy { if crate::intraday::px_ge(o[i], b) && pos.map_or(true, |q| q.0 < 0.0) { fill(&mut pos, &mut out, 1, o[i]); } }
+        if let Some(sl) = sell { if crate::intraday::px_le(o[i], sl) && pos.map_or(true, |q| q.0 > 0.0) { fill(&mut pos, &mut out, 2, o[i]); } }
         // 2. along the bar path O -> nearer extreme -> other extreme -> C
         let path = if crate::intraday_ep6::ts_high_first(o[i], h[i], l[i]) { [o[i], h[i], l[i], x.c[i]] } else { [o[i], l[i], h[i], x.c[i]] };
         for s in 0..3 {
@@ -266,7 +266,7 @@ fn weekly(x: &Ctx, from: usize, to: usize, off: f64) -> Vec<Trade> {
             loop {
                 let mut best: Option<(f64, u8)> = None; // 0 stop, 1 buy entry, 2 sell entry
                 let mut add = |lv: f64, a: u8| {
-                    let inside = lv.is_finite() && if up { lv > cur && lv <= end } else { lv < cur && lv >= end };
+                    let inside = lv.is_finite() && { use crate::intraday::{px_ge, px_gt}; if up { px_gt(lv, cur) && px_ge(end, lv) } else { px_gt(cur, lv) && px_ge(lv, end) } };
                     if inside && best.map_or(true, |(b, _)| if up { lv < b } else { lv > b }) { best = Some((lv, a)); }
                 };
                 if let Some((d, _, _, _, st)) = pos { if (d > 0.0) != up { add(st, 0); } }

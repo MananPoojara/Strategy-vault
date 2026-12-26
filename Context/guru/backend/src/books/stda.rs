@@ -50,15 +50,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
             if let Some((px, why)) = hit { out.push(mk(dir, ei, ep, t, px, why, false)); pos = None; last_exit = t; }
             else if t >= ei + 8 { out.push(mk(dir, ei, ep, t, x.c[t], "exit after eight days", false)); pos = None; last_exit = t; }
             else {
-                let reached = if dir > 0.0 { x.h[t] >= ep * 1.006 } else { x.l[t] <= ep * 0.994 };
+                let reached = if dir > 0.0 { crate::intraday::px_ge(x.h[t], ep * 1.006) } else { crate::intraday::px_le(x.l[t], ep * 0.994) };
                 pos = Some((dir, ei, ep, armed || reached));
             }
         }
         if pos.is_none() && last_exit != t && ma_obv[t].is_finite() && t >= 6 && ma6[t - 1].is_finite() {
-            let hi_up = x.h[t] > ma6[t] && x.h[t - 1] <= ma6[t - 1];
-            let cl_up = x.c[t] > ma6[t] && x.c[t - 1] <= ma6[t - 1];
-            let lo_dn = x.l[t] < ma6[t] && x.l[t - 1] >= ma6[t - 1];
-            let cl_dn = x.c[t] < ma6[t] && x.c[t - 1] >= ma6[t - 1];
+            // R4 #937: the average is computed; a price equal to it except for rounding is on it
+            let above = |p: f64, i: usize| crate::connors::dm_gt(p, ma6[i], p);
+            let below = |p: f64, i: usize| crate::connors::dm_gt(ma6[i], p, p);
+            let hi_up = above(x.h[t], t) && !above(x.h[t - 1], t - 1);
+            let cl_up = above(x.c[t], t) && !above(x.c[t - 1], t - 1);
+            let lo_dn = below(x.l[t], t) && !below(x.l[t - 1], t - 1);
+            let cl_dn = below(x.c[t], t) && !below(x.c[t - 1], t - 1);
             if obv[t] > ma_obv[t] && hi_up && cl_up { pos = Some((1.0, t, x.c[t], false)); }
             else if obv[t] < ma_obv[t] && lo_dn && cl_dn { pos = Some((-1.0, t, x.c[t], false)); }
         }

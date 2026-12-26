@@ -891,14 +891,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in 15..=to {
                 if let Some((t, e)) = cur.take() {
                     let stop = hh(&x.h, i - 1, 5);
-                    if (same_day || i > e) && x.h[i] >= stop { close(t, i, x.o[i].max(stop), "5-day-high stop", &mut out); }
+                    if (same_day || i > e) && crate::intraday::px_ge(x.h[i], stop) { close(t, i, x.o[i].max(stop), "5-day-high stop", &mut out); }
                     else { cur = Some((t, e)); }
                 }
                 if i == to || cur.is_some() || i + 1 < from { continue; }
                 let j = i - 1;
                 let avg = (j + 1 - 15..=j).map(|k| (x.c[k] - x.o[k]).abs()).sum::<f64>() / 15.;
-                let dark = x.c[i] < x.o[i] && x.c[j] > x.o[j] && x.o[i] > x.h[j] && x.c[i] < (x.o[j] + x.c[j]) / 2.;
-                if dark && (x.c[j] - x.o[j] - 0.3 * avg) / (0.7 * avg) > 0.5 && rsi[i] > 50. {
+                let dark = x.c[i] < x.o[i] && x.c[j] > x.o[j] && x.o[i] > x.h[j] && crate::connors::dm_gt((x.o[j] + x.c[j]) / 2., x.c[i], x.c[i]);
+                if dark && crate::connors::dm_gt((x.c[j] - x.o[j] - 0.3 * avg) / (0.7 * avg), 0.5, 1.) && crate::connors::dm_gt(rsi[i], 50., 100.) { // R4 #937
                     let t = new_trade(-1., i + 1, x.o[i + 1], "open", i);
                     // entered at the next bar: its stop is tested in that bar's turn
                     cur = Some((t, i + 1));
@@ -926,7 +926,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let ok = |i: usize| i + 1 >= lb && osc[i + 1 - lb..=i].iter().all(|v| v.is_finite());
             let sig = |i: usize| -> f64 {
                 if !ok(i) { return 0.; }
-                if osc[i] == hh(&osc, i, lb) && osc[i] > 0. { 1. } else if osc[i] == ll(&osc, i, lb) && osc[i] < 0. { -1. } else { 0. }
+                // R4 #937: the oscillator is a difference of averages; equal except for rounding is equal
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[i]);
+                if !gt(hh(&osc, i, lb), osc[i]) && gt(osc[i], 0.) { 1. } else if !gt(osc[i], ll(&osc, i, lb)) && gt(0., osc[i]) { -1. } else { 0. }
             };
             let mut cur: Option<Trade> = None;
             for i in from.max(sl).max(1)..=to {

@@ -840,7 +840,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let c1 = |i: usize| at(c, i, 1);
     if crate::intraday_ep::id(id) { return Some(intraday_ep(id, x, from, to)); } // intraday EP block (K39)
     let tr = match id {
-        "acbff_c40" => { let a = mean(c, u("n")); day(&|i| (c[i] > a[i], c[i] < a[i])) }
+        "acbff_c40" => { let a = mean(c, u("n")); day(&|i| (dm_gt(c[i], a[i], c[i]), dm_gt(a[i], c[i], c[i]))) }
         "acbff_forever_long" => {
             let pp = u("p"); let tp = g("target"); let lw = low(c, pp);
             engine_ep6(x, from, to, on, |i, ps, nx, _| { // lane K73 (#276 (7)): the limit entry and the target on one day via EP6
@@ -848,7 +848,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if ps.mp == 1 { put(nx, Sell, T::Lim(ps.ep + tp), "profit target"); }
             })
         }
-        "acbff_2v5" => { let (a2, a5) = (mean(c, 2), mean(c, 5)); day(&|i| (a2[i] < a5[i], a2[i] > a5[i])) }
+        "acbff_2v5" => { let (a2, a5) = (mean(c, 2), mean(c, 5)); day(&|i| (dm_gt(a5[i], a2[i], c[i]), dm_gt(a2[i], a5[i], c[i]))) }
         "acbff_fade2c" => day(&|i| (i >= 2 && c[i] < c[i - 1] && c[i - 1] < c[i - 2], i >= 2 && c[i] > c[i - 1] && c[i - 1] > c[i - 2])),
         "acbff_ext50" => { let m = u("m"); let (hb, lb) = (xbar(c, m, true), xbar(c, m, false)); day(&|i| (hb[i] > lb[i], hb[i] < lb[i])) }
         "acbff_three" => { let f = five(x, u("e"), u("n"), u("p"), u("q"), 10, 15, false); day(&|i| { let s = f.q[i] + f.u[i] + f.xo[i]; (s > 0.0, s < 0.0) }) }
@@ -861,7 +861,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 match half { 1 => (nb, ns), 2 => (wb, ws), _ => (nb || wb, ns || ws) }
             })
         }
-        "acbff_hl15" => { let k = u("n"); let (ah, al) = (mean(h, k), mean(l, k)); day(&|i| { let m = (ah[i] + al[i]) / 2.0; (c[i] > m, c[i] < m) }) }
+        "acbff_hl15" => { let k = u("n"); let (ah, al) = (mean(h, k), mean(l, k)); day(&|i| { let m = (ah[i] + al[i]) / 2.0; (dm_gt(c[i], m, c[i]), dm_gt(m, c[i], c[i])) }) }
         "acbff_five" | "acbff_five_4of5" | "acbff_c3_124" | "acbff_c3_125" | "acbff_c3_134" | "acbff_c3_135" | "acbff_c3_145"
         | "acbff_c3_234" | "acbff_c3_235" | "acbff_c3_245" | "acbff_c3_345" => {
             let f = five(x, 40, 2, 5, 50, 10, 15, false);
@@ -1057,8 +1057,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             engine(x, from, to, |i, ps, nx, _| {
                 if i < 21 { return; }
                 let (o1, d) = (op[i + 1], k * (h[i] - l[i]));
-                if ps.mp < 1 && c[i] > ma[i - 1] { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
-                if ps.mp > -1 && c[i] < ma[i - 1] { put(nx, Short, T::Stop(o1 - d), "short stop"); }
+                if ps.mp < 1 && dm_gt(c[i], ma[i - 1], c[i]) { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
+                if ps.mp > -1 && dm_gt(ma[i - 1], c[i], c[i]) { put(nx, Short, T::Stop(o1 - d), "short stop"); }
             })
         }
         "acbff_rx_filter" => {
@@ -1088,8 +1088,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }),
         "acbff_5d_avg_fade" => {
             let (al, ah) = (mean(l, 5), mean(h, 5));
-            let xs: Vec<f64> = (0..n).map(|i| if c[i] < al[i] { 1.0 } else { 0.0 }).collect();
-            let ys: Vec<f64> = (0..n).map(|i| if c[i] > ah[i] { 1.0 } else { 0.0 }).collect();
+            let xs: Vec<f64> = (0..n).map(|i| if dm_gt(al[i], c[i], c[i]) { 1.0 } else { 0.0 }).collect();
+            let ys: Vec<f64> = (0..n).map(|i| if dm_gt(c[i], ah[i], c[i]) { 1.0 } else { 0.0 }).collect();
             let (lx, ly) = (low(&xs, 3), low(&ys, 3));
             let late = if g("exit_late") >= 0.5 { 2 } else { 1 };
             engine(x, from, to, |i, ps, nx, _| {
@@ -1169,14 +1169,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "acbff_5v15" => {
             let (a5, a15) = (mean(c, 5), mean(c, 15));
-            let gt = |i: usize, k: usize| i >= k && a5[i - k] > a15[i - k];
-            let lt = |i: usize, k: usize| i >= k && a5[i - k] < a15[i - k];
+            let gt = |i: usize, k: usize| i >= k && dm_gt(a5[i - k], a15[i - k], c[i]);
+            let lt = |i: usize, k: usize| i >= k && dm_gt(a15[i - k], a5[i - k], c[i]);
             perp(&|i| (gt(i, 0) && gt(i, 1) && gt(i, 2) && lt(i, 3), lt(i, 0) && lt(i, 1) && lt(i, 2) && gt(i, 3)))
         }
         "acbff_3v30" => {
             let (a3, a30) = (mean(c, 3), mean(c, 30));
-            let gt = |i: usize, k: usize| i >= k && a3[i - k] > a30[i - k];
-            let lt = |i: usize, k: usize| i >= k && a3[i - k] < a30[i - k];
+            let gt = |i: usize, k: usize| i >= k && dm_gt(a3[i - k], a30[i - k], c[i]);
+            let lt = |i: usize, k: usize| i >= k && dm_gt(a30[i - k], a3[i - k], c[i]);
             engine(x, from, to, |i, _, nx, _| {
                 if lt(i, 3) && gt(i, 2) && gt(i, 1) && gt(i, 0) { put(nx, Buy, T::Mkt, "buy"); }
                 if lt(i, 0) { put(nx, Sell, T::Mkt, "3-day below 30-day"); }
