@@ -90,7 +90,7 @@ pub fn run_ts_pp_ep6(x: &Ctx, from: usize, to: usize, ep6: bool, mut f: impl FnM
             }
             loop {
                 let hit = (0..pending.len()).find(|&k| { let od = pending[k]; !s.done[k] && s.valid(&od) && match od.p {
-                    P::Stop(v) => if rising(od.a) { op >= v } else { op <= v }, P::Lim(v) => if rising(od.a) { op <= v } else { op >= v }, P::Mkt => false } });
+                    P::Stop(v) => if rising(od.a) { op >= v } else { op <= v }, P::Lim(v) => if rising(od.a) { op <= v } else { op >= v }, P::Mkt | P::FillStop(_) => false } });
                 match hit { Some(k) => { let od = pending[k]; s.exec(od, k, i, op, kind(&od)); } None => break }
             }
             drain(&mut s, &mut out, crate::intraday_ep6::Day::Plain);

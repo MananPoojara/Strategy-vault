@@ -56,7 +56,9 @@ pub fn true_low(x: &Ctx) -> Vec<f64> { (0..x.c.len()).map(|i| if i == 0 { x.l[0]
 pub enum A { Buy, Sell, Xl, Xs }
 #[allow(dead_code)]
 #[derive(Clone, Copy, Debug)]
-pub enum P { Mkt, Stop(f64), Lim(f64) }
+pub enum P { Mkt, Stop(f64), Lim(f64),
+    /// exit order only: stop this fraction of the fill price away from it (TradeStation SetStopLoss on the entry bar, R4 #954)
+    FillStop(f64) }
 #[derive(Clone, Copy, Debug)]
 pub struct O { pub a: A, pub p: P, pub tag: &'static str, pub from: &'static str }
 pub fn o(a: A, p: P, tag: &'static str) -> O { O { a, p, tag, from: "" } }
@@ -116,12 +118,19 @@ impl<'a> Eng<'a> {
                 if matches!(od.p, P::Mkt) && (pass == 0) == is_exit && !done[k] && self.s.valid(od) { done[k] = true; self.s.exec(od, i, op, "open", i - 1); }
             }
         }
+        // the entry price is known once the open orders have filled
+        let at_fill = |od: &O| match (od.p, self.s.cur.as_ref()) {
+            (P::FillStop(k), Some(t)) if self.s.valid(od) => O { p: P::Stop(t.legs[0].px * if od.a == A::Xl { 1.0 - k } else { 1.0 + k }), ..*od },
+            _ => *od,
+        };
+        let ords: Vec<O> = ords.iter().map(at_fill).collect();
+        let ords = &ords[..];
         let rising = |a: A| matches!(a, A::Buy | A::Xs);
         loop {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.s.valid(od) && match od.p {
                 P::Stop(s) => if rising(od.a) { crate::intraday::px_ge(op, s) } else { crate::intraday::px_le(op, s) },
                 P::Lim(s) => if rising(od.a) { crate::intraday::px_le(op, s) } else { crate::intraday::px_ge(op, s) },
-                P::Mkt => false,
+                P::Mkt | P::FillStop(_) => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { done[k] = true; let od = ords[k]; self.s.exec(&od, i, op, kind(&od), i - 1); } None => break }
         }
@@ -181,7 +190,7 @@ impl<'a> Eng<'a> {
         self.drain(crate::intraday_ep6::Day::Plain);
     }
 }
-fn kind(od: &O) -> &'static str { match od.p { P::Mkt => "open", P::Stop(_) => "stop", P::Lim(_) => "limit" } }
+fn kind(od: &O) -> &'static str { match od.p { P::Mkt => "open", P::Stop(_) | P::FillStop(_) => "stop", P::Lim(_) => "limit" } }
 
 /// Run strategy code `f(i, state, close_orders, next_bar_orders)` on every bar 0..=to (so the code's own variables
 /// evolve from the first bar); orders are taken from `from` on. The position open at `to` is marked to its close.
