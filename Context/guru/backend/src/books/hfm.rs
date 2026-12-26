@@ -102,7 +102,7 @@ const BOND_RULES: &[&str] = &[
 const HV_RULES: &[&str] = &[
     "F|Signal: the 10-day historical volatility reaches half or less of its 100-day historical volatility (\"a major move for that market is nearing\")",
     "F|Counted once per episode: the first day the ratio drops to 0.5 or below",
-    "E|The book gives no direction (\"a personal choice\": straddles, trend-line breaks, breakouts). Coded with the breakout choice: buy stop at the signal day's high / sell stop at its low, whichever trades first within N days",
+    "E|The book gives no direction (\"a personal choice\": straddles, trend-line breaks, breakouts). Coded with the breakout choice: buy stop at the signal day's high / sell stop at its low, whichever trades first within N days; a new signal while these orders work is skipped, also after they run out (our reading, R4 #973)",
     "X|Exit on the close N days after entry (the book's moves play out over 2 days to 6 weeks; 20 days by default). The book gives no stop",
 ];
 
@@ -489,7 +489,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     }
                 }
                 let Some((k, dir, px)) = entered else {
-                    i = s + 1;
+                    i = s + arm.max(1); // R4 #973: the older orders hold; the next setup is read from the close of their last day
                     continue;
                 };
                 let (t, e) = (mk(dir, k, px, "stop"), k + hold);
@@ -760,5 +760,17 @@ mod tests {
         assert!((t[0].legs[0].px - 479.55).abs() < 1e-9);
         let t = run("hfm_chadtp", &x, 0, 11, &ps(&[("off", 0.0), ("pts", 0.10)])).unwrap(); // ticker "T": pts ignored
         assert!((t[0].legs[0].px - 479.65).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_setup_that_appears_while_the_orders_work_is_not_traded_later() {
+        // HV(2)/HV(10): setup at bar 22 (wide range, never filled), a second one at bar 25, broken on bar 26
+        let r = rows(&(0..40).map(|i| {
+            let c: f64 = match i { 0..=19 => if i % 2 == 0 { 100. } else { 104. }, 20..=22 => 100., _ => 104. };
+            let (h, l) = match i { 22 => (120., 80.), 26 => (105., 103.9), _ => (c + 0.1, c - 0.1) };
+            (c, h, l, c)
+        }).collect::<Vec<_>>());
+        let t = run("hfm_hv", &Ctx::new(&r, &r, &[]), 12, 39, &ps(&[("n_short", 2.), ("n_long", 10.), ("ratio", 0.3), ("arm", 5.)])).unwrap();
+        assert!(t.is_empty(), "{:?}", t.iter().map(|z| z.legs[0].i).collect::<Vec<_>>());
     }
 }
