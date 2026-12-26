@@ -113,7 +113,7 @@ impl<'a> Eng<'a> {
             let hit = ords.iter().enumerate().find(|(k, od)| !done[*k] && self.valid(od) && match od.p {
                 P::Stop(s) => if rising(od.a) { op >= s } else { op <= s },
                 P::Lim(s) => if rising(od.a) { op <= s } else { op >= s },
-                P::Mkt => false,
+                P::Mkt | P::FillStop(_) => false,
             }).map(|(k, _)| k);
             match hit { Some(k) => { done[k] = true; let od = ords[k]; self.exec(&od, i, op, kind(&od), i - 1); } None => break }
         }
@@ -136,7 +136,7 @@ impl<'a> Eng<'a> {
         }
     }
 }
-fn kind(od: &O) -> &'static str { match od.p { P::Mkt => "open", P::Stop(_) => "stop", P::Lim(_) => "limit" } }
+fn kind(od: &O) -> &'static str { match od.p { P::Mkt => "open", P::Stop(_) | P::FillStop(_) => "stop", P::Lim(_) => "limit" } }
 /// rrsim::run_ts with `pp` = PositionProfit(1), the last closed trade's profit in price points (0 before the first).
 fn run_pp(x: &Ctx, from: usize, to: usize, mut f: impl FnMut(usize, &St, f64, &mut Vec<O>)) -> Vec<Trade> {
     let mut e = Eng { x, pos: 0, cur: None, out: vec![] };

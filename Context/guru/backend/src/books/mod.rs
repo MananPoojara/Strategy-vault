@@ -22,6 +22,27 @@ fn with_history(first: &str, bars: &[&[f64]], full: &[Option<&std::collections::
     let cols = bars.iter().zip(full).map(|(b, f)| dates.iter().map(|d| f.and_then(|m| m.get(*d)).copied().unwrap_or(f64::NAN)).chain(b.iter().copied()).collect()).collect();
     Some((dates.len(), cols))
 }
+/// R4 #933: an average over a series runs over the series' own rows, so a blank day does not empty its window. `f` gets the
+/// rows where every column is finite, in order; its results go back to those rows, `blank` elsewhere.
+pub fn own_rows<T: Clone>(cols: &[&[f64]], blank: T, f: impl FnOnce(&[Vec<f64>]) -> Vec<T>) -> Vec<T> {
+    let n = cols.first().map_or(0, |c| c.len());
+    let at: Vec<usize> = (0..n).filter(|&i| cols.iter().all(|c| c[i].is_finite())).collect();
+    let own: Vec<Vec<f64>> = cols.iter().map(|c| at.iter().map(|&i| c[i]).collect()).collect();
+    let mut out = vec![blank; n];
+    for (i, v) in at.into_iter().zip(f(&own)) { out[i] = v; }
+    out
+}
+/// (previous own row, this one) for each value, to go with `own_rows` where a rule compares two days.
+pub fn pairs(v: &[f64]) -> Vec<(f64, f64)> { (0..v.len()).map(|k| (if k > 0 { v[k - 1] } else { f64::NAN }, v[k])).collect() }
+#[cfg(test)]
+#[test]
+fn a_blank_day_does_not_empty_an_average() {
+    let v = [1., 3., f64::NAN, 5.];
+    let m = own_rows(&[&v], (f64::NAN, f64::NAN), |c| pairs(&c[0].windows(2).map(|w| (w[0] + w[1]) / 2.).collect::<Vec<_>>()));
+    assert!(m[2].0.is_nan() && m[2].1.is_nan()); // the blank day itself has no value
+    let s = own_rows(&[&v], 0., |c| c[0].iter().scan(0., |a, x| { *a += x; Some(*a) }).collect());
+    assert_eq!(s, vec![1., 4., 0., 9.]);
+}
 /// R4 #933: the dates of `history(x, [name, ..])`'s columns.
 pub fn history_dates(x: &crate::connors::Ctx, name: &str) -> Vec<String> {
     let first = x.r.first().map_or("", |r| r.date.as_str());

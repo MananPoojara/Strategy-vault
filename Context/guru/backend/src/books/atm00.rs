@@ -98,8 +98,8 @@ pub(crate) fn fill(x: &Ctx, t: usize, dir: f64, o: Ord) -> Option<f64> {
     match o {
         Ord::Open => Some(op),
         Ord::Close => Some(x.c[t]),
-        Ord::Stop(s) if s.is_finite() => if dir > 0.0 { (h >= s).then(|| op.max(s)) } else { (l <= s).then(|| op.min(s)) },
-        Ord::Limit(p) if p.is_finite() => if dir > 0.0 { (l <= p).then(|| op.min(p)) } else { (h >= p).then(|| op.max(p)) },
+        Ord::Stop(s) if s.is_finite() => if dir > 0.0 { crate::intraday::px_ge(h, s).then(|| op.max(s)) } else { crate::intraday::px_le(l, s).then(|| op.min(s)) }, // R4 #923
+        Ord::Limit(p) if p.is_finite() => if dir > 0.0 { crate::intraday::px_le(l, p).then(|| op.min(p)) } else { crate::intraday::px_ge(h, p).then(|| op.max(p)) },
         _ => None,
     }
 }
@@ -413,8 +413,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let n = u("ma");
             let m: Vec<f64> = (0..c.len()).map(|i| if i + 1 >= n { c[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } else { f64::NAN }).collect();
             let a1 = g("add_pct") / 100.;
-            let cross_up = |s: usize| s >= 1 && c[s] > m[s] && c[s - 1] <= m[s - 1];
-            let cross_dn = |s: usize| s >= 1 && c[s] < m[s] && c[s - 1] >= m[s - 1];
+            let cross_up = |s: usize| s >= 1 && crate::connors::dm_gt(c[s], m[s], c[s]) && crate::connors::dm_ge(m[s - 1], c[s - 1], c[s]); // R4 #937
+            let cross_dn = |s: usize| s >= 1 && crate::connors::dm_gt(m[s], c[s], c[s]) && crate::connors::dm_ge(c[s - 1], m[s - 1], c[s]);
             let mut out = vec![];
             let mut cur: Option<(usize, f64, Vec<Leg>, f64)> = None; // (entry bar, entry px, legs, next add %)
             for t in from.max(1)..=to {

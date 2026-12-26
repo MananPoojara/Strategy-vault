@@ -268,16 +268,16 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let s = if id.ends_with("_nse") { NSE_TR } else { NYSE_TR };
             let Some((past, v)) = super::history(x, &s) else { return Some(vec![]) };
             let (a, d, av, dv, n) = (&v[0], &v[1], &v[2], &v[3], v[0].len());
-            let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
             let nn = (g("n") as usize).max(1);
             let trin: Vec<f64> = (0..n).map(|i| if d[i] > 0.0 && dv[i] > 0.0 && av[i] > 0.0 { (a[i] / d[i]) / (av[i] / dv[i]) * 100.0 } else { f64::NAN }).collect();
-            let v: Vec<f64> = (0..n).map(|i| if i + 1 >= nn { trin[i + 1 - nn..=i].iter().sum::<f64>() / nn as f64 } else { f64::NAN }).collect();
             let (bh, bx, sl, sx) = (g("buy_hi"), g("buy_x"), g("sell_lo"), g("sell_x"));
-            for i in 1..n {
-                if !(v[i].is_finite() && v[i - 1].is_finite()) { continue; }
-                buy[i] = v[i] >= bh || (v[i - 1] >= bx && v[i] < bx);
-                sell[i] = v[i] <= sl || (v[i - 1] <= sx && v[i] > sx);
-            }
+            let (buy, sell): (Vec<bool>, Vec<bool>) = super::own_rows(&[&trin], (false, false), |c| {
+                let t = &c[0];
+                let v: Vec<f64> = (0..t.len()).map(|i| if i + 1 >= nn { t[i + 1 - nn..=i].iter().sum::<f64>() / nn as f64 } else { f64::NAN }).collect();
+                (0..v.len()).map(|i| if i == 0 || !(v[i].is_finite() && v[i - 1].is_finite()) { (false, false) } else {
+                    (v[i] >= bh || (v[i - 1] >= bx && v[i] < bx), v[i] <= sl || (v[i - 1] <= sx && v[i] > sx))
+                }).collect()
+            }).into_iter().unzip();
             let (buy, sell) = after_history(&buy, &sell, past, from);
             Some(long_cash(x, from, to, &buy, &sell, "40-day TRIN buy", "40-day TRIN sell"))
         }
@@ -285,24 +285,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let s = if id.ends_with("_nse") { NSE_AD } else { NASDAQ_AD };
             let Some((past, v)) = super::history(x, &[s[0], s[1]]) else { return Some(vec![]) };
             let (a, d, n) = (&v[0], &v[1], v[0].len());
-            let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
             let nn = (g("n") as usize).max(1);
-            // cumulative line restarted after any missing day (NaN breaks the line)
-            let mut line = vec![f64::NAN; n];
-            let mut acc = f64::NAN;
-            for i in 0..n {
-                let dd = a[i] - d[i];
-                acc = if dd.is_finite() { if acc.is_finite() { acc + dd } else { dd } } else { f64::NAN };
-                line[i] = acc;
-            }
-            for i in 0..n {
-                if i + 1 < nn { continue; }
-                let w = &line[i + 1 - nn..=i];
-                if w.iter().any(|z| !z.is_finite()) { continue; }
-                let ma = w.iter().sum::<f64>() / nn as f64;
-                buy[i] = line[i] > ma;
-                sell[i] = line[i] < ma;
-            }
+            let net: Vec<f64> = (0..n).map(|i| a[i] - d[i]).collect();
+            // cumulative line, restarted after a missing day (NaN breaks the line), against its average
+            let signals = |net: &[f64]| -> Vec<(bool, bool)> {
+                let mut acc = f64::NAN;
+                let line: Vec<f64> = net.iter().map(|dd| { acc = if !dd.is_finite() { f64::NAN } else if acc.is_finite() { acc + dd } else { *dd }; acc }).collect();
+                (0..line.len()).map(|i| {
+                    if i + 1 < nn || line[i + 1 - nn..=i].iter().any(|z| !z.is_finite()) { return (false, false); }
+                    let ma = line[i + 1 - nn..=i].iter().sum::<f64>() / nn as f64;
+                    (line[i] > ma, line[i] < ma)
+                }).collect()
+            };
+            // NSE: over the breadth's own rows. NASDAQ keeps the restart its note states (choice 4, R4 #643).
+            let (buy, sell): (Vec<bool>, Vec<bool>) = if id == "ndbrm_nasdaq_ad" { signals(&net) } else { super::own_rows(&[&net], (false, false), |c| signals(&c[0])) }.into_iter().unzip();
             let (buy, sell) = after_history(&buy, &sell, past, from);
             Some(long_cash(x, from, to, &buy, &sell, "A/D line above its 25-day average", "A/D line below its 25-day average"))
         }

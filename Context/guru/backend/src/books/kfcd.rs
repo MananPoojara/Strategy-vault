@@ -154,8 +154,8 @@ fn shock_fade(x: &Ctx, to: usize, vperiod: usize, minshk: f64, normfact: f64, as
         if i < vperiod + 2 { continue; } // currentbar > vperiod + 2
         let v = mean(&tr, if asprinted { (i - 1).min(2998) } else { i - 1 }, vperiod); // printed: last update on bar 3,000
         match norm {
-            None if v > 0.0 && tr[i] >= v * minshk => { order = Some(if x.c[i] > x.c[i - 1] { -1.0 } else { 1.0 }); norm = Some(v); }
-            Some(n) if tr[i] <= n * normfact => { order = Some(0.0); norm = None; }
+            None if v > 0.0 && crate::connors::dm_ge(tr[i], v * minshk, x.c[i]) => { order = Some(if x.c[i] > x.c[i - 1] { -1.0 } else { 1.0 }); norm = Some(v); }
+            Some(n) if crate::connors::dm_ge(n * normfact, tr[i], x.c[i]) => { order = Some(0.0); norm = None; }
             _ => {}
         }
     }
@@ -310,11 +310,14 @@ fn volume_filters(x: &Ctx, to: usize, period: usize, ttype: i64, kopt: bool, max
         if i < nd + 1 { continue; }
         let (mdi, md1) = (md(i), md(i - 1));
         if !(mdi.is_finite() && md1.is_finite()) { continue; }
-        let (cu, cd) = (mdi > 0.0 && md1 <= 0.0, mdi < 0.0 && md1 >= 0.0);
+        // R4 #937: the momentum is a difference of averages; equal except for rounding is zero
+        let up = |m: f64| crate::connors::dm_gt(m, 0.0, c[i]);
+        let dn = |m: f64| crate::connors::dm_gt(0.0, m, c[i]);
+        let (cu, cd) = (up(mdi) && !up(md1), dn(mdi) && !dn(md1));
         let (mut xl, mut xs, mut ent) = (false, false, 0.0);
         match ttype {
             1..=5 => {
-                let px = if map[i - nd] == 0.0 { 0.0 } else { (map[i] - map[i - nd]) * 100.0 / map[i - nd] };
+                let px = if map[i - nd] == 0.0 || !(up(map[i] - map[i - nd]) || dn(map[i] - map[i - nd])) { 0.0 } else { (map[i] - map[i - nd]) * 100.0 / map[i - nd] };
                 let vx = if mav[i - nd] == 0.0 || !mav[i - nd].is_finite() { 0.0 } else { (mav[i] - mav[i - nd]) * 100.0 / mav[i - nd] };
                 if !(px.is_finite() && vx.is_finite()) { continue; }
                 let dvg = if vx * px < 0.0 { px - vx } else { 0.0 };

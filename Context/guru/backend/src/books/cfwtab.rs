@@ -91,8 +91,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     }
 }
 
-fn cross_up(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1] }
-fn cross_dn(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] < b[i] && a[i - 1] >= b[i - 1] }
+// R4 #937: the lines are computed; equal except for rounding is equal (`s` = price for averages, 100 for stochastics)
+fn cross_up(a: &[f64], b: &[f64], i: usize, s: f64) -> bool { i > 0 && crate::connors::dm_gt(a[i], b[i], s) && crate::connors::dm_ge(b[i - 1], a[i - 1], s) }
+fn cross_dn(a: &[f64], b: &[f64], i: usize, s: f64) -> bool { cross_up(b, a, i, s) }
 
 /// Raw %K / the book's PercentR: (close - lowest low) / (highest high - lowest low) x 100 over n bars, 0 when the range is 0.
 pub fn pct_r(h: &[f64], l: &[f64], c: &[f64], n: usize) -> Vec<f64> {
@@ -183,11 +184,11 @@ fn hhll(x: &Ctx, from: usize, to: usize, hh: usize, ll: usize, long_only: bool, 
         for dd in s.max(from)..=e {
             if w >= hh && p.side() != 1. {
                 let bs = hi(&bh, w - hh, w - 1) + t;
-                if x.h[dd] >= bs { p.enter(1., dd, x.o[dd].max(bs), "stop"); }
+                if crate::connors::dm_ge(x.h[dd], bs, x.h[dd]) { p.enter(1., dd, x.o[dd].max(bs), "stop"); }
             }
             if w >= ll && p.side() != -1. {
                 let ss = lo(&bl, w - ll, w - 1) - t;
-                if x.l[dd] <= ss {
+                if crate::connors::dm_ge(ss, x.l[dd], x.l[dd]) {
                     if !long_only { p.enter(-1., dd, x.o[dd].min(ss), "stop"); } else if p.side() > 0. { p.exit(dd, x.o[dd].min(ss), "LL-week low stop"); }
                 }
             }
@@ -204,7 +205,7 @@ fn ukr(x: &Ctx, from: usize, to: usize, bsi: usize, ll: usize) -> Vec<Trade> {
         let i = k - 1;
         if p.side() == 0. && l[i] < lo(l, i - ll, i - 1) && c[i] > c[i - 1] {
             let lv = h[i] + t;
-            if o[k] >= lv { p.enter(1., k, o[k], "stop"); } else if h[k] >= lv { p.enter(1., k, lv, "stop"); }
+            if crate::connors::dm_ge(o[k], lv, o[k]) { p.enter(1., k, o[k], "stop"); } else if crate::connors::dm_ge(h[k], lv, o[k]) { p.enter(1., k, lv, "stop"); }
         }
         if let Some(e) = p.entry_bar() { if k - e == bsi { p.exit(k, c[k], "8th close after entry"); } }
     }
@@ -307,10 +308,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let c = &x.c;
     Some(match id {
-        "cfwtab_ma918" => { let (f, s) = (sma(c, 9), sma(c, 18)); close_sar(x, from, to, &|i| if cross_up(&f, &s, i) { 1. } else if cross_dn(&f, &s, i) { -1. } else { 0. }) }
+        "cfwtab_ma918" => { let (f, s) = (sma(c, 9), sma(c, 18)); close_sar(x, from, to, &|i| if cross_up(&f, &s, i, c[i]) { 1. } else if cross_dn(&f, &s, i, c[i]) { -1. } else { 0. }) }
         "cfwtab_stoch" => {
             let (k, dd) = if g("smooth") > 0.5 { let k = sma(&pct_r(&x.h, &x.l, c, 10), 3); let dd = sma(&k, 3); (k, dd) } else { super::kfbpm::slow_kd(x, 10, false) };
-            close_sar(x, from, to, &|i| if dd[i] < 35. && cross_up(&k, &dd, i) { 1. } else if dd[i] > 65. && cross_dn(&k, &dd, i) { -1. } else { 0. })
+            close_sar(x, from, to, &|i| if dd[i] < 35. && cross_up(&k, &dd, i, 100.) { 1. } else if dd[i] > 65. && cross_dn(&k, &dd, i, 100.) { -1. } else { 0. })
         }
         "cfwtab_gap" => gap(x, from, to),
         "cfwtab_chan" => chan(x, from, to, g("len").round().max(1.) as usize, g("weekly") > 0.5),

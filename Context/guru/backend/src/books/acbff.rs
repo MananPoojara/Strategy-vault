@@ -310,7 +310,9 @@ fn cupcap(x: &Ctx) -> Vec<f64> {
 fn sr(x: &Ctx, k: f64) -> (Vec<bool>, Vec<bool>) {
     let (hh, lh, hl, ll) = (hiw(&x.h, 3), low(&x.h, 3), hiw(&x.l, 3), low(&x.l, 3));
     let n = x.c.len();
-    ((0..n).map(|i| hl[i] - ll[i] <= k * (hh[i] - ll[i])).collect(), (0..n).map(|i| hh[i] - lh[i] <= k * (hh[i] - ll[i])).collect())
+    // R4 #959: p.209 "<=" counts the exact tie, which two rounded differences can miss
+    let le = |i: usize, d: f64| i >= 2 && !crate::connors::dm_gt(d, k * (hh[i] - ll[i]), x.c[i]);
+    ((0..n).map(|i| le(i, hl[i] - ll[i])).collect(), (0..n).map(|i| le(i, hh[i] - lh[i])).collect())
 }
 fn sr_val(x: &Ctx) -> Vec<f64> { let (b, s) = sr(x, 0.2); b.iter().zip(&s).map(|(b, s)| if *s { -1.0 } else if *b { 1.0 } else { 0.0 }).collect() }
 /// Five-closes patterns used in chapters 36 and 43: `k` = number of one-way closes before the opposite close.
@@ -419,7 +421,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|x=+1/-1 c vs average(c,e); y=+1 if average(c,n)<average(c,p), -1 if >; z=+1 if highestbar(c,q)>lowestbar(c,q), -1 if < (variables keep their value otherwise); e=40 n=2 p=5 q=50 (App. p.206)", "E|\"if x+y+z > 0 then buy next bar at market; if x+y+z < 0 then sell short\"; setexitonclose", "X|setexitonclose: out at the close of the entry day"],
             "Tables 23.2/23.3 are this code with other (e,n,p,q): set the params to reproduce them (e.g. 50/2/10/30).", cl("1,228", "53.75%", "$119.98 (net $147,338)", "day", SP)),
         sd!("acbff_range10", "Range vs 10-day average range (Table 10.5)", g5, "Long/Short", Live,
-            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
+            &["E|\"if (range < average(range,n) and c > c[1]) or (range > average(range,n) and c < c[1]) then buy next bar at market\"; mirror for sell short; n=10; setexitonclose (App. p.206; text p.35-37)", "F|A range equal to its 10-day average (within 1e-9 of the price) is neither narrower nor wider: no signal", "F|p.half=1: only the narrow-range half (Table 10.3), p.half=2: only the wide-range half (Table 10.4) — book: \"Delete appropriate sides of the 'or' equations to individually test each half\"", "X|setexitonclose: out at the close of the entry day"],
             "range = high - low. ", cl("1,216", "52.80%", "$155.07 (net $188,563)", "day", SP)),
         sd!("acbff_hl15", "15-day high/low average (Table 11.1)", g5, "Long/Short", Live,
             &["E|\"if c > (average(h,15)+average(l,15))/2 then buy next bar at market; if c < ... sell short\"; setexitonclose (App. p.207; text p.38)", "X|setexitonclose: out at the close of the entry day"],
@@ -838,7 +840,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let c1 = |i: usize| at(c, i, 1);
     if crate::intraday_ep::id(id) { return Some(intraday_ep(id, x, from, to)); } // intraday EP block (K39)
     let tr = match id {
-        "acbff_c40" => { let a = mean(c, u("n")); day(&|i| (c[i] > a[i], c[i] < a[i])) }
+        "acbff_c40" => { let a = mean(c, u("n")); day(&|i| (dm_gt(c[i], a[i], c[i]), dm_gt(a[i], c[i], c[i]))) }
         "acbff_forever_long" => {
             let pp = u("p"); let tp = g("target"); let lw = low(c, pp);
             engine_ep6(x, from, to, on, |i, ps, nx, _| { // lane K73 (#276 (7)): the limit entry and the target on one day via EP6
@@ -846,19 +848,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if ps.mp == 1 { put(nx, Sell, T::Lim(ps.ep + tp), "profit target"); }
             })
         }
-        "acbff_2v5" => { let (a2, a5) = (mean(c, 2), mean(c, 5)); day(&|i| (a2[i] < a5[i], a2[i] > a5[i])) }
+        "acbff_2v5" => { let (a2, a5) = (mean(c, 2), mean(c, 5)); day(&|i| (dm_gt(a5[i], a2[i], c[i]), dm_gt(a2[i], a5[i], c[i]))) }
         "acbff_fade2c" => day(&|i| (i >= 2 && c[i] < c[i - 1] && c[i - 1] < c[i - 2], i >= 2 && c[i] > c[i - 1] && c[i - 1] > c[i - 2])),
         "acbff_ext50" => { let m = u("m"); let (hb, lb) = (xbar(c, m, true), xbar(c, m, false)); day(&|i| (hb[i] > lb[i], hb[i] < lb[i])) }
         "acbff_three" => { let f = five(x, u("e"), u("n"), u("p"), u("q"), 10, 15, false); day(&|i| { let s = f.q[i] + f.u[i] + f.xo[i]; (s > 0.0, s < 0.0) }) }
         "acbff_range10" => {
             let ar = mean(&r, u("n")); let half = g("half").round() as i32;
             day(&|i| {
-                let (nb, ns) = (r[i] < ar[i] && c[i] > c1(i), r[i] < ar[i] && c[i] < c1(i));
-                let (wb, ws) = (r[i] > ar[i] && c[i] < c1(i), r[i] > ar[i] && c[i] > c1(i));
+                let (narrow, wide) = (dm_gt(ar[i], r[i], c[i]), dm_gt(r[i], ar[i], c[i])); // R4 #957 (4): a range equal to its average is neither
+                let (nb, ns) = (narrow && c[i] > c1(i), narrow && c[i] < c1(i));
+                let (wb, ws) = (wide && c[i] < c1(i), wide && c[i] > c1(i));
                 match half { 1 => (nb, ns), 2 => (wb, ws), _ => (nb || wb, ns || ws) }
             })
         }
-        "acbff_hl15" => { let k = u("n"); let (ah, al) = (mean(h, k), mean(l, k)); day(&|i| { let m = (ah[i] + al[i]) / 2.0; (c[i] > m, c[i] < m) }) }
+        "acbff_hl15" => { let k = u("n"); let (ah, al) = (mean(h, k), mean(l, k)); day(&|i| { let m = (ah[i] + al[i]) / 2.0; (dm_gt(c[i], m, c[i]), dm_gt(m, c[i], c[i])) }) }
         "acbff_five" | "acbff_five_4of5" | "acbff_c3_124" | "acbff_c3_125" | "acbff_c3_134" | "acbff_c3_135" | "acbff_c3_145"
         | "acbff_c3_234" | "acbff_c3_235" | "acbff_c3_245" | "acbff_c3_345" => {
             let f = five(x, 40, 2, 5, 50, 10, 15, false);
@@ -1054,8 +1057,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             engine(x, from, to, |i, ps, nx, _| {
                 if i < 21 { return; }
                 let (o1, d) = (op[i + 1], k * (h[i] - l[i]));
-                if ps.mp < 1 && c[i] > ma[i - 1] { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
-                if ps.mp > -1 && c[i] < ma[i - 1] { put(nx, Short, T::Stop(o1 - d), "short stop"); }
+                if ps.mp < 1 && dm_gt(c[i], ma[i - 1], c[i]) { put(nx, Buy, T::Stop(o1 + d), "buy stop"); }
+                if ps.mp > -1 && dm_gt(ma[i - 1], c[i], c[i]) { put(nx, Short, T::Stop(o1 - d), "short stop"); }
             })
         }
         "acbff_rx_filter" => {
@@ -1085,8 +1088,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }),
         "acbff_5d_avg_fade" => {
             let (al, ah) = (mean(l, 5), mean(h, 5));
-            let xs: Vec<f64> = (0..n).map(|i| if c[i] < al[i] { 1.0 } else { 0.0 }).collect();
-            let ys: Vec<f64> = (0..n).map(|i| if c[i] > ah[i] { 1.0 } else { 0.0 }).collect();
+            let xs: Vec<f64> = (0..n).map(|i| if dm_gt(al[i], c[i], c[i]) { 1.0 } else { 0.0 }).collect();
+            let ys: Vec<f64> = (0..n).map(|i| if dm_gt(c[i], ah[i], c[i]) { 1.0 } else { 0.0 }).collect();
             let (lx, ly) = (low(&xs, 3), low(&ys, 3));
             let late = if g("exit_late") >= 0.5 { 2 } else { 1 };
             engine(x, from, to, |i, ps, nx, _| {
@@ -1166,14 +1169,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "acbff_5v15" => {
             let (a5, a15) = (mean(c, 5), mean(c, 15));
-            let gt = |i: usize, k: usize| i >= k && a5[i - k] > a15[i - k];
-            let lt = |i: usize, k: usize| i >= k && a5[i - k] < a15[i - k];
+            let gt = |i: usize, k: usize| i >= k && dm_gt(a5[i - k], a15[i - k], c[i]);
+            let lt = |i: usize, k: usize| i >= k && dm_gt(a15[i - k], a5[i - k], c[i]);
             perp(&|i| (gt(i, 0) && gt(i, 1) && gt(i, 2) && lt(i, 3), lt(i, 0) && lt(i, 1) && lt(i, 2) && gt(i, 3)))
         }
         "acbff_3v30" => {
             let (a3, a30) = (mean(c, 3), mean(c, 30));
-            let gt = |i: usize, k: usize| i >= k && a3[i - k] > a30[i - k];
-            let lt = |i: usize, k: usize| i >= k && a3[i - k] < a30[i - k];
+            let gt = |i: usize, k: usize| i >= k && dm_gt(a3[i - k], a30[i - k], c[i]);
+            let lt = |i: usize, k: usize| i >= k && dm_gt(a30[i - k], a3[i - k], c[i]);
             engine(x, from, to, |i, _, nx, _| {
                 if lt(i, 3) && gt(i, 2) && gt(i, 1) && gt(i, 0) { put(nx, Buy, T::Mkt, "buy"); }
                 if lt(i, 0) { put(nx, Sell, T::Mkt, "3-day below 30-day"); }
@@ -1264,8 +1267,8 @@ fn intraday_ep(id: &str, x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
                     if tm == ct(930) { hh = hd; ll = ld; }
                     if tm == ct(1130) { hhh = hd; lll = ld; }
                     if tm == ct(1230) {
-                        buy = od - ld <= 0.25 * (hd - ld) && hd > hhh && hhh > hh;
-                        sell = hd - od <= 0.25 * (hd - ld) && ld < lll && lll < ll;
+                        buy = !crate::connors::dm_gt(od - ld, 0.25 * (hd - ld), od) && hd > hhh && hhh > hh;
+                        sell = !crate::connors::dm_gt(hd - od, 0.25 * (hd - ld), od) && ld < lll && lll < ll;
                     }
                 }
                 _ => {
@@ -1311,6 +1314,15 @@ mod tests {
         e.bar(3, vec![o(A::Buy, T::Stop(9.0), "b"), o(A::Sell, T::Stop(7.8), "s")]);
         assert_eq!(e.pos.mp, 1); // low touched first while flat (sell ignored), then the buy stop fills
         assert_eq!(e.cur.as_ref().unwrap().legs[0].px, 9.0);
+    }
+    #[test]
+    fn three_day_20_percent_counts_the_exact_tie() {
+        // range 99.0..100.0, highs' spread and lows' spread both exactly 0.2 (floats: 0.2000000000000028)
+        let r = rows(&[(99.5, 100.0, 99.0, 99.5), (99.5, 99.8, 99.2, 99.5), (99.5, 99.8, 99.2, 99.5)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let (long, short) = sr(&x, 0.2);
+        assert!(long[2] && short[2]);
+        assert!(!long[1] && !short[1]); // no three days yet
     }
     #[test]
     fn calendar_helpers() {

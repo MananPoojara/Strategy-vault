@@ -6,7 +6,7 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::ajmisc::avg_true_range;
 
 const ID: &str = "finfu_spu";
-const NOTE: &str = "[Declared adaptation, R4 #340 and the user ruling of 23 Nov 2026] The code is 'SP_U' (an S&P futures system; the file names no bar size and prints no result). The vault runs it literally on daily NSE index bars (NIFTY 50, NIFTYBANK, NIFTYIT, NIFTYMIDCAP100, NIFTYMIDCAPSELECT only; index-class reference, R4 #378), UNVERIFIED. Rule as printed, each close: iMACD = MACD(Close,7,10) (XAverage difference), iAvg = XAverage(iMACD,4), iDiff = iMACD - iAvg. Not long, iDiff crosses over 0 and Close > Average(Close,5): Buy next bar at market; not short, iDiff crosses under 0 and Close < Average(Close,5): Sell Short next bar at market (UseLimitOrders false). Exit: SetStopLoss(StopAmount 1 x BigPointValue) = a 1-point stop from the entry price; a stop-and-reverse style trailing stop: on the first bar in the position iStopPrice = Low - ATR(5) x 2.25 (High + ATR x 2.25 for a short) with iAF = 0.0025 and iTradeHH = High; later bars: iTradeHH = max(iTradeHH, High); iStopPrice = iStopPrice + iAF x (iTradeHH - iStopPrice); iAF rises by min(0.0025, 0.6 - iAF) when iTradeHH made a new high; iStopPrice is never above Low (never below High for a short); Sell / Buy to Cover next bar at iStopPrice stop each bar. Once MaxPositionProfit >= GetFlatAmount (1 x BigPointValue = 1 point), the opposite MACD cross with the close not beyond its 5-bar average closes the trade at market (Buy to Cover when iDiff crosses over 0 and Close <= Average(Close,5); Sell when it crosses under 0 and Close >= Average(Close,5)). [Declared readings] (1) daily bars; (2) the code's one-point amounts (stop 1, get-flat 1) are S&P points around a level of 1,000, scaled by the entry price, amount x entry price / 1,000 (one labelled detail); (3) the built-in 1-point stop is placed from the entry fill as a stop order for the bars after the entry bar (the vault's bar model has no same-bar built-in stop); MaxPositionProfit = the best open profit on bar highs / lows from the entry bar to the signal bar. One position, fills as the TradeStation bar model.";
+const NOTE: &str = "[Declared adaptation, R4 #340 and the user ruling of 23 Nov 2026] The code is 'SP_U' (an S&P futures system; the file names no bar size and prints no result). The vault runs it literally on daily NSE index bars (NIFTY 50, NIFTYBANK, NIFTYIT, NIFTYMIDCAP100, NIFTYMIDCAPSELECT only; index-class reference, R4 #378), UNVERIFIED. Rule as printed, each close: iMACD = MACD(Close,7,10) (XAverage difference), iAvg = XAverage(iMACD,4), iDiff = iMACD - iAvg. Not long, iDiff crosses over 0 and Close > Average(Close,5): Buy next bar at market; not short, iDiff crosses under 0 and Close < Average(Close,5): Sell Short next bar at market (UseLimitOrders false). Exit: SetStopLoss(StopAmount 1 x BigPointValue) = a 1-point stop from the entry price; a stop-and-reverse style trailing stop: on the first bar in the position iStopPrice = Low - ATR(5) x 2.25 (High + ATR x 2.25 for a short) with iAF = 0.0025 and iTradeHH = High; later bars: iTradeHH = max(iTradeHH, High); iStopPrice = iStopPrice + iAF x (iTradeHH - iStopPrice); iAF rises by min(0.0025, 0.6 - iAF) when iTradeHH made a new high; iStopPrice is never above Low (never below High for a short); Sell / Buy to Cover next bar at iStopPrice stop each bar. Once MaxPositionProfit >= GetFlatAmount (1 x BigPointValue = 1 point), the opposite MACD cross with the close not beyond its 5-bar average closes the trade at market (Buy to Cover when iDiff crosses over 0 and Close <= Average(Close,5); Sell when it crosses under 0 and Close >= Average(Close,5)). [Declared readings, R4 #339 count 4] (1) daily bars; (2) the code's one-point amounts (stop 1, get-flat 1) are S&P points around a level of 1,000, scaled by the entry price, amount x entry price / 1,000 (one labelled detail); (3) the code calls SetStopLoss inside the entry condition only; TradeStation's built-in stops are active on the entry bar, so the 1-point stop from the fill price works on that bar (low at or below it = out at the stop). Whether it lives on when not called again is not stated: default = entry bar only (an order not repeated ends with its bar), option stay = 1 keeps it until the exit; (4) MaxPositionProfit = the best open profit on bar highs / lows from the entry bar to the signal bar. One position, fills as the TradeStation bar model.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![sdef("finfu", ID, "SP_U (Financial Facilitators): MACD(7,10) signal-line cross with a 5-bar average filter, ATR-start accelerating trailing stop, 1-point stop", "SP_U (SP_U.txt)", "Long/Short", Status::Live, &[
@@ -21,7 +21,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == ID).then(|| vec![pd("fast", "FastLength", 7., 2., 50., 1.), pd("slow", "SlowLength", 10., 3., 100., 1.), pd("sig", "MACDLength", 4., 2., 50., 1.), pd("avg", "BuyAvg = SellAvg", 5., 2., 50., 1.),
         pd("stop", "StopAmount (S&P points at 1,000, scaled by price)", 1., 0.25, 20., 0.25), pd("flat", "GetFlatAmount (S&P points at 1,000, scaled by price)", 1., 0.25, 20., 0.25),
         pd("afstep", "afStep", 0.0025, 0.0005, 0.05, 0.0005), pd("aflimit", "afLimit", 0.6, 0.1, 1., 0.05), pd("atr", "ATRLength", 5., 2., 30., 1.), pd("natr", "NumATRs", 2.25, 0.5, 6., 0.25),
-        pd("ref", "reference level the code's points belong to (S&P about 1,000)", 1000., 100., 5000., 100.)])
+        pd("ref", "reference level the code's points belong to (S&P about 1,000)", 1000., 100., 5000., 100.),
+        pd("stay", "unstated: 1-point stop 0 = entry bar only, 1 = until the exit", 0., 0., 1., 1.)])
 }
 fn ema(v: &[f64], n: usize) -> Vec<f64> {
     let a = 2.0 / (n as f64 + 1.0);
@@ -33,6 +34,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let (nf, ns, nsg, na) = (g(p, "fast", 7.) as usize, g(p, "slow", 10.) as usize, g(p, "sig", 4.) as usize, g(p, "avg", 5.) as usize);
     let (stop, flat, step, lim, natr, rf) = (g(p, "stop", 1.), g(p, "flat", 1.), g(p, "afstep", 0.0025), g(p, "aflimit", 0.6), g(p, "natr", 2.25), g(p, "ref", 1000.));
+    let stay = g(p, "stay", 0.) == 1.;
     let (h, l, c, n) = (&x.h, &x.l, &x.c, x.c.len());
     let macd: Vec<f64> = ema(c, nf).iter().zip(ema(c, ns)).map(|(a, b)| a - b).collect();
     let sig = ema(&macd, nsg);
@@ -53,17 +55,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         prev_pos = imp;
         let _ = now;
         if i + 1 >= n || warm || !ma[i].is_finite() || !atr[i].is_finite() { return; }
-        if imp != 1 && cu && c[i] > ma[i] { next.push(o(A::Buy, P::Mkt, "B")); }
-        if imp != -1 && cd && c[i] < ma[i] { next.push(o(A::Sell, P::Mkt, "S")); }
+        if imp != 1 && cu && c[i] > ma[i] { next.push(o(A::Buy, P::Mkt, "B")); next.push(o(A::Xl, P::FillStop(stop / rf), "LX stop")); }
+        if imp != -1 && cd && c[i] < ma[i] { next.push(o(A::Sell, P::Mkt, "S")); next.push(o(A::Xs, P::FillStop(stop / rf), "SX stop")); }
         if imp == 1 {
             next.push(o(A::Xl, P::Stop(stop_px), "LX"));
-            if st.bse(i) >= 1 { next.push(o(A::Xl, P::Stop(st.entry_px - stop * st.entry_px / rf), "LX stop")); }
+            if stay { next.push(o(A::Xl, P::Stop(st.entry_px - stop * st.entry_px / rf), "LX stop")); }
             let mpp = h[st.entry_i..=i].iter().cloned().fold(f64::MIN, f64::max) - st.entry_px;
             if mpp >= flat * st.entry_px / rf && cd && c[i] >= ma[i] { next.push(o(A::Xl, P::Mkt, "LX Flat")); }
         }
         if imp == -1 {
             next.push(o(A::Xs, P::Stop(stop_px), "SX"));
-            if st.bse(i) >= 1 { next.push(o(A::Xs, P::Stop(st.entry_px + stop * st.entry_px / rf), "SX stop")); }
+            if stay { next.push(o(A::Xs, P::Stop(st.entry_px + stop * st.entry_px / rf), "SX stop")); }
             let mpp = st.entry_px - l[st.entry_i..=i].iter().cloned().fold(f64::MAX, f64::min);
             if mpp >= flat * st.entry_px / rf && cu && c[i] <= ma[i] { next.push(o(A::Xs, P::Mkt, "SX Flat")); }
         }

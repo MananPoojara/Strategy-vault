@@ -434,10 +434,13 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
         }
         "ptjmt_trin_reversals" | "ptjmt_trin_reversals_nse" | "ptjmt_trin_reversals_20" | "ptjmt_trin_reversals_20_nse" => {
             let (past, t) = hist(&[pre("NYSE_TRIN", "NSE_TRIN")]);
-            let (a, look) = (sma_gaps(&t[0], u("ma")), u("look"));
-            // yesterday's average is the highest (lowest) of the last `look` averages, yesterday included
-            let ext = |i: usize, hi: bool| i >= look && a[i - look..i].iter().all(|&y| if hi { a[i - 1] >= y } else { a[i - 1] <= y });
-            let sig: Vec<i8> = (0..past + n).map(|i| sign(ext(i, true) && a[i] < a[i - 1], ext(i, false) && a[i] > a[i - 1])).collect();
+            let look = u("look");
+            let sig = super::own_rows(&[&t[0]], 0, |c| {
+                let a = sma_gaps(&c[0], u("ma"));
+                // yesterday's average is the highest (lowest) of the last `look` averages, yesterday included
+                let ext = |i: usize, hi: bool| i >= look && a[i - look..i].iter().all(|&y| if hi { a[i - 1] >= y } else { a[i - 1] <= y });
+                (0..a.len()).map(|i| sign(ext(i, true) && a[i] < a[i - 1], ext(i, false) && a[i] > a[i - 1])).collect()
+            });
             let sig = after_history(&sig, past, u("hold"), rs);
             sar(x, from, to, &sig, u("hold"), None, 0.0, rs)
         }
@@ -453,10 +456,11 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
             let (past, cols) = hist(&[&format!("{pre}.Advances"), &format!("{pre}.Declines"), &format!("{pre}.Unchanged")]);
             let (adv, dec, unch) = (&cols[0], &cols[1], &cols[2]);
             let pct = |v: &[f64]| -> Vec<f64> { (0..past + n).map(|i| 100.0 * v[i] / (adv[i] + dec[i] + unch[i])).collect() };
-            let (aa, da) = (sma_gaps(&pct(adv), u("avg")), sma_gaps(&pct(dec), u("avg")));
+            let avg = |v: &[f64]| super::own_rows(&[&pct(v)], (f64::NAN, f64::NAN), |c| super::pairs(&sma_gaps(&c[0], u("avg")))); // (previous, today)
+            let (aa, da) = (avg(adv), avg(dec));
             let (ma, lv) = (x.sma_n(u("trend")), g("level"));
             let sig: Vec<i8> = (0..n)
-                .map(|i| { let k = past + i; sign(k > 0 && da[k - 1] >= lv && da[k] < da[k - 1] && x.c[i] > ma[i], k > 0 && aa[k - 1] >= lv && aa[k] < aa[k - 1] && x.c[i] < ma[i]) })
+                .map(|i| { let k = past + i; sign(da[k].0 >= lv && da[k].1 < da[k].0 && x.c[i] > ma[i], aa[k].0 >= lv && aa[k].1 < aa[k].0 && x.c[i] < ma[i]) })
                 .collect();
             sar(x, from, to, &sig, u("hold"), None, g("stop") / 100.0, rs)
         }

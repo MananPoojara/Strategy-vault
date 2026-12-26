@@ -303,7 +303,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "wmny_candle_short" => {
             let sl = lr_slope(c, u("opt1"));
             let (o2, o3, o4) = (g("opt2"), g("opt3"), u("opt4"));
-            let sig = |i: usize| i > 0 && sl[i] < o2 && (c[i] - o[i]).abs() > (c[i - 1] - o[i - 1]).abs() && (c[i - 1] - o[i - 1]).abs() > o3 * (h[i - 1] - l[i - 1]) && c[i] - o[i] > 0. && c[i - 1] - o[i - 1] < 0.;
+            let sig = |i: usize| i > 0 && crate::connors::dm_gt(o2, sl[i], c[i]) && crate::connors::dm_gt((c[i] - o[i]).abs(), (c[i - 1] - o[i - 1]).abs(), c[i]) && crate::connors::dm_gt((c[i - 1] - o[i - 1]).abs(), o3 * (h[i - 1] - l[i - 1]), c[i]) && c[i] - o[i] > 0. && c[i - 1] - o[i - 1] < 0.;
             let (mut out, mut i) = (vec![], from);
             while i < to {
                 if !sig(i) { i += 1; continue; }

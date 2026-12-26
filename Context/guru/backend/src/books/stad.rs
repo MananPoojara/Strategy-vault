@@ -17,7 +17,7 @@
 //!   Vol. 1 General System Format); exit orders act on whatever position of their side exists when the price is reached, including one entered earlier on the same bar.
 //! Book money-management stops whose amount the book leaves to the user ("an appropriate dollar amount") are
 //! not modelled. Share counts in the code become leg weights relative to the strategy's initial size.
-use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_ge, dm_gt, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "stad";
 /// Admitted ids (authors/stad/admission/SOURCE-CONTRACT.md).
@@ -55,14 +55,16 @@ fn volatility(x: &Ctx, n: usize) -> Vec<f64> {
 }
 fn highest(v: &[f64], n: usize, i: usize) -> f64 { v[(i + 1).saturating_sub(n)..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max) }
 fn lowest(v: &[f64], n: usize, i: usize) -> f64 { v[(i + 1).saturating_sub(n)..=i].iter().copied().fold(f64::INFINITY, f64::min) }
-fn xover(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] > b[i] && a[i - 1] <= b[i - 1] }
-fn xunder(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && a[i] < b[i] && a[i - 1] >= b[i - 1] }
+// R4 #937: computed values equal within 1e-9 of their own size (at least 1e-9) are equal; a touch is no cross
+fn lv(a: f64, b: f64) -> f64 { a.abs().max(b.abs()).max(1.0) }
+fn xover(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && dm_gt(a[i], b[i], lv(a[i], b[i])) && dm_ge(b[i - 1], a[i - 1], lv(a[i - 1], b[i - 1])) }
+fn xunder(a: &[f64], b: &[f64], i: usize) -> bool { i > 0 && dm_gt(b[i], a[i], lv(a[i], b[i])) && dm_ge(a[i - 1], b[i - 1], lv(a[i - 1], b[i - 1])) }
 /// SwingHighBar(1, H, s, s+1) = s: bar i-s high >= the s bars before it and > the s bars after it.
 fn swing_high(h: &[f64], s: usize, i: usize) -> bool {
-    i >= 2 * s && (1..=s).all(|k| h[i - s] >= h[i - s - k] && h[i - s] > h[i - s + k])
+    i >= 2 * s && (1..=s).all(|k| dm_ge(h[i - s], h[i - s - k], lv(h[i - s], h[i - s - k])) && dm_gt(h[i - s], h[i - s + k], lv(h[i - s], h[i - s + k])))
 }
 fn swing_low(l: &[f64], s: usize, i: usize) -> bool {
-    i >= 2 * s && (1..=s).all(|k| l[i - s] <= l[i - s - k] && l[i - s] < l[i - s + k])
+    i >= 2 * s && (1..=s).all(|k| dm_ge(l[i - s - k], l[i - s], lv(l[i - s], l[i - s - k])) && dm_gt(l[i - s + k], l[i - s], lv(l[i - s], l[i - s + k])))
 }
 
 
@@ -337,7 +339,7 @@ impl<'a> Eng<'a> {
                     _ => continue,
                 };
                 let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
-                if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
+                if inside && best.map_or(true, |(_, b)| !crate::intraday::same_px(lv, b) && (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
             }
             match best {
                 Some((k, lv)) => {
@@ -370,7 +372,7 @@ fn ep6_best(s: &(Eng, Vec<O>, Vec<bool>), cur: f64, t: f64) -> Option<(usize, f6
         if s.2[k] || !s.0.valid(od, 0, 0) { continue; }
         let lv = match od.p { P::Stop(v) if rising(od.a) == up => v, P::Lim(v) if rising(od.a) != up => v, _ => continue };
         let inside = if up { crate::intraday::px_gt(lv, cur) && crate::intraday::px_le(lv, t) } else { crate::intraday::px_lt(lv, cur) && crate::intraday::px_ge(lv, t) };
-        if inside && best.map_or(true, |(_, b)| (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
+        if inside && best.map_or(true, |(_, b)| !crate::intraday::same_px(lv, b) && (lv - cur).abs() < (b - cur).abs()) { best = Some((k, lv)); }
     }
     best
 }
@@ -977,10 +979,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut top, mut bot) = (0.0, 0.0);
             run_ts(x, from, to, mbb, |i, st, now, nx| {
                 if st.bn == 1 { top = x.o[i] + vol[i] * mf; bot = x.o[i] - vol[i] * mf; }
-                let bull = f4[i] > m9[i] && m9[i] > s18[i];
-                let bear = f4[i] < m9[i] && m9[i] < s18[i];
-                if xa[i] > top && bull { now.push(o(A::Buy, P::Mkt, "TF Buy")); bot = top; top += vol[i] * mf; }
-                if xa[i] < bot && bear { now.push(o(A::Sell, P::Mkt, "TF Sell")); top = bot; bot -= vol[i] * mf; }
+                let bull = dm_gt(f4[i], m9[i], c[i]) && dm_gt(m9[i], s18[i], c[i]);
+                let bear = dm_gt(m9[i], f4[i], c[i]) && dm_gt(s18[i], m9[i], c[i]);
+                if dm_gt(xa[i], top, c[i]) && bull { now.push(o(A::Buy, P::Mkt, "TF Buy")); bot = top; top += vol[i] * mf; }
+                if dm_gt(bot, xa[i], c[i]) && bear { now.push(o(A::Sell, P::Mkt, "TF Sell")); top = bot; bot -= vol[i] * mf; }
                 if st.pos == 1 { nx.push(o(A::Xl, P::Stop(bot), "BotBand LX")); }
                 if st.pos == -1 { nx.push(o(A::Xs, P::Stop(top), "TopBand SX")); }
             })
@@ -1024,9 +1026,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 ha[i] = shi[..ns].iter().sum::<f64>() / ns as f64;
                 la[i] = slo[..ns].iter().sum::<f64>() / ns as f64;
                 if hi_ - lo_ != 0.0 { v17 = (ha[i] - lo_) / (hi_ - lo_); v18 = (la[i] - lo_) / (hi_ - lo_); }
-                let c1 = ha[i] - la[i] > atr10[i] * 2.0;
-                let c2 = v17 > 0.66 && v18 < 0.33;
-                let c3 = c[i] < ha[i] && c[i] > la[i];
+                let c1 = dm_gt(ha[i] - la[i], atr10[i] * 2.0, c[i]);
+                let c2 = dm_gt(v17, 0.66, 1.0) && dm_gt(0.33, v18, 1.0);
+                let c3 = dm_gt(ha[i], c[i], c[i]) && dm_gt(c[i], la[i], c[i]);
                 if c1 && c2 && c3 {
                     if xunder(&xh, &ha, i) { nx.push(o(A::Sell, P::Mkt, "SR Sell")); }
                     if xover(&xl, &la, i) { nx.push(o(A::Buy, P::Mkt, "SR Buy")); }
@@ -1059,8 +1061,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let on = x.o[i + 1];
                 nx.push(o(A::Buy, P::Stop(on + ar[i] * lm), "VolEx Buy"));
                 nx.push(o(A::Sell, P::Stop(on - ar[i] * sm), "VolEx Sell"));
-                if st.pos == 1 && on > st.entry_px + pp { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
-                if st.pos == -1 && on < st.entry_px - pp { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
+                if st.pos == 1 && dm_gt(on, st.entry_px + pp, c[i]) { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
+                if st.pos == -1 && dm_gt(st.entry_px - pp, on, c[i]) { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
                 if st.pos == 1 { nx.push(o(A::Xl, P::Stop(lowest(l, tb, i)), "Trail LX")); }
                 if st.pos == -1 { nx.push(o(A::Xs, P::Stop(highest(h, tb, i)), "Trail SX")); }
                 if st.pos != 0 && i - st.entry_i > sb && st.profit_pts(c[i]) < spt {
@@ -1129,7 +1131,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let den = th[1].1 - tl_[0].1.min(tl_[1].1);
                 let c4 = if den != 0.0 { (tl_[0].1 - tl_[1].1).abs() / den < 0.1 } else { true };
                 if c1 && c2 && c3 && c4 && !th[0].2 { th[0].2 = true; tline = Some((tl_[1].0, tl_[1].1, tl_[0].0, tl_[0].1)); tid += 1; }
-                if let Some(ln) = tline { if tlast != tid && c[i] < tlv(ln, bn) && c[i - 1] >= tlv(ln, bn - 1.0) { nx.push(o(A::Sell, P::Mkt, "H&S Top")); tlast = tid; } }
+                if let Some(ln) = tline { if tlast != tid && dm_gt(tlv(ln, bn), c[i], c[i]) && dm_ge(c[i - 1], tlv(ln, bn - 1.0), c[i]) { nx.push(o(A::Sell, P::Mkt, "H&S Top")); tlast = tid; } }
                 let mp = st.pos;
                 if mp == -1 && pmpp != -1 { psp = h[i] + ar4[i]; }
                 if mp == -1 { nx.push(o(A::Xs, P::Stop(psp), "parashort")); psp -= 0.3 * (psp - h[i]); }
@@ -1143,7 +1145,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let den = bh[0].1.max(bh[1].1) - bl[1].1;
                 let d4 = if den != 0.0 { (bh[0].1 - bh[1].1).abs() / den < 0.1 } else { true };
                 if d1 && d2 && d3 && d4 && !bl[0].2 { bl[0].2 = true; bline = Some((bh[1].0, bh[1].1, bh[0].0, bh[0].1)); bid += 1; }
-                if let Some(ln) = bline { if blast != bid && c[i] > tlv(ln, bn) && c[i - 1] <= tlv(ln, bn - 1.0) { nx.push(o(A::Buy, P::Mkt, "H&S Bottom")); blast = bid; } }
+                if let Some(ln) = bline { if blast != bid && dm_gt(c[i], tlv(ln, bn), c[i]) && dm_ge(tlv(ln, bn - 1.0), c[i - 1], c[i]) { nx.push(o(A::Buy, P::Mkt, "H&S Bottom")); blast = bid; } }
                 if mp == 1 && qmpp != 1 { qsp = l[i] - ar4[i]; }
                 if mp == 1 { nx.push(o(A::Xl, P::Stop(qsp), "paralong")); qsp += 0.3 * (l[i] - qsp); }
                 qmpp = mp;
@@ -1217,8 +1219,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if xunder(l, &bot, i) { st_ = -1; }
                     if xover(h, &top, i) { st_ = 1; }
                 }
-                let up = ca[i - 1] <= ca[i - 2] && ca[i - 1] < ca[i] && ca[i - 1] < -100.0;
-                let dn = ca[i - 2] >= ca[i - 3] && ca[i - 2] >= ca[i - 4] && ca[i - 2] > ca[i - 1] && ca[i - 2] > ca[i] && ca[i - 2] > 100.0;
+                let up = dm_ge(ca[i - 2], ca[i - 1], 100.0) && dm_gt(ca[i], ca[i - 1], 100.0) && dm_gt(-100.0, ca[i - 1], 100.0);
+                let dn = dm_ge(ca[i - 2], ca[i - 3], 100.0) && dm_ge(ca[i - 2], ca[i - 4], 100.0) && dm_gt(ca[i - 2], ca[i - 1], 100.0) && dm_gt(ca[i - 2], ca[i], 100.0) && dm_gt(ca[i - 2], 100.0, 100.0);
                 if st_ == -1 && up { lc = st.bn; lep = highest(h, 3, i); }
                 if st.bn < lc + 5 && st.pos != 1 { nx.push(o(A::Buy, P::Stop(lep), "CCI Buy")); }
                 if st_ == 1 && dn { sc = st.bn; sep = lowest(l, 3, i); }
@@ -1287,10 +1289,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let body = sma(&(0..n).map(|i| (c[i] - x.o[i]).abs()).collect::<Vec<_>>(), u("body"));
             let ar4 = sma(&(0..n).map(|i| h[i] - l[i]).collect::<Vec<_>>(), 4);
             let o_ = &x.o;
-            let bull: Vec<bool> = (0..n).map(|i| i > 0 && xa[i] < xa[i - 1] && c[i] > o_[i] && c[i - 1] < o_[i - 1] && c[i] > o_[i - 1] && o_[i] < c[i - 1]
-                && c[i] - o_[i] > body[i] * 1.25 && o_[i - 1] - c[i - 1] < body[i] * 0.75).collect();
-            let bear: Vec<bool> = (0..n).map(|i| i > 0 && xa[i] > xa[i - 1] && o_[i] > c[i] && o_[i - 1] < c[i - 1] && o_[i] > c[i - 1] && c[i] < o_[i - 1]
-                && o_[i] - c[i] > body[i] * 1.25 && c[i - 1] - o_[i - 1] < body[i] * 0.75).collect();
+            let bull: Vec<bool> = (0..n).map(|i| i > 0 && dm_gt(xa[i - 1], xa[i], c[i]) && c[i] > o_[i] && c[i - 1] < o_[i - 1] && c[i] > o_[i - 1] && o_[i] < c[i - 1]
+                && dm_gt(c[i] - o_[i], body[i] * 1.25, c[i]) && dm_gt(body[i] * 0.75, o_[i - 1] - c[i - 1], c[i])).collect();
+            let bear: Vec<bool> = (0..n).map(|i| i > 0 && dm_gt(xa[i], xa[i - 1], c[i]) && o_[i] > c[i] && o_[i - 1] < c[i - 1] && o_[i] > c[i - 1] && c[i] < o_[i - 1]
+                && dm_gt(o_[i] - c[i], body[i] * 1.25, c[i]) && dm_gt(body[i] * 0.75, c[i - 1] - o_[i - 1], c[i])).collect();
             let (mut lep, mut sep, mut hc, mut lc) = (0.0, 0.0, 0.0, 999999.0);
             run_ts(x, from, to, u("len").max(u("body")) + 1, |i, st, _now, nx| {
                 if bull[i] { lep = h[i]; }
@@ -1322,8 +1324,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "stad3_bb" => {
             let (hb, lb_) = (bband(c, 10, 2.0), bband(c, 10, -2.0));
-            let le_h: Vec<bool> = (0..n).map(|i| c[i] <= hb[i]).collect();
-            let ge_l: Vec<bool> = (0..n).map(|i| c[i] >= lb_[i]).collect();
+            let le_h: Vec<bool> = (0..n).map(|i| dm_ge(hb[i], c[i], c[i])).collect();
+            let ge_l: Vec<bool> = (0..n).map(|i| dm_ge(c[i], lb_[i], c[i])).collect();
             let ar4 = sma(&(0..n).map(|i| h[i] - l[i]).collect::<Vec<_>>(), 4);
             let (nov, nun) = (u("nov"), u("nun"));
             let mut pa = Para::default();
@@ -1408,8 +1410,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 nx.push(o(A::Buy, P::Stop(c[i] * (1.0 + br / a4[i])), "SDV Buy"));
                 nx.push(o(A::Sell, P::Stop(c[i] * (1.0 - br / a4[i])), "SDV Sell"));
                 if i + 1 < n {
-                    if st.pos == 1 && x.o[i + 1] > st.entry_px + pp { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
-                    if st.pos == -1 && x.o[i + 1] < st.entry_px - pp { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
+                    if st.pos == 1 && dm_gt(x.o[i + 1], st.entry_px + pp, c[i]) { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
+                    if st.pos == -1 && dm_gt(st.entry_px - pp, x.o[i + 1], c[i]) { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
                 }
             })
         }
@@ -1421,14 +1423,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (m2, s2) = (sma(&rng, len), stdev(&rng, len, 0.0));
             let ar3 = sma(&rng, 3);
             run_ts(x, from, to, len + 2, |i, st, _now, nx| {
-                let big = ctc[i] > m1[i - 1] + sd * s1[i - 1] || rng[i] > m2[i - 1] + sd * s2[i - 1];
+                let big = dm_gt(ctc[i], m1[i - 1] + sd * s1[i - 1], c[i]) || dm_gt(rng[i], m2[i - 1] + sd * s2[i - 1], c[i]);
                 if big {
                     nx.push(o(A::Buy, P::Stop(c[i] + ar3[i - 1]), "VC Buy"));
                     nx.push(o(A::Sell, P::Stop(c[i] - ar3[i - 1]), "VC Sell"));
                 }
                 if i + 1 < n {
-                    if st.pos == 1 && x.o[i + 1] > st.entry_px + pp { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
-                    if st.pos == -1 && x.o[i + 1] < st.entry_px - pp { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
+                    if st.pos == 1 && dm_gt(x.o[i + 1], st.entry_px + pp, c[i]) { nx.push(o(A::Xl, P::Mkt, "Long Profit")); }
+                    if st.pos == -1 && dm_gt(st.entry_px - pp, x.o[i + 1], c[i]) { nx.push(o(A::Xs, P::Mkt, "Short Profit")); }
                 }
             })
         }
@@ -1485,8 +1487,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, u("lrlen") + u("avglen") + ml, |i, _st, _now, nx| {
                 let mom = c[i] - c[i - ml]; let mom1 = c[i - 1] - c[i - 1 - ml];
                 cl += 1; cs += 1;
-                let (c1, c3) = (xl[i] > xl[i - 1], xl[i] < xl[i - 1]);
-                let c2 = mom < 0.0 && mom > mom1; let c4 = mom > 0.0 && mom < mom1;
+                let (c1, c3) = (dm_gt(xl[i], xl[i - 1], c[i]), dm_gt(xl[i - 1], xl[i], c[i]));
+                let c2 = dm_gt(0.0, mom, c[i]) && dm_gt(mom, mom1, c[i]); let c4 = dm_gt(mom, 0.0, c[i]) && dm_gt(mom1, mom, c[i]);
                 if c1 && c2 {
                     if cl == 1 || cl > 4 { sl_ = h[i]; cl = 1; }
                     if cl <= 4 { let v = pct * (sl_ - xl[i]); nx.push(O { a: A::Buy, p: P::Stop(sl_ + v), w: 1.0, tag: "Long", from: "", prot: l[i] - pct * atr10[i] }); }
@@ -1596,8 +1598,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, (pl + pd).max(vl + vd).max(10) + 1, |i, _st, _now, nx| {
                 if i + 1 >= n { return; }
                 let on = x.o[i + 1];
-                if xover(c, &dma, i) && v[i] > dmav[i] { nx.push(o(A::Buy, P::Stop(on + ap * atr10[i]), "DMA Buy")); }
-                if xunder(c, &dma, i) && v[i] < dmav[i] { nx.push(o(A::Sell, P::Stop(on - ap * atr10[i]), "DMA Sell")); }
+                if xover(c, &dma, i) && dm_gt(v[i], dmav[i], v[i]) { nx.push(o(A::Buy, P::Stop(on + ap * atr10[i]), "DMA Buy")); }
+                if xunder(c, &dma, i) && dm_gt(dmav[i], v[i], v[i]) { nx.push(o(A::Sell, P::Stop(on - ap * atr10[i]), "DMA Sell")); }
                 nx.push(o(A::Xl, P::Stop(lowest(l, 5, i)), "Trail LX"));
                 nx.push(o(A::Xs, P::Stop(highest(h, 5, i)), "Trail SX"));
                 if xunder(c, &dma, i) { nx.push(o(A::Xl, P::Mkt, "Below DMA")); }

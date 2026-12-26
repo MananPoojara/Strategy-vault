@@ -1213,27 +1213,27 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 let s = if g("d_mode") >= 0.5 { sma_w(&sma_w(&fast_k(x, u("d_len")), 3), 3) } else { sma_w(&f, u("d_len")) };
                 (f, s)
             };
+            // R4 #937: averages equal within rounding are equal (a flat line is no turn); scale = price for 3-10, 100 for %K
+            let sc = |i: usize| if id == "ss_anti_3_10" { c[i] } else { 100.0 };
+            let gt = |a: f64, b: f64, i: usize| crate::connors::dm_gt(a, b, sc(i));
+            let ge = |a: f64, b: f64, i: usize| crate::connors::dm_ge(a, b, sc(i));
             if id == "ss_anti_trigger" {
                 let od = u("opp_days");
-                let ol = streak(n, |i| i > 0 && slow[i] > slow[i - 1] && fast[i] < fast[i - 1]);
-                let os = streak(n, |i| i > 0 && slow[i] < slow[i - 1] && fast[i] > fast[i - 1]);
+                let ol = streak(n, |i| i > 0 && gt(slow[i], slow[i - 1], i) && gt(fast[i - 1], fast[i], i));
+                let os = streak(n, |i| i > 0 && gt(slow[i - 1], slow[i], i) && gt(fast[i], fast[i - 1], i));
                 let (mut al, mut as_) = (false, false);
                 for i in 1..=to {
-                    al = ol[i] >= od || (al && fast[i] <= fast[i - 1]);
-                    as_ = os[i] >= od || (as_ && fast[i] >= fast[i - 1]);
+                    al = ol[i] >= od || (al && ge(fast[i - 1], fast[i], i));
+                    as_ = os[i] >= od || (as_ && ge(fast[i], fast[i - 1], i));
                     if al && lo_ok() { v.push(ord(1.0, Fill::Stop(h[i] + tick(i)), i, i + 1, i + 1)); }
                     if as_ && sh_ok() { v.push(ord(-1.0, Fill::Stop(l[i] - tick(i)), i, i + 1, i + 1)); }
                 }
             } else {
                 let tb = u("trend_bars");
-                // R4 #951 (3): an exact tie is a tie (#924). Tolerance scale: the price for the 3-10 oscillator, 100 for %K.
-                let px = |i: usize| if id == "ss_anti_3_10" { c[i] } else { 100.0 };
-                let up = |a: f64, b: f64, d: f64, i: usize| if d > 0.0 { crate::connors::dm_gt(a, b, px(i)) } else { crate::connors::dm_gt(b, a, px(i)) };
-                let turn = |i: usize, d: f64| up(fast[i], fast[i - 1], d, i) && if d > 0.0 { crate::connors::dm_ge(fast[i - 2], fast[i - 1], px(i)) } else { crate::connors::dm_ge(fast[i - 1], fast[i - 2], px(i)) };
-                let rising = |i: usize, d: f64| i >= tb && (0..tb).all(|k| up(slow[i - k], slow[i - k - 1], d, i));
+                let rising = |i: usize, d: f64| i >= tb && (0..tb).all(|k| if d > 0.0 { gt(slow[i - k], slow[i - k - 1], i) } else { gt(slow[i - k - 1], slow[i - k], i) });
                 for i in 2..=to {
-                    if lo_ok() && turn(i, 1.0) && rising(i, 1.0) { v.push(ord(1.0, Fill::Open, i, i + 1, i + 1)); }
-                    if sh_ok() && turn(i, -1.0) && rising(i, -1.0) { v.push(ord(-1.0, Fill::Open, i, i + 1, i + 1)); }
+                    if lo_ok() && gt(fast[i], fast[i - 1], i) && ge(fast[i - 2], fast[i - 1], i) && rising(i, 1.0) { v.push(ord(1.0, Fill::Open, i, i + 1, i + 1)); }
+                    if sh_ok() && gt(fast[i - 1], fast[i], i) && ge(fast[i - 1], fast[i - 2], i) && rising(i, -1.0) { v.push(ord(-1.0, Fill::Open, i, i + 1, i + 1)); }
                 }
             }
             let hold = u("hold");
@@ -1286,9 +1286,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 if !(adx[d] > am) { continue; }
                 if id == "ss_adx_gapper" {
                     let et = g("entry_ticks");
-                    if lo_ok() && pdi[d] > mdi[d] && o[j] < l[d] { v.push(Ord { stop: l[j], ..ord(1.0, Fill::Stop(l[d] + et * tick(j)), d, j, j) }); }
-                    if sh_ok() && mdi[d] > pdi[d] && o[j] > h[d] { v.push(Ord { stop: h[j], ..ord(-1.0, Fill::Stop(h[d] - et * tick(j)), d, j, j) }); }
-                } else if pdi[d] > mdi[d] && o[j] < c[d] {
+                    if lo_ok() && crate::connors::di_gt(pdi[d], mdi[d]) && o[j] < l[d] { v.push(Ord { stop: l[j], ..ord(1.0, Fill::Stop(l[d] + et * tick(j)), d, j, j) }); }
+                    if sh_ok() && crate::connors::di_gt(mdi[d], pdi[d]) && o[j] > h[d] { v.push(Ord { stop: h[j], ..ord(-1.0, Fill::Stop(h[d] - et * tick(j)), d, j, j) }); }
+                } else if crate::connors::di_gt(pdi[d], mdi[d]) && o[j] < c[d] {
                     v.push(Ord { stop: l[j], ..ord(1.0, Fill::Stop(c[d] + tick(j)), d, j, j) });
                 }
             }
@@ -1356,7 +1356,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
             };
             for s in nr.max(2)..=to {
                 let inside = h[s] < h[s - 1] && l[s] > l[s - 1];
-                let narrow = (s + 1 - nr..s).all(|k| h[s] - l[s] < h[k] - l[k]);
+                let narrow = (s + 1 - nr..s).all(|k| crate::connors::dm_gt(h[k] - l[k], h[s] - l[s], c[s])); // R4 #937
                 let ok = if ratio.is_empty() { inside && narrow } else { ratio[s] < g("hv_ratio") && (inside || narrow) };
                 if !ok { continue; }
                 let (bl, sl) = (h[s] + et * tick(s), l[s] - et * tick(s));
@@ -1456,7 +1456,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 let (wr, cd) = (u("wr"), u0("close_def"));
                 for i in wr..=to {
                     let widest = (i + 1 - wr..i).all(|k| crate::connors::dm_ge(h[i] - l[i], h[k] - l[k], c[i])); // R4 #932
-                    let cl = if cd == 0 { let l = x.close_loc(i); if buy { crate::connors::dm_ge(l, 0.5, 0.5) } else { crate::connors::dm_gt(0.5, l, 0.5) } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
+                    let cl = if cd == 0 { if buy { x.close_ge(i, 0.5) } else { h[i] > l[i] && !x.close_ge(i, 0.5) } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
                     if widest && cl { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             } else if id.contains("rocrsi") {
