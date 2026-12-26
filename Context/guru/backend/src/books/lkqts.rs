@@ -1378,14 +1378,20 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "lkqts_vixscore" | "lkqts_gross_vix" => {
             let v = x.series("VIX.Close")?;
             if id == "lkqts_vixscore" {
+                let (past, long) = super::history(x, &["VIX.Close"])?; // R4 #933
+                let v = &long[0];
                 let m = u("n");
                 let ma = sma(v, m);
                 let sd = sd_chg(v, m);
                 let (hi, lo) = (g("hi"), g("lo"));
+                let score = |k: usize| (v[k] - ma[k]) / sd[k];
+                // R4 #926: long since before the first bar = not entered until the score has been under the exit line
+                let mut standing = (0..past + from).fold(false, |on, k| if score(k) > hi { true } else if score(k) < lo { false } else { on });
                 run_target(x, from, to, Fill::Close, |i, pos, _| {
-                    let s = (v[i] - ma[i]) / sd[i];
+                    let s = score(past + i);
                     if !s.is_finite() { return None }
-                    if pos == 0 && s > hi { Some((1, "VIX score > +2")) } else if pos > 0 && s < lo { Some((0, "VIX score < -2")) } else { None }
+                    standing &= !(s < lo);
+                    if pos == 0 && !standing && s > hi { Some((1, "VIX score > +2")) } else if pos > 0 && s < lo { Some((0, "VIX score < -2")) } else { None }
                 })
             } else {
                 let (hi, lo) = (g("hi"), g("lo"));
@@ -1398,24 +1404,37 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "lkqts_rate_timing" => {
             let (which, k, ago) = (u("yield"), u("n"), u("test") == 2);
-            let (y1, y10) = (x.series("DGS1")?, x.series("DGS10")?);
-            let month = |i: usize| &x.r[i].date[..7];
+            let (mut past, mut cols) = super::history(x, &["DGS10", "DGS1"])?; // R4 #933
+            if which > 2 {
+                // the index condition needs the price, which has no history
+                cols.iter_mut().for_each(|c| { c.drain(..past); });
+                past = 0;
+            }
+            let (y10, y1) = (&cols[0], &cols[1]);
+            let first = x.r.first().map_or("", |r| r.date.as_str()).to_string();
+            let early: Vec<&String> = super::full_series("DGS10").map_or(vec![], |m| m.range(..first).map(|d| d.0).take(past).collect());
+            let month = |i: usize| if i < past { &early[i][..7] } else { &x.r[i - past].date[..7] };
             // per completed month: (bar after its last session, index close, 1-year, 10-year); a day without a yield keeps the last one
             let (mut m, mut last) = (Vec::new(), [f64::NAN; 2]);
-            for i in 0..n.saturating_sub(1) {
+            for i in 0..(past + n).saturating_sub(1) {
                 if y1[i].is_finite() { last[0] = y1[i]; }
                 if y10[i].is_finite() { last[1] = y10[i]; }
-                if month(i) != month(i + 1) { m.push((i + 1, c[i], last[0], last[1])); }
+                if month(i) != month(i + 1) { m.push((i + 1, if i < past { f64::NAN } else { c[i - past] }, last[0], last[1])); }
             }
             let mut want = vec![None::<bool>; n];
+            let mut standing = false; // R4 #926: the last month-end signal before the first bar was already on
             for j in k..m.len() {
                 let vs = |f: &dyn Fn(usize) -> f64| if ago { f(j - k) } else { (j + 1 - k..=j).map(f).sum::<f64>() / k as f64 };
                 let (one, ten) = (|q: usize| m[q].2, |q: usize| m[q].3);
                 let falls = |f: &dyn Fn(usize) -> f64| f(j) < vs(f);
                 let px = |q: usize| m[q].1;
-                want[m[j].0] = Some(match which { 1 => falls(&ten), 2 => falls(&one), _ => px(j) > vs(&px) && falls(&one) && falls(&ten) });
+                let w = match which { 1 => falls(&ten), 2 => falls(&one), _ => px(j) > vs(&px) && falls(&one) && falls(&ten) };
+                if m[j].0 < past + from { standing = w; } else { want[m[j].0 - past] = Some(w); }
             }
-            run_target(x, from, to, Fill::Close, |i, _, _| want[i].map(|w| if w { (1, "month-end signal on") } else { (0, "month-end signal off") }))
+            run_target(x, from, to, Fill::Close, |i, _, _| want[i].and_then(|w| {
+                standing &= w;
+                if !w { Some((0, "month-end signal off")) } else if !standing { Some((1, "month-end signal on")) } else { None }
+            }))
         }
         s if s.starts_with("lkqts_m_") => {
             let k: usize = if s.ends_with("12") { 12 } else if s.ends_with('6') { 6 } else { 3 };
