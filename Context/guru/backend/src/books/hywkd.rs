@@ -44,11 +44,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if wd(f) != 4 { continue; }
         let month: f64 = x.r[t].date[5..7].parse().unwrap_or(1.);
         let dir = if month >= bs && month <= be { 1. } else { -1. };
+        // the Monday test, also for a Monday past `to` when the file has it (only its date is read)
+        if m < x.r.len() && (wd(m) != 0 || days(&x.r[m].date) - days(&x.r[f].date) != 3) { continue; }
         if m > to { // the window ends on the entry Friday: still open, marked at that close (R4 #929)
             out.push(day_trade(dir, f, x.o[f], to, x.c[to], "open", "open", true));
             continue;
         }
-        if wd(m) != 0 || days(&x.r[m].date) - days(&x.r[f].date) != 3 { continue; }
         out.push(crate::connors::Trade { signal_i: m - 1, ..day_trade(dir, f, x.o[f], m, x.o[m], "monday open", "open", false) }); // decided on the prior close (#561)
     }
     Some(out)
@@ -83,5 +84,16 @@ mod tests {
         let (monday, friday) = (cut(w.exit_i), cut(w.legs[0].i));
         assert!(!monday.open && monday.legs[0].i == w.legs[0].i && monday.exit_i == w.exit_i);
         assert!(friday.open && friday.legs[0].i == w.legs[0].i && friday.exit_i == w.legs[0].i);
+    }
+    #[test]
+    fn a_window_ending_before_a_holiday_monday_takes_no_trade() { // R4 #929, K1 review
+        let full = super::super::sctraub::tests::bars(1500);
+        let x = Ctx::new(&full, &full, &[]);
+        let w = run(ID, &x, 0, full.len() - 1, &Params::new()).unwrap().into_iter().rev().find(|t| !t.open).unwrap();
+        let mut rows = full.clone();
+        rows.remove(w.exit_i); // the Monday is now a holiday
+        let x = Ctx::new(&rows, &rows, &[]);
+        let cut = run(ID, &x, 0, w.legs[0].i, &Params::new()).unwrap();
+        assert!(cut.iter().all(|t| t.legs[0].i != w.legs[0].i), "{:?}", cut.last());
     }
 }

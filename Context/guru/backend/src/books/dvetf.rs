@@ -78,9 +78,10 @@ pub fn plan(id: &str, dates: &[&str], closes: &[Vec<f64>], from: usize, to: usiz
             }
         }
         // equal money again at each year end (p.22, p.30; chapter 8 states none)
-        if !(c.sector && c.when == When::Month) && !held.is_empty() && k < to && k + 1 < dates.len() && dates[k][..4] != dates[k + 1][..4] {
+        if !(c.sector && c.when == When::Month) && !held.is_empty() && k + 1 < dates.len() && dates[k][..4] != dates[k + 1][..4] {
             out.push(Step { k, rebalance: true, hold: Vec::new() });
-            out.push(Step { k, rebalance: false, hold: held.clone() });
+            // a window ending here keeps the sale and takes no new position at its last close (R4 #929)
+            if k < to { out.push(Step { k, rebalance: false, hold: held.clone() }); }
         }
     }
     out
@@ -164,3 +165,21 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 pub fn params(_id: &str) -> Option<Vec<ParamDef>> { None }
 
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_window_ending_on_the_year_end_sells_without_buying_again() { // R4 #929
+        let id = "dvetf_basic_rotation";
+        let n = card(id).unwrap().funds.len();
+        let dates: Vec<String> = (2010..2013).flat_map(|y| (1..=12).flat_map(move |m| (1..=28).map(move |d| format!("{y}-{m:02}-{d:02}")))).collect();
+        let dates: Vec<&str> = dates.iter().map(String::as_str).collect();
+        let closes: Vec<Vec<f64>> = (0..n).map(|i| (0..dates.len()).map(|k| 100. + (i * k) as f64 * 0.01).collect()).collect();
+        let k = dates.iter().position(|&d| d == "2011-12-28").unwrap();
+        let at = |to| plan(id, &dates, &closes, 0, to).iter().filter(|s| s.k == k).map(|s| (s.rebalance, s.hold.len())).collect::<Vec<_>>();
+        let long = at(dates.len() - 1);
+        assert_eq!(long[long.len() - 2..], [(true, 0), (false, 2)]);
+        assert_eq!(at(k), long[..long.len() - 1]);
+    }
+}
