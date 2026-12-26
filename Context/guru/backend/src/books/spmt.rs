@@ -460,12 +460,12 @@ fn cond<'a>(id: &str, x: &'a Ctx, g: &dyn Fn(&str) -> f64) -> Option<Cond<'a>> {
                 Box::new(move |i| all(i, d, |k| pb[k] < t) && rs[i] < lt)
             } else {
                 let loc = g("loc") / 100.0;
-                Box::new(move |i| all(i, d, |k| pb[k] < t) && x.close_loc(i) <= loc && cap(i))
+                Box::new(move |i| all(i, d, |k| pb[k] < t) && x.close_le(i, loc) && cap(i))
             }
         }
         "price" => {
             let (n, loc) = (u("bars"), g("loc") / 100.0);
-            Box::new(move |i| x.red_bars[i] >= n && x.close_loc(i) <= loc && cap(i))
+            Box::new(move |i| x.red_bars[i] >= n && x.close_le(i, loc) && cap(i))
         }
         "vix200" | "vix8" => {
             let (s, d, lt) = (x.vix.stretched(g("stretch")), u("days"), g("rsi_lt"));
