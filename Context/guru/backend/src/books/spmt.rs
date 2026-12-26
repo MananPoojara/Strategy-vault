@@ -35,8 +35,8 @@ pub fn reviewed_daily(id: &str) -> bool { REVIEWED_DAILY.contains(&id) || REVIEW
 /// VIX (2) and VIX (7) read the VIX open (and high); the served CBOE VIX is close-only before this date.
 pub const REAL_VIX_OHLC_FROM: &str = "1992-01-01";
 pub fn reads_vix_ohlc(id: &str) -> bool { matches!(id, "spmt_vix2" | "spmt_vix7") }
-/// Reviewed symbols. VIX rules: SPX/SPY on the CBOE VIX; NIFTY 50 on India VIX only for close-only VIX rules (India VIX
-/// opens repeat the previous close). TRIN / advancers: SPX/SPY on NYSE breadth, NIFTY 50 on NSE breadth (declared).
+/// Reviewed symbols. VIX rules: SPX/SPY on the CBOE VIX; NIFTY 50 on India VIX. VIX (2)/(7) read the VIX open: the list
+/// below does not hold them on India, the VIX India routing does, on real opens built from 1-minute India VIX. TRIN / advancers: SPX/SPY on NYSE breadth, NIFTY 50 on NSE breadth (declared).
 /// Price-only rules keep the existing index/SPY scope.
 pub fn admitted_symbol(id: &str, ticker: &str) -> bool {
     match id {
