@@ -124,7 +124,13 @@ const FUT_READERS:&[&str]=&[
 fn minute_window<'a>(ctx:&Ctx<'a>,def:&StrategyDef,p:&Params)->Option<(&'a str,&'a str,&'static str)> {
     let fut=ctx.fut.filter(|_|FUT_READERS.contains(&def.id) || ctx.r.first().is_some_and(|r|crate::fut1::applies(def.id,&r.ticker)));
     if let Some(f)=fut {return Some((f.first(),f.last()," futures"));}
-    ctx.minutes.filter(|_|minute_path(ctx,def,p)).map(|m|(m.first(),m.last(),""))
+    let m=ctx.minutes?;
+    // R4 #995: a WINDOW_ONLY card trades only the held minutes, so its yearly figures cover only those
+    if crate::intraday_ep6::WINDOW_ONLY.contains(&def.id) && crate::intraday_ep6::on(def.id,p) {
+        let (a,b)=crate::intraday_ep6::held(ctx.r,m.first(),m.last());
+        return (a<b).then(||(ctx.r[a].date.as_str(),ctx.r[b-1].date.as_str(),""));
+    }
+    minute_path(ctx,def,p).then(||(m.first(),m.last(),""))
 }
 
 /// The END_SERIES entry of `def`, or the series the chosen setting makes the rule read instead.
@@ -1662,5 +1668,24 @@ mod star_candidate_readiness_tests {
         assert_eq!(check(&x,&d,35,44,&Params::new()).unwrap().status,"needs_data");
         let mut r=rows("SPY");r[5].close=f64::NAN;let x=Ctx::new(&r,&r,&[]);
         assert_eq!(check(&x,&d,35,44,&Params::new()).unwrap().status,"needs_data");
+    }
+}
+
+#[cfg(test)]
+mod window_only_dates_tests {
+    use super::*;
+    #[test]
+    fn window_only_run_starts_and_ends_with_the_held_minutes() {
+        let dir=std::env::temp_dir().join(format!("r4995{}",std::process::id()));std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("SPY.m1idx.csv"),"Date,offset,bytes\n2000-01-05,0,0\n2000-01-06,0,0\n").unwrap();
+        let m:&'static crate::intraday::Minutes=Box::leak(Box::new(crate::intraday::Minutes::load(dir.to_str().unwrap(),"SPY").unwrap()));
+        let rows:Vec<crate::Row>=(3..=7).map(|d|crate::Row{ticker:"SPY".into(),date:format!("2000-01-{d:02}"),open:100.,high:101.,low:99.,close:100.,volume:None}).collect();
+        let mut ctx=Ctx::new(&rows,&rows,&[]);ctx.minutes=Some(m);
+        let def=crate::connors::catalogue().into_iter().find(|d|d.id=="cov_turtle_s1").unwrap();
+        let mut p=Params::new();
+        assert_eq!(minute_window(&ctx,&def,&p),Some(("2000-01-05","2000-01-06","")));
+        assert_eq!(auto_end(&ctx,&def,2,4,&p).0,3);
+        p.insert("order".into(),0.);
+        assert_eq!(minute_window(&ctx,&def,&p),None);
     }
 }

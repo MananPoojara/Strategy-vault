@@ -256,7 +256,7 @@ pub const IDS: &[&str] = &[
     "jnits_impact",
     // lane PE (R4 #319): Pezzutti (books::scpezz walk: entry stop, exit limit, reversing stop), Mitchell (books::scmitch walk: close stop, exit stop)
     "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
-    // R4 #991: two opposite stops; SPY only in effect (SPX and India are withdrawn under #179)
+    // R4 #991: two opposite stops; SPY and SPX in effect (India is withdrawn under #179)
     "lwdtfo_vb_open"];
 
 /// #243 (c): ids whose convention result fails the pre-set #177 tests against the resolved result on the minute window:
@@ -284,7 +284,7 @@ pub const WINDOW_ONLY: &[&str] = &["btp2_8day_hl_reversal_long", "btp2_8day_hl_r
     // lane PE (R4 #319): Pezzutti (#243 (a) sign flip on SPY) and Mitchell (lead decision R4 #325: #240 (3) + the 15-25% same-day share,
     // not a #177 failure; scmitch_atr held), published on the SPY/SPX minute window only (gate allowed SPY, SPX)
     "scpezz_vbo", "scmitch_lowstop", "scmitch_lrexit", "scmitch_atr",
-    // R4 #991: two opposite stops; SPY only in effect (SPX and India are withdrawn under #179)
+    // R4 #991: two opposite stops; SPY and SPX in effect (India is withdrawn under #179)
     "lwdtfo_vb_open"];
 
 /// Decisions #231/#234 (lane K63, R4 #255): EP6 minute-window results on NSE cash-index minutes that are India-better than
@@ -358,14 +358,20 @@ pub fn add_param(id: &str, v: &mut Vec<ParamDef>) {
     }
 }
 
+/// Rows [a, b) a minute file first..last holds for a WINDOW_ONLY run; NIFTY 50 stops before the rejected cash minutes.
+/// One copy for window() and readiness::minute_window (R4 #995).
+pub fn held(r: &[crate::Row], first: &str, last: &str) -> (usize, usize) {
+    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM && !crate::fut1::active();
+    (r.partition_point(|r| r.date.as_str() < first), r.partition_point(|r| r.date.as_str() <= last && !bad(r)))
+}
+
 /// #243 (c): the run window clamped to the ticker's minute file for WINDOW_ONLY ids with the resolver on (None: the window
 /// and the minute file do not overlap); otherwise the window unchanged.
 pub fn window(id: &str, x: &crate::connors::Ctx, from: usize, to: usize, p: &Params) -> Option<(usize, usize)> {
     if !(WINDOW_ONLY.contains(&id) && on(id, p)) { return Some((from, to)); }
     // no minutes loaded (a unit-test context, or a ticker without minute files, which held_note already refuses): unchanged
     let Some(m) = x.minutes else { return Some((from, to)) };
-    let bad = |r: &crate::Row| r.ticker == "NIFTY 50" && r.date.as_str() >= crate::intraday_w2b::NIFTY_BAD_FROM && !crate::fut1::active(); // rejected minutes
-    let (a, b) = (x.r.partition_point(|r| r.date.as_str() < m.first()), x.r.partition_point(|r| r.date.as_str() <= m.last() && !bad(r)));
+    let (a, b) = held(x.r, m.first(), m.last());
     let (f, t) = (from.max(a), to.min(b.checked_sub(1)?));
     (f <= t).then_some((f, t))
 }
