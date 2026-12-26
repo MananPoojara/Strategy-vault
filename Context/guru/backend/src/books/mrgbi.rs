@@ -81,21 +81,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 fn omen(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
-    let s: Vec<_> = OMEN_SERIES.iter().filter_map(|n| x.series(n)).collect();
-    if s.len() != OMEN_SERIES.len() { return vec![]; }
+    let Some((past, s)) = super::history(x, OMEN_SERIES) else { return vec![] }; // R4 #933
+    let mut standing = false; // R4 #926: a short standing before the window is not entered
     let short = |e: usize, ep: f64, i: usize, open: bool| Trade { dir: -1., legs: vec![Leg { i: e, px: ep, w: 1. }], exit_i: i, exit_px: x.c[i],
         reason: if open { "open" } else { "oscillator positive or 30 days over" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
     let (mut nya, mut ema): (Vec<f64>, Option<(f64, f64)>) = (vec![], None);
     let (mut until, mut cur, mut pend, mut out) = (None::<usize>, None::<(usize, f64)>, None::<bool>, vec![]);
-    for i in 0..=to {
-        if i >= from {
+    for j in 0..=past + to {
+        let i = j.saturating_sub(past); // bar of row j; rows before the window place no order
+        let early = j < past + from;
+        if !early {
             match (pend.take(), cur) {
                 (Some(true), None) => cur = Some((i, x.c[i])),
                 (Some(false), Some((e, ep))) => { out.push(short(e, ep, i, false)); cur = None; }
                 _ => {}
             }
         }
-        let (a, d, h, l, p) = (s[0][i], s[1][i], s[2][i], s[3][i], s[4][i]);
+        let (a, d, h, l, p) = (s[0][j], s[1][j], s[2][j], s[3][j], s[4][j]);
         if !([a, d, h, l, p].iter().all(|v| v.is_finite()) && a + d > 0.0) { continue; }
         let net = a - d;
         let (f, sl) = ema.map_or((net, net), |(f, sl)| (f + 0.1 * (net - f), sl + 0.05 * (net - sl)));
@@ -103,9 +105,11 @@ fn omen(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         nya.push(p);
         let k = nya.len() - 1; // breadth-day count
         if k >= 50 && until.map_or(true, |u| k > u) && h.min(l) / (a + d) > 0.028 && p > nya[k - 50] { until = Some(k + 30); }
-        if i < from { continue; }
         let inside = until.map_or(false, |u| k < u);
-        if !inside || f > sl { pend = Some(false); } else if f < sl { pend = Some(true); }
+        let want = if !inside || f > sl { Some(false) } else if f < sl { Some(true) } else { None };
+        if early { standing = want.unwrap_or(standing); continue; }
+        if standing { if want == Some(false) { standing = false; } continue; }
+        if want.is_some() { pend = want; }
     }
     if let Some((e, ep)) = cur { out.push(short(e, ep, to, true)); }
     out
