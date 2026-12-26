@@ -151,8 +151,8 @@ fn run_ma(id: &str, x: &Ctx, from: usize, to: usize, ma200: &[f64]) -> Vec<Trade
                 let ok = id.ends_with("8s") && x.c[t] > ma200[t] || id.ends_with("8l") && lt;
                 ok && s3[t].is_finite() && s3[t] > 0.2 && w.is_finite() && s3[t] >= w
             }
-            "vixcc_cvr11s" => { let w = roll(vh, t, 10, mx); x.c[t] > ma200[t] && t >= 1 && w.is_finite() && vh[t] >= w && m3[t - 1] - m10[t - 1] > 1. }
-            _ => { let w = roll(vl, t, 10, mn); t >= 1 && w.is_finite() && vl[t] <= w && m10[t - 1] - m3[t - 1] > 1. }
+            "vixcc_cvr11s" => { let w = roll(vh, t, 10, mx); x.c[t] > ma200[t] && t >= 1 && w.is_finite() && vh[t] >= w && crate::connors::dm_gt(m3[t - 1] - m10[t - 1], 1., m10[t - 1]) }
+            _ => { let w = roll(vl, t, 10, mn); t >= 1 && w.is_finite() && vl[t] <= w && crate::connors::dm_gt(m10[t - 1] - m3[t - 1], 1., m10[t - 1]) }
         };
         if sig && t < to { pos.enter(if short { -1. } else { 1. }, t, x.c[t], "close"); }
     }
@@ -184,12 +184,27 @@ fn run_price(id: &str, x: &Ctx, from: usize, to: usize, ma: &[f64]) -> Vec<Trade
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Row;
     #[test]
     fn runs_count_consecutive_moves_and_nan_breaks_them() {
         let v = [1., 2., 3., 4., 5., f64::NAN, 6., 7.];
         assert_eq!(run_len(&v, 4, true), 4);
         assert_eq!(run_len(&v, 7, true), 1);
         assert_eq!(run_len(&v, 4, false), 0);
+    }
+    /// R4 #968 (7): 10-day minus 3-day VIX MA of exactly 1.00 is not "more than 1" (floats give 1.0000000000000018)
+    #[test]
+    fn cvr11_gap_of_exactly_one_is_no_signal() {
+        let r = super::super::sctraub::tests::bars(260);
+        let gap = |first: f64| {
+            let vix: Vec<Row> = r.iter().enumerate().map(|(i, z)| {
+                let v = match i { 240..=245 => first, 246 => 13.49, 247..=249 => 12.01, _ => 30. };
+                let v = if i == 250 { 11. } else { v };
+                Row { open: v, high: v, low: v, close: v, ..z.clone() }
+            }).collect();
+            run("vixcc_cvr11l", &Ctx::new(&r, &r, &vix), 250, 252, &Params::new()).unwrap().len()
+        };
+        assert_eq!((gap(13.43), gap(13.45)), (0, 1));
     }
     /// hand-run dump for the pandas reference: VIXCC_CSV=<idx_data.csv> VIXCC_VIX=<india_vix dir> VIXCC_OUT=<file> cargo test --release vixcc_dump -- --ignored
     #[test]
