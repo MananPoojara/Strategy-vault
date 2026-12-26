@@ -51,7 +51,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("apoi_breadth_warnings", "A-D line confirmation, 10-day 60% breadth, split-market warning, bottom-finding NH/NL levels", "Ch 8 · Market breadth", "\"should probably not be taken as sell signals\" (p.224); bottom-finding is gradual and judgement (\"Prepare to enter\", p.222)"),
         nt("apoi_four_year_cycle", "Four-year cycle and phases", "Ch 8 · Market cycles", "cycle lows judged on charts (p.206-211)"),
         nt("apoi_reit_channel", "REIT major channel", "Ch 9 · REITs", "hand-drawn channel (p.243-245)"),
-        nt("apoi_income_funds", "Bond ladders, closed-end discounts, overseas and commodity funds, inflation hedges", "Ch 4, 6, 10-12", "portfolio construction without timing rules"),
+        nt("apoi_income_funds", "Bond ladders, closed-end discounts, overseas and commodity funds, inflation hedges", "Ch 4, 6, 10-12", "the year-end large/small switch of Ch 6 (p.169) is already live as maetf_small_large; the rest is portfolio construction without timing rules"),
     ]
 }
 

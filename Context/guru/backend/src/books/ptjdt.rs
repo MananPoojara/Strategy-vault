@@ -83,7 +83,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(ADX, "15-Minute ADX Breakout", "15-Minute ADX Breakout Method", "Long/Short", Status::Live, SERIES, ADX_RULES, ADX_NOTE),
         d(ADX_EQ, "15-Minute ADX Breakout · equities (HV100 ≥ 40, price > $40)", "Trading the 15-Minute ADX Breakout Method with Equities", "Long/Short", Status::Live, SERIES, ADX_EQ_RULES, ADX_EQ_NOTE),
         d(SPM, "S&P Momentum Day-Trading System", "S&P Momentum Day-Trading System", "Long/Short",
-          Status::NotTestable("needs the full 20-minute bar series (SMA20 and RSI3 on 20-minute bars, stop entries off the previous bar); exit is the undefined 2-for-1 Money Management Method"),
+          Status::NotTestable("the exit is the undefined 2-for-1 Money Management Method"),
           &[], SPM_RULES,
           "Cannot be reduced to per-day values: the setup, the two-bar entry window and the stop all live on the 20-minute bar series. The exit refers to the 2-for-1 Money Management Method (June 1996 PTJ), not defined in this book. Book examples: June 1998 S&P futures, May 4-18 1998, no stats."),
         d(FRONT, "Front Running the S&P's (momentum index)", "Front Running the S&P's", "Long/Short", Status::NotTestable("discretionary; needs a stock universe"), &[], FRONT_RULES,
