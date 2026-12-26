@@ -553,19 +553,25 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let (a, dcl, n) = (&cols[0], &cols[1], past + n);
             let (sum, bb, k, hold, norm) = (g("sum") as usize, g("bb") as usize, g("sd"), g("hold") as usize, g("norm") >= 0.5);
             let one: Vec<f64> = (0..n).map(|i| { let v = (a[i] - dcl[i]).abs(); if norm { v / (a[i] + dcl[i]) } else { v } }).collect();
-            let pi: Vec<f64> = (0..n).map(|i| if i + 1 >= sum { one[i + 1 - sum..=i].iter().sum::<f64>() } else { f64::NAN }).collect();
-            let (mut up, mut lo) = (vec![f64::NAN; n], vec![f64::NAN; n]);
-            for i in 0..n {
-                if i + 1 < bb { continue; }
-                let w = &pi[i + 1 - bb..=i];
-                if !w.iter().all(|v| v.is_finite()) { continue; }
-                let m = w.iter().sum::<f64>() / bb as f64;
-                let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / bb as f64).sqrt();
-                up[i] = m + k * sd; lo[i] = m - k * sd;
-            }
-            let cross = |k: usize| k > 0 && pi[k] > up[k] && up[k - 1].is_finite() && pi[k - 1] <= up[k - 1];
+            // (index, lower band, upper-band cross) over the breadth's own rows
+            let row: Vec<(f64, f64, bool)> = super::own_rows(&[&one], (f64::NAN, f64::NAN, false), |c| {
+                let (one, n) = (&c[0], c[0].len());
+                let pi: Vec<f64> = (0..n).map(|i| if i + 1 >= sum { one[i + 1 - sum..=i].iter().sum::<f64>() } else { f64::NAN }).collect();
+                let (mut up, mut lo) = (vec![f64::NAN; n], vec![f64::NAN; n]);
+                for i in 0..n {
+                    if i + 1 < bb { continue; }
+                    let w = &pi[i + 1 - bb..=i];
+                    if !w.iter().all(|v| v.is_finite()) { continue; }
+                    let m = w.iter().sum::<f64>() / bb as f64;
+                    let sd = (w.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / bb as f64).sqrt();
+                    up[i] = m + k * sd; lo[i] = m - k * sd;
+                }
+                (0..n).map(|i| (pi[i], lo[i], i > 0 && pi[i] > up[i] && up[i - 1].is_finite() && pi[i - 1] <= up[i - 1])).collect()
+            });
+            let cross = |k: usize| row[k].2;
+            let below = |k: usize| row[k].0 < row[k].1;
             // R4 #926: a position already open before the first bar is followed to its exit, not entered
-            let done = |k: usize, e: usize| pi[k] < lo[k] || k >= e + hold;
+            let done = |k: usize, e: usize| below(k) || k >= e + hold;
             let mut standing: Option<usize> = None;
             for k in 0..past + from {
                 standing = match standing { Some(e) if done(k, e) => None, None if cross(k) => Some(k), s => s };
@@ -573,7 +579,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             drive(x, from, to, |i, d, e| {
                 let k = past + i;
                 if d == 1 {
-                    if pi[k] < lo[k] { return Some((0, "plurality index below the lower band".into())); }
+                    if below(k) { return Some((0, "plurality index below the lower band".into())); }
                     if i >= e + hold { return Some((0, format!("time stop {hold} bars"))); }
                     None
                 } else if let Some(e) = standing {
@@ -617,9 +623,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "kdta_arms10ma" => {
             let Some((past, t)) = super::history(x, &[if nse { NSE_TR[0] } else { NYSE_TR[0] }]) else { return Some(vec![]) }; // R4 #933
-            let s = sma(&t[0], g("ma") as usize);
             let (lvl, hold) = (g("level"), g("hold") as usize);
-            let cross = |k: usize| k > 0 && s[k].is_finite() && s[k - 1].is_finite() && s[k - 1] <= lvl && s[k] > lvl;
+            let up = super::own_rows(&[&t[0]], false, |c| {
+                let s = sma(&c[0], g("ma") as usize);
+                (0..s.len()).map(|k| k > 0 && s[k].is_finite() && s[k - 1].is_finite() && s[k - 1] <= lvl && s[k] > lvl).collect()
+            });
+            let cross = |k: usize| up[k];
             // R4 #926: the holding period of a signal before the first bar runs on; nothing is entered inside it
             let end = (0..past + from).fold(None, |end: Option<usize>, k| if cross(k) && end.map_or(true, |e| k > e) { Some(k + hold) } else { end });
             let sig: Vec<bool> = (0..n).map(|i| cross(past + i) && end.map_or(true, |e| past + i > e)).collect();

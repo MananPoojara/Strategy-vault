@@ -338,7 +338,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => {
             let Some((past, ad)) = super::history(x, if id.ends_with("_nse") { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) }; // R4 #933
             let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
-            let (t, lv) = (moving_total(&p, u("n")), g("level"));
+            let (t, lv) = (super::own_rows(&[&p], f64::NAN, |c| moving_total(&c[0], u("n"))), g("level"));
             let (mut below, mut above) = (false, false);
             let mut step = |i: usize| -> Option<(i8, String)> {
                 if !fin(t[i]) {

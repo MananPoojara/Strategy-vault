@@ -881,18 +881,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (a, d) = (&y[0], &y[1]);
             let tot: Vec<f64> = (0..past + n).map(|i| a[i] + d[i] + y[2][i]).collect();
             let m = u("avg");
-            // windowed mean: a missing breadth day blanks only the windows that contain it (the shared running-sum sma never recovers from a NaN)
-            let wma = |v: Vec<f64>| -> Vec<f64> { (0..v.len()).map(|i| if i + 1 < m { f64::NAN } else { v[i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect() };
-            let ap = wma((0..past + n).map(|i| a[i] / tot[i]).collect());
-            let dp = wma((0..past + n).map(|i| d[i] / tot[i]).collect());
+            // (previous, today) of the windowed share, over the breadth's own rows
+            let share = |v: &[f64]| {
+                let r: Vec<f64> = (0..past + n).map(|i| v[i] / tot[i]).collect();
+                super::own_rows(&[&r], (f64::NAN, f64::NAN), |c| super::pairs(&(0..c[0].len()).map(|i| if i + 1 < m { f64::NAN } else { c[0][i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect::<Vec<_>>()))
+            };
+            let (ap, dp) = (share(a), share(d));
             let (lv, ma) = (g("level") / 100.0, x.sma_n(u("trend")));
             let sig = |i: usize| {
                 let k = past + i;
                 if k == 0 {
                     None
-                } else if ok(-1.0) && ap[k - 1] >= lv && ap[k] < ap[k - 1] && c[i] < ma[i] {
+                } else if ok(-1.0) && ap[k].0 >= lv && ap[k].1 < ap[k].0 && c[i] < ma[i] {
                     at_close(-1.0)
-                } else if ok(1.0) && dp[k - 1] >= lv && dp[k] < dp[k - 1] && c[i] > ma[i] {
+                } else if ok(1.0) && dp[k].0 >= lv && dp[k].1 < dp[k].0 && c[i] > ma[i] {
                     at_close(1.0)
                 } else {
                     None
