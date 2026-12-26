@@ -48,13 +48,22 @@ struct Mg { j: usize, done: Vec<(usize, f64, f64)>, stopped: bool }
 /// real 1-minute path where minutes exist (intraday_ep6::resolve_conv); otherwise the stop first, then the pieces.
 #[allow(clippy::too_many_arguments)]
 pub fn manage_ep6(x: &Ctx, d: f64, e: usize, ep: f64, kind: &'static str, stop0: f64, pieces: &[(f64, f64)], be: bool, last: usize, to: usize, on: bool) -> Trade {
+    manage_moving(x, d, e, ep, kind, stop0, pieces, be, last, to, on, |_, _, _| {})
+}
+
+/// `manage_ep6` with targets that move: before day `k`, `relevel(k, pieces_out, pieces)` may set that day's levels (R4 #978).
+pub fn manage_moving(x: &Ctx, d: f64, e: usize, ep: f64, kind: &'static str, stop0: f64, pieces: &[(f64, f64)], be: bool, last: usize, to: usize, on: bool,
+    mut relevel: impl FnMut(usize, usize, &mut [(f64, f64)])) -> Trade {
     use crate::intraday_ep6::{bar_segs, mark, resolve_conv, Day, Ev, Seg};
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut od = Day::Plain;
     let rest = |j: usize| pieces[j..].iter().map(|z| z.0).sum::<f64>();
     let (mut stop, mut j, mut done, mut why, mut open) = (stop0, 0usize, Vec::<(usize, f64, f64)>::new(), "open", true);
     let end = last.min(to);
+    let mut today = pieces.to_vec();
     for k in e + 1..=end {
+        relevel(k, j, &mut today);
+        let pieces = &today[..];
         // R4 #934: a target the open has passed fills at the open, before the stop; with `be` the rest is then at break-even
         let gapped = d * (o[k] - stop) > 0. && j < pieces.len() && d * (o[k] - pieces[j].1) >= 0.;
         let day_stop = if be && gapped { ep } else { stop };
