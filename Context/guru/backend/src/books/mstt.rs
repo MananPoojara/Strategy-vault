@@ -40,14 +40,50 @@ pub const REVIEWED_LANEA: &[&str] = &["mstt_4_d_reversal_ob_os", "mstt_ob_os", "
 pub fn reviewed_lanea(id: &str) -> bool { REVIEWED_LANEA.contains(&id) }
 const CONV: &str = "One position at a time; MetaStock System Tester reverses on an opposite entry (7.2 manual, Order of Evaluation; Pro 8.0 p.332 Portfolio Bias Single): an opposite Enter closes the open position and opens the other side at the same fill, checked before the Close formula (from the bar after a close-filled entry, from the entry bar after an open-filled one); p.reverse = 0 = the earlier reading (the opposite Enter is ignored while a position is open); no same-direction re-entry on the exit bar; parameter side = 1/-1 runs one side alone. Indicators: MetaStock definitions (library/msws/README.md). India: runs on NIFTY 50 / indices instead of the stocks and futures it was written for (instrument swap only); price-point, price-level and volume-unit constants are applied literally. Window on WallStreet syntax, read as the formulas intend: prev(x,k) = x k bars ago (Ref(x,-k)), not MetaStock's own argument-less recursive PREV; Std(x,n,k) = k x the n-bar standard deviation (MetaStock's Stdev takes 2 arguments); Sqr = square root.";
 pub static MSTT: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
-pub fn catalogue() -> Vec<StrategyDef> { MSTT.catalogue() }
+pub fn catalogue() -> Vec<StrategyDef> {
+    let mut v = MSTT.catalogue();
+    for d in v.iter_mut().filter(|d| d.id == RAINBOW) {
+        static RULES: OnceLock<Vec<&'static str>> = OnceLock::new();
+        let rules = RULES.get_or_init(|| {
+            let lk = |n: &str| -> &'static str { Box::leak(format!("F|Fml(\"{n}\") = {}", MSTT.fml_lookup(n).unwrap_or_default()).into_boxed_str()) };
+            vec![Box::leak(format!("E|Short when: {RAINBOW_SHORT}").into_boxed_str()), "E|Long otherwise (always in the market)", "X|No separate exit: the position is reversed when the rule changes side", lk("Rainbow Oscillator (article)"), lk("Upper Rainbow Band (article)"), lk("Rainbow Max"), lk("Rainbow Min")]
+        });
+        d.dir = "Long/Short";
+        d.rules = rules;
+        d.notes = RAINBOW_NOTES;
+    }
+    v
+}
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
-    MSTT.params(id).map(|mut v| { if id == "mstt_2_20_ema" { v.push(crate::books::msws::FILL_PARAM); } v })
+    MSTT.params(id).map(|mut v| {
+        if id == "mstt_2_20_ema" { v.push(crate::books::msws::FILL_PARAM); }
+        if id == RAINBOW { v.push(ParamDef { key: "equis", label: "0 = the author's rule, always in the market (default); 1 = the Equis Traders' Tips code, long only", def: 0., min: 0., max: 1., step: 1. }); }
+        v
+    })
 }
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id == "mstt_konstenius" { return run_weekly(id, x, from, to, p); }
     if id == "mstt_2_20_ema" { return MSTT.run_exec(id, x, from, to, p, Some(crate::books::msws::fill_exec(p, crate::books::msws::EXEC_NEXT_OPEN))); }
+    if id == RAINBOW && p.get("equis").copied() != Some(1.) { return run_rainbow(x, from, to, p); }
     MSTT.run(id, x, from, to, p)
+}
+
+const RAINBOW: &str = "mstt_rainbow_chart_system";
+/// R4 #984 (2): Widner's own rule (S&C V15:7): short while this is true at the close, long otherwise.
+const RAINBOW_SHORT: &str = r##"(Fml( "Rainbow Oscillator (article)" ) < 0 AND Fml( "Rainbow Oscillator (article)" ) < Ref(Fml( "Rainbow Oscillator (article)" ),-1) AND Fml( "Rainbow Oscillator (article)" ) < Ref(Fml( "Rainbow Oscillator (article)" ),-2) AND Fml( "Upper Rainbow Band (article)" ) < 38) OR 200 * (C - Ref(C,-7))/(C + Ref(C,-7)) < -7"##;
+const RAINBOW_NOTES: &str = "The author's rule (Mel Widner, \"Rainbow Charts\", S&C V15:7, July 1997): always in the market, short when the rainbow oscillator is below zero, below its value one day ago and two days ago, and the band width is under 38 (%), or when 200 x (close - close 7 days ago) / (sum of the two) is below -7; long otherwise. Band width and oscillator are divided by the range of 11 closes (p.4: J = I TO I-10). The card is long about 90 % of the time, as the author states. Signals read at the close fill at the next open (our choice, R4 #469 (a)). A position already in force when the window starts is not shown; the first trade is the next change. Parameter equis = 1 runs the Equis Traders' Tips code (p.40): long only, entry when the ten averages are in rising order, 10-close range; its parameters side and reverse apply to that code. The band width follows the article's spreadsheet (p.8, cell M13), which takes the close into the highest and lowest of the averages; its p.4 text uses the ten averages only. Check on the S&P 100: in the 70 days of Figure 13 the five printed short days are matched (31 Dec 1996, 23 Jan, 20, 21 and 26 Feb 1997) with the four signal results; April 1986 to March 1997 gives 265 short days of 2,761 (printed 268 of 2,756).";
+
+fn run_rainbow(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    use crate::books::msws::{const_key, constants, signals, Eng};
+    if from >= to || to >= x.r.len() { return None; }
+    let map: Vec<(f64, f64)> = constants(&[RAINBOW_SHORT]).into_iter().map(|c| (c, p.get(&const_key(c)).copied().unwrap_or(c))).collect();
+    let lk = |n: &str| MSTT.fml_lookup(n);
+    let fl: &dyn Fn(&str) -> Option<String> = &lk;
+    let short = signals(&mut Eng::new(x, fl), [None, None, Some(RAINBOW_SHORT), None], &map, 0).ok()?.es;
+    let side = p.get("side").copied().unwrap_or(0.).round() as i32;
+    // 11 closes for the oscillator, plus two days back
+    let tgt: Vec<i8> = short.iter().enumerate().map(|(i, &s)| match (i < 12, s) { (true, _) => 0, (_, true) => if side > 0 { 0 } else { -1 }, _ => if side < 0 { 0 } else { 1 } }).collect();
+    Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "rainbow rule changed side"))
 }
 
 fn wk_key(d: &str) -> i64 {
@@ -117,10 +153,12 @@ const FML: &[(&str, &str)] = &[
     // PDF p.50 "var MACD" (printed with a space); read as the formula the systems call Fml("varMACD").
     (r##"varMACD"##, r##"(Mov(C,13,E)-Mov(C,34,E))-Mov(Mov(C,13,E)-Mov(C,34,E),89,E)"##),
     (r##"Rainbow Oscillator"##, r##"100 * (CLOSE - ((Mov(C,2,S) + Mov(Mov(C,2,S),2,S) + Mov(Mov(Mov(C,2,S),2,S),2,S) + Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2, S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S)) / 10)) / (HHV(C,10) - LLV(C,10))"##),
+    (r##"Rainbow Oscillator (article)"##, r##"100 * (CLOSE - ((Mov(C,2,S) + Mov(Mov(C,2,S),2,S) + Mov(Mov(Mov(C,2,S),2,S),2,S) + Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2, S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) + Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S)) / 10)) / (HHV(C,11) - LLV(C,11))"##),
     (r##"Rainbow Uptrend Binary Wave"##, r##"Mov(C,2,S) > Mov(Mov(C,2,S),2,S) AND Mov(Mov(C,2,S),2,S) > Mov(Mov(Mov(C,2,S),2,S),2,S) AND Mov(Mov(Mov(C,2,S),2,S),2,S) > Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S) AND Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S) AND Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S) AND Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S) AND Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) AND Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2, S),2,S) AND Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S) > Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S)"##),
     (r##"Rainbow Max"##, r##"Max(Mov(C,2,S), Max(Mov(Mov(C,2,S),2,S), Max(Mov(Mov(Mov(C,2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S), Max(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S), 2,S),2,S),2,S), Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S), 2,S),2,S))))))))))"##),
     (r##"Rainbow Min"##, r##"Min(Mov(C,2,S), Min(Mov(Mov(C,2,S),2,S), Min(Mov(Mov(Mov(C,2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(Mov(C,2,S),2,S),2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(Mov(Mov (C,2,S),2,S),2,S),2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(Mov(Mov(Mov (C,2,S),2,S),2,S),2,S),2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov (C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S), Min(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov (C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S), Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov(Mov (C,2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S),2,S))))))))))"##),
     (r##"Upper Rainbow Band"##, r##"100 * (Fml("Rainbow Max") - Fml("Rainbow Min")) / (HHV(C,10) - LLV(C,10))"##),
+    (r##"Upper Rainbow Band (article)"##, r##"100 * (Max(Fml("Rainbow Max"), C) - Min(Fml("Rainbow Min"), C)) / (HHV(C,11) - LLV(C,11))"##),
 ];
 
 const SYS: &[Sys] = &[
@@ -297,6 +335,20 @@ mod tests {
     fn rows(n: usize) -> Vec<crate::Row> {
         (0..n).map(|i| { let t = i as f64; let c = 1000. + 80. * (t / 23.).sin() + 40. * (t / 7.).cos() + t * 0.3;
             crate::Row { ticker: "T".into(), date: format!("{:04}-{:02}-{:02}", 2000 + i / 300, 1 + (i / 25) % 12, 1 + i % 25), open: c - 3. * (t / 3.).sin(), high: c + 6. + 2. * (t / 5.).sin().abs(), low: c - 6. - 2. * (t / 4.).cos().abs(), close: c, volume: Some(1e6 + 3e5 * (t / 9.).sin()) } }).collect()
+    }
+    #[test]
+    fn rainbow_is_always_in_the_market_as_the_author_says() {
+        // flat-to-rising closes, then a fall of more than 7 % in a week
+        let mut r = rows(60);
+        for (i, q) in r.iter_mut().enumerate() { let c = if i < 40 { 100. + i as f64 } else { 139. - 4. * (i - 39) as f64 }; (q.open, q.high, q.low, q.close) = (c, c + 1., c - 1., c); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(RAINBOW, &x, 0, 59, &Params::new()).unwrap();
+        assert_eq!(t[0].legs[0].i, 13, "long from the first known state, next open");
+        assert!(t.len() >= 2 && t[0].dir > 0. && t[1].dir < 0.);
+        assert!(t.windows(2).all(|w| w[0].exit_i == w[1].legs[0].i), "always in");
+        let equis = run(RAINBOW, &x, 0, 59, &Params::from([("equis".to_string(), 1.)])).unwrap();
+        assert!(equis.iter().all(|q| q.dir > 0.), "the Equis code is long only");
+        assert_eq!(catalogue().iter().find(|d| d.id == RAINBOW).unwrap().dir, "Long/Short");
     }
     #[test]
     fn every_live_system_evaluates_and_runs() {
