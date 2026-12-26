@@ -171,6 +171,11 @@ pub fn dm_gt(a: f64, b: f64, price: f64) -> bool {
     a - b > 1e-9 * price.abs()
 }
 
+/// a >= b with sides within 1e-9 x price equal (R4 #928). False for NaN. Pass a market price as `price`, not a computed level.
+pub(crate) fn dm_ge(a: f64, b: f64, price: f64) -> bool {
+    b - a <= 1e-9 * price.abs()
+}
+
 /// +DI above -DI. Sums that are equal in exact numbers (within 1e-9 of the larger) are greater on neither side (R4 #920 addendum 3).
 pub fn di_gt(a: f64, b: f64) -> bool {
     a - b > 1e-9 * a.max(b)
@@ -1923,4 +1928,11 @@ mod next_open_tests {
         next_open(&x, &mut c, 4, true, true);
         assert_eq!((c[0].legs[0].i, c[0].legs[0].px, c[0].exit_i, c[0].exit_px), (1, 100., 4, 101.));
     }
+}
+
+#[test]
+fn dm_ge_counts_a_tie_and_nothing_missing() {
+    // 141.36 + 0.03 is 141.39000000000001 in floating point; the printed high 141.39 reaches it
+    assert!(dm_ge(141.39, 141.36 + 0.03, 141.39) && !dm_gt(141.36 + 0.03, 141.39, 141.39));
+    assert!(!dm_ge(141.38, 141.39, 141.38) && !dm_ge(f64::NAN, 1.0, 1.0) && !dm_ge(1.0, f64::INFINITY, 1.0));
 }
