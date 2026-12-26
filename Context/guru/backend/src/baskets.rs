@@ -315,11 +315,12 @@ mod tests {
     #[test]
     fn catalogue_reads_32_bit_prices_as_the_price_they_stand_for(){
         let f=fixture();let old=fs::read_to_string(f.0.join("index.csv")).unwrap();let old_sha=sha256_hex(&fs::read(f.0.join("quote.csv")).unwrap()).unwrap();
-        let csv="date,open,high,low,close,volume\n2020-01-01,102.58999633789062,110,90,102.589997,1000\n2020-01-02,105,115,95,110,2000\n";
+        let csv="date,open,high,low,close,volume\n2020-01-01,102.58999633789062,110,90,102.589997,1000\n2020-01-02,1045.18994140625,1100,1000,1045.18994140625,2000\n";
         fs::write(f.0.join("quote.csv"),csv).unwrap();fs::write(f.0.join("index.csv"),old.replace(&old_sha,&sha256_hex(csv.as_bytes()).unwrap())).unwrap();
         let rows=Catalogue::load(&f.0).unwrap().rows("basket:nifty50:RELIANCE").unwrap();
         assert_eq!(rows[0].open,102.59);
         assert_eq!(rows[0].close,102.589997); // not an exact 32-bit form: stays
+        assert_eq!((rows[1].open,rows[1].close),(1045.19,1045.19)); // not 1045.1899 (R4 #963 addendum 3)
     }
     #[test]
     fn archived_aliases_keep_actual_stock_prices_but_cannot_enter_current_basket(){

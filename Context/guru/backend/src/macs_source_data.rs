@@ -203,6 +203,7 @@ mod tests {
         let w=prove_close("102.58999633789062",102.59,0,"2000-01-03").unwrap();
         assert_eq!(w.raw_decimal,prove_close("102.59",102.59,0,"2000-01-03").unwrap().raw_decimal);
         assert!(prove_close("102.5901",102.59,0,"2000-01-03").is_err());
+        assert!(prove_close("1045.18994140625",1045.19,0,"2000-01-03").is_ok()); // R4 #963 addendum 3
         let s=synthetic_raw_fixture("date,open,high,low,close,volume\n2000-01-03,102,103,101,102.58999633789062,0\n2000-01-04,102,103,101,102,0\n",1);
         assert_eq!(s.rows()[0].close,102.59);
     }

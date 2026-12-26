@@ -163,10 +163,11 @@ fn phantom_closure_bar(ticker: &str, date: &str, ohlc: [f64; 4], volume: Option<
 }
 
 /// R4 #963: 46 of 53 us_data.csv tickers store prices as 32-bit numbers (102.58999633789062 for 102.59), which hides exact
-/// ties. A value that is exactly the 32-bit form of a 4-decimal price is read as that price; any other value stays.
+/// ties. A value that is exactly a 32-bit number is read as the shortest price (0 to 4 decimals) with that 32-bit form
+/// (above 1,024 several 4-decimal numbers share it); any other value stays.
 fn f32_price(v: f64) -> f64 {
-    let p = (v * 1e4).round() / 1e4;
-    if p as f32 as f64 == v { p } else { v }
+    if v as f32 as f64 != v { return v; }
+    (0..=4).map(|d| 10f64.powi(d)).map(|m| (v * m).round() / m).find(|&p| p as f32 as f64 == v).unwrap_or(v)
 }
 
 fn load_csv(path: &str) -> Result<BTreeMap<String, Vec<Row>>, String> {
@@ -3282,6 +3283,8 @@ mod tests {
         assert_eq!((r.open, r.high), (102.59, 102.59));
         assert_eq!((r.low, r.close), (61.1234567, 61.12345), "a value that is not a 32-bit 4-decimal price stays");
         assert_eq!(r.volume, Some(32.400001525878906), "volume is not a price");
+        // Above 1,024 several 4-decimal numbers share one 32-bit value: the shortest decimal is the price.
+        assert_eq!((f32_price(1045.18994140625), f32_price(2065.85009765625), f32_price(25000.05078125)), (1045.19, 2065.85, 25000.05));
     }
 
     #[test]

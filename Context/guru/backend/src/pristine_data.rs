@@ -435,8 +435,8 @@ mod tests {
     }
     #[test]
     fn decode_reads_32_bit_prices_as_the_price_they_stand_for() {
-        let d = decode("date,open,high,low,close,volume\n2000-01-03,102,103,101,102.58999633789062,0\n2000-01-04,102,103,101,102,0\n").unwrap();
-        assert_eq!(d.rows[0].close, 102.59);
+        let d = decode("date,open,high,low,close,volume\n2000-01-03,102,103,101,102.58999633789062,0\n2000-01-04,1045,1046,1044,1045.18994140625,0\n").unwrap();
+        assert_eq!((d.rows[0].close, d.rows[1].close), (102.59, 1045.19));
     }
     #[test]
     fn explicit_mode_is_required_and_native_dollar_claim_is_not_a_fallback() {
