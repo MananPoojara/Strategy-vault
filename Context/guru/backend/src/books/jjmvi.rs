@@ -36,10 +36,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let neg: i8 = if g("short", 0.) >= 0.5 { -1 } else { 0 };
     let (f, s) = (ema(&x.c, nf), ema(&x.c, ns));
     let mut tgt = vec![0i8; to + 1];
-    let mut cur = 0i8;
-    for i in from..=to {
-        if i >= ns { if f[i] > s[i] { cur = 1; } else if f[i] < s[i] { cur = neg; } }
-        tgt[i] = cur;
+    // R4 #930: the page says "crosses", so the first known state is not a signal; states are read from the first bar held
+    let (mut above, mut crossed) = (None, false);
+    for i in ns..=to {
+        let now = if f[i] > s[i] { Some(true) } else if f[i] < s[i] { Some(false) } else { above };
+        crossed |= above.is_some() && now != above;
+        above = now;
+        if crossed { tgt[i] = if above == Some(true) { 1 } else { neg }; }
     }
     Some(super::rbtie::target_trades(x, &tgt, from, to, true, "13/34 EMA crossover signal"))
 }
@@ -53,5 +56,12 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(!t.is_empty() && t.iter().all(|t| t.exit_i >= t.legs[0].i));
+    }
+    #[test]
+    fn jjmvi_first_known_state_is_not_a_cross() { // R4 #930: rising from the start, the 13 is above the 34 and never crosses
+        let mut r = super::super::sctraub::tests::bars(200);
+        for (i, b) in r.iter_mut().enumerate() { let c = 100. + i as f64; (b.open, b.high, b.low, b.close) = (c, c, c, c); }
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run(ID, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
 }
