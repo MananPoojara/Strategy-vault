@@ -49,7 +49,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let Some((past, s)) = super::history(x, if id.ends_with("_nse") { SERIES_NSE } else { SERIES }) else { return Some(vec![]) }; // R4 #933
     let n = past + to;
     let arms: Vec<f64> = (0..=n).map(|i| { let v = (s[0][i] / s[1][i]) / (s[2][i] / s[3][i]); if v.is_finite() { v } else { f64::NAN } }).collect();
-    let (a, b) = (sma(&arms, g("fast", 21.)), sma(&arms, g("slow", 55.)));
+    let avg = |n: usize| super::own_rows(&[&arms], f64::NAN, |c| sma(&c[0], n));
+    let (a, b) = (avg(g("fast", 21.)), avg(g("slow", 55.)));
     let mut tgt = vec![0i8; n + 1];
     let mut pos = 0i8;
     for i in 0..=n {

@@ -8,7 +8,7 @@ pub const BOOK: &str = "fxavbb";
 const ID: &str = "fxavbb_bb_breakout";
 pub fn reviewed(id: &str) -> bool { id == ID }
 
-const NOTE: &str = "[4 counted unstated readings, one per item] (1) 'a few pips' below the 20-day average = 3 pips of 0.0001 of the quote (a parameter); (2) 'the bands widening' = the band width (4 standard deviations) is larger than the day before; (3) the buy stop (sell stop for shorts) one pip beyond the signal candle is valid for the next bar only, and the stop is tested from the bar after the entry bar (daily data cannot show whether the entry-day low came before the fill; measured on the five markets, 8 of 1,269 trades, 0.63 percent, reach the initial stop on the entry bar, under the 5 percent limit of R4 #175); (4) the trailing stop follows the 20-day average of the previous close minus (plus) the buffer and never loosens. Bollinger bands 20 days, 2 standard deviations of the closes (population, p.27 and p.85); one position at a time; daily bars on the currency futures only (the book trades H1, H4 and daily charts, R4 #340 / #471). The book shows one worked chart (+13 pips, p.79) and no result table.";
+const NOTE: &str = "[4 counted unstated readings, one per item] (1) 'a few pips' below the 20-day average = 3 pips of 0.0001 of the quote (a parameter); (2) 'the bands widening' = the band width (4 standard deviations) is larger than the day before; (3) the buy stop (sell stop for shorts) one pip beyond the signal candle is valid for the next bar only, and the stop is tested from the bar after the entry bar (daily data cannot show whether the entry-day low came before the fill; measured on the five markets, 8 of 1,269 trades, 0.63 percent, reach the initial stop on the entry bar, under the 5 percent limit of R4 #175); (4) the trailing stop follows the 20-day average of the previous close minus (plus) the buffer, from the bar after the entry on (the entry bar's close counts, R4 #960), and never loosens. Bollinger bands 20 days, 2 standard deviations of the closes (population, p.27 and p.85); one position at a time; daily bars on the currency futures only (the book trades H1, H4 and daily charts, R4 #340 / #471). The book shows one worked chart (+13 pips, p.79) and no result table.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Bollinger breakout: buy stop above the high of a close outside the band, stop trailing a few pips under the 20-day average", group: "Forex Avenger · Bollinger bands",
@@ -62,7 +62,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let hit = if d > 0. { h[t] >= lvl } else { l[t] <= lvl };
         if hit {
             let px = if d > 0. { o[t].max(lvl) } else { o[t].min(lvl) };
-            let stop = if d > 0. { m1 - buf } else { m1 + buf };
+            // the entry bar's close already updates the trail (R4 #960)
+            let (m, _) = band(t);
+            let stop = if d > 0. { (m1 - buf).max(m - buf) } else { (m1 + buf).min(m + buf) };
             pos = Some((d, t, px, stop));
         }
     }
@@ -73,6 +75,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn entry_bar_close_updates_the_trail() {
+        // 20 flat-ish closes, a breakout close, a fill bar that lifts the average, then a low between the two stops
+        let mut r = super::super::sctraub::tests::bars(30);
+        for (i, z) in r.iter_mut().enumerate() { let c = 1.0 + if i % 2 == 0 { 0.001 } else { -0.001 }; (z.open, z.high, z.low, z.close) = (c, c + 0.0005, c - 0.0005, c); z.ticker = "Euro FX (Norgate &6E)".into(); }
+        let mut set = |i: usize, o: f64, h: f64, l: f64, c: f64| (r[i].open, r[i].high, r[i].low, r[i].close) = (o, h, l, c);
+        set(22, 1.0, 1.03, 1.0, 1.03);
+        set(23, 1.03, 1.06, 1.03, 1.06);
+        set(24, 1.06, 1.06, 1.0031, 1.05);
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 24, &Params::new()).unwrap();
+        assert_eq!((t[0].legs[0].i, t[0].exit_i), (23, 24), "{t:?}");
+        assert!(!t[0].open && t[0].exit_px > 1.0035, "stop still on the signal day's average: {:?}", t[0]);
+    }
     #[test]
     fn breakout_pins_a_futures_trade_and_is_empty_elsewhere() {
         let mut r = super::super::sctraub::tests::bars(900);
