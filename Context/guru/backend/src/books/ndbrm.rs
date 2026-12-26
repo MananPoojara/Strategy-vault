@@ -199,6 +199,18 @@ fn dnum(y: i64, m: i64, d: i64) -> i64 {
 }
 
 /// Long/cash state machine over per-bar buy/sell flags (evaluated on the close, filled on the close).
+/// R4 #933 / #926: the signals on the traded bars after `past` history rows; a long already in force at bar 0 is not entered.
+fn after_history(buy: &[bool], sell: &[bool], past: usize, from: usize) -> (Vec<bool>, Vec<bool>) {
+    let mut held = (0..past + from).fold(false, |h, i| if h { !sell[i] } else { buy[i] });
+    let mut b = buy[past..].to_vec();
+    for i in from..b.len() {
+        if !held { break; }
+        b[i] = false;
+        held = !sell[past + i];
+    }
+    (b, sell[past..].to_vec())
+}
+
 fn long_cash(x: &Ctx, from: usize, to: usize, buy: &[bool], sell: &[bool], bwhy: &str, swhy: &str) -> Vec<Trade> {
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
@@ -254,7 +266,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "ndbrm_trin40" | "ndbrm_trin40_nse" => {
             let s = if id.ends_with("_nse") { NSE_TR } else { NYSE_TR };
-            let (Some(a), Some(d), Some(av), Some(dv)) = (x.series(s[0]), x.series(s[1]), x.series(s[2]), x.series(s[3])) else { return Some(vec![]) };
+            let Some((past, v)) = super::history(x, &s) else { return Some(vec![]) };
+            let (a, d, av, dv, n) = (&v[0], &v[1], &v[2], &v[3], v[0].len());
+            let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
             let nn = (g("n") as usize).max(1);
             let trin: Vec<f64> = (0..n).map(|i| if d[i] > 0.0 && dv[i] > 0.0 && av[i] > 0.0 { (a[i] / d[i]) / (av[i] / dv[i]) * 100.0 } else { f64::NAN }).collect();
             let v: Vec<f64> = (0..n).map(|i| if i + 1 >= nn { trin[i + 1 - nn..=i].iter().sum::<f64>() / nn as f64 } else { f64::NAN }).collect();
@@ -264,11 +278,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 buy[i] = v[i] >= bh || (v[i - 1] >= bx && v[i] < bx);
                 sell[i] = v[i] <= sl || (v[i - 1] <= sx && v[i] > sx);
             }
+            let (buy, sell) = after_history(&buy, &sell, past, from);
             Some(long_cash(x, from, to, &buy, &sell, "40-day TRIN buy", "40-day TRIN sell"))
         }
         "ndbrm_ad_line_nse" | "ndbrm_nasdaq_ad" => {
             let s = if id.ends_with("_nse") { NSE_AD } else { NASDAQ_AD };
-            let (Some(a), Some(d)) = (x.series(s[0]), x.series(s[1])) else { return Some(vec![]) };
+            let Some((past, v)) = super::history(x, &[s[0], s[1]]) else { return Some(vec![]) };
+            let (a, d, n) = (&v[0], &v[1], v[0].len());
+            let (mut buy, mut sell) = (vec![false; n], vec![false; n]);
             let nn = (g("n") as usize).max(1);
             // cumulative line restarted after any missing day (NaN breaks the line)
             let mut line = vec![f64::NAN; n];
@@ -286,6 +303,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 buy[i] = line[i] > ma;
                 sell[i] = line[i] < ma;
             }
+            let (buy, sell) = after_history(&buy, &sell, past, from);
             Some(long_cash(x, from, to, &buy, &sell, "A/D line above its 25-day average", "A/D line below its 25-day average"))
         }
         _ => None,
