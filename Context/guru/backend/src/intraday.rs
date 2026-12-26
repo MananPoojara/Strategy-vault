@@ -422,12 +422,29 @@ pub fn fill_scope() -> FillScope {
     if FILL_DEPTH.with(|d| d.replace(d.get() + 1)) == 0 { clear_fills(); }
     FillScope
 }
-pub fn clear_fills() { CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); PIECE_MIN.with(|f| f.borrow_mut().clear()); }
+pub fn clear_fills() { REVERSALS.with(|f| f.borrow_mut().clear()); CLOSE_LOTS.with(|f| f.borrow_mut().clear()); FILLS.with(|f| f.borrow_mut().clear()); FUT_FILLS.with(|f| f.borrow_mut().clear()); CLOSE_EXITS.with(|f| f.borrow_mut().clear()); PIECE_MIN.with(|f| f.borrow_mut().clear()); }
 thread_local! { static CLOSE_EXITS: std::cell::RefCell<std::collections::HashSet<FillKey>> = Default::default(); }
 /// R4 #634 (2): a trade that leaves at the close by the card's rule registers it, so path_points reads the whole exit day even when
 /// the signal day is earlier. Call it on the finished trade.
 pub fn at_close(ticker: &str, t: crate::connors::Trade) -> crate::connors::Trade { CLOSE_EXITS.with(|f| f.borrow_mut().insert(fill_key(ticker, &t))); t }
 pub fn left_at_close(ticker: &str, t: &crate::connors::Trade) -> bool { CLOSE_EXITS.with(|f| f.borrow().contains(&fill_key(ticker, t))) }
+thread_local! { static REVERSALS: std::cell::RefCell<std::collections::HashMap<FillKey, bool>> = Default::default(); }
+/// R4 #916: notes each trade whose exit is the opposite entry of the same run (same bar, same price) when that entry was a resting order
+/// (true = a stop). bwntd's "fractal" and bwtc2's "super AO" entries are stops under their signal names.
+pub fn note_reversals(ticker: &str, trades: &[crate::connors::Trade]) {
+    let mut entries: std::collections::HashMap<(usize, i8), Vec<(f64, bool)>> = Default::default();
+    for u in trades {
+        let k = u.entry_kind;
+        let stop = k.contains("stop") || k == "fractal" || k == "super AO";
+        if stop || k.contains("limit") { entries.entry((u.legs[0].i, u.dir as i8)).or_default().push((u.legs[0].px, stop)); }
+    }
+    for t in trades.iter().filter(|t| !t.open) {
+        let x = t.exits.last().map_or(t.exit_px, |p| p.1);
+        let hit = entries.get(&(t.exit_i, -(t.dir as i8))).and_then(|v| v.iter().find(|e| (e.0 - x).abs() <= 1e-9 * x.abs()));
+        if let Some(&(_, stop)) = hit { REVERSALS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), stop)); }
+    }
+}
+pub fn reversed_by_stop(ticker: &str, t: &crate::connors::Trade) -> Option<bool> { REVERSALS.with(|f| f.borrow().get(&fill_key(ticker, t)).copied()) }
 thread_local! { static CLOSE_LOTS: std::cell::RefCell<std::collections::HashMap<FillKey, usize>> = Default::default(); }
 /// R4 #754.1: a card that lists one exit piece per lot says how many of the trailing pieces left at the close (1 when it says nothing).
 pub fn note_close_lots(ticker: &str, t: &crate::connors::Trade, n: usize) { CLOSE_LOTS.with(|f| f.borrow_mut().insert(fill_key(ticker, t), n)); }

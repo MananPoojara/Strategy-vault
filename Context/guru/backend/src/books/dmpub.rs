@@ -129,13 +129,13 @@ fn curve_system(b: &[B], f: &[f64], warm: usize, th: Thr, exit_pen: bool) -> Vec
         let new_day = k == 0 || b[k - 1].i != z.i;
         if let Some(d) = pend.take() {
             if !new_day {
-                if pos != 0.0 { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.o, "reversed by the opposite signal", "limit", false), &b[ek].m, false, &z.m, false)); }
+                if pos != 0.0 { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.o, "reversed by the opposite signal", "open", false), &b[ek].m, false, &z.m, false)); }
                 pos = d; ep = z.o; ei = z.i; ek = k;
             }
         }
         if new_day { lo = f64::NAN; hi = f64::NAN; if pos != 0.0 { pos = 0.0; } }
         // exit on the close of the day (the 1-minute paper: the second-to-last bar's close)
-        if pos != 0.0 && ((exit_pen && z.pen) || (!exit_pen && z.last)) { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.c, "exit on the close", "limit", false), &b[ek].m, false, &z.m, true)); pos = 0.0; }
+        if pos != 0.0 && ((exit_pen && z.pen) || (!exit_pen && z.last)) { out.push(crate::intraday::emit_on(&z.t, crate::intraday::day_trade(pos, ei, ep, z.i, z.c, "exit on the close", "open", false), &b[ek].m, false, &z.m, true)); pos = 0.0; }
         let c = f[k];
         if !c.is_finite() || k < warm { continue; }
         if lo.is_nan() { lo = c; hi = c; if pos > 0.0 { lo = f64::INFINITY; } if pos < 0.0 { hi = f64::NEG_INFINITY; } }
