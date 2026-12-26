@@ -301,6 +301,9 @@ const BOND_TOL: f64 = 0.035;
 #[derive(Clone, Copy, Default)]
 struct Pos { mp: i8, ep: f64, ei: usize }
 
+/// "a close more than `level`": R4 #971 addendum 4, on the bond a close exactly at the level is not more, whatever 3-decimal noise a roll adds
+fn more_than(c: f64, level: f64, bond: bool) -> bool { c > level + if bond { BOND_TOL / 32. } else { 0. } }
+
 fn on_zb(x: &Ctx) -> bool { crate::futures::ctx_market(x).map(|m| m.sym) == Some("&ZB") }
 /// R4 #971: cards whose order prices belong on the T-bond contract's own 1/32 grid without being percent-rule cards: they get the per-bar raw offsets
 /// (fut1::norgate_scope) but keep their return basis and notes. Big Dipper is in futures::PERCENT_RAW already.
@@ -337,6 +340,16 @@ fn sim([op, hi, lo, cl]: [&[f64]; 4], from: usize, to: usize, mm: Option<f64>, (
     let mut pos = Pos::default();
     let mut cur: Option<Trade> = None;
     let mut orders: Vec<Ord> = vec![];
+    // Q439 (R4 #423): the tick grid belongs to the contract's own (raw) price, so a flagged Norgate run rounds the order price on the raw scale and puts it back with the bar's offset (offset 0 elsewhere: unchanged)
+    let round = |px: f64, rising: bool, i: usize| {
+        if tick <= 0. { return px; }
+        let off = crate::fut1::offset(i);
+        let q = px - off;
+        let q = if rising { (q / tick - tol).ceil() * tick } else { (q / tick + tol).floor() * tick };
+        (q * 1e6).round() / 1e6 + off
+    };
+    // R4 #971 addendum 3: on the bond the money stop is an order price like the others (an exact touch counts); elsewhere it stays as computed
+    let money = |px: f64, rising: bool, i: usize| if tol == BOND_TOL { round(px, rising, i) } else { px };
     for i in from..=to {
         let (oo, hh, ll, cc) = (op[i], hi[i], lo[i], cl[i]);
         let mut ev: Vec<(f64, usize, f64, K, &'static str, u32)> = vec![];
@@ -346,20 +359,13 @@ fn sim([op, hi, lo, cl]: [&[f64]; 4], from: usize, to: usize, mm: Option<f64>, (
                 Ty::Close => { ev.push((f64::MAX, s, cc, od.k, od.name, 0)); continue; }
                 _ => {}
             }
-            let mut px = if od.ty == Ty::StopOpen { oo + od.px } else { od.px };
             let rising = matches!(od.k, K::Buy | K::Xs);
-            if tick > 0. {
-                // Q439 (R4 #423): the tick grid belongs to the contract's own (raw) price, so a flagged Norgate run rounds the order price on the raw scale and puts it back with the bar's offset (offset 0 elsewhere: unchanged)
-                let off = crate::fut1::offset(i);
-                let q = px - off;
-                let q = if rising { (q / tick - tol).ceil() * tick } else { (q / tick + tol).floor() * tick };
-                px = (q * 1e6).round() / 1e6 + off;
-            }
+            let px = round(if od.ty == Ty::StopOpen { oo + od.px } else { od.px }, rising, i);
             if let Some((t, f)) = touch(oo, hh, ll, cc, px, rising, 0.) { ev.push((t, s, f, od.k, od.name, 0)); }
         }
         let mut seq = orders.len();
         if let (Some(m), true) = (mm, pos.mp != 0) {
-            if let Some((t, f)) = touch(oo, hh, ll, cc, pos.ep - pos.mp as f64 * m, pos.mp < 0, 0.) {
+            if let Some((t, f)) = touch(oo, hh, ll, cc, money(pos.ep - pos.mp as f64 * m, pos.mp < 0, i), pos.mp < 0, 0.) {
                 ev.push((t, seq, f, if pos.mp > 0 { K::Xl } else { K::Xs }, "Money management stop", 0));
                 seq += 1;
             }
@@ -392,7 +398,7 @@ fn sim([op, hi, lo, cl]: [&[f64]; 4], from: usize, to: usize, mm: Option<f64>, (
                         entry_kind: if t == 0. { "open" } else { "stop" }, signal_i: i.saturating_sub(1), open: false, exits: vec![] });
                     pos = Pos { mp: want, ep: px, ei: i };
                     if let Some(m) = mm {
-                        if let Some((t2, f)) = touch(oo, hh, ll, cc, px - want as f64 * m, want < 0, t) {
+                        if let Some((t2, f)) = touch(oo, hh, ll, cc, money(px - want as f64 * m, want < 0, i), want < 0, t) {
                             ev.push((t2, seq, f, if want > 0 { K::Xl } else { K::Xs }, "Money management stop", gen));
                             done.push(false);
                             seq += 1;
@@ -564,8 +570,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if pos.mp == 1 {
                     if c[k] > mc { mc = c[k]; }
                     v.push(o(K::Xl, Ty::Stop, lowest(l, k, ch), "Long Channel Exit"));
-                    if mc > pos.ep + bea { v.push(o(K::Xl, Ty::Stop, pos.ep + be, "Long Profit")); }
-                    if mc > pos.ep + biga { v.push(o(K::Xl, Ty::Stop, l[k], "Long Large Profit")); }
+                    if more_than(mc, pos.ep + bea, snap) { v.push(o(K::Xl, Ty::Stop, pos.ep + be, "Long Profit")); }
+                    if more_than(mc, pos.ep + biga, snap) { v.push(o(K::Xl, Ty::Stop, l[k], "Long Large Profit")); }
                 }
                 v
             })
@@ -809,6 +815,26 @@ mod tests {
         let ts = sim([&op, &h, &l, &c], 0, 2, None, (0.03125, BOND_TOL), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], 1 => vec![o(K::Xl, Ty::Stop, l[1], "x")], _ => vec![] });
         crate::fut1::set_offsets_for_test(vec![]);
         assert!((ts[0].exit_px - off[2] - 96.125).abs() < 1e-6, "{}", ts[0].exit_px - off[2]);
+    }
+
+    #[test]
+    fn a_bond_money_stop_touched_exactly_fills_that_day() {
+        // R4 #971 addendum 3 (entry 2006-01-03): the stored back-adjustment of the two bars differs by 0.00006; the low of bar 2 is exactly 2 points under the entry
+        let off = [20., 20., 20.00006];
+        let raw = [(96.5, 96.75, 96.25, 96.5), (95., 95.25, 94.5, 95.), (95., 95., 93., 94.)];
+        let col = |k: usize| -> Vec<f64> { raw.iter().zip(off).map(|(b, f)| [b.0, b.1, b.2, b.3][k] + f).collect() };
+        let (op, h, l, c) = (col(0), col(1), col(2), col(3));
+        crate::fut1::set_offsets_for_test(off.to_vec());
+        let ts = sim([&op, &h, &l, &c], 0, 2, Some(2.), (0.03125, BOND_TOL), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], _ => vec![] });
+        crate::fut1::set_offsets_for_test(vec![]);
+        assert_eq!(ts[0].reason, "Money management stop");
+    }
+
+    #[test]
+    fn a_bond_close_exactly_at_the_profit_level_is_not_more() {
+        // Phoenix entry 2002-05-23: the close of 2002-08-05 is entry + 7.5 points on the contract, 0.00006 above it through the stored files
+        assert!(!more_than(122.50006, 115. + 7.5, true));
+        assert!(more_than(122.53125, 115. + 7.5, true));
     }
 
     #[test]
