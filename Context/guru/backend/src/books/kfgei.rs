@@ -183,15 +183,15 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let w = weekly(x, to);
             let (m, n) = (u("ma").max(1), u("weeks").max(1));
             let ma = sma(&w.c, m);
-            for k in 0..w.i.len().saturating_sub(1) {
+            for k in 0..w.i.len() {
                 if !ma[k].is_finite() || k + 1 < n { continue; }
                 let long = cur.is_some();
                 let (buy, stop) = if !long && w.c[k] > ma[k] { (true, hi(&w.h, k + 1 - n, k + 1)) }
                     else if long && w.c[k] < ma[k] { (false, lo(&w.l, k + 1 - n, k + 1)) } else { continue };
-                // the order works during next week's days
-                for d in w.first[k + 1]..=w.i[k + 1] {
+                // the order works during next week's days (up to `to` when that week is not finished)
+                for d in w.i[k] + 1..=w.i.get(k + 1).copied().unwrap_or(to) {
                     if buy && x.h[d] >= stop {
-                        if d >= from && d < to { cur = Some(open_trade(d, x.o[d].max(stop), "stop")); }
+                        if d >= from { cur = Some(open_trade(d, x.o[d].max(stop), "stop")); }
                         break;
                     }
                     if !buy && x.l[d] <= stop {
@@ -212,7 +212,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             };
             let year = |i: usize| &x.r[i].date[0..4];
             for i in from..=to {
-                if i > 0 && year(i) != year(i - 1) && cur.is_none() && i < to {
+                if i > 0 && year(i) != year(i - 1) && cur.is_none() {
                     cur = Some(open_trade(i, x.o[i], "open"));
                 }
                 if let Some(t) = &cur {

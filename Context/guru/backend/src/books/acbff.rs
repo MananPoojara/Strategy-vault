@@ -880,7 +880,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "acbff_cup_3day" => {
             let k = cupcap(x); let (h3, l3) = (hiw(h, 3), low(l, 3));
-            engine_ep6(x, from, to, on, |i, ps, nx, tc| {
+            let mut t = engine_ep6(x, from, to, on, |i, ps, nx, tc| {
                 if k[i] > 0.0 { put(tc, Buy, T::Close, "buy on close"); }
                 if ps.mp == 1 && ps.bse(i) == 1 { put(nx, Sell, T::Mkt, "day 3 open"); }
                 put(nx, Sell, T::Lim(h3[i] + 0.25 * ar3[i]), "target");
@@ -889,7 +889,12 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if ps.mp == -1 && ps.bse(i) == 1 { put(nx, Cover, T::Mkt, "day 3 open"); }
                 put(nx, Cover, T::Lim(l3[i] - 0.25 * ar3[i]), "target");
                 put(nx, Cover, T::Stop(h3[i] + tick), "stop");
-            })
+            });
+            // the engine runs no script on `to`: the closing half of an opposite on-close order still fills there
+            if let Some(q) = t.last_mut() {
+                if q.open && k[to] * q.dir < 0.0 { q.open = false; q.reason = "reversed by opposite entry".into(); }
+            }
+            t
         }
         "acbff_sr20" => { let (b, s) = sr(x, g("n")); day(&|i| (b[i], s[i])) }
         "acbff_eight" | "acbff_eight_3" | "acbff_eight_stop33" | "acbff_eight_stop33_3" | "acbff_eight_lim25" | "acbff_eight_lim25_3" | "acbff_eight_stop66" => {

@@ -533,7 +533,7 @@ fn run_lines(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: usize) ->
             continue;
         }
         if let Some(k) = up {
-            if i >= from && i < to {
+            if i >= from {
                 let t = trade(b, i, k.fill, if k.fill > b.o[i] { "stop" } else { "open" });
                 if b.h[i] >= k.target { out.push(close(t, b, i, k.target.max(k.fill), "TD Line objective (entry bar)")); }
                 else { cur = Some((t, k)); }
@@ -592,7 +592,7 @@ fn run_lines_minutes(x: &Ctx, b: &Bars, m: &Bars, lvl: usize, from: usize, to: u
             else { cur = Some((t, k)); }
             continue;
         }
-        let Some(k) = up.filter(|_| i >= from && i < to) else { continue };
+        let Some(k) = up.filter(|_| i >= from) else { continue };
         let Some(bars) = crate::intraday_w2b::day(x, i).map(mir) else { continue };
         let Touch::Hit { bar: kf, px, .. } = first_touch(&bars, 0, &[Level { up: true, px: k.level }]) else { continue };
         let t = trade(b, i, px, if kf == 0 && px == bars[0].o { "open" } else { "stop" });
@@ -625,7 +625,6 @@ fn run_rebo(x: &Ctx, b: &Bars, k: f64, from: usize, to: usize) -> Vec<Trade> {
         };
         if let Some((dir, px)) = new {
             if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = px; t.signal_i = i; t.reason = "Opposite REBO break".into(); out.push(t); }
-            if i == to { break; } // no new position on the last bar
             cur = Some(Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
         }
     }
@@ -659,7 +658,7 @@ fn run_rebo_minutes(x: &Ctx, b: &Bars, k: f64, from: usize, to: usize) -> Vec<Tr
     const AMB: &str = " [ambiguous minute: the level nearer its open taken first]";
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
-    'days: for i in from.max(2)..=to {
+    for i in from.max(2)..=to {
         let r = b.th[i - 1] - b.tl[i - 1];
         let (up, dn) = (b.o[i] + k * r, b.o[i] - k * r);
         let Some(bars) = crate::intraday_w2b::day(x, i) else {
@@ -676,7 +675,6 @@ fn run_rebo_minutes(x: &Ctx, b: &Bars, k: f64, from: usize, to: usize) -> Vec<Tr
             for (dir, px) in seq {
                 if cur.as_ref().is_some_and(|t| t.dir == dir) { continue; }
                 if let Some(t) = cur.take() { out.push(close(t, b, i, px, &format!("Opposite REBO break{}", if amb { AMB } else { "" }))); }
-                if i == to { break 'days; } // no new position on the last bar
                 cur = Some(Trade { dir, legs: vec![Leg { i, px, w: 1. }], exit_i: i, exit_px: px, reason: String::new(), entry_kind: "stop", signal_i: i, open: false, exits: vec![] });
             }
         }

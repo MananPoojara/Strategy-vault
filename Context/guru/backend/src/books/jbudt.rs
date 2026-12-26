@@ -184,7 +184,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         out.push(finish(t, i, px, i, why));
                     }
                 }
-                if cur.is_some() || i == to || stopped_intraday {
+                if cur.is_some() || stopped_intraday {
                     continue;
                 }
                 let d = if x.o[i] < x.l[i - 1] && x.h[i] >= x.l[i - 1] { 1.0 } else if x.o[i] > x.h[i - 1] && x.l[i] <= x.h[i - 1] { -1.0 } else { continue };
@@ -253,16 +253,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         side = -1;
                     }
                 }
-                if i == to && cur.is_none() {
-                    break;
-                }
                 for (d, px) in fills {
                     if let Some(t) = cur.take() {
                         out.push(finish(t, i, px, i, &format!("Opposite {n}-bar breakout (reverse)")));
                     }
-                    if i < to {
-                        cur = Some(new_trade(d as f64, i, px, "stop", i - 1));
-                    }
+                    cur = Some(new_trade(d as f64, i, px, "stop", i - 1));
                 }
                 if f != 2 {
                     if let Some(t) = cur.as_ref() {
@@ -316,7 +311,8 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let ts = run("jbudt_gap_fpo", &x, 0, 4, &Params::new()).unwrap();
         let got: Vec<_> = ts.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect();
-        assert_eq!(got, vec![(1, 99., 2, 97.), (3, 96., 4, 94.)]);
+        assert_eq!(got, vec![(1, 99., 2, 97.), (3, 96., 4, 94.), (4, 94.5, 4, 94.5)]); // R4 #929: the last bar's own gap stop fills and shows open
+        assert!(ts[2].open);
         let mut p = Params::new();
         p.insert("stop".into(), 0.0);
         let lit = run("jbudt_gap_fpo", &x, 0, 4, &p).unwrap();

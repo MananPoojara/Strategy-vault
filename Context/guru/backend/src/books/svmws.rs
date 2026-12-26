@@ -122,13 +122,14 @@ fn run_gordon(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>>
     let (n, k) = (g("ma", 200.), g("slope", 5.));
     let m = sma_exact(&x.c, n);
     let (mut out, mut cur) = (vec![], None::<Trade>);
-    for i in from.max(n + k)..to { // a signal on the window's last bar would open a zero-length trade: not opened
+    for i in from.max(n + k)..=to { // on the window's last bar the opposite trade closes; no new (zero-length) one opens
         if !(m[i].is_finite() && m[i - 1].is_finite() && m[i - k].is_finite()) { continue; }
         let buy = x.c[i] > m[i] && x.c[i - 1] <= m[i - 1] && m[i] >= m[i - k];
         let sell = x.c[i] < m[i] && x.c[i - 1] >= m[i - 1] && m[i] <= m[i - k];
         let dir = if buy { 1. } else if sell { -1. } else { continue };
         if cur.as_ref().map_or(false, |t| t.dir == dir) { continue; }
         if let Some(mut t) = cur.take() { t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = format!("opposite {n}-day signal"); out.push(t); }
+        if i == to { break; }
         cur = Some(Trade { dir, legs: vec![Leg { i, px: x.c[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: String::new(),
             entry_kind: "close", signal_i: i, open: false, exits: vec![] });
     }

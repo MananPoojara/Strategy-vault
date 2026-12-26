@@ -644,7 +644,7 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                 }
             }
         }
-        if i == to || exit_open.is_some() {
+        if exit_open.is_some() {
             continue;
         }
         let Some(ord) = (r.sig)(i) else { continue };
@@ -660,6 +660,9 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
             }
             out.push(trade(p, i, c[i], "opposite signal (reverse)".into(), i));
             pos = None;
+        }
+        if i == to {
+            continue; // the reversal closed on `to`; no new order or position there
         }
         match ord.kind {
             Kind::Close => {
