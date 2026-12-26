@@ -246,7 +246,7 @@ pub fn gap_note(id: &str, x: &Ctx, from: usize, to: usize, trades: &[Trade]) -> 
     let t = &x.r.first()?.ticker;
     let india = matches!(t.as_str(), "NIFTY 50" | "NIFTYBANK");
     let daily = india && (futures_daily(id) || (applies(id, t) && !SAME_DAY.contains(&id)));
-    if !daily && !CHART_CARDS.contains(&id) { return None; }
+    if !daily && !CHART_CARDS.contains(&id) { return prev_day_note(id, x, from, to); }
     let futures = daily || (india && (id == "aanto_trend_one" || id.starts_with("bk51362_")));
     let m = if futures { x.fut } else { x.minutes }?;
     let no_volume = crate::books::sprfs::VOLUME_CARDS.contains(&id);
@@ -263,10 +263,10 @@ pub fn gap_note(id: &str, x: &Ctx, from: usize, to: usize, trades: &[Trade]) -> 
 }
 
 /// R4 #975 (5) (#851 (4)): a daily NIFTY futures card whose run holds the left-out 24 Feb 2022 says which day 25 Feb is compared with.
-/// The intraday-bar cards have no previous-day rule.
+/// The other five have no previous-day level: they read today's open or range, or carry intraday bars.
 fn prev_day_note(id: &str, x: &Ctx, from: usize, to: usize) -> Option<String> {
     let t = &x.r.first()?.ticker;
-    if t != "NIFTY 50" || !(futures_daily(id) || applies(id, t)) || matches!(id, "as51_ema_scalp" | "jmls_ma_cross_30m" | "eichb_rsi_sar") { return None; }
+    if t != "NIFTY 50" || !(futures_daily(id) || applies(id, t)) || matches!(id, "as51_ema_scalp" | "stad7_idbo" | "acbff_open_rel" | "jmls_ma_cross_30m" | "eichb_rsi_sar") { return None; }
     let (f, days) = (x.fut?, x.r.get(from..=to)?);
     let out = days.iter().any(|r| r.date == "2022-02-24") && days.iter().any(|r| r.date == "2022-02-25") && f.fut_bar(t, "2022-02-24").is_none();
     out.then(|| "On NIFTY futures 24 Feb 2022 is left out (the minute file stops at 15:14), so 25 Feb 2022 is compared with 23 Feb.".to_string())
@@ -605,6 +605,8 @@ mod tests {
         x.fut = crate::intraday::Minutes::scan_fut(path.to_str().unwrap()).map(|m| &*Box::leak(Box::new(m)));
         assert!(gap_note("atm10_fut_one_pct", &x, 0, 2, &[]).is_some_and(|n| n.contains("compared with 23 Feb")));
         assert_eq!(gap_note("atm10_fut_one_pct", &x, 0, 0, &[]), None);
+        for id in ["as51_st_pivot", "lgvp_volpat"] { assert!(gap_note(id, &x, 0, 2, &[]).is_some(), "{id}"); }
+        assert_eq!(gap_note("stad7_idbo", &x, 0, 2, &[]), None);
         assert_eq!(gap_note("conn_rsi2", &x, 0, 2, &[]), None);
         let _ = std::fs::remove_dir_all(&dir);
     }
