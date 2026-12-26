@@ -323,6 +323,17 @@ pub fn bou_states(out: &mut std::collections::BTreeMap<(String, String), std::co
     }
 }
 
+/// R4 #930: the whole held DPRIME file (set by the server), because mzwws_prime_rate has user settings and so cannot use a ready state column.
+pub static DPRIME_FULL: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
+/// A state outlives the last release of its file.
+fn hold(v: &[f64]) -> Vec<i8> { let mut m = 0i8; v.iter().map(|&y| { if y.is_finite() { m = y as i8 } m }).collect() }
+/// Prime states from the whole file, put on the bar dates the way the DPRIME column itself is.
+fn prime_from_history(history: &std::collections::BTreeMap<String, f64>, dates: &[&str], level: f64, full: f64) -> Vec<i8> {
+    let states = prime_mode(&history.values().copied().collect::<Vec<_>>(), level, full);
+    let m = history.keys().cloned().zip(states.into_iter().map(f64::from)).collect();
+    hold(&crate::release::column("DPRIME", dates.iter().copied(), &m))
+}
+
 const MONETARY_NOTE: &str = "The prime and installment parts follow their own live cards and their choices. Rate and reserve changes: sourced list to December 2026. No signal before 1954 (reserve list starts there; the prime series starts August 1955). Installment debt is today's revised figure (hindsight). Fills at the next open.";
 
 /// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements; 1 = up, -1 = down). Date = announcement: for R the day the
@@ -464,16 +475,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if n == 0 || to >= n || from > to { return Some(vec![]); }
     if id == "mzwws_prime_rate" {
         let Some(px) = x.extra.get("DPRIME") else { return Some(vec![]) };
-        let mut tgt = prime_mode(px, g("level"), g("full"));
+        let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
+        let mut tgt = match DPRIME_FULL.get() {
+            Some(h) => prime_from_history(h, &dates, g("level"), g("full")),
+            None => prime_mode(px, g("level"), g("full")), // tests without the server
+        };
         let f = g("fill").round() as i32;
-        if f == 0 { tgt = std::iter::once(0).chain(tgt.iter().cloned()).take(n).collect(); } // R4 #372: usable from the close of t+1
-        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, f < 2, "prime-rate sell signal"));
+        if f == 0 { tgt = std::iter::once(tgt[0]).chain(tgt.iter().cloned()).take(n).collect(); } // R4 #372: usable from the close of t+1
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, f < 2, "prime-rate sell signal")); // R4 #930: long on bar 1 = standing
     }
     if id == "mzwws_monetary_model" || id == "mzwws_super_model" {
         let (Some(px), Some(debt)) = (x.series("BOU_PRIME_MODE"), x.series("BOU_INSTDEBT_MODE")) else { return Some(vec![]) };
         let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
-        // a state outlives the last release of its file
-        let hold = |v: &[f64]| { let mut m = 0i8; v.iter().map(|&y| { if y.is_finite() { m = y as i8 } m }).collect::<Vec<i8>>() };
         let (prime, debt) = (hold(px), hold(debt));
         let sup = id == "mzwws_super_model";
         let four = if sup {
@@ -503,8 +516,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "18 months since the last double-barreled signal"));
     }
     if id == "mzwws_installment_debt" {
-        let Some(v) = x.series("BOU_INSTDEBT") else { return Some(vec![]) };
-        return Some(crate::books::rbtie::target_trades(x, &debt_mode(v), from, to, true, "installment debt growth back to 9%"));
+        let Some(v) = x.series("BOU_INSTDEBT_MODE") else { return Some(vec![]) };
+        return Some(crate::books::rbtie::target_trades(x, &hold(v), from.max(1), to, true, "installment debt growth back to 9%"));
     }
     let out = match id {
         "mzwws_ad_2to1" | "mzwws_ad_2to1_nse" => {
@@ -655,6 +668,11 @@ mod z1_tests {
         let mut x = Ctx::new(&r, &r, &[]);
         for k in ["BOU_PRIME_MODE", "BOU_INSTDEBT_MODE"] { x.extra.insert(k.into(), vec![1.; r.len()]); }
         assert!(run("mzwws_monetary_model", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn prime_states_count_the_cuts_before_the_price_history() { // R4 #930: the second cut of a run started earlier buys
+        let h: std::collections::BTreeMap<String, f64> = [("1980-01-01", 10.0), ("1980-02-01", 12.0), ("1980-03-03", 11.5), ("1980-04-01", 11.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+        assert_eq!(prime_from_history(&h, &["1980-04-01"], 8.0, 1.0), vec![1]);
     }
     #[test]
     fn double_barrel_needs_both_within_three_months() {
