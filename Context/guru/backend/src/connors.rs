@@ -818,7 +818,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
           "Built for 2x/3x ETFs; run here on the unleveraged index.", None) },
         // ---- Session 7: market timing — EOM
         d("eom_co", "EOM · Close < Open", "Market Timing · End of Month", 7, "Long", Live,
-          &["F|Close > 200-day SMA", "F|Day of month ≥ 25", "E|2 or more bars in a row closing below their open", "E|RSI(2) ≤ 65", "E|Buy on the close", "X|Sell on the close when RSI(2) > 65"],
+          &["F|Close > 200-day SMA", "F|Day of month ≥ 25", "E|2 or more bars in a row closing below their open (slide 17 prints only \"2 or more closes where the close is below the open\"; 'in a row' is our reading, with it the printed 73 trades come back)", "E|RSI(2) ≤ 65", "E|Buy on the close", "X|Sell on the close when RSI(2) > 65"],
           "", claim!("73", "80.8%", "0.65%", "4.2 days", MT)),
         d("eom_rsi", "EOM · RSI", "Market Timing · End of Month", 7, "Long", Live,
           &["F|Close > 200-day SMA", "F|Day of month ≥ 25", "E|RSI(2) < 25", "E|Buy on the close", "X|Sell on the close when RSI(2) > 65"],
