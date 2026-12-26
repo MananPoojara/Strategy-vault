@@ -255,7 +255,13 @@ fn zip(a: &[f64], b: &[f64], f: impl Fn(f64, f64) -> f64) -> Vec<f64> {
     a.iter().zip(b).map(|(x, y)| if fin(*x) && fin(*y) { let r = f(*x, *y); if r.is_finite() { r } else { NAN } } else { NAN }).collect()
 }
 fn map1(a: &[f64], f: impl Fn(f64) -> f64) -> Vec<f64> { a.iter().map(|x| if fin(*x) { let r = f(*x); if r.is_finite() { r } else { NAN } } else { NAN }).collect() }
-fn near(x: f64, y: f64) -> bool { (x - y).abs() <= 1e-12 * x.abs().max(y.abs()) }
+/// R4 #931: a line that only touches has not crossed. Equal = within 1e-9 of the size of the values or, for a line at 0 (MACD, momentum, ROC), of the bar's close.
+fn near(x: f64, y: f64, close: f64) -> bool { (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(close.abs()) }
+/// Comparison operators 2..=7 (<, >, <=, >=, =, <>).
+fn cmp(op: u8, x: f64, y: f64, close: f64) -> f64 {
+    let t = near(x, y, close);
+    (match op { 2 => x < y && !t, 3 => x > y && !t, 4 => x <= y || t, 5 => x >= y || t, 6 => t, _ => !t }) as u8 as f64
+}
 fn truth(x: f64) -> bool { fin(x) && x != 0.0 }
 /// Least-squares fit over the last n bars, x = 1..n: (value at x = n, slope).
 fn linreg(v: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
@@ -324,8 +330,8 @@ impl<'a> Eng<'a> {
                 let (x, y) = (self.pt(a, t, out, memo)?, self.pt(b, t, out, memo)?);
                 if !fin(x) || !fin(y) { return Ok(NAN); }
                 Ok(match op { 0 => ((x != 0.0) || (y != 0.0)) as u8 as f64, 1 => ((x != 0.0) && (y != 0.0)) as u8 as f64,
-                    2 => (x < y && !near(x, y)) as u8 as f64, 3 => (x > y && !near(x, y)) as u8 as f64, 4 => (x <= y || near(x, y)) as u8 as f64, 5 => (x >= y || near(x, y)) as u8 as f64,
-                    6 => near(x, y) as u8 as f64, 7 => (!near(x, y)) as u8 as f64, 8 => x + y, 9 => x - y, 10 => x * y, _ => x / y })
+                    2..=7 => cmp(*op, x, y, self.x.c[t]),
+                    8 => x + y, 9 => x - y, 10 => x * y, _ => x / y })
             }
             E::Call(name, a) => match (name.as_str(), a.len()) {
                 ("if", 3) => { let c = self.pt(&a[0], t, out, memo)?; if !fin(c) { Ok(NAN) } else if c != 0.0 { self.pt(&a[1], t, out, memo) } else { self.pt(&a[2], t, out, memo) } }
@@ -380,11 +386,7 @@ impl<'a> Eng<'a> {
                 let r: Vec<f64> = match op {
                     0 => zip(&a, &b, |x, y| ((x != 0.0) || (y != 0.0)) as u8 as f64),
                     1 => zip(&a, &b, |x, y| ((x != 0.0) && (y != 0.0)) as u8 as f64),
-                    // comparisons treat values within 1e-12 (relative) as equal: two results that are equal in exact
-                    // arithmetic (e.g. RSI on an unchanged close) must not differ by float rounding (review 25 Oct 2026)
-                    2 => zip(&a, &b, |x, y| (x < y && !near(x, y)) as u8 as f64), 3 => zip(&a, &b, |x, y| (x > y && !near(x, y)) as u8 as f64),
-                    4 => zip(&a, &b, |x, y| (x <= y || near(x, y)) as u8 as f64), 5 => zip(&a, &b, |x, y| (x >= y || near(x, y)) as u8 as f64),
-                    6 => zip(&a, &b, |x, y| near(x, y) as u8 as f64), 7 => zip(&a, &b, |x, y| (!near(x, y)) as u8 as f64),
+                    2..=7 => a.iter().zip(b.iter()).zip(&self.x.c).map(|((x, y), c)| if fin(*x) && fin(*y) { cmp(*op, *x, *y, *c) } else { NAN }).collect(),
                     8 => zip(&a, &b, |x, y| x + y), 9 => zip(&a, &b, |x, y| x - y), 10 => zip(&a, &b, |x, y| x * y),
                     _ => zip(&a, &b, |x, y| x / y),
                 };
@@ -495,7 +497,10 @@ impl<'a> Eng<'a> {
             }
             "cross" => {
                 argc(2)?; let (p, q) = (self.ev(&a[0])?, self.ev(&a[1])?);
-                (0..n).map(|i| if i >= 1 && fin(p[i]) && fin(q[i]) && fin(p[i - 1]) && fin(q[i - 1]) { (p[i] > q[i] && p[i - 1] <= q[i - 1]) as u8 as f64 } else { NAN }).collect()
+                let c = &self.x.c;
+                (0..n).map(|i| if i >= 1 && fin(p[i]) && fin(q[i]) && fin(p[i - 1]) && fin(q[i - 1]) {
+                    (cmp(3, p[i], q[i], c[i]) != 0.0 && cmp(4, p[i - 1], q[i - 1], c[i - 1]) != 0.0) as u8 as f64
+                } else { NAN }).collect()
             }
             "barssince" => {
                 argc(1)?; let s = self.ev(&a[0])?;
@@ -1268,6 +1273,20 @@ mod tests {
             }
             assert!(defined > 50, "{name}: only {defined} defined bars");
         }
+    }
+    /// R4 #931: float noise is a tie, for a level and for a line at 0; a real difference is not.
+    #[test]
+    fn a_touch_has_not_crossed() {
+        for (op, want) in [(2u8, 0.), (3, 0.), (4, 1.), (5, 1.), (6, 1.), (7, 0.)] {
+            assert_eq!(cmp(op, 20.000000000000004, 20., 100.), want, "touch op {op}");
+            assert_eq!(cmp(op, 1.4e-14, 0., 100.), want, "zero line op {op}");
+        }
+        assert_eq!(cmp(3, 0.001, 0., 100.), 1.);
+        let mut r = rows(4);
+        for (b, c) in r.iter_mut().zip([10., 20.000000000000004, 20., 21.]) { b.close = c; }
+        let x = Ctx::new(&r, &r, &[]);
+        let v = Eng::new(&x, &|_: &str| None).eval_src("Cross(C,20)").unwrap();
+        assert_eq!(&v[1..], &[0., 0., 1.]); // the touch is not a cross, leaving the level is
     }
     #[test]
     fn peak_is_causal() {
