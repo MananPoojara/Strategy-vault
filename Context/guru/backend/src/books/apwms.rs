@@ -359,12 +359,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             })
         }
         "apwms_ma10_nyse" => {
-            let Some(c) = x.series("NYSE_COMP") else { return Some(vec![]) };
-            let m = sma(c, u("n"));
-            let mut t = run_ls(x, &daily, from, to, lo, |_, i| {
-                if !m[i].is_finite() { return None; }
-                sgn(c[i], m[i]).map(|s| (s, if s > 0 { "NYSE Composite closed above its 10-day average" } else { "NYSE Composite closed below its 10-day average" }.into()))
-            });
+            let Some((past, y)) = super::history(x, &["NYSE_COMP"]) else { return Some(vec![]) }; // R4 #933
+            let m = sma(&y[0], u("n"));
+            let mut t = standing_run(past, &|j| sgn(y[0][j], m[j]).filter(|_| m[j].is_finite()).unwrap_or(0), "NYSE Composite closed above its 10-day average", "NYSE Composite closed below its 10-day average");
             if g("next_open") > 0.5 { at_next_open(x, to, &mut t) }
             t
         }
