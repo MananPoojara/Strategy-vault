@@ -7,7 +7,7 @@ pub const BOOK: &str = "apbtm";
 const ID: &str = "apbtm_weekly_breadth";
 const SERIES: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.Unchanged"];
 
-const NOTE: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400)] Printed (pdf pp.81-107): Weekly Breadth Reading = (NYSE advancing issues minus declining issues for the week) over the total issues traded that week; its six-week exponential moving average (smoothing constant 2/7 = .286, seeded with a six-week simple average); 'Buy (or hold, if you are already invested) signals are generated when the six-week EMA ... rises to above .25'; positions are held 'until the six-week EMA of the Weekly Breadth Reading declines to -.05 or below'; trade dates are the first days of the subsequent week (p.100); stand-alone record 1970-2007 on the NYSE Index: 24.8 percent of the time invested, 20.1 percent a year while invested (Table 5.2, p.101), 26 trades with 19 winners and +7.33 percent average (Table 5.3, pp.105-106). Choices: (1) the book's weekly advances and declines (issues up and down over the week) are not held, so the weekly net is built from the held daily NYSE breadth as the sum over the week's trading days of advances minus declines, divided by the average daily issues traded (advances plus declines plus unchanged); dividing by the week's summed totals instead gives readings five times smaller whose six-week EMA never reached .25 on the vault data (peak .234), so the average-issues divisor was chosen because the other divisor never produced a signal at the book .25 level (picked from the signal level, not from trade results); (2) the order is filled at the open of the first bar of the next week; (3) above .25 means strictly above (p.96; p.97 says reaches or rises above), and -.05 or below sells; (4) cash earns nothing, and the held NYSE breadth starts 1965 so the first signal needs six weeks. The exception that sells when both bond-stock models are most bearish (pp.97-98) belongs to the combined use and is not coded. Run on the S&P 500 and SPY; the book's NYSE Index is not held. The printed record is not compared (a different price series and the vault breadth). No costs.";
+const NOTE: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (#339/#400)] Printed (pdf pp.81-107): Weekly Breadth Reading = (NYSE advancing issues minus declining issues for the week) over the total issues traded that week; its six-week exponential moving average (smoothing constant 2/7 = .286, seeded with a six-week simple average); 'Buy (or hold, if you are already invested) signals are generated when the six-week EMA ... rises to above .25'; positions are held 'until the six-week EMA of the Weekly Breadth Reading declines to -.05 or below'; trade dates are the first days of the subsequent week (p.100); stand-alone record 1970-2007 on the NYSE Index: 24.8 percent of the time invested, 20.1 percent a year while invested (Table 5.2, p.101), 26 trades with 19 winners and +7.33 percent average (Table 5.3, pp.105-106). Choices: (1) the book's weekly advances and declines (issues up and down over the week) are not held, so the weekly net is built from the held daily NYSE breadth as the sum over the week's trading days of advances minus declines, divided by the average daily issues traded (advances plus declines plus unchanged); dividing by the week's summed totals instead gives readings five times smaller whose six-week EMA never reached .25 on the vault data (peak .234), so the average-issues divisor was chosen because the other divisor never produced a signal at the book .25 level (picked from the signal level, not from trade results); (2) the order is filled at the open of the first bar of the next week; (3) above .25 means strictly above (p.96; p.97 says reaches or rises above), and -.05 or below sells; (4) cash earns nothing, and the held NYSE breadth starts 1965 so the first signal needs six weeks; the reading and its average run over the whole breadth file, whatever the traded market, and a buy already in force when the traded market's data start is not entered. The exception that sells when both bond-stock models are most bearish (pp.97-98) belongs to the combined use and is not coded. Run on the S&P 500 and SPY; the book's NYSE Index is not held. The printed record is not compared (a different price series and the vault breadth). No costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Weekly Breadth Signal: 6-week EMA of the weekly NYSE advance-decline reading, buy above .25, sell at -.05 or below", group: "Appel market timing", session: 0,
@@ -40,28 +40,56 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
     let (buy, sell, n) = (g("buy", 0.25), g("sell", -0.05), g("n", 6.).round().max(2.) as usize);
-    let (adv, dec, unc) = (x.series(SERIES[0])?, x.series(SERIES[1])?, x.series(SERIES[2])?);
+    let columns = [x.series(SERIES[0])?, x.series(SERIES[1])?, x.series(SERIES[2])?];
+    // R4 #933: the breadth file is market-wide, so the average and the signal run over its own days, not the traded market's
+    let days: Vec<(&str, f64, f64, f64)> = match super::full_series(SERIES[0]) {
+        Some(adv) => {
+            let (dec, unc) = (super::full_series(SERIES[1])?, super::full_series(SERIES[2])?);
+            adv.iter().map(|(d, &v)| (d.as_str(), v, dec.get(d).copied().unwrap_or(f64::NAN), unc.get(d).copied().unwrap_or(f64::NAN))).collect()
+        }
+        None => x.r.iter().enumerate().map(|(i, r)| (r.date.as_str(), columns[0][i], columns[1][i], columns[2][i])).collect(), // tests without the server
+    };
+    let weeks = weekly_signals(&days, buy, sell, n);
+    let tgt = targets(x, &weeks, to);
+    Some(super::rbtie::target_trades(x, &tgt, from.max(1), to, true, "weekly breadth signal"))
+}
+
+/// The signal in force at each bar up to `to`: weeks before the bar's own, and its own week once complete. A buy already in force
+/// before the first bar is a standing position (#926), not a new signal.
+fn targets(x: &Ctx, weeks: &[(&str, i8)], to: usize) -> Vec<i8> {
+    let state = |i: usize, this_week: bool| {
+        let (date, wid) = (x.r[i].date.as_str(), week_id(&x.r[i].date));
+        weeks.iter().rev().find(|w| week_id(w.0) < wid || (this_week && week_id(w.0) == wid && (i < to || w.0 <= date))).map_or(0, |w| w.1)
+    };
+    let mut cur = state(0, false);
+    (0..=to).map(|i| {
+        if i == to || week_id(&x.r[i + 1].date) != week_id(&x.r[i].date) { cur = state(i, true); }
+        cur
+    }).collect()
+}
+
+/// (last day of the week, 1 = buy / hold) for every week of the daily (date, advances, declines, unchanged) rows.
+fn weekly_signals<'a>(days: &[(&'a str, f64, f64, f64)], buy: f64, sell: f64, n: usize) -> Vec<(&'a str, i8)> {
     let a = 2. / (n as f64 + 1.);
-    let mut tgt = vec![0i8; to + 1];
     let (mut cur, mut ema, mut seed): (i8, f64, Vec<f64>) = (0, f64::NAN, vec![]);
     let (mut sa, mut sd, mut st, mut nd) = (0., 0., 0., 0.);
-    for i in 0..=to {
-        if adv[i].is_finite() && dec[i].is_finite() { sa += adv[i]; sd += dec[i]; nd += 1.; st += adv[i] + dec[i] + if unc[i].is_finite() { unc[i] } else { 0. }; }
-        let wk_end = i == to || week_id(&x.r[i + 1].date) != week_id(&x.r[i].date);
-        if wk_end {
+    let mut out = vec![];
+    for (i, &(date, adv, dec, unc)) in days.iter().enumerate() {
+        if adv.is_finite() && dec.is_finite() { sa += adv; sd += dec; nd += 1.; st += adv + dec + if unc.is_finite() { unc } else { 0. }; }
+        if days.get(i + 1).map_or(true, |next| week_id(next.0) != week_id(date)) {
             if st > 0. {
                 let w = (sa - sd) / (st / nd);
                 if ema.is_finite() { ema = a * w + (1. - a) * ema; }
                 else { seed.push(w); if seed.len() == n { ema = seed.iter().sum::<f64>() / n as f64; } }
-                if ema.is_finite() && seed.len() >= n {
+                if ema.is_finite() {
                     if ema > buy { cur = 1; } else if ema <= sell { cur = 0; }
                 }
             }
             sa = 0.; sd = 0.; st = 0.; nd = 0.;
+            out.push((date, cur));
         }
-        tgt[i] = cur;
     }
-    Some(super::rbtie::target_trades(x, &tgt, from, to, true, "weekly breadth signal"))
+    out
 }
 
 #[cfg(test)]
@@ -86,5 +114,22 @@ mod tests {
         let e = t[0].legs[0].i; // the fill is the first bar of a week
         assert!(e > 0 && week_id(&r[e].date) != week_id(&r[e - 1].date));
         assert!(!t[0].open && t[0].exit_i > t[0].legs[0].i);
+    }
+
+    #[test]
+    fn a_buy_already_in_force_at_the_first_bar_is_not_entered() {
+        let mut r: Vec<Row> = vec![]; let (mut adv, mut dec, mut unc) = (vec![], vec![], vec![]);
+        for w in 0..16usize { for d in 0..5usize {
+            let (y, m, dd) = civil(w as i64 * 7 + d as i64 + 4);
+            r.push(Row { ticker: "T".into(), date: format!("{y:04}-{m:02}-{dd:02}"), open: 10., high: 10., low: 10., close: 10., volume: None });
+            adv.push(80.); dec.push(20.); unc.push(0.);
+        } }
+        // the traded market starts on a Wednesday of week 10, long after the breadth turned to buy
+        let late = &r[52..];
+        let x = Ctx::new(late, late, &[]);
+        let days: Vec<(&str, f64, f64, f64)> = r.iter().enumerate().map(|(i, b)| (b.date.as_str(), adv[i], dec[i], unc[i])).collect();
+        let tgt = targets(&x, &weekly_signals(&days, 0.25, -0.05, 6), late.len() - 1);
+        assert!(tgt.iter().all(|&t| t == 1));
+        assert!(super::super::rbtie::target_trades(&x, &tgt, 1, late.len() - 1, true, "t").is_empty());
     }
 }
