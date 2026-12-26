@@ -112,7 +112,7 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
                 }).map(|(j, _)| j);
                 match hit { Some(j) => { done[j] = true; let od = pending[j]; exec(&od, op, "open", &mut out, &mut cur, &mut last_entry); } None => break }
             }
-            let path = if hi - op < op - lo { [hi, lo, cl] } else { [lo, hi, cl] };
+            let path = if crate::connors::dm_gt(op - lo, hi - op, op) { [hi, lo, cl] } else { [lo, hi, cl] };
             let (mut at, mut seg) = (op, 0);
             while seg < 3 {
                 let t = path[seg];
@@ -175,6 +175,16 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].px, t[0].exit_px, t[0].reason.as_str()), (10., 8., "SX")); // open 10 is nearer the low: O-L-H-C, the stop 8 is reached first
         assert_eq!(seen[2], (2, 0, Some(1))); // closed trade: flat, but the last entry (bar 1) is remembered
+    }
+    #[test]
+    fn equal_distance_to_high_and_low_walks_the_low_first() {
+        // open 113.59, high 113.61, low 113.57: both 2 ticks away, but float subtraction calls the high nearer
+        assert!(113.61 - 113.59 < 113.59 - 113.57);
+        let b = fb(&[(113.59, 113.59, 113.59, 113.59), (113.59, 113.61, 113.57, 113.59)]);
+        let t = run_fb(&b, |k, _st, _now, next| {
+            if k == 0 { next.push(o(A::Buy, P::Stop(113.61), "LE")); next.push(o(A::Sell, P::Stop(113.57), "SE")); }
+        });
+        assert_eq!((t[0].legs[0].px, t[0].exit_px), (113.57, 113.61)); // short at the low first, reversed at the high
     }
     /// Hand-run dump of every K4 card on the real files for the pandas references
     /// (K4_CSV=<idx_data.csv> K4_FUT_DIR=<data/intraday> K4_OUT=<file> cargo test --release k4_dump -- --ignored).
