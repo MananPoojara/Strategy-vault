@@ -128,13 +128,6 @@ const NSE_TRIN: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines", "NSE
 const NYSE_VOL: &[&str] = &["NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
 const NSE_VOL: &[&str] = &["NSE_ADV_DEC.AdvVolume", "NSE_ADV_DEC.DecVolume"];
 
-/// Daily advances minus declines (NYSE, or NSE for `_nse` ids); NaN on days without breadth data.
-pub fn a_minus_d(x: &Ctx, nse: bool) -> Option<Vec<f64>> {
-    let s = if nse { NSE_AD } else { NYSE_AD };
-    let (a, d) = (x.series(s[0])?, x.series(s[1])?);
-    Some(a.iter().zip(d).map(|(a, d)| a - d).collect())
-}
-
 /// Moving total of the last n finite-or-not values (NaN if any day in the window lacks data).
 pub fn moving_total(v: &[f64], n: usize) -> Vec<f64> {
     sma(v, n).iter().map(|m| m * n as f64).collect()
@@ -326,27 +319,34 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
     let nse = id.ends_with("_nse");
     let daily: Vec<usize> = (0..x.r.len()).collect();
     let sgn = |v: f64, lv: f64| if v > lv { Some(1i8) } else if v < lv { Some(-1) } else { None };
+    // R4 #933 / #926: `side` is read on the series' own history (`past` rows before bar 0); the state standing there is not entered
+    let standing_run = |past: usize, side: &dyn Fn(usize) -> i8, up: &str, dn: &str| {
+        let mut standing = (0..past).rev().map(side).find(|s| *s != 0).unwrap_or(0);
+        run_ls(x, &daily, from, to, lo, |_, i| {
+            let s = side(past + i);
+            if s == 0 || s == standing { return None; }
+            standing = 0;
+            Some((s, if s > 0 { up } else { dn }.into()))
+        })
+    };
     Some(match id {
         "apwms_trin5" | "apwms_trin5_nse" => {
             let s = if nse { NSE_TRIN } else { NYSE_TRIN };
-            let (Some(a), Some(d), Some(av), Some(dv)) = (x.series(s[0]), x.series(s[1]), x.series(s[2]), x.series(s[3])) else { return Some(vec![]) };
-            let t: Vec<f64> = (0..a.len()).map(|i| {
-                let v = (a[i] / d[i]) / (av[i] / dv[i]);
+            let Some((past, y)) = super::history(x, s) else { return Some(vec![]) };
+            let t: Vec<f64> = (0..y[0].len()).map(|i| {
+                let v = (y[0][i] / y[1][i]) / (y[2][i] / y[3][i]);
                 if v.is_finite() { v } else { f64::NAN }
             }).collect();
             let m = sma(&t, u("n"));
             let lv = g("level");
             // below the level = buy, above = sell
-            run_ls(x, &daily, from, to, lo, |_, i| sgn(lv, m[i]).filter(|_| m[i].is_finite()).map(|s| (s, if s > 0 { "TRIN average below 1.00" } else { "TRIN average above 1.00" }.into())))
+            standing_run(past, &|j| sgn(lv, m[j]).filter(|_| m[j].is_finite()).unwrap_or(0), "TRIN average below 1.00", "TRIN average above 1.00")
         }
         "apwms_updown_vol" | "apwms_updown_vol_nse" => {
             let s = if nse { NSE_VOL } else { NYSE_VOL };
-            let (Some(uv), Some(dv)) = (x.series(s[0]), x.series(s[1])) else { return Some(vec![]) };
-            let (mu, md) = (sma(uv, u("n")), sma(dv, u("n")));
-            run_ls(x, &daily, from, to, lo, |_, i| {
-                if !(mu[i].is_finite() && md[i].is_finite()) { return None; }
-                sgn(mu[i], md[i]).map(|s| (s, if s > 0 { "up-volume average above down-volume average" } else { "down-volume average exceeds up-volume average" }.into()))
-            })
+            let Some((past, y)) = super::history(x, s) else { return Some(vec![]) };
+            let (mu, md) = (sma(&y[0], u("n")), sma(&y[1], u("n")));
+            standing_run(past, &|j| sgn(mu[j], md[j]).filter(|_| mu[j].is_finite() && md[j].is_finite()).unwrap_or(0), "up-volume average above down-volume average", "down-volume average exceeds up-volume average")
         }
         "apwms_shadow" => {
             let idx = bars(x, 1);
@@ -369,12 +369,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             t
         }
         "apwms_ad10" | "apwms_ad10_nse" => {
-            let Some(p) = a_minus_d(x, nse) else { return Some(vec![]) };
+            let Some((past, ad)) = super::history(x, if nse { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) };
+            let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
             let t = moving_total(&p, u("n"));
-            run_ls(x, &daily, from, to, lo, |_, i| {
-                if !t[i].is_finite() { return None; }
-                sgn(t[i], 0.0).map(|s| (s, if s > 0 { "10-day A-D total crossed above 0" } else { "10-day A-D total crossed below 0" }.into()))
-            })
+            standing_run(past, &|j| sgn(t[j], 0.0).filter(|_| t[j].is_finite()).unwrap_or(0), "10-day A-D total crossed above 0", "10-day A-D total crossed below 0")
         }
         _ if id.starts_with("apwms_haurlan_") => {
             let Some((past, ad)) = super::history(x, if nse { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) }; // R4 #933
@@ -387,13 +385,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 if !h[j].is_finite() || n_seen[j] <= stab { return 0; }
                 if all_last(&h, j, conf, |v| v > 0.0) { 1 } else if all_last(&h, j, conf, |v| v < 0.0) { -1 } else { 0 }
             };
-            let mut standing = past.checked_sub(1).map_or(0, |j| (0..=j).rev().map(side).find(|s| *s != 0).unwrap_or(0)); // R4 #926
-            run_ls(x, &daily, from, to, lo, |_, i| {
-                let s = side(past + i);
-                if s == 0 || s == standing { return None; }
-                standing = 0;
-                Some((s, if s > 0 { "Haurlan index above zero" } else { "Haurlan index below zero" }.into()))
-            })
+            standing_run(past, &side, "Haurlan index above zero", "Haurlan index below zero")
         }
         _ => return None,
     })
