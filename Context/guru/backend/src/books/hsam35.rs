@@ -1,7 +1,7 @@
 //! Samurai 35 (T-Bond System), John R. Hill, TradeStation: research share `USB HDD 1/TradeStation Systems & Indicators/John R.Hill - Samurai 35 (T-Bond System) for TS/
 //! Sam_35.rar::Sam_35.txt` (read-only copy read in full). Book id `hsam`. Lane K4 (23 Nov 2026, code pass, user ruling "code has the logic"):
 //! daily stop-and-reverse system run on daily NSE indices (NIFTY 50, NIFTYBANK, NIFTYIT, NIFTYMIDCAP100, NIFTYMIDCAPSELECT) as a labelled R4 #340 adaptation (the code is for T-bond futures).
-//! Independent check authors/code-1123/ref/hsam_ref.py. Orders run in `rrsim` (daily TradeStation bar model).
+//! Independent check authors/k4-960/hsam_ref.py. Orders run in `rrsim` (daily TradeStation bar model).
 use super::rrsim::{g, o, pd, run_ts, sdef, A, P};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
@@ -68,5 +68,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "hsam" && def.id == "hsam_samurai35",
     label: "A daily T-bond futures system with no result shown; runs on the five daily NSE indices only (a declared application; amounts scaled by price, R4 #340), not the author's test.",
-    basis: "Sam_35.txt (John R. Hill, Samurai 35 T-Bond System for TS); independent check authors/code-1123/ref/hsam_ref.py",
+    basis: "Sam_35.txt (John R. Hill, Samurai 35 T-Bond System for TS); independent check authors/k4-960/hsam_ref.py",
 };
