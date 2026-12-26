@@ -863,13 +863,13 @@ fn bottom_fisher(x: &Ctx, nse: bool, from: usize, to: usize, g_: &dyn Fn(&str) -
 /// Daily breadth models on closes. kind: 0 McClellan zero-cross, 1 Appel impulse, 2 Appel McClellan (A-D line), 3 combo.
 fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let s = if nse { NSE_AD } else { NYSE_AD };
-    let (Some(a), Some(d)) = (x.series(s[0]), x.series(s[1])) else { return vec![] };
+    let Some((past, ad)) = super::history(x, &[s[0], s[1]]) else { return vec![] }; // R4 #933
     let c = &x.c;
-    let net: Vec<f64> = a.iter().zip(d).map(|(a, d)| a - d).collect();
+    let net: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     if kind == 0 {
         let (f, sl) = (ema(&net, g_("fast").round() as usize), ema(&net, g_("slow").round() as usize));
-        let osc: Vec<f64> = f.iter().zip(&sl).map(|(a, b)| a - b).collect();
+        let osc: Vec<f64> = f.iter().zip(&sl).skip(past).map(|(a, b)| a - b).collect();
         // R4 #259 (2): side = 2 also sells short when the long exit fires and covers on the next buy signal (long+short; the p.20
         // table fits it, the printed text is long only). side = 1 (default) is the printed rule, unchanged.
         let ls = g_("side").round() as i64 == 2;
@@ -905,15 +905,17 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
     }
     let (m19, m39) = (ema(&cum, 19), ema(&cum, 39));
     let mosc: Vec<f64> = m19.iter().zip(&m39).map(|(a, b)| a - b).collect();
-    let imp = |i: usize| e15[i] >= g_("e15") || e8[i] >= g_("e8") || e6[i] >= g_("e6");
+    let imp = |i: usize| e15[past + i] >= g_("e15") || e8[past + i] >= g_("e8") || e6[past + i] >= g_("e6");
     let (drop, mb, mx, md) = (g_("drop") / 100.0, g_("mcc_buy"), g_("mcc_exit"), g_("mcc_drop") / 100.0);
     let (mut top, mut mcc_mode) = (0.0, false);
+    // R4 #926: a buy condition already true on the day before the first bar is not a signal until it has been false
+    let mut standing = past > 0 && if kind == 2 { mosc[past - 1] > mb } else { e15[past - 1] >= g_("e15") || e8[past - 1] >= g_("e8") || e6[past - 1] >= g_("e6") };
     for i in from..=to {
         if let Some(t) = cur.as_mut() {
             top = f64::max(top, c[i]);
-            if kind == 3 && !mcc_mode && mosc[i] > mb { mcc_mode = true }
+            if kind == 3 && !mcc_mode && mosc[past + i] > mb { mcc_mode = true }
             let use_mcc = kind == 2 || (kind == 3 && mcc_mode);
-            let exit = if use_mcc { mosc[i] < mx && c[i] < top * (1.0 - md) } else { c[i] <= top * (1.0 - drop) };
+            let exit = if use_mcc { mosc[past + i] < mx && c[i] < top * (1.0 - md) } else { c[i] <= top * (1.0 - drop) };
             if exit {
                 (t.exit_i, t.exit_px, t.signal_i) = (i, c[i], i);
                 t.reason = if use_mcc { "oscillator below +450 and close 3/4% under the highest close".into() } else { "close 1.5% under the highest close".into() };
@@ -921,11 +923,12 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
             }
             continue;
         }
-        let buy = if kind == 2 { mosc[i] > mb } else { imp(i) };
-        if i < to && buy {
+        let buy = if kind == 2 { mosc[past + i] > mb } else { imp(i) };
+        standing &= buy;
+        if i < to && buy && !standing {
             cur = Some(mk(i, c[i]));
             top = c[i];
-            mcc_mode = kind == 3 && mosc[i] > mb;
+            mcc_mode = kind == 3 && mosc[past + i] > mb;
         }
     }
     finish(out, cur, x, to)
