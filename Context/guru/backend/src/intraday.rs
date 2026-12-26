@@ -515,30 +515,31 @@ pub fn set_twin(t: (usize, usize)) { TWIN.with(|c| c.set(t)); }
 thread_local! { static MINUTES_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 /// Was any minute day read on this thread since the last call? (R4 #988: a run that reads minutes is a minute-bar run.)
 pub fn take_minutes_read() -> bool { MINUTES_READ.with(|f| f.replace(false)) }
-/// R4 #988 (4): the minute-bar cards that fill at the open (1 in 100 SPX entries or exits or more, measured before the fix).
+/// R4 #988 (4): the cards whose SPX trades the late open changes.
 const FIRST_OPEN_CARDS: &[&str] = &[
     "acbff_3rd_fade", "acbff_contract", "acbff_cup_3day", "acbff_fade_rev", "acbff_forever_long", "atm00_gold_digger",
-    "atm01_five_for_five", "ats_1234", "ats_8day_hl_reversal", "ats_gipsons", "ats_two_for_one", "axsym_gap_breakout",
-    "bab80_daytrade", "bfmm_mm2_es", "bfmm_mm2_nq", "bfmmx_esl4", "bfmmx_s4", "btp2_1234_long",
-    "btp2_1234_short", "btp2_8day_hl_reversal_long", "btp2_8day_hl_reversal_short", "btp2_gipsons_long", "btp2_momentum_ma_long", "btp2_momentum_ma_short",
-    "btp2_smtp_long", "btp2_smtp_short", "btp2_wide_range_exhaustion_gap_long", "btp_dvmtm_short", "btp_turtle_thrust", "ch_bta2_bottom_fish_generic",
-    "ch_bta2_xopp", "ch_bta2_xopp_trail", "cov_turtle_s1", "cov_turtle_s2", "cwin_double_window", "cwin_first_window",
-    "cwin_weekly_window", "dbnotp_abc_currency", "dbnotp_abc_index", "dbnotp_abc_stock", "dbnotp_abc_trail", "dl10b_egp",
-    "dlost_bow_tie", "dlost_simple_pb", "dlost_tko", "dlost_tpp", "fxfs_weekly", "fxgap_m",
-    "fxim_h4", "gfstsb_channel", "gfstsb_perfect_order", "j9s1_long", "j9s1_short", "jbeft_oc_osc",
-    "jbid_inside_day", "jcmtt_propulsion", "jkppnt_code", "jnits_impact", "jr_zulu", "jraeb_60min",
-    "jrfsp_weekly_breakout", "jross40_bars", "kftsm_zones", "klhpt_cci_right", "klhpt_rsi_coaster", "lcttr_minor",
-    "lgtt30_tt30", "logtr_acd_a", "lpgap_fade_spx", "ltcoat_coat_tails", "lwdg2_0105", "lwicw_oops_tdom_buy",
-    "lwicw_oops_tdom_sell", "lwlts_hh1", "lwlts_hh10", "lwlts_hh15", "lwlts_mon_gap_t500", "lwlts_oops_buy",
-    "lwlts_oops_sell_ma9", "lwlts_vb_sp_40_200", "lwnl_mar_short", "lwnl_nov97_td6_buy_30d", "lwnl_proj_contra", "lwnl_pullback",
-    "mhp_ftse_12_20041015", "mhs_sp830120_1", "mhs_sp830330_1", "mhs_sp830825_1", "mtenl_dx2", "rcmm_20",
-    "rcmm_55", "rdhft_ema3_turn", "rwmts_2h_cb15_8", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h",
-    "rwmts_60m_rsi_cross", "rwtlc_adx_hivol_ct", "scluisi_nr", "sprfs_hvr_nr4", "sprfs_hvr_nr4ib", "sprfs_nr4ib",
-    "ss_hist_vol_crabel", "ss_holy_grail", "ss_id_nr4", "ss_momentum_pinball", "ss_smart_money_index", "ss_three_day_unfilled_gap",
-    "stad13_volex", "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad7_fibret",
-    "stad7_idbo", "stad8_stampede", "stkch_gap_fgd_long", "stkch_gap_fgd_short", "stkch_gap_fgu_long", "stkch_gap_fgu_short",
-    "strmm_meander", "strtw_meander1_long", "strtw_meander1_short", "tbabc_micro_m", "tbabc_micro_w", "tcdt_ws7_p80",
-    "upg18_traders_dream", "wwnc_rt", "wwnc_tbp",
+    "ats_1234", "ats_8day_hl_reversal", "ats_gipsons", "ats_two_for_one", "axsym_gap_breakout", "bab80_daytrade",
+    "bfmm_mm2_es", "bfmm_mm2_nq", "bfmmx_esl4", "bfmmx_s4", "btp2_1234_long", "btp2_1234_short",
+    "btp2_8day_hl_reversal_long", "btp2_8day_hl_reversal_short", "btp2_gipsons_long", "btp2_momentum_ma_long", "btp2_momentum_ma_short", "btp2_smtp_long",
+    "btp2_smtp_short", "btp2_wide_range_exhaustion_gap_long", "btp_dvmtm_short", "btp_turtle_thrust", "ch_bta2_bottom_fish_generic", "ch_bta2_xopp",
+    "ch_bta2_xopp_trail", "cov_turtle_s1", "cov_turtle_s2", "cwin_double_window", "cwin_first_window", "dbnotp_abc_currency",
+    "dbnotp_abc_index", "dbnotp_abc_stock", "dbnotp_abc_trail", "dl10b_egp", "dlost_bow_tie", "dlost_simple_pb",
+    "dlost_tko", "dlost_tpp", "fot08_fib_pivots", "fxfs_weekly", "fxgap_m", "fxim_h4",
+    "gfstsb_channel", "gfstsb_perfect_order", "j9s1_long", "j9s1_short", "jbcdt_gap_go", "jbeft_oc_osc",
+    "jbid_inside_day", "jcmtt_propulsion", "jkppnt_code", "jnits_impact", "jr_zulu", "jrfsp_weekly_breakout",
+    "kftsm_zones", "klhpt_cci_right", "klhpt_rsi_coaster", "lcttr_minor", "lgtt30_tt30", "lgvp_volpat",
+    "lpgap_fade_spx", "ltcoat_coat_tails", "lwdg2_0105", "lwicw_oops_tdom_buy", "lwicw_oops_tdom_sell", "lwlts_hh1",
+    "lwlts_hh10", "lwlts_hh15", "lwlts_mon_gap_t500", "lwlts_oops_buy", "lwlts_oops_sell_ma9", "lwlts_vb_sp_40_200",
+    "lwnl_nov97_td6_buy_30d", "lwnl_proj_contra", "lwnl_pullback", "mhp_ftse_12_20041015", "mhs_sp830120_1", "mhs_sp830330_1",
+    "mhs_sp830825_1", "mtenl_dx2", "prime9_long", "prime9_short", "rcmm_20", "rcmm_55",
+    "rdhft_ema3_turn", "rwmts_2h_cb15_8", "rwmts_2h_rsi400", "rwmts_2h_stoch_cci", "rwmts_30m_rsi100h", "rwmts_60m_rsi_cross",
+    "rwtlc_adx_hivol_ct", "scluisi_nr", "sflot_otf", "sprfs_hvr_nr4", "sprfs_hvr_nr4ib", "sprfs_nr4ib",
+    "ss_hist_vol_crabel", "ss_holy_grail", "ss_id_nr4", "ss_momentum_pinball", "ss_three_day_unfilled_gap", "stad13_volex",
+    "stad2_adxdiff", "stad5_stochob", "stad6_adxmac", "stad6_asi", "stad7_fibret", "stad8_stampede",
+    "stkch_gap_fgd_long", "stkch_gap_fgd_short", "stkch_gap_fgu_long", "stkch_gap_fgu_short", "strtw_meander1_long", "strtw_meander1_short",
+    "tbabc_micro_m", "tbabc_micro_w", "tcdt_ctl_p300", "tcdt_ctl_p600", "tcdt_id_m160", "tcdt_idnr4_m160",
+    "tcdt_idnr4_m80", "tcdt_nr4_p160", "tcdt_nr7_m160", "tcdt_nr7_m80", "tcdt_triseg_orb", "tcdt_ws4_p160",
+    "tcdt_ws4_p80", "tcdt_ws7_p160", "tcdt_ws7_p80", "upg18_traders_dream", "wwnc_rt", "wwnc_tbp",
 ];
 pub const LATE_OPEN_NOTE: &str = " Fills at the open: the S&P 500 cash index's first prints are stale, so on its 1-minute bars an order due at the first open fills at the open of the 2nd minute (6th before 2017); NIFTY 50 and NIFTY Bank fill at the first open, and before 18 Oct 2010 no future is held to measure that print.";
 pub fn late_open_notes(v: &mut [crate::connors::StrategyDef]) {
@@ -555,21 +556,40 @@ pub fn late_open_fill(x: &crate::connors::Ctx, trades: &mut [crate::connors::Tra
     let Some(min) = x.minutes else { return };
     for t in trades {
         let before = t.clone();
-        // (minutes of bar i, index of the late minute) when `px` is that day's first open
-        let late = |i: usize, px: f64| {
-            let r = &x.r[i];
-            let m = min.day(&r.date)?;
-            let k = if r.date.as_str() >= "2017" { 1 } else { 5 };
-            let at = m.iter().position(|b| b.m >= m[0].m + k)?;
-            (same_px(px, m[0].o) || same_px(px, r.open)).then_some((m, at))
+        // the minutes the run's card registered for this trade: (entry, exit, exit at the close)
+        let reg = fill_minutes(ticker, t);
+        // (minutes of bar i, index of the late minute), counted from the session's open (the first minute may be missing)
+        let day = |i: usize| {
+            let date = &x.r[i].date;
+            let m = min.day(date)?;
+            let from = session_open(ticker, date) + if date.as_str() >= "2017" { 1 } else { 5 };
+            let at = m.iter().position(|b| b.m >= from)?;
+            Some((m, at))
         };
+        // the late minute when `px` is the day's first print and the order (registered at `when`) was filled there
+        let late = |i: usize, px: f64, when: Option<u16>| {
+            let (m, at) = day(i)?;
+            let first = same_px(px, x.r[i].open) || (!min.opening_minute_dropped(&x.r[i].date) && same_px(px, m[0].o));
+            (first && when.is_none_or(|w| w <= m[0].m)).then_some((m, at))
+        };
+        let kind = t.entry_kind;
         let mut entry_at = None;
         for (n, l) in t.legs.iter_mut().enumerate() {
-            if let Some((m, at)) = late(l.i, l.px) { l.px = m[at].o; if n == 0 { entry_at = Some((l.i, m, at)); } }
+            if kind == "close" { break; }
+            if let Some((m, at)) = late(l.i, l.px, if n == 0 { reg.map(|v| v.0) } else { None }) {
+                l.px = m[at].o;
+                if n == 0 { entry_at = Some((l.i, m, at)); }
+            }
         }
         // an exit on bar `i` at `px`: at that day's first open the late open; reached only before a late entry that day, moved after it
+        let first_leg = t.legs[0].i;
         let exit = |i: usize, px: f64| {
-            if let Some((m, at)) = late(i, px) { return m[at].o; }
+            if i != first_leg {
+                // a later bar: an order working from the day's start; never a close order
+                let at_close = reg.is_some_and(|v| v.2) || same_px(px, x.r[i].close);
+                return match late(i, px, reg.map(|v| v.1)) { Some((m, at)) if !at_close => m[at].o, _ => px };
+            }
+            // the entry bar: only an exit the late entry overtakes
             let Some((_, m, at)) = entry_at.as_ref().filter(|e| e.0 == i) else { return px };
             let reached = |b: &Bar1| px_ge(px, b.l) && px_le(px, b.h);
             if same_px(px, x.r[i].close) || !m[..*at].iter().any(reached) || m[*at..].iter().any(reached) { return px; }
@@ -873,6 +893,27 @@ mod q18_daily_range_tests {
     }
     fn row(d: &str, lo: f64, hi: f64) -> crate::Row { crate::Row { ticker: "T".into(), date: d.into(), open: lo, high: hi, low: lo, close: hi, volume: None } }
     #[test]
+    fn r4_988_connors_run_moves_an_open_exit_only() { // through run(), so removing the call there fails it
+        let row = |d: &str, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "SPX".into(), date: d.into(), open: o, high: h, low: l, close: c, volume: None };
+        let r = vec![row("2020-01-02", 100., 101., 99., 100.), row("2020-01-03", 100., 101., 99., 100.), row("2020-01-06", 95., 100., 90., 99.8), row("2020-01-07", 105., 108., 104., 107.)];
+        let dir = std::env::temp_dir().join(format!("r988-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (mut body, mut idx) = (String::from("Date,Time,Open,High,Low,Close\n"), String::from("Date,offset,bytes\n"));
+        for (d, lines) in [("2020-01-06", ["09:30,95,95.5,90,91.5", "09:31,91.5,100,91.5,99.8"]), ("2020-01-07", ["09:30,105,105.5,104,105", "09:31,106,108,106,107"])] {
+            let start = body.len();
+            for l in lines { body.push_str(&format!("{d},{l}\n")); }
+            idx.push_str(&format!("{d},{start},{}\n", body.len() - start));
+        }
+        std::fs::write(dir.join("T.m1.csv"), &body).unwrap();
+        std::fs::write(dir.join("T.m1idx.csv"), &idx).unwrap();
+        let mut x = crate::connors::Ctx::new(&r, &r, &[]);
+        x.minutes = Some(Box::leak(Box::new(Minutes::load(dir.to_str().unwrap(), "T").unwrap())));
+        let t = crate::connors::run("lwlts_oops_buy", &x, 0, 3, &Default::default()).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
+        // entry: the stop at Friday's low, reached after the open: stays. Exit: the next open (105), moved to the 2nd-minute open.
+        assert!(t.len() == 1 && t[0].legs[0].px == 99.0 && t[0].exit_px == 106.0, "{t:?}");
+    }
+    #[test]
     fn r4_988_spx_first_open_fills_at_the_late_open() {
         let day: &[&str] = &["09:30,100,100,90,95", "09:31,101,102,101,102", "09:32,102,103,102,103", "09:33,103,104,103,104",
             "09:34,104,105,104,105", "09:35,105,106,105,106", "09:36,106,107,106,107"];
@@ -882,6 +923,9 @@ mod q18_daily_range_tests {
         x.minutes = Some(m);
         let tr = |i, px, xp| day_trade(1., i, px, i, xp, "r", "open", false);
         let mut t = vec![tr(0, 100., 107.), tr(1, 100., 107.), tr(1, 100., 92.), tr(1, 103., 100.)];
+        let mut held = tr(0, 100., 100.);
+        held.exit_i = 1;
+        t.push(held);
         let mut pieces = tr(1, 100., 100.5);
         pieces.exits = vec![(1, 100., 0.5), (1, 101., 0.5)];
         t.push(pieces);
@@ -890,8 +934,8 @@ mod q18_daily_range_tests {
         assert_eq!((p.exits[0].1, p.exit_px), (101., 101.));
         let got: Vec<(f64, f64)> = t.iter().map(|t| (t.legs[0].px, t.exit_px)).collect();
         // 6th minute before 2017, 2nd from it; a stop at 92 reached only before the late entry stays untouched above it: out at the close;
-        // an exit at the open is moved too, a level entry is not.
-        assert_eq!(got, vec![(105., 107.), (101., 107.), (101., 107.), (103., 101.)]);
+        // an exit at a later day's open is moved too; a level entry and a later touch of the open price on the entry bar are not.
+        assert_eq!(got, vec![(105., 107.), (101., 107.), (101., 107.), (103., 100.), (105., 101.)]);
     }
     #[test]
     fn minute_outside_the_daily_range_is_dropped_and_a_mismatched_day_rejected() {
