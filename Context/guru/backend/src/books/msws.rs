@@ -255,11 +255,23 @@ fn zip(a: &[f64], b: &[f64], f: impl Fn(f64, f64) -> f64) -> Vec<f64> {
     a.iter().zip(b).map(|(x, y)| if fin(*x) && fin(*y) { let r = f(*x, *y); if r.is_finite() { r } else { NAN } } else { NAN }).collect()
 }
 fn map1(a: &[f64], f: impl Fn(f64) -> f64) -> Vec<f64> { a.iter().map(|x| if fin(*x) { let r = f(*x); if r.is_finite() { r } else { NAN } } else { NAN }).collect() }
-/// R4 #931: a line that only touches has not crossed. Equal = within 1e-9 of the size of the values or, for a line at 0 (MACD, momentum, ROC), of the bar's close.
-fn near(x: f64, y: f64, close: f64) -> bool { (x - y).abs() <= 1e-9 * x.abs().max(y.abs()).max(close.abs()) }
+/// R4 #931: a line that only touches has not crossed. Equal = within 1e-12 of `s`, the recent size of the two compared lines (`sizes`).
+/// Known limit: a line that is nothing but float noise for 250 bars is not recognised as 0.
+fn near(x: f64, y: f64, s: f64) -> bool { (x - y).abs() <= 1e-12 * s }
+/// Per bar: the largest |x| or |y| over the last 250 bars up to that bar (unknown values skipped). No close floor and no unit.
+fn sizes(a: &[f64], b: &[f64]) -> Vec<f64> {
+    let m: Vec<f64> = a.iter().zip(b).map(|(x, y)| [x, y].iter().filter(|v| fin(***v)).fold(0.0f64, |m, v| m.max(v.abs()))).collect();
+    let mut top: std::collections::VecDeque<usize> = Default::default();
+    (0..m.len()).map(|i| {
+        while top.back().is_some_and(|&j| m[j] <= m[i]) { top.pop_back(); }
+        top.push_back(i);
+        if top[0] + 250 <= i { top.pop_front(); }
+        m[top[0]]
+    }).collect()
+}
 /// Comparison operators 2..=7 (<, >, <=, >=, =, <>).
-fn cmp(op: u8, x: f64, y: f64, close: f64) -> f64 {
-    let t = near(x, y, close);
+fn cmp(op: u8, x: f64, y: f64, s: f64) -> f64 {
+    let t = near(x, y, s);
     (match op { 2 => x < y && !t, 3 => x > y && !t, 4 => x <= y || t, 5 => x >= y || t, 6 => t, _ => !t }) as u8 as f64
 }
 fn truth(x: f64) -> bool { fin(x) && x != 0.0 }
@@ -330,7 +342,7 @@ impl<'a> Eng<'a> {
                 let (x, y) = (self.pt(a, t, out, memo)?, self.pt(b, t, out, memo)?);
                 if !fin(x) || !fin(y) { return Ok(NAN); }
                 Ok(match op { 0 => ((x != 0.0) || (y != 0.0)) as u8 as f64, 1 => ((x != 0.0) && (y != 0.0)) as u8 as f64,
-                    2..=7 => cmp(*op, x, y, self.x.c[t]),
+                    2..=7 => cmp(*op, x, y, x.abs().max(y.abs())),  // single values, not lines (R4 #931 (d))
                     8 => x + y, 9 => x - y, 10 => x * y, _ => x / y })
             }
             E::Call(name, a) => match (name.as_str(), a.len()) {
@@ -386,7 +398,7 @@ impl<'a> Eng<'a> {
                 let r: Vec<f64> = match op {
                     0 => zip(&a, &b, |x, y| ((x != 0.0) || (y != 0.0)) as u8 as f64),
                     1 => zip(&a, &b, |x, y| ((x != 0.0) && (y != 0.0)) as u8 as f64),
-                    2..=7 => a.iter().zip(b.iter()).zip(&self.x.c).map(|((x, y), c)| if fin(*x) && fin(*y) { cmp(*op, *x, *y, *c) } else { NAN }).collect(),
+                    2..=7 => a.iter().zip(b.iter()).zip(sizes(&a, &b)).map(|((x, y), s)| if fin(*x) && fin(*y) { cmp(*op, *x, *y, s) } else { NAN }).collect(),
                     8 => zip(&a, &b, |x, y| x + y), 9 => zip(&a, &b, |x, y| x - y), 10 => zip(&a, &b, |x, y| x * y),
                     _ => zip(&a, &b, |x, y| x / y),
                 };
@@ -497,9 +509,9 @@ impl<'a> Eng<'a> {
             }
             "cross" => {
                 argc(2)?; let (p, q) = (self.ev(&a[0])?, self.ev(&a[1])?);
-                let c = &self.x.c;
+                let s = sizes(&p, &q);
                 (0..n).map(|i| if i >= 1 && fin(p[i]) && fin(q[i]) && fin(p[i - 1]) && fin(q[i - 1]) {
-                    (cmp(3, p[i], q[i], c[i]) != 0.0 && cmp(4, p[i - 1], q[i - 1], c[i - 1]) != 0.0) as u8 as f64
+                    (cmp(3, p[i], q[i], s[i]) != 0.0 && cmp(4, p[i - 1], q[i - 1], s[i - 1]) != 0.0) as u8 as f64
                 } else { NAN }).collect()
             }
             "barssince" => {
@@ -1274,19 +1286,30 @@ mod tests {
             assert!(defined > 50, "{name}: only {defined} defined bars");
         }
     }
-    /// R4 #931: float noise is a tie, for a level and for a line at 0; a real difference is not.
+    /// R4 #931 addendum: float noise is a tie, for a level and for a line at 0; a real crossing of a tiny line is not.
     #[test]
     fn a_touch_has_not_crossed() {
         for (op, want) in [(2u8, 0.), (3, 0.), (4, 1.), (5, 1.), (6, 1.), (7, 0.)] {
-            assert_eq!(cmp(op, 20.000000000000004, 20., 100.), want, "touch op {op}");
-            assert_eq!(cmp(op, 1.4e-14, 0., 100.), want, "zero line op {op}");
+            assert_eq!(cmp(op, 20.000000000000004, 20., 20.), want, "touch op {op}");
         }
-        assert_eq!(cmp(3, 0.001, 0., 100.), 1.);
-        let mut r = rows(4);
-        for (b, c) in r.iter_mut().zip([10., 20.000000000000004, 20., 21.]) { b.close = c; }
-        let x = Ctx::new(&r, &r, &[]);
-        let v = Eng::new(&x, &|_: &str| None).eval_src("Cross(C,20)").unwrap();
-        assert_eq!(&v[1..], &[0., 0., 1.]); // the touch is not a cross, leaving the level is
+        let cross = |closes: [f64; 4], src: &str| {
+            let mut r = rows(4);
+            for (b, c) in r.iter_mut().zip(closes) { b.close = c; }
+            let x = Ctx::new(&r, &r, &[]);
+            let v = Eng::new(&x, &|_: &str| None).eval_src(src).unwrap();
+            v[1..].to_vec()
+        };
+        // a level touched and then left
+        assert_eq!(cross([10., 20.000000000000004, 20., 21.], "Cross(C,20)"), [0., 0., 1.]);
+        // a MACD-like line touching 0 by 1.4e-14
+        assert_eq!(cross([10., 20.000000000000014, 20., 21.], "Cross(C-20,0)"), [0., 0., 1.]);
+        // a volume-divided line around 1e-8 that really crosses
+        assert_eq!(cross([10., 19., 21., 22.], "Cross((C-20)/100000000,0)"), [0., 1., 0.]);
+        assert_eq!(sizes(&[5.; 1], &[1.; 1]), [5.]);
+        let mut v = vec![1.0; 300];
+        v[0] = 9.;
+        let s = sizes(&v, &v);
+        assert_eq!((s[249], s[250]), (9., 1.));
     }
     #[test]
     fn peak_is_causal() {
