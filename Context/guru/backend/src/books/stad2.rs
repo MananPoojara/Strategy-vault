@@ -2158,7 +2158,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                                 if crate::connors::dm_gt(t.sup, l[i], c[i]) && !crate::connors::dm_gt(sup_p, l[i - 1], c[i]) { t.setup = false; }
                                 if t.setup && st.pos != 1 { nx.push(o(A::Buy, P::Stop(t.res + pt), "DMILongTriangle")); }
                             } else {
-                                if h[i] > t.res && h[i - 1] <= res_p { t.setup = false; }
+                                if crate::connors::dm_gt(h[i], t.res, c[i]) && !crate::connors::dm_gt(h[i - 1], res_p, c[i]) { t.setup = false; }
                                 if t.setup && st.pos != -1 { nx.push(o(A::Sell, P::Stop(t.sup - pt), "DMIShortTriangle")); }
                             }
                         }
@@ -2391,7 +2391,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if st.pos == 1 { spr = false; nx.push(o(A::Xl, P::Stop(xl), "Risk")); }
                 if swing_high(h, s, i) { pvh = h[i - s]; lenh = s; }
                 if lenh < 20 { lenh += 1; } else { upt = false; }
-                if h[i] > pvh && c[i] < pvh && c[i] <= l[i] + rg[i] * cp && rg[i] >= avg_at(&tr, lenh.max(3), i) * rp { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + pt; }
+                if h[i] > pvh && c[i] < pvh && !crate::connors::dm_gt(c[i], l[i] + rg[i] * cp, c[i]) && rg[i] >= avg_at(&tr, lenh.max(3), i) * rp { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + pt; }
                 if upt { nx.push(o(A::Sell, P::Stop(eph), "UpThrust")); }
                 if st.pos == -1 { upt = false; nx.push(o(A::Xs, P::Stop(xh), "SRisk")); }
                 px.step(x, i, st.pos, a3[i], nx, true, true);
