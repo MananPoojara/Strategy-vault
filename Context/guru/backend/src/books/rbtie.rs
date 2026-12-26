@@ -59,9 +59,17 @@ pub fn mk(d: f64, ei: usize, ep: f64, kind: &'static str, xi: usize, xp: f64, wh
 /// Target position per bar, decided at that bar's close (1 long, -1 short, 0 flat), turned into trades inside [from, to].
 /// The position changes only on a bar where the target changes, so a window never opens in the middle of an old signal.
 /// Fill at that close, or (next_open) at the next bar's open (no fill after `to`). A position still open is marked at c[to].
+std::thread_local! { static STANDING: std::cell::Cell<Option<(i8, usize, Option<usize>, usize)>> = const { std::cell::Cell::new(None) }; }
+/// R4 #926: (state, window start, signal bar of the first trade shown, window end) when the last target_trades window opened inside a position.
+pub fn take_standing() -> Option<(i8, usize, Option<usize>, usize)> { STANDING.with(|c| c.take()) }
+
 pub fn target_trades(x: &Ctx, tgt: &[i8], from: usize, to: usize, next_open: bool, why: &str) -> Vec<Trade> {
     let (mut out, mut cur) = (vec![], None::<(i8, usize, f64)>);
     let kind = if next_open { "open" } else { "close" };
+    if from > 0 && from <= to && tgt[from] != 0 && tgt[from] == tgt[from - 1] {
+        let next = (from + 1..=to).find(|&i| tgt[i] != tgt[i - 1] && tgt[i] != 0).filter(|&i| !next_open || i < to);
+        STANDING.with(|c| c.set(Some((tgt[from], from, next, to))));
+    }
     for i in from..=to {
         if i > 0 && tgt[i] == tgt[i - 1] { continue; }
         let want = tgt[i];
@@ -123,6 +131,16 @@ mod tests {
     use crate::Row;
     fn bars(c: &[f64], v: Option<&[f64]>) -> Vec<Row> {
         c.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: v.map(|v| v[i]) }).collect()
+    }
+    #[test]
+    fn a_window_opening_inside_a_position_is_recorded() { // R4 #926
+        let r = bars(&[10.; 6], None);
+        let x = Ctx::new(&r, &r, &[]);
+        take_standing();
+        assert!(target_trades(&x, &[1, 1, 1, 0, 1, 1], 1, 5, true, "").len() == 1);
+        assert_eq!(take_standing(), Some((1, 1, Some(4), 5)));
+        target_trades(&x, &[0, 1, 1, 1, 1, 1], 1, 5, true, "");
+        assert_eq!(take_standing(), None); // a change seen on the first bar is a signal
     }
     #[test]
     fn drv_matches_the_workbook_example_and_reverses() {

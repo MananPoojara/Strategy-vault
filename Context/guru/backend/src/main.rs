@@ -929,7 +929,7 @@ fn admit_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,sel
         Err(issue)=>return longest_span(ctx,d,from,to,p,requested,&refuse).map(|(s,e,mut a)|{if a.end.is_none(){a.end=ended.clone();}(s,e,a)}).ok_or(issue),
     };
     let note=note.or_else(||early.map(|f|format!("Started {}: this stock's data in the vault begins then. The requested start {f} is earlier; no prices are filled or estimated.",ctx.r[0].date)));
-    Ok((start,to,Auto{start:note,end:ended,scale:None,quote:None}))
+    Ok((start,to,Auto{start:note,end:ended,scale:None,quote:None,standing:None}))
 }
 /// Longest gap-free span (user request 2026-10-26): when a series the rule reads is missing on days inside the window
 /// (e.g. NYSE breadth on 1999-11-26, 2002-06-20, 2019-08-20) and moving the start alone leaves too short a run, the run
@@ -955,16 +955,26 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     let start=format!("Ran {} to {}: the longest stretch with no missing {name} data. {name} (or another series this rule reads) is missing on {} day(s) in the requested period {requested} to {} ({}{more}). No missing values are filled or estimated.{}",
         ctx.r[s].date,ctx.r[e].date,gaps.len(),ctx.r[to].date,days.join(", "),inner.map_or(String::new(),|n|format!(" {n}")));
     let end=(e<to).then(||format!("Ended {}: {name} is missing on {}, the next day. The requested end {} is later; no data is filled or estimated.",ctx.r[e].date,ctx.r[e+1].date,ctx.r[to].date));
-    Some((s,e,Auto{start:Some(start),end,scale:None,quote:None}))
+    Some((s,e,Auto{start:Some(start),end,scale:None,quote:None,standing:None}))
+}
+/// R4 #926 ADDENDUM: the cards listed in K2-926-STANDING.tsv (those also in K2-930-FIRSTSTATE.tsv wait for their ruling).
+const STANDING_CARDS:&[&str]=&["dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_ten_year_10pct", "wilbb_bb_rsi", "winston_ma15m"];
+/// Said when nothing is traded, or the unshown stretch is a year or more, or over 10 % of the window. Text only.
+fn standing_note(ctx:&Ctx,id:&str,(state,from,next,to):(i8,usize,Option<usize>,usize))->Option<String>{
+    if !STANDING_CARDS.contains(&id){return None;}
+    let side=if state>0{"long"}else{"short"};
+    let Some(i)=next else {return Some(format!("The rule was already {side} when the data start; no {} signal inside the data, so no trade is shown.",if state>0{"buy"}else{"new"}));};
+    let long_enough=day_number(&ctx.r[i].date)-day_number(&ctx.r[from].date)>=365||(i-from)*10>to-from;
+    long_enough.then(||format!("The rule was already {side} when this data starts; that position is not shown, the first trade is the next new signal on {}.",ctx.r[i].date))
 }
 /// Plain notes for a run whose start or end moved to the data's coverage (API fields auto_start / auto_end).
 #[derive(Clone,Default)]
-struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>,quote:Option<String>}
+struct Auto{start:Option<String>,end:Option<String>,scale:Option<&'static str>,quote:Option<String>,standing:Option<String>}
 impl Auto{
     fn add_end(&mut self,n:Option<String>){if let Some(n)=n{self.end=Some(self.end.take().map_or(n.clone(),|e|format!("{e} {n}")));}}
     fn is_some(&self)->bool{self.start.is_some()||self.end.is_some()||self.scale.is_some()}
     fn text(&self)->String{[&self.start,&self.end].into_iter().flatten().map(|n|format!("{n} ")).collect()}
-    fn json(&self)->String{[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",self.scale.or(self.quote.as_deref()))].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
+    fn json(&self)->String{let note=[self.scale.or(self.quote.as_deref()),self.standing.as_deref()].into_iter().flatten().collect::<Vec<_>>().join(" ");let note=Some(note).filter(|n|!n.is_empty());[("auto_start",self.start.as_deref()),("auto_end",self.end.as_deref()),("price_scale",note.as_deref())].into_iter().filter_map(|(k,n)|n.map(|n|format!(",\"{k}\":\"{}\"",esc(n)))).collect()}
 }
 fn native_admission(ctx:&Ctx,def:&connors::StrategyDef,from:usize,to:usize,selected:&SelectedContext,st:&State,q:&BTreeMap<String,String>)->Option<readiness::Issue>{
     let Some(evidence)=selected.evidence() else {return instrument_policy::check(def,&ctx.r[0].ticker,false)};
@@ -1703,11 +1713,13 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     let cat = query_catalogue(q);
     let def = cat.iter().find(|d| d.id == id.as_str()).ok_or("unknown strategy")?;
     let p = checked_params_of(q)?;
-    let (from,to,auto)=admit(ctx,def,from,to,&p,&selected,st,q).map_err(|issue|format!("{}: {}", issue.status, issue.note))?;
+    let (from,to,mut auto)=admit(ctx,def,from,to,&p,&selected,st,q).map_err(|issue|format!("{}: {}", issue.status, issue.note))?;
     costs.ensure_rollover()?;
     let from = window_start(ctx, def, from).filter(|&f| f < to || (f==to && reviewed_single_session(id))).ok_or_else(|| window_refusal(ctx, def, from, to))?;
     let _plots = plots::scope();
+    books::rbtie::take_standing();
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
+    auto.standing=books::rbtie::take_standing().and_then(|s|standing_note(ctx,id,s));
     let run = apply_trade_filters(ctx,run,trade_filters(q)?,costs.side_rate())?;
     // Rollover (carry.rs): the finished trades are priced again with it. Runs on their own account, and futures prices, do not take it.
     let carry=carry::parse(q)?;
