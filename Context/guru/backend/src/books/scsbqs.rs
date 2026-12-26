@@ -14,7 +14,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 macro_rules! fut { () => { " Runs only on the Norgate T-bond continuous contract (the article's 'CBOT long bond futures contract from 1979 to 1994'): signals and point P&L on the back-adjusted series, each trade priced in the contract held at entry (R4 #293, #301). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor. No stops, slippage or commissions, as in the article." } }
 const NOTE_TUE: &str = concat!("[Adapted: 1 unstated detail, R4 #297; VERIFIED on Figure 4, R4 #168] 'If Monday's close were greater than the previous Friday's settlement, a sell order was executed as market on close (MOC) on Monday and the short was covered MOC on Tuesday's close ... The reverse was tested for long trades, with the trigger being a lower settlement on Monday.' Unstated: holiday weeks - vault reading: Monday's close against the previous session's close (Thursday when Friday was a holiday), covered at the next session's close (Wednesday when Tuesday is a holiday); a week without a Monday session has no trade; an unchanged Monday has no trade. Option side = 1 / -1 trades only the long / short half (Figure 4 prints both halves).", fut!());
 const NOTE_ME: &str = concat!("[Adapted: 1 unstated detail, R4 #297; VERIFIED on Figure 7, R4 #168] Figure 7, 'best results of all 10-day periods centered on the end of month', traded from the close of the first day to the close of the second: January -5 to +5 short, February L to +5 short, May +2 to +4 long, July -3 to -2 long, August -4 to +2 long, September L to +3 long, October L to +5 long, November -5 to F short, December -4 to +5 short; March, April and June 'No significant bias' (no trade). L = the month's last trading day, F = the first trading day of the next month (+1), +k = k trading days after L. Unstated (the article gives two definitions of '-k'): 'negative numbers represent days before the last trading day of the month' or '(that is, -5 is five trading days before the first day of the next month)'. Vault reading, decided on the article's own table (R4 #297 (3), lead decision): k trading days before F, i.e. -1 = L (default neg = 1): with it the 1979-1994 win rates of Figure 7 reproduce in 6 of 9 months exactly and within one trade in the other 3 (January, February, May, August, September, November equal; July, October, December one trade off), against 4 of 9 for the other reading (option neg = 0: k trading days before L, which makes -5 to +5 the title's 10-day period). The table was picked as the best of all windows on the same 1979-1994 data (an in-sample choice by the author). Option month = 1-12 trades one month's window only (0 = all nine).", fut!());
-const NOTE_APR: &str = concat!("[Adapted: 1 unstated detail, R4 #297; VERIFIED on Figure 10, R4 #168] 'selling June bond futures two trading days after April 15 and covering the short four trading days after that day. If this strategy were to be followed every year from 1979 to 1994, 4 1/8 points would have been the profit, with the average trade netting 0-10 ticks and making a profit 81% of the time.' Entry = the second trading day after April 15 (the second session dated after April 15), exit = four trading days later. Unstated: the time of day - vault reading: both at the close (the article's other tests trade market-on-close). The continuous contract holds the June bond from the March roll, as the article's trade does.", fut!());
+const NOTE_APR: &str = concat!("[Adapted: 1 unstated detail, R4 #297; VERIFIED on Figure 10, R4 #168] 'selling June bond futures two trading days after April 15 and covering the short four trading days after that day. If this strategy were to be followed every year from 1979 to 1994, 4 1/8 points would have been the profit, with the average trade netting 0-10 ticks and making a profit 81% of the time.' Entry = the second trading day after April 15 (the second session dated after April 15), exit = the fourth trading day after April 15, two sessions after the sale: 'that day' is April 15 by Figure 10's printed dates (R4 #950). Unstated: the time of day - vault reading: both at the close (the article's other tests trade market-on-close). The continuous contract holds the June bond from the March roll, as the article's trade does.", fut!());
 
 fn card(id: &'static str, name: &'static str, group: &'static str, dir: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
     StrategyDef { id, name, group, session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "scsbqs", rules, notes, claim: None }
@@ -33,9 +33,9 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Trade results are based on entry on the close (the first number presented under time) and exit on the close (the second number presented under time) with no commission or slippage applied. An example would be January: enter five days prior to the end of January and exit five days into February.\" (PDF p.4)",
             "X|\"exit on the close (the second number presented under time)\" (PDF p.4): out at the close of the window's last day",
             "F|Figure 7 (PDF p.4): January -5 to +5 Short +7-13 62.5%; February L to +5 Short +5-27 62.5; March, April, June no significant bias; May +2 to +4 Long +3-08 62.5; July -3 to -2 Long +1-19 56.3; August -4 to +2 Long +3-03 50.0; September L to +3 Long +4-28 56.3; October L to +5 Long +5-04 56.3; November -5 to F Short +3-09 68.8; December -4 to +5 Short +6-31 75.0"], concat_note(1)),
-        card("scsbqs_april15", "Barrie tax-day short (T-bond futures): sell two trading days after April 15, cover four trading days later, at the close", G, "Short", &[
+        card("scsbqs_april15", "Barrie tax-day short (T-bond futures): sell two trading days after April 15, cover the fourth trading day after April 15, at the close", G, "Short", &[
             "E|\"Figure 10 presents the results of selling June bond futures two trading days after April 15 and covering the short four trading days after that day.\" (PDF p.4)",
-            "X|\"covering the short four trading days after that day\" (PDF p.4): cover at the close four trading days after entry",
+            "X|\"covering the short four trading days after that day\" (PDF p.4): cover at the close of the 4th trading day after April 15, two after the sale (Figure 10: 4/19/94-4/21/94, 4/19/93-4/21/93, 4/20/92-4/22/92)",
             "F|\"If this strategy were to be followed every year from 1979 to 1994, 4 1/8 points would have been the profit, with the average trade netting 0-10 ticks and making a profit 81% of the time.\" (PDF p.4)"], concat_note(2)),
     ]
 }
@@ -111,9 +111,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // i = the first session dated after April 15
                 let after = |k: usize| { let (yy, mm) = month(x, k); let d2: u32 = x.r[k].date[8..10].parse().unwrap_or(0); yy == y && (mm > 4 || (mm == 4 && d2 > 15)) };
                 if !(after(i) && !(month(x, i - 1).0 == y && after(i - 1))) || m > 5 || (m == 5 && dd > 15) { continue; }
-                let (e, q) = (i + 1, i + 5);
+                let (e, q) = (i + 1, i + 3); // R4 #950: the 2nd and 4th session after April 15 (Figure 10 dates)
                 if q >= n || e < from || e >= to { continue; }
-                if !put(&mut pos, x, -1., e, q, to, "four trading days later") { break; }
+                if !put(&mut pos, x, -1., e, q, to, "4th session after April 15") { break; }
             }
         }
     }
@@ -136,6 +136,6 @@ mod tests {
         assert!(m.len() >= 9 * 9);
         let a = run("scsbqs_april15", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert_eq!(a.len(), 10);
-        for z in &a { assert!(&r[z.legs[0].i].date[5..7] == "04" && z.dir < 0. && z.exit_i == z.legs[0].i + 4); }
+        for z in &a { assert!(&r[z.legs[0].i].date[5..7] == "04" && z.dir < 0. && z.exit_i == z.legs[0].i + 2); }
     }
 }
