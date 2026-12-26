@@ -931,7 +931,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           claim("≈113", "62%", "$96", "overnight", "86H-95U, S&P futures (A.18)")),
         m("ss_study_gap_failure_sell", "Gap failure sell (50%)", "Short", vec!["F|\"the market opens above the previous day's high and closes in the lower 50 percent of its range\"", "E|\"Enter on: Close\"", "X|\"Exit on Next Open\""],
           claim("≈116", "62%", "$84", "overnight", "86H-95U, S&P futures (A.19)")),
-        m("ss_study_channel_2period_sar", "2-period channel stop & reverse", "Long/Short", vec!["E|\"buying the highest high of the last two bars (buy stop)\"", "X|\"then exiting and going short when the market breaks below the lowest low of the last two bars (stop and reverse)\"", "X|\"This study is not intended to be an entry technique or an exit strategy!\""],
+        m("ss_study_channel_2period_sar", "2-period channel stop & reverse", "Long/Short", vec!["E|\"buying the highest high of the last two bars (buy stop)\"", "X|\"then exiting and going short when the market breaks below the lowest low of the last two bars (stop and reverse)\"", "X|\"This study is not intended to be an entry technique or an exit strategy!\"", "A|Declared: a touch of the two-bar level fills the stop; at most one reversal a day (daily bars cannot order a second one)."],
           claim("705 (351 long / 354 short)", "39% (long 43%, short 35%)", "$79 (long $256, short $-97)", "-", "86H-95U, S&P futures (A.20)")),
     ]);
     v
