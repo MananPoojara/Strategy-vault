@@ -194,12 +194,12 @@ impl<'a> Eng<'a> {
         let path = if (h - op) < (op - l) { [op, h, l, c] } else { [op, l, h, c] };
         // first time the path reaches px moving up (up=true) or down
         let when = |px: f64, up: bool| -> Option<(f64, f64)> {
-            if (up && op >= px) || (!up && op <= px) {
+            if (up && crate::connors::dm_ge(op, px, op)) || (!up && crate::connors::dm_ge(px, op, op)) {
                 return Some((0.0, op));
             }
             for s in 0..3 {
                 let (a, b) = (path[s], path[s + 1]);
-                let hit = if up { a < px && b >= px } else { a > px && b <= px };
+                let hit = if up { crate::connors::dm_gt(px, a, a) && crate::connors::dm_ge(b, px, b) } else { crate::connors::dm_gt(a, px, a) && crate::connors::dm_ge(px, b, b) };
                 if hit {
                     return Some((s as f64 + (px - a) / (b - a), px));
                 }
@@ -624,7 +624,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 100.0 * (c[i] - (icpt + slope * (m - 1.0))) / c[i]
             }).collect();
             let a = sma(&f, u("ma"));
-            sar_lvl((0..n).map(|i| f[i] > a[i]).collect(), (0..n).map(|i| f[i] < a[i]).collect(), "%F above its average", "%F below its average")
+            sar_lvl((0..n).map(|i| crate::connors::dm_gt(f[i], a[i], 100.0)).collect(), (0..n).map(|i| crate::connors::dm_gt(a[i], f[i], 100.0)).collect(), "%F above its average", "%F below its average")
         }
         "lkcpt_vidya" => {
             let (asf, alf) = (g("a_s"), g("a_l"));
@@ -683,8 +683,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if shb > 50.0 { shb = 50.0 }
                 let low_line = tl(second_low, slb, last_low, llb);
                 let high_line = tl(second_high, shb, last_high, lhb);
-                let buy = high_line.is_finite() && high_line != 0.0 && last_high < second_high && h[i] < high_line;
-                let sell = low_line.is_finite() && low_line != 0.0 && last_low > second_low && l[i] > low_line;
+                let buy = high_line.is_finite() && high_line != 0.0 && last_high < second_high && crate::connors::dm_gt(high_line, h[i], h[i]);
+                let sell = low_line.is_finite() && low_line != 0.0 && last_low > second_low && crate::connors::dm_gt(l[i], low_line, l[i]);
                 if buy { ord.push(o(A::Buy, T::Stp(high_line), "TD line of highs penetrated")) }
                 if sell { ord.push(o(A::Sell, T::Stp(low_line), "TD line of lows penetrated")) }
                 if buy && st.pos != 1 {
