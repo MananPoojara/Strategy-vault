@@ -111,7 +111,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !(lo <= c[t] && c[t] <= hi) { return None; }
         let z = (1..=t).rev().find(|&j| d * sg[j] > 0.0 && !(d * sg[j - 1] > 0.0))?;
         if !(d * sg[t] > 0.0) { return None; }
-        if !((z + 1)..=t).any(|k| d * (m[k] - sg[k]) < 0.0 && !(d * (m[k - 1] - sg[k - 1]) < 0.0)) { return None; }
+        // p.69 rule 5: the FIRST cross since the zero cross; a second one is no setup (R4 #943 1b)
+        if ((z + 1)..=t).filter(|&k| d * (m[k] - sg[k]) < 0.0 && !(d * (m[k - 1] - sg[k - 1]) < 0.0)).count() != 1 { return None; }
         let cw = if d > 0.0 { l[bj + 1..=t].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[bj + 1..=t].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
         Some(if d > 0.0 { (h[t] + tick, cw - tick) } else { (l[t] - tick, cw + tick) })
     };
