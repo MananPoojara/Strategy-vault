@@ -606,24 +606,32 @@ fn reverse(x: &Ctx, from: usize, to: usize, want: &[i8]) -> Vec<Trade> {
 /// Ch. 3 Table 3.8 (p.69). Decisions on the last bar of each week, filled at that close.
 fn fund(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
-    let (Some(prime), Some(disc), Some(bond)) = (x.series("BOU_PRIME"), x.series("BOU_DISCOUNT_MOVE"), x.series("DGS30")) else { return out };
-    let week = |i: usize| days(&x.r[i].date) - weekday(&x.r[i].date);
+    // R4 #933: the weekly rate history starts with the series, not with the first traded bar
+    let Some((past, s)) = super::history(x, &["DGS30", "BOU_PRIME", "BOU_DISCOUNT_MOVE"]) else { return out };
+    let (bond, prime, disc) = (&s[0], &s[1], &s[2]);
+    let dates: Vec<&str> = super::full_series("DGS30").map_or(vec![], |m| m.keys().take(past).map(String::as_str).collect());
+    let dates: Vec<&str> = dates.into_iter().chain(x.r.iter().map(|r| r.date.as_str())).collect();
+    let week = |i: usize| days(dates[i]) - weekday(dates[i]);
     let (mut p0, mut ys) = (f64::NAN, Vec::<f64>::new());
-    for i in 1..=to {
+    let mut standing = false; // R4 #926: long since before the first bar; no entry until the next exit
+    for k in 1..=past + to {
         // the week's last bar; the final bar of the file counts only on a Friday
-        let last = x.r.get(i + 1).map_or(weekday(&x.r[i].date) == 4, |_| week(i + 1) != week(i));
+        let last = dates.get(k + 1).map_or(weekday(dates[k]) == 4, |_| week(k + 1) != week(k));
         if !last { continue; }
-        let y = (0..i).rev().take_while(|&k| days(&x.r[i].date) - days(&x.r[k].date) <= 7).map(|k| bond[k]).find(|v| v.is_finite()).unwrap_or(f64::NAN);
+        let y = (0..k).rev().take_while(|&j| days(dates[k]) - days(dates[j]) <= 7).map(|j| bond[j]).find(|v| v.is_finite()).unwrap_or(f64::NAN);
         ys.push(y);
         let n = ys.len();
         let low = n >= 42 && ys[n - 42..n - 1].iter().all(|v| v.is_finite() && y < *v);
-        let p = prime[i];
+        let p = prime[k];
         let (raise, cut) = (p > p0, p < p0);
         if p.is_finite() { p0 = p; }
-        if i < from { continue; }
+        let buy = (p < 12.0 && cut && disc[k] < 0.0) || low;
+        if k < past + from { standing = !raise && (standing || buy); continue; }
+        standing &= !raise;
+        let i = k - past;
         if raise {
             if let Some(t) = cur.take() { close(t, i, x.c[i], "prime rate raised", &mut out); }
-        } else if cur.is_none() && i < to && ((p < 12.0 && cut && disc[i] < 0.0) || low) {
+        } else if cur.is_none() && !standing && i < to && buy {
             cur = Some(new_trade(1., i, x.c[i], "close", i));
         }
     }
