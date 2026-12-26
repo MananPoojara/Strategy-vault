@@ -44,7 +44,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "X|The combined portfolio is scaled to a 10% ex-ante volatility target (p.2, fn.5): sizing only, not modelled (unit position)", R_COMMON],
             "Single-market reading: after the paper's portfolio volatility scaling a one-market portfolio keeps only the sign of the aggregated position, so trades follow the majority sign of the 1/3/12-month signals. Position size (vol target, 3-year covariance) is not modelled. Same instrument mapping as the single look-back variants."),
         def!("aqrtf_portfolio", "59-market diversified TSMOM portfolio (Exhibit 1)", Status::NeedsData(
-            "Needs 59 futures/forward return series back to 1903 (24 commodities, 11 developed equity index futures, 15 government bond futures, 9 USD currency forwards) and local short rates; the vault has 6 equity indices only, no bonds, commodities, FX or rates."),
+            "Needs 59 futures/forward return series back to 1903 (24 commodities, 11 developed equity index futures, 15 government bond futures, 9 USD currency forwards) and local short rates; the held futures (from the late 1970s) do not reach 1903, and the book's account is a volatility-scaled portfolio of many futures at once."),
             &["F|59 markets across 4 asset classes, Jan 1903-Jun 2012 (p.2, App. A)",
               "E|Equal-weighted 1/3/12-month time series momentum per market, each position sized to the same volatility (p.2)",
               "X|Aggregate scaled to 10% annualised ex-ante volatility using a rolling 3-year equally weighted monthly covariance matrix (fn.5); 2% management + 20% performance fee with high-water mark (App. B)"],

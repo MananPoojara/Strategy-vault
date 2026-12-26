@@ -152,7 +152,7 @@ const NEED_DAXSTK: &str = "needs the 10 DAX component stocks (ALV, BAS, BAY, DAI
 const NEED_FTSE: &str = "needs the S&P Bank Index (BIX) daily closes, which are not held. The other inputs are held or have a futures stand-in: Amex Oil Index (Norgate $XOI, from 1997), FTSE 100 and CAC 40 futures (&LFT, &FCE). The KBW Bank Index ($BKX) is held but is a different index from BIX";
 const NEED_OIL: &str = "needs an oil-stock universe with volume and the XOI index closes, not in the vault (Norgate &CL crude futures and the S&P 500 are held)";
 const NEED_GSTK: &str = "needs a gold-stock universe with volume, gold (XGLD) and XAU closes; not in the vault";
-const NEED_YEN: &str = "needs spot USD/JPY daily OHLC (not held); runs on the yen futures as mkits_yen_fut_vol and mkits_yen_fut_reg";
+const NEED_YEN: &str = "needs spot USD/JPY daily OHLC (spot bid data from May 2000 is held; no FX run has been started); runs on the yen futures as mkits_yen_fut_vol and mkits_yen_fut_reg";
 const NN: &str = "not testable: NeuroShell-trained neural network; the trained weights/network are not printed (Appendix B gives only the training procedure), so the model cannot be reproduced exactly";
 
 const DAX_MA_RULES: &[&str] = &[

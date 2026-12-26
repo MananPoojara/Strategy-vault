@@ -59,7 +59,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Spread crosses above LowerBand: buy A / short B this bar on close; Spread crosses below UpperBand: short A / buy B (p.47, code p.267)",
             "X|Exit long when Spread crosses above 0 (target) or Spread <= 1.5 x LowerBand (stop), on the close; short mirrored (code p.267)"],
             "Own exits, not the Trade Manager (p.266)."),
-        mk("cbpst_mkt", "Acme Market System · sentiment pattern count", "Long/Short", Status::NeedsData("needs daily equity put/call ratio, new highs, new lows, TRIN, Market Vane bullish consensus and public/specialist short-sales ratio; the vault has VIX/India VIX and NSE TRIN only, and the book requires >= 2 agreeing series"), &[
+        mk("cbpst_mkt", "Acme Market System · sentiment pattern count", "Long/Short", Status::NeedsData("needs Market Vane bullish consensus and the public/specialist short-sales ratio, which are not held (VIX, put/call 2003-2019, NYSE new highs/lows and TRIN are); the book requires >= 2 agreeing series"), &[
             "F|AcmeHighLowIndex(Price,20): 1 when yesterday was the 20-bar highest and today is lower, 2 when yesterday was the lowest and today is higher (p.288)",
             "E|Long letters: VIX 1, put/call 1, new highs 2, new lows 1, TRIN (4-bar average) 1, bullish consensus 2, short-sales ratio 1 (shorts mirrored); >= MinimumPatterns(2): buy next bar at High + 0.2 x ATR stop / sell short at Low - 0.2 x ATR (code p.259-261)",
             TM, TM2, TM3],
