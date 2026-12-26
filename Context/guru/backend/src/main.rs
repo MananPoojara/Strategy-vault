@@ -1720,7 +1720,9 @@ fn detail(st: &State, q: &BTreeMap<String, String>) -> Result<String, String> {
     books::rbtie::take_standing();
     let run = selected_backtest_costs(&selected,st,q,ctx,id,from,to,costs,&p)?;
     auto.standing=books::rbtie::take_standing().and_then(|s|standing_note(ctx,id,s));
-    let run = apply_trade_filters(ctx,run,trade_filters(q)?,costs.side_rate())?;
+    let filters=trade_filters(q)?;
+    if filters.0>0.||filters.1 {auto.standing=None;} // R4 #926: the filter may drop the trade whose date the note names
+    let run = apply_trade_filters(ctx,run,filters,costs.side_rate())?;
     // Rollover (carry.rs): the finished trades are priced again with it. Runs on their own account, and futures prices, do not take it.
     let carry=carry::parse(q)?;
     let carried=carry.is_some()&&run.source_account.is_none()&&run.bandy_account.is_none()&&run.unit_exposure_report.is_none()&&run.option_account.is_none()&&run.fut_marks.is_none()&&futures::ctx_market(ctx).is_none();
