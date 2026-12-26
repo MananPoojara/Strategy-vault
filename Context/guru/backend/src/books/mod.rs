@@ -8,6 +8,9 @@ pub mod b1ind; // lane B1 16 Nov: DMI/IMI/PFE/ProjOsc/RVI/VHF built-ins
 pub mod lc3; // lane C 29 Oct helpers
 pub mod rotation; // lane K28: multi-ETF rotation account
 pub mod units; // lane K43: multi-unit position account (EP3)
+/// R4 #933: every market-wide ("*") series whole, on its own dates (set once by the server); None in tests without it.
+pub static FULL: std::sync::OnceLock<std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>> = std::sync::OnceLock::new();
+pub fn full_series(name: &str) -> Option<&'static std::collections::BTreeMap<String, f64>> { FULL.get()?.get(name) }
 pub mod relabel; // exit texts name the parameter in use
 
 macro_rules! books {
