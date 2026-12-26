@@ -16,5 +16,6 @@ describe('multi-ETF rotation presentation', () => {
     const note = 'Not published on AGG. Multi-ETF rotation: runs only in the SPY context (SPY is the calendar and benchmark; the rule holds the ETFs named in its trades). Open it on SPY for the results.';
     expect(reasonLabel(note)).toBe('Runs on SPY only (multi-ETF rotation)');
     expect(reasonLabel('this rule uses fixed point or dollar amounts set for SPX')).toBe('Fixed amounts set for another market');
+    expect(reasonLabel('Not published on SPY: this card runs only on NIFTY 50.')).toBe('Runs only on other markets');
   });
 });

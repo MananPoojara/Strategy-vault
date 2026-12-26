@@ -2,7 +2,7 @@
 //! Book id `elliottichi`. One rule: the 9/26-day moving-average crossover of the daily mid-price, always in the market.
 //! Lane K1 (16 Dec 2026). Run on the instrument's own daily bars (declared application: the book shows the FTSE 100).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::target_trades;
+use super::rbtie::{drop_first_state, target_trades};
 
 pub const REVIEWED: &[&str] = &["elliottichi_tk"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
@@ -40,6 +40,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (a, b) = (sma(f, i), sma(s, i));
         tgt[i] = if !(a.is_finite() && b.is_finite()) { 0 } else if a > b { 1 } else if a < b { -1 } else if i > 0 { tgt[i - 1] } else { 0 };
     }
+    if let Some(k) = tgt.iter().position(|&t| t != 0) { drop_first_state(&mut tgt, k); } // R4 #930: signals are the crossovers (p.14)
     Some(target_trades(x, &tgt, from, to, true, "Tenkan-sen crossed Kijun-sen"))
 }
 
@@ -49,8 +50,10 @@ mod tests {
     use crate::Row;
     #[test]
     fn long_then_reverse() {
-        let mut c: Vec<f64> = (0..60).map(|i| 100. + i as f64).collect();
-        c.extend((0..60).map(|i| 160. - 2. * i as f64));
+        // falling start (first known state, not a signal), then a rise and a fall
+        let mut c: Vec<f64> = (0..60).map(|i| 200. - i as f64).collect();
+        c.extend((0..60).map(|i| 140. + i as f64));
+        c.extend((0..60).map(|i| 200. - 2. * i as f64));
         let r: Vec<Row> = c.iter().enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("2001-{:02}-{:02}", 1 + i / 20, 1 + i % 20), open: v, high: v + 1., low: v - 1., close: v, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("elliottichi_tk", &x, 0, r.len() - 1, &Params::new()).unwrap();
@@ -61,7 +64,7 @@ mod tests {
     }
     #[test]
     fn matches_independent_reference() {
-        // authors/titles-1030/K1w/k1_ichi_ref.py (written from the book text, not from this module)
+        // authors/titles-1030/K1w/k1_ichi_ref.py (written from the book text, not from this module); R4 #930: its first trade, taken from the first known state, is removed
         let txt = include_str!("../../testdata/elliottichi_ref.txt");
         let (mut r, mut want) = (vec![], vec![]);
         for l in txt.lines() {

@@ -11,7 +11,7 @@ const REF: f64 = 1460.0; // 1 S&P point = 1/1460 of the trigger bar's close (the
 const BAR: u16 = 40;
 const TIME_STOP: u16 = 220; // minutes after the session open (12:10 pm CT after the 8:30 am CT open)
 
-const NOTE: &str = "[Declared readings] Joe Ross, Andy's E-mini Bar 40 Minutes (2005), Trading Rules and Examples. Trigger Bar #1 = the first 40 minutes of the session, Trigger Bar #2 = the next 40 minutes. After a bar closes, if its high - low is at least 10 ticks (2.5 S&P points), a buy limit at its low and a sell limit at its high are live for the next 40 minutes (bar 1: until the end of bar 2; bar 2: until 80 minutes later); the first filled cancels the other. Exit: long = sell limit 8 ticks below the trigger bar's high, stop 20 ticks below the entry (short = buy limit 8 ticks above its low, stop 20 ticks above); the target and stop cancel each other; no position is carried past the time stop. No pyramiding: a same-direction fill from bar 2 while in the trade is ignored; an opposite fill from bar 2 reverses, also after an ignored same-direction touch (an ignored touch is not a fill and cancels nothing; the book does not say whether the ignored side may fill later once the first trade has ended: here it stays used up for the day) (checked on the printed example: bar 1 low 1217.25 / high 1220.00 -> short 1220.00, target 1217.25 + 8 ticks = 1219.25, stop 1225.00). Five labelled readings (the fifth: the ignored side stays used up, above): (1) the bars are measured from the session open (the book's 8:10 bar start is 20 minutes before the 8:30 CT cash open; the NSE and US files have no pre-open minutes); (2) the time stop is 220 minutes after the session open (12:10 pm CT) and exits at that minute's open; (3) one scaling rule, 1 S&P point = 1/1460 of the trigger bar's close (10 ticks, 8 ticks and 20 ticks are 2.5, 2.0 and 5.0 points); (4) a minute that touches two live levels uses the level nearer its open, and exits are tested from the minute after the entry minute.";
+const NOTE: &str = "[Declared readings] Joe Ross, Andy's E-mini Bar 40 Minutes (2005), Trading Rules and Examples. Trigger Bar #1 = the first 40 minutes of the session, Trigger Bar #2 = the next 40 minutes. After a bar closes, if its high - low is at least 10 ticks (2.5 S&P points), a buy limit at its low and a sell limit at its high are live for the next 40 minutes (bar 1: until the end of bar 2; bar 2: until 80 minutes later); the first filled cancels the other. Exit: long = sell limit 8 ticks below the trigger bar's high, stop 20 ticks below the entry (short = buy limit 8 ticks above its low, stop 20 ticks above); the target and stop cancel each other; no position is carried past the time stop. No pyramiding: a same-direction fill from bar 2 while in the trade is ignored; an opposite fill from bar 2 reverses, also after an ignored same-direction touch (an ignored touch is not a fill and cancels nothing; the book does not say whether the ignored side may fill later once the first trade has ended: here it stays used up for the day) (checked on the printed example: bar 1 low 1217.25 / high 1220.00 -> short 1220.00, target 1217.25 + 8 ticks = 1219.25, stop 1225.00). Five labelled readings (the fifth: the ignored side stays used up, above): (1) the bars are measured from the session open (the book's 8:10 bar start is 20 minutes before the 8:30 CT cash open; the NSE and US files have no pre-open minutes); (2) the time stop is 220 minutes after the session open (12:10 pm CT) and exits at that minute's open; (3) one scaling rule, 1 S&P point = 1/1460 of the trigger bar's close (10 ticks, 8 ticks and 20 ticks are 2.5, 2.0 and 5.0 points); (4) a minute that touches two live levels uses the level nearer its open, and exits are tested from the minute after the entry minute (from the entry minute itself when the order filled at its open, a gap: that same-minute target or stop is our reading, not the book's printed procedure).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "jross40_bars", name: "Andy's E-mini Bar: two 40-minute trigger bars, limit entries at the bar extreme, 8-tick target, 20-tick stop", group: "Joe Ross · Andy's E-mini Bar 40 Minutes", session: 0,
@@ -94,6 +94,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let o = orders[c.3];
                     let (target, stop) = if dir > 0. { (o.4, fp - sp * o.6) } else { (o.5, fp + sp * o.6) };
                     pos = Some(Pos { dir, entry: fp, target, stop, from: ix, at: (m.m, Fill::level(m, fp)) });
+                    // R4 #914: filled at the minute's open (a gap): target and stop are live in this minute, the level nearer the open first
+                    if fp == m.o {
+                        let out_at = [(target, dir > 0., "target"), (stop, dir < 0., "stop")].into_iter()
+                            .filter(|e| touched(m, Level { up: e.1, px: e.0 })).min_by(|a, b| (a.0 - m.o).abs().total_cmp(&(b.0 - m.o).abs()));
+                        if let Some((lv, up, why)) = out_at { let xp = fill_px(m, Level { up, px: lv }); if let Some(q) = pos.take() { push(&mut out, &q, xp, why, (m.m, Fill::level(m, xp))); } }
+                    }
                 }
             }
             break; // one order event a minute
@@ -108,6 +114,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use crate::books::jbcdt::k55_tests::{line, minutes, row};
     use crate::connors::{Ctx, Params};
+
+    /// R4 #914: the buy limit 1460 fills at the 10:10 open 1453 (a gap), so the stop 1448 is live in that minute.
+    #[test]
+    fn gap_entry_stops_in_its_own_minute() {
+        let r = vec![row("2020-01-02", 1460., 1470., 1440., 1445.)];
+        let mut x = Ctx::new(&r, &r, &[]);
+        let d: Vec<String> = vec![line(570, 1460., 1470., 1460., 1460.), line(610, 1453., 1454., 1440., 1445.)];
+        x.minutes = Some(minutes("jr40c", &[("2020-01-02", d)]));
+        let t = super::run("jross40_bars", &x, 0, 0, &Params::new()).unwrap();
+        let v: Vec<(f64, f64, f64, &str)> = t.iter().map(|z| (z.dir, z.legs[0].px, z.exit_px, z.reason.as_str())).collect();
+        assert_eq!(v, vec![(1.0, 1453.0, 1448.0, "stop")]);
+    }
 
     /// R4 #897: at 10:50 the second bar's buy level (1456) is nearer the open than the stop (1455): it is used up and the stop still fills.
     #[test]

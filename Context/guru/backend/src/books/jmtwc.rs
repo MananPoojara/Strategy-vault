@@ -76,7 +76,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_kicker", label: "Bearish Kicker", name: "Bearish Kicker: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"((C1>O1) AND ((C1-O1)/(H1-L1)>.5)) AND (O>C AND (O-C)/(H-L)>.5) AND H<L1\" (pdf p.72); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.72)",
+            "E|Our reading (pdf p.72 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.72); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.08%, S&P 100 stocks +0.48% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 38 trades, 44.7% won, mean +0.47%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: +0.61%). Our sign is the opposite of the book's: ours a gain (+0.47% pooled, 38 trades), the book a loss (-0.08%); not reproduced. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -104,7 +104,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_harami", label: "Bearish Harami", name: "Bearish Harami: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C1>O1) AND ((C1-O1)/(H1-L1)>.5) AND (C<O) AND (O<= C1) AND (O1<= C) AND ((O-C)<(C1-O1)) AND Uptrend1\" (pdf p.91); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.91)",
+            "E|Our reading (pdf p.91 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.91); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.07%, S&P 100 stocks -0.22% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 999 trades, 46.7% won, mean -0.21%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.19%). Size not reproduced: ours -0.21% against the book's -0.07%. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -118,7 +118,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_spinning_top", label: "Bearish Spinning Top", name: "Bearish Spinning Top: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"((O>C) AND ((H-L)>(3*(O-C))) AND (((H-O)/(H-L))<.5) AND (((C-L)/(H-L))<.5)) AND Uptrend\" (pdf p.101); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.101)",
+            "E|Our reading (pdf p.101 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.101); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.04%, S&P 100 stocks +0.10% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 500 trades, 44.6% won, mean -0.34%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.42%). Size not reproduced: ours -0.34% against the book's -0.04%. On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -132,7 +132,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_bearish_abandoned_baby", label: "Bearish Abandoned Baby", name: "Bearish Abandoned Baby: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C2>O2) AND (O1>C2) AND (abs(O1-C1) <= ((H1-L1)*0.1)) AND (O>C) AND (O<C1) AND (abs(O-C1)) > (O1-C2) AND Uptrend1\" (pdf p.112); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.112)",
+            "E|Our reading (pdf p.112 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.112); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets +0.32%, S&P 100 stocks +0.13% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 82 trades, 47.6% won, mean +0.44%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: +0.62%). On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -174,7 +174,7 @@ const CARDS: &[Card] = &[
     Card { id: "jmtwc_dark_cloud_cover", label: "Dark Cloud Cover", name: "Dark Cloud Cover: shorted at the next open", dir: -1., dir_word: "Short",
         rules: &[
             "F|\"(C1>O1) AND ((C1+O1)/2)>C AND (O>C) AND (O>C1) AND (C>O1) AND Uptrend\" (pdf p.139); uptrend = a new 10-day high, downtrend = a new 10-day low, as the AFL \"H > Ref(HHV(H,10),-1)\" / \"L < Ref(LLV(L,10),-1)\"; 1/2 = the same test one/two bars back",
-            "E|sold short at the close of the pattern's last bar (pdf p.139)",
+            "E|Our reading (pdf p.139 states no fill): sold short at the next bar's open",
             "X|held 1, 3, 5 or 10 days and closed at that day's close (pdf p.139); default 10",
             "F|Read: a new signal while the position is open is ignored (one position at a time)"],
         notes: "Book 10-day averages a trade, 2000-01-01 to 2016-01-01, no costs: 21 futures/forex markets -0.53%, S&P 100 stocks -0.23% (author's Big table of Results). 3 of the book's 6 spot forex pairs run on the matching currency future in place of the spot pair, a labelled adaptation (&6E for EUR/USD, &6B for GBP/USD, &6A for AUD/USD). USD/JPY, USD/CHF and USD/CAD are not run: their futures are quoted the other way round, so an up candle there is a down candle in the book's pair. The CME Nikkei stands in for the book's Singapore contract. Ours on 18 futures, 2000-01-01 to 2016-01-01: 265 trades, 37.0% won, mean -0.78%. The book's average is the mean of the per-market means; ours pools all trades (as a mean of per-market means: -0.90%). On Crude Oil the run ends 2020-04-17 (negative price on 2020-04-20). No stop." },
@@ -234,34 +234,39 @@ fn signal(k: usize, x: &Ctx, i: usize) -> bool {
     let (o2, h2, l2, c2) = (x.o[i - 2], x.h[i - 2], x.l[i - 2], x.c[i - 2]);
     let (o3, l3, c3) = (x.o[i - 3], x.l[i - 3], x.c[i - 3]);
     let r = h - l;
+    // R4 #924: ratios and levels within 1e-9 are equal; the printed operator then decides (NaN = no range: false)
+    let gt = crate::connors::dm_gt;
+    let above = |v: f64, t: f64| gt(v, t, t);
+    let below = |v: f64, t: f64| gt(t, v, t);
+    let at_least = |v: f64, t: f64| v.is_finite() && !gt(t, v, t);
     match k {
-        0 => r > 2. * (o - c) && (c - l) / r >= 0.66 && (o - l) / r >= 0.66 && up(x, i),
-        1 => r > 2. * (o - c) && (c - l) / r > 0.66 && (o - l) / r > 0.66 && down(x, i),
-        2 => r > 2. * (o - c) && (h - c) / r > 0.66 && (h - o) / r > 0.66 && down(x, i),
-        3 => r > 2. * (o - c) && (h - c) / r >= 0.66 && (h - o) / r >= 0.66 && up(x, i),
-        4 => o2 > c2 * 1.01 && c > h1 && c > o && c > (o2 - c2) / 2. + c2 && down(x, i - 1),
+        0 => gt(r, 2. * (o - c), c) && at_least((c - l) / r, 0.66) && at_least((o - l) / r, 0.66) && up(x, i),
+        1 => gt(r, 2. * (o - c), c) && above((c - l) / r, 0.66) && above((o - l) / r, 0.66) && down(x, i),
+        2 => gt(r, 2. * (o - c), c) && above((h - c) / r, 0.66) && above((h - o) / r, 0.66) && down(x, i),
+        3 => gt(r, 2. * (o - c), c) && at_least((h - c) / r, 0.66) && at_least((h - o) / r, 0.66) && up(x, i),
+        4 => gt(o2, c2 * 1.01, o2) && c > h1 && c > o && gt(c, (o2 - c2) / 2. + c2, c) && down(x, i - 1),
         5 => c2 > o2 && o1 > h2 && c1 > h2 && c1 < o1 && c < l1 && c < o && up(x, i - 1),
-        6 => (o - c).abs() / r < 0.2 && c <= l + r * 0.2 && o <= l + r * 0.2 && up(x, i),
-        7 => (o - c).abs() / r < 0.2 && c >= h - r * 0.2 && o >= h - r * 0.2 && down(x, i),
-        8 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.5 && c > o && (c - o) / r > 0.5 && l > h1,
-        9 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && o > c && (o - c) / r > 0.5 && h < l1,
+        6 => below((o - c).abs() / r, 0.2) && !gt(c, l + r * 0.2, c) && !gt(o, l + r * 0.2, o) && up(x, i),
+        7 => below((o - c).abs() / r, 0.2) && !gt(h - r * 0.2, c, c) && !gt(h - r * 0.2, o, o) && down(x, i),
+        8 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.5) && c > o && above((c - o) / r, 0.5) && l > h1,
+        9 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && o > c && above((o - c) / r, 0.5) && h < l1,
         10 => c1 < o1 && c > o && o < c1 && c > o1,
         11 => c1 > o1 && c < o && o > c1 && c < o1,
-        12 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.5 && c > o && c <= o1 && c1 <= o && c - o < o1 - c1 && down(x, i - 1),
-        13 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && c < o && o <= c1 && o1 <= c && o - c < c1 - o1 && up(x, i - 1),
-        14 => c > o && r > 3. * (c - o) && (h - c) / r < 0.5 && (o - l) / r < 0.5 && down(x, i),
-        15 => o > c && r > 3. * (o - c) && (h - o) / r < 0.5 && (c - l) / r < 0.5 && up(x, i),
-        16 => o2 > c2 && o1 < c2 && (o1 - c1).abs() <= (h1 - l1) * 0.1 && c > o && o > c1 && (o - c1).abs() > c2 - o1 && down(x, i - 1),
-        17 => c2 > o2 && o1 > c2 && (o1 - c1).abs() <= (h1 - l1) * 0.1 && o > c && o < c1 && (o - c1).abs() > o1 - c2 && up(x, i - 1),
+        12 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.5) && c > o && c <= o1 && c1 <= o && gt(o1 - c1, c - o, c) && down(x, i - 1),
+        13 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && c < o && o <= c1 && o1 <= c && gt(c1 - o1, o - c, c) && up(x, i - 1),
+        14 => c > o && gt(r, 3. * (c - o), c) && below((h - c) / r, 0.5) && below((o - l) / r, 0.5) && down(x, i),
+        15 => o > c && gt(r, 3. * (o - c), c) && below((h - o) / r, 0.5) && below((c - l) / r, 0.5) && up(x, i),
+        16 => o2 > c2 && o1 < c2 && !gt((o1 - c1).abs(), (h1 - l1) * 0.1, c1) && c > o && o > c1 && gt((o - c1).abs(), c2 - o1, c) && down(x, i - 1),
+        17 => c2 > o2 && o1 > c2 && !gt((o1 - c1).abs(), (h1 - l1) * 0.1, c1) && o > c && o < c1 && gt((o - c1).abs(), o1 - c2, c) && up(x, i - 1),
         18 => o > o1 && o < c1 && o1 > o2 && o1 < c2 && c > o && c1 > o1 && c2 > o2 && down(x, i - 2),
         19 => o < o1 && o > c1 && o1 < o2 && o1 > c2 && c < o && c1 < o1 && c2 < o2 && up(x, i - 2),
         20 => o < o1 && o > c1 && o1 < o2 && o1 > c2 && c < o && c1 < o1 && c2 < o2 && up(x, i - 2),
         21 => o3 > c3 && o2 > c2 && o1 > c1 && l1 < l2 && l2 < l3 && o < c1 && c > o3,
-        22 => c1 < o1 && (o1 + c1) / 2. < c && o < c && o < c1 && c < o1,
-        23 => c1 > o1 && (c1 + o1) / 2. > c && o > c && o > c1 && c > o1 && up(x, i),
-        24 => c1 > o1 && (c1 - o1) / (h1 - l1) > 0.5 && h == h1 && c < c1 && up(x, i - 1),
-        25 => c1 < o1 && (o1 - c1) / (h1 - l1) > 0.5 && l == l1 && c > c1 && down(x, i - 1),
-        26 => o1 > c1 && (o1 - c1) / (h1 - l1) > 0.2 && c > o && (c - o) / r > 0.2 && l > h1,
+        22 => c1 < o1 && gt(c, (o1 + c1) / 2., c) && o < c && o < c1 && c < o1,
+        23 => c1 > o1 && gt((c1 + o1) / 2., c, c) && o > c && o > c1 && c > o1 && up(x, i),
+        24 => c1 > o1 && above((c1 - o1) / (h1 - l1), 0.5) && h == h1 && c < c1 && up(x, i - 1),
+        25 => c1 < o1 && above((o1 - c1) / (h1 - l1), 0.5) && l == l1 && c > c1 && down(x, i - 1),
+        26 => o1 > c1 && above((o1 - c1) / (h1 - l1), 0.2) && c > o && above((c - o) / r, 0.2) && l > h1,
         _ => false,
     }
 }
@@ -297,5 +302,13 @@ mod tests {
         // bar 13 is a hammer too but falls inside the open position
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].i, t[0].legs[0].px, t[0].exit_i, t[0].open), (12, 91., 22, false));
+    }
+    #[test]
+    fn a_close_exactly_at_the_midpoint_is_not_above_it() {
+        // midpoint of 100.02 and 100.00 is 100.01 exactly, binary gives 100.00999999999999
+        let r = |o: f64, c: f64| Row { ticker: "T".into(), date: "2024-01-01".into(), open: o, high: o.max(c) + 1., low: o.min(c) - 1., close: c, volume: None };
+        let met = |c: f64| { let rows = vec![r(100., 100.), r(100., 100.), r(100.02, 100.0), r(99.9, c)]; signal(22, &Ctx::new(&rows, &rows, &[]), 3) };
+        assert!(!met(100.01));
+        assert!(met(100.011));
     }
 }

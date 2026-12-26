@@ -472,7 +472,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         if matches!(o.pat, Pat::Bnr2 | Pat::Bnr3) { v.push(p("look", "Narrowest within the previous N market days", 20., 10., 40., 1.)); }
         if matches!(o.pat, Pat::Bnr2 | Pat::Bnr3) && o.hold > 0.0 { v.push(p("ref", "NSE indices only (#380): the level is scaled by the day's open / this S&P 500 reference (printed open 271.00, p.17); US series keep the printed points", 271., 50., 2000., 1.)); }
         level_params(&mut v);
-        if o.hold == 0.0 { v.push(p("path", "Same-day ORB fill: 1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bars (fill at the level)", 1., 0., 1., 1.)); } // intraday wave 1
+        if o.hold == 0.0 { v.push(p("path", "Same-day ORB fill: 1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bars (fill at the level); the S&P 500 futures contract always runs on daily bars (R4 #921)", 1., 0., 1., 1.)); } // intraday wave 1
         return Some(v);
     }
     let rows = |n: f64| vec![p("row", "Book table row", 1., 1., n, 1.), p("side", "Side: 0 = as printed, 1 buy, −1 sell", 0., -1., 1., 1.)];
@@ -483,7 +483,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "tcdt_gap_orb" | "tcdt_triseg_orb" | "tcdt_quad_orb" => {
             let mut v = rows(match id { "tcdt_gap_orb" => 80., "tcdt_triseg_orb" => 18., _ => 50. });
             level_params(&mut v);
-            v.push(p("path", "Same-day ORB fill: 1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bars (fill at the level)", 1., 0., 1., 1.)); // intraday wave 1
+            v.push(p("path", "Same-day ORB fill: 1 = real 1-minute bars (fills at the level or the minute's open; days without minute data make no trade), 0 = [Not from the book] daily bars (fill at the level); the S&P 500 futures contract always runs on daily bars (R4 #921)", 1., 0., 1., 1.)); // intraday wave 1
             v
         }
         "tcdt_idp1" | "tcdt_idp2" | "tcdt_idp3" | "tcdt_idp4" => vec![],
@@ -495,17 +495,19 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 // ---------------------------------------------------------------- pattern helpers (all on bar j = Day 2 unless noted)
 fn rng(x: &Ctx, j: usize) -> f64 { x.h[j] - x.l[j] }
 fn inside(x: &Ctx, j: usize) -> bool { j >= 1 && x.h[j] < x.h[j - 1] && x.l[j] > x.l[j - 1] }
-fn narrower(x: &Ctx, j: usize, n: usize) -> bool { j >= n && (1..=n).all(|k| rng(x, j) < rng(x, j - k)) }
-fn wider(x: &Ctx, j: usize, n: usize) -> bool { j >= n && (1..=n).all(|k| rng(x, j) > rng(x, j - k)) }
+fn narrower(x: &Ctx, j: usize, n: usize) -> bool { narrower_by(x, j, n, 0.0) }
+fn wider(x: &Ctx, j: usize, n: usize) -> bool { wider_by(x, j, n, 0.0) }
+fn narrower_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| rng(x, j) < rng(x, j - k) - tol) }
+fn wider_by(x: &Ctx, j: usize, n: usize, tol: f64) -> bool { j >= n && (1..=n).all(|k| rng(x, j) > rng(x, j - k) + tol) }
 fn nbar_range(x: &Ctx, end: usize, n: usize) -> f64 {
     let s = end + 1 - n;
     x.h[s..=end].iter().cloned().fold(f64::MIN, f64::max) - x.l[s..=end].iter().cloned().fold(f64::MAX, f64::min)
 }
 /// Narrowest n-day range ending at j vs every n-day window lying inside the previous `look` days (j-look ..= j-1).
-fn nbar_nr(x: &Ctx, j: usize, n: usize, look: usize) -> bool {
+fn nbar_nr(x: &Ctx, j: usize, n: usize, look: usize, tol: f64) -> bool {
     if j < look + n { return false; }
     let r = nbar_range(x, j, n);
-    (j - look + n - 1..j).all(|m| r < nbar_range(x, m, n))
+    (j - look + n - 1..j).all(|m| r < nbar_range(x, m, n) - tol)
 }
 fn sign(a: f64, b: f64) -> Option<char> { if a > b { Some('+') } else if a < b { Some('-') } else { None } }
 /// The book's pattern string ending today (bar i): closes of the previous len-1 days vs their prior day, then today's open vs yesterday's close.
@@ -517,10 +519,10 @@ fn pattern_ok(x: &Ctx, i: usize, pat: &str) -> bool {
         s == Some(ch)
     })
 }
-fn segment(lo: f64, hi: f64, p: f64, parts: u8) -> Option<u8> {
+fn segment(lo: f64, hi: f64, p: f64, parts: u8, tol: f64) -> Option<u8> {
     let r = hi - lo;
     if !(r > 0.0) { return None; }
-    Some((((p - lo) / r * parts as f64).floor() as i64 + 1).clamp(1, parts as i64) as u8)
+    Some((((p - lo) / r * parts as f64 + tol).floor() as i64 + 1).clamp(1, parts as i64) as u8)
 }
 /// Book Ch 1 Stretch on bar i: mean over the previous n days of |open − the extreme closest to the open|.
 fn stretch(x: &Ctx, i: usize, n: usize) -> f64 {
@@ -528,24 +530,24 @@ fn stretch(x: &Ctx, i: usize, n: usize) -> f64 {
     (i - n..i).map(|j| (x.h[j] - x.o[j]).min(x.o[j] - x.l[j])).sum::<f64>() / n as f64
 }
 
-fn pat_ok(x: &Ctx, pat: Pat, j: usize, doji: f64, r1: f64, look: usize) -> bool {
-    let dj = |j: usize| (x.o[j] - x.c[j]).abs() < doji;
+fn pat_ok(x: &Ctx, pat: Pat, j: usize, doji: f64, r1: f64, look: usize, tol: f64) -> bool {
+    let dj = |j: usize| (x.o[j] - x.c[j]).abs() < doji - tol;
     match pat {
         Pat::Any => true,
         Pat::Id => inside(x, j),
         Pat::Doji => dj(j),
-        Pat::Nr4 => narrower(x, j, 3),
-        Pat::DojiNr4 => dj(j) && narrower(x, j, 3),
-        Pat::IdNr4 => inside(x, j) && narrower(x, j, 3),
-        Pat::Nr7 => narrower(x, j, 6),
-        Pat::Ws4 => wider(x, j, 3),
-        Pat::Ws7 => wider(x, j, 6),
-        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && rng(x, j) < rng(x, j - 1),
-        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && rng(x, j) < rng(x, j - 1),
-        Pat::DojiR1 => dj(j) && rng(x, j) < r1,
-        Pat::R1 => rng(x, j) < r1,
-        Pat::Bnr2 => nbar_nr(x, j, 2, look),
-        Pat::Bnr3 => nbar_nr(x, j, 3, look),
+        Pat::Nr4 => narrower_by(x, j, 3, tol),
+        Pat::DojiNr4 => dj(j) && narrower_by(x, j, 3, tol),
+        Pat::IdNr4 => inside(x, j) && narrower_by(x, j, 3, tol),
+        Pat::Nr7 => narrower_by(x, j, 6, tol),
+        Pat::Ws4 => wider_by(x, j, 3, tol),
+        Pat::Ws7 => wider_by(x, j, 6, tol),
+        Pat::BearHook => j >= 1 && x.o[j] < x.l[j - 1] && x.c[j] > x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
+        Pat::BullHook => j >= 1 && x.o[j] > x.h[j - 1] && x.c[j] < x.c[j - 1] && rng(x, j) < rng(x, j - 1) - tol,
+        Pat::DojiR1 => dj(j) && rng(x, j) < r1 - tol,
+        Pat::R1 => rng(x, j) < r1 - tol,
+        Pat::Bnr2 => nbar_nr(x, j, 2, look, tol),
+        Pat::Bnr3 => nbar_nr(x, j, 3, look, tol),
     }
 }
 
@@ -563,13 +565,17 @@ fn trade(x: &Ctx, dir: f64, i: usize, px: f64, hold: usize, to: usize, kind: &'s
 fn orb_fill(x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize) -> Option<f64> {
     let off = if mode >= 0.5 { let s = stretch(x, i, sn); if !s.is_finite() { return None; } lvl.signum() * mult * s } else { lvl };
     let px = x.o[i] + off;
-    let hit = if off >= 0.0 { x.h[i] >= px } else { x.l[i] <= px };
+    let tol = float_tol(x);
+    let hit = if off >= 0.0 { x.h[i] >= px - tol } else { x.l[i] <= px + tol };
     hit.then_some(px)
 }
 
 /// First date from which the series' opens are real (before it the file's open is about the previous close); measured on the vault index files, see kzsea.rs.
 fn real_open_from(ticker: &str) -> Option<&'static str> { match ticker { "NIFTY 50" => Some("2011-01-01"), "NIFTYMIDCAP100" => Some("2013-04-01"), _ => None } }
 
+/// R4 #921: the back-adjusted futures prices are decimals, so an exact tie needs a float tolerance; no other series changes.
+fn float_tol(x: &Ctx) -> f64 { if on_futures(x) { 1e-7 } else { 0.0 } }
+fn on_futures(x: &Ctx) -> bool { x.r.first().is_some_and(|r| crate::futures::of_ticker(&r.ticker).is_some()) }
 // ---- intraday wave 1
 /// The same-day ORB tests that fill on real 1-minute bars (admitted on SPX with the printed S&P points).
 pub fn same_day_orb(id: &str) -> bool { ORBS.iter().any(|o| o.id == id && o.hold == 0.0) || matches!(id, "tcdt_gap_orb" | "tcdt_triseg_orb" | "tcdt_quad_orb") }
@@ -600,11 +606,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let sref = if g("ref") > 0.0 { g("ref") } else { 271.0 };
         let (doji, r1, look) = (g("doji"), g("r1"), g("look").max(1.0) as usize);
         let (mode, mult, sn) = (g("level_mode"), g("stretch_mult"), g("stretch_n").max(1.0) as usize);
-        let minute = hold == 0 && o.hold == 0.0 && g("path") >= 0.5; // intraday wave 1: same-day rows only
+        let minute = hold == 0 && o.hold == 0.0 && g("path") >= 0.5 && !on_futures(x); // intraday wave 1: same-day rows only; R4 #921: S&P futures run on daily bars
+        let tol = float_tol(x);
         if minute && x.minutes.is_none() { return Some(out); }
         for i in start..=to {
             if cut.is_some_and(|c| x.r[i].date.as_str() < c) { continue; }
-            if !pat_ok(x, o.pat, i - 1, doji, r1, look) { continue; }
+            if !pat_ok(x, o.pat, i - 1, doji, r1, look, tol) { continue; }
             let lvl = if nse_scaled { lvl * x.o[i] / sref } else { lvl };
             if let Some(px) = if minute { orb_fill_m(x, i, lvl, mode, mult, sn) } else { orb_fill(x, i, lvl, mode, mult, sn) } {
                 let kind = if (lvl >= 0.0) == (side > 0.0) { "stop" } else { "limit" };
@@ -618,7 +625,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let side_of = |c: char| if over > 0.5 { 1.0 } else if over < -0.5 { -1.0 } else if c == 'B' { 1.0 } else { -1.0 };
     let (mode, mult, sn) = (g("level_mode"), g("stretch_mult"), g("stretch_n").max(1.0) as usize);
     // intraday wave 1: the gap / segment ORB tables fill on real 1-minute bars by default
-    let minute = matches!(id, "tcdt_gap_orb" | "tcdt_triseg_orb" | "tcdt_quad_orb") && g("path") >= 0.5;
+    let minute = matches!(id, "tcdt_gap_orb" | "tcdt_triseg_orb" | "tcdt_quad_orb") && g("path") >= 0.5 && !on_futures(x);
     if minute && x.minutes.is_none() { return Some(out); }
     let orb_fill = |x: &Ctx, i: usize, lvl: f64, mode: f64, mult: f64, sn: usize| if minute { orb_fill_m(x, i, lvl, mode, mult, sn) } else { orb_fill(x, i, lvl, mode, mult, sn) };
     match id {
@@ -670,7 +677,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (so, sc, lvl, bs, ..) = *t.get(row)?;
             for i in start..=to {
                 let j = i - 1;
-                if segment(x.l[j], x.h[j], x.o[j], parts) != Some(so) || segment(x.l[j], x.h[j], x.c[j], parts) != Some(sc) { continue; }
+                if segment(x.l[j], x.h[j], x.o[j], parts, float_tol(x)) != Some(so) || segment(x.l[j], x.h[j], x.c[j], parts, float_tol(x)) != Some(sc) { continue; }
                 if let Some(px) = orb_fill(x, i, lvl, mode, mult, sn) { out.push(trade(x, side_of(bs), i, px, 0, to, "stop", "segment ORB")); }
             }
         }
@@ -775,9 +782,9 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         assert!(pattern_ok(&x, 3, "+--")); // close up, close down, open below yesterday's close
         assert!(!pattern_ok(&x, 3, "+-+"));
-        assert_eq!(segment(0., 9., 9., 3), Some(3));
-        assert_eq!(segment(0., 9., 3., 3), Some(2));
-        assert_eq!(segment(0., 9., 0., 5), Some(1));
+        assert_eq!(segment(0., 9., 9., 3, 0.), Some(3));
+        assert_eq!(segment(0., 9., 3., 3, 0.), Some(2));
+        assert_eq!(segment(0., 9., 0., 5, 0.), Some(1));
     }
     /// Hand-run (ignored): dump every tcdt_tb_orb2 row's trades on the Norgate &ZB_CCB bars for the independent pandas reference (lane C1).
     #[test]

@@ -304,7 +304,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let fill = |e: usize| if next { (e + 1, x.o[e + 1], "open") } else { (e, x.c[e], "close") };
             let (mut cur, mut armed): (Option<(Trade, usize)>, bool) = (None, false); // trade, signal week
             for (k, &e) in ends.iter().enumerate() {
-                if e < from || e + 1 > to { continue; }
+                if e < from || e + next as usize > to { continue; } // R4 #929: a close fill on `to` is inside the window
                 if let Some((_, k0)) = cur {
                     if k - k0 > hold && wc[k] < ma[k] {
                         let (i, px, _) = fill(e);
@@ -313,7 +313,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                     continue;
                 }
                 armed |= wv[k] > g("level");
-                if armed && k >= look && wc[k] > wh[k - look] {
+                if armed && k >= look && wc[k] > wh[k - look] && (next || e < to) {
                     let (i, px, kind) = fill(e);
                     let mut t = open_t(1., i, px, kind);
                     t.signal_i = e;

@@ -95,6 +95,10 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
 }
 /// Lane CV6 (R4 #340 / #365): on Indian instruments `fgsmc_vix` reads the India VIX close (VIX.Close) where the book's VXO close is not held; it never reads the open.
 fn india_vxo_close(def:&StrategyDef,ctx:&Ctx,mut required:Vec<&'static str>)->Vec<&'static str> {
+    if def.id=="kpdr_discount" { // R4 #921 point 9: one rate series per market
+        let other=if crate::books::tselhs::india(ctx) {crate::books::kpdr::US_SERIES} else {crate::books::kpdr::SERIES};
+        required.retain(|n|*n!=other);
+    }
     if def.id=="fgsmc_vix" && crate::books::tselhs::india(ctx) {for n in required.iter_mut() {if *n=="VXO_OHLC.Close" {*n="VIX.Close";}}}
     required
 }
@@ -103,7 +107,8 @@ fn fut_vol_of<'a>(ctx:&'a Ctx,def:&StrategyDef)->Option<&'a [f64]> {
     if !crate::connors::FUT_VOL_IDS.contains(&def.id) || !ctx.r.first().is_some_and(|r|r.ticker.starts_with("NIFTY")) {return None;}
     ctx.extra.get(crate::connors::FUT_VOL).map(|v|v.as_slice())
 }
-fn minute_path(def:&StrategyDef,p:&Params)->bool {crate::instrument_policy::intraday_p1(def) && p.get("path").map_or(true,|v| *v>=0.5)}
+fn minute_path(ctx:&Ctx,def:&StrategyDef,p:&Params)->bool {crate::instrument_policy::intraday_p1(def) && p.get("path").map_or(true,|v| *v>=0.5)
+    && !(crate::books::tcdt::same_day_orb(def.id) && crate::futures::ctx_market(ctx).is_some())} // R4 #921: daily bars decide a one-sided ORB
 
 /// The END_SERIES entry of `def`, or the series the chosen setting makes the rule read instead.
 fn end_series(ctx:&Ctx,def:&StrategyDef,p:&Params)->Vec<String> {
@@ -145,7 +150,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
     let mut ends:Vec<(Option<usize>,String)>=vec![];
     // first, so its wording wins over the plain VIX.Open series end on the same day
     if let (end,Some(_))=vix_open_end(ctx,def,to) {ends.push((Some(end),"real India VIX opens (from 1-minute India VIX)".into()));}
-    let minutes=minute_path(def,p);
+    let minutes=minute_path(ctx,def,p);
     if let Some(m)=ctx.minutes.filter(|_|minutes) {ends.push((upto(m.last()),format!("1-minute bars for {ticker}")));}
     if let Some((_,last))=crate::options::coverage(def.id,ctx).filter(|_|crate::instrument_policy::options_p2(def)) {ends.push((upto(&last),format!("option prices for {ticker}")));}
     // R4 #781 round 2: the super model scores Value Line but does not require it (that would move the start to 1961); the run still ends with the series.
@@ -178,7 +183,7 @@ pub fn auto_end(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(usize
 /// refuses it with its own message). Used by main.rs admit() when auto_start alone cannot find a usable window.
 pub fn series_gaps(ctx:&Ctx,def:&StrategyDef,from:usize,to:usize,p:&Params)->(Vec<usize>,Option<&'static str>) {
     let mut gaps=std::collections::BTreeSet::new();let mut first=None;
-    for name in india_vxo_close(def,ctx,required_series(def,p,minute_path(def,p))).into_iter().filter(|n|!event_column(n)) {
+    for name in india_vxo_close(def,ctx,required_series(def,p,minute_path(ctx,def,p))).into_iter().filter(|n|!event_column(n)) {
         let Some(v)=ctx.series(name) else {continue};
         let before=gaps.len();
         gaps.extend((from..=to).filter(|&i|!v.get(i).is_some_and(|x|x.is_finite())));
@@ -858,7 +863,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
                 if def.id=="mbhfe_bond_bill_utility" { // lane K1: a bond model
                     return issue("not_testable", format!("Not published on {}: this is the book's bond-or-T-bill switch, so it runs on {} only. {}", row.ticker, allowed.join(", "), g.reason));
                 }
-                return issue("not_testable", format!("Not published on {}: this rule uses fixed point or dollar amounts set for {}; on this instrument they would not mean what the book meant. {}", row.ticker, if allowed.is_empty() { "an instrument this vault does not hold".to_string() } else { allowed.join(", ") }, g.reason));
+                return issue("not_testable", format!("Not published on {}: this card runs only on {}. {}", row.ticker, if allowed.is_empty() { "an instrument this vault does not hold".to_string() } else { allowed.join(", ") }, g.reason));
             }
         }
     }
@@ -876,7 +881,7 @@ pub fn check(ctx: &Ctx, def: &StrategyDef, from: usize, to: usize, p: &Params) -
         return issue("needs_data", "Required volume data is missing on one or more trading days in this period. A price-only index cannot substitute for this rule's volume or stock-universe filter.");
     }
     // ---- intraday phase 1: minute-path rules need this ticker's 1-minute bars over the whole window
-    let minute_path=minute_path(def,p);
+    let minute_path=minute_path(ctx,def,p);
     if minute_path {
         let Some(m)=ctx.minutes else { return issue("needs_data","This day-trade rule needs real 1-minute bars to know which price came first during the day; none are loaded for this instrument. No daily-bar substitute is used.") };
         if ctx.r[from].date.as_str()<m.first() { return issue("needs_data",format!("Required 1-minute bars begin on {}. The selected period includes earlier days with no minute data; choose a fully covered period.",m.first())); }
@@ -1012,9 +1017,9 @@ mod tests {
                 assert!(i.note.contains("Multi-ETF rotation: runs only in the SPY context") && !i.note.contains("fixed point"),"{id} {t}: {}",i.note);
             }
         }
-        // other `allowed` rules keep the fixed-amount message
+        // other `allowed` rules say which markets the card runs on, no reason of their own (R4 #922)
         let mut r=rows();for x in r.iter_mut(){x.ticker="SPY".into();}
-        assert!(check(&Ctx::new(&r,&r,&r),&definition("rwtlc_rsix"),0,4,&Params::new()).unwrap().note.contains("fixed point or dollar")); // kftsm_pf: percent box since lane K75
+        assert!(check(&Ctx::new(&r,&r,&r),&definition("rwtlc_rsix"),0,4,&Params::new()).unwrap().note.contains("this card runs only on")); // kftsm_pf: percent box since lane K75
     }
     #[test]
     fn reviewed_burns_only_accepts_default_long_cash_lengths_and_exact_fill_modes() {

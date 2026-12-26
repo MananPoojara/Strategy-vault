@@ -4,7 +4,7 @@
 //! 1 Nov 2026); independent check authors/titles-1030/K8w/k8_ref.py (header).
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::mkits::{hhv, llv};
-use super::rbtie::target_trades;
+use super::rbtie::{drop_first_state, target_trades};
 
 /// Admitted ids (authors/titles-1030/K8w/k8_ref.py (header)).
 pub const REVIEWED: &[&str] = &["jcrvc_kagi", "jcrvc_renko"];
@@ -101,6 +101,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         };
         renko(&x.c, &size)
     };
+    // R4 #930: the first Kagi thickness grows out of no known line (Renko already waits for a change of colour)
+    if id == "jcrvc_kagi" { if let Some(k) = tgt.iter().position(|&t| t != 0) { drop_first_state(&mut tgt, k); } }
     if g("side") >= 1. { tgt.iter_mut().for_each(|t| *t = (*t).max(0)); }
     Some(target_trades(x, &tgt, from, to, false, if id == "jcrvc_kagi" { "Kagi line changed thickness" } else { "brick of the other colour" }))
 }

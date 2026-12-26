@@ -323,17 +323,21 @@ fn sar(x: &Ctx, from: usize, to: usize, sig: &[i8], hold: usize, xf: Option<(&dy
 /// same-close MOC fill is the labelled option.
 fn close_to_open(x: &Ctx, from: usize, to: usize, sig: &[i8], at_close: bool) -> Vec<Trade> {
     let lag = usize::from(!at_close);
-    (from..to.saturating_sub(lag))
+    (from..to)
         .filter(|&i| sig[i] != 0)
-        .map(|i| Trade {
-            dir: sig[i] as f64,
-            legs: vec![Leg { i: i + lag, px: if at_close { x.c[i] } else { x.o[i + 1] }, w: 1.0 }],
-            exit_i: i + lag + 1,
-            exit_px: x.o[i + lag + 1],
-            reason: "Next morning's open".into(),
-            entry_kind: if at_close { "close" } else { "open" },
-            signal_i: i,
-            open: false, exits: Vec::new()
+        .map(|i| {
+            // R4 #929: entered on `to` and not yet out: shown open at its close
+            let open = i + lag + 1 > to;
+            Trade {
+                dir: sig[i] as f64,
+                legs: vec![Leg { i: i + lag, px: if at_close { x.c[i] } else { x.o[i + 1] }, w: 1.0 }],
+                exit_i: if open { to } else { i + lag + 1 },
+                exit_px: if open { x.c[to] } else { x.o[i + lag + 1] },
+                reason: if open { "open".into() } else { "Next morning's open".into() },
+                entry_kind: if at_close { "close" } else { "open" },
+                signal_i: i,
+                open, exits: Vec::new()
+            }
         })
         .collect()
 }
@@ -490,12 +494,12 @@ mod tests {
         let t = run_with("ptjmt_cvr4_friday", &x, &Vx::of(&x, 0), 0, 4, &Params::new());
         assert!(friday("2000-01-07") && !friday("2000-01-06"));
         let got: Vec<_> = t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect();
-        assert!(got.is_empty()); // next-open default: Friday's signal needs two later bars
+        assert_eq!(got, vec![(-1.0, 4, 4, 104.5)]); // next-open default: entered on the last bar, open at its close (R4 #929)
         let close = Params::from([("fill".to_string(), 1.0)]);
         let t = run_with("ptjmt_cvr4_friday", &x, &Vx::of(&x, 0), 0, 4, &close);
         assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i, t.exit_px)).collect::<Vec<_>>(), vec![(-1.0, 3, 4, 104.0)]);
         let t = run_with("ptjmt_cvr4", &x, &Vx::of(&x, 0), 0, 4, &Params::new()); // Thursday: in at Friday's open, out next
-        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>(), vec![(3, 103.0, 4, 104.0)]);
+        assert_eq!(t.iter().map(|t| (t.legs[0].i, t.legs[0].px, t.exit_i, t.exit_px)).collect::<Vec<_>>(), vec![(3, 103.0, 4, 104.0), (4, 104.0, 4, 104.5)]); // R4 #929: the second is still open
     }
 
     #[test]
