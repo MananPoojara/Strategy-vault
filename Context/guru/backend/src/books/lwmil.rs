@@ -15,7 +15,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             NeedsData("Needs commodity futures with open interest, nearby/deferred contract spreads and the large-trader report; \"a 25% increase or decrease is enough\" (p.55) but the trading range is drawn by eye; set-ups, not timing tools."),
             &["F|\"a price consolidation ... during which Open Interest declines ... We should be buyers\"; OI rising in a range = sell (p.32, 52-53)", "F|nearby contracts at a premium to the distant = bull market (p.30, 41-42)"], ""),
         d("lwmil_pctr_ten_week", "10-day %R signals with the ten-week average trend", "Ch 6 · Technical tools",
-            NotTestable("Entries only: %R below 95% (inverted scale) buys in bull markets chosen by the fundamental tools and the ten-week average, and the exit is a break of a momentum trend line or a blow-off (p.77, 129), drawn by eye; \"flat\" ten-week average (go long and short) is not defined."),
+            NotTestable("Rules not fully defined: %R below 95% (inverted scale) buys in bull markets the author picks by judgement with the ten-week average, and the exit is a break of a momentum trend line or a blow-off (p.77, 129), drawn by eye; a \"flat\" ten-week average (go long and short) is not defined."),
             &["F|%R = (10-day high - close) / (10-day high - 10-day low); \"readings below 95% give a buy indication - during bull markets. A reading above 10% gives a sell signal during bear markets\" (p.69)",
               "F|After a blow-off: wait for %R 100%, five trading days, then below 95% again (p.71)", "F|Trading range: buy at %R 90% or lower, sell and short at 10% (p.76)",
               "F|Ten week average of Friday closes: up = only buy, down = only sell short, flat = both (p.78-80)"], ""),
