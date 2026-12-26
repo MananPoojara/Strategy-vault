@@ -285,7 +285,7 @@ pub(crate) fn sim(kind: &str, x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) 
             for i in 0..=to {
                 if !(a[i].is_finite() && b[i].is_finite()) { continue; }
                 let prev = side;
-                if a[i] > b[i] { side = 1 } else if a[i] < b[i] { side = -1 }
+                if crate::connors::dm_gt(a[i], b[i], x.c[i]) { side = 1 } else if crate::connors::dm_gt(b[i], a[i], x.c[i]) { side = -1 } // R4 #932: a flat line is no turn
                 if i < from { continue; }
                 // six-day rule acts on the state each day; MACD on a crossover inside the window
                 let s = if id == "macd" { if prev != 0 && side != prev { side } else { 0 } } else { side };

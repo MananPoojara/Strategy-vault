@@ -40,8 +40,10 @@ pub fn posicion(c: &[f64]) -> Vec<i8> {
         let (fm, fm1) = (c[i] - c[i - 2], c[i - 1] - c[i - 3]);
         let btpl = if fm1 < fm { c[i - 1] + fm1 } else { c[i - 1] + fm };
         let btpc = if fm1 > fm { c[i - 1] + fm1 } else { c[i - 1] + fm };
-        let btp = if c[i] > prev { btpl } else { btpc };
-        out[i] = if btp == btpl { 1 } else { -1 };
+        // R4 #932: price sums, equal within rounding noise ("above" is strict; equal BTP candidates are one level)
+        let up = crate::connors::dm_gt(c[i], prev, c[i]);
+        let btp = if up { btpl } else { btpc };
+        out[i] = if up || !crate::connors::dm_gt(btpc, btpl, c[i]) { 1 } else { -1 };
         prev = btp;
     }
     out

@@ -112,11 +112,13 @@ fn gap(x: &Ctx, from: usize, to: usize) -> Vec<Trade> {
         if p.side() != 0. { p.exit(k, o[k], "next open"); }
         if !(o[k] > h[k - 1] || o[k] < l[k - 1]) { continue; }
         let (bs, ss) = (c[k - 1] + (h[k - 1] - l[k - 1]), c[k - 1] - (h[k - 1] - l[k - 1]));
-        if o[k] >= bs { p.enter(1., k, o[k], "stop"); } else if o[k] <= ss { p.enter(-1., k, o[k], "stop"); }
+        // R4 #932: the levels are sums; reaching one except for rounding is reaching it
+        let ge = |a: f64, b: f64| crate::connors::dm_ge(a, b, o[k]);
+        if ge(o[k], bs) { p.enter(1., k, o[k], "stop"); } else if ge(ss, o[k]) { p.enter(-1., k, o[k], "stop"); }
         let legs: [(f64, f64); 2] = if high_first(o[k], h[k], l[k]) { [(1., bs), (-1., ss)] } else { [(-1., ss), (1., bs)] };
         for (dd, lv) in legs {
-            if dd > 0. && h[k] >= bs && o[k] < bs { p.enter(1., k, lv, "stop"); }
-            if dd < 0. && l[k] <= ss && o[k] > ss { p.enter(-1., k, lv, "stop"); }
+            if dd > 0. && ge(h[k], bs) && !ge(o[k], bs) { p.enter(1., k, lv, "stop"); }
+            if dd < 0. && ge(ss, l[k]) && !ge(ss, o[k]) { p.enter(-1., k, lv, "stop"); }
         }
     }
     p.done(to, c[to])

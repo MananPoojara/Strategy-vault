@@ -324,15 +324,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             let f = |k: usize| if id == "wmny_trend_rsi_ma" { rsi(c, k) } else { srsi3(c, k) };
             let a = f(u("o1"));
             let b = avg(&f(u("o2")), u("o3"));
+            // R4 #932: line and average equal on the 0-100 scale except for rounding are equal
+            let b: Vec<f64> = b.into_iter().zip(&a).map(|(b, &a)| if crate::connors::dm_ge(a, b, 100.) && crate::connors::dm_ge(b, a, 100.) { a } else { b }).collect();
             by_open(x, from, to, |i, _, _| if up(&a, &b, i) { Some(1) } else if up(&b, &a, i) { Some(-1) } else { None })
         }
         "wmny_willr" => {
             let (w1, w3, w5, w7) = (willr(x, u("opt1")), willr(x, u("opt3")), willr(x, u("opt5")), willr(x, u("opt7")));
             let (o2, o4, o6, o8) = (g("opt2"), g("opt4"), g("opt6"), g("opt8"));
-            let en = alert(&w1.iter().map(|&v| v < o2).collect::<Vec<_>>(), u("opt9"));
-            let exa = alert(&w5.iter().map(|&v| v > o6).collect::<Vec<_>>(), u("opt10"));
-            let entry = |i: usize| en[i] && w3[i] > o4;
-            let exit = |i: usize| exa[i] && w7[i] < o8;
+            let under = |v: f64, l: f64| crate::connors::dm_gt(l, v, 100.); // R4 #932: %R on a level is not past it
+            let over = |v: f64, l: f64| crate::connors::dm_gt(v, l, 100.);
+            let en = alert(&w1.iter().map(|&v| under(v, o2)).collect::<Vec<_>>(), u("opt9"));
+            let exa = alert(&w5.iter().map(|&v| over(v, o6)).collect::<Vec<_>>(), u("opt10"));
+            let entry = |i: usize| en[i] && over(w3[i], o4);
+            let exit = |i: usize| exa[i] && under(w7[i], o8);
             if g("exit_next_open") > 0.5 {
                 by_open(x, from, to, |i, pos, _| if pos == 0 && entry(i) { Some(1) } else if pos == 1 && exit(i) { Some(0) } else { None })
             } else {

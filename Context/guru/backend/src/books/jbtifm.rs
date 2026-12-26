@@ -95,7 +95,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if k < back || !mom[k - back].is_finite() || !mom[k].is_finite() || !atr[k].is_finite() {
                     return None;
                 }
-                if mom[k] > mom[k - back] { Some((1.0, x.c[k] + atr[k])) } else if mom[k] < mom[k - back] { Some((-1.0, x.c[k] - atr[k])) } else { None }
+                if crate::connors::dm_gt(mom[k], mom[k - back], x.c[k]) { Some((1.0, x.c[k] + atr[k])) } else if crate::connors::dm_gt(mom[k - back], mom[k], x.c[k]) { Some((-1.0, x.c[k] - atr[k])) } else { None }
             };
             for i in from + 1..=to {
                 if let Some((d, lvl)) = order(i - 1).filter(|(d, _)| pos(&cur) != *d) {

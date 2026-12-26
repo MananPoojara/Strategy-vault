@@ -192,8 +192,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if t < 2 { return z; }
                 let ar = ((h[t - 2] - l[t - 2]) + (h[t - 1] - l[t - 1]) + (h[t] - l[t])) / 3.;
                 let r = h[t] - l[t];
-                if c[t] < c[t - 2] && r < ar && c[t] < o[t] && sd != 1. { z.push(ent(1., K::Stop, c[t])); }
-                if !lonly && c[t] > c[t - 2] && r < ar && c[t] > o[t] && sd != -1. { z.push(ent(-1., K::Stop, c[t])); }
+                if c[t] < c[t - 2] && crate::connors::dm_gt(ar, r, c[t]) && c[t] < o[t] && sd != 1. { z.push(ent(1., K::Stop, c[t])); }
+                if !lonly && c[t] > c[t - 2] && crate::connors::dm_gt(ar, r, c[t]) && c[t] > o[t] && sd != -1. { z.push(ent(-1., K::Stop, c[t])); }
                 z
             })
         }

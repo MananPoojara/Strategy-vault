@@ -121,7 +121,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             // setup on this bar's close (order works on the next `win` bars)
             let r = h[i] - l[i];
-            if (i - rn + 1..i).all(|k| r >= h[k] - l[k]) {
+            if (i - rn + 1..i).all(|k| !crate::connors::dm_gt(h[k] - l[k], r, x.c[i])) { // ties count as widest
                 if c[i] > c[i - 1] {
                     pending = Some((-1., l[i], i + win));
                 } else if c[i] < c[i - 1] {

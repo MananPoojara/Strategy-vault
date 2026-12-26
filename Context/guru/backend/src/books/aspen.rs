@@ -26,8 +26,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let (a, b) = (sma(&x.c, 25), sma(&x.c, 50));
     Some(run_ts(x, from, to, |i, st, _now, next| {
         if i < 2 { return; }
-        let (au, ad) = (a[i] > a[i - 1] && a[i - 1] > a[i - 2], a[i] < a[i - 1] && a[i - 1] < a[i - 2]);
-        let (bu, bd) = (b[i] > b[i - 1] && b[i - 1] > b[i - 2], b[i] < b[i - 1] && b[i - 1] < b[i - 2]);
+        let gt = |p: f64, q: f64| crate::connors::dm_gt(p, q, x.c[i]); // R4 #932: a flat average is no rise or fall
+        let (au, ad) = (gt(a[i], a[i - 1]) && gt(a[i - 1], a[i - 2]), gt(a[i - 1], a[i]) && gt(a[i - 2], a[i - 1]));
+        let (bu, bd) = (gt(b[i], b[i - 1]) && gt(b[i - 1], b[i - 2]), gt(b[i - 1], b[i]) && gt(b[i - 2], b[i - 1]));
         if st.pos == 0 && au && bu { next.push(o(A::Buy, P::Mkt, "LE")); }
         if st.pos == 0 && ad && bd { next.push(o(A::Sell, P::Mkt, "SE")); }
         if st.pos == 1 && ad { next.push(o(A::Xl, P::Mkt, "LX")); }

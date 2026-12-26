@@ -43,7 +43,7 @@ fn run_bw(x: &Ctx, from: usize, to: usize, p: &Params) -> Vec<Trade> {
     let (fl, sl) = (gp(p, "fast", 5.).max(1.) as usize, gp(p, "slow", 15.).max(1.) as usize);
     let (lew, sew, nb) = (gp(p, "le_waves", 7.), gp(p, "se_waves", -7.), gp(p, "nbars", 3.).max(0.) as usize);
     let n = x.c.len();
-    let f: Vec<f64> = (0..n).map(|i| { let m = (x.h[i] + x.l[i]) * 0.5; if x.c[i] > m { 1. } else if x.c[i] < m { -1. } else { 0. } }).collect();
+    let f: Vec<f64> = (0..n).map(|i| { let m = (x.h[i] + x.l[i]) * 0.5; if crate::connors::dm_gt(x.c[i], m, x.c[i]) { 1. } else if crate::connors::dm_gt(m, x.c[i], x.c[i]) { -1. } else { 0. } }).collect();
     let (mut fw, mut sw) = (0., 0.);
     let mut b = vec![0f64; n];
     let (mut mh, mut ml) = (vec![0f64; n], vec![0f64; n]);

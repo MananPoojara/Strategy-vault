@@ -121,7 +121,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "tselhs_rb_avg" => {
             let rb: Vec<f64> = (0..len).map(|i| c[i] - o[i]).collect();
-            let a = sma(&rb, 10);
+            // R4 #932: an average that is 0 except for rounding is 0
+            let a: Vec<f64> = sma(&rb, 10).into_iter().zip(c.iter()).map(|(v, &p)| if crate::connors::dm_ge(0., v.abs(), p) { 0. } else { v }).collect();
             let z = vec![0.; len];
             let mut pend: Option<f64> = None;
             for i in from..=to {
@@ -143,7 +144,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
                 if i >= 12 && pos.side() != 0. {
                     let d = pos.side();
-                    if d * (mom[i] - mom[i - 1]) < 0. && d * (mom[i - 1] - mom[i - 2]) < 0. {
+                    let turned = |a: f64, b: f64| crate::connors::dm_gt(d * a, d * b, c[i]); // R4 #932: unchanged momentum is no turn
+                    if turned(mom[i - 1], mom[i]) && turned(mom[i - 2], mom[i - 1]) {
                         if !next_open { pos.exit(i, c[i], "momentum turned"); } else if i < to { pexit = true; }
                     }
                 }

@@ -36,7 +36,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mo: Vec<f64> = (0..x.c.len()).map(|i| if i >= n { x.c[i] - x.c[i - n] } else { f64::NAN }).collect();
     Some(run_ts(x, from, to, |i, _st, _now, next| {
         if i < 2 { return; }
-        if mo[i] > mo[i - 1] && mo[i] > mo[i - 2] { next.push(o(A::Buy, P::Mkt, "Buy")); }
-        if mo[i] < mo[i - 1] && mo[i] < mo[i - 2] { next.push(o(A::Sell, P::Mkt, "Sell")); }
+        if crate::connors::dm_gt(mo[i], mo[i - 1], x.c[i]) && crate::connors::dm_gt(mo[i], mo[i - 2], x.c[i]) { next.push(o(A::Buy, P::Mkt, "Buy")); }
+        if crate::connors::dm_gt(mo[i - 1], mo[i], x.c[i]) && crate::connors::dm_gt(mo[i - 2], mo[i], x.c[i]) { next.push(o(A::Sell, P::Mkt, "Sell")); }
     }))
 }
