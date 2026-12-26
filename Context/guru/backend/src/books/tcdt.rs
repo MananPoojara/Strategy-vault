@@ -687,7 +687,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let dir = match id {
                     "tcdt_idp1" if inside(x, j) => sign(x.o[i], x.c[j]).map(|s| if s == '+' { 1.0 } else { -1.0 }),
                     "tcdt_idp2" if inside(x, j) => match (sign(x.c[j], x.c[j - 1]), sign(x.o[i], x.c[j])) { (Some('+'), Some('+')) => Some(1.0), (Some('-'), Some('-')) => Some(-1.0), _ => None },
-                    "tcdt_idp3" if inside(x, j) && x.l[j - 1] > x.l[j - 2] && x.o[i] < (x.h[j] + x.l[j]) / 2.0 && x.o[i] < x.c[j] => Some(-1.0),
+                    "tcdt_idp3" if inside(x, j) && x.l[j - 1] > x.l[j - 2] && crate::connors::dm_gt((x.h[j] + x.l[j]) / 2.0, x.o[i], x.o[i]) && x.o[i] < x.c[j] => Some(-1.0),
                     "tcdt_idp4" if inside(x, j) && x.h[j - 1] < x.h[j - 2] && x.o[i] > x.c[j] => Some(1.0),
                     _ => None,
                 };
@@ -701,7 +701,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let pv = i + 1 - k;
                 let pivot = x.h[pv] > x.h[pv - 1] && x.h[pv] > x.h[pv + 1];
                 let ut = x.h[i] > x.h[pv] && x.c[i] < x.c[i - 1] && x.c[i] < x.c[i - 2] && x.c[i] < x.h[pv]
-                    && x.c[i] < x.o[i] && x.c[i] < (x.h[i] + x.l[i]) / 2.0 && rng(x, i) > rng(x, i - 1);
+                    && x.c[i] < x.o[i] && crate::connors::dm_gt((x.h[i] + x.l[i]) / 2.0, x.c[i], x.c[i]) && crate::connors::dm_gt(rng(x, i), rng(x, i - 1), x.c[i]);
                 if pivot && ut {
                     let mut t = trade(x, -1.0, i, x.c[i], hold, to, "close", "upthrust");
                     t.signal_i = i;

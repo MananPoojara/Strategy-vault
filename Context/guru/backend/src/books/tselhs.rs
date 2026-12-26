@@ -73,7 +73,8 @@ pub fn limit_fill(x: &Ctx, i: usize, d: f64, px: f64) -> Option<f64> {
 }
 /// A one-bar stop on bar i (d = direction of the order): fill price, or None. A buy stop fills at or above px.
 pub fn stop_fill(x: &Ctx, i: usize, d: f64, px: f64) -> Option<f64> {
-    if d > 0. { (x.h[i] >= px).then(|| x.o[i].max(px)) } else { (x.l[i] <= px).then(|| x.o[i].min(px)) }
+    // R4 #937: the level is a sum; reaching it except for rounding is reaching it
+    if d > 0. { crate::intraday::px_ge(x.h[i], px).then(|| x.o[i].max(px)) } else { crate::intraday::px_le(x.l[i], px).then(|| x.o[i].min(px)) }
 }
 
 fn g(p: &Params, k: &str, id: &str) -> f64 {

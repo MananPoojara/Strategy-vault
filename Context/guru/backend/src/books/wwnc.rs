@@ -205,6 +205,7 @@ fn tbp_system(x: &Ctx, from: usize, to: usize, lag: usize) -> Vec<Trade> { tbp_s
 /// `tbp_system` with EP6 (#243, lane K63): with `on`, a day on which the stop and the target are both inside the range (the
 /// open through neither) is decided on the real 1-minute path (intraday_ep6::stop_target); the stop first otherwise.
 fn tbp_system_ep6(x: &Ctx, from: usize, to: usize, lag: usize, on: bool) -> Vec<Trade> {
+    use crate::intraday::{px_ge, px_le};
     use crate::intraday_ep6::{mark, Day};
     let tr = true_range(x.r);
     let mf = |i: usize| x.c[i] - x.c[i - lag];
@@ -221,11 +222,11 @@ fn tbp_system_ep6(x: &Ctx, from: usize, to: usize, lag: usize, on: bool) -> Vec<
             let (hit, day) = if pos > 0. {
                 let (stop, tgt) = (xb - tr[k], 2. * xb - x.l[k]);
                 crate::intraday_ep6::stop_target(x, i, pos, stop, tgt, on, ("Stop X̄ - TR", "Target 2X̄ - L"),
-                    || if x.o[i] >= tgt { Some((x.o[i], "Target 2X̄ - L")) } else if x.l[i] <= stop { Some((x.o[i].min(stop), "Stop X̄ - TR")) } else if x.h[i] >= tgt { Some((x.o[i].max(tgt), "Target 2X̄ - L")) } else { None })
+                    || if px_ge(x.o[i], tgt) { Some((x.o[i], "Target 2X̄ - L")) } else if px_le(x.l[i], stop) { Some((x.o[i].min(stop), "Stop X̄ - TR")) } else if px_ge(x.h[i], tgt) { Some((x.o[i].max(tgt), "Target 2X̄ - L")) } else { None })
             } else {
                 let (stop, tgt) = (xb + tr[k], 2. * xb - x.h[k]);
                 crate::intraday_ep6::stop_target(x, i, pos, stop, tgt, on, ("Stop X̄ + TR", "Target 2X̄ - H"),
-                    || if x.o[i] <= tgt { Some((x.o[i], "Target 2X̄ - H")) } else if x.h[i] >= stop { Some((x.o[i].max(stop), "Stop X̄ + TR")) } else if x.l[i] <= tgt { Some((x.o[i].min(tgt), "Target 2X̄ - H")) } else { None })
+                    || if px_le(x.o[i], tgt) { Some((x.o[i], "Target 2X̄ - H")) } else if px_ge(x.h[i], stop) { Some((x.o[i].max(stop), "Stop X̄ + TR")) } else if px_le(x.l[i], tgt) { Some((x.o[i].min(tgt), "Target 2X̄ - H")) } else { None })
             };
             od = od.worst(day);
             today = day;
@@ -238,7 +239,7 @@ fn tbp_system_ep6(x: &Ctx, from: usize, to: usize, lag: usize, on: bool) -> Vec<
             }
         }
         let (m0, m1, m2) = (mf(i), mf(i - 1), mf(i - 2));
-        let (up, dn) = (m0 > m1.max(m2), m0 < m1.min(m2));
+        let (up, dn) = (crate::connors::dm_gt(m0, m1.max(m2), x.c[i]), crate::connors::dm_gt(m1.min(m2), m0, x.c[i])); // R4 #937: momentum is a difference
         let side = if exited != 0. { exited } else { pos };
         let want = if side > 0. { if dn { -1. } else { 1. } } else if side < 0. { if up { 1. } else { -1. } } else if up { 1. } else if dn { -1. } else { 0. };
         if want != 0. && want != pos {
