@@ -105,7 +105,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if bj == t || !sp[bj].is_finite() || !(d * sp[bj] > 15.0) { return None; }
         let (top, a) = if d > 0.0 { (h[bj], l[bj - 20..=bj].iter().cloned().fold(f64::INFINITY, f64::min)) } else { (l[bj], h[bj - 20..=bj].iter().cloned().fold(f64::NEG_INFINITY, f64::max)) };
         let rng = top - a;
-        let (z1, z2) = (top - d * 0.618 * rng, top - d * 0.382 * rng);
+        // rng carries the side's sign, so one formula retraces both ways (p.70, R4 #943 (1a))
+        let (z1, z2) = (top - 0.618 * rng, top - 0.382 * rng);
         let (lo, hi) = if z1 <= z2 { (z1, z2) } else { (z2, z1) };
         if !(lo <= c[t] && c[t] <= hi) { return None; }
         let z = (1..=t).rev().find(|&j| d * sg[j] > 0.0 && !(d * sg[j - 1] > 0.0))?;
