@@ -423,7 +423,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                         // add-on buy stops at entry x (1 + nxt), doubling the distance after each add
                         loop {
                             let lvl = epx * (1.0 + nxt);
-                            if h[t] < lvl { break; }
+                            if !crate::connors::dm_ge(h[t], lvl, h[t]) { break; } // R4 #975 (3): 65 x 1.04 is 67.60000000000001, a high of 67.6 reaches it
                             let px = o[t].max(lvl);
                             legs.push(Leg { i: t, px, w: 1.0 }); // the same share count again (units::W::Qty)
                             nxt *= 2.0;
@@ -518,6 +518,17 @@ mod tests {
         assert_eq!((t[0].exit_i, t[0].exit_px), (54, 95.));
         assert!(crate::books::units::is_units("atm00_fourplay"));
     }
+    #[test]
+    fn fourplay_add_level_is_reached_by_an_exact_high() {
+        let mut v: Vec<(f64, f64, f64, f64)> = vec![(64., 64., 64., 64.); 50];
+        v.push((65., 65., 65., 65.)); // cross above the mean: entry 65
+        v.push((65., 67.6, 65., 66.)); // 67.6 = 65 x 1.04: the 1, 2 and 4 percent adds all fill
+        let r = rows(&v);
+        let p = Params::from([("ma".to_string(), 50.)]);
+        let t = run("atm00_fourplay", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &p).unwrap();
+        assert_eq!(t[0].legs.len(), 4);
+    }
+
     #[test]
     fn pullback1_enters_next_open_and_exits_open_after_first_profitable_close() {
         // 60 flat bars at 100 (MA50 = 100), then two lower closes, a higher high closing above the MA, entry next open.
