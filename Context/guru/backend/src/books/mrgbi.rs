@@ -11,7 +11,7 @@ const ID_OMEN: &str = "mrgbi_hindenburg_omen";
 const OMEN_SERIES: &[&str] = &["NYSE_ADVANCES", "NYSE_DECLINES", "NYSE_NEW_HIGHS", "NYSE_NEW_LOWS", "NYSE_COMP"];
 const NOTE_OMEN: &str = "[Declared adaptation (R4 #340) + 3 counted unstated choices (R4 #339/#400)] Printed: the signal, its 30-day life, short while the McClellan Oscillator is negative, flat while positive; old 2.4% of issues form not used. Choices: (1) the signal day itself is the first of the 30 days; (2) an oscillator of exactly zero changes nothing (a short stays short, flat stays flat); (3) a new signal on day 31, the day after the 30 have run, is ignored like one inside them (taking it changes 12 trades). The site's conventions, not counted: McClellan Oscillator = 10% trend minus 5% trend of advances minus declines, seeded with the first value; breadth is published after the close, so fills are at the NEXT bar's close (R4 #374). Norgate NYSE breadth and NYSE Composite; run on actual US indices instead of \"the market\"; no costs. A run starts on 1991-05-28: the S&P 500 file has a holiday row (1991-05-27) with no NYSE breadth, and the site does not run across such a gap, so the signal of 1987-09-23 that the book names lies before the run. The book's row dated 10/10/96 equals our signal of 1995-10-10 (same counts; the year is a misprint). UNVERIFIED.";
 
-const NOTE: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339/#400)] Printed: the normalized NYSE McClellan Summation Index above +1500 is the buy and stays in effect until it drops below +1500; (A-D) is multiplied by 2000 over the day's total issues traded (advances, declines and unchanged); MCO = 10 percent trend (19-day EMA) minus 5 percent trend (39-day EMA) of that, MCOSI by the Miekka formula 1000 + MCO + S/Q - F/P with Q = 0.05 and P = 0.1, starting at 1000 with both trends at zero. The book gives no trade, only the signal. Counted: (1) the signal is traded in the index the rule is run on (SPX, DJI), long / flat; (2) the breadth is published after the close, so a signal read at a close is filled at the next close (as K1's gmsi, R4 #374). Engine conventions, not counted (R4 #493): the trends start at zero on the first bar of the index series (not in 1965), a buy is a rise through +1500 from at or below it (a run that starts above waits for the next rise), a bar without breadth changes nothing, equal to +1500 is not below. The seed starts at bar 0 of the series the card runs on (SPX 1983, DJI 1970; NYSE breadth exists from 1965), not in 1965, so the absolute level depends on it (shown in the gate row). Same-family cards, not repeated here: gmsi_us (K1, Morris Nasdaq-style zero-cross rule on the summation index) and mpmm_summation35 (the 35 summation rule). At level 1200 on SPX the engine enters one bar later than the independent reference (25 Nov 2002 against 22 Nov 2002, index 1201.57 on 21 Nov); float drift is about 1e-12 and the cause was not found, so only the book's +1500 and the levels in mrgbi_diff.txt are checked.";
+const NOTE: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339/#400)] Printed: the normalized NYSE McClellan Summation Index above +1500 is the buy and stays in effect until it drops below +1500; (A-D) is multiplied by 2000 over the day's total issues traded (advances, declines and unchanged); MCO = 10 percent trend (19-day EMA) minus 5 percent trend (39-day EMA) of that, MCOSI by the Miekka formula 1000 + MCO + S/Q - F/P with Q = 0.05 and P = 0.1, starting at 1000 with both trends at zero. The book gives no trade, only the signal. Counted: (1) the signal is traded in the index the rule is run on (SPX, DJI), long / flat; (2) the breadth is published after the close, so a signal read at a close is filled at the next close (as K1's gmsi, R4 #374). Engine conventions, not counted (R4 #493): the trends start at zero on the first date of the breadth series (R4 #933), a buy is a rise through +1500 from at or below it (a run that starts above waits for the next rise), a bar without breadth changes nothing, equal to +1500 is not below. The absolute level depends on where the seed starts. Same-family cards, not repeated here: gmsi_us (K1, Morris Nasdaq-style zero-cross rule on the summation index) and mpmm_summation35 (the 35 summation rule).";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Miekka McClellan Summation Index Buy Signal: normalized NYSE MCOSI above +1500, out below", group: "Morris · Market Breadth Indicators (Ch.10)", session: 0,
@@ -43,7 +43,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if (id != ID && id != ID_OMEN) || from >= to || to >= x.r.len() { return None; }
     if id == ID_OMEN { return Some(omen(x, from, to)); }
     let lvl = p.get("level").copied().unwrap_or(1500.);
-    let (Some(a), Some(d), Some(u)) = (x.series(SERIES[0]), x.series(SERIES[1]), x.series(SERIES[2])) else { return Some(vec![]) };
+    let Some((past, adu)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933: the trends run from the series' first date
+    let (a, d, u) = (&adu[0], &adu[1], &adu[2]);
     let (pf, qs) = (0.1, 0.05);
     let (mut f, mut s) = (0.0, 0.0);
     let mut prev = f64::NAN;
@@ -51,8 +52,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut pend: Option<bool> = None;
     let c = &x.c;
     let mut out = vec![];
-    for i in 0..=to {
-        if i >= from {
+    for k in 0..=past + to {
+        let i = k.saturating_sub(past); // bar; history rows are before bar 0
+        if k >= past + from {
             match (pend.take(), cur) {
                 (Some(true), None) => cur = Some((i, c[i])),
                 (Some(false), Some((e, ep))) => {
@@ -62,13 +64,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 _ => {}
             }
         }
-        let tot = a[i] + d[i] + u[i];
+        let tot = a[k] + d[k] + u[k];
         if !(tot.is_finite() && tot > 0.0) { continue; }
-        let delta = (a[i] - d[i]) * 2000.0 / tot;
+        let delta = (a[k] - d[k]) * 2000.0 / tot;
         f += pf * (delta - f); s += qs * (delta - s);
         let si = 1000.0 + (f - s) + s / qs - f / pf;
         let was = prev; prev = si;
-        if i < from { continue; }
+        if k < past + from { continue; }
         if cur.is_none() && was.is_finite() && was <= lvl && si > lvl { pend = Some(true); }
         else if cur.is_some() && si < lvl { pend = Some(false); }
     }
