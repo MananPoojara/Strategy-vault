@@ -286,6 +286,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|\"Use a 50-day SMA and plot a 3-percent trading band around it. Then a 7-day SMA must cross outside the upper or lower band\" (p.141)",
             "E|\"The long entry rule requires that the 7-day SMA be beyond 1.03 times the 50-day SMA in order to purchase just above the highest high of the last 20 days. The opposite conditions are needed for the short trades.\" (p.142)",
             "X|\"The exit was on the close of the twentieth day\" (p.142)",
+            "A|Not stated: whether the entry day is one of the twenty; read as day 0: exit on the close 20 bars after the entry bar.",
             "X|$3,000 initial stop (Table 4.22) = 6 S&P points at $500 a point (p.134) [stop_pts default 6]",
             "A|The held stop and the opposite entry stop both at the open: the held stop fills, no reversal first."],
             "Printed pp.140-144, Table 4.22. S&P-500: $28,040, 22 winners of 58 trades (38%), PF 1.27. Buy stop = 20-day high (incl. signal day) + tick; short: 7-SMA < 0.97 x 50-SMA, sell stop 20-day low - tick. Opposite stop entry reverses."),

@@ -15,7 +15,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "F|\"Identify stocks trading very close to their 52-week highs\"; the 52-week high at least double the 52-week low; the 52-week high is also the stock's all-time high (Chapter 9 Rules 1-3)",
             "E|\"you would set a buy stop at $95.01\" (one cent over the box top = the 52-week high); the breakout must come on above-average volume, \"on lower than average volume - this is a danger sign and not a Darvas stock\" (Rules 4-6)",
-            "X|\"set a stop loss at the point of the breakout; your stop would be placed at $94.99\"; trailed \"below the bottom of the last box at $102.99\"; a maximum stop of 10% and \"not giving back more than 20% in profits\" (Rules 6, 7, 9)"],
+            "X|\"set a stop loss at the point of the breakout; your stop would be placed at $94.99\"; trailed \"below the bottom of the last box at $102.99\"; a maximum stop of 10% and \"not giving back more than 20% in profits\" (Rules 6, 7, 9). The stop works from the day after entry."],
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("bdarv_box", "Darvas box breakout (Burns)", "52-week-high breakout")) }
