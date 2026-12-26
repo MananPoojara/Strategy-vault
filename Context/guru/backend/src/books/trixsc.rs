@@ -1,7 +1,7 @@
 //! Gaston Sanchez / Francis A. Rivera (Omega Research), "TRIX System S&C" in the Traders' Tips of Stocks & Commodities V15:8 (Aug 1997, pp.379-381; research share Trading Knowledge I/
 //! Stocks & Commodities DVD 11.26/VOLUMES/V15/C08/TRADERS.pdf), the EasyLanguage system built on the NewTRIX function. Book id `trixsc`.
 //! TRIX = 100 x the one-bar change of the triple-smoothed log price (length 3); long on the close when TRIX crosses above zero or above its 8-bar linear regression value, short on the close
-//! when it crosses below either (stop-and-reverse: "a zero cross or a linear regression average cross will trigger a long/short entry", p.379; R4 #957 (2)). Lane K1 (3 Dec 2026, Q554 tier B, row A2234). Independent reference authors/conv-1123/K1/q554/trixsc_ref.py.
+//! when it crosses below either (stop-and-reverse: "a zero cross or a linear regression average cross will trigger a long/short entry", p.379; R4 #957 (2)). Lane K1 (3 Dec 2026, Q554 tier B, row A2234). Independent reference authors/conv-1123/K2-r957/trixsc_ref.py.
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "trixsc";
