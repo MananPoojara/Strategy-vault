@@ -138,12 +138,13 @@ fn lbr_rsi(c: &[f64], n: usize) -> Vec<f64> {
 }
 
 /// 2-period ROC "go home" state (ch.8): +1 when today's close is above yesterday's short-term pivot
-/// (pivot = yesterday's close + yesterday's ROC, ROC = C - C[n]), i.e. the ROC rose; -1 below; unchanged if equal.
+/// (pivot = yesterday's close + yesterday's ROC, ROC = C - C[n]), i.e. the ROC rose; -1 below; unchanged if equal
+/// (R4 #941 (a): the pivot is computed, so equal means within 1e-9 of the price).
 fn roc_state(c: &[f64], n: usize) -> Vec<f64> {
     let mut s = vec![0.0; c.len()];
     for i in n + 1..c.len() {
         let (r0, r1) = (c[i] - c[i - n], c[i - 1] - c[i - 1 - n]);
-        s[i] = if r0 > r1 { 1.0 } else if r0 < r1 { -1.0 } else { s[i - 1] };
+        s[i] = if crate::connors::dm_gt(r0, r1, c[i]) { 1.0 } else if crate::connors::dm_gt(r1, r0, c[i]) { -1.0 } else { s[i - 1] };
     }
     s
 }
@@ -1608,6 +1609,8 @@ mod tests {
             assert!((c[i - 1] + (c[i] - c[i - 2]) - piv[k]).abs() < 1e-9);
         }
         // go home: 11-2 long, 11-3 short, 11-6 short, 11-7 short, 11-8 long (11-1 needs a 10-27 close)
+        // R4 #941 (a): SPY 2002-02-07, pivot = close = 108.02; the float differences are unequal, the state is kept
+        assert_eq!(roc_state(&[109.85, 109.17, 108.70, 108.02], 2)[3], 0.0);
         let st = roc_state(&c, 2);
         assert_eq!(&st[3..], &[1.0, -1.0, -1.0, -1.0, 1.0]);
         for i in 3..8 {
