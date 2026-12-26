@@ -385,7 +385,7 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
         }
         "ptjmt_cvr2" => {
             let (r, ob, os) = (rsi(vc, u("rsi_n")), g("ob"), g("os"));
-            sar(x, from, to, &v.on(&|k| sign(k > 0 && r[k - 1] >= ob && r[k] < r[k - 1], k > 0 && r[k - 1] <= os && r[k] > r[k - 1])), u("hold"), None, 0.0, rs)
+            sar(x, from, to, &v.on(&|k| sign(k > 0 && r[k - 1] >= ob && dm_gt(r[k - 1], r[k], 100.0), k > 0 && r[k - 1] <= os && dm_gt(r[k], r[k - 1], 100.0))), u("hold"), None, 0.0, rs)
         }
         "ptjmt_cvr3" => {
             let (ma, pct, lag) = (sma(vc, u("ma")), g("pct") / 100.0, g("ma_lag").round().max(0.0) as usize);

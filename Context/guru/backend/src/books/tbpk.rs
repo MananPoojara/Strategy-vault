@@ -105,12 +105,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if bj == t || !sp[bj].is_finite() || !(d * sp[bj] > 15.0) { return None; }
         let (top, a) = if d > 0.0 { (h[bj], l[bj - 20..=bj].iter().cloned().fold(f64::INFINITY, f64::min)) } else { (l[bj], h[bj - 20..=bj].iter().cloned().fold(f64::NEG_INFINITY, f64::max)) };
         let rng = top - a;
-        let (z1, z2) = (top - d * 0.618 * rng, top - d * 0.382 * rng);
+        // rng carries the side's sign, so one formula retraces both ways (p.70, R4 #943 (1a))
+        let (z1, z2) = (top - 0.618 * rng, top - 0.382 * rng);
         let (lo, hi) = if z1 <= z2 { (z1, z2) } else { (z2, z1) };
         if !(lo <= c[t] && c[t] <= hi) { return None; }
         let z = (1..=t).rev().find(|&j| d * sg[j] > 0.0 && !(d * sg[j - 1] > 0.0))?;
         if !(d * sg[t] > 0.0) { return None; }
-        if !((z + 1)..=t).any(|k| d * (m[k] - sg[k]) < 0.0 && !(d * (m[k - 1] - sg[k - 1]) < 0.0)) { return None; }
+        // p.69 rule 5: the FIRST cross since the zero cross; a second one is no setup (R4 #943 1b)
+        if ((z + 1)..=t).filter(|&k| d * (m[k] - sg[k]) < 0.0 && !(d * (m[k - 1] - sg[k - 1]) < 0.0)).count() != 1 { return None; }
         let cw = if d > 0.0 { l[bj + 1..=t].iter().cloned().fold(f64::INFINITY, f64::min) } else { h[bj + 1..=t].iter().cloned().fold(f64::NEG_INFINITY, f64::max) };
         Some(if d > 0.0 { (h[t] + tick, cw - tick) } else { (l[t] - tick, cw + tick) })
     };
@@ -173,8 +175,8 @@ mod tests {
         assert!(c.iter().all(|d| matches!(d.status, crate::connors::Status::NotTestable(_)) != (d.id == "tbpk_first_prize")));
         assert!(super::reviewed("tbpk_first_prize") && super::params("tbpk_r2d2").is_none());
         // R4 #308 / lane X2: refused above 5% order-dependent (X2w/tbpk_share.tsv), on any unmeasured ticker and on single stocks
-        for t in ["DIA", "IWM", "DJI", "XLF", "XLE", "MDY", "TLT", "AAPL", "MSFT", "RELIANCE", "UNKNOWN"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_some(), "{t}"); }
-        for t in ["SPY", "QQQ", "SPX", "NDX", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "GLD", "XLY"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_none(), "{t}"); }
+        for t in ["QQQ", "NDX", "XLY", "IWM", "XLF", "XLE", "EFA", "NIFTYMIDCAP100", "AAPL", "MSFT", "RELIANCE", "UNKNOWN"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_some(), "{t}"); }
+        for t in ["SPY", "SPX", "NIFTY 50", "NIFTYBANK", "NIFTY BANK", "GLD", "DIA", "DJI", "MDY", "TLT"] { assert!(crate::intraday_ep6::held_note("tbpk_first_prize", t).is_none(), "{t}"); }
         let def = c.iter().find(|d| d.id == "tbpk_first_prize").unwrap();
         assert!(crate::instrument_policy::tradable_check_issue(def, "AAPL", true).is_some_and(|i| i.status == "not_testable" && i.note.contains("single stock")));
         assert!(crate::instrument_policy::tradable_check_issue(def, "SPY", false).is_none());
@@ -191,7 +193,7 @@ mod tests {
         let x = Ctx::new(rows, rows, &[]);
         let t = super::run("tbpk_first_prize", &x, 0, rows.len() - 1, &Params::from([("order".to_string(), 0.0)])).unwrap();
         let stop_days: Vec<usize> = t.iter().filter(|z| !z.open && z.reason.starts_with("stop") && !z.reason.starts_with("stop (gapped")).map(|z| z.exit_i).collect();
-        for d in ["2023-09-28", "2024-01-23"] {
+        for d in ["2023-09-28"] {
             let i = rows.iter().position(|r| r.date == d).unwrap();
             assert!(stop_days.contains(&i), "{d}: a stop exit that day");
         }

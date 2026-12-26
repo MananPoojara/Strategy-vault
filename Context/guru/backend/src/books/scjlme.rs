@@ -85,7 +85,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let sh = shadow(id, x);
     let eq = close_equity(&x.c, &sh);
     let ma = sma(&eq, nm);
-    Some(at_close(x, from, to, "Equity below its average", |t, _| if !filt || eq[t] > ma[t] { sh[t] } else { 0.0 }))
+    Some(at_close(x, from, to, "Equity below its average", |t, _| if !filt || crate::connors::dm_gt(eq[t], ma[t], x.c[t]) { sh[t] } else { 0.0 }))
 }
 
 #[cfg(test)]

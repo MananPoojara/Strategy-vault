@@ -76,10 +76,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let st = if dir > 0. { st.max(cand) } else { st.min(cand) };
                     if (dir > 0. && l[d] <= st) || (dir < 0. && h[d] >= st) {
                         out.push(t(dir, e, ep, "close", d, if dir > 0. { o[d].min(st) } else { o[d].max(st) }, "trailing stop", false, d)); pos = None;
-                    } else { pos = Some((dir, e, ep, st)); }
+                        // the stop was hit before the close, so the close of this day can take a new entry (R4 #943 (3))
+                    } else { pos = Some((dir, e, ep, st)); continue; }
+                } else {
                     continue;
                 }
-                continue;
             }
             // setup day s = d-1, entry on the close of day d
             if d < 4 || d - 1 < n { continue; }
