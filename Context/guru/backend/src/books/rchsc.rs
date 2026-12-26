@@ -14,7 +14,7 @@ pub const REVIEWED: &[&str] = &["rchsc_ema12m", "rchsc_band12m", "rchsc_stoch10"
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 macro_rules! monthly { () => { "[Declared readings] Month-end bars: the last trading day of each month (the last data bar never counts as a month end); 12-month exponential average with weight 2/(n+1), started at the first month-end close. Signals on the month's last close, filled at the next month's first open (option: that close). Long or cash. The author's test is the Johannesburg Stock Exchange index (not held); US and India indices, ETFs and stocks are a declared application." } }
-const NOTE_EMA: &str = concat!(monthly!(), " Buy when the 12-month exponential average turns up (above last month's value), sell when it turns down (below last month's value); an unchanged value changes nothing. Book: JSE Actuaries All Market Index Aug 1982-Jul 1992, seven buys and seven sells, +419.4% (p.20).");
+const NOTE_EMA: &str = concat!(monthly!(), " Buy when the 12-month exponential average turns up (above last month's value), sell when it turns down (below last month's value); an unchanged value changes nothing. The first known slope is not a change of direction: nothing is bought until the average has changed direction once (R4 #936). Book: JSE Actuaries All Market Index Aug 1982-Jul 1992, seven buys and seven sells, +419.4% (p.20).");
 const NOTE_BAND: &str = concat!(monthly!(), " Bands 10% above and below the 12-month exponential average ('The user chooses how wide', p.18; width is an option): buy on a month-end close above the upper band, sell on a month-end close below the lower band, nothing in between. Book: JSE, three transactions to July 1992, +371.65% (p.20).");
 const NOTE_STO: &str = "[Declared readings] Daily. %K = 100 x (close - lowest low)/(highest high - lowest low) over 10 days; D = 3-day simple average of %K (the D period is not printed: 'simply a smoothed version of the K line'). Get ready to buy when %K turns up (higher than yesterday after yesterday was at or below the day before) from a value below 20; buy when %K then crosses above D (the same day counts). Get ready to sell when %K turns down from a peak at or above 80 ('between 80 and 90': the upper bound is not applied); sell when %K then crosses below D. A new get-ready signal cancels the opposite one. Long or cash; fills at the next day's open. Book: Rand gold price Aug 1992-Jan 1993, seven transactions, +14.2% (gold not held). US and India indices, ETFs and stocks are a declared application.";
 
@@ -96,16 +96,19 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let mo = period_ends(x, true);
     let e = on_ends(&mo, c, |v| ema_first(v, n));
     let band = g("band", 10.) / 100.;
-    let (mut cur, mut prev) = (0i8, f64::NAN);
+    let (mut cur, mut prev, mut known) = (0i8, f64::NAN, None);
     for i in 0..len {
         if mo[i] {
             cur = if id == "rchsc_ema12m" {
                 if e[i] > prev { 1 } else if e[i] < prev { 0 } else { cur }
             } else if c[i] > e[i] * (1. + band) { 1 } else if c[i] < e[i] * (1. - band) { 0 } else { cur };
+            if known.is_none() && (e[i] > prev || e[i] < prev) { known = Some(i); }
             prev = e[i];
         }
         tgt[i] = cur;
     }
+    // R4 #936: the first known slope is not a change of direction
+    if let ("rchsc_ema12m", Some(k)) = (id, known) { crate::books::rbtie::drop_first_state(&mut tgt, k); }
     Some(target_trades(x, &tgt, from, to, g("fill", 0.) < 0.5, if id == "rchsc_ema12m" { "12-month EMA turn" } else { "12-month EMA bands" }))
 }
 
@@ -113,6 +116,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn the_first_known_slope_is_not_bought() { // R4 #936: rising from the start, falls, rises again
+        let (mut rows, mut dn) = (vec![], 10959i64);
+        for k in 0..600 {
+            let v = 100. + if k < 200 { k as f64 } else if k < 400 { 400. - k as f64 } else { k as f64 - 400. };
+            rows.push(Row { ticker: "T".into(), date: ymd(dn), open: v, high: v, low: v, close: v, volume: None });
+            dn += if k % 5 == 4 { 3 } else { 1 };
+        }
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run("rchsc_ema12m", &x, 0, rows.len() - 1, &Params::new()).unwrap();
+        assert!(t.len() == 1 && t[0].legs[0].i > 400, "{t:?}");
+    }
     #[test]
     fn monthly_and_stochastic_rules_trade_on_their_signals() {
         let (mut rows, mut dn) = (vec![], 10959i64); // Monday 2000-01-03, weekdays only
