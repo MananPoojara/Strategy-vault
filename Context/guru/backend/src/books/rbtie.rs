@@ -59,6 +59,12 @@ pub fn mk(d: f64, ei: usize, ep: f64, kind: &'static str, xi: usize, xp: f64, wh
 /// Target position per bar, decided at that bar's close (1 long, -1 short, 0 flat), turned into trades inside [from, to].
 /// The position changes only on a bar where the target changes, so a window never opens in the middle of an old signal.
 /// Fill at that close, or (next_open) at the next bar's open (no fill after `to`). A position still open is marked at c[to].
+/// R4 #930: the state at bar `k`, the first one that is known, is not a signal: flat until the target first differs from it.
+pub fn drop_first_state(tgt: &mut [i8], k: usize) {
+    let Some(&v) = tgt.get(k) else { return };
+    tgt[k..].iter_mut().take_while(|t| **t == v).for_each(|t| *t = 0);
+}
+
 pub fn target_trades(x: &Ctx, tgt: &[i8], from: usize, to: usize, next_open: bool, why: &str) -> Vec<Trade> {
     let (mut out, mut cur) = (vec![], None::<(i8, usize, f64)>);
     let kind = if next_open { "open" } else { "close" };
@@ -119,6 +125,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn first_known_state_is_not_a_signal() { // R4 #930
+        let mut t = vec![0, 0, 1, 1, -1, 1];
+        super::drop_first_state(&mut t, 2);
+        assert_eq!(t, [0, 0, 0, 0, -1, 1]);
+        // prices rising from the first bar: no crossing is ever seen
+        let mut r = crate::books::sctraub::tests::bars(200);
+        for (i, b) in r.iter_mut().enumerate() { let c = 100. + i as f64; (b.open, b.high, b.low, b.close) = (c, c, c, c); }
+        let x = Ctx::new(&r, &r, &[]);
+        for (run, id) in [(crate::books::ehpred::run as fn(&str, &Ctx, usize, usize, &Params) -> Option<Vec<Trade>>, "ehpred_simple"), (crate::books::elliottichi::run, "elliottichi_tk"), (crate::books::pattrd::run, "pattrd_model_d")] {
+            assert!(run(id, &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty(), "{id}");
+        }
+    }
+
     use super::*;
     use crate::Row;
     fn bars(c: &[f64], v: Option<&[f64]>) -> Vec<Row> {

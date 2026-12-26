@@ -3,7 +3,7 @@
 //! The MACD signal is the crossing of its two exponential lines; the moving average is the centre line of the Bollinger Band, used 'as a price area for entry and stop'.
 //! Book id `pattrd`. Lane K1 (catalogue-1214, D073250). Independent reference authors/conv-1123/K1/cat1214/pattrd_ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::target_trades;
+use super::rbtie::{drop_first_state, target_trades};
 
 pub const BOOK: &str = "pattrd";
 const ID: &str = "pattrd_model_d";
@@ -39,11 +39,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let macd: Vec<f64> = ef.iter().zip(&es).map(|(a, b)| a - b).collect();
     let sig = ema(&macd, sg);
     let warm = s.max(ma) + sg;
-    let tgt: Vec<i8> = (0..c.len()).map(|i| {
+    let mut tgt: Vec<i8> = (0..c.len()).map(|i| {
         if i < warm || i + 1 < ma { return 0; }
         let m = c[i + 1 - ma..=i].iter().sum::<f64>() / ma as f64;
         if macd[i] > sig[i] && c[i] > m { 1 } else if macd[i] < sig[i] && c[i] < m { -1 } else { 0 }
     }).collect();
+    drop_first_state(&mut tgt, warm.max(ma - 1)); // R4 #930: the MACD signal is a crossing (p.1)
     Some(target_trades(x, &tgt, from, to, false, "MACD and moving average disagree"))
 }
 
