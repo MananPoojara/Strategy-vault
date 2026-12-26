@@ -62,7 +62,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for i in from..=to {
         if let Some((ei, epx)) = pos {
             let hit = match ex { 1 => c[i] > c[i - 1], 2 => cr[i] > 50., 3 => cr[i] > 70., 4 => c[i] > m3[i], _ => c[i] > m5[i] };
-            if hit { out.push(tr(1., ei, epx, i, c[i], "Exit", "limit", false)); pos = None; } else { continue; }
+            if hit { out.push(tr(1., ei, epx, i, c[i], "Exit", "limit", false)); pos = None; }
+            continue; // R4 #969: the position was open at the start of day i, so day i has no limit order
         }
         if pos.is_none() && i > from && i >= 1 && setup(i - 1) {
             let lim = c[i - 1] * (1. - xp);
@@ -81,6 +82,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn no_limit_order_on_the_day_of_a_close_exit() {
+        let mut c = 50.0;
+        let r: Vec<crate::Row> = (0..600).map(|i| {
+            let o = c;
+            c *= match (i % 40 >= 30, i % 2 == 0) { (true, true) => 0.95, (true, false) => 1.01, (false, true) => 1.03, (false, false) => 0.99 };
+            crate::Row { ticker: "T".into(), date: format!("{i:04}"), open: o, high: o.max(c) * 1.01, low: o.min(c) * 0.95, close: c, volume: Some(1e6) }
+        }).collect();
+        let x = Ctx::new(&r, &[], &[]);
+        let p: Params = [("y", 2.5), ("x", 2.0), ("exit", 1.0)].iter().map(|&(k, v)| (k.to_string(), v)).collect();
+        let t = run(ID, &x, 0, r.len() - 1, &p).unwrap();
+        assert!(t.len() > 5);
+        // a trade that lasted past its entry day closed at a close: the next order cannot fill that same day
+        assert!(t.windows(2).all(|w| w[0].exit_i == w[0].legs[0].i || w[1].legs[0].i > w[0].exit_i));
+    }
     #[test]
     fn crsi_is_bounded_and_streak_resets_on_an_unchanged_close() {
         let c: Vec<f64> = (0..300).map(|i| 50. + ((i * 7) % 11) as f64 * 0.5 + if i % 5 == 0 { 0. } else { 0.3 }).collect();
