@@ -210,7 +210,7 @@ fn adjusted_pick(day: &[opt::Q], e: u32, s: f64, trend: i32) -> Option<(Contract
     if trend > 0 { path.reverse(); }
     path.into_iter().find_map(|k| {
         let c = Contract { expiry: e, put: false, strike: k };
-        opt::find(day, c).and_then(|q| q.fill_close()).filter(|&p| tv(k, p) >= 0.40).map(|p| (c, p))
+        opt::find(day, c).and_then(|q| q.fill_close()).filter(|&p| crate::intraday::px_ge(tv(k, p), 0.40)).map(|p| (c, p))
     })
 }
 
