@@ -193,17 +193,20 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "ch_ntt_to_buy" | "ch_ntt_to_buy_nse" => {
             let names = if id == "ch_ntt_to_buy" { NYSE } else { NSE };
-            let Some(s) = names.iter().map(|k| x.series(k)).collect::<Option<Vec<&[f64]>>>() else { return Some(vec![]) };
-            let to_v: Vec<f64> = (0..x.r.len()).map(|i| {
+            let Some(y) = names.iter().map(|k| x.series(k)).collect::<Option<Vec<&[f64]>>>() else { return Some(vec![]) };
+            // R4 #933: the NYSE oscillator and its arming start on the breadth's own history
+            let (past, s) = match super::history(x, names).filter(|_| id == "ch_ntt_to_buy") { Some(h) => h, None => (0, y.iter().map(|v| v.to_vec()).collect()) };
+            let n = past + x.r.len();
+            let to_v: Vec<f64> = (0..n).map(|i| {
                 let (up, dn) = (s[0][i] * s[2][i], s[1][i] * s[3][i]);
                 if up + dn > 0. { (up - dn) / (up + dn) } else { f64::NAN }
             }).collect();
             let sm = sma(&to_v, u("sma"));
             let em = ema(&sm, u("ema"));
             let lvl = g("level");
-            let mut sig = vec![false; x.r.len()];
+            let mut sig = vec![false; n];
             let mut armed = false;
-            for i in 1..x.r.len() {
+            for i in 1..n {
                 if !sm[i].is_finite() { armed = false; continue; }
                 if sm[i] < lvl { armed = true; }
                 if armed && em[i].is_finite() && em[i - 1].is_finite() && sm[i - 1].is_finite() && sm[i] > em[i] && sm[i - 1] <= em[i - 1] {
@@ -212,7 +215,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 }
             }
             let m = u("months");
-            let entry = |i: usize, _: f64| [sig[i].then_some((1., Kind::NextClose)), None];
+            // R4 #926: a history signal still within its holding months is a position already in force: signals before its end are not entries
+            let old: Vec<&String> = super::full_series(names[0]).map_or(vec![], |f| f.keys().take(past).collect());
+            let dates = old.iter().map(|d| d.as_str()).chain(x.r[..from].iter().map(|r| r.date.as_str()));
+            let until = dates.enumerate().fold(String::new(), |u, (j, d)| if sig[j] && *d >= *u { add_months(d, m) } else { u });
+            let entry = |i: usize, _: f64| [(sig[past + i] && x.r[i].date >= until).then_some((1., Kind::NextClose)), None];
             let ex = |i: usize, q: &Pos| (x.r[i].date >= add_months(&x.r[q.i].date, m)).then(|| format!("{m} calendar months after entry · close"));
             run_sys(x, from, to, &Sys { entry: &entry, exit_close: &ex, exit_open: &none_exit, trail: &no_trail, stop_pts: 0., stop_ref: 0., oneway: false })
         }

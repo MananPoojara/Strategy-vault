@@ -351,6 +351,26 @@ fn sma_gaps(v: &[f64], n: usize) -> Vec<f64> {
     (0..v.len()).map(|i| if i + 1 >= n { v[i + 1 - n..=i].iter().sum::<f64>() / n as f64 } else { f64::NAN }).collect()
 }
 
+/// R4 #926: `sig` covers the series' history (`past` rows), then the bars. A same-way signal while the position from
+/// before the first bar is still held opens nothing. shortcut: only the time exit and the opposite signal end it (the price
+/// stop is unknown before the first bar).
+fn after_history(sig: &[i8], past: usize, hold: usize, restart: bool) -> Vec<i8> {
+    let (mut dir, mut end, mut out) = (0, 0, sig[past..].to_vec());
+    for (k, &s) in sig.iter().enumerate() {
+        if k < past {
+            if s != 0 && (s != dir || k >= end) { (dir, end) = (s, k + hold); }
+            continue;
+        }
+        if dir == 0 || k > end || s == -dir { break; }
+        if k == end {
+            if !(restart && s == dir) { break; }
+            end = k + hold;
+        }
+        out[k - past] = 0;
+    }
+    out
+}
+
 /// Calendar Friday (1970-01-01 was a Thursday).
 fn friday(date: &str) -> bool {
     (crate::day_number(date) + 4).rem_euclid(7) == 5
@@ -376,6 +396,8 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
     let ser = |name: &str| x.series(name).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
     let pre = |us: &'static str, nse: &'static str| if id.ends_with("_nse") { nse } else { us };
     let rs = p.get("restart").map_or(true, |v| *v >= 0.5); // cvr4 has no such param
+    // R4 #933: the series' own history before the first bar in front (`past` rows); a missing series stays NaN
+    let hist = |names: &[&str]| super::history(x, names).unwrap_or_else(|| (0, names.iter().map(|k| ser(k)).collect()));
     match id {
         "ptjmt_cvr1" => {
             let len = u("len");
@@ -411,25 +433,30 @@ fn run_with(id: &str, x: &Ctx, v: &Vx, from: usize, to: usize, p: &Params) -> Ve
             sar(x, from, to, &sig, u("hold"), None, 0.0, rs)
         }
         "ptjmt_trin_reversals" | "ptjmt_trin_reversals_nse" | "ptjmt_trin_reversals_20" | "ptjmt_trin_reversals_20_nse" => {
-            let (a, look) = (sma_gaps(&ser(pre("NYSE_TRIN", "NSE_TRIN")), u("ma")), u("look"));
+            let (past, t) = hist(&[pre("NYSE_TRIN", "NSE_TRIN")]);
+            let (a, look) = (sma_gaps(&t[0], u("ma")), u("look"));
             // yesterday's average is the highest (lowest) of the last `look` averages, yesterday included
             let ext = |i: usize, hi: bool| i >= look && a[i - look..i].iter().all(|&y| if hi { a[i - 1] >= y } else { a[i - 1] <= y });
-            let sig: Vec<i8> = (0..n).map(|i| sign(ext(i, true) && a[i] < a[i - 1], ext(i, false) && a[i] > a[i - 1])).collect();
+            let sig: Vec<i8> = (0..past + n).map(|i| sign(ext(i, true) && a[i] < a[i - 1], ext(i, false) && a[i] > a[i - 1])).collect();
+            let sig = after_history(&sig, past, u("hold"), rs);
             sar(x, from, to, &sig, u("hold"), None, 0.0, rs)
         }
         "ptjmt_trin_thrusts" | "ptjmt_trin_thrusts_nse" => {
-            let (t, th) = (ser(pre("NYSE_TRIN", "NSE_TRIN")), g("thrust") / 100.0);
-            let sig: Vec<i8> = (0..n).map(|i| sign(i > 0 && t[i] <= t[i - 1] * (1.0 - th), i > 0 && t[i] >= t[i - 1] * (1.0 + th))).collect();
+            let ((past, cols), th) = (hist(&[pre("NYSE_TRIN", "NSE_TRIN")]), g("thrust") / 100.0);
+            let t = &cols[0];
+            let sig: Vec<i8> = (0..past + n).map(|i| sign(i > 0 && t[i] <= t[i - 1] * (1.0 - th), i > 0 && t[i] >= t[i - 1] * (1.0 + th))).collect();
+            let sig = after_history(&sig, past, u("hold"), rs);
             sar(x, from, to, &sig, u("hold"), None, g("stop") / 100.0, rs)
         }
         "ptjmt_padi" | "ptjmt_padi_nse" => {
             let pre = pre("NYSE_ADV_DEC", "NSE_ADV_DEC");
-            let (adv, dec, unch) = (ser(&format!("{pre}.Advances")), ser(&format!("{pre}.Declines")), ser(&format!("{pre}.Unchanged")));
-            let pct = |v: &[f64]| -> Vec<f64> { (0..n).map(|i| 100.0 * v[i] / (adv[i] + dec[i] + unch[i])).collect() };
-            let (aa, da) = (sma_gaps(&pct(&adv), u("avg")), sma_gaps(&pct(&dec), u("avg")));
+            let (past, cols) = hist(&[&format!("{pre}.Advances"), &format!("{pre}.Declines"), &format!("{pre}.Unchanged")]);
+            let (adv, dec, unch) = (&cols[0], &cols[1], &cols[2]);
+            let pct = |v: &[f64]| -> Vec<f64> { (0..past + n).map(|i| 100.0 * v[i] / (adv[i] + dec[i] + unch[i])).collect() };
+            let (aa, da) = (sma_gaps(&pct(adv), u("avg")), sma_gaps(&pct(dec), u("avg")));
             let (ma, lv) = (x.sma_n(u("trend")), g("level"));
             let sig: Vec<i8> = (0..n)
-                .map(|i| sign(i > 0 && da[i - 1] >= lv && da[i] < da[i - 1] && x.c[i] > ma[i], i > 0 && aa[i - 1] >= lv && aa[i] < aa[i - 1] && x.c[i] < ma[i]))
+                .map(|i| { let k = past + i; sign(k > 0 && da[k - 1] >= lv && da[k] < da[k - 1] && x.c[i] > ma[i], k > 0 && aa[k - 1] >= lv && aa[k] < aa[k - 1] && x.c[i] < ma[i]) })
                 .collect();
             sar(x, from, to, &sig, u("hold"), None, g("stop") / 100.0, rs)
         }

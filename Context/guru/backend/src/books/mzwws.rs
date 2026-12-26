@@ -549,20 +549,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "mzwws_double_91" | "mzwws_double_91_nse" => {
             let s = if id.ends_with("_nse") { NSE_UV } else { NYSE_UV };
-            let (Some(u), Some(dv)) = (x.series(s[0]), x.series(s[1])) else { return Some(vec![]) };
+            let Some((past, uv)) = super::history(x, &[s[0], s[1]]) else { return Some(vec![]) }; // R4 #933: a first 9-to-1 day before bar 0 counts
+            let (u, dv) = (&uv[0], &uv[1]);
             let thr = g("ratio");
             let w = g("window_months") as i64;
-            let dn: Vec<i64> = x.r.iter().map(|r| { let (y, m, d) = ymd(&r.date); dnum(y, m, d) }).collect();
-            let nine: Vec<bool> = (0..n).map(|i| u[i].is_finite() && dv[i].is_finite() && dv[i] > 0.0 && u[i] / dv[i] >= thr).collect();
+            let dates: Vec<&str> = super::full_series(s[0]).map_or(vec![], |m| m.keys().take(past).map(String::as_str).collect());
+            let dates: Vec<&str> = dates.into_iter().chain(x.r.iter().map(|r| r.date.as_str())).collect();
+            let dn: Vec<i64> = dates.iter().map(|d| { let (y, m, d) = ymd(d); dnum(y, m, d) }).collect();
+            let nine: Vec<bool> = (0..past + n).map(|i| u[i].is_finite() && dv[i].is_finite() && dv[i] > 0.0 && u[i] / dv[i] >= thr).collect();
             let mut last: Option<usize> = None;
-            let mut sig = vec![false; n];
-            for i in 0..n {
+            let mut sig = vec![false; past + n];
+            for i in 0..past + n {
                 if nine[i] {
-                    if let Some(j) = last { if add_months(dn[j], w, ymd(&x.r[j].date)) >= dn[i] { sig[i] = true; } }
+                    if let Some(j) = last { if add_months(dn[j], w, ymd(dates[j])) >= dn[i] { sig[i] = true; } }
                     last = Some(i);
                 }
             }
-            hold_months(x, from, to, &sig, g("hold_months") as i64, "double 9-to-1 up-volume days")
+            hold_months(x, from, to, &sig[past..], g("hold_months") as i64, "double 9-to-1 up-volume days")
         }
         "mzwws_preholiday" | "mzwws_holiday_optimal" => holiday(id, x, from, to, g("include_post") >= 0.5, g("thanks_min") / 100.0),
         "mzwws_summer" => {

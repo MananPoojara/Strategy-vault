@@ -91,20 +91,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 }
 
 fn ad(x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    let (a, d) = (x.series(SERIES[0])?, x.series(SERIES[1])?);
+    let (past, cols) = super::history(x, &[SERIES[0], SERIES[1]])?; // R4 #933
+    let (a, d) = (&cols[0][..], &cols[1][..]);
     let g = |k: &str, def: f64| p.get(k).copied().unwrap_or(def);
     let (n, buy, short) = (g("days", 3.).round().max(1.) as usize, g("buy", 0.92), g("short", 1.35));
     // the run ends with the breadth file
-    let end = (0..=to).rev().find(|&i| a[i].is_finite() && d[i].is_finite())?;
+    let end = (0..=to).rev().find(|&i| a[past + i].is_finite() && d[past + i].is_finite())?;
     let ratio = |i: usize| a[i + 1 - n..=i].iter().sum::<f64>() / d[i + 1 - n..=i].iter().sum::<f64>();
     let trade = |(e, dir): (usize, f64), signal_i: usize, j: usize, px: f64, open: bool, reason: &str|
         Trade { dir, legs: vec![Leg { i: e, px: x.o[e], w: 1.0 }], exit_i: j, exit_px: px, reason: reason.into(), entry_kind: "open", signal_i, open, exits: vec![] };
     let mut out = Vec::new();
     let mut held: Option<(usize, f64)> = None; // fill bar, direction
-    for i in n.max(from.saturating_sub(1))..end {
-        let (prev, now) = (ratio(i - 1), ratio(i));
-        let dir = if prev <= buy && now > buy { 1.0 } else if prev >= short && now < short { -1.0 } else { continue };
-        if held.is_some_and(|h| h.1 == dir) { continue; }
+    let signal = |k: usize| { let (prev, now) = (ratio(k - 1), ratio(k)); if prev <= buy && now > buy { Some(1.0) } else if prev >= short && now < short { Some(-1.0) } else { None } };
+    let start = n.saturating_sub(past).max(from.saturating_sub(1));
+    let standing = (n..past + start).filter_map(signal).last(); // R4 #926 / #930: the line crossed last before the walk is not entered again
+    for i in start..end {
+        let Some(dir) = signal(past + i) else { continue };
+        if held.map_or(standing, |h| Some(h.1)) == Some(dir) { continue; }
         if let Some(h) = held { out.push(trade(h, i, i + 1, x.o[i + 1], false, "opposite line")); }
         held = Some((i + 1, dir));
     }

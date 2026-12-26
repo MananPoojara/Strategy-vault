@@ -4,7 +4,7 @@
 //! swing system, cycles and zero balance are NotTestable. Printed page = PDF page - 13.
 //! Sources, transcription and checks: library/apsmts/.
 use super::apta::bars;
-use super::apwms::{a_minus_d, ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
+use super::apwms::{ema_a, moving_total, run_ls, sma, wma, NSE_AD, NYSE_AD};
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 
 /// Admitted 2026-10-24 (authors/appel/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
@@ -198,23 +198,30 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
     Some(match id {
         "apsmts_cats_dogs" => {
             // lane F3 (R4 #294 (2)), p.182-183: weekly OTC Composite / NYSE Index ratio vs its .20 exponential average
-            let (Some(nq), Some(ny)) = (x.series("NASDAQ_COMP"), x.series("NYSE_COMP")) else { return Some(vec![]) };
+            let Some((past, y)) = super::history(x, &["NASDAQ_COMP", "NYSE_COMP"]) else { return Some(vec![]) }; // R4 #933
+            let (nq, ny) = (&y[0], &y[1]);
             let wk = bars(x, 1);
+            let old = super::history_weeks(&super::history_dates(x, "NASDAQ_COMP"), past, |j| nq[j].is_finite() && ny[j].is_finite());
             let rd = |v: f64| if g("round") > 0.5 { (v * 100.0).round() / 100.0 } else { v };
             let (a, mut e) = (g("a"), f64::NAN);
             let mut st: Vec<(f64, f64)> = Vec::with_capacity(wk.len()); // (ratio, average) per week
-            for (k, &i) in wk.iter().enumerate() {
-                let start = if k == 0 { 0 } else { wk[k - 1] + 1 };
+            let h = old.len();
+            for k in 0..h + wk.len() {
                 // the indices' weekly close: their last close inside the traded instrument's week
-                let r = (start..=i).rev().find(|&j| nq[j].is_finite() && ny[j].is_finite()).map_or(f64::NAN, |j| rd(nq[j] / ny[j]));
+                let r = if k < h { rd(nq[old[k]] / ny[old[k]]) } else {
+                    let start = if k == h { 0 } else { past + wk[k - h - 1] + 1 };
+                    (start..=past + wk[k - h]).rev().find(|&j| nq[j].is_finite() && ny[j].is_finite()).map_or(f64::NAN, |j| rd(nq[j] / ny[j]))
+                };
                 if r.is_finite() { e = if e.is_finite() { rd(e + a * (r - e)) } else { r }; }
                 st.push((r, e));
             }
+            let side = |k: usize| { let (r, e) = st[k]; if !(r.is_finite() && e.is_finite()) || r == e { 0 } else if r > e { 1i8 } else { -1 } }; // a tie keeps the current signal (p.182)
+            let mut standing = (0..h).rev().map(side).find(|s| *s != 0).unwrap_or(0); // R4 #926
             run_ls(x, &wk, from, to, lo, |k, _| {
-                let (r, e) = st[k];
-                if !(r.is_finite() && e.is_finite()) || r == e { None } // a tie keeps the current signal (p.182)
-                else if r > e { Some((1, "OTC/NYSE ratio above its .20 exponential average".into())) }
-                else { Some((-1, "OTC/NYSE ratio below its .20 exponential average".into())) }
+                let s = side(h + k);
+                if s == 0 || s == standing { return None; }
+                standing = 0;
+                Some((s, if s > 0 { "OTC/NYSE ratio above its .20 exponential average" } else { "OTC/NYSE ratio below its .20 exponential average" }.into()))
             })
         }
         "apsmts_pen" => {
@@ -329,10 +336,11 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             })
         }
         "apsmts_ad_obos" | "apsmts_ad_obos_nse" => {
-            let Some(p) = a_minus_d(x, id.ends_with("_nse")) else { return Some(vec![]) };
+            let Some((past, ad)) = super::history(x, if id.ends_with("_nse") { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) }; // R4 #933
+            let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
             let (t, lv) = (moving_total(&p, u("n")), g("level"));
             let (mut below, mut above) = (false, false);
-            run_ls(x, &daily, from, to, true, |_, i| {
+            let mut step = |i: usize| -> Option<(i8, String)> {
                 if !fin(t[i]) {
                     return None;
                 }
@@ -350,6 +358,13 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     out = Some((0, "A-D total fell back below the overbought line".into()));
                 }
                 out
+            };
+            // R4 #926: a long already in force from the history is not entered
+            let mut standing = (0..past).filter_map(&mut step).last().map_or(-2, |s| s.0);
+            run_ls(x, &daily, from, to, true, |_, i| {
+                let s = step(past + i).filter(|s| s.0 != standing)?;
+                standing = -2;
+                Some(s)
             })
         }
         "apsmts_filter5" => {

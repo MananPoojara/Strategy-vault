@@ -859,12 +859,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "ats_trin_thrust" | "ats_trin_thrust_nse" => {
             let Some(tr) = x.series(if id == "ats_trin_thrust" { "NYSE_TRIN" } else { "NSE_TRIN" }) else { return Some(vec![]) };
             let th = g("thrust") / 100.0;
+            // R4 #933: the NSE twin's first bar compares with the TRIN's own previous print
+            let prior = x.r.first().filter(|_| id == "ats_trin_thrust_nse").and_then(|r| super::full_series("NSE_TRIN")?.range(..r.date.clone()).next_back()).map(|p| *p.1);
             let sig = |i: usize| {
-                if i == 0 {
-                    None
-                } else if ok(1.0) && tr[i] <= tr[i - 1] * (1.0 - th) {
+                let Some(prev) = i.checked_sub(1).map(|j| tr[j]).or(prior) else { return None };
+                if ok(1.0) && tr[i] <= prev * (1.0 - th) {
                     at_close(1.0)
-                } else if ok(-1.0) && tr[i] >= tr[i - 1] * (1.0 + th) {
+                } else if ok(-1.0) && tr[i] >= prev * (1.0 + th) {
                     at_close(-1.0)
                 } else {
                     None
@@ -875,20 +876,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "ats_padi" | "ats_padi_nse" => {
             let pre = if id == "ats_padi" { "NYSE_ADV_DEC" } else { "NSE_ADV_DEC" };
-            let (Some(a), Some(d), Some(un)) = (x.series(&format!("{pre}.Advances")), x.series(&format!("{pre}.Declines")), x.series(&format!("{pre}.Unchanged"))) else { return Some(vec![]) };
-            let tot: Vec<f64> = (0..n).map(|i| a[i] + d[i] + un[i]).collect();
+            let names = ["Advances", "Declines", "Unchanged"].map(|k| format!("{pre}.{k}"));
+            let Some((past, y)) = super::history(x, &names.each_ref().map(String::as_str)) else { return Some(vec![]) }; // R4 #933
+            let (a, d) = (&y[0], &y[1]);
+            let tot: Vec<f64> = (0..past + n).map(|i| a[i] + d[i] + y[2][i]).collect();
             let m = u("avg");
             // windowed mean: a missing breadth day blanks only the windows that contain it (the shared running-sum sma never recovers from a NaN)
-            let wma = |v: Vec<f64>| -> Vec<f64> { (0..n).map(|i| if i + 1 < m { f64::NAN } else { v[i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect() };
-            let ap = wma((0..n).map(|i| a[i] / tot[i]).collect());
-            let dp = wma((0..n).map(|i| d[i] / tot[i]).collect());
+            let wma = |v: Vec<f64>| -> Vec<f64> { (0..v.len()).map(|i| if i + 1 < m { f64::NAN } else { v[i + 1 - m..=i].iter().sum::<f64>() / m as f64 }).collect() };
+            let ap = wma((0..past + n).map(|i| a[i] / tot[i]).collect());
+            let dp = wma((0..past + n).map(|i| d[i] / tot[i]).collect());
             let (lv, ma) = (g("level") / 100.0, x.sma_n(u("trend")));
             let sig = |i: usize| {
-                if i == 0 {
+                let k = past + i;
+                if k == 0 {
                     None
-                } else if ok(-1.0) && ap[i - 1] >= lv && ap[i] < ap[i - 1] && c[i] < ma[i] {
+                } else if ok(-1.0) && ap[k - 1] >= lv && ap[k] < ap[k - 1] && c[i] < ma[i] {
                     at_close(-1.0)
-                } else if ok(1.0) && dp[i - 1] >= lv && dp[i] < dp[i - 1] && c[i] > ma[i] {
+                } else if ok(1.0) && dp[k - 1] >= lv && dp[k] < dp[k - 1] && c[i] > ma[i] {
                     at_close(1.0)
                 } else {
                     None

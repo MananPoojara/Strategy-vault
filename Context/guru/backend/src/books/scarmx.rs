@@ -46,15 +46,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.) as usize;
-    let s: Vec<&[f64]> = match (if id.ends_with("_nse") { SERIES_NSE } else { SERIES }).iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
-    let arms: Vec<f64> = (0..=to).map(|i| { let v = (s[0][i] / s[1][i]) / (s[2][i] / s[3][i]); if v.is_finite() { v } else { f64::NAN } }).collect();
+    let Some((past, s)) = super::history(x, if id.ends_with("_nse") { SERIES_NSE } else { SERIES }) else { return Some(vec![]) }; // R4 #933
+    let n = past + to;
+    let arms: Vec<f64> = (0..=n).map(|i| { let v = (s[0][i] / s[1][i]) / (s[2][i] / s[3][i]); if v.is_finite() { v } else { f64::NAN } }).collect();
     let (a, b) = (sma(&arms, g("fast", 21.)), sma(&arms, g("slow", 55.)));
-    let mut tgt = vec![0i8; to + 1];
+    let mut tgt = vec![0i8; n + 1];
     let mut pos = 0i8;
-    for i in 0..=to {
+    for i in 0..=n {
         if a[i].is_finite() && b[i].is_finite() { if a[i] < b[i] { pos = 1; } else if a[i] > b[i] { pos = -1; } }
         tgt[i] = pos;
     }
+    let before = past.checked_sub(1).map_or(0, |i| tgt[i]);
+    let mut tgt = tgt.split_off(past);
+    if before != 0 && tgt[0] == before { super::rbtie::drop_first_state(&mut tgt, 0); } // R4 #926
     Some(target_trades(x, &tgt, from, to, false, "Arms 21/55 cross"))
 }
 

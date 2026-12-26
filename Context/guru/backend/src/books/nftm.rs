@@ -71,14 +71,22 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 }
 
 /// AccuTrack result per bar (NaN until `warm` valid bars). EMA = TradeStation XAverage.
-pub fn accutrack(a: &[f64], b: &[f64], slow: usize, fast: usize, warm: usize) -> Vec<f64> {
+pub fn accutrack(a: &[f64], b: &[f64], past: &[f64], slow: usize, fast: usize, warm: usize) -> Vec<f64> {
     let (as_, af) = (2. / (slow as f64 + 1.), 2. / (fast as f64 + 1.));
     let (mut e1, mut e2, mut e3, mut n) = (f64::NAN, f64::NAN, f64::NAN, 0usize);
     let mut out = vec![f64::NAN; a.len()];
+    // R4 #933: the partner's average starts from its own closes before the first bar (`past`)
+    let mut seed = f64::NAN;
+    if let (false, Some(&b0)) = (past.is_empty(), b.first()) {
+        for w in [past, &[b0]].concat().windows(2) {
+            let p = w[1] / w[0] - 1.;
+            if p.is_finite() { seed = if seed.is_finite() { seed + as_ * (p - seed) } else { p }; }
+        }
+    }
     for i in 1..a.len() {
         let (pa, pb) = (a[i] / a[i - 1] - 1., b[i] / b[i - 1] - 1.);
         if !pa.is_finite() || !pb.is_finite() { if n >= warm { out[i] = e3; } continue; }
-        if n == 0 { e1 = pa; e2 = pb; e3 = pa - pb; } else {
+        if n == 0 { e1 = pa; e2 = if seed.is_finite() { seed + as_ * (pb - seed) } else { pb }; e3 = e1 - e2; } else {
             e1 += as_ * (pa - e1); e2 += as_ * (pb - e2); e3 += af * ((e1 - e2) - e3);
         }
         n += 1;
@@ -94,7 +102,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let col = g("xcol").round().clamp(2., 5.) as usize;
     let Some(b) = x.series(&format!("XMKT.C{col}")) else { return Some(vec![]) };
     let (slow, fast) = (g("slow").round().max(1.) as usize, g("fast").round().max(1.) as usize);
-    let s = accutrack(&x.c, b, slow, fast, slow + fast);
+    let past: Vec<f64> = crate::second::history_rows(x, &format!("XMKT.C{col}")).iter().map(|r| r.close).collect();
+    let s = accutrack(&x.c, b, &past, slow, fast, slow + fast);
     let next_open = g("fill") > 0.5;
     let mut out = vec![];
     let mut cur: Option<Trade> = None;
@@ -130,16 +139,16 @@ mod tests {
         // slow=1 (alpha 1), fast=1: result = today's % change difference
         let a = [100., 110., 99.];
         let b = [100., 100., 100.];
-        let s = accutrack(&a, &b, 1, 1, 1);
+        let s = accutrack(&a, &b, &[], 1, 1, 1);
         assert!(s[0].is_nan());
         assert!((s[1] - 0.10).abs() < 1e-12 && (s[2] + 0.10).abs() < 1e-12);
-        let s2 = accutrack(&b, &a, 48, 12, 1);
-        let s1 = accutrack(&a, &b, 48, 12, 1);
+        let s2 = accutrack(&b, &a, &[], 48, 12, 1);
+        let s1 = accutrack(&a, &b, &[], 48, 12, 1);
         assert!((s1[2] + s2[2]).abs() < 1e-15);
         // EMA seeding and update: slow 3 (alpha .5), fast 3 (alpha .5)
         let a = [100., 101., 103.02, 103.02];
         let b = [100., 100., 100., 100.];
-        let s = accutrack(&a, &b, 3, 3, 1);
+        let s = accutrack(&a, &b, &[], 3, 3, 1);
         // pa: .01, .02, 0 ; e1: .01, .015, .0075 ; e3: .01, .0125, .01
         assert!((s[3] - 0.01).abs() < 1e-12);
     }

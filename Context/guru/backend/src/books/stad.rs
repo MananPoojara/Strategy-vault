@@ -1605,13 +1605,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             })
         }
         "stad7_vix" => {
-            let (Some(vh), Some(vl), Some(vc)) = (x.series("VIX.High"), x.series("VIX.Low"), x.series("VIX.Close")) else { return Some(vec![]) };
+            let Some((past, v)) = super::history(x, &["VIX.High", "VIX.Low", "VIX.Close"]) else { return Some(vec![]) }; // R4 #933
+            let (vh, vl, vc) = (&v[0], &v[1], &v[2]);
             let (ll, hh) = (u("lowl"), u("highh"));
-            run_ts(x, from, to, ll.max(hh) + 1, |i, _st, _now, nx| {
-                let buy = vh[i] >= highest(vh, hh, i - 1) && vc[i] < vc[i - 1];
-                let sell = vl[i] <= lowest(vl, ll, i - 1) && vc[i] > vc[i - 1];
-                if buy { nx.push(o(A::Buy, P::Mkt, "Bear key reversal VIX")); }
-                if sell { nx.push(o(A::Sell, P::Mkt, "Bull key reversal VIX")); }
+            let mbb = ll.max(hh) + 1;
+            // +1 buy, -1 sell at row k of the whole series
+            let side = |k: usize| -> i8 {
+                if k < mbb { 0 }
+                else if vh[k] >= highest(vh, hh, k - 1) && vc[k] < vc[k - 1] { 1 }
+                else if vl[k] <= lowest(vl, ll, k - 1) && vc[k] > vc[k - 1] { -1 }
+                else { 0 }
+            };
+            let mut standing = (0..past + from).rev().map(side).find(|s| *s != 0).unwrap_or(0); // R4 #926 / #930
+            run_ts(x, from, to, mbb.saturating_sub(past), |i, _st, _now, nx| {
+                let s = side(past + i);
+                if s == 0 || s == standing { return; }
+                standing = 0;
+                if s > 0 { nx.push(o(A::Buy, P::Mkt, "Bear key reversal VIX")); }
+                else { nx.push(o(A::Sell, P::Mkt, "Bull key reversal VIX")); }
             })
         }
         "stad10_mwt" => {

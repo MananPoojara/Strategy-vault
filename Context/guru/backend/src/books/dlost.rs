@@ -525,8 +525,11 @@ fn oss(x: &Ctx, from: usize, to: usize, fast: usize, slow: usize, days: usize, a
 fn cvr3m(x: &Ctx, from: usize, to: usize, len: usize, pct: f64, lag: usize, src: usize, wl: bool, ws: bool) -> Vec<Trade> {
     let n = x.c.len();
     let b = if src == 1 { "VXO_OHLC" } else { "VIX" };
-    let col = |k: &str| x.series(&format!("{b}.{k}")).map(<[f64]>::to_vec).unwrap_or_else(|| vec![f64::NAN; n]);
-    let (o, h, l, c) = (col("Open"), col("High"), col("Low"), col("Close"));
+    // R4 #933: the VIX's own history before the first bar in front (`past` rows)
+    let names = ["Close", "Open", "High", "Low"].map(|k| format!("{b}.{k}"));
+    let Some((past, v)) = super::history(x, &names.each_ref().map(String::as_str)) else { return vec![] };
+    let (c, o, h, l) = (&v[0], &v[1], &v[2], &v[3]);
+    let n = past + n;
     // the VIX's own consecutive bars
     let days: Vec<usize> = (0..n).filter(|&i| [o[i], h[i], l[i], c[i]].iter().all(|v| v.is_finite())).collect();
     let vc: Vec<f64> = days.iter().map(|&i| c[i]).collect();
@@ -534,13 +537,23 @@ fn cvr3m(x: &Ctx, from: usize, to: usize, len: usize, pct: f64, lag: usize, src:
     let mut at = vec![None; n];
     for (k, &i) in days.iter().enumerate() { at[i] = Some(k); }
     let m = |k: usize| if k >= lag { ma[k - lag] } else { f64::NAN };
-    let sig: Vec<i8> = (0..n).map(|i| at[i].map_or(0, |k| {
+    let mut sig: Vec<i8> = (0..n).map(|i| at[i].map_or(0, |k| {
         if wl && l[i] > m(k) && c[i] >= m(k) * (1.0 + pct) && c[i] < o[i] { 1 }
         else if ws && h[i] < m(k) && c[i] <= m(k) * (1.0 - pct) && c[i] > o[i] { -1 } else { 0 }
     })).collect();
-    let back = |i: usize, d: f64, _e: usize| at[i].and_then(|k| (k > 0 && if d > 0.0 { l[i] < ma[k - 1] } else { h[i] > ma[k - 1] })
-        .then(|| format!("VIX traded back through yesterday's {len}-day MA")));
-    close_sar(x, from, to, &sig, &back, 0)
+    let through = |i: usize, d: f64| at[i].is_some_and(|k| k > 0 && if d > 0.0 { l[i] < ma[k - 1] } else { h[i] > ma[k - 1] });
+    // R4 #926: the position open before the first bar is followed to its exit; its own direction is not entered meanwhile
+    let ends = |s: i8, i: usize, held: i8| s == -held || through(i, held as f64);
+    let mut held = 0i8;
+    for i in 0..past + from {
+        if held == 0 || ends(sig[i], i, held) { held = sig[i]; }
+    }
+    for i in past + from..n {
+        if held == 0 || ends(sig[i], i, held) { break; }
+        sig[i] = 0;
+    }
+    let back = |i: usize, d: f64, _e: usize| through(past + i, d).then(|| format!("VIX traded back through yesterday's {len}-day MA"));
+    close_sar(x, from, to, &sig[past..], &back, 0)
 }
 
 /// Enter on the signal close; exit on the close when `xf` fires or `hold` bars after entry (0 = no time exit);

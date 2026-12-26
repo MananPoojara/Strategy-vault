@@ -77,7 +77,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| s.iter().find(|d| d.key == k).unwrap().def);
     let (Some(adv), Some(dec)) = (x.series("NYSE_ADV"), x.series("NYSE_DECL")) else { return Some(vec![]) };
     let c = &x.c;
-    let days = breadth(adv, dec, to);
+    // R4 #933: the breadth line runs over its own history; a day's `bar` counts from `past` bars before bar 0
+    let (past, ad) = super::history(x, &["NYSE_ADV", "NYSE_DECL"]).unwrap_or_else(|| (0, vec![adv.to_vec(), dec.to_vec()]));
+    let days = breadth(&ad[0], &ad[1], past + to);
     let hold = g("hold").round().max(1.0) as usize;
     // signal[bar] = a buy fills at this bar's close.
     let mut signal = vec![false; to + 1];
@@ -91,16 +93,16 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 && d.lt_min < days[k - 1].lt_min
                 && ((d.st_max > 0.0 && week) || d.lt_max < days[k - 1].lt_max)
                 && (k - 8..k).all(|j| days[j].range >= days[j - 1].range);
-            if !ok { continue; }
+            if !ok || d.bar < past { continue; }
             // first up close of the index after the setup day
-            if let Some(i) = (d.bar + 1..=to).find(|&i| c[i] > c[i - 1]) { signal[i] = true; }
+            if let Some(i) = (d.bar - past + 1..=to).find(|&i| c[i] > c[i - 1]) { signal[i] = true; }
         }
     } else {
         let (drop, window, rise) = (g("drop") / 100.0, g("window").round().max(1.0) as usize, g("rise"));
-        let (mut armed, mut k) = (false, 0);
+        let (mut armed, mut k) = (false, days.partition_point(|d| d.bar < past));
         for i in 0..=to {
             if i + 1 >= window && c[i] / c[i + 1 - window..=i].iter().copied().fold(f64::MIN, f64::max) - 1.0 <= -drop { armed = true; }
-            if k >= days.len() || days[k].bar != i { continue; }
+            if k >= days.len() || days[k].bar != past + i { continue; }
             let j = k;
             k += 1;
             if !armed || j < 19 { continue; }
