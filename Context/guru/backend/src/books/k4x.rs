@@ -3,8 +3,9 @@
 //! `Fb` = the N-minute bar series across days (EP2: one continuous series, indicators carry overnight, no bar spans two sessions).
 //! `run` = the TradeStation bar-model order engine of rrsim (market orders at the next open, a stop/limit the open already satisfies
 //! fills at the open, then the bar walks open -> nearer extreme -> other extreme -> close and each level fills where the walk reaches
-//! it; an entry in the held direction is ignored, an opposite entry reverses) with one addition the rules need: `St::last_entry`, the
-//! bar of the most recent entry even when that trade is already closed (EasyLanguage EntryDate(1)).
+//! it; an entry in the held direction is ignored, an opposite entry reverses) with two additions the rules need: `St::last_entry`, the
+//! bar of the most recent entry even when that trade is already closed, and `St::prev_entry`, the entry bar of the position before
+//! the current one (when flat: the last closed one; EasyLanguage EntryDate(1), R4 #950).
 use crate::connors::{Ctx, ParamDef, Params, StrategyDef, Trade};
 
 pub fn catalogue() -> Vec<StrategyDef> { vec![] }
@@ -56,9 +57,9 @@ pub struct O { pub a: A, pub p: P, pub tag: &'static str }
 pub fn o(a: A, p: P, tag: &'static str) -> O { O { a, p, tag } }
 
 /// Position state seen by the code at a bar's close: `pos` (MarketPosition), `ep` (EntryPrice), `ei` (bar of the open trade's entry),
-/// `last_entry` (bar of the most recent entry, closed or not).
+/// `last_entry` (bar of the most recent entry, closed or not), `prev_entry` (entry bar of the last closed position).
 #[derive(Clone, Copy, Default, Debug)]
-pub struct St { pub pos: i8, pub ep: f64, pub ei: usize, pub last_entry: Option<usize> }
+pub struct St { pub pos: i8, pub ep: f64, pub ei: usize, pub last_entry: Option<usize>, pub prev_entry: Option<usize> }
 
 struct Cur { d: i8, ei: usize, ep: f64, kind: &'static str }
 impl Fb {
@@ -80,8 +81,9 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
     let n = fb.o.len();
     let (mut out, mut cur, mut last_entry): (Vec<Trade>, Option<Cur>, Option<usize>) = (vec![], None, None);
     let mut pending: Vec<O> = vec![];
+    let prev_entry = std::cell::Cell::new(None);
     let close = |out: &mut Vec<Trade>, cur: &mut Option<Cur>, k: usize, px: f64, why: &str, at_close: bool| {
-        if let Some(c) = cur.take() { out.push(fb.emit(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[k], px, why, c.kind, false), c.ei, c.kind == "close", k, at_close)); }
+        if let Some(c) = cur.take() { prev_entry.set(Some(c.ei)); out.push(fb.emit(crate::intraday::day_trade(c.d as f64, fb.day[c.ei], c.ep, fb.day[k], px, why, c.kind, false), c.ei, c.kind == "close", k, at_close)); }
     };
     for k in 0..n {
         if !pending.is_empty() {
@@ -131,7 +133,7 @@ pub fn run_fb(fb: &Fb, mut f: impl FnMut(usize, &St, &mut Vec<O>, &mut Vec<O>)) 
             }
         }
         pending.clear();
-        let st = St { pos: cur.as_ref().map_or(0, |c| c.d), ep: cur.as_ref().map_or(0.0, |c| c.ep), ei: cur.as_ref().map_or(0, |c| c.ei), last_entry };
+        let st = St { pos: cur.as_ref().map_or(0, |c| c.d), ep: cur.as_ref().map_or(0.0, |c| c.ep), ei: cur.as_ref().map_or(0, |c| c.ei), last_entry, prev_entry: prev_entry.get() };
         let (mut now, mut next) = (vec![], vec![]);
         f(k, &st, &mut now, &mut next);
         for od in now.iter() {
@@ -175,6 +177,13 @@ mod tests {
         assert_eq!(t.len(), 1);
         assert_eq!((t[0].legs[0].px, t[0].exit_px, t[0].reason.as_str()), (10., 8., "SX")); // open 10 is nearer the low: O-L-H-C, the stop 8 is reached first
         assert_eq!(seen[2], (2, 0, Some(1))); // closed trade: flat, but the last entry (bar 1) is remembered
+        let mut prev = vec![];
+        run_fb(&fb(&[(10., 11., 9., 10.); 4]), |k, st, _now, next| {
+            prev.push(st.prev_entry);
+            if k == 0 { next.push(o(A::Buy, P::Mkt, "LE")); }
+            if k == 1 { next.push(o(A::Sell, P::Mkt, "SE")); }
+        });
+        assert_eq!(prev, vec![None, None, Some(1), Some(1)]); // EntryDate(1): none while the first position is open, the reversed one after
     }
     #[test]
     fn equal_distance_to_high_and_low_walks_the_low_first() {

@@ -2428,9 +2428,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if c1[i - 1] && o_[i] > h[i - 1] && c[i] < h[i - 1] { nx.push(o(A::Buy, P::Stop(h[i]), "L2")); }
                 if c2[i - 1] && o_[i] < l[i - 1] && c[i] > l[i - 1] { nx.push(o(A::Sell, P::Stop(l[i]), "S2")); }
                 // AT$ Low/High = the low/high of the bar on which the entry order was generated (entry bar - 1)
-                if st.pos != 0 && st.entry_i >= 1 {
-                    nx.push(of(A::Xl, P::Stop(l[st.entry_i - 1]), "AT$ stop", "L2")); nx.push(of(A::Xs, P::Stop(h[st.entry_i - 1]), "AT$ stop", "S2"));
-                }
+                // R4 #952: the level belongs to the position it was set for, so only the held side's stop is worked
+                if st.pos > 0 && st.entry_i >= 1 { nx.push(of(A::Xl, P::Stop(l[st.entry_i - 1]), "AT$ stop", "L2")); }
+                if st.pos < 0 && st.entry_i >= 1 { nx.push(of(A::Xs, P::Stop(h[st.entry_i - 1]), "AT$ stop", "S2")); }
                 px.step(x, i, st.pos, a3[i], nx, true, true);
             })
         }
@@ -2674,6 +2674,20 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: Some(1000.0) }).collect()
+    }
+    /// R4 #952: a long's AT$ stop is the low of its own signal bar (or a worse open), never the low of the short it reversed.
+    #[test]
+    fn mist2_long_stop_is_its_own_signal_low() {
+        // random walk with opening gaps (the entry needs one)
+        let mut seed = 7u64;
+        let mut rnd = move || { seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); (seed >> 33) as f64 / (1u64 << 31) as f64 };
+        let mut c = 1000.0;
+        let v: Vec<_> = (0..2500).map(|_| { let o = c + 30.0 * (rnd() - 0.5); c = o + 20.0 * (rnd() - 0.5); (o, o.max(c) + 8.0 * rnd(), o.min(c) - 8.0 * rnd(), c) }).collect();
+        let r = rows(&v);
+        let t = run("stad12_mist2", &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &Params::new()).unwrap();
+        let longs: Vec<_> = t.iter().filter(|z| z.dir > 0. && z.reason == "AT$ stop").collect();
+        assert!(!longs.is_empty());
+        for z in longs { let (e, x) = (z.legs[0].i, z.exit_i); assert!((z.exit_px - r[e - 1].low.min(r[x].open)).abs() < 1e-6, "{e} {x} {}", z.exit_px); }
     }
     /// R4 #721: STAD9 Double Your Fun sells one point below the setup bar's low.
     #[test]

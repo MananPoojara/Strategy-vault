@@ -36,7 +36,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["E|\"If long or short, place a reversing stop (sell or buy two contracts) at .31 trading points.\" (p.141)", "X|\"place no protective stop. Exit on the end-of-trade date for the underlying trade.\" (p.141)"],
             "Book: crude 1984-94, 68 winners / 31 losers (p.142), 1,827 points (Table 7.1)."),
         make("jswct_range", "Trade into trading ranges", "Ch 7 · Switching Modes: Trading Ranges", "Long/Short",
-            Status::NotTestable("range sides are a \"guesstimate\" and a reaction high/low the book does not define; \"A choice exists in declaring a range\"; rules \"specific to the example of Crude oil\" (p.161-163)"),
+            Status::NotTestable("the stop is .3 crude-oil points (p.167); rules \"specific to the example of Crude oil\"; \"A choice exists in declaring a range\" and \"you must define the retracement from the reaction level\" (p.161-163)"),
             &["F|Trend of at least six days, broken by price crossing an average; lowest/highest close of the trend = one side (p.161)", "F|Reaction high/low within 12 days, then price recrosses the average: range declared (p.161-163)", "E|Trade into the range at the two levels (p.163)", "X|Exit at the opposite side, after six days of breakout, or when trend is re-established (p.163); .3 MAE stop (p.167)"],
             "Book: crude 1984-94, 550 points (Table 7.1)."),
         make("jswct_range_reverse", "Reverse out of ranges", "Ch 8 · Reversing Out of Ranges", "Long/Short",
