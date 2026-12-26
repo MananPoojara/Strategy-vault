@@ -168,6 +168,20 @@ fn tutorial(x: &Ctx, from: usize, to: usize, p: &Params, schema: &[ParamDef]) ->
         let (mut left, mut exits, mut why) = (1.0_f64, Vec::<(usize, f64, f64)>::new(), String::new());
         for i in e..=to {
             let open = d * x.o[i];
+            // R4 #934: a target the open has passed fills at the open, before the stop is tested
+            if i > e && open > stop {
+                if left > 0.9 && open >= entry + t1 * risk {
+                    exits.push((i, x.o[i], 1. / 3.));
+                    left -= 1. / 3.;
+                    stop = stop.max(lo(d, e) - 0.01);
+                }
+                if left < 0.9 && open >= entry + t2 * risk {
+                    exits.push((i, x.o[i], left));
+                    why = "final target".into();
+                    left = 0.;
+                    break;
+                }
+            }
             if lo(d, i) <= stop {
                 exits.push((i, d * if i == e { stop } else { stop.min(open) }, left));
                 why = "stop".into();
@@ -241,6 +255,19 @@ mod tests {
         assert_eq!((z.dir, z.legs[0].i, z.legs[0].px, z.reason.as_str()), (1., 34, 132.5, "final target"));
         let got: Vec<_> = z.exits.iter().map(|e| (e.0, (e.1 * 100.).round() / 100.)).collect();
         assert_eq!(got, vec![(35, 135.5), (36, 138.5)]);
+    }
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        // same setup, but bar 36 opens over the 138.5 target and falls through the stop
+        let mut cl: Vec<f64> = (0..30).map(|i| 100. + i as f64).collect();
+        cl.extend([127., 125., 124., 130., 133., 136., 139.]);
+        let mut r: Vec<Row> = cl.iter().enumerate().map(|(i, &c)| Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", i / 28 + 1, i % 28 + 1), open: c - 0.5, high: c + 1., low: c - 1., close: c, volume: None }).collect();
+        r[32].low = 117.;
+        (r[36].open, r[36].high, r[36].low) = (140., 141., 100.);
+        let x = Ctx::new(&r, &r, &[]);
+        let p: Params = [("market".to_string(), 0.)].into_iter().collect();
+        let t = run("ebmst_tut_continuation", &x, 0, r.len() - 1, &p).unwrap();
+        assert_eq!((t[0].exits.last().map(|e| (e.0, e.1)), t[0].reason.as_str()), (Some((36, 140.)), "final target"));
     }
 }
 

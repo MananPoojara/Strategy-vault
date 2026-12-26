@@ -557,8 +557,19 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                     p.stop = if long { p.stop.max(lv) } else { p.stop.min(lv) };
                 }
             }
-            // protective stop first (a stop and a target on one bar = stop)
+            // R4 #934: a target the open has passed fills at the open, before the stop; a stop and a target both inside the range = stop
             let s = p.stop;
+            let mut passed: Option<(f64, String)> = None; // full target passed at the open
+            if i > p.i0 && !(s.is_finite() && p.dir * (o[i] - s) <= 0.0) {
+                passed = match (r.exit)(i, p) { Some((At::Px(v), why)) if v == o[i] && p.dir * (v - p.px) > 0.0 => Some((v, why)), _ => None };
+                let tg = if mm.half_r && p.risk > 0.0 { Some((p.px + p.dir * p.risk, "half off at +1R (2-for-1)".to_string())) }
+                    else if mm.half_pct > 0.0 { Some((p.px * (1.0 + p.dir * mm.half_pct / 100.0), format!("half off at {}% profit", mm.half_pct))) }
+                    else { None };
+                if let Some((_, why)) = tg.filter(|(t, _)| p.half.is_none() && p.dir * (o[i] - *t) >= 0.0) {
+                    p.half = Some((i, o[i]));
+                    p.why_half = why;
+                }
+            }
             let hit = if p.dir > 0.0 { l[i] <= s } else { h[i] >= s };
             let after_fill = i > p.i0 || p.at_open || (if p.dir > 0.0 { c[i] <= s } else { c[i] >= s });
             // EP6 (#243, lane K63): a bar whose stop entry / stop / half-off target differ between its two extreme orders
@@ -596,6 +607,9 @@ fn sim(x: &Ctx, from: usize, to: usize, r: &Rules) -> Vec<Trade> {
                 stopped = Some(if i > p.i0 { if p.dir > 0.0 { o[i].min(s) } else { o[i].max(s) } } else { s });
             }
             if gone {
+                pos = None;
+            } else if let Some((px, why)) = passed {
+                out.push(trade(p, i, px, why, i));
                 pos = None;
             } else if let Some(px) = stopped {
                 out.push(trade(p, i, px, "protective stop".into(), i));
@@ -1258,6 +1272,21 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_target_passed_at_the_open_fills_before_the_stop() {
+        // long on the bar-0 close at 100, stop 95; bar 1 opens at 111 and falls to 90
+        let rows: Vec<Row> = [(100.0, 101.0, 99.0, 100.0), (111.0, 112.0, 90.0, 91.0)]
+            .iter().enumerate().map(|(d, &(o, h, l, c))| row(d, o, h, l, c)).collect();
+        let ctx = Ctx::new(&rows, &rows, &[]);
+        let sig = |i: usize| (i == 0).then(|| Ord { dir: 1.0, kind: Kind::Close, stop: 95.0 });
+        let none = |_: usize, _: &Pos| None;
+        let go = |ex: &dyn Fn(usize, &Pos) -> Option<(At, String)>, mm| sim(&ctx, 0, 1, &Rules { sig: &sig, touch: None, exit: ex, reverse: false, extend: false, stop_pct: 0.0, mm, trail: None, ep6: false });
+        let full = |i: usize, _: &Pos| Some((At::Px(rows[i].open.max(110.0)), "target".to_string()));
+        assert_eq!(go(&full, MM0)[0].exit_px, 111.0);
+        let half = go(&none, Mm { half_r: true, ..MM0 });
+        assert_eq!(half[0].exits, vec![(1, 111.0, 0.5), (1, 95.0, 0.5)]);
+    }
 
     #[test]
     fn no_exit_rules_carry_the_labelled_standard_exits_only() {
