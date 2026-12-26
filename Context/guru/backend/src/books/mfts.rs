@@ -74,15 +74,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut res: Option<(usize, f64, &str)> = None;
         for j in e..=to {
             // R4 #934: a target the open has passed fills at the open, before the stop
-            if d * (o[j] - tg) >= 0. { res = Some((j, o[j], "target")); break; }
+            // R4 #923 / #924 (b): a level within float noise of the price counts as reached
+            let at = |px: f64, lv: f64| if d > 0. { crate::intraday::px_ge(px, lv) } else { crate::intraday::px_le(px, lv) };
+            if at(o[j], tg) { res = Some((j, o[j], "target")); break; }
             if (d > 0. && l[j] <= stop) || (d < 0. && h[j] >= stop) {
                 let gap = (d > 0. && o[j] <= stop) || (d < 0. && o[j] >= stop);
                 res = Some((j, if gap { o[j] } else { stop }, if stop == ep { "break-even stop" } else { "stop" })); break;
             }
-            if (d > 0. && h[j] >= tg) || (d < 0. && l[j] <= tg) {
+            let best = if d > 0. { h[j] } else { l[j] };
+            if at(best, tg) {
                 res = Some((j, tg, "target")); break;
             }
-            if (d > 0. && h[j] >= be_at) || (d < 0. && l[j] <= be_at) { stop = ep; }
+            if at(best, be_at) { stop = ep; }
         }
         match res {
             Some((j, px, why)) => { out.push(mk(d, e, ep, "open", j, px, why, false, t)); t = j.max(t + 1); }
