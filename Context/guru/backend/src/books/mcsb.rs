@@ -10,7 +10,7 @@ const RSIX: &str = "mcsb_rsix";
 const ENV: &str = "mcsb_env21";
 
 const NOTE_RSIX: &str = "[Declared adaptation (R4 #340) + 2 card-specific unstated choices] The book prints (p.56) 'We use the nine-day RSI', the RSI crossover buy signal (RSIX) 'occurs when the RSI moves out of oversold territory (0 to 30) and back into the neutral zone (31 to 69)' and (p.58) the RSIX sell signal 'occurs when the RSI line moves from overbought territory (70 to 100) back into the neutral zone (31 to 69)', which 'can indicate when it is time to take the profit and sell'. Long only: the sell signal as a short is the counter-trend alternative the book names and is not coded. The book says a signal alone is not sufficient and wants a second indicator (moving average or trend line); that confirmation is a judgement and is not applied. Unstated: (1) RSI uses Wilder smoothing (the book prints the formula with 'average of x periods up closes'); (2) fill at the close of the signal day and no protective stop (the book gives none for this signal). The book's examples are single stocks and the NASDAQ Composite; run on actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation.";
-const NOTE_ENV: &str = "[Declared adaptation (R4 #340) + 3 card-specific unstated choices] The book prints (pp.49-51): short-term envelopes use a 21-EMA with envelopes 'around 5 to 15 percent' ('5 percent is the general protocol'); 'the crux of trading envelope reversals is simply waiting until the stock pierces the upper or lower envelope and then comes off with confirmation' - touch or pierce the envelope 'and then confirm a reversal with an open and close (following the last day that pierced the envelope) off the envelope', 'using the final band-piercing high or low as the stop' and 'always taking profits when the stock hits the opposite envelope'. Short at the upper band, long at the lower. The book says each stock has its own 'magical envelope percentage'; 5 is the default and is a parameter. Unstated: (1) the confirming bar is the first bar after a piercing bar that opens and closes beyond the envelope, entry at its close; (2) the stop is the high / low of the last piercing bar, checked from the next bar, filled at the stop or at the open beyond it, and is not ratcheted (the ratchet step is not given); (3) the target is the opposite envelope as of the previous close (the line known before the open), filled there or at the open beyond it. The book's examples are single stocks; run on actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation.";
+const NOTE_ENV: &str = "[Declared adaptation (R4 #340) + 6 card-specific unstated choices] The book prints (pp.49-51): short-term envelopes use a 21-EMA with envelopes 'around 5 to 15 percent' ('5 percent is the general protocol'); the stock must 'actually touch, or pierce, the upper or lower envelope and then confirm a reversal with an open and close (following the last day that pierced the envelope) off the envelope', 'using the final band-piercing high or low as the stop' and 'always taking profits when the stock hits the opposite envelope'. Short at the upper band, long at the lower. The confirming day is a later day that opens and closes inside the envelopes and does not itself touch that envelope; a day that touches is the new last piercing day. The book says each stock has its own 'magical envelope percentage'; 5 is the default and is a parameter. Unstated or conflicting: (1) p.51 also words the confirmation as above or below 'the final envelope piercing candle'; p.50 and p.51 (third trade) say off the envelope, which is used; (2) p.50 says '21-SMA', p.49 and the figure a 21-EMA, which is used; (3) entry at the close of the confirming day; (4) the stop is not ratcheted: pp.50-51 refer to Chapter 2, whose ratchet (the previous day's low less 'a few cents') is to be used only when breakout momentum is significant, a judgement with no rule; it fills at the stop or at the open beyond it; (5) the target is the opposite envelope as of the previous close, filled there or at the open beyond it; (6) a later touch of the other envelope replaces the waiting setup, and a day touching both leaves none. The book's examples are single stocks; run on actual indices (NSE indices, SPX / NDX / DJI) as a declared adaptation.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id, name, dir, rules, notes| StrategyDef { id, name, group: "McCall & Whistler · The Swing Trader's Bible", session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None };
@@ -54,12 +54,26 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let (pct, n) = (g("pct", 5.) / 100., g("n", 21.) as usize);
     let e = ema(&x.c, n);
-    let (mut out, mut i) = (Vec::new(), from.max(n) + 1);
+    let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, b);
+    let touch = |k: usize| (!gt(x.l[k], e[k] * (1. - pct)), !gt(e[k] * (1. + pct), x.h[k])); // (lower, upper), R4 #924
+    // the waiting setup is the last day that touched one envelope; a day touching both leaves none
+    let after = |pend: Option<(f64, usize)>, k: usize| match touch(k) {
+        (true, false) => Some((1.0, k)),
+        (false, true) => Some((-1.0, k)),
+        (true, true) => None,
+        _ => pend,
+    };
+    let (mut out, mut i) = (Vec::new(), from.max(n));
+    if i > to { return Some(out); }
+    let mut pend = after(None, i);
+    i += 1;
     while i <= to {
         let (up, dn) = (e[i] * (1. + pct), e[i] * (1. - pct));
-        let (upp, dnp) = (e[i - 1] * (1. + pct), e[i - 1] * (1. - pct));
-        let dir = if x.l[i - 1] <= dnp && x.o[i] > dn && x.c[i] > dn { 1.0 } else if x.h[i - 1] >= upp && x.o[i] < up && x.c[i] < up { -1.0 } else { i += 1; continue };
-        let (entry, stop) = (x.c[i], if dir > 0. { x.l[i - 1] } else { x.h[i - 1] });
+        let inside = |v: f64| gt(v, dn) && gt(up, v);
+        // R4 #980: the confirming day is off the envelope altogether; a day that touches is the new last piercing day
+        let confirmed = pend.filter(|&(d, _)| inside(x.o[i]) && inside(x.c[i]) && !(if d > 0. { touch(i).0 } else { touch(i).1 }));
+        let Some((dir, p)) = confirmed else { pend = after(pend, i); i += 1; continue };
+        let (entry, stop) = (x.c[i], if dir > 0. { x.l[p] } else { x.h[p] });
         let mut exit = (to, x.c[to], "open", true);
         for k in i + 1..=to {
             let (u, d) = (e[k - 1] * (1. + pct), e[k - 1] * (1. - pct)); // R4 #978: the line known before the open, not one holding today's close
@@ -72,6 +86,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         out.push(mk(dir, i, entry, "close", exit.0, exit.1, exit.2, exit.3, i));
+        if exit.3 { break; }
+        pend = after(None, exit.0); // no entry on the exit day; its touch starts the next setup
         i = exit.0 + 1;
     }
     Some(out)
@@ -97,6 +113,22 @@ mod tests {
         assert!(!t[0].open && t[0].exit_px < 105., "{} {}", t[0].open, t[0].exit_px);
     }
 
+    #[test]
+    fn a_day_that_touches_cannot_confirm() {
+        let row = |i: usize, o: f64, h: f64, l: f64, c: f64| crate::Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None };
+        let mut r: Vec<_> = (0..30).map(|i| row(i, 100., 101., 99., 100.)).collect();
+        r.push(row(30, 96., 96.5, 93., 94.)); // pierces the lower envelope (~94.5)
+        r.push(row(31, 96., 97., 94., 96.)); // opens and closes inside, but the low touches again
+        r.push(row(32, 96.5, 98., 96., 97.)); // clear of the envelope: confirms
+        r.push(row(33, 97., 98., 96., 97.));
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ENV, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].legs[0].i), (1, 32));
+        r.push(row(34, 95., 95.5, 93.5, 94.)); // stop = the low of the last piercing day (94), not of the first (93)
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ENV, &x, 0, r.len() - 1, &Params::new()).unwrap();
+        assert_eq!((t[0].exit_i, t[0].reason.as_str()), (34, "stop at the piercing low"));
+    }
     #[test]
     fn envelope_runs() {
         let r = super::super::sctraub::tests::bars(600);
