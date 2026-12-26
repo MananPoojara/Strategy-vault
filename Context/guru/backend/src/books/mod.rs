@@ -11,6 +11,24 @@ pub mod units; // lane K43: multi-unit position account (EP3)
 /// R4 #933: every market-wide ("*") series whole, on its own dates (set once by the server); None in tests without it.
 pub static FULL: std::sync::OnceLock<std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>> = std::sync::OnceLock::new();
 pub fn full_series(name: &str) -> Option<&'static std::collections::BTreeMap<String, f64>> { FULL.get()?.get(name) }
+/// R4 #933: the named series with their own history before the first traded bar put in front (dates of `names[0]`), then the bar
+/// columns unchanged; also the number of history rows, to cut off the result. None when a series is missing on the bars.
+pub fn history(x: &crate::connors::Ctx, names: &[&str]) -> Option<(usize, Vec<Vec<f64>>)> {
+    let full: Vec<_> = names.iter().map(|n| full_series(n)).collect();
+    with_history(x.r.first().map_or("", |r| r.date.as_str()), &names.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>()?, &full)
+}
+fn with_history(first: &str, bars: &[&[f64]], full: &[Option<&std::collections::BTreeMap<String, f64>>]) -> Option<(usize, Vec<Vec<f64>>)> {
+    let dates: Vec<&String> = full[0].map_or(vec![], |m| m.range(..first.to_string()).map(|d| d.0).collect());
+    let cols = bars.iter().zip(full).map(|(b, f)| dates.iter().map(|d| f.and_then(|m| m.get(*d)).copied().unwrap_or(f64::NAN)).chain(b.iter().copied()).collect()).collect();
+    Some((dates.len(), cols))
+}
+#[cfg(test)]
+#[test]
+fn history_goes_before_the_first_bar_and_never_after_it() {
+    let m: std::collections::BTreeMap<String, f64> = [("2020-01-01", 1.), ("2020-01-02", 2.), ("2020-01-03", 9.)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+    assert_eq!(with_history("2020-01-03", &[&[3.]], &[Some(&m)]), Some((2, vec![vec![1., 2., 3.]])));
+    assert_eq!(with_history("2020-01-03", &[&[3.]], &[None]), Some((0, vec![vec![3.]])));
+}
 pub mod relabel; // exit texts name the parameter in use
 
 macro_rules! books {

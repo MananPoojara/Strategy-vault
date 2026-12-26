@@ -19,6 +19,7 @@
 //! jumps through it (no trade in between). Inside a minute the path runs open, the extreme nearer the open (ties: the high),
 //! the other extreme, close (the vault's minute convention, intraday_ep6). A minute whose fills differ between its two extreme
 //! orders is AMBIGUOUS (#175); it takes the convention and the leg is flagged.
+use crate::intraday::{px_ge, px_le, same_px};
 use std::collections::BTreeMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::sync::OnceLock;
@@ -227,8 +228,9 @@ impl Leg {
     fn seg(&mut self, a: f64, b: f64, gap: bool, m: usize, ev: &mut Vec<(u8, i64)>) {
         if a == b { return; }
         let up = b > a;
-        let inside = |lv: f64| lv.is_finite() && if up { lv > a && lv <= b } else { lv < a && lv >= b };
-        let at = |lv: f64| if gap { b } else { lv };
+        // R4 #940: a price within 1e-9 of a computed level IS the level (1.1 x 1.50 > 1.65 in floats); a tie fills at the price
+        let inside = |lv: f64| lv.is_finite() && if up { lv > a && px_ge(b, lv) } else { lv < a && px_le(b, lv) };
+        let at = |lv: f64| if gap || same_px(b, lv) { b } else { lv };
         match self.st.clone() {
             St::Trigger { lv, up: u, from, until } if m >= from && m <= until && u == up && inside(lv) => {
                 let px = at(lv);
@@ -398,6 +400,15 @@ mod tests {
         let mut l = mk();
         l.step(101, bar(60.0, 60.0, 60.0, 60.0));
         assert_eq!(l.st, St::Gone);
+    }
+
+    #[test]
+    fn a_price_equal_to_a_computed_level_reaches_it() {
+        // 1.1 x 1.50 = 1.6500000000000001: a high of 1.65 is the trigger, filled at 1.65 (R4 #940)
+        let mut l = Leg::new(1, 1.0, St::Trigger { lv: 1.50 * 1.1, up: true, from: 0, until: 9 });
+        l.prev = 1.50;
+        l.step(0, bar(1.55, 1.65, 1.55, 1.60));
+        assert_eq!(l.entry(), Some((1.65, 0)));
     }
 
     #[test]

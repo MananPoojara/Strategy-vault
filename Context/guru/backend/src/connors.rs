@@ -800,7 +800,7 @@ fn build_catalogue() -> Vec<StrategyDef> {
           claim!("2,395", "84.13%", "3.64%", "5.7 days", "1/1/2001 - 12/31/2009, US stocks")) },
         // ---- Session 3
         StrategyDef { needs_volume: true, ..d("x555", "5x5x5 Version 2.0", "Equity Long", 3, "Long", Live,
-          &["F|Close > 200-day SMA", "F|Liquidity Filter > 3", "F|HV(100) > 30", "F|ADX(10) > 30", "E|Closes down 2 days in a row", "E|Close ≥ 5% below its 5-day SMA", "E|Next day: buy with a limit at yesterday's close × (1 − max(5%, HV(100)/√252 %))", "X|After a close above the 5-day SMA, sell at the next day's open", "X|After a close ≥ 5% in profit, sell at the next day's open"],
+          &["F|Close > 200-day SMA", "F|Liquidity Filter > 3", "F|HV(100) > 30", "F|ADX(10) > 30 (the course gives no ADX period; 10 is our choice)", "E|Closes down 2 days in a row", "E|Close ≥ 5% below its 5-day SMA", "E|Next day: buy with a limit at yesterday's close × (1 − max(5%, HV(100)/√252 %))", "X|After a close above the 5-day SMA, sell at the next day's open", "X|After a close ≥ 5% in profit, sell at the next day's open"],
           "", None) },
         StrategyDef { needs_volume: true, ..d("h10", "STC Short Selling (H10)", "Equity Short", 3, "Short", Live,
           &["F|Liquidity Filter > 20", "F|HV(100) > 40", "F|ADX(10) > 40", "F|Close > 200-day SMA", "E|RSI(2) > 90", "E|Today's high is the highest high of the last 10 days", "E|Next day: sell short with a limit at Close + 0.4 × ATR(10)", "X|Once RSI(2) < 40, cover at the next day's open"],

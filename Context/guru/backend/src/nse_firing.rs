@@ -21,6 +21,7 @@ pub const NSE_FIRING: &[(&str, &str)] = &[
     ("apwms_updown_vol_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 22.7/yr on NSE (1999-11-09 to 2020-02-10) vs 33.3/yr on NYSE (1999-11-09 to 2020-02-10, SPX)."),
     ("ats_padi_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 43.3/yr on NSE (2002-06-21 to 2019-08-19) vs 45.5/yr on NYSE (2002-06-21 to 2019-08-19, SPY)."),
     ("ats_trin_thrust_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 148.6/yr on NSE (1999-11-09 to 2020-02-10) vs 126.2/yr on NYSE (1999-11-09 to 2020-02-10, SPY)."),
+    ("capttm_haurlan_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 17.9/yr on NSE (1999-11-09 to 2020-02-10, NIFTY 50) vs 28.8/yr on NYSE (1999-11-09 to 2020-02-10, SPY)."),
     ("ch_ntt_to_buy_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 1.1/yr on NSE (2002-06-21 to 2019-08-19) vs 0.5/yr on NYSE (2002-06-21 to 2019-08-19, SPX)."),
     ("hfm_chadtp_nse", "R4 #347 firing rate (measured, private engine, trades per year): Fires 8.9/yr on NSE (2002-06-21 to 2019-08-19) vs 24.5/yr on NYSE (2002-06-21 to 2019-08-19, SPY)."),
     ("kdta_ad1018_nse", "R4 #347 firing rate (measured, private engine, trades per year): No firing rate: the card is held (no published result), so there is nothing to measure."),

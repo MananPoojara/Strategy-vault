@@ -39,19 +39,20 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from > to || to >= x.c.len() { return None; }
     let lv = p.get("level").copied().unwrap_or(200.);
-    let s: Vec<&[f64]> = match (if id.ends_with("_nse") { SERIES_NSE } else { SERIES }).iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
-    let mut ob = vec![f64::NAN; to + 1];
+    let Some((past, s)) = super::history(x, if id.ends_with("_nse") { SERIES_NSE } else { SERIES }) else { return Some(vec![]) }; // R4 #933
+    let end = past + to;
+    let mut ob = vec![f64::NAN; end + 1];
     let (mut prev, mut first) = (f64::NAN, usize::MAX);
-    for i in 0..=to {
+    for i in 0..=end {
         let d = s[0][i] - s[1][i];
         if !d.is_finite() { continue; }
         if first == usize::MAX { first = i; }
         prev = if prev.is_finite() { 0.18 * d + 0.82 * prev } else { d };
         ob[i] = prev;
     }
-    let mut tgt = vec![0i8; to + 1];
+    let mut tgt = vec![0i8; end + 1];
     let mut pos = 0i8;
-    for i in 1..=to {
+    for i in 1..=end {
         if first == usize::MAX || i < first + 10 || !ob[i].is_finite() || !ob[i - 1].is_finite() { tgt[i] = pos; continue; }
         let (a, b) = (ob[i - 1], ob[i]);
         if a < -lv && b > -lv { pos = 1; }
@@ -60,6 +61,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         else if pos == -1 && b > lv { pos = 0; }
         tgt[i] = pos;
     }
+    let before = past.checked_sub(1).map_or(0, |i| tgt[i]);
+    let mut tgt = tgt.split_off(past);
+    if before != 0 && tgt[0] == before { crate::books::rbtie::drop_first_state(&mut tgt, 0); } // R4 #926
     Some(target_trades(x, &tgt, from, to, false, "OB/OS signal"))
 }
 

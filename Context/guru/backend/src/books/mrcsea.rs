@@ -38,7 +38,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let y = year(i).to_string();
         let (mut e, mut xi, mut k) = (None, None, i);
         while k <= to && year(k) == y {
-            if e.is_none() && md(k) >= (em, ed) { e = Some(k); }
+            // R4 #941 (c): entry at the entry date's close only (the first bar on or after it), never later because the window starts later.
+            let first = md(k) == (em, ed) || (k > 0 && (&x.r[k - 1].date[..4] < y.as_str() || md(k - 1) < (em, ed)));
+            if e.is_none() && md(k) >= (em, ed) && first { e = Some(k); }
             else if let Some(en) = e { if xi.is_none() && k > en && md(k) >= (xm, xd) { xi = Some(k); } }
             k += 1;
         }
@@ -63,6 +65,10 @@ mod tests {
         let x = Ctx::new(&r, &r, &[]);
         let t = run("mrcsea_sp_sep_short", &x, 0, r.len() - 1, &Params::new()).unwrap();
         assert!(t.len() >= 5 && t.iter().all(|z| z.dir < 0. && x.r[z.legs[0].i].date[5..7] == *"09"));
+        // R4 #941 (c): a window starting after 3 September takes no trade in that year
+        let late = t[0].legs[0].i + 1;
+        let u = run("mrcsea_sp_sep_short", &x, late, r.len() - 1, &Params::new()).unwrap();
+        assert!(u.len() == t.len() - 1 && u[0].legs[0].i == t[1].legs[0].i);
     }
 }
 

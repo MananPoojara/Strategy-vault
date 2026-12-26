@@ -107,10 +107,17 @@ fn month_avgs(dates: &[&str], v: &[f64]) -> (Vec<String>, Vec<f64>) {
 
 /// The rates cards' position by bar, held from that bar's open: 1 in stocks, 0 out. Also the money-market switch of maetf_ultimate.
 pub fn rate_positions(id: &str, x: &Ctx, to: usize) -> Option<Vec<i8>> {
-    let (y10, y3) = (x.series("DGS10")?, x.series("DTB3")?);
-    let dates: Vec<&str> = (0..=to).map(|i| x.r[i].date.as_str()).collect();
-    let (keys, a10) = month_avgs(&dates, &y10[..=to]);
-    let (_, a3) = month_avgs(&dates, &y3[..=to]);
+    positions(id, x, to).map(|(past, mut pos)| pos.split_off(past))
+}
+
+/// The same over the yields' own history too (R4 #933): (history rows, position per row).
+fn positions(id: &str, x: &Ctx, to: usize) -> Option<(usize, Vec<i8>)> {
+    let (past, y) = super::history(x, &["DGS10", "DTB3"])?;
+    let to = past + to;
+    let dates: Vec<&str> = super::full_series("DGS10").map_or(vec![], |m| m.keys().take(past).map(String::as_str).collect());
+    let dates: Vec<&str> = dates.into_iter().chain(x.r.iter().map(|r| r.date.as_str())).take(to + 1).collect();
+    let (keys, a10) = month_avgs(&dates, &y[0][..=to]);
+    let (_, a3) = month_avgs(&dates, &y[1][..=to]);
     // verdict[m]: Some(true) = out of stocks on the complete month m; None = not enough data (stay flat)
     let verdict: Vec<Option<bool>> = (0..keys.len()).map(|m| {
         let inv = (a3[m].is_finite() && a10[m].is_finite()).then(|| a3[m] > a10[m]);
@@ -128,12 +135,15 @@ pub fn rate_positions(id: &str, x: &Ctx, to: usize) -> Option<Vec<i8>> {
         let v = if k == 0 { m.checked_sub(2) } else { m.checked_sub(1) };
         pos[i] = if v.is_some_and(|v| verdict[v] == Some(false)) { 1 } else { 0 };
     }
-    Some(pos)
+    Some((past, pos))
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec<Trade>> {
     if !matches!(id, "maetf_rising_rates" | "maetf_yield_curve" | "maetf_composite_rates") || from > to || to >= x.c.len() { return None; }
-    let pos = rate_positions(id, x, to)?;
+    let (past, mut pos) = positions(id, x, to)?;
+    let before = past.checked_sub(1).map_or(0, |i| pos[i]);
+    let mut pos = pos.split_off(past);
+    if before != 0 && pos[0] == before { super::rbtie::drop_first_state(&mut pos, 0); } // R4 #926
     // target_trades(next_open = true) executes tgt[i] at the open of bar i+1: shift the by-bar positions left by one
     let tgt: Vec<i8> = (0..=to).map(|i| if i < to { pos[i + 1] } else { pos[i] }).collect();
     Some(super::rbtie::target_trades(x, &tgt, from, to, true, "monthly rates signal"))

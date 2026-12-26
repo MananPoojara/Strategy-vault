@@ -99,7 +99,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }),
         "apmacd_ad_stay" | "apmacd_ad_stay_nse" => {
             let pre = if id.ends_with("_nse") { "NSE_ADV_DEC" } else { "NYSE_ADV_DEC" };
-            let (Some(a), Some(d)) = (x.series(&format!("{pre}.Advances")), x.series(&format!("{pre}.Declines"))) else { return Some(vec![]) };
+            let Some((k, ad)) = super::history(x, &[&format!("{pre}.Advances"), &format!("{pre}.Declines")]) else { return Some(vec![]) }; // R4 #933
+            let (a, d) = (&ad[0], &ad[1]);
             // cumulative A-D line; NaN before the first breadth day, flat on days without data
             let last = (0..a.len()).rev().find(|&i| (a[i] - d[i]).is_finite()).unwrap_or(0);
             let mut lvl = f64::NAN;
@@ -114,10 +115,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }).collect();
             let (f, s) = (ema(&line, u("fast")), ema(&line, u("slow")));
             let lv = g("level");
+            let mut standing = k > 0 && f[k - 1] - s[k - 1] > lv; // R4 #926: already in before the first bar
             let daily: Vec<usize> = (0..x.r.len()).collect();
             run_long(x, &daily, from, to, |_, i, h| {
-                let m = f[i] - s[i];
-                if !m.is_finite() {
+                let m = f[k + i] - s[k + i];
+                standing &= !(m <= lv);
+                if standing || !m.is_finite() {
                     None
                 } else if !h && m > lv {
                     Some("A-D line MACD above the stay-in level".into())
