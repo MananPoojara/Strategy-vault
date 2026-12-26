@@ -284,7 +284,10 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                     waiting = true;
                 }
                 if waiting && c[i] < e1[i] && c[i] < e2[i] {
-                    (hold, waiting, prev_sell) = (false, false, c[i]);
+                    (hold, waiting) = (false, false);
+                    if !every {
+                        prev_sell = c[i]; // R4 #961: at prev=0 the delayed exit is not a crossing, so it is not the "preceding sell signal"
+                    }
                     return Some((0, "higher sell disregarded; close below both averages".into()));
                 }
                 None
@@ -425,5 +428,17 @@ mod tests {
     fn days_and_weekdays() {
         assert_eq!(days("1970-01-01"), 0);
         assert_eq!((days("2024-01-10") + 3).rem_euclid(7), 2); // a Wednesday
+    }
+    #[test]
+    fn shift_delayed_exit_is_not_the_preceding_sell_signal() {
+        // sell at 125 is above the one at 90 (disregarded), delayed exit at 100; the next crossing at 122 is below 125, so it sells
+        let c: Vec<f64> = [vec![100.; 30], vec![101., 90.], vec![130.; 18], vec![125., 100., 100., 135., 122.]].concat();
+        let mut r = super::super::sctraub::tests::bars(c.len());
+        for (b, v) in r.iter_mut().zip(&c) {
+            (b.open, b.high, b.low, b.close) = (*v, *v, *v, *v);
+        }
+        let t = run("apsmts_shift", &Ctx::new(&r, &r, &[]), 26, r.len() - 1, &Params::new()).unwrap();
+        let got: Vec<(usize, usize, bool)> = t.iter().map(|z| (z.legs[0].i, z.exit_i, z.open)).collect();
+        assert_eq!(got, [(30, 31, false), (32, 51, false), (53, 54, false)]);
     }
 }
