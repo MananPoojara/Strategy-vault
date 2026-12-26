@@ -1390,6 +1390,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.book==crate::books::hpfin::BOOK {return stock("Hilpisch, Python for Finance, Chapter 15 pp.485-488: the SMA(42) / SMA(252) crossover is shown on Apple stock; run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D000739
     if def.book==crate::books::bdarv::BOOK {return stock("Burns, How I Made Money Using the Nicolas Darvas System, Chapter 9 Rules: a stock method (the 52-week and all-time high, the two-times-the-low screen and the volume test need the stock's own series), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D080666
     if def.book==crate::books::csgts::BOOK && def.id!=crate::books::csgts6::ID {return stock("Alexander, Streetsmart Guide to Timing the Stock Market, pp.92-94: OBV is a stock volume indicator (the book applies it to stocks such as General Electric), run on actual stocks only (US S&P 500 and NSE Nifty 50 baskets; the India run is a declared application); UNVERIFIED");} // lane K4 D039296
+    // R4 #984 ADD 2 / #962: single stocks refused, the order inside the day decides over 5 % of their trades
+    if def.id=="kzmzn_key_rev" {return requirement("index_or_etf",&["index","etf"],"Not published for single stocks: the stop and the sell limit are both reached within one day in 5.7 % of US stock trades and 7.2 % of India stock trades (limit 5 %), and daily prices do not show which came first. Indices and ETFs only.");}
     if let (Some(a),"ovmig")=(admission(def),def.book) {let mut p=requirement("etf_or_stock",&["etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // REV-1219l: no cash indices, their volume column has no instrument behind it
     if let Some(a)=admission(def) {let mut p=requirement("index_etf_or_stock",&["index","etf","individual_stock"],a.basis);p.preferred_basket=Some("nifty50");p.market_adaptation=true;return p;} // per-book ADMISSION table
     if let Some(p)=schaap_policy(def) {return p;} // Schaap block
@@ -2203,6 +2205,12 @@ mod tests {
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
+                    continue;
+                }
+                if d.id=="kzmzn_key_rev" { // R4 #984 ADD 2: order-dependent on over 5 % of single-stock trades, so indices and ETFs only
+                    assert_eq!(policy(d).requirement,"index_or_etf");
+                    for t in ["AAPL","RELIANCE"] {assert!(check(d,t,true).is_some(),"{t}");}
+                    for t in ["SPY","QQQ","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_none(),"{t}");}
                     continue;
                 }
                 if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock

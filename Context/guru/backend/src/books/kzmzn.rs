@@ -15,7 +15,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) || K9.contains(&id) |
 
 macro_rules! common { () => { " Fills at the signal day's close (the MetaStock System Tester default, no delay). MetaStock built-ins as documented: RSI = Wilder's, Mo(n) = 100 x C / C n bars ago, Mov(..,E) = exponential average. A forum/vendor sample with no printed results; ETFs, US/India indices and stocks are a declared application." } }
 
-const KEY: &str = concat!("[Declared readings] Massimiliano Scorpio's key reversal (S&C V19:12, Dec 2001): buy at the close of a day with a lower low, a higher close and a close below its high. Exit (default, the author's): a sell limit at the previous day's high, placed each day from the day after entry ('The long position is exited if, on the following day, the market reaches the previous high or you are stopped out'; 'Exitlong at High Limit'); an open at or above it fills at the open. Parameter exit = 0 is the Equis Traders' Tips code: sell at the close of the first later day whose high is at or above the previous high. Maximum Loss stop 2% below the entry price (the Equis figure; the author used $250 on the S&P contract), filled at the stop or at a lower open; when one bar reaches both the stop and the limit after the open, the stop is taken. The article's S&P table (685 trades, 57.23 % winners) is not reproduced and stays unverified. No new entry on an exit day. Long only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) the stop fills at the stop level or at the gap open (stated); (2) exits are tested from the day after entry (stated); (3) no new entry on an exit day (stated); (4) long only (stated); (5) the entry fills at the signal close (stated).", common!());
+const KEY: &str = concat!("[Declared readings] Massimiliano Scorpio's key reversal (S&C V19:12, Dec 2001): buy at the close of a day with a lower low, a higher close and a close below its high. Exit (default, the author's): a sell limit at the previous day's high, placed each day from the day after entry ('The long position is exited if, on the following day, the market reaches the previous high or you are stopped out'; 'Exitlong at High Limit'); an open at or above it fills at the open. Parameter exit = 0 is the Equis Traders' Tips code: sell at the close of the first later day whose high is at or above the previous high. Maximum Loss stop 2% below the entry price (the Equis figure; the author used $250 on the S&P contract), filled at the stop or at a lower open; when one bar reaches both the stop and the limit after the open, the stop is taken. With the author's $250 stop on S&P futures (21 Apr 1982 - 25 Jul 2001, back-adjusted, $250 a point, the price nearer the open taken first inside a day) the rule gives 687 trades and 392 winners (57.1 %) against the article's printed 685 and 392 (57.23 %), net $47,607 against $51,907. In 209 of those trades (30 %) one day holds both the stop and the limit, so this checks the reading only and the card stays unverified. The card's own stop is 2 %. As in the author's code, a new buy is allowed at the close of an exit day (exit = 0: not). Long only. [Unstated choices, honest count 4 (R4 #400/#408)] (1) the stop fills at the stop level or at the gap open (stated); (2) exits are tested from the day after entry (stated); (3) long only (stated); (4) the entry fills at the signal close (stated).", common!());
 const SRSI: &str = concat!("[Declared readings] StochRSI(n, s) = 100 x Sum(RSI(n) - LLV(RSI(n), n), s) / Sum(HHV(RSI(n), n) - LLV(RSI(n), n), s) for (14,3), (70,15), (252,54). Buy at the close when StochRSI-14 crosses from below 20 to 20 or above, and either StochRSI-70 or StochRSI-252 is at least 70 (rule #1), or StochRSI-70 is at least 50 and its largest one-day rise in the last 21 days is more than 3 points (rule #2, as coded: HHV(ROC(..,1,Points),21) > 3); the English rules require the StochRSI-14 cross in both (the MSW code's operator grouping drops it from rule #2). Sell: the poster's example 'CLOSE > Ref(CLOSE,-3)' under 'Sell Rule: Whatever you decide upon', labelled the author's example exit, tested from the day after entry. Long only. [Unstated choices, honest count 5 (R4 #400/#408)] (1) rule #2 operator grouping (stated); (2) the sell rule is the author's example exit (stated); (3) the exit is tested from the day after entry (stated); (4) long only (stated); (5) the fill is at the signal close (stated).", common!());
 const STO: &str = concat!("[Declared readings] StoRSI = Mov((RSI(8) - LLV(RSI(8),8)) / (HHV(RSI(8),8) - LLV(RSI(8),8)), 3, E) x 100, the exponential average starting from the simple average of its first 3 values. Enter long on Cross(17, StoRSI) (falls below 17), enter short on Cross(StoRSI, 83); each entry reverses the other side (no close rules printed). Karnish's suggested 13-day average trend filter is advice, not coded; he says the 'skeleton system' will not trade distant history well.", common!());
 const BIN: &str = concat!("[Declared readings] The binary wave from the list reply: +1 after RSI(14) < 30 or Mo(12) < 90, -1 after RSI(14) > 70 or Mo(12) > 110, otherwise it keeps its value (the nested If favours the buy when both fire); the position follows the wave (stop-and-reverse). The last reply's system test (PDF p.774) has the signs swapped (enter long at -1) and prints no numbers; this card follows the question's ENTER LONG rule and both printed indicator formulas (+1 = buy).", common!());
@@ -119,7 +119,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         else if h[i] >= lim { Some(("close", lim, "sell limit at yesterday's high")) }
                         else if g("exit") != 1. && h[i] >= h[i - 1] { Some(("close", c[i], "high at or above yesterday's")) }
                         else { None };
-                    if let Some((kind, px, why)) = done { out.push(mk(1., e, ep, kind, i, px, why, false, i)); pos = None; continue; }
+                    // R4 #984 ADD 2: the author's code buys again at the close of an exit day; the Equis exit does not
+                    if let Some((kind, px, why)) = done { out.push(mk(1., e, ep, kind, i, px, why, false, i)); pos = None; if g("exit") != 1. { continue; } }
                 } else if i >= 3 && c[i] > c[i - 3] { out.push(mk(1., e, ep, "close", i, c[i], "close above the close 3 days back", false, i)); pos = None; continue; }
             }
         }
@@ -339,6 +340,23 @@ mod tests {
             let t = run("kzmzn_key_rev", &Ctx::new(&r, &r, &[]), 0, 2, &Params::new()).unwrap();
             assert!(t[0].exit_i == 2 && (t[0].exit_px - px).abs() < 1e-9, "{bar2:?} {}", t[0].exit_px);
         }
+    }
+    #[test]
+    fn key_reversal_buys_again_at_the_close_of_an_exit_day() {
+        // bar 1 buys at 10.5; bar 2 reaches the limit 10.9 and is itself a key reversal (lower low, higher close, close below high)
+        let b = [(10., 11., 9.5, 10.), (10., 10.9, 9., 10.5), (10.5, 11.2, 8.9, 10.8), (10.8, 10.9, 10.7, 10.8)];
+        let r: Vec<Row> = b.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2001-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let at = |p: &Params| run("kzmzn_key_rev", &x, 0, 3, p).unwrap().iter().map(|z| z.legs[0].i).collect::<Vec<_>>();
+        assert_eq!(at(&Params::from([("stop".to_string(), 10.)])), vec![1, 2]);
+        assert_eq!(at(&Params::from([("stop".to_string(), 10.), ("exit".to_string(), 0.)])), vec![1], "Equis option: no entry on the exit day");
+    }
+    #[test]
+    fn key_reversal_is_refused_on_single_stocks() {
+        let d = catalogue().into_iter().find(|d| d.id == "kzmzn_key_rev").unwrap();
+        let p = crate::instrument_policy::policy(&d);
+        assert_eq!(p.allowed_types, ["index", "etf"]);
+        assert!(p.source_basis.contains("5.7 %") && p.source_basis.contains("7.2 %"));
     }
     #[test]
     fn every_system_trades_and_reverses_as_printed() {
