@@ -970,7 +970,8 @@ fn simple_prime_targets(dates: &[&str], pr: &[f64]) -> Vec<i8> {
 const DIVCON_NOTE: &str = "UNVERIFIED: the book prints 12 Div/Con trades since 1953, 11 of them winners, a largest single loss of 1% and 17% a year (buy and hold 10.6%). Ours on S&P 500 Index (Norgate $SPX), 1954-2020 (the T-bill series starts in 1954), is 11 holdings, 10 of them begun before 1995, 10 winners and one loss of 0.1%: close to the printed count, not equal to it. Price only, no costs, dividends or bill interest: +8,089% compounded against +13,532% for buy and hold, largest drawdown 27.1% against 56.8%, in the market about half the time; on SPX 1983-2026 it is 3 holdings, +543% against +4,895%. Unstated choices: (1) the weekly S&P dividend yield is the last published trailing 12-month dividend (Robert Shiller's series, a quarter's figure used from three months after its end) over the week's last S&P close, smoothed with weight 2/3 on the new week; (2) the page does not say how far back the peak is: it is the highest smoothed yield of the last 52 weeks, and .25 is a quarter of a percentage point. The window was chosen with the printed counts in view. Holdings / winners by window: 30 or 40 weeks and since the last sale 8/8, 45 weeks 10/9, 52 weeks 11/10, 56 weeks 12/11 (not used: an arbitrary number), 60 weeks 14/12, 78 weeks 15/13, 104 weeks 18/15, 156 weeks 32/23, with compounded returns from +3,881% (156) to +9,773% (60). Since the last sale is the option 0; (3) the T-bill rate is FRED DTB3 (3-month discount rate) as published on or before the week's last session, and a 75-week high is the highest of the last 75 weekly values, this one included; (4) trades fill at the next session's open (before 1962 the file has no real opens). The book's Renshaw Composite, which adds the Renshaw Thrust, a 10-week average and stops, is not coded.";
 
 /// TM-19 on week-end bars: `bill` as for TM-20, yields in percent. The peak is the highest 2-week EMA of the last `window` weeks (R4 #769); 0 = since the last sale.
-fn divcon_targets(weeks: &[usize], c: &[f64], bill: &[f64], div: &[f64], window: usize) -> Vec<i8> {
+fn divcon_targets(weeks: &[usize], c: &[f64], bill: &[f64], pre: &[f64], div: &[f64], window: usize) -> Vec<i8> {
+    let wb: Vec<f64> = pre.iter().copied().chain(weeks.iter().map(|&i| bill[i])).collect();
     let y: Vec<f64> = weeks.iter().map(|&i| div[i] / c[i] * 100.0).collect();
     let mut ema = vec![f64::NAN; y.len()];
     let (mut peak, mut state, mut tgt, mut from) = (f64::NEG_INFINITY, 0i8, vec![0i8; c.len()], 0);
@@ -982,7 +983,7 @@ fn divcon_targets(weeks: &[usize], c: &[f64], bill: &[f64], div: &[f64], window:
             peak = if window == 0 { peak.max(ema[w]) } else { ema[(w + 1).saturating_sub(window)..=w].iter().fold(f64::NEG_INFINITY, |m, &v| m.max(v)) };
             if state == 0 {
                 if w >= 25 && peak >= 3.5 && ema[w] <= peak - 0.25 && ema[w - 25] <= peak - 0.25 { state = 1 }
-            } else if y[w] <= 3.0 && w >= 74 && weeks[w - 74..=w].iter().all(|&k| bill[k] <= bill[i]) {
+            } else if y[w] <= 3.0 && pre.len() + w >= 74 && wb[pre.len() + w - 74..=pre.len() + w].iter().all(|&v| v <= bill[i]) {
                 state = 0;
                 peak = ema[w];
             }
@@ -1008,10 +1009,12 @@ fn nhnl_targets(c: &[f64], h: &[f64], l: &[f64], bill: &[f64], div: &[f64]) -> V
 /// TM-21: 21/55-day averages of the Arms Index; a buy crossover counts only with the yield filter at 2 or less, an exit only above 2.
 fn trim_targets(c: &[f64], trim: &[f64], bill: &[f64], div: &[f64], below: bool, diff: bool) -> Vec<i8> {
     let (fast, slow) = (crate::connors::sma(trim, 21), crate::connors::sma(trim, 55));
+    let past = trim.len() - c.len(); // `trim` starts with the history before the first bar
     let mut state = 0i8;
     (0..c.len()).map(|i| {
-        if i > 0 {
-            let (a, b) = (fast[i - 1] - slow[i - 1], fast[i] - slow[i]);
+        let k = past + i;
+        if k > 0 {
+            let (a, b) = (fast[k - 1] - slow[k - 1], fast[k] - slow[k]);
             let (up, down) = (a <= 0.0 && b > 0.0, a >= 0.0 && b < 0.0);
             let (buy, sell) = if below { (down, up) } else { (up, down) };
             let y = div[i] / c[i] * 100.0;
@@ -1050,13 +1053,18 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         }
         "mbsot_renshaw_divcon" => {
             let (Some(t), Some(dv)) = (x.series("BOU_TB3M"), x.series("SHIL_DIV4Q")) else { return Some(vec![]) };
-            let tgt = divcon_targets(&week_ends(x), &x.c, t, dv, g("peak") as usize);
+            // R4 #933: the bill's own weekly values before the first bar's week, for the 75-week high (the yield needs the price)
+            let week = |d: &str| (crate::release::days(d) + 3).div_euclid(7);
+            let pre: std::collections::BTreeMap<i64, f64> = super::full_series("BOU_TB3M").into_iter().flatten()
+                .map(|(d, v)| (week(d), *v)).filter(|w| w.0 < week(&x.r[0].date)).collect();
+            let tgt = divcon_targets(&week_ends(x), &x.c, t, &pre.into_values().collect::<Vec<_>>(), dv, g("peak") as usize);
             crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, true, "dividend yield 3% or less and the T-bill rate at a 75-week high")
         }
         "mbsot_trim_yield" => {
             let s = |k| x.series(k);
-            let (Some(a), Some(d), Some(av), Some(dv_), Some(t), Some(dv)) = (s("NYSE_ADV_DEC.Advances"), s("NYSE_ADV_DEC.Declines"), s("NYSE_ADV_DEC.AdvVolume"), s("NYSE_ADV_DEC.DecVolume"), s("BOU_TB3M"), s("SHIL_DIV4Q")) else { return Some(vec![]) };
-            let trim: Vec<f64> = (0..x.c.len()).map(|i| if a[i] > 0.0 && d[i] > 0.0 && av[i] > 0.0 && dv_[i] > 0.0 { (a[i] / d[i]) / (av[i] / dv_[i]) } else { f64::NAN }).collect();
+            let (Some(t), Some(dv), Some((_, ad))) = (s("BOU_TB3M"), s("SHIL_DIV4Q"), super::history(x, &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"])) else { return Some(vec![]) }; // R4 #933
+            let (a, d, av, dv_) = (&ad[0], &ad[1], &ad[2], &ad[3]);
+            let trim: Vec<f64> = (0..a.len()).map(|i| if a[i] > 0.0 && d[i] > 0.0 && av[i] > 0.0 && dv_[i] > 0.0 { (a[i] / d[i]) / (av[i] / dv_[i]) } else { f64::NAN }).collect();
             let tgt = trim_targets(&x.c, &trim, t, dv, g("below") >= 0.5, g("diff") >= 0.5);
             crate::books::rbtie::target_trades(x, &tgt, from, to, false, "the opposite Arms Index crossover with the yield filter above 2")
         }
@@ -1113,13 +1121,13 @@ mod tests {
         let div: Vec<f64> = (0..120).map(|i| if i < 40 { 4.0 } else if i < 80 { 3.5 } else { 2.9 }).collect();
         let bill: Vec<f64> = (0..120).map(|i| i as f64).collect();
         let w: Vec<usize> = (0..120).collect();
-        let t = divcon_targets(&w, &[100.0; 120], &bill, &div, 0);
+        let t = divcon_targets(&w, &[100.0; 120], &bill, &[], &div, 0);
         // 52 weeks: the same up to the first sale; afterwards the old peak is still in the window, so it can buy back
-        let t52 = divcon_targets(&w, &[100.0; 120], &bill, &div, 52);
+        let t52 = divcon_targets(&w, &[100.0; 120], &bill, &[], &div, 52);
         assert_eq!(t52[..81], t[..81]);
         assert!(t52[81..].contains(&1));
         // a 20-week window has forgotten the 4% peak before the 25-week condition holds
-        assert!(divcon_targets(&w, &[100.0; 120], &bill, &div, 20).iter().all(|&s| s == 0));
+        assert!(divcon_targets(&w, &[100.0; 120], &bill, &[], &div, 20).iter().all(|&s| s == 0));
         assert_eq!((t.iter().position(|&s| s == 1), t[79], t[80]), (Some(65), 1, 0)); // 25 weeks after the first fall
     }
 
