@@ -424,16 +424,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             finish(&mut out, cur, x, to);
         }
         "phbt_pc_bb_long" => {
-            let Some(v) = x.series(PCR) else { return Some(out) };
+            let Some((past, y)) = super::history(x, &[PCR]) else { return Some(out) }; // R4 #933
+            let v = &y[0];
             let (up, _) = bands(v, u("bb_n").max(2), g("bb_k"));
             let hold = u("hold").max(1);
             let mut cur: Option<Trade> = None;
-            for i in from.max(3)..=to {
+            for i in from.max(3usize.saturating_sub(past))..=to {
                 if let Some(t) = cur.as_ref() {
                     if i - t.signal_i == hold { out.push(close_t(cur.take().unwrap(), i, x.c[i], i, "BarsSinceEntry exit (15 days after the signal)")); }
                 }
                 if cur.is_some() || i == to { continue; }
-                if v[i] < up[i] && (1..=3).any(|k| v[i - k] > up[i - k]) {
+                if v[past + i] < up[past + i] && (1..=3).any(|k| v[past + i - k] > up[past + i - k]) {
                     let mut t = open_t(1., i + 1, x.o[i + 1], "open");
                     t.signal_i = i;
                     cur = Some(t);
