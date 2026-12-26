@@ -2509,6 +2509,7 @@ fn main() {
     let _ = books::kets::EXTRA_DIR.set(extra_dir.clone()); // lane H3c: the sunspot calendar series (kets_solar) reads extra_data/SUNSPOTS.csv
     let mut extra = load_extra(&extra_dir);
     discount_moves(&mut extra);
+    books::mzwws::bou_states(&mut extra);
     // lane I1: NSE F&O bhavcopy series (index futures open interest, stock-option put/call) from futures/nse-fo-bhavcopy-20261113
     // next to the India price file; India engine only, a missing folder loads nothing, an extra_data file of the same name wins
     if data.contains_key("NIFTY 50") {

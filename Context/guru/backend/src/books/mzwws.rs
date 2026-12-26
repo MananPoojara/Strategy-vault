@@ -311,6 +311,18 @@ fn debt_mode(v: &[f64]) -> Vec<i8> {
     }).collect()
 }
 
+/// R4 #930: the prime and debt states of the two monetary cards are built from the whole held files, so a price history that starts
+/// inside a buy state already knows it (a standing position, not a new signal). Keyed by release date, like the files.
+pub fn bou_states(out: &mut std::collections::BTreeMap<(String, String), std::collections::BTreeMap<String, f64>>) {
+    let states: [(&str, &str, fn(&[f64]) -> Vec<i8>); 2] = [("BOU_PRIME", "BOU_PRIME_MODE", |v| prime_mode(v, 8.0, 1.0)), ("BOU_INSTDEBT", "BOU_INSTDEBT_MODE", debt_mode)];
+    for (src, name, f) in states {
+        let Some(raw) = out.get(&("*".to_string(), src.to_string())) else { continue };
+        let m = raw.keys().cloned().zip(f(&raw.values().copied().collect::<Vec<_>>()).into_iter().map(f64::from)).collect();
+        crate::release::mark(name);
+        out.insert(("*".to_string(), name.to_string()), m);
+    }
+}
+
 const MONETARY_NOTE: &str = "The prime and installment parts follow their own live cards and their choices. Rate and reserve changes: sourced list to December 2026. No signal before 1954 (reserve list starts there; the prime series starts August 1955). Installment debt is today's revised figure (hindsight). Fills at the next open.";
 
 /// Fed changes as `date,tool,direction` (R = discount rate, S = reserve requirements; 1 = up, -1 = down). Date = announcement: for R the day the
@@ -458,10 +470,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, f < 2, "prime-rate sell signal"));
     }
     if id == "mzwws_monetary_model" || id == "mzwws_super_model" {
-        let (Some(px), Some(debt)) = (x.series("BOU_PRIME"), x.series("BOU_INSTDEBT")) else { return Some(vec![]) };
+        let (Some(px), Some(debt)) = (x.series("BOU_PRIME_MODE"), x.series("BOU_INSTDEBT_MODE")) else { return Some(vec![]) };
         let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
-        let prime = prime_mode(px, 8.0, 1.0);
-        let debt = debt_mode(debt);
+        // a state outlives the last release of its file
+        let hold = |v: &[f64]| { let mut m = 0i8; v.iter().map(|&y| { if y.is_finite() { m = y as i8 } m }).collect::<Vec<i8>>() };
+        let (prime, debt) = (hold(px), hold(debt));
         let sup = id == "mzwws_super_model";
         let four = if sup {
             let Some(vl) = x.series("VALUE_LINE_GEOM") else { return Some(vec![]) };
@@ -474,7 +487,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             fed + 2 * prime[i] as i32 + 2 * debt[i] as i32 + 2 * four[i] as i32
         }).collect();
         let tgt = point_mode(&points, &dates, 6, if sup { 3 } else { 2 });
-        return Some(crate::books::rbtie::target_trades(x, &tgt, from, to, true, "model sell signal"));
+        // R4 #930: a model already long on the first bar held is a standing position, not a new signal
+        return Some(crate::books::rbtie::target_trades(x, &tgt, from.max(1), to, true, "model sell signal"));
     }
     if id == "mzwws_fed_indicator" {
         let dates: Vec<&str> = x.r.iter().map(|r| r.date.as_str()).collect();
@@ -626,6 +640,21 @@ mod z1_tests {
     #[test]
     fn debt_mode_crossings() { // below 9 at the start is no signal; 9.0 sells; a gap keeps the state
         assert_eq!(debt_mode(&[5., 10., f64::NAN, 8.9, f64::NAN, 9.0, 9.1, 8.0]), vec![0, 0, 0, 1, 1, 0, 0, 1]);
+    }
+    #[test]
+    fn bou_states_keep_what_happened_before_the_price_history() { // R4 #930
+        let k = |n: &str| ("*".to_string(), n.to_string());
+        let mut m = std::collections::BTreeMap::new();
+        m.insert(k("BOU_INSTDEBT"), [("1970-01-01", 10.0), ("1971-01-01", 8.0), ("1980-01-01", 8.5)].iter().map(|(d, v)| (d.to_string(), *v)).collect());
+        bou_states(&mut m);
+        assert_eq!(crate::release::column("BOU_INSTDEBT_MODE", ["1980-01-02"].into_iter(), &m[&k("BOU_INSTDEBT_MODE")]), vec![1.0]);
+    }
+    #[test]
+    fn monetary_model_already_long_on_the_first_bar_does_not_buy() { // R4 #930
+        let r = super::super::sctraub::tests::bars(100);
+        let mut x = Ctx::new(&r, &r, &[]);
+        for k in ["BOU_PRIME_MODE", "BOU_INSTDEBT_MODE"] { x.extra.insert(k.into(), vec![1.; r.len()]); }
+        assert!(run("mzwws_monetary_model", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn double_barrel_needs_both_within_three_months() {
