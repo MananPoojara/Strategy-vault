@@ -285,7 +285,8 @@ fn stoops_fill(m: &[Bar1], d: f64, lv: f64, cap: f64, tick: f64) -> Option<(f64,
             let s = stop_at(worse(ex, q.o), q.o);
             return Some((q.o, s, k, d * (adv - s) <= 0.0));
         }
-        let adv_first = (q.h - q.o - (q.o - q.l)) * d > 0.0 || (crate::intraday_ep6::open_side(q.o, q.h, q.l) == std::cmp::Ordering::Equal && d > 0.0); // tie while flat: low first
+        // the adverse extreme is nearer (long: low, Greater; short: high, Less); mid-range: low first (R4 #947)
+        let adv_first = match crate::intraday_ep6::open_side(q.o, q.h, q.l) { std::cmp::Ordering::Less => d < 0.0, _ => d > 0.0 };
         if adv_first { let s = stop_at(worse(ex, adv), lv); return Some((lv, s, k, d * (q.c - s) <= 0.0)); }
         let s = stop_at(worse(ex, q.o), lv);
         return Some((lv, s, k, d * (adv - s) <= 0.0));
@@ -435,6 +436,9 @@ mod tests {
         // the cap is nearer: a minute opening through the level fills at its open 100.00; day low 95.00 -> stop 100.00 - 3.00 = 97.00, hit by its low
         let m = [q(570, 96.0, 96.5, 95.0, 96.2), q(571, 100.0, 100.2, 96.0, 99.0)];
         assert_eq!(stoops_fill(&m, 1.0, 99.9, 3.0, 0.05).map(|v| (v.0, (v.1 * 100.0).round() / 100.0, v.3)), Some((100.0, 97.0, true)));
+        // R4 #947: a short on a mid-range minute takes the low first (raw h-o < o-l by 1e-18), so the stop is over the open and hit
+        let m = [q(570, 0.3022, 0.3067, 0.2977, 0.3010)];
+        assert_eq!(stoops_fill(&m, -1.0, 0.3, 1.0, 0.0001).map(|v| (v.0, (v.1 * 1e4).round() / 1e4, v.3)), Some((0.3, 0.3023, true)));
     }
     /// The reference comparison (run by hand): VAULT_US=<us_data.csv> VAULT_IDX=<idx_data.csv> VAULT_M1_DIR=<data/intraday>
     /// K53_OUT=<csv> cargo test --release k53_dump -- --ignored; then authors/titles-1030/K53w/cmp_dump.py.
