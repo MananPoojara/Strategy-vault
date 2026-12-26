@@ -3,7 +3,7 @@
 //! tRADING KNO-2/Stephen A.Pierce - Amazing Trading Plans (536 MB) (amazingtradingplans.com)/CD5 - Amazing Trading Plans
 //! Manual/Amazing Manual.pdf. Book id `mjspt`. Lane K7 (titles loop, 1 Nov 2026); rule text
 //! authors/batch-c/C2w/pierce_signpost.txt; independent check authors/titles-1030/K7w/k7_ref.py (header).
-use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_gt, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::mpts::sma;
 use super::rbtie::mk;
 
@@ -33,8 +33,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, _p: &Params) -> Option<Vec
     let (o, c) = (&x.o, &x.c);
     let m = sma(c, 3);
     let turn = |i: usize| -> f64 {
-        if i < 2 { return 0.; }
-        if m[i] > m[i - 1] && m[i - 1] <= m[i - 2] { 1. } else if m[i] < m[i - 1] && m[i - 1] >= m[i - 2] { -1. } else { 0. }
+        if i < 4 { return 0.; } // m[i-2] is the first whole average from i = 4
+        // R4 #932: averages equal within the price rounding have not moved
+        let up = |a: f64, b: f64| dm_gt(a, b, x.c[i]);
+        if up(m[i], m[i - 1]) && !up(m[i - 1], m[i - 2]) { 1. } else if up(m[i - 1], m[i]) && !up(m[i - 2], m[i - 1]) { -1. } else { 0. }
     };
     let mut out = vec![];
     let mut pos: Option<(f64, usize, f64)> = None;
@@ -71,6 +73,14 @@ mod tests {
         // stop and reverse: each closed trade ends where the next one starts
         for w in t.windows(2) { assert_eq!(w[0].exit_i, w[1].legs[0].i); assert_eq!(w[0].exit_px, w[1].legs[0].px); }
         assert!(run("mjspt_x", &x, 0, 5, &Params::new()).is_none());
+    }
+    #[test]
+    fn the_same_three_closes_in_another_order_are_no_changeover() {
+        // SPY 11-18 Oct 1994: the 3dma of the 17th and the 18th is the same three prices, one bit apart as floats
+        let c = [46.625, 46.6875, 46.8438, 47.0469, 46.9531, 46.8438, 47.0625];
+        let rows: Vec<Row> = [45.0, 45.9375].iter().chain(c.iter()).enumerate().map(|(i, &v)| Row { ticker: "T".into(), date: format!("{}", i), open: v, high: v, low: v, close: v, volume: None }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        assert!(run("mjspt_3dma", &x, 0, rows.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn the_1991_cap_is_on_the_spi_contract_only() {
