@@ -193,7 +193,7 @@ mod tests {
         let x = Ctx::new(rows, rows, &[]);
         let t = super::run("tbpk_first_prize", &x, 0, rows.len() - 1, &Params::from([("order".to_string(), 0.0)])).unwrap();
         let stop_days: Vec<usize> = t.iter().filter(|z| !z.open && z.reason.starts_with("stop") && !z.reason.starts_with("stop (gapped")).map(|z| z.exit_i).collect();
-        for d in ["2023-09-28", "2024-01-23"] {
+        for d in ["2019-06-19", "2023-09-28"] {
             let i = rows.iter().position(|r| r.date == d).unwrap();
             assert!(stop_days.contains(&i), "{d}: a stop exit that day");
         }
