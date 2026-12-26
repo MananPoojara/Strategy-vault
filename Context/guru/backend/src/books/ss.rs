@@ -1448,7 +1448,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 let (wr, cd) = (u("wr"), u0("close_def"));
                 for i in wr..=to {
                     let widest = (i + 1 - wr..i).all(|k| crate::connors::dm_ge(h[i] - l[i], h[k] - l[k], c[i])); // R4 #932
-                    let cl = if cd == 0 { let l = x.close_loc(i); if buy { crate::connors::dm_ge(l, 0.5, 0.5) } else { crate::connors::dm_gt(0.5, l, 0.5) } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
+                    let cl = if cd == 0 { if buy { x.close_ge(i, 0.5) } else { h[i] > l[i] && !x.close_ge(i, 0.5) } } else if buy { c[i] > c[i - 1] } else { c[i] < c[i - 1] };
                     if widest && cl { v.push(ord(dir, Fill::Close, i, i, i)); }
                 }
             } else if id.contains("rocrsi") {

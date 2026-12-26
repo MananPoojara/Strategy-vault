@@ -151,21 +151,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (key, pts, blev, slev, ct, hold) = (u("key"), g("pts"), g("blev"), g("slev"), u("ct"), g("hold").round().max(0.) as usize);
             let (p1, p2, p3) = (g("pt1").round() as usize, g("pt2").round() as usize, g("pt3").round() as usize);
             // value1 and Seq from the first bar (EasyLanguage CurrentBar counts from 1)
-            let mut v1 = vec![0.; n];
+            // value1 is the close's place in the range, held through zero-range bars: keep the last bar that had a range
+            let mut v1: Vec<Option<usize>> = vec![None; n];
             let mut seq = vec![0usize; n];
             let mut lowbar = 0usize;
+            // strict, so a close on the level is neither (R4 #944); before the first range value1 is 0
+            let below = |k: Option<usize>, f: f64| k.map_or(0. < f, |j| !x.close_ge(j, f));
+            let above = |k: Option<usize>, f: f64| k.map_or(0. > f, |j| !x.close_le(j, f));
             for i in 0..n {
-                v1[i] = if x.h[i] - x.l[i] > 0. { (x.c[i] - x.l[i]) / (x.h[i] - x.l[i]) } else if i > 0 { v1[i - 1] } else { 0. };
+                v1[i] = if x.h[i] > x.l[i] { Some(i) } else if i > 0 { v1[i - 1] } else { None };
                 let cb = i + 1;
-                if i + 1 >= key && x.l[i] == ll(&x.l, i, key) && v1[i] < 0.2 { lowbar = cb; }
+                if i + 1 >= key && x.l[i] == ll(&x.l, i, key) && below(v1[i], 0.2) { lowbar = cb; }
                 seq[i] = (cb - lowbar) % ct;
             }
             let lag = |i: usize, k: usize| i >= k && seq[i - k] == 0;
             let mut cur: Option<Trade> = None;
             for i in from.max(p1.max(p2).max(p3) + 1)..=to {
                 let s = i - 1;
-                let buy = v1[s] < blev && (lag(s, p1) || lag(s, p2));
-                let sell = v1[s] > slev && lag(s, p3);
+                let buy = below(v1[s], blev) && (lag(s, p1) || lag(s, p2));
+                let sell = above(v1[s], slev) && lag(s, p3);
                 let pos = cur.as_ref().map_or(0., |t| t.dir);
                 let mut entered = false;
                 if buy && pos <= 0. {
@@ -218,6 +222,16 @@ mod tests {
         let t = &ts[0];
         assert_eq!(t.dir, 1.); assert_eq!(t.legs[0].i, 16); assert!((t.legs[0].px - 94.97).abs() < 1e-9);
         assert_eq!(t.exit_i, 18); assert_eq!(t.exit_px, 97.);
+    }
+    /// R4 #944: a close exactly 20% up the range is on the level, not below it, so the bar is no LowBar.
+    #[test]
+    fn taylor_a_close_on_the_low_level_is_not_below_it() {
+        let mut r = rows(40);
+        r[16].low = 94.; r[16].high = 97.; r[16].close = 94.6;
+        r[17].low = 93.; r[17].open = 95.;
+        let x = Ctx::new(&r, &r, &[]);
+        let ts = run("rgt_taylor", &x, 12, 39, &Params::new()).unwrap();
+        assert!(ts.iter().all(|t| t.legs[0].i != 17), "{ts:?}");
     }
     #[test]
     fn ma3_reverses_on_alignment() {
