@@ -53,8 +53,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let slope = m20[t] - m20[t - 1];
         let shorts = rh[t] >= up - E;
         let longs = rl[t] <= dn + E && prev > dn + E;
-        let short = shorts && slope <= flat * atr[t];
-        let long = longs && slope >= -flat * atr[t];
+        let tie = E * c[t].abs(); // R4 #924/#937: a slope exactly on the limit is not against the trade
+        let short = shorts && slope <= flat * atr[t] + tie;
+        let long = longs && slope >= -flat * atr[t] - tie;
         if shorts && longs { t += 1; continue; }
         let d = if short { -1. } else if long { 1. } else { t += 1; continue };
         // trigger within `valid` bars after the touch bar
@@ -95,6 +96,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 mod tests {
     use super::*;
     use crate::Row;
+    #[test]
+    fn a_slope_exactly_on_the_limit_still_trades() {
+        // SMA(20) slope (2.0435 - 2.0263) / 20 = 0.00086 = 0.1 x ATR(5); bar 30 touches 2.05, bar 31 triggers
+        let e: Vec<Row> = (0..40).map(|i| { let (h, l, c) = match i { 10 => (2.0303, 2.0223, 2.0263), 30 => (2.0522, 2.0412, 2.0435), 31 => (2.046, 2.0402, 2.045), _ => (2.049, 2.041, 2.045) };
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: c, high: h, low: l, close: c, volume: None } }).collect();
+        let t = run("estrd_round_level", &Ctx::new(&e, &e, &[]), 0, 39, &Params::new()).unwrap();
+        assert!(t.iter().any(|z| z.signal_i == 30), "{:?}", t.iter().map(|z| z.signal_i).collect::<Vec<_>>());
+    }
     #[test]
     fn a_setup_that_appears_while_one_is_valid_is_not_traded_later() {
         // bars 30 and 31 both touch 2.05; 30 never triggers, so 31 must not trade at bar 34
