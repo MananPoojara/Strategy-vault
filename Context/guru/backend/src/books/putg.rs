@@ -453,7 +453,7 @@ fn inside_minutes(x: &Ctx, from: usize, to: usize, off: f64, prior_up: bool) -> 
         let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
         let mut pos: Option<(f64, f64, &'static str)> = None;
         for m in &b {
-            let p = if m.o - m.l < m.h - m.o { [m.o, m.l, m.h] } else { [m.o, m.h, m.l] };
+            let p = if crate::intraday_ep6::open_side(m.o, m.h, m.l).is_gt() { [m.o, m.l, m.h] } else { [m.o, m.h, m.l] };
             let at = |side: f64, px: f64| -> Option<(f64, f64)> {
                 if (side > 0.0 && crate::connors::dm_ge(p[0], px, p[0])) || (side < 0.0 && crate::connors::dm_ge(px, p[0], p[0])) { return Some((0.0, p[0])); }
                 (0..2).find_map(|k| { let (a, z) = (p[k], p[k + 1]); (if side > 0.0 { crate::connors::dm_gt(px, a, a) && crate::connors::dm_ge(z, px, z) } else { crate::connors::dm_gt(a, px, a) && crate::connors::dm_ge(px, z, z) }).then(|| (k as f64 + (px - a) / (z - a), px)) })

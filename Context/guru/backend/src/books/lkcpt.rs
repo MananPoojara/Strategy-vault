@@ -191,7 +191,7 @@ impl<'a> Eng<'a> {
         if let Some(od) = orders.iter().filter(|q| matches!(q.t, T::Mkt) && matches!(q.a, A::Buy | A::Sell)).last() {
             self.act(od.a, k, op, "open", od.why);
         }
-        let path = if (h - op) < (op - l) { [op, h, l, c] } else { [op, l, h, c] };
+        let path = if crate::intraday_ep6::open_side(op, h, l).is_lt() { [op, h, l, c] } else { [op, l, h, c] };
         // first time the path reaches px moving up (up=true) or down
         let when = |px: f64, up: bool| -> Option<(f64, f64)> {
             if (up && crate::connors::dm_ge(op, px, op)) || (!up && crate::connors::dm_ge(px, op, op)) {
