@@ -23,7 +23,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         needs_volume: true, needs_vix: false, needs_series: &[], book: BOOK, rules: &[
             "F|Uptrend setup day (Method 3 Part 1, slides 6-7): SMA50 and SMA20 rising; the lowest low of the last 5 days above the SMA20 of that day; every high of the last 4 days below the highest high of the 4 days before it; some low of the last 6 days below the lowest low of the 4 days before it; ADX > 20; highest high of 11 days = highest high of 30 days; stand aside while a bearish divergence (Method 4) is open",
             "F|Downtrend setup day (Part 2, slides 3-4): the mirror: SMA50 and SMA20 falling; HH5 below the SMA20 of that day; all lows of the last 4 days above the LL4 before them; some high of the last 6 days above the HH4 before it; ADX > 20; lowest low of 22 days = lowest low of 30 days; stand aside while a bullish divergence is open",
-            "E|Next day, buy on a stop at the HH4 of the setup day plus 0.5% (price >= 50) or 25 cents (under 50); on consecutive setup days with no fill the most favourable level is kept (slides 9-11); shorts sell on a stop limit: stop at the LL4 minus the buffer, limit 5 cents below it (the slides: a couple of cents, up to five; option 2); an open below the limit is filled only if the day trades back up to it (US stocks; India uses a plain sell stop)",
+            "E|Next day, buy on a stop at the HH4 of the setup day plus 0.5% (price >= 50) or 25 cents (under 50); on consecutive setup days with no fill the most favourable level is kept (slides 9-11); shorts sell on a stop limit: stop at the LL4 minus the buffer, limit 5 cents below it (the slides: a couple of cents, up to five; option 2); an open below the limit is filled only if the day trades back up to it, and no target is counted on that bar (US stocks; India uses a plain sell stop)",
             "X|Initial stop at the LL4 minus 0.5% / 25 cents (slides 12-15); sell half on a limit at the entry price x 1.10 (slide 16); the stop trails daily at the LL4 minus the buffer and is never lowered; after a gap up to a new 20-day high larger than the buffer it trails at the LL2 minus the buffer (slides 17-18); shorts mirrored (HH4 / HH2 plus the buffer, target x 0.90)"],
         notes: NOTE3, claim: None },
     StrategyDef { id: "mmp1_pullback", name: "Poulos Method 1: buy a pullback between the 20- and 50-day averages in an uptrend on a limit (short the mirror), stop after a closing day or four days, half at +10%, LL4 trail", group: "Market Mastery Protege Program (Poulos)", session: 0, dir: "Long/Short", status: Status::Live,
@@ -190,6 +190,13 @@ fn short_fill(o: f64, h: f64, best: f64, lim: Option<f64>) -> Option<f64> {
     }
 }
 
+/// The +10% half on bar `b`; `late` = a short's entry bar filled at the limit after an open below it.
+fn target_fill(d: f64, o: f64, h: f64, l: f64, target: f64, late: bool) -> Option<f64> {
+    if late { return None; } // the bar's low and open may have come before the fill
+    let reach = if d > 0.0 { h >= target } else { l <= target };
+    reach.then(|| if d > 0.0 { o.max(target) } else { o.min(target) })
+}
+
 fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usize)], dincl: bool, lim: Option<f64>) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let mut out: Vec<Trade> = Vec::new();
@@ -225,8 +232,7 @@ fn m3_walk(x: &Ctx, n: &Ind, from: usize, to: usize, blocks: &[(f64, usize, usiz
                 break;
             }
             if !half {
-                let reach = if d > 0.0 { h[b] >= target } else { l[b] <= target };
-                if reach { let px = if d > 0.0 { o[b].max(target) } else { o[b].min(target) }; exits.push((b, px, 0.5)); half = true; }
+                if let Some(px) = target_fill(d, o[b], h[b], l[b], target, b == j && d < 0.0 && e > o[j]) { exits.push((b, px, 0.5)); half = true; }
             }
             {
                 if !tight && b > 20 {
@@ -373,6 +379,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_short_filled_at_the_limit_after_a_gap_takes_no_target_that_bar() {
+        assert_eq!(target_fill(-1.0, 17.0, 20.0, 17.0, 17.955, false), Some(17.0));
+        assert_eq!(target_fill(-1.0, 17.0, 20.0, 17.0, 17.955, true), None); // that open and low came before the fill
+    }
     #[test]
     fn short_stop_limit_does_not_fill_an_open_below_the_limit() {
         let l = Some(0.05);
