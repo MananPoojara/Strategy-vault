@@ -4,7 +4,7 @@
 //! Long only: buy on the close when the 28-day average of the close has just turned up from its 4-day low and no position is open; sell on the close when the Trend Analysis
 //! Index (the 5-day range of that average, in percent of the close) crosses below 0.4. Stocks. Lane K1 (3 Dec 2026, Q554 tier A, row A2191).
 //! Independent reference authors/conv-1123/K1/q554/dmatai_ref.py.
-use crate::connors::{dm_gt, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_ge, dm_gt, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "dmatai";
 const ID: &str = "dmatai_long";
@@ -42,7 +42,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from.max(al + ll + tl)..=to {
         if let Some(e) = pos {
             let (a, b) = (tai(t), tai(t - 1));
-            if a.is_finite() && b.is_finite() && a < lev && b >= lev {
+            // a TAI within 1e-9 of the level is equal to it (R4 #924, #977)
+            if a.is_finite() && b.is_finite() && dm_gt(lev, a, 1.0) && dm_ge(b, lev, 1.0) {
                 out.push(Trade { dir: 1.0, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: t, exit_px: c[t], reason: "TAI crosses below the exit level".into(), entry_kind: "close", signal_i: t, open: false, exits: vec![] });
                 pos = None;
             }
@@ -71,6 +72,15 @@ mod tests {
         v.insert("vendor".to_string(), 1.0);
         assert!(!run(ID, &x, 0, 14, &v).unwrap().is_empty()); // the printed code buys while still falling
         assert_eq!(run(ID, &x, 0, 19, &p).unwrap()[0].legs[0].i, 15);
+    }
+    #[test]
+    fn a_tai_exactly_on_the_exit_level_is_not_below_it() {
+        // 1-bar average, 2-bar TAI: entry on the V at bar 15; bar 17 moves 0.101 on a close of 25.25 = exactly 0.40%, computed as 0.39999999999999
+        let mut r = super::super::sctraub::tests::bars(18);
+        for (i, b) in r.iter_mut().enumerate() { let c = match i { 15 => 24.0, 16 => 25.149, 17 => 25.25, _ => 30.0 - i as f64 * 0.5 }; (b.open, b.high, b.low, b.close) = (c, c, c, c); }
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run(ID, &x, 0, 17, &Params::from([("avglen".to_string(), 1.0), ("tailen".to_string(), 2.0)])).unwrap();
+        assert!(t[0].legs[0].i == 15 && t[0].open, "{}", t[0].reason);
     }
     #[test]
     fn dmatai_orders_are_sane() {
