@@ -541,7 +541,7 @@ fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, tick:
             if d > 0.0 && h[e] >= lv { o[e].max(lv) } else if d < 0.0 && l[e] <= lv { o[e].min(lv) } else { return None }
         }
         Ent::Working { lv, end } => {
-            e = working_fill(o, h, l, d, lv, end, e, to)?;
+            e = working_fill(o, h, l, d, lv, end, e, to).ok()?;
             if d > 0.0 { o[e].max(lv) } else { o[e].min(lv) }
         }
     };
@@ -610,7 +610,8 @@ fn sim(x: &Ctx, sd: &[f64], g: &Gti, pl: &Plan, hi: f64, lo: f64, pt: f64, tick:
 
 /// R4 #968 (p.3-56/57): the stop order at `lv` works from bar `e` until it fills or the other band `end` is touched, which
 /// ends the setup. A gap at the open decides first; a bar reaching both bands follows the shared daily-bar path.
-fn working_fill(o: &[f64], h: &[f64], l: &[f64], d: f64, lv: f64, end: f64, e: usize, to: usize) -> Option<usize> {
+/// Ok = the fill bar; Err = the bar that ended the setup (`to` if the order is still working).
+fn working_fill(o: &[f64], h: &[f64], l: &[f64], d: f64, lv: f64, end: f64, e: usize, to: usize) -> Result<usize, usize> {
     use crate::connors::dm_ge;
     for j in e..=to {
         let (up, dn) = if d > 0.0 { (lv, end) } else { (end, lv) };
@@ -618,9 +619,9 @@ fn working_fill(o: &[f64], h: &[f64], l: &[f64], d: f64, lv: f64, end: f64, e: u
         let up_first = if dm_ge(o[j], up, o[j]) { true } else if dm_ge(dn, o[j], o[j]) { false }
             else if hit_up && hit_dn { crate::intraday_ep6::ts_high_first(o[j], h[j], l[j]) }
             else if hit_up || hit_dn { hit_up } else { continue };
-        return (up_first == (d > 0.0)).then_some(j);
+        return if up_first == (d > 0.0) { Ok(j) } else { Err(j) };
     }
-    None
+    Err(to)
 }
 
 fn close_out(mut t: Trade, j: usize) -> Trade {
@@ -753,6 +754,10 @@ fn run_patterns(id: &str, x: &Ctx, from: usize, to: usize, g_: &dyn Fn(&str) -> 
             pattern(&format!("{id}_up"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal).or_else(|| pattern(&format!("{id}_dn"), x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal))
         } else { pattern(id, x, i, &sd, &g, &plo, &phi, tick, pt, hi, lo, equal) };
         if let Some(pl) = plan {
+            // R4 #968 addendum 2: the older order holds, so no setup is read before the bar that ends it
+            if let Ent::Working { lv, end } = pl.ent {
+                if let Err(k) = working_fill(&x.o, h, l, pl.dir, lv, end, i + 1, to) { i = k; continue; }
+            }
             if let Some(t) = sim(x, &sd, &g, &pl, hi, lo, pt, tick, to) {
                 i = t.exit_i + 1;
                 out.push(t);
@@ -1137,14 +1142,27 @@ mod tests {
     fn inside_day_order_works_until_filled_or_the_other_band_is_touched() { // R4 #968
         let (o, mut h, mut l) = (vec![10.0; 5], vec![10.0; 5], vec![10.0; 5]);
         h[3] = 12.0; // long, stop 11, other band 9: fills on the fourth bar
-        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Some(3));
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Ok(3));
         l[2] = 8.0; // other band first: setup over
-        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), None);
-        assert_eq!(working_fill(&o, &h, &l, -1.0, 9.0, 11.0, 1, 4), Some(2));
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Err(2));
+        assert_eq!(working_fill(&o, &h, &l, -1.0, 9.0, 11.0, 1, 4), Ok(2));
         (h[1], l[1]) = (13.0, 8.0); // both bands, open nearer the low: low first
-        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), None);
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Err(1));
         h[1] = 11.0; // open nearer the high: the long fills
-        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Some(1));
+        assert_eq!(working_fill(&o, &h, &l, 1.0, 11.0, 9.0, 1, 4), Ok(1));
+    }
+    #[test]
+    fn inside_day_older_order_holds_while_a_newer_setup_appears() { // R4 #968 addendum 2
+        let flat = (100., 101., 99., 100.);
+        let mut v = vec![flat; 19];
+        v.extend([(100., 101., 99., 101.); 3]);
+        v.extend([(100., 120., 90., 92.), (100., 110., 95., 100.)]); // setup A: sell stop 89.99 works
+        v.extend([flat; 12]);
+        v.extend([(100., 103., 98., 98.), (100., 102., 99., 100.), (100., 101., 97., 99.), (100., 121., 99., 100.)]); // setup B, its fill, A ends
+        v.extend([flat; 3]);
+        let r: Vec<Row> = v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2020-{:02}-{:02}", 1 + i / 28, 1 + i % 28), open: o, high: h, low: l, close: c, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        assert!(run("mbsot_inside_sd_dn", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
     }
     #[test]
     fn prime_and_curve_levels() {
