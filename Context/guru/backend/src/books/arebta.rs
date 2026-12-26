@@ -35,18 +35,16 @@ static OTHER_CARDS: [(&str, &str, usize, &str, &[&str]); 9] = [
 ];
 fn other_card(id: &str) -> Option<&'static (&'static str, &'static str, usize, &'static str, &'static [&'static str])> { OTHER_CARDS.iter().find(|c| c.0 == id) }
 /// Input series of an `other` card on the days (indices into the context) where every needed value and the traded close exist.
-fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(Vec<usize>, Vec<f64>)> {
+fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(usize, Vec<usize>, Vec<f64>)> {
     let c = other_card(id)?;
-    let n = x.c.len();
-    let raw: Vec<&[f64]> = c.4.iter().map(|k| x.series(k)).collect::<Option<_>>()?;
+    let (past, raw) = columns(x, c.4, matches!(id, "arebta_e_pt10y" | "arebta_tt_pt10y" | "arebta_e_durspd"))?;
+    let n = past + x.c.len();
     // R4 #372: a FRED H.15 rate print for day t is published on t+1 in the afternoon, so the rate inputs (36, 39) read the previous trading bar's print
     // by default (lag 1); lag 0 is the labelled same-day look-ahead option. Other inputs are end-of-day index / breadth series known at the close.
-    let shifted: Vec<Vec<f64>>;
-    let cols: Vec<&[f64]> = if matches!(c.2, 36 | 39) && lag > 0 {
-        shifted = raw.iter().map(|v| (0..n).map(|i| if i >= lag { v[i - lag] } else { f64::NAN }).collect()).collect();
-        shifted.iter().map(|v| v.as_slice()).collect()
+    let cols: Vec<Vec<f64>> = if matches!(c.2, 36 | 39) && lag > 0 {
+        raw.iter().map(|v| (0..n).map(|i| if i >= lag { v[i - lag] } else { f64::NAN }).collect()).collect()
     } else { raw };
-    let ok = |i: usize| x.c[i].is_finite() && cols.iter().all(|v| v[i].is_finite());
+    let ok = |i: usize| (i < past || x.c[i - past].is_finite()) && cols.iter().all(|v| v[i].is_finite());
     let mut days: Vec<usize> = (0..n).filter(|&i| ok(i)).collect();
     let ma = |v: &[f64], w: usize| -> Vec<f64> { (0..v.len()).map(|j| if j + 1 < w { f64::NAN } else { v[j + 1 - w..=j].iter().sum::<f64>() / w as f64 }).collect() };
     let s: Vec<f64> = match c.2 {
@@ -62,7 +60,12 @@ fn other_input(id: &str, x: &Ctx, lag: usize) -> Option<(Vec<usize>, Vec<f64>)> 
         39 => days.iter().map(|&i| cols[0][i] - cols[1][i]).collect(),
         _ => return None,
     };
-    Some((days, s))
+    Some((past, days, s))
+}
+/// The named columns; `long` = R4 #933: with the series' own history before the first bar in front (the number of such rows first).
+fn columns(x: &Ctx, names: &[&str], long: bool) -> Option<(usize, Vec<Vec<f64>>)> {
+    if long { return super::history(x, names); }
+    Some((0, names.iter().map(|k| x.series(k).map(<[f64]>::to_vec)).collect::<Option<_>>()?))
 }
 fn br(d: StrategyDef) -> StrategyDef { StrategyDef { needs_series: BREADTH, ..d } }
 const NSE_NOTE: &str = "[R4 #340 / #347 declared adaptation, UNVERIFIED] NSE twin of the NYSE-breadth rule: the same rule, parameters and thresholds on the NSE's own advances / declines / unchanged and up / down volume (extra_data/india NSE_ADV_DEC, 1999-01-01 on; all NSE-listed issues as the book's 'all issues traded on the NYSE'). The NSE publishes no unchanged-issue volume, so the volume ratio (inputs 27-29) is (up - down) / (up + down) where the book divides by up + down + unchanged volume. The divergence rule (D) compares with the NIFTY 50 close on the same date where the NYSE rule uses the SPX close (the NIFTY 50's own close on NIFTY 50). Unstated choices, carried from the NYSE card: (1) a day without a breadth print is skipped and the position is unchanged; (2) crossing = previous value on/at one side, today strictly beyond; (3) a flat channel = no value; (4) no detrending; (5) rule D only: the NIFTY 50 close is the divergence reference. Honest total: 5 card-specific choices for the D rule (4 for the TT, TI and E rules; audit count 5). Engine-wide defaults (labelled, not counted, R4 #404): one unit per trade (one position at a time); next open. Runs on Indian indices and stocks; US instruments are refused (no NSE series there). The book traded the S&P 500 on NYSE breadth: no NSE result exists. Measured firing rates, NSE vs NYSE: ";
@@ -209,38 +212,42 @@ fn cn(s: &[f64], n: usize) -> Vec<f64> {
 }
 
 /// Lane K78: Table 8.2 input 24-29 on the breadth days (index list into the context) of this context.
-fn breadth_input(x: &Ctx, input: usize, nse: bool) -> Option<(Vec<usize>, Vec<f64>)> {
+fn breadth_input(x: &Ctx, input: usize, nse: bool, long: bool) -> Option<(usize, Vec<usize>, Vec<f64>)> {
     let vol = input >= 27;
     let names: &[&str] = if nse { BREADTH_NSE } else { BREADTH };
-    let col = |k: usize| x.series(names[k + if vol { 3 } else { 0 }]);
-    let zero = vec![0.; x.c.len()];
-    let (a, d) = (col(0)?, col(1)?);
-    let u: &[f64] = if nse && vol { &zero } else { col(2)? }; // NSE: no unchanged-issue volume (twin note)
-    let days: Vec<usize> = (0..x.c.len()).filter(|&i| a[i].is_finite() && d[i].is_finite() && u[i].is_finite() && a[i] + d[i] + u[i] > 0. && x.c[i].is_finite()).collect();
+    let k = if vol { 3 } else { 0 };
+    let (past, cols) = columns(x, &names[k..k + if nse && vol { 2 } else { 3 }], long)?;
+    let n = past + x.c.len();
+    let zero = vec![0.; n];
+    let (a, d) = (&cols[0], &cols[1]);
+    let u: &[f64] = if nse && vol { &zero } else { &cols[2] }; // NSE: no unchanged-issue volume (twin note)
+    let days: Vec<usize> = (0..n).filter(|&i| a[i].is_finite() && d[i].is_finite() && u[i].is_finite() && a[i] + d[i] + u[i] > 0. && (i < past || x.c[i - past].is_finite())).collect();
     let ratio: Vec<f64> = days.iter().map(|&i| (a[i] - d[i]) / (a[i] + d[i] + u[i])).collect();
     let s = match (input - 24) % 3 {
         0 => ratio.iter().scan(0., |acc, r| { *acc += r; Some(*acc) }).collect(),
         k => { let n = if k == 1 { 10 } else { 30 }; (0..ratio.len()).map(|j| if j + 1 < n { f64::NAN } else { ratio[j + 1 - n..=j].iter().sum::<f64>() / n as f64 }).collect() }
     };
-    Some((days, s))
+    Some((past, days, s))
 }
 
 /// Lane K78: TT/TI, E and D rules on a breadth input, computed on the breadth days (D: those with an SPX close too); the
 /// state is carried over the other days.
-fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Vec<f64> {
+fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64, from: usize) -> Vec<f64> {
     let twin_nse = nse(id);
     let card = id;
     let id = other_card(id).map_or(id.trim_end_matches("_nse"), |c| c.1); // lane H3b: the other-input cards run their br rule
-    let mut out = vec![0.; x.c.len()];
-    let inp = if other(card) { other_input(card, x, if matches!(other_card(card).map(|c| c.2), Some(36 | 39)) { g("lag") as usize } else { 0 }) } else { breadth_input(x, (g("input") as usize).clamp(24, 29), twin_nse) };
-    let Some((mut days, mut s)) = inp else { return out };
+    let none = vec![0.; x.c.len()];
+    // R4 #933: the D rules read per-ticker close columns (FOLLOWER_CLOSE / BENCH.C) or the traded close: no history
+    let inp = if other(card) { other_input(card, x, if matches!(other_card(card).map(|c| c.2), Some(36 | 39)) { g("lag") as usize } else { 0 }) } else { breadth_input(x, (g("input") as usize).clamp(24, 29), twin_nse, id != "arebta_d_br") };
+    let Some((past, mut days, mut s)) = inp else { return none };
+    let mut out = vec![0.; past + x.c.len()];
     // R4 #288 (2): the divergence's S&P 500 = the SPX close on the same date (FOLLOWER_CLOSE, exact join); p.ref = 1: own close
     // the NSE twin: the NIFTY 50 close on the same date (BENCH.C; on NIFTY 50 itself its own close), as the NYSE rule uses the SPX close
     let own_nifty: Vec<f64>;
     let spx = if id == "arebta_d_br" && g("ref") < 0.5 {
         if twin_nse {
-            match x.series("BENCH.C") { Some(v) => Some(v), None if x.r.first().is_some_and(|r| r.ticker == "NIFTY 50") => { own_nifty = x.c.clone(); Some(&own_nifty[..]) } None => return out }
-        } else { match x.series("FOLLOWER_CLOSE") { Some(v) => Some(v), None => return out } }
+            match x.series("BENCH.C") { Some(v) => Some(v), None if x.r.first().is_some_and(|r| r.ticker == "NIFTY 50") => { own_nifty = x.c.clone(); Some(&own_nifty[..]) } None => return none }
+        } else { match x.series("FOLLOWER_CLOSE") { Some(v) => Some(v), None => return none } }
     } else { None };
     if let Some(v) = spx {
         let keep: Vec<usize> = (0..days.len()).filter(|&k| v[days[k]].is_finite()).collect();
@@ -287,12 +294,18 @@ fn output_br(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Vec<f64> {
         if k < m && days[k] == i { cur = sig[k]; k += 1; }
         out[i] = cur;
     }
-    out
+    // R4 #926 / #930: the position already in force before the window is not entered
+    let at = past + from;
+    if at > 0 && out[at - 1] != 0. {
+        let v = out[at - 1];
+        out.iter_mut().skip(at).take_while(|t| **t == v).for_each(|t| *t = 0.);
+    }
+    out.split_off(past)
 }
 
 /// Rule output +1/-1 (0 = not yet defined) at each close.
-fn output(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Vec<f64> {
-    if breadth(id) { return output_br(id, x, g); }
+fn output(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64, from: usize) -> Vec<f64> {
+    if breadth(id) { return output_br(id, x, g, from); }
     let c = &x.c;
     let mut out = vec![0.; c.len()];
     let mut s = 0.;
@@ -331,7 +344,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let schema = params(id)?;
     if from > to || to >= x.c.len() { return None; }
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).unwrap().def);
-    let sig = output(id, x, &g);
+    let sig = output(id, x, &g, from);
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     for i in from..to {
         let want = sig[i];
@@ -372,19 +385,19 @@ mod tests {
         let t = run("arebta_tt_pt10y", &x, 0, 7, &prm(&[("n", 3.), ("lag", 0.)])).unwrap();
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].exit_i, t[1].dir), (1., 4, 7, -1.)); // as tt3_reverses_on_next_open on the price 100 / yield
         x.extra.insert("DTB3".into(), vec![1.; 8]);
-        let (days, s) = other_input("arebta_e_durspd", &x, 0).unwrap();
+        let (_, days, s) = other_input("arebta_e_durspd", &x, 0).unwrap();
         assert_eq!(days.len(), 8);
         assert!((s[0] - (10. - 1.)).abs() < 1e-12 && (s[3] - (100. / 13. - 1.)).abs() < 1e-12);
         // R4 #372: the default reads the previous bar's rate print (lag 1): the first day has none, day k reads bar k-1
-        let (d1, s1) = other_input("arebta_e_durspd", &x, 1).unwrap();
+        let (_, d1, s1) = other_input("arebta_e_durspd", &x, 1).unwrap();
         assert_eq!((d1.len(), d1[0]), (7, 1));
         assert!((s1[0] - (100. / pr[0] - 1.)).abs() < 1e-12 && (s1[3] - (100. / pr[3] - 1.)).abs() < 1e-12);
         let t1 = run("arebta_tt_pt10y", &x, 0, 7, &prm(&[("n", 3.)])).unwrap(); // default lag 1: the price series is one bar late, so the long starts one bar later
         assert_eq!((t1[0].dir, t1[0].legs[0].i), (1., 5));
         for (k, v) in [("NYSE_NEW_HIGHS", 30.), ("NYSE_NEW_LOWS", 10.), ("NYSE_ADV_DEC.Advances", 1000.), ("NYSE_ADV_DEC.Declines", 800.), ("NYSE_ADV_DEC.Unchanged", 200.)] { x.extra.insert(k.into(), vec![v; 8]); }
-        let (_, h) = other_input("arebta_d_hlr10", &x, 0).unwrap();
+        let (_, _, h) = other_input("arebta_d_hlr10", &x, 0).unwrap();
         assert!(h.iter().all(|v| v.is_nan()), "10-day MA needs 10 days"); // only 8 bars
-        let (_, h) = other_input("arebta_d_hlr10", &x, 0).unwrap();
+        let (_, _, h) = other_input("arebta_d_hlr10", &x, 0).unwrap();
         assert_eq!(h.len(), 8);
         // the divergence cards need the SPX close: none loaded -> no trade
         assert!(run("arebta_d_djta", &x, 0, 7, &Params::new()).unwrap().is_empty());
