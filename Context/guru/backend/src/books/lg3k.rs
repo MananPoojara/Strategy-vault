@@ -11,6 +11,7 @@
 //! * `oco_day()`: day trade with two stop orders; the first one filled is the trade, the other becomes its stop
 //!   (path decides which came first), otherwise exit at the close.
 //! A stop already through at the open fills at the open.
+use crate::intraday::{px_ge, px_le};
 use crate::connors::{claim, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "lg3k";
@@ -36,8 +37,8 @@ pub(crate) fn reversal(x: &Ctx, from: usize, to: usize, tag: &str, lv: impl Fn(u
     let mut pos: Option<(f64, usize, f64)> = None; // dir, entry bar, entry px
     for i in from..=to {
         let (b, s) = lv(i);
-        let bh = b.is_finite() && h[i] >= b;
-        let sh = s.is_finite() && l[i] <= s;
+        let bh = b.is_finite() && px_ge(h[i], b); // R4 #924 / #991: a touch counts
+        let sh = s.is_finite() && px_le(l[i], s);
         let bpx = b.max(o[i]);
         let spx = s.min(o[i]);
         match pos {
@@ -66,11 +67,11 @@ pub(crate) fn oco_day(x: &Ctx, from: usize, to: usize, lv: impl Fn(usize) -> (f6
     let mut out = vec![];
     for i in from..=to {
         let (b, s) = lv(i);
-        let bh = b.is_finite() && h[i] >= b;
-        let sh = s.is_finite() && l[i] <= s;
+        let bh = b.is_finite() && px_ge(h[i], b); // R4 #924 / #991: a touch counts
+        let sh = s.is_finite() && px_le(l[i], s);
         let (bpx, spx) = (b.max(o[i]), s.min(o[i]));
-        let atopen_b = b.is_finite() && b <= o[i];
-        let atopen_s = s.is_finite() && s >= o[i];
+        let atopen_b = b.is_finite() && px_ge(o[i], b);
+        let atopen_s = s.is_finite() && px_le(o[i], s);
         if bh && sh {
             let long_first = if atopen_b { true } else if atopen_s { false } else { !low_first(o[i], h[i], l[i]) };
             if long_first { out.push(tr(1.0, i, bpx, i, s, "Stopped by the sell point", "stop", false)); }
@@ -168,8 +169,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             for i in from..=to {
                 let (b, s) = lv(i);
                 if !b.is_finite() { continue; }
-                if h[i] >= b { v.push(tr(1.0, i, b.max(o[i]), i, c[i], "Exit on the close", "stop", false)); }
-                if l[i] <= s { v.push(tr(-1.0, i, s.min(o[i]), i, c[i], "Exit on the close", "stop", false)); }
+                if px_ge(h[i], b) { v.push(tr(1.0, i, b.max(o[i]), i, c[i], "Exit on the close", "stop", false)); }
+                if px_le(l[i], s) { v.push(tr(-1.0, i, s.min(o[i]), i, c[i], "Exit on the close", "stop", false)); }
             }
             v
         }
@@ -189,6 +190,15 @@ mod tests {
         // p.9: 16.75 * .45 = 7.5375 -> 8 (ticks of 1); p.11: 12 * .55 = 6.6 -> 7; Volpat p.8: 3.37 -> 3.40 at 0.05
         assert_eq!(roundup(7.5375, 1.0), 8.0); assert_eq!(roundup(6.6, 1.0), 7.0);
         assert!((roundup(3.37, 0.05) - 3.40).abs() < 1e-9); assert!((roundup(8.855, 0.05) - 8.90).abs() < 1e-9);
+    }
+    #[test]
+    fn exact_touch_counts() {
+        // 104.24 - 0.62 = 103.61999999999999: a low of 103.62 touches the sell stop (SPY 2003-11-21)
+        let r = rows(&[(104., 105., 103.8, 104.5), (104.24, 104.3, 103.62, 104.0)]);
+        let x = Ctx::new(&r, &r, &[]);
+        let lv = |i: usize| if i == 0 { (104.5, 100.0) } else { (200.0, 104.24 - 0.62) };
+        assert_eq!(reversal(&x, 0, 1, "t", lv).len(), 2);
+        assert_eq!(oco_day(&x, 1, 1, lv).len(), 1);
     }
     #[test]
     fn reversal_one_per_day() {
