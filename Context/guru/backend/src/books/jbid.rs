@@ -57,7 +57,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: xi, open, exits: vec![] };
     let mut out = vec![];
     let mut t = from.max(1); // candidate inside day (day 1)
-    while t + 1 < to {
+    while t < to {
         let inside = h[t] < h[t - 1] && l[t] > l[t - 1] && h[t] - l[t] <= ratio * (h[t - 1] - l[t - 1]);
         if !inside { t += 1; continue; }
         let (bu, se, rg, e) = (h[t] + tk, l[t] - tk, h[t] - l[t], t + 1);

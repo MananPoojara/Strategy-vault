@@ -62,7 +62,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let hb = d * ((if d > 0. { h[t] } else { l[t] }) - b) >= 0.;
             let ha = d * (a - if d > 0. { l[t] } else { h[t] }) >= 0.;
             if ob || (hb && !ha && !oa) {
-                if trend(t - 1) == d && t < to { pos = Some((d, t, if ob { o[t] } else { b }, if ob { "open" } else { "stop" }, a, false)); }
+                if trend(t - 1) == d { pos = Some((d, t, if ob { o[t] } else { b }, if ob { "open" } else { "stop" }, a, false)); }
                 setup = None;
             } else if oa || ha { setup = None; }
         }

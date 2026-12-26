@@ -110,8 +110,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 // exit: close of the last trading bar of month k
                 let mut e = t;
                 while e < to && !last_of_month(x, e) { e += 1; }
-                if !last_of_month(x, e) || e > to { continue; }
-                out.push(tr(1., t, o[t], e, c[e], "close of the last day of the month", "open"));
+                let open = !last_of_month(x, e); // the month's end is after `to`: still held
+                let mut z = tr(1., t, o[t], e, c[e], if open { "open" } else { "close of the last day of the month" }, "open");
+                z.open = open;
+                out.push(z);
             }
         }
         _ => {

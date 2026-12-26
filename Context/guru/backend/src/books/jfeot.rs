@@ -75,14 +75,15 @@ fn simulate(x: &Ctx, from: usize, to: usize, next_open: bool, sig: impl Fn(usize
     let mk = |d: f64, ei: usize, ep: f64, xi: usize, xp: f64, why: &str, open: bool, si: usize| Trade { dir: d, legs: vec![Leg { i: ei, px: ep, w: 1. }],
         exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: if next_open { "open" } else { "close" }, signal_i: si, open, exits: vec![] };
     let (mut out, mut cur) = (vec![], None::<(f64, usize, f64)>);
-    for t in from..to {
+    for t in from..=to {
+        if next_open && t == to { break; }
         let (le, se, lx, sx) = sig(t);
         let (f, px) = if next_open { (t + 1, x.o[t + 1]) } else { (t, x.c[t]) };
         if let Some((d, ei, ep)) = cur {
             let (rev, ex) = if d > 0. { (se, lx && !le) } else { (le, sx && !se) };
             if rev || ex { out.push(mk(d, ei, ep, f, px, if rev { "reverse" } else { "exit" }, false, t)); cur = None; }
         }
-        if cur.is_none() {
+        if cur.is_none() && t < to {
             if le { cur = Some((1., f, px)); } else if se { cur = Some((-1., f, px)); }
         }
     }
