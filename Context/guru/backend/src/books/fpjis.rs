@@ -68,7 +68,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let (d, f) = if hs { (-1., o[i].min(dn)) } else { (1., o[i].max(up)) };
                 if let Some((cd, e, ep, k)) = cur.take() { out.push(mk(cd, e, ep, k, i, f, "Pre stop", false)); }
                 pre = d;
-                if (pre_only || turn(w - 1) == d) && i >= from && i < to { cur = Some((d, i, f, "stop")); }
+                if (pre_only || turn(w - 1) == d) && i >= from { cur = Some((d, i, f, "stop")); }
                 break;
             }
         }
