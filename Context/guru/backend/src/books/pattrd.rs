@@ -3,7 +3,7 @@
 //! The MACD signal is the crossing of its two exponential lines; the moving average is the centre line of the Bollinger Band, used 'as a price area for entry and stop'.
 //! Book id `pattrd`. Lane K1 (catalogue-1214, D073250). Independent reference authors/conv-1123/K1/cat1214/pattrd_ref.py.
 use crate::connors::{dm_gt, Ctx, ParamDef, Params, Status, StrategyDef, Trade};
-use super::rbtie::{drop_first_state, target_trades};
+use super::rbtie::target_trades;
 
 pub const BOOK: &str = "pattrd";
 const ID: &str = "pattrd_model_d";
@@ -30,6 +30,20 @@ fn ema(v: &[f64], n: usize) -> Vec<f64> {
     for (i, &x) in v.iter().enumerate() { out.push(if i == 0 { x } else { a * x + (1.0 - a) * out[i - 1] }); }
     out
 }
+// R4 #930 ADDENDUM: the MACD signal is a crossing (p.1), so no entry until the lines have changed side once after the warm-up.
+// MACD equal to its signal is no side: the last clear side counts.
+fn target(c: &[f64], macd: &[f64], sig: &[f64], ma: usize, warm: usize) -> Vec<i8> {
+    let (mut side, mut crossed) = (0i8, false);
+    (0..c.len()).map(|i| {
+        if i < warm || i + 1 < ma { return 0; }
+        let now = if dm_gt(macd[i], sig[i], c[i]) { 1 } else if dm_gt(sig[i], macd[i], c[i]) { -1 } else { side };
+        crossed |= side != 0 && now != side;
+        side = now;
+        if !crossed { return 0; }
+        let m = c[i + 1 - ma..=i].iter().sum::<f64>() / ma as f64;
+        if side == 1 && dm_gt(c[i], m, c[i]) { 1 } else if side == -1 && dm_gt(m, c[i], c[i]) { -1 } else { 0 } // R4 #924: equal is neither above nor below
+    }).collect()
+}
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if id != ID || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d).round().max(1.0) as usize;
@@ -39,18 +53,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let macd: Vec<f64> = ef.iter().zip(&es).map(|(a, b)| a - b).collect();
     let sig = ema(&macd, sg);
     let warm = s.max(ma) + sg;
-    let mut tgt: Vec<i8> = (0..c.len()).map(|i| {
-        if i < warm || i + 1 < ma { return 0; }
-        let m = c[i + 1 - ma..=i].iter().sum::<f64>() / ma as f64;
-        if macd[i] > sig[i] && dm_gt(c[i], m, c[i]) { 1 } else if macd[i] < sig[i] && dm_gt(m, c[i], c[i]) { -1 } else { 0 } // R4 #924: equal is neither above nor below
-    }).collect();
-    drop_first_state(&mut tgt, warm.max(ma - 1)); // R4 #930: the MACD signal is a crossing (p.1)
+    let tgt = target(c, &macd, &sig, ma, warm);
     Some(target_trades(x, &tgt, from, to, false, "MACD and moving average disagree"))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn price_changing_side_before_the_first_macd_cross_opens_nothing() {
+        let c = [10., 11., 12., 13., 9., 12., 13., 14., 8., 7.];
+        let macd = [1., 1., 1., 1., 0., 1., 1., 1., -1., -1.]; // index 4 is a tie, not a crossing
+        assert_eq!(target(&c, &macd, &[0.; 10], 3, 2), [0, 0, 0, 0, 0, 0, 0, 0, -1, -1]);
+    }
     #[test]
     fn model_d_is_long_in_an_uptrend_and_short_in_a_downtrend() {
         let r = super::super::sctraub::tests::bars(400);
