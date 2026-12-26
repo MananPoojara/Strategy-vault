@@ -79,28 +79,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| schema.iter().find(|d| d.key == k).map_or(f64::NAN, |d| d.def));
     let u = |k: &str| g(k).round().max(1.0) as usize;
     let names = if id.ends_with("_nse") { SERIES_NSE } else { SERIES };
-    let s: Vec<&[f64]> = match names.iter().map(|n| x.series(n)).collect::<Option<Vec<_>>>() { Some(v) => v, None => return Some(vec![]) };
-    let (ai, di, av, dv) = (s[0], s[1], s[2], s[3]);
-    let (nlx, nhx) = (ema_half(&s[5][..=to]), ema_half(&s[4][..=to]));
+    let Some((past, s)) = super::history(x, names) else { return Some(vec![]) }; // R4 #933
+    let (ai, di, av, dv) = (&s[0], &s[1], &s[2], &s[3]);
+    let (nlx, nhx) = (ema_half(&s[5][..=past + to]), ema_half(&s[4][..=past + to]));
     let c = &x.c;
     let (nbuy, xbuy, nsell, xsell) = (u("nbuy"), u("xbuy"), u("nsell"), u("xsell"));
     let pct = g("pctud") / 100.0;
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize)> = None; // (dir, entry bar)
     let mut ext = f64::NAN; // lowest close while short / highest close while long
-    for i in 1..=to {
-        if let Some((d, _)) = pos { ext = if d > 0.0 { ext.max(c[i]) } else { ext.min(c[i]) }; }
+    for b in 0..=to {
+        let i = past + b; // row of the series
+        if i == 0 { continue; }
+        if let Some((d, _)) = pos { ext = if d > 0.0 { ext.max(c[b]) } else { ext.min(c[b]) }; }
         let (nl, nl1, nh) = (strength(&nlx, i, u("ldays")), strength(&nlx, i - 1, u("ldays")), strength(&nhx, i, u("hdays")));
         let ratio = |a: &[f64], b: &[f64], k: usize| a[k] / b[k];
         let count = |n: usize, f: &dyn Fn(usize) -> bool| if i + 1 < n { None } else { Some((i + 1 - n..=i).filter(|&k| f(k)).count()) };
         let short = matches!(pos, Some((d, _)) if d < 0.0);
         let long = matches!(pos, Some((d, _)) if d > 0.0);
-        let buy = !long && nl <= g("nlbx") && nh >= g("nhbx") && (!short || c[i] >= ext * (1.0 + pct)) && {
+        let buy = !long && nl <= g("nlbx") && nh >= g("nhbx") && (!short || c[b] >= ext * (1.0 + pct)) && {
             let adr = |k: usize| ratio(ai, di, k);
             let a = count(nbuy, &|k| adr(k) >= g("buyr")).is_some_and(|n| n >= xbuy) && count(nbuy, &|k| adr(k) >= 1.0) == Some(nbuy);
             a || ratio(av, dv, i) >= g("buyvolr")
         };
-        let sell = !buy && !short && nl >= g("nlsx") && nh <= g("nhsx") && (!long || c[i] <= ext * (1.0 - pct)) && {
+        let sell = !buy && !short && nl >= g("nlsx") && nh <= g("nhsx") && (!long || c[b] <= ext * (1.0 - pct)) && {
             let dar = |k: usize| ratio(di, ai, k);
             let davr = |k: usize| ratio(dv, av, k);
             let a = nl - nl1 < 30.0 && count(nsell, &|k| dar(k) >= g("sellr")).is_some_and(|n| n >= xsell);
@@ -110,11 +112,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if !(buy || sell) { continue; }
         let d = if buy { 1.0 } else { -1.0 };
         if let Some((pd, e)) = pos.take() {
-            out.push(Trade { dir: pd, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: i, exit_px: c[i], reason: "Reversed".into(),
-                entry_kind: "close", signal_i: i, open: false, exits: Vec::new() });
+            out.push(Trade { dir: pd, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: b, exit_px: c[b], reason: "Reversed".into(),
+                entry_kind: "close", signal_i: b, open: false, exits: Vec::new() });
         }
-        pos = Some((d, i));
-        ext = c[i];
+        pos = Some((d, b));
+        ext = c[b];
     }
     if let Some((d, e)) = pos {
         out.push(Trade { dir: d, legs: vec![Leg { i: e, px: c[e], w: 1.0 }], exit_i: to, exit_px: c[to], reason: "open".into(),
