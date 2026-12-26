@@ -181,11 +181,15 @@ fn periods(x: &Ctx, monthly: bool) -> (Vec<Per>, Vec<usize>) {
     (ps, pk)
 }
 
+/// R4 #924/#928: sides within 1e-9 of the price are equal; "within / smallest / largest" is then met, "greater / less than" is not.
+fn gt(a: f64, b: f64, p: &Per) -> bool { crate::connors::dm_gt(a, b, p.h) }
+fn wider(a: &Per, b: &Per) -> bool { gt(a.r, b.r, a) }
+fn envelope(p: &Per, f: f64) -> bool { !gt(p.l + f * p.r, p.c, p) && !gt(p.c, p.h - f * p.r, p) }
 fn top(p: &Per, f: f64, v: f64) -> bool { !crate::connors::dm_gt(p.h - f * p.r, v, v) }
 fn bot(p: &Per, f: f64, v: f64) -> bool { !crate::connors::dm_gt(v, p.l + f * p.r, v) }
 fn inside(a: &Per, b: &Per) -> bool { a.h < b.h && a.l > b.l }
 fn outside(a: &Per, b: &Per) -> bool { a.h > b.h && a.l < b.l }
-fn centre(p: &Per, f: f64) -> bool { (p.o - (p.h + p.l) / 2.).abs() <= f * p.r }
+fn centre(p: &Per, f: f64) -> bool { !gt((p.o - (p.h + p.l) / 2.).abs(), f * p.r, p) }
 
 #[derive(Clone, Copy)]
 enum Cond { None, Above(f64), Below(f64) }
@@ -212,8 +216,8 @@ fn orders(n: &str, ps: &[Per], k: usize, code: bool, side: usize, fib: f64, next
         "m_thinking_gap" => {
             let (up, dn) = (p0.o > g(1).h, p0.o < g(1).l);
             if !(up || (dn && (code || side == 1))) { return vec![]; } // text: up gap only (img 006); side 1 = down-gap mirror; code appendix keeps both
-            if code { if p0.r <= g(1).r { return vec![if up { stop(-1., p0.h) } else { stop(1., p0.l) }]; } return vec![]; }
-            if p0.r < g(1).r { vec![buy, sell] } else { vec![] }
+            if code { if !wider(p0, g(1)) { return vec![if up { stop(-1., p0.h) } else { stop(1., p0.l) }]; } return vec![]; }
+            if wider(g(1), p0) { vec![buy, sell] } else { vec![] }
         }
         "m_gap_spike" => {
             if p0.o > g(1).h && top(p0, 0.25, p0.c) { vec![buy] } else if p0.o < g(1).l && bot(p0, 0.25, p0.c) { vec![sell] } else { vec![] }
@@ -221,20 +225,20 @@ fn orders(n: &str, ps: &[Per], k: usize, code: bool, side: usize, fib: f64, next
         "m_voi_gap" => if p0.v > g(1).v { vec![Ord { d: 1., at_open: true, lvl: 0., cond: Cond::Above(p0.h) }, Ord { d: -1., at_open: true, lvl: 0., cond: Cond::Below(p0.l) }] } else { vec![] },
         "m_tr_contraction" => {
             let tr = |j: usize| g(j).h.max(g(j + 1).c) - g(j).l.min(g(j + 1).c);
-            if tr(1) > tr(2) && tr(2) > tr(3) && inside(p0, g(1)) { if code { vec![sell] } else { vec![buy, sell] } } else { vec![] }
+            if gt(tr(1), tr(2), g(1)) && gt(tr(2), tr(3), g(2)) && inside(p0, g(1)) { if code { vec![sell] } else { vec![buy, sell] } } else { vec![] }
         }
         "m_equi_quads" => {
             let p1 = g(1);
-            if inside(p0, p1) && p0.h <= p1.h - 0.01 * p1.r && p0.l >= p1.l + 0.01 * p1.r { if code { vec![sell] } else { vec![buy, sell] } } else { vec![] }
+            if inside(p0, p1) && !gt(p0.h, p1.h - 0.01 * p1.r, p1) && !gt(p1.l + 0.01 * p1.r, p0.l, p1) { if code { vec![sell] } else { vec![buy, sell] } } else { vec![] }
         }
         "m_fractal" => {
-            if inside(p0, g(1)) && p0.r <= g(1).r.min(g(2).r).min(g(3).r) { match side { 0 => vec![sell], 1 => vec![buy], _ => vec![buy, sell] } } else { vec![] }
+            if inside(p0, g(1)) && (1..4).all(|j| !wider(p0, g(j))) { match side { 0 => vec![sell], 1 => vec![buy], _ => vec![buy, sell] } } else { vec![] }
         }
-        "m_cstar1" => if p0.c >= p0.l + 0.43 * p0.r && p0.c <= p0.h - 0.43 * p0.r { vec![buy, sell] } else { vec![] },
+        "m_cstar1" => if envelope(p0, 0.43) { vec![buy, sell] } else { vec![] },
         "m_cstar2" => {
-            if p0.r >= g(1).r.max(g(2).r) && p0.c >= p0.l + 0.28 * p0.r && p0.c <= p0.h - 0.28 * p0.r { if code { vec![buy] } else { vec![buy, sell] } } else { vec![] }
+            if !wider(g(1), p0) && !wider(g(2), p0) && envelope(p0, 0.28) { if code { vec![buy] } else { vec![buy, sell] } } else { vec![] }
         }
-        "m_exp_series" => if outside(p0, g(1)) && p0.r > g(1).r.max(g(2).r).max(g(3).r) { vec![buy, sell] } else { vec![] },
+        "m_exp_series" => if outside(p0, g(1)) && (1..4).all(|j| wider(p0, g(j))) { vec![buy, sell] } else { vec![] },
         "m_exp_extremes" => {
             if !outside(p0, g(1)) { vec![] } else if top(p0, 0.25, p0.c) { vec![buy] } else if bot(p0, 0.25, p0.c) { vec![sell] } else { vec![] }
         }
@@ -245,7 +249,7 @@ fn orders(n: &str, ps: &[Per], k: usize, code: bool, side: usize, fib: f64, next
             if d > 0. { vec![stop(1., next_open + d), stop(-1., next_open - d)] } else { vec![] }
         }
         "m_triangulating" => if inside(p0, g(3)) && g(1).h <= g(3).h && g(1).l >= g(3).l { vec![buy, sell] } else { vec![] },
-        "m_two_bar_sym" => if inside(p0, g(1)) && p0.c >= p0.l + 0.45 * p0.r && p0.c <= p0.h - 0.45 * p0.r { vec![buy, sell] } else { vec![] },
+        "m_two_bar_sym" => if inside(p0, g(1)) && envelope(p0, 0.45) { vec![buy, sell] } else { vec![] },
         "m_tigers_claw" => {
             if g(2).h > g(1).h && p0.h > g(2).h && (0..5).all(|j| g(1).l <= g(j).l) { vec![buy] }
             else if g(2).l < g(1).l && p0.l < g(2).l && (0..5).all(|j| g(1).h >= g(j).h) { vec![sell] } else { vec![] }
@@ -254,15 +258,15 @@ fn orders(n: &str, ps: &[Per], k: usize, code: bool, side: usize, fib: f64, next
             if top(p0, 0.25, p0.c) && bot(p0, 0.25, p0.o) { vec![Ord { cond: Cond::Above(p0.h), ..stop(-1., p0.h) }] }
             else if bot(p0, 0.25, p0.c) && top(p0, 0.25, p0.o) { vec![Ord { cond: Cond::Below(p0.l), ..stop(1., p0.l) }] } else { vec![] }
         }
-        "w_exp_rev" => if p0.r >= g(1).r.max(g(2).r) { vec![Ord { cond: Cond::Above(p0.h), ..stop(-1., p0.h) }, Ord { cond: Cond::Below(p0.l), ..stop(1., p0.l) }] } else { vec![] },
+        "w_exp_rev" => if !wider(g(1), p0) && !wider(g(2), p0) { vec![Ord { cond: Cond::Above(p0.h), ..stop(-1., p0.h) }, Ord { cond: Cond::Below(p0.l), ..stop(1., p0.l) }] } else { vec![] },
         "w_manip_exp_rev" | "w_manip_gap" | "w_manip_expansion" => {
             let (man, up, dn) = if n == "w_manip_exp_rev" && code {
-                (p0.o > p0.l + 0.25 * p0.r && p0.o < p0.h - 0.25 * p0.r, top(p0, 0.28, p0.c), bot(p0, 0.28, p0.c))
+                (gt(p0.o, p0.l + 0.25 * p0.r, p0) && gt(p0.h - 0.25 * p0.r, p0.o, p0), top(p0, 0.28, p0.c), bot(p0, 0.28, p0.c))
             } else {
-                (if code { p0.o > p0.l + 0.28 * p0.r && p0.o < p0.h - 0.28 * p0.r } else { centre(p0, 0.28) }, top(p0, 0.25, p0.c), bot(p0, 0.25, p0.c))
+                (if code { gt(p0.o, p0.l + 0.28 * p0.r, p0) && gt(p0.h - 0.28 * p0.r, p0.o, p0) } else { centre(p0, 0.28) }, top(p0, 0.25, p0.c), bot(p0, 0.25, p0.c))
             };
             if !man { return vec![]; }
-            let gate = match n { "w_manip_exp_rev" => g(1).r > g(2).r, "w_manip_expansion" => p0.r > g(1).r, _ => true };
+            let gate = match n { "w_manip_exp_rev" => wider(g(1), g(2)), "w_manip_expansion" => wider(p0, g(1)), _ => true };
             if !gate { return vec![]; }
             if n == "w_manip_gap" {
                 if up { vec![Ord { d: 1., at_open: true, lvl: 0., cond: Cond::Above(p0.h) }] } else if dn { vec![Ord { d: -1., at_open: true, lvl: 0., cond: Cond::Below(p0.l) }] } else { vec![] }
@@ -279,7 +283,7 @@ fn orders(n: &str, ps: &[Per], k: usize, code: bool, side: usize, fib: f64, next
             else if bot(b, 0.25, b.o) && top(b, 0.25, b.c) && p0.o > g(1).h { vec![buy] } else { vec![] }
         }
         "w_ext_rev_nogap" => {
-            if !(p0.r > g(1).r) { vec![] }
+            if !wider(p0, g(1)) { vec![] }
             else if bot(p0, 0.25, p0.o) && bot(p0, 0.25, p0.c) { vec![Ord { cond: Cond::Above(p0.l), ..sell }] }
             else if top(p0, 0.25, p0.o) && top(p0, 0.25, p0.c) { vec![Ord { cond: Cond::Below(p0.h), ..buy }] } else { vec![] }
         }
@@ -341,14 +345,14 @@ fn moc_dir(n: &str, ps: &[Per], k: usize, nn: usize, pct: f64) -> f64 {
     match n {
         "moc_ext_rev" => if both(true) { 1. } else if both(false) { -1. } else { 0. },
         "moc_engulf" => if outside(p0, g(1)) { ext(0.1, true) } else { 0. },
-        "moc_ext_rev_exp" => if p0.r < g(1).r { 0. } else if both(true) { 1. } else if both(false) { -1. } else { 0. },
-        "moc_range_exp" => if (1..nn).any(|j| p0.r < g(j).r) { 0. } else { ext(0.1, true) },
-        "moc_contraction" => if (1..nn).any(|j| p0.r > g(j).r) { 0. } else { ext(0.1, false) },
+        "moc_ext_rev_exp" => if wider(g(1), p0) { 0. } else if both(true) { 1. } else if both(false) { -1. } else { 0. },
+        "moc_range_exp" => if (1..nn).any(|j| wider(g(j), p0)) { 0. } else { ext(0.1, true) },
+        "moc_contraction" => if (1..nn).any(|j| wider(p0, g(j))) { 0. } else { ext(0.1, false) },
         "moc_inside" => if inside(p0, g(1)) { ext(pct / 100., false) } else { 0. },
         "moc_bunny" => {
             let p1 = g(1);
-            if c > o && p1.c < p1.o && p0.h < p1.h && c >= p1.h - 0.25 * p1.r { 1. }
-            else if c < o && p1.c > p1.o && p0.l > p1.l && c <= p1.l + 0.25 * p1.r { -1. } else { 0. }
+            if c > o && p1.c < p1.o && p0.h < p1.h && top(p1, 0.25, c) { 1. }
+            else if c < o && p1.c > p1.o && p0.l > p1.l && bot(p1, 0.25, c) { -1. } else { 0. }
         }
         "moc_manip" => if centre(p0, 0.22) { ext(0.1, true) } else { 0. },
         "moc_manip_hl" => {
@@ -383,20 +387,21 @@ fn run_mist(n: &str, x: &Ctx, from: usize, to: usize, amt: f64) -> Vec<Trade> {
     let mut tr = vec![0i8; len];
     for i in 0..len { tr[i] = if c1[i] { 1 } else if c2[i] { -1 } else if i > 0 { tr[i - 1] } else { 0 }; }
     let prev = |v: &Vec<bool>, i: usize| (i.saturating_sub(20)..=i - 2).rev().find(|&j| v[j]);
+    let less = |a: usize, b: usize| crate::connors::dm_gt(r[b], r[a], h[a]);
     let setup = |i: usize| -> Vec<(f64, f64)> {
         let mut s = vec![];
         if i < 4 { return s; }
         match n {
             "mist1" => {
-                if tr[i] > 0 && c[i] >= h[i - 1] && r[i] < r[i - 1] { s.push((1., h[i])); }
-                if tr[i] < 0 && c[i] <= l[i - 1] && r[i] < r[i - 1] { s.push((-1., l[i])); }
+                if tr[i] > 0 && c[i] >= h[i - 1] && less(i, i - 1) { s.push((1., h[i])); }
+                if tr[i] < 0 && c[i] <= l[i - 1] && less(i, i - 1) { s.push((-1., l[i])); }
             }
             "mist2" => {
                 if tr[i] > 0 && o[i] > h[i - 1] && c[i] < h[i - 1] { s.push((1., h[i])); }
                 if tr[i] < 0 && o[i] < l[i - 1] && c[i] > l[i - 1] { s.push((-1., l[i])); }
             }
             "mist3" => {
-                if (o[i] - c[i]).abs() < 0.07 * r[i] && r[i] < r[i - 1].min(r[i - 2]).min(r[i - 3]) {
+                if crate::connors::dm_gt(0.07 * r[i], (o[i] - c[i]).abs(), h[i]) && (1..4).all(|j| less(i, i - j)) {
                     if tr[i] > 0 { s.push((1., h[i])); }
                     if tr[i] < 0 { s.push((-1., l[i])); }
                 }
@@ -462,6 +467,15 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 
 #[cfg(test)]
 mod tests {
+    // R4 #928: a range or a mark that is equal in decimals but not in floats
+    #[test]
+    fn equal_ranges_and_marks_are_equal() {
+        let per = |h: f64, l: f64| super::Per { s: 0, e: 0, o: l, h, l, c: l, v: 0., r: h - l };
+        let (a, b) = (per(10.3, 10.1), per(5.2, 5.0));
+        assert!(a.r != b.r && !super::wider(&a, &b) && !super::wider(&b, &a));
+        let p = per(100.5, 100.1); // lower 25 % mark is 100.2
+        assert!(p.l + 0.25 * p.r != 100.2 && super::bot(&p, 0.25, 100.2) && !super::gt(100.2, p.l + 0.25 * p.r, &p));
+    }
     #[test]
     fn day_numbers_and_week_keys() {
         assert_eq!(super::day_number("1970-01-01"), 0);

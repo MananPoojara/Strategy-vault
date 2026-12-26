@@ -50,14 +50,14 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             if d < 0.0 && x.h[i] >= lv { pos.exit(i, x.o[i].max(lv), "stop"); continue; }
             if i - ei >= days { pos.exit(i, x.c[i], "16 days"); continue; }
             if armed && d * (x.c[i] - x.c[i - 1]) < 0.0 { pos.exit(i, x.c[i], "close against the trade after a wide bar"); continue; }
-            let wide = rg(i) > rg(i - 1) && rg(i) > rg(i - 2) && rg(i) > rg(i - 3);
+            let wide = (1..=3).all(|k| crate::connors::dm_gt(rg(i), rg(i - k), x.c[i]));
             if wide && (if d > 0.0 { !crate::connors::dm_gt(x.h[i] - 0.1 * rg(i), x.c[i], x.c[i]) } else { !crate::connors::dm_gt(x.c[i], x.l[i] + 0.1 * rg(i), x.c[i]) }) { armed = true; }
             continue;
         }
         if i >= to || !m[i].is_finite() { continue; }
         let mid = (x.h[i] + x.l[i]) / 2.0;
-        if x.l[i] < x.l[i - 1] && x.l[i - 1] < x.l[i - 2] && x.c[i] > mid && x.c[i] > m[i] { pos.enter(1.0, i, x.c[i], "close"); init = x.l[i]; armed = false; }
-        else if x.h[i] > x.h[i - 1] && x.h[i - 1] > x.h[i - 2] && x.c[i] < mid && x.c[i] < m[i] { pos.enter(-1.0, i, x.c[i], "close"); init = x.h[i]; armed = false; }
+        if x.l[i] < x.l[i - 1] && x.l[i - 1] < x.l[i - 2] && crate::connors::dm_gt(x.c[i], mid, x.c[i]) && x.c[i] > m[i] { pos.enter(1.0, i, x.c[i], "close"); init = x.l[i]; armed = false; }
+        else if x.h[i] > x.h[i - 1] && x.h[i - 1] > x.h[i - 2] && crate::connors::dm_gt(mid, x.c[i], x.c[i]) && x.c[i] < m[i] { pos.enter(-1.0, i, x.c[i], "close"); init = x.h[i]; armed = false; }
     }
     Some(pos.done(to, x.c[to]))
 }

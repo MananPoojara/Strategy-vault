@@ -62,11 +62,13 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(next_open(x, from, to, "reversed", |t, side| {
         if t < 2 { return side; }
         let (b1, b2, b3) = (body(t), body(t - 1), body(t - 2));
-        let morning = b3 > b2 && b1 > b2 && c[t - 2] < o[t - 2] && c[t] > o[t] && crate::connors::dm_gt(c[t], o[t - 2].min(c[t - 2]) + b3 * 0.5, c[t]);
-        let evening = b3 > b2 && b1 > b2 && c[t - 2] > o[t - 2] && c[t] < o[t] && crate::connors::dm_gt(o[t - 2].max(c[t - 2]) - b3 * 0.5, c[t], c[t]);
-        let bull_eng = c[t - 1] < o[t - 1] && c[t] > o[t] && b2 < b1;
-        let bear_eng = c[t - 1] > o[t - 1] && c[t] < o[t] && b2 < b1;
-        let doji = b1 < (h[t] - l[t]) / 8.5;
+        // sizes computed from prices: an exact tie is a tie (R4 #924)
+        let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, c[t]);
+        let morning = gt(b3, b2) && gt(b1, b2) && c[t - 2] < o[t - 2] && c[t] > o[t] && crate::connors::dm_gt(c[t], o[t - 2].min(c[t - 2]) + b3 * 0.5, c[t]);
+        let evening = gt(b3, b2) && gt(b1, b2) && c[t - 2] > o[t - 2] && c[t] < o[t] && crate::connors::dm_gt(o[t - 2].max(c[t - 2]) - b3 * 0.5, c[t], c[t]);
+        let bull_eng = c[t - 1] < o[t - 1] && c[t] > o[t] && gt(b1, b2);
+        let bear_eng = c[t - 1] > o[t - 1] && c[t] < o[t] && gt(b1, b2);
+        let doji = gt((h[t] - l[t]) / 8.5, b1);
         let tr = vhf[t] >= thr;
         let (m1, s1, z1, z2) = (main[t], ssig[t], osma[t], osma[t - 1]);
         let mut s = side;

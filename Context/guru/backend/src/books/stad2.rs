@@ -339,7 +339,7 @@ impl<'a> Eng<'a> {
                             }).map(|(k, _)| k);
                             match hit { Some(k) => { fire!(k, z.o); } None => break }
                         }
-                        let mut path: std::collections::VecDeque<f64> = if z.h - z.o < z.o - z.l { [z.h, z.l, z.c].into() } else { [z.l, z.h, z.c].into() };
+                        let mut path: std::collections::VecDeque<f64> = if crate::connors::dm_gt(z.o - z.l, z.h - z.o, z.o) { [z.h, z.l, z.c].into() } else { [z.l, z.h, z.c].into() };
                         let mut cur = z.o;
                         while let Some(&t) = path.front() {
                             let up = t > cur;
@@ -384,7 +384,7 @@ impl<'a> Eng<'a> {
             return;
         }
         let bounce = 0.1 * (hi - lo);
-        let mut path: std::collections::VecDeque<f64> = if hi - op < op - lo { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
+        let mut path: std::collections::VecDeque<f64> = if crate::connors::dm_gt(op - lo, hi - op, op) { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
         let mut cur = op;
         while let Some(&t) = path.front() {
             let up = t > cur;
@@ -452,7 +452,7 @@ fn ep6_bounce(s: &mut (Eng, Vec<O>, Vec<bool>), i: usize) {
     let x = s.0.x;
     let (op, hi, lo, cl) = (x.o[i], x.h[i], x.l[i], x.c[i]);
     let bounce = 0.1 * (hi - lo);
-    let mut path: std::collections::VecDeque<f64> = if hi - op < op - lo { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
+    let mut path: std::collections::VecDeque<f64> = if crate::connors::dm_gt(op - lo, hi - op, op) { [hi, lo, cl].into() } else { [lo, hi, cl].into() };
     let mut cur = op;
     while let Some(&t) = path.front() {
         let up = t > cur;
@@ -1575,8 +1575,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if fut_pv.is_some() { cf.ss.entry_close = true; }
             if fut_pv.is_some() && !p.contains_key("mm_usd") { cf.ss.sl = 900.0 / fut_pv.unwrap_or(1.0); }
             run_ts(x, from, to, al + dp + 1, cf, |i, st, now, nx| {
-                let rlb = med[i] > h[i - 1] && rg[i] > rg[i - 1];
-                let rls = med[i] < l[i - 1] && rg[i] > rg[i - 1];
+                let rlb = crate::connors::dm_gt(med[i], h[i - 1], c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]);
+                let rls = crate::connors::dm_gt(l[i - 1], med[i], c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]);
                 if rlb && c[i] > ua[i] { now.push(o(A::Buy, P::Mkt, "Range Leader Buy")); }
                 if rls && c[i] < la[i] { now.push(o(A::Sell, P::Mkt, "Range Leader Sell")); }
                 if st.bse(i) < eb { nx.push(o(A::Xl, P::Stop(ea[i]), "ExitAvg")); nx.push(o(A::Xs, P::Stop(ea[i]), "ExitAvg")); }
@@ -1799,11 +1799,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let trange = rh - rlw;
                 let mut nt = 0.0;
                 for k in 1..=rl { if h[i - k] < rh { nt += rh - h[i - k]; } if l[i - k] > rlw { nt += l[i - k] - rlw; } }
-                let c1 = nt >= trange * (rp / 100.0); let c2 = tr[i] > ar[i - 1];
+                let c1 = !crate::connors::dm_gt(trange * (rp / 100.0), nt, h[i]); let c2 = tr[i] > ar[i - 1];
                 let med = (h[i] + l[i]) / 2.0;
                 if c1 && c2 {
-                    if c[i] > rh && med > h[i - 1] && st.pos != 1 { now.push(o(A::Buy, P::Mkt, "Range Breakout Buy")); lrk = rlw; lhi = h[i]; }
-                    if c[i] < rlw && med < l[i - 1] && st.pos != -1 { now.push(o(A::Sell, P::Mkt, "Range Breakout Sell")); srk = rh; slo = l[i]; }
+                    if c[i] > rh && crate::connors::dm_gt(med, h[i - 1], med) && st.pos != 1 { now.push(o(A::Buy, P::Mkt, "Range Breakout Buy")); lrk = rlw; lhi = h[i]; }
+                    if c[i] < rlw && crate::connors::dm_gt(l[i - 1], med, med) && st.pos != -1 { now.push(o(A::Sell, P::Mkt, "Range Breakout Sell")); srk = rh; slo = l[i]; }
                 }
                 if st.pos == 1 { if h[i] > lhi { lhi = h[i]; } nx.push(o(A::Xl, P::Stop(lrk - pt), "LongRisk")); nx.push(o(A::Xl, P::Stop(lhi - at * a[i]), "ATR trail")); }
                 if st.pos == -1 { if l[i] < slo { slo = l[i]; } nx.push(o(A::Xs, P::Stop(srk + pt), "ShortRisk")); nx.push(o(A::Xs, P::Stop(slo + at * a[i]), "ATR trail")); }
@@ -2155,10 +2155,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         if t.res <= t.sup { t.setup = false; }
                         if t.form {
                             if long {
-                                if l[i] < t.sup && l[i - 1] >= sup_p { t.setup = false; }
+                                if crate::connors::dm_gt(t.sup, l[i], c[i]) && !crate::connors::dm_gt(sup_p, l[i - 1], c[i]) { t.setup = false; }
                                 if t.setup && st.pos != 1 { nx.push(o(A::Buy, P::Stop(t.res + pt), "DMILongTriangle")); }
                             } else {
-                                if h[i] > t.res && h[i - 1] <= res_p { t.setup = false; }
+                                if crate::connors::dm_gt(h[i], t.res, c[i]) && !crate::connors::dm_gt(h[i - 1], res_p, c[i]) { t.setup = false; }
                                 if t.setup && st.pos != -1 { nx.push(o(A::Sell, P::Stop(t.sup - pt), "DMIShortTriangle")); }
                             }
                         }
@@ -2386,12 +2386,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             run_ts(x, from, to, 21usize.max(2 * s + 1), cfg(), |i, st, _now, nx| {
                 if swing_low(l, s, i) { pvl = l[i - s]; lenl = s; }
                 if lenl < 20 { lenl += 1; } else { spr = false; }
-                if l[i] < pvl && c[i] > pvl && c[i] >= h[i] - rg[i] * cp && rg[i] >= avg_at(&tr, lenl.max(3), i) * rp { spr = true; epl = nxo(i) + rg[i] * ep; xl = pvl - pt; }
+                if l[i] < pvl && c[i] > pvl && !crate::connors::dm_gt(h[i] - rg[i] * cp, c[i], c[i]) && rg[i] >= avg_at(&tr, lenl.max(3), i) * rp { spr = true; epl = nxo(i) + rg[i] * ep; xl = pvl - pt; }
                 if spr { nx.push(o(A::Buy, P::Stop(epl), "Spring")); }
                 if st.pos == 1 { spr = false; nx.push(o(A::Xl, P::Stop(xl), "Risk")); }
                 if swing_high(h, s, i) { pvh = h[i - s]; lenh = s; }
                 if lenh < 20 { lenh += 1; } else { upt = false; }
-                if h[i] > pvh && c[i] < pvh && c[i] <= l[i] + rg[i] * cp && rg[i] >= avg_at(&tr, lenh.max(3), i) * rp { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + pt; }
+                if h[i] > pvh && c[i] < pvh && !crate::connors::dm_gt(c[i], l[i] + rg[i] * cp, c[i]) && rg[i] >= avg_at(&tr, lenh.max(3), i) * rp { upt = true; eph = nxo(i) - rg[i] * ep; xh = pvh + pt; }
                 if upt { nx.push(o(A::Sell, P::Stop(eph), "UpThrust")); }
                 if st.pos == -1 { upt = false; nx.push(o(A::Xs, P::Stop(xh), "SRisk")); }
                 px.step(x, i, st.pos, a3[i], nx, true, true);
@@ -2459,8 +2459,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             if cof { for (k, v) in [("sl_usd", 3000.0), ("be_usd", 3000.0), ("dtr_usd", 5000.0)] { if !p.contains_key(k) { let q = v / fut_pv.unwrap_or(1.0); match k { "sl_usd" => cf.ss.sl = q, "be_usd" => cf.ss.be = q, _ => cf.ss.dtr = q } } } }
             run_ts(x, from, to, ln + dp + 1, cf, |i, _st, _now, nx| {
                 let med = (h[i] + l[i]) / 2.0;
-                if med > h[i - 1] && rg[i] > rg[i - 1] && c[i] > ub[i] { nx.push(o(A::Buy, P::Stop(h[i] + pt), "Range Leader Buy")); }
-                if med < l[i - 1] && rg[i] > rg[i - 1] && c[i] < lb[i] { nx.push(o(A::Sell, P::Stop(l[i] - pt), "Range Leader Sell")); }
+                if crate::connors::dm_gt(med, h[i - 1], c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] > ub[i] { nx.push(o(A::Buy, P::Stop(h[i] + pt), "Range Leader Buy")); }
+                if crate::connors::dm_gt(l[i - 1], med, c[i]) && crate::connors::dm_gt(rg[i], rg[i - 1], c[i]) && c[i] < lb[i] { nx.push(o(A::Sell, P::Stop(l[i] - pt), "Range Leader Sell")); }
             })
         }
         "stad13_lrm" => {
