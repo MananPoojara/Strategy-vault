@@ -7,7 +7,7 @@ use crate::intraday::{day_trade, fill_px, session_open, Bar1, Level};
 pub const BOOK: &str = "clday";
 const ID: &str = "clday_fastd_short";
 
-const NOTE: &str = "[Declared adaptation (R4 #340) + 2 card-specific unstated choices] The article prints its system rules: '1 FastD (a stochastic component) with a length of 45 must be greater than 70. 2 The FastD component of the system may only be satisfied on the day during which the trade will be entered. 3 FastD with a length of 7 must first be greater than 88 and then turn lower on the next bar. 4 When these conditions are true, we will sell the market at a specific support point ... the lowest low of the last 10 bars. 5 The system will be applied to a five-minute bar chart. 6 All positions will be exited at the end of the trading day.' The article develops only the sell side, for demonstration, and names no market in the rules; the EasyLanguage sets the condition false on the next-to-last bar of the day. Adaptation: run on the NSE indices from 1-minute data built into five-minute bars. Choices: (1) FastD = the 3-bar simple average of FastK = 100 (close - lowest low) / (highest high - lowest low) over the length (a flat range keeps the previous FastK); (2) the five-minute bars are counted from the session open and the stochastics and the 10-bar low run continuously over earlier days, while the two bars of rule 3 must fall on the same day. Once armed, the sell stop at the latest 10-bar low rests through the following bars up to the next-to-last bar; a stop fills at the level or at the minute's open if it gapped past; one trade a day, out at the last minute's close.";
+const NOTE: &str = "[Declared adaptation (R4 #340) + 2 card-specific unstated choices] The article prints its system rules: '1 FastD (a stochastic component) with a length of 45 must be greater than 70. 2 The FastD component of the system may only be satisfied on the day during which the trade will be entered. 3 FastD with a length of 7 must first be greater than 88 and then turn lower on the next bar. 4 When these conditions are true, we will sell the market at a specific support point ... the lowest low of the last 10 bars. 5 The system will be applied to a five-minute bar chart. 6 All positions will be exited at the end of the trading day.' The article develops only the sell side, for demonstration, and names no market in the rules; the EasyLanguage sets the condition false on the next-to-last bar of the day, after that bar's order line, so the next-to-last bar's order rests on the last bar; a condition first true on the last bar is not cleared by the code and its order rests from the next day's open (R4 #953). Adaptation: run on the NSE indices from 1-minute data built into five-minute bars. Choices: (1) FastD = the 3-bar simple average of FastK = 100 (close - lowest low) / (highest high - lowest low) over the length (a flat range keeps the previous FastK); (2) the five-minute bars are counted from the session open and the stochastics and the 10-bar low run continuously over earlier days, while the two bars of rule 3 must fall on the same day. Once armed, the sell stop at the latest 10-bar low rests through the following bars up to the next-to-last bar; a stop fills at the level or at the minute's open if it gapped past; one trade a day, out at the last minute's close.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Clayburg five-minute stochastic short: FastD(45) > 70 and FastD(7) turning down from above 88 arms a sell stop at the 10-bar low; out at day end", group: "Clayburg · If At First You Don't Succeed (S&C V20:3)", session: 0,
@@ -58,23 +58,25 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     if bars.len() <= ns.max(nf) + 3 { return Some(vec![]); }
     let (ds, df) = (fastd(&bars, ns), fastd(&bars, nf));
     let mut out = Vec::new();
-    let mut a = 0;
+    // the listing's Condition1: set at a bar's close, its sell stop rests on the next bar, cleared after the next-to-last bar's order.
+    // Set on the last bar it is not cleared, so it carries into the next day (R4 #953).
+    let (mut armed, mut done, mut a) = (false, usize::MAX, 0);
     while a < bars.len() {
         let day = bars[a].day;
         let mut z = a;
         while z < bars.len() && bars[z].day == day { z += 1; }
-        if day >= from {
-            let mut armed = false;
-            // orders rest in bars a+1 .. z-2: the condition is dropped on the next-to-last bar (index z-2), so no order reaches the last bar
-            for k in a..z.saturating_sub(2) {
-                if k > a && k >= look.max(ns + 2) && ds[k] > h1 && df[k - 1] > h2 && df[k] < df[k - 1] { armed = true; }
-                if !armed || k + 1 < look { continue; }
-                let level = Level { up: false, px: bars[k + 1 - look..=k].iter().map(|b| b.l).fold(f64::MAX, f64::min) };
-                if let Some(m) = bars[k + 1].minutes.iter().find(|m| m.l <= level.px) {
-                    let (px, end) = (fill_px(m, level), bars[z - 1].minutes[bars[z - 1].minutes.len() - 1].m);
-                    out.push(crate::intraday::filled(&x.r[day].ticker, day_trade(-1.0, day, px, day, bars[z - 1].c, "closed at the end of the day", "stop", false), (m.m, crate::intraday_ep::Fill::level(m, px)), (end, crate::intraday_ep::Fill::Close)));
-                    break;
-                }
+        for k in a..z {
+            if k > a && k >= look.max(ns + 2) && ds[k] > h1 && df[k - 1] > h2 && df[k] < df[k - 1] { armed = true; }
+            let order = armed && k + 1 >= look && k + 1 < bars.len() && bars[k + 1].day >= from && bars[k + 1].day != done;
+            if k + 2 == z { armed = false; }
+            if !order { continue; }
+            let n = &bars[k + 1];
+            let level = Level { up: false, px: bars[k + 1 - look..=k].iter().map(|b| b.l).fold(f64::MAX, f64::min) };
+            if let Some(m) = n.minutes.iter().find(|m| m.l <= level.px) {
+                let last = bars[k + 1..].iter().take_while(|b| b.day == n.day).last().unwrap();
+                let (px, end) = (fill_px(m, level), last.minutes[last.minutes.len() - 1].m);
+                out.push(crate::intraday::filled(&x.r[n.day].ticker, day_trade(-1.0, n.day, px, n.day, last.c, "closed at the end of the day", "stop", false), (m.m, crate::intraday_ep::Fill::level(m, px)), (end, crate::intraday_ep::Fill::Close)));
+                done = n.day;
             }
         }
         a = z;
