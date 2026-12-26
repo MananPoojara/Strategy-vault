@@ -978,6 +978,15 @@ pub fn rows(sym: &str) -> Option<&'static [Row]> {
 }
 #[cfg(test)]
 thread_local! { pub static TEST_ROWS: std::cell::RefCell<BTreeMap<&'static str, &'static [Row]>> = Default::default(); }
+/// R4 #985: the quoted (unadjusted) closes of a second contract, for a rule that reads its price as a level or a rate.
+pub fn quoted_close(sym: &str) -> Option<&'static BTreeMap<String, f64>> {
+    #[cfg(test)]
+    if let Some(r) = TEST_RAW.with(|t| t.borrow().get(sym).copied()) { return Some(r); }
+    let m = MARKETS.iter().find(|m| m.sym == sym)?;
+    crate::books::rotation::RAW_CLOSE.get()?.get(&ticker(m))
+}
+#[cfg(test)]
+thread_local! { pub static TEST_RAW: std::cell::RefCell<BTreeMap<&'static str, &'static BTreeMap<String, f64>>> = Default::default(); }
 /// Cards that read a second Norgate contract (Data2) and the contracts they read (lane F1C, review REV-F1B M3).
 const DATA2: &[(&str, &[&str])] = &[("ftm2_rg_yen_tbill", &["&GE"]), ("mpasi_cp_sp_ma12", &["&GE"]), ("ch_bta2_goldbond_ma", &["&GC"]), ("ch_bta2_goldbond_adx", &["&GC"]), ("ch_bta2_intermarket_trio", &["&GC", "&ZS", "&HG"]),
     ("nfgu_pathfinder", &["&ZB"]), ("nfgu_r2_metals", &["&6S"]), ("stad5_curbond", &["&ZB"]), ("stad13_cbi", &["&ZB", "&DX"]), ("stad11_miser", &["&ZB"]),
