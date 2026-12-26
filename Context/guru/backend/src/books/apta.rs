@@ -440,16 +440,21 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let nse = id.ends_with("_nse");
             if x.native_market.is_some() || !x.r.first().is_some_and(|r| if nse { nhnl_nse_ticker(&r.ticker) } else { r.ticker=="SPX" }) { return None; }
             if nhnl_input_issue(id, x, from, to).is_some() || nhnl_params_issue(p).is_some() { return None; }
-            let h=x.series(nhnl_series(id)[0])?; let l=x.series(nhnl_series(id)[1])?;
+            let (past,y)=super::history(x,nhnl_series(id))?; let (h,l)=(&y[0],&y[1]); // R4 #933
+            // Compensated summation reduces drift on threshold ties; no rounding or epsilon.
+            let average=|i:usize| { let (mut sum,mut correction)=(0.0,0.0);
+                for j in i-9..=i { let v=h[j]/(h[j]+l[j]); let y=v-correction; let t=sum+y; correction=(t-sum)-y; sum=t; }
+                sum/10. };
+            let enters=|avg:f64| if g("entry_strict")>=1. {avg>0.9} else {avg>=0.9};
+            // R4 #926: a purchase standing before the window is not entered
+            let mut held=(9..past+from).fold(false,|held,i| { let a=average(i); if held { !(a<g("exit")/100.) } else { enters(a) } });
             let mut out=Vec::new(); let mut cur:Option<Trade>=None;
             for i in from..=to {
-                // Compensated summation reduces drift on threshold ties; no rounding or epsilon.
-                let (mut sum,mut correction)=(0.0,0.0);
-                for j in i-9..=i { let v=h[j]/(h[j]+l[j]); let y=v-correction; let t=sum+y; correction=(t-sum)-y; sum=t; }
-                let avg=sum/10.;
+                let avg=average(past+i);
+                if held { held=!(avg<g("exit")/100.); continue; }
                 if let Some(mut t)=cur.take() {
                     if avg<g("exit")/100. {t.exit_i=i;t.exit_px=c[i];t.signal_i=i;t.reason="new-high ratio below exit level".into();out.push(t);} else {cur=Some(t);}
-                } else if if g("entry_strict")>=1. {avg>0.9} else {avg>=0.9} {cur=Some(mk(i,c[i]));}
+                } else if enters(avg) {cur=Some(mk(i,c[i]));}
             }
             if let Some(mut t)=cur {t.exit_i=to;t.exit_px=c[to];t.signal_i=to;t.reason="open".into();t.open=true;out.push(t);}
             out
@@ -607,16 +612,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "apta_nasdaq_nyse_rs" => {
             // lane F3 (R4 #294 (2)): weekly Nasdaq/NYSE ratio vs its ten-week simple average (p.31, Steps 1-4)
-            let (Some(nq), Some(ny)) = (x.series("NASDAQ_COMP"), x.series("NYSE_COMP")) else { return Some(vec![]) };
+            let Some((past, y)) = super::history(x, &["NASDAQ_COMP", "NYSE_COMP"]) else { return Some(vec![]) }; // R4 #933
+            let (nq, ny) = (&y[0], &y[1]);
             let wk = bars(x, 1);
+            let old = super::history_weeks(&super::history_dates(x, "NASDAQ_COMP"), past, |j| nq[j].is_finite() && ny[j].is_finite());
             // each index's weekly close = its last close inside the traded instrument's week (a holiday bar without one looks back)
-            let r: Vec<f64> = wk.iter().enumerate().map(|(k, &i)| {
-                let start = if k == 0 { 0 } else { wk[k - 1] + 1 };
-                (start..=i).rev().find(|&j| nq[j].is_finite() && ny[j].is_finite()).map_or(f64::NAN, |j| nq[j] / ny[j])
-            }).collect();
+            let h = old.len();
+            let r: Vec<f64> = old.iter().map(|&j| nq[j] / ny[j]).chain(wk.iter().enumerate().map(|(k, &i)| {
+                let start = if k == 0 { 0 } else { past + wk[k - 1] + 1 };
+                (start..=past + i).rev().find(|&j| nq[j].is_finite() && ny[j].is_finite()).map_or(f64::NAN, |j| nq[j] / ny[j])
+            })).collect();
             let n = u("n");
             let avg: Vec<f64> = (0..r.len()).map(|k| if k + 1 >= n { r[k + 1 - n..=k].iter().sum::<f64>() / n as f64 } else { f64::NAN }).collect();
-            run_long(x, &wk, from, to, |k, _, h| {
+            // R4 #926: a purchase still standing from the weeks before bar 0 is not entered; wait for its sell
+            let mut held = (0..h).fold(false, |held, k| if !on(r[k]) || !on(avg[k]) { held } else if held { r[k] >= avg[k] } else { r[k] > avg[k] });
+            run_long(x, &wk, from, to, |k, _, holding| {
+                let (k, h) = (h + k, holding);
+                if held { held = !(on(r[k]) && on(avg[k]) && r[k] < avg[k]); return None; }
                 if !on(r[k]) || !on(avg[k]) { None }
                 else if !h && r[k] > avg[k] { Some("Nasdaq/NYSE ratio above its ten-week average: buy at the week's close".into()) }
                 else if h && r[k] < avg[k] { Some("Nasdaq/NYSE ratio below its ten-week average: sell at the week's close".into()) }
