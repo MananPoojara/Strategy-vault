@@ -22,6 +22,31 @@ fn with_history(first: &str, bars: &[&[f64]], full: &[Option<&std::collections::
     let cols = bars.iter().zip(full).map(|(b, f)| dates.iter().map(|d| f.and_then(|m| m.get(*d)).copied().unwrap_or(f64::NAN)).chain(b.iter().copied()).collect()).collect();
     Some((dates.len(), cols))
 }
+/// R4 #933: the dates of `history(x, [name, ..])`'s columns.
+pub fn history_dates(x: &crate::connors::Ctx, name: &str) -> Vec<String> {
+    let first = x.r.first().map_or("", |r| r.date.as_str());
+    full_series(name).map_or(vec![], |m| m.range(..first.to_string()).map(|d| d.0.clone()).collect::<Vec<_>>()).into_iter().chain(x.r.iter().map(|r| r.date.clone())).collect()
+}
+/// R4 #933: of each week before the week of bar 0, the last history row with `ok` (`dates` = `history_dates`).
+pub fn history_weeks(dates: &[String], past: usize, ok: impl Fn(usize) -> bool) -> Vec<usize> {
+    let week = |j: usize| (crate::day_number(&dates[j]) + 3).div_euclid(7);
+    let mut out: Vec<usize> = vec![];
+    for j in (0..past).filter(|&j| ok(j) && week(j) < week(past)) { if out.last().is_some_and(|&p| week(p) == week(j)) { out.pop(); } out.push(j); }
+    out
+}
+/// R4 #926 / #933: `tgt` starts with `past` history rows; a state already standing before the first bar is not entered.
+pub fn past_targets(mut tgt: Vec<i8>, past: usize, from: usize) -> Vec<i8> {
+    let mut t = tgt.split_off(past);
+    if let Some(&s) = tgt.last() { if from == 0 && s != 0 { for v in t.iter_mut().take_while(|v| **v == s) { *v = 0; } } }
+    t
+}
+#[cfg(test)]
+#[test]
+fn a_state_standing_before_the_first_bar_is_not_entered() {
+    assert_eq!(past_targets(vec![0, 1, 1, 1, -1, 1], 2, 0), vec![0, 0, -1, 1]);
+    assert_eq!(past_targets(vec![0, 1, 1, 1], 2, 1), vec![1, 1]);
+    assert_eq!(past_targets(vec![1, 1], 0, 0), vec![1, 1]);
+}
 #[cfg(test)]
 #[test]
 fn history_goes_before_the_first_bar_and_never_after_it() {
