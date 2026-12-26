@@ -7,7 +7,7 @@ use super::rbtie::mk;
 pub const REVIEWED: &[&str] = &["wsfc_sao"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
-const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) The three conditions are read on the signal day's close: the close is above (below) the 200-day simple average, the Awesome Oscillator bar has just changed colour to green (red) (green = above the previous bar, red = below it, a flat bar keeps its colour), and the Stochastic (5,3,3) main line, the 3-day average of the raw %K of 5 days, is above (below) 50 and rising (falling); the book's 'goes up above the 50 line' is read as that state, as its own example does (p.37). (2) The entry is the next day's open after the end-of-day check. (3) A pip is 0.0001 of the held currency-future quote (0.0001 dollars per euro, pound or franc; on the yen future, quoted in cents per yen, 0.0001 cents, about 0.01 percent): 100 pips = 0.0100, 50 pips = 0.0050; there is no EUR/JPY future. The Swiss franc and yen futures (&6S, &6J) are the INVERSE quotes of USD/CHF and USD/JPY (dollars per franc, cents per yen): the rule is run unchanged on the future's own quote, so a long on them is a short USD/CHF or USD/JPY and the SMA200, Awesome Oscillator and Stochastic are those of the inverse series, not of the book's USD-base chart (the euro and pound futures are the same direction as EUR/USD and GBP/USD). (4) On one daily bar the stop, at the level in force at the bar's open, is tested first, then the +100 pip target of unit 1; the move of both stops to break-even after +50 pips takes effect from the next bar; a gap fills at the open. The two units are equal halves of one position: unit 1 exits at +100 pips, unit 2 exits at the close of the day the Awesome Oscillator changes colour back (unit 1 has no such exit), both with a 100-pip stop. One position at a time; no costs.";
+const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) The three conditions are read on the signal day's close: the close is above (below) the 200-day simple average, the Awesome Oscillator bar has just changed colour to green (red) (green = above the previous bar, red = below it, a flat bar keeps its colour), and the Stochastic (5,3,3) main line, the 3-day average of the raw %K of 5 days, is above (below) 50 and rising (falling); the book's 'goes up above the 50 line' is read as that state, as its own example does (p.37). (2) The entry is the next day's open after the end-of-day check. (3) A pip is 0.0001 of the held currency-future quote (0.0001 dollars per euro, pound or franc; on the yen future, quoted in cents per yen, 0.0001 cents, about 0.01 percent): 100 pips = 0.0100, 50 pips = 0.0050; there is no EUR/JPY future. The Swiss franc and yen futures (&6S, &6J) are the INVERSE quotes of USD/CHF and USD/JPY (dollars per franc, cents per yen): the rule is run unchanged on the future's own quote, so a long on them is a short USD/CHF or USD/JPY and the SMA200, Awesome Oscillator and Stochastic are those of the inverse series, not of the book's USD-base chart (the euro and pound futures are the same direction as EUR/USD and GBP/USD). (4) On one daily bar the stop, at the level in force at the bar's open, is tested first, then the +100 pip target of unit 1; the move of both stops to break-even after +50 pips takes effect from the next bar (the same day when unit 1 fills at the open, which is past +50 pips); a gap fills at the open. The two units are equal halves of one position: unit 1 exits at +100 pips, unit 2 exits at the close of the day the Awesome Oscillator changes colour back (unit 1 has no such exit), both with a 100-pip stop. One position at a time; no costs.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: "wsfc_sao", name: "Secret Forex Code SAO: 200 SMA, Awesome Oscillator colour change and Stochastic through 50; two units, 100-pip stop, +100-pip target, AO exit, break-even at +50", group: "Secret Forex Code, System 2 (pp.29-35)",
@@ -67,7 +67,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (mut u1, mut u2): (Option<(usize, f64)>, Option<(usize, f64)>) = (None, None);
         for j in e..=to {
             // the stop in force at the bar's open first (it takes every unit still open), then unit 1's target
-            let hit = if d > 0. { o[j] <= stop || l[j] <= stop } else { o[j] >= stop || h[j] >= stop };
+            // R4 #910: unit 1's resting target fills at an open beyond it, before the stop takes the rest
+                if u1.is_none() && j > e && d * (o[j] - tgt) >= 0. { u1 = Some((j, o[j])); stop = ep; } // R4 #910 (3): +50 is passed at the open
+                let hit = if d > 0. { o[j] <= stop || l[j] <= stop } else { o[j] >= stop || h[j] >= stop };
             if hit {
                 let gap = if d > 0. { o[j] <= stop } else { o[j] >= stop };
                 let px = if gap { o[j] } else { stop };
@@ -115,5 +117,29 @@ mod tests {
         assert!(t.len() > 5 && t.iter().any(|z| z.dir > 0.) && t.iter().any(|z| z.dir < 0.));
         for z in &t { assert_eq!(z.exits.len(), 2); assert!((z.exits[0].2 + z.exits[1].2 - 1.).abs() < 1e-12); assert!(z.exit_i >= z.legs[0].i); }
         assert!(run("wsfc_x", &x, 0, 5, &Params::new()).is_none());
+    }
+}
+
+#[cfg(test)]
+mod be_tests {
+    use super::*;
+    use crate::Row;
+    fn walk(n: usize) -> Vec<Row> {
+        let mut st = 11u64;
+        (0..n).map(|i| { st = st.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); let u = ((st >> 33) as f64) / (1u64 << 31) as f64;
+            let c = 1.10 + 0.08 * (i as f64 / 40.).sin() + 0.004 * (u - 0.5); let w = 0.0015 + 0.003 * u;
+            Row { ticker: "T".into(), date: format!("{:05}", i), open: c + (0.5 - u) * 0.002, high: c + w, low: c - w, close: c, volume: None } }).collect()
+    }
+    /// R4 #910 (3): the day after entry opens past the first target and trades back through entry: half at the open, the rest at break-even.
+    #[test]
+    fn half_at_the_open_moves_the_stop_that_day() {
+        let mut r = walk(3000);
+        let run1 = |r: &[Row]| { let x = Ctx::new(r, &[], &[]); run("wsfc_sao", &x, 0, r.len() - 1, &Params::new()).unwrap() };
+        let z = run1(&r).into_iter().find(|t| t.dir > 0. && t.legs[0].i + 1 < r.len() && t.exit_i > t.legs[0].i && t.exits.iter().all(|v| v.0 > t.legs[0].i)).unwrap();
+        let (i, e) = (z.legs[0].i, z.legs[0].px);
+        let o = e + 0.05;
+        r[i + 1] = Row { open: o, high: o, low: e - 0.05, close: e - 0.04, ..r[i + 1].clone() };
+        let t = run1(&r).into_iter().find(|t| t.legs[0].i == i).unwrap();
+        assert_eq!(t.exits.iter().map(|v| (v.0, v.1, v.2)).collect::<Vec<_>>(), vec![(i + 1, o, 0.5), (i + 1, e, 0.5)]);
     }
 }

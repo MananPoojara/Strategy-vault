@@ -44,7 +44,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some((d, e, epx, stop, tgt)) = pos {
             if i > e {
                 let (hit_stop, hit_tgt) = if d > 0. { (x.l[i] <= stop, x.h[i] >= tgt) } else { (x.h[i] >= stop, x.l[i] <= tgt) };
-                if hit_stop { let px = if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }; out.push(mk(d, e, epx, i, px, "stop below the formation", "stop", false)); pos = None; }
+                if hit_stop && !(d * (x.o[i] - tgt) >= 0.) { let px = if d > 0. { x.o[i].min(stop) } else { x.o[i].max(stop) }; out.push(mk(d, e, epx, i, px, "stop below the formation", "stop", false)); pos = None; }
                 else if hit_tgt { let px = if d > 0. { x.o[i].max(tgt) } else { x.o[i].min(tgt) }; out.push(mk(d, e, epx, i, px, "price objective reached", "stop", false)); pos = None; }
             }
         }

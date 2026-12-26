@@ -1036,7 +1036,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if td[i] == 1 && i > 0 && !(skip && matches!(m, "01" | "02" | "10")) { (Some(Ent::Open), None) } else { none }
             })
         }
-        "lwlts_close_65pct" => simulate(x, from, to, &cfg, |i| if h[i] > l[i] && c[i] - l[i] >= 0.35 * (h[i] - l[i]) { (Some(Ent::Close), None) } else { none }),
+        "lwlts_close_65pct" => simulate(x, from, to, &cfg, |i| if h[i] > l[i] && !crate::connors::dm_gt(0.35 * (h[i] - l[i]), c[i] - l[i], c[i]) { (Some(Ent::Close), None) } else { none }),
         "lwlts_hh1" | "lwlts_hh5" | "lwlts_hh10" | "lwlts_hh15" | "lwlts_hh20" => {
             let n: usize = id["lwlts_hh".len()..].parse().ok()?;
             simulate(x, from, to, &cfg, |i| {

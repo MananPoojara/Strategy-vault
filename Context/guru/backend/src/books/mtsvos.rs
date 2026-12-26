@@ -62,8 +62,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(next_open(x, from, to, "reversed", |t, side| {
         if t < 2 { return side; }
         let (b1, b2, b3) = (body(t), body(t - 1), body(t - 2));
-        let morning = b3 > b2 && b1 > b2 && c[t - 2] < o[t - 2] && c[t] > o[t] && c[t] > o[t - 2].min(c[t - 2]) + b3 * 0.5;
-        let evening = b3 > b2 && b1 > b2 && c[t - 2] > o[t - 2] && c[t] < o[t] && c[t] < o[t - 2].max(c[t - 2]) - b3 * 0.5;
+        let morning = b3 > b2 && b1 > b2 && c[t - 2] < o[t - 2] && c[t] > o[t] && crate::connors::dm_gt(c[t], o[t - 2].min(c[t - 2]) + b3 * 0.5, c[t]);
+        let evening = b3 > b2 && b1 > b2 && c[t - 2] > o[t - 2] && c[t] < o[t] && crate::connors::dm_gt(o[t - 2].max(c[t - 2]) - b3 * 0.5, c[t], c[t]);
         let bull_eng = c[t - 1] < o[t - 1] && c[t] > o[t] && b2 < b1;
         let bear_eng = c[t - 1] > o[t - 1] && c[t] < o[t] && b2 < b1;
         let doji = b1 < (h[t] - l[t]) / 8.5;

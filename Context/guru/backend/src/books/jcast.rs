@@ -39,6 +39,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         if let Some(q) = pos.as_mut() {
             if j > q.e {
                 let hit_stop = (q.d > 0. && l[j] <= q.stop) || (q.d < 0. && h[j] >= q.stop);
+                    let hit_stop = hit_stop && !(q.d * (o[j] - q.tgt) >= 0.); // R4 #910
                 let res = if hit_stop { let gap = (q.d > 0. && o[j] <= q.stop) || (q.d < 0. && o[j] >= q.stop); Some((if gap { o[j] } else { q.stop }, if q.moved { "stop at entry" } else { "stop" })) }
                     else if (q.d > 0. && h[j] >= q.tgt) || (q.d < 0. && l[j] <= q.tgt) { let gap = (q.d > 0. && o[j] >= q.tgt) || (q.d < 0. && o[j] <= q.tgt); Some((if gap { o[j] } else { q.tgt }, "target")) }
                     else if j >= q.expiry { Some((c[j], "time")) } else { None };

@@ -34,8 +34,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     for t in from..=to {
         // exits and fills on bar t from what stood at the close of t-1
         if let Some((e, fill, stop, tgt, a)) = pos {
-            let hit = if x.o[t] <= stop { Some((x.o[t], "stop")) } else if x.l[t] <= stop { Some((stop, "stop")) }
-                else if x.o[t] >= tgt { Some((x.o[t], "target")) } else if x.h[t] >= tgt { Some((tgt, "target")) } else { None };
+            let hit = if x.o[t] <= stop { Some((x.o[t], "stop")) } else if x.o[t] >= tgt { Some((x.o[t], "target")) } else if x.l[t] <= stop { Some((stop, "stop")) }
+                else if x.h[t] >= tgt { Some((tgt, "target")) } else { None };
             if let Some((px, why)) = hit { out.push(mk(e, fill, a, t, px, why, false)); pos = None; }
         } else if let Some((a, bs, bottom)) = order {
             if x.h[t] >= bs {

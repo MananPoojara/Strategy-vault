@@ -67,7 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let range = x.h[t] - x.l[t];
         if !(range > 0.) { continue; }
         let v = ((x.h[t] - x.o[t]) + (x.c[t] - x.l[t])) / (2. * range);
-        let dir = if v <= lo { 1. } else if v >= hi { -1. } else { continue };
+        let dir = if !crate::connors::dm_gt(v, lo, lo) { 1. } else if !crate::connors::dm_gt(hi, v, hi) { -1. } else { continue }; // R4 #924: equal counts
         let i = t + 1;
         out.push(Trade { dir, legs: vec![Leg { i, px: x.o[i], w: 1. }], exit_i: i, exit_px: x.c[i], reason: "close of the trading day".into(), entry_kind: "open",
             signal_i: i, open: false, exits: vec![] });
@@ -92,5 +92,12 @@ mod tests {
         assert_eq!((t[1].dir, t[1].legs[0].i, t[1].legs[0].px, t[1].exit_i, t[1].exit_px), (1., 2, 352.0, 2, 352.5));
         // the last day gives a signal but no next day inside the window: no trade
         assert_eq!(run("gacdt_obos", &x, 0, 1, &Params::new()).unwrap().len(), 1);
+    }
+    #[test]
+    fn exactly_70_percent_counts_as_70_or_more() {
+        // ((101 - 100.01) + (100.41 - 100)) / 2 = 70 % exactly; binary floating point gives 69.999...
+        let v = vec![r(0, 100.01, 101.0, 100.0, 100.41), r(1, 100.5, 101.0, 100.0, 100.2)];
+        let t = run("gacdt_obos", &Ctx::new(&v, &v, &[]), 0, 1, &Params::new()).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, -1., 1));
     }
 }

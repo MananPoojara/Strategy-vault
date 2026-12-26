@@ -84,7 +84,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (lo, hi) = (x.l[j], x.h[j]);
             let hit_stop = if dir > 0. { lo <= stop } else { hi >= stop };
             let hit_tgt = if dir > 0. { hi >= tgt } else { lo <= tgt };
-            if hit_stop { xi = j; xp = if dir > 0. { stop.min(x.o[j]) } else { stop.max(x.o[j]) }; if j == i { xp = stop; } why = "stop 20 pips".into(); open = false; break; }
+            if hit_stop && !(j > i && dir * (x.o[j] - tgt) >= 0.) { xi = j; xp = if dir > 0. { stop.min(x.o[j]) } else { stop.max(x.o[j]) }; if j == i { xp = stop; } why = "stop 20 pips".into(); open = false; break; }
             if hit_tgt { xi = j; xp = tgt; if j > i { xp = if dir > 0. { tgt.max(x.o[j]) } else { tgt.min(x.o[j]) }; } why = "banked 10 pips".into(); open = false; break; }
             j += 1;
         }

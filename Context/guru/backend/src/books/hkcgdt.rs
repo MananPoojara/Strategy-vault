@@ -81,7 +81,7 @@ fn signals(id: &str, x: &Ctx, n: usize) -> Vec<i8> {
         "hkcgdt_wpr" => for i in n - 1..len {
             let hh = h[i + 1 - n..=i].iter().copied().fold(f64::NEG_INFINITY, f64::max);
             let ll = l[i + 1 - n..=i].iter().copied().fold(f64::INFINITY, f64::min);
-            if hh > ll { let r = 100. * (c[i] - ll) / (hh - ll); if r > 80. { s[i] = -1; } else if r < 20. { s[i] = 1; } }
+            if hh > ll { let r = 100. * (c[i] - ll) / (hh - ll); if crate::connors::dm_gt(r, 80., 80.) { s[i] = -1; } else if crate::connors::dm_gt(20., r, 20.) { s[i] = 1; } }
         },
         "hkcgdt_rsi" => if len > n {
             let ch = |i: usize| c[i] - c[i - 1];

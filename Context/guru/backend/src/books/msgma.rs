@@ -54,7 +54,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (o, hi, lo) = (usdjpy(ro[k]), usdjpy(rl[k]), usdjpy(rh[k])); // USD/JPY open, high, low
             if !(o.is_finite() && hi.is_finite() && lo.is_finite()) { continue; }
             let (hit_stop, hit_tgt) = if dir > 0. { (lo <= stop, hi >= target) } else { (hi >= stop, lo <= target) };
-            if hit_stop { let px = if k > t && ((dir > 0. && o <= stop) || (dir < 0. && o >= stop)) { o } else { stop }; exit = Some((k, px, "stop")); break; }
+            if hit_stop && !(k > t && dir * (o - target) >= 0.) { let px = if k > t && ((dir > 0. && o <= stop) || (dir < 0. && o >= stop)) { o } else { stop }; exit = Some((k, px, "stop")); break; }
             if hit_tgt { let px = if k > t && ((dir > 0. && o >= target) || (dir < 0. && o <= target)) { o } else { target }; exit = Some((k, px, "target")); break; }
         }
         let (k, px, reason, open) = match exit { Some((k, px, r)) => (k, adj(px), r, false), None => (to, x.c[to], "open", true) };

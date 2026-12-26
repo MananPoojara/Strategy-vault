@@ -52,7 +52,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let mut done = false;
         for j in i + 1..=last {
             let (hit_s, hit_t) = if d > 0. { (x.l[j] <= stop, x.h[j] >= tgt) } else { (x.h[j] >= stop, x.l[j] <= tgt) };
-            if hit_s || hit_t {
+            let hit_s = hit_s && !(d * (x.o[j] - tgt) >= 0.); // R4 #910
+                if hit_s || hit_t {
                 let (lvl, why) = if hit_s { (stop, "Stop") } else { (tgt, "Target") };
                 let px = if hit_s { if d > 0. { x.o[j].min(lvl) } else { x.o[j].max(lvl) } } else if d > 0. { x.o[j].max(lvl) } else { x.o[j].min(lvl) };
                 out.push(tr(d, i, e, j, px, why, "close", false));

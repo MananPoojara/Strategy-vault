@@ -100,6 +100,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 };
                 let conv = |z: &mut Option<(f64, &'static str)>| {
                     let (hs, ht) = if d > 0. { (l[k] <= stop, h[k] >= tgt) } else { (h[k] >= stop, l[k] <= tgt) };
+                    let hs = hs && !(d * (o[k] - tgt) >= 0.); // R4 #910
                     *z = if hs { Some((stop, "stop")) } else if ht { Some((tgt, "target 1")) } else { None };
                 };
                 let mut st = None;
@@ -109,7 +110,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 continue;
             }
             let (hs, ht) = if d > 0. { (l[k] <= stop, h[k] >= tgt) } else { (h[k] >= stop, l[k] <= tgt) };
-            if hs { done = Some((k, if d > 0. { o[k].min(stop) } else { o[k].max(stop) }, "stop", false)); break; }
+            if hs && !(d * (o[k] - tgt) >= 0.) { done = Some((k, if d > 0. { o[k].min(stop) } else { o[k].max(stop) }, "stop", false)); break; }
             if ht { done = Some((k, if d > 0. { o[k].max(tgt) } else { o[k].min(tgt) }, "target 1", false)); break; }
         }
         let (xi, xp, why, open) = done.unwrap_or(if end == t + last - 1 { (end, c[end], "day close", false) } else { (end, c[end], "open", true) });

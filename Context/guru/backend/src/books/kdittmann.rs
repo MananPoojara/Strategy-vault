@@ -67,7 +67,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         for j in i..=to {
             let hit_stop = if dir > 0. { x.l[j] <= stop } else { x.h[j] >= stop };
             let hit_tgt = if dir > 0. { x.h[j] >= tgt } else { x.l[j] <= tgt };
-            if hit_stop { xi = j; xp = if j == i { stop } else if dir > 0. { stop.min(x.o[j]) } else { stop.max(x.o[j]) }; why = "stop 1 pip beyond the signal candle".into(); open = false; break; }
+            if hit_stop && !(j > i && dir * (x.o[j] - tgt) >= 0.) { xi = j; xp = if j == i { stop } else if dir > 0. { stop.min(x.o[j]) } else { stop.max(x.o[j]) }; why = "stop 1 pip beyond the signal candle".into(); open = false; break; }
             if hit_tgt { xi = j; xp = if j == i { tgt } else if dir > 0. { tgt.max(x.o[j]) } else { tgt.min(x.o[j]) }; why = "profit target".into(); open = false; break; }
         }
         out.push(Trade { dir, legs: vec![Leg { i, px: ep, w: 1. }], exit_i: xi, exit_px: xp, reason: why, entry_kind: "stop", signal_i: if open { to } else { xi }, open, exits: vec![] });

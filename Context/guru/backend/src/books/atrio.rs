@@ -67,12 +67,12 @@ pub fn sim(o: &[f64], h: &[f64], l: &[f64], c: &[f64], mode: &[i8], from: usize,
         if d > 0. {
             let stop = if fresh { e - risk } else { (c[t - 1] - 2. * a).max(e - risk) };
             let tgt = e + 6. * a;
-            if l[t] <= stop { xp = Some((if fresh { stop } else { o[t].min(stop) }, "stop")); }
+            if l[t] <= stop && (fresh || !(o[t] >= tgt)) { xp = Some((if fresh { stop } else { o[t].min(stop) }, "stop")); }
             else if h[t] >= tgt { xp = Some((if fresh { tgt } else { o[t].max(tgt) }, "target")); }
         } else {
             let stop = e + risk;
             let tgt = e - 3. * a;
-            if h[t] >= stop { xp = Some((if fresh { stop } else { o[t].max(stop) }, "stop")); }
+            if h[t] >= stop && (fresh || !(o[t] <= tgt)) { xp = Some((if fresh { stop } else { o[t].max(stop) }, "stop")); }
             else if l[t] <= tgt { xp = Some((if fresh { tgt } else { o[t].min(tgt) }, "target")); }
         }
         if let Some((px, why)) = xp { book.exit(t, px, why); pos = None; }
