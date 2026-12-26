@@ -1,7 +1,7 @@
 //! Kathy Yuan, Lu Zheng and Qiaoqiao Zhu, "Are Investors Moonstruck? Lunar Phases and Stock Returns" (working paper, 2001;
 //! research share USB HDD 2/tRADING KNO-2/Kathy Yuan - Lunar Phases and Stock Returns (Article)/). Book id `yzzlp`. One rule:
 //! the paper's section III.C trading strategy, long in new-moon periods and short in full-moon periods. Lane K8 (titles loop,
-//! 1 Nov 2026); independent check authors/titles-1030/K8w/k8_ref.py (header).
+//! 1 Nov 2026); since R4 #946 the independent check of the UTC moon dates is authors/k4-moon/ref.py.
 use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 use super::ctcn::{lunation, moon_day};
 use super::kets::{jdn, ymd};
@@ -57,7 +57,7 @@ mod tests {
     use crate::Row;
     #[test]
     fn new_moon_long_full_moon_short() {
-        // new moon 2000-01-06, full moon 2000-01-20 (21 Jan 04:40 UT)
+        // new moon 2000-01-06, full moon 2000-01-21 04:40 UT
         let r: Vec<Row> = (1..=31).map(|d| Row { ticker: "T".into(), date: format!("2000-01-{d:02}"), open: 100., high: 101., low: 99., close: 100. + d as f64, volume: None }).collect();
         let x = Ctx::new(&r, &r, &[]);
         let t = run("yzzlp_lunar", &x, 0, r.len() - 1, &Params::new()).unwrap();
@@ -74,5 +74,5 @@ mod tests {
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == "yzzlp" && crate::books::yzzlp::reviewed(def.id),
     label: "Tested in the paper on an equal-weighted portfolio of 48 country indices; single indices, ETFs and US/India stocks are a declared application.",
-    basis: "Yuan, Zheng & Zhu, Are Investors Moonstruck? (2001) p.12 (periods) and p.17-18 (III.C trading strategy); moon dates from Katz's LunarEventDates routine (books/kets.rs); independent check authors/titles-1030/K8w/k8_ref.py",
+    basis: "Yuan, Zheng & Zhu, Are Investors Moonstruck? (2001) p.12 (periods) and p.17-18 (III.C trading strategy); moon dates are the UTC date of the true phase (books/ctcn.rs, R4 #946; the paper's table is in GMT, read as the day in every market); independent check authors/k4-moon/ref.py",
 };
