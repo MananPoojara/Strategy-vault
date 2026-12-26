@@ -294,8 +294,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (m1, m2) = (mid(150), mid(250));
             orders(x, from, to, |t, pos| {
                 if t < 250 { return vec![]; }
-                if m1[t] > m2[t] && m1[t - 1] <= m2[t - 1] && pos.side() != 1. { return vec![ent(1., K::Mkt, f64::NAN)]; }
-                if m1[t] < m2[t] && m1[t - 1] >= m2[t - 1] && pos.side() != -1. { return vec![ent(-1., K::Mkt, f64::NAN)]; }
+                // R4 #937: midpoints equal except for rounding touch
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[t]);
+                if gt(m1[t], m2[t]) && !gt(m1[t - 1], m2[t - 1]) && pos.side() != 1. { return vec![ent(1., K::Mkt, f64::NAN)]; }
+                if gt(m2[t], m1[t]) && !gt(m2[t - 1], m1[t - 1]) && pos.side() != -1. { return vec![ent(-1., K::Mkt, f64::NAN)]; }
                 vec![]
             })
         }
@@ -304,8 +306,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (m1, m2) = (mid(9), mid(26));
             orders(x, from, to, |t, pos| {
                 if t < 26 { return vec![]; }
-                if m1[t] > m2[t] && m1[t - 1] <= m2[t - 1] && pos.side() != 1. { return vec![ent(1., K::Mkt, f64::NAN)]; }
-                if m1[t] < m2[t] && m1[t - 1] >= m2[t - 1] && pos.side() != -1. { return vec![ent(-1., K::Mkt, f64::NAN)]; }
+                // R4 #937: midpoints equal except for rounding touch
+                let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[t]);
+                if gt(m1[t], m2[t]) && !gt(m1[t - 1], m2[t - 1]) && pos.side() != 1. { return vec![ent(1., K::Mkt, f64::NAN)]; }
+                if gt(m2[t], m1[t]) && !gt(m2[t - 1], m1[t - 1]) && pos.side() != -1. { return vec![ent(-1., K::Mkt, f64::NAN)]; }
                 vec![]
             })
         }

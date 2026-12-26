@@ -1131,7 +1131,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let den = th[1].1 - tl_[0].1.min(tl_[1].1);
                 let c4 = if den != 0.0 { (tl_[0].1 - tl_[1].1).abs() / den < 0.1 } else { true };
                 if c1 && c2 && c3 && c4 && !th[0].2 { th[0].2 = true; tline = Some((tl_[1].0, tl_[1].1, tl_[0].0, tl_[0].1)); tid += 1; }
-                if let Some(ln) = tline { if tlast != tid && c[i] < tlv(ln, bn) && c[i - 1] >= tlv(ln, bn - 1.0) { nx.push(o(A::Sell, P::Mkt, "H&S Top")); tlast = tid; } }
+                if let Some(ln) = tline { if tlast != tid && dm_gt(tlv(ln, bn), c[i], c[i]) && dm_ge(c[i - 1], tlv(ln, bn - 1.0), c[i]) { nx.push(o(A::Sell, P::Mkt, "H&S Top")); tlast = tid; } }
                 let mp = st.pos;
                 if mp == -1 && pmpp != -1 { psp = h[i] + ar4[i]; }
                 if mp == -1 { nx.push(o(A::Xs, P::Stop(psp), "parashort")); psp -= 0.3 * (psp - h[i]); }
@@ -1145,7 +1145,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let den = bh[0].1.max(bh[1].1) - bl[1].1;
                 let d4 = if den != 0.0 { (bh[0].1 - bh[1].1).abs() / den < 0.1 } else { true };
                 if d1 && d2 && d3 && d4 && !bl[0].2 { bl[0].2 = true; bline = Some((bh[1].0, bh[1].1, bh[0].0, bh[0].1)); bid += 1; }
-                if let Some(ln) = bline { if blast != bid && c[i] > tlv(ln, bn) && c[i - 1] <= tlv(ln, bn - 1.0) { nx.push(o(A::Buy, P::Mkt, "H&S Bottom")); blast = bid; } }
+                if let Some(ln) = bline { if blast != bid && dm_gt(c[i], tlv(ln, bn), c[i]) && dm_ge(tlv(ln, bn - 1.0), c[i - 1], c[i]) { nx.push(o(A::Buy, P::Mkt, "H&S Bottom")); blast = bid; } }
                 if mp == 1 && qmpp != 1 { qsp = l[i] - ar4[i]; }
                 if mp == 1 { nx.push(o(A::Xl, P::Stop(qsp), "paralong")); qsp += 0.3 * (l[i] - qsp); }
                 qmpp = mp;
@@ -1289,10 +1289,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let body = sma(&(0..n).map(|i| (c[i] - x.o[i]).abs()).collect::<Vec<_>>(), u("body"));
             let ar4 = sma(&(0..n).map(|i| h[i] - l[i]).collect::<Vec<_>>(), 4);
             let o_ = &x.o;
-            let bull: Vec<bool> = (0..n).map(|i| i > 0 && xa[i] < xa[i - 1] && c[i] > o_[i] && c[i - 1] < o_[i - 1] && c[i] > o_[i - 1] && o_[i] < c[i - 1]
-                && c[i] - o_[i] > body[i] * 1.25 && o_[i - 1] - c[i - 1] < body[i] * 0.75).collect();
-            let bear: Vec<bool> = (0..n).map(|i| i > 0 && xa[i] > xa[i - 1] && o_[i] > c[i] && o_[i - 1] < c[i - 1] && o_[i] > c[i - 1] && c[i] < o_[i - 1]
-                && o_[i] - c[i] > body[i] * 1.25 && c[i - 1] - o_[i - 1] < body[i] * 0.75).collect();
+            let bull: Vec<bool> = (0..n).map(|i| i > 0 && dm_gt(xa[i - 1], xa[i], c[i]) && c[i] > o_[i] && c[i - 1] < o_[i - 1] && c[i] > o_[i - 1] && o_[i] < c[i - 1]
+                && dm_gt(c[i] - o_[i], body[i] * 1.25, c[i]) && dm_gt(body[i] * 0.75, o_[i - 1] - c[i - 1], c[i])).collect();
+            let bear: Vec<bool> = (0..n).map(|i| i > 0 && dm_gt(xa[i], xa[i - 1], c[i]) && o_[i] > c[i] && o_[i - 1] < c[i - 1] && o_[i] > c[i - 1] && c[i] < o_[i - 1]
+                && dm_gt(o_[i] - c[i], body[i] * 1.25, c[i]) && dm_gt(body[i] * 0.75, c[i - 1] - o_[i - 1], c[i])).collect();
             let (mut lep, mut sep, mut hc, mut lc) = (0.0, 0.0, 0.0, 999999.0);
             run_ts(x, from, to, u("len").max(u("body")) + 1, |i, st, _now, nx| {
                 if bull[i] { lep = h[i]; }

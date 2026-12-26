@@ -154,8 +154,8 @@ fn shock_fade(x: &Ctx, to: usize, vperiod: usize, minshk: f64, normfact: f64, as
         if i < vperiod + 2 { continue; } // currentbar > vperiod + 2
         let v = mean(&tr, if asprinted { (i - 1).min(2998) } else { i - 1 }, vperiod); // printed: last update on bar 3,000
         match norm {
-            None if v > 0.0 && tr[i] >= v * minshk => { order = Some(if x.c[i] > x.c[i - 1] { -1.0 } else { 1.0 }); norm = Some(v); }
-            Some(n) if tr[i] <= n * normfact => { order = Some(0.0); norm = None; }
+            None if v > 0.0 && crate::connors::dm_ge(tr[i], v * minshk, x.c[i]) => { order = Some(if x.c[i] > x.c[i - 1] { -1.0 } else { 1.0 }); norm = Some(v); }
+            Some(n) if crate::connors::dm_ge(n * normfact, tr[i], x.c[i]) => { order = Some(0.0); norm = None; }
             _ => {}
         }
     }

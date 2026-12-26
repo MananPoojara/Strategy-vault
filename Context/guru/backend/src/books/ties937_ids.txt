@@ -828,3 +828,5 @@ wwnc_dmi_adx_exit
 wwnc_rsi
 wwnc_tbp
 wwnc_vol
+ctm_ichimoku_tk
+ctm_mid_cross

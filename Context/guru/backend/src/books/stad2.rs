@@ -2474,8 +2474,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let (mut lc, mut sc, mut bp, mut sp) = (0.0, 0.0, 0.0, 0.0);
             run_ts(x, from, to, (u("reg") + 1).max(u("mom") + 1).max(u("atrlen")).max(u("bpn")), cfg(), |i, st, _now, nx| {
                 lc += 1.0; sc += 1.0;
-                let bs = xlr[i] > xlr[i - 1] && c[i] > xlr[i] && mo[i] < 0.0 && mo[i] > mo[i - 1];
-                let ss = xlr[i] < xlr[i - 1] && c[i] < xlr[i] && mo[i] > 0.0 && mo[i] < mo[i - 1];
+                let gt = |a: f64, b: f64| dm_gt(a, b, c[i]);
+                let bs = gt(xlr[i], xlr[i - 1]) && gt(c[i], xlr[i]) && mo[i] < 0.0 && gt(mo[i], mo[i - 1]);
+                let ss = gt(xlr[i - 1], xlr[i]) && gt(xlr[i], c[i]) && mo[i] > 0.0 && gt(mo[i - 1], mo[i]);
                 if bs { bp = h[i] + ep * a[i]; lc = 1.0; }
                 if ss { sp = l[i] - ep * a[i]; sc = 1.0; }
                 if lc <= ec { nx.push(o(A::Buy, P::Stop(bp), "LRM Buy")); }
