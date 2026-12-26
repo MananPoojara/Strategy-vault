@@ -162,6 +162,13 @@ fn phantom_closure_bar(ticker: &str, date: &str, ohlc: [f64; 4], volume: Option<
     matches!(ticker, "SPX" | "NDX" | "DJI") && CLOSED.contains(&date) && volume.is_none() && ohlc.iter().all(|&v| v == ohlc[0])
 }
 
+/// R4 #963: 46 of 53 us_data.csv tickers store prices as 32-bit numbers (102.58999633789062 for 102.59), which hides exact
+/// ties. A value that is exactly the 32-bit form of a 4-decimal price is read as that price; any other value stays.
+fn f32_price(v: f64) -> f64 {
+    let p = (v * 1e4).round() / 1e4;
+    if p as f32 as f64 == v { p } else { v }
+}
+
 fn load_csv(path: &str) -> Result<BTreeMap<String, Vec<Row>>, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let mut lines = text.lines();
@@ -174,8 +181,9 @@ fn load_csv(path: &str) -> Result<BTreeMap<String, Vec<Row>>, String> {
     for line in lines.filter(|l| !l.trim().is_empty()) {
         let f = parse_csv_fields(line);
         let num = |i: usize| f.get(i).and_then(|v| parse_csv_number(v).ok());
+        let price = |i: usize| num(i).map(f32_price);
         let (Some(date), Some(o), Some(h), Some(l), Some(c)) =
-            (f.get(di).and_then(|d| normalize_date(d)), num(oi), num(hi), num(li), num(ci))
+            (f.get(di).and_then(|d| normalize_date(d)), price(oi), price(hi), price(li), price(ci))
         else {
             dropped += 1;
             continue;
@@ -3264,6 +3272,18 @@ mod tests {
         let last=apply_trade_filters(&ctx,normalized_run(&ctx,vec![raw[0].clone(),t(29,29,true)],0,29,0.001).unwrap(),(0.,true),0.001).unwrap();
         assert_eq!(last.trades.len(),1,"no entry on the last bar");
     }
+    #[test]
+    fn load_csv_reads_32_bit_prices_as_the_price_they_stand_for() {
+        let path = std::env::temp_dir().join(format!("f32_price_{}.csv", std::process::id()));
+        std::fs::write(&path, "Ticker,Date,Open,High,Low,Close,Volume\nEFA,02-01-2020,102.58999633789062,102.58999633789062,61.1234567,61.12345,32.400001525878906\n").unwrap();
+        let data = load_csv(path.to_str().unwrap()).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        let r = &data["EFA"][0];
+        assert_eq!((r.open, r.high), (102.59, 102.59));
+        assert_eq!((r.low, r.close), (61.1234567, 61.12345), "a value that is not a 32-bit 4-decimal price stays");
+        assert_eq!(r.volume, Some(32.400001525878906), "volume is not a price");
+    }
+
     #[test]
     fn equity_equals_compounded_trade_returns() {
         // Every live strategy on real data: the final equity must
