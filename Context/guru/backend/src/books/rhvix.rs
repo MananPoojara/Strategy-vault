@@ -59,7 +59,8 @@ fn ma_target(c: &[f64], v: &[f64], n: usize, to: usize) -> Vec<i8> {
         own.push(v[i]);
         if i + 1 >= n && own.len() >= n {
             let avg = |w: &[f64]| w.iter().sum::<f64>() / n as f64;
-            t[i] = (c[i] > avg(&c[i + 1 - n..=i]) && v[i] < avg(&own[own.len() - n..])) as i8;
+            // R4 #937: a value equal to its average except for rounding is on it (India VIX 2009-10-12: 28.1 = 28.10)
+            t[i] = (crate::connors::dm_gt(c[i], avg(&c[i + 1 - n..=i]), c[i]) && crate::connors::dm_gt(avg(&own[own.len() - n..]), v[i], v[i])) as i8;
         }
     }
     t
