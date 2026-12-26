@@ -1226,10 +1226,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option<Ve
                 }
             } else {
                 let tb = u("trend_bars");
-                let rising = |i: usize, d: f64| i >= tb && (0..tb).all(|k| d * (slow[i - k] - slow[i - k - 1]) > 0.0);
+                // R4 #951 (3): an exact tie is a tie (#924). Tolerance scale: the price for the 3-10 oscillator, 100 for %K.
+                let px = |i: usize| if id == "ss_anti_3_10" { c[i] } else { 100.0 };
+                let up = |a: f64, b: f64, d: f64, i: usize| if d > 0.0 { crate::connors::dm_gt(a, b, px(i)) } else { crate::connors::dm_gt(b, a, px(i)) };
+                let turn = |i: usize, d: f64| up(fast[i], fast[i - 1], d, i) && if d > 0.0 { crate::connors::dm_ge(fast[i - 2], fast[i - 1], px(i)) } else { crate::connors::dm_ge(fast[i - 1], fast[i - 2], px(i)) };
+                let rising = |i: usize, d: f64| i >= tb && (0..tb).all(|k| up(slow[i - k], slow[i - k - 1], d, i));
                 for i in 2..=to {
-                    if lo_ok() && fast[i] > fast[i - 1] && fast[i - 1] <= fast[i - 2] && rising(i, 1.0) { v.push(ord(1.0, Fill::Open, i, i + 1, i + 1)); }
-                    if sh_ok() && fast[i] < fast[i - 1] && fast[i - 1] >= fast[i - 2] && rising(i, -1.0) { v.push(ord(-1.0, Fill::Open, i, i + 1, i + 1)); }
+                    if lo_ok() && turn(i, 1.0) && rising(i, 1.0) { v.push(ord(1.0, Fill::Open, i, i + 1, i + 1)); }
+                    if sh_ok() && turn(i, -1.0) && rising(i, -1.0) { v.push(ord(-1.0, Fill::Open, i, i + 1, i + 1)); }
                 }
             }
             let hold = u("hold");
