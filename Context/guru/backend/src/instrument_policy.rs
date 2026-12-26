@@ -1255,6 +1255,8 @@ fn base_policy(def:&StrategyDef)->Policy {
     if def.id=="omtb_dma_25x5" {return requirement("index_or_etf",&["index","etf"],"Moore, Option Magic, displaced moving average method (25X5 and 3X3, p.33): the signal is read on the OEX and S&P index; run on actual indices and index ETFs as a declared application of the index-option method.");} // lane K3 D057350
     if def.id=="osok_ma15_fib_short" {return requirement("index_or_etf",&["index","etf"],"One Shot One Kill Ch.12, 15-period average failed rally with a Fibonacci expansion target (pdf 294-301): an index swing rule, the book example is the Nasdaq 100; run on actual indices and index ETFs.");} // lane K3 D055448
     if def.id=="rvsw_swing_chart" {return requirement("index_or_etf",&["index","etf"],"Rivalland, Marc Rivalland on Swing Trading, modified Gann swing chart, equity-percent version (pp.43-59, 78-79, 208): a swing-trading rule on daily index or large stock bars; run on actual indices and index ETFs as a declared adaptation of the Rio Tinto and NASDAQ 100 examples.");} // lane K3 D044396
+    if def.id=="capttm_haurlan" {return requirement("index_or_etf",&["index","etf"],"Arnold, Timing the Market ch.16 p.103: the Haurlan Index reads NYSE advances and declines; a market-breadth signal, run on US index series and index ETFs as a declared application.");}
+    if def.id=="capttm_haurlan_nse" {return requirement("index_or_etf",&["index","etf"],"Arnold, Timing the Market ch.16 p.103 with NSE advances and declines: a labelled India adaptation, run on Indian indices and index ETFs.");}
     if def.id=="ndbrm_prime_reversal" {return index("Ned Davis, Being Right or Making Money chart 4-8 times the Dow Jones Industrials with the prime rate; runs on indices only: the Dow, with the S&P 500 index as a declared application and the NASDAQ-100 as a labelled adaptation (R4 #750)");}
     if def.id==crate::books::mrbpw::JL {return requirement("index_or_etf",&["index","etf"],"Merrill, Behavior of Prices on Wall Street, Fig. 8.1 (printed p.12): July Fourth to Labor Day on the Dow Jones Industrials from 1897; SPX is a declared application");} // lane K1
     if def.id=="ndbrm_cpi_smoothing" {return index("Ned Davis, Being Right or Making Money charts 2-23 and 3-5 time the Dow Jones Industrials with CPI inflation; runs on the Dow and, as a declared application, the S&P 500; the Nasdaq 100 is a labelled adaptation");}
@@ -2201,6 +2203,11 @@ mod tests {
                     assert_eq!(policy(d).requirement,"individual_stock");
                     for t in ["SPY","QQQ","SPX","NDX","DJI","NIFTY 50","NIFTYBANK"] {assert!(check(d,t,false).is_some(),"{} {t}",d.id);}
                     assert!(check(d,"AAPL",true).is_none() && check(d,"RELIANCE",true).is_none());
+                    continue;
+                }
+                if d.id.starts_with("capttm_haurlan") { // market breadth times an index or index ETF, never one stock
+                    assert_eq!(policy(d).requirement,"index_or_etf");
+                    assert!(check(d,"AAPL",true).is_some());
                     continue;
                 }
                 let p=policy(d);assert_eq!(p.requirement,"index_etf_or_stock","{}",d.id);assert!(p.market_adaptation,"{}",d.id);

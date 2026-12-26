@@ -8,7 +8,7 @@ use crate::connors::{sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade
 
 const BOOK: &str = "capttm";
 /// Admitted ids (authors/carnold/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["capttm_ma14_50", "capttm_ma_price_both", "capttm_price_ma", "capttm_djua_15w"];
+pub const REVIEWED: &[&str] = &["capttm_ma14_50", "capttm_ma_price_both", "capttm_price_ma", "capttm_djua_15w", "capttm_haurlan", "capttm_haurlan_nse"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -46,9 +46,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         nt("capttm_momentum_osc", "Momentum oscillator overbought/oversold examples", "Ch 12 · Momentum",
             "illustrative 'examples of different trading rules' with sell rules only and limits the reader must set from a year of history (p.76)", &[
             "E|\"1. Sell when the five-day oscillator goes above 0.9 or 90 percent. 2. ... stays above 90 percent for two days. 3. ... both the five-day and ten-day oscillators are above 90 percent.\" (p.76)"]),
-        nt("capttm_haurlan", "Haurlan Index (duplicate)", "Ch 16 · Breadth",
-            "duplicate of the vault's Haurlan breadth rules (apwms); the '3-day weighted moving average' weights are not given here (p.103)", &[
-            "E|\"When the index moves above +100, a short-term buy signal is generated, which remains in effect until the index drops below -150\" (p.103)"]),
+        haurlan("capttm_haurlan", "Haurlan Index short-term: buy above +100, sell below -150 (NYSE breadth)", NYSE_AD, HAURLAN_NOTE),
+        haurlan("capttm_haurlan_nse", "Haurlan Index short-term: buy above +100, sell below -150 · NSE breadth (India adaptation)", NSE_AD, HAURLAN_NSE_NOTE),
         nt("capttm_arms5", "Arms Index 5-day average above/below 1.00 (duplicate)", "Ch 16 · Breadth",
             "duplicate of apwms_trin5 / apwms_trin5_nse (5-day TRIN, sell above 1.00, buy below 1.00)", &[
             "E|\"a sell signal is generated when the index rises above 1.00; a buy signal produced when it falls below 1.00\" (5-day moving average of the Arms index, p.107-108)"]),
@@ -95,6 +94,35 @@ pub fn catalogue() -> Vec<StrategyDef> {
     ]
 }
 
+const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
+const NSE_AD: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines"];
+const HAURLAN_NOTE: &str = "[Adapted: 3 labelled readings; unverified] (1) The book calls it a '3-day weighted moving average' and gives no weights: here 3, 2, 1 with the newest day heaviest. (2) 'advances over declines' = advancing minus declining issues (p.105 says 'net advances over declines' for the long-term index of the same family). (3) A sell signal closes the long, no short (p.82 writes 'Sell short' when it means one). Only a move across a level is a signal: a value already beyond it on the first day of the breadth file is not one. The breadth of a day is public after its close, so the order fills at the next session's open. The index is computed over the breadth file's own days. NYSE breadth file 1965-03-01 to 2020-02-10: no signal after it. The book advises nothing further on this index: the chapter 'is included here as a reference for those who might want to explore the concept of market breadth more deeply' (p.103), and prints no result, so nothing is compared. The 20-day and 200-day Haurlan indexes are read from trend lines by eye and are not coded.";
+const HAURLAN_NSE_NOTE: &str = "[India adaptation, not the book's market: NSE advances and declines replace NYSE breadth, and the +100 / -150 levels, set for NYSE issue counts, are kept unscaled] [3 labelled readings; unverified] (1) '3-day weighted moving average' without weights: 3, 2, 1, newest heaviest. (2) 'advances over declines' = advances minus declines. (3) A sell signal closes the long, no short. Only a move across a level is a signal. Next session's open. The book prints no result.";
+
+fn haurlan(id: &'static str, name: &'static str, series: &'static [&'static str], notes: &'static str) -> StrategyDef {
+    StrategyDef { id, name, group: "Ch 16 · Breadth", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: series, book: BOOK, claim: None, rules: &[
+        "A|\"In the Haurlan Index, the short-term index is a 3-day weighted moving average of advances over declines.\" (p.103)",
+        "E|\"When the index moves above +100, a short-term buy signal is generated, which remains in effect until the index drops below -150\" (p.103): long at the next session's open",
+        "X|\"at which time a sell signal is generated. The sell signal then remains in effect until the index moves above +100 again and so on\" (p.103): to cash at the next session's open",
+        "A|The book's only advice on the chapter: the material 'is quite technical and is included here as a reference for those who might want to explore the concept of market breadth more deeply' (p.103). No test or result is printed.",
+    ], notes }
+}
+
+/// p.103: (date, state) on the breadth file's own days; 1 once the 3-day WMA of net advances has moved above +100,
+/// 0 once it has moved below -150 (and before any move).
+fn haurlan_states<'a>(days: &[(&'a str, f64, f64)]) -> Vec<(&'a str, i8)> {
+    let (mut state, mut prev, mut net) = (0i8, f64::NAN, vec![]);
+    days.iter().filter(|d| d.1.is_finite() && d.2.is_finite()).map(|&(date, adv, dec)| {
+        net.push(adv - dec);
+        if let [.., a, b, c] = net[..] {
+            let v = (a + 2. * b + 3. * c) / 6.;
+            if prev <= 100. && v > 100. { state = 1; } else if prev >= -150. && v < -150. { state = 0; }
+            prev = v;
+        }
+        (date, state)
+    }).collect()
+}
+
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     Some(match id {
         "capttm_ma14_50" => ("capttm_ma", "Timing the Market moving-average systems", "14/50 crossover"),
@@ -114,6 +142,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "capttm_ma14_50" => vec![fast, slow, p("short", "Also sell short on the cross below (stop-and-reverse; not the default reading)", 0., 0., 1., 1.)],
         "capttm_ma_price_both" => vec![fast, slow],
         "capttm_price_ma" => vec![p("len", "Moving-average length (days; the book's example 200, shorter-term 10 or 20)", 200., 2., 400., 1.), p("short", "Also sell short on the cross below (stop-and-reverse; not the default reading)", 0., 0., 1., 1.)],
+        "capttm_haurlan" | "capttm_haurlan_nse" => vec![],
         "capttm_djua_15w" => vec![p("len", "Moving-average length (weeks; the book says 15)", 15., 2., 60., 1.), p("short", "Sell short below the average instead of going flat (not the default reading)", 0., 0., 1., 1.)],
         _ => vec![],
     })
@@ -153,6 +182,21 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             for t in &mut tgt[wk[k]..=end] { *t = pos; }
         }
         return Some(super::rbtie::target_trades(x, &tgt, from, to, false, "Utility average vs its 15-week average"));
+    }
+    if id.starts_with("capttm_haurlan") {
+        let names = if id == "capttm_haurlan" { NYSE_AD } else { NSE_AD };
+        // no series: the NYSE card has no run (instrument policy refuses India), the NSE card an empty one
+        let (Some(a), Some(d)) = (x.series(names[0]), x.series(names[1])) else { return (id != "capttm_haurlan").then(Vec::new) };
+        let days: Vec<(&str, f64, f64)> = match super::full_series(names[0]) { // R4 #933: the breadth file's own whole history
+            Some(adv) => { let dec = super::full_series(names[1])?; adv.iter().map(|(d, &v)| (d.as_str(), v, dec.get(d).copied().unwrap_or(f64::NAN))).collect() }
+            None => x.r.iter().enumerate().map(|(i, r)| (r.date.as_str(), a[i], d[i])).collect(), // tests without the server
+        };
+        let states = haurlan_states(&days);
+        let Some(&(last, _)) = states.last() else { return Some(vec![]) };
+        let to = to.min(x.r.partition_point(|r| r.date.as_str() <= last).saturating_sub(1)); // no signal past the breadth file
+        if from >= to { return Some(vec![]); }
+        let tgt: Vec<i8> = x.r[..=to].iter().map(|r| states.partition_point(|s| s.0 <= r.date.as_str()).checked_sub(1).map_or(0, |k| states[k].1)).collect();
+        return Some(super::rbtie::target_trades(x, &tgt, from.max(1), to, true, "Haurlan 3-day index below -150"));
     }
     if id == "capttm_price_ma" { // lane H1c (19 Nov 2026): close crossing its simple average, long (optionally stop-and-reverse)
         let m = sma(&x.c, g("len").round().max(1.) as usize);
@@ -223,6 +267,15 @@ mod tests {
         assert_eq!(ts.len(), 1);
         assert_eq!((ts[0].legs[0].i, ts[0].exit_i, ts[0].exit_px), (3, 6, 4.));
         assert!(catalogue().iter().all(|d| d.id.starts_with("capttm_") && family_of(d.id).is_some() && params(d.id).is_some()));
+    }
+    #[test]
+    fn haurlan_moves_above_100_and_below_minus_150() {
+        // net advances -> 3-2-1 WMA: 300,300,300 (first value, already above: not a move), 0,0,0 then 600 (buy), then -600 (sell)
+        let net = [300., 300., 300., 0., 0., 0., 600., 0., 0., -600., 0.];
+        let dates: Vec<String> = (1..=net.len()).map(|k| format!("2001-01-{k:02}")).collect();
+        let days: Vec<(&str, f64, f64)> = dates.iter().zip(net).map(|(d, n)| (d.as_str(), 1000. + n, 1000.)).collect();
+        let s: Vec<i8> = haurlan_states(&days).iter().map(|x| x.1).collect();
+        assert_eq!(s, vec![0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0]);
     }
     #[test]
     fn price_crosses_its_average() {
