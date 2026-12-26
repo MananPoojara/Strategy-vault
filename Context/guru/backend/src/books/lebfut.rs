@@ -296,6 +296,8 @@ enum Ty { Stop, Open, Close, StopOpen }
 struct Ord { k: K, ty: Ty, px: f64, name: &'static str }
 fn o(k: K, ty: Ty, px: f64, name: &'static str) -> Ord { Ord { k, ty, px, name } }
 
+/// R4 #971 addendum 2: rounding tolerance on the bond, in ticks. Stored prices are 3-decimal 32nds (up to 0.016 tick off), a roll is a difference of two (up to 0.032).
+const BOND_TOL: f64 = 0.035;
 #[derive(Clone, Copy, Default)]
 struct Pos { mp: i8, ep: f64, ei: usize }
 
@@ -435,8 +437,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     // Strategic's (franc) / First Sword's (yen) money stop and tick are in the manual's points (1 point = 0.01 of the book's price = $1,250; Norgate's quote is 100x smaller, scaling rests on the manual's $1,250 per point and 0.01 tick, not on the vendor file's prices); the Norgate &6S quote is 100x smaller (I2, R4 #392)
     let qs = if matches!((id, crate::futures::ctx_market(x).map(|m| m.sym)), ("lebfut_strategic", Some("&6S")) | ("lebfut_firstsword", Some("&6J"))) { 0.01 } else { 1. };
     let (tick, start) = (g("tick") * qs, from.max(g("mbb").round().max(0.) as usize));
-    // R4 #971 addendum: the back-adjustment differs by 0.00001 between bars of one contract, so on the bond a level from an earlier bar needs a wider rounding tolerance (in ticks) than float noise
-    let tk = (tick, if bond { 0.01 } else { 1e-6 });
+    // a level taken from an earlier bar (or contract) needs a wider rounding tolerance on the bond than float noise
+    let tk = (tick, if bond { BOND_TOL } else { 1e-6 });
     let mm = schema.iter().any(|d| d.key == "mm").then(|| g("mm") * qs).filter(|m| *m > 0.); // 0 = no money stop (Big Dipper default)
     // R4 #968 (6): Norgate stores bond 32nds at 3 decimals (66.844 for 66 27/32): put the bars back on the grid, or a stop rounds a tick away and an exact touch is missed
     let grid = |s: &[f64]| -> Vec<f64> { s.iter().enumerate().map(|(i, &v)| if bond { on_grid(v, crate::fut1::offset(i), tick) } else { v }).collect() };
@@ -790,9 +792,22 @@ mod tests {
         let col = |k: usize| -> Vec<f64> { raw.iter().zip(off).map(|(b, f)| [b.0, b.1, b.2, b.3][k] + f).collect() };
         let (op, h, l, c) = (col(0), col(1), col(2), col(3));
         crate::fut1::set_offsets_for_test(off.to_vec());
-        let ts = sim([&op, &h, &l, &c], 0, 2, None, (0.03125, 0.01), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], 1 => vec![o(K::Xl, Ty::Stop, l[1], "x")], _ => vec![] });
+        let ts = sim([&op, &h, &l, &c], 0, 2, None, (0.03125, BOND_TOL), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], 1 => vec![o(K::Xl, Ty::Stop, l[1], "x")], _ => vec![] });
         crate::fut1::set_offsets_for_test(vec![]);
         assert!((ts[0].exit_px - off[2] - 96.125).abs() < 1e-6, "{}", ts[0].exit_px - off[2]);
+    }
+
+    #[test]
+    fn a_bond_stop_carried_over_a_roll_keeps_its_tick() {
+        // the new contract's back-adjustment differs by 0.438 = 14.016 ticks: the 96 4/32 low of bar 1 is a sell stop at 95 22/32 on bar 2, not 95 21/32
+        let off = [20., 20., 20.438];
+        let raw = [(96.5, 96.75, 96.25, 96.5), (96.5, 96.75, 96.125, 96.25), (95.75, 95.75, 95.5, 95.5)];
+        let col = |k: usize| -> Vec<f64> { raw.iter().zip(off).map(|(b, f)| [b.0, b.1, b.2, b.3][k] + f).collect() };
+        let (op, h, l, c) = (col(0), col(1), col(2), col(3));
+        crate::fut1::set_offsets_for_test(off.to_vec());
+        let ts = sim([&op, &h, &l, &c], 0, 2, None, (0.03125, BOND_TOL), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], 1 => vec![o(K::Xl, Ty::Stop, l[1], "x")], _ => vec![] });
+        crate::fut1::set_offsets_for_test(vec![]);
+        assert!((ts[0].exit_px - off[2] - 95.6875).abs() < 1e-6, "{}", ts[0].exit_px - off[2]);
     }
 
     #[test]
