@@ -44,7 +44,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let hit_b = long_ok && buy.map_or(false, |b| h[t] >= b);
             let hit_s = short_ok && sell.map_or(false, |s| l[t] <= s);
             // both reached in one bar while flat or reversing: the one nearer the open first
-            let take_buy = match (hit_b, hit_s) { (true, true) => (buy.unwrap() - o[t]).abs() <= (o[t] - sell.unwrap()).abs(), (b, _) => b };
+            let take_buy = match (hit_b, hit_s) { (true, true) => crate::intraday_ep6::open_side(o[t], o[t] + (buy.unwrap() - o[t]).abs(), o[t] - (o[t] - sell.unwrap()).abs()) != std::cmp::Ordering::Greater, (b, _) => b }; // equal distances: buy (R4 #974)
             if !hit_b && !hit_s { break; }
             let (d, lvl) = if take_buy { (1., buy.unwrap()) } else { (-1., sell.unwrap()) };
             let px = if d > 0. { o[t].max(lvl) } else { o[t].min(lvl) };
@@ -78,5 +78,13 @@ mod tests {
         assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1., 4, 12.));
         assert_eq!((t[0].exit_i, t[0].exit_px), (6, 10.8));
         assert_eq!((t[1].dir, t[1].legs[0].i, t[1].legs[0].px), (-1., 6, 10.8));
+    }
+
+    #[test]
+    fn equal_distances_to_both_stops_take_the_buy() {
+        // one pivot gives T.R. high 1.3 and low 1.1; bar 3 opens at 1.2 and reaches both (1.3 - 1.2 > 1.2 - 1.1 as raw floats)
+        let r = rows(&[(1.2, 1.25, 1.15, 1.2), (1.2, 1.3, 1.1, 1.2), (1.2, 1.25, 1.15, 1.2), (1.2, 1.35, 1.05, 1.2)]);
+        let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 3, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1., 3, 1.3));
     }
 }

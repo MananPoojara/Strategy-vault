@@ -479,7 +479,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let (up, dn) = (stop_fill(x, k, 1.0, h[s]), stop_fill(x, k, -1.0, l[s]));
                     // both sides trade on one bar: take the side nearer the open (likely first)
                     entered = match (up, dn) {
-                        (Some(u), Some(d)) => Some(if u - o[k] <= o[k] - d { (k, 1.0, u) } else { (k, -1.0, d) }),
+                        (Some(u), Some(d)) => Some(if crate::intraday_ep6::open_side(o[k], u, d) != std::cmp::Ordering::Greater { (k, 1.0, u) } else { (k, -1.0, d) }), // equal: buy (R4 #974)
                         (Some(u), None) => Some((k, 1.0, u)),
                         (None, Some(d)) => Some((k, -1.0, d)),
                         _ => None,
@@ -772,5 +772,17 @@ mod tests {
         }).collect::<Vec<_>>());
         let t = run("hfm_hv", &Ctx::new(&r, &r, &[]), 12, 39, &ps(&[("n_short", 2.), ("n_long", 10.), ("ratio", 0.3), ("arm", 5.)])).unwrap();
         assert!(t.is_empty(), "{:?}", t.iter().map(|z| z.legs[0].i).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn hv_breakout_with_both_sides_equally_far_buys() {
+        // setup at bar 21 (high 1.3, low 1.1); bar 22 opens at 1.2 and breaks both (1.3 - 1.2 > 1.2 - 1.1 as raw floats)
+        let r = rows(&(0..30).map(|i| {
+            let c: f64 = match i { 0..=19 => if i % 2 == 0 { 1.0 } else { 1.2 }, _ => 1.2 };
+            let (h, l) = match i { 21 => (1.3, 1.1), 22 => (1.4, 1.0), _ => (c + 0.001, c - 0.001) };
+            (c, h, l, c)
+        }).collect::<Vec<_>>());
+        let t = run("hfm_hv", &Ctx::new(&r, &r, &[]), 12, 29, &ps(&[("n_short", 2.), ("n_long", 10.), ("ratio", 0.3), ("arm", 5.)])).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1., 22, 1.3));
     }
 }
