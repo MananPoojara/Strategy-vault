@@ -22,7 +22,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "E|\"At exactly 8am UK Time take the price of GBP USD. Place a Buy stop at price +40 pips ... Place a sell stop at price -40 pips\" (p.92); the card takes the open of the day's first minute as that price",
             "E|\"If trade entry level is hit, delete second trade order\" (p.92): one trade a day",
-            "X|\"stop loss 80 pips, take profit 240 pips, trailing stop 60 pips\" (p.92): the three exits measured from the entry level",
+            "X|\"stop loss 80 pips, take profit 240 pips, trailing stop 60 pips\" (p.92): the three exits measured from the entry price (the open when it gaps through)",
             "X|\"Close all trades at 6pm UK time\" (p.92): the card closes at the last minute's close"], notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
