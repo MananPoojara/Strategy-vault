@@ -206,11 +206,6 @@ pub fn nhnl_series(id: &str) -> &'static [&'static str] { if id.ends_with("_nse"
 fn nhnl_nse_ticker(t: &str) -> bool { matches!(t, "NIFTY 50" | "NIFTYBANK" | "NIFTY BANK" | "NIFTYMIDCAP100" | "NIFTY MIDCAP 100") }
 const NSE: &[&str] = &["NSE_ADV_DEC.Advances", "NSE_ADV_DEC.Declines"];
 
-fn breadth<'a>(x: &'a Ctx, nse: bool) -> Option<(&'a [f64], &'a [f64])> {
-    let s = if nse { NSE } else { NYSE };
-    Some((x.series(s[0])?, x.series(s[1])?))
-}
-
 const IMPULSE: &[&str] = &[
     "F|\"Divide the number of issues that advance each day by the sum of the number of issues that advance and the number that decline\" (p.143)",
     "F|\"Maintain a ten-day exponential average of the daily ratios ... smoothing constant of .1818\" (p.143); started from the first day's ratio as in the worksheet (p.144)",
@@ -294,7 +289,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
               "E|Average lower than 33 weeks earlier = rate trend favourable = invested (p.37)",
               "X|Average higher than 33 weeks earlier = unfavourable (p.37; step 4 there says only \"neutral\"): in cash, as the p.39 table (52.7% invested) implies",
               "F|R4 #372: Friday's yield is usable from the close of the next day, so the order fills at the close of the first bar of the following week"],
-            "US only. Weekly means use the yield prints on the instrument's own trading days. Data check on the Nasdaq Composite, 4/8/1971-12/12/2003 (independent script): 36 trades, 63.9% profitable, average +12.6% against 36, 63.9%, +13.2% printed. [Unstated choices, honest count 4] (1) the weekly value is the mean of the daily prints; (2) the order fills at the close of the first bar of the next week; (3) an average equal to the one 33 weeks earlier keeps the position; (4) unfavourable means cash. Engine conventions: yield history before the instrument's first bar is not used (first signal after 33 weeks of its own data), the first week may be partial, and a run starts flat. The combined rule with the Nasdaq/NYSE ratio (p.39) is not coded.",
+            "US only. Weekly means use the yield prints on the instrument's own trading days. Data check on the Nasdaq Composite, 4/8/1971-12/12/2003 (independent script): 36 trades, 63.9% profitable, average +12.6% against 36, 63.9%, +13.2% printed. [Unstated choices, honest count 4] (1) the weekly value is the mean of the daily prints; (2) the order fills at the close of the first bar of the next week; (3) an average equal to the one 33 weeks earlier keeps the position; (4) unfavourable means cash. Engine conventions: the 33-week comparison is computed on the yields' own history before the instrument's first bar, and a buy already in force there is not entered (the first trade is the next new buy). The combined rule with the Nasdaq/NYSE ratio (p.39) is not coded.",
             c("36", "63.9%", "+13.2%", "52.7% invested", "Nasdaq Composite 4/8/1971-12/12/2003")),
         d("apta_rs_funds", "Relative strength mutual fund selection", "Ch 1 · No-frills investment strategy", NeedsData("quarterly returns and volatility rankings of a mutual fund universe (not in the vault)"), &[], false,
             &["F|Rank funds of similar volatility by quarterly performance (p.18-19)", "E|Buy several funds in the top decile; rerank quarterly (p.18-21)"], "Fund universe needed.", None),
@@ -521,8 +516,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             })
         }
         "apta_breadth_impulse" | "apta_breadth_impulse_nse" | "apta_breadth_macd" | "apta_breadth_macd_nse" => {
-            let Some((a, d)) = breadth(x, id.ends_with("_nse")) else { return Some(vec![]) };
-            let e = impulse_ema(a, d, u("ema_n"));
+            let names = if id.ends_with("_nse") { NSE } else { NYSE };
+            let Some((past, ad)) = super::history(x, names) else { return Some(vec![]) }; // R4 #933
+            let e = impulse_ema(&ad[0], &ad[1], u("ema_n"));
             let (buy, sell) = (g("buy") / 100.0, g("sell") / 100.0);
             let filt: Vec<f64> = if id.contains("macd") {
                 let (f, s) = (ema(c, u("fast")), ema(c, u("slow")));
@@ -532,12 +528,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 vec![f64::NEG_INFINITY; c.len()]
             };
             let mx = if id.contains("macd") { g("macd_max") } else { f64::INFINITY };
+            // R4 #926: a buy still in force from the history is not entered; shortcut: there is no price there, so the history exit ignores the MACD filter
+            let mut held = e[..past].iter().fold(false, |h, &v| if v >= buy { true } else if v <= sell { false } else { h });
             run_long(x, &daily, from, to, |_, i, h| {
-                if !on(e[i]) {
+                let v = e[past + i];
+                if held {
+                    held = !(v <= sell && filt[i] < mx);
                     None
-                } else if !h && e[i] >= buy {
+                } else if !on(v) {
+                    None
+                } else if !h && v >= buy {
                     Some("breadth EMA rose to the buy level".into())
-                } else if h && e[i] <= sell && filt[i] < mx {
+                } else if h && v <= sell && filt[i] < mx {
                     Some(if mx.is_finite() { format!("breadth EMA at/below sell level and MACD below {mx}%") } else { "breadth EMA fell to the sell level".into() })
                 } else {
                     None
@@ -623,16 +625,30 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "apta_monetary" => {
             // lane K1: weekly mean of the 3- and 5-year yields against 33 weeks earlier (p.37); R4 #372 fill on the next week's first close
-            let (Some(y3), Some(y5)) = (x.series("DGS3"), x.series("DGS5")) else { return None };
-            let wk = bars(x, 1);
-            let (mut avg, mut at) = (vec![], vec![]);
-            for (k, &i) in wk.iter().enumerate() {
-                let start = if k == 0 { 0 } else { wk[k - 1] + 1 };
-                let v: Vec<f64> = (start..=i).filter(|&j| y3[j].is_finite() && y5[j].is_finite()).map(|j| (y3[j] + y5[j]) / 2.).collect();
-                if !v.is_empty() && i + 1 < x.r.len() { avg.push(v.iter().sum::<f64>() / v.len() as f64); at.push(i + 1); }
+            let (past, y) = super::history(x, &["DGS3", "DGS5"])?; // R4 #933
+            let (y3, y5) = (&y[0], &y[1]);
+            let mean = |a: usize, b: usize| { let v: Vec<f64> = (a..b).filter(|&j| y3[j].is_finite() && y5[j].is_finite()).map(|j| (y3[j] + y5[j]) / 2.).collect(); (!v.is_empty()).then(|| v.iter().sum::<f64>() / v.len() as f64) };
+            let week = |d: &str| (days(d) + 3).div_euclid(7);
+            // the yields' own complete weeks before the week of the first bar; that week's earlier prints join its mean below
+            let old: Vec<i64> = super::full_series("DGS3").map_or(vec![], |m| m.keys().take(past).map(|d| week(d)).collect());
+            let (mut avg, mut at, mut a) = (vec![], vec![], 0);
+            while a < past && old[a] < week(&x.r[0].date) {
+                let b = a + old[a..].iter().take_while(|w| **w == old[a]).count();
+                avg.extend(mean(a, b));
+                a = b;
             }
+            let h_weeks = avg.len();
+            let wk = bars(x, 1);
+            for (k, &i) in wk.iter().enumerate() {
+                let start = if k == 0 { a } else { past + wk[k - 1] + 1 };
+                if let Some(v) = mean(start, past + i + 1).filter(|_| i + 1 < x.r.len()) { avg.push(v); at.push(i + 1); }
+            }
+            // R4 #926: a buy still in force from the history weeks is not entered
+            let mut held = (33..h_weeks).fold(false, |h, k| if avg[k] < avg[k - 33] - 1e-9 { true } else if avg[k] > avg[k - 33] + 1e-9 { false } else { h });
             run_long(x, &at, from, to, |k, _, h| {
+                let k = h_weeks + k;
                 if k < 33 { None }
+                else if held { held = !(avg[k] > avg[k - 33] + 1e-9); None }
                 else if !h && avg[k] < avg[k - 33] - 1e-9 { Some("3/5-year yield average below 33 weeks earlier: buy".into()) }
                 else if h && avg[k] > avg[k - 33] + 1e-9 { Some("3/5-year yield average above 33 weeks earlier: sell".into()) }
                 else { None }
