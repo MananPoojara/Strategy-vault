@@ -128,7 +128,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let sig = ema(&macd, 9);
     let adx = dmi(x.r, 14).1;
     let up = |i: usize| i >= 1 && macd[i] > sig[i] && macd[i - 1] <= sig[i - 1];
-    let down = |i: usize| i >= 1 && sig[i] > macd[i] && sig[i - 1] >= macd[i - 1];
+    let down = |i: usize| i >= 1 && sig[i] > macd[i] && sig[i - 1] <= macd[i - 1];
     let mut out = vec![];
     let mut pos: Option<(usize, f64)> = None;
     for i in from.max(1)..=to {
@@ -150,6 +150,18 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn the_sell_cross_is_the_first_day_the_signal_line_is_above() {
+        let c: Vec<f64> = (0..120).map(|i| 100. + 10. * (i as f64 / 9.).sin()).collect();
+        let r = rows(&c);
+        let p = Params::from([("adx".to_string(), -1.), ("stop".to_string(), 1000.), ("target".to_string(), 1000.), ("bars".to_string(), 1000.)]);
+        let t = run(ID, &Ctx::new(&r, &r, &[]), 0, 119, &p).unwrap();
+        let m: Vec<f64> = ema(&c, 12).iter().zip(ema(&c, 26)).map(|(a, b)| a - b).collect();
+        let s = ema(&m, 9);
+        let closed: Vec<_> = t.iter().filter(|t| !t.open).collect();
+        assert!(!closed.is_empty());
+        for t in closed { assert_eq!(Some(t.exit_i), (t.legs[0].i..120).find(|&i| s[i] > m[i])); }
+    }
     #[test]
     fn defaults_are_the_printed_settings() {
         assert_eq!(params(ID).unwrap().iter().map(|p| p.def).collect::<Vec<_>>(), vec![30., 6., 10., 12.]);
