@@ -958,7 +958,7 @@ fn longest_span(ctx:&Ctx,d:&connors::StrategyDef,from:usize,to:usize,p:&Params,r
     Some((s,e,Auto{start:Some(start),end,scale:None,quote:None,standing:None}))
 }
 /// R4 #926 ADDENDUM: the cards listed in K2-926-STANDING.tsv (those also in K2-930-FIRSTSTATE.tsv wait for their ruling).
-const STANDING_CARDS:&[&str]=&["dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_ten_year_10pct", "wilbb_bb_rsi", "winston_ma15m"];
+const STANDING_CARDS:&[&str]=&["apbtm_weekly_breadth", "dmadw_weekly", "dmtfly_flying", "dmtfly_flying_nse", "dmutil_ud", "maetf_yield_curve", "mbhfe_capacity_util", "mbhfe_consumer_sentiment", "mbhfe_ind_production", "mbsot_nhnl_tbill", "mbsot_renshaw_divcon", "mbsot_simple_prime", "mbsot_trim_yield", "mbsot_yield_curve", "msnib_ma40w", "msnib_ma40w_brk12", "mzwws_installment_debt", "mzwws_monetary_model", "mzwws_prime_rate", "mzwws_super_model", "ndbrm_cpi_smoothing", "ndbrm_prime_reversal", "nfgu_pal_model", "ramtm_stock_model", "rchsc_band12m", "rchsc_ema12m", "sdytm_yield_15y_ma", "stdow_primary", "thnhl_ema55", "weir_ten_year_10pct", "wilbb_bb_rsi", "winston_ma15m"];
 /// Said when nothing is traded, or the unshown stretch is a year or more, or over 10 % of the window. Text only.
 fn standing_note(ctx:&Ctx,id:&str,(state,from,next,to):(i8,usize,Option<usize>,usize))->Option<String>{
     if !STANDING_CARDS.contains(&id){return None;}
@@ -2554,6 +2554,7 @@ fn main() {
     for (k,m) in books::revdk::dow_series(&baskets) {extra.entry(k).or_insert(m);} // lane K4: the eight stocks of Reverre's five Dow pairs
     for (k,m) in books::pliuqt::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Google and Microsoft closes of the pliuqt z-score pairs rule
     for (k,m) in books::polesa::pair_series(&baskets) {extra.entry(k).or_insert(m);} // lane K6: Pole's Continental / AMR pair
+    let _ = books::FULL.set(extra.iter().filter(|((t, _), _)| t == "*").map(|((_, k), v)| (k.clone(), v.clone())).collect()); // R4 #933
     println!("extra data: {} series from {extra_dir}", extra.len());
     // intraday phase 1: optional arg 5 = folder of <TICKER>.m1.csv / .m1idx.csv; missing = no minute data (results unchanged)
     let intraday_dir = args.get(5).cloned();

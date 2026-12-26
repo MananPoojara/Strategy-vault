@@ -323,6 +323,16 @@ pub fn bou_states(out: &mut std::collections::BTreeMap<(String, String), std::co
     }
 }
 
+/// R4 #933: the Super Model's Value Line 4% state runs on the weeks of the whole $VLIC file from its own start; a bar sees a
+/// week's state from that week's last file date (-1 before the first 4% move).
+fn value_line_4pct(file: &std::collections::BTreeMap<String, f64>, dates: &[&str]) -> Vec<i8> {
+    let (days, v): (Vec<&str>, Vec<f64>) = file.iter().map(|(d, v)| (d.as_str(), *v)).unzip();
+    let week = |i: usize| (civil(days[i]) + 3).div_euclid(7);
+    let ends: Vec<usize> = (0..v.len()).filter(|&i| i + 1 == v.len() || week(i + 1) != week(i)).collect();
+    let states = four_percent_state(&v, &ends);
+    dates.iter().map(|d| { let k = ends.partition_point(|&i| days[i] <= *d); if k == 0 { -1 } else { states[ends[k - 1]] } }).collect()
+}
+
 /// R4 #930: the whole held DPRIME file (set by the server), because mzwws_prime_rate has user settings and so cannot use a ready state column.
 pub static DPRIME_FULL: std::sync::OnceLock<std::collections::BTreeMap<String, f64>> = std::sync::OnceLock::new();
 /// A state outlives the last release of its file.
@@ -491,7 +501,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let sup = id == "mzwws_super_model";
         let four = if sup {
             let Some(vl) = x.series("VALUE_LINE_GEOM") else { return Some(vec![]) };
-            four_percent_state(vl, &crate::books::mbsot::week_ends(x))
+            match crate::books::full_series("VALUE_LINE_GEOM") {
+                Some(file) => value_line_4pct(file, &dates),
+                None => four_percent_state(vl, &crate::books::mbsot::week_ends(x)), // tests without the server
+            }
         } else { vec![0; n] };
         let points: Vec<i32> = fed_points(FED_EVENTS, &dates).iter().enumerate().map(|(i, &f)| {
             let fed = if f >= 2 { 4 } else if f >= 0 { 2 } else if f >= -2 { 1 } else { 0 };
@@ -668,6 +681,12 @@ mod z1_tests {
         let mut x = Ctx::new(&r, &r, &[]);
         for k in ["BOU_PRIME_MODE", "BOU_INSTDEBT_MODE"] { x.extra.insert(k.into(), vec![1.; r.len()]); }
         assert!(run("mzwws_monetary_model", &x, 0, r.len() - 1, &Params::new()).unwrap().is_empty());
+    }
+    #[test]
+    fn value_line_state_is_known_before_the_price_history() { // R4 #933: $VLIC turned long before the bars begin
+        let m = [("1982-08-06", 100.0), ("1982-08-12", 110.0), ("1982-08-13", 105.0), ("1982-12-31", 106.0)].iter().map(|(d, v)| (d.to_string(), *v)).collect();
+        // a week counts from its last day (13 Aug), not from a day inside it
+        assert_eq!(value_line_4pct(&m, &["1982-08-12", "1982-08-13", "1983-01-03"]), vec![-1, 1, 1]);
     }
     #[test]
     fn prime_states_count_the_cuts_before_the_price_history() { // R4 #930: the second cut of a run started earlier buys
