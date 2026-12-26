@@ -53,7 +53,7 @@ macro_rules! note {
         note!($s, open)
     };
     ($s:literal, open) => {
-        concat!(note!($s), " Uses the VIX OPEN. On Indian instruments it is the real India VIX open from 1-minute data (the first minute after NSE's 09:15 opening print, from 2015); NSE's daily India VIX open repeats the previous close and is never used (VIX India block, 24 Oct 2026).")
+        concat!(note!($s), " Uses the VIX OPEN. On Indian instruments it is the real India VIX open from 1-minute data (the first minute after NSE's 09:15 opening print, from 2015; on a special session that starts in the afternoon, such as Muhurat, the minute after that session's own first one; a day with no regular session has no bars in the regular-hours minute file but still has this open); NSE's daily India VIX open repeats the previous close and is never used (VIX India block, 24 Oct 2026).")
     };
 }
 
