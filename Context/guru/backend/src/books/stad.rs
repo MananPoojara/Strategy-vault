@@ -684,7 +684,8 @@ fn defs() -> Vec<Def> {
         "F|Found: on a new swing, if the newest price and oscillator swings are within 5 bars, search older pairs within 5 bars whose price and oscillator moved in opposite directions (either way); newest price swing used once",
         "E|W: Found within the last 5 bars and an up-close/down-close pair 1-2 bars ago: buy next bar at Highest(High,4) stop (code; prose says buy on a fall below the pattern low - code wins)",
         "E|M: Found within 5 bars and a down/up pair 1-2 bars ago: sell next bar at Lowest(Low,4) stop",
-        "X|Long: the printed code resets StopPrice = Low - Average(Range,4) every bar ('MP[1] <> -1') - kept literally; short: StopPrice trail High + Average(Range,4), then 1/3 of the gap"],
+        "X|The book contradicts itself on the long stop. Kept (printed code p.51): 'If MP = 1 and MP[1] <> -1 then StopPrice = Low - Average(Range,4)', i.e. reset on each long bar unless the previous bar was short, then 1/3 of the gap is added. Option (text p.48; p.51 says long and short are reversed copies, short code p.52 and p.55): set on the first bar only, then trailed. Short: StopPrice High + Average(Range,4) on the first bar, then 1/3 of the gap.",
+        "A|The text also gives an entry-bar stop at the lowest low (short: highest high) of the last 6 bars (p.48); it is not in the printed code and is not applied. The printed Ford weekly test (p.56-57) fits neither reading."],
       "Vol 3 ch.3 p.47-58. Needs volume.", ("stad_mmmw", "Micro-M & Micro-W", "Vol 3")) },
     d("stad3_varzones", "Variable Zones", "Vol 3 · Support/Resistance", "Long/Short", Live,
       &["F|Oscillator RSI(Close,20); swing highs/lows of the oscillator, strength 5; last 4 of each (p.61)",
@@ -851,7 +852,8 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "stad3_engulf" => vec![p("len", "XAverage length", 10., 5., 30., 1.), p("body", "Body average length", 10., 5., 30., 1.)],
         "stad3_ochist" => vec![p("olen", "Open XAverage", 10., 5., 30., 1.), p("clen", "Close XAverage", 10., 5., 30., 1.)],
         "stad3_bb" => vec![p("nov", "Closes above upper band", 2., 1., 4., 1.), p("nun", "Closes below lower band", 2., 1., 4., 1.)],
-        "stad3_mmmw" => vec![p("str", "Price swing strength", 4., 2., 8., 1.), p("str2", "Oscillator swing strength", 4., 2., 8., 1.)],
+        "stad3_mmmw" => vec![p("str", "Price swing strength", 4., 2., 8., 1.), p("str2", "Oscillator swing strength", 4., 2., 8., 1.),
+            p("longstop", "Long stop: 0 = printed code (p.51), 1 = text (p.48: set on the first bar, then trailed)", 0., 0., 1., 1.)],
         "stad3_varzones" => vec![p("rsilen", "RSI length", 20., 5., 40., 1.), p("swings", "Swings averaged", 4., 2., 8., 1.), p("strength", "Swing strength", 5., 2., 10., 1.), p("factor", "Factor", 0.75, 0.25, 1.5, 0.25)],
         "stad3_sdv" => vec![p("sd", "Std devs", 2., 1., 3., 0.5), p("len", "Length", 9., 5., 30., 1.), p("profitpt", "First-profitable-open extra points", 0., 0., 2., 0.25)],
         "stad3_volclus" => vec![p("sd", "Std devs", 2., 1., 3., 0.5), p("len", "Length", 18., 5., 40., 1.), p("profitpt", "First-profitable-open extra points", 0., 0., 2., 0.25)],
@@ -1349,6 +1351,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 false
             }
             let (mut wsp, mut msp, mut mmpp) = (0.0, 0.0, 0i8);
+            let text = g("longstop") >= 0.5;
             run_ts(x, from, to, 2 * s1.max(s2) + 3, |i, st, _now, nx| {
                 let bn = st.bn as f64;
                 // W bottoms (long)
@@ -1358,7 +1361,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 wf[i] = new && found3(&mut wp, &wo);
                 let bsp = mro(&up_dn, i, 3, 1);
                 if mro(&wf, i, 5, 1) > -1 && bsp > 0 { nx.push(o(A::Buy, P::Stop(highest(h, 4, i)), "Micro W")); }
-                if st.pos == 1 { wsp = l[i] - ar4[i]; nx.push(o(A::Xl, P::Stop(wsp), "W Exit")); }
+                // R4 #941 (b): the two included systems keep their own StopPrice. Printed code p.51: reset unless the last bar was short.
+                if st.pos == 1 {
+                    if if text { mmpp != 1 } else { mmpp != -1 } { wsp = l[i] - ar4[i]; }
+                    nx.push(o(A::Xl, P::Stop(wsp), "W Exit")); wsp += (l[i] - wsp) / 3.0;
+                }
                 // M tops (short)
                 let mut new = false;
                 if swing_high(h, s1, i) { mp_.rotate_right(1); mp_[0] = (h[i - s1], bn - s1 as f64, 0.0); new = true; }
