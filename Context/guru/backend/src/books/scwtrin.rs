@@ -60,12 +60,12 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !reviewed(id) || from >= to || to >= x.r.len() { return None; }
     let Some((past, s)) = super::history(x, if id.ends_with("_nse") { NSE_AD } else { AD }) else { return Some(vec![]) }; // no breadth: no trades; R4 #933
-    let wt = wtrin10(&s[0], &s[1], &s[2], &s[3]);
+    let wt = super::own_rows(&[&s[0], &s[1], &s[2], &s[3]], (f64::NAN, f64::NAN), |c| super::pairs(&wtrin10(&c[0], &c[1], &c[2], &c[3]))); // (previous, today)
     let (lo, hi) = (p.get("buy").copied().unwrap_or(20.), p.get("sell").copied().unwrap_or(80.));
     let mut pos = Book::new();
     let (mut armed, mut held) = (false, false); // held includes a position taken before the first bar (R4 #926: never entered)
     for k in 1..=past + to {
-        let (w, w1) = (wt[k], wt[k - 1]);
+        let (w1, w) = wt[k];
         if !w.is_finite() { continue; }
         if !held {
             if w < lo { armed = true; }

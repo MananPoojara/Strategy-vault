@@ -182,7 +182,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|\"Compute and maintain a 10-day moving average of the closing levels of the New York Stock Exchange Composite Index.\" (p.101) The signal is read from the NYSE Composite; the chosen market is traded (the book also trades the Dow, p.107).",
               "E|\"Signals are generated on the days that the last NYSE Index daily closing rises above (buy) and falls below (sell) its 10-day moving average.\" (p.101) Buy (cover short) on that close.",
               "X|The reverse signal: sell (and sell short) on the close the NYSE Composite falls below its 10-day average (Table I, p.106: each trade runs \"to Reverse signal\")."],
-            "Book, Table I p.106-107, 15 September 1970 to 7 April 1972: 34 signals; net 32.36 NYSE points and 483.89 Dow points; \"the market advanced\" 190 Dow points. Compared with the Norgate NYSE Composite (today's rebased index, about 10.57 times the level then printed): all 34 signals are found, 30 on the printed day and 4 one day apart. 2 Nov 1970 and 13 Sep 1971: the close was within 0.01 point of its average. 17 Feb 1971: the printed NYSE figure 53.68 is the close of 18 Feb, the day of our signal. 30 Jun 1971: ours is 29 Jun, cause unknown. Trading the Dow on our own signal closes gives 444.07 points over the 33 closed trades against 462.21 from the printed prices. Costs are not included; the book warns that trading every signal pays only if a round trip costs 1.5% or less (p.107). Long and short by default; p.side=1 long only. The default fills at the signal close - not tradable; Table I prints these prices. p.next_open=1 fills at the next open; on a stale day (before the index has real opens: DJI 2016, SPX 2014, NDX 2001; or an open equal to the previous close) it fills at that next day's close instead. A close equal to its average leaves the position as it is. A 10-day window holding a day without a NYSE Composite value gives no signal. US markets only: the signal is known at the New York close, after Indian markets have closed. Related card: capttm_price_ma (a price against its own average; the Dow's own 10-day average matches only 14 of the 34 printed signals). The printed NYSE parts 24.50 and 7.82 add to 32.32, not the printed 32.36. Norgate's NYSE Composite has no value on 21 trading days of 1982-1989; a 10-day window holding such a day gives no signal and the position is kept."),
+            "Book, Table I p.106-107, 15 September 1970 to 7 April 1972: 34 signals; net 32.36 NYSE points and 483.89 Dow points; \"the market advanced\" 190 Dow points. Compared with the Norgate NYSE Composite (today's rebased index, about 10.57 times the level then printed): all 34 signals are found, 30 on the printed day and 4 one day apart. 2 Nov 1970 and 13 Sep 1971: the close was within 0.01 point of its average. 17 Feb 1971: the printed NYSE figure 53.68 is the close of 18 Feb, the day of our signal. 30 Jun 1971: ours is 29 Jun, cause unknown. Trading the Dow on our own signal closes gives 444.07 points over the 33 closed trades against 462.21 from the printed prices. Costs are not included; the book warns that trading every signal pays only if a round trip costs 1.5% or less (p.107). Long and short by default; p.side=1 long only. The default fills at the signal close - not tradable; Table I prints these prices. p.next_open=1 fills at the next open; on a stale day (before the index has real opens: DJI 2016, SPX 2014, NDX 2001; or an open equal to the previous close) it fills at that next day's close instead. A close equal to its average leaves the position as it is. The 10-day average runs over the days that have a NYSE Composite value; a day without one gives no signal. US markets only: the signal is known at the New York close, after Indian markets have closed. Related card: capttm_price_ma (a price against its own average; the Dow's own 10-day average matches only 14 of the 34 printed signals). The printed NYSE parts 24.50 and 7.82 add to 32.32, not the printed 32.36. Norgate's NYSE Composite has no value on 21 trading days of 1982-1989; such a day gives no signal, the position is kept and the average skips it."),
         // ---- Ch 7 A-D line
         d("apwms_ad10", "A-D overbought-oversold indicator: 10-day total of advances minus declines, zero crossings · NYSE", "Ch 7 · Advance-Decline System #2", "Long/Short", Live, NYSE_AD,
             &["F|\"Plot a 10-day moving total of the advances minus declines ... On the eleventh day, add the figures for that day; subtract the first day's figures.\" (p.138)",
@@ -337,7 +337,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
                 let v = (y[0][i] / y[1][i]) / (y[2][i] / y[3][i]);
                 if v.is_finite() { v } else { f64::NAN }
             }).collect();
-            let m = sma(&t, u("n"));
+            let m = super::own_rows(&[&t], f64::NAN, |c| sma(&c[0], u("n")));
             let lv = g("level");
             // below the level = buy, above = sell
             standing_run(past, &|j| sgn(lv, m[j]).filter(|_| m[j].is_finite()).unwrap_or(0), "TRIN average below 1.00", "TRIN average above 1.00")
@@ -345,7 +345,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         "apwms_updown_vol" | "apwms_updown_vol_nse" => {
             let s = if nse { NSE_VOL } else { NYSE_VOL };
             let Some((past, y)) = super::history(x, s) else { return Some(vec![]) };
-            let (mu, md) = (sma(&y[0], u("n")), sma(&y[1], u("n")));
+            let (mu, md) = (super::own_rows(&[&y[0]], f64::NAN, |c| sma(&c[0], u("n"))), super::own_rows(&[&y[1]], f64::NAN, |c| sma(&c[0], u("n"))));
             standing_run(past, &|j| sgn(mu[j], md[j]).filter(|_| mu[j].is_finite() && md[j].is_finite()).unwrap_or(0), "up-volume average above down-volume average", "down-volume average exceeds up-volume average")
         }
         "apwms_shadow" => {
@@ -360,7 +360,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         }
         "apwms_ma10_nyse" => {
             let Some((past, y)) = super::history(x, &["NYSE_COMP"]) else { return Some(vec![]) }; // R4 #933
-            let m = sma(&y[0], u("n"));
+            let m = super::own_rows(&[&y[0]], f64::NAN, |c| sma(&c[0], u("n")));
             let mut t = standing_run(past, &|j| sgn(y[0][j], m[j]).filter(|_| m[j].is_finite()).unwrap_or(0), "NYSE Composite closed above its 10-day average", "NYSE Composite closed below its 10-day average");
             if g("next_open") > 0.5 { at_next_open(x, to, &mut t) }
             t
@@ -368,7 +368,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
         "apwms_ad10" | "apwms_ad10_nse" => {
             let Some((past, ad)) = super::history(x, if nse { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) };
             let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
-            let t = moving_total(&p, u("n"));
+            let t = super::own_rows(&[&p], f64::NAN, |c| moving_total(&c[0], u("n")));
             standing_run(past, &|j| sgn(t[j], 0.0).filter(|_| t[j].is_finite()).unwrap_or(0), "10-day A-D total crossed above 0", "10-day A-D total crossed below 0")
         }
         _ if id.starts_with("apwms_haurlan_") => {

@@ -1,4 +1,4 @@
-//! Dennis Meyers, "The Turbo A/D, NH, NL Market System", Technical Analysis of Stocks & Commodities V15:7 (1997) p.337-346.
+//! Dennis Meyers, "The Turbo A/D, NH, NL Market System", Technical Analysis of Stocks & Commodities V15:8 (1997) p.337-346.
 //! Source (read-only): research `USB HDD 2/tRADING KNO-2/_Abstracts and Misc. Articles/Articulos Varios Español/Articulos
 //! Varios- Club Directores/AAApublicaciones/Traducidos/theturboAD/THETURB.PDF` (the English S&C reprint, 10 pages).
 //! Defaults = the article's "final optimum values" (p.341). Stop-and-reverse on the S&P 500 close.
@@ -10,7 +10,7 @@ pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
     reviewed: |def: &crate::connors::StrategyDef| def.book == BOOK && reviewed(def.id),
     label: "Dennis Meyers tested the Turbo A/D, NH, NL system on the S&P 500's closes; it reads NYSE breadth and runs on the US indices and ETFs SPX, SPY, DJI, DIA, NDX and QQQ only (R4 #306); its _nse twin reads the NSE breadth on Indian indices and stocks (R4 #340 / #347, UNVERIFIED).",
-    basis: "Dennis Meyers, The Turbo A/D, NH, NL Market System, Stocks & Commodities V15:7 p.337-346 (THETURB.PDF); NYSE new highs/lows from Norgate (SOURCES norgate-us-indices-20200908-pb); independent check authors/pb/w/pb_ref.py",
+    basis: "Dennis Meyers, The Turbo A/D, NH, NL Market System, Stocks & Commodities V15:8 p.337-346 (THETURB.PDF); NYSE new highs/lows from Norgate (SOURCES norgate-us-indices-20200908-pb); independent check authors/pb/w/pb_ref.py",
 };
 
 const BOOK: &str = "dmtad";
@@ -27,7 +27,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
 }
 fn base_catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef {
-        id: "dmtad_turbo", name: "Turbo A/D, NH, NL market system", group: "S&C V15:7 · Turbo A/D", session: 0, dir: "Long/Short",
+        id: "dmtad_turbo", name: "Turbo A/D, NH, NL market system", group: "S&C V15:8 · Turbo A/D", session: 0, dir: "Long/Short",
         status: Status::Live, needs_volume: false, needs_vix: false, needs_series: SERIES, book: BOOK,
         rules: &[
             "F|adr = ai/di; advr = av/dv; dar = di/ai; davr = dv/av (NYSE advancing/declining issues and volume); nlx = nlx[1] + 0.5*(nl - nlx[1]), nhx likewise (3-day EMA of NYSE 52-week new lows / highs) (p.339)",
