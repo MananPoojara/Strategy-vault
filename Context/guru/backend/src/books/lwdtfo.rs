@@ -5,7 +5,7 @@
 //! The copyright page says "Portions of this book have been reproduced from Long-Term Secrets to Short-Term
 //! Trading". Chapters 4-10 reprint that book's text and printouts, so every system already coded in `lwlts` is NOT
 //! repeated here (see library/lwdtfo/README.md for the duplicate map). This module holds only what `lwlts` does
-//! not catalogue: the three S&P 500 rows of Tables 4.1-4.3 (p.76-77), "no stop was used and we were always
+//! not catalogue: the three S&P 500 rows of Tables 4.1-4.3 (p.76-77), "no stop was used and you were always
 //! long/short", i.e. stop-and-reverse volatility breakouts.
 //!
 //! Simulator: `lwlts::simulate` (TradeStation default bar path, stops fill at their price or at the open on a gap,
@@ -53,9 +53,9 @@ const CM: &[(&str, &str, &str, usize, f64, f64)] = &[
 
 pub const SPX_POINTS: &[&str] = &[];
 
-const NOTE: &str = "Book: S&P 500 futures, row of a multi-commodity table; the test window is not printed (the S&P printouts in the same chapter run 07/02/82-08/25/98). The percentages are the book's 'best-fit' values for the S&P. Always in the market: each fill of the opposite stop exits and reverses; no protective stop, no other exit. India: same rule on NIFTY 50 (instrument swap only). Bars with zero range give no orders [Not from the book: needed so buy and sell stops do not coincide].";
-const CM_NOTE: &str = "Book: one commodity row of Tables 4.1-4.3 (p.76-77), the book's 'best-fit' percentages for that market; the test window is not printed. Run on the Norgate continuous contract (back-adjusted daily bars), no costs. Always in the market: each fill of the opposite stop exits and reverses; no protective stop. Bars with zero range give no orders [Not from the book: needed so buy and sell stops do not coincide]. Daily bars cannot order the high and the low of a day: see the card's gate text for the share of trades affected (#240).";
-const ALWAYS: &str = "X|\"In this, and all data shown, no stop was used and we were always long/short\" (p.76): exit only by reversal on the opposite stop";
+const NOTE: &str = "Book: S&P 500 futures, row of a multi-commodity table; the test window is not printed (the S&P printouts in the same chapter run 07/02/82-08/25/98). The percentages are the book's 'best-fit' values for the S&P. Always in the market: each fill of the opposite stop exits and reverses; no protective stop, no other exit. India: same rule on NIFTY 50 (instrument swap only). Bars with zero range give no orders [Not from the book: needed so buy and sell stops do not coincide]. Range: p.75 words it as the daily range, 'the difference between the day's high and close'; the card reads it as High - Low (declared reading), which the printed trade counts fit (T-bonds from the high / low: book 605 trades, window not printed; our 1978-2020 run has 1,079 with High - Low and would have 2,562 with High - Close).";
+const CM_NOTE: &str = "Book: one commodity row of Tables 4.1-4.3 (p.76-77), the book's 'best-fit' percentages for that market; the test window is not printed. Run on the Norgate continuous contract (back-adjusted daily bars), no costs. Always in the market: each fill of the opposite stop exits and reverses; no protective stop. Bars with zero range give no orders [Not from the book: needed so buy and sell stops do not coincide]. Daily bars cannot order the high and the low of a day: see the card's gate text for the share of trades affected (#240). Range: p.75 words it as the daily range, 'the difference between the day's high and close'; the card reads it as High - Low (declared reading), which the printed trade counts fit (T-bonds from the high / low: book 605 trades, window not printed; our 1978-2020 run has 1,079 with High - Low and would have 2,562 with High - Close).";
+const ALWAYS: &str = "X|\"In this, and all data shown, no stop was used and you were always long/short\" (p.76): exit only by reversal on the opposite stop";
 
 macro_rules! live {
     ($id:expr, $name:expr, $rules:expr, $claim:expr) => {
