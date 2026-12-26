@@ -37,8 +37,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut cur: Option<Trade> = None;
     let close = |t: Trade, i: usize, why: &str| -> Trade { let mut t = t; (t.exit_i, t.exit_px, t.signal_i, t.reason) = (i, c[i], i, why.to_string()); t };
     for i in from.max(n + 5)..=to {
-        let up = k[i - 1] <= 50. && k[i] > 50. && c[i] > c[i - 5..i].iter().copied().fold(f64::MIN, f64::max);
-        let dn = k[i - 1] >= 50. && k[i] < 50. && c[i] < c[i - 5..i].iter().copied().fold(f64::MAX, f64::min);
+        let up = dm_ge(50., k[i - 1], 100.) && dm_gt(k[i], 50., 100.) && c[i] > c[i - 5..i].iter().copied().fold(f64::MIN, f64::max);
+        let dn = dm_ge(k[i - 1], 50., 100.) && dm_gt(50., k[i], 100.) && c[i] < c[i - 5..i].iter().copied().fold(f64::MAX, f64::min);
         let open = |dir: f64| Trade { dir, legs: vec![Leg { i, px: c[i], w: 1. }], exit_i: i, exit_px: f64::NAN, reason: String::new(), entry_kind: "close", signal_i: i, open: false, exits: vec![] };
         match cur.as_ref().map(|t| t.dir) {
             Some(d) if d > 0. && dn => { out.push(close(cur.take().unwrap(), i, "K39 sell signal")); if short { cur = Some(open(-1.)); } }
