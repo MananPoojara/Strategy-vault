@@ -863,17 +863,18 @@ fn bottom_fisher(x: &Ctx, nse: bool, from: usize, to: usize, g_: &dyn Fn(&str) -
 /// Daily breadth models on closes. kind: 0 McClellan zero-cross, 1 Appel impulse, 2 Appel McClellan (A-D line), 3 combo.
 fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&str) -> f64) -> Vec<Trade> {
     let s = if nse { NSE_AD } else { NYSE_AD };
-    let (Some(a), Some(d)) = (x.series(s[0]), x.series(s[1])) else { return vec![] };
+    let Some((past, ad)) = super::history(x, &[s[0], s[1]]) else { return vec![] }; // R4 #933
     let c = &x.c;
-    let net: Vec<f64> = a.iter().zip(d).map(|(a, d)| a - d).collect();
+    let net: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
     let (mut out, mut cur): (Vec<Trade>, Option<Trade>) = (vec![], None);
     if kind == 0 {
         let (f, sl) = (ema(&net, g_("fast").round() as usize), ema(&net, g_("slow").round() as usize));
-        let osc: Vec<f64> = f.iter().zip(&sl).map(|(a, b)| a - b).collect();
+        let osc: Vec<f64> = f.iter().zip(&sl).skip(past).map(|(a, b)| a - b).collect();
         // R4 #259 (2): side = 2 also sells short when the long exit fires and covers on the next buy signal (long+short; the p.20
         // table fits it, the printed text is long only). side = 1 (default) is the printed rule, unchanged.
         let ls = g_("side").round() as i64 == 2;
-        for i in from.max(2)..=to {
+        // walked from the start like kinds 1-3 (R4 #930)
+        for i in 2..=to {
             let (m0, m1) = ((osc[i] + osc[i - 1]) / 2.0, (osc[i - 1] + osc[i - 2]) / 2.0);
             let (up, dn) = (osc[i - 1] < 0.0 && osc[i] > 0.0, m1 >= 0.0 && m0 < 0.0);
             if let Some(dir) = cur.as_ref().map(|t| t.dir) {
@@ -893,7 +894,9 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
                 cur = Some(t);
             }
         }
-        return finish(out, cur, x, to);
+        let mut out = finish(out, cur, x, to);
+        out.retain(|t| t.legs[0].i >= from);
+        return out;
     }
     let (e6, e8, e15) = (ema(&net, 6), ema(&net, 8), ema(&net, 15));
     let mut cum = vec![f64::NAN; net.len()];
@@ -905,15 +908,18 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
     }
     let (m19, m39) = (ema(&cum, 19), ema(&cum, 39));
     let mosc: Vec<f64> = m19.iter().zip(&m39).map(|(a, b)| a - b).collect();
-    let imp = |i: usize| e15[i] >= g_("e15") || e8[i] >= g_("e8") || e6[i] >= g_("e6");
+    let imp = |i: usize| e15[past + i] >= g_("e15") || e8[past + i] >= g_("e8") || e6[past + i] >= g_("e6");
     let (drop, mb, mx, md) = (g_("drop") / 100.0, g_("mcc_buy"), g_("mcc_exit"), g_("mcc_drop") / 100.0);
     let (mut top, mut mcc_mode) = (0.0, false);
-    for i in from..=to {
+    // R4 #926: a buy condition already true on the day before the first bar is not a signal until it has been false
+    let mut standing = past > 0 && if kind == 2 { mosc[past - 1] > mb } else { e15[past - 1] >= g_("e15") || e8[past - 1] >= g_("e8") || e6[past - 1] >= g_("e6") };
+    // walked from bar 0, so the state at `from` is the one of the bar before it; only entries from `from` on are trades
+    for i in 0..=to {
         if let Some(t) = cur.as_mut() {
             top = f64::max(top, c[i]);
-            if kind == 3 && !mcc_mode && mosc[i] > mb { mcc_mode = true }
+            if kind == 3 && !mcc_mode && mosc[past + i] > mb { mcc_mode = true }
             let use_mcc = kind == 2 || (kind == 3 && mcc_mode);
-            let exit = if use_mcc { mosc[i] < mx && c[i] < top * (1.0 - md) } else { c[i] <= top * (1.0 - drop) };
+            let exit = if use_mcc { mosc[past + i] < mx && c[i] < top * (1.0 - md) } else { c[i] <= top * (1.0 - drop) };
             if exit {
                 (t.exit_i, t.exit_px, t.signal_i) = (i, c[i], i);
                 t.reason = if use_mcc { "oscillator below +450 and close 3/4% under the highest close".into() } else { "close 1.5% under the highest close".into() };
@@ -921,14 +927,17 @@ fn breadth(x: &Ctx, nse: bool, kind: u8, from: usize, to: usize, g_: &dyn Fn(&st
             }
             continue;
         }
-        let buy = if kind == 2 { mosc[i] > mb } else { imp(i) };
-        if i < to && buy {
+        let buy = if kind == 2 { mosc[past + i] > mb } else { imp(i) };
+        standing &= buy;
+        if i < to && buy && !standing {
             cur = Some(mk(i, c[i]));
             top = c[i];
-            mcc_mode = kind == 3 && mosc[i] > mb;
+            mcc_mode = kind == 3 && mosc[past + i] > mb;
         }
     }
-    finish(out, cur, x, to)
+    let mut out = finish(out, cur, x, to);
+    out.retain(|t| t.legs[0].i >= from); // R4 #926 / #930
+    out
 }
 
 /// TM-2: in from a ratio of 1.10, out from 1.05.
@@ -1069,6 +1078,27 @@ mod tests {
     use crate::Row;
     fn rows(v: &[(f64, f64, f64, f64)]) -> Vec<Row> {
         v.iter().enumerate().map(|(i, &(o, h, l, c))| Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: o, high: h, low: l, close: c, volume: None }).collect()
+    }
+    #[test]
+    fn a_later_window_takes_over_the_state_of_the_bar_before_it() { // R4 #933 / #930: mbsot breadth and kdta_vix_ema
+        let n = 600;
+        let wave = |i: usize, p: f64| (i as f64 * std::f64::consts::TAU / p).sin();
+        let r: Vec<Row> = (0..n).map(|i| { let c = 100. + 5. * wave(i, 47.) + wave(i, 7.);
+            Row { ticker: "SPY".into(), date: format!("{}-{:02}-{:02}", 2000 + i / 336, i % 336 / 28 + 1, i % 28 + 1), open: c, high: c, low: c, close: c, volume: None } }).collect();
+        let r: &'static [Row] = Box::leak(r.into_boxed_slice());
+        let mut x = Ctx::new(r, r, &[]);
+        x.extra.insert("NYSE_ADV_DEC.Advances".into(), (0..n).map(|i| 1500. + 900. * wave(i, 90.)).collect());
+        x.extra.insert("NYSE_ADV_DEC.Declines".into(), vec![1500.; n]);
+        x.extra.insert("VIX.Close".into(), (0..n).map(|i| 20. + 4. * wave(i, 60.) + wave(i, 11.)).collect());
+        let key = |t: &[Trade]| t.iter().map(|t| (t.legs[0].i, t.exit_i, t.open)).collect::<Vec<_>>();
+        for id in ["mbsot_mcclellan", "mbsot_appel_impulse", "mbsot_appel_mcclellan", "mbsot_appel_combo", "kdta_vix_ema"] {
+            let go = |from| if id.starts_with("kdta") { crate::books::kdta::run(id, &x, from, n - 1, &Params::new()) } else { run(id, &x, from, n - 1, &Params::new()) }.unwrap();
+            let full = key(&go(0));
+            assert!(full.len() > 2, "{id} {}", full.len());
+            for from in [1, 100, 137, 250, 401] {
+                assert_eq!(key(&go(from)), full.iter().copied().filter(|t| t.0 >= from).collect::<Vec<_>>(), "{id} from {from}");
+            }
+        }
     }
     #[test]
     fn prime_and_curve_levels() {

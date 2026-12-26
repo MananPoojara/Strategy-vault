@@ -377,20 +377,22 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, prm: &Params) -> Option
             })
         }
         _ if id.starts_with("apwms_haurlan_") => {
-            let Some(p) = a_minus_d(x, nse) else { return Some(vec![]) };
+            let Some((past, ad)) = super::history(x, if nse { NSE_AD } else { NYSE_AD }) else { return Some(vec![]) }; // R4 #933
+            let p: Vec<f64> = ad[0].iter().zip(&ad[1]).map(|(a, d)| a - d).collect();
             let h = haurlan(&p, g("k"));
             let n_seen = seen(&p);
             let stab = g("stab").round().max(0.0) as usize;
             let conf = if id.contains("_short") { u("confirm") } else { 1 };
+            let side = |j: usize| -> i8 {
+                if !h[j].is_finite() || n_seen[j] <= stab { return 0; }
+                if all_last(&h, j, conf, |v| v > 0.0) { 1 } else if all_last(&h, j, conf, |v| v < 0.0) { -1 } else { 0 }
+            };
+            let mut standing = past.checked_sub(1).map_or(0, |j| (0..=j).rev().map(side).find(|s| *s != 0).unwrap_or(0)); // R4 #926
             run_ls(x, &daily, from, to, lo, |_, i| {
-                if !h[i].is_finite() || n_seen[i] <= stab { return None; }
-                if all_last(&h, i, conf, |v| v > 0.0) {
-                    Some((1, "Haurlan index above zero".into()))
-                } else if all_last(&h, i, conf, |v| v < 0.0) {
-                    Some((-1, "Haurlan index below zero".into()))
-                } else {
-                    None
-                }
+                let s = side(past + i);
+                if s == 0 || s == standing { return None; }
+                standing = 0;
+                Some((s, if s > 0 { "Haurlan index above zero" } else { "Haurlan index below zero" }.into()))
             })
         }
         _ => return None,

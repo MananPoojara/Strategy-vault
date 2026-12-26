@@ -334,9 +334,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "mpmm_summation35" | "mpmm_summation35_nse" => {
             let pre = if id.ends_with("_nse") { "NSE_ADV_DEC" } else { "NYSE_ADV_DEC" };
-            let (Some(a), Some(d)) = (x.series(&format!("{pre}.Advances")), x.series(&format!("{pre}.Declines"))) else { return Some(vec![]) };
-            let mask: Vec<bool> = (0..n).map(|i| a[i].is_finite() && d[i].is_finite()).collect();
-            let net: Vec<f64> = (0..n).map(|i| a[i] - d[i]).collect();
+            let Some((past, ad)) = super::history(x, &[&format!("{pre}.Advances"), &format!("{pre}.Declines")]) else { return Some(vec![]) }; // R4 #933
+            let (a, d) = (&ad[0], &ad[1]);
+            let mask: Vec<bool> = (0..past + n).map(|i| a[i].is_finite() && d[i].is_finite()).collect();
+            let net: Vec<f64> = (0..past + n).map(|i| a[i] - d[i]).collect();
             let (a1, a2, m) = (g("a1"), g("a2"), u("ma"));
             let diff = on_mask(&mask, &net, |v| {
                 let (e1, e2) = (ema_alpha(v, a1), ema_alpha(v, a2));
@@ -346,7 +347,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 (0..v.len()).map(|i| sum[i] - ma[i]).collect()
             });
             let zero = vec![0.; n];
-            run_states(x, from, to, &st_cross(&diff, &zero), long_only, [&format!("Summation Index crossed above its {m}-day MA"), &format!("Summation Index crossed below its {m}-day MA")])
+            run_states(x, from, to, &st_cross(&diff[past..], &zero), long_only, [&format!("Summation Index crossed above its {m}-day MA"), &format!("Summation Index crossed below its {m}-day MA")])
         }
         "mpmm_kst_wk" => {
             let (parts, sig): ([(usize, usize, f64); 4], usize) = match g("kst").round() as i64 {
