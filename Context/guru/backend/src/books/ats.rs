@@ -192,7 +192,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "OEX examples Feb 20 and Feb 28, 1997 (puts sold 12 3/4 and 11 1/2, bought back 7 1/4 and 5 1/4).", None),
         d("ats_split_call_selling", "Options on Stock Splits", "Ch 18 · Options on Stock Splits", "Short", NotTestable("rules not fully defined: no volatility threshold, strike, exit or stop for selling the calls after a split announcement (Ch 18, p.137-139); it would also need split-announcement dates and the stocks' call prices. Same article as otvt_split_call_selling"),
             &["E|After a split announcement, sell the overpriced calls while implied volatility stays inflated"], "No mechanical thresholds; needs split announcement dates and option IV.", None),
-        d("ats_sector_options_overpriced", "Exploiting Overpriced Sector Options", "Ch 19 · Overpriced Sector Options", "Short vol", opt,
+        d("ats_sector_options_overpriced", "Exploiting Overpriced Sector Options", "Ch 19 · Overpriced Sector Options", "Short vol", NotTestable("duplicate of otvt_sector_options_overpriced (same article, run on NIFTY BANK, R4 #303 (3))"),
             &["E|Sector index whose near-the-money put and call implied volatility (combined) is three times the 50-day HV: sell them",
               "X|Risk 30 to 45 percent of the combined premium"], "RIX example (HV50 4.76%, IVs about 13%). Duplicate of otvt_sector_options_overpriced: the same Professional Traders Journal article (Oct 1996), which runs it on real BANKNIFTY option prices (lane I1, R4 #303 (3)); not run a second time here.", None),
         // ---- Section 6 day trading

@@ -49,7 +49,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("tdnsta_equities", "Equity timing: IPOs, buy-outs, TD New High/Low index, A-D matrix", "Ch 11 · Equities", "Long",
           NotTestable("needs stock universe/fundamentals/breadth and gives no exit (p.215-225)"), &[], nt),
         d("tdnsta_options", "Option buying checklist, TD Dollar-Weighted Option Ratio", "Ch 12 · Options", "Long/Short",
-          NotTestable("needs option prices and gives no exit (p.227-231)"), &[], nt),
+          NotTestable("rules not fully defined: a checklist for buying calls and puts with no exit (p.227-231)"), &[], nt),
     ]
 }
 
