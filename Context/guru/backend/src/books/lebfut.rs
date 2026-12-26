@@ -301,6 +301,11 @@ const BOND_TOL: f64 = 0.035;
 #[derive(Clone, Copy, Default)]
 struct Pos { mp: i8, ep: f64, ei: usize }
 
+fn on_zb(x: &Ctx) -> bool { crate::futures::ctx_market(x).map(|m| m.sym) == Some("&ZB") }
+/// R4 #971: cards whose order prices belong on the T-bond contract's own 1/32 grid without being percent-rule cards: they get the per-bar raw offsets
+/// (fut1::norgate_scope) but keep their return basis and notes. Big Dipper is in futures::PERCENT_RAW already.
+pub fn contract_grid(id: &str, x: &Ctx) -> bool { matches!(id, "lebfut_phoenix" | "lebfut_sidewinder") && on_zb(x) }
+
 /// `v` on the tick grid of the contract's own price (`off` = back-adjustment) when it is within 1/20 tick of it, else unchanged.
 fn on_grid(v: f64, off: f64, tick: f64) -> f64 {
     let q = (v - off) / tick;
@@ -430,18 +435,27 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     if from > to || to >= x.r.len() {
         return None;
     }
+    // R4 #971 (1): for these two cards the whole series goes on the contract's 1/32 grid first, so ADX / ATR / RSI see the contract's prices too
+    let (rows, gx);
+    let x = if contract_grid(id, x) {
+        let t = 1. / 32.;
+        rows = x.r.iter().enumerate().map(|(i, r)| { let f = crate::fut1::offset(i); crate::Row { open: on_grid(r.open, f, t), high: on_grid(r.high, f, t), low: on_grid(r.low, f, t), close: on_grid(r.close, f, t), ..r.clone() } }).collect::<Vec<_>>();
+        gx = Ctx::new(&rows, &rows, &[]);
+        &gx
+    } else { x };
     // Q439: Big Dipper on the Norgate T-bond contract (&ZB): the manual's own units. The $2,000 money stop = 2.0 bond points ($1,000 per point, CBOT 30-year T-bond since 1977, Norgate &ZB usd table) and the 8/10/30/5 ticks are 1/32 (the contract tick); on every other context the defaults are unchanged.
-    let bond = id == "lebfut_bigdipper" && crate::futures::ctx_market(x).map(|m| m.sym) == Some("&ZB");
+    let bond = id == "lebfut_bigdipper" && on_zb(x);
     let g = |k: &str| p.get(k).copied().unwrap_or_else(|| if bond && k == "mm" { 2. } else if bond && k == "tick" { 0.03125 } else { schema.iter().find(|d| d.key == k).unwrap().def });
     let u = |k: &str| g(k).round().max(1.) as usize;
     // Strategic's (franc) / First Sword's (yen) money stop and tick are in the manual's points (1 point = 0.01 of the book's price = $1,250; Norgate's quote is 100x smaller, scaling rests on the manual's $1,250 per point and 0.01 tick, not on the vendor file's prices); the Norgate &6S quote is 100x smaller (I2, R4 #392)
     let qs = if matches!((id, crate::futures::ctx_market(x).map(|m| m.sym)), ("lebfut_strategic", Some("&6S")) | ("lebfut_firstsword", Some("&6J"))) { 0.01 } else { 1. };
     let (tick, start) = (g("tick") * qs, from.max(g("mbb").round().max(0.) as usize));
-    // a level taken from an earlier bar (or contract) needs a wider rounding tolerance on the bond than float noise
-    let tk = (tick, if bond { BOND_TOL } else { 1e-6 });
     let mm = schema.iter().any(|d| d.key == "mm").then(|| g("mm") * qs).filter(|m| *m > 0.); // 0 = no money stop (Big Dipper default)
-    // R4 #968 (6): Norgate stores bond 32nds at 3 decimals (66.844 for 66 27/32): put the bars back on the grid, or a stop rounds a tick away and an exact touch is missed
-    let grid = |s: &[f64]| -> Vec<f64> { s.iter().enumerate().map(|(i, &v)| if bond { on_grid(v, crate::fut1::offset(i), tick) } else { v }).collect() };
+    // R4 #968 (6) / #971: Norgate stores bond 32nds at 3 decimals (66.844 for 66 27/32): put the bars back on the grid, or a stop rounds a tick away and an exact touch is missed
+    let snap = bond || contract_grid(id, x);
+    // a level taken from an earlier bar (or contract) needs a wider rounding tolerance on the contract's grid than float noise
+    let tk = (tick, if snap { BOND_TOL } else { 1e-6 });
+    let grid = |s: &[f64]| -> Vec<f64> { s.iter().enumerate().map(|(i, &v)| if snap { on_grid(v, crate::fut1::offset(i), 1. / 32.) } else { v }).collect() };
     let (hv, lv_, cv, ov) = (grid(&x.h), grid(&x.l), grid(&x.c), grid(&x.o));
     let (h, l, c, op) = (&hv, &lv_, &cv, &ov);
     let bars: [&[f64]; 4] = [op, h, l, c];
@@ -808,6 +822,27 @@ mod tests {
         let ts = sim([&op, &h, &l, &c], 0, 2, None, (0.03125, BOND_TOL), |k, _| match k { 0 => vec![o(K::Buy, Ty::Open, 0., "e")], 1 => vec![o(K::Xl, Ty::Stop, l[1], "x")], _ => vec![] });
         crate::fut1::set_offsets_for_test(vec![]);
         assert!((ts[0].exit_px - off[2] - 95.6875).abs() < 1e-6, "{}", ts[0].exit_px - off[2]);
+    }
+
+    #[test]
+    fn phoenix_and_sidewinder_prices_sit_on_the_contracts_own_grid() {
+        // R4 #971: back-adjustment of half a 32nd and 3-decimal stored prices; every fill must be a whole 32nd of the contract's own price
+        let (off, t) = (0.015625, 0.03125);
+        let px = |i: usize, d: f64| ((((100. + 6. * (i as f64 / 23.).sin() + 2. * (i as f64 / 3.7).sin() + d) / t).round() * t * 1000.).round() / 1000.) + off;
+        let r: Vec<Row> = (0..900).map(|i| Row { ticker: "US T-Bond (Norgate &ZB)".into(), date: format!("{:04}-{:02}-{:02}", 1990 + i / 336, 1 + i / 28 % 12, 1 + i % 28), open: px(i, 0.), high: px(i, 0.9), low: px(i, -0.9), close: px(i, 0.3 * (i as f64 / 1.9).cos()), volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        x.extra.insert("RAW.Close".into(), x.c.iter().map(|c| c - off).collect());
+        for id in ["lebfut_phoenix", "lebfut_sidewinder"] {
+            let g = crate::fut1::norgate_scope(id, &x);
+            assert!(g.is_some(), "{id} gets the offsets");
+            let ts = run(id, &x, 0, r.len() - 1, &Params::new()).unwrap();
+            assert!(!ts.is_empty(), "{id}");
+            for v in ts.iter().flat_map(|t| [t.legs[0].px, t.exit_px]) {
+                let q = (v - off) / t;
+                assert!((q - q.round()).abs() < 1e-6, "{id}: {v} is off the contract grid");
+            }
+        }
+        assert!(crate::fut1::norgate_scope("lebfut_serendipity", &x).is_none());
     }
 
     #[test]

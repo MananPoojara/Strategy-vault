@@ -90,7 +90,7 @@ pub fn set_offsets_for_test(v: Vec<f64>) { ACTIVE.with(|a| a.set(!v.is_empty()))
 /// run above), so a card's percent level can be taken on the entry contract's raw price. None (nothing set, offset() stays 0) for every other card, context
 /// or nested run, which keeps every existing futures result bit-identical.
 pub fn norgate_scope(id: &str, x: &Ctx) -> Option<RunGuard> {
-    if ACTIVE.with(|a| a.get()) || !crate::futures::percent_raw(id) { return None; }
+    if ACTIVE.with(|a| a.get()) || !(crate::futures::percent_raw(id) || crate::books::lebfut::contract_grid(id, x)) { return None; }
     let raw = crate::futures::raw_close(x)?;
     // LOW (REV-1127i): a bar without a finite unadjusted close is an explicit refusal for a flagged card, never a silent zero offset
     if let Some(i) = (0..x.c.len()).find(|&i| !raw.get(i).is_some_and(|v| v.is_finite())) {
