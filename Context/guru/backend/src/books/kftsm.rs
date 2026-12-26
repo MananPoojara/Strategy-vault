@@ -49,7 +49,8 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kftsm_swing", "Percent swing method (TSM Swing)", "Ch 5 · Swing trading", "Long/Short", Live, &[
             "E|\"if marketposition <= 0 and xhigh > swhigh then buy on close else if marketposition >= 0 and xlow < swlow then sell on close\" evaluated before today's swing update (TSM Swing, CD Ch05, swing(2.5))",
             "F|A swing high is fixed when the low falls below curhigh - curhigh*swing%; a swing low when the high rises above curlow + curlow*swing% (favour reversals) (CD Ch05; p.147-150)",
-            "X|Reverse on the opposite breakout",
+            "F|p.149 gives two rules on these swings. Conservative: \"Buy when the high of the current bar exceeds the high of the previous bar\" (break of the previous swing high / low) = the default, as the CD program does. Active: \"Buy as soon as a new upswing is recognized. Sell when a new downswing is recognized\" (also the p.151 percentage-swing sentence) = option active 1: the new swing is recognised on the bar's close with the same CD swing filter, filled at the next open (R4 #948)",
+            "X|Reverse on the opposite breakout (active 1: on the opposite new swing)",
         ], "Default swing 2.5% = CD input. Orders are skipped until the first swing high/low exists (code initial value 0 would buy on bar 1)."),
         d("kftsm_pf", "Point-and-figure breakout", "Ch 5 · Point-and-figure", "Long/Short", Live, &[
             "E|\"a buy occurs when new prices rise above the high of the previous high column, and a sell signal occurs when the new prices fall below the low of the previous low column\" (TSM Point & Figure, CD Ch05)",
@@ -313,7 +314,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_exp" => { let mut v = fl(20.); v.push(p("kind", "Smoothing: 0 SmoothedAverage (book code), 1 = 2/(n+1), 2 = 1/(n+1) spreadsheet", 0., 0., 2., 1.)); v }
         "kftsm_lrs" => vec![p("period", "Regression period", 20., 2., 250., 1.), p("filter", "Slope filter", 0., 0., 10., 0.1), p("lag", "Entry lag (bars)", 0., 0., 5., 1.)],
         "kftsm_ndb" => vec![p("period", "Breakout period N", 20., 1., 250., 1.), p("printed", "Window: 0 CD code (N bars), 1 printed Table 8.2 (N-1 bars)", 0., 0., 1., 1.)],
-        "kftsm_swg" | "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
+        "kftsm_swg" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25)],
+        "kftsm_swing" => vec![p("swing", "Minimum swing (%)", 2.5, 0.25, 10., 0.25), p("active", "Rule (p.149): 0 = conservative, break of the previous swing high / low; 1 = active, on the new swing, next open", 0., 0., 1., 1.)],
         "kftsm_pf" => vec![p("mode", "Box: 0 = percent of price (default, R4 #277 (1)); 1 = the book's literal index points (literal 5 points: meaningful on SPX/NDX only)", 0., 0., 1., 1.),
             p("pct", "Percent box (0 = auto: 0.518% = 5 S&P points at the 2003 average 965; 0.410% on NDX/QQQ = 5 NQ points at 1,220)", 0., 0., 5., 0.01),
             p("box", "Literal box size (points, mode 1; Table 5.2: 5)", 5., 0.05, 500., 0.05), p("rev", "Reversal boxes", 3., 1., 5., 1.)],
@@ -626,17 +628,23 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         }
         "kftsm_swing" => {
             let pc = g("swing") / 100.;
+            let active = g("active") >= 0.5;
             let mut b = Bk::new(x, from, to);
             let (mut last, mut curh, mut curl, mut swh, mut swl) = (0i8, c[0], c[0], f64::NAN, f64::NAN);
+            let mut pend: Option<(i8, &str)> = None;
             for i in 0..=to {
+                if let Some((d, why)) = pend.take() { b.go(i, d, o[i], "open", why); }
                 let mp = b.pos();
-                if mp <= 0 && h[i] > swh { b.at_close(i, 1, "swing high broken"); } else if mp >= 0 && l[i] < swl { b.at_close(i, -1, "swing low broken"); }
+                if active {} else if mp <= 0 && h[i] > swh { b.at_close(i, 1, "swing high broken"); } else if mp >= 0 && l[i] < swl { b.at_close(i, -1, "swing low broken"); }
+                let was = last;
                 if last != 1 {
                     if l[i] < curh - curh * pc { last = 1; swh = curh; curl = l[i]; } else if h[i] > curh { curh = h[i]; }
                 }
                 if last != -1 {
                     if h[i] > curl + curl * pc { last = -1; swl = curl; curh = h[i]; } else if l[i] < curl { curl = l[i]; }
                 }
+                // p.149 active rule: act on the recognition itself (last -1 = up swing); two flips in one bar cancel
+                if active && i >= from && last != was { pend = Some(if last == -1 { (1, "new upswing") } else { (-1, "new downswing") }); }
             }
             b.done()
         }
@@ -1428,6 +1436,16 @@ mod tests {
         // Both established levels are crossed on bar3. The source long IF comes
         // before the short ELSE, and both are close orders, not ordered stop fills.
         assert_eq!(ts[0].dir,1.);assert_eq!(ts[0].legs[0].i,3);assert_eq!(ts[0].legs[0].px,110.);
+    }
+    #[test]
+    fn percent_swing_active_rule_enters_next_open_on_the_new_swing() {
+        let mut r=rows(6);
+        for (i,(oo,hh,ll,cc)) in [(100.,100.,100.,100.),(101.,103.,100.5,102.),(102.5,104.,102.,103.),(103.,102.,100.,100.5),(100.5,101.,99.,99.),(99.,99.,98.,98.)].into_iter().enumerate() {
+            r[i].open=oo;r[i].high=hh;r[i].low=ll;r[i].close=cc;
+        }
+        let x=Ctx::new(&r,&r,&[]);let ts=run("kftsm_swing",&x,0,5,&Params::from([("active".to_string(),1.)])).unwrap();
+        assert_eq!((ts[0].dir,ts[0].legs[0].i,ts[0].legs[0].px,ts[0].exit_i,ts[0].exit_px),(1.,2,102.5,4,100.5));
+        assert_eq!((ts[1].dir,ts[1].legs[0].px,ts[1].open),(-1.,100.5,true));
     }
     #[test]
     fn outside_day_final_opposite_close_liquidates_without_new_entry() {
