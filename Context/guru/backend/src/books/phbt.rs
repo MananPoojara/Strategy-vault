@@ -265,7 +265,8 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
     let mut out = vec![];
     match id {
         "phbt_vix_bb" => {
-            let Some(v) = x.series(&vol_name("Close")) else { return Some(out) };
+            let Some((past, v)) = super::history(x, &[&vol_name("Close")]) else { return Some(out) }; // R4 #933
+            let v = &v[0];
             let (bn, ma_n, ll, ls, hold) = (u("bb_n").max(2), u("ma_n").max(1), u("lag_long"), u("lag_short"), u("hold").max(1));
             let side = g("side").round();
             let (up, lo) = bands(v, bn, g("bb_k"));
@@ -278,8 +279,9 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                         out.push(close_t(cur.take().unwrap(), i, x.c[i], i, "unprofitable exactly 5 bars after entry"));
                     }
                 }
-                let long = x.c[i] > ma[i] && v[i - ll] < up[i - ll] && v[i - ll - 1] > up[i - ll - 1];
-                let short = x.c[i] < ma[i] && v[i - ls] > lo[i - ls] && v[i - ls - 1] < lo[i - ls - 1];
+                let (a, b) = (past + i - ll, past + i - ls);
+                let long = x.c[i] > ma[i] && v[a] < up[a] && v[a - 1] > up[a - 1];
+                let short = x.c[i] < ma[i] && v[b] > lo[b] && v[b - 1] < lo[b - 1];
                 let dir = if long { 1. } else if short { -1. } else { continue };
                 if cur.as_ref().is_some_and(|t| t.dir == dir) { continue; }
                 if let Some(t) = cur.take() {
@@ -335,7 +337,17 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 s = e + 1;
             }
             let (hold, next) = (u("hold").max(1), g("next_open") >= 0.5);
-            let (up, lo) = bands(&wv, 20, 1.);
+            // R4 #933: the bands also see the index's own weeks before the first traded bar (the first bar's week stays the bars')
+            let mut before: Vec<(i64, f64)> = vec![];
+            if let (Some((past, h)), Some(m), Some(r)) = (super::history(x, &["VXO_OHLC.Close"]), super::full_series("VXO_OHLC.Close"), x.r.first()) {
+                let week = |d: &str| (days(d) + 3).div_euclid(7);
+                for (d, &z) in m.keys().take(past).zip(&h[0]).filter(|(d, z)| z.is_finite() && week(d) != week(&r.date)) {
+                    match before.last_mut() { Some(b) if b.0 == week(d) => b.1 = z, _ => before.push((week(d), z)) }
+                }
+            }
+            let long_wv: Vec<f64> = before.iter().map(|b| b.1).chain(wv.iter().copied()).collect();
+            let (mut up, mut lo) = bands(&long_wv, 20, 1.);
+            let (up, lo) = (up.split_off(before.len()), lo.split_off(before.len()));
             let fill = |e: usize| if next { (e + 1, x.o[e + 1], "open") } else { (e, x.c[e], "close") };
             let mut long: Option<Trade> = None;
             let mut shorts: Vec<(Trade, usize)> = vec![]; // trade, signal week
