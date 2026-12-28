@@ -1943,6 +1943,7 @@ static GATE: &[G] = &[
     G { id: r##"kftsm_bb_ma"##, verdict: r##"unverified"##, reason: r##"No printed result. Stale-open: next-bar market fills at the open."##, allowed: None, clamp_open: true, book: r##""##, ours: r##""## },
     G { id: r##"kftsm_cambridge_hook"##, verdict: r##"unverified"##, reason: r##"No printed figures. Source: pdf p.341."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },
     G { id: r##"kftsm_cot_timing"##, verdict: r##"unverified"##, reason: r##"No printed figures. Source: pdf p.492."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },
+    G { id: r##"kftsm_hurst_phase"##, verdict: r##"unverified"##, reason: r##"No printed results (a simplified example). Source: pdf p.409-411."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },
     G { id: r##"kftsm_counter_2ma"##, verdict: r##"unverified"##, reason: r##"No lengths and no results printed. Source: pdf p.741-742."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },
     G { id: r##"kftsm_yield_curve"##, verdict: r##"unverified"##, reason: r##"Chart reading, no trade results printed. Source: pdf p.470."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },
     G { id: r##"kftsm_dmi2_colby"##, verdict: r##"unverified"##, reason: r##"Printed result is for DJIA 1928-2000; the held history starts later. Source: pdf p.840."##, allowed: None, clamp_open: false, book: r##""##, ours: r##""## },

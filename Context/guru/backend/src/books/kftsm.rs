@@ -89,6 +89,11 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|\"Buy and exit the long position when the opposite conditions occurs.\" (pdf p.328)",
             "X|\"Exit the short sale if the raw or smoothed DRF makes a new high for this move.\" (pdf p.328)",
         ], "The book says these rules were not defined by the authors ('some simple rules could be') and that the zones were drawn after the fact (pdf p.327-328). No trade results. Labelled choices: (1) the smoothed series is used (alpha = 1 gives the raw DRF); (2) zones 0.65 and 0.40, read off the broken lines of Figure 9.13; (3) 'new high for this move' = beyond the value on the signal day, filled at the next open; (4) one position: the added units on a re-entry are not taken. A day with high = low has no DRF and keeps the last value."),
+        d("kftsm_hurst_phase", "Hurst phased moving averages with price objective", "Ch 11 · Phasing", "Long/Short", Live, &[
+            "E|\"Enter a new long position when the half-span moving average turns up; cover any existing short positions regardless of the price objective.\" (pdf p.411); short on the turn down",
+            "F|Full-span average F plotted F/2 days back, half-span F/2 plotted F/4 back; trend line through where they cross; objective = the distance from the price extreme to the projected crossing, repeated beyond it (pdf p.410-411)",
+            "X|\"Close out both long and short positions if the price objective is reached.\" It \"should be reduced by 10%\" of the height of the full cycle (pdf p.411)",
+        ], "The book calls this a simplified approximation of Hurst and prints no result. 4 unstated details, labelled: (1) full span 40 days, the value drawn in Figure 11.22 (the printed method, average distance between chart tops, has no number); (2) the trend line goes through the last 2 crossings; (3) the full cycle height is measured between those two crossings; (4) entries at the close of the turn day, the objective fills at its price on a touch (at the open after a gap). No crossing ahead, or an objective not beyond the entry, means no objective that day. Lane K5, R4 #1027."),
         d("kftsm_counter_2ma", "Fade the fast average inside the slow trend", "Ch 21 · Dual use of the test map", "Long/Short", Live, &[
             "E|\"When prices cross the long-term moving average moving higher, a long position becomes eligible. A long position is entered when the short-term moving average turns down, normally signaling a short signal.\" (pdf p.741)",
             "X|\"Long positions may be closed out when prices cross below the long-term trendline\" (pdf p.742)",
@@ -330,6 +335,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kftsm_monday_fade" => Some(("kftsm_monday_fade", "Monday against the previous week", "")),
         "kftsm_runs_trend" => Some(("kftsm_runs_trend", "Buy a down day in an uptrend", "")),
         "kftsm_drf_ad" => Some(("kftsm_drf_ad", "Waters-Williams A/D oscillator", "")),
+        "kftsm_hurst_phase" => Some(("kftsm_hurst_phase", "Hurst phased averages", "")),
         "kftsm_counter_2ma" => Some(("kftsm_counter_2ma", "Fade the fast average inside the slow trend", "")),
         "kftsm_rvi" => Some(("kftsm_rvi", "Ehlers Relative Vigor Index", "")),
         "kftsm_cambridge_hook" => Some(("kftsm_cambridge_hook", "Cambridge Hook", "")),
@@ -422,6 +428,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kftsm_yield_curve" => vec![p("n", "Moving average of the spread (days)", 10., 2., 100., 1.)],
         "kftsm_runs_trend" => vec![p("trend", "Trend average (days)", 200., 2., 250., 1.)],
         "kftsm_drf_ad" => vec![p("alpha", "Smoothing constant (1 = raw DRF)", 0.3, 0.05, 1., 0.05), p("ob", "Overbought zone", 0.65, 0.5, 0.95, 0.05), p("os", "Oversold zone", 0.4, 0.05, 0.5, 0.05)],
+        "kftsm_hurst_phase" => vec![p("full", "Full-span average (days); half-span is half of it", 40., 8., 250., 2.)],
         "kftsm_counter_2ma" => vec![p("slow", "Long-term average", 40., 3., 250., 1.), p("fast", "Short-term average", 5., 2., 100., 1.)],
         "kftsm_rvi" => vec![p("n", "Calculation period", 10., 2., 60., 1.)],
         "kftsm_cambridge_hook" => vec![p("rsi", "RSI period", 14., 2., 30., 1.), p("level", "Overbought level (buy side: 100 - level)", 60., 50., 90., 5.)],
@@ -498,6 +505,63 @@ impl<'a> Bk<'a> {
         }
         self.out
     }
+}
+
+/// Hurst phasing (p.409-411). The full-span value of bar t sits at t - F/2, the half-span value at t - H/2.
+fn hurst(x: &Ctx, from: usize, to: usize, f: usize) -> Vec<Trade> {
+    let hn = f / 2;
+    let (lf, lh) = (f / 2, hn / 2);
+    let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
+    let (full, half) = (sma(c, f), sma(c, hn));
+    let mut cross: Vec<(f64, f64, usize)> = vec![]; // crossing x, y, first bar after it
+    let (mut dir, mut target) = (0i8, None::<f64>);
+    let mut b = Bk::new(x, from, to);
+    for t in 1..=to {
+        if let (Some(g), Some((d, px))) = (target, b.cur.as_ref().map(|t| (t.dir, t.legs[0].px))) {
+            if d * (g - px) > 0. && (if d > 0. { h[t] >= g } else { l[t] <= g }) {
+                b.go(t, 0, if d > 0. { o[t].max(g) } else { o[t].min(g) }, "close", "price objective");
+            }
+        }
+        if t > lf {
+            let s = t - lf;
+            let (d0, d1) = (half[s - 1 + lh] - full[t - 1], half[s + lh] - full[t]);
+            if d0.is_finite() && d1.is_finite() && (d0 < 0.) != (d1 < 0.) {
+                let w = d0 / (d0 - d1);
+                cross.push(((s - 1) as f64 + w, full[t - 1] + w * (full[t] - full[t - 1]), s));
+            }
+        }
+        if !half[t - 1].is_finite() { continue; }
+        let new = if half[t] > half[t - 1] { 1 } else if half[t] < half[t - 1] { -1 } else { dir };
+        if new != dir {
+            if dir != 0 { b.at_close(t, new, "half-span turned"); }
+            (dir, target) = (new, None);
+        }
+        if cross.len() < 2 || dir == 0 { continue; }
+        let ((x1, y1, k1), (x2, y2, k2)) = (cross[cross.len() - 2], cross[cross.len() - 1]);
+        let m = (y2 - y1) / (x2 - x1);
+        let trend = |v: f64| y2 + m * (v - x2);
+        let d = dir as f64;
+        let (xe, ye) = (t - lh, half[t]);
+        // already across the trend line: the distance is fixed, keep the objective
+        if d * (ye - trend(xe as f64)) >= 0. { continue; }
+        target = None;
+        // lowest (highest) half-span value since the last crossing; the first of equal values
+        let mut a: Option<(usize, f64)> = None;
+        for s in k2..=xe {
+            let v = half[s + lh];
+            if a.map_or(true, |(_, best)| d * (v - best) < 0.) { a = Some((s, v)); }
+        }
+        let Some((xa, ya)) = a else { continue };
+        if xa >= xe { continue; }
+        let slope = (ye - ya) / (xe - xa) as f64;
+        if slope == m { continue; }
+        let at = xe as f64 + (trend(xe as f64) - ye) / (slope - m);
+        if at <= xe as f64 { continue; }
+        let extreme = if d > 0. { lo(l, k2, t + 1) } else { hi(h, k2, t + 1) };
+        let height = hi(h, k1, k2 + 1) - lo(l, k1, k2 + 1);
+        target = Some(2. * trend(at) - extreme - d * 0.1 * height);
+    }
+    b.done()
 }
 
 // ---------------------------------------------------------------- helpers (TradeStation conventions)
@@ -864,6 +928,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
             b.done()
         }
+        "kftsm_hurst_phase" => hurst(x, from, to, u("full").max(4)),
         "kftsm_counter_2ma" => {
             let (slow, fast) = (sma(c, u("slow").max(2)), sma(c, u("fast").max(2)));
             let mut b = Bk::new(x, from, to);
@@ -2036,6 +2101,19 @@ mod tests {
         // 2-day average: up from bar 2, unchanged on bar 4 (keeps), down from bar 5
         assert_eq!(pos.iter().map(|p| (p.entry_i, p.exit_i, p.dir, p.open)).collect::<Vec<_>>(), vec![(2, 5, 1., false), (5, 7, -1., true)]);
         assert!((pos[0].pnl.last().unwrap() - (101. - 102.) * 1000.).abs() < 1e-9);
+    }
+    #[test]
+    fn hurst_phase_matches_the_reference_on_a_sine() {
+        // expected values: authors/hurst-1228/ref.py
+        let rows: Vec<crate::Row> = (0..600).map(|i| {
+            let v = 100. + 10. * (2. * std::f64::consts::PI * i as f64 / 80.).sin() + 0.02 * i as f64;
+            crate::Row { ticker: "X".into(), date: format!("{}-{:02}-{:02}", 2000 + i / 336, 1 + i % 336 / 28, 1 + i % 28), open: v, high: v + 0.5, low: v - 0.5, close: v, volume: None }
+        }).collect();
+        let x = Ctx::new(&rows, &rows, &[]);
+        let t = run("kftsm_hurst_phase", &x, 0, 599, &Params::new()).unwrap();
+        assert_eq!((t.len(), t.iter().filter(|t| t.reason == "price objective").count()), (15, 12));
+        assert_eq!((t[2].legs[0].i, t[2].exit_i), (111, 134));
+        assert!((t[2].exit_px - 93.45108168401693).abs() < 1e-9);
     }
 }
 
