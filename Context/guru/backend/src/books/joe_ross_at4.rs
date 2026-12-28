@@ -5,9 +5,8 @@
 use crate::connors::{atr, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use crate::intraday::{day_trade, Bar1};
 
-/// Book keys: the stock-only seasonal card and everything else.
+/// One book, one key.
 pub const AT4: &str = "jr_at4";
-pub const TOYS: &str = "jr_toys";
 
 const HELD: &str = "Held: coded from the book, not yet checked against an independent reference.";
 
@@ -22,7 +21,7 @@ const X: &str = "X|[Not from the book] no complete exit is given, so the user's 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![
-        def!("jr4_toys", "Seasonal toy makers: buy end of September, sell end of February", "Seasonality · Joe Ross AT IV", "Long", TOYS,
+        def!("jr4_toys", "Seasonal toy makers: buy end of September, sell end of February", "Seasonality · Joe Ross AT IV", "Long", AT4,
             &["F|Toy makers only; not in a downtrend at the end of September (pp.66-67).", "E|Buy at the close of the last trading day of September.", "X|Sell at the close of the last trading day of February."],
             "[3 counted choices; UNVERIFIED] (1) downtrend = close below its 50-bar average; (2) the company list is chosen TODAY (Hasbro, Mattel: the only toy makers held, data to 2020-09-11; survivorship); (3) entry day = last day of September. D001042 pp.66-67."),
         def!("jr4_rhythm", "Trading the rhythm (cycle low / high)", "Cycles · Joe Ross AT IV", "Long/Short", AT4,

@@ -22,7 +22,6 @@ pub const TNT1: &str = "jr_tnt1";
 pub const TNT3: &str = "jr_tnt3";
 pub const LOC: &str = "jr_loc";
 pub const DTDE: &str = "jr_dtde";
-pub const CAMEL: &str = "jr_camel";
 pub const MANUAL: &str = "jr_manual";
 
 /// Every id here is reviewed and admitted (index, ETF and stock, US and India, declared application).
@@ -48,7 +47,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
     vec![
         // Held, not REVIEWED: the same rule as K4's jr_camel_std_l/_s, which stays (lead, 29 Dec).
         StrategyDef { status: Status::NotTestable("Held: same rule as the Camelback long/short cards (jr_camel_std), which replace it."),
-            ..def!("jr_camelback", "Camelback: break of the local low's high above the 40-bar high average (mirror below), trailed stop", "Trend following · Camelback", "Long/Short", CAMEL,
+            ..def!("jr_camelback", "Camelback: break of the local low's high above the 40-bar high average (mirror below), trailed stop", "Trend following · Camelback", "Long/Short", super::joe_ross_at4::AT4,
             &["F|SMA(40) of highs and SMA(40) of lows form the channel; the whole bar lies above it (long) or below it (short); EMA(15) of closes moves in the trade direction (Aktien-Trading IV, ch.23, pp.152-153).",
               "E|Buy one tick above the high of the bar that made the local low (short: one tick below the low of the local-high bar); no entry when the open gaps past the level (p.153).",
               "X|A trailing stop moved under the low of each following bar (above the high for a short), the example of p.154."],
