@@ -91,6 +91,7 @@ fn required_series(def:&StrategyDef,p:&Params,minute_path:bool)->Vec<&'static st
     if def.id=="fidmm_ema04" && p.get("cash").is_some_and(|v| *v<0.5) {required.retain(|n|*n!="DTB3");} // K2: cash=0 (no T-bill leg) needs no US rate, so the Indian indices can run it
     if def.id=="fgsmc_vix" && p.get("src").is_some_and(|v| v.round()==1.0) {required.retain(|n|*n!="VXO_OHLC.Close");required.push("VIX.Close");} // lane K75: today's VIX option
     if def.id=="rgc_fund_djia" {required.retain(|n|*n!="DGS30");} // K4: the yield-low buy is skipped where DGS30 has no value (card text), so its gaps do not move the start
+    if def.id==crate::books::gibson::ID && p.get("ten_year").is_some_and(|v| *v>=0.5) {required.retain(|n|*n!="BOU_TB3M");required.push("DGS10");} // the option reads the 10-year yield instead of the bill
     required
 }
 /// Lane CV6 (R4 #340 / #365): on Indian instruments `fgsmc_vix` reads the India VIX close (VIX.Close) where the book's VXO close is not held; it never reads the open.

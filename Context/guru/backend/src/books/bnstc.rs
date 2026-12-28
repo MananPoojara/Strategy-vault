@@ -63,9 +63,11 @@ fn stance(t: &[f64], first_move: bool) -> Vec<f64> {
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if (id != STANCE && id != ROLL && id != FFR) || from > to || to >= x.r.len() { return None; }
-    let want = if id != ROLL { stance(x.series(FED)?, p.get("mode").is_some_and(|v| *v >= 0.5)) } else {
+    let Some(fed) = x.series(FED) else { return Some(vec![]) };
+    let want = if id != ROLL { stance(fed, p.get("mode").is_some_and(|v| *v >= 0.5)) } else {
         let month: Vec<&str> = x.r.iter().map(|r| &r.date[..7]).collect();
-        roll_down(&month, x.series("DGS1")?, x.series("DGS3")?, x.series(FED)?)
+        let (Some(short), Some(long)) = (x.series("DGS1"), x.series("DGS3")) else { return Some(vec![]) };
+        roll_down(&month, short, long, fed)
     };
     let changed = if id != ROLL { "Fed stance changed" } else { "monthly check: curve or rate filter no longer met" };
     let fill = |i: usize| if crate::connors::at_close(p) { Some((i, x.c[i])) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j])) };

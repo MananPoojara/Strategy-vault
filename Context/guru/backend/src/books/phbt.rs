@@ -386,7 +386,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
                 if let Some((_, k)) = cur.as_ref() {
                     if w - k == hold {
                         let (t, _) = cur.take().unwrap();
-                        out.push(close_t(t, e, x.c[e], e, "holding period over"));
+                        out.push(close_t(t, e, x.c[e], e, if days > 0 { "holding period over" } else { "35 weeks after the buy" }));
                     }
                 }
                 let wk = if field == "High" { v[s..=e].iter().copied().filter(|z| z.is_finite()).fold(f64::NAN, f64::max) } else { v[e] };

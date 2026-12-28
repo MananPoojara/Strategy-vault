@@ -10,7 +10,7 @@ const NOTE: &str = "UNVERIFIED: the book's figures (1970-2000: 72 of 372 months 
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "Shen: out of stocks when the earnings yield minus the T-bill yield is in its lowest tenth", group: "Gibson · Shen earnings-yield spread", dir: "Long", status: Status::Live,
-        needs_volume: false, needs_vix: false, needs_series: &["SHIL_EPS4Q", "BOU_TB3M", "DGS10"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
+        needs_volume: false, needs_vix: false, needs_series: &["SHIL_EPS4Q", "BOU_TB3M"], book: BOOK, session: 0, notes: NOTE, claim: None, rules: &[
             "E|\"sells stocks when the spread between the S&P 500 earnings/price ratio and the yield on the three-month Treasury bill falls below the 10th percentile value for the spread\" (PDF p.100): long at a month-end close when the spread is not that low",
             "X|The same sentence: to cash at a month-end close when the spread is below its 10th percentile",
         ] }]
