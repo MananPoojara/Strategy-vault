@@ -14,7 +14,7 @@ pub const BOOK: &str = "kdta";
 #[path = "kdta/patterns.rs"]
 mod patterns;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside" /* lane K6, R4 #1034 / #1035 */];
+pub const REVIEWED: &[&str] = &["kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -164,6 +164,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_three_outside", "Three outside up / down", "Ch 17 · Candlestick patterns (p.406)", "Long/Short", Live, false, &[],
             &["F|\"The first body is small, a spinning top, and the second body is large, engulfing the smaller previous body. The first is black and the second is white. A white body that closes above the second bar and reaches a new high above the previous two bars follows\" (p.406); mirror for three outside down", "E|[Choice] buy (sell) at the close of the third bar", "X|[Choice] close 5 bars later", "A|[Choice] 5: (1) small body = below the average body of the 10 bars before the pattern, large = above it; (2) engulfing compares bodies; (3) declining trend = first close below the close 10 bars earlier; (4) entry at the third close; (5) exit after 5 bars. One position at a time."],
             "Book market not stated; daily bars of the chosen instrument. No costs. Ranked fourth of the candle patterns (p.407); no trade figures printed."),
+        d("kdta_starc", "STARC band breakout", "Ch 14 · Bands (p.305-306)", "Long/Short", Live, false, &[],
+            &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
+              "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
+              "X|[Choice] the opposite signal reverses the position",
+              "A|[Choice] 4: (1) band width = 1 ATR (p.k; the book prints no multiplier); (2) the average is of closes and the ATR a simple mean; (3) a close beyond the band, filled at that close; (4) exit on the opposite breakout. The book's breakout use is its general remark on bands."],
+            "Book market not stated; daily bars of the chosen instrument. No costs. No figures printed."),
         nt("kdta_connors_wr", "Connors wide-range bar reversal", "Ch 17 · Wide-range bar (p.391)", "Long/Short",
            "duplicate: Connors's Wide Range Exhaustion Gap Reversal is already in the vault (ats_wide_range_gap, also btp2_wide_range_exhaustion_gap_long and _short); K&D only cites it",
            &["E|\"place a buy entry stop at the first day's close with a protection stop at the first day's low\" (p.391)", "X|\"sell on the close, or if the close on the action day is within 10-15% of the high sell on the next day opening\""]),
@@ -234,6 +240,7 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_breakaway_gap" => ("kdta_short_term", "K&D short-term patterns", "Breakaway gap"),
         "kdta_three_inside" => ("kdta_short_term", "K&D short-term patterns", "Three inside"),
         "kdta_three_outside" => ("kdta_short_term", "K&D short-term patterns", "Three outside"),
+        "kdta_starc" => ("kdta_bands", "K&D bands", "STARC breakout"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
         _ if id.starts_with("kdta_") => ("kdta_other", "K&D cited rules (not testable)", ""),
@@ -246,6 +253,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let base = id.trim_end_matches("_nse");
     Some(match base {
         "kdta_crabel_inside" | "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
+        "kdta_starc" => vec![p("k", "Band width in 5-day average true ranges", 1.0, 0.5, 3.0, 0.25)],
         "kdta_crabel_nr" => vec![p("nr", "Narrow range over N days (4 or 7)", 4.0, 4.0, 7.0, 3.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
         "kdta_rsi_wrong_long" | "kdta_rsi_wrong_short" => vec![
@@ -467,7 +475,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
             }
             out
         }
-        "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => patterns::trades(base, x, from, to, g("nr") as usize),
+        "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
         "kdta_two_bar" => {
             // lane D3 (PASS 3): stop entries one tick beyond the signal bar, exit stop at the completed day's low (high), same-side stops only
             let off = g("tick").max(0.0) * x.market_tick();

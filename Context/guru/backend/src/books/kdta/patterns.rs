@@ -6,8 +6,8 @@ fn trade(dir: f64, i: usize, px: f64, xi: usize, xp: f64, why: &str, kind: &'sta
     Trade { dir, legs: vec![Leg { i, px, w: 1.0 }], exit_i: xi, exit_px: xp, reason: why.into(), entry_kind: kind, signal_i: xi, open, exits: vec![] }
 }
 
-/// `nr`: the NR-n length of kdta_crabel_nr (4 or 7).
-pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize) -> Vec<Trade> {
+/// `nr`: the NR-n length of kdta_crabel_nr (4 or 7). `k`: the STARC band width in ATRs.
+pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize, k: f64) -> Vec<Trade> {
     let (o, h, l, c) = (&x.o, &x.h, &x.l, &x.c);
     let inside = |s: usize| h[s] < h[s - 1] && l[s] > l[s - 1];
     let body = |j: usize| (c[j] - o[j]).abs();
@@ -96,6 +96,20 @@ pub fn trades(id: &str, x: &Ctx, from: usize, to: usize, nr: usize) -> Vec<Trade
                     break;
                 }
             }
+        }
+        "kdta_starc" => {
+            let tr = |j: usize| if j == 0 { h[0] - l[0] } else { h[j].max(c[j - 1]) - l[j].min(c[j - 1]) };
+            let mut pos: Option<(usize, f64)> = None;
+            for i in from.max(5)..=to {
+                let mid = c[i - 4..=i].iter().sum::<f64>() / 5.0;
+                let band = k * (i - 4..=i).map(tr).sum::<f64>() / 5.0;
+                let eps = 1e-9 * mid.abs(); // an exact tie is not "beyond"
+                let dir = if c[i] > mid + band + eps { 1.0 } else if c[i] < mid - band - eps { -1.0 } else { continue };
+                if pos.is_some_and(|(_, d)| d == dir) { continue; }
+                if let Some((e, d)) = pos { out.push(trade(d, e, c[e], i, c[i], "close beyond the other band", "close", false)); }
+                pos = (i < to).then_some((i, dir));
+            }
+            if let Some((e, d)) = pos { out.push(trade(d, e, c[e], to, c[to], "open", "close", true)); }
         }
         _ => {}
     }
