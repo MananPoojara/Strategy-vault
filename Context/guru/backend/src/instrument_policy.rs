@@ -158,7 +158,7 @@ fn connors_final_symbol_issue(def:&StrategyDef,ticker:&str,native_stock:bool,us:
 pub const NYSE_BREADTH_RULES:&[(&str,&str)]=&[("ats","ats_trin_thrust"),("ats","ats_padi"),("hfm","hfm_chadtp"),
     ("ptjmt","ptjmt_trin_reversals"),("ptjmt","ptjmt_trin_reversals_20"),("ptjmt","ptjmt_trin_thrusts"),("ptjmt","ptjmt_padi"),
     ("spmt","spmt_trin_1"),("spmt","spmt_trin_2"),("spmt","spmt_trin_3"),("spmt","spmt_trin_4"),("spmt","spmt_trin_5"),("spmt","spmt_nyse_adv"),
-    ("ss","ss_ad_market_buster"),("cmtl1","cmtl1_ad_3day")];
+    ("ss","ss_ad_market_buster"),("ss","ss_arms_index_5ma"),("cmtl1","cmtl1_ad_3day")];
 pub const NYSE_BREADTH_LABEL:&str="The book traded S&P 500 futures on NYSE breadth (NYSE TRIN / NYSE advances and declines). The signal is read from the real NYSE breadth series with the book's NYSE thresholds; runs on US indices, ETFs and stocks other than the book's market are a declared application (user request 26 Oct 2026), not the author's test. NYSE breadth in the vault ends on 2020-02-10 and is missing on a few days (for example 1999-11-26, 2002-06-20, 2019-08-20); a run uses the longest stretch with no missing day. Indian instruments are not run on this NYSE series (it measures another market and has a different calendar); the NSE-breadth twin card runs them on the real NSE breadth (R4 #340).";
 pub const SPMT_BREADTH_LABEL:&str="The course signals on SPY with the NYSE TRIN / NYSE advancers. On US instruments the signal is read from the real NYSE breadth series (to 2020-02-10, missing on a few days; a run uses the longest stretch with no missing day), a declared application beyond the author's market. On Indian instruments (NIFTY 50, NIFTYBANK, NIFTYMIDCAP100) the vault has no NYSE breadth on the Indian calendar, so R4 #340 reads the real NSE breadth it holds (extra_data/india TRIN / ADV) with the course's NYSE thresholds unchanged. NSE breadth behaves differently (TRIN median 0.70 vs NYSE 0.93; it fires 2-3x more often): a declared adaptation, not the author's test, UNVERIFIED.";
 pub fn nyse_breadth(def:&StrategyDef)->bool {NYSE_BREADTH_RULES.contains(&(def.book,def.id))}
@@ -168,7 +168,7 @@ pub fn nyse_breadth(def:&StrategyDef)->bool {NYSE_BREADTH_RULES.contains(&(def.b
 /// Rules, parameters, thresholds and calculations are unchanged; US instruments stay refused (no NYSE series on an NSE rule).
 pub const NSE_BREADTH_TWINS:&[(&str,&str)]=&[("ats","ats_trin_thrust_nse"),("ats","ats_padi_nse"),("hfm","hfm_chadtp_nse"),
     ("ptjmt","ptjmt_trin_reversals_nse"),("ptjmt","ptjmt_trin_reversals_20_nse"),("ptjmt","ptjmt_trin_thrusts_nse"),("ptjmt","ptjmt_padi_nse"),
-    ("ss","ss_ad_market_buster_nse")];
+    ("ss","ss_ad_market_buster_nse"),("ss","ss_arms_index_5ma_nse")];
 pub const NSE_TWIN_LABEL:&str="Also admitted on every Indian index and on actual Indian stocks (user rule 22 Oct 2026; R1 audit 19 Nov 2026): the stock is traded on the market-wide NSE breadth signal, as the NYSE version is on US stocks. Rules, parameters and thresholds are unchanged; US instruments are not run. The ATS/PTJ/Street Smarts/HFM label above still applies: a declared adaptation, UNVERIFIED on the selected instrument.";
 pub fn nse_breadth_twin(def:&StrategyDef)->bool {NSE_BREADTH_TWINS.contains(&(def.book,def.id))}
 // ---------------------------------------------------------------- end NYSE breadth
@@ -640,7 +640,7 @@ pub fn nse_breadth_held(def:&StrategyDef,_ticker:&str)->Option<Issue> {
     held.then(||Issue{status:"needs_data",note:"Held: this rule uses the book's NYSE TRIN/advance-decline thresholds; NSE breadth behaves differently (e.g. TRIN median 0.70 vs NYSE 0.93; fires 2-3x more often), so the thresholds are not calibrated for India. Not published until recalibrated and reviewed.".into()})
 }
 pub const NSE_BREADTH_LABEL:&str="The book traded S&P 500 futures on NYSE breadth (TRIN / advances and declines) with NYSE-calibrated thresholds. Here the signal is read from the real NSE breadth the vault holds (extra_data/india) with the book's thresholds unchanged. NSE breadth behaves differently (TRIN median 0.70 vs NYSE 0.93; it fires 2-3x more often), so this is a declared adaptation, not the author's test, and it is UNVERIFIED.";
-pub fn nse_breadth(def:&StrategyDef)->bool {matches!(def.id,"ats_trin_thrust_nse"|"ats_padi_nse"|"ptjmt_trin_reversals_nse"|"ptjmt_trin_reversals_20_nse"|"ptjmt_trin_thrusts_nse"|"ptjmt_padi_nse"|"ss_ad_market_buster_nse"|"hfm_chadtp_nse"|"spmt_trin_1"|"spmt_trin_2"|"spmt_trin_3"|"spmt_trin_4"|"spmt_trin_5"|"spmt_nyse_adv")}
+pub fn nse_breadth(def:&StrategyDef)->bool {matches!(def.id,"ats_trin_thrust_nse"|"ats_padi_nse"|"ptjmt_trin_reversals_nse"|"ptjmt_trin_reversals_20_nse"|"ptjmt_trin_thrusts_nse"|"ptjmt_padi_nse"|"ss_ad_market_buster_nse"|"ss_arms_index_5ma_nse"|"hfm_chadtp_nse"|"spmt_trin_1"|"spmt_trin_2"|"spmt_trin_3"|"spmt_trin_4"|"spmt_trin_5"|"spmt_nyse_adv")}
 /// IN1 / R4 #347: count-threshold NSE twins carry their own MEASURED firing rates (1999-11-09..2020-02-10 overlap, NSE vs NYSE), not the generic "fires 2-3x more often".
 pub fn nse_count_label(def:&StrategyDef)->Option<&'static str> {Some(match def.id {
     "ch_ntt_to_buy_nse"=>"The book tested the thrust-oscillator buy (21-day SMA of TO below -0.3, then above its 13-day EMA) on NYSE breadth and the DJIA (Table 6.2). Here TO is built from the real NSE advances, declines and volumes (extra_data/india) with the -0.3 level unchanged (R4 #347). Measured over 1999-11-09 to 2020-02-10: the 21-day SMA is below -0.3 on 2.9% of NSE days against 0.6% of NYSE days, and the buy fires 40 times on NSE (1.97 a year) against 11 times on NYSE (0.54 a year). A declared adaptation, not the author's test, UNVERIFIED.",
@@ -702,6 +702,8 @@ pub fn policy(def:&StrategyDef)->Policy {
         p.requirement="index_etf_or_stock";p.allowed_types=&["index","etf","individual_stock"];
         p.preferred_basket=Some("nifty50");p.market_adaptation=true;
     }
+    // R4 #376/#1073: re-opened on the Nifty indices but never source-admitted. Not a reviewed_cash_rule, so the gate withhold still applies everywhere else.
+    if matches!(def.id,"masmt_vakkur_may_oct"|"mjlbb_mae3_50") && p.requirement=="source_review_required" {p.requirement="index";p.allowed_types=&["index"];}
     if t2w_money_flow(def) {p=stock("Swing Traders Edge / RVT manuals: a US stock-universe method with a dollar money-flow floor (R4 #759).");}
     p.native_currency_constraint=match (def.book,def.id) {
         ("t2w","t2w_ste"|"t2w_ste_aggr"|"t2w_rvt")=>Some("The manual requires 20-day money flow above a fixed US dollar amount (STE $4,000,000; RVT $5,000,000) on US stocks. A dollar amount is not converted to rupees (R4 #759.1)."),
@@ -1992,7 +1994,6 @@ pub fn held_reason(id:&str)->Option<&'static str> {
         "btp_momentum_gap"=>"Held: rules not fully defined. The book does not say what counts as a gap (open above yesterday's close, or above yesterday's high) and gives no stop or trailing-stop level, so both the entry and the exit would be the vault's choice.",
         // connors-leftovers (22 Oct 2026): plain card reasons for the remaining held Connors rules
         "ss_momentum_pinball"=>"Held: needs intraday data. Momentum Pinball buys or sells a break of the first trading hour's high or low; the vault holds daily bars only, so the first-hour range of each day is unknown.",
-        "ss_arms_index_5ma"|"ss_arms_index_5ma_nse"=>"Held: rules not fully defined. The book shows the 5-day average of the Arms reading as an indicator reading and leaves the trade to the reader (\"determine for yourself\", pp.181-182); there is no exit or entry to test. The series it reads are held: the block is the missing rule, not data.",
         "oiss_plus_three_put"|"oiss_plus_three_call"=>"Held: needs option prices. OISS Plus Three sells index options; the vault has no US option prices, and for India the engine cannot yet value open option positions, so the result would not be the option trade the book describes.",
         "spmt_tick"=>"Held: needs NYSE TICK data. This rule reads the NYSE TICK at the close each day; the vault has no TICK history for the US or India.",
         "spmt_multi5"|"spmt_multi9"|"spmt_mts"=>"Held: needs NYSE TICK data. The Market Timing System counts how many of the course's 30 daily signals fire, and one of those signals is the NYSE TICK, which the vault does not have; counting only the other signals would be a different system.",
@@ -3755,7 +3756,7 @@ mod tests {
         use crate::books::ss;
         let cat=ss::catalogue();
         let admitted:Vec<&str>=cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)).map(|d|d.id).collect(); // intraday phase 1 ids: own test
-        assert_eq!(admitted.len(),32); // with the two Fresh ADX studies (R4 #889)
+        assert_eq!(admitted.len(),34); // with the two Fresh ADX studies (R4 #889)
         assert!(admitted.iter().all(|id|ss::REVIEWED_DAILY.contains(id)));
         for d in cat.iter().filter(|d|reviewed_cash_rule(d)&&!intraday_p1(d)) {
             let stock=ss::STOCK_SHOWN.contains(&d.id);let also=ss::STOCK_ALSO.contains(&d.id);
@@ -3766,17 +3767,25 @@ mod tests {
             assert_eq!(check(d,"QQQ",false).is_none(),(stock||(open&&!nse_breadth_twin(d)))&&!ep6("QQQ"),"{}",d.id); // R1 audit: the NSE twin refuses US instruments
             let futures=["SPX","NDX","DJI","SPY","NIFTY 50","NIFTYBANK"];
             match d.id {
-                "ss_ad_market_buster" => for t in futures {assert_eq!(check(d,t,false).is_none(),!t.starts_with("NIFTY"),"{t}");}, // NYSE breadth: every US instrument
-                "ss_ad_market_buster_nse" => for t in futures {assert_eq!(check(d,t,false).is_none(),t.starts_with("NIFTY"),"{t}");}, // R4 #340: NSE breadth on the NIFTY indices; R1 audit: also Indian stocks (check_native)
+                "ss_ad_market_buster" | "ss_arms_index_5ma" => for t in futures {assert_eq!(check(d,t,false).is_none(),!t.starts_with("NIFTY"),"{t}");}, // NYSE breadth: every US instrument
+                "ss_ad_market_buster_nse" | "ss_arms_index_5ma_nse" => for t in futures {assert_eq!(check(d,t,false).is_none(),t.starts_with("NIFTY"),"{t}");}, // R4 #340: NSE breadth on the NIFTY indices; R1 audit: also Indian stocks (check_native)
                 _ => for t in futures {assert!(check(d,t,false).is_none()||m3_withdrawn(d.id,t)||ep6(t),"{} {t}",d.id);},
             }
             assert!(!reviewed_cash_rule(&def(d.id,"vixr")));
         }
         // Held: gate-withheld, data-missing, discretionary or no trade rule in the book.
-        for id in ["ss_turtle_soup","ss_adx_gapper_no_gap","ss_spike_and_ledge","ss_fakeout_shakeout","ss_three_little_indians","ss_wolfe_wave","ss_morning_news_reversal","ss_big_picture_news_reversal",/* ss_smart_money_index: lane K75 minute admission */"ss_tick_divergence","ss_tick_extreme_next_day","ss_arms_index_5ma","ss_arms_index_5ma_nse"] {
+        for id in ["ss_turtle_soup","ss_adx_gapper_no_gap","ss_spike_and_ledge","ss_fakeout_shakeout","ss_three_little_indians","ss_wolfe_wave","ss_morning_news_reversal","ss_big_picture_news_reversal",/* ss_smart_money_index: lane K75 minute admission */"ss_tick_divergence","ss_tick_extreme_next_day"] {
             let d=def(id,"ss");
             assert!(!reviewed_cash_rule(&d),"{id}");
             assert_eq!(policy(&d).requirement,"source_review_required");
+        }
+    }
+    #[test]
+    fn r376_cards_admit_indices_but_stay_withheld_outside_india() {
+        for (id,book) in [("masmt_vakkur_may_oct","masmt"),("mjlbb_mae3_50","mjlbb")] {
+            let d=def(id,book);
+            assert!(check(&d,"NIFTY 50",false).is_none(),"{id}");
+            assert!(check(&d,"SPY",false).is_some() && !reviewed_cash_rule(&d),"{id}");
         }
     }
     #[test]
@@ -3979,7 +3988,7 @@ mod tests {
         }
         assert!(open_instrument_label(&def("s12345","stc9")).unwrap().contains("leveraged"));
         assert!(open_instrument_label(&def("s12345","other")).is_none());
-        for id in [/* ss_smart_money_index: lane K75 */ /* ss_momentum_pinball: intraday phase 1 admission */"ss_arms_index_5ma","ss_arms_index_5ma_nse",/* oiss_plus_three_*: options phase 2 admission */"spmt_tick","spmt_multi5","spmt_multi9","spmt_mts","spmt_dt_gapdown","spmt_dt_unch","spmt_dt_gapup","cwin_vix_gap_window","hfm_hv",/* hfm_und: options phase 2 (lane K34) */"btp_bottom_reversal_long","btp_momentum_gap"] {
+        for id in [/* ss_smart_money_index: lane K75 */ /* ss_momentum_pinball: intraday phase 1 admission *//* oiss_plus_three_*: options phase 2 admission */"spmt_tick","spmt_multi5","spmt_multi9","spmt_mts","spmt_dt_gapdown","spmt_dt_unch","spmt_dt_gapup","cwin_vix_gap_window","hfm_hv",/* hfm_und: options phase 2 (lane K34) */"btp_bottom_reversal_long","btp_momentum_gap"] {
             assert!(held_reason(id).is_some_and(|r|r.starts_with("Held: ")),"{id}");
         }
         for id in ["hfm_ndxspx","s12345","price","ststw_cum_rsi_35","ststw_cum_rsi_50","ststw_vix_stretch"] {assert!(held_reason(id).is_none(),"{id}");}

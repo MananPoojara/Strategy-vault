@@ -23,12 +23,12 @@ pub const BOOK: &str = "ss";
 /// independent chronological Python ledger check. Declared application of futures/stock studies to actual
 /// index/ETF prices (and actual stocks for `STOCK_SHOWN`); no futures dollars or book performance claimed.
 /// Held (not listed): Turtle Soup, 80-20's, Momentum Pinball, ADX no-gap variant, chart patterns, news,
-/// Smart Money / TICK / Arms indicators.
+/// Smart Money / TICK indicators. The Arms Index 5-day average is admitted by R4 #1073 (levels and hold printed, pdf p.170).
 /// Fresh ADX (withheld by R4 #303) is admitted by R4 #889: unverified, not reproduced.
 pub const REVIEWED_DAILY: &[&str] = &[
     "ss_turtle_soup_plus_one", "ss_2_period_roc", "ss_anti", "ss_anti_3_10", "ss_anti_trigger", "ss_holy_grail",
     "ss_adx_gapper", "ss_whiplash", "ss_three_day_unfilled_gap", "ss_id_nr4", "ss_hist_vol_crabel",
-    "ss_ad_market_buster", "ss_ad_market_buster_nse",
+    "ss_ad_market_buster", "ss_ad_market_buster_nse", "ss_arms_index_5ma", "ss_arms_index_5ma_nse",
     "ss_study_close_upper_90", "ss_study_close_upper_80", "ss_study_close_lower_10", "ss_study_close_lower_20",
     "ss_study_wr7_high_close", "ss_study_wr7_low_close", "ss_study_rocrsi_buy", "ss_study_rocrsi_sell",
     "ss_study_fresh_roc_buy", "ss_study_fresh_roc_sell", "ss_study_oops_buy", "ss_study_oops_sell",
@@ -47,15 +47,15 @@ pub const STOCK_ALSO: &[&str] = &["ss_turtle_soup_plus_one", "ss_holy_grail", "s
 /// times the S&P on NYSE breadth (SPX/SPY) and NIFTY 50 on NSE breadth.
 pub fn admitted_symbol(id: &str, ticker: &str) -> bool {
     match id {
-        "ss_ad_market_buster" => matches!(ticker, "SPX" | "SPY"),
-        "ss_ad_market_buster_nse" => matches!(ticker, "NIFTY 50" | "NIFTYBANK" | "NIFTYMIDCAP100"), // R4 #340
+        "ss_ad_market_buster" | "ss_arms_index_5ma" => matches!(ticker, "SPX" | "SPY"),
+        "ss_ad_market_buster_nse" | "ss_arms_index_5ma_nse" => matches!(ticker, "NIFTY 50" | "NIFTYBANK" | "NIFTYMIDCAP100"), // R4 #340
         _ if STOCK_SHOWN.contains(&id) => true,
         _ => reviewed_daily(id) && matches!(ticker, "SPX" | "NDX" | "DJI" | "SPY" | "NIFTY 50" | "NIFTYBANK"),
     }
 }
 /// Every admitted rule except the close-only 2-period ROC fills or exits at the open (stop gaps, next-open orders).
 /// The Fresh ADX studies enter and exit at closes only (R4 #297 admission, lane R2D).
-pub fn reads_open(id: &str) -> bool { reviewed_daily(id) && id != "ss_2_period_roc" }
+pub fn reads_open(id: &str) -> bool { reviewed_daily(id) && !matches!(id, "ss_2_period_roc" | "ss_arms_index_5ma" | "ss_arms_index_5ma_nse") }
 
 // ---------------------------------------------------------------- indicators
 
@@ -1065,7 +1065,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "ss_smart_money_index" => vec![p("threshold_pct", "Day's reading beyond ± % (20 Dow pts ≈ 0.4%)", 0.4, 0.1, 1.0, 0.1), side()],
         "ss_tick_extreme_next_day" => vec![p("level", "TICK beyond ±", 400.0, 300.0, 1000.0, 50.0), side()],
         "ss_arms_index_5ma" | "ss_arms_index_5ma_nse" => vec![p("avg_len", "TRIN moving average days", 5.0, 3.0, 10.0, 1.0), p("buy_level", "Buy: average above", 1.2, 1.0, 1.6, 0.05),
-            p("sell_level", "Sell: average below", 0.8, 0.5, 1.0, 0.05), p("hold", "Out on the close N days later", 3.0, 1.0, 5.0, 1.0), side()],
+            p("sell_level", "Sell: average below", 0.8, 0.5, 1.0, 0.05), p("hold", "Out on the close N days later (book: one to three)", 3.0, 1.0, 3.0, 1.0), side()],
         "ss_ad_market_buster" | "ss_ad_market_buster_nse" => vec![p("ad_avg", "A-D average days", 3.0, 2.0, 5.0, 1.0), p("rsi_len", "RSI period", 3.0, 2.0, 5.0, 1.0), p("ob", "Overbought", 70.0, 60.0, 85.0, 5.0),
             p("os", "Oversold", 30.0, 15.0, 40.0, 5.0), p("thrust", "Max one-day RSI change", 40.0, 20.0, 60.0, 5.0), p("ema_len", "Trend EMA", 100.0, 50.0, 200.0, 10.0),
             p("hold", "Exit on the close N days after entry", 3.0, 1.0, 5.0, 1.0), p("stop_pct", "Stop %", 2.0, 1.0, 4.0, 0.5), p("entry_mode", "[Not from the book] entry: 0 signal close, 1 next open", 1.0, 0.0, 1.0, 1.0), p("cross", "Uptick must also cross back over 30 (downtick under 70): 0 no (book text, default), 1 yes (reading fitted to p.227's win% / PF)", 0.0, 0.0, 1.0, 1.0), side()],
