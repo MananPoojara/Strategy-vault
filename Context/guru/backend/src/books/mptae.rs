@@ -8,7 +8,7 @@ use crate::books::mpts::sma;
 pub const BOOK: &str = "mptae";
 
 /// Admitted after the 2026-10-23 reading and independent ledgers (authors/pring/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
+pub const REVIEWED: &[&str] = &["mptae_ma40w", "mptae_1030w", "mptae_russell", "mptae_tw9m", "mptae_peak_trough", "mptae_island", "mptae_roc9m20"]; // mptae_coppock: held, lead decision 197 (COPPOCK_HELD)
 const COPPOCK_HELD: &str = "the book gives the buy only (\"takes on significance only when it falls below the 0 reference line and then rises\", p.116) and no exit; under the user's 30 Oct rule (lead decisions 55, 81, which override 42 here) a rule with no exit is held and the vault does not add its own standard exits; the Middleton hold-N-months exit is another source (S&C V.12:11) (lead decision 197)";
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
@@ -39,6 +39,19 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|\"Buy signals are given whenever the trade-weighted index crosses above its 9-month moving average and this is confirmed by a crossover of the 12-month ROC index above its 9-month moving average.\" (p.354)",
             "X|\"Such signals remain in force until both crossovers occur in a negative way. A sell signal is not triggered if the trade-weighted index alone crosses below its moving average\" (p.354)"],
           LONG),
+        d("mptae_peak_trough", "Peak-and-trough progression reversal (5% swings)", "Ch.3 · Dow Theory / peak-and-trough (p.22-29)",
+          &["E|A rising series of peaks and troughs stays in force until it is broken: buy when a higher trough is followed by a close above the last rally peak (p.22-29)",
+            "X|Sell when a lower rally peak is followed by a close below the prior trough"],
+          "[R4 #1058, 3 choices] swing = a 5% reversal of the closes (the book's zigzag example; p.pct); closes, not highs and lows; long or cash (p.short = 1 reverses). Starts flat and bearish, so the first buy signal is taken. Fill at the signal close."),
+        d("mptae_island", "One-bar island reversal", "Ch.9 · Price patterns (p.217-218)",
+          &["F|After a strong move, one bar left alone by a gap on each side (p.217-218)",
+            "E|Island bottom: gap down into the bar, gap up out of it; buy at the close of the gap-up bar. Island top mirrors it",
+            "X|[Our choice] out on an island top, or on a close below the island bar's low"],
+          "[R4 #1058, 3 choices] strong move = the close before the island moved at least p.move % (5) in p.look sessions (20); entry at the close of the second gap bar; exit on the opposite island or a close beyond the island bar. Long only by default (p.short = 1 adds the short side)."),
+        d("mptae_roc9m20", "S&P 9-month rate of change: buy back above -20%, sell back below +20%", "Ch.21 · Market indicators (p.451-453)",
+          &["E|Buy when the 9-month ROC recrosses above -20% (or touches it and turns up) (p.451-453)",
+            "X|Sell when it recrosses below +20%"],
+          "[R4 #1058, 2 choices] month-end closes; long or cash (p.short = 1 reverses). The book applies it to the S&P Composite; other instruments are a declared application."),
         StrategyDef { status: NotTestable(COPPOCK_HELD), ..d("mptae_coppock", "Coppock long-term momentum buy (10-month weighted average of 11- and 14-month ROC) with standard exits", "Ch.8 · Rate of Change (p.116-117)",
           &["F|\"the smoothing is a 10-month weighted average of 11- and 14-month rates of change of DJIA monthly closing prices\" (p.116)",
             "E|\"this index has been found useful for market bottoms rather than tops, so the momentum curve takes on significance only when it falls below the 0 reference line and then rises\" (p.116): buy at the month-end close when the curve turns up from below zero",
@@ -62,6 +75,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "mptae_1030w" => ("mptae_ma", "Pring TA Explained MA rules", "10/30 weeks with slope"),
         "mptae_russell" => ("mptae_ma", "Pring TA Explained MA rules", "Russell 13/50 weeks"),
         "mptae_tw9m" => ("mptae_ma", "Pring TA Explained MA rules", "9-month MA + ROC confirmation"),
+        "mptae_peak_trough" => ("mptae_px", "Pring TA Explained price patterns", "Peak-and-trough reversal"),
+        "mptae_island" => ("mptae_px", "Pring TA Explained price patterns", "One-bar island"),
+        "mptae_roc9m20" => ("mptae_mom", "Pring TA Explained momentum", "9-month ROC +/-20%"),
         "mptae_coppock" => ("mptae_mom", "Pring TA Explained momentum", "Coppock buy, standard exits"),
         _ if id.starts_with("mptae_") => ("mptae_nt", "Pring TA Explained (not testable)", "-"),
         _ => return None,
@@ -76,6 +92,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "mptae_1030w" => vec![p("fast", "Fast MA (weeks)", 10., 2., 26., 1.), p("slow", "Slow MA (weeks)", 30., 5., 60., 1.), short],
         "mptae_russell" => vec![p("fast", "Fast MA (weeks)", 13., 2., 26., 1.), p("slow", "Slow MA (weeks)", 50., 10., 80., 1.), short],
         "mptae_tw9m" => vec![p("ma", "MA (months)", 9., 2., 24., 1.), p("roc", "ROC (months)", 12., 3., 24., 1.), short],
+        "mptae_peak_trough" => vec![p("pct", "Swing size, % reversal of the close", 5., 1., 20., 0.5), short],
+        "mptae_island" => vec![p("move", "Prior move into the island, %", 5., 0., 40., 1.), p("look", "Sessions for the prior move", 20., 5., 60., 1.), short],
+        "mptae_roc9m20" => vec![p("roc", "ROC, months", 9., 3., 24., 1.), p("level", "Level, % (buy at minus, sell at plus)", 20., 5., 50., 1.), short],
         "mptae_coppock" => vec![p("exit", "Exit: 0 = after hold bars, 1 = 2 x ATR(5) trail, 2 = first up close [0-2 not from the book]; 3 = Middleton: hold N months (S&C V.12:11, 1994)", 0., 0., 3., 1.),
                                 p("hold", "[Not from the book] bars held (3 / 5 / 10)", 10., 3., 10., 1.),
                                 p("months", "Exit 3: months held (Middleton 'about two years' = 24; he also measured 6 / 12 / 18)", 24., 1., 36., 1.),
@@ -160,9 +179,65 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let st: Vec<Option<i8>> = (0..n).map(|i| match (sign(c[i], m[i]), sign(r[i], rm[i])) { (Some(a), Some(b)) if a == b => Some(a), _ => None }).collect();
             states(x, from, to, &st, long_only, [&format!("price and ROC above their {mn}-month averages"), &format!("price and ROC below their {mn}-month averages")])
         }
+        "mptae_peak_trough" => states(x, from, to, &peak_trough(c, g("pct") / 100.), long_only, ["higher trough, then a close above the last peak", "lower peak, then a close below the prior trough"]),
+        "mptae_island" => island(x, from, to, g("move") / 100., u("look"), !long_only),
+        "mptae_roc9m20" => {
+            let (rn, lv) = (u("roc"), g("level"));
+            let r = on_ends(&mo, c, |v| (0..v.len()).map(|i| if i >= rn { 100. * (v[i] / v[i - rn] - 1.) } else { f64::NAN }).collect());
+            let mut st = vec![None; n];
+            if n > 0 { st[0] = Some(-1); }
+            let mut prev = f64::NAN;
+            for i in (0..n).filter(|&i| mo[i]) {
+                if prev <= -lv && r[i] > -lv { st[i] = Some(1) } else if prev >= lv && r[i] < lv { st[i] = Some(-1) }
+                prev = r[i];
+            }
+            states(x, from, to, &st, long_only, ["ROC back above the lower level", "ROC back below the upper level"])
+        }
         "mptae_coppock" => coppock(x, from, to, &mo, g("exit").round() as i64, u("hold"), u("months"), g("avg") >= 0.5),
         _ => return None,
     })
+}
+
+/// p.22-29: swings are confirmed by a `pct` reversal of the closes; +1 = higher trough then a close above the last peak, -1 = the mirror.
+fn peak_trough(c: &[f64], pct: f64) -> Vec<Option<i8>> {
+    let mut st = vec![None; c.len()];
+    if c.is_empty() { return st; }
+    st[0] = Some(-1); // flat until the first buy
+    let (mut peaks, mut lows) = (Vec::<f64>::new(), Vec::<f64>::new());
+    let (mut hi, mut lo, mut leg) = (c[0], c[0], 0i8);
+    for i in 1..c.len() {
+        hi = hi.max(c[i]);
+        lo = lo.min(c[i]);
+        if leg >= 0 && c[i] <= hi * (1. - pct) { peaks.push(hi); leg = -1; lo = c[i]; }
+        else if leg <= 0 && c[i] >= lo * (1. + pct) { lows.push(lo); leg = 1; hi = c[i]; }
+        let (np, nl) = (peaks.len(), lows.len());
+        if nl >= 2 && np >= 1 && lows[nl - 1] > lows[nl - 2] && c[i] > peaks[np - 1] { st[i] = Some(1) }
+        else if np >= 2 && nl >= 1 && peaks[np - 1] < peaks[np - 2] && c[i] < lows[nl - 1] { st[i] = Some(-1) }
+    }
+    st
+}
+
+/// p.217-218: one bar with a gap on each side, after a move of at least `mv` over `look` sessions.
+fn island(x: &Ctx, from: usize, to: usize, mv: f64, look: usize, shorts: bool) -> Vec<Trade> {
+    let (mut out, mut cur, mut edge) = (vec![], None::<Trade>, 0.0);
+    for i in from.max(look + 2)..=to {
+        let k = i - 1; // the island bar
+        let moved = x.c[k - 1] / x.c[k - 1 - look] - 1.;
+        let bottom = x.h[k] < x.l[k - 1] && x.l[i] > x.h[k] && moved <= -mv;
+        let top = x.l[k] > x.h[k - 1] && x.h[i] < x.l[k] && moved >= mv;
+        if let Some(t) = cur.as_ref() {
+            let out_now = if t.dir > 0. { top || x.c[i] < edge } else { bottom || x.c[i] > edge };
+            if out_now {
+                let mut t = cur.take().unwrap(); t.exit_i = i; t.exit_px = x.c[i]; t.signal_i = i; t.reason = "opposite island or close beyond the island".into(); out.push(t);
+            }
+        }
+        if cur.is_none() && (bottom || (top && shorts)) {
+            edge = if bottom { x.l[k] } else { x.h[k] };
+            cur = Some(open(if bottom { 1. } else { -1. }, i, x.c[i]));
+        }
+    }
+    if let Some(mut t) = cur { t.exit_i = to; t.exit_px = x.c[to]; t.signal_i = to; t.reason = "open".into(); t.open = true; out.push(t); }
+    out
 }
 
 fn g_short(schema: &[ParamDef], p: &Params) -> bool {
@@ -228,5 +303,12 @@ mod tests {
         let cv = coppock_curve(&m);
         assert!(cv[22].is_nan() && cv[23].is_finite() && cv[23] > 0.);
         assert!((wma(&[1., 2., 3.], 3)[2] - 14. / 6.).abs() < 1e-12);
+    }
+    /// R4 #1058: fall, higher trough, close above the last peak = buy; lower peak, close below the trough = sell.
+    #[test]
+    fn peak_trough_buys_the_higher_trough_and_sells_the_lower_peak() {
+        let c = [100., 90., 100., 92., 101., 110., 100., 106., 99.];
+        let st = peak_trough(&c, 0.05);
+        assert_eq!((st[4], st[8]), (Some(1), Some(-1)), "{st:?}");
     }
 }
