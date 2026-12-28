@@ -105,8 +105,29 @@ const CONV: &str = "One position at a time; an opposite Enter reverses (MetaStoc
 pub static KALOSZ: Book = Book { id: BOOK, sys: SYS, fml: FML, conv: CONV, cat: OnceLock::new(), par: OnceLock::new() };
 
 pub fn catalogue() -> Vec<StrategyDef> { KALOSZ.catalogue() }
-pub fn params(id: &str) -> Option<Vec<ParamDef>> { KALOSZ.params(id) }
-pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> { KALOSZ.run(id, x, from, to, p) }
+const DBS: &str = "kalosz_dynamic_breakout";
+pub fn params(id: &str) -> Option<Vec<ParamDef>> {
+    let mut v = KALOSZ.params(id)?;
+    if id == DBS { v.push(ParamDef { key: "stop1500", label: "1 = add the $1500 stop of Hill, Pruitt & Hill (0.6% of price, US only)", def: 0., min: 0., max: 1., step: 1. }); }
+    Some(v)
+}
+pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
+    let mut t = KALOSZ.run(id, x, from, to, p)?;
+    if id == DBS && p.get("stop1500").copied().unwrap_or(0.) >= 0.5 {
+        if !crate::books::putg::us_data(x) { return Some(vec![]); }
+        for q in &mut t { stop_out(q, x, 1500. / 250000.); }
+    }
+    Some(t)
+}
+/// Cut a trade at a percentage stop, checked from the bar after entry; flat then until the system's next trade.
+fn stop_out(q: &mut Trade, x: &Ctx, pct: f64) {
+    let Some(leg) = q.legs.first() else { return };
+    let (i, d, st) = (leg.i, q.dir, leg.px * (1. - q.dir * pct));
+    if let Some(j) = (i + 1..=q.exit_i).find(|&j| d * ((if d > 0. { x.l[j] } else { x.h[j] }) - st) <= 0.) {
+        q.exit_px = if d * (x.o[j] - st) <= 0. { x.o[j] } else { st };
+        (q.exit_i, q.signal_i, q.open, q.reason) = (j, j, false, "$1500 stop".into());
+    }
+}
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { KALOSZ.family_of(id) }
 
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {

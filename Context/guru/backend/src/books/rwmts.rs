@@ -514,7 +514,7 @@ fn params_base(id: &str) -> Option<Vec<ParamDef>> {
         "rwmts_dmi_adx" => vec![p("n", "DMI period", 10., 5., 30., 1.), p("lvl", "Entry level", 20., 5., 40., 1.), p("adx_n", "ADX period", 9., 5., 30., 1.), p("adx", "ADX threshold", 20., 10., 40., 1.)],
         "rwmts_cb20" => vec![p("n", "Channel days", 20., 5., 100., 1.)],
         "rwmts_cb20_stop3" => vec![p("n", "Channel days", 20., 5., 100., 1.), p("stop", "Stop % of entry", 3., 1., 5., 0.5)],
-        "rwmts_bb_break" => vec![p("n", "Band days", 20., 10., 50., 1.), p("k", "Standard deviations", 2., 1., 3., 0.25)],
+        "rwmts_bb_break" => vec![p("n", "Band days", 20., 10., 50., 1.), p("k", "Standard deviations", 2., 1., 3., 0.25), p("hill_b", "1 = Hill's Test B (Ultimate Trading Guide p.178): no 20-day exit, $1500 stop only (0.6% of price, US only)", 0., 0., 1., 1.)],
         "rwmts_rsi200" => vec![p("rsi_in", "Entry RSI period", 9., 2., 20., 1.), p("lo", "Long entry RSI below", 35., 10., 50., 1.), p("hi", "Short entry RSI above", 65., 50., 90., 1.),
             p("rsi_out", "Exit RSI period", 14., 2., 30., 1.), p("xl", "Long exit RSI crosses above", 60., 40., 80., 1.), p("xs", "Short exit RSI crosses below", 40., 20., 60., 1.),
             p("ma", "Trend MA days", 200., 50., 300., 10.), p("stop", "Stop % of entry", 2.5, 0.5, 6., 0.5)],
@@ -743,8 +743,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         "rwmts_bb_break" => {
             let (n, k) = (u("n"), g("k"));
             let (m, s) = (sma(c, n), sd(c, n));
+            let hill_b = g("hill_b") >= 0.5;
+            if hill_b && !crate::books::putg::us_data(x) { return Some(vec![]); }
             sim(x, from, to, &|i| if c[i] > m[i] + k * s[i] { 1 } else if c[i] < m[i] - k * s[i] { -1 } else { 0 },
-                &no_cx, &|t, _| (Some(m[t - 1]), None))
+                &no_cx, &|t, q| (Some(if hill_b { q.epx * (1.0 - q.dir * 1500.0 / 250000.0) } else { m[t - 1] }), None))
         }
         "rwmts_rsi200" | "rwmts_rsi200_usd" => {
             let (ri, ro, m) = (rsi(c, u("rsi_in")), rsi(c, u("rsi_out")), sma(c, u("ma")));
