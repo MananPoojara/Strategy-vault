@@ -146,6 +146,7 @@ fn nr4_trades_ep6(x: &Ctx, from: usize, to: usize, tick: f64, hold: usize, setup
         let mut e = E { dir: 0.0, fill: f64::NAN, stopped: None };
         let day = if on {
             let (o, h, l, c) = (x.o[i], x.h[i], x.l[i], x.c[i]);
+            crate::intraday::skip_excluded(x, i, &[crate::intraday::Level { up: true, px: up }, crate::intraday::Level { up: false, px: dn }]); // R4 #1077 (2)
             resolve_conv(x, i, true, &mut e, |z: &mut E| *z = entry_bar(x, i, up, dn),
                 |z: &mut E, hf: bool| { let mut v = entry_walk(x, i, up, dn, z, &[]); v.extend(entry_walk(x, i, up, dn, z, &bar_segs(o, h, l, c, hf))); v },
                 |z: &mut E, g: &[Seg]| entry_walk(x, i, up, dn, z, g))

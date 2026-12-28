@@ -126,7 +126,8 @@ fn walk_late<S: Clone>(x: &crate::connors::Ctx, i: usize, st: &S, walk: &impl Fn
     let at = crate::intraday::late_bar(i)?;
     let m = crate::intraday_w2b::day(x, i)?;
     let m = crate::intraday::from_entry(&m, Some(at));
-    Some(walk_minutes_from(m, m.first()?.o, true, st.clone(), walk))
+    let open = if crate::intraday::skipped(i) { x.o[i] } else { m.first()?.o }; // R4 #1077 (2): a gap to the late open
+    Some(walk_minutes_from(m, open, true, st.clone(), walk))
 }
 
 /// One fill of a bar walk: what happened (module code), at which price, and whether the path was moving up (the level is

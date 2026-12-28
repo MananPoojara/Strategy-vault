@@ -689,6 +689,10 @@ pub(crate) fn simulate(x: &Ctx, from: usize, to: usize, cfg: &Cfg, sig: impl Fn(
             }
             ev
         };
+        if pos.is_none() && cfg.order { // R4 #1077 (2)
+            let lv: Vec<_> = [(0, le, true), (1, se, false)].into_iter().filter(|q| !used[q.0]).filter_map(|(_, e, long)| match e { Some(Ent::Stop(lv)) => Some(crate::intraday::Level { up: long, px: lv }), Some(Ent::Limit(lv)) => Some(crate::intraday::Level { up: !long, px: lv }), _ => None }).collect();
+            crate::intraday::skip_excluded(x, i, &lv);
+        }
         let mut st = Bar3 { pos: pos.take(), used, out: vec![] };
         let day = crate::intraday_ep6::resolve(x, i, cfg.order, !crate::connors::dm_gt(h - o, o - l, o), &mut st,
             |s, hf| walk(s, &crate::intraday_ep6::bar_segs(o, h, l, c, hf)), &walk);
@@ -762,7 +766,9 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 if wd(i) != 1 { continue; }
                 let Some(b) = mm.day(&x.r[i].date) else { continue };
                 let st = |_: usize, px: f64| (sd.is_finite() && cfg.day0).then(|| Level { up: false, px: px - sd });
-                let Some((_, px, xs, a, xa)) = stop_entry_day_at(&b, 0, &[Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }], &st) else { continue };
+                let lv = [Level { up: true, px: o[i] + m * (h[i - 1] - l[i - 1]) }];
+                let at = crate::intraday::skip_excluded(x, i, &lv); // R4 #1077 (2)
+                let Some((_, px, xs, a, xa)) = stop_entry_day_at(crate::intraday::from_entry(&b, at), 0, &lv, &st) else { continue };
                 out.push(filled(&x.r[i].ticker, day_trade(1.0, i, px, i, xs.unwrap_or(c[i]), if xs.is_some() { "stop" } else { "time exit on the close" }, "stop", false), a, xa));
             }
             out

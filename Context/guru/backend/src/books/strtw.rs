@@ -692,6 +692,7 @@ fn run_gated(id: &str, x: &Ctx, from: usize, to: usize, p: &Params, ok: &[bool])
                 let limit = match late { Some(l) => match crate::intraday::limit_fill(x, i, d, lv_in, l.0) { Some(f) => Some(f), None => continue }, None => None };
                 let gapped = limit.map_or(if long { o < vlo } else { o > vhi }, |f| late.is_some_and(|l| f == l.0));
                 let oe = late.map_or(o, |l| l.0);
+                crate::intraday::skip_excluded(x, i, &[crate::intraday::Level { up: !long, px: lv_in }]); // R4 #1077 (2)
                 let walk = |z: &mut Mw, g: &[crate::intraday_ep6::Seg]| meander_walk(oe, cl, d, lv_in, lv_out, risk, z, g);
                 let mut z = Mw::default();
                 let day = crate::intraday_ep6::resolve_conv(x, i, ep6, &mut z, |_| {},

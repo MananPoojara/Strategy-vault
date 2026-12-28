@@ -208,6 +208,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 let Some(b) = crate::intraday_w2b::day(x, j) else { continue };
                 let lv = if d > 0.0 { h[i] } else { l[i] };
                 let (b, lv) = crate::intraday::gapped_entry(x, j, &b, d, lv);
+                let b = crate::intraday::from_entry(b, crate::intraday::skip_excluded(x, j, &[Level { up: d > 0.0, px: lv }])); // R4 #1077 (2)
                 let Some((_, px, st)) = stop_entry_day(b, 0, &[Level { up: d > 0.0, px: lv }], &|_, f| Some(Level { up: d < 0.0, px: f - d * stp })) else { continue };
                 out.push(match st { Some(xp) => day_trade(d, j, px, j, xp, "stop loss", "stop", false), None => day_trade(d, j, px, j, c[j], "exit on close", "stop", false) });
             }

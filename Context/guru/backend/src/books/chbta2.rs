@@ -135,6 +135,7 @@ pub(crate) fn run_sys_path(x: &Ctx, from: usize, to: usize, s: &Sys, minute: boo
                             use crate::intraday::{stop_entry_day, Level};
                             let (bars, lv) = crate::intraday::gapped_entry(x, i, &bars, d, lv);
                             let entry = [Level { up: d > 0., px: lv }];
+                            let bars = crate::intraday::from_entry(bars, crate::intraday::skip_excluded(x, i, &entry)); // R4 #1077 (2)
                             let pts = s.stop_pts;
                             match stop_entry_day(bars, 0, &entry, &|_, f| Some(Level { up: d < 0., px: f - d * pts })) {
                                 Some((_, f, Some(xp))) => out.push(done(Pos { px: f, ..p }, i, xp, "Initial stop · same day as entry (1-minute path)", i)),

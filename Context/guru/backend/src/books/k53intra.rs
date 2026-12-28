@@ -220,7 +220,11 @@ fn fibret(x: &Ctx, from: usize, to: usize, start: u16, on: [bool; 3]) -> Vec<Tra
         st.bar(z);
         st.live = std::mem::take(&mut next);
         let rest = st.rest_limits(&[1, 2, 3, 4, 5, 6]);
-        for q in z.m.iter().filter(|q| q.m >= rest) { st.walk(q, &orders, &fill); }
+        let skip = (z.first && st.pos.is_none()).then(|| { // R4 #1077 (2)
+            let lv: Vec<_> = st.live.iter().filter(|o| o.tag < 10).map(|o| crate::intraday::Level { up: o.up, px: o.lv }).collect();
+            crate::intraday::skip_excluded(x, z.i, &lv)
+        }).flatten();
+        for q in z.m.iter().filter(|q| q.m >= rest.max(skip.unwrap_or(0))) { st.walk(q, &orders, &fill); }
         st.flush(&x.r[0].ticker, &mut out);
         if z.first { nh = z.h; nl = z.l; nht = z.e; nlt = z.e; ntt = true; }
         let mp = st.dir();
