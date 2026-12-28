@@ -104,7 +104,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ..d(IDS[20], "P&F short: after a triple bottom break in a weak downtrend, short the rally", "dotip", "Short", &[
         "E|Dorsey's Trading Tips pdf pp.160-162: stock below its trend line, weak relative strength, a triple bottom broken: short the rally to resistance, the middle of the ten-week band (the 50-day average)",
         "X|buy stop: cover on the next double top buy signal; no profit target (the price objective and reward / risk test are not applied)",
-        "F|[3 unstated] (3) the rally = a column of X's with the close at or above the 50-day average; (1) the buy stop is that double top (the book says set one, not where); (2) the setup stays open until a double top buy or a new uptrend. The book says not all its listed conditions are needed; sector conditions are not run"]) });
+        "F|[3 unstated] (1) the buy stop is that double top (the book says set one, not where); (2) the setup stays open until a double top buy or a new uptrend; (3) the rally = a column of X's with the close at or above the 50-day average. The book says not all its listed conditions are needed; sector conditions are not run"]) });
     v.push(StrategyDef { status: Status::NeedsData("point-in-time sector member lists (the book wants 100 or more stocks per sector, p.268)"), dir: "Long",
         ..b(IDS[13], "Sector Bullish Percent reversal", &[], &["E|Dorsey p.266-275: buy a sector on a reversal up from below 30 percent bullish", "X|defense on a reversal down from above 70"]) });
     v.push(d(IDS[14], "P&F signals with the 45-degree trend line: longs above the bullish support line only, shorts below the bearish resistance line only", "dotip", "Long/Short", &[
