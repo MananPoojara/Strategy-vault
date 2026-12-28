@@ -50,7 +50,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             &["F|SMA(40) of highs and SMA(40) of lows form the channel; the whole bar lies above it (long) or below it (short); EMA(15) of closes moves in the trade direction (Aktien-Trading IV, ch.23, pp.152-153).",
               "E|Buy one tick above the high of the bar that made the local low (short: one tick below the low of the local-high bar); no entry when the open gaps past the level (p.153).",
               "X|A trailing stop moved under the low of each following bar (above the high for a short), the example of p.154."],
-            "[Declared adaptation + 4 counted unstated choices (R4 #1056); UNVERIFIED, chart examples only] Source: Joe Ross, Aktien-Trading Vol. IV, ch.23 (catalogue row D001042), PDF pp.152-156. Choices: (1) local low = a bar with a higher low on both sides, so it is known one bar later (mirror for a local high); (2) flat average = the EMA(15) is not rising (falling) from the bar before last to the last bar; (3) the exit is the trailed stop of p.154, not the three thirds of p.156 (cover costs, short objective, runner), which state no levels; (4) the order works until a newer local low, a bar back inside the channel, or a gap past it. Replaces the held source references jr_camelback_l / jr_camelback_s; same family. One unit, no costs."),
+            "[Declared adaptation + 4 counted unstated choices (R4 #1056); UNVERIFIED, chart examples only] Source: Joe Ross, Aktien-Trading Vol. IV, ch.23 (catalogue row D001042), PDF pp.152-156. Choices: (1) local low = a bar with a higher low on both sides, so it is known one bar later (mirror for a local high); (2) flat average = the EMA(15) is not rising (falling) from the bar before last to the last bar; (3) the exit is the trailed stop of p.154, not the three thirds of p.156 (cover costs, short objective, runner), which state no levels; (4) the order works until a newer local low, a bar back inside the channel, or a gap past it; none is placed when the confirming bar already traded through the level. The entry bar carries no stop: the first trailing stop is that bar's low (high), active from the next bar. Replaces the held source references jr_camelback_l / jr_camelback_s; same family. One unit, no costs."),
         def!("jr_zulu", "ZULU gap reversal", "Course package · Zulu Trading Method (soybeans)", "Long/Short", ZULU,
             &["E|\"Buy one tick above the low of the last trading day using a Stop Order, but only when the market opens with a gap down (this is when the market opens below the low of the last trading day)\" (Zulu Method p.11)",
               "E|\"Sell one tick below the high of the last trading day using a Stop Order, but only when the market opens with a gap up\" (p.11)",
@@ -294,8 +294,8 @@ fn camelback(x: &Ctx, from: usize, to: usize, tick: &dyn Fn(usize) -> f64) -> Ve
         // the local extreme at k-2 is known at the close of k-1; a bar back inside the channel drops the order
         let s = k - 2;
         if s >= 1 {
-            if l[s - 1] > l[s] && l[k - 1] > l[s] && l[s] > top[s] { order = Some((1.0, h[s] + t)); }
-            if h[s - 1] < h[s] && h[k - 1] < h[s] && h[s] < bot[s] { order = Some((-1.0, l[s] - t)); }
+            if l[s - 1] > l[s] && l[k - 1] > l[s] && l[s] > top[s] { order = (h[k - 1] < h[s] + t).then_some((1.0, h[s] + t)); }
+            if h[s - 1] < h[s] && h[k - 1] < h[s] && h[s] < bot[s] { order = (l[k - 1] > l[s] - t).then_some((-1.0, l[s] - t)); }
         }
         if let Some((d, _)) = order { if (d > 0.0 && !(l[k - 1] > top[k - 1])) || (d < 0.0 && !(h[k - 1] < bot[k - 1])) { order = None; } }
         let flat_before = pos.is_none();
