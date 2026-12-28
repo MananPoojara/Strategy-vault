@@ -61,6 +61,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             let gp = (ep - pc) / pc;
             let dir = if gp <= -gap { 1.0 } else if gp >= gap { -1.0 } else { 0.0 };
             if dir != 0.0 {
+                let (ep, at) = crate::intraday::open_entry(x, a, ep); // R4 #988 (a): the gap is read off the first print, the fill is later
                 let st = ep * (1.0 - dir * stop);
                 let mut ex: [Option<(usize, f64, &'static str)>; 2] = [None, None];
                 let mut be_on = false; // lot 2's breakeven stop is live from the minute after the retrace
@@ -69,6 +70,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     let d = a + k;
                     let mins = day.as_ref().unwrap();
                     for (j, b) in mins.iter().enumerate() {
+                        if k == 0 && at.is_some_and(|m| b.m < m) { continue; }
                         if retr_pending { be_on = true; retr_pending = false; }
                         // lot 2's breakeven stop sits between the price and the 150-pip stop: a minute that reaches both crosses the breakeven level first
                         // (nearer the open), so it is tested before the stop; before the retrace only the stop and the retrace level exist (levels on both sides of the open

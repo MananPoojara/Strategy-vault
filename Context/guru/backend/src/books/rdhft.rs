@@ -56,7 +56,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let e = t + 1;
         let lvl = if d > 0. { h[t] } else { l[t] };
         if !((d > 0. && h[e] > lvl) || (d < 0. && l[e] < lvl)) { t += 1; continue; }
-        let (ep, kind) = if d * (o[e] - lvl) > 0. { (o[e], "open") } else { (lvl, "stop") };
+        let (ep, kind) = if d * (o[e] - lvl) > 0. { (crate::intraday::open_entry(x, e, o[e]).0, "open") } else { (lvl, "stop") };
         let stop = if d > 0. { l[t] } else { h[t] };
         // R4 #978: the target is the average LINE (10 EMA, 20/50/200 SMA); day k is filled at its value of day k-1
         let lines = [&e10, &s20, &s50, &s200];

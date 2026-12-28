@@ -213,7 +213,7 @@ fn run_rsic(x: &Ctx, from: usize, to: usize, n: usize, hi: f64, tf: f64, on: boo
     };
     for i in 1..=to {
         if let Some((d, stop, sig)) = pend.take() {
-            let e = x.o[i];
+            let e = crate::intraday::open_entry(x, i, x.o[i]).0; // R4 #988 (a)
             if cur.is_none() && i >= from && (e - stop) * d > 0. {
                 let t = Trade { dir: d, legs: vec![Leg { i, px: e, w: 1. }], exit_i: i, exit_px: e, reason: String::new(), entry_kind: "open", signal_i: sig, open: false, exits: vec![] };
                 cur = Some(P { t, stop, e, risk: (e - stop) * d, done: false, ob: false, ex: vec![], od: Day::Plain });

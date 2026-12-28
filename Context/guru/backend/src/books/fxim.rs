@@ -66,17 +66,24 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let open_of = |k: usize| mins[bars[k].0].as_ref().unwrap()[bars[k].1].o;
     let mut out: Vec<Trade> = vec![];
     let mut pos: Option<(f64, f64, f64, usize, usize)> = None; // dir, entry px, stop, entry day, signal day
+    let mut late: Option<(usize, u16)> = None;
     let mut wait: Option<(f64, usize)> = None; // entry signal (dir, signal bar) to fill at the next bar's open
     for k in 0..n {
         if let Some((dir, sg)) = wait.take() {
             let d = bars[k].0;
-            if d >= from && d <= to { let px = open_of(k); pos = Some((dir, px, px * (1.0 - dir * stp), d, bars[sg].0)); }
+            if d >= from && d <= to {
+                // R4 #988 (a): a fill at the day's first open is made at the late open
+                let (px, at) = crate::intraday::open_entry(x, d, open_of(k));
+                late = at.map(|a| (d, a));
+                pos = Some((dir, px, px * (1.0 - dir * stp), d, bars[sg].0));
+            }
         }
         let mut exit_next = false;
         if let Some((dir, px, st, ed, sg)) = pos {
             let (d, m) = (bars[k].0, mins[bars[k].0].as_ref().unwrap());
             for j in bars[k].1..=bars[k].2 {
                 let b = &m[j];
+                if late.is_some_and(|(l, a)| l == d && b.m < a) { continue; }
                 if (dir > 0.0 && b.l <= st) || (dir < 0.0 && b.h >= st) {
                     out.push(Trade { dir, legs: vec![Leg { i: ed, px, w: 1. }], exit_i: d, exit_px: if dir > 0.0 { b.o.min(st) } else { b.o.max(st) }, reason: "stop".into(), entry_kind: "open", signal_i: sg, open: false, exits: vec![] });
                     pos = None; break;

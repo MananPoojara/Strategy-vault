@@ -64,7 +64,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let long_ok = side != 2 && (o[e] >= bu || h[e] >= bu);
         let short_ok = side != 1 && (o[e] <= se || l[e] <= se);
         let mut od = Day::Plain;
-        let (d, ep, kind) = if long_ok && o[e] >= bu { (1., o[e], "open") } else if short_ok && o[e] <= se { (-1., o[e], "open") }
+        let (d, ep, kind) = if long_ok && o[e] >= bu { (1., crate::intraday::open_entry(x, e, o[e]).0, "open") } else if short_ok && o[e] <= se { (-1., crate::intraday::open_entry(x, e, o[e]).0, "open") }
             else if long_ok && !(l[e] <= se) { (1., bu, "stop") } else if short_ok && !(h[e] >= bu) { (-1., se, "stop") }
             else if on && side == 0 {
                 // EP6: day 2 reached both levels without opening beyond either: the daily bar cannot order them (no trade, the
