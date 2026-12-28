@@ -5,26 +5,26 @@ use crate::connors::{Ctx, ParamDef, Params, Status, StrategyDef, Trade};
 pub const BOOK: &str = "girules";
 
 /// (id, name, rule, note)
-const CARDS: [(&str, &str, &str, &str); 7] = [
-    ("girules_bonds_high_yield", "Buy bonds when interest rates are at a 3-year high (Choudhry)", "E|\"If interest rates are at historically high levels (go back say, three or five years) ... Jump on board\" (p.86). X|yield back to its average.",
+static CARDS: [(&str, &str, &[&str], &str); 7] = [
+    ("girules_bonds_high_yield", "Buy bonds when interest rates are at a 3-year high (Choudhry)", &["E|\"If interest rates are at historically high levels (go back say, three or five years) ... Jump on board\" (p.86).", "X|yield back to its average."],
      "Long the bond instrument. Unstated: high = the 10-year yield (DGS10) at or above its highest of the look-back (3 years printed); out when the yield falls to its look-back average (the book says only wait, and sell if confidence is lost); checked daily."),
-    ("girules_money_bonds", "Money supply growth low and falling: buy bonds (Congdon)", "E|\"if money supply growth is low and falling, buy bonds\" (p.97). X|\"high and rising, sell bonds\".",
+    ("girules_money_bonds", "Money supply growth low and falling: buy bonds (Congdon)", &["E|\"if money supply growth is low and falling, buy bonds\" (p.97).", "X|\"high and rising, sell bonds\"."],
      "DATA MISSING until M2SL (ALFRED, staged in authors/data-1228/staged-fred) is installed. Long / cash on the bond instrument. Growth = M2 over a year earlier, each value used from its release date; the first release is used where later revisions differ. Unstated: M2 as the aggregate; high / low = above / below the average growth of the last 5 years; rising / falling = against 3 months earlier."),
-    ("girules_macd_zero", "MACD crossovers beyond the zero line (John Murphy)", "E|\"A buy signal occurs when the faster line crosses above the slower and both lines are below zero.\" (p.326) X|\"crosses below the slower from above the zero line\".",
+    ("girules_macd_zero", "MACD crossovers beyond the zero line (John Murphy)", &["E|\"A buy signal occurs when the faster line crosses above the slower and both lines are below zero.\" (p.326)", "X|\"crosses below the slower from above the zero line\"."],
      "Unstated: MACD 12, 26, 9; long only (param side 1 = also short); daily bars (the book says weekly signals take precedence, not modelled)."),
-    ("girules_gold_bonds", "Gold up over the past year: avoid bonds (O'Higgins)", "E|\"If gold's price has risen over the past year, avoid bonds.\" (p.344) X|otherwise hold long-term T-bonds.",
+    ("girules_gold_bonds", "Gold up over the past year: avoid bonds (O'Higgins)", &["E|\"If gold's price has risen over the past year, avoid bonds.\" (p.344)", "X|otherwise hold long-term T-bonds."],
      "Long / cash on the bond instrument (book: long T-bonds). Gold = spot gold read as DJIA divided by the Dow/gold ratio (to 2020). Unstated: checked at month end."),
-    ("girules_earnings_aaa", "Earnings yield below the AAA yield: bonds instead of stocks (O'Higgins)", "E|\"If the earnings yield ... is below the yield on AAA Corporate bonds, avoid stocks and put your money into long term 0% coupon U.S. T-Bonds.\" (p.344)",
+    ("girules_earnings_aaa", "Earnings yield below the AAA yield: bonds instead of stocks (O'Higgins)", &["E|\"If the earnings yield ... is below the yield on AAA Corporate bonds, avoid stocks and put your money into long term 0% coupon U.S. T-Bonds.\" (p.344)"],
      "On a bond instrument: long while stocks are avoided; on any other: long otherwise. Earnings yield = S&P four-quarter earnings (SHIL_EPS4Q, from release) over the monthly S&P composite price. a bond ETF such as TLT replaces zero-coupon bonds (declared adaptation). Unstated: that earnings series; checked at month end."),
-    ("girules_yield_curve", "Inverted curve: long end; normal curve: middle (Warwick)", "E|\"an inverted yield curve ... the long end ... will generate the best performance. In a normal yield curve scenario, the middle part\" (p.477)",
+    ("girules_yield_curve", "Inverted curve: long end; normal curve: middle (Warwick)", &["E|\"an inverted yield curve ... the long end ... will generate the best performance. In a normal yield curve scenario, the middle part\" (p.477)"],
      "Run on the long end (TLT): long while the 3-month bill yields more than the 10-year note. Run on the middle (IEF, IEI): long while it does not. Unstated: checked at month end; which instruments stand for long and middle."),
-    ("girules_credit_spread", "Credit spread: small caps when widening, large when narrowing (Warwick)", "E|\"a growing economy is associated with a narrowing of the spread ... tilt your portfolio\" (p.477); small caps do better in recessions, large caps in good times.",
+    ("girules_credit_spread", "Credit spread: small caps when widening, large when narrowing (Warwick)", &["E|\"a growing economy is associated with a narrowing of the spread ... tilt your portfolio\" (p.477); small caps do better in recessions, large caps in good times."],
      "Run on a small-cap instrument (IWM, IJR): long while the spread widens; on a large-cap one: long while it narrows. Unstated: spread = Baa (BAA_M) less the 10-year yield; widening = above its value 6 months earlier; which instruments; checked at month end."),
 ];
 
 pub fn catalogue() -> Vec<StrategyDef> {
     CARDS.iter().map(|c| StrategyDef { id: c.0, name: c.1, group: "The Global Investor Book of Investing Rules", dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false,
-        needs_series: series_of(c.0), book: BOOK, session: 0, notes: c.3, claim: None, rules: std::slice::from_ref(&c.2) }).collect()
+        needs_series: series_of(c.0), book: BOOK, session: 0, notes: c.3, claim: None, rules: c.2 }).collect()
 }
 fn series_of(id: &str) -> &'static [&'static str] {
     match id {
