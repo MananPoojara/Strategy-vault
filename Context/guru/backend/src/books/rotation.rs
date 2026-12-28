@@ -1695,18 +1695,20 @@ fn rothbb(x: &Ctx, m: &Members, from: usize, to: usize) -> Vec<P5> {
 /// least 1; a held stock stays while its RS rank is within the top (100 - K)% (ceil); freed cash buys the best-ranked stocks not held, in equal parts. Ties: ticker.
 fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
     let (n, u) = (x.r.len(), &m.u);
-    let (tp, kp) = (pint(p, "top", 5., 1., 20.), pint(p, "k", 70., 50., 95.)); // whole percents: counts by integer arithmetic, no float rounding
+    let (tp, kp) = (pint(p, "top", 5., 1., 20.), pint(p, "k", 70., 50., 95.));
+    // R4 #1039 (Kirkpatrick p.539 options): `weeks` closes in the average (27 = Elton, 26 = Levy's 131 days); `market` = 1 buys only while the calendar (SPY) is above its own average
+    let (w, filter) = (pint(p, "weeks", 27., 26., 27.), p.get("market").copied().unwrap_or(0.) >= 0.5); // whole percents: counts by integer arithmetic, no float rounding
     let we: Vec<usize> = (0..n).filter(|&k| week_end(x, k)).collect();
     let mut plans: Vec<P5> = vec![];
     let mut held: Vec<(usize, usize)> = vec![]; // (stock, index into plans)
-    for q in 26..we.len() {
+    for q in w - 1..we.len() {
         let s = we[q];
         if s < from || s > to { continue; }
-        let wk = &we[q - 26..=q];
+        let wk = &we[q + 1 - w..=q];
         let mut sc = vec![f64::NAN; m.len()];
         for a in 0..m.len() {
             if !(m.live(a, s) || (m.has(a, s) && held.iter().any(|h| h.0 == a))) || !wk.iter().all(|&k| m.has(a, k)) { continue; }
-            sc[a] = u.c[a][s] / (wk.iter().map(|&k| u.c[a][k]).sum::<f64>() / 27.);
+            sc[a] = u.c[a][s] / (wk.iter().map(|&k| u.c[a][k]).sum::<f64>() / w as f64);
         }
         let elig: Vec<usize> = u.rank(&sc).into_iter().filter(|&a| sc[a].is_finite()).collect();
         if elig.is_empty() { continue; }
@@ -1726,10 +1728,10 @@ fn levy(x: &Ctx, m: &Members, from: usize, to: usize, p: &Params) -> Vec<P5> {
             }
         }
         held = still;
-        let fresh: Vec<usize> = elig.iter().copied().filter(|a| !held.iter().any(|h| h.0 == *a)).take(nsel.saturating_sub(held.len())).collect();
+        let fresh: Vec<usize> = elig.iter().copied().filter(|a| !held.iter().any(|h| h.0 == *a)).take(if filter && x.r[s].close <= wk.iter().map(|&k| x.r[k].close).sum::<f64>() / w as f64 { 0 } else { nsel.saturating_sub(held.len()) }).collect();
         for &a in &fresh {
             plans.push(P5 { px: 0., a, dir: 1., i: s, io: false, x: usize::MAX, xo: false, sleeve: 0, size: 0., legs: fresh.len(),
-                why: format!("bought: RS rank {} of {} (price / 27-week average {:.3}) at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
+                why: format!("bought: RS rank {} of {} (price / {w}-week average {:.3}) at {}", rank(a).unwrap() + 1, elig.len(), sc[a], x.r[s].date),
                 xwhy: "still held at the end of the data".into() });
             held.push((a, plans.len() - 1));
         }

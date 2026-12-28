@@ -26,6 +26,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     (id == "elgr_levy_rs27").then(|| vec![
         ParamDef { key: "top", label: "X: buy the top X percent by relative strength", def: 5., min: 1., max: 20., step: 1. },
         ParamDef { key: "k", label: "K: sell a held stock whose rank is below the K-th percentile", def: 70., min: 50., max: 95., step: 5. },
+        ParamDef { key: "weeks", label: "Weekly closes in the average: 27 = Elton et al., 26 = Levy's 131 days (Kirkpatrick p.539, labelled option)", def: 27., min: 26., max: 27., step: 1. },
+        ParamDef { key: "market", label: "1 = no new buys unless SPY is above its own average of the same length (Kirkpatrick p.539: bull markets only; the filter is our choice, labelled option)", def: 0., min: 0., max: 1., step: 1. },
         ParamDef { key: "members", label: "Universe: 0 = every stock ever in the S&P 500 (default, undated), 1 = today's members only (survivorship bias)", def: 0., min: 0., max: 1., step: 1. }])
 }
 
