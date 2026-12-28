@@ -9,7 +9,7 @@
 //! Every signal is evaluated on the close and filled at that close unless the rule names another order (the book
 //! never states the fill for its close-based rules; close-of-signal is the neutral reading, documented per strategy).
 use std::collections::BTreeMap;
-use crate::connors::{rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
+use crate::connors::{dm_ge, dm_gt, rsi, sma, Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "kdta";
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
@@ -361,7 +361,7 @@ fn add_stock(t: &mut Tally, r: &[crate::Row]) {
         if i >= 150 { sum -= c[i - 150]; }
         if sig[i] != 0 { pf = sig[i]; }
         let e = t.entry(r[i].date.clone()).or_default();
-        if i >= 149 { e[0] += 1.0; e[1] += (c[i] > sum / 150.0) as u8 as f64; }
+        if i >= 149 { e[0] += 1.0; e[1] += dm_gt(c[i], sum / 150.0, c[i]) as u8 as f64; }
         if pf != 0 { e[2] += 1.0; e[3] += (pf > 0) as u8 as f64; }
         if i > 0 {
             let d = c[i] - c[i - 1];
@@ -621,8 +621,8 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         return Some((0, states(c.len(), |i, s| match s {
             1 if new(i, false) => 0,
             -1 if new(i, true) => 0,
-            0 if c[i] > m[i] && new(i, true) => 1,
-            0 if c[i] < m[i] && new(i, false) => -1,
+            0 if dm_gt(c[i], m[i], c[i]) && new(i, true) => 1,
+            0 if dm_gt(m[i], c[i], c[i]) && new(i, false) => -1,
             s => s,
         })));
     }
@@ -642,14 +642,15 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             states(n, |k, s| {
                 if k < past { return 0; }
                 let i = k - past;
-                if x.c[i] > pm[i] && line[k] > lm[k] { 1 } else if x.c[i] < pm[i] && line[k] < lm[k] { -1 } else { s }
+                // R4 #928: sides within 1e-9 are equal
+                if dm_gt(x.c[i], pm[i], x.c[i]) && dm_gt(line[k], lm[k], lm[k]) { 1 } else if dm_gt(pm[i], x.c[i], x.c[i]) && dm_gt(lm[k], line[k], lm[k]) { -1 } else { s }
             })
         }
         "kdta_mcclellan" | "kdta_summation" => {
             let net: Vec<f64> = (0..n).map(|k| v[0][k] - v[1][k]).collect();
             let (a, b) = (ema(&net, 19), ema(&net, 39));
             let o: Vec<f64> = (0..n).map(|k| a[k] - b[k]).collect();
-            if id == "kdta_summation" { states(n, |k, s| if o[k] > 0. { 1 } else if o[k] < 0. { 0 } else { s }) } else {
+            if id == "kdta_summation" { states(n, |k, s| if dm_gt(a[k], b[k], b[k]) { 1 } else if dm_gt(b[k], a[k], b[k]) { 0 } else { s }) } else {
                 let l = g("level");
                 states(n, |k, s| if o[k - 1] <= -l && o[k] > -l { 1 } else if o[k - 1] >= l && o[k] < l { -1 } else { s })
             }
@@ -657,7 +658,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         "kdta_zweig_reversal" => {
             let r: Vec<f64> = (0..n).map(|k| v[0][k] / (v[0][k] + v[1][k])).collect();
             let m = avg(&r, 10);
-            states(n, |k, s| if m[k] > m[k - 1] { 1 } else if m[k] < m[k - 1] { 0 } else { s })
+            states(n, |k, s| if dm_gt(m[k], m[k - 1], m[k]) { 1 } else if dm_gt(m[k - 1], m[k], m[k]) { 0 } else { s })
         }
         "kdta_ad21" => {
             let (ratio, mut left) = (g("ratio"), 0);
@@ -703,7 +704,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
         }
         "kdta_pcr_ratio" => {
             let (short, long, hi) = (avg(&v[0], 10), avg(&v[0], 126), g("hi"));
-            states(n, |k, s| { let r = short[k] / long[k]; if r >= hi { 1 } else if r <= 1.0 { 0 } else { s } })
+            states(n, |k, s| { let r = short[k] / long[k]; if r >= hi { 1 } else if dm_ge(1.0, r, 1.0) { 0 } else { s } })
         }
         "kdta_kaeppel" => {
             let rel = |v: &[f64]| avg(v, 10).into_iter().zip(avg(v, 65)).map(|(a, b)| a / b).collect::<Vec<_>>();
@@ -715,7 +716,7 @@ fn r1038_target(id: &str, x: &Ctx, g: &dyn Fn(&str) -> f64) -> Option<(usize, Ve
             let (a, b) = (dow_dirs(&v[0]), dow_dirs(&v[1]));
             states(n, |k, s| if a[k] == 1 && b[k] == 1 { 1 } else if a[k] == -1 && b[k] == -1 { 0 } else { s })
         }
-        "kdta_m2" => (0..n).map(|k| (v[0][k] > v[1][k]) as i8).collect(),
+        "kdta_m2" => (0..n).map(|k| dm_gt(v[0][k], v[1][k], v[1][k]) as i8).collect(),
         "kdta_bank_loans" => states(n, |k, s| { let g = v[0][k] / v[1][k] - 1.0; if g > 0.13 { 0 } else if g <= 0.055 { 1 } else { s } }),
         "kdta_misery" => {
             let all = super::history_dates(x, series[0]);
