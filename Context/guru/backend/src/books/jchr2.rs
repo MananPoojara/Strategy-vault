@@ -54,7 +54,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
           &["E|Day one 60-day high with at least the third largest range of 10; day two closes below its open with at least the third largest range of 10; sell 1 tick under the day-two low next day (PDF p.71)",
             "X|Risk 1 point", XIT, RUNS]),
         d("jchr2_boomerangs", "Boomerangs", "Ch 14 · Boomerangs", "Long/Short", Live,
-          &["F|Strong trend: beyond the 50-day average with ADX > 30 (our choice of 'typically'); a ledge of 5 days within 10% of price (our choices: 'tight', and 5 days only, where the book allows 5 to 20 and measures the breakout against the whole ledge) (PDF p.77-78)",
+          &["F|Strong trend: beyond the 50-day average with ADX > 30 (our choice of 'typically'); a ledge of 5 days within 10% of price (tight is our choice; length option ledge, book 5 to 20, default 5; the breakout is measured against the whole ledge) (PDF p.77-78)",
             "E|After the breakout from the ledge, sell 1/16 under the breakout day's low on day two, three or four; longs reversed",
             "X|Risk 1 point (no stop is printed in the rules; the book's usual 1 point)", XIT, RUNS]),
         d("jchr2_turtle_soup_expansion", "Turtle Soup Expansions", "Ch 15 · Turtle Soup Expansions", "Long/Short", Live,
