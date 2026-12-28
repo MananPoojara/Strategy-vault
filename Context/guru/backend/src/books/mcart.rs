@@ -65,7 +65,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         ID => vec![p("revexit", "Scalp (p.151): also exit one tick beyond an opposite One-Bar Reversal (0/1)", 0., 0., 1., 1.)],
         BRK => vec![p("close_exit", "Alternate exit (p.170): a Pyramid base leg is broken only on a close (0/1)", 0., 0., 1., 1.),
             p("scalp3", "Scalp the channel (p.175): reversal bars within 3% of a band, out at the other band (0/1)", 0., 0., 1., 1.)],
-        _ => vec![p("retrace", "Exit at this % retracement of the prior trend (pp.143, 155: 38 or 50; 0 = off)", 0., 0., 50., 1.),
+        _ => vec![p("retrace", "Exit at this % retracement of the prior trend (pp.125, 143: 38 or 50; 0 = off)", 0., 0., 50., 1.),
             p("span", "Bars back to the start of the prior trend (for the retracement)", 20., 5., 250., 1.),
             p("trend", "Last Pyramid Point: 0 ignore, 1 trade with it, -1 countertrend only (pp.141-143, 147-151)", 0., -1., 1., 1.),
             p("points", "Countertrend only after this many Pyramid Points in a row (p.143: 4; 0 = off)", 0., 0., 4., 1.),
@@ -264,7 +264,8 @@ fn channel_scalp(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
                 if let (None, Some((up, dn))) = (pos.as_ref(), band) {
                     let q = Pos { dir, e: t, px: if dir > 0. { o[t].max(trig) } else { o[t].min(trig) }, stop, sig: s.sig };
                     target = if dir > 0. { up } else { dn };
-                    if dead { out.push(finish(q, t, stop, "stop")); } else { pos = Some(q); }
+                    // a fill already at or past the other band has nothing left to scalp
+                    if (target - q.px) * dir <= 0. {} else if dead { out.push(finish(q, t, stop, "stop")); } else { pos = Some(q); }
                 }
             } else if dead { order = None; }
         }
@@ -281,8 +282,8 @@ fn channel_scalp(x: &Ctx, from: usize, to: usize, tick: f64) -> Vec<Trade> {
             if (t - 19..=t).all(|i| h[i] <= up && l[i] >= dn) { band = Some((up, dn)); }
         }
         let Some((up, dn)) = band else { continue };
-        for dir in [1., -1.] {
-            let Some((apex, base)) = signal(x, t, false, dir) else { continue };
+        for (two, dir) in [(false, 1.), (false, -1.), (true, 1.), (true, -1.)] {
+            let Some((apex, base)) = signal(x, t, two, dir) else { continue };
             let edge = if dir > 0. { dn } else { up };
             if (base - edge).abs() <= 0.03 * edge.abs() { order = Some((dir, Setup { apex, base, sig: t })); }
         }
@@ -324,6 +325,8 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             }
         }
         if rev.is_some_and(|(d, _, void)| if d > 0. { l[t] < void } else { h[t] > void }) { rev = None; }
+        // a reversal trigger reached with nothing to close is used up
+        if rev.is_some_and(|(d, trig, _)| if d > 0. { h[t] >= trig } else { l[t] <= trig }) { rev = None; }
         if revexit && t >= from + 5 {
             for d in [1., -1.] { if let Some((apex, _)) = signal(x, t, false, d) { rev = Some((d, apex + d * tick, if d > 0. { l[t] } else { h[t] })); } }
         }
