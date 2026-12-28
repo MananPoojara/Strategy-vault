@@ -8,8 +8,9 @@ use crate::connors::{true_range, Ctx, Leg, ParamDef, Params, Status, StrategyDef
 const BOOK: &str = "tharp";
 
 /// Admitted 2026-10-24 (authors/tharp/admission/SOURCE-CONTRACT.md): independent ledgers, US and India, 0 mismatches.
-// #1054/#1055 cards join only after their reference run (R4 #1056): authors/k2-1054/ref.py, k2-1055/ref.py.
-pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout"];
+// #1054/#1055 cards joined after their reference run (R4 #1056): authors/k2-1054/ref.py, k2-1055/ref.py.
+pub const REVIEWED: &[&str] = &["tharp_random_entry", "tharp_55_21_breakout", "tharp_allen_4_9_18", "tharp_kaufman_ama",
+    "tharp_atr_breakout", "tharp_retrace_80", "tharp_mary", "tharp_adx_rise"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 pub fn catalogue() -> Vec<StrategyDef> {
@@ -282,13 +283,14 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let avg = |i: usize, n: usize| x.c[i + 1 - n..=i].iter().sum::<f64>() / n as f64;
         let side = |i: usize| {
             let (f, m, s) = (avg(i, nf), avg(i, nm), avg(i, ns));
-            if f > s && m > s { 1. } else if f < s && m < s { -1. } else { 0. }
+            let gt = |a: f64, b: f64| crate::connors::dm_gt(a, b, x.c[i]); // equal averages are equal (R4 #928)
+            if gt(f, s) && gt(m, s) { 1. } else if gt(s, f) && gt(s, m) { -1. } else { 0. }
         };
         let mut cur: Option<Trade> = None;
         for i in from.max(warm)..=to {
             if let Some(t) = cur.as_ref() {
                 let (f, m) = (avg(i, nf), avg(i, nm));
-                if (t.dir > 0. && f < m) || (t.dir < 0. && f > m) {
+                if (t.dir > 0. && crate::connors::dm_gt(m, f, x.c[i])) || (t.dir < 0. && crate::connors::dm_gt(f, m, x.c[i])) {
                     out.push(close_trade(cur.take().unwrap(), i, x.c[i], "fast average crossed back over the middle one"));
                 }
             }
@@ -434,7 +436,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                 } else {
                     *best = if d > 0. { best.max(x.h[i]) } else { best.min(x.l[i]) };
                     let gain = d * (*best - t.legs[0].px);
-                    if gain >= 10. * *risk {
+                    if gain >= 10. * *risk - 1e-9 * t.legs[0].px { // exact decimal ties count as reached
                         let s = t.legs[0].px + d * (1. - give) * gain;
                         *stop = if d > 0. { stop.max(s) } else { stop.min(s) };
                     }
