@@ -11,7 +11,7 @@ pub fn is_spread(id: &str) -> bool { id == ID }
 const A: f64 = 0.3214;
 const C: f64 = 0.1753;
 
-const NOTE: &str = "[2 counted unstated readings (R4 #1093) + declared adaptation (R4 #340)] The book prints (pdf pp.121-130): the indifference price of wheat is D = A x B / C with A = 0.3214 (18 lb of corn / 56 lb), B the corn price and C = 0.1753 (10.52 lb of wheat / 60 lb), i.e. 1.8335 x corn; the signal is the difference D - KC wheat, traded when it is more than one standard deviation from its mean, one 5,000-bushel contract per leg, unwound at the mean, no stop. Readings: (1) the mean and standard deviation: the book's are one month, in sample (June 2004); here the trailing 252 closes before the signal day (param win); (2) the fill: the signal day's close, as the book's examples trade at that day's prices (param fill=1: the next open of both legs). The book also names holding to one standard deviation on the other side (param exit=1). p.123 words the lower side 'greater than 1.23'; p.130 prints 'one or more standard deviations below its mean'. Run on the Norgate KC HRW wheat and corn continuous contracts (US only). The book gives a few teaching trades and no statistics, so nothing is verified.";
+const NOTE: &str = "[2 counted unstated readings (R4 #1093) + declared adaptation (R4 #340)] The book prints (pdf pp.121-130): the indifference price of wheat is D = A x B / C with A = 0.3214 (18 lb of corn / 56 lb), B the corn price and C = 0.1753 (10.52 lb of wheat / 60 lb), i.e. 1.8335 x corn; the signal is the difference D - KC wheat, traded when it is more than one standard deviation from its mean, one 5,000-bushel contract per leg, unwound when the KC wheat minus corn price spread is back at its own mean ('unwind at or close to the spread mean', pdf pp.128-129; R4 #1098), no stop. Readings: (1) the mean and standard deviation: the book's are one month, in sample (June 2004); here the trailing 252 closes before the signal day (param win); (2) the fill: the signal day's close, as the book's examples trade at that day's prices (param fill=1: the next open of both legs). The book also names holding until the price spread is one standard deviation past its mean (param exit=1, p.129). Option exit=2: unwind when the indifference difference is back at its own mean. p.123 words the lower side 'greater than 1.23'; p.130 prints 'one or more standard deviations below its mean'. Run on the Norgate KC HRW wheat and corn continuous contracts (US only). The book gives a few teaching trades and no statistics, so nothing is verified.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     vec![StrategyDef { id: ID, name: "KC wheat / Chicago corn protein-indifference spread: buy / sell at one standard deviation, unwind at the mean", group: "Schap · Spread Trading ch.8", session: 0, dir: "Long/Short", status: Status::Live,
@@ -19,14 +19,14 @@ pub fn catalogue() -> Vec<StrategyDef> {
         rules: &[
             "F|indifference wheat D = 0.3214 x corn / 0.1753; signal = D - KC wheat price (pdf pp.121-122)",
             "E|buy the spread (long KC wheat, short corn, one contract each) when the signal is more than one standard deviation above its mean; sell it (short wheat, long corn) when more than one standard deviation below (pdf pp.123, 128-129)",
-            "X|unwind at or close to the spread mean (pdf pp.128-129); no stop (option: hold to one standard deviation on the other side, p.129)"],
+            "X|unwind at or close to the mean of the KC wheat minus corn price spread (pdf pp.128-129); no stop (options: hold to one standard deviation past it, p.129; unwind at the mean of the indifference difference)"],
         notes: NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { (id == ID).then_some(("scgsp_kc_wheat_corn", "KC wheat / corn spread", "protein indifference, 1 SD")) }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id != ID { return None; }
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
-    Some(vec![p("win", "Trailing window for the mean and standard deviation (closes before the signal day; the book uses the trading month)", 252., 20., 1000., 1.), p("k", "Entry distance in standard deviations (printed 1)", 1., 0.5, 3., 0.5), p("exit", "0 = unwind at the mean; 1 = hold to one entry distance on the other side", 0., 0., 1., 1.), p("fill", "0 = the signal close; 1 = the next open", 0., 0., 1., 1.)])
+    Some(vec![p("win", "Trailing window for the mean and standard deviation (closes before the signal day; the book uses the trading month)", 252., 20., 1000., 1.), p("k", "Entry distance in standard deviations (printed 1)", 1., 0.5, 3., 0.5), p("exit", "0 = price spread back at its mean; 1 = price spread one entry distance past its mean; 2 = indifference difference back at its mean", 0., 0., 2., 1.), p("fill", "0 = the signal close; 1 = the next open", 0., 0., 1., 1.)])
 }
 /// The spread rule returns no single-instrument trades; it runs on the spread account.
 pub fn run(_id: &str, _x: &Ctx, _from: usize, _to: usize, _p: &Params) -> Option<Vec<Trade>> { None }
@@ -42,9 +42,12 @@ fn trade(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::optio
     let (c2, raw2) = (x.series(&format!("{b}.Close")).ok_or_else(miss)?, x.series(&format!("{b}.RAW.Close")).ok_or_else(miss)?);
     let (win, k) = (num(p, "win", 252.).round().max(20.) as usize, num(p, "k", 1.));
     let o2 = x.series(&format!("{b}.Open")).ok_or_else(miss)?;
-    let (far, next) = (num(p, "exit", 0.) >= 0.5, num(p, "fill", 0.) >= 0.5);
+    let (mode, next) = (num(p, "exit", 0.).round() as u8, num(p, "fill", 0.) >= 0.5);
     let j: Vec<usize> = spread::joint(&[c1, raw1, c2, raw2, &x.o, o2]).into_iter().filter(|&i| i <= to).collect();
     let d: Vec<f64> = j.iter().map(|&i| A * raw2[i] / C - raw1[i]).collect();
+    // the price spread actually traded: KC wheat minus corn, unadjusted
+    let spr: Vec<f64> = j.iter().map(|&i| raw1[i] - raw2[i]).collect();
+    let stats = |v: &[f64]| { let m = v.iter().sum::<f64>() / v.len() as f64; (m, (v.iter().map(|y| (y - m) * (y - m)).sum::<f64>() / v.len() as f64).sqrt()) };
     let mut out = Vec::new();
     let mut pos: Option<(usize, f64)> = None;
     let mk = |ke: usize, kx: usize, dir: f64, why: String, open: bool| {
@@ -59,13 +62,14 @@ fn trade(x: &Ctx, from: usize, to: usize, p: &Params) -> Result<Vec<crate::optio
     };
     let lag = next as usize;
     for t in win..j.len() {
-        let w = &d[t - win..t];
-        let mean = w.iter().sum::<f64>() / win as f64;
-        let sd = (w.iter().map(|v| (v - mean) * (v - mean)).sum::<f64>() / win as f64).sqrt();
+        let (mean, sd) = stats(&d[t - win..t]);
         if let Some((ke, dir)) = pos {
-            let goal = if far { mean - dir * k * sd } else { mean };
-            if t >= ke && t + lag < j.len() && ((dir > 0. && d[t] <= goal) || (dir < 0. && d[t] >= goal)) {
-                out.push(mk(ke, t + lag, dir, format!("unwound: the indifference difference {:+.1} reached {:+.1} (mean {:+.1}) at the {} close", d[t], goal, mean, x.r[j[t]].date), false)?);
+            // a bought spread profits when the price spread rises and the indifference difference falls
+            let (what, v, goal, up) = if mode == 2 { ("indifference difference", d[t], mean, -dir) } else {
+                let (ms, ss) = stats(&spr[t - win..t]);
+                ("KC wheat minus corn spread", spr[t], if mode == 1 { ms + dir * k * ss } else { ms }, dir) };
+            if t >= ke && t + lag < j.len() && (v - goal) * up >= 0. {
+                out.push(mk(ke, t + lag, dir, format!("unwound: the {what} {:+.1} reached {:+.1} at the {} close", v, goal, x.r[j[t]].date), false)?);
                 pos = None;
             }
         } else if j[t] >= from && sd > 0. && t + lag < j.len() {
