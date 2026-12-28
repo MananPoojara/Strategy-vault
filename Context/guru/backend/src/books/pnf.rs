@@ -5,14 +5,16 @@
 use super::dotip::{level, price_of};
 use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
-const IDS: [&str; 7] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole"];
+const NHNL: &[&str] = &["NYSE_NEW_HIGHS", "NYSE_NEW_LOWS"];
+const AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
+const IDS: [&str; 9] = ["pnf_davis", "pnf_trendline", "pnf_catapult", "pnf_shakeout", "pnf_broadening", "pnf_signal_reversed", "pnf_low_pole", "pnf_highlow", "pnf_ad10"];
 
 const NOTE: &str = "[Declared adaptation (R4 #340/#364) + declared readings] Point-and-figure chart of daily highs and lows, standard box scale, 3-box reversal (an X column extends on the high first, else reverses on the low; O columns mirror). A signal fills at its box price, or at the open if that is already past it. A position open at the last bar is marked at its close. The fixed dollar box scale is meant for real share prices. Printed success rates have not been compared.";
 
 pub fn catalogue() -> Vec<StrategyDef> {
     let d = |id: &'static str, name: &'static str, book: &'static str, dir: &'static str, rules: &'static [&'static str]| StrategyDef { id, name, group: "Point-and-figure patterns (3-box)",
         session: 0, dir, status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book, rules, notes: NOTE, claim: None };
-    vec![
+    let mut v = vec![
         d(IDS[0], "P&F Davis patterns: rising bottom, triple top, ascending triple, spread triple or triangle breakout; out on the simple reversal signal", "kdta", "Long/Short", &[
             "E|Kirkpatrick & Dahlquist p.367-371 (Davis's patterns): pattern 1 rising bottom / declining top, 2 triple top / bottom, 3 ascending triple top / descending triple bottom, 4 spread triple, 5 triangle. Dorsey p.83-86 and p.92-94 print the triple top and the triangle",
             "X|exit on the next simple reversal signal (a double bottom sell for a long, a double top buy for a short)",
@@ -37,12 +39,23 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d(IDS[6], "P&F Low Pole: after an O column 3+ boxes under the last low is more than half retraced, buy the pullback", "dopfc", "Long", &[
             "E|Dorsey p.103-104: an O column that exceeds the previous one by at least three boxes, more than 50 percent retraced; wait for a pullback and buy there (option: at the next double top)",
             "X|stop below the pole's low; otherwise out on a double bottom sell signal (declared reading)"]),
-    ]
+    ];
+    let b = |id: &'static str, name: &'static str, needs_series: &'static [&'static str], rules: &'static [&'static str]| StrategyDef { needs_series, rules,
+        notes: "NYSE breadth timing of the chosen instrument (book market: the US stock market). Long or cash unless short = 1. Fills at the close of the signal day. Printed results have not been compared.",
+        ..d(id, name, "dopfc", "Long/Short", &[]) };
+    v.push(b(IDS[7], "NYSE High-Low Index reversal (10-day average of highs / (highs + lows), 3-box chart)", NHNL, &[
+        "E|Dorsey p.246: buy on a reversal up from below 30 percent; grid of 2 percent per box, 3-box reversal. NYSE new 52-week highs and lows (#NYSEHI / #NYSELO)",
+        "X|Dorsey p.246: sell on a reversal down from above 70 to below 70 percent",
+        "F|option signals = 1: a column exceeding the previous top or bottom also buys or sells"]));
+    v.push(b(IDS[8], "NYSE advance-decline line against its level 10 days ago", AD, &[
+        "E|Dorsey p.250: the Advance-Decline Line is positive short term when it is above its level of 10 days ago",
+        "X|out (or short) when it is below that level (declared reading of the other side)"]));
+    v
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
     let i = IDS.iter().position(|x| *x == id)?;
-    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole"][i];
+    let v = ["Davis patterns", "45-degree trend line", "Catapult", "Shakeout", "Broadening top", "Signal reversed", "Low Pole", "High-Low Index", "A/D line, 10 days"][i];
     Some(("pnf", "Point-and-figure patterns", v))
 }
 
@@ -54,6 +67,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
         "pnf_trendline" | "pnf_signal_reversed" => vec![short],
+        "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
+        "pnf_ad10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_low_pole" => vec![p("entry", "0 = on the pullback, 1 = at the next double top", 0., 0., 1., 1.)],
         _ => vec![],
     })
@@ -104,6 +119,12 @@ fn mk(d: i64, legs: Vec<Leg>, i: usize, px: f64, why: &str, open: bool) -> Trade
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
     if !IDS.contains(&id) || from >= to || to >= x.r.len() { return None; }
     let g = |k: &str, v: f64| p.get(k).copied().unwrap_or(v);
+    if id == "pnf_highlow" || id == "pnf_ad10" {
+        let names = if id == "pnf_highlow" { NHNL } else { AD };
+        let (Some(a), Some(b)) = (x.extra.get(names[0]), x.extra.get(names[1])) else { return Some(vec![]) };
+        let want = if id == "pnf_highlow" { highlow(a, b, to, g("signals", 0.) >= 0.5) } else { ad10(a, b, to) };
+        return Some(timing(x, from, to, &want, g("short", 0.) >= 0.5));
+    }
     let short = g("short", 1.) >= 0.5;
     let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
     let first = level(x.c[from]);
@@ -230,6 +251,58 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     Some(out)
 }
 
+/// +1 / -1 on the days the High-Low Index chart says buy / sell, 0 otherwise.
+fn highlow(nh: &[f64], nl: &[f64], to: usize, previous: bool) -> Vec<i8> {
+    let mut want = vec![0i8; to + 1];
+    let mut days: Vec<f64> = Vec::new();
+    let mut cols: Vec<Col> = Vec::new(); // boxes of 2 points, box k = 2k percent
+    for i in 0..=to {
+        if !(nh[i] + nl[i] > 0.0) { continue; }
+        days.push(100.0 * nh[i] / (nh[i] + nl[i]));
+        if days.len() < 10 { continue; }
+        let v = days[days.len() - 10..].iter().sum::<f64>() / 10.0;
+        let b = (v / 2.0).floor() as i64;
+        if cols.is_empty() { cols.push(Col { up: true, lo: b, hi: b }); continue; }
+        let before = *cols.last().unwrap();
+        let created = step(&mut cols, b, b);
+        let (n, cur) = (cols.len(), *cols.last().unwrap());
+        // reversal up from a column that reached below 30 (box 15 = 30 percent)
+        if created && cur.up && before.lo < 15 { want[i] = 1; }
+        // a column of O's that started above 70 gets below 70 (box 35)
+        if !cur.up && cur.hi + 1 > 35 && cur.lo < 35 && (created || before.lo >= 35) { want[i] = -1; }
+        if previous && n >= 3 {
+            let d = if cur.up { 1 } else { -1 };
+            let lv = ext(cols[n - 3], d);
+            if ext(cur, d) > lv && (created || ext(before, d) <= lv) { want[i] = d as i8; }
+        }
+    }
+    want
+}
+
+/// Sign of the advance-decline line's change over the last 10 days (the sum of the daily advances minus declines).
+fn ad10(adv: &[f64], dec: &[f64], to: usize) -> Vec<i8> {
+    (0..=to).map(|i| {
+        if i < 9 { return 0; }
+        let s: f64 = (i - 9..=i).map(|j| adv[j] - dec[j]).sum();
+        if s > 0.0 { 1 } else if s < 0.0 { -1 } else { 0 }
+    }).collect()
+}
+
+/// Long on +1, out (short when asked) on -1, filled at that day's close.
+fn timing(x: &Ctx, from: usize, to: usize, want: &[i8], short: bool) -> Vec<Trade> {
+    let mut out = Vec::new();
+    let mut pos: Option<(i64, usize)> = None;
+    let trade = |d: i64, e: usize, i: usize, why: &str, open: bool| Trade { entry_kind: "close", ..mk(d, vec![Leg { i: e, px: x.c[e], w: 1. }], i, x.c[i], why, open) };
+    for i in from..=to {
+        let w = want[i] as i64;
+        if w == 0 { continue; }
+        if let Some((d, e)) = pos { if d != w { out.push(trade(d, e, i, "breadth turned", false)); pos = None; } }
+        if pos.is_none() && (w > 0 || short) { pos = Some((w, i)); }
+    }
+    if let Some((d, e)) = pos { out.push(trade(d, e, to, "open", true)); }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -246,6 +319,16 @@ mod tests {
         let t = go("pnf_davis", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.2), (55.5, 53.0), (54.0, 52.2), (56.5, 53.2), (55.0, 51.5)]);
         // the last day is also a triple bottom, so the short side opens there
         assert_eq!(t, vec![(1, 5, 56.0, 6, false), (-1, 6, 52.0, 6, true)]);
+    }
+    #[test]
+    fn breadth_cards() {
+        // 50 percent, then 10 percent from day 10, then 90 percent from day 25
+        let nh: Vec<f64> = (0..40).map(|i| if i < 10 { 50.0 } else if i < 25 { 10.0 } else { 90.0 }).collect();
+        let nl: Vec<f64> = nh.iter().map(|h| 100.0 - h).collect();
+        let w = highlow(&nh, &nl, 39, false);
+        assert_eq!(w.iter().position(|&v| v > 0), Some(25));
+        assert_eq!(ad10(&nh, &nl, 39)[24], -1);
+        assert_eq!(ad10(&nh, &nl, 39)[39], 1);
     }
     #[test]
     fn broadening_top_buys_the_second_double_top() {
