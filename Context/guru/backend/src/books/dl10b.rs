@@ -225,7 +225,7 @@ fn day_walk(x: &Ctx, k: usize, s: &mut Ps, ords: &[Order], held: bool, segs: &[S
         let o = x.o[k];
         if s.phase == 0 {
             if let Some(od) = ords.iter().find(|od| od.dir * (o - od.level) >= 0.0) {
-                enter(s, od, o);
+                enter(s, od, crate::intraday::open_entry(x, k, o).0); // R4 #988 (a)
                 ev.push(Ev { k: 0, px: o, up: od.dir > 0.0 });
             }
         } else if s.phase == 1 && held {

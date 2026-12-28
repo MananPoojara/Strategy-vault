@@ -239,7 +239,7 @@ fn oc_osc(x: &Ctx, from: usize, to: usize, mo: usize, mc: usize, md: usize, am: 
                 }
                 if pos.map_or(true, |p| p.d != pend) {
                     if let Some(p) = pos.take() { out.push(crate::intraday::filled(&x.r[0].ticker, crate::intraday::day_trade(p.d, p.ei, p.ep, *i, q.o, "reverse", "open", false), p.at, crate::intraday_ep6::at(q.o))); }
-                    pos = Some(Pos { d: pend, ep: q.o, ei: *i, pk: 0.0, at: (q.m, crate::intraday_ep::Fill::Open) });
+                    pos = Some(Pos { d: pend, ep: crate::intraday::open_entry(x, *i, q.o).0, ei: *i, pk: 0.0, at: (q.m, crate::intraday_ep::Fill::Open) });
                 }
                 pend = 0.0;
             }

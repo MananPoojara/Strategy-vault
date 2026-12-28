@@ -120,6 +120,11 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     let mut st = St { i: 0, o: 0., targets2: g("exit").round() != 2., pend: None, pos: None, done: vec![] };
     for i in from..=to {
         (st.i, st.o) = (i, o[i]);
+        // R4 #988 (a): an entry stop already through at the open fills at the late price
+        if let (None, Some((d, lv, sp))) = (&st.pos, st.pend) { if d * (o[i] - lv) >= 0.0 {
+            st.o = crate::intraday::open_entry(x, i, o[i]).0;
+            st.pend = Some((d, st.o, sp));
+        } }
         let n0 = st.done.len();
         let day = resolve(x, i, on, ts_high_first(o[i], h[i], l[i]), &mut st,
             |s, hf| { let mut e = s.walk(&[]); e.extend(s.walk(&bar_segs(o[i], h[i], l[i], c[i], hf))); e },

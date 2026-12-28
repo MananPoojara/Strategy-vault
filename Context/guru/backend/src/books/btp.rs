@@ -326,6 +326,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
         let best = if mixed { cands.first().copied() } else { cands.iter().copied().fold(None, |b: Option<(f64, &Ord, f64)>, c| if b.map_or(true, |b| c.0 < b.0) { Some(c) } else { b }) };
         if let Some((_, od, px)) = best {
             let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
+            let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
             let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
             let mut p = Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain };
             if matches!(od.fill, Fill::Close) {
@@ -354,6 +355,7 @@ fn sim(x: &Ctx, mut orders: Vec<Ord>, ex: &Ex, from: usize, to: usize) -> Vec<Tr
     let active = |j: usize| orders.iter().filter(move |od| od.from <= j && j <= od.last && od.from + 64 >= j);
     let enter = |st: &mut Bst, od: &Ord, j: usize, px: f64| {
         let kind = match od.fill { Fill::Close => "close", Fill::Open => "open", Fill::Stop(_) => "stop" };
+        let px = if matches!(od.fill, Fill::Close) { px } else { crate::intraday::open_entry(x, j, px).0 }; // R4 #988 (a)
         let risk = if od.stop.is_finite() { (px - od.stop).abs() } else { 0.0 };
         st.pos = Some(Pos { dir: od.dir, i: j, px, stop: od.stop, risk, half: None, why_half: String::new(), kind, od: crate::intraday_ep6::Day::Plain });
         st.entered = true;

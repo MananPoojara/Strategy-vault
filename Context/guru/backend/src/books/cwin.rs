@@ -568,6 +568,7 @@ fn sim_ep6(b: &Bars, sig: &dyn Fn(usize) -> Vec<Setup>, m: Mgmt, from: usize, to
     for i in from..=to {
         if pos.is_none() {
             if let Some((s, (px, de))) = pend.iter().find_map(|s| fill(b, i, s).map(|f| (s, f))) {
+                let px = match ep6 { Some(x) if b.wk.is_none() => crate::intraday::open_entry(x, i, px).0, _ => px }; // R4 #988 (a)
                 let mut p = open_pos(b, i, px, de, s);
                 let mut keep = true;
                 if let (Some(x), Ord::NextStop(t)) = (ep6, s.ord) {

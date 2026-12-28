@@ -206,7 +206,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                     if let Some((px, mmd, sig)) = pend.take() {
                         let hit = if short { crate::intraday::px_le(l[t], px) } else { crate::intraday::px_ge(h[t], px) };
                         if hit {
-                            let fill = if short { o[t].min(px) } else { o[t].max(px) };
+                            let fill = crate::intraday::open_entry(x, t, if short { o[t].min(px) } else { o[t].max(px) }).0; // R4 #988 (a)
                             let mm = fill - dir * mmd;
                             pos = Some(Pos { t: new_trade(dir, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
                             if same_bar && (if short { crate::intraday::px_ge(h[t], mm) } else { crate::intraday::px_le(l[t], mm) }) {
@@ -351,7 +351,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
                         pos = Some(Pos { t: new_trade(d, t, rp, sig), entry: rp, ei: t, mm, trail: None, target: None, od: day });
                         if d > 0. { set_l = None } else { set_s = None }
                     } else if let Some(&&(d, px, mmd, sig)) = hits.first() {
-                        let fill = if d > 0. { o[t].max(px) } else { o[t].min(px) };
+                        let fill = crate::intraday::open_entry(x, t, if d > 0. { o[t].max(px) } else { o[t].min(px) }).0; // R4 #988 (a)
                         let mm = fill - d * mmd;
                         pos = Some(Pos { t: new_trade(d, t, fill, sig), entry: fill, ei: t, mm, trail: None, target: None, od: crate::intraday_ep6::Day::Plain });
                         if d > 0. { set_l = None } else { set_s = None }

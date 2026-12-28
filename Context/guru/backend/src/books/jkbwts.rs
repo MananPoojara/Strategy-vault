@@ -83,6 +83,7 @@ impl St<'_> {
         let kind = match o.ty { Ty::Mkt => "open", Ty::Stop => "stop", Ty::Limit => "limit" };
         if o.entry {
             match &self.pos { Some(p) if p.dir == o.dir => return false, Some(_) => self.close(i, px, &format!("Reversed by {}", o.tag), i), None => {} }
+            let px = crate::intraday::open_entry(self.x, i, px).0; // R4 #988 (a)
             self.open(i, o.dir, px, kind);
             true
         } else {

@@ -142,8 +142,9 @@ fn squeeze(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<Trad
             out.push(close_out(t, i, x.o[i], sig, "first lower momentum high · next open"));
         }
         if let Some((d, sig)) = pend_entry.take() {
-            let mut t = new_trade(d, i, x.o[i], "open"); t.signal_i = sig;
-            let st = if sa > 0. && atr14[sig].is_finite() { x.o[i] - d * sa * atr14[sig] } else { f64::NAN };
+            let e = crate::intraday::open_entry(x, i, x.o[i]).0; // R4 #988 (a)
+            let mut t = new_trade(d, i, e, "open"); t.signal_i = sig;
+            let st = if sa > 0. && atr14[sig].is_finite() { e - d * sa * atr14[sig] } else { f64::NAN };
             cur = Some((t, st)); // the stop rests from the bar after entry
         }
         if let Some((t, st)) = cur.as_ref() {
@@ -247,6 +248,7 @@ fn propulsion(x: &Ctx, from: usize, to: usize, g: &dyn Fn(&str) -> f64) -> Vec<T
         let fill = if d > 0. { if x.o[i] <= bid { Some(x.o[i]) } else if x.l[i] <= bid { Some(bid) } else { None } }
                    else if x.o[i] >= bid { Some(x.o[i]) } else if x.h[i] >= bid { Some(bid) } else { None };
         let Some(px) = fill else { continue };
+        let px = crate::intraday::open_entry(x, i, px).0; // R4 #988 (a)
         let pct = px * (1. - d * sp);
         let st = if d > 0. { s[k].min(pct) } else { s[k].max(pct) };
         let mut t = new_trade(d, i, px, "limit"); t.signal_i = k;

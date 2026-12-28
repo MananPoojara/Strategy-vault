@@ -295,7 +295,7 @@ impl Pos {
         while k < self.wait.len() {
             let (px, bar) = self.wait[k];
             if bar < i && (if self.dir > 0.0 { x.h[i] >= px } else { x.l[i] <= px }) {
-                let fill = if self.dir > 0.0 { x.o[i].max(px) } else { x.o[i].min(px) };
+                let fill = crate::intraday::open_entry(x, i, if self.dir > 0.0 { x.o[i].max(px) } else { x.o[i].min(px) }).0;
                 let w = size(self.n, fill, ex);
                 self.push_unit(b, Leg { i, px: fill, w }, px); self.reent += 1; self.wait.remove(k);
             } else { k += 1; }
@@ -304,7 +304,7 @@ impl Pos {
     /// Adds at next_add while the bar reaches it (gap = open fill); earlier stops move up by add x N.
     fn adds(&mut self, x: &Ctx, b: &Bo, i: usize, size: &dyn Fn(f64, f64, f64) -> f64, ex: f64) {
         while self.can_add(b) && (if self.dir > 0.0 { x.h[i] >= self.next_add } else { x.l[i] <= self.next_add }) {
-            let fill = if self.dir > 0.0 { x.o[i].max(self.next_add) } else { x.o[i].min(self.next_add) };
+            let fill = crate::intraday::open_entry(x, i, if self.dir > 0.0 { x.o[i].max(self.next_add) } else { x.o[i].min(self.next_add) }).0;
             if !b.reenter { for s in &mut self.stops { *s += self.dir * b.add * self.n; } } // whipsaw alternative: stops stay 1/2 N from each unit's own entry
             let w = size(self.n, fill, ex);
             self.push_unit(b, Leg { i, px: fill, w }, fill);
@@ -364,6 +364,7 @@ fn breakout(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn Fn(
         if !nn.is_finite() { continue; }
         let Some((up, dn)) = levels(i) else { continue };
         let Some((dir, fill)) = stop_entry(x, i, up, dn) else { continue };
+        let fill = crate::intraday::open_entry(x, i, fill).0; // R4 #988 (a)
         let ex = exl(dir);
         let mut p = Pos { dir, n: nn, legs: vec![Leg { i, px: fill, w: size(nn, fill, ex) }],
             stops: vec![if b.stop > 0.0 { fill - dir * b.stop * nn } else { -dir * f64::INFINITY }], out: vec![None], next_add: fill + dir * b.add * nn, entry_i: i,
@@ -398,9 +399,9 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
         let exl = |dir: f64| if b.exit == 0 { f64::NAN } else if dir > 0.0 { ll(x, i, b.exit) - b.tick } else { hh(x, i, b.exit) + b.tick };
         let nn = n[i - 1];
         let entry = if cur.is_none() && nn.is_finite() { levels(i) } else { None };
-        let new_pos = |dir: f64, fill: f64| Pos { dir, n: nn, legs: vec![Leg { i, px: fill, w: size(nn, fill, exl(dir)) }],
+        let new_pos = |dir: f64, fill: f64| { let fill = crate::intraday::open_entry(x, i, fill).0; Pos { dir, n: nn, legs: vec![Leg { i, px: fill, w: size(nn, fill, exl(dir)) }],
             stops: vec![if b.stop > 0.0 { fill - dir * b.stop * nn } else { -dir * f64::INFINITY }], out: vec![None], next_add: fill + dir * b.add * nn,
-            entry_i: i, od: Day::Plain, orig: vec![fill], seen: vec![false], wait: vec![], reent: 0 };
+            entry_i: i, od: Day::Plain, orig: vec![fill], seen: vec![false], wait: vec![], reent: 0 } };
         // the daily rule of `breakout`, unchanged
         let conv = |s: &mut St6| {
             if let Some(mut p) = s.pos.take() {
@@ -424,6 +425,7 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
             if p.live() == 0 && p.wait.is_empty() { s.done = Some(p); s.closed = true; } else { s.pos = Some(p); }
         };
         let add_unit = |p: &mut Pos, f: f64| {
+            let f = crate::intraday::open_entry(x, i, f).0;
             if !b.reenter { for st in &mut p.stops { *st += p.dir * b.add * p.n; } }
             let w = size(p.n, f, exl(p.dir));
             p.push_unit(b, Leg { i, px: f, w }, f);
@@ -448,7 +450,7 @@ fn breakout_ep6(x: &Ctx, n: &[f64], b: &Bo, from: usize, to: usize, levels: &dyn
                         let mut k = 0;
                         while k < p.wait.len() {
                             let (px, bar) = p.wait[k];
-                            if bar < i && (o - px) * p.dir >= 0.0 { let w = size(p.n, o, exl(p.dir)); p.push_unit(b, Leg { i, px: o, w }, px); p.reent += 1; p.wait.remove(k); ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 }); } else { k += 1; }
+                            if bar < i && (o - px) * p.dir >= 0.0 { let w = size(p.n, o, exl(p.dir)); p.push_unit(b, Leg { i, px: crate::intraday::open_entry(x, i, o).0, w }, px); p.reent += 1; p.wait.remove(k); ev.push(Ev { k: 1, px: o, up: p.dir > 0.0 }); } else { k += 1; }
                         }
                     }
                     while p.can_add(b) && (o - p.next_add) * p.dir >= 0.0 {

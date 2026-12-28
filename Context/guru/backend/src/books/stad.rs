@@ -282,7 +282,9 @@ impl<'a> Eng<'a> {
         let (pid0, pos0) = (self.pid, self.pos);
         let mut done = vec![false; ords.len()];
         macro_rules! fire { ($k:expr, $px:expr) => {{
-            done[$k] = true; let od = ords[$k]; self.exec(&od, i, $px, kind_of(&od), i - 1);
+            done[$k] = true; let od = ords[$k];
+            let px = if matches!(od.a, A::Buy | A::Sell) { crate::intraday::open_entry(self.x, i, $px).0 } else { $px }; // R4 #988 (a)
+            self.exec(&od, i, px, kind_of(&od), i - 1);
             if matches!(od.a, A::Buy | A::Sell) && od.prot.is_finite() {
                 ords.push(O { a: if od.a == A::Buy { A::Xl } else { A::Xs }, p: P::Stop(od.prot), w: 1.0, tag: "Entry-bar stop (at$)", from: od.tag, prot: f64::NAN });
                 done.push(false);
