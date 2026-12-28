@@ -8,7 +8,9 @@ use crate::connors::{true_range, wilder, Ctx, Leg, ParamDef, Params, Status, Str
 
 pub const BOOK: &str = "dgmf";
 /// Admitted ids (authors/guppyf/laneb/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */];
+pub const REVIEWED: &[&str] = &["dgmf_rsi9_divergence", "dgmf_ipi" /* lane PG: NYSE Composite from Norgate */, "dgmf_21d_rev_di", "dgmf_katz_cyclical", "dgmf_roc_ma", "dgmf_stoch_ma", "dgmf_bb7", "dgmf_brow_dmi", "dgmf_cci_spike", "dgmf_ccifp", "dgmf_disp_ema", "dgmf_ema_5_21", "dgmf_evans_ema", "dgmf_fosc_alt", "dgmf_fosc_sys", "dgmf_gapup_5d", "dgmf_gap1", "dgmf_gap2", "dgmf_gap3", "dgmf_karnish_bbh", "dgmf_maas_rsi5", "dgmf_stoch_cross", "dgmf_tezel_ma", "dgmf_tezel_reg", "dgmf_triple_ma", "dgmf_williams_exp", "dgmf_vbo_taylor" /* intraday wave 2b: daily bars decide every trade */,
+    // #1057 batches A-D (K2): exact matches with authors/k2-1057/ref_abc.py, ref_d.py only
+    "dgmf_mcclellan_sum", "dgmf_barnes_accel", "dgmf_barnes_forecast", "dgmf_bdpl", "dgmf_greening03", "dgmf_greening05", "dgmf_r2slope", "dgmf_tsf_osc", "dgmf_bianchi", "dgmf_gap_trade", "dgmf_simplex", "dgmf_mick_breakout", "dgmf_buy_trigger", "dgmf_engulf_bear3", "dgmf_ergodic_trend", "dgmf_j2l", "dgmf_dblstoch", "dgmf_dz_willr", "dgmf_kst_below0", "dgmf_mma_six", "dgmf_dyn_zones", "dgmf_ma200_pct", "dgmf_bandini", "dgmf_macd_sar", "dgmf_hunt25", "dgmf_rsi30_ema"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 const NAN: f64 = f64::NAN;
 
@@ -150,10 +152,10 @@ fn defs() -> Vec<S> {
             rules: &["E|buy when the summation index (running total of EMA19 - EMA39 of advances minus declines) falls below -1300; entry = 2: buy when it crosses above +1900 having risen more than 3600 points from its low (p.164-165)", "X|[our choice] exit at the first cross above +1600 (the printed top needs a divergence, not defined); entry = 2 exits when it falls back below +1600", "F|[our choice] the total starts at the first day of the breadth history; the low is the lowest value since the last +1900 cross"],
             notes: "guppymsformulas.pdf p. 163-165. The levels depend on where the running total starts." },
         S { id: "dgmf_barnes_accel", name: "Barnes acceleration state", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
-            rules: &["E|long while the 20-day EMA of the daily change of a is above 0.0001, short while below -0.0001, flat between (p.166)", "F|[our choice] a = EMA of the 1-day return over 10 days (length not printed)"],
+            rules: &["X|the position closes when the state ends (hold = 1: only at the opposite state)", "E|long while the 20-day EMA of the daily change of a is above 0.0001, short while below -0.0001, flat between (p.166)", "F|[our choice] a = EMA of the 1-day return over 10 days (length not printed)"],
             notes: "guppymsformulas.pdf p. 166." },
         S { id: "dgmf_barnes_forecast", name: "Barnes adaptive forecast state", group: "Formula 9", dir: "Long/Short", status: Live, vol: false,
-            rules: &["E|long while EMA(close) minus its value the day before is above 0.05, short while below -0.05, flat between (p.166)", "F|[our choice] 10-day average; 0.05 taken in price units as printed (option: percent of price)"],
+            rules: &["X|the position closes when the state ends (hold = 1: only at the opposite state)", "E|long while EMA(close) minus its value the day before is above 0.05, short while below -0.05, flat between (p.166)", "F|[our choice] 10-day average; 0.05 taken in price units as printed (option: percent of price)"],
             notes: "guppymsformulas.pdf p. 166." },
         S { id: "dgmf_bdpl", name: "BDPL trend filter (Andy G.)", group: "Formula 9", dir: "Long", status: Live, vol: false,
             rules: &["E|buy when the filter's 21-day change divided by its 21-day range is at or below -1 (p.152)", "X|sell when it is at or above 1", "F|[our reading] 'BUY -1 SELL 1'; SELL as an exit (option: also short)"],
@@ -174,7 +176,7 @@ fn defs() -> Vec<S> {
             rules: &["E|long: StochRSI13 crossed opt1 within 21 days with StochRSI55 below 0 and VMA(21) up over 8 days, or StochRSI55 crossed opt1 within 13 days with StochRSI13 above 0; short: StochRSI55 crossed below opt2 within 13 days and VMA(21) down (p.298-300)", "X|no close rule printed: the opposite entry reverses", "F|[our choice] opt1 = opt2 = -0.1; VAR average read as VIDYA with CMO(9)"],
             notes: "guppymsformulas.pdf p. 297-300." },
         S { id: "dgmf_r2slope", name: "Jim Greening R-squared / regression slope tests (p.87-90)", group: "Formula 5", dir: "Long/Short", status: Live, vol: false,
-            rules: &["E|R-squared(21) below 0.15 recently and LinRegSlope(34) past opt with confirmation (test 01 MFI + TSF, 02 CMO, 03 QStick, 04 CCI + TSF)", "F|[our choice] test 02 shown first; opt1 = 0, opt2 = -0.1 (price units)"],
+            rules: &["X|each test has its own close rule (test 02: long closes on slope below 0, CMO below 0 and a 5-day low close; short on slope above -0.1, CMO above 0 and a 5-day high close)", "E|R-squared(21) below 0.15 recently and LinRegSlope(34) past opt with confirmation (test 01 MFI + TSF, 02 CMO, 03 QStick, 04 CCI + TSF)", "F|[our choice] test 02 shown first; opt1 = 0, opt2 = -0.1 (price units)"],
             notes: "guppymsformulas.pdf p. 87-90." },
         S { id: "dgmf_tosc", name: "RMTA oscillator system test", group: "Formula 2", dir: "Long/Short", status: Live, vol: false,
             rules: &["E|buy when TOSC = RMTA - EMA(21) crosses above -3, sell short when it crosses below 3 (p.54)", "X|no close rule: the opposite entry reverses", "F|3 points is printed in the code; it does not scale with price"],

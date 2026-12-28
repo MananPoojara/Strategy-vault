@@ -5,7 +5,7 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 
 pub const BOOK: &str = "ssff";
 pub const ADMISSION: crate::instrument_policy::Admission = crate::instrument_policy::Admission {
-    reviewed: |def: &crate::connors::StrategyDef| def.id == IDS[0], // ssff_bear_fund joins after its reference run
+    reviewed: |def: &crate::connors::StrategyDef| def.id == IDS[0] || def.id == ALLOC, // the others have no clean reference comparison yet (gate rows)
     label: "The book screens all US stocks; the card runs on one stock or ETF at a time (the user picks the basket), so every instrument is a declared application of the same rule.",
     basis: "Tharp, Barton and Sjuggerud, Safe Strategies for Financial Freedom (2004), Ch.8 p.130-135, note 4 p.144, Ch.13 p.233-234; independent check authors/catalog-1214/k1/ssff_ref.py.",
 };
@@ -44,7 +44,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
         "E|Weekly: buy 20% when the S&P is up over the last five weeks and up 2.5% or more on the week; add 20% on each further 2.5% rise from the last purchase (p.270-272)", "X|sell all when a week closes below the close of five weeks ago",
     ], notes: "UNVERIFIED: not yet compared with the engine; the book prints no trade table. [2 choices] further rise measured from the last purchase price; capped at 100%. Orders fill at the next day's close.", claim: None },
     StrategyDef { id: MODEL123, name: "1-2-3 model: stock share by the number of red lights", group: "Ch 6 · The 1-2-3 model", session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["SHIL_EPS4Q", "FEDTARGET"], book: BOOK, rules: &[
-        "F|Lights against: S&P P/E above 17; a Fed funds hike within six months with no cut since; S&P below its 45-week average (p.95-98)", "E|no light: 100% in stocks; one light: (100 minus age)%; two or three: none",
+        "F|Lights against: S&P P/E above 17; a Fed funds hike within six months with no cut since; S&P below its 45-week average (p.95-98)", "E|no light: 100% in stocks; one light: (100 minus age)%; two or three: none", "X|The holding is changed to the new share when the light count changes (two or three lights: out)",
     ], notes: "UNVERIFIED: not yet compared with the engine; the book prints no trade table. [3 choices] age 40; green read as 100%; the S&P 500 close over Shiller's last four reported quarters is the P/E.", claim: None },
     ]
 }

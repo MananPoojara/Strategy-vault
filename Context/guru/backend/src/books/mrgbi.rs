@@ -13,8 +13,79 @@ const NOTE_OMEN: &str = "[Declared adaptation (R4 #340) + 3 counted unstated cho
 
 const NOTE: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339/#400)] Printed: the normalized NYSE McClellan Summation Index above +1500 is the buy and stays in effect until it drops below +1500; (A-D) is multiplied by 2000 over the day's total issues traded (advances, declines and unchanged); MCO = 10 percent trend (19-day EMA) minus 5 percent trend (39-day EMA) of that, MCOSI by the Miekka formula 1000 + MCO + S/Q - F/P with Q = 0.05 and P = 0.1, starting at 1000 with both trends at zero. The book gives no trade, only the signal. Counted: (1) the signal is traded in the index the rule is run on (SPX, DJI), long / flat; (2) the breadth is published after the close, so a signal read at a close is filled at the next close (as K1's gmsi, R4 #374). Engine conventions, not counted (R4 #493): the trends start at zero on the first date of the breadth series (R4 #933), a buy is a rise through +1500 from at or below it (a run that starts above waits for the next rise), a bar without breadth changes nothing, equal to +1500 is not below. The absolute level depends on where the seed starts. Same-family cards, not repeated here: gmsi_us (K1, Morris Nasdaq-style zero-cross rule on the summation index) and mpmm_summation35 (the 35 summation rule).";
 
+const ID_VOL: &str = "mrgbi_merriman_volume";
+const VOL_SERIES: &[&str] = &["NYSE_ADV_DEC.AdvVolume", "NYSE_ADV_DEC.DecVolume"];
+const ID_BREADTH: &str = "mrgbi_merriman_breadth";
+const BREADTH_SERIES: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines", "NYSE_COMP"];
+const NOTE_VOL: &str = "[Declared adaptation (R4 #340) + 2 counted unstated choices (R4 #339)] (1) \"a sell signal is when the eight-day ratio of the sums is equal to 0.8\" is read as 0.8 or lower; (2) long / flat: the sell signal closes the long, no short (option). The book says Merriman used Nasdaq volume and that New York data \"seems to work just as well\"; NYSE up and down volume is used, 1965-03-01 to 2020-02-10, and the run ends there. The signal is read after the close and filled at the next close (R4 #374); a signal standing before the window is not entered. Run on actual US indices; no costs. No printed result. UNVERIFIED.";
+const NOTE_BREADTH: &str = "[Declared adaptation (R4 #340) + 4 counted unstated choices (R4 #339)] Morris: \"I'm not sure how he measures the percentages because the numerical values of the advance decline line can get quite large, depending on where the calculation was started.\" The start value changes the results; it is an option. (1) The advance-decline line starts at 0 on the first day of the breadth series (1965-03-01); (2) percent = (line - average) / |average|, so a negative average keeps the sign; (3) simple 150-day averages; (4) long / flat: the sell signal closes the long, no short (option). NYSE advances, declines and Composite; the run ends 2020-02-10. Signals are read after the close and filled at the next close (R4 #374); a signal standing before the window is not entered. Run on actual US indices; no costs. No printed result. UNVERIFIED.";
+
+fn merriman_def(id: &'static str, name: &'static str, rules: &'static [&'static str], notes: &'static str) -> StrategyDef {
+    StrategyDef { id, name, group: "Morris · Market Breadth Indicators (Merriman models)", session: 0, dir: "Long", status: Status::Live,
+        needs_volume: false, needs_vix: false, needs_series: &[], book: BOOK, rules, notes, claim: None } // history() skips blank days; needs_series would cut the run at the first one
+}
+
+/// Signals Some(true) = buy, Some(false) = sell on breadth row j; repeats are ignored; fills at the next bar's close.
+fn signals(x: &Ctx, from: usize, to: usize, past: usize, reverse: bool, sig: impl Fn(usize) -> Option<bool>) -> Vec<Trade> {
+    let trade = |d: f64, e: usize, i: usize, open: bool| Trade { dir: d, legs: vec![Leg { i: e, px: x.c[e], w: 1. }], exit_i: i, exit_px: x.c[i],
+        reason: if open { "open" } else { "opposite signal" }.into(), entry_kind: "close", signal_i: i, open, exits: vec![] };
+    let (mut state, mut pend, mut cur, mut out) = (None::<bool>, None::<bool>, None::<(f64, usize)>, vec![]);
+    for j in 0..=past + to {
+        let early = j < past + from;
+        let i = j.saturating_sub(past);
+        if let Some(buy) = pend.take() {
+            let d = if buy { 1. } else { -1. };
+            if let Some((cd, e)) = cur { if cd != d { out.push(trade(cd, e, i, false)); cur = None; } }
+            if cur.is_none() && (buy || reverse) { cur = Some((d, i)); }
+        }
+        let s = sig(j);
+        if s.is_some() && s != state { state = s; if !early { pend = s; } }
+    }
+    if let Some((d, e)) = cur { out.push(trade(d, e, to, true)); }
+    out
+}
+
+fn merriman_volume(x: &Ctx, from: usize, to: usize, reverse: bool) -> Vec<Trade> {
+    let Some((past, s)) = super::history(x, VOL_SERIES) else { return vec![] };
+    let rows: Vec<usize> = (0..=past + to).filter(|&j| s[0][j].is_finite() && s[1][j].is_finite()).collect();
+    let mut sig = vec![None; past + to + 1];
+    for w in rows.windows(8) {
+        let (up, dn) = w.iter().fold((0., 0.), |(u, d), &j| (u + s[0][j], d + s[1][j]));
+        if dn > 0. { sig[w[7]] = if up / dn > 1.5 { Some(true) } else if up / dn <= 0.8 { Some(false) } else { None }; }
+    }
+    signals(x, from, to, past, reverse, |j| sig[j])
+}
+
+fn merriman_breadth(x: &Ctx, from: usize, to: usize, start: f64, band: f64, len: usize, reverse: bool) -> Vec<Trade> {
+    let Some((past, s)) = super::history(x, BREADTH_SERIES) else { return vec![] };
+    let (mut ad, mut line, mut idx, mut sig) = (start, vec![], vec![], vec![None; past + to + 1]);
+    for j in 0..=past + to {
+        let (a, d, p) = (s[0][j], s[1][j], s[2][j]);
+        if !(a.is_finite() && d.is_finite() && p.is_finite()) { continue; }
+        ad += a - d;
+        line.push(ad);
+        idx.push(p);
+        if line.len() < len { continue; }
+        let pct = |v: &[f64]| { let m = v[v.len() - len..].iter().sum::<f64>() / len as f64; (v[v.len() - 1] - m) / m.abs() * 100. };
+        let (pa, pi) = (pct(&line), pct(&idx));
+        sig[j] = if pa >= band && pi >= band { Some(true) } else if pa <= -band || pi <= -band { Some(false) } else { None };
+    }
+    signals(x, from, to, past, reverse, |j| sig[j])
+}
+
 pub fn catalogue() -> Vec<StrategyDef> {
-    vec![StrategyDef { id: ID, name: "Miekka McClellan Summation Index Buy Signal: normalized NYSE MCOSI above +1500, out below", group: "Morris · Market Breadth Indicators (Ch.10)", session: 0,
+    vec![
+    merriman_def(ID_VOL, "Merriman Volume Model: 8-day up / down volume above 1.5 buys, 0.8 sells", &[
+        "F|\"8 day sum of UV/ 8 day sum of DV\" (Morris, pdf p.189)",
+        "E|\"When the sum of the up volume over the last eight trading days divided by the sum of the down volume over the last eight days is greater than 1.5, a buy signal is generated\" (pdf p.188)",
+        "X|\"A sell signal is when the eight-day ratio of the sums is equal to 0.8\"; \"Ignore repetitive signals in the chart\" (pdf p.188)",
+    ], NOTE_VOL),
+    merriman_def(ID_BREADTH, "Merriman Breadth Model: A-D line and NYSE Composite against their 150-day averages", &[
+        "F|\"This indicator uses the advance decline line and the New York Composite Index\" (Morris, pdf pp.100-101)",
+        "E|\"A buy signal is given when the advance decline line is 2 percent or more above its 150-day moving average and when the index is 2 percent or more above its 150-day moving average\"",
+        "X|\"A sell signal is given when the advance decline line is 2 percent or more below its 150-day moving average or the index is 2 percent or more below its 150-day moving average\"; \"Multiple signals should be ignored\"",
+    ], NOTE_BREADTH),
+    StrategyDef { id: ID, name: "Miekka McClellan Summation Index Buy Signal: normalized NYSE MCOSI above +1500, out below", group: "Morris · Market Breadth Indicators (Ch.10)", session: 0,
         dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: SERIES, book: BOOK,
         rules: &[
             "F|\"(A - D) norm = (A - D) * (2000 / current total issues traded)\"; the 5 percent and 10 percent components of the McClellan Oscillator are calculated from the normalized values; MCOSI = C + Osc + S/Q - F/P, starting at +1000 when both trends are zero (Ch.10, pdf pp.262-267)",
@@ -31,17 +102,25 @@ pub fn catalogue() -> Vec<StrategyDef> {
         ],
         notes: NOTE_OMEN, claim: None }]
 }
-pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID => Some(("mrgbi", "Miekka summation index buy signal", "normalized NYSE MCOSI above +1500")), ID_OMEN => Some(("mrgbi_omen", "Hindenburg Omen", "NYSE new high / new low split, short on negative MCO")), _ => None } }
+pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> { match id { ID_VOL => Some(("mrgbi_merriman_vol", "Merriman volume model", "8-day up / down volume ratio")), ID_BREADTH => Some(("mrgbi_merriman_breadth", "Merriman breadth model", "A-D line and NYSE Composite against 150-day averages")), ID => Some(("mrgbi", "Miekka summation index buy signal", "normalized NYSE MCOSI above +1500")), ID_OMEN => Some(("mrgbi_omen", "Hindenburg Omen", "NYSE new high / new low split, short on negative MCO")), _ => None } }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     if id == ID_OMEN { return Some(vec![ParamDef { key: "pct", label: "Smaller of new highs and new lows, percent of issues traded, more than (card 2.8; Kirkpatrick p.167 prints 2.4)", def: 2.8, min: 2., max: 5., step: 0.1 }]); }
+    let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
+    let rev = p("reverse", "Sell signal: 0 = go flat, 1 = go short", 0., 0., 1., 1.);
+    if id == ID_VOL { return Some(vec![rev]); }
+    if id == ID_BREADTH { return Some(vec![p("start", "Start value of the advance-decline line (changes the percentages)", 0., -1000000., 1000000., 1000.),
+        p("band", "Distance from the average (%)", 2., 0., 10., 0.5), p("length", "Average (days)", 150., 10., 300., 10.), rev]); }
     if id != ID { return None; }
     Some(vec![ParamDef { key: "level", label: "Normalized summation index level (+1500)", def: 1500., min: 0., max: 3000., step: 100. }])
 }
 pub fn index_only() -> &'static str { "Miekka NYSE breadth signals (summation index buy, Hindenburg Omen): run on the actual US indices (SPX, DJI) as a declared adaptation (R4 #340); UNVERIFIED" }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if (id != ID && id != ID_OMEN) || from >= to || to >= x.r.len() { return None; }
+    if ![ID, ID_OMEN, ID_VOL, ID_BREADTH].contains(&id) || from >= to || to >= x.r.len() { return None; }
     if id == ID_OMEN { return Some(omen(x, from, to, p.get("pct").copied().unwrap_or(2.8))); }
+    let g = |k: &str, d: f64| p.get(k).copied().unwrap_or(d);
+    if id == ID_VOL { return Some(merriman_volume(x, from, to, g("reverse", 0.) >= 0.5)); }
+    if id == ID_BREADTH { return Some(merriman_breadth(x, from, to, g("start", 0.), g("band", 2.), g("length", 150.).round().max(1.) as usize, g("reverse", 0.) >= 0.5)); }
     let lvl = p.get("level").copied().unwrap_or(1500.);
     let Some((past, adu)) = super::history(x, SERIES) else { return Some(vec![]) }; // R4 #933: the trends run from the series' first date
     let (a, d, u) = (&adu[0], &adu[1], &adu[2]);
@@ -119,7 +198,24 @@ fn omen(x: &Ctx, from: usize, to: usize, pct: f64) -> Vec<Trade> {
 mod tests {
     use super::*;
     #[test]
-    fn rejects_other_ids() { assert!(catalogue()[0].id == ID); assert!(params("x").is_none()); }
+    fn rejects_other_ids() { assert!(catalogue().iter().any(|d| d.id == ID)); assert!(params("x").is_none()); }
+    #[test]
+    fn merriman_models_ignore_repeats_and_fill_next_close() {
+        // unit fixture, no market data
+        let r: Vec<crate::Row> = (0..30).map(|i| crate::Row { ticker: "SPX".into(), date: format!("2010-{:03}", i), open: 100., high: 100., low: 100., close: 100. + i as f64, volume: None }).collect();
+        let mut x = Ctx::new(&r, &r, &[]);
+        let at = |f: &dyn Fn(usize) -> f64| (0..30).map(f).collect::<Vec<f64>>();
+        x.extra.insert("NYSE_ADV_DEC.AdvVolume".into(), at(&|i| if i < 10 { 100. } else if i < 20 { 200. } else { 50. }));
+        x.extra.insert("NYSE_ADV_DEC.DecVolume".into(), at(&|_| 100.));
+        let t = run(ID_VOL, &x, 0, 29, &Params::default()).unwrap();
+        // 8-day ratio first above 1.5 on day 14 (5 days of 200: 13/8), first at or below 0.8 on day 26 (flat after)
+        assert_eq!(t.iter().map(|t| (t.dir, t.legs[0].i, t.exit_i)).collect::<Vec<_>>(), vec![(1., 15, 27)]);
+        x.extra.insert("NYSE_ADV_DEC.Advances".into(), at(&|i| if i < 20 { 600. } else { 100. }));
+        x.extra.insert("NYSE_ADV_DEC.Declines".into(), at(&|_| 500.));
+        x.extra.insert("NYSE_COMP".into(), at(&|i| 100. + 5. * i as f64));
+        let t = run(ID_BREADTH, &x, 0, 29, &Params::from([("length".to_string(), 5.), ("start".to_string(), 1000.)])).unwrap();
+        assert_eq!((t.len(), t[0].dir, t[0].legs[0].i), (1, 1., 5));
+    }
     #[test]
     fn omen_shorts_inside_the_window_only() {
         let r: Vec<crate::Row> = (0..120).map(|i| crate::Row { ticker: "SPX".into(), date: format!("2010-{:03}", i), open: 100., high: 100., low: 100., close: 100., volume: None }).collect();
