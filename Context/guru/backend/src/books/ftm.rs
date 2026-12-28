@@ -270,7 +270,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "ftm_rg_monster" => vec![p("febmar", "1 = no entries in February and March (p.58)", 0., 0., 1., 1.)],
         "ftm_rg_intermarket" => vec![p("a", "10-year note average (days)", 4., 2., 20., 1.), p("b", "Silver average (days)", 28., 5., 60., 1.)],
         "ftm_rg_feedback" => vec![p("n", "Channel length (bars)", 20., 5., 60., 1.), p("lb", "Feedback look-back LB (bars)", 20., 10., 100., 5.),
-                                  p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5)],
+                                  p("tick", "MinMove added beyond the channel (on a futures contract: the contract tick unless changed from 0.05)", 0.05, 0., 1., 0.01), p("vcost", "Virtual cost per trade (points)", 0., 0., 10., 0.5),
+                                  p("eqma", "Instead of the look-back test: enter only while the virtual equity is above its N-bar average (Kaufman 1987 p.411; 0 = off)", 0., 0., 250., 1.)],
         "ftm_cvr9" => vec![p("n", "VIX high/low look-back", 10., 5., 20., 1.), p("rng", "Range largest of last N days", 3., 2., 5., 1.), p("hold", "Exit on the close after N days", 3., 1., 10., 1.)],
         "ftm_zg_weak2r" => vec![p("k", "Multiple of the 5-day average range below the open (1.5 = main study)", 2., 0.5, 3., 0.25), p("n", "Range average days", 5., 2., 20., 1.),
                                 p("hold", "Exit at the Nth open after entry", 5., 1., 20., 1.)],
@@ -322,7 +323,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "ftm_rg_feedback" => {
             // R4 #428: MinMove = the instrument's own tick (the card text); on a Norgate futures context the market's tick replaces the NSE default 0.05 unless the user changed it
             let tick = match crate::futures::ctx_market(x) { Some(m) if (g("tick") - 0.05).abs() < 1e-12 => m.tick, _ => g("tick") };
-            feedback(x, from, to, u("n").max(2), u("lb").max(1), tick, g("vcost"))
+            feedback(x, from, to, u("n").max(2), u("lb").max(1), tick, g("vcost"), u("eqma"))
         }
         "ftm_cvr9" => cvr9(x, from, to, u("n").max(2), u("rng").max(2), u("hold").max(1))?,
         "ftm_zg_weak2r" => zg(x, from, to, g("k"), u("n").max(1), u("hold").max(1)),
@@ -493,7 +494,7 @@ fn dip(x: &Ctx, from: usize, to: usize, lb: usize, ent: f64, ext: f64, rl: usize
 }
 
 /// 20-bar stop breakout filtered by the virtual system's net-profit change (Aug 2003).
-fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vcost: f64) -> Vec<Trade> {
+fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vcost: f64, eqma: usize) -> Vec<Trade> {
     let len = x.r.len();
     let hh: Vec<f64> = (0..len).map(|i| if i + 1 < n { f64::NAN } else { hi(&x.h[i + 1 - n..=i]) }).collect();
     let ll: Vec<f64> = (0..len).map(|i| if i + 1 < n { f64::NAN } else { lo(&x.l[i + 1 - n..=i]) }).collect();
@@ -516,7 +517,9 @@ fn feedback(x: &Ctx, from: usize, to: usize, n: usize, lb: usize, tick: f64, vco
         }
         np[t] = vnp;
         // real system: filter from the previous bar's close
-        let f = t >= from && t - 1 >= lb + n && np[t - 1] < np[t - 1 - lb];
+        let f = t >= from && if eqma > 0 {
+            t - 1 >= n + eqma && np[t - 1] > np[t - eqma..t].iter().sum::<f64>() / eqma as f64
+        } else { t - 1 >= lb + n && np[t - 1] < np[t - 1 - lb] };
         match cur.take() {
             Some(tr) if tr.dir > 0. && hs => {
                 let px = x.o[t].min(ss);
