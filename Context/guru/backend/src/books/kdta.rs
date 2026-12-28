@@ -15,8 +15,10 @@ pub const BOOK: &str = "kdta";
 mod patterns;
 #[path = "kdta/charts.rs"]
 mod charts;
+#[path = "kdta/reversals.rs"]
+mod reversals;
 /// Admitted ids (authors/kirkpatrick/admission/SOURCE-CONTRACT.md).
-pub const REVIEWED: &[&str] = &["kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_flag", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
+pub const REVIEWED: &[&str] = &["kdta_three_crows", "kdta_island", "kdta_dead_cat", "kdta_naked_bar", "kdta_hook", "kdta_crabel_stretch", "kdta_double", "kdta_rectangle", "kdta_hns", "kdta_wedge", "kdta_flag", "kdta_vix_ema", "kdta_rsi_wrong_long", "kdta_rsi_wrong_short", "kdta_apple_sar", "kdta_apple_v2", "kdta_may_oct", "kdta_pullback6", "kdta_two_bar" /* lane D3 PASS 3, R4 #339 */, "kdta_crabel_inside" /* lane I2, Q386 re-open */, "kdta_adline", "kdta_adr191", "kdta_zweig_thrust", "kdta_haurlan200", "kdta_arms265", "kdta_arms_ext", "kdta_arms10ma", "kdta_adline_nse", "kdta_adr191_nse", "kdta_zweig_thrust_nse", "kdta_haurlan200_nse", "kdta_arms265_nse", "kdta_arms_ext_nse", "kdta_arms10ma_nse", "kdta_plurality" /* lane R2A, R4 #297 */, "kdta_plurality_nse" /* lane R2A, R4 #297 */, "kdta_nh_nl", "kdta_nh_nl_nse" /* lane CV6 Q9, R4 #340 / #343 / #347 */, "kdta_crabel_4day", "kdta_crabel_nr", "kdta_hikkake", "kdta_breakaway_gap", "kdta_three_inside", "kdta_three_outside", "kdta_starc" /* lane K6, R4 #1034 / #1035 */];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NYSE_AD: &[&str] = &["NYSE_ADV_DEC.Advances", "NYSE_ADV_DEC.Declines"];
@@ -181,6 +183,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
         d("kdta_flag", "Flag / pennant, measured rule", "Ch 17 · Flags and pennants (p.347-349)", "Long/Short", Live, false, &[],
             &["F|\"The price target for these patterns is calculated by taking the distance from the beginning of the sharp trend, not necessarily the beginning of the entire trend, to the first reversal in the pattern and adding it to the breakout price.\" (Box 15.10)", "E|[Choice] buy (sell short) at the first close beyond the pole end, 5 to 15 bars after it", "X|[Choice] target = pole height added to the breakout close; stop = the flag low (high)", "A|[Choice] (1) Swing points are the confirmed 5-bar fractals of bwntd_fractal; (2) steep trend = 15% or more from the extreme of the 20 bars before the pole end; (3) flag = 5 to 15 bars with no close back past the middle of the pole; (4) stop at the flag extreme, stop first when one bar reaches both; (5) pennant and flag not told apart; volume not tested. One position at a time."],
             "Book market not stated; daily bars of the chosen instrument. No costs. The book calls the target only partially accurate."),
+        d("kdta_three_crows", "Three black crows / white soldiers, pullback entry", "Ch 17 · Candlestick patterns (p.416)", "Long/Short", Live, false, &[],
+            &["F|\"Nison believes that the first or second bar in the pattern is the best location for entry on the retracement.\"", "E|[Choice] sell short (buy) with a limit at the open of the second pattern bar, valid 10 bars", "X|[Choice] stop = the pattern high (low); close after 10 bars", "A|[Choice] (1) long body = above the average of the 10 bars before, close within a quarter of the range from the low (high); (2) meaningful trend = the close before the pattern against 10 bars earlier; (3) limit at the second bar open, 10 bars; (4) stop and 10-bar exit. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_island", "Island reversal, pullback entry", "Ch 17 · Island reversal (p.391)", "Long/Short", Live, false, &[],
+            &["F|\"Pullbacks and throwbacks are very common and should be used as the entry point.\"", "E|[Choice] after the second gap, a limit order at the edge of that gap, valid 10 bars", "X|[Choice] stop = the extreme of the island (the book allows this or the trend line); close after 20 bars", "A|[Choice] (1) long trend = close against 40 bars earlier and an island beyond the 20 bars before it; (2) island at most 20 bars; (3) limit at the second gap edge, 10 bars; (4) exit after 20 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_dead_cat", "Dead cat bounce short", "Ch 17 · Dead cat bounce (p.389-390)", "Short", Live, false, &[],
+            &["F|\"Ideally, the rally should follow an event decline of over 20%.\"", "E|[Choice] sell short at the first close below the previous low, 2 to 10 bars after the decline low", "X|[Choice] stop = the rally high; target = the decline low; close after 20 bars", "A|[Choice] (1) event decline = a low 20% or more under a close of the last 3 bars; (2) end of the rally = a close below the previous low; (3) stop and target; (4) time exit 20 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_naked_bar", "Naked bar with inside bar reversal", "Ch 17 · Naked bar (p.397)", "Long/Short", Live, false, &[],
+            &["F|\"If an inside bar follows a naked bar with open greater than naked bar close, it is a sign that the downtrend is reversing.\"", "E|[Choice] stop order beyond the inside bar on the next bar only (mirror for a naked up bar)", "X|[Choice] stop = the other end of the inside bar; close after 5 bars", "A|[Choice] (1) the order works one bar; (2) stop at the other end; (3) close after 5 bars. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_hook", "Hook reversal day, downward break", "Ch 17 · Hook reversal (p.397)", "Long/Short", Live, false, &[],
+            &["F|\"The narrow-range bar must open at above the previous high and close below the previous close.\"", "E|[Choice] after a run up, a sell stop at the hook bar low on the next bar (mirror after a run down)", "X|[Choice] stop = the other end of the hook bar; close after 5 bars", "A|[Choice] (1) run = 3 bars with higher highs and lows; narrow = narrower than the bar before; (2) the order works one bar; (3) stop at the other end; (4) close after 5 bars. The second hook variant (break back above the close) is not coded. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
+        d("kdta_crabel_stretch", "Crabel stretch opening-range breakout", "Ch 17 · Opening range breakout (p.406)", "Long/Short", Live, false, &[],
+            &["F|\"Crabel found that the use of ORBs worked well with NR4, NR7, inside days, and hook days.\"", "E|[Choice] after such a day, stop orders one stretch above and below the open (stretch = 10-day average distance from the open to the nearer extreme)", "X|[Choice] close of the entry day", "A|[Choice] (1) hook day = open beyond the previous extreme, close back against it, narrower range; (2) no trade when both stops would fill; (3) exit at the close. NR7 days are also NR4 days. One position at a time."],
+            "Book market not stated; daily bars of the chosen instrument. No costs."),
         d("kdta_starc", "STARC band breakout", "Ch 14 · Bands (p.305-306)", "Long/Short", Live, false, &[],
             &["F|\"This system uses the ATR over five periods added to and subtracted from a five-period SMA of prices.\" (p.305)",
               "E|[Choice] buy at the close when it is above the upper band; sell short at the close when it is below the lower band",
@@ -262,6 +282,12 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "kdta_hns" => ("kdta_chart", "K&D chart patterns", "Head and shoulders"),
         "kdta_wedge" => ("kdta_chart", "K&D chart patterns", "Wedge"),
         "kdta_flag" => ("kdta_chart", "K&D chart patterns", "Flag"),
+        "kdta_three_crows" => ("kdta_short_term", "K&D short-term patterns", "Three crows"),
+        "kdta_island" => ("kdta_short_term", "K&D short-term patterns", "Island reversal"),
+        "kdta_dead_cat" => ("kdta_short_term", "K&D short-term patterns", "Dead cat bounce"),
+        "kdta_naked_bar" => ("kdta_short_term", "K&D short-term patterns", "Naked bar"),
+        "kdta_hook" => ("kdta_short_term", "K&D short-term patterns", "Hook reversal"),
+        "kdta_crabel_stretch" => ("kdta_short_term", "K&D short-term patterns", "Crabel stretch"),
         "kdta_starc" => ("kdta_bands", "K&D bands", "STARC breakout"),
         "kdta_nh_nl" | "kdta_adline" | "kdta_ad1018" | "kdta_adr191" | "kdta_zweig_thrust" | "kdta_haurlan20" | "kdta_haurlan200" | "kdta_plurality" => ("kdta_breadth", "K&D breadth systems", mkt),
         "kdta_arms265" | "kdta_arms_ext" | "kdta_arms10ma" => ("kdta_arms", "K&D Arms Index systems", mkt),
@@ -277,6 +303,7 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "kdta_crabel_inside" | "kdta_crabel_4day" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" => vec![],
         "kdta_double" | "kdta_rectangle" => vec![p("tol", "Same price = within this fraction", 0.03, 0.005, 0.1, 0.005)],
         "kdta_hns" | "kdta_wedge" | "kdta_flag" => vec![],
+        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => vec![],
         "kdta_starc" => vec![p("k", "Band width in 5-day average true ranges", 1.0, 0.5, 3.0, 0.25)],
         "kdta_crabel_nr" => vec![p("nr", "Narrow range over N days (4 or 7)", 4.0, 4.0, 7.0, 3.0)],
         "kdta_vix_ema" => vec![p("ema", "VIX EMA length", 10.0, 3.0, 30.0, 1.0)],
@@ -502,6 +529,7 @@ fn run_trades(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<V
         "kdta_crabel_4day" | "kdta_crabel_nr" | "kdta_hikkake" | "kdta_breakaway_gap" | "kdta_three_inside" | "kdta_three_outside" | "kdta_starc" => patterns::trades(base, x, from, to, g("nr") as usize, g("k")),
         "kdta_double" | "kdta_rectangle" => charts::trades(base, x, from, to, g("tol")),
         "kdta_hns" | "kdta_wedge" | "kdta_flag" => charts::trades(base, x, from, to, 0.0),
+        "kdta_three_crows" | "kdta_island" | "kdta_dead_cat" | "kdta_naked_bar" | "kdta_hook" | "kdta_crabel_stretch" => reversals::trades(base, x, from, to),
         "kdta_two_bar" => {
             // lane D3 (PASS 3): stop entries one tick beyond the signal bar, exit stop at the completed day's low (high), same-side stops only
             let off = g("tick").max(0.0) * x.market_tick();
