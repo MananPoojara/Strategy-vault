@@ -6,7 +6,8 @@ use crate::connors::{Ctx, Leg, ParamDef, Params, Status, StrategyDef, Trade};
 use super::rbtie::target_trades;
 
 pub const REVIEWED: &[&str] = &["schmacd_x", "schmacd_sr_break", "schmacd_123",
-    "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap"];
+    "schmacd_line_pullback", "schmacd_breakaway_gap", "schmacd_cont_gap", "schmacd_exhaust_gap",
+    "schmacd_triangle", "schmacd_cup", "schmacd_climax"];
 pub fn reviewed(id: &str) -> bool { REVIEWED.contains(&id) }
 
 const NOTE: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Exponential averages use a = 2/(n+1) and are seeded with the first close (EMA 12 and 26) and the first MACD value (EMA 9 of the MACD line); the book gives no seed. (2) The book enters 'only when it closes above the line', so the signal is the bar's close; by default the order is filled at the next open (R4 #838). The option fill = 1 fills at the signal close, not tradable. The stored meaning of fill changed on 25 Dec 2026: before, 0 was the signal close and 1 the next open, so an old saved fill = 0 now gives the next open. (3) A cross = the MACD line is above the signal line now and was at or below it on the previous bar (a sell the mirror); signals are not taken until slow + signal bars (35) have passed, and the position is always in, long or short, reversing on the opposite cross; the very first position is taken at the first cross. (4) Daily bars (the KLAC example). Related cards: jsgsta_macd (Schwager, simple 9-day signal line) and lkqts_macd (MACD 12/26/9 crossover, another book). The book's other MACD signals (histogram slope, divergence, over-bought and over-sold) are separate rules and are not coded. No stop is printed for this rule.";
@@ -100,6 +101,73 @@ const NOTE_LP: &str = "[Declared readings; 4 card-specific unstated choices, num
 const NOTE_BG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Volume increase is against the average of the 20 days before. (2) Congestion = the 10 days before the gap span no more than (3) 10 %, and the gap opens beyond all of them. (4) Swing strength of the trail k = 2. Volume is known at the close: entry next open. Daily bars.";
 const NOTE_CG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Volume increase is against the average of the 20 days before. (2) The base of the move is the last swing low (high) with k = 2, the swing strength of the trail too. (3) Several days = 2 days of higher highs (lower lows) with the gap unfilled; entry next open. (4) The leg is measured from the base to the gap's near rim and projected from that rim; the position is sold there. Daily bars.";
 const NOTE_EG: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) A trend before the gap = the close before it is beyond the close 20 days earlier. (2) The return into the gap must come within 5 days: a stop order at the gap day's far extreme. (3) High volume = above the average of the 20 days before. (4) Swing strength of the trail k = 2. The protective stop also counts on the entry day. Daily bars.";
+
+const NOTE_TR: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Swing strength k = 2; the lines run through the last two swing highs and the last two swing lows. (2) A flat side = the two points within 1 %. (3) Prior trend = the close at the pattern's first point against the close 50 bars earlier. (4) A break is a daily close across the line, entry next open. Daily bars.";
+const NOTE_CUP: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) The cup is looked for in the last 120 bars: B their lowest low, the left rim the highest high before B, the right rim the highest high after it; the prior advance starts at the lowest low of the 120 bars before the left rim. (2) The rims are within 3 % of each other. (3) U not V: at least 20 % of the bars from rim to rim have their low in the bottom third of the cup. (4) Swing strength of the trail k = 2. Long only, daily bars.";
+const NOTE_CL: &str = "[Declared readings; 4 card-specific unstated choices, numbered one per item] (1) Average volume = the 20 days before. (2) The end of a run = 8 lower closes in a row (the printed example, p.123), the signal day one of them; short mirrored. (3) Exit: stop beyond the signal day's far extreme, then the general trail (p.87). (4) Swing strength of the trail k = 2. Entry next open.";
+
+/// Signals of the triangle, cup and climax cards, one per close.
+fn pattern_signals(id: &str, x: &Ctx, g_: &dyn Fn(&str) -> f64) -> Vec<Option<(Sig, f64)>> {
+    let (h, l, c) = (&x.h, &x.l, &x.c);
+    let mut sig: Vec<Option<(Sig, f64)>> = vec![None; c.len()];
+    let k = g_("k").round().max(1.) as usize;
+    let lowest = |a: usize, b: usize| (a..=b).fold(a, |m, i| if l[i] < l[m] { i } else { m });
+    let highest = |a: usize, b: usize| (a..=b).fold(a, |m, i| if h[i] > h[m] { i } else { m });
+    // the last two confirmed swing highs and lows
+    let (mut hs, mut ls) = ([None::<usize>; 2], [None::<usize>; 2]);
+    for t in 1..c.len() {
+        if t >= 2 * k {
+            if swing_at(h, t - k, k, true) { hs = [hs[1], Some(t - k)]; }
+            if swing_at(l, t - k, k, false) { ls = [ls[1], Some(t - k)]; }
+        }
+        if id == "schmacd_triangle" {
+            let (kind, tol, len) = (g_("type").round() as i64, g_("flat") / 100.0, g_("trend").round().max(1.) as usize);
+            let ([Some(h1), Some(h2)], [Some(l1), Some(l2)]) = (hs, ls) else { continue };
+            let first = h1.min(l1);
+            if first < len { continue; }
+            let up = c[first] > c[first - len];
+            let line = |v: &[f64], a: usize, b: usize, i: usize| v[a] + (v[b] - v[a]) * (i - a) as f64 / (b - a) as f64;
+            let flat = |v: &[f64], a: usize, b: usize| (v[b] - v[a]).abs() / v[a] <= tol;
+            let (hi, lo) = (line(h, h1, h2, t), line(l, l1, l2, t));
+            let above = c[t] > hi && c[t - 1] <= line(h, h1, h2, t - 1);
+            let below = c[t] < lo && c[t - 1] >= line(l, l1, l2, t - 1);
+            let target = |d: f64, v: f64| if d * (v - c[t]) > 0.0 { v } else { f64::NAN };
+            let want = |n: i64| kind == 0 || kind == n;
+            let s = if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && up && above { Some((1.0, l[l2], target(1.0, h[h1]))) }
+                else if want(3) && h[h2] < h[h1] && l[l2] > l[l1] && hi > lo && !up && below { Some((-1.0, h[h2], target(-1.0, l[l1]))) }
+                else if want(1) && flat(h, h1, h2) && l[l2] > l[l1] && up && c[t] > h[h1].max(h[h2]) && c[t - 1] <= h[h1].max(h[h2]) { Some((1.0, l[l2], f64::NAN)) }
+                else if want(2) && flat(l, l1, l2) && h[h2] < h[h1] && !up && c[t] < l[l1].min(l[l2]) && c[t - 1] >= l[l1].min(l[l2]) { Some((-1.0, h[h2], f64::NAN)) }
+                else { None };
+            if let Some((d, stop, tgt)) = s { if d * (c[t] - stop) > 0.0 { sig[t] = Some((Sig { tgt, ..sig_open(d, stop) }, 0.0)); } }
+        } else if id == "schmacd_cup" {
+            let (len, depth, tol, u) = (g_("n").round().max(20.) as usize, g_("depth") / 100.0, g_("tol") / 100.0, g_("u") / 100.0);
+            if t < 2 * len { continue; }
+            let b = lowest(t - len, t - 1);
+            if b == t - len || b == t - 1 { continue; }
+            let (a, r) = (highest(t - len, b - 1), highest(b + 1, t - 1));
+            if r + 1 >= t || (h[r] / h[a] - 1.0).abs() > tol { continue; }
+            let cup = h[a] - l[b];
+            let base = l[lowest(a.saturating_sub(len), a)];
+            if cup <= 0.0 || cup > depth * (h[a] - base) { continue; }
+            let handle = l[lowest(r + 1, t - 1)];
+            if handle >= h[r] || h[r] - handle > 0.38 * cup { continue; }
+            let round = (a..=r).filter(|&i| l[i] <= l[b] + cup / 3.0).count() as f64 >= u * (r - a + 1) as f64;
+            if round && c[t] > h[r] && c[t - 1] <= h[r] {
+                let tgt = h[r] + cup;
+                sig[t] = Some((Sig { tgt: if tgt > c[t] { tgt } else { f64::NAN }, ..sig_open(1.0, handle) }, 0.0));
+            }
+        } else {
+            let (days, mult) = (g_("days").round().max(1.) as usize, 1.0 + g_("vol") / 100.0);
+            if t < 20.max(days) { continue; }
+            let vol = |i: usize| x.r[i].volume.filter(|&v| v > 0.0);
+            let Some(sum) = (t - 20..t).map(vol).sum::<Option<f64>>() else { continue };
+            if !vol(t).is_some_and(|v| v >= mult * sum / 20.0) { continue; }
+            if (t + 1 - days..=t).all(|i| c[i] < c[i - 1]) && c[t] > l[t] { sig[t] = Some((sig_open(1.0, l[t]), 0.0)); }
+            else if (t + 1 - days..=t).all(|i| c[i] > c[i - 1]) && c[t] < h[t] { sig[t] = Some((sig_open(-1.0, h[t]), 0.0)); }
+        }
+    }
+    sig
+}
 
 /// Full gap (p.98) on bar g: +1 up, -1 down, 0 none. With it the volume against the average of the 20 days before.
 fn gap(x: &Ctx, g: usize) -> Option<(f64, f64)> {
@@ -225,7 +293,24 @@ pub fn catalogue() -> Vec<StrategyDef> {
         session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
             "E|\"the trader would go long once prices break back into the gap\" (p.104), up gap mirrored; \"Volume comes in at a high level\" (p.104)",
             "X|\"A protective stop should be placed slightly below the most recent low\" (p.104); trail of p.87. No price target"],
-        notes: NOTE_EG, claim: None }]
+        notes: NOTE_EG, claim: None },
+    StrategyDef { id: "schmacd_triangle", name: "Chua triangles (symmetrical, ascending, descending): trade the break with the prior trend, stop at the last swing", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"With an uptrend, enter on a break of the trendline. The stop-loss point should be at the last support\"; downtrend mirrored (p.108-109)",
+            "E|\"Unless it was on an uptrend, it is best not to trade this pattern\" (ascending, p.109); descending only after a downtrend (p.110)",
+            "X|Symmetrical: \"The initial target is a break of the highest resistance\" (lowest support for shorts, p.108). Ascending / descending: no target, trail of p.87"],
+        notes: NOTE_TR, claim: None },
+    StrategyDef { id: "schmacd_cup", name: "Chua cup with handle: buy the breakout above the right rim, stop under the handle, target = cup depth", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"Ideally, the depth of the cup should be no more than 38 percent of the prior advance. In extreme cases ... 62 percent\"; \"It should resemble the letter U\" (p.119); handle \"Maximum depth is about 38 percent\" (p.120)",
+            "E|\"go long on the breakout. The initial stop should be at the last support\" (p.120)",
+            "X|Target = the cup depth projected from the breakout (p.120-121); trail of p.87"],
+        notes: NOTE_CUP, claim: None },
+    StrategyDef { id: "schmacd_climax", name: "Chua climactic volume: after a long run a day on double volume, trade the reversal", group: "Day Trade Your Way to Financial Freedom",
+        session: 0, dir: "Long/Short", status: Status::Live, needs_volume: true, needs_vix: false, needs_series: &[], book: "schmacd", rules: &[
+            "E|\"Climactic volume is at least 100 percent more than the average daily volume ... confirm a possible reversal of the short-term trend\" (p.122); \"eight prior days of decline before heavy volume came in\" (p.123)",
+            "X|Stop beyond the signal day, then the trail of p.87. No price target"],
+        notes: NOTE_CL, claim: None }]
 }
 
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
@@ -237,6 +322,9 @@ pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)>
         "schmacd_breakaway_gap" => Some(("schmacd_breakaway_gap", "Chua breakaway gap", "gap with volume")),
         "schmacd_cont_gap" => Some(("schmacd_cont_gap", "Chua continuation gap", "gap with volume")),
         "schmacd_exhaust_gap" => Some(("schmacd_exhaust_gap", "Chua exhaustion gap", "gap with volume")),
+        "schmacd_triangle" => Some(("schmacd_triangle", "Chua triangles", "triangle break")),
+        "schmacd_cup" => Some(("schmacd_cup", "Chua cup with handle", "breakout, measured target")),
+        "schmacd_climax" => Some(("schmacd_climax", "Chua climactic volume", "volume reversal")),
         _ => None,
     }
 }
@@ -258,6 +346,9 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
         "schmacd_breakaway_gap" => return Some(vec![k(), vol(100.), p("days", "Days of congestion before the gap", 10., 2., 60., 1.), p("range", "Widest congestion, percent", 10., 1., 50., 1.)]),
         "schmacd_cont_gap" => return Some(vec![k(), vol(50.), p("days", "Confirming days of new extremes", 2., 1., 10., 1.)]),
         "schmacd_exhaust_gap" => return Some(vec![k(), p("days", "Days for price to come back into the gap", 5., 1., 20., 1.)]),
+        "schmacd_triangle" => return Some(vec![p("type", "0 = all three, 1 = ascending, 2 = descending, 3 = symmetrical", 0., 0., 3., 1.), k(), p("flat", "Flat side: points within percent", 1., 0., 5., 0.1), p("trend", "Bars for the prior trend", 50., 5., 250., 5.)]),
+        "schmacd_cup" => return Some(vec![p("n", "Bars the cup is looked for in", 120., 30., 500., 10.), p("depth", "Deepest cup, percent of the prior advance (38; extreme 62)", 38., 10., 62., 1.), p("tol", "Rims within percent", 3., 0., 15., 0.5), p("u", "Percent of cup bars in the bottom third", 20., 0., 60., 5.), k()]),
+        "schmacd_climax" => return Some(vec![vol(100.), p("days", "Closes in a row in the run", 8., 2., 20., 1.), k()]),
         _ => {}
     }
     reviewed(id).then(|| vec![p("fast", "Fast EMA days (12)", 12., 2., 50., 1.), p("slow", "Slow EMA days (26)", 26., 5., 100., 1.), p("sig", "Signal EMA days (9)", 9., 2., 50., 1.),
@@ -301,6 +392,10 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
         let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
         let sig = gap_signals(id, x, &sup, &res, &g);
         return Some(sr_trades(x, from, to, &sig, &sup, &res, 0.0, 0.0));
+    }
+    if ["schmacd_triangle", "schmacd_cup", "schmacd_climax"].contains(&id) {
+        let (sup, res) = swing_levels(x, g("k").round().max(1.) as usize);
+        return Some(sr_trades(x, from, to, &pattern_signals(id, x, &g), &sup, &res, 0.0, 0.0));
     }
     let (f, s, sg) = (g("fast").round().max(2.) as usize, g("slow").round().max(3.) as usize, g("sig").round().max(2.) as usize);
     let (ef, es) = (ema(&x.c, f), ema(&x.c, s));
@@ -349,6 +444,15 @@ mod tests {
         let c = [17.5, 19., 14., 15., 11., 9., 13., 11., 12.];
         let s = one_two_three(&h, &l, &c, 1, 8, false);
         assert_eq!(s[8], Some(10.));
+    }
+    #[test]
+    fn climax_after_a_falling_run() {
+        let mut q: Vec<(f64, f64)> = (0..21).map(|i| (130. - i as f64, 100.)).collect();
+        q.extend([(109., 300.), (110., 100.)]);
+        let r: Vec<Row> = q.iter().enumerate().map(|(i, q)| Row { ticker: "T".into(), date: format!("{i:05}"), open: q.0, high: q.0 + 0.5, low: q.0 - 0.5, close: q.0, volume: Some(q.1) }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("schmacd_climax", &x, 0, 22, &Params::new()).unwrap();
+        assert_eq!((t[0].dir, t[0].legs[0].i, t[0].legs[0].px), (1.0, 22, 110.0));
     }
     #[test]
     fn exhaustion_gap_stop_order() {
