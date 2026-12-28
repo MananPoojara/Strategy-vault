@@ -12,6 +12,21 @@ pub const DJ: &str = "DJ_INDUSTRIAL";
 pub const STANCE: &str = "bnstc_fed_stance_2y";
 pub const CURVE: &str = "bnstc_fed_curve";
 const FED: &str = "FEDTARGET";
+pub const ROLL: &str = "bnstc_rolldown_2y";
+const ROLL_NOTE: &str = "[4 choices: (1) slope = 3-year minus 1-year constant-maturity yield, read one bar late (no 2-year yield series is held); (2) rate filter 'short rates not expected to rise' = the last target change was not a hike; (3) instrument = the 2-year note future, whose price already holds coupon minus financing; (4) decided at each month's last close, held one month.] The book's numbers are a hypothetical 29-day example (pp.207-208).";
+
+/// Long (1) from a month's last close when the curve slopes up and the last target move was not a hike; decided monthly.
+fn roll_down(month: &[&str], short: &[f64], long: &[f64], t: &[f64]) -> Vec<f64> {
+    let m = moves(t);
+    let mut held = 0.;
+    (0..t.len()).map(|k| {
+        if k > 0 && k + 1 < t.len() && month[k + 1] != month[k] {
+            let hiking = m.iter().rev().find(|c| c.0 <= k).is_some_and(|c| c.1 > 0.);
+            held = if long[k - 1] - short[k - 1] > 0. && !hiking { 1. } else { 0. };
+        }
+        held
+    }).collect()
+}
 pub fn is_spread(id: &str) -> bool { id == ID || id == CURVE }
 
 const STANCE_NOTE: &str = "[Book readings: the target file, not the prime rate, gives the moves; meetings without a change are not held, so 'the last two decisions' are the last two changes; before February 1994 the target was not announced. Choices: (1) a move read at a close is filled at the next open; (2) the instrument is the 2-year note future (the book reads constant-maturity yields). Option mode 1 (pp.203-204, 210, 464): hold from the first move to the end of the cycle; its long side alone is the carry trade entered at the first cut (a futures price already carries the financing cost, which is often negative at the start, p.205).] The book presents this as tilting the odds, not as a tested trading system (p.109-111).";
@@ -40,14 +55,18 @@ fn stance(t: &[f64], first_move: bool) -> Vec<f64> {
 }
 
 pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<Trade>> {
-    if id != STANCE || from > to || to >= x.r.len() { return None; }
-    let want = stance(x.series(FED)?, p.get("mode").is_some_and(|v| *v >= 0.5));
+    if (id != STANCE && id != ROLL) || from > to || to >= x.r.len() { return None; }
+    let want = if id == STANCE { stance(x.series(FED)?, p.get("mode").is_some_and(|v| *v >= 0.5)) } else {
+        let month: Vec<&str> = x.r.iter().map(|r| &r.date[..7]).collect();
+        roll_down(&month, x.series("DGS1")?, x.series("DGS3")?, x.series(FED)?)
+    };
+    let changed = if id == STANCE { "Fed stance changed" } else { "monthly check: curve or rate filter no longer met" };
     let fill = |i: usize| if crate::connors::at_close(p) { Some((i, x.c[i])) } else { crate::connors::next_real(x, i, to).map(|j| (j, x.o[j])) };
     let kind = if crate::connors::at_close(p) { "close" } else { "open" };
     let mut out = Vec::new();
     let mut pos: Option<(f64, usize, f64, usize)> = None; // dir, entry bar, price, signal bar
     let trade = |(dir, ei, px, _): (f64, usize, f64, usize), xi: usize, xp: f64, sig: usize, open: bool| Trade {
-        dir, legs: vec![crate::connors::Leg { i: ei, px, w: 1. }], exit_i: xi, exit_px: xp, reason: if open { "open" } else { "Fed stance changed" }.into(), entry_kind: kind, signal_i: sig, open, exits: vec![] };
+        dir, legs: vec![crate::connors::Leg { i: ei, px, w: 1. }], exit_i: xi, exit_px: xp, reason: if open { "open" } else { changed }.into(), entry_kind: kind, signal_i: sig, open, exits: vec![] };
     for i in from..=to {
         if want[i] == pos.map_or(0., |q| q.0) { continue; }
         let Some((j, px)) = fill(i) else { break };
@@ -77,6 +96,13 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "E|Short the 2-year note while policy is tight, long while it is easy, flat while neutral (pp.109-111)",
             "X|The position is held while the stance lasts"],
         notes: STANCE_NOTE, claim: None },
+    StrategyDef { id: ROLL, name: "Ride down the curve: hold the 2-year note future for a month while the curve slopes up", group: "Benning · Fed policy and the curve", session: 0,
+        dir: "Long", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &["DGS1", "DGS3", FED], book: BOOK,
+        rules: &[
+            "F|\"a positively shaped yield curve ... holds out the possibility of capital gains even without a change in the general level of market interest rates\" (p.207)",
+            "E|Buy the 2-year note when the curve slopes up and short rates are not expected to rise (pp.207-208)",
+            "X|Held for about a month (the book's 29-day example, pp.207-208)"],
+        notes: ROLL_NOTE, claim: None },
     StrategyDef { id: CURVE, name: "Follow the Fed: 2-year against 10-year note futures from the first policy reversal", group: "Benning · Fed policy and the curve", session: 0,
         dir: "Long/Short", status: Status::Live, needs_volume: false, needs_vix: false, needs_series: &[FED], book: BOOK,
         rules: &[
@@ -86,11 +112,12 @@ pub fn catalogue() -> Vec<StrategyDef> {
         notes: CURVE_NOTE, claim: None }]
 }
 pub fn family_of(id: &str) -> Option<(&'static str, &'static str, &'static str)> {
-    match id { ID => Some(("bnstc_dow_spx_pair", "Dow / S&P pair", "cointegration residual")), STANCE => Some(("bnstc_fed", "Fed policy", "2-year stance")), CURVE => Some(("bnstc_fed", "Fed policy", "2s10s on the first reversal")), _ => None }
+    match id { ID => Some(("bnstc_dow_spx_pair", "Dow / S&P pair", "cointegration residual")), STANCE => Some(("bnstc_fed", "Fed policy", "2-year stance")), CURVE => Some(("bnstc_fed", "Fed policy", "2s10s on the first reversal")), ROLL => Some(("bnstc_carry", "Carry", "2-year roll-down")), _ => None }
 }
 pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     let p = |key, label, def, min, max, step| ParamDef { key, label, def, min, max, step };
     if id == STANCE { return Some(vec![p("mode", "0 = last two moves; 1 = from the first move to the end of the cycle (pp.203-204, 464)", 0., 0., 1., 1.), crate::connors::fill_param()]); }
+    if id == ROLL { return Some(vec![crate::connors::fill_param()]); }
     if id == CURVE { return Some(vec![p("rehedge", "1 = reset the 10-year leg after each 1-point target move (p.245)", 0., 0., 1., 1.)]); }
     if id != ID { return None; }
     Some(vec![p("hi", "Upper percentile (printed 95; 90 is the aggressive reading)", 95., 80., 99., 1.), p("insample", "1 = percentiles over the whole run window (the book's in-sample Figure 20.2, look-ahead)", 0., 0., 1., 1.), p("min_hist", "Residuals needed before trading (expanding window)", 252., 30., 1000., 1.)])
@@ -199,6 +226,12 @@ mod tests {
         let t = [6.5, 6.0, 6.0, 5.5, 5.75, 6.0];
         assert_eq!(stance(&t, false), [0., 0., 0., 1., 0., -1.]);
         assert_eq!(stance(&t, true), [0., 1., 1., 1., -1., -1.]);
+    }
+    #[test]
+    fn roll_down_is_decided_at_month_end_on_yesterdays_yields() {
+        let month = ["01", "01", "02", "02", "03"];
+        let (short, long, t) = ([1.; 5], [2., 2., 0.5, 0.5, 0.5], [3.; 5]);
+        assert_eq!(roll_down(&month, &short, &long, &t), [0., 1., 1., 0., 0.]);
     }
     #[test]
     fn refused_outside_the_spx_context() {

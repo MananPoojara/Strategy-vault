@@ -2426,7 +2426,7 @@ const WINDOW_Q463: &[(&str, &str, &str, &str, &str)] = &[("ptjmt_cvr4", "&SP", "
 const TFOWT: &str = "Thomas Kinsey Schneider, Trading Futures: Only One Way to Win (2004), STARS spread pp.52-73 and p.70 (enter, wait until the win threshold is hit, re-enter the other way): 5 ZF : 3 ZN on the Norgate back-adjusted continuous 5-year (&ZF, traded) and 10-year (&ZN, second leg) T-note contracts (R4 #340). Norgate continuous futures, ends 2020-09-11; roll method not stated by the vendor.";
 const CARDS_K4TS: &[(&str, &str, &str)] = &[("tfowt_stars", "&ZF", TFOWT)];
 const BNSTC_FED: &str = "Benning, Trading Strategies for Capital Markets (2007) pp.109-111, 203-204, 238-245: Fed funds target moves traded on the Norgate back-adjusted 2-year note future (&ZT), the curve trade with the 10-year (&ZN) as second leg; the book uses cash notes and yields (declared adaptation, R4 #340, #1060).";
-const CARDS_K3FED: &[(&str, &str, &str)] = &[("bnstc_fed_stance_2y", "&ZT", BNSTC_FED), ("bnstc_fed_curve", "&ZT", BNSTC_FED)];
+const CARDS_K3FED: &[(&str, &str, &str)] = &[("bnstc_fed_stance_2y", "&ZT", BNSTC_FED), ("bnstc_fed_curve", "&ZT", BNSTC_FED), ("bnstc_rolldown_2y", "&ZT", BNSTC_FED)];
 
 #[cfg(test)]
 mod nthex_load_tests {
