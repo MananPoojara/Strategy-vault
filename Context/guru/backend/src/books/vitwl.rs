@@ -126,7 +126,7 @@ mod tests {
     #[test]
     fn ride_buys_between_the_averages_and_sells_below_the_twenty_day() {
         let mut v: Vec<f64> = (0..20).map(|i| 100. + i as f64).collect();
-        v.extend([117.5, 118., 90., 89.]); // close between SMA10 and SMA5, fill, close below SMA20, sell
+        v.extend([117.2, 118., 90., 89.]); // close between SMA10 and SMA5, fill, close below SMA20, sell
         let r: Vec<crate::Row> = v.iter().enumerate().map(|(i, &c)| crate::Row { ticker: "T".into(), date: format!("2020-01-{:02}", i + 1), open: c, high: c, low: c, close: c, volume: None }).collect();
         let t = run(RIDE, &Ctx::new(&r, &r, &[]), 0, r.len() - 1, &BTreeMap::new()).unwrap();
         assert_eq!((t.len(), t[0].signal_i, t[0].legs[0].i, t[0].exit_i, t[0].exit_px), (1, 20, 21, 23, 89.));
