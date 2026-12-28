@@ -93,7 +93,10 @@ pub fn resolve_conv<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &
     if !on { conv(st); return Day::Plain; }
     if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return if amb { Day::Ambiguous } else { Day::Minutes }; }
     let (mut a, mut b) = (st.clone(), st.clone());
-    if probe(&mut a, true) == probe(&mut b, false) { conv(st); return Day::Plain; }
+    let same = probe(&mut a, true) == probe(&mut b, false);
+    // the probe may be what made the late entry: that day is walked from the late minute
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return if amb { Day::Ambiguous } else { Day::Minutes }; }
+    if same { conv(st); return Day::Plain; }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return Day::Convention };
     let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;
@@ -109,7 +112,9 @@ pub fn resolve_path<S: Clone>(x: &crate::connors::Ctx, i: usize, on: bool, st: &
     if !on { conv(st); return (Day::Plain, false); }
     if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return (if amb { Day::Ambiguous } else { Day::Minutes }, true); }
     let (mut a, mut b) = (st.clone(), st.clone());
-    if probe(&mut a, true) == probe(&mut b, false) { *st = a; return (Day::Plain, true); }
+    let same = probe(&mut a, true) == probe(&mut b, false);
+    if let Some((amb, s)) = walk_late(x, i, st, &walk) { *st = s; return (if amb { Day::Ambiguous } else { Day::Minutes }, true); }
+    if same { *st = a; return (Day::Plain, true); }
     let Some(m) = crate::intraday_w2b::day(x, i).filter(|m| !m.is_empty()) else { conv(st); return (Day::Convention, false) };
     let (amb, s) = walk_minutes_from(&m, x.o[i], !opening_dropped(x, i), st.clone(), &walk);
     *st = s;

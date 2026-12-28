@@ -243,6 +243,7 @@ impl St {
             let Some((tm, _, j, px)) = best else { break };
             let o = self.ords.remove(j);
             now = tm;
+            let px = if o.entry { crate::intraday::open_entry(x, b, px).0 } else { px }; // R4 #988 (a)
             self.fill(b, t, o, px, immediate, on_entry);
         }
     }

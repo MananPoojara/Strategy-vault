@@ -69,15 +69,17 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
 /// Minute-walker state: the position (dir, entry px, entry day row, kind), trades closed in the walk, the day row, a flag
 /// (or30: twice the range reached) and the orders placed for this bar.
 #[derive(Clone, Default)]
-struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str, At, At)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize, late: Option<(f64, f64, Bar1)> }
+struct St { ne: usize, pos: Option<(f64, f64, usize, &'static str, At)>, done: Vec<(f64, f64, usize, usize, f64, &'static str, &'static str, At, At)>, i: usize, k: bool, live: Vec<Ord>, amb: bool, nt: usize, na: usize, late: Option<(f64, f64, Bar1)>,
+    /// the first minute's print of a late session (the same as the daily open on most days)
+    print: f64 }
 impl St {
     /// R4 #988 (a): on a session's first bar, the stale open and the late minute an order due at it fills at.
-    fn bar(&mut self, z: &B) { self.late = z.late; }
+    fn bar(&mut self, z: &B) { self.late = z.late; self.print = z.m.first().map_or(f64::NAN, |q| q.o); }
     fn dir(&self) -> f64 { self.pos.map_or(0.0, |p| p.0) }
     fn enter(&mut self, d: f64, px: f64, kind: &'static str) {
         if self.dir() == d { return; }
         let px = match self.late {
-            Some((stale, p, q)) if kind != "close" && crate::intraday::same_px(px, stale) => { now(&q); p }
+            Some((stale, p, q)) if kind != "close" && (crate::intraday::same_px(px, stale) || crate::intraday::same_px(px, self.print)) => { now(&q); p }
             _ => { self.late = None; px }
         };
         self.exit(px, "reverse");
@@ -114,7 +116,7 @@ fn series(x: &Ctx, from: usize, to: usize, n: u16) -> Vec<B> {
     for i in from..=to {
         let Some((open, _, m, v)) = crate::intraday_ep::day_bars(x, i, n) else { continue };
         out.extend(v.into_iter().enumerate().map(|(j, z)| {
-            let late = (j == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, at)| m[z.a..z.b].iter().find(|q| Some(q.m) == at).map(|q| (x.o[i], p, *q)));
+            let late = (j == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, at)| m.iter().find(|q| Some(q.m) == at).map(|q| (x.o[i], p, *q)));
             B { i, open, e: z.e, o: z.o, h: z.h, l: z.l, c: z.c, m: m[z.a..z.b].to_vec(), first: j == 0, late }
         }));
     }

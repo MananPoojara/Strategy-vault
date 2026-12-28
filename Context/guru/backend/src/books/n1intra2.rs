@@ -163,6 +163,7 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
         for (k, z) in b.iter().enumerate() {
             st.live = std::mem::take(&mut next);
             st.used = 0;
+            st.late = (k == 0).then(|| crate::intraday::open_entry(x, i, x.o[i])).and_then(|(p, m)| m.map(|m| (x.o[i], p, m)));
             for q in &m[z.a..z.b] { st.walk(q, &orders, &fill); }
             if k + 1 == b.len() { st.exit(z.c, "end of day"); break; }
             if sw && z.e > open && z.e < open + 210 && st.pos.is_none() {
@@ -177,7 +178,7 @@ fn fib(x: &Ctx, from: usize, to: usize, f1: f64, f2: f64) -> Vec<Trade> {
                     3 => vec![ord(false, pv, 12)], _ => vec![ord(true, pv, 12)] });
             }
         }
-        st.flush(&mut out);
+        st.flush_fm(x, &mut out); // R4 #988: registered minutes, a later level equal to the open stays
     }
     out
 }
