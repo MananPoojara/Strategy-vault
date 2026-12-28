@@ -24,7 +24,7 @@ pub fn catalogue() -> Vec<StrategyDef> {
             "F|readings: a spread triple is two equal major tops with a lower top between them, both cleared; the triangle is lower X tops and higher O bottoms, then a double top (the prior-trend condition is not tested)"]),
         d(IDS[1], "P&F 45-degree trend line break: buy through the bearish resistance line, sell through the bullish support line", "kdta", "Long/Short", &[
             "E|Kirkpatrick & Dahlquist p.371-372: lines at 45 degrees (one box per column); a breakout above the bearish resistance line buys, a break below the bullish support line sells",
-            "X|exit on the next simple reversal signal",
+            "X|exit on the next simple reversal signal. Option hold = 1 (Dorsey p.110-115: own it while above the bullish support line): exit only when the opposite trend line breaks",
             "F|reading: after an upward break the support line starts one box below the lowest O since the old line began and rises one box per column (mirror for resistance); the first, arbitrary line gives no trade"]),
         d(IDS[2], "P&F catapult: triple top breakout, throwback, then buy the next double top", "dopfc", "Long/Short", &[
             "E|Dorsey p.86-91 and Kirkpatrick & Dahlquist p.372-373: after a triple top breakout and a reversal down, buy the next double top; option: half on the throwback, half on the double top",
@@ -111,7 +111,8 @@ pub fn params(id: &str) -> Option<Vec<ParamDef>> {
     Some(match id {
         "pnf_davis" => vec![p("pattern", "1 rising bottom, 2 triple, 3 ascending triple, 4 spread triple, 5 triangle", 2., 1., 5., 1.), short],
         "pnf_catapult" => vec![p("half", "Half on the throwback, half on the double top (1 = yes)", 0., 0., 1., 1.), short],
-        "pnf_trendline" | "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
+        "pnf_trendline" => vec![short, p("hold", "Hold until the opposite trend line breaks, not the next simple signal (Dorsey p.110-115; 1 = yes)", 0., 0., 1., 1.)],
+        "pnf_signal_reversed" | "pnf_trend_filter" => vec![short],
         "pnf_highlow" => vec![p("signals", "Also act on a previous top / bottom being passed (1 = yes)", 0., 0., 1., 1.), p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_pct10" => vec![p("short", "Also sell short (1 = yes)", 0., 0., 1., 1.)],
         "pnf_sector_bp" => vec![],
@@ -182,6 +183,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
     }
     let short = g("short", 1.) >= 0.5;
     let (pattern, half, entry) = (g("pattern", 2.).round() as i64, g("half", 0.) >= 0.5, g("entry", 0.).round() as i64);
+    let hold = id == "pnf_trendline" && g("hold", 0.) >= 0.5;
     // lane K2 (R4 #1046): back-adjusted futures can be negative or any size, so their box is in the contract's own points
     let bx = (id == "pnf_trend_filter" && crate::futures::ctx_market(x).is_some() && x.r.len() > 100)
         .then(|| (0..100).map(|i| x.h[i] - x.l[i]).sum::<f64>() / 100.).filter(|&b| b > 0.);
@@ -230,15 +232,19 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             bull = !bull; k0 = k; v0 = v; seed = false; sells_in_trend = 0;
         }
 
+        // one box past the broken line, or the open when it is already beyond
+        let line_px = if line_break > 0 { x.o[i].max(price_of(line + 1)) } else { x.o[i].min(price_of(line - 1)) };
+
         // exits
         if let Some((pd, legs, stop)) = pos.take() {
             let stopped = stop.is_some_and(|s| if pd > 0 { cur.lo < s && !cur.up } else { cur.hi > s && cur.up });
-            let reversal = signal && d != pd;
+            let reversal = if hold { line_break == -pd } else { signal && d != pd };
             if stopped {
                 let s = price_of(stop.unwrap() - pd); // one box past the level
                 out.push(mk(pd, legs, i, if pd > 0 { x.o[i].min(s) } else { x.o[i].max(s) }, "stop", false));
             } else if reversal {
-                out.push(mk(pd, legs, i, fill(ext(cols[n - 3], d)), "simple reversal signal", false));
+                let (px, why) = if hold { (line_px, "trend line broken") } else { (fill(ext(cols[n - 3], d)), "simple reversal signal") };
+                out.push(mk(pd, legs, i, px, why, false));
             } else { pos = Some((pd, legs, stop)); }
         }
         if signal && d < 0 && id == "pnf_shakeout" { sells_in_trend += 1; }
@@ -250,11 +256,7 @@ pub fn run(id: &str, x: &Ctx, from: usize, to: usize, p: &Params) -> Option<Vec<
             "pnf_davis" => if flat {
                 if let Some(lv) = davis_level(&cols, pattern, d).filter(|&lv| passed(lv)) { buy = Some((d, fill(lv), 1., None)); }
             },
-            "pnf_trendline" => if flat && line_break != 0 {
-                buy = Some((line_break, x.o[i], 1., None));
-                let px = if line_break > 0 { price_of(line + 1) } else { price_of(line - 1) };
-                buy = buy.map(|b| (b.0, if line_break > 0 { b.1.max(px) } else { b.1.min(px) }, 1., None));
-            },
+            "pnf_trendline" => if flat && line_break != 0 { buy = Some((line_break, line_px, 1., None)); },
             "pnf_trend_filter" => if flat && signal && !seed && (d > 0) == bull { buy = Some((d, fill(ext(cols[n - 3], d)), 1., None)); },
             "pnf_catapult" => {
                 let s = (d < 0) as usize;
@@ -413,6 +415,15 @@ mod tests {
         let t = go("pnf_davis", &[(50.5, 50.2), (55.5, 50.2), (54.0, 52.0), (55.5, 53.0), (54.0, 52.0), (56.5, 53.2), (55.0, 51.0)]);
         // the last day is also a triple bottom, so the short side opens there
         assert_eq!(t, vec![(1, 5, 56.0, 6, false), (-1, 6, 51.0, 6, true)]);
+    }
+    #[test]
+    fn trend_line_hold_exits_at_the_line_not_the_signal() {
+        // O to 45 breaks the arbitrary line, X to 57 breaks resistance (buy 55), O to 41 breaks support at 46 (out 45)
+        let r: Vec<Row> = [(50.5, 50.2), (55.5, 50.2), (54.0, 44.2), (57.5, 50.0), (50.0, 40.2)].iter().enumerate()
+            .map(|(i, &(h, l))| Row { ticker: "T".into(), date: format!("2000-01-{:02}", i + 3), open: (h + l) / 2.0, high: h, low: l, close: h - 0.1, volume: None }).collect();
+        let x = Ctx::new(&r, &r, &[]);
+        let t = run("pnf_trendline", &x, 0, r.len() - 1, &Params::from([("hold".into(), 1.0)])).unwrap();
+        assert_eq!(t.iter().map(|t| (t.dir as i8, t.legs[0].i, t.legs[0].px, t.exit_i, t.open)).collect::<Vec<_>>(), vec![(1, 3, 55.0, 4, false), (-1, 4, 45.0, 4, true)]);
     }
     #[test]
     fn trend_filter_waits_for_a_real_line() {
